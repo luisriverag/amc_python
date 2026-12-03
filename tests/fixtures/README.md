@@ -51,3 +51,40 @@ native catalog. `header` records all 65 header bytes exactly rather than accepti
 version inferred from the filename. Optional scalar `metadata` and indexed `movie_fields` expectations
 also cross-check the native-to-JSON model conversion without storing a redundant
 generated JSON fixture. Use `--require-expectations` when auditing a supplied set.
+
+## AMC 4.2.3.2 fixture capture and reopen test
+
+Use an isolated working folder and record the executable's file version and
+SHA-256, the Windows locale and ANSI code page, and the date of the run.
+Create two catalogs directly in AMC:
+
+1. Save a new empty catalog as `empty.amc`. Use **Save As** to save the same
+   catalog as `empty.xml`.
+2. Create a one-movie catalog with original title `Café Test`, year `2001`,
+   length `95`, and rating `7.5`. Record the assigned movie number and the
+   values AMC displays after saving. Save it as `one-movie.amc` and use
+   **Save As** for `one-movie.xml`.
+
+Check that each pair describes the same catalog before registering the files.
+Record the ANSI code page used for the native files, calculate the SHA-256 of
+all four files, and use the manifest above to record provenance and
+redistribution. On a code page that cannot represent the proposed title,
+choose a different non-ASCII title and record it verbatim.
+
+Keep the cross-application test inputs separate from these AMC-produced
+fixtures. To prepare a populated Python-written input from the registered
+sample, use a fresh working catalog:
+
+```console
+amc --catalog reopen-check.json import tests/fixtures/native-sample-catalog/Sample_4.2.0.amc
+amc --catalog reopen-check.json export-amc python-written-populated.amc
+amc inspect --json python-written-populated.amc
+```
+
+Open the Python-written file in AMC. Check the movie count, a sample movie's
+title and numeric fields, its embedded poster, a List custom field, and a
+supplementary record. Record any load warning. Save the catalog under a new
+native filename, close it, reopen that copy in AMC, and repeat the checks.
+Keep the original Python-written file for comparison. Record the producer
+build, input and resaved-file hashes, and any values that changed. Repeat
+with empty and one-movie inputs before claiming coverage for those cases.

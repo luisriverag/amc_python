@@ -1,5 +1,16 @@
 # Contributing
 
+## Publishing changes
+
+Push completed changes directly to `main` after the local checks below pass.
+Bring your local `main` up to date with `origin/main` before pushing.
+
+```console
+git push origin main
+```
+
+Open a pull request when review is requested.
+
 ## Local checks
 
 Install the development extra once, then run the complete currently available check

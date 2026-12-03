@@ -84,9 +84,9 @@ backlog it runs in parallel with.
 
 ## Milestone 0: authoritative upstream baseline
 
-- [ ] Reacquire `amc_sources.rar` and record URL, retrieval date, byte size, and
-  SHA-256 digest. The contributor-supplied archive, reported source page, size,
-  digest, and commit date are now recorded; its precise download time is unknown.
+- [x] Reacquire `amc_sources.rar` and record URL, retrieval date, byte size, and
+  SHA-256 digest. The [provenance record](upstream/archive-provenance.md)
+  captures both publisher downloads and the match across all 847 retained files.
 - [x] Add a streaming acquisition, extraction, checksum, and inventory tool.
 - [x] Add deterministic acquired-tree versus checked-in-snapshot comparison
   reporting; at the time both archives were checked in, they matched all 952
@@ -104,9 +104,8 @@ backlog it runs in parallel with.
   have a check-enforced per-file inventory; ElTree's non-source-redistributable
   license and `ComboBoxAutoWidth.pas`'s absent license grant are both resolved
   by removing the affected files, rather than by obtained permission — see
-  `THIRD_PARTY_NOTICES.md`. `antcomponents.zip` publisher authentication and
-  detailed per-file review of the remaining `Common`/`antcomponents` files
-  are still open).
+  `THIRD_PARTY_NOTICES.md`. Detailed per-file review of the remaining `Common`/`antcomponents` files
+  is still open).
 - [ ] Add the applicable license and attribution files (root GPLv2 text and an
   initial notice inventory are present; both redistribution restrictions this
   item previously named — ElTree and `ComboBoxAutoWidth.pas` — are resolved
@@ -1196,16 +1195,10 @@ fixture sets have since been registered under it —
 `tests/fixtures/native-empty-one-movie/` (empty/one-movie AMC 3.5/4.1/4.2 catalogs)
 and `tests/fixtures/native-sample-catalog/` (a populated AMC 3.5/4.2 catalog pair
 with custom fields and embedded pictures) — which satisfy Sprint 1's own
-`validate_fixtures`/`verify_fixtures` exit checks. Sprint 1 as a whole is still not
-closed: its other required work — reacquiring the published source archive from
-an independently recorded origin (Milestone 0) — remains open. This sentence
-previously also named the ElTree and `Common/ComboBoxAutoWidth.pas`
-redistribution restrictions here; both are now resolved, by removing
-`src/original/ElTree/`, the RAR archive that also contained it, and
-`ComboBoxAutoWidth.pas` itself, rather than by obtained permission. No
-compatibility status may be upgraded to `verified` regardless of Sprint 1's
-state, since that also needs a documented cross-application (write, then
-reopen in genuine AMC) test that neither fixture set provides yet.
+`validate_fixtures`/`verify_fixtures` exit checks. Sprint 1 remains open pending producer-confirmed AMC 4.2.3.2 native and
+matching XML exports. The [publisher archive reacquisition](upstream/archive-provenance.md)
+is complete. Compatibility verification also requires reopening Python-written
+output in the upstream application.
 
 Do not add unrelated UI, CRUD, native writing, or further legacy parsing until this
 slice passes. A source-derived synthetic test is implementation evidence, not

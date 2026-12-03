@@ -5,40 +5,28 @@ bounded sprints. The ordering is mandatory: completing prototype features does n
 substitute for upstream evidence, and a later sprint cannot advance a compatibility
 claim while an earlier gate is open.
 
-**Current status: Sprint 1 is partially underway but still open.** Two genuine
-upstream-generated fixture sets have been contributed and registered —
-`tests/fixtures/native-empty-one-movie/` and `tests/fixtures/
-native-sample-catalog/` — satisfying this sprint's `validate_fixtures`/
-`verify_fixtures` exit checks below. Both redistribution restrictions this
-status previously named are resolved: `src/original/ElTree/`, the RAR archive
-that also contained it, and the unlicensed `Common/ComboBoxAutoWidth.pas`
-have all been removed from the repository and its git history, since ElTree's
-license permits distribution only inside compiled software,
-`ComboBoxAutoWidth.pas` had no license grant at all, and AMC Python never used
-either. Sprint 1's only remaining required work — reacquiring the published
-source archive from an independently recorded origin — still cannot be
-performed inside this repository's automated development environment and
-remains externally blocked. Sprints 2–4 stay gated behind Sprint 1's exit
-checks exactly as
-written below; none of their compatibility claims may be advanced without
-registered fixtures, and no status may move to `verified` without also a
-documented cross-application (write, then reopen in genuine AMC) test, which
-neither registered fixture set provides yet. While the remaining blockers wait
-on an external contributor, execution proceeds on the ordered, fixture-independent
-[**Downstream execution backlog (D0–D6)**](IMPLEMENTATION_PLAN.md#downstream-execution-backlog-d0d6)
-in `IMPLEMENTATION_PLAN.md` (Milestones 5 and 6). That work never substitutes
-for Sprint 1 and must not be described as compatibility progress.
+**Current status.** Sprint 1 remains open. Both published archives were
+reacquired and compared against the repository. All 847 retained files matched.
+The ZIP also matched the committed archive. See the [provenance
+record](upstream/archive-provenance.md) for retrieval details and excluded paths.
+
+The registered genuine native fixture sets satisfy the manifest and native
+expectation checks. Exact-build AMC 4.2.3.2 native and matching XML exports,
+with recorded producer and locale details, are still outstanding. Sprints 2–4
+remain gated by the exit checks below. A compatibility status of `verified`
+also requires a documented Python-write and upstream-reopen test. The
+[downstream execution backlog](IMPLEMENTATION_PLAN.md#downstream-execution-backlog-d0d6)
+covers work independent of those compatibility gates.
 
 ## Priority rules
 
 1. **Compatibility evidence before more inferred format behavior.** Native and XML
-   code has extensive synthetic coverage but no registered upstream-generated
-   fixture.
+   code has extensive synthetic coverage and registered upstream-generated
+   native fixtures. Matching upstream XML exports remain outstanding.
 2. **Redistribution clearance before release work.** The ElTree and
    `Common/ComboBoxAutoWidth.pas` restrictions are both resolved (by removing
    the affected files, not by obtained permission). Historical source must
-   still not be included in a release before `antcomponents.zip`'s publisher
-   authentication and the remaining `Common`/`antcomponents` per-file review
+   still not be included in a release before the remaining `Common`/`antcomponents` per-file review
    are complete.
 3. **Losslessness before convenience features.** Unknown, duplicate, ordered, or
    typed interchange data must be retained or rejected with a diagnostic.
@@ -51,7 +39,7 @@ for Sprint 1 and must not be described as compatibility progress.
 
 ### Required work
 
-- Reacquire the published source archive from an independently recorded origin;
+- [Done] Reacquire the published source archive from an independently recorded origin;
   record retrieval timestamp, final URL, byte length, SHA-256, and any publisher
   checksum or signature. The RAR previously checked in for this comparison
   (`amc_sources.rar`) has been removed along with the ElTree files it
@@ -62,7 +50,7 @@ for Sprint 1 and must not be described as compatibility progress.
   acquisition tries each installed extractor in order, so one incompatible
   tool does not prevent a later capable extractor from completing the
   evidence check.
-- Compare a reacquired `antcomponents.zip` with the checked-in copy and its
+- [Done] Compare a reacquired `antcomponents.zip` with the checked-in copy and its
   76-file expanded inventory the same way.
 - [Done] Both the ElTree source-redistribution restriction and the absent
   license grant for `Common/ComboBoxAutoWidth.pas` are resolved: rather than

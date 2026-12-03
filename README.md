@@ -66,13 +66,13 @@ references.
 > then reopening it in genuine AMC), which remains pending.
 
 For porting work, the checked-in Delphi snapshot is treated as the user-designated
-authoritative source baseline. Its equality with the checked-in archives is
-verified, but the reported download origin is not presented as independent
-publisher authentication or compatibility verification.
+authoritative source baseline. Both publisher downloads match the recorded
+archive digests and all 847 retained source files. See the
+[archive provenance record](docs/upstream/archive-provenance.md).
 
 ## Port progress
 
-**36% — 17 of 47 implementation-plan checklist items complete**
+**38% — 18 of 47 implementation-plan checklist items complete**
 
 `█████████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░` **17 / 47**
 
@@ -263,9 +263,9 @@ default bind exposes the catalog to every network interface; use
 
 ## Development
 
-Work is source-driven and test-first. The next milestone is provenance recovery,
-detailed native-format analysis, and read-only native-format inspection—not
-additional unrelated CRUD features. See
+Work is source-driven and test-first. The next compatibility milestone requires
+native catalogs and corresponding XML exports from a confirmed AMC 4.2.3.2
+installation. See
 [`CONTRIBUTING.md`](CONTRIBUTING.md) for checks, fixture requirements, and the
 definition of an acceptable compatibility change. The ordered near-term work and
 blocking exit criteria are in the [critical port sprints](docs/NEXT_SPRINTS.md).

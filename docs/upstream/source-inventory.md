@@ -19,54 +19,43 @@ authentication**: the precise retrieval time and an independently published dige
 are unavailable, and source availability does not prove behavioral compatibility.
 
 **Project decision:** the user has designated this checked-in snapshot as correct
-and authoritative for continued source-driven porting. Exact equality with the
-supplied archives is now established; publisher origin and compatibility remain
-separate evidence questions.
+and authoritative for continued source-driven porting. The [publisher reacquisition](archive-provenance.md) established a byte-for-byte
+match for all retained source files. The archive comparison records the source
+baseline used for porting.
 
-| Artifact | Expected location | Current state |
+| Artifact | Location | Current state |
 |---|---|---|
-| Checked-in source | `src/original/` | present (876 files) |
-| Companion components | `src/antcomponents/` | present (76 files) |
-| Supplied application archive | `src/original_compressed/amc_sources.rar` | present; digest recorded |
-| Supplied component archive | `src/components_compressed/antcomponents.zip` | present; digest recorded |
-| Archive provenance and digest | `docs/upstream/archive-provenance.md` | present for both supplied archives |
-| Extracted acquisition workspace | `upstream/source/` | absent |
-| Generated file inventory | `upstream/inventory.json` | absent |
-| Reviewed unit-to-module map | table below | initial map only |
-| Upstream-derived fixtures | `tests/fixtures/upstream/` | absent |
+| Application source | `src/original/` | 771 retained files match the published RAR |
+| Companion components | `src/antcomponents/` | 76 files match the published ZIP |
+| Application archive | Publisher download | Digest recorded; removed from Git |
+| Component archive | `src/components_compressed/antcomponents.zip` | Matches the publisher download |
+| Genuine native fixtures | `tests/fixtures/` | Empty/one-movie and sample-catalog sets registered |
 
 ## Snapshot identity
 
-| Property | Evidence/value |
-|---|---|
-| Published URL | `https://update.antp.be/amc/amc_sources.rar` (acquisition-tool default; not proven as snapshot origin) |
-| Retrieved at / byte size / SHA-256 | Precise retrieval time unknown; sizes and SHA-256 values recorded in `archive-provenance.md` |
-| Product version | `MovieCatalog.dof` declares file version **4.2.3.2** |
-| Source language/compiler | Delphi; bundled readme requires Delphi 7 with Update 1 and mentions possible Delphi 6 support |
-| Copyright | bundled readme: 2000–2023 Antoine Potten and Mickaël Vanneufville |
-| Application license | bundled readme says GPL; application units contain GPL-2.0-or-later notices; GPLv2 text exists under `Movie Catalog/dev/` |
-| Third-party licensing | **review required**; several bundled dependency license files exist |
-| Snapshot/archive equivalence | **verified** for all 952 files in the two supplied archives |
+`MovieCatalog.dof` declares file version **4.2.3.2**. The bundled readme
+specifies Delphi 7 with Update 1 and mentions possible Delphi 6 support.
+The application units contain GPL-2.0-or-later notices. The GPLv2 text is in
+`Movie Catalog/dev/`. See [third-party notices](../../THIRD_PARTY_NOTICES.md)
+for bundled dependency terms and open reviews.
 
-Reproduce the supplied RAR comparison with:
+To reproduce the application archive comparison, compare against the committed
+bytes. Export the snapshot with `git -c core.autocrlf=false archive` if the
+working tree uses automatic newline conversion.
 
 ```console
 python tools/acquire_upstream.py \
-  --url file://$PWD/src/original_compressed/amc_sources.rar \
   --expected-sha256 96ac957a892094f2b97c9eebcbe31d4f0d78f2557800dcae276ffe551952cfb7 \
   --extract-to upstream/source \
-  --strip-root \
   --compare-to src/original
 ```
 
-This writes `upstream/comparison.json` with matched, changed, missing, and
-unexpected paths, and records the boolean result in `archive.json`. The
-`--strip-root` option removes the RAR's sole `amc_sources/` packaging directory.
-The same tool extracts ZIP files directly, so the component archive can be compared
-without that option against `src/antcomponents/`. A `true` result proves tree
-equality for the supplied bytes; it does not authenticate their publisher origin.
-If an independently published digest becomes available, use it with
-`--expected-sha256` when performing a fresh network acquisition.
+The current RAR stores files directly at the archive root. The expected
+comparison lists 771 matches and 105 archive-only paths from the recorded
+removals. For the component ZIP, pass
+`--url https://update.antp.be/comps/antcomponents.zip`, set a ZIP output path,
+and compare with `src/antcomponents`. The expected component comparison lists
+76 matches with no differences.
 
 ## Initial unit inventory
 

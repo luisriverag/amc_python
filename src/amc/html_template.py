@@ -297,7 +297,7 @@ def _picture_subdirectory(value: str) -> Path:
         not value.strip()
         or value in (".", "./", ".\\")
         or native_path.is_absolute()
-        or windows_path.is_absolute()
+        or windows_path.root
         or windows_path.drive
         or ".." in native_path.parts
         or ".." in windows_path.parts

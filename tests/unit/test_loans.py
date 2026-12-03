@@ -126,13 +126,14 @@ def test_borrowers_reject_malformed_metadata(value: object):
 
 
 def test_export_legacy_history_uses_upstream_columns_and_crlf(tmp_path):
+    timestamp = datetime(2026, 8, 13, 12, 30, tzinfo=timezone.utc)
     catalog = Catalog()
     append_event(
         catalog,
         Movie(number=7, title="Alien", media_label="DISC-1"),
         action="out",
         borrower="Ripley",
-        timestamp=datetime(2026, 8, 13, 12, 30, tzinfo=timezone.utc),
+        timestamp=timestamp,
     )
     destination = tmp_path / "Loans history.csv"
 
@@ -141,7 +142,8 @@ def test_export_legacy_history_uses_upstream_columns_and_crlf(tmp_path):
     assert destination.read_bytes() == (
         b"Date & Time\tCatalog\tIn/Out\tMovie Number\tMovieLabel\tMovie Title\t"
         b"Borrower Name\r\n"
-        b"2026/08/13 12:30:00\tmovies.amc\tOut\t7\tDISC-1\tAlien\tRipley\r\n"
+        + timestamp.astimezone().strftime("%Y/%m/%d %H:%M:%S").encode("ascii")
+        + b"\tmovies.amc\tOut\t7\tDISC-1\tAlien\tRipley\r\n"
     )
 
 

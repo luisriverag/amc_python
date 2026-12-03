@@ -15,6 +15,12 @@ rather than repeating it here.
 
 ## [Unreleased]
 
+### Fixed
+
+- Desktop HTML previews now use valid file URLs for template directories,
+  including paths with spaces. HTML export rejects rooted picture directories
+  consistently on Windows and POSIX.
+
 ### Added
 
 - Field-scoped search, matching upstream's own search bar:

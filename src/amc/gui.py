@@ -1139,10 +1139,10 @@ class CatalogWindow(ttk.Frame):
             source_name=self.service.path.name,
             record_number=record_number,
         )
-        directory = template_path.resolve().parent.as_posix()
-        if not directory.startswith("/"):
-            directory = f"/{directory}"
-        self.html_view.load_html(rendered, base_url=f"file://{directory}/")
+        directory_url = template_path.resolve().parent.as_uri()
+        if not directory_url.endswith("/"):
+            directory_url += "/"
+        self.html_view.load_html(rendered, base_url=directory_url)
 
     def choose_html_preview_template(self) -> None:
         """Pick the Individual-template file the HTML layout renders live."""

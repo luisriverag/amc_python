@@ -1502,9 +1502,10 @@ def test_html_preview_shows_an_error_when_the_template_cannot_be_read():
     assert "Could not read template" in rendered
 
 
-def test_html_preview_renders_the_selected_movie_with_a_directory_base_url():
+def test_html_preview_renders_the_selected_movie_with_a_directory_base_url(tmp_path: Path):
     window = _window()
-    window.html_preview_template = "/templates/individual.html"
+    template = tmp_path / "my templates" / "individual.html"
+    window.html_preview_template = str(template)
     window.service.catalog = [Movie(number=1, title="Alien"), Movie(number=2, title="Aliens")]
     window.service.path = Path("catalog.json")
     movie = window.service.catalog[1]
@@ -1515,7 +1516,7 @@ def test_html_preview_renders_the_selected_movie_with_a_directory_base_url():
     ):
         window._show_html_preview(movie)
 
-    read_template.assert_called_once_with(Path("/templates/individual.html"), 1024 * 1024)
+    read_template.assert_called_once_with(template, 1024 * 1024)
     render.assert_called_once_with(
         movie,
         window.service.catalog,
@@ -1524,7 +1525,7 @@ def test_html_preview_renders_the_selected_movie_with_a_directory_base_url():
         record_number=2,
     )
     window.html_view.load_html.assert_called_once_with(
-        "<h1>Aliens</h1>", base_url="file:///templates/"
+        "<h1>Aliens</h1>", base_url=f"{template.parent.resolve().as_uri()}/"
     )
 
 
@@ -1799,10 +1800,9 @@ def test_poster_source_recovers_windows_case_for_relative_subfolder(tmp_path: Pa
     poster.parent.mkdir()
     poster.write_bytes(b"GIF89a")
 
-    assert poster_source(Movie(picture=r"pictures\moon.gif"), tmp_path / "movies.amc") == (
-        "file",
-        str(poster),
-    )
+    kind, path = poster_source(Movie(picture=r"pictures\moon.gif"), tmp_path / "movies.amc")
+    assert kind == "file"
+    assert Path(path).samefile(poster)
 
 
 def test_poster_source_resolves_amc_named_picture_subfolder(tmp_path: Path):

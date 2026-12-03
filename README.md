@@ -74,7 +74,7 @@ archive digests and all 847 retained source files. See the
 
 **38% — 18 of 47 implementation-plan checklist items complete**
 
-`█████████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░` **17 / 47**
+`██████████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░` **18 / 47**
 
 This bar is calculated from the checked boxes in the
 [implementation plan](docs/IMPLEMENTATION_PLAN.md); it is an auditable project-task

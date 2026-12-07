@@ -155,3 +155,19 @@ supplementary records. The reopened copy displayed all seven movies. Selecting
 The Matrix showed year 1999, length 136 minutes, rating 8.0, its embedded
 poster, and supplementary image thumbnails. The Custom Fields tab showed
 the List value `Amazing` and the Integer value `10`.
+
+### XML interchange observations
+
+On the en-GB Windows machine with ANSI code page 1252, AMC 4.2.3.2 beta
+opened the Python UTF-8 XML output for movie 63 but displayed its original
+title as `CafÃ© Test`. The year, length, and rating were correct. Re-encoding
+the same XML as Windows-1252 and updating the declaration yielded
+`Café Test` in the AMC movie list and Original Title field.
+
+AMC saved the seven-movie catalog as Windows-1252 XML. The export contained
+eight custom-field definitions, five list choices, and 41 supplementary
+`Extra` elements. The seven movie poster references resolved to files in the
+exported `.xml_pics` subfolder. Python loaded all seven movies and matched
+their numbers, original titles, years, lengths, and ratings against the
+native input. Display titles, dates, pictures, and extras differed in the
+two Python models and require a field-level interchange review.

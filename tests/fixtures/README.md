@@ -160,9 +160,9 @@ the List value `Amazing` and the Integer value `10`.
 
 On the en-GB Windows machine with ANSI code page 1252, AMC 4.2.3.2 beta
 opened the Python UTF-8 XML output for movie 63 but displayed its original
-title as `CafÃ© Test`. The year, length, and rating were correct. Re-encoding
-the same XML as Windows-1252 and updating the declaration yielded
-`Café Test` in the AMC movie list and Original Title field.
+title as `CafÃ© Test`. The year, length, and rating were correct. A fresh export using
+`export-xml --encoding windows-1252` displayed `Café Test` correctly in
+both the AMC movie list and Original Title field.
 
 AMC saved the seven-movie catalog as Windows-1252 XML. The export contained
 eight custom-field definitions, five list choices, and 41 supplementary

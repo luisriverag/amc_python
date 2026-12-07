@@ -606,6 +606,7 @@ class CatalogService:
         row_template: str | Path | None = None,
         native_encoding: str = "cp1252",
         native_limits: NativeWriteLimits | None = None,
+        xml_encoding: str = "utf-8",
         movies: list[Movie] | None = None,
         sort_by: str | None = None,
         sort_reverse: bool = False,
@@ -618,8 +619,9 @@ class CatalogService:
         the catalog's current order, without changing it.
         """
         export_catalog = self._scoped_export_catalog(movies, sort_by, sort_reverse)
+        if format != "xml" and xml_encoding != "utf-8":
+            raise ValueError("XML encoding is only supported for XML export")
         exporters = {
-            "xml": save_xml,
             "csv": save_csv,
             "amc": save_native,
         }
@@ -645,6 +647,9 @@ class CatalogService:
             raise ValueError("native export options are only supported for AMC export")
         if template is not None or row_template is not None:
             raise ValueError("templates are only supported for HTML export")
+        if format == "xml":
+            save_xml(export_catalog, destination, encoding=xml_encoding)
+            return
         try:
             exporter = exporters[format]
         except KeyError as error:

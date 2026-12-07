@@ -24,6 +24,11 @@ Native import also accepts `--max-input-bytes`, `--max-movies`,
 `--max-custom-fields`, `--max-list-values`, `--max-extras-per-movie`, and
 `--max-total-extras`. These options can lower the default parser budgets; an
 exceeded or invalid budget returns status 2 before the destination is changed.
+XML exports use UTF-8 by default. For legacy AMC on a Windows machine with
+ANSI code page 1252, use `amc -c movies.json export-xml movies.xml --encoding windows-1252`.
+If a character cannot be represented in Windows-1252, the export fails and
+preserves any existing destination file.
+
 Catalogs opened directly from `.amc`, `.xml`, or `.csv` are read-only working
 inputs: mutation commands fail with status 2 rather than overwriting interchange
 bytes with JSON. Use `import-xml` or another conversion workflow to create a JSON

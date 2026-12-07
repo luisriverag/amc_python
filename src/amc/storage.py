@@ -349,7 +349,7 @@ def save_csv(catalog: Catalog, path: str | Path) -> None:
             writer.writerow(row)
 
 
-def save_xml(catalog: Catalog, path: str | Path) -> None:
+def save_xml(catalog: Catalog, path: str | Path, *, encoding: str = "utf-8") -> None:
     """Write an XML catalog that Ant Movie Catalog can import."""
     path = Path(path)
     root = ET.Element("AntMovieCatalog", {"Format": "4.2.2 Python"})
@@ -417,7 +417,7 @@ def save_xml(catalog: Catalog, path: str | Path) -> None:
                 ET.SubElement(node, tag).text = "" if value is None else str(value)
     tree = ET.ElementTree(root)
     ET.indent(tree, space="  ")
-    with _atomic_text(path) as stream:
+    with _atomic_text(path, encoding=encoding) as stream:
         tree.write(stream, encoding="unicode", xml_declaration=True)
 
 

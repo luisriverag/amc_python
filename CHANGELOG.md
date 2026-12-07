@@ -17,6 +17,9 @@ rather than repeating it here.
 
 ### Fixed
 
+- XML export supports `--encoding windows-1252` for legacy Ant Movie Catalog
+  on Windows systems that use ANSI code page 1252.
+
 - Desktop HTML previews now use valid file URLs for template directories,
   including paths with spaces. HTML export rejects rooted picture directories
   consistently on Windows and POSIX.

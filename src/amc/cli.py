@@ -307,6 +307,12 @@ def parser() -> argparse.ArgumentParser:
     )
     export = commands.add_parser("export-xml", help="write an AMC-compatible XML catalog")
     export.add_argument("destination", type=Path)
+    export.add_argument(
+        "--encoding",
+        choices=("utf-8", "windows-1252"),
+        default="utf-8",
+        help="XML encoding (use windows-1252 for legacy AMC on Western Windows systems)",
+    )
     _add_export_scope_arguments(export)
     csv_export = commands.add_parser("export-csv", help="write a spreadsheet-compatible CSV")
     csv_export.add_argument("destination", type=Path)
@@ -727,6 +733,7 @@ def _run(args: argparse.Namespace) -> int:
         service.export(
             args.destination,
             format="xml",
+            xml_encoding=args.encoding,
             movies=_export_scope_movies(service.catalog, args.scope),
             sort_by=args.sort_by,
             sort_reverse=args.sort_reverse,

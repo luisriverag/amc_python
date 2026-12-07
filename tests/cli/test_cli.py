@@ -112,6 +112,23 @@ def test_cli_edit_and_export(tmp_path: Path):
     assert (movie.title, movie.year) == ("Moon", 2009)
 
 
+def test_cli_export_xml_windows_1252(tmp_path: Path):
+    catalog = tmp_path / "movies.json"
+    xml = tmp_path / "movies.xml"
+    save(Catalog([Movie(number=1, original_title="Café Test")]), catalog)
+    command = ["-c", str(catalog), "export-xml", str(xml), "--encoding", "windows-1252"]
+
+    assert main(command) == 0
+    data = xml.read_bytes()
+    assert b"encoding='windows-1252'" in data.splitlines()[0]
+    assert b"Caf\xe9 Test" in data
+    assert next(iter(load_xml(xml))).original_title == "Café Test"
+
+    save(Catalog([Movie(number=1, original_title="東京")]), catalog)
+    assert main(command) != 0
+    assert xml.read_bytes() == data
+
+
 def test_cli_export_scope_checked_includes_only_checked_movies(tmp_path: Path):
     catalog = tmp_path / "movies.json"
     xml = tmp_path / "movies.xml"

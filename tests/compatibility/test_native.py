@@ -46,6 +46,18 @@ def test_upstream_native_and_xml_catalogs_agree(name, expected):
         assert actual == expected, extension
 
 
+@pytest.mark.parametrize("name", ["empty", "one-movie"])
+def test_amc_4232_native_fixture_survives_python_rewrite(name: str, tmp_path: Path):
+    from amc.storage import load, write_native_catalog
+
+    fixtures = Path(__file__).parent.parent / "fixtures" / "amc-4.2.3-beta"
+    source = fixtures / f"{name}.amc"
+    rewritten = tmp_path / source.name
+    write_native_catalog(load(source), rewritten)
+
+    assert read_native_catalog(rewritten) == read_native_catalog(source)
+
+
 def _string(value: str) -> bytes:
     encoded = value.encode("cp1252")
     return struct.pack("<i", len(encoded)) + encoded

@@ -58,6 +58,36 @@ def test_amc_4232_native_fixture_survives_python_rewrite(name: str, tmp_path: Pa
     assert read_native_catalog(rewritten) == read_native_catalog(source)
 
 
+@pytest.mark.parametrize(
+    ("mutation", "message", "offset"),
+    [
+        ("truncated-extra-count", "truncated native movie-extra count", 266),
+        ("partial-second-record", "truncated native movie number", 270),
+        ("oversized-title", "invalid native string length", 165),
+        ("over-movie-limit", "native catalog exceeds movie-count limit", 270),
+    ],
+)
+def test_amc_4232_mutations_report_the_failing_byte(tmp_path, mutation, message, offset):
+    from amc.native import NativeReadLimits
+
+    source = Path(__file__).parent.parent / "fixtures" / "amc-4.2.3-beta" / "one-movie.amc"
+    data = source.read_bytes()
+    target = tmp_path / "mutation.amc"
+    mutations = {
+        "truncated-extra-count": data[:-1],
+        "partial-second-record": data + b"x",
+        "oversized-title": data[:165] + struct.pack("<i", 2**31 - 1) + data[169:],
+        "over-movie-limit": data + data[104:],
+    }
+    target.write_bytes(mutations[mutation])
+    limits = NativeReadLimits(max_movies=1) if mutation == "over-movie-limit" else None
+
+    with pytest.raises(CorruptCatalogError, match=message) as caught:
+        read_native_catalog(target, limits=limits)
+
+    assert (caught.value.code, caught.value.offset) == ("corrupt_catalog", offset)
+
+
 def _string(value: str) -> bytes:
     encoded = value.encode("cp1252")
     return struct.pack("<i", len(encoded)) + encoded

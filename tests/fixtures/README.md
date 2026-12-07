@@ -151,6 +151,7 @@ to the File menu and Save As dialog. AMC saved a separate native copy of each
 input, and fresh beta instances opened both copies. Each saved copy matched
 its input byte for byte, using the empty and seven-movie hashes above.
 Python also confirmed identical catalog properties, movie data, and
-supplementary records. This run verified the displayed seven-movie count
-and titles. It did not inspect individual posters or custom fields in the
-AMC interface.
+supplementary records. The reopened copy displayed all seven movies. Selecting
+The Matrix showed year 1999, length 136 minutes, rating 8.0, its embedded
+poster, and supplementary image thumbnails. The Custom Fields tab showed
+the List value `Amazing` and the Integer value `10`.

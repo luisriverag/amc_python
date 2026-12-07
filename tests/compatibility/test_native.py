@@ -22,6 +22,30 @@ REAL_NATIVE_FIXTURES = Path(__file__).parent.parent / "fixtures" / "native-empty
 REAL_SAMPLE_CATALOG_FIXTURES = Path(__file__).parent.parent / "fixtures" / "native-sample-catalog"
 
 
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [("empty", []), ("one-movie", [(63, "Café Test", 2001, 95, 7.5, True)])],
+)
+def test_upstream_native_and_xml_catalogs_agree(name, expected):
+    from amc.storage import load
+
+    fixtures = Path(__file__).parent.parent / "fixtures" / "amc-4.2.3-beta"
+    for extension in ("amc", "xml"):
+        catalog = load(fixtures / f"{name}.{extension}")
+        actual = [
+            (
+                movie.number,
+                movie.original_title,
+                movie.year,
+                movie.length,
+                movie.rating,
+                movie.checked,
+            )
+            for movie in catalog
+        ]
+        assert actual == expected, extension
+
+
 def _string(value: str) -> bytes:
     encoded = value.encode("cp1252")
     return struct.pack("<i", len(encoded)) + encoded

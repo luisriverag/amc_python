@@ -89,6 +89,37 @@ Keep the original Python-written file for comparison. Record the producer
 build, input and resaved-file hashes, and any values that changed. Repeat
 with empty and one-movie inputs before claiming coverage for those cases.
 
+### Driving the AMC window on Windows
+
+Use Microsoft's portable [WinApp CLI](https://github.com/microsoft/WinAppCli/releases)
+and verify the downloaded archive against its published SHA-256. Run AMC
+normally on the active desktop. The portable beta accepts the input catalog
+as its first argument and `/prefs` followed by a separate preferences file.
+An isolated preferences file with
+`<AntMovieCatalog><Settings><Options><Language File="English"/></Options></Settings></AntMovieCatalog>`
+skips the initial language picker.
+
+```powershell
+$env:WINAPP_CLI_TELEMETRY_OPTOUT = '1'
+winapp ui list-windows -a MovieCatalog
+winapp ui inspect -w $mainWindow --depth 8
+winapp ui click $fileMenu -w $mainWindow
+winapp ui inspect -w $mainWindow --depth 8
+winapp ui click $saveAs -w $mainWindow
+winapp ui list-windows -a MovieCatalog
+winapp ui inspect -w $saveDialog --depth 8
+winapp ui set-value $filenameField $destination -w $saveDialog
+winapp ui click $saveButton -w $saveDialog
+```
+
+Set `$mainWindow` to the visible `TMainWindow` handle for the catalog. AMC
+also exposes a zero-size `TApplication` owner window. Use the same process
+ID to identify the Save As dialog, and use fresh selectors from each
+inspection for the menu items and dialog controls. Set `$destination` to a
+new absolute `.amc` path. Confirm the file exists, then launch a fresh AMC
+instance with that path and compare both files. Window handles and selectors
+can change on each launch.
+
 ### Windows observations from December 7, 2026
 
 The [empty and one-movie fixture pairs](amc-4.2.3-beta/manifest.json) passed

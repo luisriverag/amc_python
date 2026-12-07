@@ -409,6 +409,18 @@ def save_xml(catalog: Catalog, path: str | Path, *, encoding: str = "utf-8") -> 
         for tag, value in movie.extras.items():
             if tag == "xml_file_size_text":
                 continue
+            if tag == "xml_movie_sections":
+                if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+                    raise ValueError("movie extra xml_movie_sections must be a list of XML strings")
+                for fragment in value:
+                    try:
+                        section = ET.fromstring(fragment)
+                    except ET.ParseError as error:
+                        raise ValueError("invalid retained XML movie section") from error
+                    if section.tag not in {"CustomFields", "Extras"}:
+                        raise ValueError(f"unsupported retained XML movie section: {section.tag!r}")
+                    node.append(section)
+                continue
             if tag not in _XML_FIELDS:
                 if not isinstance(value, (str, int, float, bool)) and value is not None:
                     raise ValueError(
@@ -549,11 +561,17 @@ def load_xml(path: str | Path) -> Catalog:
             "number": int(_number(node.get("Number"), int) or 0),
             "checked": (node.get("Checked") or "").casefold() in {"true", "yes", "1"},
         }
-        extras: dict[str, str] = {}
+        extras: dict[str, object] = {}
         raw_fields = {
             key: value for key, value in node.attrib.items() if key not in {"Number", "Checked"}
         }
-        raw_fields.update({child.tag: child.text or "" for child in node})
+        sections: list[str] = []
+        for child in node:
+            if child.tag in {"CustomFields", "Extras"}:
+                child.tail = None
+                sections.append(ET.tostring(child, encoding="unicode"))
+            else:
+                raw_fields[child.tag] = child.text or ""
         for tag, text in raw_fields.items():
             field = _XML_FIELDS.get(tag)
             if field == "file_size":
@@ -569,6 +587,8 @@ def load_xml(path: str | Path) -> Catalog:
                 values[field] = text
             else:
                 extras[tag] = text
+        if sections:
+            extras["xml_movie_sections"] = sections
         values["extras"] = extras
         # mypy cannot check a dict[str, object] **-unpack against Movie's
         # per-field-typed constructor; values only ever holds known Movie

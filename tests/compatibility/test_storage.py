@@ -726,3 +726,34 @@ def test_edge_case_fixture_native_and_xml_agree_on_synthetic_movies():
     assert xml_second.title == "Paper Lighthouse"
     assert xml_second.media_count == 1
     assert xml_second.file_size == 734003200
+
+
+def test_amc_xml_preserves_movie_custom_fields_and_ordered_extras_through_json(tmp_path):
+    from xml.etree import ElementTree as ET
+
+    from amc.storage import load, load_xml, save, save_xml
+
+    source = tmp_path / "source.xml"
+    source.write_text(
+        """<AntMovieCatalog><Catalog><Contents><Movie Number="1">
+          <CustomFields ListCustomField="Amazing" TextCustomField="Café"/>
+          <Extras><Extra ETitle="First"/><Extra ETitle="Second" EPicture="poster.jpg"/></Extras>
+        </Movie></Contents></Catalog></AntMovieCatalog>""",
+        encoding="utf-8",
+    )
+    work = tmp_path / "catalog.json"
+    target = tmp_path / "roundtrip.xml"
+    save(load_xml(source), work)
+    save_xml(load(work), target, encoding="windows-1252")
+
+    movie = ET.parse(target).find(".//Movie")
+    assert movie is not None
+    assert [child.tag for child in movie] == ["CustomFields", "Extras"]
+    assert movie.find("CustomFields").attrib == {
+        "ListCustomField": "Amazing",
+        "TextCustomField": "Café",
+    }
+    assert [node.attrib for node in movie.findall("./Extras/Extra")] == [
+        {"ETitle": "First"},
+        {"ETitle": "Second", "EPicture": "poster.jpg"},
+    ]

@@ -171,3 +171,9 @@ exported `.xml_pics` subfolder. Python loaded all seven movies and matched
 their numbers, original titles, years, lengths, and ratings against the
 native input. Display titles, dates, pictures, and extras differed in the
 two Python models and require a field-level interchange review.
+
+The XML reader initially discarded the contents of per-movie
+`CustomFields` and `Extras` elements. The corrected XML-to-JSON-to-XML
+round trip preserved all custom-field attributes and all 41 ordered
+supplementary records in the seven-movie export. Remaining differences
+include displayed titles, dates, and image representation.

@@ -88,3 +88,20 @@ native filename, close it, reopen that copy in AMC, and repeat the checks.
 Keep the original Python-written file for comparison. Record the producer
 build, input and resaved-file hashes, and any values that changed. Repeat
 with empty and one-movie inputs before claiming coverage for those cases.
+
+### Windows observations from December 7, 2026
+
+The [empty and one-movie fixture pairs](amc-4.2.3-beta/manifest.json) passed
+native and XML parsing. Separately, the published AMC 4.2.3.2 beta executable
+opened the three Python-written native inputs on Windows. The application
+title showed each catalog filename and the process responded after opening.
+The file hashes were:
+
+| Catalog | SHA-256 |
+| --- | --- |
+| Empty | `4628da6d380a5acf230f0776525a0b8b28a455a79886f7854f659fc690f40e99` |
+| One movie | `2e36ddef055c13fb11ace2b7a9c33b21d66cd648a7221c5ae3ffc219d9a26547` |
+| Seven movies | `955db21345a712e280e2d4b5a7f721359425e285bec9bba698a2de2c9d143bb5` |
+
+This establishes that AMC opened the inputs. Inspection of the displayed
+fields and the AMC save-and-reopen check remain pending.

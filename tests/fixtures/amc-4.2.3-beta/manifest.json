@@ -1,0 +1,56 @@
+{
+  "id": "amc-4.2.3-beta-native-xml",
+  "origin": "upstream-generated",
+  "format": "AMC native 4.2 and XML format 42",
+  "producer": "Ant Movie Catalog",
+  "producer_version": "4.2.3 (2023-02-06), consistent with the published 4.2.3.2 beta",
+  "created_at": "2026-12-07T16:52:11Z",
+  "creation_steps": "The project owner saved an empty catalog in native and XML formats, then added one movie with the original title, year, length, and rating below and saved separate native and XML copies.",
+  "provenance": "Created by the project owner in upstream AMC on Windows. The XML records the producer build date and Windows-1252 encoding. The exact executable used for the manual saves was not separately fingerprinted. The machine reported en-GB and ANSI code page 1252 during verification.",
+  "redistribution": "allowed",
+  "expected_contents": "One empty catalog pair and one catalog pair containing only a manually entered test movie.",
+  "files": [
+    {
+      "path": "empty.amc",
+      "sha256": "4628da6d380a5acf230f0776525a0b8b28a455a79886f7854f659fc690f40e99"
+    },
+    {
+      "path": "empty.xml",
+      "sha256": "0e9567309e6576b08d355f1664b2e3b45be0bf9e9f5d8e36ec2e531e9d34d6e0"
+    },
+    {
+      "path": "one-movie.amc",
+      "sha256": "17d0567429098ffe41b321835b5eb78c30eff3be6f09327a77e422f074e3e86b"
+    },
+    {
+      "path": "one-movie.xml",
+      "sha256": "56b70494d9669dc4726d8e28864e8154f025d7cd108871ed5e6c45062427fef1"
+    }
+  ],
+  "verification": [
+    {
+      "path": "empty.amc",
+      "format": "amc-native",
+      "header": " AMC_4.2 Ant Movie Catalog 4.2.x   antp/soulsnake    www.antp.be ",
+      "version": "4.2",
+      "movies": 0,
+      "movie_fields": []
+    },
+    {
+      "path": "one-movie.amc",
+      "format": "amc-native",
+      "header": " AMC_4.2 Ant Movie Catalog 4.2.x   antp/soulsnake    www.antp.be ",
+      "version": "4.2",
+      "movies": 1,
+      "movie_fields": [
+        {
+          "number": 63,
+          "original_title": "Café Test",
+          "year": 2001,
+          "length": 95,
+          "rating": 7.5
+        }
+      ]
+    }
+  ]
+}

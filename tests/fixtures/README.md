@@ -95,7 +95,9 @@ The [empty and one-movie fixture pairs](amc-4.2.3-beta/manifest.json) passed
 native and XML parsing. Separately, the published AMC 4.2.3.2 beta executable
 opened the three Python-written native inputs on Windows. The application
 title showed each catalog filename and the process responded after opening.
-The file hashes were:
+A later desktop capture of the populated catalog showed seven rows, all
+seven checked and visible, including The Matrix, Lethal Weapon 4, Memento,
+and Jurassic Park. The file hashes were:
 
 | Catalog | SHA-256 |
 | --- | --- |

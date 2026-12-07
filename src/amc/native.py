@@ -519,7 +519,7 @@ def read_native_catalog(
             if len(movies) >= limits.max_movies:
                 raise CorruptCatalogError(
                     f"native catalog exceeds movie-count limit: {limits.max_movies}",
-                    offset=bounded.tell() - 1,
+                    offset=bounded.tell(),
                 )
             movie, extras, picture_bytes = _read_movie(bounded, properties, encoding, limits)
             total_picture_bytes += picture_bytes

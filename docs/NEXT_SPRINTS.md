@@ -13,10 +13,11 @@ record](upstream/archive-provenance.md) for retrieval details and excluded paths
 Four registered manifests and ten native expectations pass. The [empty and
 one-movie native and XML pairs](../tests/fixtures/amc-4.2.3-beta/manifest.json)
 were saved with the AMC 4.2.3.2 beta. The XML records Windows-1252 encoding
-and the February 6, 2023 build date. A separate run
-with the verified AMC 4.2.3.2 beta opened all three Python-written native
-catalogs. Field inspection and saving and reopening a copy in AMC remain
-pending. Sprints 2-4 remain gated by the exit checks below. The
+and the February 6, 2023 build date. The verified AMC 4.2.3.2 beta saved and reopened empty,
+Windows-1252 one-movie, and seven-movie Python-written native catalogs.
+All three AMC-saved copies matched their inputs byte for byte. See the
+[reopen evidence](../tests/fixtures/README.md#amc-4232-fixture-capture-and-reopen-test)
+for test scope and remaining field inspection. Sprints 2-4 remain gated by the exit checks below. The
 [downstream execution backlog](IMPLEMENTATION_PLAN.md#downstream-execution-backlog-d0d6)
 covers work independent of those compatibility gates.
 

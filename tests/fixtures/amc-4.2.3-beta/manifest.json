@@ -3,10 +3,10 @@
   "origin": "upstream-generated",
   "format": "AMC native 4.2 and XML format 42",
   "producer": "Ant Movie Catalog",
-  "producer_version": "4.2.3 (2023-02-06), consistent with the published 4.2.3.2 beta",
+  "producer_version": "4.2.3.2 beta (2023-02-06)",
   "created_at": "2026-12-07T16:52:11Z",
   "creation_steps": "The project owner saved an empty catalog in native and XML formats, then added one movie with the original title, year, length, and rating below and saved separate native and XML copies.",
-  "provenance": "Created by the project owner in upstream AMC on Windows. The XML records the producer build date and Windows-1252 encoding. The exact executable used for the manual saves was not separately fingerprinted. The machine reported en-GB and ANSI code page 1252 during verification.",
+  "provenance": "The project owner saved the catalogs in the Windows AMC 4.2.3.2 beta instance launched for fixture capture. The process ID returned at launch still showed cafe.amc in its window title after capture. The launched executable reported file version 4.2.3.2 and SHA-256 111cd56a344ffa83fa69f1fac0d8d5b903a74ef28d4b44c0c490878198ea66f8. The XML records the matching build date and Windows-1252 encoding. The machine reported en-GB and ANSI code page 1252 during verification.",
   "redistribution": "allowed",
   "expected_contents": "One empty catalog pair and one catalog pair containing only a manually entered test movie.",
   "files": [

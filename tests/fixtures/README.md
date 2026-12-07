@@ -111,5 +111,15 @@ separate native copy in AMC, and a fresh instance of the same beta opened
 that copy. The input and AMC-saved copy were both 270 bytes, with identical
 SHA-256 `17d0567429098ffe41b321835b5eb78c30eff3be6f09327a77e422f074e3e86b`.
 Parsing the saved copy confirmed movie 63, original title `Café Test`, year
-2001, length 95 minutes, and rating 7.5. In-app field inspection and
-save-and-reopen coverage for empty and seven-movie inputs remain pending.
+2001, length 95 minutes, and rating 7.5.
+
+AMC 4.2.3.2 beta also saved and reopened the empty and seven-movie inputs.
+Microsoft WinApp CLI 0.8.0 found each visible Delphi `TMainWindow` and its
+separate `TApplication` owner window. The visible form's handle gave access
+to the File menu and Save As dialog. AMC saved a separate native copy of each
+input, and fresh beta instances opened both copies. Each saved copy matched
+its input byte for byte, using the empty and seven-movie hashes above.
+Python also confirmed identical catalog properties, movie data, and
+supplementary records. This run verified the displayed seven-movie count
+and titles. It did not inspect individual posters or custom fields in the
+AMC interface.

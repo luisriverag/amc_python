@@ -103,5 +103,11 @@ The file hashes were:
 | One movie | `2e36ddef055c13fb11ace2b7a9c33b21d66cd648a7221c5ae3ffc219d9a26547` |
 | Seven movies | `955db21345a712e280e2d4b5a7f721359425e285bec9bba698a2de2c9d143bb5` |
 
-This establishes that AMC opened the inputs. Inspection of the displayed
-fields and the AMC save-and-reopen check remain pending.
+The Windows-1252 `Café Test` case also passed a save-and-reopen check. AMC
+4.2.3.2 beta opened the Python-written file, the project owner saved a
+separate native copy in AMC, and a fresh instance of the same beta opened
+that copy. The input and AMC-saved copy were both 270 bytes, with identical
+SHA-256 `17d0567429098ffe41b321835b5eb78c30eff3be6f09327a77e422f074e3e86b`.
+Parsing the saved copy confirmed movie 63, original title `Café Test`, year
+2001, length 95 minutes, and rating 7.5. In-app field inspection and
+save-and-reopen coverage for empty and seven-movie inputs remain pending.

@@ -12,8 +12,8 @@ record](upstream/archive-provenance.md) for retrieval details and excluded paths
 
 Four registered manifests and ten native expectations pass. The [empty and
 one-movie native and XML pairs](../tests/fixtures/amc-4.2.3-beta/manifest.json)
-record the Windows-1252 encoding and February 6, 2023 build date. The exact
-executable used for those manual saves remains unconfirmed. A separate run
+were saved with the AMC 4.2.3.2 beta. The XML records Windows-1252 encoding
+and the February 6, 2023 build date. A separate run
 with the verified AMC 4.2.3.2 beta opened all three Python-written native
 catalogs. Field inspection and saving and reopening a copy in AMC remain
 pending. Sprints 2-4 remain gated by the exit checks below. The
@@ -60,12 +60,12 @@ covers work independent of those compatibility gates.
   workflow, `src/original/ElTree/`, the RAR archive that also contained it,
   and `ComboBoxAutoWidth.pas` itself were removed entirely from the
   repository and its git history, since AMC Python never used either.
-- Use upstream AMC 4.2.3.2 to create empty and one-movie native catalogs plus their
+- [Done] Use upstream AMC 4.2.3.2 to create empty and one-movie native catalogs plus their
   XML exports. Record the exact producer build, operating-system locale, catalog
   code page, creation steps, SHA-256, expected values, and redistribution permission.
-  [Partial] The registered [native and XML pairs](../tests/fixtures/amc-4.2.3-beta/manifest.json)
-  agree on the movie count and tested fields. The XML records the beta's
-  build date. Confirm the full version of the executable used to save the pairs.
+  The registered [native and XML pairs](../tests/fixtures/amc-4.2.3-beta/manifest.json)
+  agree on the movie count and tested fields. The capture manifest records the
+  executable version, hash, and launch evidence.
 - Register each accepted fixture with the existing provenance-manifest contract.
   [Done for the fixtures registered so far.]
 

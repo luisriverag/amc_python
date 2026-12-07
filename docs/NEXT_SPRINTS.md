@@ -10,11 +10,13 @@ reacquired and compared against the repository. All 847 retained files matched.
 The ZIP also matched the committed archive. See the [provenance
 record](upstream/archive-provenance.md) for retrieval details and excluded paths.
 
-The registered genuine native fixture sets satisfy the manifest and native
-expectation checks. Exact-build AMC 4.2.3.2 native and matching XML exports,
-with recorded producer and locale details, are still outstanding. Sprints 2–4
-remain gated by the exit checks below. A compatibility status of `verified`
-also requires a documented Python-write and upstream-reopen test. The
+Four registered manifests and ten native expectations pass. The [empty and
+one-movie native and XML pairs](../tests/fixtures/amc-4.2.3-beta/manifest.json)
+record the Windows-1252 encoding and February 6, 2023 build date. The exact
+executable used for those manual saves remains unconfirmed. A separate run
+with the verified AMC 4.2.3.2 beta opened all three Python-written native
+catalogs. Field inspection and saving and reopening a copy in AMC remain
+pending. Sprints 2-4 remain gated by the exit checks below. The
 [downstream execution backlog](IMPLEMENTATION_PLAN.md#downstream-execution-backlog-d0d6)
 covers work independent of those compatibility gates.
 
@@ -22,7 +24,7 @@ covers work independent of those compatibility gates.
 
 1. **Compatibility evidence before more inferred format behavior.** Native and XML
    code has extensive synthetic coverage and registered upstream-generated
-   native fixtures. Matching upstream XML exports remain outstanding.
+   native and XML fixtures for the empty and one-movie cases.
 2. **Redistribution clearance before release work.** The ElTree and
    `Common/ComboBoxAutoWidth.pas` restrictions are both resolved (by removing
    the affected files, not by obtained permission). Historical source must
@@ -61,11 +63,9 @@ covers work independent of those compatibility gates.
 - Use upstream AMC 4.2.3.2 to create empty and one-movie native catalogs plus their
   XML exports. Record the exact producer build, operating-system locale, catalog
   code page, creation steps, SHA-256, expected values, and redistribution permission.
-  [Partial] Empty/one-movie AMC 3.5/4.1/4.2 native catalogs and a populated
-  3.5/4.2 pair with custom fields and embedded pictures are registered
-  (`tests/fixtures/native-empty-one-movie/`, `tests/fixtures/
-  native-sample-catalog/`); their matching XML exports are not, and the
-  producer build is not confirmed as specifically 4.2.3.2.
+  [Partial] The registered [native and XML pairs](../tests/fixtures/amc-4.2.3-beta/manifest.json)
+  agree on the movie count and tested fields. The XML records the beta's
+  build date. Confirm the full version of the executable used to save the pairs.
 - Register each accepted fixture with the existing provenance-manifest contract.
   [Done for the fixtures registered so far.]
 

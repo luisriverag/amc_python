@@ -43,7 +43,7 @@ Two progress measures are tracked deliberately:
 |---|---:|---|
 | Prototype implementation | 17 functional package modules, 6 repository tools, 635 passing tests | Python foundation and guarded prototype features exist |
 | Source-analysis progress | 847 checked-in upstream/component files (952 before removing ElTree Lite's 104 files and `ComboBoxAutoWidth.pas` — see `THIRD_PARTY_NOTICES.md`); 13 subsystem mappings | Archive/tree identity is established; detailed per-file review is incomplete |
-| Upstream port verification | 7 upstream-generated fixtures registered (`tests/fixtures/native-empty-one-movie/`, finding 38; `tests/fixtures/native-sample-catalog/`, finding 39); 0 verified upstream subsystems | Narrow, genuine read-path evidence exists for the first time — empty and blank-one-movie native catalogs across AMC 3.5/4.1/4.2, plus populated movies, all eight represented custom-field types, and embedded pictures across AMC 3.5/4.2; this does not verify native format compatibility as a whole — other versions and a write-then-reopen-in-real-AMC check remain unevidenced |
+| Upstream port verification | Three upstream-generated fixture sets containing eleven files | Exact-build native/XML pairs supplement the older native fixtures. AMC 4.2.3.2 saved and reopened three Python-written native catalogs byte for byte. The evidence is limited to the tested cases. See the [fixture guide](../tests/fixtures/README.md). |
 
 Line count and test count must not be used as a substitute for upstream
 compatibility evidence.
@@ -761,7 +761,9 @@ confidence.
     native fixture evidence for populated movies, custom fields, and
     embedded pictures — it still does not move native format's overall
     status to `verified`, since a documented cross-application test (write,
-    then reopen in genuine AMC) remains outstanding.
+    then reopen in genuine AMC) had yet to run at the time of this finding. The
+    later [Windows checks](../tests/fixtures/README.md#amc-4232-fixture-capture-and-reopen-test)
+    cover three 4.2 cases.
 
 ## Gap matrix against the original application
 
@@ -790,7 +792,7 @@ means Python implements useful behavior but not the complete upstream workflow.
 |---|---|---|---|---|
 | Acquire/inventory source | `tools/acquire_upstream.py` | `tooling/test_acquire_upstream.py` | The RAR-derived 952-file snapshot matched exactly at the time; that archive and its ElTree files have since been removed (`THIRD_PARTY_NOTICES.md`), leaving `antcomponents.zip`'s 76-file snapshot matching exactly; publisher authentication is unavailable | Archive/tree identity confirmed; acquisition timestamp and independent digest pending |
 | Native header probe | Source-derived 1.0–4.2 recognition in `inspection.py` | All ten headers, truncation, unknown-version, CLI, and warning tests, plus genuine 3.5/4.1/4.2 fixture headers | Constants and dispatch in `movieclass.pas` | Implemented from source; genuine header evidence exists for 3.5/4.1/4.2, other versions still pending |
-| Native catalog reader | `native.py`, storage/CLI import | Source-derived synthetic happy/error tests, plus genuine-fixture tests (`tests/compatibility/test_native.py`) covering empty/one-movie/populated 3.5/4.1/4.2 catalogs, custom fields, and embedded pictures | `TMovieList.LoadFromFile`, `ReadRecords`, fixed records, `ReadData`, pictures/custom/extras | 1.0–4.2 implemented; genuine 3.5/4.1/4.2 fixture evidence exists (findings 38–39) but not `verified` — no cross-application test yet, and other versions remain unevidenced |
+| Native catalog reader | `native.py`, storage/CLI import | Source-derived synthetic happy/error tests, plus genuine-fixture tests (`tests/compatibility/test_native.py`) covering empty/one-movie/populated 3.5/4.1/4.2 catalogs, custom fields, and embedded pictures | `TMovieList.LoadFromFile`, `ReadRecords`, fixed records, `ReadData`, pictures/custom/extras | 1.0–4.2 implemented. Genuine 3.5/4.1/4.2 fixtures and 4.2.3.2 beta cross-application evidence cover the registered cases. Other versions and fields still need evidence. |
 | Native catalog writer | `native.py`, `storage.py`, `export-amc` | Synthetic round trip; atomic failure; malformed metadata/rating/separator; invalid-limit; encoded-string; full service/CLI budget and resource tests | `TMovieList.SaveToFile` and nested `WriteData` methods | Strict bounded configurable 4.2 writer implemented from source; upstream acceptance unverified |
 | Internal working format | `storage.py`, JSON v1 spec | `compatibility/test_storage.py` | Not applicable | Implemented |
 | AMC XML reader/writer | `storage.py` | Synthetic tests | None | Prototype only |
@@ -804,13 +806,11 @@ means Python implements useful behavior but not the complete upstream workflow.
 
 ## Next audited milestone
 
-Do not claim additional AMC compatibility without fixture evidence. The ordered
-near-term roadmap is maintained in [`NEXT_SPRINTS.md`](NEXT_SPRINTS.md). Its first
-gate requires independently recorded source acquisition, resolution or exclusion of
-the remaining redistribution blockers, and provenance manifests for genuine AMC
-4.2.3.2 empty and one-movie catalogs plus their XML exports. Codec correction,
-lossless interchange work, and release hardening follow only after their preceding
-sprint exit checks pass.
+The publisher archives and genuine AMC 4.2.3.2 fixture pairs are recorded.
+The native save-and-reopen checks and the Windows-1252 XML display check
+passed for their tested cases. See the [fixture guide](../tests/fixtures/README.md)
+for test scope and the [roadmap](NEXT_SPRINTS.md) for expanded fixture
+coverage, interchange, and release gates.
 
 ## Audit reproduction
 

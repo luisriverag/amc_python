@@ -21,33 +21,17 @@ Every feature change must include:
 6. No unexplained data loss. Unsupported data must produce a diagnostic or be
    retained opaquely.
 
-## Execution priority: downstream features while fixtures are unavailable
+## Execution priority
 
-Milestone 0 and the P0 evidence gate below require running the genuine,
-licensed Ant Movie Catalog Windows application to produce upstream-generated
-catalogs. That application cannot be installed or executed in this
-repository's automated development environment, so fixture acquisition is
-**externally blocked** rather than a coding gap: it can only proceed when a
-contributor with a real AMC 4.2.3.2 installation supplies fixtures and their
-provenance records. This does not relax the compatibility bar. It remains
-true, unchanged, that no native/XML/CSV subsystem may be marked
-`verified` — and no format-compatibility checkbox in this document may be
-checked — without registered upstream-generated evidence.
+The publisher archives and genuine AMC 4.2.3.2 beta fixture pairs are now
+available. The verified beta opened Python-written native catalogs, saved
+copies, and reopened them. Use the [fixture evidence](../tests/fixtures/README.md)
+and [ordered sprints](NEXT_SPRINTS.md) to guide expanded 4.2 codec checks and
+native/XML/JSON interchange. Compatibility claims apply to the format
+versions and fields covered by the evidence.
 
-Given that block, day-to-day execution focuses on **downstream
-features**: Milestone 5 (application services and interfaces) and
-Milestone 6 (scripts, metadata, and media) items that improve
-`CatalogService`, the CLI, the desktop GUI, and the web interface without
-making any upstream-compatibility claim. These items are evidence-independent
-because they describe AMC Python's own contract, not Ant Movie Catalog's.
-Each still needs the full "definition of done" above (tests, documentation,
-a `docs/compatibility.md` update when it changes a status row) — only the
-upstream-unit citation is inapplicable to purely Python-owned behavior.
-
-This reprioritization changes execution order, not the milestone list or
-the evidence bar: Milestones 5 and 6 already existed and their gates are
-unchanged. When genuine fixtures become available, work reverts to the P1–P3
-sequence below before any new compatibility claim is made.
+The downstream backlog tracks Python-owned behavior and can proceed where
+it does not depend on upstream format evidence.
 
 Within the downstream track, **quick wins are the current priority**: D0–D5
 (media analysis, picture workflow, bulk-operation UX, GUI/catalog
@@ -413,9 +397,8 @@ gap for the Python-owned format; it is not evidence for an upstream format.
 
 ## Downstream execution backlog (D0–D6)
 
-While Sprint 1 (below) stays externally blocked on genuine fixtures, this is
-the ordered, concrete backlog for the "Execution priority" track above. Unlike
-P0–P3, items here carry no fixture dependency and no ordering gate between
+This is the ordered backlog for Python-owned features. Unlike P0–P3, these
+items carry no fixture dependency and no ordering gate between
 tiers — pick the next unchecked item in the lowest tier with unchecked work.
 Each item still needs its own tests and a `docs/compatibility.md` update per
 the "definition of done." These are sub-items of the Milestone 5/6 checklist
@@ -1177,28 +1160,12 @@ Execution is organized into four gated sprints in
 3. prove lossless native/XML/JSON interchange and document CSV losses; then
 4. complete engineering and release gates for the evidence-backed subset.
 
-Sprint 1 requires a genuine Windows AMC 4.2.3.2 installation this repository's
-automated environment does not have, so it is currently blocked on an external
-contributor supplying fixtures, not on further coding here. Sprint exit checks
-remain blocking criteria — no later sprint's work advances an earlier gate, and
-no compatibility status may be upgraded without registered evidence — but with
-Sprint 1 externally blocked, the immediate change should draw from the
-**Downstream execution backlog (D0–D6)** above rather than sitting idle or
-inferring more unverified format behavior. A downstream slice still needs its
-own tests and documentation; it simply makes no upstream-compatibility claim,
-so it does not require a fixture.
-
-The manifest contract and canonical checks now support exact 65-byte native headers,
-declared native versions, movie counts, metadata, and indexed movie-field expectations through
-`tools/verify_fixtures.py`. This makes fixture intake reproducible, and two genuine
-fixture sets have since been registered under it —
-`tests/fixtures/native-empty-one-movie/` (empty/one-movie AMC 3.5/4.1/4.2 catalogs)
-and `tests/fixtures/native-sample-catalog/` (a populated AMC 3.5/4.2 catalog pair
-with custom fields and embedded pictures) — which satisfy Sprint 1's own
-`validate_fixtures`/`verify_fixtures` exit checks. Sprint 1 remains open pending producer-confirmed AMC 4.2.3.2 native and
-matching XML exports. The [publisher archive reacquisition](upstream/archive-provenance.md)
-is complete. Compatibility verification also requires reopening Python-written
-output in the upstream application.
+The source reacquisition and AMC 4.2.3.2 fixture capture are complete.
+AMC saved and reopened the empty, one-movie, and seven-movie native test
+catalogs. The XML checks verified the Windows-1252 export option and
+preservation of per-movie custom fields and supplementary records through
+JSON. Expand the genuine 4.2 cases next, then review the remaining
+native/XML differences in displayed titles, dates, and image representation.
 
 Do not add unrelated UI, CRUD, native writing, or further legacy parsing until this
 slice passes. A source-derived synthetic test is implementation evidence, not

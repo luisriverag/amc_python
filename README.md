@@ -40,30 +40,18 @@ references.
 > License and source-snapshot redistribution findings, including unresolved
 > release blockers, are tracked in
 > [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
-> **Upstream status:** an extracted source snapshot is now checked in under
-> `src/original/` with its companion components under `src/antcomponents/`. Its
-> two supplied archives, reported source page, sizes, digests, and exact expanded-tree
-> comparisons are recorded in the
-> [archive provenance record](docs/upstream/archive-provenance.md). The precise
-> download time and an independently published checksum are unavailable, so origin
-> authentication remains incomplete. Initial source-unit mapping is recorded in the
-> [upstream source inventory](docs/upstream/source-inventory.md); no Python codec is
-> yet verified against an upstream-generated catalog. Native AMC 1.0–4.2 headers
-> can be identified non-destructively. Catalog owner, mail, site, and description
-> can be read for versions 3.1–4.2, and custom-field definitions can be read for
-> versions 4.0–4.2. Movie records can be read for versions 1.0–4.2, including AMC 4.2 supplementary
-> records. Native files can be imported into JSON without modifying the source; exact native
-> headers are detected even when the file does not use an `.amc` suffix; catalog metadata,
-> embedded pictures, and supplementary records are retained in JSON. Native reads apply
-> configurable file, movie-count, individual/cumulative-picture, cumulative-string,
-> custom-field/list-value, and per-movie/cumulative supplementary-record limits.
-> Two genuine, upstream-generated fixture sets are now registered and checked
-> in continuous integration — empty/one-movie AMC 3.5/4.1/4.2 catalogs, and a
-> populated AMC 3.5/4.2 pair (AMC's own bundled demo catalog) with custom
-> fields and embedded pictures — which found and fixed two real reader/writer
-> bugs. This is not the same as **verified**: no status may move to that word
-> without also a documented cross-application test (writing a catalog here,
-> then reopening it in genuine AMC), which remains pending.
+> **Upstream status.** Registered fixtures cover native AMC 3.5, 4.1, and
+> 4.2, including paired native and XML catalogs from AMC 4.2.3.2 beta. That
+> beta also saved and reopened empty, one-movie, and seven-movie catalogs
+> written by AMC Python. The saved files matched byte for byte. The populated
+> check included an embedded poster, a List custom field, and supplementary
+> thumbnails. See the [fixture evidence](tests/fixtures/README.md#amc-4232-fixture-capture-and-reopen-test).
+>
+> AMC Python identifies native 1.0–4.2 headers, applies configurable read
+> limits, and imports native catalog data into JSON. Native AMC 4.2 writing
+> remains experimental. XML export defaults to UTF-8. Use
+> `export-xml --encoding windows-1252` for the tested legacy AMC setup on
+> Windows code page 1252.
 
 For porting work, the checked-in Delphi snapshot is treated as the user-designated
 authoritative source baseline. Both publisher downloads match the recorded
@@ -263,9 +251,10 @@ default bind exposes the catalog to every network interface; use
 
 ## Development
 
-Work is source-driven and test-first. The next compatibility milestone requires
-native catalogs and corresponding XML exports from a confirmed AMC 4.2.3.2
-installation. See
+Work is source-driven and test-first. The next compatibility work is to
+expand the genuine AMC 4.2 fixtures and compare native and XML fields,
+including dates and picture references. Continue with the verified Windows
+procedure in the [fixture guide](tests/fixtures/README.md). See
 [`CONTRIBUTING.md`](CONTRIBUTING.md) for checks, fixture requirements, and the
 definition of an acceptable compatibility change. The ordered near-term work and
 blocking exit criteria are in the [critical port sprints](docs/NEXT_SPRINTS.md).

@@ -61,11 +61,12 @@ permitted.
 
 Before publishing an artifact containing the remaining historical tree:
 
-1. independently authenticate the supplied `antcomponents.zip` archive against
-   the publisher (the contributor-reported source page, size, hash, and exact
-   tree match are recorded, but no publisher checksum or precise retrieval
-   time is available); and
-2. retain every component notice and all attribution/documentation required by it.
+The [archive provenance record](docs/upstream/archive-provenance.md)
+documents the matching ZIP downloaded directly from the publisher. A
+release containing the historical tree still requires the outstanding
+file-level license review and every notice and attribution required by
+the included components. Python distribution checks exclude the
+historical source and archives.
 
 The machine-readable per-file inventory is checked by
 `python tools/check_license_inventory.py`. Its `notice` status identifies a source

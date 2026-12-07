@@ -5,21 +5,27 @@ bounded sprints. The ordering is mandatory: completing prototype features does n
 substitute for upstream evidence, and a later sprint cannot advance a compatibility
 claim while an earlier gate is open.
 
-**Current status.** Sprint 1 remains open. Both published archives were
-reacquired and compared against the repository. All 847 retained files matched.
-The ZIP also matched the committed archive. See the [provenance
-record](upstream/archive-provenance.md) for retrieval details and excluded paths.
+**Current status.** Publisher archive acquisition and exact-build fixture
+capture are complete. All 847 retained source files match the reacquired
+archives. See the [archive provenance record](upstream/archive-provenance.md).
 
-Four registered manifests and ten native expectations pass. The [empty and
-one-movie native and XML pairs](../tests/fixtures/amc-4.2.3-beta/manifest.json)
-were saved with the AMC 4.2.3.2 beta. The XML records Windows-1252 encoding
-and the February 6, 2023 build date. The verified AMC 4.2.3.2 beta saved and reopened empty,
-Windows-1252 one-movie, and seven-movie Python-written native catalogs.
-All three AMC-saved copies matched their inputs byte for byte. See the
-[reopen evidence](../tests/fixtures/README.md#amc-4232-fixture-capture-and-reopen-test)
-for test scope and remaining field inspection. Sprints 2-4 remain gated by the exit checks below. The
-[downstream execution backlog](IMPLEMENTATION_PLAN.md#downstream-execution-backlog-d0d6)
-covers work independent of those compatibility gates.
+Four manifests and ten native expectations pass. AMC 4.2.3.2 beta saved
+and reopened empty, Windows-1252 one-movie, and seven-movie Python-written
+native catalogs. The saved copies matched byte for byte. The populated
+catalog also displayed the selected movie's poster, List custom field,
+and supplementary thumbnails.
+
+The Windows XML checks found that this AMC build misreads UTF-8 accents.
+`export-xml --encoding windows-1252` preserved the accented title in AMC.
+The genuine seven-movie XML export also revealed lost per-movie XML
+sections. The corrected XML-to-JSON-to-XML round trip retained the custom
+fields and all 41 supplementary records.
+
+Sprint 2 work now focuses on expanded genuine fixture coverage and
+field-by-field native/XML comparisons. Keep the populated XML and image
+sidecars local until their redistribution provenance is recorded. Later
+sprint compatibility claims still depend on the relevant exit checks.
+See the [Windows procedure and observations](../tests/fixtures/README.md#amc-4232-fixture-capture-and-reopen-test).
 
 ## Priority rules
 

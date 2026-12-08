@@ -693,6 +693,44 @@ def test_genuine_xml_to_native_preserves_ordered_list_and_linked_extra(tmp_path:
     ).read_bytes()
 
 
+def test_genuine_custom_value_types_and_borrower_across_formats(tmp_path: Path):
+    fixture = Path(__file__).parents[1] / "fixtures" / "amc-4.2.3-custom-values"
+    native = load(fixture / "custom-values.amc")
+    xml = load_xml(fixture / "custom-values.xml")
+    expected_types = [
+        ("Approved", "ftBoolean"),
+        ("ReviewDate", "ftDate"),
+        ("ReviewNotes", "ftText"),
+    ]
+    for catalog, namespace in ((native, "native"), (xml, "amc_xml")):
+        definitions = catalog.metadata[namespace]["custom_fields"]
+        assert [(field["tag"], field["field_type"]) for field in definitions] == expected_types
+        assert [movie.borrower for movie in catalog] == ["Example Borrower", ""]
+
+    native_output = tmp_path / "converted.amc"
+    save_native(xml, native_output)
+    converted = load(native_output)
+    assert converted.get(1).borrower == "Example Borrower"
+    assert converted.get(1).extras["Approved"] == "True"
+    assert converted.get(1).extras["ReviewDate"] == "2021-05-06"
+    # AMC writes a literal newline in the attribute. XML attribute normalization
+    # turns that line break into a space, unlike the native string on disk.
+    raw_xml = (fixture / "custom-values.xml").read_bytes().replace(b"\r\n", b"\n")
+    assert b'ReviewNotes="First line\nSecond line"' in raw_xml
+    assert native.get(1).extras["ReviewNotes"] == "First line\nSecond line"
+    assert converted.get(1).extras["ReviewNotes"] == "First line Second line"
+    assert all(converted.get(2).extras[tag] == "" for tag, _ in expected_types)
+
+    xml_output = tmp_path / "converted.xml"
+    save_xml(native, xml_output, encoding="windows-1252")
+    save_native(load_xml(xml_output), native_output)
+    restored = load(native_output)
+    assert [movie.borrower for movie in restored] == ["Example Borrower", ""]
+    assert [movie.extras["native_custom_values"] for movie in restored] == [
+        movie.extras["native_custom_values"] for movie in native
+    ]
+
+
 def test_genuine_native_to_xml_preserves_ordered_list_and_linked_extra(tmp_path: Path):
     fixture = Path(__file__).parents[1] / "fixtures" / "amc-4.2.3-expanded"
     source = load(fixture / "expanded.amc")

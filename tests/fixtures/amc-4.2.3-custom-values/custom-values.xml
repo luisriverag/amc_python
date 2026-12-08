@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="windows-1252"?>
+<AntMovieCatalog Format="42" Version="4.2.3 (2023-02-06)" Date="08/12/2026 11:24:24">
+ <Catalog>
+  <Properties Owner="Fixture Owner"/>
+  <CustomFieldsProperties ColumnSettings="Approved:p42:w120:vt,ReviewDate:p42:w120:vt,ReviewNotes:p42:w120:vt," GUIProperties="fw533:fh449">
+   <CustomField Tag="Approved" Name="Approved" Type="ftBoolean" GUIProperties="rx6:ry0:rw526:rh25:aw1:ah0:lw94"/>
+   <CustomField Tag="ReviewDate" Name="Review date" Type="ftDate" GUIProperties="rx6:ry24:rw526:rh25:aw1:ah0:lw94"/>
+   <CustomField Tag="ReviewNotes" Name="Review notes" Type="ftText" GUIProperties="rx6:ry48:rw526:rh55:aw1:ah0:lw94"/>
+  </CustomFieldsProperties>
+  <Contents>
+   <Movie Number="1" Checked="False" ColorTag="0" Borrower="Example Borrower" OriginalTitle="Café review" FormattedTitle="Café review">
+    <CustomFields Approved="True" ReviewDate="2021-05-06" ReviewNotes="First line
+Second line"/>
+   </Movie>
+   <Movie Number="2" Checked="False" ColorTag="0" OriginalTitle="Unset values" FormattedTitle="Unset values"/>
+  </Contents>
+ </Catalog>
+</AntMovieCatalog>

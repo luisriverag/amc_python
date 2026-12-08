@@ -44,11 +44,7 @@ the [implementation plan](IMPLEMENTATION_PLAN.md) tracks the wider backlog.
 1. **Get a clean CI result.** Check the latest hosted Windows and Linux jobs
    for the supported Python versions. Rerun any cancelled jobs and inspect
    failures. Attach the successful check and package runs to the tested commit.
-2. **Fill several fixture gaps in one AMC session.** Add a borrower and a few
-   high-value custom field types, starting with text, Boolean and date. Capture
-   native and XML from the same catalog and compare populated and unset values
-   through JSON in both directions. Turn discrepancies into regression cases.
-3. **Do a focused Narrator pass.** Walk the catalog list, search and one edit
+2. **Do a focused Narrator pass.** Walk the catalog list, search and one edit
    dialog using the keyboard. Record the announced names and focus transitions
    before expanding the audit to the toolbar and remaining dialogs.
 
@@ -62,8 +58,9 @@ Use the verified AMC 4.2.3.2 beta and follow the
 
 - The registered [expanded native/XML pair](../tests/fixtures/amc-4.2.3-expanded/manifest.json)
   covers populated and unset values, both ratings, a color tag, watched date,
-  translated title, and metadata absent from the older sample. Fill remaining
-  scalar gaps, including borrower, before claiming all-fields coverage.
+  translated title, and metadata absent from the older sample. A separate
+  [paired fixture](../tests/fixtures/amc-4.2.3-custom-values/manifest.json)
+  covers the borrower and Boolean, Date and multiline Text custom fields.
 - The expanded pair also covers relative links to a poster and a supplementary
   image. Both pairs resolve after relocation, and their image bytes match.
   The older seven-movie sample covers embedded posters.
@@ -111,6 +108,11 @@ have deterministic diagnostics with meaningful offsets.
   AMC displayed extracted PNG, JPEG, BMP and GIF images from Windows-1252 CLI
   exports. All seven posters and 41 supplementary images in the genuine sample
   matched their extracted files byte for byte. Cover other custom-field types.
+- The custom-values pair confirms borrower and populated and unset Boolean
+  and Date values in both formats. AMC writes multiline Text values as
+  literal newlines inside XML attributes, which the XML reader normalizes to
+  spaces. Native retains the newline, and Python's XML writer escapes it
+  when converting from native. Preserve the line break on import from AMC XML.
 - The registered two-row CSV verifies AMC's Windows-1252 semicolon dialect.
   Python supports explicit encoding and separator options for that dialect.
   AMC 4.2.3.2 auto-mapped the AMC headers and imported both generated rows

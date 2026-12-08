@@ -1,0 +1,43 @@
+{
+  "id": "amc-4.2.3.2-custom-values-native-xml",
+  "origin": "upstream-generated",
+  "format": "AMC native 4.2 and XML format 42",
+  "producer": "Ant Movie Catalog",
+  "producer_version": "4.2.3.2 beta (2023-02-06)",
+  "created_at": "2026-12-08T11:24:24+00:00",
+  "creation_steps": "Opened a hand-authored Windows-1252 XML seed containing two fictitious movies, a borrower, and Boolean, Date and multiline Text custom fields. Used Save As in AMC to create a native catalog, then saved that catalog as XML. Copied both exports byte for byte.",
+  "provenance": "Captured in the published AMC 4.2.3.2 beta on Windows with locale en-GB and ANSI code page 1252. Executable SHA-256 111cd56a344ffa83fa69f1fac0d8d5b903a74ef28d4b44c0c490878198ea66f8.",
+  "redistribution": "allowed",
+  "expected_contents": "One populated movie with an accented title, borrower and three custom values, and one sparse movie with no borrower or custom values. The XML writes the Text value using a literal newline inside an attribute.",
+  "files": [
+    {
+      "path": "custom-values.amc",
+      "sha256": "dcedc1a0b6dff2ebe244d9616f17f06849836b197300454025f40c7a95c57c39"
+    },
+    {
+      "path": "custom-values.xml",
+      "sha256": "97fa56fa29d4bca5fc2df7a5ab8a857f7b309ab90eeb6384ae75d1867cc56d5e"
+    }
+  ],
+  "verification": [
+    {
+      "path": "custom-values.amc",
+      "format": "amc-native",
+      "header": " AMC_4.2 Ant Movie Catalog 4.2.x   antp/soulsnake    www.antp.be ",
+      "version": "4.2",
+      "movies": 2,
+      "movie_fields": [
+        {
+          "number": 1,
+          "original_title": "Café review",
+          "borrower": "Example Borrower"
+        },
+        {
+          "number": 2,
+          "original_title": "Unset values",
+          "borrower": ""
+        }
+      ]
+    }
+  ]
+}

@@ -257,7 +257,8 @@ including dates and picture references. Continue with the verified Windows
 procedure in the [fixture guide](tests/fixtures/README.md). See
 [`CONTRIBUTING.md`](CONTRIBUTING.md) for checks, fixture requirements, and the
 definition of an acceptable compatibility change. The ordered near-term work and
-blocking exit criteria are in the [critical port sprints](docs/NEXT_SPRINTS.md).
+blocking exit criteria are in the [critical port sprints](docs/NEXT_SPRINTS.md). The
+[release roadmap](docs/ROADMAP.md) lists the remaining work and acceptance checks.
 
 Install the project together with its development checks, then run both canonical
 commands from the repository root:

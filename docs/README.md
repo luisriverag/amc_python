@@ -29,6 +29,8 @@ and compatibility material first.
 - [Contribution guide](../CONTRIBUTING.md) — development setup, checks, fixtures,
   and change expectations.
 - [Changelog](../CHANGELOG.md) — notable changes, newest first.
+- [Roadmap to finish the port](ROADMAP.md) — release scope, remaining batches,
+  dependencies, and exit criteria.
 - [Implementation plan](IMPLEMENTATION_PLAN.md) — milestones and prioritized work.
 - [Critical port sprints](NEXT_SPRINTS.md) — ordered near-term work, exit checks,
   and deferred non-critical features.

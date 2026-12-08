@@ -29,26 +29,27 @@ class CatalogWebState:
 
     def __init__(self, path: Path) -> None:
         self.service = CatalogService(path)
-        self._modified = self._mtime()
+        self._version = self._file_version()
         self._lock = RLock()
         self.reload_error: str | None = None
 
     def current(self) -> CatalogService:
         with self._lock:
-            modified = self._mtime()
-            if modified != self._modified:
+            version = self._file_version()
+            if version != self._version:
                 try:
                     self.service.reload()
                 except (OSError, TypeError, ValueError) as error:
                     self.reload_error = str(error)
                 else:
-                    self._modified = modified
+                    self._version = version
                     self.reload_error = None
             return self.service
 
-    def _mtime(self) -> int | None:
+    def _file_version(self) -> tuple[int, int, int, int] | None:
         try:
-            return self.service.path.stat().st_mtime_ns
+            stat = self.service.path.stat()
+            return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns
         except FileNotFoundError:
             return None
 

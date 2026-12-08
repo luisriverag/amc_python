@@ -1,5 +1,6 @@
 import base64
 import io
+import os
 import threading
 from pathlib import Path
 from unittest.mock import patch
@@ -271,7 +272,9 @@ def test_web_state_retains_last_valid_snapshot_after_bad_external_write(
 ):
     service = _service(tmp_path)
     state = CatalogWebState(service.path)
+    original = service.path.stat()
     service.path.write_text("not json", encoding="utf-8")
+    os.utime(service.path, ns=(original.st_atime_ns, original.st_mtime_ns))
 
     current = state.current()
     page = render_catalog(current, reload_error=state.reload_error)

@@ -78,10 +78,12 @@ have deterministic diagnostics with meaningful offsets.
 - Preserve repeated and attributed XML sections and their ordering where needed.
   Handle embedded pictures and relative sidecars without dropping references.
   Compare resolved paths and picture hashes in addition to scalar fields.
-- Import the expanded native and XML fixtures into JSON and export them again.
-  Open the resulting native and XML in AMC, inspect representative values,
-  save fresh copies, reopen them, and compare the results. Use the actual
-  command-line export path, including the encoding option when required.
+- The expanded native and XML fixtures survived separate JSON round trips back
+  to their original formats. AMC 4.2.3.2 opened the Python exports, displayed the
+  accented title, dates, pictures, description and comments, then saved and
+  reopened fresh copies. Comparisons covered modeled movie fields, custom
+  values, supplementary records and image bytes. Verify rich custom-field
+  metadata across direct native-to-XML and XML-to-native conversions next.
 - The registered two-row CSV verifies AMC's Windows-1252 semicolon dialect.
   Python supports explicit encoding and separator options for that dialect.
   Keep flattened fields documented and verify Python CSV import in AMC before

@@ -33,7 +33,7 @@ the [implementation plan](IMPLEMENTATION_PLAN.md) tracks the wider backlog.
   41 supplementary records through JSON. Date Added now agrees between the
   tested native and XML inputs.
 - The Windows packaging audit passed. The December 8 Windows audit passed
-  with 679 tests and 11 skips. It used a workspace-owned pytest temporary
+  with 680 tests and 11 skips. It used a workspace-owned pytest temporary
   directory because the default location returned an access-denied error.
 
 ## 1. Complete the genuine AMC 4.2 fixture set
@@ -87,8 +87,12 @@ have deterministic diagnostics with meaningful offsets.
   conversion through JSON in both directions for an ordered List field, its
   selected value, catalog settings and linked supplementary records. AMC
   4.2.3.2 opened both CLI-converted files and displayed the ordered List choices,
-  selected value, poster and supplementary thumbnail. Cover other field types
-  and extract embedded images into sidecars for native-to-XML conversion.
+  selected value, poster and supplementary thumbnail. Native-to-XML conversion
+  extracts embedded posters and supplementary images into relative sidecars.
+  AMC displayed extracted PNG and JPEG images from Windows-1252 CLI exports.
+  All seven posters and 41 supplementary images in the genuine sample matched
+  their extracted files byte for byte. Cover other custom-field types and
+  verify BMP and GIF extraction in AMC.
 - The registered two-row CSV verifies AMC's Windows-1252 semicolon dialect.
   Python supports explicit encoding and separator options for that dialect.
   Keep flattened fields documented and verify Python CSV import in AMC before

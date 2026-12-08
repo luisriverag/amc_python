@@ -28,6 +28,10 @@ XML exports use UTF-8 by default. For legacy AMC on a Windows machine with
 ANSI code page 1252, use `amc -c movies.json export-xml movies.xml --encoding windows-1252`.
 If a character cannot be represented in Windows-1252, the export fails and
 preserves any existing destination file.
+Embedded BMP, GIF, JPEG and PNG pictures are written beside the XML. Keep
+the referenced `amc-image-*` files with the catalog when moving it. XML
+export reuses sidecars with identical bytes. A failed export can leave
+completed sidecars in place for reuse on retry.
 
 To import legacy AMC CSV with Windows-1252 and semicolon separators, run
 `amc -c movies.json import catalog.csv --csv-encoding windows-1252 --csv-delimiter semicolon`.

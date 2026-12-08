@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import base64
 import csv
+import hashlib
 import html
+import io
 import json
 import os
 import re
@@ -13,6 +16,8 @@ from collections.abc import Sequence
 from contextlib import contextmanager
 from dataclasses import asdict, fields, replace
 from pathlib import Path
+
+from PIL import Image, UnidentifiedImageError
 
 from .catalog import Catalog
 from .model import Movie
@@ -325,9 +330,9 @@ _NATIVE_XML_INTERNALS = {
     "native_file_size_text",
     "native_framerate_text",
     "native_movie_number",
-    "native_picture_base64",
     "native_supplementary_records",
 }
+_XML_PICTURE_EXTENSIONS = {"BMP": "bmp", "GIF": "gif", "JPEG": "jpg", "PNG": "png"}
 
 
 def _xml_true(value: str) -> bool:
@@ -474,6 +479,7 @@ def save_xml(catalog: Catalog, path: str | Path, *, encoding: str = "utf-8") -> 
                     field_node.set(_snake_to_camel(key), str(value))
     contents = ET.SubElement(catalog_node, "Contents")
     retained_children: list[tuple[ET.Element, list[ET.Element]]] = []
+    sidecars: dict[str, bytes] = {}
     for movie in catalog:
         node = ET.SubElement(
             contents,
@@ -501,9 +507,12 @@ def save_xml(catalog: Catalog, path: str | Path, *, encoding: str = "utf-8") -> 
                 value = movie.extras.get("native_framerate_text")
             if value not in (None, ""):
                 node.set(tag, str(value))
-        native_tags = _write_native_xml_sections(node, movie) if native_source else set()
+        embedded = movie.extras.get("native_picture_base64", "")
+        if embedded != "":
+            node.set("Picture", _xml_picture_sidecar(embedded, sidecars))
+        native_tags = _write_native_xml_sections(node, movie, sidecars) if native_source else set()
         for tag, value in movie.extras.items():
-            if tag == "xml_file_size_text":
+            if tag in {"xml_file_size_text", "native_picture_base64"}:
                 continue
             if native_source and (tag in native_tags or tag in _NATIVE_XML_INTERNALS):
                 continue
@@ -535,16 +544,49 @@ def save_xml(catalog: Catalog, path: str | Path, *, encoding: str = "utf-8") -> 
     ET.indent(tree, space="  ")
     for section, children in retained_children:
         section.extend(children)
+    if path.name.casefold() in sidecars:
+        raise ValueError("XML catalog destination conflicts with an image sidecar name")
     with _atomic_text(path, encoding=encoding) as stream:
         tree.write(stream, encoding="unicode", xml_declaration=True)
+        # Publish immutable sidecars before replacing the catalog that references them.
+        for name, data in sidecars.items():
+            sidecar = path.with_name(name)
+            try:
+                with sidecar.open("rb") as existing:
+                    matches = existing.read(len(data) + 1) == data
+            except FileNotFoundError:
+                with _atomic_binary(sidecar) as picture:
+                    picture.write(data)
+            else:
+                if not matches:
+                    raise ValueError(
+                        f"XML picture sidecar already exists with different bytes: {name}"
+                    )
 
 
-def _write_native_xml_sections(node: ET.Element, movie: Movie) -> set[str]:
-    """Write retained native custom values and linked supplementary records."""
-    if movie.extras.get("native_picture_base64"):
-        raise ValueError(
-            f"movie {movie.number} has an embedded picture that requires an XML sidecar"
-        )
+def _xml_picture_sidecar(encoded: object, sidecars: dict[str, bytes]) -> str:
+    if not isinstance(encoded, str):
+        raise TypeError("embedded XML export picture must be a base64 string")
+    try:
+        data = base64.b64decode(encoded, validate=True)
+    except ValueError as error:
+        raise ValueError("embedded XML export picture is not valid base64") from error
+    try:
+        with Image.open(io.BytesIO(data)) as picture:
+            extension = _XML_PICTURE_EXTENSIONS.get(picture.format or "")
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as error:
+        raise ValueError("embedded XML export picture is unreadable") from error
+    if extension is None:
+        raise ValueError("embedded XML export picture must be BMP, GIF, JPEG or PNG")
+    name = f"amc-image-{hashlib.sha256(data).hexdigest()}.{extension}"
+    sidecars.setdefault(name, data)
+    return name
+
+
+def _write_native_xml_sections(
+    node: ET.Element, movie: Movie, sidecars: dict[str, bytes]
+) -> set[str]:
+    """Write retained native custom values and supplementary records."""
     entries = movie.extras.get("native_custom_values", [])
     if not isinstance(entries, list):
         raise TypeError("native custom values must be a list")
@@ -574,15 +616,14 @@ def _write_native_xml_sections(node: ET.Element, movie: Movie) -> set[str]:
         for record in records:
             if not isinstance(record, dict):
                 raise TypeError("each native supplementary record must be an object")
-            if record.get("picture_base64"):
-                raise ValueError(
-                    f"movie {movie.number} has an embedded supplementary picture that requires an XML sidecar"
-                )
             extra = ET.SubElement(section, "Extra", {"EChecked": str(record.get("checked", False))})
             for key, tag in _XML_SUPPLEMENT_FIELDS.items():
                 value = record.get(key, "")
                 if value:
                     extra.set(tag, str(value))
+            embedded = record.get("picture_base64", "")
+            if embedded != "":
+                extra.set("EPicture", _xml_picture_sidecar(embedded, sidecars))
     return tags
 
 

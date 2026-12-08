@@ -2,8 +2,10 @@
 duplicate-detection logic, and the registered synthetic edge-case fixture
 (see `tests/fixtures/edge-cases/manifest.json`)."""
 
+import base64
 import json
 import math
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
@@ -708,12 +710,60 @@ def test_genuine_native_to_xml_preserves_ordered_list_and_linked_extra(tmp_path:
     assert load(native_target).get(1).extras == source.get(1).extras
 
 
-def test_native_to_xml_rejects_embedded_picture_before_replacing_destination(tmp_path: Path):
+def test_native_to_xml_extracts_embedded_posters_and_supplementary_images(tmp_path: Path):
+    fixture = Path(__file__).parents[1] / "fixtures" / "amc-4.2.3-expanded"
+    poster = (fixture / "expanded_1.png").read_bytes()
+    bonus = (fixture / "expanded_1_1.png").read_bytes()
+    encoded_poster = base64.b64encode(poster).decode("ascii")
+    catalog = Catalog(
+        [
+            Movie(
+                number=1,
+                picture="old.png",
+                extras={
+                    "native_picture_base64": encoded_poster,
+                    "native_supplementary_records": [
+                        {
+                            "title": "Bonus",
+                            "picture_base64": base64.b64encode(bonus).decode("ascii"),
+                        }
+                    ],
+                },
+            ),
+            Movie(number=2, extras={"native_picture_base64": encoded_poster}),
+        ],
+        metadata={"native": {}},
+    )
+    native = tmp_path / "source.amc"
+    save_native(catalog, native)
+    destination = tmp_path / "catalog.xml"
+    save_xml(load(native), destination)
+
+    document = ET.parse(destination)
+    first, second = document.findall(".//Movie")
+    poster_path = first.attrib["Picture"]
+    assert second.attrib["Picture"] == poster_path
+    assert (tmp_path / poster_path).read_bytes() == poster
+    extra = first.find("./Extras/Extra")
+    assert extra is not None
+    assert (tmp_path / extra.attrib["EPicture"]).read_bytes() == bonus
+    assert len(list(tmp_path.glob("amc-image-*.png"))) == 2
+    save_xml(load(native), destination)
+
+    (tmp_path / poster_path).write_bytes(b"different file")
+    original_xml = destination.read_bytes()
+    with pytest.raises(ValueError, match="different bytes"):
+        save_xml(load(native), destination)
+    assert destination.read_bytes() == original_xml
+    assert (tmp_path / poster_path).read_bytes() == b"different file"
+
+
+def test_native_to_xml_rejects_unreadable_picture_before_replacing_destination(tmp_path: Path):
     catalog = Catalog([Movie(extras={"native_picture_base64": "AA=="})], metadata={"native": {}})
     destination = tmp_path / "catalog.xml"
     destination.write_text("original", encoding="utf-8")
 
-    with pytest.raises(ValueError, match="requires an XML sidecar"):
+    with pytest.raises(ValueError, match="picture is unreadable"):
         save_xml(catalog, destination)
 
     assert destination.read_text(encoding="utf-8") == "original"

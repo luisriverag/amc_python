@@ -35,6 +35,30 @@ the [implementation plan](IMPLEMENTATION_PLAN.md) tracks the wider backlog.
 - The Windows packaging audit passed. The December 8 Windows audit passed
   with 680 tests and 11 skips. It used a workspace-owned pytest temporary
   directory because the default location returned an access-denied error.
+- The follow-up storage and documentation run passed 62 tests. AMC 4.2.3.2
+  displayed the BMP poster and GIF supplementary image extracted by the CLI,
+  completing the display check for the four supported sidecar formats.
+
+## Quick wins in priority order
+
+1. **Check Python CSV in AMC.** Export two rows with an accented title,
+   an empty field and text containing a delimiter and quotes. Import the file
+   through AMC's CSV dialog and record the selected encoding, delimiter and
+   column mappings. Compare the imported values and publish the exact settings
+   that worked, or record the first incompatibility as a focused fix.
+2. **Get a clean CI result.** Check the latest hosted Windows and Linux jobs
+   for the supported Python versions. Rerun any cancelled jobs and inspect
+   failures. Attach the successful check and package runs to the tested commit.
+3. **Fill several fixture gaps in one AMC session.** Add a borrower and a few
+   high-value custom field types, starting with text, Boolean and date. Capture
+   native and XML from the same catalog and compare populated and unset values
+   through JSON in both directions. Turn discrepancies into regression cases.
+4. **Do a focused Narrator pass.** Walk the catalog list, search and one edit
+   dialog using the keyboard. Record the announced names and focus transitions
+   before expanding the audit to the toolbar and remaining dialogs.
+
+These checks use the existing Windows-1252 environment and fixtures. Additional
+ANSI code pages and release publication depend on separate evidence.
 
 ## 1. Complete the genuine AMC 4.2 fixture set
 

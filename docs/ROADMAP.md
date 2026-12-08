@@ -32,10 +32,8 @@ the [implementation plan](IMPLEMENTATION_PLAN.md) tracks the wider backlog.
   Python preserved the seven-movie XML export's per-movie custom fields and all
   41 supplementary records through JSON. Date Added now agrees between the
   tested native and XML inputs.
-- The latest Windows packaging audit passed. The Python suite passed with
-  628 tests and 11 skips when the real-display GUI module was excluded.
-  All 38 real-display GUI tests also passed on the interactive Windows desktop
-  after the test harness was corrected.
+- The latest Windows packaging audit passed. The full Windows audit passed
+  with 667 tests and 11 skips, including all 38 real-display GUI tests.
 
 ## 1. Complete the genuine AMC 4.2 fixture set
 
@@ -69,8 +67,8 @@ have deterministic diagnostics with meaningful offsets.
 
 - Define when AMC's formatted title is computed and how to retain a supplied XML
   FormattedTitle. Make the expected display title explicit in comparisons.
-- Map watched dates across native, JSON, and XML. Preserve unset and raw values
-  where the files require them. Keep Date Added covered by the existing tests.
+- Date Added and Date Watched now map across the tested formats. Keep unset
+  and raw-value preservation covered as the fixture set expands.
 - Compare catalog properties, custom-field definitions, ordering, values, and
   supplementary records across the formats. Move shared fields into the
   catalog model where evidence supports it. Retain unsupported values with

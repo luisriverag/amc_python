@@ -108,6 +108,34 @@ def test_amc_4232_native_date_matches_xml_and_can_be_edited(tmp_path: Path):
     assert read_native_catalog(target).movies[0].date == "2026-12-07"
 
 
+def test_native_watched_date_matches_amc_and_round_trips_from_xml(tmp_path: Path):
+    from amc.storage import load, save_xml, write_native_catalog
+
+    genuine = read_native_catalog(REAL_SAMPLE_CATALOG_FIXTURES / "Sample_4.2.0.amc")
+    assert genuine.movies[0].extras["DateWatched"] == "2014-04-13"
+
+    source = tmp_path / "source.xml"
+    source.write_text(
+        '<AntMovieCatalog><Catalog><Contents><Movie Number="1" OriginalTitle="Test" '
+        'DateWatched="2014-04-13"/></Contents></Catalog></AntMovieCatalog>',
+        encoding="utf-8",
+    )
+    target = tmp_path / "watched.amc"
+    write_native_catalog(load(source), target)
+    catalog = load(target)
+    movie = next(iter(catalog))
+    assert movie.extras["DateWatched"] == "2014-04-13"
+    assert movie.extras["native_date_watched"] == genuine.movies[0].extras["native_date_watched"]
+
+    xml = tmp_path / "rewritten.xml"
+    save_xml(catalog, xml)
+    assert b'DateWatched="2014-04-13"' in xml.read_bytes()
+
+    movie.extras["DateWatched"] = ""
+    write_native_catalog(catalog, target)
+    assert "native_date_watched" not in read_native_catalog(target).movies[0].extras
+
+
 def _string(value: str) -> bytes:
     encoded = value.encode("cp1252")
     return struct.pack("<i", len(encoded)) + encoded

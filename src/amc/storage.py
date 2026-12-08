@@ -409,6 +409,9 @@ def save_xml(catalog: Catalog, path: str | Path, *, encoding: str = "utf-8") -> 
         for tag, value in movie.extras.items():
             if tag == "xml_file_size_text":
                 continue
+            if tag == "DateWatched" and isinstance(value, str):
+                node.set(tag, value)
+                continue
             if tag == "xml_movie_sections":
                 if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
                     raise ValueError("movie extra xml_movie_sections must be a list of XML strings")

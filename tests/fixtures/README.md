@@ -167,7 +167,8 @@ both the AMC movie list and Original Title field.
 AMC saved the seven-movie catalog as Windows-1252 XML. The export contained
 eight custom-field definitions, five list choices, and 41 supplementary
 `Extra` elements. The seven movie poster references resolved to files in the
-exported `.xml_pics` subfolder. Python loaded all seven movies and matched
+exported `.xml_pics` subfolder and matched the native embedded posters
+byte for byte. Python loaded all seven movies and matched
 their numbers, original titles, years, lengths, and ratings against the
 native input. Display titles, dates, pictures, and extras differed in the
 two Python models and require a field-level interchange review.
@@ -178,4 +179,6 @@ round trip preserved all custom-field attributes and all 41 ordered
 supplementary records in the seven-movie export. Date Added now agrees between the native and XML exports for the one-movie
 fixture and the seven-movie sample. AMC 4.2.3.2 beta also displayed an edited
 date of 2026-12-08 from a Python-written native file. Remaining differences
-include displayed titles, watched dates, and image representation.
+include displayed titles and image representation. Date Watched matched
+across all seven movies, including the six unset values. AMC displayed a
+Python-written watched date of 2014-04-13 in a native test file.

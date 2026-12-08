@@ -782,6 +782,9 @@ def _read_movie(
         extras["native_date"] = date_added
     if date_watched:
         extras["native_date_watched"] = date_watched
+        watched_text = _native_date_text(date_watched)
+        if watched_text:
+            extras["DateWatched"] = watched_text
     if picture_data:
         extras["native_picture_base64"] = base64.b64encode(picture_data).decode("ascii")
     framerate = _parse_native_float(framerate_text)
@@ -1148,18 +1151,18 @@ def _retained_int(extras: dict[str, object], key: str, default: int) -> int:
     return value
 
 
-def _native_date_value(movie: "Movie") -> int:
-    if not movie.date:
-        return _retained_int(movie.extras, "native_date", 0)
+def _native_date_value(number: int, field: str, value: str) -> int:
+    if not value:
+        return 0
     try:
-        parsed = date.fromisoformat(movie.date)
+        parsed = date.fromisoformat(value)
     except ValueError as error:
-        raise ValueError(f"movie {movie.number} date must be YYYY-MM-DD for AMC export") from error
-    if parsed.isoformat() != movie.date:
-        raise ValueError(f"movie {movie.number} date must be YYYY-MM-DD for AMC export")
+        raise ValueError(f"movie {number} {field} must be YYYY-MM-DD for AMC export") from error
+    if parsed.isoformat() != value:
+        raise ValueError(f"movie {number} {field} must be YYYY-MM-DD for AMC export")
     days = (parsed - _AMC_DATE_EPOCH).days
     if days == 0:
-        raise ValueError(f"movie {movie.number} date 1899-12-30 is AMC's unset date")
+        raise ValueError(f"movie {number} {field} 1899-12-30 is AMC's unset date")
     return days
 
 
@@ -1190,10 +1193,21 @@ def _picture_bytes(extras: dict[str, object], key: str) -> bytes:
 def _write_movie_42(stream: _BinaryWriter, movie: "Movie", tags: list[str], encoding: str) -> None:
     extras = movie.extras
     rating = -1 if movie.rating is None else round(movie.rating * 10)
+    watched = extras.get("DateWatched")
+    if "DateWatched" in extras:
+        if not isinstance(watched, str):
+            raise TypeError("movie extra DateWatched must be a string")
+        date_watched = _native_date_value(movie.number, "date watched", watched)
+    else:
+        date_watched = _retained_int(extras, "native_date_watched", 0)
     integers = (
         _retained_int(extras, "native_movie_number", movie.number),
-        _native_date_value(movie),
-        _retained_int(extras, "native_date_watched", 0),
+        (
+            _native_date_value(movie.number, "date added", movie.date)
+            if movie.date
+            else _retained_int(extras, "native_date", 0)
+        ),
+        date_watched,
         _retained_rating(movie),
         rating,
         -1 if movie.year is None else movie.year,

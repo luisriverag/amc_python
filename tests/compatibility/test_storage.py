@@ -689,6 +689,36 @@ def test_genuine_xml_to_native_preserves_ordered_list_and_linked_extra(tmp_path:
     ).read_bytes()
 
 
+def test_genuine_native_to_xml_preserves_ordered_list_and_linked_extra(tmp_path: Path):
+    fixture = Path(__file__).parents[1] / "fixtures" / "amc-4.2.3-expanded"
+    source = load(fixture / "expanded.amc")
+    json_path = tmp_path / "catalog.json"
+    save(source, json_path)
+    target = tmp_path / "converted.xml"
+    save_xml(load(json_path), target, encoding="windows-1252")
+    converted = load_xml(target)
+    expected = load_xml(fixture / "expanded.xml")
+
+    assert converted.metadata == expected.metadata
+    assert converted.get(2).extras == expected.get(2).extras
+    movie, expected_movie = converted.get(1), expected.get(1)
+    assert (fixture / movie.picture).read_bytes() == (fixture / expected_movie.picture).read_bytes()
+    native_target = tmp_path / "converted.amc"
+    save_native(converted, native_target)
+    assert load(native_target).get(1).extras == source.get(1).extras
+
+
+def test_native_to_xml_rejects_embedded_picture_before_replacing_destination(tmp_path: Path):
+    catalog = Catalog([Movie(extras={"native_picture_base64": "AA=="})], metadata={"native": {}})
+    destination = tmp_path / "catalog.xml"
+    destination.write_text("original", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="requires an XML sidecar"):
+        save_xml(catalog, destination)
+
+    assert destination.read_text(encoding="utf-8") == "original"
+
+
 def test_xml_export_rejects_structured_extra_instead_of_losing_it(tmp_path: Path):
     catalog = Catalog([Movie(title="Alien", extras={"native_records": [{"tag": "x"}]})])
 

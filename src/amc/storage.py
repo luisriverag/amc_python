@@ -318,6 +318,16 @@ _XML_SUPPLEMENT_FIELDS = {
     "created_by": "ECreatedBy",
     "picture_path": "EPicture",
 }
+_NATIVE_XML_INTERNALS = {
+    "native_custom_values",
+    "native_date",
+    "native_date_watched",
+    "native_file_size_text",
+    "native_framerate_text",
+    "native_movie_number",
+    "native_picture_base64",
+    "native_supplementary_records",
+}
 
 
 def _xml_true(value: str) -> bool:
@@ -434,6 +444,7 @@ def save_xml(catalog: Catalog, path: str | Path, *, encoding: str = "utf-8") -> 
     root = ET.Element("AntMovieCatalog", {"Format": "4.2.2 Python"})
     catalog_node = ET.SubElement(root, "Catalog")
     metadata = _xml_metadata(catalog.metadata)
+    native_source = "native" in catalog.metadata and "amc_xml" not in catalog.metadata
     properties = ET.SubElement(catalog_node, "Properties")
     for tag in ("Owner", "Mail", "Site", "Description"):
         value = metadata.get(tag.casefold(), "")
@@ -454,6 +465,8 @@ def save_xml(catalog: Catalog, path: str | Path, *, encoding: str = "utf-8") -> 
                 continue
             field_node = ET.SubElement(definitions_node, "CustomField")
             for key, value in definition.items():
+                if native_source and key == "multi_value_separator" and value in (",", "\0"):
+                    continue
                 if key == "list_values" and isinstance(value, (list, tuple)):
                     for item in value:
                         ET.SubElement(field_node, "ListValue", {"Text": str(item)})
@@ -478,14 +491,21 @@ def save_xml(catalog: Catalog, path: str | Path, *, encoding: str = "utf-8") -> 
                 # generic extras child element) keeps both our own round
                 # trip and a re-import into genuine AMC faithful.
                 raw_text = movie.extras.get("xml_file_size_text")
+                if native_source and raw_text is None:
+                    raw_text = movie.extras.get("native_file_size_text")
                 if isinstance(raw_text, str) and raw_text.strip():
                     node.set(tag, raw_text)
                     continue
             value = getattr(movie, field)
+            if native_source and field == "framerate" and value is None:
+                value = movie.extras.get("native_framerate_text")
             if value not in (None, ""):
                 node.set(tag, str(value))
+        native_tags = _write_native_xml_sections(node, movie) if native_source else set()
         for tag, value in movie.extras.items():
             if tag == "xml_file_size_text":
+                continue
+            if native_source and (tag in native_tags or tag in _NATIVE_XML_INTERNALS):
                 continue
             if tag == "DateWatched" and isinstance(value, str):
                 node.set(tag, value)
@@ -517,6 +537,53 @@ def save_xml(catalog: Catalog, path: str | Path, *, encoding: str = "utf-8") -> 
         section.extend(children)
     with _atomic_text(path, encoding=encoding) as stream:
         tree.write(stream, encoding="unicode", xml_declaration=True)
+
+
+def _write_native_xml_sections(node: ET.Element, movie: Movie) -> set[str]:
+    """Write retained native custom values and linked supplementary records."""
+    if movie.extras.get("native_picture_base64"):
+        raise ValueError(
+            f"movie {movie.number} has an embedded picture that requires an XML sidecar"
+        )
+    entries = movie.extras.get("native_custom_values", [])
+    if not isinstance(entries, list):
+        raise TypeError("native custom values must be a list")
+    tags: set[str] = set()
+    attributes: dict[str, str] = {}
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise TypeError("each native custom value must be an object")
+        tag, value = entry.get("tag"), entry.get("value")
+        if not isinstance(tag, str) or not re.fullmatch(r"[^\W\d][\w.-]*", tag):
+            raise ValueError(f"invalid XML custom field tag: {tag!r}")
+        if tag in tags:
+            raise ValueError(f"duplicate XML custom field tag: {tag!r}")
+        if not isinstance(value, str):
+            raise TypeError("native custom field value must be a string")
+        tags.add(tag)
+        if value:
+            attributes[tag] = value
+    if attributes:
+        ET.SubElement(node, "CustomFields", attributes)
+
+    records = movie.extras.get("native_supplementary_records", [])
+    if not isinstance(records, list):
+        raise TypeError("native supplementary records must be a list")
+    if records:
+        section = ET.SubElement(node, "Extras")
+        for record in records:
+            if not isinstance(record, dict):
+                raise TypeError("each native supplementary record must be an object")
+            if record.get("picture_base64"):
+                raise ValueError(
+                    f"movie {movie.number} has an embedded supplementary picture that requires an XML sidecar"
+                )
+            extra = ET.SubElement(section, "Extra", {"EChecked": str(record.get("checked", False))})
+            for key, tag in _XML_SUPPLEMENT_FIELDS.items():
+                value = record.get(key, "")
+                if value:
+                    extra.set(tag, str(value))
+    return tags
 
 
 def save_html(

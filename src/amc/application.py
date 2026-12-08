@@ -145,6 +145,8 @@ class CatalogService:
         metadata: str = "error",
         native_encoding: str = "cp1252",
         native_limits: NativeReadLimits | None = None,
+        csv_encoding: str = "utf-8-sig",
+        csv_delimiter: str = ",",
     ) -> int:
         """Load and atomically merge an interchange catalog."""
         return self.merge(
@@ -152,6 +154,8 @@ class CatalogService:
                 source,
                 native_encoding=native_encoding,
                 native_limits=native_limits,
+                csv_encoding=csv_encoding,
+                csv_delimiter=csv_delimiter,
             ),
             collision=collision,
             metadata=metadata,

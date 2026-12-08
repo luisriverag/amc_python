@@ -127,6 +127,8 @@ def load(
     *,
     native_encoding: str = "cp1252",
     native_limits: NativeReadLimits | None = None,
+    csv_encoding: str = "utf-8-sig",
+    csv_delimiter: str = ",",
 ) -> Catalog:
     path = Path(path)
     prefix = _read_prefix(path)
@@ -140,7 +142,7 @@ def load(
     if path.suffix.casefold() == ".xml":
         return load_xml(path)
     if path.suffix.casefold() == ".csv":
-        return load_csv(path)
+        return load_csv(path, encoding=csv_encoding, delimiter=csv_delimiter)
     with path.open(encoding="utf-8-sig") as stream:
         document = json.load(
             stream,
@@ -295,15 +297,17 @@ def _reject_duplicate_csv_headers(
         seen[key] = stripped
 
 
-def load_csv(path: str | Path) -> Catalog:
-    """Load a UTF-8 CSV file whose headers use Python or AMC field names."""
+def load_csv(path: str | Path, *, encoding: str = "utf-8-sig", delimiter: str = ",") -> Catalog:
+    """Load a CSV file whose headers use Python or AMC field names."""
     aliases = {key.casefold(): value for key, value in _XML_FIELDS.items()}
     known = {item.name for item in fields(Movie)}
     catalog = Catalog()
-    with Path(path).open(encoding="utf-8-sig", newline="") as stream:
-        reader = csv.DictReader(stream)
+    with Path(path).open(encoding=encoding, newline="") as stream:
+        reader = csv.DictReader(stream, delimiter=delimiter)
         _reject_duplicate_csv_headers(reader.fieldnames, aliases, known)
         for row_number, row in enumerate(reader, start=2):
+            if None in row:
+                raise ValueError(f"invalid CSV row {row_number}: more values than headers")
             values: dict[str, object] = {}
             extras: dict[str, str] = {}
             for header, text in row.items():

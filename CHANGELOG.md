@@ -17,6 +17,9 @@ rather than repeating it here.
 
 ### Fixed
 
+- CSV import accepts explicit Windows-1252 encoding and semicolon or tab
+  separators for upstream AMC exports.
+
 - XML export supports `--encoding windows-1252` for legacy Ant Movie Catalog
   on Windows systems that use ANSI code page 1252.
 - Modern native imports expose the date added as an ISO date. Native 4.2

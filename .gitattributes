@@ -1,3 +1,4 @@
 # Preserve the exact bytes recorded in fixture manifests.
 /tests/fixtures/**/*.amc -text
 /tests/fixtures/**/*.xml -text
+/tests/fixtures/**/*.csv -text

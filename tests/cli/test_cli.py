@@ -112,6 +112,44 @@ def test_cli_edit_and_export(tmp_path: Path):
     assert (movie.title, movie.year) == ("Moon", 2009)
 
 
+def test_cli_import_genuine_amc_semicolon_csv(tmp_path: Path):
+    fixture = Path(__file__).parent.parent / "fixtures" / "amc-4.2.3-expanded" / "expanded.csv"
+    target = tmp_path / "imported.json"
+    assert (
+        main(
+            [
+                "-c",
+                str(target),
+                "import",
+                str(fixture),
+                "--csv-encoding",
+                "windows-1252",
+                "--csv-delimiter",
+                "semicolon",
+            ]
+        )
+        == 0
+    )
+
+    first, second = list(load(target))
+    assert (first.number, first.original_title, first.rating, first.user_rating) == (
+        1,
+        "Café original",
+        7.5,
+        9.5,
+    )
+    assert first.extras["DateWatched"] == "2021-05-06"
+    assert first.extras["ReviewChoice"] == "Café"
+    assert first.extras["ETitle"] == "Bonus clip"
+    assert not first.picture
+    assert (second.number, second.original_title, second.rating, second.checked) == (
+        2,
+        "Unset fields",
+        None,
+        False,
+    )
+
+
 def test_cli_export_xml_windows_1252(tmp_path: Path):
     catalog = tmp_path / "movies.json"
     xml = tmp_path / "movies.xml"

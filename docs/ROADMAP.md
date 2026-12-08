@@ -82,9 +82,10 @@ have deterministic diagnostics with meaningful offsets.
   Open the resulting native and XML in AMC, inspect representative values,
   save fresh copies, reopen them, and compare the results. Use the actual
   command-line export path, including the encoding option when required.
-- Capture a genuine upstream CSV for the supported dialect. Document losses
-  and locale-dependent behavior in both directions. Keep malformed or ambiguous
-  input failures explicit.
+- The registered two-row CSV verifies AMC's Windows-1252 semicolon dialect.
+  Python supports explicit encoding and separator options for that dialect.
+  Keep flattened fields documented and verify Python CSV import in AMC before
+  claiming both directions.
 
 **Exit criteria.** The reviewed semantic round trips pass for each registered
 fixture. Every remaining loss is documented and surfaced where appropriate.

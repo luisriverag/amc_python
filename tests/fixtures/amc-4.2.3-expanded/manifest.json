@@ -1,11 +1,11 @@
 {
   "id": "amc-4.2.3.2-expanded-linked-native-xml",
   "origin": "upstream-generated",
-  "format": "AMC native 4.2 and XML format 42 with linked PNG sidecars",
+  "format": "AMC native 4.2 and XML format 42 with linked PNG sidecars, and semicolon-delimited Windows-1252 CSV",
   "producer": "Ant Movie Catalog",
   "producer_version": "4.2.3.2 beta (2023-02-06)",
   "created_at": "2026-12-08T05:58:17+00:00",
-  "creation_steps": "Created an original Windows-1252 XML seed containing two fictitious movies, an ordered List custom field, a supplement, and two original 32x24 PNG images. Opened the seed in the verified AMC beta, saved as AMC 4.2 native, then saved that catalog as XML in the same folder. AMC generated relative image filenames for each export. Copied both exports and their referenced PNGs without editing their bytes.",
+  "creation_steps": "Created an original Windows-1252 XML seed containing two fictitious movies, an ordered List custom field, a supplement, and two original 32x24 PNG images. Opened the seed in the verified AMC beta, saved as AMC 4.2 native, then saved that catalog as XML in the same folder. AMC generated relative image filenames for each export. Copied both exports and their referenced PNGs without editing their bytes. Exported both rows as CSV Text / Excel with all fields, column titles, the default semicolon separator, double-quote text delimiter, and no picture copying.",
   "provenance": "Captured locally with the publisher's AMC 4.2.3.2 beta, executable SHA-256 111cd56a344ffa83fa69f1fac0d8d5b903a74ef28d4b44c0c490878198ea66f8. Windows locale en-GB, ANSI code page 1252.",
   "redistribution": "allowed",
   "expected_contents": "One populated fictitious movie and one sparse row, with both ratings, a watched date, a color tag, three ordered List choices, and distinct original linked poster and supplementary test images.",
@@ -33,6 +33,10 @@
     {
       "path": "expanded_1_1_364978406.png",
       "sha256": "68d5bee95daa12bbf770c0d24a65b5af1d8ceacc5f341c96d50b131cbc19ddbc"
+    },
+    {
+      "path": "expanded.csv",
+      "sha256": "ff7f4dca9ff9ea41888625c06aff0e62f3df1d769c65f99376d1b3196b7303f5"
     }
   ],
   "verification": [

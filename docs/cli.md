@@ -29,6 +29,14 @@ ANSI code page 1252, use `amc -c movies.json export-xml movies.xml --encoding wi
 If a character cannot be represented in Windows-1252, the export fails and
 preserves any existing destination file.
 
+To import legacy AMC CSV with Windows-1252 and semicolon separators, run
+`amc -c movies.json import catalog.csv --csv-encoding windows-1252 --csv-delimiter semicolon`.
+The default remains comma-separated UTF-8 with optional BOM. The import
+preserves custom and supplementary CSV columns as flat extra values. CSV
+does not reconstruct custom-field definitions, ordered supplementary
+records, or picture links from picture-status labels. Python's CSV export
+writes its common metadata fields as comma-separated UTF-8.
+
 Catalogs opened directly from `.amc`, `.xml`, or `.csv` are read-only working
 inputs: mutation commands fail with status 2 rather than overwriting interchange
 bytes with JSON. Use `import-xml` or another conversion workflow to create a JSON

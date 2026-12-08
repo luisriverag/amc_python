@@ -237,6 +237,18 @@ def parser() -> argparse.ArgumentParser:
         default="cp1252",
         help="codec for native AMC strings (default: cp1252)",
     )
+    merge.add_argument(
+        "--csv-encoding",
+        choices=("utf-8-sig", "windows-1252"),
+        default="utf-8-sig",
+        help="CSV encoding (default: UTF-8, accepting a BOM)",
+    )
+    merge.add_argument(
+        "--csv-delimiter",
+        choices=("comma", "semicolon", "tab"),
+        default="comma",
+        help="CSV field separator (default: comma)",
+    )
     merge.add_argument("--max-input-bytes", type=int)
     merge.add_argument("--max-movies", type=int)
     merge.add_argument("--max-picture-bytes", type=int)
@@ -528,6 +540,8 @@ def _run(args: argparse.Namespace) -> int:
             collision=args.collision,
             metadata=args.metadata,
             native_encoding=args.native_encoding,
+            csv_encoding=args.csv_encoding,
+            csv_delimiter={"comma": ",", "semicolon": ";", "tab": "\t"}[args.csv_delimiter],
             native_limits=NativeReadLimits(
                 max_file_bytes=(
                     defaults.max_file_bytes

@@ -211,3 +211,10 @@ AMC saved and reopened both expanded Python-written formats. The resaved
 movies matched the input fields, custom values, and supplementary records.
 Image comparisons resolved each file's links before comparing bytes, so
 AMC-generated sidecar renames did not count as data changes.
+
+The same expanded fixture includes AMC's Windows-1252, semicolon-separated
+CSV for both rows. It exports all columns with header names and double
+quotes, with picture copying off. The regression test checks the accented
+title, both ratings, the watched date, and flat custom and supplementary
+columns. The CSV stores picture status as descriptive text and lacks the
+native and XML links and structured record boundaries.

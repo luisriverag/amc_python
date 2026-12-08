@@ -16,10 +16,10 @@ scope and documented at the point they would apply:
 - `$$ITEM_FORMATTEDTITLE1`/`$$ITEM_FORMATTEDTITLE2` reproduce two of
   upstream's title-display patterns ("Original (Translated)" and
   "Translated (Original)") directly from `original_title`/`translated_title`.
-  Upstream's plain `$$ITEM_FORMATTEDTITLE` depends on a user-configured
-  display preference AMC Python does not model; it uses `Movie.title`
-  instead, which already holds the same value upstream calls
-  "FormattedTitle" in every native/XML/JSON catalog this port reads.
+  The plain `$$ITEM_FORMATTEDTITLE` uses an explicit `Movie.title`
+  (including a retained XML FormattedTitle), then falls back to AMC's
+  default "Original (Translated)" pattern. Native catalogs store the
+  source titles and AMC's desktop preferences determine other patterns.
 - `$$ITEM_COLORHTML` (a user-configured color-tag palette) is not modeled
   and always renders empty.
 - `$$ITEM_DATEWATCHED`/`$$LABEL_DATEWATCHED` read `movie.extras["DateWatched"]`
@@ -419,7 +419,8 @@ def _replace_movie_tags(
         "$$ITEM_TRANSLATEDTITLE": movie.translated_title,
         "$$ITEM_FORMATTEDTITLE1": _combine_titles(movie.original_title, movie.translated_title),
         "$$ITEM_FORMATTEDTITLE2": _combine_titles(movie.translated_title, movie.original_title),
-        "$$ITEM_FORMATTEDTITLE": movie.title,
+        "$$ITEM_FORMATTEDTITLE": movie.title
+        or _combine_titles(movie.original_title, movie.translated_title),
         "$$ITEM_DIRECTOR": movie.director,
         "$$ITEM_PRODUCER": movie.producer,
         "$$ITEM_WRITER": movie.writer,

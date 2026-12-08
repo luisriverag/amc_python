@@ -182,3 +182,10 @@ date of 2026-12-08 from a Python-written native file. Remaining differences
 include displayed titles and image representation. Date Watched matched
 across all seven movies, including the six unset values. AMC displayed a
 Python-written watched date of 2014-04-13 in a native test file.
+
+The native sample stores original and translated titles rather than a
+formatted title. The upstream XML export supplies `FormattedTitle` as a
+display value. Python retains that explicit XML value. Its default AMC
+HTML template fallback matched all seven titles from the native sample.
+Other AMC display preferences, including prefixes and title templates,
+were outside that comparison.

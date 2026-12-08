@@ -70,6 +70,22 @@ def test_render_individual_template_covers_common_movie_tags():
     )
 
 
+def test_formatted_title_matches_the_genuine_amc_native_and_xml_pair():
+    fixtures = Path(__file__).parent.parent / "fixtures" / "amc-4.2.3-beta"
+    for extension in ("amc", "xml"):
+        catalog = load(fixtures / f"one-movie.{extension}")
+        movie = next(iter(catalog))
+        assert render_individual_template(movie, catalog, "$$ITEM_FORMATTEDTITLE") == "Café Test"
+
+
+def test_formatted_title_uses_amc_default_when_no_explicit_title_is_stored():
+    movie = Movie(original_title="Original", translated_title="Translation")
+    template = "$$ITEM_FORMATTEDTITLE|$$ITEM_FORMATTEDTITLE1|$$ITEM_FORMATTEDTITLE2"
+    assert render_individual_template(movie, Catalog(), template) == (
+        "Original (Translation)|Original (Translation)|Translation (Original)"
+    )
+
+
 def test_render_individual_template_appreciation_bucket_matches_upstream_ranges():
     """Mirrors export.pas's exact 0..29/30..49/50..69/70..89/90..100 case
     statement on the 0-100 internal rating scale, not an approximation of it."""

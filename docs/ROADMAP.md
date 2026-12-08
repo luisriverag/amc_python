@@ -41,19 +41,14 @@ the [implementation plan](IMPLEMENTATION_PLAN.md) tracks the wider backlog.
 
 ## Quick wins in priority order
 
-1. **Check Python CSV in AMC.** Export two rows with an accented title,
-   an empty field and text containing a delimiter and quotes. Import the file
-   through AMC's CSV dialog and record the selected encoding, delimiter and
-   column mappings. Compare the imported values and publish the exact settings
-   that worked, or record the first incompatibility as a focused fix.
-2. **Get a clean CI result.** Check the latest hosted Windows and Linux jobs
+1. **Get a clean CI result.** Check the latest hosted Windows and Linux jobs
    for the supported Python versions. Rerun any cancelled jobs and inspect
    failures. Attach the successful check and package runs to the tested commit.
-3. **Fill several fixture gaps in one AMC session.** Add a borrower and a few
+2. **Fill several fixture gaps in one AMC session.** Add a borrower and a few
    high-value custom field types, starting with text, Boolean and date. Capture
    native and XML from the same catalog and compare populated and unset values
    through JSON in both directions. Turn discrepancies into regression cases.
-4. **Do a focused Narrator pass.** Walk the catalog list, search and one edit
+3. **Do a focused Narrator pass.** Walk the catalog list, search and one edit
    dialog using the keyboard. Record the announced names and focus transitions
    before expanding the audit to the toolbar and remaining dialogs.
 
@@ -118,8 +113,10 @@ have deterministic diagnostics with meaningful offsets.
   matched their extracted files byte for byte. Cover other custom-field types.
 - The registered two-row CSV verifies AMC's Windows-1252 semicolon dialect.
   Python supports explicit encoding and separator options for that dialect.
-  Keep flattened fields documented and verify Python CSV import in AMC before
-  claiming both directions.
+  AMC 4.2.3.2 auto-mapped the AMC headers and imported both generated rows
+  using Windows-1252, semicolons and double quotes. The AMC-saved native
+  catalog preserved the accented title, literal quotes, year, director and
+  unset director. See the [CLI guide](cli.md) for the opt-in export mode.
 
 **Exit criteria.** The reviewed semantic round trips pass for each registered
 fixture. Every remaining loss is documented and surfaced where appropriate.

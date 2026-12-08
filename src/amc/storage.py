@@ -427,9 +427,22 @@ def load_csv(path: str | Path, *, encoding: str = "utf-8-sig", delimiter: str = 
     return catalog
 
 
-def save_csv(catalog: Catalog, path: str | Path) -> None:
-    """Export common movie fields to an Excel-compatible UTF-8 CSV file."""
+def save_csv(catalog: Catalog, path: str | Path, *, amc_compatible: bool = False) -> None:
+    """Export spreadsheet CSV or the flat Windows-1252 dialect used by AMC."""
     path = Path(path)
+    if amc_compatible:
+        columns = {"Number": "number", "Checked": "checked"}
+        columns.update(
+            (tag, field) for tag, field in _XML_FIELDS.items() if field not in {"picture", "title"}
+        )
+        with _atomic_text(path, encoding="cp1252", newline="") as stream:
+            amc_writer = csv.writer(stream, delimiter=";")
+            amc_writer.writerow(columns)
+            for movie in catalog:
+                row = {tag: getattr(movie, field) for tag, field in columns.items()}
+                row["OriginalTitle"] = movie.original_title or movie.title
+                amc_writer.writerow(row.values())
+        return
     fieldnames = [item.name for item in fields(Movie) if item.name != "extras"]
     extra_names = sorted({str(key) for movie in catalog for key in movie.extras} - set(fieldnames))
     with _atomic_text(path, encoding="utf-8-sig", newline="") as stream:

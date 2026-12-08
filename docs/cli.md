@@ -40,6 +40,13 @@ preserves custom and supplementary CSV columns as flat extra values. CSV
 does not reconstruct custom-field definitions, ordered supplementary
 records, or picture links from picture-status labels. Python's CSV export
 writes its common metadata fields as comma-separated UTF-8.
+To import a Python export into AMC 4.2.3.2 on Windows ANSI code page 1252,
+run `amc -c movies.json export-csv movies.csv --amc-compatible`. In AMC,
+choose **File → Import → CSV Text / Excel**, set the field delimiter to
+semicolon and the text block delimiter to double quote, and enable the
+header row and automatic column assignment. This mode exports flat movie
+fields with AMC headers. AMC computes the formatted title. Picture paths,
+custom fields and supplementary records require native or XML interchange.
 
 Catalogs opened directly from `.amc`, `.xml`, or `.csv` are read-only working
 inputs: mutation commands fail with status 2 rather than overwriting interchange

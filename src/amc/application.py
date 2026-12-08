@@ -611,6 +611,7 @@ class CatalogService:
         native_encoding: str = "cp1252",
         native_limits: NativeWriteLimits | None = None,
         xml_encoding: str = "utf-8",
+        csv_amc_compatible: bool = False,
         movies: list[Movie] | None = None,
         sort_by: str | None = None,
         sort_reverse: bool = False,
@@ -625,10 +626,8 @@ class CatalogService:
         export_catalog = self._scoped_export_catalog(movies, sort_by, sort_reverse)
         if format != "xml" and xml_encoding != "utf-8":
             raise ValueError("XML encoding is only supported for XML export")
-        exporters = {
-            "csv": save_csv,
-            "amc": save_native,
-        }
+        if format != "csv" and csv_amc_compatible:
+            raise ValueError("AMC CSV compatibility is only supported for CSV export")
         if format == "html":
             save_html(
                 export_catalog,
@@ -654,11 +653,10 @@ class CatalogService:
         if format == "xml":
             save_xml(export_catalog, destination, encoding=xml_encoding)
             return
-        try:
-            exporter = exporters[format]
-        except KeyError as error:
-            raise ValueError(f"unsupported export format: {format}") from error
-        exporter(export_catalog, destination)
+        if format == "csv":
+            save_csv(export_catalog, destination, amc_compatible=csv_amc_compatible)
+            return
+        raise ValueError(f"unsupported export format: {format}")
 
     def export_html_template(
         self,

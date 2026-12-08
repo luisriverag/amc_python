@@ -328,6 +328,9 @@ def parser() -> argparse.ArgumentParser:
     _add_export_scope_arguments(export)
     csv_export = commands.add_parser("export-csv", help="write a spreadsheet-compatible CSV")
     csv_export.add_argument("destination", type=Path)
+    csv_export.add_argument(
+        "--amc-compatible", action="store_true", help="use AMC headers, Windows-1252 and semicolons"
+    )
     _add_export_scope_arguments(csv_export)
     html_export = commands.add_parser("export-html", help="write a static HTML catalog")
     html_export.add_argument("destination", type=Path)
@@ -756,6 +759,7 @@ def _run(args: argparse.Namespace) -> int:
         service.export(
             args.destination,
             format="csv",
+            csv_amc_compatible=args.amc_compatible,
             movies=_export_scope_movies(service.catalog, args.scope),
             sort_by=args.sort_by,
             sort_reverse=args.sort_reverse,

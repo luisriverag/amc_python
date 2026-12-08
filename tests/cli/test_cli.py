@@ -112,6 +112,42 @@ def test_cli_edit_and_export(tmp_path: Path):
     assert (movie.title, movie.year) == ("Moon", 2009)
 
 
+def test_cli_export_amc_compatible_csv(tmp_path: Path):
+    source = tmp_path / "source.json"
+    destination = tmp_path / "movies.csv"
+    title = 'Café; "Revised"'
+    save(Catalog([Movie(title=title, director="Example Director"), Movie(title="Sparse")]), source)
+
+    assert main(["-c", str(source), "export-csv", str(destination), "--amc-compatible"]) == 0
+    contents = destination.read_bytes()
+    assert contents.startswith(b"Number;Checked;OriginalTitle;TranslatedTitle;Director;")
+    assert b'Caf\xe9; ""Revised""' in contents
+    restored = tmp_path / "restored.json"
+    assert (
+        main(
+            [
+                "-c",
+                str(restored),
+                "import",
+                str(destination),
+                "--csv-encoding",
+                "windows-1252",
+                "--csv-delimiter",
+                "semicolon",
+            ]
+        )
+        == 0
+    )
+    movies = load(restored)
+    assert movies.get(1).original_title == title
+    assert movies.get(1).director == "Example Director"
+    assert movies.get(2).director == ""
+
+    save(Catalog([Movie(title="東京")]), source)
+    assert main(["-c", str(source), "export-csv", str(destination), "--amc-compatible"]) == 2
+    assert destination.read_bytes() == contents
+
+
 def test_cli_import_genuine_amc_semicolon_csv(tmp_path: Path):
     fixture = Path(__file__).parent.parent / "fixtures" / "amc-4.2.3-expanded" / "expanded.csv"
     target = tmp_path / "imported.json"

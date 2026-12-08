@@ -9,7 +9,17 @@ from pathlib import Path
 import pytest
 
 from amc import Catalog, Movie
-from amc.storage import copy_catalog, load, load_csv, load_xml, save, save_csv, save_html, save_xml
+from amc.storage import (
+    copy_catalog,
+    load,
+    load_csv,
+    load_xml,
+    save,
+    save_csv,
+    save_html,
+    save_native,
+    save_xml,
+)
 
 
 def test_catalog_numbers_search_and_json_roundtrip(tmp_path: Path):
@@ -648,6 +658,35 @@ def test_xml_roundtrip_preserves_catalog_and_custom_field_metadata(tmp_path: Pat
     restored = load_xml(target)
     assert restored.metadata == catalog.metadata
     assert next(iter(restored)).extras["Inventory"] == "A"
+
+
+def test_genuine_xml_to_native_preserves_ordered_list_and_linked_extra(tmp_path: Path):
+    fixture = Path(__file__).parents[1] / "fixtures" / "amc-4.2.3-expanded"
+    source = load_xml(fixture / "expanded.xml")
+    json_path = tmp_path / "catalog.json"
+    save(source, json_path)
+    target = tmp_path / "converted.amc"
+    save_native(load(json_path), target)
+    converted = load(target)
+    expected = load(fixture / "expanded.amc")
+
+    native = converted.metadata["native"]
+    for key in ("owner", "description", "custom_fields", "column_settings", "gui_properties"):
+        assert native[key] == expected.metadata["native"][key]
+    assert [movie.extras["native_custom_values"] for movie in converted] == [
+        movie.extras["native_custom_values"] for movie in expected
+    ]
+    movie = converted.get(1)
+    expected_movie = expected.get(1)
+    assert (fixture / movie.picture).read_bytes() == (fixture / expected_movie.picture).read_bytes()
+    records = movie.extras["native_supplementary_records"]
+    expected_records = expected_movie.extras["native_supplementary_records"]
+    assert len(records) == len(expected_records) == 1
+    record, expected_record = records[0], expected_records[0]
+    assert {**record, "picture_path": expected_record["picture_path"]} == expected_record
+    assert (fixture / record["picture_path"]).read_bytes() == (
+        fixture / expected_record["picture_path"]
+    ).read_bytes()
 
 
 def test_xml_export_rejects_structured_extra_instead_of_losing_it(tmp_path: Path):

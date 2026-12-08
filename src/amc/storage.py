@@ -11,7 +11,7 @@ import shutil
 import xml.etree.ElementTree as ET
 from collections.abc import Sequence
 from contextlib import contextmanager
-from dataclasses import asdict, fields
+from dataclasses import asdict, fields, replace
 from pathlib import Path
 
 from .catalog import Catalog
@@ -246,7 +246,82 @@ def save_native(
     limits: NativeWriteLimits | None = None,
 ) -> None:
     """Write an AMC 4.2 native catalog without changing the JSON default format."""
+    xml = catalog.metadata.get("amc_xml")
+    if "native" not in catalog.metadata and isinstance(xml, dict):
+        catalog = _xml_to_native(catalog, xml)
     write_native_catalog(catalog, path, encoding=encoding, limits=limits)
+
+
+def _xml_to_native(catalog: Catalog, metadata: dict[str, object]) -> Catalog:
+    """Translate the XML fields represented by the native AMC 4.2 writer."""
+    native = dict(metadata)
+    native.setdefault("gui_properties", metadata.get("g_u_i_properties", ""))
+    definitions = metadata.get("custom_fields", [])
+    if not isinstance(definitions, list):
+        raise TypeError("XML custom_fields metadata must be a list")
+    native_definitions = []
+    for definition in definitions:
+        if not isinstance(definition, dict):
+            raise TypeError("each XML custom field must be an object")
+        native_definition = dict(definition)
+        for key, tag in _CUSTOM_FIELD_XML_KEYS.items():
+            old_key = _camel_to_snake(tag)
+            if old_key in definition:
+                native_definition.setdefault(key, definition[old_key])
+        for key in _CUSTOM_FIELD_FLAGS:
+            value = native_definition.get(key)
+            if isinstance(value, str):
+                native_definition[key] = _xml_true(value)
+        native_definitions.append(native_definition)
+    native["custom_fields"] = native_definitions
+    tags = {definition.get("tag") for definition in native_definitions}
+    movies = []
+    for movie in catalog:
+        extras = dict(movie.extras)
+        if "xml_file_size_text" in extras:
+            extras["native_file_size_text"] = extras["xml_file_size_text"]
+        records = []
+        for fragment in extras.get("xml_movie_sections", []):
+            section = ET.fromstring(fragment)
+            if section.tag == "CustomFields":
+                extras.update((tag, value) for tag, value in section.attrib.items() if tag in tags)
+            elif section.tag == "Extras":
+                for node in section.findall("Extra"):
+                    record: dict[str, object] = {
+                        key: node.get(tag, "") for key, tag in _XML_SUPPLEMENT_FIELDS.items()
+                    }
+                    record["checked"] = _xml_true(node.get("EChecked", ""))
+                    records.append(record)
+        if records:
+            extras["native_supplementary_records"] = records
+        movies.append(replace(movie, extras=extras))
+    return Catalog(movies, metadata={"native": native})
+
+
+_CUSTOM_FIELD_FLAGS = (
+    "multi_values",
+    "remove_parentheses",
+    "patch_values",
+    "excluded_in_scripts",
+    "list_auto_add",
+    "list_sort",
+    "list_auto_complete",
+    "list_use_catalog_values",
+)
+_XML_SUPPLEMENT_FIELDS = {
+    "tag": "ETag",
+    "title": "ETitle",
+    "category": "ECategory",
+    "url": "EURL",
+    "description": "EDescription",
+    "comments": "EComments",
+    "created_by": "ECreatedBy",
+    "picture_path": "EPicture",
+}
+
+
+def _xml_true(value: str) -> bool:
+    return value.casefold() in {"true", "yes", "1"}
 
 
 def copy_catalog(source: str | Path, destination: str | Path) -> None:
@@ -368,7 +443,10 @@ def save_xml(catalog: Catalog, path: str | Path, *, encoding: str = "utf-8") -> 
     if isinstance(definitions, list) and definitions:
         definitions_node = ET.SubElement(catalog_node, "CustomFieldsProperties")
         for setting in ("ColumnSettings", "GUIProperties", "OtherProperties"):
-            value = metadata.get(_camel_to_snake(setting), "")
+            old_key = _camel_to_snake(setting)
+            value = metadata.get(
+                _XML_CUSTOM_FIELD_KEYS.get(setting, old_key), metadata.get(old_key)
+            )
             if value:
                 definitions_node.set(setting, str(value))
         for definition in definitions:
@@ -618,11 +696,12 @@ def _read_xml_metadata(root: ET.Element) -> dict[str, object]:
         for setting in ("ColumnSettings", "GUIProperties", "OtherProperties"):
             value = definitions.get(setting)
             if value is not None:
-                result[_camel_to_snake(setting)] = value
+                result[_XML_CUSTOM_FIELD_KEYS.get(setting, _camel_to_snake(setting))] = value
         fields: list[dict[str, object]] = []
         for node in definitions.findall("CustomField"):
             definition: dict[str, object] = {
-                _camel_to_snake(key): value for key, value in node.attrib.items()
+                _XML_CUSTOM_FIELD_KEYS.get(key, _camel_to_snake(key)): value
+                for key, value in node.attrib.items()
             }
             values = [item.get("Text", "") for item in node.findall("ListValue")]
             if values:
@@ -645,23 +724,28 @@ def _camel_to_snake(value: str) -> str:
     return re.sub(r"(?<!^)(?=[A-Z])", "_", value).casefold()
 
 
+_CUSTOM_FIELD_XML_KEYS = {
+    "tag": "Tag",
+    "name": "Name",
+    "extension": "Ext",
+    "field_type": "Type",
+    "default_value": "DefaultValue",
+    "media_info": "MediaInfo",
+    "multi_values": "MultiValues",
+    "multi_value_separator": "MultiValuesSep",
+    "remove_parentheses": "MultiValuesRmP",
+    "patch_values": "MultiValuesPatch",
+    "excluded_in_scripts": "ExcludedInScripts",
+    "gui_properties": "GUIProperties",
+    "list_auto_add": "ListAutoAdd",
+    "list_sort": "ListSort",
+    "list_auto_complete": "ListAutoComplete",
+    "list_use_catalog_values": "ListUseCatalogValues",
+}
+_XML_CUSTOM_FIELD_KEYS = {tag: key for key, tag in _CUSTOM_FIELD_XML_KEYS.items()}
+
+
 def _snake_to_camel(value: str) -> str:
-    special = {
-        "tag": "Tag",
-        "name": "Name",
-        "extension": "Ext",
-        "field_type": "Type",
-        "default_value": "DefaultValue",
-        "media_info": "MediaInfo",
-        "multi_values": "MultiValues",
-        "multi_value_separator": "MultiValuesSep",
-        "remove_parentheses": "MultiValuesRmP",
-        "patch_values": "MultiValuesPatch",
-        "excluded_in_scripts": "ExcludedInScripts",
-        "gui_properties": "GUIProperties",
-        "list_auto_add": "ListAutoAdd",
-        "list_sort": "ListSort",
-        "list_auto_complete": "ListAutoComplete",
-        "list_use_catalog_values": "ListUseCatalogValues",
-    }
-    return special.get(value, "".join(part.capitalize() for part in value.split("_")))
+    return _CUSTOM_FIELD_XML_KEYS.get(
+        value, "".join(part.capitalize() for part in value.split("_"))
+    )

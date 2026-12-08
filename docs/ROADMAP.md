@@ -83,8 +83,10 @@ have deterministic diagnostics with meaningful offsets.
   to their original formats. AMC 4.2.3.2 opened the Python exports, displayed the
   accented title, dates, pictures, description and comments, then saved and
   reopened fresh copies. Comparisons covered modeled movie fields, custom
-  values, supplementary records and image bytes. Verify rich custom-field
-  metadata across direct native-to-XML and XML-to-native conversions next.
+  values, supplementary records and image bytes. The paired fixture also
+  verifies XML-to-native conversion through JSON for an ordered List field,
+  its selected value, catalog settings and linked supplementary records.
+  Verify the converted file in AMC and cover native-to-XML and other field types.
 - The registered two-row CSV verifies AMC's Windows-1252 semicolon dialect.
   Python supports explicit encoding and separator options for that dialect.
   Keep flattened fields documented and verify Python CSV import in AMC before

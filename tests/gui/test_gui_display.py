@@ -24,7 +24,9 @@ collect and run anywhere the rest of the suite runs.
 from __future__ import annotations
 
 import io
+import sys
 import tkinter as tk
+from collections.abc import Iterator
 from pathlib import Path
 from tkinter import ttk
 from unittest.mock import patch
@@ -49,44 +51,36 @@ def real_root():
     root.destroy()
 
 
+def _descendants(widget: tk.Misc) -> Iterator[tk.Misc]:
+    """Visit each widget path once, including when Windows Tk exposes a cycle."""
+    seen = {str(widget)}
+    pending = list(reversed(widget.winfo_children()))
+    while pending:
+        child = pending.pop()
+        path = str(child)
+        if path in seen:
+            continue
+        seen.add(path)
+        yield child
+        pending.extend(reversed(child.winfo_children()))
+
+
 def _toplevels(widget: tk.Misc) -> list[tk.Toplevel]:
-    """Recursively collect every live Toplevel under *widget* in the widget tree."""
-    found = []
-    for child in widget.winfo_children():
-        if isinstance(child, tk.Toplevel):
-            found.append(child)
-        found.extend(_toplevels(child))
-    return found
+    return [child for child in _descendants(widget) if isinstance(child, tk.Toplevel)]
 
 
 def _buttons(widget: tk.Misc) -> dict[str, ttk.Button]:
-    """Recursively collect every ttk.Button under *widget*, keyed by its label."""
-    found: dict[str, ttk.Button] = {}
-    for child in widget.winfo_children():
-        if isinstance(child, ttk.Button):
-            found[child.cget("text")] = child
-        found.update(_buttons(child))
-    return found
+    return {
+        child.cget("text"): child for child in _descendants(widget) if isinstance(child, ttk.Button)
+    }
 
 
 def _comboboxes(widget: tk.Misc) -> list[ttk.Combobox]:
-    """Recursively collect every ttk.Combobox under *widget*."""
-    found: list[ttk.Combobox] = []
-    for child in widget.winfo_children():
-        if isinstance(child, ttk.Combobox):
-            found.append(child)
-        found.extend(_comboboxes(child))
-    return found
+    return [child for child in _descendants(widget) if isinstance(child, ttk.Combobox)]
 
 
 def _treeviews(widget: tk.Misc) -> list[ttk.Treeview]:
-    """Recursively collect every ttk.Treeview under *widget*."""
-    found: list[ttk.Treeview] = []
-    for child in widget.winfo_children():
-        if isinstance(child, ttk.Treeview):
-            found.append(child)
-        found.extend(_treeviews(child))
-    return found
+    return [child for child in _descendants(widget) if isinstance(child, ttk.Treeview)]
 
 
 def _labeled_widget(container: tk.Misc, label_text: str) -> tk.Widget:
@@ -330,6 +324,20 @@ def test_context_menu_state_tracks_the_edit_menu_together(real_root: tk.Tk, tmp_
     assert window.context_menu.entrycget(context_remove, "state") == "normal"
 
 
+def _right_click(window: CatalogWindow, root: tk.Tk, x: int, y: int) -> None:
+    if sys.platform == "win32":
+        # Tk's Windows native popup enters a modal loop that needs real input.
+        # Test the event binding and menu dispatch without entering that loop.
+        with patch.object(window.context_menu, "tk_popup") as popup:
+            window.table.event_generate("<Button-3>", x=x, y=y)
+            popup.assert_called_once()
+    else:
+        window.table.event_generate("<Button-3>", x=x, y=y)
+        root.update_idletasks()
+        root.update()
+        window.context_menu.unpost()
+
+
 def test_right_click_selects_the_row_and_opens_the_edit_dialog(real_root: tk.Tk, tmp_path: Path):
     window = _open_window(real_root, tmp_path)
     assert window.table.selection() == ()
@@ -337,10 +345,7 @@ def test_right_click_selects_the_row_and_opens_the_edit_dialog(real_root: tk.Tk,
     bbox = window.table.bbox("1")
     assert bbox, "the single seeded row must be visible to click on"
     x, y = bbox[0] + bbox[2] // 2, bbox[1] + bbox[3] // 2
-    window.table.event_generate("<Button-3>", x=x, y=y)
-    real_root.update_idletasks()
-    real_root.update()
-    window.context_menu.unpost()
+    _right_click(window, real_root, x, y)
 
     assert window.table.selection() == ("1",)
 
@@ -366,12 +371,9 @@ def test_right_click_on_empty_space_does_not_change_the_selection(real_root: tk.
     real_root.update_idletasks()
     real_root.update()
 
-    window.table.event_generate("<Button-3>", x=5, y=window.table.winfo_height() - 2)
-    real_root.update_idletasks()
-    real_root.update()
+    _right_click(window, real_root, 5, window.table.winfo_height() - 2)
 
     assert window.table.selection() == ("1",)
-    window.context_menu.unpost()
 
 
 def test_preferences_dialog_opens_over_a_real_window(real_root: tk.Tk, tmp_path: Path):

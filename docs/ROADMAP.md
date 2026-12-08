@@ -34,7 +34,8 @@ the [implementation plan](IMPLEMENTATION_PLAN.md) tracks the wider backlog.
   tested native and XML inputs.
 - The latest Windows packaging audit passed. The Python suite passed with
   628 tests and 11 skips when the real-display GUI module was excluded.
-  The interactive Windows run still needs to finish.
+  All 38 real-display GUI tests also passed on the interactive Windows desktop
+  after the test harness was corrected.
 
 ## 1. Complete the genuine AMC 4.2 fixture set
 
@@ -92,9 +93,10 @@ the exact version and field coverage supported by the evidence.
 
 ## 3. Complete the Windows desktop audit
 
-- Run the real-display suite on an unlocked Windows desktop. Fix the dialog
-  discovery failure and the stall during right-click testing. Give modal tests
-  a bounded way to report which dialog is still open when they fail.
+- The Windows real-display suite passed all 38 tests after fixing cyclic Tk
+  widget discovery and avoiding the native popup loop in synthetic right-click
+  tests. Retain the interactive run and allow modal failures to report which
+  dialog remains open.
 - Recheck keyboard navigation, focus restoration, edit validation, import and
   export dialogs, and picture operations on Windows. Keep the existing Linux
   real-display coverage in CI.

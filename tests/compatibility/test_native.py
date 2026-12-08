@@ -88,6 +88,26 @@ def test_amc_4232_mutations_report_the_failing_byte(tmp_path, mutation, message,
     assert (caught.value.code, caught.value.offset) == ("corrupt_catalog", offset)
 
 
+def test_amc_4232_native_date_matches_xml_and_can_be_edited(tmp_path: Path):
+    from amc.storage import load, write_native_catalog
+
+    fixtures = Path(__file__).parent.parent / "fixtures" / "amc-4.2.3-beta"
+    catalog = load(fixtures / "one-movie.amc")
+    movie = next(iter(catalog))
+    xml_movie = next(iter(load(fixtures / "one-movie.xml")))
+    assert movie.date == xml_movie.date == "2026-12-07"
+    assert movie.extras["native_date"] == 46363
+
+    movie.date = "2026-12-08"
+    target = tmp_path / "edited.amc"
+    write_native_catalog(catalog, target)
+    rewritten = read_native_catalog(target).movies[0]
+    assert (rewritten.date, rewritten.extras["native_date"]) == ("2026-12-08", 46364)
+
+    write_native_catalog(load(fixtures / "one-movie.xml"), target)
+    assert read_native_catalog(target).movies[0].date == "2026-12-07"
+
+
 def _string(value: str) -> bytes:
     encoded = value.encode("cp1252")
     return struct.pack("<i", len(encoded)) + encoded

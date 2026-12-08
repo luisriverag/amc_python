@@ -19,6 +19,8 @@ rather than repeating it here.
 
 - XML export supports `--encoding windows-1252` for legacy Ant Movie Catalog
   on Windows systems that use ANSI code page 1252.
+- Modern native imports expose the date added as an ISO date. Native 4.2
+  exports write edited ISO dates and dates carried over from XML.
 - XML round trips retain per-movie custom fields and ordered supplementary records.
 
 - Desktop HTML previews now use valid file URLs for template directories,

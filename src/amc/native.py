@@ -10,6 +10,7 @@ import shutil
 import struct
 import uuid
 from dataclasses import dataclass
+from datetime import date, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, BinaryIO, Protocol
 
@@ -18,6 +19,8 @@ if TYPE_CHECKING:
     from .model import Movie
 
 from .errors import CorruptCatalogError, UnsupportedFormatError, UnsupportedVersionError
+
+_AMC_DATE_EPOCH = date(1899, 12, 30)
 
 
 class _BinaryReader(Protocol):
@@ -715,7 +718,7 @@ def _read_movie(
     version = properties.version
     record_offset = stream.tell()
     number = _read_int(stream, "movie number")
-    date = _read_int(stream, "movie date")
+    date_added = _read_int(stream, "movie date")
     date_watched = _read_int(stream, "watched date") if version >= "4.2" else 0
     user_rating_raw = _read_int(stream, "user rating") if version >= "4.2" else -1
     rating_raw = _read_int(stream, "movie rating")
@@ -775,8 +778,8 @@ def _read_movie(
         extras["native_custom_values"] = [
             {"tag": tag, "value": value} for tag, value in custom_value_items
         ]
-    if date:
-        extras["native_date"] = date
+    if date_added:
+        extras["native_date"] = date_added
     if date_watched:
         extras["native_date_watched"] = date_watched
     if picture_data:
@@ -809,6 +812,7 @@ def _read_movie(
             number=max(number, 0),
             original_title=original_title,
             translated_title=translated_title,
+            date=_native_date_text(date_added),
             director=director,
             producer=producer,
             writer=writer,
@@ -893,6 +897,16 @@ def _read_movie_extras(
 
 def _read_int(stream: _BinaryReader, label: str) -> int:
     return struct.unpack("<i", _read_exact(stream, 4, label))[0]
+
+
+def _native_date_text(value: int) -> str:
+    if value == 0:
+        return ""
+    try:
+        return (_AMC_DATE_EPOCH + timedelta(days=value)).isoformat()
+    except OverflowError:
+        # Keep out-of-range values in the native metadata for lossless writing.
+        return ""
 
 
 def _parse_native_float(value: str) -> float | None:
@@ -1134,6 +1148,21 @@ def _retained_int(extras: dict[str, object], key: str, default: int) -> int:
     return value
 
 
+def _native_date_value(movie: "Movie") -> int:
+    if not movie.date:
+        return _retained_int(movie.extras, "native_date", 0)
+    try:
+        parsed = date.fromisoformat(movie.date)
+    except ValueError as error:
+        raise ValueError(f"movie {movie.number} date must be YYYY-MM-DD for AMC export") from error
+    if parsed.isoformat() != movie.date:
+        raise ValueError(f"movie {movie.number} date must be YYYY-MM-DD for AMC export")
+    days = (parsed - _AMC_DATE_EPOCH).days
+    if days == 0:
+        raise ValueError(f"movie {movie.number} date 1899-12-30 is AMC's unset date")
+    return days
+
+
 def _retained_rating(movie: "Movie") -> int:
     """Return the retained user rating as a finite native tenths integer."""
     value = (
@@ -1163,7 +1192,7 @@ def _write_movie_42(stream: _BinaryWriter, movie: "Movie", tags: list[str], enco
     rating = -1 if movie.rating is None else round(movie.rating * 10)
     integers = (
         _retained_int(extras, "native_movie_number", movie.number),
-        _retained_int(extras, "native_date", 0),
+        _native_date_value(movie),
         _retained_int(extras, "native_date_watched", 0),
         _retained_rating(movie),
         rating,

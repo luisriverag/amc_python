@@ -175,5 +175,7 @@ two Python models and require a field-level interchange review.
 The XML reader initially discarded the contents of per-movie
 `CustomFields` and `Extras` elements. The corrected XML-to-JSON-to-XML
 round trip preserved all custom-field attributes and all 41 ordered
-supplementary records in the seven-movie export. Remaining differences
-include displayed titles, dates, and image representation.
+supplementary records in the seven-movie export. Date Added now agrees between the native and XML exports for the one-movie
+fixture and the seven-movie sample. AMC 4.2.3.2 beta also displayed an edited
+date of 2026-12-08 from a Python-written native file. Remaining differences
+include displayed titles, watched dates, and image representation.

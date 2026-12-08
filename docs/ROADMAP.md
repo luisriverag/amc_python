@@ -32,8 +32,9 @@ the [implementation plan](IMPLEMENTATION_PLAN.md) tracks the wider backlog.
   Python preserved the seven-movie XML export's per-movie custom fields and all
   41 supplementary records through JSON. Date Added now agrees between the
   tested native and XML inputs.
-- The latest Windows packaging audit passed. The full Windows audit passed
-  with 667 tests and 11 skips, including all 38 real-display GUI tests.
+- The Windows packaging audit passed. The December 8 Windows audit passed
+  with 676 tests and 11 skips. It used a workspace-owned pytest temporary
+  directory because the default location returned an access-denied error.
 
 ## 1. Complete the genuine AMC 4.2 fixture set
 

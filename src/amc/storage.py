@@ -378,6 +378,7 @@ def save_xml(catalog: Catalog, path: str | Path, *, encoding: str = "utf-8") -> 
                 elif value not in (None, "", False, [], ()):
                     field_node.set(_snake_to_camel(key), str(value))
     contents = ET.SubElement(catalog_node, "Contents")
+    retained_children: list[tuple[ET.Element, list[ET.Element]]] = []
     for movie in catalog:
         node = ET.SubElement(
             contents,
@@ -400,12 +401,7 @@ def save_xml(catalog: Catalog, path: str | Path, *, encoding: str = "utf-8") -> 
                     continue
             value = getattr(movie, field)
             if value not in (None, ""):
-                # AMC stores regular fields as Movie attributes; Picture and
-                # multiline text are also accepted as child elements.
-                if field in {"description", "comments", "picture"}:
-                    ET.SubElement(node, tag).text = str(value)
-                else:
-                    node.set(tag, str(value))
+                node.set(tag, str(value))
         for tag, value in movie.extras.items():
             if tag == "xml_file_size_text":
                 continue
@@ -422,6 +418,9 @@ def save_xml(catalog: Catalog, path: str | Path, *, encoding: str = "utf-8") -> 
                         raise ValueError("invalid retained XML movie section") from error
                     if section.tag not in {"CustomFields", "Extras"}:
                         raise ValueError(f"unsupported retained XML movie section: {section.tag!r}")
+                    # Indent the enclosing catalog without rewriting retained section content.
+                    retained_children.append((section, list(section)))
+                    del section[:]
                     node.append(section)
                 continue
             if tag not in _XML_FIELDS:
@@ -432,6 +431,8 @@ def save_xml(catalog: Catalog, path: str | Path, *, encoding: str = "utf-8") -> 
                 ET.SubElement(node, tag).text = "" if value is None else str(value)
     tree = ET.ElementTree(root)
     ET.indent(tree, space="  ")
+    for section, children in retained_children:
+        section.extend(children)
     with _atomic_text(path, encoding=encoding) as stream:
         tree.write(stream, encoding="unicode", xml_declaration=True)
 

@@ -189,3 +189,25 @@ display value. Python retains that explicit XML value. Its default AMC
 HTML template fallback matched all seven titles from the native sample.
 Other AMC display preferences, including prefixes and title templates,
 were outside that comparison.
+
+### Expanded native and XML pair
+
+The [expanded AMC 4.2.3.2 fixture](amc-4.2.3-expanded/manifest.json)
+uses two fictitious movies and original test images. AMC produced the native
+and XML files and named their relative poster and supplementary-image
+sidecars. Tests relocate the fixture set, compare the modeled movie fields,
+check the formatted title and List choices, and compare the linked image
+bytes. They also verify each format's round trip through JSON.
+
+AMC displayed the Python-written native and Windows-1252 XML copies,
+including the accented title, translated title, both dates and ratings,
+the linked poster, and the supplementary thumbnail. AMC requires the
+`Picture`, `Description`, and `Comments` attributes on each movie for this
+XML import path. Earlier Python output placed those values in child
+elements, and AMC left the corresponding fields empty. The corrected CLI
+output displayed all three.
+
+AMC saved and reopened both expanded Python-written formats. The resaved
+movies matched the input fields, custom values, and supplementary records.
+Image comparisons resolved each file's links before comparing bytes, so
+AMC-generated sidecar renames did not count as data changes.

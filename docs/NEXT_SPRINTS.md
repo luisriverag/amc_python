@@ -9,7 +9,8 @@ claim while an earlier gate is open.
 capture are complete. All 847 retained source files match the reacquired
 archives. See the [archive provenance record](upstream/archive-provenance.md).
 
-Four manifests and ten native expectations pass. AMC 4.2.3.2 beta saved
+Five manifests and eleven native expectations pass. The expanded Windows fixture
+adds relative picture links, two ratings, a watched date, and an ordered List. AMC 4.2.3.2 beta saved
 and reopened empty, Windows-1252 one-movie, and seven-movie Python-written
 native catalogs. The saved copies matched byte for byte. The populated
 catalog also displayed the selected movie's poster, List custom field,

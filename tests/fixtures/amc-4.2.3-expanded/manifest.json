@@ -1,0 +1,102 @@
+{
+  "id": "amc-4.2.3.2-expanded-linked-native-xml",
+  "origin": "upstream-generated",
+  "format": "AMC native 4.2 and XML format 42 with linked PNG sidecars",
+  "producer": "Ant Movie Catalog",
+  "producer_version": "4.2.3.2 beta (2023-02-06)",
+  "created_at": "2026-12-08T05:58:17+00:00",
+  "creation_steps": "Created an original Windows-1252 XML seed containing two fictitious movies, an ordered List custom field, a supplement, and two original 32x24 PNG images. Opened the seed in the verified AMC beta, saved as AMC 4.2 native, then saved that catalog as XML in the same folder. AMC generated relative image filenames for each export. Copied both exports and their referenced PNGs without editing their bytes.",
+  "provenance": "Captured locally with the publisher's AMC 4.2.3.2 beta, executable SHA-256 111cd56a344ffa83fa69f1fac0d8d5b903a74ef28d4b44c0c490878198ea66f8. Windows locale en-GB, ANSI code page 1252.",
+  "redistribution": "allowed",
+  "expected_contents": "One populated fictitious movie and one sparse row, with both ratings, a watched date, a color tag, three ordered List choices, and distinct original linked poster and supplementary test images.",
+  "files": [
+    {
+      "path": "expanded.amc",
+      "sha256": "5e5b1b9362a4a84028eae0a13e47b32b645a5b79f4a5602baa8b7b42780b5746"
+    },
+    {
+      "path": "expanded.xml",
+      "sha256": "1e89e82742cb64713149fdadc113c21728b2392760da08d4051235d4b635a7a5"
+    },
+    {
+      "path": "expanded_1.png",
+      "sha256": "4d691acca7f292706b94c09c9514ec0d76e341f5bb1b39df1fb4890730b7ef7d"
+    },
+    {
+      "path": "expanded_1_1.png",
+      "sha256": "68d5bee95daa12bbf770c0d24a65b5af1d8ceacc5f341c96d50b131cbc19ddbc"
+    },
+    {
+      "path": "expanded_1_364978390.png",
+      "sha256": "4d691acca7f292706b94c09c9514ec0d76e341f5bb1b39df1fb4890730b7ef7d"
+    },
+    {
+      "path": "expanded_1_1_364978406.png",
+      "sha256": "68d5bee95daa12bbf770c0d24a65b5af1d8ceacc5f341c96d50b131cbc19ddbc"
+    }
+  ],
+  "verification": [
+    {
+      "path": "expanded.amc",
+      "format": "amc-native",
+      "header": " AMC_4.2 Ant Movie Catalog 4.2.x   antp/soulsnake    www.antp.be ",
+      "version": "4.2",
+      "movies": 2,
+      "metadata": {
+        "owner": "Fixture Owner",
+        "description": "Synthetic portability test"
+      },
+      "movie_fields": [
+        {
+          "number": 1,
+          "original_title": "Café original",
+          "translated_title": "Translated title",
+          "director": "Example Director",
+          "producer": "Example Producer",
+          "writer": "Example Writer",
+          "composer": "Example Composer",
+          "actors": "Example Actor",
+          "country": "Spain",
+          "year": 2001,
+          "length": 95,
+          "category": "Test",
+          "certification": "PG",
+          "url": "https://example.test/movie",
+          "description": "Test description",
+          "comments": "Test comments",
+          "file_path": "media\\movie.mkv",
+          "video_format": "H.264",
+          "video_bitrate": 1700,
+          "audio_format": "AAC",
+          "audio_bitrate": 192,
+          "resolution": "1920x1080",
+          "framerate": 23.976,
+          "languages": "Spanish",
+          "subtitles": "English",
+          "file_size": 1234,
+          "media_count": 2,
+          "media_label": "DISC-1",
+          "media_type": "DVD",
+          "source": "Fixture",
+          "date": "2020-03-04",
+          "user_rating": 9.5,
+          "rating": 7.5,
+          "color_tag": 2,
+          "checked": true,
+          "picture": "expanded_1.png"
+        },
+        {
+          "number": 2,
+          "original_title": "Unset fields",
+          "year": null,
+          "length": null,
+          "rating": null,
+          "user_rating": null,
+          "media_count": null,
+          "date": "",
+          "checked": false
+        }
+      ]
+    }
+  ]
+}

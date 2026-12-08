@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="windows-1252"?>
+<AntMovieCatalog Format="42" Version="4.2.3 (2023-02-06)" Date="08/12/2026 05:58:17">
+ <Catalog>
+  <Properties Owner="Fixture Owner" Description="Synthetic portability test"/>
+  <CustomFieldsProperties ColumnSettings="ReviewChoice:p42:w120:vt," GUIProperties="fw533:fh449">
+   <CustomField Tag="ReviewChoice" Name="Review choice" Type="ftList" GUIProperties="rx6:ry0:rw526:rh25:aw1:ah0:lw94">
+    <ListValue Text="First"/>
+    <ListValue Text="Second"/>
+    <ListValue Text="Café"/>
+   </CustomField>
+  </CustomFieldsProperties>
+  <Contents>
+   <Movie Number="1" Checked="True" ColorTag="2" MediaLabel="DISC-1" MediaType="DVD" Source="Fixture" Date="2020-03-04" DateWatched="2021-05-06" UserRating="9.5" Rating="7.5" OriginalTitle="Café original" TranslatedTitle="Translated title" FormattedTitle="Café original (Translated title)" Director="Example Director" Producer="Example Producer" Writer="Example Writer" Composer="Example Composer" Actors="Example Actor" Country="Spain" Year="2001" Length="95" Category="Test" Certification="PG" URL="https://example.test/movie" Description="Test description" Comments="Test comments" FilePath="media\movie.mkv" VideoFormat="H.264" VideoBitrate="1700" AudioFormat="AAC" AudioBitrate="192" Resolution="1920x1080" Framerate="23.976" Languages="Spanish" Subtitles="English" Size="1234" Disks="2" Picture="expanded_1_364978390.png">
+    <CustomFields ReviewChoice="Café"/>
+    <Extras>
+     <Extra EChecked="True" ETag="Bonus" ETitle="Bonus clip" EDescription="Supplementary fixture" EPicture="expanded_1_1_364978406.png"/>
+    </Extras>
+   </Movie>
+   <Movie Number="2" Checked="False" ColorTag="0" OriginalTitle="Unset fields" FormattedTitle="Unset fields"/>
+  </Contents>
+ </Catalog>
+</AntMovieCatalog>

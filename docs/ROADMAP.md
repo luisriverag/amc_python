@@ -40,24 +40,26 @@ the [implementation plan](IMPLEMENTATION_PLAN.md) tracks the wider backlog.
 Use the verified AMC 4.2.3.2 beta and follow the
 [WinApp procedure](../tests/fixtures/README.md#driving-the-amc-window-on-windows).
 
-- Capture an all-fields native/XML pair using new test data. Include a watched
-  date, unset values, both ratings, a color tag, and the fields left blank in
-  the existing sample.
-- Capture linked and embedded posters. Include a relative linked path and one
-  supplementary record with an image. Verify the moved catalog and its sidecars
-  still resolve together from a fresh directory.
-- Record custom-field definitions, ordered list choices, values, and any native
-  or XML representation differences. Identify what the existing seven-movie
-  sample already covers before creating redundant fixtures.
+- The registered [expanded native/XML pair](../tests/fixtures/amc-4.2.3-expanded/manifest.json)
+  covers populated and unset values, both ratings, a color tag, watched date,
+  translated title, and metadata absent from the older sample. Fill remaining
+  scalar gaps, including borrower, before claiming all-fields coverage.
+- The expanded pair also covers relative links to a poster and a supplementary
+  image. Both pairs resolve after relocation, and their image bytes match.
+  The older seven-movie sample covers embedded posters.
+- The expanded fixture records an ordered List definition and selected value
+  with a Windows-1252 accent. Extend cross-format custom-field coverage to
+  the remaining field types.
 - Confirm Windows-1252 behavior for representable accents and collect another
   Windows ANSI code page if it will be claimed in the release. Run the latter
   in an independently configured Windows environment.
 - Record producer build and executable SHA-256, locale, ANSI code page,
   reproduction steps, expected values, fixture hashes and redistribution
   status. Keep samples with unresolved rights local.
-- Exercise corrupt-record handling using mutations of genuine fixtures. Cover
-  truncated records, bad counts, oversized strings and pictures, and file,
-  movie, and cumulative budgets.
+- Genuine-fixture tests cover truncated records, oversized titles, movie
+  counts, individual and cumulative picture limits, custom-field limits, and
+  individual and cumulative supplementary-record limits. Extend malformed
+  input checks where the remaining budgets or byte layouts lack coverage.
 
 **Exit criteria.** Fixture manifests and declared expectations pass. Each claimed
 field has a reviewed expected value and any linked media resolves. Mutations

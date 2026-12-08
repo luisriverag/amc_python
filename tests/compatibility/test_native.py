@@ -136,6 +136,85 @@ def test_native_watched_date_matches_amc_and_round_trips_from_xml(tmp_path: Path
     assert "native_date_watched" not in read_native_catalog(target).movies[0].extras
 
 
+def test_amc_4232_expanded_pair_preserves_fields_and_relocates_linked_images(tmp_path):
+    from shutil import copytree
+    from xml.etree import ElementTree as ET
+
+    from amc.html_template import render_individual_template
+    from amc.presentation import poster_source
+    from amc.storage import load, save, save_xml, write_native_catalog
+
+    fixtures = Path(__file__).parent.parent / "fixtures" / "amc-4.2.3-expanded"
+    moved = copytree(fixtures, tmp_path / "moved")
+    native_path, xml_path = moved / "expanded.amc", moved / "expanded.xml"
+    native, xml = load(native_path), load(xml_path)
+    assert len(native) == len(xml) == 2
+
+    for a, b in zip(native, xml, strict=True):
+        assert {
+            k: v for k, v in a.to_dict().items() if k not in {"title", "picture", "extras"}
+        } == {k: v for k, v in b.to_dict().items() if k not in {"title", "picture", "extras"}}
+        assert render_individual_template(a, native, "$$ITEM_FORMATTEDTITLE") == b.title
+
+    first, other = next(iter(native)), next(iter(xml))
+    assert first.extras["DateWatched"] == other.extras["DateWatched"] == "2021-05-06"
+    assert native.metadata["native"]["custom_fields"][0]["list_values"] == [
+        "First",
+        "Second",
+        "Café",
+    ]
+    assert xml.metadata["amc_xml"]["custom_fields"][0]["list_values"] == ["First", "Second", "Café"]
+    assert first.extras["ReviewChoice"] == "Café"
+
+    native_poster, xml_poster = poster_source(first, native_path), poster_source(other, xml_path)
+    assert native_poster and xml_poster
+    assert native_poster[0] == xml_poster[0] == "file"
+    assert Path(native_poster[1]).read_bytes() == Path(xml_poster[1]).read_bytes()
+    native_extra = first.extras["native_supplementary_records"][0]
+    xml_extra = ET.parse(xml_path).find(".//Extras/Extra")
+    assert xml_extra is not None
+    assert native_extra["title"] == xml_extra.attrib["ETitle"] == "Bonus clip"
+    assert (moved / native_extra["picture_path"]).read_bytes() == (
+        moved / xml_extra.attrib["EPicture"]
+    ).read_bytes()
+
+    work = moved / "work.json"
+    native_copy = moved / "copy.amc"
+    save(native, work)
+    write_native_catalog(load(work), native_copy)
+    assert read_native_catalog(native_copy) == read_native_catalog(native_path)
+
+    xml_copy = moved / "copy.xml"
+    save(xml, work)
+    save_xml(load(work), xml_copy, encoding="windows-1252")
+    xml_row = ET.parse(xml_copy).find(".//Movie")
+    assert xml_row is not None
+    assert (xml_row.get("Picture"), xml_row.get("Description"), xml_row.get("Comments")) == (
+        other.picture,
+        other.description,
+        other.comments,
+    )
+    assert load(xml_copy).metadata == xml.metadata
+    assert [m.to_dict() for m in load(xml_copy)] == [m.to_dict() for m in xml]
+
+
+@pytest.mark.parametrize(
+    ("limit", "message", "offset"),
+    [
+        ("max_picture_bytes", "invalid native picture size", 2116),
+        ("max_total_picture_bytes", "cumulative picture-size limit", 185713),
+        ("max_custom_fields", "custom-field limit", 331),
+        ("max_extras_per_movie", "supplementary-record limit", 10060),
+        ("max_total_extras", "cumulative supplementary-record limit", 185713),
+    ],
+)
+def test_genuine_sample_reader_reports_budget_boundaries(limit, message, offset):
+    fixture = REAL_SAMPLE_CATALOG_FIXTURES / "Sample_4.2.0.amc"
+    with pytest.raises(CorruptCatalogError, match=message) as caught:
+        read_native_catalog(fixture, limits=NativeReadLimits(**{limit: 1}))
+    assert (caught.value.code, caught.value.offset) == ("corrupt_catalog", offset)
+
+
 def _string(value: str) -> bytes:
     encoded = value.encode("cp1252")
     return struct.pack("<i", len(encoded)) + encoded

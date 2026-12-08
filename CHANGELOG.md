@@ -22,6 +22,9 @@ rather than repeating it here.
 - Modern native imports expose the date added as an ISO date. Native 4.2
   exports write edited ISO dates and dates carried over from XML.
 - Date Watched now transfers between native AMC 4.2 files and XML.
+- XML exports store linked pictures, descriptions, and comments in the movie
+  attributes AMC reads. Preserved supplementary sections keep their original
+  content and whitespace.
 - AMC HTML templates display the source titles for movies without a stored
   formatted title.
 - XML round trips retain per-movie custom fields and ordered supplementary records.

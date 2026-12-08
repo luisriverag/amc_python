@@ -89,10 +89,9 @@ have deterministic diagnostics with meaningful offsets.
   4.2.3.2 opened both CLI-converted files and displayed the ordered List choices,
   selected value, poster and supplementary thumbnail. Native-to-XML conversion
   extracts embedded posters and supplementary images into relative sidecars.
-  AMC displayed extracted PNG and JPEG images from Windows-1252 CLI exports.
-  All seven posters and 41 supplementary images in the genuine sample matched
-  their extracted files byte for byte. Cover other custom-field types and
-  verify BMP and GIF extraction in AMC.
+  AMC displayed extracted PNG, JPEG, BMP and GIF images from Windows-1252 CLI
+  exports. All seven posters and 41 supplementary images in the genuine sample
+  matched their extracted files byte for byte. Cover other custom-field types.
 - The registered two-row CSV verifies AMC's Windows-1252 semicolon dialect.
   Python supports explicit encoding and separator options for that dialect.
   Keep flattened fields documented and verify Python CSV import in AMC before

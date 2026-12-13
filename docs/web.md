@@ -36,6 +36,17 @@ it before the next request. If the changed file is incomplete or invalid, reader
 continue seeing the last valid snapshot and receive a visible reload warning; a
 failed reload never replaces the published web view with partial data.
 
+## Read-only HTTP API
+
+The `/api/v1` endpoints serve UTF-8 JSON with the same network access and
+last-valid catalog behavior as the web page. Use `--host 127.0.0.1` for local
+access.
+
+| Endpoint | Response |
+| --- | --- |
+| `GET /api/v1/catalog` | Movie count, owner, description and custom-field definitions. Catalog-level values take precedence over XML and native metadata. Missing text and definitions use empty strings and an empty array. |
+| `GET /api/v1/stats` | The CLI statistics fields plus up to ten directors, categories (`top_genres`) and countries, sorted by count with alphabetical ties. Grouping uses the stored field text. `rating_distribution` counts each stored movie rating in ascending order. |
+
 The interface is intentionally read-only. It has no authentication or TLS and must
 not expose catalog mutations on an untrusted network. Use the service-backed desktop
 or CLI for editing, loans, imports, backups, and exports. Linked poster files are

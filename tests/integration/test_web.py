@@ -1,5 +1,6 @@
 import base64
 import io
+import json
 import os
 import threading
 from http.server import ThreadingHTTPServer
@@ -10,7 +11,9 @@ from urllib.request import urlopen
 from PIL import Image
 
 from amc.application import CatalogService
+from amc.catalog import Catalog
 from amc.model import Movie
+from amc.storage import save
 from amc.web import (
     HOST,
     PORT,
@@ -234,6 +237,54 @@ def test_poster_endpoint_uses_request_catalog_service(tmp_path: Path):
         server.shutdown()
         thread.join()
         server.server_close()
+
+
+def test_read_only_api_reports_catalog_and_statistics(tmp_path: Path):
+    path = tmp_path / "movies.json"
+    definitions = [{"tag": "Review", "field_type": "ftList", "list_values": ["Great", "OK"]}]
+    catalog = Catalog(
+        [
+            Movie(number=1, title="First", rating=8.5, director="Scott", category="Drama"),
+            Movie(number=2, title="Second", rating=8.5, director="Scott", country="Spain"),
+            Movie(number=3, title="Third", rating=5, director="Jones", category="Drama"),
+        ],
+        metadata={"native": {"owner": "Café", "custom_fields": definitions, "mail": "private"}},
+    )
+    save(catalog, path)
+    with ThreadingHTTPServer(("127.0.0.1", 0), handler_for(CatalogWebState(path))) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        base = f"http://127.0.0.1:{server.server_port}/api/v1"
+        try:
+            with urlopen(f"{base}/catalog", timeout=5) as response:
+                assert response.headers.get_content_type() == "application/json"
+                assert response.headers["Cache-Control"] == "no-store"
+                assert json.load(response) == {
+                    "movie_count": 3,
+                    "owner": "Café",
+                    "description": "",
+                    "custom_fields": definitions,
+                }
+            with urlopen(f"{base}/stats", timeout=5) as response:
+                stats = json.load(response)
+            assert stats["movies"] == 3
+            assert stats["average_rating"] == (8.5 + 8.5 + 5) / 3
+            assert stats["top_directors"] == [
+                {"name": "Scott", "count": 2},
+                {"name": "Jones", "count": 1},
+            ]
+            assert stats["top_genres"] == [{"name": "Drama", "count": 2}]
+            assert stats["top_countries"] == [{"name": "Spain", "count": 1}]
+            assert stats["rating_distribution"] == [
+                {"rating": 5, "count": 1},
+                {"rating": 8.5, "count": 2},
+            ]
+            save(Catalog(), path)
+            with urlopen(f"{base}/stats", timeout=5) as response:
+                assert json.load(response)["average_rating"] is None
+        finally:
+            server.shutdown()
+            thread.join(timeout=5)
 
 
 def test_web_entry_point_defaults_to_requested_public_address():

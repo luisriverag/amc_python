@@ -17,6 +17,10 @@ rather than repeating it here.
 
 ### Added
 
+- The read-only web server exposes JSON catalog metadata and statistics at
+  `/api/v1/catalog` and `/api/v1/stats`, including counts by director, category,
+  country and rating.
+
 - **CLI (amc)**: covers catalog CRUD, search, sort, renumber, merge, loans
   (single/batch, with media-label and retained-native-number grouping), managed
   borrowers, backup/restore, statistics, duplicate detection, media import,

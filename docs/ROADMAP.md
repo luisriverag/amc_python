@@ -145,9 +145,9 @@ that the web UI (M5), CI pipelines, and third-party tools can all consume.
   picture metadata.
 - [ ] `GET /api/v1/movies/{number}/picture` — bounded poster bytes as the
   original image MIME type; same size/pixel limits as the web interface.
-- [ ] `GET /api/v1/catalog` — catalog-level metadata (owner, description, custom
+- [x] `GET /api/v1/catalog` — catalog-level metadata (owner, description, custom
   field definitions, movie count).
-- [ ] `GET /api/v1/stats` — summary statistics (counts, top directors/genres/
+- [x] `GET /api/v1/stats` — summary statistics (counts, top directors/genres/
   countries, rating distribution).
 - [ ] OpenAPI schema auto-generated or hand-authored and served at
   `/api/v1/openapi.json`.

@@ -28,6 +28,10 @@ FreeReport are outside the release scope.
 ### M4 – Engineering Release: reach clean package checks, complete documentation, and evidence-backed promotion of the native writer for the first tagged release.
 
 - [ ] Clean CI matrix: run check.py and check_package.py in clean Windows and Linux checkouts and confirm hosted runs pass across all supported Python versions.
+  The multiline XML commit passed all four Linux jobs and one Windows job. The
+  other Windows jobs hit transient access-denied errors during simultaneous
+  atomic replacement. The storage writer now retries Windows replacement
+  briefly. Verify the fix in the next hosted run.
 - [ ] Release robustness: verify interrupted-write and permission failures for release workflows and exercise large genuine or synthetic catalogs against the documented resource budgets.
 - [ ] Package audit: confirm the wheel and source distribution exclude the historical source and archives; review notices, package contents, installed CLI entry points, and desktop/web startup in a clean environment.
 - [ ] Release documentation: update the compatibility report, migration and backup instructions, release notes, and known limitations with precise AMC builds, locales, formats, and corpus coverage.

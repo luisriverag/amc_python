@@ -12,6 +12,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
+from time import sleep
 from typing import TYPE_CHECKING, BinaryIO, Protocol
 
 if TYPE_CHECKING:
@@ -1036,11 +1037,21 @@ def _backup_native_destination(path: Path) -> None:
 
 def replace_and_sync_directory(source: Path, destination: Path) -> None:
     """Replace a file and persist its directory entry where the OS supports it."""
-    source.replace(destination)
     if os.name == "nt":
-        # Python cannot open Windows directories for FlushFileBuffers. The file
-        # itself was fsynced before replacement, and os.replace remains atomic.
+        # Concurrent renames and short-lived open handles can block MoveFileEx.
+        # Retry the same atomic replacement, then report any persistent error.
+        for delay in (0.01, 0.02, 0.04, 0.08):
+            try:
+                source.replace(destination)
+            except OSError as error:
+                if error.winerror not in {5, 32, 33}:
+                    raise
+                sleep(delay)
+            else:
+                return
+        source.replace(destination)
         return
+    source.replace(destination)
     flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
     descriptor = os.open(destination.parent, flags)
     try:

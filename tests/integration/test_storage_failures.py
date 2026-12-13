@@ -107,6 +107,38 @@ def test_copy_catalog_fsyncs_destination_directory_entry(
     assert directory_syncs == 1
 
 
+@pytest.mark.skipif(os.name != "nt", reason="Windows replacement error codes")
+@pytest.mark.parametrize("persistent", [False, True])
+def test_windows_atomic_replace_retries_access_denied(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, persistent: bool
+):
+    from amc import native
+
+    target = tmp_path / "catalog.json"
+    target.write_text("previous contents", encoding="utf-8")
+    original_replace = Path.replace
+    delays: list[float] = []
+
+    def replace_with_contention(source: Path, destination: Path) -> Path:
+        if persistent or not delays:
+            raise OSError(0, "Access is denied", str(source), 5)
+        return original_replace(source, destination)
+
+    monkeypatch.setattr(Path, "replace", replace_with_contention)
+    monkeypatch.setattr(native, "sleep", delays.append)
+    catalog = Catalog([Movie(title="Alien")])
+    if persistent:
+        with pytest.raises(PermissionError):
+            save(catalog, target)
+        assert target.read_text(encoding="utf-8") == "previous contents"
+        assert delays == [0.01, 0.02, 0.04, 0.08]
+    else:
+        save(catalog, target)
+        assert load(target).get(1).title == "Alien"
+        assert delays == [0.01]
+    assert not list(tmp_path.glob(".catalog.json.*.tmp"))
+
+
 def test_concurrent_atomic_writers_use_independent_temporary_files(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):

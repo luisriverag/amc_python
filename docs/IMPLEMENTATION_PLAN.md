@@ -218,9 +218,11 @@ all omitted or opaque data is reported.
   boundary behind CLI and GUI; every catalog mutation — add, replace, remove, merge,
   loan, picture, export, backup/restore — goes through it; neither `cli.py` nor
   `gui.py` import any storage primitive directly for mutation; ADR-0002.)
-- [ ] Add bulk operations (complete validated field editing, atomic backup/restore,
+- [x] Add bulk operations (complete validated field editing, atomic backup/restore,
   normalized title/year duplicate detection, JSON output, installed smoke checks,
-  and stable exit codes are complete).
+  and stable exit codes are complete; `amc edit NUMBER FIELD=VALUE` validates and
+  applies field updates; `tools/check.py` runs the CLI smoke check;
+  `EXIT_SUCCESS`/`EXIT_INVALID_CATALOG`/`EXIT_ERROR` are stable public constants.)
 - [ ] Add pictures, undo, progress,
   cancellation, and accessibility (service-backed open/save-as, merge import,
   validated backup/restore, basic XML/CSV/HTML/AMC export, single-movie loan
@@ -443,9 +445,12 @@ optional codec-provider design for compressed formats, which is deferred
 work rather than an open backlog item here. This framing turned out to be
 premature for duration/bitrate specifically: D6's "compressed media codecs"
 item below later found frame-by-frame/container-walking scanning tractable
-without a real decoder after all, for MP3, MP4, and OGG alike — the codec-
-provider interface remains deferred only for video/audio codec name,
-resolution, and framerate, which do need real decoding.
+without a real decoder after all, for MP3, MP4, and OGG alike. For MP4/MOV/M4V
+specifically, `_inspect_mp4_video` additionally parsed video-track resolution
+and framerate from `tkhd`/`mdhd`/`stts` and the codec FourCC from `stsd`,
+all dependency-free — the codec-provider interface remains deferred only for
+those same three fields on WAV, FLAC, AIFF, MP3, and OGG, where
+container-walking per-track parsing is not tractable without a real decoder.
 
 ### D1 — picture workflow completion
 
@@ -965,10 +970,12 @@ need script execution at all — see the checked sub-item below.
     attempted VBR-exact duration without a parsed Xing/VBRI header: Ogg files
     multiplexing more than one logical bitstream (e.g. Theora video alongside
     Vorbis audio) and Opus streams (`OpusHead` instead of `\x01vorbis`) are
-    rejected with a clear error rather than guessed at; video-track resolution,
-    framerate, and codec name for MP4 remain unimplemented for the same
-    sample-table reason bitrate is only an average. `docs/architecture.md`'s
-    "Deliberate prototype boundaries" section is updated to match.
+    rejected with a clear error rather than guessed at. Video-track resolution,
+    framerate, and codec name for MP4/MOV/M4V were subsequently added via
+    `_inspect_mp4_video` / `_mp4_trak_video_info` (tkhd/mdhd/stts/stsd
+    parsing, still dependency-free); they remain unimplemented for OGG and
+    other audio-only formats. `docs/architecture.md`'s "Deliberate prototype
+    boundaries" section is updated to match.
   - [x] Two real bugs found and fixed against a genuine AMC 4.2.2 XML export
     a user contributed for local debugging (a large real catalog, not
     committed to the repository — the first genuine upstream-generated data

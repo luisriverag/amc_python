@@ -77,7 +77,7 @@ confidence.
 | Source acquisition tool | Streaming download, digest, extraction selection, inventory | Local HTTP and synthetic inventory tests | High for tested behavior |
 | Engineering checks | Canonical tests/compile/fixture checks, `mypy` type checking (default mode), plus isolated wheel install | Tool unit tests and installed console-script JSON smoke | High for tested environment |
 | HTML prototype | Escaped static table with bounded document/row templates | Injection, marker, failure-preservation, and CLI tests | Moderate internally; no AMC template parity |
-| Media prototype | File discovery/facts and PCM WAV/FLAC/AIFF/MP3/MP4/OGG duration/bitrate (MP3/MP4/OGG via hand-decoded frame/container parsing, not upstream's MediaInfo.dll); depth-limited recursive discovery, opt-in adjacent-file multi-part merging, linked/embedded same-stem or folder-poster discovery, full/deferred/skipped extraction modes, and bounded filename-title cleanup; CLI `import-media --progress` reporting and a GUI Import Media dialog (file or recursive-folder selection, with the same options) with the same atomic-after-inspection guarantee | File, WAV, FLAC, AIFF, MP3, MP4, OGG (CBR/VBR handling, ID3v2/ID3v1 tags, ISOBMFF box walking, Vorbis identification header), depth/merge/picture/extraction-mode, bounds, filtering, recursive, progress-output, interrupted-scan, and atomic CLI/GUI tests | Moderate for stated subset |
+| Media prototype | File discovery/facts and PCM WAV/FLAC/AIFF/MP3/MP4/OGG duration/bitrate (MP3/MP4/OGG via hand-decoded frame/container parsing, not upstream's MediaInfo.dll); for MP4/MOV/M4V, additionally parses `MediaInfo.resolution` (from `tkhd` fixed-point dimensions), `MediaInfo.framerate` (from `mdhd`/`stts`), and codec FourCC (from `stsd`) via `_inspect_mp4_video`/`_mp4_trak_video_info`; depth-limited recursive discovery, opt-in adjacent-file multi-part merging, linked/embedded same-stem or folder-poster discovery, full/deferred/skipped extraction modes, and bounded filename-title cleanup; CLI `import-media --progress` reporting and a GUI Import Media dialog (file or recursive-folder selection, with the same options) with the same atomic-after-inspection guarantee | File, WAV, FLAC, AIFF, MP3, MP4, OGG (CBR/VBR handling, ID3v2/ID3v1 tags, ISOBMFF box walking, Vorbis identification header, MP4 video-track tkhd/mdhd/stts/stsd parsing), depth/merge/picture/extraction-mode, bounds, filtering, recursive, progress-output, interrupted-scan, and atomic CLI/GUI tests | Moderate for stated subset |
 | Script inventory/settings | Bounded non-executing Infos/options/parameters/permissions/static-name parser; validated option/parameter overrides; atomic Python JSON settings | Synthetic metadata, malformed-entry, configuration, persistence, and CLI tests | Moderate for the stated non-executing subset; no runtime parity |
 | Application service | Failure-atomic CRUD, merge, media import, loans, undo/redo, backup/restore, and export orchestration | Mutation-failure, persistence, history, and adapter tests | High for tested internal workflows |
 | Loan prototype | Single/batch, media-label, and retained-native-number group transitions; managed borrowers; JSON history; source-shaped TSV export | Unit/service/CLI/GUI tests, including atomic conflicts and output preservation | Moderate internally; upstream encoding/behavior unverified |
@@ -115,9 +115,12 @@ confidence.
   dialog. This is a new Python-owned feature, not IFPS parity, and carries
   no upstream-compatibility claim.
 - Full media analysis and codec mapping (portable facts plus PCM WAV/FLAC/AIFF/
-  MP3/MP4/OGG duration and bitrate; video-track resolution, framerate, and a
-  real codec/container-vs-codec distinction remain unimplemented, since they
-  need per-track sample-table parsing this port does not do).
+  MP3/MP4/OGG duration and bitrate; for MP4/MOV/M4V, `_inspect_mp4_video` now
+  also populates `MediaInfo.resolution`, `MediaInfo.framerate`, and the codec
+  FourCC via per-track `tkhd`/`mdhd`/`stts`/`stsd` parsing; video-track
+  resolution, framerate, and codec remain unimplemented for WAV, FLAC, AIFF,
+  MP3, and OGG, where they need per-track sample-table parsing that likely
+  belongs behind a bounded optional codec provider).
 - Upstream verification of grouped-loan and TSV history encoding/consumption.
 - Localization resources (decided, not merely unaddressed — see finding 29:
   the `.lng` format itself has no Tk equivalent to port, and a Python-owned
@@ -423,8 +426,10 @@ confidence.
     than one logical bitstream (e.g. Theora video alongside Vorbis audio) and
     Opus streams (`OpusHead` instead of `\x01vorbis`) are rejected with a
     clear error rather than guessed at; video-track resolution, framerate,
-    and a real codec name remain unimplemented for MP4, the same sample-table
-    reason bitrate is only an average. No upstream-generated MP4/OGG fixture
+    and a real codec name are now implemented for MP4/MOV/M4V via
+    `_inspect_mp4_video` / `_mp4_trak_video_info` (tkhd/mdhd/stts/stsd
+    parsing), but remain unimplemented for OGG and other formats. No
+    upstream-generated MP4/OGG fixture
     exists in this repository (unlike finding 26/27's genuine AMC 4.2.2
     export), so this is not an upstream-compatibility claim at all — MP4 and
     OGG are Python-owned, format-spec-derived parsing exactly like WAV/FLAC/

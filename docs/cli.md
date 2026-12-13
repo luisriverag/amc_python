@@ -75,6 +75,18 @@ distinct "Find Next" (jump-to-match) vs. live-filter modes are not
 implemented — this command always filters, matching the desktop's own search
 bar.
 
+Notable typed `Movie` fields accepted by `--field`, `edit`, and `add`
+(all standard `Movie` field names are accepted; this is a non-exhaustive
+selection of commonly searched or edited fields):
+
+- `date_watched` — ISO date string (`"YYYY-MM-DD"`) for when the movie was
+  watched. A first-class typed field; older catalogs that stored it as
+  `extras["DateWatched"]` have it automatically promoted on load.
+- `resolution` — video track resolution string, e.g. `"1920x1080"`. Populated
+  automatically for MP4/MOV/M4V media imports via `import-media`.
+- `framerate` — video track frame rate as a floating-point number or null.
+  Populated automatically for MP4/MOV/M4V media imports.
+
 `inspect` and `validate` also accept `--max-input-bytes` to reject a file larger
 than the given size before any format-specific parsing starts (default 1 TiB).
 JSON and native inspection load the full file to identify it, so this bounds the

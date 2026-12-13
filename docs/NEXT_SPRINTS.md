@@ -16,6 +16,14 @@ native catalogs. The saved copies matched byte for byte. The populated
 catalog also displayed the selected movie's poster, List custom field,
 and supplementary thumbnails.
 
+Since Sprint 1 completed, several downstream improvements landed that are
+independent of this gate: `Movie.date_watched` was promoted to a typed field
+(from `extras["DateWatched"]`); `MediaInfo` gained `resolution: str` and
+`framerate: float | None` fields; and `_inspect_mp4_video` now parses
+video-track resolution, framerate, and codec FourCC for MP4/MOV/M4V files
+from their ISOBMFF `tkhd`/`mdhd`/`stts`/`stsd` boxes without any
+external dependency. None of these changes affect the sprint gate criteria.
+
 The Windows XML checks found that this AMC build misreads UTF-8 accents.
 `export-xml --encoding windows-1252` preserved the accented title in AMC.
 The genuine seven-movie XML export also revealed lost per-movie XML
@@ -190,15 +198,17 @@ internal JSON representation.
 - Performance-only native refactors that would change unverified byte
   boundaries.
 
-Broad UI parity, batch picture workflows, and full media-codec
-duration/bitrate analysis (MP3/MP4/OGG) turned out not to need this gate at
-all: they are Python-owned behavior with no upstream-compatibility claim, so
-they proceeded on the fixture-independent downstream backlog described above
-and are now done — see `IMPLEMENTATION_PLAN.md`'s D0/D1/D5. Printing/report
-design (porting FreeReport) is not merely deferred, either: it was decided
-permanently out of scope regardless of these gates — a standalone-
-application-sized effort disproportionate to this port, with HTML template
-export already covering the underlying "formatted report" need — see D6.
+Broad UI parity, batch picture workflows, full media-codec duration/bitrate
+analysis (MP3/MP4/OGG), MP4/MOV/M4V video-track resolution/framerate/codec
+parsing (`_inspect_mp4_video`), and the `Movie.date_watched` typed field
+(promoted from `extras["DateWatched"]`) all turned out not to need this gate:
+they are Python-owned behavior with no upstream-compatibility claim, so they
+proceeded on the fixture-independent downstream backlog and are now done —
+see `IMPLEMENTATION_PLAN.md`'s D0/D1/D5/D6. Printing/report design (porting
+FreeReport) is not merely deferred, either: it was decided permanently out of
+scope regardless of these gates — a standalone-application-sized effort
+disproportionate to this port, with HTML template export already covering the
+underlying "formatted report" need — see D6.
 
 The remaining bulleted items above stay genuinely gated on Sprints 1–4's
 evidence chain; they are not on the critical path to a defensible port claim

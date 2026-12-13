@@ -52,6 +52,12 @@ Important invariants:
 - `rating` and `framerate` are numbers or null.
 - `rating`, when present, is between 0 and 10 inclusive.
 - `checked` is a Boolean.
+- `date_watched` is a string (ISO date, e.g. `"2024-03-15"`, or empty). It is
+  a first-class typed field — not stored in `extras`. Older files that stored
+  it as `extras["DateWatched"]` have it automatically promoted to the typed
+  field on first load.
+- `resolution` is a string (e.g. `"1920x1080"` or empty). Populated for
+  MP4/MOV/M4V media imports; empty for other formats unless set manually.
 - `extras` is an object with string keys and JSON-compatible values.
 
 The decoder rejects duplicate object member names at every nesting level. It also

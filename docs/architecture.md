@@ -162,10 +162,13 @@ whether redistribution is permitted. Synthetic fixtures must be clearly labeled.
   bitrate at this level; OGG duration/bitrate comes from the Vorbis
   identification header plus a backward search for the stream's last page,
   rejecting multiplexed streams and Opus with a clear error rather than
-  guessing). Real codec inspection — video-track resolution, framerate, and
-  a genuine codec name distinct from the container — remains unimplemented
-  for all of these and belongs behind a future optional provider with
-  timeouts and bounds if dependency-free parsing isn't added first.
+  guessing). For MP4/MOV/M4V files, `_inspect_mp4_video` additionally walks
+  the first video `trak` in `moov` to populate `MediaInfo.resolution` (from
+  `tkhd` fixed-point dimensions) and `MediaInfo.framerate` (from `mdhd`
+  timescale/duration and `stts` total sample count), and reads the codec
+  FourCC from the `stsd` sample-entry. These three fields remain
+  unimplemented for WAV, FLAC, AIFF, MP3, and OGG, where they belong behind
+  a future optional provider with timeouts and bounds.
 - `preferences.py` is deliberately the one place in the codebase that treats
   a missing, corrupt, or unwritable file as "use the defaults" rather than a
   reportable error. It stores no catalog data, so silently falling back

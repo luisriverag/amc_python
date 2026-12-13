@@ -218,3 +218,12 @@ quotes, with picture copying off. The regression test checks the accented
 title, both ratings, the watched date, and flat custom and supplementary
 columns. The CSV stores picture status as descriptive text and lacks the
 native and XML links and structured record boundaries.
+
+### Integer, Real, String and URL custom values
+
+The [remaining-types pair](amc-4.2.3-remaining-types/manifest.json) was saved by
+AMC 4.2.3.2 beta. It has a populated row and an unset row. Tests verify the
+ordered definitions, a negative integer, a fractional value, an accented
+string with an ampersand, and a URL in both conversion directions. AMC saved
+and reopened the Python-generated native catalog, and the saved file matched
+the input bytes exactly.

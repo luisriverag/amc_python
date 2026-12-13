@@ -37,7 +37,7 @@ from PIL import Image
 from amc.catalog import Catalog
 from amc.gui import _EDIT_FIELD_GROUPS, CatalogWindow, open_crop_dialog
 from amc.model import Movie
-from amc.storage import save
+from amc.storage import load, save
 
 
 @pytest.fixture
@@ -296,6 +296,52 @@ def test_menu_command_opens_the_add_movie_dialog(real_root: tk.Tk, tmp_path: Pat
     dialogs = [item for item in _toplevels(real_root) if item.title() == "Add movie"]
     assert len(dialogs) == 1
     dialogs[0].destroy()
+
+
+def test_search_shortcuts_move_focus_between_search_and_table(real_root: tk.Tk, tmp_path: Path):
+    window = _open_window(real_root, tmp_path)
+    window.table.focus_force()
+    real_root.update()
+
+    window.table.event_generate("<Control-f>")
+    real_root.update()
+    assert real_root.focus_get() == window.search_entry
+
+    window.search_text.set("Alien")
+    window.search_entry.event_generate("<Escape>")
+    real_root.update()
+    assert real_root.focus_get() == window.table
+    assert window.search_text.get() == ""
+
+
+def test_import_and_export_catalog_dialogs_roundtrip_xml(real_root: tk.Tk, tmp_path: Path):
+    window = _open_window(real_root, tmp_path)
+    source = tmp_path / "source.xml"
+    source.write_text(
+        '<AntMovieCatalog><Catalog><Contents><Movie Number="2" OriginalTitle="Moon"/>'
+        "</Contents></Catalog></AntMovieCatalog>",
+        encoding="utf-8",
+    )
+    destination = tmp_path / "export.xml"
+    with (
+        patch("amc.gui.filedialog.askopenfilename", return_value=str(source)),
+        patch("amc.gui.messagebox.showinfo"),
+    ):
+        window.import_catalog()
+    assert window.service.catalog.get(2).original_title == "Moon"
+
+    with (
+        patch("amc.gui.filedialog.asksaveasfilename", return_value=str(destination)),
+        patch("amc.gui.messagebox.showinfo"),
+    ):
+        window.export_catalog()
+        dialog = next(item for item in _toplevels(real_root) if item.title() == "Export options")
+        assert dialog.grab_current() == dialog
+        _buttons(dialog)["Export..."].invoke()
+
+    assert not dialog.winfo_exists()
+    assert real_root.grab_current() is None
+    assert load(destination).get(2).original_title == "Moon"
 
 
 def test_context_menu_state_tracks_the_edit_menu_together(real_root: tk.Tk, tmp_path: Path):

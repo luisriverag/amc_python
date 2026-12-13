@@ -730,6 +730,37 @@ def test_genuine_custom_value_types_and_borrower_across_formats(tmp_path: Path):
     ]
 
 
+def test_genuine_remaining_custom_types_survive_both_conversion_directions(tmp_path: Path):
+    fixture = Path(__file__).parents[1] / "fixtures" / "amc-4.2.3-remaining-types"
+    native = load(fixture / "remaining-types.amc")
+    xml = load_xml(fixture / "remaining-types.xml")
+    expected = [
+        ("SampleInteger", "ftInteger", "-7"),
+        ("SampleReal", "ftReal", "12.375"),
+        ("SampleString", "ftString", "Café & tea"),
+        ("SampleUrl", "ftUrl", "https://example.test/film"),
+    ]
+    xml_target = tmp_path / "converted.xml"
+    save_xml(native, xml_target, encoding="windows-1252")
+    for catalog in (xml, load_xml(xml_target)):
+        json_target = tmp_path / "working.json"
+        save(catalog, json_target)
+        native_target = tmp_path / "converted.amc"
+        save_native(load(json_target), native_target)
+        restored = load(native_target)
+        assert restored.metadata == native.metadata
+        definitions = restored.metadata["native"]["custom_fields"]
+        assert [(d["tag"], d["field_type"]) for d in definitions] == [
+            (tag, field_type) for tag, field_type, _ in expected
+        ]
+        assert restored.get(1).extras["native_custom_values"] == [
+            {"tag": tag, "value": value} for tag, _, value in expected
+        ]
+        assert restored.get(2).extras["native_custom_values"] == [
+            {"tag": tag, "value": ""} for tag, _, _ in expected
+        ]
+
+
 def test_genuine_native_to_xml_preserves_ordered_list_and_linked_extra(tmp_path: Path):
     fixture = Path(__file__).parents[1] / "fixtures" / "amc-4.2.3-expanded"
     source = load(fixture / "expanded.amc")

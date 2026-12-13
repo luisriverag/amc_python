@@ -10,7 +10,7 @@ FreeReport are outside the release scope.
 
 ### M1 – AMC 4.2 Fixture Coverage: extend genuine-fixture tests to all remaining custom-field types and edge-case limits before the first tagged release.
 
-- [ ] Additional custom-field type coverage: extend cross-format fixture tests to the remaining field types beyond List, Boolean, Date, and Borrower so every claimed type has genuine evidence.
+- [x] Additional custom-field type coverage: the genuine AMC 4.2.3.2 beta [fixture pair](../tests/fixtures/amc-4.2.3-remaining-types/manifest.json) covers Integer, Real, String and URL with populated and unset values. Both conversion directions passed, and AMC saved and reopened the Python-generated native file with identical bytes.
 - [ ] Additional ANSI code page: register a fixture from a second Windows ANSI code page if the release will claim multi-code-page support, using an independently configured Windows environment.
 - [x] Malformed-input boundary tests: all eight `NativeReadLimits` budgets (`max_picture_bytes`, `max_total_picture_bytes`, `max_custom_fields`, `max_extras_per_movie`, `max_total_extras`, `max_list_values_per_field`, `max_total_string_bytes`, `max_movies`) are now verified against the genuine 4.2.0 sample catalog with deterministic error codes and exact byte offsets.
 
@@ -18,12 +18,17 @@ FreeReport are outside the release scope.
 
 - [x] XML FormattedTitle retention: `save_xml` now synthesises `FormattedTitle` from `original_title`/`translated_title` using AMC's own DLL-mode formula when no explicit title is set. Verified against the genuine AMC 4.2.3.2 expanded fixture (both the "original (translated)" and "original only" cases match). Tests cover all three synthesis cases plus explicit-title precedence.
 - [x] Multiline-text XML import preserves line breaks in custom-field attributes from AMC format 42 exports. Verified against the genuine custom-values fixture and conversion to native AMC.
-- [x] Remaining custom-field type conversion: all eight AMC custom-field types (Boolean, Date, Integer, List, Real, String, Text, URL) are verified to survive native→XML→native and native→JSON→XML→native round-trips using the genuine 4.2.0 sample catalog. Genuine 4.2.3.2 fixtures for Integer, Real, String, and URL remain open under M1.
+- [x] Remaining custom-field type conversion: Boolean, Date, Integer, List, Real, String, Text and URL survive the tested interchange paths. Coverage includes the genuine 4.2.0 sample and separate 4.2.3.2 beta fixture pairs.
 
 ### M3 – Windows Desktop Quality: complete keyboard, accessibility, and display audit on Windows so the desktop app is verified on its primary platform.
 
-- [ ] Windows real-display regression check: recheck keyboard navigation, focus restoration, edit validation, import/export dialogs, and picture operations, retaining existing Linux real-display coverage in CI.
+- [x] Windows real-display regression check: all 40 Tk display tests passed, including search focus, edit validation, import/export workflows and picture operations. Tests use controlled responses for OS file pickers and message boxes. Linux real-display coverage remains in CI.
 - [ ] Windows Narrator accessibility audit: walk the catalog list, toolbar, search, and key dialogs with Narrator; record announced names, focus transitions, and any controls with missing or misleading labels; retest any fixes with Narrator.
+  The December 13 Windows 10 22H2 session confirmed Narrator was running and
+  tracked focus visually. Windows UI Automation exposed named menu items but
+  reported the focused Tk search area as an unnamed pane. Narrator's command
+  window had higher Windows integrity than the automation helper and captured
+  announcements were unavailable. The spoken-label audit remains open.
 
 ### M4 – Engineering Release: reach clean package checks, complete documentation, and evidence-backed promotion of the native writer for the first tagged release.
 

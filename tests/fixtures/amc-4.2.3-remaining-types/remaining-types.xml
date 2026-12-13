@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="windows-1252"?>
+<AntMovieCatalog Format="42" Version="4.2.3 (2023-02-06)" Date="13/12/2026 10:52:15">
+ <Catalog>
+  <Properties/>
+  <CustomFieldsProperties ColumnSettings="SampleInteger:p42:w120:vt,SampleReal:p42:w120:vt,SampleString:p42:w120:vt,SampleUrl:p42:w120:vt," GUIProperties="fw533:fh449">
+   <CustomField Tag="SampleInteger" Name="Integer sample" Type="ftInteger" GUIProperties="rx6:ry0:rw526:rh25:aw1:ah0:lw94"/>
+   <CustomField Tag="SampleReal" Name="Real sample" Type="ftReal" GUIProperties="rx6:ry24:rw526:rh25:aw1:ah0:lw94"/>
+   <CustomField Tag="SampleString" Name="String sample" Type="ftString" GUIProperties="rx6:ry48:rw526:rh25:aw1:ah0:lw94"/>
+   <CustomField Tag="SampleUrl" Name="URL sample" Type="ftUrl" GUIProperties="rx6:ry72:rw526:rh25:aw1:ah0:lw94"/>
+  </CustomFieldsProperties>
+  <Contents>
+   <Movie Number="1" Checked="False" ColorTag="0" OriginalTitle="Populated" FormattedTitle="Populated">
+    <CustomFields SampleInteger="-7" SampleReal="12.375" SampleString="Café &#38; tea" SampleUrl="https://example.test/film"/>
+   </Movie>
+   <Movie Number="2" Checked="False" ColorTag="0" OriginalTitle="Unset" FormattedTitle="Unset"/>
+  </Contents>
+ </Catalog>
+</AntMovieCatalog>

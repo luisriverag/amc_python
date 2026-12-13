@@ -270,12 +270,11 @@ grow or shrink already-retained history.
 
 The GUI remains a prototype. Mutations currently save immediately, so there is no
 unsaved dirty state to prompt about. Import Media has cancellable progress
-reporting, but bulk `merge` and batch picture operations do not; there is no
-verified accessibility pass (only the keyboard-focus improvements described
-above — no screen-reader labels, and no automated or human verification with
-assistive technology — Tk has no meaningful AT-SPI bridge on X11 to exercise,
-and no screen reader is installed in this project's development container, so
-this stays a real gap even after the point below), and no localization. The
+reporting. Bulk `merge` and batch picture operations run without progress
+reporting, and localization remains open. On Windows 10 22H2, Narrator tracked
+focus visually. Windows UI Automation exposed named menus and reported the
+focused search area as an unnamed pane. Spoken labels for the catalog list,
+toolbar, search and edit dialog still need verification. The
 batch **Set Pictures**, **Assign Pictures**, and **Clear Pictures** toolbar
 actions cover sharing one picture, assigning a distinct picture per movie, and
 clearing pictures across an extended selection; the edit dialog's **Crop**
@@ -290,7 +289,9 @@ Media, Loan Out (a real combobox-and-button interaction verified against the
 real service afterward), Loan In, Set Pictures, Clear Pictures, the edit
 dialog (including its missing-title validation path), and an end-to-end
 simulated drag-select-and-apply crop — against a real (possibly virtual) X
-display, skipping itself wherever none is available. `tools/check.py` runs it
+display, skipping itself wherever none is available. The Windows run also
+verified search focus restoration and catalog import/export with simulated OS
+file-picker responses. `tools/check.py` runs the suite
 under Xvfb automatically on Linux when `xvfb-run` is installed and no
 `DISPLAY` is already set (see `.github/workflows/ci.yml`, which installs
 `xvfb` on the Linux job for this). This is real-display coverage, not a

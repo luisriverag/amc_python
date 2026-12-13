@@ -21,9 +21,15 @@
 | `media.py` | Bounded media discovery and dependency-free file/WAV/FLAC/AIFF/MP3/MP4/OGG facts | Network access or UI behavior |
 | `html_template.py` | Renders upstream's own `$$TAG_NAME` HTML export template syntax against `Movie`/`Catalog` | Reading/writing files (done via `storage._atomic_text`) |
 | `scripts.py` | Bounded legacy script metadata inspection | Script execution or network access |
+| `omdb.py` | First-party OMDb/IMDb metadata provider with preview-then-apply contract | Persistent state or catalog format rules |
+| `loans.py` | Atomic loan-history transitions, managed borrowers, and TSV export | UI behavior or format-specific rules |
+| `inspection.py` | Format-neutral inspect/validate without loading movie data | Catalog mutations |
+| `presentation.py` | Portable linked-picture path resolution for UI adapters | Writing files |
 | `preferences.py` | Atomic per-user desktop GUI preferences, separate from any catalog | Catalog data or format-specific rules |
+| `errors.py` | Shared `CatalogError` exception hierarchy | Business logic |
 | `cli.py` | Argument parsing and terminal presentation | Domain policy |
 | `gui.py` | Tk widgets and interaction | Format-specific rules |
+| `web.py` | Read-only HTTP server, HTML rendering, and security headers | Mutations or Tk widgets |
 
 `CatalogService` is the first shared application boundary. It opens and reloads a
 catalog and performs add, batch add, replace, remove, merge, sort, and renumber

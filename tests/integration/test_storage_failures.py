@@ -3,10 +3,10 @@
 import csv
 import os
 import stat
-from concurrent.futures import ThreadPoolExecutor
-from threading import Barrier
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Barrier
 
 import pytest
 

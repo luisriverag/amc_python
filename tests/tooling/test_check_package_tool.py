@@ -1,7 +1,6 @@
 import importlib.util
-from pathlib import Path
 import tarfile
-
+from pathlib import Path
 
 SPEC = importlib.util.spec_from_file_location("check_package", Path("tools/check_package.py"))
 MODULE = importlib.util.module_from_spec(SPEC)

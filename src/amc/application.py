@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import base64
-from collections.abc import Callable, Iterable
 import io
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import TypeVar
 

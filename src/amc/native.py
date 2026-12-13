@@ -572,14 +572,14 @@ def _read_legacy_catalog(
             if len(record) != record_size:
                 raise CorruptCatalogError("truncated legacy native movie record", offset=offset)
 
-            def get(name: str) -> object:
-                return _legacy_value(record, layout[name], encoding)
+            def get(name: str, _r: bytes = record) -> object:
+                return _legacy_value(_r, layout[name], encoding)
 
-            def get_int(name: str) -> int:
-                value = get(name)
+            def get_int(name: str, _r: bytes = record, _off: int = offset) -> int:
+                value = get(name, _r)
                 if not isinstance(value, int):
                     raise CorruptCatalogError(
-                        f"expected integer legacy native field: {name}", offset=offset
+                        f"expected integer legacy native field: {name}", offset=_off
                     )
                 return value
 

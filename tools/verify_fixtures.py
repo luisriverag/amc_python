@@ -7,11 +7,11 @@ import argparse
 import sys
 from pathlib import Path
 
+from validate_fixtures import ManifestError, validate_manifest
+
 from amc.inspection import inspect_catalog
 from amc.native import NATIVE_HEADER_SIZE, read_native_catalog
 from amc.storage import load
-
-from validate_fixtures import ManifestError, validate_manifest
 
 
 def verify_directory(root: Path, *, require_expectations: bool = False) -> int:

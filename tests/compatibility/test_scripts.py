@@ -1,9 +1,12 @@
+import json
 import os
 import stat
 from pathlib import Path
 
 import pytest
 
+from amc.cli import main
+from amc.model import Movie
 from amc.scripts import (
     configure_script,
     discover_scripts,
@@ -12,9 +15,6 @@ from amc.scripts import (
     preview_script_merge,
     save_script_configuration,
 )
-from amc.model import Movie
-from amc.cli import main
-import json
 
 REAL_SCRIPT_FIXTURES = Path(__file__).parent.parent / "fixtures" / "scripts"
 

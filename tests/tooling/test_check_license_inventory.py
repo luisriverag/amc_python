@@ -2,7 +2,6 @@ import importlib.util
 import json
 from pathlib import Path
 
-
 SPEC = importlib.util.spec_from_file_location(
     "check_license_inventory", Path("tools/check_license_inventory.py")
 )

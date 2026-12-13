@@ -1,7 +1,6 @@
 import importlib.util
 from pathlib import Path
 
-
 SPEC = importlib.util.spec_from_file_location("check", Path("tools/check.py"))
 MODULE = importlib.util.module_from_spec(SPEC)
 assert SPEC.loader

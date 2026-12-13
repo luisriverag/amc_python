@@ -38,9 +38,9 @@ scope and documented at the point they would apply:
 from __future__ import annotations
 
 import base64
-from html import escape
 import os
 import re
+from html import escape
 from pathlib import Path, PureWindowsPath
 
 from .catalog import Catalog

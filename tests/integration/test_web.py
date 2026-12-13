@@ -2,20 +2,19 @@ import base64
 import io
 import os
 import threading
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
 from urllib.request import urlopen
-
-from http.server import ThreadingHTTPServer
 
 from PIL import Image
 
 from amc.application import CatalogService
 from amc.model import Movie
 from amc.web import (
-    CatalogWebState,
     HOST,
     PORT,
+    CatalogWebState,
     handler_for,
     main,
     poster_response,

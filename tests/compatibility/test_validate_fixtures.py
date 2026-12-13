@@ -3,7 +3,6 @@ import importlib.util
 import json
 from pathlib import Path
 
-
 SPEC = importlib.util.spec_from_file_location(
     "validate_fixtures", Path("tools/validate_fixtures.py")
 )

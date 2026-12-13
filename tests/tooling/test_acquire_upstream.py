@@ -8,7 +8,6 @@ from pathlib import Path
 
 import pytest
 
-
 SPEC = importlib.util.spec_from_file_location("acquire_upstream", Path("tools/acquire_upstream.py"))
 MODULE = importlib.util.module_from_spec(SPEC)
 assert SPEC.loader

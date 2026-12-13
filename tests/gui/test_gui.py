@@ -1,12 +1,14 @@
-from pathlib import Path
-from contextlib import contextmanager
-from unittest.mock import Mock, patch
-
 import base64
 import io
+from contextlib import contextmanager
+from pathlib import Path
+from unittest.mock import Mock, patch
+
 import pytest
 from PIL import Image, UnidentifiedImageError
 
+from amc.catalog import Catalog
+from amc.errors import CorruptCatalogError
 from amc.gui import (
     _EDIT_FIELD_GROUPS,
     _EDIT_FLOAT_FIELDS,
@@ -16,13 +18,13 @@ from amc.gui import (
     crop_box_from_canvas,
     crop_image_bytes,
     filter_movies,
+    loan_event_row,
     main,
     make_modal,
     movie_from_form,
     movie_row,
-    loan_event_row,
-    movie_with_picture,
     movie_web_url,
+    movie_with_picture,
     open_crop_dialog,
     parse_extensions,
     parse_history_limit,
@@ -30,11 +32,9 @@ from amc.gui import (
     poster_source,
     run,
 )
-from amc.errors import CorruptCatalogError
-from amc.media import DEFAULT_MEDIA_EXTENSIONS
-from amc.catalog import Catalog
-from amc.model import Movie
 from amc.loans import LoanEvent
+from amc.media import DEFAULT_MEDIA_EXTENSIONS
+from amc.model import Movie
 from amc.preferences import GuiPreferences
 
 

@@ -15,13 +15,28 @@ keywords = ["movie", "catalog", "ant-movie-catalog"]
 classifiers = [
   "Development Status :: 2 - Pre-Alpha",
   "Environment :: Console",
+  "Environment :: Win32 (MS Windows)",
   "Environment :: X11 Applications",
+  "Intended Audience :: End Users/Desktop",
+  "License :: OSI Approved :: GNU General Public License v2 or later (GPLv2+)",
+  "Operating System :: OS Independent",
   "Programming Language :: Python :: 3 :: Only",
   "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
   "Topic :: Multimedia :: Video",
+  "Topic :: Database :: Front-Ends",
 ]
+
+[[project.authors]]
+name = "Luis Rivera"
+email = "register@luisriverag.com"
+
+[project.urls]
+Repository = "https://github.com/luisriverag/amc_python"
+"Bug Tracker" = "https://github.com/luisriverag/amc_python/issues"
+Changelog = "https://github.com/luisriverag/amc_python/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 dev = [
@@ -55,7 +70,10 @@ target-version = "py310"
 line-length = 100
 
 [tool.ruff.lint]
-select = ["E4", "E7", "E9", "F"]
+select = ["E4", "E7", "E9", "F", "B", "I"]
+ignore = [
+  "B905",   # zip(strict=) not required — all zip() calls here pair known-length sequences
+]
 
 [tool.mypy]
 python_version = "3.10"

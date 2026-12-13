@@ -7,7 +7,6 @@ import math
 from dataclasses import asdict, dataclass, field, fields
 from typing import Any
 
-
 _STRING_FIELDS = {
     "title",
     "original_title",

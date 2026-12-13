@@ -1913,6 +1913,7 @@ def test_large_synthetic_catalog_round_trips_within_default_budgets(tmp_path: Pa
 def test_corrupt_native_catalog_raises_on_random_byte_mutations(tmp_path: Path) -> None:
     """Fuzz: mutating random bytes in a valid catalog raises CorruptCatalogError."""
     import random
+
     source = Path("tests/fixtures/amc-4.2.3-custom-values/amc-4.2.3-custom-values.amc")
     if not source.exists():
         pytest.skip("genuine custom-values fixture not available")
@@ -1939,9 +1940,11 @@ def test_corrupt_native_catalog_raises_on_random_byte_mutations(tmp_path: Path) 
 def test_large_catalog_native_roundtrip_completes_in_reasonable_time(tmp_path: Path) -> None:
     """Performance: 1000-movie native write+read must complete within 30 seconds."""
     import time
+
     from amc.catalog import Catalog
     from amc.model import Movie
     from amc.native import write_native_catalog
+
     movies = [
         Movie(number=i, original_title=f"Perf Test {i:04d}", year=1980 + (i % 44))
         for i in range(1, 1001)

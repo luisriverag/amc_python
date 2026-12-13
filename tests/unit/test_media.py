@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
+from amc.cli import main
 from amc.media import (
     attach_media_pictures,
     discover_media,
@@ -14,7 +15,6 @@ from amc.media import (
     movie_from_media,
 )
 from amc.model import Movie
-from amc.cli import main
 from amc.storage import load
 
 
@@ -838,9 +838,21 @@ def _hdlr_box(handler_type: bytes) -> bytes:
 def _mdhd_box(timescale: int, duration: int, version: int = 0) -> bytes:
     """Build a minimal mdhd box."""
     if version == 1:
-        payload = bytes([1, 0, 0, 0]) + b"\x00" * 16 + timescale.to_bytes(4, "big") + duration.to_bytes(8, "big") + b"\x00" * 4
+        payload = (
+            bytes([1, 0, 0, 0])
+            + b"\x00" * 16
+            + timescale.to_bytes(4, "big")
+            + duration.to_bytes(8, "big")
+            + b"\x00" * 4
+        )
     else:
-        payload = bytes([0, 0, 0, 0]) + b"\x00" * 8 + timescale.to_bytes(4, "big") + duration.to_bytes(4, "big") + b"\x00" * 4
+        payload = (
+            bytes([0, 0, 0, 0])
+            + b"\x00" * 8
+            + timescale.to_bytes(4, "big")
+            + duration.to_bytes(4, "big")
+            + b"\x00" * 4
+        )
     return _mp4_box(b"mdhd", payload)
 
 
@@ -854,7 +866,12 @@ def _stsd_box(codec_fourcc: bytes) -> bytes:
 
 def _stts_box(frame_count: int, frame_delta: int = 1) -> bytes:
     """Build a stts box with a single entry covering all frames."""
-    payload = b"\x00\x00\x00\x00" + (1).to_bytes(4, "big") + frame_count.to_bytes(4, "big") + frame_delta.to_bytes(4, "big")
+    payload = (
+        b"\x00\x00\x00\x00"
+        + (1).to_bytes(4, "big")
+        + frame_count.to_bytes(4, "big")
+        + frame_delta.to_bytes(4, "big")
+    )
     return _mp4_box(b"stts", payload)
 
 
@@ -873,9 +890,7 @@ def _video_trak(
     minf = _mp4_box(b"minf", stbl)
     mdia = _mp4_box(
         b"mdia",
-        _mdhd_box(track_timescale, track_duration)
-        + _hdlr_box(b"vide")
-        + minf,
+        _mdhd_box(track_timescale, track_duration) + _hdlr_box(b"vide") + minf,
     )
     return _mp4_box(b"trak", _tkhd_box(width, height) + mdia)
 
@@ -892,7 +907,9 @@ def test_inspect_media_mp4_extracts_resolution_from_video_trak(tmp_path: Path):
         b"moov",
         _mvhd_box(timescale=600, duration=3000) + _video_trak(width=1920, height=1080),
     )
-    target.write_bytes(_mp4_box(b"ftyp", b"isom" + b"\x00" * 8) + moov + _mp4_box(b"mdat", b"\x00" * 500))
+    target.write_bytes(
+        _mp4_box(b"ftyp", b"isom" + b"\x00" * 8) + moov + _mp4_box(b"mdat", b"\x00" * 500)
+    )
 
     info = inspect_media(target)
 
@@ -904,9 +921,12 @@ def test_inspect_media_mp4_extracts_codec_name_from_stsd(tmp_path: Path):
     target = tmp_path / "hevc.mp4"
     moov = _mp4_box(
         b"moov",
-        _mvhd_box(timescale=600, duration=1200) + _video_trak(width=3840, height=2160, codec=b"hvc1"),
+        _mvhd_box(timescale=600, duration=1200)
+        + _video_trak(width=3840, height=2160, codec=b"hvc1"),
     )
-    target.write_bytes(_mp4_box(b"ftyp", b"isom" + b"\x00" * 8) + moov + _mp4_box(b"mdat", b"\x00" * 500))
+    target.write_bytes(
+        _mp4_box(b"ftyp", b"isom" + b"\x00" * 8) + moov + _mp4_box(b"mdat", b"\x00" * 500)
+    )
 
     info = inspect_media(target)
 
@@ -929,7 +949,9 @@ def test_inspect_media_mp4_computes_framerate_from_stts(tmp_path: Path):
             frame_delta=3000,
         ),
     )
-    target.write_bytes(_mp4_box(b"ftyp", b"isom" + b"\x00" * 8) + moov + _mp4_box(b"mdat", b"\x00" * 500))
+    target.write_bytes(
+        _mp4_box(b"ftyp", b"isom" + b"\x00" * 8) + moov + _mp4_box(b"mdat", b"\x00" * 500)
+    )
 
     info = inspect_media(target)
 
@@ -945,7 +967,9 @@ def test_inspect_media_mp4_skips_audio_trak_to_find_video(tmp_path: Path):
         + _audio_trak()
         + _video_trak(width=1920, height=1080),
     )
-    target.write_bytes(_mp4_box(b"ftyp", b"isom" + b"\x00" * 8) + moov + _mp4_box(b"mdat", b"\x00" * 500))
+    target.write_bytes(
+        _mp4_box(b"ftyp", b"isom" + b"\x00" * 8) + moov + _mp4_box(b"mdat", b"\x00" * 500)
+    )
 
     info = inspect_media(target)
 
@@ -976,7 +1000,9 @@ def test_movie_from_media_mp4_carries_resolution_and_framerate(tmp_path: Path):
             frame_delta=3000,
         ),
     )
-    target.write_bytes(_mp4_box(b"ftyp", b"isom" + b"\x00" * 8) + moov + _mp4_box(b"mdat", b"\x00" * 500))
+    target.write_bytes(
+        _mp4_box(b"ftyp", b"isom" + b"\x00" * 8) + moov + _mp4_box(b"mdat", b"\x00" * 500)
+    )
 
     movie = movie_from_media(target)
 

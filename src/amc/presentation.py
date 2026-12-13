@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import base64
 import os
-from pathlib import Path, PureWindowsPath
 import unicodedata
+from pathlib import Path, PureWindowsPath
 
 from .model import Movie
 

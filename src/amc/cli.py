@@ -14,8 +14,6 @@ from .application import CatalogService
 from .catalog import Catalog
 from .errors import CatalogError
 from .inspection import DEFAULT_MAX_INSPECT_BYTES, inspect_catalog, validate_catalog
-from .model import Movie
-from .native import NativeReadLimits, NativeWriteLimits
 from .media import (
     DEFAULT_DISK_TAG_PATTERN,
     DEFAULT_MEDIA_EXTENSIONS,
@@ -24,15 +22,17 @@ from .media import (
     merge_media_parts,
     movie_from_media,
 )
+from .model import Movie
+from .native import NativeReadLimits, NativeWriteLimits
 from .omdb import (
     DEFAULT_MAX_POSTER_BYTES,
-    DEFAULT_TIMEOUT as DEFAULT_OMDB_TIMEOUT,
     fetch_omdb_record,
     fetch_poster,
     imdb_id_from_url,
     poster_url_from_omdb,
     preview_omdb_update,
 )
+from .omdb import DEFAULT_TIMEOUT as DEFAULT_OMDB_TIMEOUT
 from .scripts import (
     configure_script,
     discover_scripts,

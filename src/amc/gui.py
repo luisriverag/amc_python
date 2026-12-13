@@ -4,17 +4,17 @@ from __future__ import annotations
 
 import argparse
 import base64
-from collections.abc import Callable
 import functools
 import io
 import os
 import tkinter as tk
 import webbrowser
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from urllib.parse import urlparse
 from tkinter import filedialog, messagebox, simpledialog, ttk
 from tkinter import font as tkfont
+from urllib.parse import urlparse
 
 from PIL import Image, ImageTk, UnidentifiedImageError
 from tkinterweb import HtmlFrame
@@ -32,8 +32,8 @@ from .media import (
     movie_from_media,
 )
 from .model import Movie
+from .omdb import DEFAULT_TIMEOUT as DEFAULT_OMDB_TIMEOUT
 from .omdb import (
-    DEFAULT_TIMEOUT as DEFAULT_OMDB_TIMEOUT,
     fetch_omdb_record,
     imdb_id_from_url,
     preview_omdb_update,
@@ -2444,13 +2444,13 @@ class CatalogWindow(ttk.Frame):
                                 )
                             except ValueError:
                                 display_path = selected_path
-                            picture_value.set(str(display_path))
+                            picture_value.set(str(display_path))  # noqa: B023
 
                         def clear_picture() -> None:
                             nonlocal picture_bytes
                             picture_bytes = None
                             embed_picture.set(False)
-                            picture_value.set("")
+                            picture_value.set("")  # noqa: B023
 
                         def crop_picture() -> None:
                             if picture_bytes is None:

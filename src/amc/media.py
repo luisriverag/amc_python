@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import base64
 import re
 import wave
-import base64
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -587,7 +587,9 @@ def _mp4_trak_video_info(trak: bytes) -> tuple[str, str, float | None]:
         # stsd: version(1)+flags(3)+entry_count(4), then entries each start with size(4)+type(4)
         if stsd and len(stsd) >= 16:
             codec_fourcc = stsd[12:16]
-            codec = _MP4_CODEC_NAMES.get(codec_fourcc, codec_fourcc.decode("latin-1", errors="replace"))
+            codec = _MP4_CODEC_NAMES.get(
+                codec_fourcc, codec_fourcc.decode("latin-1", errors="replace")
+            )
     # Framerate from mdhd timescale/duration + stts total sample count
     framerate = None
     mdhd = _find_child_box(mdia, b"mdhd")
@@ -618,9 +620,7 @@ def _mp4_trak_video_info(trak: bytes) -> tuple[str, str, float | None]:
     return resolution, codec, framerate
 
 
-def _inspect_mp4_video(
-    path: Path, size: int
-) -> tuple[int | None, int | None, str, float | None]:
+def _inspect_mp4_video(path: Path, size: int) -> tuple[int | None, int | None, str, float | None]:
     """Read an MP4/MOV/M4V and return (length, bitrate, resolution, framerate).
 
     Duration and bitrate come from ``moov/mvhd``; resolution and framerate

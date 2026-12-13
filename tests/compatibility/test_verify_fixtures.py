@@ -1,14 +1,13 @@
 import hashlib
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 from amc.catalog import Catalog
 from amc.model import Movie
 from amc.native import write_native_catalog
-
 
 AMC_42_HEADER = " AMC_4.2 Ant Movie Catalog 4.2.x   antp/soulsnake    www.antp.be "
 

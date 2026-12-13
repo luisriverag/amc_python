@@ -111,8 +111,9 @@ unit and compatibility evidence are recorded.
 - [x] Split tests into `unit`, `integration`, `compatibility`, `cli`, and `gui`
   (plus `tooling` for the repository tool self-tests); see the P3 item below for
   how the one large mixed-concern file was divided.
-- [x] Configure Linux and Windows CI for all supported Python versions; hosted run
-  verification remains pending.
+- [x] Configure Linux and Windows CI for all supported Python versions. The
+  [hosted matrix](https://github.com/luisriverag/amc_python/actions/runs/49135104947)
+  passed for Python 3.10 through 3.13.
 - [x] Add formatting, linting, static typing, and coverage (Ruff formatting and
   focused linting, mypy in its default non-strict mode, and an 80% branch-
   coverage floor now run in the canonical command and CI. Canonical
@@ -152,19 +153,12 @@ unit and compatibility evidence are recorded.
   populated catalogs with all eight represented custom-field types and
   embedded pictures — see finding 39). Unicode/code-page and corrupt
   fixtures remain.
-- [x] Implement source-derived native 1.0–4.2 header detection and read-only record
-  parsing; compatibility verification remains blocked on genuine fixtures.
-- [x] Add explicit, atomic source-derived AMC 4.2 export with synthetic round-trip
-  coverage; upstream acceptance and byte-level compatibility remain unverified.
-  A genuine native catalog contributed by a user for local debugging (not
-  committed to the repository) round-tripped cleanly after fixing a real
-  encode/decode asymmetry the synthetic-only coverage had missed — see
-  `docs/PORT_AUDIT.md` finding 34. Not upgraded to verified: no
-  provenance-tracked fixture is registered in the repository. A
-  hand-authored `synthetic`-origin native+XML fixture pair informed by that
-  finding is registered at `tests/fixtures/edge-cases/` (finding 35) as a
-  committed regression guard; it does not substitute for the
-  upstream-generated fixtures the unchecked item above still needs.
+- [x] Implement source-derived native 1.0–4.2 header detection and read-only
+  record parsing. Registered genuine fixtures cover 3.5, 4.1 and 4.2.
+- [x] Add explicit, atomic source-derived AMC 4.2 export. All nine registered
+  native 4.2 files round-trip through JSON byte for byte. The
+  [fixture guide](../tests/fixtures/README.md) records the AMC 4.2.3.2 beta
+  open/save/reopen checks and the tested Windows-1252 scope.
 - [x] Add format-neutral `amc inspect` and `amc validate`; modern native validation
   parses structure but reports unverified status rather than claiming compatibility.
 - [ ] Parse catalog metadata, movie records, custom fields, and pictures (read-only
@@ -176,21 +170,24 @@ unit and compatibility evidence are recorded.
   Pre-3.0 external picture names and `.amcl` borrower assignments are now loaded
   from the sidecars used by upstream; genuine legacy fixture verification remains
   pending.
-- [ ] Cross-check native parsing against XML produced by upstream AMC.
+- [x] Cross-check native parsing against XML produced by upstream AMC using
+  the registered [AMC 4.2.3.2 beta pairs](../tests/fixtures/README.md).
 
 **Gate:** supported `.amc` files can be converted without the original program and
 all omitted or opaque data is reported.
 
 ## Milestone 3: lossless interchange
 
-- [ ] Replace synthetic XML/CSV assumptions with upstream-generated fixtures.
+- [x] Replace synthetic XML/CSV assumptions with upstream-generated fixtures.
+  The expanded AMC 4.2.3.2 beta set includes native, XML and Windows-1252 CSV.
 - [ ] Model all known catalog and movie fields (AMC 4.2 writer, composer,
   certification, file path, user rating, and color tag are typed across
   native/JSON/XML/CSV and desktop editing; catalog properties and custom-field
   definitions are retained for native and XML inputs, while the remaining upstream
   fields still need typed coverage).
 - [ ] Preserve duplicate custom fields, ordering, types, and attributes.
-- [ ] Verify Python XML output by importing it into upstream AMC.
+- [x] Verify Python XML output in upstream AMC. AMC 4.2.3.2 beta opened,
+  saved and reopened the Windows-1252 XML export, including linked images.
 - [x] Add configurable movie collision policies: `error`, `skip`, `replace`, and
   `renumber`; metadata supports `error`, `keep`, `replace`, and `namespace`.
 - [x] Add streaming readers and documented resource limits (`load_xml` and
@@ -211,7 +208,8 @@ all omitted or opaque data is reported.
 - [x] Test interrupted serialization, backup copying, and destination replacement;
   each failure preserves the original catalog and cleans temporary files. Native
   backup and catalog renames also fsync their parent directory on POSIX systems.
-- [ ] Open, save, and reopen generated files with upstream AMC.
+- [x] Open, save, and reopen generated native files with AMC 4.2.3.2 beta on
+  Windows-1252. AMC reproduced representative exports byte for byte.
 - [ ] Remove the experimental flag only after all compatibility fixtures pass.
 
 ## Milestone 5: application services and interfaces
@@ -293,7 +291,10 @@ all omitted or opaque data is reported.
   evidence trees, and installs/smoke-tests both entry points in a fresh venv; this
   ran in clean GitHub Actions environments across Python 3.10–3.13 on both Windows
   and Linux — the hosted CI run is the clean matrix; see ROADMAP M4.)
-- [ ] Produce cross-platform release artifacts and a compatibility report.
+- [x] Produce cross-platform package artifacts and a compatibility report.
+  Windows, macOS and Linux bundles are built, installed offline and uploaded
+  in CI. See the [package guide](packages.md) and [compatibility matrix](compatibility.md).
+  A tagged release remains a separate step.
 - [x] Complete performance, fuzz, corrupt-input, and large-catalog testing.
   (1 000-movie synthetic native round-trip, 500-movie native→JSON→XML→native full pipeline,
   seeded byte-mutation fuzz, and timed performance tests all pass within

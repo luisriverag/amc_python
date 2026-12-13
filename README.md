@@ -6,6 +6,14 @@ interfaces, a read-only web view — and a planned path to a full-featured web
 application, versioned REST API, MCP server for LLM agent integration, and
 Docker deployment.
 
+## Download packages
+
+Windows x64, macOS Apple Silicon and Intel, and Linux x64 bundles are available
+under **Actions → CI → Artifacts**. Sign in to GitHub to download a bundle.
+Each bundle installs offline with CPython 3.12.
+[Verified downloads](https://github.com/luisriverag/amc_python/actions/runs/49135104947#artifacts)
+· [Platform links and installation instructions](docs/packages.md)
+
 ## Quick start
 
 AMC Python requires Python 3.10 or newer. Install it in a virtual environment, then
@@ -61,18 +69,15 @@ archive digests and all 847 retained source files. See the
 
 ## Port progress
 
-**60% — 28 of 47 implementation-plan checklist items complete**
+**70% — 33 of 47 implementation-plan checklist items complete**
 
-`████████████████████████████░░░░░░░░░░░░░░░░░░░` **28 / 47**
+`█████████████████████████████████░░░░░░░░░░░░░░` **33 / 47**
 
-This bar is calculated from the checked boxes in the
-[implementation plan](docs/IMPLEMENTATION_PLAN.md); it is an auditable project-task
-indicator, not a claim that 28% of every upstream feature is compatible. A task is
-only checked off when its tests, documentation, and required compatibility evidence
-are complete. In particular, native AMC support remains **investigating** until
-genuine upstream-generated fixtures and cross-application verification exist. See
-the [compatibility matrix](docs/compatibility.md) for capability-level status and
-the [port audit](docs/PORT_AUDIT.md) for the evidence gaps behind the number.
+The bar counts checked items in the [implementation plan](docs/IMPLEMENTATION_PLAN.md).
+Each task counts once, and the percentage is rounded. A task is checked when its
+tests, documentation, and required compatibility evidence are complete. For
+feature-level support and tested AMC versions, see the
+[compatibility matrix](docs/compatibility.md) and [port audit](docs/PORT_AUDIT.md).
 
 ## Install and use
 

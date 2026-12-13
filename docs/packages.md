@@ -1,15 +1,18 @@
 # Install an AMC Python CI package
 
-The [GitHub Actions CI page](https://github.com/luisriverag/amc_python/actions/workflows/ci.yml)
-publishes downloadable artifacts in the **Artifacts** section of each run.
-Choose the bundle for your platform and unpack it into an empty directory.
+Sign in to GitHub, choose your platform below, and unpack the bundle into an
+empty directory. Downloads are stored in the **Artifacts** section of the
+[verified CI run](https://github.com/luisriverag/amc_python/actions/runs/49135104947#artifacts).
+If the links expire, open the most recent successful `main` run in
+[Actions → CI](https://github.com/luisriverag/amc_python/actions/workflows/ci.yml?query=branch%3Amain)
+and scroll to **Artifacts**.
 
 | Platform | Artifact |
 | --- | --- |
-| Windows x64 | `amc-python-windows-x64-py312` |
-| macOS Apple Silicon | `amc-python-macos-arm64-py312` |
-| macOS Intel | `amc-python-macos-x64-py312` |
-| Linux x64 (glibc) | `amc-python-linux-x64-py312` |
+| Windows x64 | [amc-python-windows-x64-py312](https://github.com/luisriverag/amc_python/actions/runs/49135104947/artifacts/16684513286) |
+| macOS Apple Silicon | [amc-python-macos-arm64-py312](https://github.com/luisriverag/amc_python/actions/runs/49135104947/artifacts/16684683405) |
+| macOS Intel | [amc-python-macos-x64-py312](https://github.com/luisriverag/amc_python/actions/runs/49135104947/artifacts/16685117118) |
+| Linux x64 (glibc) | [amc-python-linux-x64-py312](https://github.com/luisriverag/amc_python/actions/runs/49135104947/artifacts/16685226482) |
 
 These are offline Python packages. Each includes the AMC Python wheel, binary
 dependency wheels for its platform and CPython 3.12, and the AMC Python source

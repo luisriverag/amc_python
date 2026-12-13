@@ -19,11 +19,15 @@ are atomically replaced only after successful serialization.
 For native input, `import SOURCE --native-encoding CODEC` selects the Python codec
 used for AMC strings (default `cp1252`) without modifying the source. The option has
 no effect on JSON, XML, or CSV input.
-Native import also accepts `--max-input-bytes`, `--max-movies`,
-`--max-picture-bytes`, `--max-total-picture-bytes`, `--max-string-bytes`,
-`--max-custom-fields`, `--max-list-values`, `--max-extras-per-movie`, and
-`--max-total-extras`. These options can lower the default parser budgets; an
-exceeded or invalid budget returns status 2 before the destination is changed.
+`import SOURCE --max-input-bytes N` rejects any source file larger than N bytes
+before parsing starts; this applies to all formats — native, XML, and CSV.
+`import-xml SOURCE --max-input-bytes N` applies the same size gate to the
+convert-to-JSON workflow.
+Native import additionally accepts `--max-movies`, `--max-picture-bytes`,
+`--max-total-picture-bytes`, `--max-string-bytes`, `--max-custom-fields`,
+`--max-list-values`, `--max-extras-per-movie`, and `--max-total-extras`. These
+options can lower the default native parser budgets; an exceeded or invalid budget
+returns status 2 before the destination is changed.
 XML exports use UTF-8 by default. For legacy AMC on a Windows machine with
 ANSI code page 1252, use `amc -c movies.json export-xml movies.xml --encoding windows-1252`.
 If a character cannot be represented in Windows-1252, the export fails and

@@ -1008,3 +1008,33 @@ def test_cli_backup_and_restore_roundtrip(tmp_path: Path):
     save(Catalog([Movie(title="Changed")]), catalog)
     assert main(["-c", str(catalog), "restore", str(backup)]) == 0
     assert next(iter(load(catalog))).title == "Original"
+
+
+def test_cli_import_xml_converts_to_json(tmp_path: Path):
+    source = tmp_path / "catalog.xml"
+    dest = tmp_path / "catalog.json"
+    source.write_text(
+        '<?xml version="1.0"?>'
+        '<AntMovieCatalog><Contents>'
+        '<Movie OriginalTitle="Alien" Year="1979"/>'
+        '</Contents></AntMovieCatalog>',
+        encoding="utf-8",
+    )
+    assert main(["-c", str(dest), "import-xml", str(source)]) == 0
+    catalog = load(dest)
+    assert len(list(catalog)) == 1
+    assert next(iter(catalog)).original_title == "Alien"
+
+
+def test_cli_import_xml_rejects_oversized_source(tmp_path: Path):
+    source = tmp_path / "catalog.xml"
+    dest = tmp_path / "catalog.json"
+    source.write_text(
+        '<?xml version="1.0"?><AntMovieCatalog><Contents/></AntMovieCatalog>',
+        encoding="utf-8",
+    )
+    result = main(
+        ["-c", str(dest), "import-xml", str(source), "--max-input-bytes", "1"]
+    )
+    assert result == 2
+    assert not dest.exists()

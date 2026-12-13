@@ -1044,7 +1044,7 @@ def replace_and_sync_directory(source: Path, destination: Path) -> None:
             try:
                 source.replace(destination)
             except OSError as error:
-                if error.winerror not in {5, 32, 33}:
+                if getattr(error, "winerror", None) not in {5, 32, 33}:
                     raise
                 sleep(delay)
             else:

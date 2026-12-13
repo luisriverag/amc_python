@@ -36,8 +36,8 @@ amc -c movies.json stats
 ```
 
 Run `amc COMMAND --help` before using an unfamiliar operation. Commands report
-usage errors with exit status 2 and catalog or I/O failures with exit status 1;
-automation should follow the complete [command-line contract](cli.md).
+usage and operational errors with exit status 2. Invalid results from `validate`
+use exit status 1. See the [command-line contract](cli.md).
 
 ## Import an existing collection
 
@@ -58,9 +58,23 @@ amc inspect catalog.amc
 amc validate catalog.xml
 ```
 
-Native `.amc` export is experimental. Prefer keeping JSON as the working format and
-exporting XML or CSV for interchange. Consult the [compatibility matrix](compatibility.md)
-before relying on round trips with Ant Movie Catalog.
+### Verify an Ant Movie Catalog migration
+
+1. Copy the original catalog and its linked images into a backup, keeping their
+   relative layout. Create the JSON catalog beside the working source copy so
+   existing relative picture references still resolve.
+2. After import, run `amc validate movies.json` and `amc -c movies.json stats`.
+   Compare the movie count with AMC and spot-check accented titles, loans,
+   custom fields, and linked and embedded pictures in the desktop app.
+3. Keep JSON as the working format. To test interchange with AMC 4.2.3.2 beta on
+   Windows ANSI code page 1252, export to a separate file with
+   `amc -c movies.json export-xml review.xml --encoding windows-1252`.
+   Open `review.xml` in AMC and keep its referenced image sidecars beside it.
+
+The [compatibility matrix](compatibility.md) lists the versions, field families,
+and locales checked. Native `.amc` export remains experimental. CSV is a flat
+spreadsheet format and omits the structures needed to reconstruct native custom
+fields and supplementary records.
 
 ## Back up and restore
 
@@ -68,12 +82,14 @@ Create a validated backup before bulk imports, renumbering, or format experiment
 
 ```console
 amc -c movies.json backup movies.backup.json
-amc -c movies.json restore movies.backup.json
+amc -c recovery.json restore movies.backup.json
+amc validate recovery.json
 ```
 
-`restore` replaces the selected catalog. Keep an additional copy outside the
-project directory; the command is not a substitute for versioned or off-device
-backups.
+`restore` replaces the selected catalog. Restore to a new file first and open it
+before replacing the working copy. Backup and restore copy the catalog bytes.
+Keep separately dated copies of the original source, JSON and linked files
+outside the project directory.
 
 ## Choose an interface
 

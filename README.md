@@ -28,13 +28,12 @@ references.
 
 > [!CAUTION]
 > This project is a prototype. Keep the source catalog and a separate backup while
-> evaluating it. Native `.amc` writing is experimental; XML export from Ant Movie
-> Catalog is the safer migration path until native compatibility is verified.
+> evaluating it. Start with the [migration guide](docs/getting-started.md#import-an-existing-collection).
+> Native `.amc` writing remains experimental outside the documented test coverage.
 
-> **Project status: prototype.** This is currently a clean-room partial
-> reimplementation, not yet a feature-complete port. Native `.amc` files, upstream
-> scripts, catalog-level metadata, and verified cross-version compatibility remain
-> planned work. See the [implementation plan](docs/IMPLEMENTATION_PLAN.md),
+> **Project status: prototype.** AMC Python reads native `.amc` files and retains
+> catalog metadata in JSON. Cross-version verification and upstream script
+> coverage remain incomplete. See the [implementation plan](docs/IMPLEMENTATION_PLAN.md),
 > [compatibility matrix](docs/compatibility.md), and
 > [architecture](docs/architecture.md) before relying on it for migration.
 > The current evidence-based progress assessment is in the

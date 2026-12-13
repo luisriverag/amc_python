@@ -373,8 +373,8 @@ def parser() -> argparse.ArgumentParser:
         "export-amc",
         help="write an experimental, source-derived AMC 4.2 native catalog",
         description=(
-            "Write an experimental AMC 4.2 catalog. Output has not been verified "
-            "with upstream AMC; an existing destination is preserved as .bak."
+            "Write an experimental AMC 4.2 catalog. Test the export in your AMC version. "
+            "An existing destination is preserved as .bak."
         ),
     )
     native_export.add_argument("destination", type=Path)

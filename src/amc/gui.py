@@ -1468,9 +1468,9 @@ class CatalogWindow(ttk.Frame):
             )
             if not messagebox.askyesno(
                 "Export experimental native catalog?",
-                "Native AMC 4.2 export is source-derived but has not been verified "
-                "with the upstream application. Keep your AMC Python JSON catalog "
-                f"and test the exported file before relying on it.{backup_note}\n\n"
+                "Native AMC 4.2 export has limited compatibility coverage. "
+                "Keep your AMC Python JSON catalog and test the exported file "
+                f"in your AMC version before relying on it.{backup_note}\n\n"
                 "Continue?",
                 parent=self,
             ):

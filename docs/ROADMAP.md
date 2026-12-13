@@ -40,7 +40,7 @@ FreeReport are outside the release scope.
   requires a Tk-capable Python installation and self-fails gracefully on headless
   CI (the Windows and Linux GitHub Actions runners both have Tk installed, confirmed
   by the recorded CI run).
-- [ ] Release documentation: update the compatibility report, migration and backup instructions, release notes, and known limitations with precise AMC builds, locales, formats, and corpus coverage.
+- [x] Release documentation: the [migration and recovery guide](getting-started.md), [compatibility matrix](compatibility.md), and [changelog](../CHANGELOG.md) cover the tested AMC build and code page, source and sidecar backups, and remaining export limits.
 - [ ] Native writer promotion: review whether the native writer can be promoted from experimental once upstream open/save/reopen evidence covers all claimed field families and code pages.
 
 ### M5 – Web Interface Feature Parity: grow the read-only `amc-web` server into a full-featured web application matching the desktop GUI's capabilities.

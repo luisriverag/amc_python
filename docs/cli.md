@@ -100,10 +100,10 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
 
 ## Safety-sensitive commands
 
-- `export-amc` is explicitly labeled experimental because generated files have not
-  been opened and resaved with upstream AMC. It atomically writes source-derived
-  AMC 4.2 bytes and preserves an existing destination under the sibling `.bak`
-  name; automation should retain the JSON source until compatibility is verified.
+- `export-amc` remains experimental. AMC 4.2.3.2 beta opened, saved and reopened
+  selected Windows-1252 fixtures. See the [compatibility matrix](compatibility.md)
+  for field coverage. The command atomically writes AMC 4.2 bytes and preserves
+  an existing destination under the sibling `.bak` name. Keep the JSON source.
 - `backup` and `restore` copy to a same-directory temporary file, fsync it,
   validate the copied bytes, and replace the destination only after validation.
 - `import-media` fully discovers and inspects its bounded input set before saving;

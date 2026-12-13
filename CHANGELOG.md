@@ -129,6 +129,11 @@ rather than repeating it here.
 
 ### Changed
 
+- Documented migration and recovery using a separate JSON catalog and linked
+  image backups. The CLI and desktop describe native AMC 4.2 export as
+  experimental with limited upstream verification. The compatibility matrix
+  records the AMC 4.2.3.2 beta and Windows-1252 evidence.
+
 - **Lint rules expanded**: Ruff now enforces `B` (flake8-bugbear) and `I`
   (isort) rules in addition to the existing `E4`/`E7`/`E9`/`F` set;
   `B905` (`zip` without `strict=`) is suppressed project-wide; two `B023`

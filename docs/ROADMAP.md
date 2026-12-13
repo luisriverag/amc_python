@@ -25,6 +25,7 @@ FreeReport are outside the release scope.
 - [x] Desktop editing of imported custom-field values with type-aware inputs
   and validation. Native and XML fixture tests check the saved values.
 - [ ] Custom-field definition management and supplementary-record editing.
+  The desktop workflow phases below define how these features roll out.
 - [x] Windows real-display regression check: all 40 Tk display tests passed, including search focus, edit validation, import/export workflows and picture operations. Tests use controlled responses for OS file pickers and message boxes. Linux real-display coverage remains in CI.
 - [ ] Windows Narrator accessibility audit: walk the catalog list, toolbar, search, and key dialogs with Narrator; record announced names, focus transitions, and any controls with missing or misleading labels; retest any fixes with Narrator.
   The December 13 Windows 10 22H2 session confirmed Narrator was running and
@@ -35,6 +36,91 @@ FreeReport are outside the release scope.
   search, the movie list, toolbar traversal and Add Movie. A listener heard
   “pane” during that pass. Confirm individual spoken labels and retest after
   improving the accessibility of those controls.
+
+### M3A – Desktop and web UI/UX audit and visual redesign
+
+Improve how users browse, inspect and maintain a collection. The desktop
+remains the editing surface. The web redesign can ship on the existing
+read-only app while web editing proceeds under M5's authentication milestone.
+
+#### Audit the current experience
+
+- [ ] Capture a baseline against a named commit. Use scratch catalogs for a
+  first launch with no movies, a genuine migrated fixture with custom fields
+  and extras, and a large catalog with missing posters and long titles.
+  Record the OS, display scale, window or viewport size and browser alongside
+  the screenshots. Use the packaged Windows desktop app and spot-check
+  macOS and Linux. Cover wide and narrow desktop windows and desktop and
+  phone-sized browser viewports.
+- [ ] Walk the desktop flows from Open or Import through finding a movie,
+  inspecting fields and extras, editing and saving, and returning to the
+  same row. Also review batch selection, poster assignment and export.
+  Walk the web flows through search, filters, table and poster layouts,
+  pagination, opening details and returning to results.
+- [ ] Review hierarchy, spacing, typography, table density, alignment, icon
+  clarity, button labels and placement of primary actions. Compare empty,
+  loading or reloading, error, disabled, selected and focused states. Check
+  clipping with long titles and enlarged text. Record visual issues against
+  specific tasks so the redesign resolves observed friction.
+- [ ] Audit keyboard order, visible focus, focus restoration and contrast.
+  Use the existing Narrator findings as the desktop baseline. Verify web
+  labels and announcements with a screen reader and check WCAG AA contrast,
+  keyboard navigation and reflow at browser zoom. Track Tk accessibility
+  issues separately if they require toolkit work.
+- [ ] Publish a short audit report with annotated screenshots, reproduction
+  steps, severity, affected workflow and proposed change for each finding.
+  Prioritize issues that block a task, cause data-entry errors or make
+  frequent actions hard to find. Capture baseline steps and points where
+  users lose context so the same tasks can be compared after redesign.
+
+#### Improve desktop workflows first
+
+- [ ] **Movie details.** Place Overview, Custom Fields and Extras beside the
+  catalog list. Start with a read-only Extras view that shows record titles,
+  descriptions and picture references. Then add editing to the Extras view.
+  Test native and XML fixtures for retained order, values and image links.
+- [ ] **Keep place while browsing.** Keep search, filters and the result count
+  visible. Add a clear-filter action and persist configurable table columns
+  in GUI preferences. After saving a movie, keep its row selected and visible
+  if it still matches the current filter. Cover edits that remove a row from
+  the filter or move it under the current sort.
+- [ ] **Faster movie editing.** Put titles, year, rating and watched state
+  near the top. Group less-used technical fields separately. Keep Save and
+  Cancel reachable in a narrow window. Show validation near the field and
+  move focus to the first error while retaining all input.
+- [ ] **Custom-field manager.** Start with adding definitions, changing
+  display labels and editing List choices. Keep stored tags stable and
+  preserve populated values and ordering. Exercise rename and choice changes
+  against genuine native and XML imports before adding deletion.
+- [ ] **Import and batch feedback.** Preview proposed additions, skips and
+  replacements before a catalog merge. Show the selected count on batch
+  actions. Report what changed, preserve failure-atomic writes and surface
+  existing Undo where available. Cover cancellation and validation errors
+  with scratch catalogs.
+
+#### Redesign the desktop and web visuals
+
+- [ ] Sketch a shared visual direction using the audited screens. Define
+  typography, spacing, surface colors, borders and focus styles. Document
+  patterns for search, filters, tables, tabs, buttons and feedback. Let the
+  desktop use Tk-appropriate controls and the web use semantic HTML.
+- [ ] Prototype the desktop catalog and edit form alongside the web results
+  and movie detail views. Compare prototypes against the baseline using the
+  same data, sizes and tasks. Confirm that selected rows, active filters
+  and primary actions are easy to spot before applying the style throughout.
+- [ ] Apply the desktop styles to the catalog, details pane and edit form
+  first, then to import, export and picture dialogs. Recheck compact layouts
+  and display scaling in the packaged app.
+- [ ] Apply the web styles to the table, poster gallery and movie detail
+  views. Keep search, filter, sort and page state when returning from a movie.
+  Verify mobile browsing, missing-image states and the last-valid-catalog
+  reload warning. Keep the existing API responses and read-only routes
+  compatible.
+- [ ] Repeat the audit on both surfaces. Record before-and-after screenshots,
+  task results and remaining issues. Verify keyboard-only workflows,
+  narrow layouts, readable contrast and unchanged import/export behavior.
+  Keep the Windows Narrator gate open until spoken labels are verified for
+  the individual controls.
 
 ### M4 – Engineering Release: reach clean package checks, complete documentation, and evidence-backed promotion of the native writer for the first tagged release.
 

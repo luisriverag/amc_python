@@ -272,9 +272,11 @@ The GUI remains a prototype. Mutations currently save immediately, so there is n
 unsaved dirty state to prompt about. Import Media has cancellable progress
 reporting. Bulk `merge` and batch picture operations run without progress
 reporting, and localization remains open. On Windows 10 22H2, Narrator tracked
-focus visually. Windows UI Automation exposed named menus and reported the
-focused search area as an unnamed pane. Spoken labels for the catalog list,
-toolbar, search and edit dialog still need verification. The
+focus visually. Windows UI Automation exposed named menus and reported an
+unnamed pane during search, movie-list and toolbar traversal and in the Add
+Movie dialog. A listener heard Narrator say “pane” during the pass. The
+announcement could not be tied to a specific control, so per-control spoken
+label verification remains open. The
 batch **Set Pictures**, **Assign Pictures**, and **Clear Pictures** toolbar
 actions cover sharing one picture, assigning a distinct picture per movie, and
 clearing pictures across an extended selection; the edit dialog's **Crop**

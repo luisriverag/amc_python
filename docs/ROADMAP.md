@@ -28,7 +28,10 @@ FreeReport are outside the release scope.
   tracked focus visually. Windows UI Automation exposed named menu items but
   reported the focused Tk search area as an unnamed pane. Narrator's command
   window had higher Windows integrity than the automation helper and captured
-  announcements were unavailable. The spoken-label audit remains open.
+  announcements were unavailable. A repeat pass reported unnamed panes around
+  search, the movie list, toolbar traversal and Add Movie. A listener heard
+  “pane” during that pass. Confirm individual spoken labels and retest after
+  improving the accessibility of those controls.
 
 ### M4 – Engineering Release: reach clean package checks, complete documentation, and evidence-backed promotion of the native writer for the first tagged release.
 

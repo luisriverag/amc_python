@@ -198,22 +198,23 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
   no CLI equivalent since there is no interactive selection or search here;
   the desktop's own Export dialog offers those two in addition.
 - `imdb-lookup NUMBER [--api-key KEY] [--imdb-id ID] [--timeout SECONDS]
-  [--apply]` fetches one movie's metadata from the OMDb API
-  (https://www.omdbapi.com/, a REST API that legally re-serves a curated
-  subset of IMDb's own data) and prints the field-level differences it would
-  make — the catalog is left untouched unless `--apply` is also given. This
-  is a hand-written, first-party Python provider, not IFPS script execution;
-  see `amc.omdb`'s module docstring and `docs/PORT_AUDIT.md` findings 29-31
-  for why. Requires an OMDb API key, obtained separately at
+  [--apply] [--download-poster] [--max-poster-bytes N]` fetches one movie's
+  metadata from the OMDb API (https://www.omdbapi.com/, a REST API that
+  legally re-serves a curated subset of IMDb's own data) and prints the
+  field-level differences it would make — the catalog is left untouched
+  unless `--apply` is also given. `--download-poster` additionally downloads
+  the OMDb poster URL (bounded by `--max-poster-bytes`, default 10 MB) and
+  embeds it atomically via `picture-set` — this implies `--apply`. This is a
+  hand-written, first-party Python provider, not IFPS script execution; see
+  `amc.omdb`'s module docstring and `docs/PORT_AUDIT.md` findings 29-31 for
+  why. Requires an OMDb API key, obtained separately at
   https://www.omdbapi.com/apikey.aspx and never stored by this project: pass
   `--api-key` or set the `OMDB_API_KEY` environment variable. Without
-  `--imdb-id`, the lookup uses the movie's own `url` field when it is
-  already an `imdb.com` link, otherwise falls back to a title/year search.
-  Only fields with a non-"N/A" OMDb value and a matching `Movie` field are
-  proposed; poster images are never downloaded (see the Media analysis row
-  in `docs/compatibility.md` for that separate, unimplemented capability).
-  Network access always uses an explicit, caller-supplied timeout (default
-  10 seconds) and never runs during the automated test suite.
+  `--imdb-id`, the lookup uses the movie's own `url` field when it is already
+  an `imdb.com` link, otherwise falls back to a title/year search. Only
+  fields with a non-"N/A" OMDb value and a matching `Movie` field are
+  proposed. Network access always uses an explicit, caller-supplied timeout
+  (default 10 seconds) and never runs during the automated test suite.
 - `picture-set NUMBER SOURCE` stores a linked picture path;
   `picture-set NUMBER SOURCE --embed [--max-bytes N] [--max-pixels N]` verifies a
   Pillow-supported image, bounds encoded bytes and decoded pixels, then base64-retains

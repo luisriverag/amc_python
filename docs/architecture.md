@@ -30,6 +30,7 @@
 | `cli.py` | Argument parsing and terminal presentation | Domain policy |
 | `gui.py` | Tk widgets and interaction | Format-specific rules |
 | `web.py` | Read-only HTTP server, HTML rendering, and security headers | Mutations or Tk widgets |
+| `web_schema.py` | OpenAPI contract for the read-only HTTP API | Request handling or storage access |
 
 `CatalogService` is the first shared application boundary. It opens and reloads a
 catalog and performs add, batch add, replace, remove, merge, sort, and renumber

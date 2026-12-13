@@ -44,6 +44,7 @@ access.
 
 | Endpoint | Response |
 | --- | --- |
+| `GET /api/v1/openapi.json` | OpenAPI 3.0.3 document for client generation and API explorers. It describes the read-only paths, query parameters, JSON response models and binary poster response. |
 | `GET /api/v1/catalog` | Movie count, owner, description and custom-field definitions. Catalog-level values take precedence over XML and native metadata. Missing text and definitions use empty strings and an empty array. |
 | `GET /api/v1/stats` | The CLI statistics fields plus up to ten directors, categories (`top_genres`) and countries, sorted by count with alphabetical ties. Grouping uses the stored field text. `rating_distribution` counts each stored movie rating in ascending order. |
 | `GET /api/v1/movies` | `page`, `size`, total matching rows and a `movies` array containing scalar catalog fields. |

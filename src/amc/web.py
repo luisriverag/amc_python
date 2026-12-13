@@ -21,12 +21,15 @@ from .application import CatalogService
 from .catalog import Catalog
 from .model import Movie
 from .presentation import VIEW_FILTERS, filter_movies, poster_source
+from .web_schema import openapi_document
 
 HOST = "0.0.0.0"
 PORT = 6910
 MAX_POSTER_BYTES = 25 * 1024 * 1024
 MAX_POSTER_PIXELS = 40_000_000
 PAGE_SIZES = {25, 50, 100, 250}
+SORT_FIELDS = {"number", "title", "year", "director", "checked", "borrower"}
+QUERY_LIMIT = 500
 MOVIE_LIST_FIELDS = tuple(field.name for field in fields(Movie) if field.name != "extras")
 
 
@@ -70,8 +73,7 @@ def _ordered_movies(
 ) -> list[Movie]:
     movies = catalog.search(query) if query.strip() else list(catalog)
     movies = filter_movies(movies, view)
-    sort_fields = {"number", "title", "year", "director", "checked", "borrower"}
-    if sort not in sort_fields:
+    if sort not in SORT_FIELDS:
         raise ValueError(f"unknown web sort field: {sort}")
     if sort == "title":
 
@@ -344,7 +346,12 @@ def _movie_list(catalog: Catalog, query_string: str) -> dict[str, object]:
     page = int(params.get("page", ["1"])[0])
     size = int(params.get("size", ["100"])[0])
     direction = params.get("desc", ["0"])[0]
-    if len(query) > 500 or page < 1 or size not in PAGE_SIZES or direction not in {"0", "1"}:
+    if (
+        len(query) > QUERY_LIMIT
+        or page < 1
+        or size not in PAGE_SIZES
+        or direction not in {"0", "1"}
+    ):
         raise ValueError("invalid search, pagination or sort direction")
     movies = _ordered_movies(
         catalog,
@@ -393,7 +400,16 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             parsed = urlparse(self.path)
             service = state.current()
             try:
-                if parsed.path == "/api/v1/catalog":
+                if parsed.path == "/api/v1/openapi.json":
+                    self._json(
+                        openapi_document(
+                            views=VIEW_FILTERS,
+                            sort_fields=SORT_FIELDS,
+                            page_sizes=PAGE_SIZES,
+                            query_limit=QUERY_LIMIT,
+                        )
+                    )
+                elif parsed.path == "/api/v1/catalog":
                     self._json(_catalog_summary(service.catalog))
                 elif parsed.path == "/api/v1/stats":
                     self._json(_catalog_statistics(service.catalog))
@@ -427,7 +443,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 elif parsed.path == "/":
                     params = parse_qs(parsed.query)
                     query = params.get("q", [""])[0]
-                    if len(query) > 500:
+                    if len(query) > QUERY_LIMIT:
                         self.send_error(400, "search query is too long")
                         return
                     self._html(

@@ -151,8 +151,8 @@ that the web UI (M5), CI pipelines, and third-party tools can all consume.
   field definitions, movie count).
 - [x] `GET /api/v1/stats` — summary statistics (counts, top directors/genres/
   countries, rating distribution).
-- [ ] OpenAPI schema auto-generated or hand-authored and served at
-  `/api/v1/openapi.json`.
+- [x] OpenAPI 3.0.3 schema served at `/api/v1/openapi.json`. Movie properties
+  derive from the model, and the query limits use the server's constants.
 
 **Phase 2 – Mutation API v1** (requires auth from M5 Phase 1)
 

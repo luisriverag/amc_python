@@ -313,6 +313,19 @@ def test_movie_api_lists_details_and_bounded_posters(tmp_path: Path):
         thread.start()
         base = f"http://127.0.0.1:{server.server_port}/api/v1/movies"
         try:
+            with urlopen(f"{base.removesuffix('/movies')}/openapi.json", timeout=5) as response:
+                assert response.headers.get_content_type() == "application/json"
+                specification = json.load(response)
+            assert specification["openapi"] == "3.0.3"
+            assert set(specification["paths"]) == {
+                "/api/v1/openapi.json",
+                "/api/v1/catalog",
+                "/api/v1/stats",
+                "/api/v1/movies",
+                "/api/v1/movies/{number}",
+                "/api/v1/movies/{number}/picture",
+            }
+            schemas = specification["components"]["schemas"]
             with urlopen(
                 f"{base}?q=moon&view=Checked&sort=title&desc=1&size=25", timeout=5
             ) as response:
@@ -320,10 +333,13 @@ def test_movie_api_lists_details_and_bounded_posters(tmp_path: Path):
             assert (listing["page"], listing["size"], listing["total"]) == (1, 25, 2)
             assert [row["title"] for row in listing["movies"]] == ["Moons", "Moon"]
             assert all("extras" not in row for row in listing["movies"])
+            assert set(listing) == set(schemas["MoviePage"]["required"])
+            assert set(listing["movies"][0]) == set(schemas["Movie"]["required"])
             with urlopen(f"{base}?page=2&size=25", timeout=5) as response:
                 assert json.load(response)["movies"] == []
             with urlopen(f"{base}/{movie.number}", timeout=5) as response:
                 detail = json.load(response)
+            assert set(detail) == set(schemas["MovieDetail"]["required"])
             assert detail["extras"] == {
                 "Review": "Great",
                 "native_supplementary_records": [{"title": "Bonus"}],

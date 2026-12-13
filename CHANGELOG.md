@@ -23,6 +23,8 @@ rather than repeating it here.
 - Added read-only movie listing, detail and poster endpoints. Listings support
   search, filtering, sorting and pagination. Posters use the same validated
   image limits as the web catalog.
+- Added `/api/v1/openapi.json` for read-only endpoint discovery and client
+  generation.
 
 - **CLI (amc)**: covers catalog CRUD, search, sort, renumber, merge, loans
   (single/batch, with media-label and retained-native-number grouping), managed

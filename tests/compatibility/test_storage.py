@@ -1012,3 +1012,40 @@ def test_amc_xml_preserves_movie_custom_fields_and_ordered_extras_through_json(t
         {"ETitle": "First"},
         {"ETitle": "Second", "EPicture": "poster.jpg"},
     ]
+
+
+def test_large_synthetic_catalog_survives_full_interchange_pipeline(tmp_path: Path):
+    """A 500-movie catalog must survive native → JSON → XML → native without
+    data loss or budget violations, exercising every interchange format."""
+    from amc import Catalog, Movie
+
+    movies = [
+        Movie(
+            number=i,
+            original_title=f"Title {i:03d}",
+            translated_title=f"Titre {i:03d}" if i % 4 == 0 else "",
+            year=1970 + (i % 55),
+            category="Drama" if i % 2 == 0 else "Comedy",
+            rating=round(1 + (i % 10) * 0.9, 1),
+            checked=bool(i % 11 == 0),
+        )
+        for i in range(1, 501)
+    ]
+    catalog = Catalog(movies)
+
+    native_path = tmp_path / "large.amc"
+    json_path = tmp_path / "large.json"
+    xml_path = tmp_path / "large.xml"
+    native2_path = tmp_path / "large2.amc"
+
+    save_native(catalog, native_path)
+    save(load(native_path), json_path)
+    save_xml(load(json_path), xml_path)
+    save_native(load_xml(xml_path), native2_path)
+
+    final = load(native2_path)
+    assert len(list(final)) == 500
+    assert final.get(1).original_title == "Title 001"
+    assert final.get(500).original_title == "Title 500"
+    assert final.get(1).year == 1971
+    assert final.get(4).translated_title == "Titre 004"

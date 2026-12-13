@@ -136,6 +136,7 @@ rather than repeating it here.
   to survive native→XML→native and native→JSON→XML→native conversions using the
   genuine 4.2.0 sample catalog (Integer, Real, String, URL were not previously
   exercised in a cross-format path test).
+- **Large-catalog stress tests**: a 1 000-movie synthetic native round-trip and a 500-movie native→JSON→XML→native full pipeline test verify that the default `NativeReadLimits` budgets are not violated at scale.
 - **Budget boundary offsets for all eight read limits**: three previously
   untested `NativeReadLimits` budgets (`max_list_values_per_field` offset 727,
   `max_total_string_bytes` offset 81, `max_movies` offset 185713) are now

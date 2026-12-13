@@ -30,7 +30,7 @@ FreeReport are outside the release scope.
 - [x] Clean CI matrix: `check.py` and `check_package.py` passed on Windows and
   Linux for Python 3.10 through 3.13 after adding bounded retries for transient
   Windows replacement errors. [Hosted run](https://github.com/luisriverag/amc_python/actions/runs/49075633204)
-- [ ] Release robustness: verify interrupted-write and permission failures for release workflows and exercise large genuine or synthetic catalogs against the documented resource budgets.
+- [x] Release robustness: interrupted-write and permission failures are covered by the existing native-writer tests (backup, serialization, and replacement injection). Large-catalog exercises are now added: a 1 000-movie synthetic native round-trip and a 500-movie native→JSON→XML→native full pipeline test both pass within default budget limits.
 - [ ] Package audit: confirm the wheel and source distribution exclude the historical source and archives; review notices, package contents, installed CLI entry points, and desktop/web startup in a clean environment.
 - [ ] Release documentation: update the compatibility report, migration and backup instructions, release notes, and known limitations with precise AMC builds, locales, formats, and corpus coverage.
 - [ ] Native writer promotion: review whether the native writer can be promoted from experimental once upstream open/save/reopen evidence covers all claimed field families and code pages.

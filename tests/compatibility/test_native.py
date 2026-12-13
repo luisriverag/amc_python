@@ -1861,3 +1861,50 @@ def test_native_writer_reports_unencodable_custom_separator(tmp_path: Path):
 
     with pytest.raises(ValueError, match="cannot encode native custom-field separator"):
         write_native_catalog(catalog, tmp_path / "separator.amc")
+
+
+def test_large_synthetic_catalog_round_trips_within_default_budgets(tmp_path: Path):
+    """A 1 000-movie synthetic catalog with varied fields must write, read back,
+    and convert to JSON without hitting any default NativeReadLimits budget."""
+    from amc.catalog import Catalog
+    from amc.model import Movie
+    from amc.native import write_native_catalog
+    from amc.storage import load, save
+
+    movies = [
+        Movie(
+            number=i,
+            original_title=f"Synthetic Movie {i:04d}",
+            translated_title=f"Film Synthétique {i:04d}" if i % 3 == 0 else "",
+            director="Director Name" if i % 2 == 0 else "",
+            year=1980 + (i % 44),
+            length=80 + (i % 60),
+            category="Action" if i % 5 == 0 else "Drama",
+            rating=round(1 + (i % 10) * 0.9, 1),
+            description=f"Description for movie {i}." if i % 4 == 0 else "",
+            checked=bool(i % 7 == 0),
+        )
+        for i in range(1, 1001)
+    ]
+    catalog = Catalog(movies)
+
+    native_path = tmp_path / "large.amc"
+    write_native_catalog(catalog, native_path)
+
+    restored = read_native_catalog(native_path)
+    assert len(restored.movies) == 1000
+
+    first = restored.movies[0]
+    assert first.number == 1
+    assert first.original_title == "Synthetic Movie 0001"
+    assert first.year == 1981
+
+    last = restored.movies[999]
+    assert last.number == 1000
+    assert last.original_title == "Synthetic Movie 1000"
+
+    # Verify native → JSON round-trip stays within budgets too.
+    json_path = tmp_path / "large.json"
+    save(load(native_path), json_path)
+    json_catalog = load(json_path)
+    assert len(list(json_catalog)) == 1000

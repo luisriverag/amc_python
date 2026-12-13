@@ -136,6 +136,11 @@ rather than repeating it here.
   to survive native→XML→native and native→JSON→XML→native conversions using the
   genuine 4.2.0 sample catalog (Integer, Real, String, URL were not previously
   exercised in a cross-format path test).
+- **Budget boundary offsets for all eight read limits**: three previously
+  untested `NativeReadLimits` budgets (`max_list_values_per_field` offset 727,
+  `max_total_string_bytes` offset 81, `max_movies` offset 185713) are now
+  verified against the genuine 4.2.0 sample catalog with deterministic error
+  codes and exact byte offsets, completing fixture evidence for every limit.
 - **CSV import encoding**: accepts explicit Windows-1252 encoding and semicolon
   or tab separators for upstream AMC exports.
 - **XML export encoding**: supports `--encoding windows-1252` for legacy Ant

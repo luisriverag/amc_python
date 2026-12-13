@@ -206,6 +206,9 @@ def test_amc_4232_expanded_pair_preserves_fields_and_relocates_linked_images(tmp
         ("max_custom_fields", "custom-field limit", 331),
         ("max_extras_per_movie", "supplementary-record limit", 10060),
         ("max_total_extras", "cumulative supplementary-record limit", 185713),
+        ("max_list_values_per_field", "list-value limit", 727),
+        ("max_total_string_bytes", "cumulative string-size limit", 81),
+        ("max_movies", "movie-count limit", 185713),
     ],
 )
 def test_genuine_sample_reader_reports_budget_boundaries(limit, message, offset):

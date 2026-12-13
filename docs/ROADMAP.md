@@ -12,7 +12,7 @@ FreeReport are outside the release scope.
 
 - [ ] Additional custom-field type coverage: extend cross-format fixture tests to the remaining field types beyond List, Boolean, Date, and Borrower so every claimed type has genuine evidence.
 - [ ] Additional ANSI code page: register a fixture from a second Windows ANSI code page if the release will claim multi-code-page support, using an independently configured Windows environment.
-- [ ] Malformed-input boundary tests: extend corrupt-record tests to cover the remaining size and count budgets that currently lack fixture evidence, with deterministic diagnostics and meaningful offsets.
+- [x] Malformed-input boundary tests: all eight `NativeReadLimits` budgets (`max_picture_bytes`, `max_total_picture_bytes`, `max_custom_fields`, `max_extras_per_movie`, `max_total_extras`, `max_list_values_per_field`, `max_total_string_bytes`, `max_movies`) are now verified against the genuine 4.2.0 sample catalog with deterministic error codes and exact byte offsets.
 
 ### M2 – Interchange Round-Trip: resolve all remaining format-conversion losses between native, XML, JSON, and CSV so every field round-trips without data loss.
 

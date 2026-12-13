@@ -576,9 +576,15 @@ class CatalogService:
         return cls(destination)
 
     @classmethod
-    def convert_to(cls, source: str | Path, destination: str | Path) -> CatalogService:
+    def convert_to(
+        cls,
+        source: str | Path,
+        destination: str | Path,
+        *,
+        max_bytes: int | None = None,
+    ) -> CatalogService:
         """Load an interchange catalog and atomically write internal JSON output."""
-        catalog = load(source)
+        catalog = load(source, max_bytes=max_bytes)
         save(catalog, destination)
         return cls(destination)
 

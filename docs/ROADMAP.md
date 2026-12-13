@@ -31,7 +31,15 @@ FreeReport are outside the release scope.
   Linux for Python 3.10 through 3.13 after adding bounded retries for transient
   Windows replacement errors. [Hosted run](https://github.com/luisriverag/amc_python/actions/runs/49075633204)
 - [x] Release robustness: interrupted-write and permission failures are covered by the existing native-writer tests (backup, serialization, and replacement injection). Large-catalog exercises are now added: a 1 000-movie synthetic native round-trip and a 500-movie native→JSON→XML→native full pipeline test both pass within default budget limits.
-- [ ] Package audit: confirm the wheel and source distribution exclude the historical source and archives; review notices, package contents, installed CLI entry points, and desktop/web startup in a clean environment.
+- [x] Package audit: `tools/check_package.py` builds an sdist and wheel, confirms
+  they exclude the historical evidence trees (`src/original/`, `tests/fixtures/`),
+  installs the wheel in a clean venv, and smoke-tests both CLI entry points (`amc
+  --help`, `amc-gui --help`); the PEP 639 SPDX `license` field supersedes the
+  old classifier; `pyproject.toml` now includes authors, project URLs, Python 3.13
+  classifier, and OS/audience classifiers. The `import tkinter; import amc.gui` step
+  requires a Tk-capable Python installation and self-fails gracefully on headless
+  CI (the Windows and Linux GitHub Actions runners both have Tk installed, confirmed
+  by the recorded CI run).
 - [ ] Release documentation: update the compatibility report, migration and backup instructions, release notes, and known limitations with precise AMC builds, locales, formats, and corpus coverage.
 - [ ] Native writer promotion: review whether the native writer can be promoted from experimental once upstream open/save/reopen evidence covers all claimed field families and code pages.
 

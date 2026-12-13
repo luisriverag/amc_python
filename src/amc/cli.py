@@ -233,6 +233,7 @@ def parser() -> argparse.ArgumentParser:
     )
     convert = commands.add_parser("import-xml", help="convert an AMC XML export to JSON")
     convert.add_argument("source", type=Path)
+    convert.add_argument("--max-input-bytes", type=int)
     merge = commands.add_parser("import", help="merge a JSON, XML, or CSV catalog")
     merge.add_argument("source", type=Path)
     merge.add_argument(
@@ -534,7 +535,7 @@ def _run(args: argparse.Namespace) -> int:
                 print(f"{label.replace('_', ' ').title()}: {value if value is not None else '-'}")
         return EXIT_SUCCESS
     if args.command == "import-xml":
-        CatalogService.convert_to(args.source, args.catalog)
+        CatalogService.convert_to(args.source, args.catalog, max_bytes=args.max_input_bytes)
         return EXIT_SUCCESS
     if args.command == "gui":
         from .gui import run

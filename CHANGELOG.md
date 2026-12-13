@@ -117,8 +117,29 @@ rather than repeating it here.
   human-readable strings: `avc1`→AVC, `hvc1`→HEVC, `vp09`→VP9, `av01`→AV1,
   etc.); `movie_from_media` carries the new data into `Movie.resolution` and
   `Movie.framerate`; `MediaInfo` gains `resolution: str` and `framerate: float | None`.
+- **Bounded XML and CSV import**: `load_xml` and `load_csv` now accept
+  `max_bytes: int | None`; `load()` and `CatalogService.import_from` thread the
+  limit through; the CLI `import --max-input-bytes` flag now applies to XML and
+  CSV sources as well as native catalogs.
+- **OMDb poster download**: `amc.omdb` gains `poster_url_from_omdb` (extract the
+  `Poster` field from an OMDb record) and `fetch_poster` (bounded image download
+  with configurable `max_bytes` and an injectable `opener` for testing); the CLI
+  `imdb-lookup` gains `--download-poster` and `--max-poster-bytes` to fetch and
+  embed the poster atomically via `set_picture` after applying the field preview.
 
 ### Changed
+
+- **Lint rules expanded**: Ruff now enforces `B` (flake8-bugbear) and `I`
+  (isort) rules in addition to the existing `E4`/`E7`/`E9`/`F` set;
+  `B905` (`zip` without `strict=`) is suppressed project-wide; two `B023`
+  loop-variable closures in `native.py` are fixed with default-argument binding
+  and two in `gui.py` are suppressed with `# noqa: B023`; import blocks across
+  the codebase are sorted by the auto-fixer.
+- **Package metadata**: `pyproject.toml` gains `authors`, project `urls`
+  (Repository, Bug Tracker, Changelog), Python 3.13 classifier, and
+  `Operating System :: OS Independent` / `Intended Audience :: End Users/Desktop`
+  / `License :: OSI Approved :: GNU General Public License v2 or later (GPLv2+)` /
+  `Environment :: Win32 (MS Windows)` classifiers.
 
 - **Add/Edit Movie dialog layout**: the ~30 fields are now grouped into named
   sections (Identification, Classification, Cast & Crew, Description, Technical

@@ -17,7 +17,7 @@ FreeReport are outside the release scope.
 ### M2 – Interchange Round-Trip: resolve all remaining format-conversion losses between native, XML, JSON, and CSV so every field round-trips without data loss.
 
 - [ ] XML FormattedTitle retention: define when AMC computes its formatted title and preserve a supplied XML FormattedTitle through all conversion paths so comparisons are unambiguous.
-- [ ] Multiline-text XML import: preserve native line breaks when importing multiline Text custom fields from AMC XML attributes, which currently normalizes them to spaces.
+- [x] Multiline-text XML import preserves line breaks in custom-field attributes from AMC format 42 exports. Verified against the genuine custom-values fixture and conversion to native AMC.
 - [ ] Remaining custom-field type conversion: cover the remaining field types in the native↔XML↔JSON round-trip tests to match the extended fixture set.
 
 ### M3 – Windows Desktop Quality: complete keyboard, accessibility, and display audit on Windows so the desktop app is verified on its primary platform.

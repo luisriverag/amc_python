@@ -713,12 +713,11 @@ def test_genuine_custom_value_types_and_borrower_across_formats(tmp_path: Path):
     assert converted.get(1).borrower == "Example Borrower"
     assert converted.get(1).extras["Approved"] == "True"
     assert converted.get(1).extras["ReviewDate"] == "2021-05-06"
-    # AMC writes a literal newline in the attribute. XML attribute normalization
-    # turns that line break into a space, unlike the native string on disk.
+    # AMC writes a literal newline in the attribute, which must survive import.
     raw_xml = (fixture / "custom-values.xml").read_bytes().replace(b"\r\n", b"\n")
     assert b'ReviewNotes="First line\nSecond line"' in raw_xml
     assert native.get(1).extras["ReviewNotes"] == "First line\nSecond line"
-    assert converted.get(1).extras["ReviewNotes"] == "First line Second line"
+    assert converted.get(1).extras["ReviewNotes"] == "First line\nSecond line"
     assert all(converted.get(2).extras[tag] == "" for tag, _ in expected_types)
 
     xml_output = tmp_path / "converted.xml"

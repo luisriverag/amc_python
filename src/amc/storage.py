@@ -738,11 +738,33 @@ def _strict_int(value: str) -> int | None:
 
 
 _XML_DECLARED_ENCODING = re.compile(rb'encoding\s*=\s*["\']([^"\']+)["\']')
+_XML_QUOTED_VALUE = rb"\"[^\"]*\"|'[^']*'"
+_AMC_XML_CUSTOM_TAGS = re.compile(
+    rb"<!--.*?-->|<!\[CDATA\[.*?\]\]>|<\?.*?\?>|"
+    rb"(?P<custom><CustomFields(?=[\s/>])(?:[^\"'<>]|" + _XML_QUOTED_VALUE + rb")*>)",
+    re.DOTALL,
+)
+_XML_ATTRIBUTE_VALUE = re.compile(_XML_QUOTED_VALUE)
+
+
+def _escape_amc_custom_line_breaks(raw: bytes) -> bytes:
+    """Protect literal line breaks emitted by AMC from XML attribute normalization."""
+
+    def escape_tag(match: re.Match[bytes]) -> bytes:
+        if match.group("custom") is None:
+            return match[0]
+        return _XML_ATTRIBUTE_VALUE.sub(
+            lambda value: re.sub(rb"\r\n?|\n", b"&#10;", value[0]), match[0]
+        )
+
+    return _AMC_XML_CUSTOM_TAGS.sub(escape_tag, raw)
 
 
 def load_xml(path: str | Path) -> Catalog:
     """Read the XML export produced by Ant Movie Catalog 3.x/4.x."""
     path = Path(path)
+    raw: bytes | None = None
+    fallback_encoding: str | None = None
     try:
         root = ET.parse(path).getroot()
     except ET.ParseError as strict_error:
@@ -759,8 +781,19 @@ def load_xml(path: str | Path) -> Catalog:
         try:
             text = raw.decode(declared_encoding, errors="replace")
             root = ET.fromstring(text)
+            fallback_encoding = declared_encoding
         except (LookupError, ET.ParseError):
             raise ValueError(f"invalid catalog XML: {strict_error}") from strict_error
+    if root.tag == "AntMovieCatalog" and root.get("Format") == "42" and root.get("Version"):
+        raw = path.read_bytes() if raw is None else raw
+        escaped = _escape_amc_custom_line_breaks(raw)
+        if escaped != raw:
+            source = (
+                escaped.decode(fallback_encoding, errors="replace")
+                if fallback_encoding
+                else escaped
+            )
+            root = ET.fromstring(source)
     metadata = _read_xml_metadata(root)
     catalog = Catalog(metadata={"amc_xml": metadata} if metadata else {})
     for node in root.findall(".//Movie"):

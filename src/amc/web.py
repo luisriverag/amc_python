@@ -9,6 +9,7 @@ import html
 import io
 import json
 from collections import Counter
+from dataclasses import fields
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import RLock
@@ -25,6 +26,8 @@ HOST = "0.0.0.0"
 PORT = 6910
 MAX_POSTER_BYTES = 25 * 1024 * 1024
 MAX_POSTER_PIXELS = 40_000_000
+PAGE_SIZES = {25, 50, 100, 250}
+MOVIE_LIST_FIELDS = tuple(field.name for field in fields(Movie) if field.name != "extras")
 
 
 class CatalogWebState:
@@ -57,20 +60,15 @@ class CatalogWebState:
             return None
 
 
-def render_catalog(
-    service: CatalogService,
+def _ordered_movies(
+    catalog: Catalog,
     *,
-    query: str = "",
-    view: str = "All",
-    sort: str = "number",
-    descending: bool = False,
-    reload_error: str | None = None,
-    page: int = 1,
-    page_size: int = 100,
-    layout: str = "Table",
-) -> str:
-    """Render the searchable table and selected-movie links as escaped HTML."""
-    movies = service.catalog.search(query) if query.strip() else list(service.catalog)
+    query: str,
+    view: str,
+    sort: str,
+    descending: bool,
+) -> list[Movie]:
+    movies = catalog.search(query) if query.strip() else list(catalog)
     movies = filter_movies(movies, view)
     sort_fields = {"number", "title", "year", "director", "checked", "borrower"}
     if sort not in sort_fields:
@@ -86,10 +84,28 @@ def render_catalog(
 
     present = [movie for movie in movies if key(movie) is not None]
     missing = [movie for movie in movies if key(movie) is None]
-    movies = sorted(present, key=key, reverse=descending) + missing
+    return sorted(present, key=key, reverse=descending) + missing
+
+
+def render_catalog(
+    service: CatalogService,
+    *,
+    query: str = "",
+    view: str = "All",
+    sort: str = "number",
+    descending: bool = False,
+    reload_error: str | None = None,
+    page: int = 1,
+    page_size: int = 100,
+    layout: str = "Table",
+) -> str:
+    """Render the searchable table and selected-movie links as escaped HTML."""
+    movies = _ordered_movies(
+        service.catalog, query=query, view=view, sort=sort, descending=descending
+    )
     if page < 1:
         raise ValueError("web page must be positive")
-    if page_size not in {25, 50, 100, 250}:
+    if page_size not in PAGE_SIZES:
         raise ValueError("unsupported web page size")
     if layout not in {"Table", "Posters"}:
         raise ValueError("unknown web layout")
@@ -245,16 +261,15 @@ def render_movie(service: CatalogService, movie: Movie) -> str:
 
 def poster_response(service: CatalogService, movie: Movie) -> tuple[bytes, str]:
     """Return a verified, bounded poster payload and its detected MIME type."""
+    embedded = movie.extras.get("native_picture_base64")
+    if isinstance(embedded, str) and len(embedded) > ((MAX_POSTER_BYTES + 2) // 3) * 4:
+        raise ValueError("poster exceeds the web size limit")
     source = poster_source(movie, service.path)
     if source is None:
         raise FileNotFoundError("movie has no readable poster")
 
     kind, value = source
     if kind == "data":
-        # Base64 expands data by roughly 4/3. Reject oversized values before
-        # allocating the decoded copy, then enforce the exact limit afterward.
-        if len(value) > ((MAX_POSTER_BYTES + 2) // 3) * 4:
-            raise ValueError("poster exceeds the web size limit")
         try:
             data = base64.b64decode(value, validate=True)
         except (binascii.Error, ValueError) as error:
@@ -274,7 +289,7 @@ def poster_response(service: CatalogService, movie: Movie) -> tuple[bytes, str]:
                 raise ValueError("poster exceeds the web pixel limit")
             content_type = Image.MIME.get(image.format or "")
             image.verify()
-    except (OSError, UnidentifiedImageError) as error:
+    except (OSError, UnidentifiedImageError, Image.DecompressionBombError) as error:
         raise ValueError("poster is not a supported image") from error
     if content_type is None:
         raise ValueError("poster image type is unknown")
@@ -323,6 +338,49 @@ def _catalog_statistics(catalog: Catalog) -> dict[str, object]:
     return result
 
 
+def _movie_list(catalog: Catalog, query_string: str) -> dict[str, object]:
+    params = parse_qs(query_string, keep_blank_values=True)
+    query = params.get("q", [""])[0]
+    page = int(params.get("page", ["1"])[0])
+    size = int(params.get("size", ["100"])[0])
+    direction = params.get("desc", ["0"])[0]
+    if len(query) > 500 or page < 1 or size not in PAGE_SIZES or direction not in {"0", "1"}:
+        raise ValueError("invalid search, pagination or sort direction")
+    movies = _ordered_movies(
+        catalog,
+        query=query,
+        view=params.get("view", ["All"])[0],
+        sort=params.get("sort", ["number"])[0],
+        descending=direction == "1",
+    )
+    start = (page - 1) * size
+    return {
+        "page": page,
+        "size": size,
+        "total": len(movies),
+        "movies": [
+            {field: getattr(movie, field) for field in MOVIE_LIST_FIELDS}
+            for movie in movies[start : start + size]
+        ],
+    }
+
+
+def _movie_detail(movie: Movie) -> dict[str, object]:
+    data = movie.to_dict()
+    extras = data["extras"]
+    embedded = bool(extras.pop("native_picture_base64", None))
+    records = extras.get("native_supplementary_records")
+    if isinstance(records, list):
+        for record in records:
+            if isinstance(record, dict):
+                record.pop("picture_base64", None)
+    data["picture_info"] = {
+        "embedded": embedded,
+        "url": f"/api/v1/movies/{movie.number}/picture" if embedded or movie.picture else None,
+    }
+    return data
+
+
 def _page(title: str, body: str) -> str:
     return f"""<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width'><title>{html.escape(title)} — AMC Python</title><style>
 :root{{--accent:#234f78;--line:#c8d2dc;--paper:#fff;--bg:#edf1f5}}*{{box-sizing:border-box}}body{{margin:0;background:var(--bg);font:16px system-ui;color:#17212b}}header,main{{max-width:1100px;margin:auto;padding:1rem}}header{{background:var(--accent);color:white}}header a{{color:white}}form{{display:flex;gap:1rem;align-items:end;flex-wrap:wrap}}input,select,button{{font:inherit;padding:.5rem}}.warning{{padding:.75rem;border-left:5px solid #a33;background:#fff0f0}}.table-scroll{{overflow-x:auto}}table{{width:100%;border-collapse:collapse;background:var(--paper)}}th,td{{padding:.65rem;border:1px solid var(--line);text-align:left}}th{{background:#dce6ef}}th a{{color:#17212b}}tbody tr:hover{{background:#f4f8fb}}.poster-cell{{width:76px;text-align:center;padding:.3rem}}.poster-thumb{{display:block;width:56px;height:78px;object-fit:cover;margin:auto;background:#dce6ef}}.poster-placeholder{{display:grid;place-items:center;width:56px;height:78px;margin:auto;background:#e7edf2;color:#687783}}nav{{display:flex;justify-content:center;align-items:center;gap:1.5rem;padding:1rem}}.poster-grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:1rem}}.card{{background:white;border:1px solid var(--line);padding:.75rem}}.card a{{color:inherit;text-decoration:none}}.card h2{{font-size:1.05rem;margin:.65rem 0}}.card p{{margin:.35rem 0;color:#45515d}}.cover{{height:250px;display:grid;place-items:center;background:#dce6ef;color:#586875}}.cover img{{width:100%;height:100%;object-fit:contain}}.details{{display:grid;grid-template-columns:minmax(220px,320px) 1fr;gap:2rem;background:white}}.details img{{max-width:100%;max-height:420px}}dt{{font-weight:700;margin-top:.8rem}}dd{{margin:.2rem 0;overflow-wrap:anywhere;white-space:pre-wrap}}.sr-only{{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}}a:focus-visible,input:focus-visible,select:focus-visible,button:focus-visible{{outline:3px solid #f5b942;outline-offset:2px}}@media(max-width:650px){{.details{{grid-template-columns:1fr}}table{{font-size:.85rem}}}}
@@ -339,6 +397,33 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     self._json(_catalog_summary(service.catalog))
                 elif parsed.path == "/api/v1/stats":
                     self._json(_catalog_statistics(service.catalog))
+                elif parsed.path == "/api/v1/movies":
+                    try:
+                        payload = _movie_list(service.catalog, parsed.query)
+                    except ValueError as error:
+                        self._json({"error": str(error)}, status=400)
+                    else:
+                        self._json(payload)
+                elif parsed.path.startswith("/api/v1/movies/"):
+                    number, separator, resource = parsed.path.removeprefix(
+                        "/api/v1/movies/"
+                    ).partition("/")
+                    if (
+                        not number.isascii()
+                        or not number.isdecimal()
+                        or (separator and resource != "picture")
+                    ):
+                        self._json({"error": "movie resource not found"}, status=404)
+                        return
+                    try:
+                        movie = service.catalog.get(int(number))
+                    except (KeyError, ValueError):
+                        self._json({"error": "movie not found"}, status=404)
+                    else:
+                        if resource == "picture":
+                            self._poster(service, movie, api=True)
+                        else:
+                            self._json(_movie_detail(movie))
                 elif parsed.path == "/":
                     params = parse_qs(parsed.query)
                     query = params.get("q", [""])[0]
@@ -367,9 +452,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             except (KeyError, ValueError):
                 self.send_error(404)
 
-        def _json(self, value: dict[str, object]) -> None:
+        def _json(self, value: dict[str, object], *, status: int = 200) -> None:
             data = json.dumps(value, ensure_ascii=False, allow_nan=False).encode("utf-8")
-            self.send_response(200)
+            self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
@@ -391,14 +476,20 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             self.end_headers()
             self.wfile.write(data)
 
-        def _poster(self, service: CatalogService, movie: Movie) -> None:
+        def _poster(self, service: CatalogService, movie: Movie, *, api: bool = False) -> None:
             try:
                 data, content_type = poster_response(service, movie)
             except FileNotFoundError:
-                self.send_error(404, "poster is not available")
+                if api:
+                    self._json({"error": "poster is not available"}, status=404)
+                else:
+                    self.send_error(404, "poster is not available")
                 return
             except (OSError, ValueError) as error:
-                self.send_error(422, str(error))
+                if api:
+                    self._json({"error": "poster could not be served"}, status=422)
+                else:
+                    self.send_error(422, str(error))
                 return
             self.send_response(200)
             self.send_header("Content-Type", content_type)

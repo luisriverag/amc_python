@@ -141,12 +141,11 @@ that the web UI (M5), CI pipelines, and third-party tools can all consume.
 
 **Phase 1 – Read-only API v1**
 
-- [ ] `GET /api/v1/movies` — paginated, filtered, and sorted movie list (matches
-  `Catalog.search`/`filter_movies` semantics); returns JSON arrays of the
-  internal movie schema.
-- [ ] `GET /api/v1/movies/{number}` — single-movie detail including extras and
+- [x] `GET /api/v1/movies` — paginated, filtered and sorted list with the web
+  table's search and sort behavior. Rows contain scalar movie fields.
+- [x] `GET /api/v1/movies/{number}` — single-movie detail including extras and
   picture metadata.
-- [ ] `GET /api/v1/movies/{number}/picture` — bounded poster bytes as the
+- [x] `GET /api/v1/movies/{number}/picture` — bounded poster bytes as the
   original image MIME type; same size/pixel limits as the web interface.
 - [x] `GET /api/v1/catalog` — catalog-level metadata (owner, description, custom
   field definitions, movie count).

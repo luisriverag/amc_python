@@ -6,8 +6,10 @@ import threading
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
+from urllib.error import HTTPError
 from urllib.request import urlopen
 
+import pytest
 from PIL import Image
 
 from amc.application import CatalogService
@@ -282,6 +284,72 @@ def test_read_only_api_reports_catalog_and_statistics(tmp_path: Path):
             save(Catalog(), path)
             with urlopen(f"{base}/stats", timeout=5) as response:
                 assert json.load(response)["average_rating"] is None
+        finally:
+            server.shutdown()
+            thread.join(timeout=5)
+
+
+def test_movie_api_lists_details_and_bounded_posters(tmp_path: Path):
+    service = _service(tmp_path)
+    poster = io.BytesIO()
+    Image.new("RGB", (2, 3), "navy").save(poster, format="PNG")
+    data = poster.getvalue()
+    encoded = base64.b64encode(data).decode("ascii")
+    movie = service.add(
+        Movie(
+            title="Moons",
+            checked=True,
+            extras={
+                "Review": "Great",
+                "native_picture_base64": encoded,
+                "native_supplementary_records": [{"title": "Bonus", "picture_base64": encoded}],
+            },
+        )
+    )
+    with ThreadingHTTPServer(
+        ("127.0.0.1", 0), handler_for(CatalogWebState(service.path))
+    ) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        base = f"http://127.0.0.1:{server.server_port}/api/v1/movies"
+        try:
+            with urlopen(
+                f"{base}?q=moon&view=Checked&sort=title&desc=1&size=25", timeout=5
+            ) as response:
+                listing = json.load(response)
+            assert (listing["page"], listing["size"], listing["total"]) == (1, 25, 2)
+            assert [row["title"] for row in listing["movies"]] == ["Moons", "Moon"]
+            assert all("extras" not in row for row in listing["movies"])
+            with urlopen(f"{base}?page=2&size=25", timeout=5) as response:
+                assert json.load(response)["movies"] == []
+            with urlopen(f"{base}/{movie.number}", timeout=5) as response:
+                detail = json.load(response)
+            assert detail["extras"] == {
+                "Review": "Great",
+                "native_supplementary_records": [{"title": "Bonus"}],
+            }
+            assert detail["picture_info"] == {
+                "embedded": True,
+                "url": f"/api/v1/movies/{movie.number}/picture",
+            }
+            with urlopen(f"{base}/{movie.number}/picture", timeout=5) as response:
+                assert response.headers.get_content_type() == "image/png"
+                assert response.read() == data
+            for suffix, expected in (("?size=999", 400), ("/999", 404), ("/1/picture", 404)):
+                with pytest.raises(HTTPError) as error:
+                    urlopen(f"{base}{suffix}", timeout=5)
+                with error.value as response:
+                    assert response.code == expected
+                    assert json.load(response)["error"]
+            with (
+                patch("amc.web.MAX_POSTER_BYTES", 1),
+                patch("amc.web.poster_source") as resolve_poster,
+                pytest.raises(HTTPError) as error,
+            ):
+                urlopen(f"{base}/{movie.number}/picture", timeout=5)
+            with error.value as response:
+                assert response.code == 422
+            resolve_poster.assert_not_called()
         finally:
             server.shutdown()
             thread.join(timeout=5)

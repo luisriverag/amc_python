@@ -46,6 +46,16 @@ access.
 | --- | --- |
 | `GET /api/v1/catalog` | Movie count, owner, description and custom-field definitions. Catalog-level values take precedence over XML and native metadata. Missing text and definitions use empty strings and an empty array. |
 | `GET /api/v1/stats` | The CLI statistics fields plus up to ten directors, categories (`top_genres`) and countries, sorted by count with alphabetical ties. Grouping uses the stored field text. `rating_distribution` counts each stored movie rating in ascending order. |
+| `GET /api/v1/movies` | `page`, `size`, total matching rows and a `movies` array containing scalar catalog fields. |
+| `GET /api/v1/movies/{number}` | Movie fields, retained extras and `picture_info` containing an embedded flag and a poster URL when the catalog has a picture reference. Embedded image bytes are omitted from the JSON. |
+| `GET /api/v1/movies/{number}/picture` | Original validated image bytes with a detected image MIME type. Missing movies or pictures return 404. Unreadable, invalid or oversized pictures return 422. |
+
+Movie-list query parameters are `q` (up to 500 characters), `view` (`All`,
+`Loaned`, `Available`, `Checked`, or `Unchecked`), `sort` (`number`, `title`,
+`year`, `director`, `checked`, or `borrower`), `desc` (`0` or `1`), `page`
+(starting at 1), and `size` (25, 50, 100, or 250). Defaults match the web table.
+Invalid list parameters return a JSON 400 error. A page beyond the result set
+returns an empty array with the matching row count.
 
 The interface is intentionally read-only. It has no authentication or TLS and must
 not expose catalog mutations on an untrusted network. Use the service-backed desktop

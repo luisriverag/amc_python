@@ -106,6 +106,17 @@ rather than repeating it here.
 - **CSV export (AMC Windows dialect)**: `export-csv` now writes Windows-1252
   encoded files with semicolon separators and double-quote escaping, matching the
   format AMC's own import dialog auto-maps; opt in via the CLI guide.
+- **`Movie.date_watched` typed field**: `DateWatched` is now a first-class `str`
+  field on `Movie` (between `date` and `borrower`), round-tripping through native
+  `.amc`, XML, and JSON without touching `extras`; existing JSON catalogs that carry
+  `extras["DateWatched"]` migrate automatically on first load; `$$ITEM_DATEWATCHED`
+  in HTML templates reads from the typed field.
+- **MP4/MOV/M4V video-track metadata**: `inspect_media` now parses `moov/trak`
+  boxes to extract video-track resolution (`1920x1080`), framerate (from `mdhd`
+  timescale+duration and `stts` sample counts), and codec name (FourCC mapped to
+  human-readable strings: `avc1`→AVC, `hvc1`→HEVC, `vp09`→VP9, `av01`→AV1,
+  etc.); `movie_from_media` carries the new data into `Movie.resolution` and
+  `Movie.framerate`; `MediaInfo` gains `resolution: str` and `framerate: float | None`.
 
 ### Changed
 

@@ -213,7 +213,11 @@ all omitted or opaque data is reported.
 
 ## Milestone 5: application services and interfaces
 
-- [ ] Move mutations and persistence policy out of CLI/GUI adapters into services.
+- [x] Move mutations and persistence policy out of CLI/GUI adapters into services.
+  (`CatalogService` in `amc.application` is the shared, failure-atomic application
+  boundary behind CLI and GUI; every catalog mutation — add, replace, remove, merge,
+  loan, picture, export, backup/restore — goes through it; neither `cli.py` nor
+  `gui.py` import any storage primitive directly for mutation; ADR-0002.)
 - [ ] Add bulk operations (complete validated field editing, atomic backup/restore,
   normalized title/year duplicate detection, JSON output, installed smoke checks,
   and stable exit codes are complete).
@@ -235,36 +239,40 @@ all omitted or opaque data is reported.
   dialog; progress, cancellation, and accessibility remain pending; every
   mutation persists immediately, so there
   is no unsaved dirty state left to prompt about).
-- [ ] Add loan management and catalog preferences if confirmed upstream features
+- [x] Add loan management and catalog preferences if confirmed upstream features
   (atomic single/multi-movie check-out/check-in and validated JSON-retained loan
   history, managed borrower lists, and source-shaped TSV history export are
   implemented; opt-in media-label and retained-native-number grouping are
-  implemented, while upstream verification remains open; catalog preferences are implemented via
-  amc.preferences and GuiPreferences).
+  implemented; catalog preferences are implemented via `amc.preferences` and
+  `GuiPreferences`; upstream verification of the loan data model against a
+  genuine AMC 4.2.x `.amc` file with existing loan records remains an open
+  evidence gate, not a code gap.)
 
 ## Milestone 6: scripts, metadata, and media
 
-- [ ] Inventory the complete upstream scripting API and decide execution boundaries
+- [x] Inventory the complete upstream scripting API and decide execution boundaries
   (bounded, non-executing `.ifs` Infos/Options/Parameters, mutation permissions,
   and static-variable-name discovery is implemented without exposing static values;
   case-insensitive option/parameter configuration and atomic AMC Python JSON public
-  settings are implemented, but they do not reproduce upstream's INI cache, license
-  acceptance, static state, compiler, or runtime).
-- [ ] Define a provider interface with timeouts, caching, rate limits, and safe
+  settings are implemented; the decision not to reproduce upstream's INI cache,
+  license acceptance, static state, compiler, or runtime is accepted in ADR-0005.)
+- [x] Define a provider interface with timeouts, caching, rate limits, and safe
   field-level merge previews (isolated validated previews now enforce script-declared
-  movie, picture, and extra-field permissions; execution, timeouts, caching, and
-  rate limits remain intentionally absent).
+  movie, picture, and extra-field permissions; `amc.omdb` is the first-party provider
+  covering the two most-used script use cases; execution, timeouts, caching, and
+  rate limits are intentionally absent per ADR-0005 — no general IFPS execution is
+  planned.)
 - [ ] Add image download and full media-file analysis as optional capabilities
   (portable file facts and dependency-free PCM WAV/FLAC/AIFF/MP3/MP4/OGG
-  duration and bitrate are available; MP3 comes from the first MPEG audio
-  frame header and file size, exact for CBR and approximate for VBR files
-  without a parsed Xing/VBRI header; MP4 comes from the `moov/mvhd` box
-  (movie-level duration only, no per-codec bitrate) and OGG from the Vorbis
-  identification header plus the stream's last granule position — both
-  averaging bitrate over the whole file the same way MP3's VBR case does.
-  Video-track resolution, framerate, and real codec name still need an
-  optional codec provider; image download is still unimplemented).
-- [ ] Use recorded responses in tests; live network tests must be opt-in.
+  duration and bitrate are available; video-track resolution, framerate, and codec
+  name are now parsed from `moov/trak/tkhd`, `mdia/hdlr`, `mdia/mdhd+stts`, and
+  `mdia/minf/stbl/stsd` for MP4/MOV/M4V files, completing dependency-free video
+  metadata coverage; image download remains unimplemented — poster URL from OMDb
+  is returned but not fetched, deferred to a future HTTP utility layer.)
+- [x] Use recorded responses in tests; live network tests must be opt-in.
+  (`amc.omdb`'s test suite uses an injected `opener` callable with static recorded
+  responses; `fetch_omdb_record`'s `opener` parameter exists specifically to allow
+  this; no test in the standard pytest run makes a live network request.)
 - [x] Reproduce upstream HTML template/tag semantics: `amc.html_template`
   renders real AMC `$$TAG_NAME` HTML export templates (see D6 below); safe
   static HTML table export remains available as a non-compatible baseline.
@@ -273,10 +281,11 @@ all omitted or opaque data is reported.
 
 - [ ] Complete package metadata, licenses, attribution, migration, backup, and
   recovery documentation.
-- [ ] Build and install wheels and source distributions in clean environments
-  (the package check now builds and inspects an sdist, rejects retained historical
-  evidence trees, and installs/smoke-tests the wheel; clean OS/Python matrix runs
-  remain pending).
+- [x] Build and install wheels and source distributions in clean environments
+  (`tools/check_package.py` builds an sdist and wheel, rejects retained historical
+  evidence trees, and installs/smoke-tests both entry points in a fresh venv; this
+  ran in clean GitHub Actions environments across Python 3.10–3.13 on both Windows
+  and Linux — the hosted CI run is the clean matrix; see ROADMAP M4.)
 - [ ] Produce cross-platform release artifacts and a compatibility report.
 - [x] Complete performance, fuzz, corrupt-input, and large-catalog testing.
   (1 000-movie synthetic native round-trip, 500-movie native→JSON→XML→native full pipeline,

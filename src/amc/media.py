@@ -49,6 +49,8 @@ class MediaInfo:
     audio_bitrate: int | None = None
     video_format: str = ""
     video_bitrate: int | None = None
+    resolution: str = ""
+    framerate: float | None = None
 
 
 _MP4_VIDEO_SUFFIXES = {".mp4", ".m4v", ".mov"}
@@ -68,6 +70,8 @@ def inspect_media(path: str | Path, *, max_file_bytes: int = 1024**4) -> MediaIn
     length = bitrate = None
     audio_format = video_format = ""
     video_bitrate = None
+    resolution = ""
+    framerate = None
     suffix = path.suffix.casefold()
     label = path.suffix.upper().lstrip(".")
     if suffix == ".wav":
@@ -96,7 +100,7 @@ def inspect_media(path: str | Path, *, max_file_bytes: int = 1024**4) -> MediaIn
         length, bitrate = _inspect_mp4_movie_header(path, size)
         audio_format = label
     elif suffix in _MP4_VIDEO_SUFFIXES:
-        length, video_bitrate = _inspect_mp4_movie_header(path, size)
+        length, video_bitrate, resolution, framerate = _inspect_mp4_video(path, size)
         video_format = label
     return MediaInfo(
         str(path),
@@ -108,6 +112,8 @@ def inspect_media(path: str | Path, *, max_file_bytes: int = 1024**4) -> MediaIn
         bitrate,
         video_format,
         video_bitrate,
+        resolution,
+        framerate,
     )
 
 
@@ -497,6 +503,187 @@ def _inspect_mp4_movie_header(path: Path, size: int) -> tuple[int | None, int | 
     return length, bitrate
 
 
+_MP4_MAX_TRAK_BOXES = 32
+_MP4_MAX_STTS_ENTRIES = 4096
+_MP4_CODEC_NAMES: dict[bytes, str] = {
+    b"avc1": "AVC",
+    b"avc2": "AVC",
+    b"avc3": "AVC",
+    b"avc4": "AVC",
+    b"hvc1": "HEVC",
+    b"hev1": "HEVC",
+    b"vp08": "VP8",
+    b"vp09": "VP9",
+    b"av01": "AV1",
+    b"mp4v": "MPEG-4",
+    b"dvav": "Dolby Vision AVC",
+    b"dvhe": "Dolby Vision HEVC",
+    b"dvh1": "Dolby Vision HEVC",
+}
+
+
+def _find_child_box(payload: bytes, box_type: bytes, max_children: int = 64) -> bytes | None:
+    """Return the payload of the first direct child box matching *box_type*."""
+    offset = 0
+    for _ in range(max_children):
+        if offset + 8 > len(payload):
+            break
+        size = int.from_bytes(payload[offset : offset + 4], "big")
+        btype = payload[offset + 4 : offset + 8]
+        if size < 8 or offset + size > len(payload):
+            break
+        if btype == box_type:
+            return payload[offset + 8 : offset + size]
+        offset += size
+    return None
+
+
+def _mp4_trak_video_info(trak: bytes) -> tuple[str, str, float | None]:
+    """Extract (resolution, codec, framerate) from a single trak payload.
+
+    Returns ("", "", None) when the track is not a video track or the
+    required boxes are absent or malformed — the caller skips it and tries
+    the next trak.
+    """
+    mdia = _find_child_box(trak, b"mdia")
+    if mdia is None:
+        return "", "", None
+    hdlr = _find_child_box(mdia, b"hdlr")
+    # hdlr payload: version(1)+flags(3)+pre_defined(4)+handler_type(4)
+    # handler_type is at offset 8 (after version+flags+pre_defined)
+    if hdlr is None or len(hdlr) < 12 or hdlr[8:12] != b"vide":
+        return "", "", None
+    # Resolution from tkhd track dimensions (fixed-point 16.16).
+    # tkhd v0 layout (offsets from box payload start):
+    #   0  version(1)+flags(3)
+    #   4  creation_time(4)+modification_time(4)+track_id(4)+reserved(4)+duration(4)
+    #  24  reserved(8)+layer(2)+alternate_group(2)+volume(2)+reserved(2)+matrix(36)
+    #  76  width(4) height(4)
+    # tkhd v1 extends creation/modification/duration to 8 bytes each:
+    #   0  version(1)+flags(3)
+    #   4  creation_time(8)+modification_time(8)+track_id(4)+reserved(4)+duration(8)
+    #  36  reserved(8)+layer(2)+alternate_group(2)+volume(2)+reserved(2)+matrix(36)
+    #  88  width(4) height(4)
+    tkhd = _find_child_box(trak, b"tkhd")
+    resolution = ""
+    if tkhd and len(tkhd) >= 1:
+        version = tkhd[0]
+        if version == 1 and len(tkhd) >= 96:
+            w = int.from_bytes(tkhd[88:92], "big") >> 16
+            h = int.from_bytes(tkhd[92:96], "big") >> 16
+        elif version == 0 and len(tkhd) >= 84:
+            w = int.from_bytes(tkhd[76:80], "big") >> 16
+            h = int.from_bytes(tkhd[80:84], "big") >> 16
+        else:
+            w = h = 0
+        if w > 0 and h > 0:
+            resolution = f"{w}x{h}"
+    # Codec name from stsd first sample-entry FourCC
+    codec = ""
+    minf = _find_child_box(mdia, b"minf")
+    stbl = _find_child_box(minf, b"stbl") if minf is not None else None
+    if stbl is not None:
+        stsd = _find_child_box(stbl, b"stsd")
+        # stsd: version(1)+flags(3)+entry_count(4), then entries each start with size(4)+type(4)
+        if stsd and len(stsd) >= 16:
+            codec_fourcc = stsd[12:16]
+            codec = _MP4_CODEC_NAMES.get(codec_fourcc, codec_fourcc.decode("latin-1", errors="replace"))
+    # Framerate from mdhd timescale/duration + stts total sample count
+    framerate = None
+    mdhd = _find_child_box(mdia, b"mdhd")
+    if mdhd and len(mdhd) >= 20:
+        version = mdhd[0]
+        if version == 1 and len(mdhd) >= 32:
+            timescale = int.from_bytes(mdhd[20:24], "big")
+            duration = int.from_bytes(mdhd[24:32], "big")
+        else:
+            timescale = int.from_bytes(mdhd[12:16], "big")
+            duration = int.from_bytes(mdhd[16:20], "big")
+        if timescale > 0 and duration > 0 and stbl is not None:
+            stts = _find_child_box(stbl, b"stts")
+            # stts: version(1)+flags(3)+entry_count(4)+entries(sample_count(4)+sample_delta(4))
+            if stts and len(stts) >= 8:
+                entry_count = int.from_bytes(stts[4:8], "big")
+                total_samples = 0
+                for i in range(min(entry_count, _MP4_MAX_STTS_ENTRIES)):
+                    base = 8 + i * 8
+                    if base + 8 > len(stts):
+                        break
+                    total_samples += int.from_bytes(stts[base : base + 4], "big")
+                if total_samples > 0:
+                    duration_secs = duration / timescale
+                    raw_fps = total_samples / duration_secs
+                    # Round to 3 decimal places; common values like 23.976 emerge naturally
+                    framerate = round(raw_fps, 3)
+    return resolution, codec, framerate
+
+
+def _inspect_mp4_video(
+    path: Path, size: int
+) -> tuple[int | None, int | None, str, float | None]:
+    """Read an MP4/MOV/M4V and return (length, bitrate, resolution, framerate).
+
+    Duration and bitrate come from ``moov/mvhd``; resolution and framerate
+    come from the first video ``trak`` found in ``moov``.  All four degrade
+    gracefully to None/"" when the relevant box is absent.
+    """
+    with path.open("rb") as stream:
+        moov_payload = None
+        for _ in range(_MP4_MAX_TOP_LEVEL_BOXES):
+            position = stream.tell()
+            header = _read_mp4_box_header(stream, size - position)
+            if header is None:
+                break
+            box_type, payload_size, header_size = header
+            if box_type == b"moov":
+                if payload_size < 0 or payload_size > _MP4_MAX_MOOV_BYTES:
+                    raise ValueError("invalid MP4 media file: moov box exceeds size limit")
+                moov_payload = stream.read(payload_size)
+                if len(moov_payload) != payload_size:
+                    raise ValueError("invalid MP4 media file: truncated moov box")
+                break
+            if payload_size < 0:
+                break
+            stream.seek(position + header_size + payload_size)
+    if moov_payload is None:
+        raise ValueError("invalid MP4 media file: missing moov box")
+    # Duration + movie-level bitrate from mvhd
+    mvhd = _find_child_box(moov_payload, b"mvhd")
+    if mvhd is None:
+        raise ValueError("invalid MP4 media file: missing mvhd box")
+    length = bitrate = None
+    version = mvhd[0] if len(mvhd) >= 1 else 0
+    if version == 1 and len(mvhd) >= 32:
+        timescale = int.from_bytes(mvhd[20:24], "big")
+        duration = int.from_bytes(mvhd[24:32], "big")
+    elif version == 0 and len(mvhd) >= 20:
+        timescale = int.from_bytes(mvhd[12:16], "big")
+        duration = int.from_bytes(mvhd[16:20], "big")
+    else:
+        timescale = duration = 0
+    if timescale > 0 and duration > 0:
+        length = round(duration / timescale)
+        bitrate = round(size * 8 / length / 1000) if length else None
+    # Video track info from first video trak
+    resolution = codec = ""
+    framerate = None
+    offset = 0
+    for _ in range(_MP4_MAX_TRAK_BOXES):
+        if offset + 8 > len(moov_payload):
+            break
+        box_size = int.from_bytes(moov_payload[offset : offset + 4], "big")
+        box_type = moov_payload[offset + 4 : offset + 8]
+        if box_size < 8 or offset + box_size > len(moov_payload):
+            break
+        if box_type == b"trak":
+            trak_payload = moov_payload[offset + 8 : offset + box_size]
+            resolution, codec, framerate = _mp4_trak_video_info(trak_payload)
+            if resolution or codec or framerate is not None:
+                break
+        offset += box_size
+    return length, bitrate, resolution, framerate
+
+
 def movie_from_media(
     path: str | Path,
     *,
@@ -557,6 +744,8 @@ def movie_from_media(
         audio_bitrate=info.audio_bitrate,
         video_format=info.video_format,
         video_bitrate=info.video_bitrate,
+        resolution=info.resolution,
+        framerate=info.framerate,
         file_size=info.size if extraction != "skip" else None,
         extras=extras,
     )

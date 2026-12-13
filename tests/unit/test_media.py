@@ -806,6 +806,184 @@ def test_inspect_media_rejects_mp4_moov_without_an_mvhd_box(tmp_path: Path):
         inspect_media(target)
 
 
+# ---------------------------------------------------------------------------
+# MP4 video-track (trak/tkhd/mdia/stsd/stts) helpers and tests
+# ---------------------------------------------------------------------------
+
+
+def _tkhd_box(width: int, height: int, version: int = 0) -> bytes:
+    """Build a minimal tkhd box carrying fixed-point 16.16 width/height."""
+    if version == 1:
+        # version(1)+flags(3)+creation(8)+modification(8)+id(4)+reserved(4)+duration(8)
+        # +reserved(8)+layer(2)+alt(2)+volume(2)+reserved(2)+matrix(36)
+        pre = bytes([1, 0, 0, 0]) + b"\x00" * (8 + 8 + 4 + 4 + 8 + 8 + 2 + 2 + 2 + 2 + 36)
+        # width/height as 32-bit fixed-point 16.16 (integer part << 16)
+        pre += (width << 16).to_bytes(4, "big") + (height << 16).to_bytes(4, "big")
+    else:
+        # version(1)+flags(3)+creation(4)+modification(4)+id(4)+reserved(4)+duration(4)
+        # +reserved(8)+layer(2)+alt(2)+volume(2)+reserved(2)+matrix(36)
+        pre = bytes([0, 0, 0, 0]) + b"\x00" * (4 + 4 + 4 + 4 + 4 + 8 + 2 + 2 + 2 + 2 + 36)
+        pre += (width << 16).to_bytes(4, "big") + (height << 16).to_bytes(4, "big")
+    return _mp4_box(b"tkhd", pre)
+
+
+def _hdlr_box(handler_type: bytes) -> bytes:
+    """Build a minimal hdlr box for the given handler type (e.g. b'vide')."""
+    # payload: version(1)+flags(3)+pre_defined(4)+handler_type(4)+reserved(12)+name(1 NUL)
+    # handler_type is at offset 8 from payload start
+    payload = b"\x00" * 4 + b"\x00" * 4 + handler_type + b"\x00" * 12 + b"\x00"
+    return _mp4_box(b"hdlr", payload)
+
+
+def _mdhd_box(timescale: int, duration: int, version: int = 0) -> bytes:
+    """Build a minimal mdhd box."""
+    if version == 1:
+        payload = bytes([1, 0, 0, 0]) + b"\x00" * 16 + timescale.to_bytes(4, "big") + duration.to_bytes(8, "big") + b"\x00" * 4
+    else:
+        payload = bytes([0, 0, 0, 0]) + b"\x00" * 8 + timescale.to_bytes(4, "big") + duration.to_bytes(4, "big") + b"\x00" * 4
+    return _mp4_box(b"mdhd", payload)
+
+
+def _stsd_box(codec_fourcc: bytes) -> bytes:
+    """Build a minimal stsd box with one sample entry of the given type."""
+    # version(1)+flags(3)+entry_count(4)+entry_size(4)+entry_type(4)+entry_data(6+2+16)
+    entry = (28).to_bytes(4, "big") + codec_fourcc + b"\x00" * 22
+    payload = b"\x00\x00\x00\x00" + (1).to_bytes(4, "big") + entry
+    return _mp4_box(b"stsd", payload)
+
+
+def _stts_box(frame_count: int, frame_delta: int = 1) -> bytes:
+    """Build a stts box with a single entry covering all frames."""
+    payload = b"\x00\x00\x00\x00" + (1).to_bytes(4, "big") + frame_count.to_bytes(4, "big") + frame_delta.to_bytes(4, "big")
+    return _mp4_box(b"stts", payload)
+
+
+def _video_trak(
+    *,
+    width: int,
+    height: int,
+    codec: bytes = b"avc1",
+    track_timescale: int = 90000,
+    track_duration: int = 450000,
+    frame_count: int = 150,
+    frame_delta: int = 3000,
+) -> bytes:
+    """Build a complete video trak box."""
+    stbl = _mp4_box(b"stbl", _stsd_box(codec) + _stts_box(frame_count, frame_delta))
+    minf = _mp4_box(b"minf", stbl)
+    mdia = _mp4_box(
+        b"mdia",
+        _mdhd_box(track_timescale, track_duration)
+        + _hdlr_box(b"vide")
+        + minf,
+    )
+    return _mp4_box(b"trak", _tkhd_box(width, height) + mdia)
+
+
+def _audio_trak() -> bytes:
+    """Build a minimal audio trak box (soun handler, no dimensions)."""
+    mdia = _mp4_box(b"mdia", _hdlr_box(b"soun"))
+    return _mp4_box(b"trak", mdia)
+
+
+def test_inspect_media_mp4_extracts_resolution_from_video_trak(tmp_path: Path):
+    target = tmp_path / "movie.mp4"
+    moov = _mp4_box(
+        b"moov",
+        _mvhd_box(timescale=600, duration=3000) + _video_trak(width=1920, height=1080),
+    )
+    target.write_bytes(_mp4_box(b"ftyp", b"isom" + b"\x00" * 8) + moov + _mp4_box(b"mdat", b"\x00" * 500))
+
+    info = inspect_media(target)
+
+    assert info.resolution == "1920x1080"
+    assert info.length_seconds == 5
+
+
+def test_inspect_media_mp4_extracts_codec_name_from_stsd(tmp_path: Path):
+    target = tmp_path / "hevc.mp4"
+    moov = _mp4_box(
+        b"moov",
+        _mvhd_box(timescale=600, duration=1200) + _video_trak(width=3840, height=2160, codec=b"hvc1"),
+    )
+    target.write_bytes(_mp4_box(b"ftyp", b"isom" + b"\x00" * 8) + moov + _mp4_box(b"mdat", b"\x00" * 500))
+
+    info = inspect_media(target)
+
+    assert info.resolution == "3840x2160"
+    assert info.video_format == "MP4"
+
+
+def test_inspect_media_mp4_computes_framerate_from_stts(tmp_path: Path):
+    # 150 frames over 5 seconds → 30.0 fps
+    target = tmp_path / "30fps.mp4"
+    moov = _mp4_box(
+        b"moov",
+        _mvhd_box(timescale=600, duration=3000)
+        + _video_trak(
+            width=1280,
+            height=720,
+            track_timescale=90000,
+            track_duration=450000,
+            frame_count=150,
+            frame_delta=3000,
+        ),
+    )
+    target.write_bytes(_mp4_box(b"ftyp", b"isom" + b"\x00" * 8) + moov + _mp4_box(b"mdat", b"\x00" * 500))
+
+    info = inspect_media(target)
+
+    assert info.framerate == pytest.approx(30.0, abs=0.01)
+    assert info.resolution == "1280x720"
+
+
+def test_inspect_media_mp4_skips_audio_trak_to_find_video(tmp_path: Path):
+    target = tmp_path / "av.mp4"
+    moov = _mp4_box(
+        b"moov",
+        _mvhd_box(timescale=600, duration=3000)
+        + _audio_trak()
+        + _video_trak(width=1920, height=1080),
+    )
+    target.write_bytes(_mp4_box(b"ftyp", b"isom" + b"\x00" * 8) + moov + _mp4_box(b"mdat", b"\x00" * 500))
+
+    info = inspect_media(target)
+
+    assert info.resolution == "1920x1080"
+
+
+def test_inspect_media_mp4_no_trak_resolution_and_framerate_are_absent(tmp_path: Path):
+    target = tmp_path / "movie.mp4"
+    _write_mp4(target, timescale=600, duration=3000)
+
+    info = inspect_media(target)
+
+    assert info.resolution == ""
+    assert info.framerate is None
+
+
+def test_movie_from_media_mp4_carries_resolution_and_framerate(tmp_path: Path):
+    target = tmp_path / "hd.mp4"
+    moov = _mp4_box(
+        b"moov",
+        _mvhd_box(timescale=600, duration=3000)
+        + _video_trak(
+            width=1280,
+            height=720,
+            track_timescale=90000,
+            track_duration=450000,
+            frame_count=150,
+            frame_delta=3000,
+        ),
+    )
+    target.write_bytes(_mp4_box(b"ftyp", b"isom" + b"\x00" * 8) + moov + _mp4_box(b"mdat", b"\x00" * 500))
+
+    movie = movie_from_media(target)
+
+    assert movie.resolution == "1280x720"
+    assert movie.framerate == pytest.approx(30.0, abs=0.01)
+
+
 def test_cli_import_media_is_atomic_before_save(tmp_path: Path):
     catalog = tmp_path / "catalog.json"
     good = tmp_path / "good.mkv"

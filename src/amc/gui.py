@@ -21,6 +21,7 @@ from tkinterweb import HtmlFrame
 
 from . import __version__
 from .application import CatalogService
+from .custom_fields import editable_custom_fields, with_custom_values
 from .errors import CatalogError
 from .html_template import _read_template, render_individual_template
 from .loans import LoanEvent
@@ -2546,6 +2547,40 @@ class CatalogWindow(ttk.Frame):
         checked_check = ttk.Checkbutton(classification_group, text="Checked", variable=checked)
         checked_check.pack(anchor="w", padx=8, pady=4)
 
+        metadata = self.service.catalog.metadata
+        custom_fields = editable_custom_fields(movie, metadata)
+        custom_readers: dict[str, Callable[[], str]] = {}
+        if custom_fields:
+            custom_group = ttk.LabelFrame(fields_frame, text="Custom Fields")
+            custom_group.pack(fill="x", padx=8, pady=(4, 8))
+            custom_group.columnconfigure(1, weight=1)
+            for row, field in enumerate(custom_fields):
+                label = f"{field.label} (YYYY-MM-DD)" if field.kind == "ftDate" else field.label
+                ttk.Label(custom_group, text=label).grid(
+                    row=row, column=0, sticky="nw", padx=8, pady=4
+                )
+                options = ("False", "True") if field.kind == "ftBoolean" else field.choices
+                if field.kind == "ftText":
+                    editor = tk.Text(custom_group, height=3, width=40, wrap="word")
+                    editor.insert("1.0", field.value)
+
+                    def read_text(editor: tk.Text = editor) -> str:
+                        return editor.get("1.0", "end-1c")
+
+                    custom_readers[field.tag] = read_text
+                    custom_widget: tk.Widget = editor
+                else:
+                    variable = tk.StringVar(value=field.value)
+                    custom_readers[field.tag] = variable.get
+                    if options:
+                        choices = tuple(dict.fromkeys(("", *options, field.value)))
+                        custom_widget = ttk.Combobox(
+                            custom_group, textvariable=variable, values=choices, state="readonly"
+                        )
+                    else:
+                        custom_widget = ttk.Entry(custom_group, textvariable=variable)
+                custom_widget.grid(row=row, column=1, sticky="ew", padx=8, pady=4)
+
         def layout_row(row_frame: ttk.Frame, row_fields: tuple[str, ...], wide: bool) -> None:
             """Grid *row_fields* into *row_frame*, side by side only in wide
             (landscape) mode; narrow (portrait) mode always gives each field
@@ -2638,6 +2673,12 @@ class CatalogWindow(ttk.Frame):
                     values["picture"].get(),
                     embedded=picture_bytes if embed_picture.get() else None,
                 )
+                changes = {}
+                for field in custom_fields:
+                    value = custom_readers[field.tag]()
+                    if value != field.value:
+                        changes[field.tag] = field.validate(value)
+                replacement = with_custom_values(replacement, metadata, changes)
             except (TypeError, ValueError) as error:
                 messagebox.showerror("Invalid movie", str(error), parent=dialog)
                 return

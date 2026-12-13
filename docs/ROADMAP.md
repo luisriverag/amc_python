@@ -22,6 +22,9 @@ FreeReport are outside the release scope.
 
 ### M3 – Windows Desktop Quality: complete keyboard, accessibility, and display audit on Windows so the desktop app is verified on its primary platform.
 
+- [x] Desktop editing of imported custom-field values with type-aware inputs
+  and validation. Native and XML fixture tests check the saved values.
+- [ ] Custom-field definition management and supplementary-record editing.
 - [x] Windows real-display regression check: all 40 Tk display tests passed, including search focus, edit validation, import/export workflows and picture operations. Tests use controlled responses for OS file pickers and message boxes. Linux real-display coverage remains in CI.
 - [ ] Windows Narrator accessibility audit: walk the catalog list, toolbar, search, and key dialogs with Narrator; record announced names, focus transitions, and any controls with missing or misleading labels; retest any fixes with Narrator.
   The December 13 Windows 10 22H2 session confirmed Narrator was running and

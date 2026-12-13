@@ -17,6 +17,9 @@ rather than repeating it here.
 
 ### Added
 
+- The desktop Add Movie and Edit Movie dialogs can edit values for imported
+  AMC custom-field definitions, retaining native and XML interchange data.
+
 - The read-only web server exposes JSON catalog metadata and statistics at
   `/api/v1/catalog` and `/api/v1/stats`, including counts by director, category,
   country and rating.

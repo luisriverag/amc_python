@@ -266,6 +266,16 @@ states (1–1000) the desktop keeps in memory and writes to the JSON catalog on
 each undo/redo. The new limit takes effect immediately and does not retroactively
 grow or shrink already-retained history.
 
+## Imported custom fields
+
+When a catalog has imported AMC custom-field definitions, **Add Movie** and
+**Edit Movie** show a **Custom Fields** section. Boolean and defined List
+choices appear in drop-downs, Text fields accept multiple lines, and the
+editor validates dates, numbers and URLs on save. An empty value clears the
+field. Changes keep the native field order or the retained XML sections.
+Managing definitions, editing ambiguous duplicate tags, and editing
+supplementary records remain open.
+
 ## Known limitations
 
 The GUI remains a prototype. Mutations currently save immediately, so there is no

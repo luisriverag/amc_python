@@ -37,7 +37,7 @@ from PIL import Image
 from amc.catalog import Catalog
 from amc.gui import _EDIT_FIELD_GROUPS, CatalogWindow, open_crop_dialog
 from amc.model import Movie
-from amc.storage import load, save
+from amc.storage import load, save, save_native
 
 
 @pytest.fixture
@@ -812,6 +812,41 @@ def test_previous_next_movie_navigation_steps_the_real_table_selection(
     window.select_previous()
     real_root.update()
     assert window.table.selection() == (rows[-1],)
+
+
+@pytest.mark.parametrize("extension", ["amc", "xml"])
+def test_edit_dialog_updates_retained_custom_values(
+    real_root: tk.Tk, tmp_path: Path, extension: str
+):
+    fixture = Path(__file__).parents[1] / "fixtures" / "amc-4.2.3-remaining-types"
+    catalog_path = tmp_path / "working.json"
+    save(load(fixture / f"remaining-types.{extension}"), catalog_path)
+    window = CatalogWindow(real_root, catalog_path, preferences_path=tmp_path / "prefs.json")
+    real_root.update()
+    window._dialog(window.service.catalog.get(1), is_new=False)
+    dialog = next(item for item in _toplevels(real_root) if item.title() == "Edit movie")
+    integer = _labeled_entry(dialog, "Integer sample")
+    assert integer.get() == "-7"
+    integer.delete(0, tk.END)
+    integer.insert(0, "invalid")
+    with patch("amc.gui.messagebox.showerror") as error:
+        _buttons(dialog)["Save"].invoke()
+        error.assert_called_once()
+    assert dialog.winfo_exists()
+    integer.delete(0, tk.END)
+    integer.insert(0, "42")
+    _buttons(dialog)["Save"].invoke()
+    assert not dialog.winfo_exists()
+
+    target = tmp_path / "edited.amc"
+    save_native(load(catalog_path), target)
+    values = load(target).get(1).extras["native_custom_values"]
+    assert values == [
+        {"tag": "SampleInteger", "value": "42"},
+        {"tag": "SampleReal", "value": "12.375"},
+        {"tag": "SampleString", "value": "Café & tea"},
+        {"tag": "SampleUrl", "value": "https://example.test/film"},
+    ]
 
 
 def test_edit_dialog_rejects_an_out_of_range_rating_without_closing(

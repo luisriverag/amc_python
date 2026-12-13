@@ -35,6 +35,7 @@ from .scripts import ScriptFieldChange, ScriptMergePreview
 
 DEFAULT_OMDB_URL = "https://www.omdbapi.com/"
 DEFAULT_TIMEOUT = 10.0
+DEFAULT_MAX_POSTER_BYTES = 10 * 1024 * 1024
 _IMDB_ID_RE = re.compile(r"tt\d{7,}")
 _LEADING_INT_RE = re.compile(r"\d+")
 
@@ -159,6 +160,41 @@ def movie_fields_from_omdb(record: dict[str, object]) -> dict[str, object]:
     if imdb_id:
         fields["url"] = f"https://www.imdb.com/title/{imdb_id}/"
     return fields
+
+
+def poster_url_from_omdb(record: dict[str, object]) -> str:
+    """Return the poster URL from an OMDb record, or "" if absent or N/A."""
+    return _text(record, "Poster")
+
+
+def fetch_poster(
+    url: str,
+    *,
+    timeout: float = DEFAULT_TIMEOUT,
+    max_bytes: int = DEFAULT_MAX_POSTER_BYTES,
+    opener: Opener | None = None,
+) -> bytes:
+    """Download a poster image from *url* and return its raw bytes.
+
+    The download is bounded by *max_bytes* to prevent unbounded memory use
+    from an oversized or adversarial response. Raises ``ValueError`` if
+    *url* is empty, ``OSError`` for network failures, and ``ValueError``
+    if the response exceeds *max_bytes*.
+    """
+    if not url:
+        raise ValueError("poster URL must not be empty")
+    if timeout <= 0:
+        raise ValueError("timeout must be positive")
+    if max_bytes <= 0:
+        raise ValueError("max_bytes must be positive")
+    fetch = opener or _default_opener
+    try:
+        data = fetch(url, timeout)
+    except (urllib.error.URLError, TimeoutError, OSError) as error:
+        raise OSError(f"poster download failed: {error}") from error
+    if len(data) > max_bytes:
+        raise ValueError(f"poster response too large: {len(data)} > {max_bytes}")
+    return data
 
 
 def preview_omdb_update(movie: Movie, record: dict[str, object]) -> ScriptMergePreview:

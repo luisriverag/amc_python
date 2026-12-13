@@ -6,8 +6,10 @@ from amc.model import Movie
 from amc.omdb import (
     OmdbLookupError,
     fetch_omdb_record,
+    fetch_poster,
     imdb_id_from_url,
     movie_fields_from_omdb,
+    poster_url_from_omdb,
     preview_omdb_update,
 )
 
@@ -155,3 +157,51 @@ def test_preview_omdb_update_reports_no_changes_for_an_already_matching_movie():
 
     assert preview.changes == ()
     assert preview.movie == movie
+
+
+def test_poster_url_from_omdb_returns_url():
+    assert poster_url_from_omdb(_RECORD) == "https://example.com/poster.jpg"
+
+
+def test_poster_url_from_omdb_returns_empty_for_na():
+    assert poster_url_from_omdb({"Poster": "N/A"}) == ""
+    assert poster_url_from_omdb({}) == ""
+
+
+def test_fetch_poster_returns_bytes_from_opener():
+    image_bytes = b"\x89PNG\r\n\x1a\n" + b"\x00" * 100
+
+    def fake_opener(url: str, timeout: float) -> bytes:
+        assert url == "https://example.com/poster.jpg"
+        return image_bytes
+
+    result = fetch_poster("https://example.com/poster.jpg", opener=fake_opener)
+    assert result == image_bytes
+
+
+def test_fetch_poster_rejects_empty_url():
+    with pytest.raises(ValueError, match="URL must not be empty"):
+        fetch_poster("")
+
+
+def test_fetch_poster_rejects_non_positive_timeout():
+    with pytest.raises(ValueError, match="timeout must be positive"):
+        fetch_poster("https://example.com/p.jpg", timeout=0.0)
+
+
+def test_fetch_poster_rejects_oversized_response():
+    def big_opener(url: str, timeout: float) -> bytes:
+        return b"x" * 100
+
+    with pytest.raises(ValueError, match="too large"):
+        fetch_poster("https://example.com/p.jpg", max_bytes=50, opener=big_opener)
+
+
+def test_fetch_poster_wraps_network_errors():
+    import urllib.error
+
+    def failing_opener(url: str, timeout: float) -> bytes:
+        raise urllib.error.URLError("connection refused")
+
+    with pytest.raises(OSError, match="poster download failed"):
+        fetch_poster("https://example.com/p.jpg", opener=failing_opener)

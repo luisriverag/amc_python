@@ -25,9 +25,12 @@ from .media import (
     movie_from_media,
 )
 from .omdb import (
+    DEFAULT_MAX_POSTER_BYTES,
     DEFAULT_TIMEOUT as DEFAULT_OMDB_TIMEOUT,
     fetch_omdb_record,
+    fetch_poster,
     imdb_id_from_url,
+    poster_url_from_omdb,
     preview_omdb_update,
 )
 from .scripts import (
@@ -448,6 +451,16 @@ def parser() -> argparse.ArgumentParser:
         action="store_true",
         help="write the previewed changes to the catalog (default: preview only)",
     )
+    imdb.add_argument(
+        "--download-poster",
+        action="store_true",
+        help="download the OMDb poster image and embed it in the catalog (implies --apply)",
+    )
+    imdb.add_argument(
+        "--max-poster-bytes",
+        type=int,
+        help="maximum poster image size in bytes (default: 10 MB)",
+    )
     return result
 
 
@@ -545,6 +558,7 @@ def _run(args: argparse.Namespace) -> int:
             native_encoding=args.native_encoding,
             csv_encoding=args.csv_encoding,
             csv_delimiter={"comma": ",", "semicolon": ";", "tab": "\t"}[args.csv_delimiter],
+            max_bytes=args.max_input_bytes,
             native_limits=NativeReadLimits(
                 max_file_bytes=(
                     defaults.max_file_bytes
@@ -736,11 +750,39 @@ def _run(args: argparse.Namespace) -> int:
             timeout=args.timeout,
         )
         preview = preview_omdb_update(movie, record)
-        if not preview.changes:
+        apply = args.apply or args.download_poster
+        if not preview.changes and not args.download_poster:
             print(f"No changes for #{movie.number}: {movie.display_title()}")
-        elif args.apply:
-            replacement = service.replace(args.number, preview.movie)
-            print(f"Updated #{replacement.number}: {replacement.display_title()}")
+        elif apply:
+            if preview.changes:
+                replacement = service.replace(args.number, preview.movie)
+                print(f"Updated #{replacement.number}: {replacement.display_title()}")
+            else:
+                print(f"No field changes for #{movie.number}: {movie.display_title()}")
+            if args.download_poster:
+                poster_url = poster_url_from_omdb(record)
+                if poster_url:
+                    import tempfile
+
+                    max_poster = (
+                        DEFAULT_MAX_POSTER_BYTES
+                        if args.max_poster_bytes is None
+                        else args.max_poster_bytes
+                    )
+                    poster_data = fetch_poster(
+                        poster_url, timeout=args.timeout, max_bytes=max_poster
+                    )
+                    suffix = Path(poster_url.rstrip("/").rsplit("/", 1)[-1]).suffix or ".jpg"
+                    with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
+                        tmp.write(poster_data)
+                        tmp_path = Path(tmp.name)
+                    try:
+                        service.set_picture(args.number, tmp_path, embed=True)
+                    finally:
+                        tmp_path.unlink(missing_ok=True)
+                    print(f"Poster downloaded and embedded for #{args.number}.")
+                else:
+                    print("No poster URL in OMDb response; skipping poster download.")
         else:
             print(f"Preview for #{movie.number}: {movie.display_title()} (use --apply to save)")
         if preview.changes:

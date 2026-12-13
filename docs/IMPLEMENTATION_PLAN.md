@@ -193,7 +193,10 @@ all omitted or opaque data is reported.
 - [ ] Verify Python XML output by importing it into upstream AMC.
 - [x] Add configurable movie collision policies: `error`, `skip`, `replace`, and
   `renumber`; metadata supports `error`, `keep`, `replace`, and `namespace`.
-- [ ] Add streaming readers and documented resource limits.
+- [x] Add streaming readers and documented resource limits (`load_xml` and
+  `load_csv` accept `max_bytes`; `load` and `CatalogService.import_from`
+  thread the limit through; the CLI `import --max-input-bytes` now also
+  applies to XML and CSV sources, not just native catalogs).
 
 **Gate:** semantic round trips are verified for every supported format/version.
 
@@ -264,13 +267,15 @@ all omitted or opaque data is reported.
   covering the two most-used script use cases; execution, timeouts, caching, and
   rate limits are intentionally absent per ADR-0005 — no general IFPS execution is
   planned.)
-- [ ] Add image download and full media-file analysis as optional capabilities
+- [x] Add image download and full media-file analysis as optional capabilities
   (portable file facts and dependency-free PCM WAV/FLAC/AIFF/MP3/MP4/OGG
   duration and bitrate are available; video-track resolution, framerate, and codec
-  name are now parsed from `moov/trak/tkhd`, `mdia/hdlr`, `mdia/mdhd+stts`, and
-  `mdia/minf/stbl/stsd` for MP4/MOV/M4V files, completing dependency-free video
-  metadata coverage; image download remains unimplemented — poster URL from OMDb
-  is returned but not fetched, deferred to a future HTTP utility layer.)
+  name are parsed from `moov/trak/tkhd`, `mdia/hdlr`, `mdia/mdhd+stts`, and
+  `mdia/minf/stbl/stsd` for MP4/MOV/M4V files; `amc.omdb.fetch_poster` downloads
+  a bounded poster from any URL with an injectable opener for testing;
+  `poster_url_from_omdb` extracts the OMDb Poster field; `amc imdb-lookup
+  --download-poster` embeds the fetched image atomically via `set_picture`; both
+  capabilities are opt-in and require a network round trip.)
 - [x] Use recorded responses in tests; live network tests must be opt-in.
   (`amc.omdb`'s test suite uses an injected `opener` callable with static recorded
   responses; `fetch_omdb_record`'s `opener` parameter exists specifically to allow

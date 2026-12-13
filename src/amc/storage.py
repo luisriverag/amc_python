@@ -135,6 +135,7 @@ def load(
     native_limits: NativeReadLimits | None = None,
     csv_encoding: str = "utf-8-sig",
     csv_delimiter: str = ",",
+    max_bytes: int | None = None,
 ) -> Catalog:
     path = Path(path)
     prefix = _read_prefix(path)
@@ -146,9 +147,9 @@ def load(
         # allowed users to save with an .amc filename.
         return _load_native(path, native_encoding, native_limits)
     if path.suffix.casefold() == ".xml":
-        return load_xml(path)
+        return load_xml(path, max_bytes=max_bytes)
     if path.suffix.casefold() == ".csv":
-        return load_csv(path, encoding=csv_encoding, delimiter=csv_delimiter)
+        return load_csv(path, encoding=csv_encoding, delimiter=csv_delimiter, max_bytes=max_bytes)
     with path.open(encoding="utf-8-sig") as stream:
         document = json.load(
             stream,
@@ -388,12 +389,23 @@ def _reject_duplicate_csv_headers(
         seen[key] = stripped
 
 
-def load_csv(path: str | Path, *, encoding: str = "utf-8-sig", delimiter: str = ",") -> Catalog:
+def load_csv(
+    path: str | Path,
+    *,
+    encoding: str = "utf-8-sig",
+    delimiter: str = ",",
+    max_bytes: int | None = None,
+) -> Catalog:
     """Load a CSV file whose headers use Python or AMC field names."""
+    path = Path(path)
+    if max_bytes is not None:
+        size = path.stat().st_size
+        if size > max_bytes:
+            raise ValueError(f"CSV file exceeds size limit: {size} > {max_bytes}")
     aliases = {key.casefold(): value for key, value in _XML_FIELDS.items()}
     known = {item.name for item in fields(Movie)}
     catalog = Catalog()
-    with Path(path).open(encoding=encoding, newline="") as stream:
+    with path.open(encoding=encoding, newline="") as stream:
         reader = csv.DictReader(stream, delimiter=delimiter)
         _reject_duplicate_csv_headers(reader.fieldnames, aliases, known)
         for row_number, row in enumerate(reader, start=2):
@@ -770,9 +782,13 @@ def _escape_amc_custom_line_breaks(raw: bytes) -> bytes:
     return _AMC_XML_CUSTOM_TAGS.sub(escape_tag, raw)
 
 
-def load_xml(path: str | Path) -> Catalog:
+def load_xml(path: str | Path, *, max_bytes: int | None = None) -> Catalog:
     """Read the XML export produced by Ant Movie Catalog 3.x/4.x."""
     path = Path(path)
+    if max_bytes is not None:
+        size = path.stat().st_size
+        if size > max_bytes:
+            raise ValueError(f"XML file exceeds size limit: {size} > {max_bytes}")
     raw: bytes | None = None
     fallback_encoding: str | None = None
     try:

@@ -1049,3 +1049,43 @@ def test_large_synthetic_catalog_survives_full_interchange_pipeline(tmp_path: Pa
     assert final.get(500).original_title == "Title 500"
     assert final.get(1).year == 1971
     assert final.get(4).translated_title == "Titre 004"
+
+
+def test_load_xml_rejects_oversized_file(tmp_path: Path):
+    source = tmp_path / "catalog.xml"
+    source.write_text(
+        '<?xml version="1.0"?><AntMovieCatalog><Contents/></AntMovieCatalog>',
+        encoding="utf-8",
+    )
+    size = source.stat().st_size
+    with pytest.raises(ValueError, match="exceeds size limit"):
+        load_xml(source, max_bytes=size - 1)
+    catalog = load_xml(source, max_bytes=size)
+    assert len(list(catalog)) == 0
+
+
+def test_load_csv_rejects_oversized_file(tmp_path: Path):
+    source = tmp_path / "catalog.csv"
+    source.write_text("Title\nAlien\n", encoding="utf-8")
+    size = source.stat().st_size
+    with pytest.raises(ValueError, match="exceeds size limit"):
+        load_csv(source, max_bytes=size - 1)
+    catalog = load_csv(source, max_bytes=size)
+    assert len(list(catalog)) == 1
+
+
+def test_load_dispatches_max_bytes_to_xml(tmp_path: Path):
+    source = tmp_path / "catalog.xml"
+    source.write_text(
+        '<?xml version="1.0"?><AntMovieCatalog><Contents/></AntMovieCatalog>',
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="exceeds size limit"):
+        load(source, max_bytes=1)
+
+
+def test_load_dispatches_max_bytes_to_csv(tmp_path: Path):
+    source = tmp_path / "catalog.csv"
+    source.write_text("Title\nAlien\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="exceeds size limit"):
+        load(source, max_bytes=1)

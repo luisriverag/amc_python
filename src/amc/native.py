@@ -789,7 +789,7 @@ def _read_movie(
         extras["native_picture_base64"] = base64.b64encode(picture_data).decode("ascii")
     framerate = _parse_native_float(framerate_text)
     file_size = _parse_native_int(file_size_text)
-    if framerate is None and framerate_text.strip():
+    if framerate_text.strip() and (framerate is None or framerate_text != str(framerate)):
         extras["native_framerate_text"] = framerate_text
     if file_size is None and file_size_text.strip():
         extras["native_file_size_text"] = file_size_text
@@ -921,6 +921,14 @@ def _parse_native_float(value: str) -> float | None:
     except ValueError:
         return None
     return parsed if math.isfinite(parsed) else None
+
+
+def _native_framerate_string(value: float | None, retained: object) -> object:
+    if isinstance(retained, str) and _parse_native_float(retained) == value:
+        return retained
+    if value is None:
+        return "" if isinstance(retained, str) else retained
+    return str(value)
 
 
 def _parse_native_int(value: str) -> int | None:
@@ -1254,9 +1262,7 @@ def _write_movie_42(stream: _BinaryWriter, movie: "Movie", tags: list[str], enco
         movie.video_format,
         movie.audio_format,
         movie.resolution,
-        extras.get("native_framerate_text", "")
-        if movie.framerate is None
-        else str(movie.framerate),
+        _native_framerate_string(movie.framerate, extras.get("native_framerate_text", "")),
         movie.languages,
         movie.subtitles,
         extras.get("native_file_size_text", "")

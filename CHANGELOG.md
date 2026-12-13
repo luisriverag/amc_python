@@ -160,6 +160,11 @@ rather than repeating it here.
 
 ### Fixed
 
+- Native AMC export preserves an unchanged frame-rate spelling such as `25`
+  instead of rewriting it as `25.0`. Editing or clearing the value overrides
+  the retained spelling. The genuine seven-movie 4.2.0 sample now round-trips
+  through JSON byte for byte.
+
 - **XML FormattedTitle synthesis**: `save_xml` now writes `FormattedTitle` for
   every movie, synthesising it from `original_title`/`translated_title` using
   AMC's own DLL-mode formula when no explicit title is set — "original

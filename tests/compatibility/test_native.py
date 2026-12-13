@@ -853,19 +853,28 @@ def test_genuine_sample_catalog_pictures_decode_as_real_images():
 
 @pytest.mark.parametrize("name", ["Sample_3.5.1.amc", "Sample_4.2.0.amc"])
 def test_genuine_sample_catalog_round_trips_through_this_ports_writer(name: str, tmp_path: Path):
-    """Writing the genuine sample catalog back out and rereading it must
-    reproduce identical movies, including every custom-field value,
-    embedded picture, and supplementary record -- the strongest check
-    available without a genuine AMC installation to reopen the result in."""
-    from amc.storage import load, write_native_catalog
+    """Keep the 4.2 sample byte exact and preserve older samples semantically."""
+    from amc.storage import load, save, write_native_catalog
 
-    original = load(REAL_SAMPLE_CATALOG_FIXTURES / name)
+    source = REAL_SAMPLE_CATALOG_FIXTURES / name
+    original = load(source)
+    working = tmp_path / "working.json"
+    save(original, working)
     target = tmp_path / "roundtrip.amc"
 
-    write_native_catalog(original, target)
+    write_native_catalog(load(working), target)
 
     reread = load(target)
     assert [m.to_dict() for m in reread] == [m.to_dict() for m in original]
+    if name == "Sample_4.2.0.amc":
+        assert target.read_bytes() == source.read_bytes()
+        movie = next(m for m in reread if m.extras.get("native_framerate_text") == "25")
+        movie.framerate = 30
+        write_native_catalog(reread, target)
+        assert load(target).get(movie.number).framerate == 30
+        movie.framerate = None
+        write_native_catalog(reread, target)
+        assert load(target).get(movie.number).framerate is None
 
 
 def test_amc_42_rejects_truncated_extra_picture(tmp_path: Path):

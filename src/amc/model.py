@@ -19,6 +19,7 @@ _STRING_FIELDS = {
     "country",
     "category",
     "date",
+    "date_watched",
     "borrower",
     "media_label",
     "media_type",
@@ -69,6 +70,7 @@ class Movie:
     user_rating: float | None = None
     color_tag: int | None = None
     date: str = ""
+    date_watched: str = ""
     borrower: str = ""
     media_label: str = ""
     media_type: str = ""
@@ -124,6 +126,8 @@ class Movie:
         except (TypeError, ValueError) as error:
             raise TypeError(f"movie extras must be JSON-compatible: {error}") from error
         self.extras = json.loads(encoded_extras)
+        if not self.date_watched and isinstance(self.extras.get("DateWatched"), str):
+            self.date_watched = self.extras.pop("DateWatched")
         if self.rating is not None and not 0 <= self.rating <= 10:
             raise ValueError("rating must be between 0 and 10")
         if self.user_rating is not None and not 0 <= self.user_rating <= 10:

@@ -781,11 +781,10 @@ def _read_movie(
         ]
     if date_added:
         extras["native_date"] = date_added
+    watched_str = ""
     if date_watched:
         extras["native_date_watched"] = date_watched
-        watched_text = _native_date_text(date_watched)
-        if watched_text:
-            extras["DateWatched"] = watched_text
+        watched_str = _native_date_text(date_watched)
     if picture_data:
         extras["native_picture_base64"] = base64.b64encode(picture_data).decode("ascii")
     framerate = _parse_native_float(framerate_text)
@@ -817,6 +816,7 @@ def _read_movie(
             original_title=original_title,
             translated_title=translated_title,
             date=_native_date_text(date_added),
+            date_watched=watched_str,
             director=director,
             producer=producer,
             writer=writer,
@@ -1204,13 +1204,10 @@ def _picture_bytes(extras: dict[str, object], key: str) -> bytes:
 def _write_movie_42(stream: _BinaryWriter, movie: "Movie", tags: list[str], encoding: str) -> None:
     extras = movie.extras
     rating = -1 if movie.rating is None else round(movie.rating * 10)
-    watched = extras.get("DateWatched")
-    if "DateWatched" in extras:
-        if not isinstance(watched, str):
-            raise TypeError("movie extra DateWatched must be a string")
-        date_watched = _native_date_value(movie.number, "date watched", watched)
+    if movie.date_watched:
+        date_watched = _native_date_value(movie.number, "date watched", movie.date_watched)
     else:
-        date_watched = _retained_int(extras, "native_date_watched", 0)
+        date_watched = 0
     integers = (
         _retained_int(extras, "native_movie_number", movie.number),
         (

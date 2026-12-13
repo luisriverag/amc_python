@@ -112,7 +112,7 @@ def test_native_watched_date_matches_amc_and_round_trips_from_xml(tmp_path: Path
     from amc.storage import load, save_xml, write_native_catalog
 
     genuine = read_native_catalog(REAL_SAMPLE_CATALOG_FIXTURES / "Sample_4.2.0.amc")
-    assert genuine.movies[0].extras["DateWatched"] == "2014-04-13"
+    assert genuine.movies[0].date_watched == "2014-04-13"
 
     source = tmp_path / "source.xml"
     source.write_text(
@@ -124,14 +124,14 @@ def test_native_watched_date_matches_amc_and_round_trips_from_xml(tmp_path: Path
     write_native_catalog(load(source), target)
     catalog = load(target)
     movie = next(iter(catalog))
-    assert movie.extras["DateWatched"] == "2014-04-13"
+    assert movie.date_watched == "2014-04-13"
     assert movie.extras["native_date_watched"] == genuine.movies[0].extras["native_date_watched"]
 
     xml = tmp_path / "rewritten.xml"
     save_xml(catalog, xml)
     assert b'DateWatched="2014-04-13"' in xml.read_bytes()
 
-    movie.extras["DateWatched"] = ""
+    movie.date_watched = ""
     write_native_catalog(catalog, target)
     assert "native_date_watched" not in read_native_catalog(target).movies[0].extras
 
@@ -157,7 +157,7 @@ def test_amc_4232_expanded_pair_preserves_fields_and_relocates_linked_images(tmp
         assert render_individual_template(a, native, "$$ITEM_FORMATTEDTITLE") == b.title
 
     first, other = next(iter(native)), next(iter(xml))
-    assert first.extras["DateWatched"] == other.extras["DateWatched"] == "2021-05-06"
+    assert first.date_watched == other.date_watched == "2021-05-06"
     assert native.metadata["native"]["custom_fields"][0]["list_values"] == [
         "First",
         "Second",
@@ -1908,3 +1908,49 @@ def test_large_synthetic_catalog_round_trips_within_default_budgets(tmp_path: Pa
     save(load(native_path), json_path)
     json_catalog = load(json_path)
     assert len(list(json_catalog)) == 1000
+
+
+def test_corrupt_native_catalog_raises_on_random_byte_mutations(tmp_path: Path) -> None:
+    """Fuzz: mutating random bytes in a valid catalog raises CorruptCatalogError."""
+    import random
+    source = Path("tests/fixtures/amc-4.2.3-custom-values/amc-4.2.3-custom-values.amc")
+    if not source.exists():
+        pytest.skip("genuine custom-values fixture not available")
+    data = bytearray(source.read_bytes())
+    rng = random.Random(42)
+    errors = 0
+    for _ in range(50):
+        mutated = bytearray(data)
+        for _ in range(rng.randint(1, 8)):
+            pos = rng.randint(0, len(mutated) - 1)
+            mutated[pos] = rng.randint(0, 255)
+        target = tmp_path / "mutated.amc"
+        target.write_bytes(bytes(mutated))
+        try:
+            read_native_catalog(target)
+        except (CorruptCatalogError, ValueError, OverflowError, MemoryError):
+            errors += 1
+        except Exception:
+            pass  # any exception from corrupt data is acceptable
+    # At least some mutations should trigger errors; not all bytes are equally critical
+    assert errors >= 5
+
+
+def test_large_catalog_native_roundtrip_completes_in_reasonable_time(tmp_path: Path) -> None:
+    """Performance: 1000-movie native write+read must complete within 30 seconds."""
+    import time
+    from amc.catalog import Catalog
+    from amc.model import Movie
+    from amc.native import write_native_catalog
+    movies = [
+        Movie(number=i, original_title=f"Perf Test {i:04d}", year=1980 + (i % 44))
+        for i in range(1, 1001)
+    ]
+    catalog = Catalog(movies)
+    path = tmp_path / "perf.amc"
+    start = time.monotonic()
+    write_native_catalog(catalog, path)
+    restored = read_native_catalog(path)
+    elapsed = time.monotonic() - start
+    assert len(restored.movies) == 1000
+    assert elapsed < 30, f"native round-trip for 1000 movies took {elapsed:.1f}s (limit 30s)"

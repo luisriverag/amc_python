@@ -22,10 +22,9 @@ scope and documented at the point they would apply:
   source titles and AMC's desktop preferences determine other patterns.
 - `$$ITEM_COLORHTML` (a user-configured color-tag palette) is not modeled
   and always renders empty.
-- `$$ITEM_DATEWATCHED`/`$$LABEL_DATEWATCHED` read `movie.extras["DateWatched"]`
-  — AMC Python has no first-class `date_watched` field yet, so a real AMC
-  catalog's value survives here (XML's generic unknown-attribute retention
-  keeps it in `extras`) but is not a typed field.
+- `$$ITEM_DATEWATCHED`/`$$LABEL_DATEWATCHED` read `movie.date_watched`
+  — a first-class typed field on Movie; real AMC catalog values are mapped
+  directly into this field on load.
 - Picture tags can optionally copy linked or embedded movie pictures beside
   the export. The `apprN.gif`/`appr10_N.gif` rating icons are still template
   assets and are not copied automatically.
@@ -414,7 +413,7 @@ def _replace_movie_tags(
         "$$ITEM_SOURCE": movie.source,
         "$$ITEM_DATEADD": movie.date,
         "$$ITEM_BORROWER": movie.borrower,
-        "$$ITEM_DATEWATCHED": str(movie.extras.get("DateWatched", "")),
+        "$$ITEM_DATEWATCHED": movie.date_watched,
         "$$ITEM_ORIGINALTITLE": movie.original_title,
         "$$ITEM_TRANSLATEDTITLE": movie.translated_title,
         "$$ITEM_FORMATTEDTITLE1": _combine_titles(movie.original_title, movie.translated_title),

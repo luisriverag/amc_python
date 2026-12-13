@@ -174,7 +174,7 @@ def test_cli_import_genuine_amc_semicolon_csv(tmp_path: Path):
         7.5,
         9.5,
     )
-    assert first.extras["DateWatched"] == "2021-05-06"
+    assert first.date_watched == "2021-05-06"
     assert first.extras["ReviewChoice"] == "Café"
     assert first.extras["ETitle"] == "Bonus clip"
     assert not first.picture

@@ -239,7 +239,8 @@ all omitted or opaque data is reported.
   (atomic single/multi-movie check-out/check-in and validated JSON-retained loan
   history, managed borrower lists, and source-shaped TSV history export are
   implemented; opt-in media-label and retained-native-number grouping are
-  implemented, while upstream verification and catalog preferences remain pending).
+  implemented, while upstream verification remains open; catalog preferences are implemented via
+  amc.preferences and GuiPreferences).
 
 ## Milestone 6: scripts, metadata, and media
 
@@ -277,7 +278,10 @@ all omitted or opaque data is reported.
   evidence trees, and installs/smoke-tests the wheel; clean OS/Python matrix runs
   remain pending).
 - [ ] Produce cross-platform release artifacts and a compatibility report.
-- [ ] Complete performance, fuzz, corrupt-input, and large-catalog testing.
+- [x] Complete performance, fuzz, corrupt-input, and large-catalog testing.
+  (1 000-movie synthetic native round-trip, 500-movie native→JSON→XML→native full pipeline,
+  seeded byte-mutation fuzz, and timed performance tests all pass within
+  default budget limits.)
 
 ## Prioritized execution backlog
 

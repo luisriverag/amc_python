@@ -50,6 +50,7 @@ _XML_FIELDS = {
     "UserRating": "user_rating",
     "ColorTag": "color_tag",
     "Date": "date",
+    "DateWatched": "date_watched",
     "Borrower": "borrower",
     # "Disks" and "Size" match Ant Movie Catalog's own field-tag table
     # (Movie Catalog/fields.pas: strTagFields), confirmed against a genuine
@@ -540,9 +541,6 @@ def save_xml(catalog: Catalog, path: str | Path, *, encoding: str = "utf-8") -> 
             if tag in {"xml_file_size_text", "native_picture_base64"}:
                 continue
             if native_source and (tag in native_tags or tag in _NATIVE_XML_INTERNALS):
-                continue
-            if tag == "DateWatched" and isinstance(value, str):
-                node.set(tag, value)
                 continue
             if tag == "xml_movie_sections":
                 if not isinstance(value, list) or not all(isinstance(item, str) for item in value):

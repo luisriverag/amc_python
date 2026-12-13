@@ -17,6 +17,9 @@ rather than repeating it here.
 
 ### Added
 
+- CI prepares native desktop previews as a Windows `.exe`, macOS `.dmg`
+  disk images, and an Ubuntu `.deb`, with Python and Tcl/Tk included.
+
 - CI builds and uploads tested CPython 3.12 offline installation bundles for
   Windows x64, macOS Apple Silicon and Intel, and Linux x64.
 

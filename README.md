@@ -8,9 +8,9 @@ Docker deployment.
 
 ## Download packages
 
-Windows x64, macOS Apple Silicon and Intel, and Linux x64 bundles are available
-under **Actions → CI → Artifacts**. Sign in to GitHub to download a bundle.
-Each bundle installs offline with CPython 3.12.
+Windows `.exe`, macOS `.dmg` and Ubuntu `.deb` desktop previews are available
+under **Actions → CI → Artifacts**. CI also produces offline Python bundles for
+CPython 3.12. Sign in to GitHub to download a build.
 [Verified downloads](https://github.com/luisriverag/amc_python/actions/runs/49135104947#artifacts)
 · [Platform links and installation instructions](docs/packages.md)
 

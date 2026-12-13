@@ -14,3 +14,4 @@ upstream/
 # Local Docker deployment data
 /.env
 /data/
+/native-package/

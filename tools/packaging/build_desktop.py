@@ -1,0 +1,167 @@
+"""Build and smoke-test one native desktop artifact on its target platform."""
+
+from __future__ import annotations
+
+import argparse
+import platform
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from amc import __version__
+
+ROOT = Path(__file__).resolve().parents[2]
+HERE = Path(__file__).resolve().parent
+
+
+def run(*arguments: str | Path) -> None:
+    command = [str(argument) for argument in arguments]
+    print("+", *command, flush=True)
+    subprocess.run(command, cwd=ROOT, check=True, timeout=600)
+
+
+def smoke_test(executable: Path, workspace: Path) -> None:
+    marker = workspace / "desktop-smoke.ok"
+    marker.unlink(missing_ok=True)
+    command: list[str | Path] = [executable, "--package-smoke-test", workspace]
+    if sys.platform == "linux":
+        command = ["xvfb-run", "-a", *command]
+    run(*command)
+    if not marker.is_file():
+        raise RuntimeError(f"desktop startup did not complete: {executable}")
+
+
+def make_deb(frozen: Path, workspace: Path, output: Path) -> None:
+    stage = workspace / "debian"
+    stage.mkdir()
+    control = stage / "DEBIAN"
+    control.mkdir()
+    (control / "control").write_text(
+        "Package: amc-python\n"
+        f"Version: {__version__}\n"
+        "Architecture: amd64\n"
+        "Maintainer: AMC Python maintainers <register@luisriverag.com>\n"
+        "Depends: libc6 (>= 2.39), libx11-6, libxext6, libxrender1, libxft2\n"
+        "Section: video\n"
+        "Priority: optional\n"
+        "Description: AMC Python desktop movie catalog\n",
+        encoding="utf-8",
+    )
+    shutil.copytree(frozen, stage / "usr/lib/amc-python", symlinks=True)
+    commands = stage / "usr/bin"
+    commands.mkdir(parents=True)
+    (commands / "amc-python").symlink_to("../lib/amc-python/amc-python")
+    applications = stage / "usr/share/applications"
+    applications.mkdir(parents=True)
+    (applications / "amc-python.desktop").write_text(
+        "[Desktop Entry]\nType=Application\nName=AMC Python\nExec=amc-python\n"
+        "Icon=applications-multimedia\nTerminal=false\nCategories=AudioVideo;Video;\n",
+        encoding="utf-8",
+    )
+    documentation = stage / "usr/share/doc/amc-python"
+    documentation.mkdir(parents=True)
+    shutil.copyfile(ROOT / "LICENSE", documentation / "copyright")
+    shutil.copy2(ROOT / "THIRD_PARTY_NOTICES.md", documentation)
+    run("dpkg-deb", "--root-owner-group", "--build", stage, output)
+    extracted = workspace / "extracted"
+    run("dpkg-deb", "--extract", output, extracted)
+    smoke_test(extracted / "usr/bin/amc-python", workspace)
+
+
+def make_dmg(app: Path, workspace: Path, output: Path) -> None:
+    volume = workspace / "volume"
+    volume.mkdir()
+    run("ditto", app, volume / app.name)
+    (volume / "Applications").symlink_to("/Applications")
+    run(
+        "hdiutil",
+        "create",
+        "-volname",
+        "AMC Python",
+        "-srcfolder",
+        volume,
+        "-format",
+        "UDZO",
+        output,
+    )
+    run("hdiutil", "verify", output)
+    mounted = workspace / "mounted"
+    mounted.mkdir()
+    run("hdiutil", "attach", "-readonly", "-nobrowse", "-mountpoint", mounted, output)
+    try:
+        smoke_test(mounted / app.name / "Contents/MacOS/AMC Python", workspace)
+    finally:
+        run("hdiutil", "detach", mounted)
+
+
+def build(output: Path) -> None:
+    machine = platform.machine().lower()
+    if machine not in {"amd64", "x86_64", "arm64"}:
+        raise ValueError(f"unsupported desktop architecture: {machine}")
+    architecture = "arm64" if machine == "arm64" else "x64"
+    output.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix="amc-desktop-") as directory:
+        workspace = Path(directory)
+        frozen = workspace / "dist"
+        options: list[str] = []
+        name = "amc-python"
+        if sys.platform == "win32" and architecture == "x64":
+            options = ["--onefile", "--windowed"]
+        elif sys.platform == "darwin":
+            name = "AMC Python"
+            options = [
+                "--onedir",
+                "--windowed",
+                "--osx-bundle-identifier",
+                "io.github.luisriverag.amc",
+            ]
+        elif sys.platform == "linux" and architecture == "x64":
+            options = ["--onedir"]
+        else:
+            raise ValueError(f"unsupported desktop platform: {sys.platform}/{architecture}")
+        run(
+            sys.executable,
+            "-m",
+            "PyInstaller",
+            "--noconfirm",
+            "--name",
+            name,
+            "--distpath",
+            frozen,
+            "--workpath",
+            workspace / "build",
+            "--specpath",
+            workspace,
+            "--collect-all",
+            "tkinterweb",
+            "--collect-all",
+            "tkinterweb_tkhtml",
+            "--add-data",
+            f"{ROOT / 'LICENSE'}:.",
+            "--add-data",
+            f"{ROOT / 'THIRD_PARTY_NOTICES.md'}:.",
+            *options,
+            HERE / "desktop.py",
+        )
+        if sys.platform == "win32":
+            executable = frozen / "amc-python.exe"
+            smoke_test(executable, workspace)
+            shutil.copy2(executable, output / f"amc-python-{__version__}-windows-x64.exe")
+        elif sys.platform == "darwin":
+            make_dmg(
+                frozen / "AMC Python.app",
+                workspace,
+                output / f"amc-python-{__version__}-macos-{architecture}.dmg",
+            )
+        else:
+            make_deb(frozen / name, workspace, output / f"amc-python_{__version__}_amd64.deb")
+    shutil.copy2(ROOT / "LICENSE", output)
+    shutil.copy2(ROOT / "THIRD_PARTY_NOTICES.md", output)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--outdir", type=Path, default=Path("native-package"))
+    build(parser.parse_args().outdir.resolve())

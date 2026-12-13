@@ -1,5 +1,27 @@
 # Install an AMC Python CI package
 
+## Native desktop packages
+
+Open the latest successful [CI run](https://github.com/luisriverag/amc_python/actions/workflows/ci.yml?query=branch%3Amain)
+and download the matching `amc-python-desktop-*` artifact. Extract its ZIP
+before opening the desktop package.
+
+| Platform | File inside the artifact | Installation |
+| --- | --- | --- |
+| Windows x64 | `.exe` | Launch the portable executable. |
+| macOS Apple Silicon or Intel | `.dmg` | Open the matching disk image and drag AMC Python into Applications. |
+| Ubuntu 24.04 x64 | `.deb` | Run `sudo apt install ./amc-python_*_amd64.deb` in the extracted artifact directory. |
+
+The desktop builds include Python and Tcl/Tk. Linux uses system libraries
+such as glibc and X11. These CI previews have no Windows publisher signature
+or Apple notarization. Windows or macOS may display a trust warning or block
+the app under local policy. Use the Python bundle below if that happens.
+
+The native launcher stores its default `catalog.json` beside the per-user
+GUI preferences. Use **File → Open** to select an existing catalog.
+
+## Offline Python bundles
+
 Sign in to GitHub, choose your platform below, and unpack the bundle into an
 empty directory. Downloads are stored in the **Artifacts** section of the
 [verified CI run](https://github.com/luisriverag/amc_python/actions/runs/49135104947#artifacts).

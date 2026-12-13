@@ -116,3 +116,148 @@ proceeds in phases, each leaving the server in a deployable state.
   is exposed to a network that includes untrusted clients.
 - Each completed phase should be independently releasable; partial phases must
   leave the existing read-only surface intact.
+
+### M6 – REST API: expose the full CatalogService contract as a versioned HTTP API so catalogs can be managed programmatically from any language.
+
+The current CLI and web interface both sit in front of `CatalogService`. An
+explicit REST API extracts that same boundary into a stable, versioned surface
+that the web UI (M5), CI pipelines, and third-party tools can all consume.
+
+**Phase 1 – Read-only API v1**
+
+- [ ] `GET /api/v1/movies` — paginated, filtered, and sorted movie list (matches
+  `Catalog.search`/`filter_movies` semantics); returns JSON arrays of the
+  internal movie schema.
+- [ ] `GET /api/v1/movies/{number}` — single-movie detail including extras and
+  picture metadata.
+- [ ] `GET /api/v1/movies/{number}/picture` — bounded poster bytes as the
+  original image MIME type; same size/pixel limits as the web interface.
+- [ ] `GET /api/v1/catalog` — catalog-level metadata (owner, description, custom
+  field definitions, movie count).
+- [ ] `GET /api/v1/stats` — summary statistics (counts, top directors/genres/
+  countries, rating distribution).
+- [ ] OpenAPI schema auto-generated or hand-authored and served at
+  `/api/v1/openapi.json`.
+
+**Phase 2 – Mutation API v1** (requires auth from M5 Phase 1)
+
+- [ ] `POST /api/v1/movies` — add a movie; body is a Movie JSON object; returns
+  the assigned number.
+- [ ] `PUT /api/v1/movies/{number}` — replace a movie; body is a full Movie
+  object; failure-atomic via `CatalogService.replace`.
+- [ ] `PATCH /api/v1/movies/{number}` — partial update; only provided fields are
+  changed; uses the same merge shape as `CatalogService`.
+- [ ] `DELETE /api/v1/movies/{number}` — remove one movie; returns 404 for
+  unknown numbers.
+- [ ] `POST /api/v1/movies/bulk` — add or replace multiple movies atomically.
+- [ ] `POST /api/v1/movies/{number}/picture` — upload and link or embed a poster;
+  multipart/form-data with optional crop coordinates.
+- [ ] `DELETE /api/v1/movies/{number}/picture` — clear the picture link or embed.
+
+**Phase 3 – Catalog management API**
+
+- [ ] `POST /api/v1/import` — accept an uploaded AMC-native, XML, or CSV file
+  and merge or replace the catalog; returns a diff summary before committing.
+- [ ] `GET /api/v1/export/{format}` — download the full catalog as JSON, XML,
+  CSV, or HTML; scope and sort query parameters match the CLI/web options.
+- [ ] `POST /api/v1/backup` — create a named backup; `GET /api/v1/backups` lists
+  available backups; `POST /api/v1/restore/{name}` restores one.
+- [ ] `GET /api/v1/duplicates` — returns candidate duplicate groups using the
+  same normalisation as `Catalog.duplicates`.
+
+**Design constraints**
+
+- API versioning via URL prefix (`/api/v1/`); breaking changes require a new
+  prefix, never silent field removal.
+- All mutations go through `CatalogService`; no route handler touches storage
+  directly.
+- The same auth token used by the web interface (M5 Phase 1) gates all Phase 2+
+  routes.
+- The read-only Phase 1 routes must be available without auth so they can serve
+  the web UI before auth is wired up.
+
+### M7 – MCP Server: expose the catalog as a Model Context Protocol server so LLM tools and agents can query and manage movies through natural language.
+
+A `amc-mcp` entry point (or `amc-web --mcp`) runs an MCP server alongside or
+instead of the web interface, exposing catalog operations as typed MCP tools.
+This lets Claude, Cursor, and any MCP-compatible client manage an AMC catalog
+through conversation without manual CLI invocations.
+
+**Core tools to expose**
+
+- [ ] `search_movies` — search with field, whole-field, and reverse options;
+  returns a bounded list of movie summaries.
+- [ ] `get_movie` — full detail for a single movie by number, including custom
+  fields and borrower status.
+- [ ] `add_movie` — add a movie with any combination of typed fields; returns the
+  assigned number.
+- [ ] `edit_movie` — update specific fields on an existing movie (partial update).
+- [ ] `remove_movie` — delete a movie by number.
+- [ ] `list_borrowers` — active loans with borrower name, movie title, and media
+  label.
+- [ ] `loan_out` / `loan_in` — record a loan transition for one or more movies.
+- [ ] `get_stats` — catalog summary (count, top genres/directors, rating
+  distribution).
+- [ ] `imdb_lookup` — fetch and preview an OMDb update for a movie (uses
+  `amc.omdb`); returns the diff; a separate `apply_imdb_update` tool commits it.
+- [ ] `export_catalog` — stream the catalog as JSON, XML, or CSV; returns a
+  resource URI or inline text for small catalogs.
+
+**Resources to expose**
+
+- [ ] `amc://catalog/metadata` — catalog properties (owner, description, custom
+  field definitions).
+- [ ] `amc://movies/{number}` — individual movie as a JSON resource.
+- [ ] `amc://catalog/all` — full catalog as a paginated or single JSON resource.
+
+**Design constraints**
+
+- Schema types must map exactly to `Movie`'s Python type annotations; no
+  undocumented fields.
+- All mutations go through `CatalogService`; the MCP server is a thin adapter.
+- Read-only tools are always available; mutation tools require the same auth
+  token as the web interface (M5 Phase 1) if one is configured.
+- MCP transport: stdio (default, for local agent integration) and HTTP SSE
+  (optional, for remote agent access — same TLS guidance as M5/M6).
+- Implement against the `mcp` Python SDK once it stabilises; keep the tool
+  schema auto-generated from the `Movie` dataclass field annotations.
+
+### M8 – Docker: package the web interface (and optionally the MCP server) as a production-ready container image for easy self-hosted deployment.
+
+A single `Dockerfile` (and a `compose.yaml` for a typical single-node deployment)
+lets users run `docker compose up` and immediately get a usable AMC catalog server.
+
+**Container structure**
+
+- [ ] Base image: `python:3.12-slim`; install only runtime deps (`Pillow`),
+  no Tk/GUI layer.
+- [ ] Entry point: `amc-web` (or `amc-mcp` with `--http`); configurable via
+  environment variables (`AMC_CATALOG`, `AMC_PORT`, `AMC_HOST`,
+  `AMC_AUTH_TOKEN`, `OMDB_API_KEY`).
+- [ ] Catalog mounted as a Docker volume (`/data/catalog.json` by default) so
+  data survives container replacement.
+- [ ] Non-root user inside the container; file ownership matches the mounted
+  volume's UID via an entrypoint script or `fixup` pattern.
+
+**Docker Compose stack**
+
+- [ ] `compose.yaml` with one `amc` service; optional `caddy` or `nginx` sidecar
+  for TLS termination (with a commented-out example config).
+- [ ] `.env.example` documenting every env-var with safe defaults.
+- [ ] Health-check endpoint (`GET /api/v1/catalog` returning 200) wired into the
+  `healthcheck` stanza.
+
+**CI integration**
+
+- [ ] Add a `docker build` step to the existing GitHub Actions workflow that
+  builds (but does not push) the image on every PR; fail fast on any build error.
+- [ ] Optionally push to GHCR (`ghcr.io/luisriverag/amc_python`) on release tags,
+  signed with cosign.
+
+**Documentation**
+
+- [ ] `docs/deployment.md`: quick-start guide covering bare-metal, Docker, and
+  Docker Compose paths; TLS setup via reverse proxy; backup and restore;
+  upgrade procedure.
+- [ ] Security hardening notes: read-only filesystem mounts where possible, no
+  `--privileged`, minimal capability set.

@@ -744,9 +744,87 @@ def test_genuine_native_to_xml_preserves_ordered_list_and_linked_extra(tmp_path:
     assert converted.get(2).extras == expected.get(2).extras
     movie, expected_movie = converted.get(1), expected.get(1)
     assert (fixture / movie.picture).read_bytes() == (fixture / expected_movie.picture).read_bytes()
+    # FormattedTitle is synthesised from original+translated using AMC's own formula.
+    assert movie.title == expected_movie.title  # "Café original (Translated title)"
+    assert converted.get(2).title == expected.get(2).title  # "Unset fields" (original only)
     native_target = tmp_path / "converted.amc"
     save_native(converted, native_target)
     assert load(native_target).get(1).extras == source.get(1).extras
+
+
+@pytest.mark.parametrize(
+    ("orig", "trans", "title", "expected_ft"),
+    [
+        ("The Matrix", "Matrix Reloaded", "", "The Matrix (Matrix Reloaded)"),
+        ("The Matrix", "", "", "The Matrix"),
+        ("", "Matrix Reloaded", "", "Matrix Reloaded"),
+        ("", "", "", None),
+        ("The Matrix", "Matrix Reloaded", "Explicit Title", "Explicit Title"),
+    ],
+)
+def test_save_xml_synthesises_formatted_title_from_original_and_translated(
+    tmp_path: Path, orig: str, trans: str, title: str, expected_ft: str | None
+):
+    """save_xml writes FormattedTitle using AMC's DLL-mode formula: both titles
+    → "original (translated)", one title → whichever is non-empty, neither →
+    attribute absent.  An explicit movie.title always takes precedence."""
+    movie = Movie(number=1, original_title=orig, translated_title=trans, title=title)
+    xml_path = tmp_path / "test.xml"
+    save_xml(Catalog([movie]), xml_path)
+    node = ET.parse(xml_path).find(".//Movie")
+    assert node is not None
+    assert node.get("FormattedTitle") == expected_ft
+
+
+def test_genuine_sample_catalog_all_custom_field_types_round_trip_through_xml(tmp_path: Path):
+    """All eight AMC custom-field types (Boolean, Date, Integer, List, Real,
+    String, Text, URL) in the genuine 4.2.0 sample catalog must survive a
+    native → XML → native conversion without data loss."""
+    fixture = Path(__file__).parents[1] / "fixtures" / "native-sample-catalog"
+    source = load(fixture / "Sample_4.2.0.amc")
+    original_movie = source.get(1)
+    expected_values = {
+        tag: original_movie.extras[tag]
+        for tag in original_movie.extras
+        if tag.endswith("CustomField")
+    }
+
+    xml_path = tmp_path / "sample.xml"
+    native_path = tmp_path / "sample.amc"
+    save_xml(source, xml_path, encoding="windows-1252")
+    save_native(load_xml(xml_path), native_path)
+    restored_movie = load(native_path).get(1)
+
+    for tag, expected in expected_values.items():
+        assert restored_movie.extras.get(tag) == expected, (
+            f"custom field {tag!r} lost through native→XML→native"
+        )
+
+
+def test_genuine_sample_catalog_all_custom_field_types_round_trip_through_json_xml(tmp_path: Path):
+    """All eight AMC custom-field types survive a native → JSON → XML → native
+    round-trip, exercising every interchange format in sequence."""
+    fixture = Path(__file__).parents[1] / "fixtures" / "native-sample-catalog"
+    source = load(fixture / "Sample_4.2.0.amc")
+    original_movie = source.get(1)
+    expected_values = {
+        tag: original_movie.extras[tag]
+        for tag in original_movie.extras
+        if tag.endswith("CustomField")
+    }
+
+    json_path = tmp_path / "sample.json"
+    xml_path = tmp_path / "sample.xml"
+    native_path = tmp_path / "sample.amc"
+    save(source, json_path)
+    save_xml(load(json_path), xml_path, encoding="windows-1252")
+    save_native(load_xml(xml_path), native_path)
+    restored_movie = load(native_path).get(1)
+
+    for tag, expected in expected_values.items():
+        assert restored_movie.extras.get(tag) == expected, (
+            f"custom field {tag!r} lost through native→JSON→XML→native"
+        )
 
 
 @pytest.mark.parametrize(

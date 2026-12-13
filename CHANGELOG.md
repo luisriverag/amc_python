@@ -123,6 +123,19 @@ rather than repeating it here.
 
 ### Fixed
 
+- **XML FormattedTitle synthesis**: `save_xml` now writes `FormattedTitle` for
+  every movie, synthesising it from `original_title`/`translated_title` using
+  AMC's own DLL-mode formula when no explicit title is set — "original
+  (translated)" when both are present, whichever is non-empty when only one is.
+  Previously, native-sourced movies (which have no stored title) were exported
+  without `FormattedTitle`, which diverged from AMC's own exports and broke
+  exact comparison with genuine fixtures. Verified against the genuine AMC
+  4.2.3.2 expanded fixture.
+- **XML round-trip covers all custom-field types**: all eight AMC custom-field
+  types (Boolean, Date, Integer, List, Real, String, Text, URL) are now verified
+  to survive native→XML→native and native→JSON→XML→native conversions using the
+  genuine 4.2.0 sample catalog (Integer, Real, String, URL were not previously
+  exercised in a cross-format path test).
 - **CSV import encoding**: accepts explicit Windows-1252 encoding and semicolon
   or tab separators for upstream AMC exports.
 - **XML export encoding**: supports `--encoding windows-1252` for legacy Ant

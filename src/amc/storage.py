@@ -518,6 +518,18 @@ def save_xml(catalog: Catalog, path: str | Path, *, encoding: str = "utf-8") -> 
             value = getattr(movie, field)
             if native_source and field == "framerate" and value is None:
                 value = movie.extras.get("native_framerate_text")
+            if field == "title" and not value:
+                # AMC always writes FormattedTitle in XML exports (for third-party
+                # compatibility, per upstream's own comment). Synthesise it from
+                # original_title/translated_title using AMC's DLL-mode formula:
+                # both → "original (translated)", one → whichever is non-empty.
+                orig, trans = movie.original_title, movie.translated_title
+                if orig and trans:
+                    value = f"{orig} ({trans})"
+                elif orig:
+                    value = orig
+                elif trans:
+                    value = trans
             if value not in (None, ""):
                 node.set(tag, str(value))
         embedded = movie.extras.get("native_picture_base64", "")

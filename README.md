@@ -2,7 +2,9 @@
 
 A cross-platform Python catalog inspired by [Ant Movie Catalog](https://antp.be/software/moviecatalog). It provides a
 reusable model, JSON persistence, import and export tools, command-line and desktop
-interfaces, and a read-only web view.
+interfaces, a read-only web view — and a planned path to a full-featured web
+application, versioned REST API, MCP server for LLM agent integration, and
+Docker deployment.
 
 ## Quick start
 
@@ -248,6 +250,50 @@ poster presentation intentionally mirror the desktop/original GUI vocabulary. Th
 default bind exposes the catalog to every network interface; use
 `amc-web movies.json --host 127.0.0.1` for local-only access. See the
 [web interface guide](docs/web.md).
+
+## Modern extensions (planned)
+
+These milestones extend AMC Python beyond its upstream compatibility scope and
+bring it up to current open-source standards. Full plans are in the
+[release roadmap](docs/ROADMAP.md).
+
+### M5 – Full-featured web interface
+
+The read-only `amc-web` server will grow into a full-parity browser application
+(authentication, movie add/edit/remove, picture upload and crop, media import,
+all export formats, loan management, OMDb lookup, statistics, and duplicate
+detection). Each phase is independently deployable so the existing read-only
+surface stays intact while new capabilities land incrementally.
+
+### M6 – REST API
+
+A versioned HTTP API (`/api/v1/`) exposes the full `CatalogService` contract —
+movie CRUD, picture management, catalog import/export, backup/restore, and
+statistics — so catalogs can be managed programmatically from any language. An
+OpenAPI schema is served at `/api/v1/openapi.json`. Read-only Phase 1 routes are
+available without authentication; mutation routes require the shared auth token
+configured for the web interface.
+
+### M7 – MCP server for LLM agent integration
+
+An `amc-mcp` entry point (or `amc-web --mcp`) runs a
+[Model Context Protocol](https://modelcontextprotocol.io/) server, exposing catalog
+operations as typed MCP tools (`search_movies`, `add_movie`, `edit_movie`,
+`loan_out`, `imdb_lookup`, and more). This lets Claude, Cursor, and any
+MCP-compatible client manage an AMC catalog through natural language. Both stdio
+(for local agent integration) and HTTP SSE (for remote access) transports are
+planned, with read-only tools always available and mutation tools requiring the
+configured auth token.
+
+### M8 – Docker deployment
+
+A production-ready `Dockerfile` and `compose.yaml` let users run
+`docker compose up` and immediately get a usable AMC catalog server without
+configuring a Python environment. Key features: `python:3.12-slim` base, catalog
+mounted as a Docker volume (`/data/catalog.json`), non-root container user,
+environment-variable configuration (`AMC_CATALOG`, `AMC_PORT`, `AMC_AUTH_TOKEN`,
+`OMDB_API_KEY`), optional Caddy/nginx sidecar for TLS termination, a health-check
+endpoint, and optional GHCR image publishing on release tags.
 
 ## Development
 

@@ -17,6 +17,9 @@ rather than repeating it here.
 
 ### Added
 
+- Docker and Compose deployment for the read-only web app and API, with a
+  non-root process, read-only catalog mount and HTTP health check.
+
 - The desktop Add Movie and Edit Movie dialogs can edit values for imported
   AMC custom-field definitions, retaining native and XML interchange data.
 

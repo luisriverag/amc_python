@@ -11,6 +11,7 @@ and compatibility material first.
   and safety-sensitive operations.
 - [Desktop interface](gui.md) — Tk setup, supported workflows, and limitations.
 - [Web interface](web.md) — starting and safely binding the read-only web view.
+- [Deployment](deployment.md) — Docker, Compose, host files, and backups.
 
 ## Formats and compatibility
 

@@ -1,0 +1,66 @@
+# Deploy the read-only web catalog
+
+The container serves the [web catalog and API](web.md). Use the CLI or desktop
+app to edit the working collection.
+
+## Docker Compose
+
+From the repository root, create a `data` directory and copy your JSON catalog
+there as `catalog.json`. Copy any linked images with the same relative paths.
+An empty directory opens an empty catalog.
+
+```console
+docker compose up --build --wait
+```
+
+Open `http://127.0.0.1:6910/`. The Compose service publishes only to the
+host's loopback interface and mounts the catalog directory read-only.
+Container replacements leave the host files in place. The service runs as
+UID and GID `10001`. On Linux, grant that identity read access to the catalog
+and images and traverse access to their directories.
+
+Copy `.env.example` to `.env` to override the defaults.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `AMC_DATA_DIR` | `./data` | Host directory mounted at `/data`. |
+| `AMC_CATALOG` | `/data/catalog.json` | Catalog path inside the mount. |
+| `AMC_HOST` | `0.0.0.0` | Container listen address. Leave this at the default for port forwarding. |
+| `AMC_PORT` | `6910` | Internal listener and health check port. |
+| `AMC_PUBLISHED_PORT` | `6910` | Port on the host's loopback interface. |
+
+`docker compose ps` shows health status. The probe checks whether
+`GET /api/v1/catalog` responds successfully, including when the server is
+serving the last valid snapshot. Use `amc validate` when you need to verify
+the current catalog file.
+
+## Docker Engine without Compose
+
+Create the data directory first. Replace `/absolute/path/to/data` with its
+absolute path on the Docker host.
+
+```console
+docker build -t amc-python-web .
+docker run --rm --name amc-web --read-only --cap-drop=ALL --security-opt=no-new-privileges -p 127.0.0.1:6910:6910 --mount type=bind,source=/absolute/path/to/data,target=/data,readonly amc-python-web
+```
+
+## Run without Docker
+
+In an environment where AMC Python is installed, start the same read-only app:
+
+```console
+amc-web movies.json --host 127.0.0.1 --port 6910
+```
+
+For remote access, keep the host port on loopback and put a TLS reverse proxy
+on the same host. Point the proxy at `http://127.0.0.1:6910`. Use proxy-level
+authentication or a private network for a private catalog because the app
+does not authenticate readers.
+
+## Backups and upgrades
+
+Back up the host data directory, including linked images. To restore, validate
+a copy with the [recovery workflow](getting-started.md#back-up-and-restore),
+then replace the configured host catalog and restore its image layout.
+To upgrade, update the checkout and run `docker compose up --build --wait`
+again. Use `docker compose logs amc` if startup fails.

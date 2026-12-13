@@ -10,3 +10,7 @@ build/
 
 .venv/
 upstream/
+
+# Local Docker deployment data
+/.env
+/data/

@@ -1,0 +1,19 @@
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app/src \
+    AMC_CATALOG=/data/catalog.json \
+    AMC_HOST=0.0.0.0 \
+    AMC_PORT=6910
+
+WORKDIR /app
+RUN python -m pip install --no-cache-dir 'Pillow>=10' && mkdir /data
+COPY LICENSE THIRD_PARTY_NOTICES.md ./
+COPY src/amc/ src/amc/
+
+USER 10001:10001
+EXPOSE 6910
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD ["python", "-c", "import os; from urllib.request import urlopen; urlopen('http://127.0.0.1:' + os.environ['AMC_PORT'] + '/api/v1/catalog', timeout=3).close()"]
+CMD ["sh", "-c", "exec python -m amc.web \"$AMC_CATALOG\" --host \"$AMC_HOST\" --port \"$AMC_PORT\""]

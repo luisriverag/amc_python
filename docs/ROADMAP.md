@@ -247,35 +247,27 @@ lets users run `docker compose up` and immediately get a usable AMC catalog serv
 
 **Container structure**
 
-- [ ] Base image: `python:3.12-slim`; install only runtime deps (`Pillow`),
-  no Tk/GUI layer.
-- [ ] Entry point: `amc-web` (or `amc-mcp` with `--http`); configurable via
-  environment variables (`AMC_CATALOG`, `AMC_PORT`, `AMC_HOST`,
-  `AMC_AUTH_TOKEN`, `OMDB_API_KEY`).
-- [ ] Catalog mounted as a Docker volume (`/data/catalog.json` by default) so
-  data survives container replacement.
-- [ ] Non-root user inside the container; file ownership matches the mounted
-  volume's UID via an entrypoint script or `fixup` pattern.
+- [x] `python:3.12-slim` image with Pillow and the read-only web entry point.
+  Configure `AMC_CATALOG`, `AMC_PORT` and `AMC_HOST` through the environment.
+- [x] Read-only host directory mounted at `/data`, so the catalog and its
+  linked images survive container replacement. The process runs as UID 10001.
 
 **Docker Compose stack**
 
-- [ ] `compose.yaml` with one `amc` service; optional `caddy` or `nginx` sidecar
-  for TLS termination (with a commented-out example config).
-- [ ] `.env.example` documenting every env-var with safe defaults.
-- [ ] Health-check endpoint (`GET /api/v1/catalog` returning 200) wired into the
-  `healthcheck` stanza.
+- [x] `compose.yaml` with one `amc` service and loopback-only publication.
+- [x] `.env.example` documents the current container configuration.
+- [x] Image health check requests `GET /api/v1/catalog`.
 
 **CI integration**
 
-- [ ] Add a `docker build` step to the existing GitHub Actions workflow that
-  builds (but does not push) the image on every PR; fail fast on any build error.
+- [x] GitHub Actions builds and starts the Compose stack and checks its API
+  and non-root process on pushes and pull requests.
 - [ ] Optionally push to GHCR (`ghcr.io/luisriverag/amc_python`) on release tags,
   signed with cosign.
 
 **Documentation**
 
-- [ ] `docs/deployment.md`: quick-start guide covering bare-metal, Docker, and
-  Docker Compose paths; TLS setup via reverse proxy; backup and restore;
-  upgrade procedure.
-- [ ] Security hardening notes: read-only filesystem mounts where possible, no
-  `--privileged`, minimal capability set.
+- [x] [Deployment guide](deployment.md) covers bare-metal, Docker, Compose,
+  reverse-proxy access, backups and upgrades.
+- [x] Compose sets a read-only filesystem, drops capabilities and prevents
+  privilege escalation.

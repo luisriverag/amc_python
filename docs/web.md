@@ -14,6 +14,8 @@ read the catalog. For local-only use, run:
 amc-web movies.json --host 127.0.0.1
 ```
 
+For container hosting, follow the [Docker deployment guide](deployment.md).
+
 The web interface is a new AMC Python feature rather than a ported upstream web
 server. Its UX deliberately follows the original/desktop catalog manager: a movie
 table, search, All/Loaned/Available/Checked/Unchecked views, movie details, linked

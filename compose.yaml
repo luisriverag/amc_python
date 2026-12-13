@@ -1,0 +1,17 @@
+services:
+  amc:
+    build: .
+    environment:
+      AMC_CATALOG: ${AMC_CATALOG:-/data/catalog.json}
+      AMC_HOST: ${AMC_HOST:-0.0.0.0}
+      AMC_PORT: ${AMC_PORT:-6910}
+    ports:
+      - "127.0.0.1:${AMC_PUBLISHED_PORT:-6910}:${AMC_PORT:-6910}"
+    volumes:
+      - type: bind
+        source: ${AMC_DATA_DIR:-./data}
+        target: /data
+        read_only: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

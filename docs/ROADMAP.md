@@ -52,6 +52,9 @@ FreeReport are outside the release scope.
   CI (the Windows and Linux GitHub Actions runners both have Tk installed, confirmed
   by the recorded CI run).
 - [x] Release documentation: the [migration and recovery guide](getting-started.md), [compatibility matrix](compatibility.md), and [changelog](../CHANGELOG.md) cover the tested AMC build and code page, source and sidecar backups, and remaining export limits.
+- [x] CI package bundles: build, install offline, and upload Windows x64,
+  macOS Apple Silicon and Intel, and Linux x64 artifacts for CPython 3.12.
+  See the [package guide](packages.md).
 - [ ] Native writer promotion: all nine registered 4.2 files now round-trip through JSON byte for byte. The upstream open/save/reopen evidence covers AMC 4.2.3.2 beta on Windows-1252. Retain the experimental label until the first release declares its supported AMC versions and code pages and the upstream evidence covers that scope.
 
 ### M5 – Web Interface Feature Parity: grow the read-only `amc-web` server into a full-featured web application matching the desktop GUI's capabilities.

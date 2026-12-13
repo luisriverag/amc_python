@@ -17,6 +17,9 @@ rather than repeating it here.
 
 ### Added
 
+- CI builds and uploads tested CPython 3.12 offline installation bundles for
+  Windows x64, macOS Apple Silicon and Intel, and Linux x64.
+
 - Docker and Compose deployment for the read-only web app and API, with a
   non-root process, read-only catalog mount and HTTP health check.
 

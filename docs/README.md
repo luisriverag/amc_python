@@ -7,6 +7,7 @@ and compatibility material first.
 
 - [Getting started](getting-started.md) — installation, a first catalog, migration,
   backups, and interface selection.
+- [CI packages](packages.md) — offline installation on Windows, macOS, and Linux.
 - [Command-line contract](cli.md) — stable machine-readable output, exit statuses,
   and safety-sensitive operations.
 - [Desktop interface](gui.md) — Tk setup, supported workflows, and limitations.

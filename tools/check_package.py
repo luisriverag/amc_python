@@ -3,7 +3,9 @@
 
 from __future__ import annotations
 
+import argparse
 import os
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -86,8 +88,8 @@ def validate_sdist(path: Path) -> None:
         raise RuntimeError(f"source distribution is missing: {', '.join(missing)}")
 
 
-def main() -> int:
-    """Build a wheel, install it without dependencies, and run its CLI entry point."""
+def main(*, bundle: Path | None = None) -> int:
+    """Build and smoke-test the package, optionally preserving an offline bundle."""
     with tempfile.TemporaryDirectory(prefix="amc-package-check-") as temporary:
         workspace = Path(temporary)
         wheelhouse = workspace / "wheelhouse"
@@ -114,9 +116,24 @@ def main() -> int:
         wheels = list(wheelhouse.glob("amc_python-*.whl"))
         if len(wheels) != 1:
             raise RuntimeError(f"expected one AMC Python wheel, found {len(wheels)}")
+        install_options: list[str] = []
+        if bundle is not None:
+            run(
+                [
+                    sys.executable,
+                    "-m",
+                    "pip",
+                    "download",
+                    "--only-binary=:all:",
+                    "--dest",
+                    str(wheelhouse),
+                    str(wheels[0]),
+                ]
+            )
+            install_options = ["--no-index", "--find-links", str(wheelhouse)]
         venv.EnvBuilder(with_pip=True).create(environment)
         python = environment_python(environment)
-        run([str(python), "-m", "pip", "install", str(wheels[0])])
+        run([str(python), "-m", "pip", "install", *install_options, str(wheels[0])])
         clean_environment = os.environ.copy()
         clean_environment.pop("PYTHONPATH", None)
         run([str(python), "-m", "amc.cli", "--help"], environment=clean_environment)
@@ -156,8 +173,17 @@ def main() -> int:
             "[]\n",
             environment=clean_environment,
         )
+        if bundle is not None:
+            bundle.mkdir(parents=True)
+            shutil.copytree(wheelhouse, bundle / "wheelhouse")
+            shutil.copy2(sdists[0], bundle)
+            shutil.copy2(ROOT / "docs" / "packages.md", bundle / "README.md")
+            shutil.copy2(ROOT / "LICENSE", bundle)
+            shutil.copy2(ROOT / "THIRD_PARTY_NOTICES.md", bundle)
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--bundle", type=Path, help="write a tested offline package bundle")
+    raise SystemExit(main(bundle=parser.parse_args().bundle))

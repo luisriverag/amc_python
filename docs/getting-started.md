@@ -6,6 +6,9 @@ collection.
 
 ## Requirements and installation
 
+For a downloadable build, see the [CI package guide](packages.md). CI bundles
+include the Python package and platform dependencies for offline installation.
+
 AMC Python requires Python 3.10 or newer. From the repository root, create an
 isolated environment and install the package:
 

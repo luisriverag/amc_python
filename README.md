@@ -11,7 +11,7 @@ Docker deployment.
 Windows `.exe`, macOS `.dmg` and Ubuntu `.deb` desktop previews are available
 under **Actions → CI → Artifacts**. CI also produces offline Python bundles for
 CPython 3.12. Sign in to GitHub to download a build.
-[Verified downloads](https://github.com/luisriverag/amc_python/actions/runs/49135104947#artifacts)
+[Native desktop downloads](https://github.com/luisriverag/amc_python/actions/runs/49163233388#artifacts)
 · [Platform links and installation instructions](docs/packages.md)
 
 ## Quick start

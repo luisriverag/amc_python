@@ -2,9 +2,10 @@
 
 ## Native desktop packages
 
-Open the latest successful [CI run](https://github.com/luisriverag/amc_python/actions/workflows/ci.yml?query=branch%3Amain)
-and download the matching `amc-python-desktop-*` artifact. Extract its ZIP
-before opening the desktop package.
+Download the matching `amc-python-desktop-*` artifact from the
+[native desktop build](https://github.com/luisriverag/amc_python/actions/runs/49163233388#artifacts).
+Extract its ZIP before opening the desktop package. For newer builds or when
+an artifact expires, see [Actions → CI](https://github.com/luisriverag/amc_python/actions/workflows/ci.yml?query=branch%3Amain).
 
 | Platform | File inside the artifact | Installation |
 | --- | --- | --- |

@@ -224,7 +224,9 @@ trees; the catalog is only written after every file is inspected, so
 interrupting the command at any point leaves it untouched.
 Use `inspect-script` and `list-scripts` to read legacy `.ifs` metadata.
 The [script runner](docs/cli.md#safety-sensitive-commands) previews changes made
-by supported Pascal scripts before applying them. It can replay recorded web
+by supported Pascal scripts before applying them. It loads the script and its
+shared units from disk on each run, so compatible updates can be used without
+rebuilding AMC Python. It can replay recorded web
 responses or use opt-in HTTPS access to explicitly allowed hosts. The installers
 include the maintenance scripts verified for packaging. Support for the remaining
 installer scripts and provider workflows is tracked in the

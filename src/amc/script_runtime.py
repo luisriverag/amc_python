@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import html
+import io
 import json
 import re
 import time
@@ -13,6 +14,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, unquote
+
+from PIL import Image
 
 from .application import CatalogService
 from .custom_fields import CustomField, editable_custom_fields, with_custom_values
@@ -35,6 +38,7 @@ _MAX_UNITS = 16
 _MAX_LIST_ITEMS = 10_000
 _FORM = "application/x-www-form-urlencoded"
 _EXTRA_KEY = "native_supplementary_records"
+_PICTURE_KEY = "native_picture_base64"
 # AMC delegates URLEncode to Indy's ParamsEncode, which preserves ASCII query
 # separators and encodes spaces as %20.
 _URL_PARAM_SAFE = "".join(
@@ -444,6 +448,7 @@ class _Host:
         self.movie = movie
         self.script = script
         self.fields: dict[str, object] = {}
+        self.picture_data: str | None = None
         self.custom_fields: dict[str, CustomField] = {}
         for field in editable_custom_fields(movie, metadata):
             self.custom_fields[field.tag.casefold()] = field
@@ -755,6 +760,14 @@ class _Host:
         raise ValueError(f"unsupported AMC script operation: {name}")
 
     def store_extra_picture(self, record: _Extra, url: str) -> bool:
+        picture = self.download_picture(url)
+        if picture is None:
+            return False
+        record.values["picture_base64"] = base64.b64encode(picture).decode("ascii")
+        record.values["picture_path"] = ""
+        return True
+
+    def download_picture(self, url: str) -> bytes | None:
         if not isinstance(url, str):
             raise ValueError("script picture URL must be a string")
         try:
@@ -762,13 +775,10 @@ class _Host:
         except ScriptConnectionError:
             if self.raise_connection_errors:
                 raise
-            return False
+            return None
         if not isinstance(payload, bytes):
             raise ValueError("no recorded script picture for GET request")
-        picture = CatalogService._prepare_picture(payload, max_pixels=8_000_000, crop=None)
-        record.values["picture_base64"] = base64.b64encode(picture).decode("ascii")
-        record.values["picture_path"] = ""
-        return True
+        return CatalogService._prepare_picture(payload, max_pixels=8_000_000, crop=None)
 
     def web_response(self, method: str, url: str, body: str, content: str = _FORM) -> str:
         if not isinstance(url, str) or not isinstance(body, str):
@@ -902,9 +912,17 @@ class _Host:
         if name == "picktreeexec":
             if len(arguments) != 1 or arguments[0][0] != "name":
                 raise ValueError("PickTreeExec requires a destination variable")
+            if not self.choices:
+                self.assign(local, arguments[0][1], "")
+                return False
             if self.selection:
                 choice = self.selection.popleft()
-            elif self.choose_field is not None and self.choices:
+            elif self.pick_indices:
+                tree_index = self.pick_indices.popleft()
+                if not 0 <= tree_index < len(self.choices):
+                    raise ValueError("invalid script tree choice index")
+                choice = tuple(self.choices)[tree_index]
+            elif self.choose_field is not None:
                 choices = tuple(self.choices)
                 index = self.choose_field(tuple(self.choices.values()))
                 if index is None:
@@ -913,7 +931,7 @@ class _Host:
                     raise ValueError("invalid script field choice")
                 choice = choices[index]
             else:
-                raise ValueError("script requires another field choice; supply --field")
+                raise ValueError("script requires another choice; supply --field or --pick-index")
             if choice not in self.choices:
                 raise ValueError("script field choice is not offered by this picker")
             self.assign(local, arguments[0][1], choice)
@@ -957,6 +975,23 @@ class _Host:
         values = [self.evaluate(arg, local) for arg in arguments]
         if name == "getpage" and len(values) == 1:
             return self.web_response("GET", values[0], "")
+        if name == "getpicture" and len(values) == 1:
+            if not self.script.picture:
+                return False
+            picture = self.download_picture(values[0])
+            if picture is None:
+                return False
+            with Image.open(io.BytesIO(picture)) as image:
+                extension = (image.format or "").lower()
+            if extension not in {"jpeg", "png", "gif", "bmp", "webp"}:
+                raise ValueError("unsupported script movie picture format")
+            self.fields["picture"] = f"picture.{extension}"
+            self.picture_data = base64.b64encode(picture).decode("ascii")
+            return True
+        if name == "pictureexists" and not values:
+            return bool(
+                self.picture_data or self.movie.picture or self.movie.extras.get(_PICTURE_KEY)
+            )
         if name == "urlencode" and len(values) == 1 and isinstance(values[0], str):
             return quote(values[0], safe=_URL_PARAM_SAFE)
         if name == "urldecode" and len(values) == 1 and isinstance(values[0], str):
@@ -1279,6 +1314,13 @@ def preview_catalog_script(
     except RecursionError as error:
         raise ValueError("script nesting limit reached") from error
     preview = preview_script_merge(script, movie, fields=host.fields)
+    if host.picture_data is not None:
+        old_picture = movie.extras.get(_PICTURE_KEY)
+        if host.picture_data != old_picture:
+            candidate = preview.movie.to_dict()
+            candidate["extras"][_PICTURE_KEY] = host.picture_data
+            change = ScriptFieldChange(f"extras.{_PICTURE_KEY}", old_picture, host.picture_data)
+            preview = ScriptMergePreview(Movie.from_dict(candidate), (*preview.changes, change))
     values: dict[str, str] = {}
     changes = []
     for custom_field in host.custom_fields.values():

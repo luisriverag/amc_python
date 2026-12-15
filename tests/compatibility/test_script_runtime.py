@@ -127,6 +127,47 @@ def test_recorded_html_import_sets_typed_fields_and_cleans_description(tmp_path:
     assert movie.year is None and movie.rating is None and movie.description == ""
 
 
+def test_updated_script_and_unit_use_the_same_picker_and_picture_apis(tmp_path: Path):
+    import base64
+    import io
+    import json
+
+    from PIL import Image
+
+    script = tmp_path / "provider.ifs"
+    unit = tmp_path / "helpers.pas"
+    tape = tmp_path / "responses.json"
+    image = io.BytesIO()
+    Image.new("RGB", (4, 4), "navy").save(image, format="PNG")
+    picture = base64.b64encode(image.getvalue()).decode("ascii")
+    tape.write_text(
+        json.dumps(
+            [{"method": "GET", "url": "https://example.test/cover", "picture_base64": picture}]
+        ),
+        encoding="utf-8",
+    )
+    movie = Movie()
+    for label, suffix in (("Original", "one"), ("Updated", "two")):
+        unit.write_text(
+            f"unit Helpers; function Suffix: string; begin Result := '{suffix}' end; begin end.",
+            encoding="utf-8",
+        )
+        script.write_text(
+            "uses Helpers; var selected: string; begin PickTreeClear; "
+            "PickTreeAdd('Heading', ''); "
+            f"PickTreeAdd('{label}', '{label}'); "
+            "if PickTreeExec(selected) then begin "
+            "SetField(fieldComments, selected + ' ' + Suffix); "
+            "GetPicture('https://example.test/cover'); end; end.",
+            encoding="utf-8",
+        )
+        result = preview_catalog_script(script, movie, pick_indices=(0,), responses=tape)
+        assert result.movie.comments == f"{label} {suffix}"
+        assert result.movie.picture == "picture.png"
+        assert result.movie.extras["native_picture_base64"] == picture
+    assert movie.picture == "" and not movie.extras
+
+
 def test_run_script_supplies_text_prompts_in_order(tmp_path: Path):
     script = tmp_path / "input.ifs"
     script.write_text(

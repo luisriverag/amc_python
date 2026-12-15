@@ -158,7 +158,8 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
 - `run-script SCRIPT NUMBER` runs the supported catalog-only Pascal Script
   subset and prints a JSON change preview. Use repeated `--field NAME` options
   for picker selections and repeated `--input TEXT` options for text prompts.
-  Use `--pick-index INDEX` for a zero-based result from an AMC list picker.
+  Use `--pick-index INDEX` for a zero-based result from an AMC list or tree
+  picker. Tree heading rows are excluded from the index.
   Supply each kind of answer in the order the script requests it. Pass
   `--apply` to save a successful preview
   to a writable JSON catalog. For example, with the original `SwapFields.ifs`:
@@ -183,8 +184,8 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
   Alternatively, `--responses RECORDING.json` replays requests offline. The
   recording is a JSON array with `method`, `url`, optional request `body`,
   and response text in `response`. A GET entry can instead provide a base64
-  image in `picture_base64` for a script that downloads an Extra picture.
-  Extra images are capped at 2 MiB and 8 megapixels. The runner implements a subset of Pascal and the
+  image in `picture_base64` for a script that downloads a movie or Extra
+  picture. Script images are capped at 2 MiB and 8 megapixels. The runner implements a subset of Pascal and the
   AMC host API. Use the original AMC workflow below for website scripts that
   need unsupported syntax or host operations.
 

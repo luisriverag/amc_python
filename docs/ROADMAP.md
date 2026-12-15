@@ -81,6 +81,10 @@ live providers where applicable. Track unavailable providers separately and
 keep the release gate open while their functionality is unresolved. Verify
 discovery and execution from the published installers.
 
+Implement shared Pascal syntax and AMC host APIs so updated `.ifs` files
+and their companion `.pas` units can run from disk. Use the original
+installer scripts and representative revisions as runtime regression tests.
+
 ### Compatibility work
 
 - [ ] **Implement the shared string-list APIs.** A no-network preview sweep
@@ -96,8 +100,8 @@ discovery and execution from the published installers.
   HTTP request after a text prompt in a no-network run. Capture representative
   responses and compare catalog changes with the original AMC scripts.
   The original `AnimeNfo.ifs` passed preview, apply, and catalog reopen with a
-  simulated details page, including its typed year and rating. Search result selection,
-  pictures, and live provider behavior still need evidence.
+  simulated details page. A separate simulated run also verified search-result
+  selection and movie-picture embedding. Live provider behavior remains open.
 - [ ] **Verify and package color-tag descriptions.** The original
   `ColorTagDesc.ifs` preview works for all 13 colors, a parameter override,
   and an absent destination field. Record comparison with original AMC,

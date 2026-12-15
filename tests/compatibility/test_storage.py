@@ -26,6 +26,74 @@ from amc.storage import (
 )
 
 
+def test_duplicate_xml_custom_values_retain_definition_order_through_json(tmp_path: Path):
+    xml = tmp_path / "source.xml"
+    xml.write_text(
+        "<AntMovieCatalog><Catalog><CustomFieldsProperties>"
+        '<CustomField Tag="Review" Name="Short review" Type="ftString" />'
+        '<CustomField Tag="Score" Name="Score" Type="ftInteger" />'
+        '<CustomField Tag="Review" Name="Long review" Type="ftText" />'
+        '</CustomFieldsProperties><Contents><Movie Number="1">'
+        '<CustomFields Review="first" Score="8" /><CustomFields Review="second&#10;line" />'
+        "</Movie></Contents></Catalog></AntMovieCatalog>",
+        encoding="utf-8",
+    )
+    migrated = tmp_path / "migrated.json"
+    native = tmp_path / "target.amc"
+    save(load_xml(xml), migrated)
+    save_native(load(migrated), native)
+    catalog = load(native)
+
+    definitions = catalog.metadata["native"]["custom_fields"]
+    assert [(field["tag"], field["field_type"]) for field in definitions] == [
+        ("Review", "ftString"),
+        ("Score", "ftInteger"),
+        ("Review", "ftText"),
+    ]
+    assert catalog.get(1).extras["native_custom_values"] == [
+        {"tag": "Review", "value": "first"},
+        {"tag": "Score", "value": "8"},
+        {"tag": "Review", "value": "second\nline"},
+    ]
+
+    target = tmp_path / "target.xml"
+    target.write_bytes(b"existing XML")
+    with pytest.raises(ValueError, match="duplicate XML custom field tag"):
+        save_xml(catalog, target)
+    assert target.read_bytes() == b"existing XML"
+
+
+@pytest.mark.parametrize(
+    ("section", "message"),
+    [
+        ('<CustomFields Review="only one" />', "ambiguous XML custom field values"),
+        ('<CustomFields Unknown="retained in XML" />', "undefined XML custom field"),
+        ("<CustomFields><Extension /></CustomFields>", "unsupported nested XML custom fields"),
+    ],
+)
+def test_xml_to_native_reports_unrepresentable_custom_values_without_replacing_target(
+    tmp_path: Path, section: str, message: str
+):
+    source = tmp_path / "source.xml"
+    source.write_text(
+        "<AntMovieCatalog><Catalog><CustomFieldsProperties>"
+        '<CustomField Tag="Review" Name="One" Type="ftString" />'
+        '<CustomField Tag="Review" Name="Two" Type="ftString" />'
+        f'</CustomFieldsProperties><Contents><Movie Number="1">{section}'
+        "</Movie></Contents></Catalog></AntMovieCatalog>",
+        encoding="utf-8",
+    )
+    catalog = load_xml(source)
+    xml_copy = tmp_path / "copy.xml"
+    save_xml(catalog, xml_copy)
+    assert load_xml(xml_copy).get(1).extras == catalog.get(1).extras
+    native = tmp_path / "target.amc"
+    native.write_bytes(b"existing catalog")
+    with pytest.raises(ValueError, match=message):
+        save_native(catalog, native)
+    assert native.read_bytes() == b"existing catalog"
+
+
 def test_catalog_numbers_search_and_json_roundtrip(tmp_path: Path):
     catalog = Catalog()
     catalog.add(Movie(title="Alien", director="Ridley Scott", year=1979))

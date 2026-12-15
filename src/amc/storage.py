@@ -12,6 +12,7 @@ import os
 import re
 import shutil
 import xml.etree.ElementTree as ET
+from collections import Counter
 from collections.abc import Sequence
 from contextlib import contextmanager
 from dataclasses import asdict, fields, replace
@@ -254,8 +255,11 @@ def save_native(
 ) -> None:
     """Write an AMC 4.2 native catalog without changing the JSON default format."""
     xml = catalog.metadata.get("amc_xml")
-    if "native" not in catalog.metadata and isinstance(xml, dict):
-        catalog = _xml_to_native(catalog, xml)
+    if "native" not in catalog.metadata:
+        if isinstance(xml, dict):
+            catalog = _xml_to_native(catalog, xml)
+        elif any("xml_movie_sections" in movie.extras for movie in catalog):
+            catalog = _xml_to_native(catalog, {})
     write_native_catalog(catalog, path, encoding=encoding, limits=limits)
 
 
@@ -281,17 +285,28 @@ def _xml_to_native(catalog: Catalog, metadata: dict[str, object]) -> Catalog:
                 native_definition[key] = _xml_true(value)
         native_definitions.append(native_definition)
     native["custom_fields"] = native_definitions
-    tags = {definition.get("tag") for definition in native_definitions}
+    tags = [str(definition.get("tag", "")) for definition in native_definitions]
+    tag_counts = Counter(tags)
     movies = []
     for movie in catalog:
         extras = dict(movie.extras)
         if "xml_file_size_text" in extras:
             extras["native_file_size_text"] = extras["xml_file_size_text"]
         records = []
+        custom_values: dict[str, list[str]] = {}
         for fragment in extras.get("xml_movie_sections", []):
             section = ET.fromstring(fragment)
             if section.tag == "CustomFields":
-                extras.update((tag, value) for tag, value in section.attrib.items() if tag in tags)
+                if len(section) or (section.text or "").strip():
+                    raise ValueError(
+                        f"movie {movie.number} has unsupported nested XML custom fields"
+                    )
+                for tag, value in section.attrib.items():
+                    if tag not in tag_counts:
+                        raise ValueError(
+                            f"movie {movie.number} has an undefined XML custom field: {tag!r}"
+                        )
+                    custom_values.setdefault(tag, []).append(value)
             elif section.tag == "Extras":
                 for node in section.findall("Extra"):
                     record: dict[str, object] = {
@@ -299,6 +314,16 @@ def _xml_to_native(catalog: Catalog, metadata: dict[str, object]) -> Catalog:
                     }
                     record["checked"] = _xml_true(node.get("EChecked", ""))
                     records.append(record)
+        for tag, values in custom_values.items():
+            if len(values) != tag_counts[tag]:
+                raise ValueError(
+                    f"movie {movie.number} has ambiguous XML custom field values: {tag!r}"
+                )
+        if tags:
+            ordered = {tag: iter(values) for tag, values in custom_values.items()}
+            extras["native_custom_values"] = [
+                {"tag": tag, "value": next(ordered[tag]) if tag in ordered else ""} for tag in tags
+            ]
         if records:
             extras["native_supplementary_records"] = records
         movies.append(replace(movie, extras=extras))
@@ -548,7 +573,7 @@ def save_xml(catalog: Catalog, path: str | Path, *, encoding: str = "utf-8") -> 
         embedded = movie.extras.get("native_picture_base64", "")
         if embedded != "":
             node.set("Picture", _xml_picture_sidecar(embedded, sidecars))
-        native_tags = _write_native_xml_sections(node, movie, sidecars) if native_source else set()
+        native_tags = _write_native_xml_custom_fields(node, movie) if native_source else set()
         _write_native_xml_supplementary(node, movie, sidecars)
         for tag, value in movie.extras.items():
             if tag in {
@@ -623,10 +648,8 @@ def _xml_picture_sidecar(encoded: object, sidecars: dict[str, bytes]) -> str:
     return name
 
 
-def _write_native_xml_sections(
-    node: ET.Element, movie: Movie, sidecars: dict[str, bytes]
-) -> set[str]:
-    """Write retained native custom values and supplementary records."""
+def _write_native_xml_custom_fields(node: ET.Element, movie: Movie) -> set[str]:
+    """Write retained native custom values as XML attributes."""
     entries = movie.extras.get("native_custom_values", [])
     if not isinstance(entries, list):
         raise TypeError("native custom values must be a list")

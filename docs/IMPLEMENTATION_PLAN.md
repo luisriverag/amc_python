@@ -184,7 +184,12 @@ all omitted or opaque data is reported.
   native/JSON/XML/CSV and desktop editing; catalog properties and custom-field
   definitions are retained for native and XML inputs, while the remaining upstream
   fields still need typed coverage).
-- [ ] Preserve duplicate custom fields, ordering, types, and attributes.
+- [x] Preserve duplicate custom fields, ordering, types, and attributes where
+  the target format can represent them. Native and JSON preserve ordered
+  definitions and values, including duplicate tags. XML/JSON retains custom
+  sections and attributes. XML-to-native maps repeated values in definition
+  order when unambiguous. Cross-format export diagnoses custom data the
+  target cannot represent.
 - [x] Verify Python XML output in upstream AMC. AMC 4.2.3.2 beta opened,
   saved and reopened the Windows-1252 XML export, including linked images.
 - [x] Add configurable movie collision policies: `error`, `skip`, `replace`, and
@@ -370,10 +375,11 @@ fail with documented diagnostics and offsets, and no supported bytes disappear.
 2. Introduce format-neutral catalog-property, custom-field-definition, picture, and
    supplementary-record models; stop using reserved `extras`/`metadata` keys as the
    long-term typed representation.
-3. Preserve duplicate custom fields, order, types, attributes, and unknown nested XML
-   opaquely; all native custom values are now retained in an ordered fallback list,
-   protecting duplicates and reserved-key collisions, while the general typed model
-   and XML behavior remain pending.
+3. Preserve duplicate custom fields, order, types and attributes. Native/JSON
+   retains ordered values, including duplicate tags and reserved-key
+   collisions. XML/JSON retains nested custom sections. Conversion reports
+   ambiguous or unrepresentable custom values before replacing output. The
+   format-neutral model and broader unknown nested XML work remain open.
 4. [Implemented internally] Metadata merge policies (`error`, `keep`, `replace`,
    `namespace`) and movie collision policies (`error`, `skip`, `replace`,
    `renumber`) are validated, deep-copied, atomic, and exposed by the CLI; verify

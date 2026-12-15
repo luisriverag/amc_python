@@ -15,6 +15,12 @@ rather than repeating it here.
 
 ## [Unreleased]
 
+### Fixed
+
+- XML-to-native export preserves repeated custom values in definition order
+  when their counts match. It reports ambiguous, undefined or nested custom
+  values before replacing an existing export.
+
 ### Added
 
 - Add, remove, and reorder supplementary records in the desktop Extras tab.

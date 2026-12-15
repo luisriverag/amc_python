@@ -32,6 +32,14 @@ partial. “Verified (internal only)” applies solely to Python-owned contracts
 | Localization | intentionally omitted | `Common/AntTranslator.pas` (the actual `.lng` loader) shows the mechanism is a runtime Delphi RTTI object-graph patcher tied to live VCL form/component instances (dotted property paths like `Button1.Caption=Fermer`); it has no Tk equivalent, so "parity" with the `.lng` format itself is not a coherent target regardless of effort. A Python-owned i18n layer (externalize `gui.py`'s hardcoded strings behind a key→string lookup, add a loader) is possible but deliberately not built: there is no actual translated content anywhere in this repository to load, so scaffolding now would ship untested, empty infrastructure | Revisit only once a contributor supplies real translated strings to load; until then this is decided, not pending |
 | Printing/reports | intentionally omitted | `src/original/FreeReport/license.txt` is LGPLv2, redistributable under this repository's GPLv2 posture — the license question is resolved, not open. What remains is that FreeReport is a complete standalone report designer/renderer (its own binary report format, design-time UI, print preview, large source tree under `src/original/FreeReport/SOURCE/`): an application-sized port, not a bounded slice, disproportionate to the rest of this project's scope | Not planned; `export-html-template`/`amc.html_template` (see HTML export row) already covers "produce a formatted report from the catalog" as a non-compatible baseline. Reconsider only if a specifically PDF/print-friendly export is separately requested |
 
+Native/JSON retains duplicate custom tags and their values in definition
+order. XML/JSON retains custom-field sections and their attributes. Exporting
+to native matches repeated XML values to definitions in order when counts
+agree, and reports unmatched, undefined, or nested custom-field data.
+Exporting native duplicate values to AMC XML raises an error because those
+values cannot share a single attribute name. These errors leave existing
+export destinations intact.
+
 ## Parity accounting notes
 
 The web server, internal JSON format, JSON script-settings files, strict corrupt-file

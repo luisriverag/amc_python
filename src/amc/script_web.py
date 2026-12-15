@@ -12,7 +12,12 @@ _HOST = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*")
 _MAX_REQUESTS = 12
 _MAX_BODY = 64 * 1024
 _MAX_REPLY = 256 * 1024
+_MAX_PICTURE = 2 * 1024 * 1024
 _CONTENT_TYPES = {"application/x-www-form-urlencoded", "application/json"}
+
+
+class ScriptConnectionError(ValueError):
+    """A permitted web request failed during transport."""
 
 
 class _NoRedirect(HTTPRedirectHandler):
@@ -32,6 +37,18 @@ class ScriptWeb:
         self.requests = 0
 
     def request(self, method: str, url: str, body: str, content_type: str) -> str:
+        payload, encoding = self._fetch(method, url, body, content_type, _MAX_REPLY)
+        try:
+            return payload.decode(encoding, errors="replace")
+        except LookupError as error:
+            raise ValueError("unsupported script web response encoding") from error
+
+    def picture(self, url: str) -> bytes:
+        return self._fetch("GET", url, "", "", _MAX_PICTURE)[0]
+
+    def _fetch(
+        self, method: str, url: str, body: str, content_type: str, limit: int
+    ) -> tuple[bytes, str]:
         parsed = urlsplit(url)
         if (
             parsed.scheme != "https"
@@ -54,15 +71,12 @@ class ScriptWeb:
         request = Request(url, data=data, method=method, headers=headers)
         try:
             with self.opener.open(request, timeout=8) as response:
-                payload = response.read(_MAX_REPLY + 1)
+                payload = response.read(limit + 1)
                 encoding = response.headers.get_content_charset() or "utf-8"
         except HTTPError as error:
-            raise ValueError(f"script web request returned HTTP {error.code}") from error
+            raise ScriptConnectionError(f"script web request returned HTTP {error.code}") from error
         except (URLError, OSError, HTTPException) as error:
-            raise ValueError("script web request failed") from error
-        if len(payload) > _MAX_REPLY:
+            raise ScriptConnectionError("script web request failed") from error
+        if len(payload) > limit:
             raise ValueError("script web response exceeds size limit")
-        try:
-            return payload.decode(encoding, errors="replace")
-        except LookupError as error:
-            raise ValueError("unsupported script web response encoding") from error
+        return payload, encoding

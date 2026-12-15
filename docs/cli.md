@@ -179,7 +179,9 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
 
   Alternatively, `--responses RECORDING.json` replays requests offline. The
   recording is a JSON array with `method`, `url`, optional request `body`,
-  and response text in `response`. This remains a subset of Pascal and the
+  and response text in `response`. A GET entry can instead provide a base64
+  image in `picture_base64` for a script that downloads an Extra picture.
+  Extra images are capped at 2 MiB and 8 megapixels. The runner implements a subset of Pascal and the
   AMC host API. Use the original AMC workflow below for website scripts that
   need unsupported syntax or host operations.
 

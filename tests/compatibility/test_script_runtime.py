@@ -141,10 +141,10 @@ end.
     assert "description" not in records[1]
 
 
-def test_original_actor_images_reports_remaining_unsupported_syntax():
+def test_original_actor_images_requires_a_recorded_or_approved_request():
     script = SWAP_FIELDS.parents[1] / "scripts" / "IMDB (Actor images).ifs"
-    with pytest.raises(ValueError, match="unsupported script syntax|expected"):
-        preview_catalog_script(script, Movie(title="Example"))
+    with pytest.raises(ValueError, match="no recorded script response for POST"):
+        preview_catalog_script(script, Movie(original_title="Example"))
 
 
 def test_original_jsonutils_unit_reads_recorded_response(tmp_path: Path):
@@ -241,3 +241,84 @@ def test_live_web_requires_host_approval_and_never_falls_back(tmp_path: Path, mo
     result = preview_catalog_script(script, Movie(title="Example"), web_hosts=("example.com",))
     assert result.movie.comments == "Response"
     assert seen == [({"example.com"}, "GET", "https://example.com/movie", "")]
+
+
+@pytest.mark.parametrize("with_picture", [False, True])
+def test_original_imdb_actor_script_replays_credits_into_extras(tmp_path: Path, with_picture: bool):
+    import base64
+    import io
+    import json
+
+    from PIL import Image
+
+    from amc.scripts import inspect_script
+
+    script = SWAP_FIELDS.parents[1] / "scripts" / "IMDB (Actor images).ifs"
+    source = script.read_bytes().decode("cp1252")
+    query = next(line for line in source.splitlines() if "Query_Actors_With_Images =" in line)
+    movie_id = "tt1234567"
+    body = query.split("'", 2)[1]
+    body = body.replace("replace_imdbid", movie_id).replace("replace_max_titles", "25")
+    body = body.replace("replace_max_actors", "25").replace("replace_nameid", movie_id)
+    body = body.replace("replace_search_string", f"https://www.imdb.com/title/{movie_id}/")
+    fixture = {
+        "data": {
+            "title": {
+                "credits": {
+                    "edges": [
+                        {
+                            "node": {
+                                "name": {
+                                    "id": "nm12345",
+                                    "nameText": {"text": "Test Actor"},
+                                    "primaryImage": (
+                                        {"url": "https://example.com/actor._V1_.jpg"}
+                                        if with_picture
+                                        else None
+                                    ),
+                                },
+                                "characters": [{"name": "Test Character"}],
+                            }
+                        }
+                    ]
+                }
+            }
+        }
+    }
+    recorded = tmp_path / "credits.json"
+    entries = [
+        {
+            "method": "POST",
+            "url": "https://api.graphql.imdb.com",
+            "body": body,
+            "response": json.dumps(fixture, separators=(",", ":")),
+        }
+    ]
+    if with_picture:
+        image = io.BytesIO()
+        Image.new("RGB", (4, 4), "navy").save(image, format="PNG")
+        entries.append(
+            {
+                "method": "GET",
+                "url": "https://example.com/actor",
+                "picture_base64": base64.b64encode(image.getvalue()).decode("ascii"),
+            }
+        )
+    recorded.write_text(json.dumps(entries), encoding="utf-8")
+    assert inspect_script(script).title
+    movie = Movie(number=1, title="Example", url=f"https://www.imdb.com/title/{movie_id}/")
+    result = preview_catalog_script(
+        script,
+        movie,
+        options={"NumberOfActors": 5, "ActorImage": int(with_picture), "ImageLayout": 0},
+        responses=recorded,
+    )
+    assert movie.extras == {}
+    (record,) = result.movie.extras["native_supplementary_records"]
+    assert (record["title"], record["category"], record["description"]) == (
+        "Test Actor",
+        "Actors",
+        "Test Character",
+    )
+    if with_picture:
+        assert base64.b64decode(record["picture_base64"]) == image.getvalue()

@@ -63,7 +63,25 @@ the [compatibility matrix](compatibility.md) defines supported formats.
   Preview affected movies and verify that cancel, undo, and interchange
   exports preserve data and field order as intended.
 
-## Expand AMC script compatibility
+## v0.6 script release gate
+
+Tag v0.6 only after all 242 script entry points from the upstream Ant Movie
+Catalog 4.2.3.3 standard installer are fully compatible. The publisher lists
+its portable package as equivalent to the installer. The archive contains
+242 .ifs scripts and 27 shared .pas units under Scripts/. See the
+[upstream download page](https://antp.be/software/moviecatalog/download)
+and the [filename inventory](upstream-script-inventory.md).
+
+The amc_full.rar snapshot has SHA-256
+936f4b7705217e652847a9c62e975c22e52195cbc6e9ea81d6f8c85d021853bb.
+
+For each script, verify the outcomes against original AMC, including applicable
+options, preview, apply and failure cases. Use reproducible fixtures and check
+live providers where applicable. Track unavailable providers separately and
+keep the release gate open while their functionality is unresolved. Verify
+discovery and execution from the published installers.
+
+### Compatibility work
 
 The native installers and optional Extras ZIP include only scripts verified by
 the packaged smoke test. Core website importers remain in the test set until
@@ -73,10 +91,11 @@ they can be verified individually.
   `JsonUtils.pas` now decodes a JSON title through the runner, including escaped
   Unicode. The run exercises the supported `StringUtils1` functions, Pascal
   loop control, and AMC string and HTML helpers.
-- [ ] **Run the IMDb actor-image importer end to end.** Complete the remaining
-  Pascal syntax and shared-unit calls used by the retained script. Exercise
-  request replay, actor selection, and supplementary picture handling. Compare
-  the changes against a recorded original AMC run.
+- [ ] **Finish the IMDb actor-image importer.** The original script creates
+  actor Extras with a simulated GraphQL response, with or without an embedded
+  image. Verify live requests, other image settings, replacement of existing
+  Extras, and equivalent results in original AMC.
+
 - [ ] **Extend to the core website pack.** Resolve the shared units and host calls
   for the other retained IMDb, Allociné, Amazon France, ČSFD, Filmweb, OFDb,
   MyMovies, and ItalianMultisite importers. Verify each with recorded responses

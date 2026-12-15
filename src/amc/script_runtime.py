@@ -2,17 +2,20 @@
 
 from __future__ import annotations
 
+import base64
 import html
 import json
 import re
+import time
 from collections import deque
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .application import CatalogService
 from .model import Movie
-from .script_web import ScriptWeb
+from .script_web import ScriptConnectionError, ScriptWeb
 from .scripts import (
     ScriptFieldChange,
     ScriptInfo,
@@ -32,7 +35,7 @@ _EXTRA_KEY = "native_supplementary_records"
 _TOKEN = re.compile(
     r"(?P<skip>\s+|\(\*[\s\S]*?\*\)|\{[^}]*\}|//[^\r\n]*)"
     r"|(?P<string>'(?:''|[^'\r\n])*')|(?P<char>#[0-9]{1,7})|(?P<int>[0-9]{1,9})"
-    r"|(?P<word>[a-zA-Z_][a-zA-Z_0-9]*)|(?P<symbol>:=|<>|<=|>=|[(),;:.=+<>-])"
+    r"|(?P<word>[a-zA-Z_][a-zA-Z_0-9]*)|(?P<symbol>:=|<>|<=|>=|[(),;:.=+<>*\-])"
 )
 # IDs from the upstream fields.pas runtime contract.
 _FIELDS = {
@@ -59,7 +62,7 @@ _CONSTANTS = {
     for index, field in _FIELDS.items()
     for prefix in ("field", "f")
 }
-_CONSTANTS.update(fieldformattedtitle=13, fformattedtitle=13)
+_CONSTANTS.update(fieldformattedtitle=13, fformattedtitle=13, fieldnumber=0, fnumber=0)
 _EXTRA_FIELDS = (
     "number",
     "checked",
@@ -89,6 +92,8 @@ _PRECEDENCE = {
     ">=": 3,
     "+": 4,
     "-": 4,
+    "*": 5,
+    "div": 5,
 }
 
 
@@ -314,7 +319,7 @@ class _Parser:
             result = self.expression()
             self.expect(")")
         elif token in {"not", "-"}:
-            result = ("unary", token, self.expression(5))
+            result = ("unary", token, self.expression(6))
         elif self.peek() == "(":
             result = ("call", token, self.arguments())
         else:
@@ -345,7 +350,7 @@ class _Host:
         source: str,
         selected_fields: tuple[str, ...],
         choose_field: Callable[[tuple[str, ...]], int | None] | None,
-        responses: dict[tuple[str, str, str], str],
+        responses: dict[tuple[str, str, str], str | bytes],
         unit_root: Path,
         web: ScriptWeb | None,
     ) -> None:
@@ -366,6 +371,10 @@ class _Host:
         self.web = web
         self.options = {option.name.casefold(): option.value for option in script.options}
         self.parameters = {param.name.casefold(): param.value for param in script.parameters}
+        self.static: dict[str, str] = {}
+        self.regex_match = ""
+        self.sleep_ms = 0
+        self.raise_connection_errors = True
         self.selection = deque(selected_fields)
         self.choose_field = choose_field
         self.choices: dict[str, str] = {}
@@ -521,6 +530,18 @@ class _Host:
             return a + b
         if op == "-":
             return a - b
+        if op in {"*", "div"}:
+            if type(a) is not int or type(b) is not int:
+                raise ValueError(f"{op} requires integer operands")
+            if op == "div":
+                if b == 0:
+                    raise ValueError("script division by zero")
+                quotient = abs(a) // abs(b)
+                return -quotient if (a < 0) != (b < 0) else quotient
+            result = a * b
+            if not -(2**31) <= result < 2**31:
+                raise ValueError("script integer multiplication overflow")
+            return result
         if op == "<":
             return a < b
         if op == ">":
@@ -568,6 +589,20 @@ class _Host:
             return len(self.extras) - 1
         if name == "cansetextrafield" and len(values) == 1:
             return self._can_set_extra(_extra_field(values[0]))
+        if name in {"getextrapicture", "extrapictureexists"}:
+            arity = 2 if name == "getextrapicture" else 1
+            if len(values) == arity:
+                index = values[0]
+                if type(index) is not int or not 0 <= index < len(self.extras):
+                    return False
+                record = self.extras[index]
+                if name == "extrapictureexists":
+                    return bool(
+                        record.values.get("picture_base64") or record.values.get("picture_path")
+                    )
+                if not self.script.extra_picture or not (record.added or self.script.modify_extras):
+                    return False
+                return self.store_extra_picture(record, values[1])
         if name in {"getextrafield", "setextrafield", "deleteextra", "isextraselected"}:
             arity = {"getextrafield": 2, "setextrafield": 3, "deleteextra": 1, "isextraselected": 1}
             if len(values) == arity[name]:
@@ -597,15 +632,39 @@ class _Host:
                 return None
         raise ValueError(f"unsupported AMC script operation: {name}")
 
+    def store_extra_picture(self, record: _Extra, url: str) -> bool:
+        if not isinstance(url, str):
+            raise ValueError("script picture URL must be a string")
+        try:
+            payload = self.web.picture(url) if self.web else self.responses.get(("GET", url, ""))
+        except ScriptConnectionError:
+            if self.raise_connection_errors:
+                raise
+            return False
+        if not isinstance(payload, bytes):
+            raise ValueError("no recorded script picture for GET request")
+        picture = CatalogService._prepare_picture(payload, max_pixels=8_000_000, crop=None)
+        record.values["picture_base64"] = base64.b64encode(picture).decode("ascii")
+        record.values["picture_path"] = ""
+        return True
+
     def web_response(self, method: str, url: str, body: str, content: str = _FORM) -> str:
         if not isinstance(url, str) or not isinstance(body, str):
             raise ValueError("script request URL and body must be strings")
         if self.web is not None:
-            return self.web.request(method, url, body, content)
+            try:
+                return self.web.request(method, url, body, content)
+            except ScriptConnectionError:
+                if self.raise_connection_errors:
+                    raise
+                return ""
         try:
-            return self.responses[method, url, body]
+            response = self.responses[method, url, body]
         except KeyError as error:
             raise ValueError(f"no recorded script response for {method} request") from error
+        if not isinstance(response, str):
+            raise ValueError(f"recorded script response for {method} must contain text")
+        return response
 
     def call(self, name: str, arguments: list[Any], local: dict[str, Any]) -> Any:
         if name == "picktreeexec":
@@ -669,9 +728,44 @@ class _Host:
             return self.options.get(str(values[0]).casefold(), -1)
         if name == "getparam" and len(values) == 1:
             return self.parameters.get(str(values[0]).casefold(), "")
+        if name == "setstatic" and len(values) == 2:
+            self.static[str(values[0]).casefold()] = str(values[1])
+            return None
+        if name == "getstatic" and len(values) == 1:
+            return self.static.get(str(values[0]).casefold(), "")
+        if name == "getiteration" and not values:
+            return 0
+        if name == "getiterationcount" and not values:
+            return 1
+        if name == "raiseconnectionerrors" and len(values) == 1:
+            self.raise_connection_errors = bool(values[0])
+            return None
+        if name == "sleep" and len(values) == 1:
+            delay = values[0]
+            if type(delay) is not int or delay < 0 or self.sleep_ms + delay > 5000:
+                raise ValueError("script sleep limit reached")
+            self.sleep_ms += delay
+            if self.web is not None:
+                time.sleep(delay / 1000)
+            return None
+        if name == "regexprsetexec" and len(values) == 2:
+            pattern, text = values
+            if pattern not in {"tt[0-9]+", "nm[0-9]+"}:
+                raise ValueError("unsupported AMC script regular expression")
+            match = re.search(pattern, text)
+            self.regex_match = match.group() if match else ""
+            return match is not None
+        if name == "regexprmatch" and values == [0]:
+            return self.regex_match
+        if name == "utf8decode" and len(values) == 1:
+            return values[0]  # The host already decodes request bodies to Unicode.
+        if name in {"showmessage", "showerror"} and len(values) == 1:
+            raise ValueError(str(values[0])[:300])
         if "extra" in name:
             return self.extra_call(name, values)
         if name == "getfield" and len(values) == 1:
+            if values[0] == 0:
+                return str(self.movie.number)
             field = self.field(values[0])
             return self.fields.get(field, getattr(self.movie, field))
         if name == "setfield" and len(values) == 2:
@@ -723,6 +817,9 @@ class _Host:
                 raise ValueError("script string size limit reached")
             return text.replace(old, new)
         if "remainingtext" in self.globals:
+            if name == "textbefore" and len(values) == 3 and not values[2]:
+                text, marker, _ = values
+                return text.split(marker, 1)[0] if marker and marker in text else ""
             if name == "textafter" and len(values) == 2:
                 text, marker = values
                 return text.partition(marker)[2] if marker else ""
@@ -737,7 +834,7 @@ class _Host:
                         return value
                 return ""
         if name == "checkversion" and len(values) == 3:
-            return tuple(values) <= (3, 5, 0)
+            return tuple(values) <= (4, 2, 3)
         if name == "trim" and len(values) == 1:
             return str.strip(values[0])
         if name == "uppercase" and len(values) == 1:
@@ -757,7 +854,7 @@ def _extra_field(index: int) -> str:
     return _EXTRA_FIELDS[index]
 
 
-def _load_responses(path: Path | None) -> dict[tuple[str, str, str], str]:
+def _load_responses(path: Path | None) -> dict[tuple[str, str, str], str | bytes]:
     if path is None:
         return {}
     with path.open("rb") as stream:
@@ -767,7 +864,7 @@ def _load_responses(path: Path | None) -> dict[tuple[str, str, str], str]:
     entries = json.loads(raw)
     if not isinstance(entries, list):
         raise ValueError("a script response recording must be a JSON array")
-    responses = {}
+    responses: dict[tuple[str, str, str], str | bytes] = {}
     for entry in entries:
         if not isinstance(entry, dict):
             raise ValueError("each script response must be an object")
@@ -775,17 +872,18 @@ def _load_responses(path: Path | None) -> dict[tuple[str, str, str], str]:
         url = entry.get("url")
         body = entry.get("body", "")
         response = entry.get("response")
-        if (
-            method not in ("GET", "POST")
-            or not isinstance(url, str)
-            or not isinstance(body, str)
-            or not isinstance(response, str)
-            or len(response) > _MAX_VALUE
-        ):
+        picture = entry.get("picture_base64")
+        if method not in ("GET", "POST") or not isinstance(url, str) or not isinstance(body, str):
             raise ValueError("invalid script response recording")
+        if isinstance(response, str) and picture is None and len(response) <= _MAX_VALUE:
+            payload: str | bytes = response
+        elif isinstance(picture, str) and response is None and method == "GET" and not body:
+            payload = base64.b64decode(picture, validate=True)
+        else:
+            raise ValueError("invalid recorded script response body")
         if (method, url, body) in responses:
             raise ValueError("duplicate request in script response recording")
-        responses[method, url, body] = response
+        responses[method, url, body] = payload
     return responses
 
 

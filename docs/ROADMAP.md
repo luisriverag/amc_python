@@ -78,8 +78,11 @@ read-only app while web editing proceeds under M5's authentication milestone.
 - [x] **Movie detail tabs.** The Details layout now has Overview, Custom Fields
   and Extras tabs. The Extras view shows record titles, descriptions and picture
   references from native and XML imports.
-- [ ] **Supplementary-record editing.** Add editing to the Extras view.
-  Test native and XML fixtures for retained order, values and image links.
+- [x] **Edit supplementary titles and descriptions.** The Extras tab edits
+  existing records in writable JSON catalogs. Desktop tests migrate native and
+  XML fixtures, edit a record, and verify values, order and image links on export.
+- [ ] **Manage supplementary records.** Add, remove and reorder records and
+  update their pictures.
 - [ ] **Keep place while browsing.** Keep search, filters and the result count
   visible. The Clear filters button resets the current view and search options.
   Persist configurable table columns

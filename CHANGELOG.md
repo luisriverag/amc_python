@@ -17,6 +17,9 @@ rather than repeating it here.
 
 ### Added
 
+- Edit existing supplementary titles and descriptions from the desktop Extras
+  tab. Edits preserve record order and picture links.
+
 - The desktop Details layout now has Overview, Custom Fields, and Extras tabs.
   Clear filters resets the catalog view, and the movie form has a Cancel button.
 

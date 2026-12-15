@@ -26,6 +26,7 @@ from __future__ import annotations
 import io
 import sys
 import tkinter as tk
+import xml.etree.ElementTree as ET
 from collections.abc import Iterator
 from pathlib import Path
 from tkinter import ttk
@@ -359,6 +360,68 @@ def test_details_tabs_display_migrated_data(real_root: tk.Tk, tmp_path: Path, ex
     extras = window.extra_details.get("1.0", "end-1c")
     assert "Bonus clip" in extras and "Supplementary fixture" in extras and ".png" in extras
     assert str(window.extra_details.cget("state")) == "disabled"
+
+
+@pytest.mark.parametrize("extension", ["amc", "xml"])
+def test_edit_extra_preserves_picture_and_record_order(
+    real_root: tk.Tk, tmp_path: Path, extension: str
+):
+    fixture = Path(__file__).parents[1] / "fixtures" / "amc-4.2.3-expanded"
+    catalog = load(fixture / f"expanded.{extension}")
+    movie = catalog.get(1)
+    if extension == "amc":
+        records = movie.extras["native_supplementary_records"]
+        records.insert(0, {**records[0], "title": "First record"})
+    else:
+        sections = movie.extras["xml_movie_sections"]
+        for index, fragment in enumerate(sections):
+            section = ET.fromstring(fragment)
+            if section.tag == "Extras":
+                original = section.find("Extra")
+                assert original is not None
+                section.insert(
+                    0, ET.Element("Extra", {**original.attrib, "ETitle": "First record"})
+                )
+                sections[index] = ET.tostring(section, encoding="unicode")
+                break
+
+    path = tmp_path / "movies.json"
+    baseline = tmp_path / "before.amc"
+    exported = tmp_path / "after.amc"
+    save(catalog, path)
+    save_native(catalog, baseline)
+    before = load(baseline).get(1).extras["native_supplementary_records"]
+    assert [record["title"] for record in before] == ["First record", "Bonus clip"]
+    assert before[1]["picture_path"].endswith(".png")
+
+    window = CatalogWindow(real_root, path, preferences_path=tmp_path / "prefs.json")
+    window.layout.set("Details")
+    window.apply_layout()
+    window.table.selection_set("1")
+    real_root.update()
+    window.extra_picker.current(1)
+
+    window.edit_extra_button.invoke()
+    dialog = next(
+        item for item in _toplevels(real_root) if item.title() == "Edit supplementary record"
+    )
+    title = _labeled_entry(dialog, "Title")
+    title.delete(0, tk.END)
+    title.insert(0, "Renamed bonus")
+    description = _labeled_widget(dialog, "Description")
+    assert isinstance(description, tk.Text)
+    description.delete("1.0", tk.END)
+    description.insert("1.0", "First line\nSecond line")
+    _buttons(dialog)["Save"].invoke()
+    real_root.update()
+
+    assert window.extra_picker.get() == "2. Renamed bonus"
+    save_native(load(path), exported)
+    after = load(exported).get(1).extras["native_supplementary_records"]
+    assert after == [
+        before[0],
+        {**before[1], "title": "Renamed bonus", "description": "First line\nSecond line"},
+    ]
 
 
 def test_clear_filters_and_cancel_edit(real_root: tk.Tk, tmp_path: Path):

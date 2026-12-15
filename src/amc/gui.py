@@ -11,7 +11,7 @@ import tkinter as tk
 import webbrowser
 import xml.etree.ElementTree as ET
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 from tkinter import font as tkfont
@@ -277,6 +277,67 @@ def movie_row(movie: Movie) -> tuple[object, ...]:
         "Yes" if movie.checked else "",
         movie.borrower,
     )
+
+
+@dataclass(frozen=True)
+class SupplementaryRow:
+    title: str
+    description: str
+    picture: str
+    index: int
+    fragment: int | None = None
+
+    def update(self, movie: Movie, title: str, description: str) -> Movie:
+        extras = dict(movie.extras)
+        if self.fragment is None:
+            records = list(extras["native_supplementary_records"])
+            records[self.index] = {
+                **records[self.index],
+                "title": title,
+                "description": description,
+            }
+            extras["native_supplementary_records"] = records
+        else:
+            sections = list(extras["xml_movie_sections"])
+            section = ET.fromstring(sections[self.fragment])
+            node = section.findall("Extra")[self.index]
+            for key, value in (("ETitle", title), ("EDescription", description)):
+                if value:
+                    node.set(key, value)
+                else:
+                    node.attrib.pop(key, None)
+            sections[self.fragment] = ET.tostring(section, encoding="unicode")
+            extras["xml_movie_sections"] = sections
+        return replace(movie, extras=extras)
+
+
+def supplementary_rows(movie: Movie) -> list[SupplementaryRow]:
+    rows = []
+    records = movie.extras.get("native_supplementary_records", [])
+    for index, record in enumerate(records if isinstance(records, list) else ()):
+        if isinstance(record, dict):
+            title, description, picture = (
+                str(record.get(key) or "") for key in ("title", "description", "picture_path")
+            )
+            rows.append(SupplementaryRow(title, description, picture, index))
+    fragments = movie.extras.get("xml_movie_sections", [])
+    for fragment, text in enumerate(fragments if isinstance(fragments, list) else ()):
+        try:
+            section = ET.fromstring(text)
+        except (ET.ParseError, TypeError):
+            continue
+        if section.tag == "Extras":
+            rows.extend(
+                SupplementaryRow(
+                    node.get("ETitle", ""),
+                    node.get("EDescription", ""),
+                    node.get("EPicture", ""),
+                    index,
+                    fragment,
+                )
+                for index, node in enumerate(section.findall("Extra"))
+            )
+    return rows
 
 
 def loan_event_row(event: LoanEvent) -> tuple[object, ...]:
@@ -640,10 +701,22 @@ class CatalogWindow(ttk.Frame):
         self.details_tabs = ttk.Notebook(details_frame)
         self.details = tk.Text(self.details_tabs, height=6, wrap="word", state="disabled")
         self.custom_details = tk.Text(self.details_tabs, height=6, wrap="word", state="disabled")
-        self.extra_details = tk.Text(self.details_tabs, height=6, wrap="word", state="disabled")
+        extra_tab = ttk.Frame(self.details_tabs)
+        self.extra_details = tk.Text(extra_tab, height=6, wrap="word", state="disabled")
+        self.extra_details.pack(fill="both", expand=True)
+        extra_actions = ttk.Frame(extra_tab)
+        extra_actions.pack(fill="x", pady=(4, 0))
+        ttk.Label(extra_actions, text="Record").pack(side="left")
+        self._extra_movie_number: int | None = None
+        self.extra_picker = ttk.Combobox(extra_actions, state="readonly")
+        self.extra_picker.pack(side="left", fill="x", expand=True, padx=6)
+        self.edit_extra_button = ttk.Button(
+            extra_actions, text="Edit extra…", command=self.edit_extra
+        )
+        self.edit_extra_button.pack(side="right")
         self.details_tabs.add(self.details, text="Overview")
         self.details_tabs.add(self.custom_details, text="Custom Fields")
-        self.details_tabs.add(self.extra_details, text="Extras")
+        self.details_tabs.add(extra_tab, text="Extras")
         self.details_tabs.enable_traversal()
         self.html_view = HtmlFrame(details_frame, messages_enabled=False)
         self.status = ttk.Label(self, anchor="w")
@@ -1105,36 +1178,35 @@ class CatalogWindow(ttk.Frame):
             self._show_html_preview(movie)
 
     def _show_retained_details(self, movie: Movie | None) -> None:
-        custom = []
-        extras = []
-        if movie is not None:
-            custom = [
+        custom = (
+            [
                 f"{field.label}: {field.value or '—'}"
                 for field in editable_custom_fields(movie, self.service.catalog.metadata)
             ]
-            records = movie.extras.get("native_supplementary_records", [])
-            for record in records if isinstance(records, list) else ():
-                if isinstance(record, dict):
-                    extras.append(
-                        (record.get("title"), record.get("description"), record.get("picture_path"))
-                    )
-            fragments = movie.extras.get("xml_movie_sections", [])
-            for fragment in fragments if isinstance(fragments, list) else ():
-                try:
-                    section = ET.fromstring(fragment)
-                except (ET.ParseError, TypeError):
-                    continue
-                if section.tag == "Extras":
-                    extras.extend(
-                        (node.get("ETitle"), node.get("EDescription"), node.get("EPicture"))
-                        for node in section.findall("Extra")
-                    )
+            if movie is not None
+            else []
+        )
+        extras = supplementary_rows(movie) if movie is not None else []
         summaries = [
             "\n".join(
-                str(item) for item in (title or f"Extra {index}", description, picture) if item
+                item
+                for item in (row.title or f"Extra {index}", row.description, row.picture)
+                if item
             )
-            for index, (title, description, picture) in enumerate(extras, 1)
+            for index, row in enumerate(extras, 1)
         ]
+        names = [f"{index}. {row.title or 'Untitled'}" for index, row in enumerate(extras, 1)]
+        number = movie.number if movie is not None else None
+        index = self.extra_picker.current() if number == self._extra_movie_number else 0
+        self._extra_movie_number = number
+        self.extra_picker.configure(values=names, state="readonly" if names else "disabled")
+        if names:
+            self.extra_picker.current(max(0, min(index, len(names) - 1)))
+        else:
+            self.extra_picker.set("")
+        self.edit_extra_button.configure(
+            state="normal" if names and self.service.is_writable else "disabled"
+        )
         for widget, value in (
             (self.custom_details, "\n".join(custom) or "No custom fields to display."),
             (self.extra_details, "\n\n".join(summaries) or "No supplementary records to display."),
@@ -1143,6 +1215,48 @@ class CatalogWindow(ttk.Frame):
             widget.delete("1.0", tk.END)
             widget.insert("1.0", value)
             widget.configure(state="disabled")
+
+    def edit_extra(self) -> None:
+        movie = self.selected()
+        if movie is None or not self.service.is_writable:
+            return
+        rows = supplementary_rows(movie)
+        index = self.extra_picker.current()
+        if not 0 <= index < len(rows):
+            return
+        row = rows[index]
+        dialog = tk.Toplevel(self)
+        dialog.title("Edit supplementary record")
+        dialog.columnconfigure(1, weight=1)
+        dialog.rowconfigure(1, weight=1)
+        ttk.Label(dialog, text="Title").grid(row=0, column=0, sticky="nw", padx=8, pady=8)
+        entry = ttk.Entry(dialog, width=48)
+        entry.insert(0, row.title)
+        entry.grid(row=0, column=1, sticky="ew", padx=8, pady=8)
+        ttk.Label(dialog, text="Description").grid(row=1, column=0, sticky="nw", padx=8)
+        description = tk.Text(dialog, width=48, height=6, wrap="word")
+        description.insert("1.0", row.description)
+        description.grid(row=1, column=1, sticky="nsew", padx=8)
+
+        def save_edit() -> None:
+            try:
+                replacement = row.update(movie, entry.get(), description.get("1.0", "end-1c"))
+                self.service.replace(movie.number, replacement)
+            except _SERVICE_ERRORS as error:
+                messagebox.showerror(
+                    "Could not save supplementary record", str(error), parent=dialog
+                )
+                return
+            dialog.destroy()
+            self.refresh(reveal=movie.number)
+            self.show_selected()
+
+        buttons = ttk.Frame(dialog)
+        buttons.grid(row=2, column=1, sticky="e", padx=8, pady=8)
+        ttk.Button(buttons, text="Cancel", command=dialog.destroy).pack(side="left", padx=(0, 4))
+        ttk.Button(buttons, text="Save", command=save_edit).pack(side="left")
+        dialog.bind("<Escape>", lambda _event: dialog.destroy())
+        make_modal(dialog, focus=entry)
 
     def _show_poster(self, movie: Movie | None) -> None:
         source = poster_source(movie, self.service.path) if movie is not None else None

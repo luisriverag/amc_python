@@ -270,7 +270,9 @@ grow or shrink already-retained history.
 
 Select **Details** in the layout menu to browse **Overview**, **Custom Fields**,
 and **Extras** tabs for the selected movie. Extras lists supplementary titles,
-descriptions, and linked picture paths when present. **Clear filters** restores
+descriptions, and linked picture paths when present. In a writable JSON catalog,
+choose a record and select **Edit extra…** to change its title or description.
+Record order and picture links are preserved. **Clear filters** restores
 the All view and clears search options. In the movie form, **Cancel** or Escape
 discards unsaved edits.
 
@@ -279,8 +281,8 @@ When a catalog has imported AMC custom-field definitions, **Add Movie** and
 choices appear in drop-downs, Text fields accept multiple lines, and the
 editor validates dates, numbers and URLs on save. An empty value clears the
 field. Changes keep the native field order or the retained XML sections.
-Managing definitions, editing ambiguous duplicate tags, and editing
-supplementary records remain open.
+Managing definitions and editing ambiguous duplicate tags remain open. Adding,
+removing, and reordering supplementary records or changing their pictures remain open.
 
 ## Known limitations
 

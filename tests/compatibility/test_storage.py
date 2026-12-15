@@ -767,6 +767,44 @@ def test_xml_roundtrip_preserves_catalog_and_custom_field_metadata(tmp_path: Pat
     assert next(iter(restored)).extras["Inventory"] == "A"
 
 
+@pytest.mark.parametrize("section_value", [None, "preferred"])
+def test_xml_to_native_preserves_legacy_movie_custom_attribute(tmp_path: Path, section_value):
+    xml, native = tmp_path / "source.xml", tmp_path / "target.amc"
+    section = "" if section_value is None else f'<CustomFields Inventory="{section_value}" />'
+    xml.write_text(
+        "<AntMovieCatalog><Catalog><CustomFieldsProperties>"
+        '<CustomField Tag="Inventory" Type="ftString" />'
+        '</CustomFieldsProperties><Contents><Movie Number="1" Inventory="legacy">'
+        f"{section}</Movie></Contents></Catalog></AntMovieCatalog>",
+        encoding="utf-8",
+    )
+    save_native(load_xml(xml), native)
+    assert load(native).get(1).extras["native_custom_values"] == [
+        {"tag": "Inventory", "value": section_value or "legacy"}
+    ]
+
+
+def test_xml_export_preserves_catalog_settings_without_custom_definitions(tmp_path: Path):
+    original = tmp_path / "source.xml"
+    original.write_text(
+        "<AntMovieCatalog><Catalog><CustomFieldsProperties "
+        'ColumnSettings="columns" GUIProperties="gui" OtherProperties="other" />'
+        "</Catalog></AntMovieCatalog>",
+        encoding="utf-8",
+    )
+    catalog = load_xml(original)
+    target = tmp_path / "copy.xml"
+    save_xml(catalog, target)
+    assert load_xml(target).metadata == catalog.metadata
+
+    native = tmp_path / "copy.amc"
+    save_native(catalog, native)
+    save_xml(load(native), target)
+    assert load_xml(target).metadata == {
+        "amc_xml": {"column_settings": "columns", "gui_properties": "gui"}
+    }
+
+
 def test_genuine_xml_to_native_preserves_ordered_list_and_linked_extra(tmp_path: Path):
     fixture = Path(__file__).parents[1] / "fixtures" / "amc-4.2.3-expanded"
     source = load_xml(fixture / "expanded.xml")

@@ -17,6 +17,10 @@ rather than repeating it here.
 
 ### Fixed
 
+- Preserve catalog column and GUI settings in XML exports without custom-field
+  definitions, and import legacy XML movie-level custom attributes into native
+  catalogs.
+
 - Preserve AMC frame-rate text and multi-part file sizes across XML, JSON and
   native export. Numeric edits take precedence over retained text.
 

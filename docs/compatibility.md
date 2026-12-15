@@ -40,6 +40,12 @@ Exporting native duplicate values to AMC XML raises an error because those
 values cannot share a single attribute name. These errors leave existing
 export destinations intact.
 
+XML catalog settings survive export even when there are no custom-field
+definitions. Column and GUI settings can cross into native 4.2. XML
+`OtherProperties` stays in XML/JSON because native 4.2 has no corresponding
+field. Defined movie-level custom attributes can cross into native as a
+fallback when the dedicated XML custom section has no value for that tag.
+
 XML, native and JSON also retain free-form frame-rate text such as
 `24000/1001` and multi-part sizes such as `698+696`. A decimal-comma frame
 rate remains available as a number and exports with its original spelling

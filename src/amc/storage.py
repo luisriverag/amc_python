@@ -316,6 +316,12 @@ def _xml_to_native(catalog: Catalog, metadata: dict[str, object]) -> Catalog:
                     }
                     record["checked"] = _xml_true(node.get("EChecked", ""))
                     records.append(record)
+        # Older XML producers put custom values directly on Movie. Prefer
+        # dedicated CustomFields sections when both representations exist.
+        for tag in tag_counts.keys() - custom_values.keys():
+            value = movie.extras.get(tag)
+            if isinstance(value, str) and tag not in {"xml_file_size_text", "xml_framerate_text"}:
+                custom_values[tag] = [value]
         for tag, values in custom_values.items():
             if len(values) != tag_counts[tag]:
                 raise ValueError(
@@ -509,15 +515,20 @@ def save_xml(catalog: Catalog, path: str | Path, *, encoding: str = "utf-8") -> 
         if value:
             properties.set(tag, str(value))
     definitions = metadata.get("custom_fields", [])
-    if isinstance(definitions, list) and definitions:
-        definitions_node = ET.SubElement(catalog_node, "CustomFieldsProperties")
-        for setting in ("ColumnSettings", "GUIProperties", "OtherProperties"):
-            old_key = _camel_to_snake(setting)
-            value = metadata.get(
-                _XML_CUSTOM_FIELD_KEYS.get(setting, old_key), metadata.get(old_key)
-            )
-            if value:
-                definitions_node.set(setting, str(value))
+    settings = {
+        tag: metadata.get(
+            _XML_CUSTOM_FIELD_KEYS.get(tag, _camel_to_snake(tag)),
+            metadata.get(_camel_to_snake(tag), ""),
+        )
+        for tag in ("ColumnSettings", "GUIProperties", "OtherProperties")
+    }
+    settings_attributes = {tag: str(value) for tag, value in settings.items() if value}
+    if not isinstance(definitions, list):
+        definitions = []
+    if definitions or settings_attributes:
+        definitions_node = ET.SubElement(
+            catalog_node, "CustomFieldsProperties", settings_attributes
+        )
         for definition in definitions:
             if not isinstance(definition, dict):
                 continue

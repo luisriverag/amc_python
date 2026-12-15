@@ -128,6 +128,10 @@ mapping, behavior characterization, licensing, and tests remain open.
   these values as strings in modern native records. The Python XML and native
   writers retain free-form text through JSON unless a numeric value supersedes
   it. See the [compatibility matrix](../compatibility.md).
+- **Catalog custom-field settings:** `TCustomFieldsProperties.WriteData`
+  writes column and GUI settings even when there are zero definitions. The
+  corresponding XML methods also support `OtherProperties`, which the
+  native writer omits. Python preserves the XML value through JSON.
 - **Record termination/error behavior:** modern records continue until end of file,
   but the upstream loop catches a record exception and stops without propagating
   it. AMC Python instead reports invalid records as corrupt input. Tests verify

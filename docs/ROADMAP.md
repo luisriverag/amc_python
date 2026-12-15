@@ -101,7 +101,7 @@ installer scripts and representative revisions as runtime regression tests.
   Verify provider responses and remaining list operations on original importers.
 - [ ] **Replay the provider requests reached by the offline sweep.** With
   URL encoding, list pickers, and expanded Pascal grammar in place,
-  145 of 242 installer scripts reached an HTTP or picture request in a
+  159 of 242 installer scripts reached an HTTP or picture request in a
   no-network run. Run `python tools/audit_scripts.py PATH_TO_SCRIPTS --json`
   from an installed development checkout to reproduce the sweep and see
   the outcome for each file.

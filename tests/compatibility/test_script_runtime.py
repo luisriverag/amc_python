@@ -155,12 +155,13 @@ def test_recorded_html_import_sets_typed_fields_and_cleans_description(tmp_path:
     script = tmp_path / "import.ifs"
     script.write_text(
         "uses StringUtils1; var page, description: string; begin "
-        "page := GetPage('http://example.test/movie'); "
+        "page := GetPage5('http://example.test/movie', '', '', '*/*', 'accept=text/html'); "
         "SetField(fieldYear, TextBetween(page, 'YEAR=', ';')); "
         "SetField(fieldRating, TextBetween(page, 'RATING=', ';')); "
         "description := TextAfter(page, 'DESCRIPTION='); "
         "Delete(description, 1, 1); HTMLRemoveTags(description); HTMLDecode(description); "
-        "SetField(fieldDescription, description); end.",
+        "SetField(fieldDescription, description); "
+        "SetField(fieldCategory, AnsiMixedCase('some-word example', '- ')); end.",
         encoding="utf-8",
     )
     tape = tmp_path / "page.json"
@@ -180,6 +181,9 @@ def test_recorded_html_import_sets_typed_fields_and_cleans_description(tmp_path:
     result = preview_catalog_script(script, movie, responses=tape)
     assert (result.movie.year, result.movie.rating) == (2004, 8.7)
     assert result.movie.description == "Story & sequel"
+    assert result.movie.category == "Some-Word Example"
+    with pytest.raises(ValueError, match="GET request metadata requires a response recording"):
+        preview_catalog_script(script, movie, web_hosts=("example.test",))
     assert movie.year is None and movie.rating is None and movie.description == ""
 
 

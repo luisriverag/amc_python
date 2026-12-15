@@ -187,9 +187,10 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
   recording is a JSON array with `method`, `url`, optional request `body`,
   and response text in `response`. A GET entry can instead provide a base64
   image in `picture_base64` for a script that downloads a movie or Extra
-  picture. Script images are capped at 2 MiB and 8 megapixels. The runner implements a subset of Pascal and the
-  AMC host API. Use the original AMC workflow below for website scripts that
-  need unsupported syntax or host operations.
+  picture. Script images are capped at 2 MiB and 8 megapixels. Extended
+  `GetPage2` through `GetPage5` calls replay by URL. Custom referer, cookies,
+  and headers require a recording. Use the original AMC workflow below for
+  website scripts that need unsupported syntax or host operations.
 
 - For a legacy website script, use the original Ant Movie Catalog runtime
   with a working copy. These commands create an isolated workspace for the

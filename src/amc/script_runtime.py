@@ -38,6 +38,7 @@ _MAX_RECORDING = 2 * 1024 * 1024
 _MAX_UNITS = 16
 _MAX_LIST_ITEMS = 10_000
 _FORM = "application/x-www-form-urlencoded"
+_GET_ARITIES = {"getpage": 1, "getpage2": 2, "getpage3": 3, "getpage4": 4, "getpage5": 5}
 _EXTRA_KEY = "native_supplementary_records"
 _PICTURE_KEY = "native_picture_base64"
 # AMC delegates URLEncode to Indy's ParamsEncode, which preserves ASCII query
@@ -1151,8 +1152,15 @@ class _Host:
                 raise ValueError(f"{error} must be inside a loop") from error
             return frame.get("result")
         values = [self.evaluate(arg, local) for arg in arguments]
-        if name == "getpage" and len(values) == 1:
-            return self.web_response("GET", values[0], "")
+        if name in _GET_ARITIES and len(values) == _GET_ARITIES[name]:
+            if not all(isinstance(value, str) for value in values):
+                raise ValueError("script GetPage arguments must be strings")
+            url, referer, cookies, accept, headers = [*values, "", "", "", ""][:5]
+            if self.web is not None and (
+                referer or cookies or headers or accept not in {"", "*/*"}
+            ):
+                raise ValueError("script GET request metadata requires a response recording")
+            return self.web_response("GET", url, "")
         if name == "getpicture" and len(values) == 1:
             if not self.script.picture:
                 return False
@@ -1387,6 +1395,12 @@ class _Host:
         if name == "ansiupfirstletter" and len(values) == 1:
             text = values[0]
             return text[:1].upper()[:1] + text[1:]
+        if name == "ansimixedcase" and len(values) == 2:
+            text, separators = values
+            return "".join(
+                char.upper()[:1] if index == 0 or text[index - 1] in separators else char
+                for index, char in enumerate(text)
+            )
         if name in {"lowercase", "ansilowercase"} and len(values) == 1:
             return str.lower(values[0])
         raise ValueError(f"unsupported AMC script operation: {name}")

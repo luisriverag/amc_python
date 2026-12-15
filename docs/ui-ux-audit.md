@@ -51,3 +51,16 @@ Chrome also passed keyboard search and reset at 320 CSS pixels.
 Search in, View, Layout and Rows now expose explicit accessible names.
 The test exercised the search shortcut, results status and the return
 from no matches to the catalog table.
+
+## Catalog return and contrast
+
+Chrome on Windows verified keyboard navigation from page two to a movie and
+back in both Table and Posters layouts. The return link restores focus to
+the same movie link and preserves the page and layout. Both views fit a
+320 CSS pixel viewport, with table overflow contained inside its own scroll
+region. This is a narrow-viewport reflow check. Browser zoom and spoken
+screen-reader announcements still need a separate pass.
+
+Sampled contrast ratios for the catalog were 15.07:1 for white text on the
+dark header, 8.53:1 for the primary button text, 7.15:1 for the result count,
+and 7.52:1 for the focus outline against the page surface.

@@ -268,6 +268,8 @@ def test_movie_links_restore_catalog_browsing_state(tmp_path: Path, layout: str)
     detail = render_movie(service, movie, catalog_query=movie_link.query + "&next=//example.test")
     back = urlsplit(unescape(detail.split("<header><a href='", 1)[1].split("'", 1)[0]))
     assert back.path == "/"
+    assert back.fragment == f"movie-{movie.number}"
+    assert f"id='{back.fragment}'" in page
     assert parse_qs(back.query) == {
         "q": ["Café &"],
         "view": ["Checked"],

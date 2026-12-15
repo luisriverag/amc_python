@@ -1426,13 +1426,13 @@ def test_edit_dialog_scrolls_to_the_focused_field(real_root: tk.Tk, tmp_path: Pa
     window._dialog(next(iter(window.service.catalog)), is_new=False)
     dialog = next(item for item in _toplevels(real_root) if item.title() == "Edit movie")
     dialog.geometry("550x280")
-    dialog.focus_force()
     real_root.update()
     canvas = next(widget for widget in dialog.winfo_children() if isinstance(widget, tk.Canvas))
     distant = _labeled_entry(dialog, "Framerate")
     assert distant.winfo_rooty() >= canvas.winfo_rooty() + canvas.winfo_height()
 
-    distant.focus_set()
+    # Xvfb has no window manager to assign keyboard focus to the dialog.
+    distant.focus_force()
     real_root.update()
 
     assert dialog.focus_get() == distant

@@ -264,7 +264,7 @@ def render_catalog(
 
     rows = "".join(
         "<tr><td class='poster-cell'>{poster}</td><td>{number}</td>"
-        "<td><a href='/movie/{number}?{query}'>{title}</a></td>"
+        "<td><a id='movie-{number}' href='/movie/{number}?{query}'>{title}</a></td>"
         "<td>{year}</td><td>{director}</td>{actions}</tr>".format(
             poster=(
                 f"<img class='poster-thumb' src='/poster/{movie.number}' alt='' loading='lazy'>"
@@ -281,7 +281,7 @@ def render_catalog(
         for movie in movies
     )
     cards = "".join(
-        "<article class='card'><a href='/movie/{number}?{query}'>"
+        "<article class='card'><a id='movie-{number}' href='/movie/{number}?{query}'>"
         "<div class='cover'>{poster}</div><h2>{title}</h2></a>"
         "<p>{year}{separator}{director}</p><p>{status}</p></article>".format(
             number=movie.number,
@@ -362,7 +362,7 @@ def render_movie(
     service: CatalogService, movie: Movie, *, catalog_query: str = "", editor: str = ""
 ) -> str:
     """Render one movie using the desktop details/poster vocabulary."""
-    back = _catalog_back_link(catalog_query)
+    back = f"{_catalog_back_link(catalog_query)}#movie-{movie.number}"
     fields = (
         ("Number", movie.number),
         ("Original title", movie.original_title),

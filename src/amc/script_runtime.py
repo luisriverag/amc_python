@@ -46,7 +46,8 @@ _URL_PARAM_SAFE = "".join(
 )
 _TOKEN = re.compile(
     r"(?P<skip>\s+|\(\*[\s\S]*?\*\)|\{[^}]*\}|//[^\r\n]*)"
-    r"|(?P<string>'(?:''|[^'\r\n])*')|(?P<char>#[0-9]{1,7})|(?P<int>[0-9]{1,9})"
+    r"|(?P<string>'(?:''|[^'\r\n])*')|(?P<char>#[0-9]{1,7})"
+    r"|(?P<real>[0-9]{1,10}\.[0-9]{1,15})|(?P<int>[0-9]{1,10})"
     r"|(?P<word>[a-zA-Z_][a-zA-Z_0-9]*)|(?P<symbol>:=|<>|<=|>=|[(),;:.=+<>*\-])"
 )
 # IDs from the upstream fields.pas runtime contract.
@@ -152,20 +153,23 @@ class _StringList:
 class _Parser:
     def __init__(self, source: str) -> None:
         self.tokens = self._tokens(source)
-        self.next_token = next(self.tokens, "")
+        self.next_token, self.next_line = next(self.tokens, ("", 1))
+        self.previous_line = 1
 
     @staticmethod
-    def _tokens(source: str) -> Iterator[str]:
+    def _tokens(source: str) -> Iterator[tuple[str, int]]:
         position = 0
+        line = 1
         while position < len(source):
             match = _TOKEN.match(source, position)
             if match is None:
-                line = source.count("\n", 0, position) + 1
                 raise ValueError(f"unsupported script syntax on line {line}")
             position = match.end()
-            if match.lastgroup != "skip":
-                token = match.group()
-                yield token if match.lastgroup == "string" else token.lower()
+            token = match.group()
+            if match.lastgroup == "skip":
+                line += token.count("\n")
+            else:
+                yield (token if match.lastgroup == "string" else token.lower(), line)
 
     def peek(self) -> str:
         return self.next_token
@@ -174,7 +178,8 @@ class _Parser:
         token = self.next_token
         if not token:
             raise ValueError("unexpected end of script")
-        self.next_token = next(self.tokens, "")
+        self.previous_line = self.next_line
+        self.next_token, self.next_line = next(self.tokens, ("", self.next_line))
         return token
 
     def accept(self, token: str) -> bool:
@@ -205,7 +210,7 @@ class _Parser:
             "tstringlist": None,
             "tstrings": None,
         }
-        boundaries = {"begin", "const", "procedure", "function", ")", ""}
+        boundaries = {"begin", "end", "const", "procedure", "function", ")", ""}
         if references is None:
             boundaries.add("var")
         while self.peek() not in boundaries:
@@ -226,18 +231,42 @@ class _Parser:
                 break
         return declared
 
-    def constants(self) -> dict[str, int | str]:
-        declared: dict[str, int | str] = {}
-        while self.peek() not in {"begin", "var", "procedure", "function", ""}:
+    def constant_value(self, node: Any, available: dict[str, Any]) -> Any:
+        kind, *parts = node
+        if kind == "literal":
+            return parts[0]
+        if kind == "name" and parts[0] in available:
+            return available[parts[0]]
+        if kind == "binary" and parts[0] == "+":
+            left = self.constant_value(parts[1], available)
+            right = self.constant_value(parts[2], available)
+            if isinstance(left, str) and isinstance(right, str):
+                if len(left) + len(right) > _MAX_VALUE:
+                    raise ValueError("script constant string size limit reached")
+                return left + right
+        if kind == "unary" and parts[0] == "-":
+            value = self.constant_value(parts[1], available)
+            if type(value) in (int, float):
+                return -value
+        raise ValueError("unsupported script constant expression")
+
+    def constants(self, available: dict[str, Any]) -> dict[str, Any]:
+        declared: dict[str, Any] = {}
+        visible = dict(available)
+        text_size = 0
+        while self.peek() not in {"begin", "end", "var", "procedure", "function", ""}:
             name = self.identifier()
             self.expect("=")
-            kind, *value = self.expression()
-            if kind != "literal":
-                raise ValueError("script constants must be string or integer literals")
+            value = self.constant_value(self.expression(), visible)
             self.expect(";")
             if name in declared:
                 raise ValueError("duplicate script constant")
-            declared[name] = value[0]
+            if isinstance(value, str):
+                text_size += len(value)
+                if text_size > 8 * _MAX_VALUE:
+                    raise ValueError("script constant text limit reached")
+            declared[name] = value
+            visible[name] = value
         return declared
 
     def header(self, *, unit: str | None = None) -> list[str]:
@@ -256,12 +285,18 @@ class _Parser:
             self.expect(";")
         return units
 
-    def program(self) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], Any]:
+    def program(
+        self, inherited: dict[str, Any], *, unit: bool = False
+    ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], Any]:
         globals_: dict[str, Any] = {}
         constants: dict[str, Any] = {}
         while self.peek() in {"var", "const"}:
             section = self.take()
-            values = self.constants() if section == "const" else self.declarations()
+            values = (
+                self.constants({**inherited, **constants})
+                if section == "const"
+                else self.declarations()
+            )
             if values.keys() & (globals_.keys() | constants.keys()):
                 raise ValueError("duplicate script declaration")
             if section == "const":
@@ -288,7 +323,7 @@ class _Parser:
                 raise ValueError("duplicate script declaration")
             routines[name] = (arguments, references, locals_, self.block())
             self.expect(";")
-        body = self.block()
+        body = [] if unit and self.accept("end") else self.block()
         self.expect(".")
         if self.peek():
             raise ValueError("unexpected code after the end of the script")
@@ -300,9 +335,15 @@ class _Parser:
         while not self.accept("end"):
             if self.accept(";"):
                 continue
-            statements.append(self.statement())
+            statement = self.statement()
+            statements.append(statement)
             if not self.accept(";") and self.peek() != "end":
-                self.expect(";")
+                # Some distributed scripts omit the separator after a complete
+                # statement when the next statement starts on another line.
+                if self.next_line <= self.previous_line or not re.fullmatch(
+                    r"[a-z_][a-z_0-9]*", self.peek()
+                ):
+                    self.expect(";")
         return statements
 
     def statement(self) -> Any:
@@ -393,6 +434,8 @@ class _Parser:
             result = ("literal", "".join(parts))
         elif token.isdecimal():
             result = ("literal", int(token))
+        elif re.fullmatch(r"[0-9]+\.[0-9]+", token):
+            result = ("literal", float(token))
         elif token == "(":
             result = self.expression()
             self.expect(")")
@@ -517,7 +560,7 @@ class _Host:
             parser = _Parser(_read_source(matches[0]))
             for child in parser.header(unit=name):
                 include(child)
-            variables, literals, functions, initializer = parser.program()
+            variables, literals, functions, initializer = parser.program(self.constants, unit=True)
             merge([variables, literals, functions])
             self.initializers.extend(initializer)
             active.remove(name)
@@ -525,7 +568,7 @@ class _Host:
 
         for unit in units:
             include(unit)
-        globals_, constants, routines, body = main.program()
+        globals_, constants, routines, body = main.program(self.constants)
         merge([globals_, constants, routines])
         return body
 
@@ -1166,6 +1209,9 @@ class _Host:
             text, position, count = values
             start = max(position - 1, 0)
             return text[start : start + max(count, 0)]
+        if name == "left" and len(values) == 2:
+            text, count = values
+            return text[: max(count, 0)]
         if name == "stringreplace" and len(values) == 3:
             text, old, new = values
             if not old:
@@ -1196,6 +1242,9 @@ class _Host:
             return str.strip(values[0])
         if name in {"uppercase", "ansiuppercase"} and len(values) == 1:
             return str.upper(values[0])
+        if name == "ansiupfirstletter" and len(values) == 1:
+            text = values[0]
+            return text[:1].upper()[:1] + text[1:]
         if name in {"lowercase", "ansilowercase"} and len(values) == 1:
             return str.lower(values[0])
         raise ValueError(f"unsupported AMC script operation: {name}")

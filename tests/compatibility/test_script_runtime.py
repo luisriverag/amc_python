@@ -79,6 +79,22 @@ def test_script_with_non_cp1252_byte_in_comment(tmp_path: Path):
     assert preview_catalog_script(script, Movie()).movie.comments == "OK"
 
 
+def test_legacy_unit_constant_expressions_and_optional_statement_separator(tmp_path: Path):
+    (tmp_path / "settings.pas").write_text(
+        "unit Settings; const Base = 'Example'; Version = 1.1; end.",
+        encoding="utf-8",
+    )
+    script = tmp_path / "provider.ifs"
+    script.write_text(
+        "uses Settings; const Title = Base + ' title'; "
+        "begin if Version > 1 then begin SetField(fieldOriginalTitle, Title) end\n"
+        "SetField(fieldComments, AnsiUpFirstLetter(Left('done later', 4))); end.",
+        encoding="utf-8",
+    )
+    result = preview_catalog_script(script, Movie())
+    assert (result.movie.original_title, result.movie.comments) == ("Example title", "Done")
+
+
 def test_legacy_picker_preserves_duplicate_labels_and_zero_based_index(tmp_path: Path):
     script = tmp_path / "pick.ifs"
     script.write_text(

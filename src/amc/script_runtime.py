@@ -47,6 +47,7 @@ _TOKEN = re.compile(
 )
 # IDs from the upstream fields.pas runtime contract.
 _FIELDS = {
+    10: "rating",
     11: "original_title",
     12: "translated_title",
     13: "title",
@@ -56,6 +57,7 @@ _FIELDS = {
     17: "composer",
     18: "actors",
     19: "country",
+    20: "year",
     22: "category",
     23: "certification",
     24: "url",
@@ -846,6 +848,15 @@ class _Host:
             raise ValueError("script cumulative list text limit reached")
 
     def call(self, name: str, arguments: list[Any], local: dict[str, Any]) -> Any:
+        if name == "delete" and len(arguments) == 3:
+            target = self.reference(arguments[0], local)
+            value, position, count = (self.evaluate(arg, local) for arg in arguments)
+            if not isinstance(value, str) or type(position) is not int or type(count) is not int:
+                raise ValueError("script Delete requires a string, integer position and count")
+            if position > 0 and count > 0:
+                start = position - 1
+                target.scope[target.name] = value[:start] + value[start + count :]
+            return None
         if (name, len(arguments)) in {("picklistexec", 2), ("picklistexec2", 3)}:
             if not isinstance(self.evaluate(arguments[0], local), str):
                 raise ValueError("script list prompt must be a string")
@@ -908,9 +919,20 @@ class _Host:
             self.assign(local, arguments[0][1], choice)
             return True
 
-        if name == "htmldecode" and len(arguments) == 1 and arguments[0][0] == "name":
+        if (
+            name in {"htmldecode", "htmlremovetags"}
+            and len(arguments) == 1
+            and arguments[0][0] == "name"
+        ):
             value = self.evaluate(arguments[0], local)
-            self.assign(local, arguments[0][1], html.unescape(value))
+            if not isinstance(value, str):
+                raise ValueError(f"{name} requires a script string variable")
+            transformed = (
+                html.unescape(value)
+                if name == "htmldecode"
+                else re.sub(r"<[^>]*(?:>|$)", "", value)
+            )
+            self.assign(local, arguments[0][1], transformed)
             return None
 
         if name in self.routines:
@@ -1053,13 +1075,27 @@ class _Host:
             if values[0] == 2:
                 return str(self.movie.color_tag or 0)
             field = self.field(values[0])
-            return self.fields.get(field, getattr(self.movie, field))
+            stored_value = self.fields.get(field, getattr(self.movie, field))
+            return "" if stored_value is None else str(stored_value)
         if name == "setfield" and len(values) == 2:
             field = self.field(values[0])
             value = values[1]
             if not isinstance(value, str) or len(value) > _MAX_VALUE:
                 raise ValueError("SetField requires a string within the script size limit")
-            self.fields[field] = value
+            if field == "year":
+                try:
+                    year = int(value)
+                except ValueError:
+                    year = -1
+                self.fields[field] = None if year == -1 else year
+            elif field == "rating":
+                try:
+                    rating = float(value.replace(",", "."))
+                except ValueError:
+                    rating = -1.0
+                self.fields[field] = None if rating == -1 else round(rating, 1)
+            else:
+                self.fields[field] = value
             return None
         if name == "cansetfield" and len(values) == 1:
             field = self.field(values[0])

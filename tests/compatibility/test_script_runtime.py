@@ -93,6 +93,40 @@ def test_legacy_picker_preserves_duplicate_labels_and_zero_based_index(tmp_path:
     assert result.movie.comments == "Same:1:A%20B&C=%23:++"
 
 
+def test_recorded_html_import_sets_typed_fields_and_cleans_description(tmp_path: Path):
+    import json
+
+    script = tmp_path / "import.ifs"
+    script.write_text(
+        "uses StringUtils1; var page, description: string; begin "
+        "page := GetPage('http://example.test/movie'); "
+        "SetField(fieldYear, TextBetween(page, 'YEAR=', ';')); "
+        "SetField(fieldRating, TextBetween(page, 'RATING=', ';')); "
+        "description := TextAfter(page, 'DESCRIPTION='); "
+        "Delete(description, 1, 1); HTMLRemoveTags(description); HTMLDecode(description); "
+        "SetField(fieldDescription, description); end.",
+        encoding="utf-8",
+    )
+    tape = tmp_path / "page.json"
+    tape.write_text(
+        json.dumps(
+            [
+                {
+                    "method": "GET",
+                    "url": "http://example.test/movie",
+                    "response": "YEAR=2004;RATING=8,7;DESCRIPTION=!<i>Story</i> &amp; sequel",
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+    movie = Movie()
+    result = preview_catalog_script(script, movie, responses=tape)
+    assert (result.movie.year, result.movie.rating) == (2004, 8.7)
+    assert result.movie.description == "Story & sequel"
+    assert movie.year is None and movie.rating is None and movie.description == ""
+
+
 def test_run_script_supplies_text_prompts_in_order(tmp_path: Path):
     script = tmp_path / "input.ifs"
     script.write_text(

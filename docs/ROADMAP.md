@@ -95,6 +95,9 @@ discovery and execution from the published installers.
   URL encoding and list pickers in place, 46 installer scripts reached an
   HTTP request after a text prompt in a no-network run. Capture representative
   responses and compare catalog changes with the original AMC scripts.
+  The original `AnimeNfo.ifs` passed preview, apply, and catalog reopen with a
+  simulated details page, including its typed year and rating. Search result selection,
+  pictures, and live provider behavior still need evidence.
 - [ ] **Verify and package color-tag descriptions.** The original
   `ColorTagDesc.ifs` preview works for all 13 colors, a parameter override,
   and an absent destination field. Record comparison with original AMC,

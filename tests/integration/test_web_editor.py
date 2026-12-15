@@ -1,0 +1,375 @@
+"""Browser workflow contracts exercised through the real HTTP handler."""
+
+import io
+import re
+import threading
+from contextlib import contextmanager
+from http.client import HTTPConnection
+from http.server import ThreadingHTTPServer
+from urllib.parse import urlencode
+
+from PIL import Image
+
+from amc.application import CatalogService
+from amc.model import Movie
+from amc.storage import load
+from amc.web import CatalogWebState, handler_for
+from amc.web_edit import EditorAuth, movie_revision
+
+
+@contextmanager
+def editor_server(service, *, media_root=None, secure=False):
+    state = CatalogWebState(
+        service.path, auth=EditorAuth("test-editor-secret", secure=secure), media_root=media_root
+    )
+    with ThreadingHTTPServer(("127.0.0.1", 0), handler_for(state)) as server:
+        thread = threading.Thread(target=server.serve_forever)
+        thread.start()
+        connection = HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+
+        def request(path, *, form=None, files=None, cookie=""):
+            headers = {"Cookie": cookie} if cookie else {}
+            body = None
+            if form is not None:
+                if files:
+                    boundary = "amc-test-boundary"
+                    parts = [
+                        f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode()
+                        for name, value in form.items()
+                    ]
+                    parts += [
+                        f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"; filename="{filename}"\r\n'
+                        "Content-Type: application/octet-stream\r\n\r\n".encode()
+                        + content
+                        + b"\r\n"
+                        for name, (filename, content) in files.items()
+                    ]
+                    body = b"".join(parts) + f"--{boundary}--\r\n".encode()
+                    headers["Content-Type"] = f"multipart/form-data; boundary={boundary}"
+                else:
+                    body = urlencode(form)
+                    headers["Content-Type"] = "application/x-www-form-urlencoded"
+            connection.request(
+                "POST" if body is not None else "GET", path, body=body, headers=headers
+            )
+            response = connection.getresponse()
+            return response.status, dict(response.getheaders()), response.read()
+
+        try:
+            yield request
+        finally:
+            connection.close()
+            server.shutdown()
+            thread.join(timeout=5)
+
+
+def field(page, name):
+    return re.search(rb"name='" + name.encode() + rb"' value='([^']+)'", page).group(1).decode()
+
+
+def login(request):
+    status, headers, _ = request("/login", form={"secret": "test-editor-secret"})
+    assert status == 303
+    raw = headers["Set-Cookie"]
+    assert "HttpOnly" in raw and "SameSite=Strict" in raw
+    cookie = raw.split(";", 1)[0]
+    status, _, page = request("/edit/new", cookie=cookie)
+    assert status == 200
+    return cookie, field(page, "csrf")
+
+
+def test_editor_requires_session_and_csrf_and_supports_movie_and_loan_actions(tmp_path):
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(Movie(title="Original"))
+    with editor_server(service) as request:
+        assert request("/")[0] == 200
+        assert request("/edit/1")[0] == 403
+        assert request("/edit/new", form={"title": "Unauthenticated"})[0] == 403
+        assert request("/login", form={"secret": "bad"})[0] == 403
+        cookie, csrf = login(request)
+        assert request("/edit/new", cookie=cookie, form={"title": "Missing token"})[0] == 403
+        assert (
+            request("/edit/new", cookie=cookie + "x", form={"title": "Tampered", "csrf": csrf})[0]
+            == 403
+        )
+        assert (
+            request(
+                "/edit/new", cookie=cookie, form={"title": "New", "year": "2021", "csrf": csrf}
+            )[0]
+            == 303
+        )
+        assert load(service.path).get(2).year == 2021
+
+        revision = movie_revision(load(service.path).get(1))
+        assert (
+            request(
+                "/edit/1",
+                cookie=cookie,
+                form={"title": "Renamed", "revision": revision, "csrf": csrf},
+            )[0]
+            == 303
+        )
+        assert (
+            request(
+                "/edit/1",
+                cookie=cookie,
+                form={"title": "Stale", "revision": revision, "csrf": csrf},
+            )[0]
+            == 422
+        )
+        for action, changes in (("checked", {}), ("out", {"borrower": "Sam"}), ("in", {})):
+            revision = movie_revision(load(service.path).get(1))
+            assert (
+                request(
+                    f"/edit/1/{action}",
+                    cookie=cookie,
+                    form={"csrf": csrf, "revision": revision, **changes},
+                )[0]
+                == 303
+            )
+        assert load(service.path).get(1).checked
+        assert CatalogService(service.path).loan_history()[-1].action == "in"
+        revision = movie_revision(load(service.path).get(1))
+        assert (
+            request("/edit/1/remove", cookie=cookie, form={"csrf": csrf, "revision": revision})[0]
+            == 422
+        )
+        assert (
+            request(
+                "/edit/1/remove",
+                cookie=cookie,
+                form={"csrf": csrf, "revision": revision, "confirm": "yes"},
+            )[0]
+            == 303
+        )
+        assert [movie.title for movie in load(service.path)] == ["New"]
+        assert request("/manage/undo", cookie=cookie, form={"csrf": csrf})[0] == 303
+        assert load(service.path).get(1).title == "Renamed"
+        assert request("/manage/redo", cookie=cookie, form={"csrf": csrf})[0] == 303
+        assert [movie.title for movie in load(service.path)] == ["New"]
+
+
+def test_picture_upload_crop_link_embed_and_batch_clear(tmp_path):
+    service = CatalogService(tmp_path / "movies.json")
+    service.add_many([Movie(title="First"), Movie(title="Second")])
+    data = io.BytesIO()
+    Image.new("RGB", (10, 10), "navy").save(data, format="PNG")
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+        for number, storage in ((1, "Embedded"), (2, "Linked")):
+            revision = movie_revision(load(service.path).get(number))
+            form = {
+                "csrf": csrf,
+                "revision": revision,
+                "storage": storage,
+                "left": "1",
+                "top": "1",
+                "width": "4",
+                "height": "5",
+            }
+            assert (
+                request(
+                    f"/edit/{number}/picture",
+                    cookie=cookie,
+                    form=form,
+                    files={"picture": ("photo.png", data.getvalue())},
+                )[0]
+                == 303
+            )
+            status, _, body = request(f"/poster/{number}")
+            assert status == 200
+            with Image.open(io.BytesIO(body)) as cropped:
+                assert cropped.size == (4, 5)
+        assert load(service.path).get(1).extras["native_picture_base64"]
+        assert (tmp_path / load(service.path).get(2).picture).is_file()
+        assert (
+            request("/manage/pictures", cookie=cookie, form={"csrf": csrf, "numbers": "1, 2"})[0]
+            == 303
+        )
+        assert all(not movie.picture for movie in load(service.path))
+
+
+def test_catalog_import_media_export_backup_and_restore(tmp_path):
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(Movie(title="Original", checked=True))
+    (tmp_path / "Movie CD1.mkv").write_bytes(b"fixture")
+    (tmp_path / "Movie CD2.mkv").write_bytes(b"fixture")
+    with editor_server(service, media_root=tmp_path) as request:
+        cookie, csrf = login(request)
+        assert (
+            request("/manage/backup", cookie=cookie, form={"csrf": csrf, "name": "before"})[0]
+            == 303
+        )
+        status, _, preview = request(
+            "/manage/import",
+            cookie=cookie,
+            form={"csrf": csrf, "mode": "merge", "delimiter": "Semicolon"},
+            files={"catalog": ("movies.csv", b"OriginalTitle;Year\r\nImported;2004\r\n")},
+        )
+        assert status == 200 and b"Imported" in preview
+        assert len(load(service.path)) == 1
+        token = field(preview, "preview")
+        assert (
+            request("/manage/apply", cookie=cookie, form={"csrf": csrf, "preview": token})[0] == 303
+        )
+        assert (
+            request("/manage/apply", cookie=cookie, form={"csrf": csrf, "preview": token})[0] == 422
+        )
+
+        status, _, preview = request(
+            "/manage/media",
+            cookie=cookie,
+            form={
+                "csrf": csrf,
+                "folder": ".",
+                "extensions": "mkv",
+                "extraction": "skip",
+                "merge_parts": "1",
+            },
+        )
+        assert status == 200 and b"Add 1 movies" in preview
+        assert (
+            request(
+                "/manage/apply",
+                cookie=cookie,
+                form={"csrf": csrf, "preview": field(preview, "preview")},
+            )[0]
+            == 303
+        )
+        assert len(load(service.path)) == 3
+
+        for kind in ("json", "xml", "csv", "html"):
+            status, headers, data = request(
+                "/manage/export",
+                cookie=cookie,
+                form={"csrf": csrf, "format": kind, "scope": "Checked"},
+            )
+            assert (
+                status == 200
+                and headers["Content-Disposition"] == f'attachment; filename="catalog.{kind}"'
+            )
+            assert b"Original" in data and b"Imported" not in data
+        status, _, rendered = request(
+            "/manage/export",
+            cookie=cookie,
+            form={"csrf": csrf, "format": "html", "scope": "Checked"},
+            files={
+                "template": (
+                    "template.html",
+                    b"<ul>$$ITEM_BEGIN<li>$$ITEM_FORMATTEDTITLE</li>$$ITEM_END</ul>",
+                )
+            },
+        )
+        assert status == 200 and b"<li>Original</li>" in rendered
+        rejected, _, _ = request(
+            "/manage/import",
+            cookie=cookie,
+            form={"csrf": csrf, "mode": "merge", "collision": "error"},
+            files={
+                "catalog": ("movies.json", b'{"movies":[{"number":1,"title":"Duplicate number"}]}')
+            },
+        )
+        assert rejected == 422
+        assert (
+            request(
+                "/manage/restore",
+                cookie=cookie,
+                form={"csrf": csrf, "name": "before", "confirm": "yes"},
+            )[0]
+            == 303
+        )
+        assert [movie.title for movie in load(service.path)] == ["Original"]
+
+
+def test_import_replace_preview_is_session_bound_and_rejects_stale_catalog(tmp_path):
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(Movie(title="Original"))
+    upload = {"catalog": ("movies.json", b'{"movies":[{"number":1,"title":"Replacement"}]}')}
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+        other_cookie, other_csrf = login(request)
+        status, _, page = request(
+            "/manage/import",
+            cookie=cookie,
+            form={"csrf": csrf, "mode": "replace"},
+            files=upload,
+        )
+        assert status == 200 and b"Replace the current catalog" in page
+        token = field(page, "preview")
+        assert (
+            request(
+                "/manage/apply", cookie=other_cookie, form={"csrf": other_csrf, "preview": token}
+            )[0]
+            == 422
+        )
+        service.add(Movie(title="External edit"))
+        assert (
+            request("/manage/apply", cookie=cookie, form={"csrf": csrf, "preview": token})[0] == 422
+        )
+        assert [movie.title for movie in load(service.path)] == ["Original", "External edit"]
+
+        status, _, page = request(
+            "/manage/import",
+            cookie=cookie,
+            form={"csrf": csrf, "mode": "replace"},
+            files=upload,
+        )
+        assert status == 200
+        assert (
+            request(
+                "/manage/apply",
+                cookie=cookie,
+                form={"csrf": csrf, "preview": field(page, "preview")},
+            )[0]
+            == 303
+        )
+        assert [movie.title for movie in load(service.path)] == ["Replacement"]
+
+
+def test_duplicate_merge_and_selective_imdb_preview(tmp_path, monkeypatch):
+    service = CatalogService(tmp_path / "movies.json")
+    service.add_many(
+        [
+            Movie(title="Duplicate", year=2020),
+            Movie(title="Duplicate", year=2020, director="Second"),
+        ]
+    )
+    monkeypatch.setenv("OMDB_API_KEY", "test-token")
+    monkeypatch.setattr(
+        "amc.web.fetch_omdb_record",
+        lambda **_kwargs: {"Title": "Provider title", "Director": "Provider director"},
+    )
+    with editor_server(service, secure=True) as request:
+        _, headers, _ = request("/login", form={"secret": "test-editor-secret"})
+        assert "Secure" in headers["Set-Cookie"]
+        cookie, csrf = login(request)
+        status, _, page = request("/manage/duplicates", cookie=cookie)
+        assert status == 200 and b"Merge copies" in page
+        assert (
+            request(
+                "/manage/duplicates",
+                cookie=cookie,
+                form={"csrf": csrf, "group": field(page, "group"), "keep": "1", "action": "merge"},
+            )[0]
+            == 303
+        )
+        catalog = load(service.path)
+        assert len(catalog) == 1 and catalog.get(1).director == "Second"
+        assert catalog.metadata["amc_python_duplicate_archive"][0]["number"] == 2
+
+        status, _, preview = request(
+            "/edit/1/imdb",
+            cookie=cookie,
+            form={"csrf": csrf, "revision": movie_revision(catalog.get(1)), "imdb": "tt1234567"},
+        )
+        assert status == 200 and b"Provider director" in preview
+        assert (
+            request(
+                "/manage/apply",
+                cookie=cookie,
+                form={"csrf": csrf, "preview": field(preview, "preview"), "field_director": "1"},
+            )[0]
+            == 303
+        )
+        assert load(service.path).get(1).title == "Duplicate"
+        assert load(service.path).get(1).director == "Provider director"

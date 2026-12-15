@@ -188,6 +188,14 @@ class Catalog:
             groups.setdefault((title, movie.year), []).append(movie)
         return [group for group in groups.values() if len(group) > 1]
 
+    def replace_contents(self, incoming: Catalog) -> None:
+        """Replace movies and metadata with isolated copies of another catalog."""
+        candidate = Catalog(
+            (Movie.from_dict(movie.to_dict()) for movie in incoming), metadata=incoming.metadata
+        )
+        self._movies = candidate._movies
+        self.metadata = candidate.metadata
+
     def merge(
         self,
         movies: Iterable[Movie],

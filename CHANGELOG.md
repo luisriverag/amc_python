@@ -35,6 +35,12 @@ rather than repeating it here.
 
 ### Added
 
+- Add optional authenticated browser editing, including movie and loan
+  workflows, picture upload and crop, import previews, export downloads,
+  backups, duplicate review, and selective IMDb updates.
+- Add focus-scoped keyboard shortcuts for web catalog navigation and movie
+  creation.
+
 - Review paginated loan history in the web catalog and download the same
   upstream-style TSV used by desktop export.
 

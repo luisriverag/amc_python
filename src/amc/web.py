@@ -1,15 +1,19 @@
-"""Read-only web catalog aligned with the desktop table/details/poster UX."""
+"""Web catalog with read-only browsing and optional authenticated editing."""
 
 from __future__ import annotations
 
 import argparse
 import base64
 import binascii
+import hmac
 import html
 import io
 import json
+import os
+import secrets
+import time
 from collections import Counter
-from dataclasses import fields
+from dataclasses import dataclass, fields
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import RLock
@@ -20,9 +24,28 @@ from PIL import Image, UnidentifiedImageError
 
 from .application import CatalogService
 from .catalog import SEARCH_FIELDS, Catalog
+from .errors import CatalogError
 from .model import Movie
+from .omdb import fetch_omdb_record, imdb_id_from_url, preview_omdb_update
 from .presentation import VIEW_FILTERS, filter_movies, poster_source
+from .web_edit import EditorAuth, movie_form, movie_from_post, movie_revision, post_form, text_input
 from .web_schema import openapi_document
+from .web_workflows import (
+    FORM_LIMIT,
+    UPLOAD_LIMIT,
+    Upload,
+    backup_form,
+    backup_path,
+    crop_from,
+    discover_movies,
+    export_bytes,
+    export_form,
+    import_form,
+    media_form,
+    parse_upload,
+    picture_form,
+    read_catalog,
+)
 
 HOST = "0.0.0.0"
 PORT = 6910
@@ -47,10 +70,25 @@ CATALOG_QUERY_KEYS = (
 MOVIE_LIST_FIELDS = tuple(field.name for field in fields(Movie) if field.name != "extras")
 
 
+@dataclass(frozen=True)
+class PendingChange:
+    session: str
+    created: float
+    version: tuple[int, int, int, int] | None
+    action: str
+    incoming: Catalog
+    policy: dict[str, str]
+
+
 class CatalogWebState:
     """Reload a changed catalog safely while retaining the last valid snapshot."""
 
-    def __init__(self, path: Path) -> None:
+    def __init__(
+        self, path: Path, *, auth: EditorAuth | None = None, media_root: Path | None = None
+    ) -> None:
+        self.auth = auth
+        self.media_root = media_root or path.parent
+        self.pending: dict[str, PendingChange] = {}
         self.service = CatalogService(path)
         self._version = self._file_version()
         self._lock = RLock()
@@ -62,12 +100,31 @@ class CatalogWebState:
             if version != self._version:
                 try:
                     self.service.reload()
-                except (OSError, TypeError, ValueError) as error:
+                except (CatalogError, OSError, TypeError, ValueError) as error:
                     self.reload_error = str(error)
                 else:
                     self._version = version
                     self.reload_error = None
             return self.service
+
+    def stage(self, session: str, action: str, incoming: Catalog, policy: dict[str, str]) -> str:
+        now = time.monotonic()
+        self.pending = {
+            key: value for key, value in self.pending.items() if now - value.created < 600
+        }
+        if len(self.pending) >= 8:
+            del self.pending[next(iter(self.pending))]
+        token = secrets.token_urlsafe(24)
+        self.pending[token] = PendingChange(session, now, self._version, action, incoming, policy)
+        return token
+
+    def pending_change(self, session: str, token: str) -> PendingChange:
+        change = self.pending.get(token)
+        if change is None or change.session != session or time.monotonic() - change.created >= 600:
+            raise ValueError("This preview expired. Preview the changes again.")
+        if change.version != self._version:
+            raise ValueError("The catalog changed. Preview the changes again.")
+        return change
 
     def _file_version(self) -> tuple[int, int, int, int] | None:
         try:
@@ -129,6 +186,9 @@ def render_catalog(
     page: int = 1,
     page_size: int = 100,
     layout: str = "Table",
+    editor_links: str = "",
+    csrf: str = "",
+    borrower_names: tuple[str, ...] = (),
 ) -> str:
     """Render the searchable table and selected-movie links as escaped HTML."""
     movies = _ordered_movies(
@@ -177,10 +237,33 @@ def render_catalog(
         marker = " ▼" if sort == field and descending else " ▲" if sort == field else ""
         return f"<th scope='col'><a href='/?{html.escape(params, quote=True)}'>{label}{marker}</a></th>"
 
+    def row_actions(movie: Movie) -> str:
+        if not csrf:
+            return ""
+        revision = f"<input type='hidden' name='revision' value='{movie_revision(movie)}'>"
+        checked = post_form(
+            f"/edit/{movie.number}/checked",
+            csrf,
+            revision + f"<button>{'Uncheck' if movie.checked else 'Check'}</button>",
+        )
+        if movie.borrower:
+            loan = post_form(
+                f"/edit/{movie.number}/in", csrf, revision + "<button>Check in</button>"
+            )
+        else:
+            loan = post_form(
+                f"/edit/{movie.number}/out",
+                csrf,
+                revision
+                + "<label>Borrower <input name='borrower' list='catalog-borrowers' required></label>"
+                "<button>Check out</button>",
+            )
+        return f"<td><a href='/edit/{movie.number}'>Edit</a>{checked}{loan}</td>"
+
     rows = "".join(
         "<tr><td class='poster-cell'>{poster}</td><td>{number}</td>"
         "<td><a href='/movie/{number}?{query}'>{title}</a></td>"
-        "<td>{year}</td><td>{director}</td></tr>".format(
+        "<td>{year}</td><td>{director}</td>{actions}</tr>".format(
             poster=(
                 f"<img class='poster-thumb' src='/poster/{movie.number}' alt='' loading='lazy'>"
                 if poster_source(movie, service.path)
@@ -191,6 +274,7 @@ def render_catalog(
             title=html.escape(movie.display_title()),
             year=movie.year or "",
             director=html.escape(movie.director),
+            actions=row_actions(movie),
         )
         for movie in movies
     )
@@ -234,16 +318,23 @@ def render_catalog(
         f"{html.escape(label)}</option>"
         for label, key in searchable.items()
     )
+    borrower_options = "".join(
+        f"<option value='{html.escape(name, quote=True)}'>" for name in borrower_names
+    )
+    borrower_list = (
+        f"<datalist id='catalog-borrowers'>{borrower_options}</datalist>" if csrf else ""
+    )
+    action_heading = "<th scope='col'>Actions</th>" if csrf else ""
     body = f"""
-<header><h1>AMC Python</h1><p>{html.escape(service.path.name)}</p><nav class='catalog-links' aria-label='Catalog views'><a href='/statistics?{detail_query}'>Statistics</a><a href='/loan-history?{detail_query}'>Loan history</a></nav></header>
-<main><form><label>Search <input name='q' maxlength='{QUERY_LIMIT}' value='{html.escape(query, quote=True)}'></label>
+<header><h1>AMC Python</h1><p>{html.escape(service.path.name)}</p><nav class='catalog-links' aria-label='Catalog views'><a href='/statistics?{detail_query}'>Statistics</a><a href='/loan-history?{detail_query}'>Loan history</a>{editor_links}</nav></header>
+<main id='catalog-keyboard' tabindex='0' aria-label='Movie catalog'><form><label>Search <input name='q' maxlength='{QUERY_LIMIT}' value='{html.escape(query, quote=True)}'></label>
 <label>Search in <select name='field'>{field_options}</select></label>
 <label><input type='checkbox' name='whole_field' value='1'{" checked" if whole_field else ""}> Whole field only</label>
 <label><input type='checkbox' name='reverse' value='1'{" checked" if reverse else ""}> Exclude matches</label>
 <label>View <select name='view'>{options}</select></label><label>Layout <select name='layout'>{layouts}</select></label><label>Rows <select name='size'>{sizes}</select></label><input type='hidden' name='sort' value='{html.escape(sort, quote=True)}'><input type='hidden' name='desc' value='{int(descending)}'><button>Apply</button></form>
-{_reload_notice(reload_error)}
+{_reload_notice(reload_error)}{borrower_list}
 <p role='status'>Showing {start + 1 if total_results else 0}–{start + len(movies)} of {total_results} matching movie(s); {len(service.catalog)} total</p>
-{f"<div class='table-scroll'><table><caption class='sr-only'>Movie catalog</caption><thead><tr><th scope='col'>Poster</th>{heading('number', '#')}{heading('title', 'Title')}{heading('year', 'Year')}{heading('director', 'Director')}</tr></thead><tbody>{rows}</tbody></table></div>" if layout == "Table" else f"<section class='poster-grid' aria-label='Movie posters'>{cards}</section>"}<nav aria-label='Catalog pages'>{previous}<span>Page {page} of {total_pages}</span>{following}</nav></main>"""
+{f"<div class='table-scroll'><table><caption class='sr-only'>Movie catalog</caption><thead><tr><th scope='col'>Poster</th>{heading('number', '#')}{heading('title', 'Title')}{heading('year', 'Year')}{heading('director', 'Director')}{action_heading}</tr></thead><tbody>{rows}</tbody></table></div>" if layout == "Table" else f"<section class='poster-grid' aria-label='Movie posters'>{cards}</section>"}<nav aria-label='Catalog pages'>{previous}<span>Page {page} of {total_pages}</span>{following}</nav><p><a href='/shortcuts'>Keyboard shortcuts</a></p></main>"""
     return _page("Catalog", body)
 
 
@@ -257,7 +348,9 @@ def _catalog_back_link(query_string: str) -> str:
     return f"/?{html.escape(query, quote=True)}" if query else "/"
 
 
-def render_movie(service: CatalogService, movie: Movie, *, catalog_query: str = "") -> str:
+def render_movie(
+    service: CatalogService, movie: Movie, *, catalog_query: str = "", editor: str = ""
+) -> str:
     """Render one movie using the desktop details/poster vocabulary."""
     back = _catalog_back_link(catalog_query)
     fields = (
@@ -311,7 +404,7 @@ def render_movie(service: CatalogService, movie: Movie, *, catalog_query: str = 
         link = f"<p><a href='{safe_url}' rel='noopener noreferrer'>Open movie URL</a></p>"
     return _page(
         movie.display_title(),
-        f"<header><a href='{back}'>← Catalog</a><h1>{html.escape(movie.display_title())}</h1></header><main class='details'>{image}<section><dl>{details}</dl>{link}</section></main>",
+        f"<header><a href='{back}'>← Catalog</a> {editor}<h1>{html.escape(movie.display_title())}</h1></header><main class='details'>{image}<section><dl>{details}</dl>{link}</section></main>",
     )
 
 
@@ -560,18 +653,625 @@ def _movie_detail(movie: Movie) -> dict[str, object]:
 
 def _page(title: str, body: str) -> str:
     return f"""<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width'><title>{html.escape(title)} — AMC Python</title><style>
-:root{{--accent:#234f78;--line:#c8d2dc;--paper:#fff;--bg:#edf1f5}}*{{box-sizing:border-box}}body{{margin:0;background:var(--bg);font:16px system-ui;color:#17212b}}header,main{{max-width:1100px;margin:auto;padding:1rem}}header{{background:var(--accent);color:white}}header a{{color:white}}form{{display:flex;gap:1rem;align-items:end;flex-wrap:wrap}}input,select,button{{font:inherit;padding:.5rem}}.warning{{padding:.75rem;border-left:5px solid #a33;background:#fff0f0}}.table-scroll{{overflow-x:auto}}table{{width:100%;border-collapse:collapse;background:var(--paper)}}th,td{{padding:.65rem;border:1px solid var(--line);text-align:left}}th{{background:#dce6ef}}th a{{color:#17212b}}tbody tr:hover{{background:#f4f8fb}}.poster-cell{{width:76px;text-align:center;padding:.3rem}}.poster-thumb{{display:block;width:56px;height:78px;object-fit:cover;margin:auto;background:#dce6ef}}.poster-placeholder{{display:grid;place-items:center;width:56px;height:78px;margin:auto;background:#e7edf2;color:#687783}}nav{{display:flex;justify-content:center;align-items:center;gap:1.5rem;padding:1rem}}.poster-grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:1rem}}.card{{background:white;border:1px solid var(--line);padding:.75rem}}.card a{{color:inherit;text-decoration:none}}.card h2{{font-size:1.05rem;margin:.65rem 0}}.card p{{margin:.35rem 0;color:#45515d}}.cover{{height:250px;display:grid;place-items:center;background:#dce6ef;color:#586875}}.cover img{{width:100%;height:100%;object-fit:contain}}.details{{display:grid;grid-template-columns:minmax(220px,320px) 1fr;gap:2rem;background:white}}.details img{{max-width:100%;max-height:420px}}dt{{font-weight:700;margin-top:.8rem}}dd{{margin:.2rem 0;overflow-wrap:anywhere;white-space:pre-wrap}}.sr-only{{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}}a:focus-visible,input:focus-visible,select:focus-visible,button:focus-visible{{outline:3px solid #f5b942;outline-offset:2px}}@media(max-width:650px){{.details{{grid-template-columns:1fr}}table{{font-size:.85rem}}}}
-.catalog-links{{justify-content:flex-start;padding:0}}.stat-summary,.stat-tables{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:1rem}}.stat-summary{{margin:0 0 1rem}}.stat-summary div,.stat-tables section{{background:var(--paper);border:1px solid var(--line);padding:1rem}}.stat-summary dt,.stat-tables h2{{margin:0 0 .5rem}}.stat-summary dd{{font-size:1.75rem;font-weight:650}}
-</style></head><body>{body}</body></html>"""
+:root{{--accent:#234f78;--line:#c8d2dc;--paper:#fff;--bg:#edf1f5}}*{{box-sizing:border-box}}body{{margin:0;background:var(--bg);font:16px system-ui;color:#17212b}}header,main{{max-width:1100px;margin:auto;padding:1rem}}header{{background:var(--accent);color:white}}header a{{color:white}}form{{display:flex;gap:1rem;align-items:end;flex-wrap:wrap}}input,select,button{{font:inherit;padding:.5rem}}.warning{{padding:.75rem;border-left:5px solid #a33;background:#fff0f0}}.table-scroll{{overflow-x:auto}}table{{width:100%;border-collapse:collapse;background:var(--paper)}}th,td{{padding:.65rem;border:1px solid var(--line);text-align:left}}th{{background:#dce6ef}}th a{{color:#17212b}}tbody tr:hover{{background:#f4f8fb}}.poster-cell{{width:76px;text-align:center;padding:.3rem}}.poster-thumb{{display:block;width:56px;height:78px;object-fit:cover;margin:auto;background:#dce6ef}}.poster-placeholder{{display:grid;place-items:center;width:56px;height:78px;margin:auto;background:#e7edf2;color:#48586a}}nav{{display:flex;justify-content:center;align-items:center;gap:1.5rem;padding:1rem}}.poster-grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:1rem}}.card{{background:white;border:1px solid var(--line);padding:.75rem}}.card a{{color:inherit;text-decoration:none}}.card h2{{font-size:1.05rem;margin:.65rem 0}}.card p{{margin:.35rem 0;color:#45515d}}.cover{{height:250px;display:grid;place-items:center;background:#dce6ef;color:#48586a}}.cover img{{width:100%;height:100%;object-fit:contain}}.details{{display:grid;grid-template-columns:minmax(220px,320px) 1fr;gap:2rem;background:white}}.details img{{max-width:100%;max-height:420px}}dt{{font-weight:700;margin-top:.8rem}}dd{{margin:.2rem 0;overflow-wrap:anywhere;white-space:pre-wrap}}.sr-only{{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}}a:focus-visible,input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-visible,main:focus-visible{{outline:3px solid #234f78;outline-offset:2px}}header a:focus-visible,header button:focus-visible{{outline-color:white}}@media(max-width:650px){{.details{{grid-template-columns:1fr}}table{{font-size:.85rem}}}}
+.catalog-links{{justify-content:flex-start;flex-wrap:wrap;padding:0}}.stat-summary,.stat-tables{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:1rem}}.stat-summary{{margin:0 0 1rem}}.stat-summary div,.stat-tables section{{background:var(--paper);border:1px solid var(--line);padding:1rem}}.stat-summary dt,.stat-tables h2{{margin:0 0 .5rem}}.stat-summary dd{{font-size:1.75rem;font-weight:650}}
+.editor-form{{display:grid;align-items:start}}.editor-form fieldset{{min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:.75rem}}.editor-form label{{display:grid;gap:.2rem}}.editor-form textarea{{font:inherit;width:100%}}.editor-form button{{justify-self:start}}.workflow-form{{align-items:start}}.workflow-form fieldset{{max-width:100%;min-width:0}}input,select{{max-width:100%}}
+[hidden]{{display:none!important}}.crop-preview{{position:relative;width:fit-content;max-width:100%}}.crop-preview img{{display:block;max-width:100%;max-height:300px}}.crop-preview span{{position:absolute;border:3px solid white;box-shadow:0 0 0 1px #17212b;pointer-events:none}}
+</style><script src='/catalog-keys.js' defer></script></head><body>{body}</body></html>"""
+
+
+_KEYBOARD_SCRIPT = """
+const catalog = document.getElementById("catalog-keyboard");
+if (catalog) {
+  catalog.addEventListener("keydown", (event) => {
+    if (event.target !== catalog || event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
+    if (event.key === "/") {
+      event.preventDefault();
+      catalog.querySelector("input[name=q]").focus();
+      return;
+    }
+    const prefix = {s: "/statistics?", l: "/loan-history?", n: "/edit/new"}[event.key.toLowerCase()];
+    const link = prefix && document.querySelector("header a[href^='" + prefix + "']");
+    if (link) {
+      event.preventDefault();
+      link.click();
+    }
+  });
+}
+for (const form of document.querySelectorAll("[data-picture-form]")) {
+  const file = form.querySelector("input[type=file]");
+  const panel = form.querySelector("[data-crop-preview]");
+  const image = panel.querySelector("img");
+  const box = panel.querySelector("span");
+  const sliders = [...panel.querySelectorAll("[data-crop]")];
+  const numbers = sliders.map(slider => form.elements[slider.dataset.crop]);
+  let url;
+  const draw = () => {
+    const [left, top, width, height] = sliders.map(slider => Number(slider.value));
+    const w = image.naturalWidth;
+    const h = image.naturalHeight;
+    box.style.left = 100 * left / w + "%";
+    box.style.top = 100 * top / h + "%";
+    box.style.width = 100 * width / w + "%";
+    box.style.height = 100 * height / h + "%";
+  };
+  file.addEventListener("change", () => {
+    if (url) URL.revokeObjectURL(url);
+    panel.hidden = true;
+    sliders.forEach(slider => { slider.disabled = true; });
+    numbers.forEach(input => { input.value = ""; });
+    if (file.files.length) {
+      url = URL.createObjectURL(file.files[0]);
+      image.src = url;
+    } else {
+      image.removeAttribute("src");
+    }
+  });
+  image.addEventListener("load", () => {
+    if (!image.naturalWidth || !image.naturalHeight) return;
+    const limits = [image.naturalWidth - 1, image.naturalHeight - 1, image.naturalWidth, image.naturalHeight];
+    sliders.forEach((slider, index) => {
+      slider.min = index < 2 ? 0 : 1;
+      slider.max = limits[index];
+      slider.value = index < 2 ? 0 : limits[index];
+      slider.disabled = false;
+    });
+    panel.hidden = false;
+    draw();
+  });
+  sliders.forEach(slider => slider.addEventListener("input", () => {
+    sliders[2].value = Math.min(Number(sliders[2].value), image.naturalWidth - Number(sliders[0].value));
+    sliders[3].value = Math.min(Number(sliders[3].value), image.naturalHeight - Number(sliders[1].value));
+    sliders.forEach((item, index) => { numbers[index].value = item.value; });
+    draw();
+  }));
+}
+
+"""
 
 
 def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
+        def _session(self) -> str | None:
+            return state.auth.session(self.headers.get("Cookie", "")) if state.auth else None
+
+        def _redirect(self, location: str, *, cookie: str | None = None) -> None:
+            self.send_response(303)
+            self.send_header("Location", location)
+            self.send_header("Cache-Control", "no-store")
+            if cookie is not None:
+                self.send_header("Set-Cookie", cookie)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def _form(self) -> tuple[dict[str, str], dict[str, Upload]]:
+            content_type = self.headers.get_content_type()
+            if content_type not in {"application/x-www-form-urlencoded", "multipart/form-data"}:
+                raise ValueError("unsupported form encoding")
+            length = int(self.headers.get("Content-Length", "0"))
+            limit = UPLOAD_LIMIT if content_type == "multipart/form-data" else FORM_LIMIT
+            if not 0 < length <= limit:
+                raise ValueError("invalid form size")
+            body = self.rfile.read(length)
+            if len(body) != length:
+                raise ValueError("incomplete form")
+            if content_type == "multipart/form-data":
+                return parse_upload(self.headers["Content-Type"], body)
+            fields = parse_qs(body.decode(), keep_blank_values=True, max_num_fields=1000)
+            if any(len(values) != 1 for values in fields.values()):
+                raise ValueError("duplicate form value")
+            return {key: values[0] for key, values in fields.items()}, {}
+
+        def _download(self, name: str, content_type: str, data: bytes) -> None:
+            self.send_response(200)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Disposition", f'attachment; filename="{name}"')
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def _editor_page(self, title: str, body: str, *, status: int = 200) -> None:
+            self._html(
+                _page(
+                    title,
+                    f"<header><h1>{html.escape(title)}</h1><a href='/'>Catalog</a></header><main>{body}</main>",
+                ),
+                no_store=True,
+                status=status,
+            )
+
+        def _editor_get(self, path: str, service: CatalogService, csrf: str) -> None:
+            parts = path.strip("/").split("/")
+            if path == "/edit/new":
+                self._editor_page(
+                    "Add movie",
+                    movie_form(Movie(), service.catalog.metadata, csrf=csrf, adding=True),
+                )
+                return
+            if len(parts) != 2 or not parts[1].isascii() or not parts[1].isdecimal():
+                self.send_error(404)
+                return
+            movie = service.catalog.get(int(parts[1]))
+            revision = f"<input type='hidden' name='revision' value='{movie_revision(movie)}'>"
+            actions = post_form(
+                f"/edit/{movie.number}/checked",
+                csrf,
+                revision + f"<button>{'Uncheck' if movie.checked else 'Check'}</button>",
+            )
+            if movie.borrower:
+                actions += post_form(
+                    f"/edit/{movie.number}/in", csrf, revision + "<button>Check in</button>"
+                )
+            else:
+                suggestions = "".join(
+                    f"<option value='{html.escape(value, quote=True)}'>"
+                    for value in service.borrowers()
+                )
+                actions += post_form(
+                    f"/edit/{movie.number}/out",
+                    csrf,
+                    revision
+                    + "<label>Borrower <input name='borrower' list='borrowers' required></label>"
+                    f"<datalist id='borrowers'>{suggestions}</datalist><button>Check out</button>",
+                )
+            actions += post_form(
+                f"/edit/{movie.number}/remove",
+                csrf,
+                revision
+                + "<label><input type='checkbox' name='confirm' value='yes' required> Confirm removal</label>"
+                "<button>Remove movie</button>",
+            )
+            actions += picture_form(movie.number, csrf, revision)
+            actions += post_form(
+                f"/edit/{movie.number}/clear-picture",
+                csrf,
+                revision + "<button>Clear picture</button>",
+            )
+            if os.environ.get("OMDB_API_KEY"):
+                actions += post_form(
+                    f"/edit/{movie.number}/imdb",
+                    csrf,
+                    revision
+                    + text_input("imdb", "IMDb ID or URL", movie.url)
+                    + "<button>Preview IMDb update</button>",
+                )
+            self._editor_page(
+                "Edit movie",
+                movie_form(movie, service.catalog.metadata, csrf=csrf, adding=False) + actions,
+            )
+
+        def _manage_get(self, path: str, query: str, service: CatalogService, csrf: str) -> None:
+            if path == "/manage":
+                links = "".join(
+                    f"<li><a href='/manage/{key}?{html.escape(query, quote=True)}'>{label}</a></li>"
+                    for key, label in (
+                        ("import", "Import or merge catalog"),
+                        ("media", "Import media folder"),
+                        ("export", "Export catalog"),
+                        ("backup", "Backups"),
+                        ("duplicates", "Review duplicates"),
+                        ("pictures", "Clear pictures"),
+                    )
+                )
+                history_actions = ""
+                if service.can_undo:
+                    history_actions += post_form(
+                        "/manage/undo", csrf, "<button>Undo last change</button>"
+                    )
+                if service.can_redo:
+                    history_actions += post_form(
+                        "/manage/redo", csrf, "<button>Redo last change</button>"
+                    )
+                self._editor_page("Manage catalog", f"<ul>{links}</ul>{history_actions}")
+            elif path == "/manage/import":
+                self._editor_page("Import or merge catalog", import_form(csrf))
+            elif path == "/manage/media":
+                self._editor_page("Import media folder", media_form(csrf))
+            elif path == "/manage/export":
+                self._editor_page("Export catalog", export_form(csrf, _catalog_query_values(query)))
+            elif path == "/manage/backup":
+                self._editor_page("Backups", backup_form(service, csrf))
+            elif path == "/manage/pictures":
+                self._editor_page(
+                    "Clear pictures",
+                    post_form(
+                        path,
+                        csrf,
+                        text_input("numbers", "Movie numbers (comma-separated)")
+                        + "<button>Clear pictures</button>",
+                    ),
+                )
+            elif path == "/manage/duplicates":
+                self._duplicates_page(service, csrf)
+            else:
+                self.send_error(404)
+
+        def _duplicates_page(self, service: CatalogService, csrf: str) -> None:
+            groups = service.duplicate_review_groups()
+            sections = []
+            for group in groups:
+                title = html.escape(group[0].display_title())
+                options = "".join(
+                    f"<option value='{movie.number}'>#{movie.number} "
+                    f"{html.escape(movie.original_title or movie.display_title())}</option>"
+                    for movie in group
+                )
+                key = service.duplicate_group_key(group)
+                controls = post_form(
+                    "/manage/duplicates",
+                    csrf,
+                    f"<input type='hidden' name='group' value='{key}'>"
+                    f"<label>Keep <select name='keep'>{options}</select></label>"
+                    "<button name='action' value='merge'>Merge copies</button>"
+                    "<button name='action' value='dismiss'>Dismiss group</button>",
+                )
+                sections.append(f"<section><h2>{title}</h2>{controls}</section>")
+            message = (
+                "<p>Merging fills blank fields in the chosen movie and archives the other records.</p>"
+                if sections
+                else "<p>No duplicate groups to review.</p>"
+            )
+            self._editor_page("Review duplicates", message + "".join(sections))
+
+        def _apply_duplicate_review(self, service: CatalogService, form: dict[str, str]) -> None:
+            action = form.get("action")
+            if action not in {"merge", "dismiss"}:
+                raise ValueError("Choose merge or dismiss.")
+            service.review_duplicate_group(
+                form.get("group", ""), keep=int(form.get("keep", "0")), dismiss=action == "dismiss"
+            )
+
+        def _preview_catalog(self, token: str, incoming: Catalog, csrf: str, summary: str) -> None:
+            rows = "".join(
+                f"<tr><td>{html.escape(movie.display_title())}</td><td>{movie.year or ''}</td>"
+                f"<td>{html.escape(movie.file_path)}</td></tr>"
+                for movie in list(incoming)[:50]
+            )
+            table = (
+                "<div class='table-scroll'><table><caption class='sr-only'>Preview movies</caption>"
+                "<thead><tr><th scope='col'>Movie</th><th scope='col'>Year</th>"
+                "<th scope='col'>Path</th></tr></thead>"
+                f"<tbody>{rows}</tbody></table></div>"
+                if rows
+                else ""
+            )
+            remaining = max(0, len(incoming) - 50)
+            tail = f"<p>{remaining} more movies</p>" if remaining else ""
+            confirm = post_form(
+                "/manage/apply",
+                csrf,
+                f"<input type='hidden' name='preview' value='{token}'><button>Apply changes</button>",
+            )
+            self._editor_page("Preview catalog changes", f"<p>{summary}</p>{table}{tail}{confirm}")
+
+        def _manage_post(
+            self,
+            path: str,
+            form: dict[str, str],
+            uploads: dict[str, Upload],
+            service: CatalogService,
+            session: str,
+            csrf: str,
+        ) -> str | None:
+            if path == "/manage/import":
+                if "catalog" not in uploads:
+                    raise ValueError("Choose a catalog file.")
+                incoming = read_catalog(uploads["catalog"], form)
+                mode = form.get("mode", "merge")
+                options = {
+                    "collision": form.get("collision", "renumber"),
+                    "metadata": form.get("metadata", "error"),
+                }
+                if mode == "merge":
+                    candidate = Catalog(
+                        (Movie.from_dict(movie.to_dict()) for movie in service.catalog),
+                        metadata=service.catalog.metadata,
+                    )
+                    imported = candidate.merge(incoming, **options)
+                    summary = f"{imported} of {len(incoming)} incoming movies will be imported or replaced."
+                elif mode == "replace":
+                    summary = f"Replace the current catalog with {len(incoming)} movies."
+                else:
+                    raise ValueError("Choose merge or replace.")
+                token = state.stage(session, mode, incoming, options)
+                self._preview_catalog(token, incoming, csrf, summary)
+                return None
+            if path == "/manage/media":
+                media_movies = discover_movies(state.media_root, form)
+                if not media_movies:
+                    raise ValueError("No matching media files were found.")
+                incoming = Catalog(media_movies)
+                token = state.stage(session, "media", incoming, {})
+                self._preview_catalog(
+                    token, incoming, csrf, f"Add {len(incoming)} movies from media."
+                )
+                return None
+            if path == "/manage/export":
+                scope = form.get("scope", "All")
+                movies: list[Movie] | None = None
+                if scope == "Checked":
+                    movies = [movie for movie in service.catalog if movie.checked]
+                elif scope == "Filtered":
+                    movies = _ordered_movies(
+                        service.catalog,
+                        query=form.get("query_q", ""),
+                        view=form.get("query_view", "All"),
+                        sort="number",
+                        descending=False,
+                        field=form.get("query_field") or None,
+                        whole_field=form.get("query_whole_field") == "1",
+                        reverse=form.get("query_reverse") == "1",
+                    )
+                elif scope != "All":
+                    raise ValueError("Choose a valid export scope.")
+                self._download(
+                    *export_bytes(service, form, movies=movies, template=uploads.get("template"))
+                )
+                return None
+            if path == "/manage/undo":
+                service.undo()
+                return "/manage"
+            if path == "/manage/redo":
+                service.redo()
+                return "/manage"
+            if path == "/manage/backup":
+                destination = backup_path(service, form.get("name", ""))
+                if destination.exists():
+                    raise ValueError("That backup name already exists.")
+                service.backup(destination)
+                return "/manage/backup"
+            if path == "/manage/restore":
+                if form.get("confirm") != "yes":
+                    raise ValueError("Confirm the restore before continuing.")
+                source = backup_path(service, form.get("name", ""))
+                if not source.is_file():
+                    raise KeyError("backup")
+                service.restore(source)
+                return "/manage/backup"
+            if path == "/manage/pictures":
+                service.clear_picture_many(
+                    int(item.strip()) for item in form.get("numbers", "").split(",")
+                )
+                return "/"
+            if path == "/manage/duplicates":
+                self._apply_duplicate_review(service, form)
+                return "/manage/duplicates"
+            if path == "/manage/apply":
+                token = form.get("preview", "")
+                change = state.pending_change(session, token)
+                if change.action == "merge":
+                    service.merge(change.incoming, **change.policy)
+                elif change.action == "replace":
+                    service.replace_catalog(change.incoming)
+                elif change.action == "media":
+                    service.add_many(change.incoming)
+                elif change.action == "imdb":
+                    number = int(change.policy["number"])
+                    before = service.catalog.get(number)
+                    changes = change.incoming.get(number).to_dict()
+                    values = before.to_dict()
+                    for key in changes:
+                        if form.get(f"field_{key}") == "1" and key in change.policy["fields"].split(
+                            ","
+                        ):
+                            values[key] = changes[key]
+                    service.replace(number, Movie.from_dict(values))
+                    del state.pending[token]
+                    return f"/edit/{number}"
+                else:
+                    raise ValueError("Unknown preview operation.")
+                del state.pending[token]
+                return "/"
+            raise KeyError(path)
+
+        def _imdb_preview(
+            self, service: CatalogService, path: str, form: dict[str, str], session: str, csrf: str
+        ) -> None:
+            number = int(path.strip("/").split("/")[1])
+            movie = service.catalog.get(number)
+            if form.get("revision") != movie_revision(movie):
+                raise ValueError("This movie changed after the form was opened.")
+            api_key = os.environ.get("OMDB_API_KEY", "")
+            if not api_key:
+                raise ValueError("IMDb lookup requires an OMDb API key.")
+            supplied = form.get("imdb", "").strip()
+            imdb_id = imdb_id_from_url(supplied) if "://" in supplied else supplied
+            record = fetch_omdb_record(
+                imdb_id=imdb_id,
+                api_key=api_key,
+                title="" if imdb_id else movie.display_title(),
+                year=None if imdb_id else movie.year,
+            )
+            preview = preview_omdb_update(movie, record)
+            if not preview.changes:
+                self._editor_page("IMDb update", "<p>No field changes were found.</p>")
+                return
+            token = state.stage(
+                session,
+                "imdb",
+                Catalog([preview.movie]),
+                {
+                    "number": str(number),
+                    "fields": ",".join(change.field for change in preview.changes),
+                },
+            )
+            rows = "".join(
+                f"<label><input type='checkbox' name='field_{change.field}' value='1' checked> "
+                f"{html.escape(change.field)}: {html.escape(str(change.before))} → {html.escape(str(change.after))}</label>"
+                for change in preview.changes
+            )
+            self._editor_page(
+                "Preview IMDb update",
+                post_form(
+                    "/manage/apply",
+                    csrf,
+                    f"<input type='hidden' name='preview' value='{token}'>{rows}<button>Apply selected fields</button>",
+                ),
+            )
+
+        def do_POST(self) -> None:
+            auth = state.auth
+            if auth is None:
+                self.send_error(405)
+                return
+            path = urlparse(self.path).path
+            session = self._session()
+            if self.headers.get("Sec-Fetch-Site") == "cross-site":
+                self.send_error(403)
+                return
+            if path != "/login" and session is None:
+                self.send_error(403)
+                return
+            try:
+                form, uploads = self._form()
+            except (UnicodeError, ValueError):
+                self.send_error(400, "Invalid form submission")
+                return
+            if path == "/login":
+                if not auth.verify_secret(form.get("secret", "")):
+                    self._editor_page(
+                        "Sign in",
+                        "<p role='alert'>Incorrect editor secret.</p><a href='/login'>Try again</a>",
+                        status=403,
+                    )
+                else:
+                    self._redirect("/", cookie=auth.cookie(auth.issue()))
+                return
+            assert session is not None
+            submitted = form.get("csrf", "")
+            if not submitted.isascii() or not hmac.compare_digest(auth.csrf(session), submitted):
+                self.send_error(403, "Invalid form token")
+                return
+            if path == "/logout":
+                self._redirect("/", cookie=auth.cookie())
+                return
+
+            with state._lock:
+                service = state.current()
+                if not service.is_writable or state.reload_error:
+                    self.send_error(409, "Catalog is unavailable for editing")
+                    return
+                try:
+                    if path.startswith("/manage/"):
+                        location = self._manage_post(
+                            path, form, uploads, service, session, submitted
+                        )
+                    elif path.endswith("/imdb") and path.startswith("/edit/"):
+                        self._imdb_preview(service, path, form, session, submitted)
+                        location = None
+                    else:
+                        location = self._mutate(path, form, service, uploads)
+                except KeyError:
+                    self.send_error(404)
+                    return
+                except (CatalogError, LookupError, TypeError, ValueError) as error:
+                    self._editor_page(
+                        "Could not save changes",
+                        f"<p role='alert'>{html.escape(str(error))}</p><p>Use your browser’s Back button to return to the form.</p>",
+                        status=422,
+                    )
+                    return
+                except OSError:
+                    self.send_error(500, "Catalog could not be saved")
+                    return
+                state._version = state._file_version()
+            if location is not None:
+                self._redirect(location)
+
+        def _mutate(
+            self,
+            path: str,
+            form: dict[str, str],
+            service: CatalogService,
+            uploads: dict[str, Upload],
+        ) -> str:
+            if path == "/edit/new":
+                created = service.add(movie_from_post(Movie(), service.catalog.metadata, form))
+                return f"/edit/{created.number}"
+            parts = path.strip("/").split("/")
+            if (
+                len(parts) not in {2, 3}
+                or parts[0] != "edit"
+                or not parts[1].isascii()
+                or not parts[1].isdecimal()
+            ):
+                raise KeyError(path)
+            number = int(parts[1])
+            movie = service.catalog.get(number)
+            if form.get("revision") != movie_revision(movie):
+                raise ValueError(
+                    "This movie changed after the form was opened. Reload it and try again."
+                )
+            action = parts[2] if len(parts) == 3 else ""
+            if action == "":
+                service.replace(number, movie_from_post(movie, service.catalog.metadata, form))
+            elif action == "checked":
+                service.set_checked(number, not movie.checked)
+            elif action == "out":
+                service.check_out(number, form.get("borrower", ""))
+            elif action == "in":
+                service.check_in(number)
+            elif action == "picture":
+                if "picture" not in uploads:
+                    raise ValueError("Choose a picture file.")
+                service.upload_picture(
+                    number,
+                    uploads["picture"].data,
+                    embed=form.get("storage") != "Linked",
+                    crop=crop_from(form),
+                )
+            elif action == "clear-picture":
+                service.clear_picture(number)
+            elif action == "remove":
+                if form.get("confirm") != "yes":
+                    raise ValueError("Confirm removal before continuing.")
+                service.remove(number)
+                return "/"
+            else:
+                raise KeyError(path)
+            return f"/edit/{number}"
+
         def do_GET(self) -> None:
             parsed = urlparse(self.path)
             service = state.current()
+            session = self._session()
+            csrf = state.auth.csrf(session) if state.auth and session else ""
             try:
-                if parsed.path == "/api/v1/openapi.json":
+                if parsed.path == "/catalog-keys.js":
+                    data = _KEYBOARD_SCRIPT.encode()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/javascript; charset=utf-8")
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.send_header("Content-Length", str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
+                elif parsed.path == "/shortcuts":
+                    self._editor_page(
+                        "Keyboard shortcuts",
+                        "<p>Use Tab to focus the catalog area, then press a key below.</p>"
+                        "<dl><dt>/</dt><dd>Search</dd><dt>S</dt><dd>Statistics</dd>"
+                        "<dt>L</dt><dd>Loan history</dd><dt>N</dt><dd>Add movie when signed in</dd></dl>",
+                    )
+                elif parsed.path == "/login" and state.auth:
+                    self._editor_page(
+                        "Sign in",
+                        "<form method='post' action='/login'><label>Editor secret "
+                        "<input name='secret' type='password' autocomplete='current-password' required>"
+                        "</label><button>Sign in</button></form>",
+                    )
+                elif parsed.path == "/manage" or parsed.path.startswith("/manage/"):
+                    if not csrf or not service.is_writable:
+                        self.send_error(403)
+                    else:
+                        self._manage_get(parsed.path, parsed.query, service, csrf)
+                elif parsed.path.startswith("/edit/"):
+                    if not csrf or not service.is_writable:
+                        self.send_error(403)
+                    else:
+                        self._editor_get(parsed.path, service, csrf)
+                elif parsed.path == "/api/v1/openapi.json":
                     self._json(
                         openapi_document(
                             views=VIEW_FILTERS,
@@ -632,11 +1332,24 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                             page=int(params.get("page", ["1"])[0]),
                             page_size=int(params.get("size", ["100"])[0]),
                             layout=params.get("layout", ["Table"])[0],
+                            editor_links=(
+                                "<a href='/edit/new'>Add movie</a>"
+                                + f"<a href='/manage?{html.escape(urlencode(_catalog_query_values(parsed.query)), quote=True)}'>Manage catalog</a>"
+                                + post_form("/logout", csrf, "<button>Sign out</button>")
+                                if csrf and service.is_writable
+                                else '<a href="/login">Sign in to edit</a>'
+                                if state.auth
+                                else ""
+                            ),
+                            csrf=csrf if service.is_writable else "",
+                            borrower_names=tuple(service.borrowers())
+                            if csrf and service.is_writable
+                            else (),
                         )
                     except ValueError:
                         self.send_error(400, "invalid catalog query")
                     else:
-                        self._html(page)
+                        self._html(page, no_store=bool(state.auth))
                 elif parsed.path == "/statistics":
                     self._html(
                         render_statistics(
@@ -671,19 +1384,20 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     except (TypeError, ValueError):
                         self.send_error(422, "loan history could not be exported")
                     else:
-                        self.send_response(200)
-                        self.send_header("Content-Type", "text/tab-separated-values; charset=utf-8")
-                        self.send_header(
-                            "Content-Disposition", 'attachment; filename="loan-history.tsv"'
+                        self._download(
+                            "loan-history.tsv", "text/tab-separated-values; charset=utf-8", data
                         )
-                        self.send_header("Cache-Control", "no-store")
-                        self.send_header("X-Content-Type-Options", "nosniff")
-                        self.send_header("Content-Length", str(len(data)))
-                        self.end_headers()
-                        self.wfile.write(data)
                 elif parsed.path.startswith("/movie/"):
                     movie = service.catalog.get(int(parsed.path[7:]))
-                    self._html(render_movie(service, movie, catalog_query=parsed.query))
+                    editor = (
+                        f"<a href='/edit/{movie.number}'>Edit movie</a>"
+                        if csrf and service.is_writable
+                        else ""
+                    )
+                    self._html(
+                        render_movie(service, movie, catalog_query=parsed.query, editor=editor),
+                        no_store=bool(editor),
+                    )
                 elif parsed.path.startswith("/poster/"):
                     self._poster(service, service.catalog.get(int(parsed.path[8:])))
                 else:
@@ -701,15 +1415,15 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             self.end_headers()
             self.wfile.write(data)
 
-        def _html(self, value: str, *, no_store: bool = False) -> None:
+        def _html(self, value: str, *, no_store: bool = False, status: int = 200) -> None:
             data = value.encode("utf-8")
-            self.send_response(200)
+            self.send_response(status)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             if no_store:
                 self.send_header("Cache-Control", "no-store")
             self.send_header(
                 "Content-Security-Policy",
-                "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+                "default-src 'none'; img-src 'self' blob:; script-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
             )
             self.send_header("Referrer-Policy", "no-referrer")
             self.send_header("X-Content-Type-Options", "nosniff")
@@ -743,20 +1457,51 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
     return Handler
 
 
-def run(path: Path, *, host: str = HOST, port: int = PORT) -> None:
-    state = CatalogWebState(path)
+def run(
+    path: Path,
+    *,
+    host: str = HOST,
+    port: int = PORT,
+    auth: EditorAuth | None = None,
+    media_root: Path | None = None,
+) -> None:
+    if auth is not None and host not in {"127.0.0.1", "localhost"}:
+        raise ValueError(
+            "editing requires a loopback listener; use a TLS reverse proxy for remote access"
+        )
+    state = CatalogWebState(path, auth=auth, media_root=media_root)
     server = ThreadingHTTPServer((host, port), handler_for(state))
     print(f"AMC Python web catalog: http://{host}:{port}/")
     server.serve_forever()
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(prog="amc-web", description="AMC Python read-only web catalog")
+    parser = argparse.ArgumentParser(
+        prog="amc-web", description="AMC Python web catalog with optional editing"
+    )
     parser.add_argument("catalog", nargs="?", type=Path, default=Path("catalog.json"))
     parser.add_argument("--host", default=HOST)
     parser.add_argument("--port", type=int, default=PORT)
+    parser.add_argument(
+        "--secure-cookies", action="store_true", help="require HTTPS for editor cookies"
+    )
+    parser.add_argument(
+        "--media-root", type=Path, help="directory available to browser media import"
+    )
     args = parser.parse_args(argv)
-    run(args.catalog, host=args.host, port=args.port)
+    secret = os.environ.get("AMC_WEB_EDITOR_SECRET")
+    if secret:
+        if args.host not in {"127.0.0.1", "localhost"}:
+            parser.error("AMC_WEB_EDITOR_SECRET requires --host 127.0.0.1")
+        run(
+            args.catalog,
+            host=args.host,
+            port=args.port,
+            auth=EditorAuth(secret, secure=args.secure_cookies),
+            media_root=args.media_root,
+        )
+    else:
+        run(args.catalog, host=args.host, port=args.port)
 
 
 if __name__ == "__main__":

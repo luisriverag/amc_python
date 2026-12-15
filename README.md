@@ -247,7 +247,7 @@ backup/restore, loan controls, Previous/Next movie navigation, and catalog
 review tools. Setup, supported workflows, and explicit limitations are
 documented in the [desktop guide](docs/gui.md).
 
-AMC Python also includes a read-only web interface at `http://0.0.0.0:6910/` via
+AMC Python also includes a web interface with read-only browsing by default at `http://0.0.0.0:6910/` via
 `amc-web movies.json`. This is a new convenience interface beyond the upstream port,
 but its searchable table, All/Loaned/Available/Checked/Unchecked views, details, and
 poster presentation intentionally mirror the desktop/original GUI vocabulary. The
@@ -261,13 +261,12 @@ These milestones extend AMC Python beyond its upstream compatibility scope and
 bring it up to current open-source standards. Full plans are in the
 [release roadmap](docs/ROADMAP.md).
 
-### M5 – Full-featured web interface
+### M5 – Web catalog and editor
 
-The read-only `amc-web` server will grow into a full-parity browser application
-(authentication, movie add/edit/remove, picture upload and crop, media import,
-all export formats, loan management, OMDb lookup, statistics, and duplicate
-detection). Each phase is independently deployable so the existing read-only
-surface stays intact while new capabilities land incrementally.
+The browser can edit movies, manage loans and pictures, import and export
+catalogs, restore backups, review duplicates, and apply selected OMDb updates.
+Editing is enabled with a shared secret on loopback. See the
+[web guide](docs/web.md#enable-browser-editing) for setup.
 
 ### M6 – REST API
 

@@ -1,0 +1,297 @@
+"""Browser workflow forms and bounded staging helpers."""
+
+from __future__ import annotations
+
+import html
+import io
+import re
+import tempfile
+import zipfile
+from dataclasses import dataclass
+from email import policy
+from email.parser import BytesParser
+from pathlib import Path
+
+from .application import CatalogService
+from .catalog import Catalog
+from .media import DEFAULT_MEDIA_EXTENSIONS, discover_media, merge_media_parts, movie_from_media
+from .model import Movie
+from .storage import load
+from .web_edit import post_form, text_input
+
+UPLOAD_LIMIT = 32 * 1024 * 1024
+FORM_LIMIT = 512 * 1024
+SAFE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,80}")
+
+
+@dataclass(frozen=True)
+class Upload:
+    name: str
+    data: bytes
+
+
+def parse_upload(content_type: str, data: bytes) -> tuple[dict[str, str], dict[str, Upload]]:
+    if "\r" in content_type or "\n" in content_type:
+        raise ValueError("invalid upload type")
+    message = BytesParser(policy=policy.default).parsebytes(
+        b"Content-Type: " + content_type.encode("ascii") + b"\r\nMIME-Version: 1.0\r\n\r\n" + data
+    )
+    if not message.is_multipart() or message.defects:
+        raise ValueError("invalid multipart upload")
+    fields: dict[str, str] = {}
+    files: dict[str, Upload] = {}
+    for part in message.iter_parts():
+        name = part.get_param("name", header="content-disposition")
+        if not isinstance(name, str) or name in fields or name in files or part.is_multipart():
+            raise ValueError("invalid or duplicate upload field")
+        payload = part.get_payload(decode=True)
+        if not isinstance(payload, bytes):
+            raise ValueError("invalid upload payload")
+        filename = part.get_filename()
+        if filename is not None:
+            if filename:
+                files[name] = Upload(filename, payload)
+        else:
+            if len(payload) > FORM_LIMIT:
+                raise ValueError("form value is too large")
+            fields[name] = payload.decode("utf-8")
+    return fields, files
+
+
+def _select(name: str, label: str, choices: tuple[str, ...]) -> str:
+    options = "".join(f"<option>{html.escape(value)}</option>" for value in choices)
+    return f"<label>{label} <select name='{name}'>{options}</select></label>"
+
+
+def _file(name: str, label: str, accept: str, *, required: bool = False) -> str:
+    return f"<label>{label} <input type='file' name='{name}' accept='{accept}'{' required' if required else ''}></label>"
+
+
+def import_form(csrf: str) -> str:
+    fields = (
+        _file("catalog", "Catalog file", ".amc,.xml,.csv,.json", required=True)
+        + _select("mode", "Operation", ("merge", "replace"))
+        + _select("collision", "Movie number collisions", ("renumber", "error", "skip", "replace"))
+        + _select("metadata", "Metadata conflicts", ("error", "keep", "replace", "namespace"))
+        + _select("delimiter", "CSV separator", ("Comma", "Semicolon", "Tab"))
+        + text_input("csv_encoding", "CSV encoding", "utf-8-sig")
+        + text_input("native_encoding", "Native AMC encoding", "cp1252")
+    )
+    return post_form(
+        "/manage/import",
+        csrf,
+        fields + "<button>Preview import</button>",
+        attributes="enctype='multipart/form-data' class='workflow-form'",
+    )
+
+
+def media_form(csrf: str) -> str:
+    return post_form(
+        "/manage/media",
+        csrf,
+        text_input("folder", "Folder relative to the configured media root", ".")
+        + text_input("depth", "Subfolder depth", "0", kind="number")
+        + text_input("extensions", "Extensions (comma-separated)")
+        + _select("extraction", "Metadata extraction", ("full", "defer", "skip"))
+        + "<label><input type='checkbox' name='merge_parts' value='1'> Merge multipart media</label>"
+        + "<button>Preview media import</button>",
+        attributes="class='workflow-form'",
+    )
+
+
+def export_form(csrf: str, catalog_query: dict[str, str]) -> str:
+    hidden = "".join(
+        f"<input type='hidden' name='query_{key}' value='{html.escape(value, quote=True)}'>"
+        for key, value in catalog_query.items()
+    )
+    fields = (
+        hidden
+        + _select("format", "Format", ("json", "xml", "csv", "html", "amc"))
+        + _select("scope", "Movies", ("All", "Checked", "Filtered"))
+        + _select("sort", "Sort by", ("number", "title", "year", "director", "checked", "borrower"))
+        + "<label><input type='checkbox' name='descending' value='1'> Descending order</label>"
+        + text_input("encoding", "XML encoding", "utf-8")
+        + _select("csv_dialect", "CSV format", ("Spreadsheet", "AMC"))
+        + _file("template", "Optional AMC HTML template", ".html,.htm")
+    )
+    return post_form(
+        "/manage/export",
+        csrf,
+        fields + "<button>Download export</button>",
+        attributes="enctype='multipart/form-data' class='workflow-form'",
+    )
+
+
+def picture_form(number: int, csrf: str, revision: str) -> str:
+    return post_form(
+        f"/edit/{number}/picture",
+        csrf,
+        revision
+        + _file("picture", "Picture file", "image/*", required=True)
+        + _select("storage", "Picture storage", ("Embedded", "Linked"))
+        + "<fieldset><legend>Crop rectangle (optional, in pixels)</legend>"
+        + "".join(
+            text_input(key, label, kind="number")
+            for key, label in (
+                ("left", "Left"),
+                ("top", "Top"),
+                ("width", "Width"),
+                ("height", "Height"),
+            )
+        )
+        + "</fieldset><fieldset hidden data-crop-preview><legend>Adjust crop on preview</legend>"
+        + "<div class='crop-preview'><img alt='Selected picture preview'>"
+        + "<span aria-hidden='true'></span></div>"
+        + "".join(
+            f"<label>{label} slider <input type='range' data-crop='{key}' min='0' disabled></label>"
+            for key, label in (
+                ("left", "Left"),
+                ("top", "Top"),
+                ("width", "Width"),
+                ("height", "Height"),
+            )
+        )
+        + "</fieldset><button>Save picture</button>",
+        attributes="enctype='multipart/form-data' class='workflow-form' data-picture-form",
+    )
+
+
+def crop_from(values: dict[str, str]) -> tuple[int, int, int, int] | None:
+    left, top, width, height = (values.get(key, "") for key in ("left", "top", "width", "height"))
+    if not any((left, top, width, height)):
+        return None
+    if not all((left, top, width, height)):
+        raise ValueError("All four crop coordinates are required.")
+    return int(left), int(top), int(width), int(height)
+
+
+def read_catalog(upload: Upload, options: dict[str, str]) -> Catalog:
+    suffix = Path(upload.name).suffix.casefold()
+    if suffix not in {".amc", ".xml", ".csv", ".json"}:
+        raise ValueError("Choose an AMC, XML, CSV, or JSON catalog.")
+    with tempfile.TemporaryDirectory(prefix="amc-web-import-") as directory:
+        path = Path(directory) / f"catalog{suffix}"
+        path.write_bytes(upload.data)
+        delimiters = {"Comma": ",", "Semicolon": ";", "Tab": "\t"}
+        delimiter = options.get("delimiter", "Comma")
+        if delimiter not in delimiters:
+            raise ValueError("Choose a supported CSV separator.")
+        return load(
+            path,
+            max_bytes=UPLOAD_LIMIT,
+            native_encoding=options.get("native_encoding", "cp1252"),
+            csv_encoding=options.get("csv_encoding", "utf-8-sig"),
+            csv_delimiter=delimiters[delimiter],
+        )
+
+
+def discover_movies(root: Path, form: dict[str, str]) -> list[Movie]:
+    root = root.resolve(strict=True)
+    folder = (root / form.get("folder", ".")).resolve(strict=True)
+    if not folder.is_relative_to(root) or not folder.is_dir():
+        raise ValueError("Choose a folder inside the configured media root.")
+    depth = int(form.get("depth", "0"))
+    if not 0 <= depth <= 32:
+        raise ValueError("Choose a folder depth between 0 and 32.")
+    extensions = {item.strip() for item in form.get("extensions", "").split(",") if item.strip()}
+    paths = discover_media(
+        [folder], max_depth=depth, extensions=extensions or DEFAULT_MEDIA_EXTENSIONS, max_files=1000
+    )
+    entries = []
+    for path in paths:
+        resolved = path.resolve(strict=True)
+        if not resolved.is_relative_to(root):
+            raise ValueError("A media path leaves the configured root.")
+        entries.append(
+            (resolved, movie_from_media(resolved, extraction=form.get("extraction", "full")))
+        )
+    return (
+        merge_media_parts(entries)
+        if form.get("merge_parts") == "1"
+        else [movie for _, movie in entries]
+    )
+
+
+def export_bytes(
+    service: CatalogService,
+    form: dict[str, str],
+    *,
+    movies: list[Movie] | None,
+    template: Upload | None,
+) -> tuple[str, str, bytes]:
+    kind = form.get("format", "")
+    formats = {
+        "json": "application/json",
+        "xml": "application/xml",
+        "csv": "text/csv",
+        "html": "text/html",
+        "amc": "application/octet-stream",
+    }
+    if kind not in formats:
+        raise ValueError("Choose JSON, XML, CSV, HTML, or AMC.")
+    with tempfile.TemporaryDirectory(prefix="amc-web-export-") as directory:
+        root = Path(directory)
+        target = root / f"catalog.{kind}"
+        if template is not None:
+            if kind != "html":
+                raise ValueError("AMC templates can only be used with HTML export.")
+            source = root / "input-template.html"
+            source.write_bytes(template.data)
+            service.export_html_template(
+                target,
+                full_template=source,
+                movies=movies,
+                sort_by=form.get("sort", "number"),
+                sort_reverse=form.get("descending") == "1",
+            )
+            source.unlink()
+        else:
+            service.export(
+                target,
+                format=kind,
+                movies=movies,
+                sort_by=form.get("sort", "number"),
+                sort_reverse=form.get("descending") == "1",
+                xml_encoding=form.get("encoding", "utf-8") if kind == "xml" else "utf-8",
+                csv_amc_compatible=kind == "csv" and form.get("csv_dialect") == "AMC",
+            )
+        files = sorted(path for path in root.rglob("*") if path.is_file())
+        if len(files) == 1 and files[0] == target:
+            return target.name, formats[kind], target.read_bytes()
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zipped:
+            for path in files:
+                zipped.write(path, path.relative_to(root))
+        return f"catalog-{kind}.zip", "application/zip", archive.getvalue()
+
+
+def backup_path(service: CatalogService, name: str) -> Path:
+    if not SAFE_NAME.fullmatch(name):
+        raise ValueError(
+            "Use a backup name containing letters, digits, dots, underscores or hyphens."
+        )
+    root = service.path.parent / f".{service.path.name}-backups"
+    path = root / f"{name}.json"
+    if root.resolve().parent != service.path.parent.resolve() or path.is_symlink():
+        raise ValueError("Backup must be a regular file in the catalog backup directory.")
+    return path
+
+
+def backup_form(service: CatalogService, csrf: str) -> str:
+    root = backup_path(service, "backup").parent
+    create = post_form(
+        "/manage/backup", csrf, text_input("name", "Backup name") + "<button>Create backup</button>"
+    )
+    rows = []
+    for path in sorted(root.glob("*.json")):
+        if path.is_file() and not path.is_symlink() and SAFE_NAME.fullmatch(path.stem):
+            rows.append(
+                post_form(
+                    "/manage/restore",
+                    csrf,
+                    f"<input type='hidden' name='name' value='{path.stem}'>"
+                    f"<p>{html.escape(path.stem)}</p><label><input type='checkbox' name='confirm' value='yes' required> "
+                    "Replace current catalog with this backup</label><button>Restore</button>",
+                )
+            )
+    return create + "<h2>Saved backups</h2>" + ("".join(rows) if rows else "<p>No backups yet.</p>")

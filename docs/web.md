@@ -1,6 +1,6 @@
 # Web interface
 
-Launch the read-only web catalog on the requested default address:
+Launch the web catalog with read-only browsing by default:
 
 ```console
 amc-web movies.json
@@ -77,9 +77,8 @@ movie field name or blank for the default search fields), `whole_field` and
 Invalid list parameters return a JSON 400 error. A page beyond the result set
 returns an empty array with the matching row count.
 
-The interface is intentionally read-only. It has no authentication or TLS and must
-not expose catalog mutations on an untrusted network. Use the service-backed desktop
-or CLI for editing, loans, imports, backups, and exports. Linked poster files are
+The versioned API currently serves read-only responses. Browser editing is
+available through the forms described below. Linked poster files are
 served only after the same catalog-relative resolution used by the desktop UI.
 Responses include a restrictive content-security policy, referrer protection, and
 content-sniffing protection. Posters are decoded before serving and receive their
@@ -87,3 +86,59 @@ detected image MIME type rather than trusting the catalog filename. Poster respo
 are limited to 25 MiB and 40 million decoded pixels; missing, unreadable, malformed,
 or oversized images produce an HTTP error instead of terminating a request handler
 or consuming unbounded decode memory.
+
+## Enable browser editing
+
+Set `AMC_WEB_EDITOR_SECRET` to a private, randomly generated shared secret,
+then start the server on loopback with a writable JSON catalog.
+
+```powershell
+$env:AMC_WEB_EDITOR_SECRET = (python -c "import secrets; print(secrets.token_urlsafe(32))")
+amc-web movies.json --host 127.0.0.1
+```
+
+Open `http://127.0.0.1:6910/` and select **Sign in to edit**. Signed cookies
+expire after eight hours. Anonymous visitors retain read-only access.
+
+For access from another machine, keep AMC Python on loopback, add
+`--secure-cookies`, and use an HTTPS reverse proxy on the same host. For
+example, direct a Caddy site for your DNS name to the local listener.
+[Caddy reverse proxy documentation](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
+
+```caddyfile
+catalog.example.com {
+    reverse_proxy 127.0.0.1:6910
+}
+```
+
+The editor uses the same service as the desktop. Tables expose check state
+and loan controls with borrower suggestions. Open **Edit** for movie fields,
+custom values, picture upload, a keyboard-operable crop preview, and removal.
+Setting `OMDB_API_KEY` adds an IMDb preview with checkboxes for which fields
+to apply.
+
+Use **Manage catalog** for imports, exports, backups, batch picture clearing,
+duplicate review, and undo/redo for recent editor changes. Media imports use
+a folder within `--media-root`
+(defaulting to the catalog directory). Catalog and media previews must be
+confirmed before saving. File import accepts a CSV separator and encoding or
+a native AMC codec. For XML exports with generated image sidecars,
+the browser downloads a ZIP containing the catalog and its sidecars. Restore
+requires selecting a named backup and confirming replacement. Duplicate
+merges fill blank scalar fields in the selected record and preserve removed
+records under `amc_python_duplicate_archive` in JSON metadata.
+
+## Browser accessibility check
+
+Windows Chrome checks covered sign-in, the catalog table, Add and Edit, and
+the import, media, export, backup, duplicate and batch picture forms. Tab
+reached the labeled controls at 1024 px and 390 px, the catalog shortcut keys
+acted only with the catalog region focused, and the picture crop sliders
+worked with arrow keys. The sampled text pairs had contrast ratios of at
+least 5.77:1, and the catalog focus outline measured 7.52:1 against the page
+background. The checks cover these workflows and criteria.
+[WCAG 2.1 contrast](https://www.w3.org/TR/WCAG21/#contrast-minimum) ·
+[WCAG 2.1 character key shortcuts](https://www.w3.org/TR/WCAG21/#character-key-shortcuts)
+
+Use Tab to focus the catalog region and press **/** for Search, **S** for
+Statistics, **L** for Loan history, or **N** to add a movie when signed in.

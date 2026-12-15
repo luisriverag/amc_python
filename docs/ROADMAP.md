@@ -177,89 +177,53 @@ upstream acceptance evidence for the additional formats or code pages.
   open/save/reopen evidence covers AMC 4.2.3.2 beta. The CLI warns when choosing
   a codec outside that verified scope.
 
-### M5 – Web Interface Feature Parity: grow the read-only `amc-web` server into a full-featured web application matching the desktop GUI's capabilities.
+### M5 – Web Interface Feature Parity
 
-The current web interface (`amc.web`) is a dependency-free read-only server
-(stdlib `http.server`, no framework). Feature parity means every action
-available from the desktop GUI or CLI is reachable from a browser. Work
-proceeds in phases, each leaving the server in a deployable state.
+The browser catalog offers read-only browsing by default and optional
+service-backed editing. The [web guide](web.md) documents setup and workflows.
 
-**Phase 1 – Mutation foundation** (prerequisite for all write operations)
+**Phase 1 – Mutation foundation**
 
-- [ ] Authentication: a single shared secret (env-var or config-file) gates all
-  write endpoints; unauthenticated requests get read-only access; deployment
-  guidance covers TLS termination via a reverse proxy.
-- [ ] Session/CSRF: stateless token or signed-cookie session for authenticated
-  users; every mutating form submission includes a CSRF token validated on the
-  server.
-- [ ] Add/Edit/Remove Movie: forms matching the desktop Edit Movie dialog's grouped
-  field layout (Identification, Classification, Cast & Crew, Description,
-  Technical Details); edits are failure-atomic via `CatalogService`.
-- [ ] Toggle Checked / Loan Out / Loan In: single-click row actions matching
-  the desktop context menu; borrower autocomplete from the managed borrower list.
+- [x] Optional shared-secret sign-in and TLS reverse proxy deployment guidance.
+- [x] Signed editor sessions and server-validated CSRF tokens on authenticated
+  mutation forms.
+- [x] Grouped Add/Edit forms, custom values, and confirmed Remove actions.
+- [x] Check state and loan actions on table rows, with borrower autocomplete.
 
 **Phase 2 – Picture and media management**
 
-- [ ] Picture upload: drag-and-drop or file-picker upload linked or embedded to a
-  selected movie; server-side byte/pixel bounds matching the native writer's
-  limits; client-side crop-rectangle selection (canvas or `<input type=range>`
-  fallback) before saving.
-- [ ] Picture clear: single-movie and batch clear matching the desktop Clear
-  Pictures action.
-- [ ] Import Media: a folder-path or multi-file upload endpoint that runs
-  `discover_media` / `movie_from_media` server-side, presents a preview table,
-  and applies the confirmed additions atomically; supports depth, extension
-  filter, deferred/full/skipped metadata modes, and optional multi-part merge.
+- [x] Bounded linked or embedded picture upload, with a browser crop preview,
+  keyboard sliders and numeric crop coordinates.
+- [x] Clear a single picture or clear a batch in one catalog write.
+- [x] Preview and atomically import media from a configured server folder, with
+  depth, extensions, extraction mode and multipart merge options.
 
 **Phase 3 – Import and export**
 
-- [ ] Export: download the current catalog as JSON, XML (with encoding option),
-  CSV (AMC dialect or spreadsheet), or HTML (table or `$$TAG_NAME` template);
-  scope options (All/Checked/Filtered) and sort control matching the desktop
-  Export dialog.
-- [ ] Import from file: upload an AMC-native, XML, or CSV file and merge or
-  replace the current catalog with the same collision-policy options the CLI
-  exposes; dry-run preview before committing.
-- [ ] Backup/Restore: a UI equivalent of the CLI `backup`/`restore` commands, with
-  an accessible backup list and one-click restore.
+- [x] Download JSON, XML, CSV, HTML or native AMC with scope and sorting controls,
+  XML encoding, CSV dialect, and optional AMC HTML template input.
+- [x] Preview and confirm uploaded AMC, XML, CSV or JSON imports, with
+  merge/replace and the existing movie and metadata collision policies.
+- [x] Create and list named backups and restore a selected backup after confirmation.
 
 **Phase 4 – Catalog intelligence**
 
-- [ ] OMDb / IMDb lookup: a per-movie **Update from IMDb...** flow matching the
-  desktop dialog — fetch, diff preview, selective field apply — via `amc.omdb`.
-- [x] Statistics: a summary page shows catalog totals, top
-  directors/categories/countries, and rating distribution using the API's
-  aggregate logic. Return navigation preserves catalog browsing state.
-- [ ] Duplicate detection: a page listing candidate duplicates using the same
-  title-normalisation logic as `Catalog.duplicates`; one-click merge or
-  dismiss.
-- [ ] Catalog merge: an upload-and-merge flow for combining a second catalog into
-  the current one, with the same number-collision policies the CLI and service
-  support.
+- [x] IMDb metadata lookup through OMDb with a field-by-field preview and
+  selective apply.
+- [x] Catalog totals, top directors/categories/countries, and rating distribution.
+- [x] Review duplicate groups, dismiss them, or merge into the selected movie
+  with removed originals archived in catalog metadata.
+- [x] Merge an uploaded catalog through the same preview and collision policies
+  as file import.
 
 **Phase 5 – Parity polish**
 
-- [x] Field-scoped search: choose a field, match the whole field, or exclude
-  matching movies. The web catalog preserves those settings during navigation,
-  and the versioned movie-list API accepts the same options.
-- [x] Loan history: review retained checkout and return events in a paginated
-  read-only page. The TSV download uses the same format as desktop export.
-- [ ] Keyboard shortcuts: define and document a minimal set of single-key shortcuts
-  for navigation and common mutations (browser-safe subset only).
-- [ ] Accessibility audit: verify WCAG 2.1 AA colour contrast, label coverage, and
-  keyboard navigation for all new forms and dialogs added in Phases 1–4.
-
-**Design constraints**
-
-- Keep stdlib-only or single-dep server unless a phase explicitly needs more
-  (a lightweight framework like `bottle` or `flask` may become appropriate once
-  routing/auth complexity grows — decide at Phase 1 completion).
-- All mutations go through `CatalogService`; no web handler touches storage
-  directly.
-- Authentication and TLS must be in place before any Phase 1 mutation endpoint
-  is exposed to a network that includes untrusted clients.
-- Each completed phase should be independently releasable; partial phases must
-  leave the existing read-only surface intact.
+- [x] Field-scoped search, whole-field matching and exclusion, retained during
+  navigation and supported by the versioned movie-list API.
+- [x] Paginated loan history and desktop-compatible TSV download.
+- [x] Documented catalog keyboard shortcuts scoped to the focused catalog region.
+- [x] Verify labels, keyboard reachability, focus visibility, text contrast and
+  responsive reflow on the new workflow pages. See the [browser audit](web.md#browser-accessibility-check).
 
 ### M6 – REST API: expose the full CatalogService contract as a versioned HTTP API so catalogs can be managed programmatically from any language.
 

@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import io
+import json
+import secrets
 from collections.abc import Callable, Iterable
+from contextlib import suppress
 from pathlib import Path
 from typing import TypeVar
 
@@ -16,6 +20,7 @@ from .custom_fields import (
     add_custom_field_definition,
     update_custom_field_definition,
 )
+from .errors import CatalogError
 from .html_template import export_html_template
 from .loans import (
     LoanEvent,
@@ -167,6 +172,10 @@ class CatalogService:
             lambda catalog: catalog.merge(isolated, collision=collision, metadata=metadata)
         )
 
+    def replace_catalog(self, incoming: Catalog) -> None:
+        """Replace a catalog in one persisted, undoable operation."""
+        self._persist(lambda catalog: catalog.replace_contents(incoming))
+
     def import_from(
         self,
         source: str | Path,
@@ -208,6 +217,67 @@ class CatalogService:
     def duplicates(self) -> list[list[Movie]]:
         """Return normalized title/year duplicate groups."""
         return self.catalog.duplicates()
+
+    @staticmethod
+    def duplicate_group_key(group: list[Movie]) -> str:
+        data = json.dumps([movie.to_dict() for movie in group], sort_keys=True).encode()
+        return hashlib.sha256(data).hexdigest()
+
+    def duplicate_review_groups(self) -> list[list[Movie]]:
+        dismissed = self.catalog.metadata.get("amc_python_dismissed_duplicates", [])
+        if not isinstance(dismissed, list):
+            dismissed = []
+        return [
+            group
+            for group in self.catalog.duplicates()
+            if self.duplicate_group_key(group) not in dismissed
+        ]
+
+    def review_duplicate_group(self, key: str, *, keep: int, dismiss: bool = False) -> None:
+        """Dismiss a stable group or merge it while archiving removed records."""
+
+        def update(catalog: Catalog) -> None:
+            group = next(
+                (group for group in catalog.duplicates() if self.duplicate_group_key(group) == key),
+                None,
+            )
+            if group is None:
+                raise ValueError("This duplicate group has changed. Review it again.")
+            if dismiss:
+                dismissed = catalog.metadata.get("amc_python_dismissed_duplicates", [])
+                if not isinstance(dismissed, list):
+                    raise ValueError("Invalid duplicate review metadata.")
+                catalog.metadata["amc_python_dismissed_duplicates"] = [*dismissed, key]
+                return
+            primary = next((movie for movie in group if movie.number == keep), None)
+            if primary is None:
+                raise ValueError("Choose a movie from the duplicate group.")
+            removed = [movie for movie in group if movie.number != keep]
+            if any(movie.borrower for movie in removed):
+                raise ValueError("Check in the other copies before merging them.")
+            merged = primary.to_dict()
+            for movie in removed:
+                for name, value in movie.to_dict().items():
+                    if name not in {
+                        "number",
+                        "borrower",
+                        "checked",
+                        "picture",
+                        "extras",
+                    } and merged[name] in ("", None):
+                        merged[name] = value
+            archive = catalog.metadata.get("amc_python_duplicate_archive", [])
+            if not isinstance(archive, list):
+                raise ValueError("Invalid duplicate archive metadata.")
+            catalog.metadata["amc_python_duplicate_archive"] = [
+                *archive,
+                *(movie.to_dict() for movie in removed),
+            ]
+            catalog.replace(keep, Movie.from_dict(merged))
+            for movie in removed:
+                catalog.remove(movie.number)
+
+        self._persist(update)
 
     def check_out(
         self,
@@ -475,6 +545,57 @@ class CatalogService:
 
         return self._persist(update_all)
 
+    def upload_picture(
+        self,
+        number: int,
+        data: bytes,
+        *,
+        embed: bool,
+        crop: tuple[int, int, int, int] | None = None,
+    ) -> Movie:
+        """Validate uploaded bytes and publish an embedded or managed linked picture."""
+        if len(data) > _MAX_PICTURE_BYTES:
+            raise ValueError("uploaded picture exceeds the byte limit")
+        prepared = self._prepare_picture(data, max_pixels=_MAX_PICTURE_PIXELS, crop=crop)
+        if len(prepared) > _MAX_PICTURE_BYTES:
+            raise ValueError("cropped picture exceeds the byte limit")
+        movie = self.catalog.get(number)
+        values = movie.to_dict()
+        extras = dict(movie.extras)
+        with Image.open(io.BytesIO(prepared)) as image:
+            suffix = {
+                "JPEG": ".jpg",
+                "PNG": ".png",
+                "GIF": ".gif",
+                "BMP": ".bmp",
+                "WEBP": ".webp",
+            }.get(image.format or "")
+        if suffix is None:
+            raise ValueError("unsupported uploaded picture format")
+        values["extras"] = extras
+        if embed:
+            values["picture"] = f"picture{suffix}"
+            extras["native_picture_base64"] = base64.b64encode(prepared).decode("ascii")
+            return self.replace(number, Movie.from_dict(values))
+
+        extras.pop("native_picture_base64", None)
+        directory = self.path.parent / f".{self.path.name}-pictures"
+        directory.mkdir(exist_ok=True)
+        if directory.resolve().parent != self.path.parent.resolve():
+            raise ValueError("managed picture directory must be beside the catalog")
+        destination = directory / (secrets.token_hex(16) + suffix)
+        values["picture"] = destination.relative_to(self.path.parent).as_posix()
+        with _atomic_binary(destination) as stream:
+            stream.write(prepared)
+        try:
+            return self.replace(number, Movie.from_dict(values))
+        except Exception:
+            # Publication may have reached disk before a directory sync failed.
+            with suppress(CatalogError, KeyError, OSError, TypeError, ValueError):
+                if load(self.path).get(number).picture != values["picture"]:
+                    destination.unlink(missing_ok=True)
+            raise
+
     def clear_picture(self, number: int) -> Movie:
         """Remove both linked and embedded picture state atomically."""
         updated = self.clear_picture_many([number])
@@ -692,6 +813,9 @@ class CatalogService:
             raise ValueError("native export options are only supported for AMC export")
         if template is not None or row_template is not None:
             raise ValueError("templates are only supported for HTML export")
+        if format == "json":
+            save(export_catalog, destination)
+            return
         if format == "xml":
             save_xml(export_catalog, destination, encoding=xml_encoding)
             return

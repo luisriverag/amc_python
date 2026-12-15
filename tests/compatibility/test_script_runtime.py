@@ -113,6 +113,28 @@ def test_dynamic_arrays_and_fixed_bounds_in_legacy_scripts(tmp_path: Path):
         preview_catalog_script(script, Movie())
 
 
+def test_legacy_repeat_separator_unary_plus_and_signed_modulo(tmp_path: Path):
+    script = tmp_path / "repeat.ifs"
+    script.write_text(
+        "var count: integer; begin repeat count := count + 1\n"
+        "SetField(fieldComments, Copy('result', +1, 2) + IntToStr(-7 mod 3)) "
+        "until count = +2; end.",
+        encoding="utf-8",
+    )
+    assert preview_catalog_script(script, Movie()).movie.comments == "re-1"
+
+
+def test_legacy_scalar_types_and_real_arithmetic(tmp_path: Path):
+    script = tmp_path / "scalars.ifs"
+    script.write_text(
+        "const Enabled = True; var scale: Extended; count: LongInt; "
+        "begin count := 3; scale := (count / 2) * 2.5; "
+        "if Enabled and (scale > 3.5) then SetField(fieldComments, 'OK'); end.",
+        encoding="utf-8",
+    )
+    assert preview_catalog_script(script, Movie()).movie.comments == "OK"
+
+
 def test_legacy_picker_preserves_duplicate_labels_and_zero_based_index(tmp_path: Path):
     script = tmp_path / "pick.ifs"
     script.write_text(

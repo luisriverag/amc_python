@@ -81,6 +81,10 @@ live providers where applicable. Track unavailable providers separately and
 keep the release gate open while their functionality is unresolved. Verify
 discovery and execution from the published installers.
 
+Use the publisher's [current script feed](https://update.antp.be/amc/scripts/)
+and [archive](https://update.antp.be/amc/scripts/archive/) to prioritize current
+revisions for live testing. The installer inventory remains the release baseline.
+
 Implement shared Pascal syntax and AMC host APIs so updated `.ifs` files
 and their companion `.pas` units can run from disk. Use the original
 installer scripts and representative revisions as runtime regression tests.
@@ -97,7 +101,10 @@ installer scripts and representative revisions as runtime regression tests.
   Verify provider responses and remaining list operations on original importers.
 - [ ] **Replay the provider requests reached by the offline sweep.** With
   URL encoding, list pickers, and expanded Pascal grammar in place,
-  89 of 242 installer scripts reached an HTTP request in a no-network run.
+  145 of 242 installer scripts reached an HTTP or picture request in a
+  no-network run. Run `python tools/audit_scripts.py PATH_TO_SCRIPTS --json`
+  from an installed development checkout to reproduce the sweep and see
+  the outcome for each file.
   Capture representative responses and compare catalog changes with the
   original AMC scripts.
   The original `AnimeNfo.ifs` passed preview, apply, and catalog reopen with a
@@ -105,7 +112,8 @@ installer scripts and representative revisions as runtime regression tests.
   selection and movie-picture embedding. Live provider behavior remains open.
 - [ ] **Expand parsing for the remaining scripts.** One-dimensional dynamic
   and fixed arrays, indexed access, and AMC array length calls now work.
-  Investigate remaining argument syntax, extend constant expressions, and
+  Unary plus, signed modulo, real arithmetic, more numeric type declarations,
+  and omitted line separators inside repeat loops now work. Extend constant expressions and
   verify shared units that still fail to load.
 - [ ] **Verify and package color-tag descriptions.** The original
   `ColorTagDesc.ifs` preview works for all 13 colors, a parameter override,

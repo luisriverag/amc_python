@@ -54,8 +54,10 @@ references.
 > catalog metadata in JSON. Compatibility with the scripts bundled by Ant Movie
 > Catalog is in scope. Full compatibility with all **242 scripts** in the AMC
 > 4.2.3.3 installer, including their shared Pascal units, is the
-> [v0.6 release gate](docs/ROADMAP.md#v06-script-release-gate). See the
-> [script inventory](docs/upstream-script-inventory.md) and
+> [v0.6 release gate](docs/ROADMAP.md#v06-script-release-gate).
+> In the latest offline sweep, **145 of 242** reached a provider request.
+> Full script verification includes the request, response parsing, and
+> resulting catalog changes. See the [script inventory](docs/upstream-script-inventory.md),
 > [implementation plan](docs/IMPLEMENTATION_PLAN.md),
 > [compatibility matrix](docs/compatibility.md), and
 > [architecture](docs/architecture.md) before relying on it for migration.

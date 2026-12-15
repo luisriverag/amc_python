@@ -6,6 +6,7 @@ import base64
 import html
 import io
 import json
+import math
 import re
 import time
 from collections import deque
@@ -48,7 +49,7 @@ _TOKEN = re.compile(
     r"(?P<skip>\s+|\(\*[\s\S]*?\*\)|\{[^}]*\}|//[^\r\n]*)"
     r"|(?P<string>'(?:''|[^'\r\n])*')|(?P<char>#[0-9]{1,7})"
     r"|(?P<real>[0-9]{1,10}\.[0-9]{1,15})|(?P<int>[0-9]{1,10})"
-    r"|(?P<word>[a-zA-Z_][a-zA-Z_0-9]*)|(?P<symbol>:=|\.\.|<>|<=|>=|[\[\](),;:.=+<>*\-])"
+    r"|(?P<word>[a-zA-Z_][a-zA-Z_0-9]*)|(?P<symbol>:=|\.\.|<>|<=|>=|[\[\](),;:.=+<>*/\-])"
 )
 # IDs from the upstream fields.pas runtime contract.
 _FIELDS = {
@@ -115,7 +116,9 @@ _PRECEDENCE = {
     "+": 4,
     "-": 4,
     "*": 5,
+    "/": 5,
     "div": 5,
+    "mod": 5,
 }
 
 
@@ -133,7 +136,7 @@ class _VariableReference:
 
 @dataclass(frozen=True)
 class _ArrayType:
-    default: str | int
+    default: str | int | float
     low: int = 0
     size: int | None = None
 
@@ -141,7 +144,7 @@ class _ArrayType:
 @dataclass(eq=False)
 class _Array:
     kind: _ArrayType
-    items: list[str | int]
+    items: list[str | int | float]
 
     def offset(self, index: Any) -> int:
         if type(index) is not int or not 0 <= index - self.kind.low < len(self.items):
@@ -216,11 +219,19 @@ class _Parser:
             raise ValueError(f"expected a script identifier, found {name[:60]!r}")
         return name
 
-    def type_default(self) -> int | str | None | _ArrayType:
-        defaults: dict[str, int | str | None] = {
+    def type_default(self) -> int | float | str | None | _ArrayType:
+        defaults: dict[str, int | float | str | None] = {
             "string": "",
             "char": "",
             "integer": 0,
+            "longint": 0,
+            "smallint": 0,
+            "word": 0,
+            "byte": 0,
+            "real": 0.0,
+            "single": 0.0,
+            "double": 0.0,
+            "extended": 0.0,
             "boolean": False,
             "tstringlist": None,
             "tstrings": None,
@@ -280,6 +291,8 @@ class _Parser:
             return parts[0]
         if kind == "name" and parts[0] in available:
             return available[parts[0]]
+        if kind == "name" and parts[0] in {"true", "false"}:
+            return parts[0] == "true"
         if kind == "binary" and parts[0] == "+":
             left = self.constant_value(parts[1], available)
             right = self.constant_value(parts[2], available)
@@ -373,13 +386,16 @@ class _Parser:
 
     def block(self) -> list[Any]:
         self.expect("begin")
+        return self.statements_until("end")
+
+    def statements_until(self, terminator: str) -> list[Any]:
         statements = []
-        while not self.accept("end"):
+        while not self.accept(terminator):
             if self.accept(";"):
                 continue
             statement = self.statement()
             statements.append(statement)
-            if not self.accept(";") and self.peek() != "end":
+            if not self.accept(";") and self.peek() != terminator:
                 # Some distributed scripts omit the separator after a complete
                 # statement when the next statement starts on another line.
                 if self.next_line <= self.previous_line or not re.fullmatch(
@@ -432,14 +448,7 @@ class _Parser:
             self.expect("do")
             return "while", condition, self.statement()
         if self.accept("repeat"):
-            statements = []
-            while not self.accept("until"):
-                if self.accept(";"):
-                    continue
-                statements.append(self.statement())
-                if self.peek() != "until":
-                    self.expect(";")
-            return "repeat", ("block", statements), self.expression()
+            return "repeat", ("block", self.statements_until("until")), self.expression()
         if self.peek() in {"exit", "break", "continue"}:
             return (self.take(),)
         name = self.identifier()
@@ -486,7 +495,7 @@ class _Parser:
         elif token == "(":
             result = self.expression()
             self.expect(")")
-        elif token in {"not", "-"}:
+        elif token in {"not", "-", "+"}:
             result = ("unary", token, self.expression(6))
         elif token == "nil":
             result = ("literal", None)
@@ -788,7 +797,9 @@ class _Host:
             raise ValueError("script indexed read requires a valid array or string index")
         if kind == "unary":
             value = self.evaluate(args[1], local)
-            return not value if args[0] == "not" else -value
+            if args[0] == "not":
+                return not value
+            return -value if args[0] == "-" else value
         op, left, right = args
         a = self.evaluate(left, local)
         if op == "and":
@@ -802,14 +813,24 @@ class _Host:
             return a + b
         if op == "-":
             return a - b
-        if op in {"*", "div"}:
+        if op == "/" or (op == "*" and (type(a) is float or type(b) is float)):
+            if type(a) not in (int, float) or type(b) not in (int, float):
+                raise ValueError(f"{op} requires numeric operands")
+            if op == "/" and b == 0:
+                raise ValueError("script division by zero")
+            real = a / b if op == "/" else a * b
+            if not math.isfinite(real):
+                raise ValueError("script real arithmetic overflow")
+            return real
+        if op in {"*", "div", "mod"}:
             if type(a) is not int or type(b) is not int:
                 raise ValueError(f"{op} requires integer operands")
-            if op == "div":
+            if op in {"div", "mod"}:
                 if b == 0:
                     raise ValueError("script division by zero")
                 quotient = abs(a) // abs(b)
-                return -quotient if (a < 0) != (b < 0) else quotient
+                quotient = -quotient if (a < 0) != (b < 0) else quotient
+                return quotient if op == "div" else a - quotient * b
             result = a * b
             if not -(2**31) <= result < 2**31:
                 raise ValueError("script integer multiplication overflow")

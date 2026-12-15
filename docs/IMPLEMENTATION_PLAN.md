@@ -253,8 +253,9 @@ all omitted or opaque data is reported.
   covering a shared picture across the selection, a distinct picture per
   movie, and clearing; interactive drag-to-select crop is complete for both
   the single-movie edit dialog and each row of the batch Assign Pictures
-  dialog; progress, cancellation, and accessibility remain pending; every
-  mutation persists immediately, so there
+  dialog; file and folder media import report progress and can be cancelled;
+  the movie form keeps keyboard focus and field validation visible. The
+  Windows Narrator audit remains pending; every mutation persists immediately, so there
   is no unsaved dirty state left to prompt about).
 - [x] Add loan management and catalog preferences if confirmed upstream features
   (atomic single/multi-movie check-out/check-in and validated JSON-retained loan

@@ -492,21 +492,19 @@ def test_manage_supplementary_records(
     assert [record["title"] for record in remaining] == ([] if source == "json" else ["Bonus clip"])
 
 
-def test_edit_watched_date_validates_and_exports(real_root: tk.Tk, tmp_path: Path, monkeypatch):
+def test_edit_watched_date_validates_and_exports(real_root: tk.Tk, tmp_path: Path):
     window = _open_window(real_root, tmp_path)
     window.table.selection_set("1")
     real_root.update()
-    errors = []
-    monkeypatch.setattr(
-        "amc.gui.messagebox.showerror", lambda title, message, **kwargs: errors.append(message)
-    )
-
     window.edit()
     dialog = next(item for item in _toplevels(real_root) if item.title() == "Edit movie")
     entry = _labeled_entry(dialog, "Date Watched")
     entry.insert(0, "2024-02-30")
     _buttons(dialog)["Save"].invoke()
-    assert errors == ["Date watched must use YYYY-MM-DD"]
+    assert any(
+        isinstance(widget, ttk.Label) and widget.cget("text") == "Date watched must use YYYY-MM-DD"
+        for widget in entry.master.winfo_children()
+    )
     assert entry.get() == "2024-02-30"
 
     entry.delete(0, tk.END)
@@ -1065,9 +1063,12 @@ def test_edit_dialog_updates_retained_custom_values(
     assert integer.get() == "-7"
     integer.delete(0, tk.END)
     integer.insert(0, "invalid")
-    with patch("amc.gui.messagebox.showerror") as error:
-        _buttons(dialog)["Save"].invoke()
-        error.assert_called_once()
+    _buttons(dialog)["Save"].invoke()
+    assert any(
+        isinstance(widget, ttk.Label)
+        and widget.cget("text") == "Integer sample requires a valid integer value."
+        for widget in integer.master.winfo_children()
+    )
     assert dialog.winfo_exists()
     integer.delete(0, tk.END)
     integer.insert(0, "42")
@@ -1099,12 +1100,15 @@ def test_edit_dialog_rejects_an_out_of_range_rating_without_closing(
     rating_entry.delete(0, tk.END)
     rating_entry.insert(0, "15")
 
-    with patch("amc.gui.messagebox.showerror") as showerror:
-        _buttons(dialog)["Save"].invoke()
+    dialog.focus_force()
+    _buttons(dialog)["Save"].invoke()
     real_root.update()
 
-    showerror.assert_called_once()
-    assert "rating must be between 0 and 10" in showerror.call_args.args[1]
+    assert dialog.focus_get() == rating_entry
+    assert any(
+        isinstance(widget, ttk.Label) and widget.cget("text") == "rating must be between 0 and 10"
+        for widget in rating_entry.master.winfo_children()
+    )
     assert dialog.winfo_exists()
     assert window.service.catalog.get(movie.number).rating == movie.rating
     dialog.destroy()
@@ -1122,12 +1126,15 @@ def test_edit_dialog_rejects_a_non_integer_year_without_closing(real_root: tk.Tk
     year_entry.delete(0, tk.END)
     year_entry.insert(0, "not-a-year")
 
-    with patch("amc.gui.messagebox.showerror") as showerror:
-        _buttons(dialog)["Save"].invoke()
+    dialog.focus_force()
+    _buttons(dialog)["Save"].invoke()
     real_root.update()
 
-    showerror.assert_called_once()
-    assert "year must be an integer" in showerror.call_args.args[1]
+    assert dialog.focus_get() == year_entry
+    assert any(
+        isinstance(widget, ttk.Label) and widget.cget("text") == "year must be an integer"
+        for widget in year_entry.master.winfo_children()
+    )
     assert dialog.winfo_exists()
     assert window.service.catalog.get(movie.number).year == movie.year
     dialog.destroy()
@@ -1144,15 +1151,85 @@ def test_edit_dialog_rejects_a_missing_title_without_closing(real_root: tk.Tk, t
     title_entry = _labeled_entry(dialog, "Title")
     title_entry.delete(0, tk.END)
 
-    with patch("amc.gui.messagebox.showerror") as showerror:
-        _buttons(dialog)["Save"].invoke()
+    dialog.focus_force()
+    _buttons(dialog)["Save"].invoke()
     real_root.update()
 
-    showerror.assert_called_once()
-    assert "title is required" in showerror.call_args.args[1]
+    assert dialog.focus_get() == title_entry
+    assert any(
+        isinstance(widget, ttk.Label) and widget.cget("text") == "A title is required."
+        for widget in title_entry.master.winfo_children()
+    )
     assert dialog.winfo_exists()
     assert window.service.catalog.get(movie.number).title == movie.title
     dialog.destroy()
+
+
+def test_edit_dialog_focuses_invalid_custom_field_without_discarding_other_edits(
+    real_root: tk.Tk, tmp_path: Path
+):
+    path = tmp_path / "movies.json"
+    catalog = Catalog(
+        [Movie(number=1, title="Movie")],
+        metadata={
+            "native": {
+                "custom_fields": [
+                    {"tag": "Shelf", "name": "Shelf number", "field_type": "ftInteger"}
+                ]
+            }
+        },
+    )
+    save(catalog, path)
+    window = CatalogWindow(real_root, path, preferences_path=tmp_path / "prefs.json")
+    window._dialog(catalog.get(1), is_new=False)
+    dialog = next(item for item in _toplevels(real_root) if item.title() == "Edit movie")
+    dialog.focus_force()
+    real_root.update()
+    title = _labeled_entry(dialog, "Title")
+    title.delete(0, tk.END)
+    title.insert(0, "Renamed movie")
+    shelf = _labeled_entry(dialog, "Shelf number")
+    shelf.insert(0, "invalid")
+    _buttons(dialog)["Save"].invoke()
+    real_root.update()
+
+    assert dialog.focus_get() == shelf
+    assert title.get() == "Renamed movie"
+    assert any(
+        isinstance(widget, ttk.Label)
+        and widget.cget("text") == "Shelf number requires a valid integer value."
+        for widget in shelf.master.winfo_children()
+    )
+    assert load(path).get(1).title == "Movie"
+
+    shelf.delete(0, tk.END)
+    shelf.insert(0, "12")
+    _buttons(dialog)["Save"].invoke()
+    assert load(path).get(1).title == "Renamed movie"
+    assert load(path).get(1).extras["Shelf"] == "12"
+
+
+def test_edit_dialog_scrolls_to_the_focused_field(real_root: tk.Tk, tmp_path: Path):
+    window = _open_window(real_root, tmp_path)
+    window._dialog(next(iter(window.service.catalog)), is_new=False)
+    dialog = next(item for item in _toplevels(real_root) if item.title() == "Edit movie")
+    dialog.geometry("550x280")
+    dialog.focus_force()
+    real_root.update()
+    canvas = next(widget for widget in dialog.winfo_children() if isinstance(widget, tk.Canvas))
+    distant = _labeled_entry(dialog, "Framerate")
+    assert distant.winfo_rooty() >= canvas.winfo_rooty() + canvas.winfo_height()
+
+    distant.focus_set()
+    real_root.update()
+
+    assert dialog.focus_get() == distant
+    assert canvas.yview()[0] > 0
+    assert canvas.winfo_rooty() <= distant.winfo_rooty()
+    assert (
+        distant.winfo_rooty() + distant.winfo_height()
+        <= canvas.winfo_rooty() + canvas.winfo_height()
+    )
 
 
 def _label_frames(widget: tk.Misc) -> dict[str, ttk.LabelFrame]:

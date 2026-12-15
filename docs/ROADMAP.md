@@ -96,9 +96,12 @@ read-only app while web editing proceeds under M5's authentication milestone.
   the filter or move it under the current sort.
 - [x] **Cancel edits explicitly.** Cancel and Escape dismiss the edit form
   without saving. Save and Cancel sit below the scrolling fields.
+- [x] **Field validation and keyboard visibility.** The movie form scrolls to
+  the focused input. Validation for titles, numbers, watched dates and custom
+  fields appears beside the relevant control and moves focus to it, retaining
+  other edits.
 - [ ] **Faster movie editing.** Put titles, year, rating and watched state
-  near the top. Group less-used technical fields separately. Show validation near the field and
-  move focus to the first error while retaining all input.
+  near the top. Group less-used technical fields separately.
 - [ ] **Custom-field manager.** Start with adding definitions, changing
   display labels and editing List choices. Keep stored tags stable and
   preserve populated values and ordering. Exercise rename and choice changes

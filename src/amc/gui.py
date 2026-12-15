@@ -6,6 +6,7 @@ import argparse
 import base64
 import functools
 import io
+import math
 import os
 import tkinter as tk
 import webbrowser
@@ -236,6 +237,14 @@ _IMAGE_FILETYPES = (
 _SERVICE_ERRORS = (CatalogError, OSError, TypeError, ValueError, KeyError)
 
 
+class MovieFormError(ValueError):
+    """Validation failure that belongs to a specific movie form field."""
+
+    def __init__(self, field: str, message: str) -> None:
+        super().__init__(message)
+        self.field = field
+
+
 def movie_from_form(movie: Movie, values: dict[str, str], *, checked: bool) -> Movie:
     """Build a validated replacement from GUI text values."""
     data = movie.to_dict()
@@ -246,23 +255,32 @@ def movie_from_form(movie: Movie, values: dict[str, str], *, checked: bool) -> M
         try:
             watched_date = date.fromisoformat(watched)
         except ValueError as error:
-            raise ValueError("Date watched must use YYYY-MM-DD") from error
+            raise MovieFormError("date_watched", "Date watched must use YYYY-MM-DD") from error
         if watched_date.isoformat() != watched:
-            raise ValueError("Date watched must use YYYY-MM-DD")
+            raise MovieFormError("date_watched", "Date watched must use YYYY-MM-DD")
         if watched == "1899-12-30":
-            raise ValueError("Leave Date Watched blank to clear it. AMC reserves 1899-12-30.")
+            raise MovieFormError(
+                "date_watched", "Leave Date Watched blank to clear it. AMC reserves 1899-12-30."
+            )
     for name in _EDIT_INTEGER_FIELDS:
         raw = values[name].strip()
         try:
             data[name] = int(raw) if raw else None
         except ValueError as error:
-            raise ValueError(f"{name.replace('_', ' ')} must be an integer") from error
+            raise MovieFormError(name, f"{name.replace('_', ' ')} must be an integer") from error
     for name in _EDIT_FLOAT_FIELDS:
         raw = values[name].strip()
+        label = name.replace("_", " ")
         try:
-            data[name] = float(raw) if raw else None
+            number = float(raw) if raw else None
         except ValueError as error:
-            raise ValueError(f"{name.replace('_', ' ')} must be a number") from error
+            raise MovieFormError(name, f"{label} must be a number") from error
+        if number is not None:
+            if not math.isfinite(number):
+                raise MovieFormError(name, f"{label} must be a finite number")
+            if name in {"rating", "user_rating"} and not 0 <= number <= 10:
+                raise MovieFormError(name, f"{label} must be between 0 and 10")
+        data[name] = number
     data["checked"] = checked
     return Movie.from_dict(data)
 
@@ -2921,18 +2939,19 @@ class CatalogWindow(ttk.Frame):
         metadata = self.service.catalog.metadata
         custom_fields = editable_custom_fields(movie, metadata)
         custom_readers: dict[str, Callable[[], str]] = {}
+        custom_widgets: dict[str, tk.Widget] = {}
         if custom_fields:
             custom_group = ttk.LabelFrame(fields_frame, text="Custom Fields")
             custom_group.pack(fill="x", padx=8, pady=(4, 8))
-            custom_group.columnconfigure(1, weight=1)
-            for row, field in enumerate(custom_fields):
+            for field in custom_fields:
+                custom_row = ttk.Frame(custom_group)
+                custom_row.pack(fill="x")
+                custom_row.columnconfigure(1, weight=1)
                 label = f"{field.label} (YYYY-MM-DD)" if field.kind == "ftDate" else field.label
-                ttk.Label(custom_group, text=label).grid(
-                    row=row, column=0, sticky="nw", padx=8, pady=4
-                )
+                ttk.Label(custom_row, text=label).grid(row=0, column=0, sticky="nw", padx=8, pady=4)
                 options = ("False", "True") if field.kind == "ftBoolean" else field.choices
                 if field.kind == "ftText":
-                    editor = tk.Text(custom_group, height=3, width=40, wrap="word")
+                    editor = tk.Text(custom_row, height=3, width=40, wrap="word")
                     editor.insert("1.0", field.value)
 
                     def read_text(editor: tk.Text = editor) -> str:
@@ -2946,11 +2965,12 @@ class CatalogWindow(ttk.Frame):
                     if options:
                         choices = tuple(dict.fromkeys(("", *options, field.value)))
                         custom_widget = ttk.Combobox(
-                            custom_group, textvariable=variable, values=choices, state="readonly"
+                            custom_row, textvariable=variable, values=choices, state="readonly"
                         )
                     else:
-                        custom_widget = ttk.Entry(custom_group, textvariable=variable)
-                custom_widget.grid(row=row, column=1, sticky="ew", padx=8, pady=4)
+                        custom_widget = ttk.Entry(custom_row, textvariable=variable)
+                custom_widgets[field.tag] = custom_widget
+                custom_widget.grid(row=0, column=1, sticky="ew", padx=8, pady=4)
 
         def layout_row(row_frame: ttk.Frame, row_fields: tuple[str, ...], wide: bool) -> None:
             """Grid *row_fields* into *row_frame*, side by side only in wide
@@ -3022,14 +3042,55 @@ class CatalogWindow(ttk.Frame):
         canvas.bind("<Configure>", on_canvas_configure)
         relayout(760)
 
+        error_label: ttk.Label | None = None
+
+        def reveal_focus(widget: tk.Widget, *, bottom_widget: tk.Widget | None = None) -> None:
+            if not str(widget).startswith(f"{fields_frame}."):
+                return
+            height = fields_frame.winfo_height()
+            top = widget.winfo_rooty() - fields_frame.winfo_rooty()
+            bottom_target = bottom_widget or widget
+            bottom = (
+                bottom_target.winfo_rooty()
+                - fields_frame.winfo_rooty()
+                + bottom_target.winfo_height()
+            )
+            visible_top = canvas.canvasy(0)
+            available = canvas.winfo_height()
+            if top < visible_top:
+                canvas.yview_moveto(top / max(1, height))
+            elif bottom > visible_top + available:
+                target = min(top, max(0, bottom - available + 4))
+                canvas.yview_moveto(target / max(1, height))
+
+        def show_field_error(widget: tk.Widget, message: str) -> None:
+            nonlocal error_label
+            error_label = ttk.Label(
+                widget.master, text=message, wraplength=max(180, canvas.winfo_width() - 24)
+            )
+            error_label.grid(row=2, column=0, columnspan=4, sticky="w", padx=8, pady=(0, 4))
+            dialog.update_idletasks()
+            widget.focus_set()
+            reveal_focus(widget, bottom_widget=error_label)
+
+        def on_field_focus(event: tk.Event) -> None:
+            if isinstance(event.widget, tk.Widget):
+                reveal_focus(event.widget)
+
+        dialog.bind("<FocusIn>", on_field_focus)
+
         def accept() -> None:
+            nonlocal error_label
+            if error_label is not None:
+                error_label.destroy()
+                error_label = None
             for name, widget in multiline_widgets.items():
                 values[name].set(widget.get("1.0", "end-1c"))
             if not any(
                 values[name].get().strip()
                 for name in ("title", "translated_title", "original_title")
             ):
-                messagebox.showerror("Invalid movie", "A title is required.", parent=dialog)
+                show_field_error(field_widgets["title"], "A title is required.")
                 return
             try:
                 replacement = movie_from_form(
@@ -3044,11 +3105,22 @@ class CatalogWindow(ttk.Frame):
                     values["picture"].get(),
                     embedded=picture_bytes if embed_picture.get() else None,
                 )
-                changes = {}
-                for field in custom_fields:
-                    value = custom_readers[field.tag]()
-                    if value != field.value:
+            except MovieFormError as error:
+                show_field_error(field_widgets[error.field], str(error))
+                return
+            except (TypeError, ValueError) as error:
+                messagebox.showerror("Invalid movie", str(error), parent=dialog)
+                return
+            changes = {}
+            for field in custom_fields:
+                value = custom_readers[field.tag]()
+                if value != field.value:
+                    try:
                         changes[field.tag] = field.validate(value)
+                    except ValueError as error:
+                        show_field_error(custom_widgets[field.tag], str(error))
+                        return
+            try:
                 replacement = with_custom_values(replacement, metadata, changes)
             except (TypeError, ValueError) as error:
                 messagebox.showerror("Invalid movie", str(error), parent=dialog)

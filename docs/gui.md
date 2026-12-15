@@ -278,6 +278,11 @@ description, or linked picture. Enter a picture path, choose a file with
 the All view and clears search options. In the movie form, **Cancel** or Escape
 discards unsaved edits.
 
+The movie form scrolls to the focused control during keyboard navigation.
+If a title, number, watched date, or custom field fails validation, the
+message appears beside that field and the editor returns focus to it.
+Other edits remain in the form while you correct the value.
+
 **Date Watched** in the movie form accepts dates in `YYYY-MM-DD` format.
 Clear the field to remove the date. The Details overview shows it when set.
 

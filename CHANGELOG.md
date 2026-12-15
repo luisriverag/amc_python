@@ -35,6 +35,10 @@ rather than repeating it here.
 
 ### Added
 
+- Keep the focused movie form field visible while navigating with the keyboard.
+  Field validation stays beside the input and returns focus there without
+  discarding other edits.
+
 - Promote AMC 4.2 native export for the verified AMC 4.2.3.2 beta and
   Windows-1252 combination. The CLI warns for other export codecs.
 

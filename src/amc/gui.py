@@ -12,6 +12,7 @@ import webbrowser
 import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from datetime import date
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 from tkinter import font as tkfont
@@ -63,6 +64,7 @@ _EDIT_TEXT_FIELDS = (
     "category",
     "certification",
     "date",
+    "date_watched",
     "media_label",
     "media_type",
     "source",
@@ -133,6 +135,7 @@ _EDIT_FIELD_GROUPS: tuple[tuple[str, tuple[tuple[str, ...], ...]], ...] = (
             ("category", "certification"),
             ("country", "year", "length"),
             ("date", "color_tag"),
+            ("date_watched",),
         ),
     ),
     (
@@ -238,6 +241,16 @@ def movie_from_form(movie: Movie, values: dict[str, str], *, checked: bool) -> M
     data = movie.to_dict()
     for name in _EDIT_TEXT_FIELDS:
         data[name] = values[name].strip()
+    watched = values["date_watched"].strip()
+    if watched and watched != movie.date_watched:
+        try:
+            watched_date = date.fromisoformat(watched)
+        except ValueError as error:
+            raise ValueError("Date watched must use YYYY-MM-DD") from error
+        if watched_date.isoformat() != watched:
+            raise ValueError("Date watched must use YYYY-MM-DD")
+        if watched == "1899-12-30":
+            raise ValueError("Leave Date Watched blank to clear it. AMC reserves 1899-12-30.")
     for name in _EDIT_INTEGER_FIELDS:
         raw = values[name].strip()
         try:

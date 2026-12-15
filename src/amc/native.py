@@ -1215,7 +1215,11 @@ def _write_movie_42(stream: _BinaryWriter, movie: "Movie", tags: list[str], enco
     if movie.date_watched:
         date_watched = _native_date_value(movie.number, "date watched", movie.date_watched)
     else:
-        date_watched = 0
+        retained = extras.get("native_date_watched", 0)
+        # A representable retained date must not restore a date the user cleared.
+        date_watched = (
+            retained if isinstance(retained, int) and not _native_date_text(retained) else 0
+        )
     integers = (
         _retained_int(extras, "native_movie_number", movie.number),
         (

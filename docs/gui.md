@@ -278,6 +278,9 @@ description, or linked picture. Enter a picture path, choose a file with
 the All view and clears search options. In the movie form, **Cancel** or Escape
 discards unsaved edits.
 
+**Date Watched** in the movie form accepts dates in `YYYY-MM-DD` format.
+Clear the field to remove the date. The Details overview shows it when set.
+
 When a catalog has imported AMC custom-field definitions, **Add Movie** and
 **Edit Movie** show a **Custom Fields** section. Boolean and defined List
 choices appear in drop-downs, Text fields accept multiple lines, and the

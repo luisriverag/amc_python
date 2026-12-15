@@ -120,6 +120,10 @@ mapping, behavior characterization, licensing, and tests remain open.
 - **Catalog metadata:** modern native data begins with owner, mail, site, and
   description strings; versions before 3.5 also contain a removed ICQ string.
   Version 4.0 and later then include custom-field definitions.
+- **Date Watched:** `TMovie.ReadData` and `TMovie.WriteData` in
+  `movieclass.pas` read and write `iDateWatched` as a signed integer in
+  format 4.2. The desktop editor exposes the modeled ISO date. The native
+  writer retains out-of-range stored integers through JSON.
 - **Record termination/error behavior:** modern records continue until end of file,
   but the upstream loop catches a record exception and stops without propagating
   it. AMC Python instead reports invalid records as corrupt input. Tests verify

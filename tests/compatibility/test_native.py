@@ -164,6 +164,27 @@ def test_native_watched_date_matches_amc_and_round_trips_from_xml(tmp_path: Path
     assert "native_date_watched" not in read_native_catalog(target).movies[0].extras
 
 
+def test_native_watched_date_outside_python_range_is_retained(tmp_path: Path):
+    from amc.storage import load, save, save_native
+
+    source = Path(__file__).parent.parent / "fixtures" / "amc-4.2.3-beta" / "one-movie.amc"
+    data = bytearray(source.read_bytes())
+    movie_offset = read_native_properties(source).data_offset
+    struct.pack_into("<i", data, movie_offset + 8, 2**31 - 1)
+
+    native, json_path, output = (
+        tmp_path / name for name in ("source.amc", "catalog.json", "copy.amc")
+    )
+    native.write_bytes(data)
+    catalog = load(native)
+    movie = next(iter(catalog))
+    assert movie.date_watched == ""
+    assert movie.extras["native_date_watched"] == 2**31 - 1
+    save(catalog, json_path)
+    save_native(load(json_path), output)
+    assert output.read_bytes() == data
+
+
 def test_amc_4232_expanded_pair_preserves_fields_and_relocates_linked_images(tmp_path):
     from shutil import copytree
     from xml.etree import ElementTree as ET

@@ -180,8 +180,8 @@ all omitted or opaque data is reported.
 - [x] Replace synthetic XML/CSV assumptions with upstream-generated fixtures.
   The expanded AMC 4.2.3.2 beta set includes native, XML and Windows-1252 CSV.
 - [ ] Model all known catalog and movie fields (AMC 4.2 writer, composer,
-  certification, file path, user rating, and color tag are typed across
-  native/JSON/XML/CSV and desktop editing; catalog properties and custom-field
+  certification, file path, user rating, color tag, and date watched are typed
+  across native/JSON/XML/CSV and desktop editing; catalog properties and custom-field
   definitions are retained for native and XML inputs, while the remaining upstream
   fields still need typed coverage).
 - [x] Preserve duplicate custom fields, ordering, types, and attributes where

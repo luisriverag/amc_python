@@ -492,6 +492,41 @@ def test_manage_supplementary_records(
     assert [record["title"] for record in remaining] == ([] if source == "json" else ["Bonus clip"])
 
 
+def test_edit_watched_date_validates_and_exports(real_root: tk.Tk, tmp_path: Path, monkeypatch):
+    window = _open_window(real_root, tmp_path)
+    window.table.selection_set("1")
+    real_root.update()
+    errors = []
+    monkeypatch.setattr(
+        "amc.gui.messagebox.showerror", lambda title, message, **kwargs: errors.append(message)
+    )
+
+    window.edit()
+    dialog = next(item for item in _toplevels(real_root) if item.title() == "Edit movie")
+    entry = _labeled_entry(dialog, "Date Watched")
+    entry.insert(0, "2024-02-30")
+    _buttons(dialog)["Save"].invoke()
+    assert errors == ["Date watched must use YYYY-MM-DD"]
+    assert entry.get() == "2024-02-30"
+
+    entry.delete(0, tk.END)
+    entry.insert(0, "2024-02-29")
+    _buttons(dialog)["Save"].invoke()
+    real_root.update()
+    catalog = load(window.service.path)
+    native = tmp_path / "watched.amc"
+    xml = tmp_path / "watched.xml"
+    save_native(catalog, native)
+    save_xml(catalog, xml)
+    assert load(native).get(1).date_watched == load(xml).get(1).date_watched == "2024-02-29"
+
+    window.edit()
+    dialog = next(item for item in _toplevels(real_root) if item.title() == "Edit movie")
+    _labeled_entry(dialog, "Date Watched").delete(0, tk.END)
+    _buttons(dialog)["Save"].invoke()
+    assert load(window.service.path).get(1).date_watched == ""
+
+
 def test_clear_filters_and_cancel_edit(real_root: tk.Tk, tmp_path: Path):
     window = _open_window(real_root, tmp_path)
     window.search_text.set("not a movie")

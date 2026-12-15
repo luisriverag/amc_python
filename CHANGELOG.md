@@ -17,11 +17,15 @@ rather than repeating it here.
 
 ### Fixed
 
+- Preserve out-of-range native watched dates through JSON and native export.
+
 - XML-to-native export preserves repeated custom values in definition order
   when their counts match. It reports ambiguous, undefined or nested custom
   values before replacing an existing export.
 
 ### Added
+
+- View, edit, or clear Date Watched in the desktop app.
 
 - Add, remove, and reorder supplementary records in the desktop Extras tab.
   Set or clear a record’s picture link from the editor.

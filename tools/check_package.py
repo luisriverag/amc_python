@@ -11,9 +11,11 @@ import sys
 import tarfile
 import tempfile
 import venv
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+RELEASE_NOTICES = ("LICENSE", "THIRD_PARTY_NOTICES.md")
 FORBIDDEN_SDIST_PARTS = {
     ("src", "original"),
     ("src", "original_compressed"),
@@ -78,7 +80,8 @@ def validate_sdist(path: Path) -> None:
         relative_names.append(relative)
         if any(relative[: len(prefix)] == prefix for prefix in FORBIDDEN_SDIST_PARTS):
             raise RuntimeError(f"source distribution contains historical evidence: {member.name}")
-    required = {("LICENSE",), ("README.md",), ("pyproject.toml",), ("src", "amc")}
+    required = {("README.md",), ("pyproject.toml",), ("src", "amc")}
+    required.update((name,) for name in RELEASE_NOTICES)
     missing = sorted(
         "/".join(prefix)
         for prefix in required
@@ -86,6 +89,20 @@ def validate_sdist(path: Path) -> None:
     )
     if missing:
         raise RuntimeError(f"source distribution is missing: {', '.join(missing)}")
+
+
+def validate_wheel_notices(path: Path) -> None:
+    """Require the project license and third-party notices in the wheel."""
+    with zipfile.ZipFile(path) as archive:
+        notices = {
+            parts[2]
+            for name in archive.namelist()
+            if len(parts := name.split("/")) == 3
+            and parts[0].endswith(".dist-info")
+            and parts[1] == "licenses"
+        }
+    if missing := sorted(set(RELEASE_NOTICES) - notices):
+        raise RuntimeError(f"wheel is missing release notices: {', '.join(missing)}")
 
 
 def main(*, bundle: Path | None = None) -> int:
@@ -116,6 +133,7 @@ def main(*, bundle: Path | None = None) -> int:
         wheels = list(wheelhouse.glob("amc_python-*.whl"))
         if len(wheels) != 1:
             raise RuntimeError(f"expected one AMC Python wheel, found {len(wheels)}")
+        validate_wheel_notices(wheels[0])
         install_options: list[str] = []
         if bundle is not None:
             run(

@@ -74,7 +74,8 @@ or umbrella notice, `companion` associates non-source build/resource files with
 reviewed source, and `unresolved` is a release blocker. This classification records
 the evidence in the snapshot; it is not legal advice or publisher authentication.
 
-The Python wheel and source distribution intentionally exclude `src/original/`,
+The Python wheel and source distribution include this notice and the project
+license. They intentionally exclude `src/original/`,
 `src/original_compressed/`, `src/antcomponents/`, and
 `src/components_compressed/`. `python tools/check_package.py` builds and inspects the
 source distribution and fails if any of those evidence trees appears. This prevents

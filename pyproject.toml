@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 dependencies = ["Pillow>=10", "tkinterweb>=4.25"]
 license = "GPL-2.0-or-later"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
 keywords = ["movie", "catalog", "ant-movie-catalog"]
 classifiers = [
   "Development Status :: 2 - Pre-Alpha",
@@ -35,6 +35,8 @@ email = "register@luisriverag.com"
 [project.urls]
 Repository = "https://github.com/luisriverag/amc_python"
 "Bug Tracker" = "https://github.com/luisriverag/amc_python/issues"
+"Migration and Recovery" = "https://github.com/luisriverag/amc_python/blob/main/docs/getting-started.md#import-an-existing-collection"
+"Package Guide" = "https://github.com/luisriverag/amc_python/blob/main/docs/packages.md"
 Changelog = "https://github.com/luisriverag/amc_python/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]

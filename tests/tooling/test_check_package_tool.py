@@ -1,5 +1,6 @@
 import importlib.util
 import tarfile
+import zipfile
 from pathlib import Path
 
 SPEC = importlib.util.spec_from_file_location("check_package", Path("tools/check_package.py"))
@@ -49,12 +50,21 @@ def test_package_check_builds_installs_and_smoke_tests(monkeypatch, tmp_path):
             dist = tmp_path / "dist"
             dist.mkdir()
             with tarfile.open(dist / "amc_python-0.1.0.tar.gz", "w:gz") as archive:
-                for name in ("LICENSE", "README.md", "pyproject.toml", "src/amc/model.py"):
+                for name in (
+                    "LICENSE",
+                    "THIRD_PARTY_NOTICES.md",
+                    "README.md",
+                    "pyproject.toml",
+                    "src/amc/model.py",
+                ):
                     source = tmp_path / name.replace("/", "_")
                     source.write_text(name, encoding="utf-8")
                     archive.add(source, arcname=f"amc_python-0.1.0/{name}")
         if command[1:4] == ["-m", "pip", "wheel"]:
-            (tmp_path / "wheelhouse" / "amc_python-0.1.0-py3-none-any.whl").touch()
+            wheel = tmp_path / "wheelhouse" / "amc_python-0.1.0-py3-none-any.whl"
+            with zipfile.ZipFile(wheel, "w") as archive:
+                for name in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
+                    archive.writestr(f"amc_python-0.1.0.dist-info/licenses/{name}", name)
 
     def record_output(command, expected, *, environment=None):
         output_calls.append((command, expected, environment))

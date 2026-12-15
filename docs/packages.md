@@ -67,3 +67,14 @@ On macOS or Linux, install and launch with:
 The same environment includes `amc` for the CLI and `amc-web` for the
 read-only browser interface. Store your catalog outside the unpacked
 artifact directory so a later download can be unpacked separately.
+
+## Release notices and recovery
+
+The AMC Python wheel and source distribution carry the project license and
+third-party notices. The source distribution excludes the historical Delphi
+evidence trees. The offline bundles and native desktop downloads also provide
+the project license and notices alongside their packages.
+
+Use the [migration and recovery guide](getting-started.md#import-an-existing-collection)
+to preserve your original catalog and pictures, make a validated backup,
+and restore it if a migration needs to be reversed.

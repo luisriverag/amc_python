@@ -291,8 +291,12 @@ all omitted or opaque data is reported.
 
 ## Milestone 7: release
 
-- [ ] Complete package metadata, licenses, attribution, migration, backup, and
-  recovery documentation.
+- [x] Complete package metadata, licenses, attribution, migration, backup, and
+  recovery documentation for Python distributions. The wheel and source
+  distribution include the project license and third-party notices, and the
+  package check verifies both. Package metadata links to the migration,
+  backup, recovery and package guides. Historical-source redistribution
+  review remains under Milestone 0.
 - [x] Build and install wheels and source distributions in clean environments
   (`tools/check_package.py` builds an sdist and wheel, rejects retained historical
   evidence trees, and installs/smoke-tests both entry points in a fresh venv; this

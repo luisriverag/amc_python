@@ -230,10 +230,12 @@ trees; the catalog is only written after every file is inspected, so
 interrupting the command at any point leaves it untouched.
 Use `inspect-script` and `list-scripts` to read legacy `.ifs` metadata.
 The [script runner](docs/cli.md#safety-sensitive-commands) previews changes made
-by supported Pascal scripts before applying them. It loads the script and its
-shared units from disk on each run, so compatible updates can be used without
-rebuilding AMC Python. It can replay recorded web
-responses or use opt-in HTTPS access to explicitly allowed hosts. The installers
+by supported Pascal scripts before applying them. AMC Python interprets
+`.ifs` files and their shared `.pas` units from disk on each run. You can try
+new scripts and updated versions without rebuilding AMC Python. A script can
+run when its Pascal syntax, AMC host calls, and provider workflow are supported.
+The installer scripts are the compatibility test baseline. The runner can replay
+recorded web responses or use opt-in HTTPS access to explicitly allowed hosts. The installers
 include the maintenance scripts verified for packaging. Support for the remaining
 installer scripts and provider workflows is tracked in the
 [roadmap](docs/ROADMAP.md#v06-script-release-gate).

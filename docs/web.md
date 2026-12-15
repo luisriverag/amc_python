@@ -42,6 +42,12 @@ search. These options stay active in sort, page, and movie-detail links.
 directors, categories, and countries. Its **Back to catalog** link restores
 your browsing state.
 
+**Loan history** shows the newest recorded checkouts and returns first,
+with 100 events per page. **Download TSV** exports the entire history
+using the same columns and chronological order as the desktop export.
+Borrower names appear in both views. The browser sends no catalog changes
+when viewing or downloading history.
+
 The server notices when another AMC Python process replaces the catalog and reloads
 it before the next request. If the changed file is incomplete or invalid, readers
 continue seeing the last valid snapshot and receive a visible reload warning; a

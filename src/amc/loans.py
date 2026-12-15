@@ -136,8 +136,8 @@ def remove_borrower(catalog: Catalog, name: str) -> str:
     return match
 
 
-def export_legacy_history(catalog: Catalog, destination: str | Path, *, catalog_name: str) -> None:
-    """Atomically export the tab-separated layout written by upstream AMC."""
+def legacy_history_tsv(catalog: Catalog, *, catalog_name: str) -> str:
+    """Serialize loan history using the tab-separated layout written by AMC."""
     if not isinstance(catalog_name, str):
         raise TypeError("catalog name must be a string")
     _validate_legacy_cell(catalog_name, "catalog name")
@@ -156,12 +156,18 @@ def export_legacy_history(catalog: Catalog, destination: str | Path, *, catalog_
         for value in values:
             _validate_legacy_cell(value, "loan history value")
         rows.append("\t".join(values))
+    return "\r\n".join(rows) + "\r\n"
+
+
+def export_legacy_history(catalog: Catalog, destination: str | Path, *, catalog_name: str) -> None:
+    """Atomically export the tab-separated layout written by upstream AMC."""
+    text = legacy_history_tsv(catalog, catalog_name=catalog_name)
     path = Path(destination)
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(f".{path.name}.tmp")
     try:
         with temporary.open("w", encoding="utf-8", newline="") as stream:
-            stream.write("\r\n".join(rows) + "\r\n")
+            stream.write(text)
             stream.flush()
             os.fsync(stream.fileno())
         replace_and_sync_directory(temporary, path)

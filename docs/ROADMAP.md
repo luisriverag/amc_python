@@ -242,8 +242,8 @@ proceeds in phases, each leaving the server in a deployable state.
 - [x] Field-scoped search: choose a field, match the whole field, or exclude
   matching movies. The web catalog preserves those settings during navigation,
   and the versioned movie-list API accepts the same options.
-- [ ] Loan history: a read-only loan-history page and TSV export, matching the
-  desktop Loan History dialog.
+- [x] Loan history: review retained checkout and return events in a paginated
+  read-only page. The TSV download uses the same format as desktop export.
 - [ ] Keyboard shortcuts: define and document a minimal set of single-key shortcuts
   for navigation and common mutations (browser-safe subset only).
 - [ ] Accessibility audit: verify WCAG 2.1 AA colour contrast, label coverage, and

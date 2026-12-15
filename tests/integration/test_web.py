@@ -16,6 +16,7 @@ from PIL import Image
 
 from amc.application import CatalogService
 from amc.catalog import Catalog
+from amc.loans import METADATA_KEY, LoanEvent
 from amc.model import Movie
 from amc.storage import save
 from amc.web import (
@@ -26,6 +27,7 @@ from amc.web import (
     main,
     poster_response,
     render_catalog,
+    render_loan_history,
     render_movie,
     render_statistics,
 )
@@ -114,6 +116,73 @@ def test_statistics_page_escapes_catalog_names_and_restores_search(tmp_path: Pat
     assert "<th scope='row'>8.5</th><td>1</td>" in page
     assert "href='/?q=moon&amp;field=title&amp;reverse=1'" in page
     assert "example.test" not in page
+
+
+def test_loan_history_paginates_newest_first_and_preserves_catalog_context(tmp_path: Path):
+    service = _service(tmp_path)
+    assert "No loan history has been recorded." in render_loan_history(service)
+    service.catalog.metadata[METADATA_KEY] = [
+        LoanEvent(
+            "2026-01-01T10:00:00+00:00", "out", number, "", f"Loan {number:03}", "Sam"
+        ).to_dict()
+        for number in range(1, 103)
+    ]
+    context = "q=Moon&field=title&page=2"
+    first = render_loan_history(service, catalog_query=context)
+    assert "Showing 1–100 of 102 events" in first
+    assert first.index("Loan 102") < first.index("Loan 003")
+    assert "Loan 002" not in first
+    assert "href='/loan-history?q=Moon&amp;field=title&amp;page=2&amp;history_page=2'" in first
+
+    last = render_loan_history(service, catalog_query=context, page=2)
+    assert "Showing 101–102 of 102 events" in last
+    assert "Loan 002" in last and "Loan 001" in last
+    assert "href='/?q=Moon&amp;field=title&amp;page=2'" in last
+
+
+def test_loan_history_web_download_matches_desktop_export(tmp_path: Path):
+    service = _service(tmp_path)
+    service.check_out(1, "Borrower <private>")
+    service.check_in(1)
+    original = service.path.read_bytes()
+    expected = tmp_path / "desktop.tsv"
+    service.export_loan_history(expected)
+
+    with ThreadingHTTPServer(
+        ("127.0.0.1", 0), handler_for(CatalogWebState(service.path))
+    ) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        base = f"http://127.0.0.1:{server.server_port}"
+        try:
+            with urlopen(f"{base}/?q=Moon", timeout=5) as response:
+                assert "href='/loan-history?q=Moon&amp;" in response.read().decode()
+            with urlopen(f"{base}/loan-history?q=Moon", timeout=5) as response:
+                assert response.headers["Cache-Control"] == "no-store"
+                html = response.read().decode()
+            assert html.index("Checked in") < html.index("Checked out")
+            assert "Alien &lt;script&gt;" in html
+            assert "Borrower &lt;private&gt;" in html
+            assert "Borrower <private>" not in html
+            assert "href='/loan-history.tsv'" in html
+
+            with urlopen(f"{base}/loan-history.tsv", timeout=5) as response:
+                assert response.headers.get_content_type() == "text/tab-separated-values"
+                assert (
+                    response.headers["Content-Disposition"]
+                    == 'attachment; filename="loan-history.tsv"'
+                )
+                assert response.headers["Cache-Control"] == "no-store"
+                assert response.read() == expected.read_bytes()
+
+            with pytest.raises(HTTPError) as error:
+                urlopen(f"{base}/loan-history?history_page=0", timeout=5)
+            with error.value as response:
+                assert response.code == 400
+            assert service.path.read_bytes() == original
+        finally:
+            server.shutdown()
+            thread.join(timeout=5)
 
 
 def test_catalog_page_rejects_unknown_sort_field(tmp_path: Path):

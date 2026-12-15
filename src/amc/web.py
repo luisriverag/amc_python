@@ -31,6 +31,7 @@ MAX_POSTER_PIXELS = 40_000_000
 PAGE_SIZES = {25, 50, 100, 250}
 SORT_FIELDS = {"number", "title", "year", "director", "checked", "borrower"}
 QUERY_LIMIT = 500
+HISTORY_PAGE_SIZE = 100
 CATALOG_QUERY_KEYS = (
     "q",
     "field",
@@ -234,7 +235,7 @@ def render_catalog(
         for label, key in searchable.items()
     )
     body = f"""
-<header><h1>AMC Python</h1><p>{html.escape(service.path.name)}</p><a href='/statistics?{detail_query}'>Statistics</a></header>
+<header><h1>AMC Python</h1><p>{html.escape(service.path.name)}</p><nav class='catalog-links' aria-label='Catalog views'><a href='/statistics?{detail_query}'>Statistics</a><a href='/loan-history?{detail_query}'>Loan history</a></nav></header>
 <main><form><label>Search <input name='q' maxlength='{QUERY_LIMIT}' value='{html.escape(query, quote=True)}'></label>
 <label>Search in <select name='field'>{field_options}</select></label>
 <label><input type='checkbox' name='whole_field' value='1'{" checked" if whole_field else ""}> Whole field only</label>
@@ -246,9 +247,13 @@ def render_catalog(
     return _page("Catalog", body)
 
 
-def _catalog_back_link(query_string: str) -> str:
+def _catalog_query_values(query_string: str) -> dict[str, str]:
     params = parse_qs(query_string, keep_blank_values=True)
-    query = urlencode({key: params[key][0] for key in CATALOG_QUERY_KEYS if key in params})
+    return {key: params[key][0] for key in CATALOG_QUERY_KEYS if key in params}
+
+
+def _catalog_back_link(query_string: str) -> str:
+    query = urlencode(_catalog_query_values(query_string))
     return f"/?{html.escape(query, quote=True)}" if query else "/"
 
 
@@ -438,6 +443,60 @@ def render_statistics(
     )
 
 
+def render_loan_history(
+    service: CatalogService,
+    *,
+    catalog_query: str = "",
+    page: int = 1,
+    reload_error: str | None = None,
+) -> str:
+    """Render a bounded, newest-first page of retained loan events."""
+    if page < 1:
+        raise ValueError("history page must be positive")
+    events = service.loan_history()
+    total_pages = max(1, (len(events) + HISTORY_PAGE_SIZE - 1) // HISTORY_PAGE_SIZE)
+    page = min(page, total_pages)
+    start = (page - 1) * HISTORY_PAGE_SIZE
+    visible = events[max(0, len(events) - start - HISTORY_PAGE_SIZE) : len(events) - start]
+    query_values = _catalog_query_values(catalog_query)
+
+    def history_link(target: int, label: str) -> str:
+        query = urlencode({**query_values, "history_page": target})
+        return f"<a href='/loan-history?{html.escape(query, quote=True)}'>{label}</a>"
+
+    rows = []
+    for event in reversed(visible):
+        cells = (
+            event.timestamp,
+            "Checked out" if event.action == "out" else "Checked in",
+            str(event.movie_number),
+            event.title,
+            event.borrower,
+        )
+        rows.append("<tr>" + "".join(f"<td>{html.escape(value)}</td>" for value in cells) + "</tr>")
+    content = "<p>No loan history has been recorded.</p>"
+    if rows:
+        headings = "".join(
+            f"<th scope='col'>{label}</th>"
+            for label in ("Date and time", "Action", "Movie #", "Movie", "Borrower")
+        )
+        previous = history_link(page - 1, "← Previous") if page > 1 else ""
+        following = history_link(page + 1, "Next →") if page < total_pages else ""
+        content = (
+            f"<p>Showing {start + 1}–{start + len(visible)} of {len(events)} events</p>"
+            "<div class='table-scroll'><table><caption class='sr-only'>Loan history</caption>"
+            f"<thead><tr>{headings}</tr></thead><tbody>{''.join(rows)}</tbody></table></div>"
+            f"<nav aria-label='Loan history pages'>{previous}<span>Page {page} of {total_pages}</span>"
+            f"{following}</nav>"
+        )
+    return _page(
+        "Loan history",
+        f"<header><h1>Loan history</h1><a href='{_catalog_back_link(catalog_query)}'>"
+        "Back to catalog</a></header><main>"
+        f"{_reload_notice(reload_error)}<p><a href='/loan-history.tsv'>Download TSV</a></p>{content}</main>",
+    )
+
+
 def _search_options(params: dict[str, list[str]]) -> tuple[str | None, bool, bool]:
     field = params.get("field", [""])[0] or None
     whole_field = params.get("whole_field", ["0"])[0]
@@ -502,7 +561,7 @@ def _movie_detail(movie: Movie) -> dict[str, object]:
 def _page(title: str, body: str) -> str:
     return f"""<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width'><title>{html.escape(title)} — AMC Python</title><style>
 :root{{--accent:#234f78;--line:#c8d2dc;--paper:#fff;--bg:#edf1f5}}*{{box-sizing:border-box}}body{{margin:0;background:var(--bg);font:16px system-ui;color:#17212b}}header,main{{max-width:1100px;margin:auto;padding:1rem}}header{{background:var(--accent);color:white}}header a{{color:white}}form{{display:flex;gap:1rem;align-items:end;flex-wrap:wrap}}input,select,button{{font:inherit;padding:.5rem}}.warning{{padding:.75rem;border-left:5px solid #a33;background:#fff0f0}}.table-scroll{{overflow-x:auto}}table{{width:100%;border-collapse:collapse;background:var(--paper)}}th,td{{padding:.65rem;border:1px solid var(--line);text-align:left}}th{{background:#dce6ef}}th a{{color:#17212b}}tbody tr:hover{{background:#f4f8fb}}.poster-cell{{width:76px;text-align:center;padding:.3rem}}.poster-thumb{{display:block;width:56px;height:78px;object-fit:cover;margin:auto;background:#dce6ef}}.poster-placeholder{{display:grid;place-items:center;width:56px;height:78px;margin:auto;background:#e7edf2;color:#687783}}nav{{display:flex;justify-content:center;align-items:center;gap:1.5rem;padding:1rem}}.poster-grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:1rem}}.card{{background:white;border:1px solid var(--line);padding:.75rem}}.card a{{color:inherit;text-decoration:none}}.card h2{{font-size:1.05rem;margin:.65rem 0}}.card p{{margin:.35rem 0;color:#45515d}}.cover{{height:250px;display:grid;place-items:center;background:#dce6ef;color:#586875}}.cover img{{width:100%;height:100%;object-fit:contain}}.details{{display:grid;grid-template-columns:minmax(220px,320px) 1fr;gap:2rem;background:white}}.details img{{max-width:100%;max-height:420px}}dt{{font-weight:700;margin-top:.8rem}}dd{{margin:.2rem 0;overflow-wrap:anywhere;white-space:pre-wrap}}.sr-only{{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}}a:focus-visible,input:focus-visible,select:focus-visible,button:focus-visible{{outline:3px solid #f5b942;outline-offset:2px}}@media(max-width:650px){{.details{{grid-template-columns:1fr}}table{{font-size:.85rem}}}}
-.stat-summary,.stat-tables{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:1rem}}.stat-summary{{margin:0 0 1rem}}.stat-summary div,.stat-tables section{{background:var(--paper);border:1px solid var(--line);padding:1rem}}.stat-summary dt,.stat-tables h2{{margin:0 0 .5rem}}.stat-summary dd{{font-size:1.75rem;font-weight:650}}
+.catalog-links{{justify-content:flex-start;padding:0}}.stat-summary,.stat-tables{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:1rem}}.stat-summary{{margin:0 0 1rem}}.stat-summary div,.stat-tables section{{background:var(--paper);border:1px solid var(--line);padding:1rem}}.stat-summary dt,.stat-tables h2{{margin:0 0 .5rem}}.stat-summary dd{{font-size:1.75rem;font-weight:650}}
 </style></head><body>{body}</body></html>"""
 
 
@@ -586,6 +645,42 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                             reload_error=state.reload_error,
                         )
                     )
+                elif parsed.path == "/loan-history":
+                    params = parse_qs(parsed.query, keep_blank_values=True)
+                    try:
+                        history_page = int(params.get("history_page", ["1"])[0])
+                        if history_page < 1:
+                            raise ValueError
+                    except ValueError:
+                        self.send_error(400, "invalid history page")
+                        return
+                    try:
+                        page_html = render_loan_history(
+                            service,
+                            catalog_query=parsed.query,
+                            page=history_page,
+                            reload_error=state.reload_error,
+                        )
+                    except (TypeError, ValueError):
+                        self.send_error(422, "loan history could not be read")
+                    else:
+                        self._html(page_html, no_store=True)
+                elif parsed.path == "/loan-history.tsv":
+                    try:
+                        data = service.loan_history_tsv().encode("utf-8")
+                    except (TypeError, ValueError):
+                        self.send_error(422, "loan history could not be exported")
+                    else:
+                        self.send_response(200)
+                        self.send_header("Content-Type", "text/tab-separated-values; charset=utf-8")
+                        self.send_header(
+                            "Content-Disposition", 'attachment; filename="loan-history.tsv"'
+                        )
+                        self.send_header("Cache-Control", "no-store")
+                        self.send_header("X-Content-Type-Options", "nosniff")
+                        self.send_header("Content-Length", str(len(data)))
+                        self.end_headers()
+                        self.wfile.write(data)
                 elif parsed.path.startswith("/movie/"):
                     movie = service.catalog.get(int(parsed.path[7:]))
                     self._html(render_movie(service, movie, catalog_query=parsed.query))
@@ -606,10 +701,12 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             self.end_headers()
             self.wfile.write(data)
 
-        def _html(self, value: str) -> None:
+        def _html(self, value: str, *, no_store: bool = False) -> None:
             data = value.encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
+            if no_store:
+                self.send_header("Cache-Control", "no-store")
             self.send_header(
                 "Content-Security-Policy",
                 "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",

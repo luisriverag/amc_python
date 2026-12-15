@@ -24,6 +24,7 @@ from .loans import (
     borrowers,
     export_legacy_history,
     history,
+    legacy_history_tsv,
     remove_borrower,
 )
 from .model import Movie
@@ -326,6 +327,10 @@ class CatalogService:
     def remove_borrower(self, name: str) -> str:
         """Remove an unused managed borrower name."""
         return self._persist(lambda catalog: remove_borrower(catalog, name))
+
+    def loan_history_tsv(self) -> str:
+        """Return the catalog's upstream-style TSV without creating a file."""
+        return legacy_history_tsv(self.catalog, catalog_name=self.path.name)
 
     def export_loan_history(
         self, destination: str | Path, *, catalog_name: str | None = None

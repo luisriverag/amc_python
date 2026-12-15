@@ -35,6 +35,9 @@ rather than repeating it here.
 
 ### Added
 
+- Review paginated loan history in the web catalog and download the same
+  upstream-style TSV used by desktop export.
+
 - Add field-scoped search, whole-field matching, and exclusion to the web catalog
   and movie-list API. The web catalog also has a Statistics page.
 

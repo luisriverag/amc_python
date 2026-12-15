@@ -30,6 +30,7 @@ MAX_POSTER_PIXELS = 40_000_000
 PAGE_SIZES = {25, 50, 100, 250}
 SORT_FIELDS = {"number", "title", "year", "director", "checked", "borrower"}
 QUERY_LIMIT = 500
+CATALOG_QUERY_KEYS = ("q", "view", "sort", "desc", "page", "size", "layout")
 MOVIE_LIST_FIELDS = tuple(field.name for field in fields(Movie) if field.name != "extras")
 
 
@@ -117,19 +118,19 @@ def render_catalog(
         page = total_pages
     start = (page - 1) * page_size
     movies = movies[start : start + page_size]
+    catalog_state = {
+        "q": query,
+        "view": view,
+        "sort": sort,
+        "desc": int(descending),
+        "page": page,
+        "size": page_size,
+        "layout": layout,
+    }
+    detail_query = html.escape(urlencode(catalog_state), quote=True)
 
     def page_link(target: int, label: str) -> str:
-        params = urlencode(
-            {
-                "q": query,
-                "view": view,
-                "sort": sort,
-                "desc": int(descending),
-                "page": target,
-                "size": page_size,
-                "layout": layout,
-            }
-        )
+        params = urlencode({**catalog_state, "page": target})
         return f"<a href='/?{html.escape(params, quote=True)}'>{label}</a>"
 
     def heading(field: str, label: str) -> str:
@@ -149,7 +150,7 @@ def render_catalog(
 
     rows = "".join(
         "<tr><td class='poster-cell'>{poster}</td><td>{number}</td>"
-        "<td><a href='/movie/{number}'>{title}</a></td>"
+        "<td><a href='/movie/{number}?{query}'>{title}</a></td>"
         "<td>{year}</td><td>{director}</td></tr>".format(
             poster=(
                 f"<img class='poster-thumb' src='/poster/{movie.number}' alt='' loading='lazy'>"
@@ -157,6 +158,7 @@ def render_catalog(
                 else "<span class='poster-placeholder' aria-hidden='true'>—</span>"
             ),
             number=movie.number,
+            query=detail_query,
             title=html.escape(movie.display_title()),
             year=movie.year or "",
             director=html.escape(movie.director),
@@ -164,10 +166,11 @@ def render_catalog(
         for movie in movies
     )
     cards = "".join(
-        "<article class='card'><a href='/movie/{number}'>"
+        "<article class='card'><a href='/movie/{number}?{query}'>"
         "<div class='cover'>{poster}</div><h2>{title}</h2></a>"
         "<p>{year}{separator}{director}</p><p>{status}</p></article>".format(
             number=movie.number,
+            query=detail_query,
             poster=(
                 f"<img src='/poster/{movie.number}' alt='' loading='lazy'>"
                 if poster_source(movie, service.path)
@@ -204,8 +207,11 @@ def render_catalog(
     return _page("Catalog", body)
 
 
-def render_movie(service: CatalogService, movie: Movie) -> str:
+def render_movie(service: CatalogService, movie: Movie, *, catalog_query: str = "") -> str:
     """Render one movie using the desktop details/poster vocabulary."""
+    params = parse_qs(catalog_query, keep_blank_values=True)
+    query = urlencode({key: params[key][0] for key in CATALOG_QUERY_KEYS if key in params})
+    back = "/?" + html.escape(query, quote=True) if query else "/"
     fields = (
         ("Number", movie.number),
         ("Original title", movie.original_title),
@@ -257,7 +263,7 @@ def render_movie(service: CatalogService, movie: Movie) -> str:
         link = f"<p><a href='{safe_url}' rel='noopener noreferrer'>Open movie URL</a></p>"
     return _page(
         movie.display_title(),
-        f"<header><a href='/'>← Catalog</a><h1>{html.escape(movie.display_title())}</h1></header><main class='details'>{image}<section><dl>{details}</dl>{link}</section></main>",
+        f"<header><a href='{back}'>← Catalog</a><h1>{html.escape(movie.display_title())}</h1></header><main class='details'>{image}<section><dl>{details}</dl>{link}</section></main>",
     )
 
 
@@ -460,7 +466,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         )
                     )
                 elif parsed.path.startswith("/movie/"):
-                    self._html(render_movie(service, service.catalog.get(int(parsed.path[7:]))))
+                    movie = service.catalog.get(int(parsed.path[7:]))
+                    self._html(render_movie(service, movie, catalog_query=parsed.query))
                 elif parsed.path.startswith("/poster/"):
                     self._poster(service, service.catalog.get(int(parsed.path[8:])))
                 else:

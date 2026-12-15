@@ -32,6 +32,8 @@ and does not import or require Tk.
 Results are paginated with selectable, bounded page sizes of 25, 50, 100, or 250
 rows. Search, view, sorting, direction, and page size are retained in navigation
 links, preventing a large catalog from producing an unbounded HTML response.
+The **Catalog** link on a movie page also restores the search, filter, sort,
+layout and page from which the movie was opened.
 
 The server notices when another AMC Python process replaces the catalog and reloads
 it before the next request. If the changed file is incomplete or invalid, readers

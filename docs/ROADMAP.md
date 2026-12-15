@@ -111,8 +111,9 @@ read-only app while web editing proceeds under M5's authentication milestone.
 - [ ] Apply the desktop styles to the catalog, details pane and edit form
   first, then to import, export and picture dialogs. Recheck compact layouts
   and display scaling in the packaged app.
+- [x] Preserve search, filter, sort, layout and page when returning from a movie.
 - [ ] Apply the web styles to the table, poster gallery and movie detail
-  views. Keep search, filter, sort and page state when returning from a movie.
+  views.
   Verify mobile browsing, missing-image states and the last-valid-catalog
   reload warning. Keep the existing API responses and read-only routes
   compatible.

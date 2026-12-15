@@ -3,10 +3,12 @@ import io
 import json
 import os
 import threading
+from html import unescape
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError
+from urllib.parse import parse_qs, urlsplit
 from urllib.request import urlopen
 
 import pytest
@@ -129,6 +131,36 @@ def test_catalog_page_rejects_unknown_layout(tmp_path: Path):
         assert "unknown web layout" in str(error)
     else:
         raise AssertionError("unknown web layout was accepted")
+
+
+@pytest.mark.parametrize("layout", ["Table", "Posters"])
+def test_movie_links_restore_catalog_browsing_state(tmp_path: Path, layout: str):
+    service = _service(tmp_path)
+    service.add_many([Movie(title=f"Café & Film {i:02}", checked=True) for i in range(30)])
+    page = render_catalog(
+        service,
+        query="Café &",
+        view="Checked",
+        sort="title",
+        descending=True,
+        page=2,
+        page_size=25,
+        layout=layout,
+    )
+    movie_link = urlsplit(unescape(page.split("href='/movie/", 1)[1].split("'", 1)[0]))
+    movie = service.catalog.get(int(movie_link.path))
+    detail = render_movie(service, movie, catalog_query=movie_link.query + "&next=//example.test")
+    back = urlsplit(unescape(detail.split("<header><a href='", 1)[1].split("'", 1)[0]))
+    assert back.path == "/"
+    assert parse_qs(back.query) == {
+        "q": ["Café &"],
+        "view": ["Checked"],
+        "sort": ["title"],
+        "desc": ["1"],
+        "page": ["2"],
+        "size": ["25"],
+        "layout": [layout],
+    }
 
 
 def test_movie_page_matches_details_and_allows_only_web_links(tmp_path: Path):

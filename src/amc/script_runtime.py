@@ -2,20 +2,33 @@
 
 from __future__ import annotations
 
+import json
 import re
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from .model import Movie
-from .scripts import ScriptInfo, ScriptMergePreview, inspect_script, preview_script_merge
+from .scripts import (
+    ScriptFieldChange,
+    ScriptInfo,
+    ScriptMergePreview,
+    configure_script,
+    inspect_script,
+    load_script_configuration,
+    preview_script_merge,
+)
 
-_MAX_SOURCE = 32 * 1024
+_MAX_SOURCE = 128 * 1024
+_MAX_VALUE = 256 * 1024
+_MAX_RECORDING = 2 * 1024 * 1024
+_EXTRA_KEY = "native_supplementary_records"
 _TOKEN = re.compile(
     r"(?P<skip>\s+|\(\*[\s\S]*?\*\)|\{[^}]*\}|//[^\r\n]*)"
-    r"|(?P<string>'(?:''|[^'\r\n])*')|(?P<int>[0-9]{1,9})"
-    r"|(?P<word>[a-zA-Z_][a-zA-Z_0-9]*)|(?P<symbol>:=|<>|[(),;:.=+])"
+    r"|(?P<string>'(?:''|[^'\r\n])*')|(?P<char>#[0-9]{1,7})|(?P<int>[0-9]{1,9})"
+    r"|(?P<word>[a-zA-Z_][a-zA-Z_0-9]*)|(?P<symbol>:=|<>|<=|>=|[(),;:.=+<>-])"
 )
 # IDs from the upstream fields.pas runtime contract.
 _FIELDS = {
@@ -43,12 +56,51 @@ _CONSTANTS = {
     for prefix in ("field", "f")
 }
 _CONSTANTS.update(fieldformattedtitle=13, fformattedtitle=13)
-_PRECEDENCE = {"or": 1, "and": 2, "=": 3, "<>": 3, "+": 4}
+_EXTRA_FIELDS = (
+    "number",
+    "checked",
+    "tag",
+    "title",
+    "category",
+    "url",
+    "description",
+    "comments",
+    "created_by",
+)
+_CONSTANTS.update(
+    {
+        prefix + field.replace("_", ""): index
+        for index, field in enumerate(_EXTRA_FIELDS)
+        for prefix in ("extrafield", "e")
+    }
+)
+_PRECEDENCE = {
+    "or": 1,
+    "and": 2,
+    "=": 3,
+    "<>": 3,
+    "<": 3,
+    ">": 3,
+    "<=": 3,
+    ">=": 3,
+    "+": 4,
+    "-": 4,
+}
+
+
+@dataclass
+class _Extra:
+    values: dict[str, Any]
+    added: bool = False
 
 
 class _Parser:
     def __init__(self, source: str) -> None:
-        self.tokens: deque[str] = deque()
+        self.tokens = self._tokens(source)
+        self.next_token = next(self.tokens, "")
+
+    @staticmethod
+    def _tokens(source: str) -> Iterator[str]:
         position = 0
         while position < len(source):
             match = _TOKEN.match(source, position)
@@ -58,15 +110,17 @@ class _Parser:
             position = match.end()
             if match.lastgroup != "skip":
                 token = match.group()
-                self.tokens.append(token if match.lastgroup == "string" else token.lower())
+                yield token if match.lastgroup == "string" else token.lower()
 
     def peek(self) -> str:
-        return self.tokens[0] if self.tokens else ""
+        return self.next_token
 
     def take(self) -> str:
-        if not self.tokens:
+        token = self.next_token
+        if not token:
             raise ValueError("unexpected end of script")
-        return self.tokens.popleft()
+        self.next_token = next(self.tokens, "")
+        return token
 
     def accept(self, token: str) -> bool:
         if self.peek() != token:
@@ -86,7 +140,7 @@ class _Parser:
 
     def declarations(self) -> dict[str, int | str]:
         declared: dict[str, int | str] = {}
-        while self.peek() not in {"begin", "procedure", "function", ")", ""}:
+        while self.peek() not in {"begin", "const", "var", "procedure", "function", ")", ""}:
             names = [self.identifier()]
             while self.accept(","):
                 names.append(self.identifier())
@@ -101,11 +155,42 @@ class _Parser:
                 break
         return declared
 
-    def program(self) -> tuple[dict[str, Any], dict[str, Any], Any]:
+    def constants(self) -> dict[str, int | str]:
+        declared: dict[str, int | str] = {}
+        while self.peek() not in {"begin", "var", "procedure", "function", ""}:
+            name = self.identifier()
+            self.expect("=")
+            kind, *value = self.expression()
+            if kind != "literal":
+                raise ValueError("script constants must be string or integer literals")
+            self.expect(";")
+            if name in declared:
+                raise ValueError("duplicate script constant")
+            declared[name] = value[0]
+        return declared
+
+    def program(self) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], Any]:
         if self.accept("program"):
             self.identifier()
             self.expect(";")
-        globals_ = self.declarations() if self.accept("var") else {}
+        if self.accept("uses"):
+            units = [self.identifier()]
+            while self.accept(","):
+                units.append(self.identifier())
+            raise ValueError(
+                f"AMC shared units are not supported by this runtime: {', '.join(units)}"
+            )
+        globals_: dict[str, Any] = {}
+        constants: dict[str, Any] = {}
+        while self.peek() in {"var", "const"}:
+            section = self.take()
+            values = self.constants() if section == "const" else self.declarations()
+            if values.keys() & (globals_.keys() | constants.keys()):
+                raise ValueError("duplicate script declaration")
+            if section == "const":
+                constants.update(values)
+            else:
+                globals_.update(values)
         routines: dict[str, Any] = {}
         while self.peek() in {"function", "procedure"}:
             kind = self.take()
@@ -127,9 +212,9 @@ class _Parser:
             self.expect(";")
         body = self.block()
         self.expect(".")
-        if self.tokens:
+        if self.peek():
             raise ValueError("unexpected code after the end of the script")
-        return globals_, routines, body
+        return globals_, constants, routines, body
 
     def block(self) -> list[Any]:
         self.expect("begin")
@@ -149,6 +234,40 @@ class _Parser:
             branch = self.statement()
             fallback = self.statement() if self.accept("else") else None
             return "if", condition, branch, fallback
+        if self.accept("case"):
+            value = self.expression()
+            self.expect("of")
+            branches = []
+            while self.peek() not in {"end", "else", ""}:
+                labels = [self.expression()]
+                while self.accept(","):
+                    labels.append(self.expression())
+                self.expect(":")
+                branches.append((labels, self.statement()))
+                if not self.accept(";") and self.peek() not in {"end", "else"}:
+                    self.expect(";")
+            fallback = []
+            if self.accept("else"):
+                while self.peek() not in {"end", ""}:
+                    fallback.append(self.statement())
+                    if not self.accept(";") and self.peek() != "end":
+                        self.expect(";")
+            self.expect("end")
+            return "case", value, branches, fallback
+        if self.accept("for"):
+            variable = self.identifier()
+            self.expect(":=")
+            start = self.expression()
+            direction = self.take()
+            if direction not in {"to", "downto"}:
+                raise ValueError("expected to or downto in script loop")
+            stop = self.expression()
+            self.expect("do")
+            return "for", variable, start, stop, direction, self.statement()
+        if self.accept("while"):
+            condition = self.expression()
+            self.expect("do")
+            return "while", condition, self.statement()
         if self.accept("exit"):
             return ("exit",)
         name = self.identifier()
@@ -168,15 +287,23 @@ class _Parser:
     def expression(self, minimum: int = 1) -> Any:
         token = self.take()
         result: Any
-        if token.startswith("'"):
-            result = ("literal", token[1:-1].replace("''", "'"))
+        if token.startswith(("'", "#")):
+            parts = []
+            while True:
+                parts.append(
+                    chr(int(token[1:])) if token.startswith("#") else token[1:-1].replace("''", "'")
+                )
+                if not self.peek().startswith(("'", "#")):
+                    break
+                token = self.take()
+            result = ("literal", "".join(parts))
         elif token.isdecimal():
             result = ("literal", int(token))
         elif token == "(":
             result = self.expression()
             self.expect(")")
-        elif token == "not":
-            result = ("not", self.expression(5))
+        elif token in {"not", "-"}:
+            result = ("unary", token, self.expression(5))
         elif self.peek() == "(":
             result = ("call", token, self.arguments())
         else:
@@ -203,11 +330,20 @@ class _Host:
         source: str,
         selected_fields: tuple[str, ...],
         choose_field: Callable[[tuple[str, ...]], int | None] | None,
+        responses: dict[tuple[str, str, str], str],
     ) -> None:
-        self.globals, self.routines, self.body = _Parser(source).program()
+        self.globals, self.constants, self.routines, self.body = _Parser(source).program()
         self.movie = movie
         self.script = script
         self.fields: dict[str, object] = {}
+        records = movie.to_dict()["extras"].get(_EXTRA_KEY, [])
+        if not isinstance(records, list) or not all(isinstance(item, dict) for item in records):
+            raise ValueError("invalid supplementary records")
+        self.extras = [_Extra(record) for record in records]
+        self.extra_excluded = {_normalized(name) for name in script.excluded_extra_fields}
+        self.responses = responses
+        self.options = {option.name.casefold(): option.value for option in script.options}
+        self.parameters = {param.name.casefold(): param.value for param in script.parameters}
         self.selection = deque(selected_fields)
         self.choose_field = choose_field
         self.choices: dict[str, str] = {}
@@ -222,7 +358,7 @@ class _Host:
         target = local if name in local or name == "result" else self.globals
         if name != "result" and name not in target:
             raise ValueError(f"unknown script variable {name!r}")
-        if isinstance(value, str) and len(value) > _MAX_SOURCE:
+        if isinstance(value, str) and len(value) > _MAX_VALUE:
             raise ValueError("script string size limit reached")
         target[name] = value
 
@@ -238,6 +374,28 @@ class _Host:
                 branch = args[1] if self.evaluate(args[0], local) else args[2]
                 if branch is not None:
                     self.execute([branch], local)
+            elif kind == "case":
+                value = self.evaluate(args[0], local)
+                for labels, branch in args[1]:
+                    if any(value == self.evaluate(label, local) for label in labels):
+                        self.execute([branch], local)
+                        break
+                else:
+                    self.execute(args[2], local)
+            elif kind == "for":
+                variable, start, stop, direction, body = args
+                first = self.evaluate(start, local)
+                last = self.evaluate(stop, local)
+                if type(first) is not int or type(last) is not int:
+                    raise ValueError("script loop bounds must be integers")
+                step = 1 if direction == "to" else -1
+                for value in range(first, last + step, step):
+                    self.assign(local, variable, value)
+                    self.execute([body], local)
+            elif kind == "while":
+                condition, body = args
+                while self.evaluate(condition, local):
+                    self.execute([body], local)
             elif kind == "assign":
                 self.assign(local, args[0], self.evaluate(args[1], local))
             else:
@@ -250,14 +408,21 @@ class _Host:
             return args[0]
         if kind == "name":
             name = args[0]
-            for values in (local, self.globals, _CONSTANTS, {"true": True, "false": False}):
+            for values in (
+                local,
+                self.globals,
+                self.constants,
+                _CONSTANTS,
+                {"true": True, "false": False},
+            ):
                 if name in values:
                     return values[name]
             return self.call(name, [], local)
         if kind == "call":
             return self.call(args[0], args[1], local)
-        if kind == "not":
-            return not self.evaluate(args[0], local)
+        if kind == "unary":
+            value = self.evaluate(args[1], local)
+            return not value if args[0] == "not" else -value
         op, left, right = args
         a = self.evaluate(left, local)
         if op == "and":
@@ -266,9 +431,19 @@ class _Host:
             return bool(a or self.evaluate(right, local))
         b = self.evaluate(right, local)
         if op == "+":
-            if isinstance(a, str) and isinstance(b, str) and len(a) + len(b) > _MAX_SOURCE:
+            if isinstance(a, str) and isinstance(b, str) and len(a) + len(b) > _MAX_VALUE:
                 raise ValueError("script string size limit reached")
             return a + b
+        if op == "-":
+            return a - b
+        if op == "<":
+            return a < b
+        if op == ">":
+            return a > b
+        if op == "<=":
+            return a <= b
+        if op == ">=":
+            return a >= b
         return a == b if op == "=" else a != b
 
     @staticmethod
@@ -276,6 +451,74 @@ class _Host:
         if type(index) is not int or index not in _FIELDS:
             raise ValueError("unsupported AMC field")
         return _FIELDS[index]
+
+    def _can_set_extra(self, field: str) -> bool:
+        return bool(
+            field != "number"
+            and not {
+                _normalized(field),
+                "e" + _normalized(field),
+                "extrafield" + _normalized(field),
+            }
+            & self.extra_excluded
+        )
+
+    def extra_call(self, name: str, values: list[Any]) -> Any:
+        if name == "getextracount" and not values:
+            return len(self.extras)
+        if name == "canaddextras" and not values:
+            return self.script.add_extras
+        if name == "candeleteextras" and not values:
+            return self.script.delete_extras
+        if name == "canmodifyextras" and not values:
+            return self.script.modify_extras
+        if name == "addextra" and not values:
+            if not self.script.add_extras:
+                return -1
+            if len(self.extras) >= 1000:
+                raise ValueError("script supplementary record limit reached")
+            self.extras.append(
+                _Extra({"checked": True, "created_by": self.script.title}, added=True)
+            )
+            return len(self.extras) - 1
+        if name == "cansetextrafield" and len(values) == 1:
+            return self._can_set_extra(_extra_field(values[0]))
+        if name in {"getextrafield", "setextrafield", "deleteextra", "isextraselected"}:
+            arity = {"getextrafield": 2, "setextrafield": 3, "deleteextra": 1, "isextraselected": 1}
+            if len(values) == arity[name]:
+                index = values[0]
+                if type(index) is not int or not 0 <= index < len(self.extras):
+                    return "" if name == "getextrafield" else False
+                record = self.extras[index]
+                if name == "isextraselected":
+                    return record.added
+                if name == "deleteextra":
+                    if record.added or self.script.delete_extras:
+                        del self.extras[index]
+                        return True
+                    return False
+                field = _extra_field(values[1])
+                if name == "getextrafield":
+                    return str(index + 1 if field == "number" else record.values.get(field, ""))
+                if (record.added or self.script.modify_extras) and self._can_set_extra(field):
+                    value = values[2]
+                    if not isinstance(value, str) or len(value) > _MAX_VALUE:
+                        raise ValueError(
+                            "SetExtraField requires a string within the script size limit"
+                        )
+                    record.values[field] = (
+                        value.casefold() in {"true", "1"} if field == "checked" else value
+                    )
+                return None
+        raise ValueError(f"unsupported AMC script operation: {name}")
+
+    def replay_response(self, method: str, url: str, body: str) -> str:
+        if not isinstance(url, str) or not isinstance(body, str):
+            raise ValueError("script request URL and body must be strings")
+        try:
+            return self.responses[method, url, body]
+        except KeyError as error:
+            raise ValueError(f"no recorded script response for {method} request") from error
 
     def call(self, name: str, arguments: list[Any], local: dict[str, Any]) -> Any:
         if name == "picktreeexec":
@@ -309,13 +552,25 @@ class _Host:
             except _ExitRoutine:
                 pass
             return frame.get("result")
+        if name == "getpage" and len(values) == 1:
+            return self.replay_response("GET", values[0], "")
+        if name in {"postpage", "postpage2", "postpage3"}:
+            arity = {"postpage": 2, "postpage2": 6, "postpage3": 7}[name]
+            if len(values) == arity:
+                return self.replay_response("POST", values[0], values[1])
+        if name == "getoption" and len(values) == 1:
+            return self.options.get(str(values[0]).casefold(), -1)
+        if name == "getparam" and len(values) == 1:
+            return self.parameters.get(str(values[0]).casefold(), "")
+        if "extra" in name:
+            return self.extra_call(name, values)
         if name == "getfield" and len(values) == 1:
             field = self.field(values[0])
             return self.fields.get(field, getattr(self.movie, field))
         if name == "setfield" and len(values) == 2:
             field = self.field(values[0])
             value = values[1]
-            if not isinstance(value, str) or len(value) > _MAX_SOURCE:
+            if not isinstance(value, str) or len(value) > _MAX_VALUE:
                 raise ValueError("SetField requires a string within the script size limit")
             self.fields[field] = value
             return None
@@ -348,12 +603,58 @@ class _Host:
         raise ValueError(f"unsupported AMC script operation: {name}")
 
 
+def _normalized(name: str) -> str:
+    return "".join(character for character in name.casefold() if character.isalnum())
+
+
+def _extra_field(index: int) -> str:
+    if type(index) is not int or not 0 <= index < len(_EXTRA_FIELDS):
+        raise ValueError("unsupported AMC supplementary field")
+    return _EXTRA_FIELDS[index]
+
+
+def _load_responses(path: Path | None) -> dict[tuple[str, str, str], str]:
+    if path is None:
+        return {}
+    with path.open("rb") as stream:
+        raw = stream.read(_MAX_RECORDING + 1)
+    if len(raw) > _MAX_RECORDING:
+        raise ValueError("script response recording exceeds size limit")
+    entries = json.loads(raw)
+    if not isinstance(entries, list):
+        raise ValueError("a script response recording must be a JSON array")
+    responses = {}
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise ValueError("each script response must be an object")
+        method = entry.get("method")
+        url = entry.get("url")
+        body = entry.get("body", "")
+        response = entry.get("response")
+        if (
+            method not in ("GET", "POST")
+            or not isinstance(url, str)
+            or not isinstance(body, str)
+            or not isinstance(response, str)
+            or len(response) > _MAX_VALUE
+        ):
+            raise ValueError("invalid script response recording")
+        if (method, url, body) in responses:
+            raise ValueError("duplicate request in script response recording")
+        responses[method, url, body] = response
+    return responses
+
+
 def preview_catalog_script(
     path: Path,
     movie: Movie,
     *,
     selected_fields: tuple[str, ...] = (),
     choose_field: Callable[[tuple[str, ...]], int | None] | None = None,
+    options: dict[str, int] | None = None,
+    parameters: dict[str, str] | None = None,
+    settings: Path | None = None,
+    responses: Path | None = None,
 ) -> ScriptMergePreview:
     with path.open("rb") as stream:
         raw = stream.read(_MAX_SOURCE + 1)
@@ -369,12 +670,25 @@ def preview_catalog_script(
             raise ValueError(f"unsupported field choice: {field!r}")
         selections.append(str(_FIELD_IDS[field]))
     script = inspect_script(path)
+    if settings is not None:
+        script = load_script_configuration(script, settings)
+    script = configure_script(script, options=options, parameters=parameters)
     try:
-        host = _Host(movie, script, source, tuple(selections), choose_field)
+        host = _Host(
+            movie, script, source, tuple(selections), choose_field, _load_responses(responses)
+        )
         try:
             host.execute(host.body, {})
         except _ExitRoutine:
             pass
     except RecursionError as error:
         raise ValueError("script nesting limit reached") from error
-    return preview_script_merge(script, movie, fields=host.fields)
+    preview = preview_script_merge(script, movie, fields=host.fields)
+    records = [record.values for record in host.extras]
+    before = movie.extras.get(_EXTRA_KEY, [])
+    if records == before:
+        return preview
+    candidate = preview.movie.to_dict()
+    candidate["extras"][_EXTRA_KEY] = records
+    change = ScriptFieldChange(f"extras.{_EXTRA_KEY}", before, records)
+    return ScriptMergePreview(Movie.from_dict(candidate), (*preview.changes, change))

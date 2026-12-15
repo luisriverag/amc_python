@@ -79,6 +79,18 @@ web interface and REST API. The offline wheelhouse covers the base installation.
 MCP uses the separate [optional dependency](mcp.md). Store your catalog outside the unpacked
 artifact directory so a later download can be unpacked separately.
 
+## Optional AMC Extras bundle
+
+The `amc-python-amc-extras` CI artifact is a separate ZIP with
+`SwapFields.ifs`, the `Add Actor Extra.ifs` example, and the fourteen retained
+legacy AMC website scripts and shared units, with provenance and licenses.
+AMC Python runs the maintenance scripts. Website importers need the original
+AMC runtime and any additional shared units they require. The
+[CLI guide](cli.md) covers previewing changes and importing the results.
+
+From the repository checkout, build the same archive with
+`python tools/packaging/build_extras.py`.
+
 ## Release notices and recovery
 
 The AMC Python wheel and source distribution carry the project license and

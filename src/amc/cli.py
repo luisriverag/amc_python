@@ -445,6 +445,10 @@ def parser() -> argparse.ArgumentParser:
     run_script.add_argument(
         "--field", action="append", default=[], help="supply a script field choice"
     )
+    run_script.add_argument("--option", action="append", default=[], metavar="NAME=INTEGER")
+    run_script.add_argument("--parameter", action="append", default=[], metavar="NAME=VALUE")
+    run_script.add_argument("--load", type=Path, metavar="SETTINGS")
+    run_script.add_argument("--responses", type=Path, metavar="RECORDING")
     run_script.add_argument("--apply", action="store_true", help="save the validated changes")
     script_workspace = commands.add_parser(
         "prepare-script-run", help="make an isolated AMC catalog for an original AMC script run"
@@ -579,7 +583,15 @@ def _run(args: argparse.Namespace) -> int:
         from .script_runtime import preview_catalog_script
 
         preview = preview_catalog_script(
-            args.path, catalog.get(args.number), selected_fields=tuple(args.field)
+            args.path,
+            catalog.get(args.number),
+            selected_fields=tuple(args.field),
+            options={
+                name: int(value) for name, value in _assignments(args.option, "script option")
+            },
+            parameters=dict(_assignments(args.parameter, "script parameter")),
+            settings=args.load,
+            responses=args.responses,
         )
         if args.apply and preview.changes:
             service.replace(args.number, preview.movie)

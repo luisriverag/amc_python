@@ -3,19 +3,20 @@
 AMC Python release notes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
-## [Unreleased]
+## [0.51.0]
 
 ### Added
+
+- Support AMC script options, parameters, loops, and supplementary record
+  operations in the catalog-only runner. The optional Extras download includes
+  the verified swap script, an actor-record example, and retained legacy sources.
+  Recorded HTTP responses can be replayed for offline compatibility testing.
 
 - Export a scratch catalog for running original AMC website scripts and preview
   the resulting metadata, embedded pictures, and Extras before merging them.
 
 - Run supported catalog-only AMC scripts from the desktop Movie menu and CLI.
   The original `SwapFields.ifs` previews and applies string-field swaps.
-
-## [0.51.0]
-
-### Added
 
 - Add **Help → Check for Updates** to find stable GitHub releases and open
   the matching desktop installer in the browser.

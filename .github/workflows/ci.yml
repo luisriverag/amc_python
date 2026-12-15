@@ -56,6 +56,15 @@ jobs:
           name: amc-python-${{ matrix.platform }}-py312
           path: package/
           if-no-files-found: error
+      - name: Build the AMC Extras archive
+        if: matrix.platform == 'linux-x64'
+        run: python tools/packaging/build_extras.py --output package-extras/amc-python-amc-extras.zip
+      - uses: actions/upload-artifact@v4
+        if: matrix.platform == 'linux-x64'
+        with:
+          name: amc-python-amc-extras
+          path: package-extras/amc-python-amc-extras.zip
+          if-no-files-found: error
       - name: Install Linux display tools
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y xvfb xauth

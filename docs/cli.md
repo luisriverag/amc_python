@@ -164,9 +164,15 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
   amc -c movies.json run-script SwapFields.ifs 1 --field director --field producer
   ```
 
-  The runtime supports string-field operations, local variables, routines,
-  conditions, and field pickers. Scripts requiring includes, website requests,
-  file access, and other unsupported host calls fail before any catalog save.
+  The runtime supports string fields, constants, routines, conditions, loops,
+  field pickers, and basic Extras operations. To override script metadata
+  settings, use `--option NAME=INTEGER`, `--parameter NAME=VALUE`, or
+  `--load SETTINGS` for saved settings. Extras changes respect the script's
+  add, modify, delete, and excluded-field settings. For compatibility testing,
+  `--responses RECORDING.json` replays `GetPage` and `PostPage` calls without
+  making network requests. The recording is a JSON array with `method`, `url`,
+  optional request `body`, and response text in `response`. Unrecorded requests,
+  unsupported shared units, and file access fail before a catalog save.
 
 - For a legacy website script, use the original Ant Movie Catalog runtime
   with a working copy. These commands create an isolated workspace for the

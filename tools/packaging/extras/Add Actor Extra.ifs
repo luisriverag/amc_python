@@ -1,0 +1,29 @@
+(*
+[Infos]
+Title=Add Actor Extra
+Authors=AMC Python contributors
+Description=Add one actor credit to the selected movie's Extras.
+License=GPL-2.0-or-later
+GetInfo=0
+RequiresMovies=1
+
+[Parameters]
+Actor=|Actor name
+Role=|Character or role
+*)
+program AddActorExtra;
+var
+  index: Integer;
+  actor: String;
+begin
+  actor := Trim(GetParam('Actor'));
+  if actor = '' then
+    exit;
+  index := AddExtra;
+  if index >= 0 then
+  begin
+    SetExtraField(index, eCategory, 'Actors');
+    SetExtraField(index, eTitle, actor);
+    SetExtraField(index, eDescription, GetParam('Role'));
+  end;
+end.

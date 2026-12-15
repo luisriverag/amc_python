@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from amc.cli import main
 from amc.model import Movie
 from amc.script_runtime import preview_catalog_script
@@ -41,7 +43,7 @@ def test_unsupported_operation_does_not_save_partial_change(tmp_path: Path, caps
     assert main(["-c", str(catalog), "add", "Example", "--director", "Original"]) == 0
     before = catalog.read_bytes()
     assert main(["-c", str(catalog), "run-script", str(script), "1", "--apply"]) == 2
-    assert "unsupported AMC script operation: getpage" in capsys.readouterr().err
+    assert "no recorded script response for GET" in capsys.readouterr().err
     assert catalog.read_bytes() == before
 
 
@@ -50,3 +52,114 @@ def test_amc_numeric_field_constants_and_string_builtins(tmp_path: Path):
     script.write_text("begin SetField(14, UpperCase(Trim(GetField(14)))); end.", encoding="utf-8")
     preview = preview_catalog_script(script, Movie(director="  Example  "))
     assert preview.movie.director == "EXAMPLE"
+
+
+def test_script_options_and_extras_round_trip(tmp_path: Path, capsys):
+    script = tmp_path / "cast.ifs"
+    script.write_text(
+        """(*
+[Infos]
+Title=Actor extras
+[Options]
+Count=1|1|1=One|2=Two
+[Parameters]
+Actor=Default name|Default name|Sample
+*)
+program ActorExtras;
+const
+  ActorCategory = 'Actors';
+var
+  i, index: Integer;
+begin
+  case GetOption('Count') of
+    1, 2: index := 0;
+    else index := -1;
+  end;
+  if CanAddExtras and (index = 0) then
+    for i := 1 to GetOption('Count') do
+    begin
+      index := AddExtra;
+      SetExtraField(index, eCategory, ActorCategory);
+      SetExtraField(index, eTitle, GetParam('Actor') + ' ' + IntToStr(i));
+      SetExtraField(index, eDescription, GetExtraField(index, eTitle) + #13#10 + 'Cast');
+    end;
+end.
+""",
+        encoding="utf-8",
+    )
+    catalog = tmp_path / "catalog.json"
+    assert main(["-c", str(catalog), "add", "Example"]) == 0
+    before = catalog.read_bytes()
+    command = [
+        "-c",
+        str(catalog),
+        "run-script",
+        str(script),
+        "1",
+        "--option",
+        "Count=2",
+        "--parameter",
+        "Actor=Example Actor",
+    ]
+    assert main(command) == 0
+    assert catalog.read_bytes() == before
+    assert "Example Actor 2" in capsys.readouterr().out
+    assert main([*command, "--apply"]) == 0
+    records = load(catalog).get(1).extras["native_supplementary_records"]
+    assert [row["title"] for row in records] == ["Example Actor 1", "Example Actor 2"]
+    assert records[1]["description"] == "Example Actor 2\r\nCast"
+    assert records[1]["created_by"] == "Actor extras"
+
+
+def test_script_respects_extra_field_permissions(tmp_path: Path):
+    script = tmp_path / "limited.ifs"
+    script.write_text(
+        """(*
+[ExtraFields]
+ModifyExtras=0
+DeleteExtras=0
+Excluded=Description
+*)
+var index: Integer;
+begin
+  SetExtraField(0, eTitle, 'Override');
+  DeleteExtra(0);
+  index := AddExtra;
+  SetExtraField(index, eTitle, 'Allowed');
+  SetExtraField(index, eDescription, 'Excluded');
+end.
+""",
+        encoding="utf-8",
+    )
+    key = "native_supplementary_records"
+    movie = Movie(extras={key: [{"title": "Original", "description": "Original description"}]})
+    preview = preview_catalog_script(script, movie)
+    assert movie.extras[key] == [{"title": "Original", "description": "Original description"}]
+    records = preview.movie.extras[key]
+    assert records[0] == movie.extras[key][0]
+    assert records[1]["title"] == "Allowed"
+    assert "description" not in records[1]
+
+
+def test_original_actor_images_reports_missing_runtime_units():
+    script = SWAP_FIELDS.parents[1] / "scripts" / "IMDB (Actor images).ifs"
+    with pytest.raises(ValueError, match="shared units.*stringutils1"):
+        preview_catalog_script(script, Movie(title="Example"))
+
+
+def test_recorded_get_and_post_requests_never_touch_the_network(tmp_path: Path):
+    script = tmp_path / "recording.ifs"
+    script.write_text(
+        "begin SetField(fieldDirector, GetPage('https://example.com/director')); "
+        "SetField(fieldProducer, PostPage3('https://example.com/credits', 'id=1', "
+        "'application/json', '', false, false, '')); end.",
+        encoding="utf-8",
+    )
+    recording = tmp_path / "responses.json"
+    recording.write_text(
+        '[{"method":"GET","url":"https://example.com/director","response":"Director"},'
+        '{"method":"POST","url":"https://example.com/credits","body":"id=1","response":"Producer"}]',
+        encoding="utf-8",
+    )
+    preview = preview_catalog_script(script, Movie(title="Example"), responses=recording)
+    assert (preview.movie.director, preview.movie.producer) == ("Director", "Producer")

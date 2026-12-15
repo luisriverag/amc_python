@@ -59,6 +59,34 @@ def test_amc_4232_native_fixture_survives_python_rewrite(name: str, tmp_path: Pa
 
 
 @pytest.mark.parametrize(
+    ("codec", "title", "encoded"),
+    [
+        ("cp1250", "Łódź", b"\xa3\xf3d\x9f"),
+        ("utf-8", "雪", b"\xe9\x9b\xaa"),
+    ],
+)
+def test_native_explicit_codec_preserves_text_through_json(
+    codec: str, title: str, encoded: bytes, tmp_path: Path
+):
+    """Exercise Python-selected codecs without relying on AMC to open them."""
+    from amc.catalog import Catalog
+    from amc.model import Movie
+    from amc.storage import load, save, save_native
+
+    source = tmp_path / "source.amc"
+    intermediate = tmp_path / "catalog.json"
+    rewritten = tmp_path / "rewritten.amc"
+    save_native(Catalog([Movie(number=1, original_title=title)]), source, encoding=codec)
+    assert struct.pack("<i", len(encoded)) + encoded in source.read_bytes()
+
+    decoded = load(source, native_encoding=codec)
+    assert decoded.get(1).original_title == title
+    save(decoded, intermediate)
+    save_native(load(intermediate), rewritten, encoding=codec)
+    assert rewritten.read_bytes() == source.read_bytes()
+
+
+@pytest.mark.parametrize(
     ("mutation", "message", "offset"),
     [
         ("truncated-extra-count", "truncated native movie-extra count", 266),

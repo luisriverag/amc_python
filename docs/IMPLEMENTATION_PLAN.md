@@ -145,16 +145,13 @@ unit and compatibility evidence are recorded.
 - [x] Identify the native signature, header, versions, encodings, record framing,
   checksums, compression, and picture representation. See the
   [source-derived native format reference](data-formats/native-amc.md).
-- [ ] Add empty, one-record, all-fields, Unicode, picture, and corrupt fixtures.
-  Empty, one-record, all-fields, custom-field, and picture are done
-  (`tests/fixtures/native-empty-one-movie/`: genuine 3.5/4.1/4.2 empty
-  catalogs and 4.1/4.2 one-movie catalogs, this port's first
-  `upstream-generated` native fixtures — see `docs/PORT_AUDIT.md`
-  finding 38; `tests/fixtures/native-sample-catalog/`: genuine 3.5/4.2
-  populated catalogs with all eight represented custom-field types and
-  embedded pictures — see finding 39). The 4.2.3.2 beta pair covers
-  accented Windows-1252 text, and tests generate corrupt cases from the
-  genuine one-movie file. Broader code-page fixture coverage remains open.
+- [x] Add empty, one-record, all-fields, Unicode, picture, and corrupt fixtures.
+  Genuine 3.5, 4.1 and 4.2 files cover empty, single-movie and populated
+  catalogs, including custom fields and pictures. The genuine 4.2.3.2 beta
+  fixtures cover accented Windows-1252 text. Tests generate deterministic
+  corrupt cases from the genuine one-movie file and synthetic Windows-1250
+  and UTF-8 native cases to exercise Python's explicit codec option. Genuine
+  non-Windows-1252 verification remains a separate roadmap item.
 - [x] Implement source-derived native 1.0–4.2 header detection and read-only
   record parsing. Registered genuine fixtures cover 3.5, 4.1 and 4.2.
 - [x] Add explicit, atomic source-derived AMC 4.2 export. All nine registered

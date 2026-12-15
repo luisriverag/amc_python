@@ -227,3 +227,11 @@ ordered definitions, a negative integer, a fractional value, an accented
 string with an ampersand, and a URL in both conversion directions. AMC saved
 and reopened the Python-generated native catalog, and the saved file matched
 the input bytes exactly.
+
+### Native encoding and corrupt-input cases
+
+The genuine 4.2.3.2 beta catalog contains accented Windows-1252 text.
+The native tests generate corrupt cases from its single-movie file and check
+the reported byte offsets. They also build synthetic Windows-1250 and UTF-8
+files and verify byte-identical Python/JSON round trips with explicit codecs.
+Upstream AMC acceptance remains verified for Windows-1252.

@@ -40,17 +40,18 @@ def test_list_text_and_member_calls(tmp_path: Path):
         "lines.Text := 'First'#13#10'Second'#10; "
         "lines.SetString(1, 'Edited'); "
         "lines.Add('Third'); "
+        "lines.Exchange(0, 1); "
         "lines.SetString(-1, 'Ignored'); "
         "i := 0; "
         "repeat resultText := resultText + lines.GetString(i); i := i+1 "
         "until i = lines.Count; "
-        "SetField(fieldComments, resultText + lines.GetString(3)); "
+        "Insert('!', resultText, 6); SetField(fieldComments, resultText + lines.GetString(3)); "
         "lines.Free; "
         "end.",
         encoding="utf-8",
     )
     result = preview_catalog_script(script, Movie(title="Example"))
-    assert result.movie.comments == "FirstEditedThird"
+    assert result.movie.comments == "Edite!dFirstThird"
 
 
 def test_pascal_var_parameters_preserve_aliases_across_units(tmp_path: Path):
@@ -81,7 +82,8 @@ def test_script_with_non_cp1252_byte_in_comment(tmp_path: Path):
 
 def test_legacy_unit_constant_expressions_and_optional_statement_separator(tmp_path: Path):
     (tmp_path / "settings.pas").write_text(
-        "unit Settings; const Base = 'Example'; Version = 1.1; end.",
+        "unit Settings; const Base = 'Example'; Version = 1.1; end.\n"
+        "program {example placeholder}; begin ThisMustNotRun; end.",
         encoding="utf-8",
     )
     script = tmp_path / "provider.ifs"
@@ -157,6 +159,7 @@ def test_recorded_html_import_sets_typed_fields_and_cleans_description(tmp_path:
         "uses StringUtils1; var page, description: string; begin "
         "page := GetPage5('http://example.test/movie', '', '', '*/*', 'accept=text/html'); "
         "SetField(fieldYear, TextBetween(page, 'YEAR=', ';')); "
+        "SetField(fieldLength, TextBetween(page, 'LENGTH=', ';')); "
         "SetField(fieldRating, TextBetween(page, 'RATING=', ';')); "
         "description := TextAfter(page, 'DESCRIPTION='); "
         "Delete(description, 1, 1); HTMLRemoveTags(description); HTMLDecode(description); "
@@ -171,7 +174,7 @@ def test_recorded_html_import_sets_typed_fields_and_cleans_description(tmp_path:
                 {
                     "method": "GET",
                     "url": "http://example.test/movie",
-                    "response": "YEAR=2004;RATING=8,7;DESCRIPTION=!<i>Story</i> &amp; sequel",
+                    "response": "YEAR=2004;LENGTH=90;RATING=8,7;DESCRIPTION=!<i>Story</i> &amp; sequel",
                 }
             ]
         ),
@@ -180,6 +183,7 @@ def test_recorded_html_import_sets_typed_fields_and_cleans_description(tmp_path:
     movie = Movie()
     result = preview_catalog_script(script, movie, responses=tape)
     assert (result.movie.year, result.movie.rating) == (2004, 8.7)
+    assert result.movie.length == 90
     assert result.movie.description == "Story & sequel"
     assert result.movie.category == "Some-Word Example"
     with pytest.raises(ValueError, match="GET request metadata requires a response recording"):

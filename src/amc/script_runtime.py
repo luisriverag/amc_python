@@ -54,6 +54,8 @@ _TOKEN = re.compile(
 )
 # IDs from the upstream fields.pas runtime contract.
 _FIELDS = {
+    8: "date_watched",
+    9: "user_rating",
     10: "rating",
     11: "original_title",
     12: "translated_title",
@@ -65,11 +67,13 @@ _FIELDS = {
     18: "actors",
     19: "country",
     20: "year",
+    21: "length",
     22: "category",
     23: "certification",
     24: "url",
     25: "description",
     26: "comments",
+    27: "file_path",
     34: "languages",
     35: "subtitles",
 }
@@ -381,7 +385,8 @@ class _Parser:
             self.expect(";")
         body = [] if unit and self.accept("end") else self.block()
         self.expect(".")
-        if self.peek():
+        # A separate example program after a unit's final dot is documentation.
+        if self.peek() and not (unit and self.peek() == "program"):
             raise ValueError("unexpected code after the end of the script")
         return globals_, constants, routines, body
 
@@ -1017,6 +1022,16 @@ class _Host:
             if len(values) == 1 and member == "delete" and valid:
                 del items[index]
                 return None
+            if (
+                len(values) == 2
+                and member == "exchange"
+                and valid
+                and type(values[1]) is int
+                and 0 <= values[1] < len(items)
+            ):
+                other = values[1]
+                items[index], items[other] = items[other], items[index]
+                return None
         raise ValueError(f"unsupported AMC script string list operation: {member}")
 
     def charge_list_text(self, text: str) -> None:
@@ -1025,6 +1040,20 @@ class _Host:
             raise ValueError("script cumulative list text limit reached")
 
     def call(self, name: str, arguments: list[Any], local: dict[str, Any]) -> Any:
+        if name == "insert" and len(arguments) == 3:
+            target = self.reference(arguments[1], local)
+            source, value, position = (self.evaluate(arg, local) for arg in arguments)
+            if (
+                not isinstance(source, str)
+                or not isinstance(value, str)
+                or type(position) is not int
+            ):
+                raise ValueError("script Insert requires two strings and an integer position")
+            if len(source) + len(value) > _MAX_VALUE:
+                raise ValueError("script string size limit reached")
+            start = max(position - 1, 0)
+            target.scope[target.name] = value[:start] + source + value[start:]
+            return None
         if name in {"setlength", "setarraylength"} and len(arguments) == 2:
             target = self.reference(arguments[0], local)
             array = target.scope[target.name]
@@ -1303,13 +1332,13 @@ class _Host:
             value = values[1]
             if not isinstance(value, str) or len(value) > _MAX_VALUE:
                 raise ValueError("SetField requires a string within the script size limit")
-            if field == "year":
+            if field in {"year", "length"}:
                 try:
-                    year = int(value)
+                    integer = int(value)
                 except ValueError:
-                    year = -1
-                self.fields[field] = None if year == -1 else year
-            elif field == "rating":
+                    integer = -1
+                self.fields[field] = None if integer == -1 else integer
+            elif field in {"rating", "user_rating"}:
                 try:
                     rating = float(value.replace(",", "."))
                 except ValueError:

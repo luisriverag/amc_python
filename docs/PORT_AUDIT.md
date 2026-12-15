@@ -809,14 +809,6 @@ means Python implements useful behavior but not the complete upstream workflow.
 | Media/HTML | `media.py`, `storage.py` | Synthetic bounded subset tests | `getmedia.pas`, `Common/MediaInfo.pas`, `export.pas` | Prototype subsets; no full codec or template parity |
 | Pictures/loans | Linked/embedded picture set/clear/export and native retention; current borrower; managed list; JSON history; TSV export; opt-in loan groups | Synthetic unit/service/CLI/GUI/native tests | `TMoviePicture` in `movieclass.pas`; `loan.pas`; `loanhistory.pas` characterized | Source-derived prototypes pending genuine picture/loan verification |
 
-## Next audited milestone
-
-The publisher archives and genuine AMC 4.2.3.2 fixture pairs are recorded.
-The native save-and-reopen checks and the Windows-1252 XML display check
-passed for their tested cases. See the [fixture guide](../tests/fixtures/README.md)
-for test scope and the [roadmap](ROADMAP.md) for expanded fixture
-coverage, interchange, and release gates.
-
 ## Audit reproduction
 
 ```console

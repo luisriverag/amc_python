@@ -1,19 +1,21 @@
 # Documentation
 
-Use this page to find the right guide without needing to read the implementation
-and compatibility material first.
+Start with the guide for the task you want to do. Each status document has
+a specific role: the roadmap orders future work, the implementation plan
+counts port milestones, the compatibility matrix states what is supported,
+the audits record verification evidence, and the changelog records shipped
+changes.
 
-## Using AMC Python
+## Install and use
 
-- [Getting started](getting-started.md) — installation, a first catalog, migration,
-  backups, and interface selection.
-- [CI packages](packages.md) — offline installation on Windows, macOS, and Linux.
+- [Getting started](getting-started.md) — first catalog, migration, backups, and interface selection.
+- [CI packages](packages.md) — native desktop downloads and offline Python bundles.
 - [Command-line contract](cli.md) — stable machine-readable output, exit statuses,
   and safety-sensitive operations.
 - [Desktop interface](gui.md) — Tk setup, supported workflows, and limitations.
 - [Web interface and REST API](web.md) — browsing, authenticated editing, and API routes.
 - [MCP server](mcp.md) — agent setup, catalog tools, and transport options.
-- [Deployment](deployment.md) — Docker, Compose, host files, and backups.
+- [Deployment](deployment.md) — run and maintain the web service on a host or with Docker.
 
 ## Formats and compatibility
 
@@ -25,17 +27,18 @@ and compatibility material first.
   limits.
 - [Architecture decision log](decisions.md) — why, not just what, for this
   project's consequential and hard-to-reverse choices.
-- [Port audit](PORT_AUDIT.md) — evidence-based progress and remaining gaps.
 
-## Contributing and porting
+## Project status and evidence
 
-- [Contribution guide](../CONTRIBUTING.md) — development setup, checks, fixtures,
-  and change expectations.
 - [Changelog](../CHANGELOG.md) — notable changes, newest first.
-- [Roadmap to finish the port](ROADMAP.md) — release scope, remaining batches,
-  dependencies, and exit criteria.
+- [Roadmap](ROADMAP.md) — upcoming work, priorities, and release gates.
 - [UI/UX audit](ui-ux-audit.md) — desktop and web improvements, verification, and open accessibility work.
-- [Implementation plan](IMPLEMENTATION_PLAN.md) — milestone checklist and open evidence.
+- [Implementation plan](IMPLEMENTATION_PLAN.md) — checklist behind the README progress count.
+- [Port audit](PORT_AUDIT.md) — evidence and confidence behind upstream compatibility claims.
+
+## Contributing and upstream references
+
+- [Contribution guide](../CONTRIBUTING.md) — development setup, checks, and fixture requirements.
 - [Upstream archive provenance](upstream/archive-provenance.md) — source snapshot
   origin, digests, and authentication limitations.
 - [Upstream source inventory](upstream/source-inventory.md) — Delphi-to-Python source

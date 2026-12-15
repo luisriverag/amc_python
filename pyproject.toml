@@ -93,7 +93,7 @@ ignore_missing_imports = true
 where = ["src"]
 
 [tool.setuptools.package-data]
-amc = ["py.typed"]
+amc = ["py.typed", "assets/*.png"]
 
 [[tool.mypy.overrides]]
 module = ["mcp.*", "pydantic.*"]

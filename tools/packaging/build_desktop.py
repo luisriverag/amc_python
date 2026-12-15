@@ -14,6 +14,7 @@ from amc import __version__
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
+APP_ICON = ROOT / "src/amc/assets/amc-python.png"
 
 
 def run(*arguments: str | Path) -> None:
@@ -57,9 +58,12 @@ def make_deb(frozen: Path, workspace: Path, output: Path) -> None:
     applications.mkdir(parents=True)
     (applications / "amc-python.desktop").write_text(
         "[Desktop Entry]\nType=Application\nName=AMC Python\nExec=amc-python\n"
-        "Icon=applications-multimedia\nTerminal=false\nCategories=AudioVideo;Video;\n",
+        "Icon=amc-python\nTerminal=false\nCategories=AudioVideo;Video;\n",
         encoding="utf-8",
     )
+    icons = stage / "usr/share/icons/hicolor/256x256/apps"
+    icons.mkdir(parents=True)
+    shutil.copyfile(APP_ICON, icons / "amc-python.png")
     documentation = stage / "usr/share/doc/amc-python"
     documentation.mkdir(parents=True)
     shutil.copyfile(ROOT / "LICENSE", documentation / "copyright")
@@ -108,12 +112,14 @@ def build(output: Path) -> None:
         options: list[str] = []
         name = "amc-python"
         if sys.platform == "win32" and architecture == "x64":
-            options = ["--onefile", "--windowed"]
+            options = ["--onefile", "--windowed", "--icon", str(APP_ICON)]
         elif sys.platform == "darwin":
             name = "AMC Python"
             options = [
                 "--onedir",
                 "--windowed",
+                "--icon",
+                str(APP_ICON),
                 "--osx-bundle-identifier",
                 "io.github.luisriverag.amc",
             ]
@@ -142,6 +148,8 @@ def build(output: Path) -> None:
             f"{ROOT / 'LICENSE'}:.",
             "--add-data",
             f"{ROOT / 'THIRD_PARTY_NOTICES.md'}:.",
+            "--add-data",
+            f"{APP_ICON}:amc/assets",
             *options,
             HERE / "desktop.py",
         )

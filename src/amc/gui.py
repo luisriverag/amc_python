@@ -3370,8 +3370,17 @@ class CatalogWindow(ttk.Frame):
         make_modal(dialog, focus=title_entry)
 
 
+def set_app_icon(root: tk.Tk) -> None:
+    """Apply the shared application mark to the desktop window."""
+    icon = tk.PhotoImage(
+        master=root, file=str(Path(__file__).with_name("assets") / "amc-python.png")
+    )
+    root.iconphoto(True, icon)
+
+
 def run(path: Path) -> None:
     root = tk.Tk()
+    set_app_icon(root)
     root.title(f"AMC Python — {path.name}")
     root.minsize(760, 480)
     CatalogWindow(root, path)

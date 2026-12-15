@@ -44,6 +44,26 @@ def _service(tmp_path: Path) -> CatalogService:
     return service
 
 
+def test_catalog_serves_the_packaged_brand_icon(tmp_path: Path):
+    service = _service(tmp_path)
+    assert "rel='icon' type='image/png' href='/favicon.png'" in render_catalog(service)
+
+    with ThreadingHTTPServer(
+        ("127.0.0.1", 0), handler_for(CatalogWebState(service.path))
+    ) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with urlopen(f"http://127.0.0.1:{server.server_port}/favicon.png", timeout=5) as reply:
+                assert reply.headers.get_content_type() == "image/png"
+                with Image.open(io.BytesIO(reply.read())) as icon:
+                    assert icon.size == (256, 256)
+                    icon.verify()
+        finally:
+            server.shutdown()
+            thread.join(timeout=5)
+
+
 def test_catalog_page_filters_and_escapes_movies(tmp_path: Path):
     page = render_catalog(_service(tmp_path), query="Moon", view="Checked")
 

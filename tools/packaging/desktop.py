@@ -6,7 +6,7 @@ from pathlib import Path
 
 from tkinterweb import HtmlFrame
 
-from amc.gui import CatalogWindow, main
+from amc.gui import CatalogWindow, main, set_app_icon
 from amc.preferences import default_preferences_path
 
 
@@ -14,6 +14,7 @@ def smoke_test(directory: Path) -> None:
     root = tk.Tk()
     root.withdraw()
     try:
+        set_app_icon(root)
         CatalogWindow(root, directory / "catalog.json", preferences_path=directory / "prefs.json")
         preview = HtmlFrame(root, messages_enabled=False)
         preview.load_html("<p>AMC Python</p>")

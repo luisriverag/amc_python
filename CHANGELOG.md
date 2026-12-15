@@ -46,6 +46,9 @@ rather than repeating it here.
 
 ### Added
 
+- Add an original project mark to the desktop window, native packages,
+  web catalog, and README.
+
 - Put titles, year, ratings, and watched controls first in the desktop movie
   form. Media and technical fields have their own sections.
 - Verify typed custom fields across native and XML interchange using genuine

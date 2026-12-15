@@ -1,5 +1,7 @@
 # AMC Python
 
+<img src="src/amc/assets/amc-python.png" alt="AMC Python logo" width="96" height="96">
+
 AMC Python is a cross-platform movie catalog inspired by [Ant Movie Catalog](https://antp.be/software/moviecatalog).
 Use it from the desktop, command line, or browser. It saves working catalogs
 as JSON, imports native AMC catalogs, and provides a REST API, an optional

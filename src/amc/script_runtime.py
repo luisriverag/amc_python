@@ -112,6 +112,12 @@ class _Extra:
     added: bool = False
 
 
+@dataclass(frozen=True)
+class _VariableReference:
+    scope: dict[str, Any]
+    name: str
+
+
 @dataclass(eq=False)
 class _StringList:
     items: list[str]
@@ -175,7 +181,9 @@ class _Parser:
             raise ValueError(f"expected a script identifier, found {name[:60]!r}")
         return name
 
-    def declarations(self) -> dict[str, int | str | bool | None]:
+    def declarations(
+        self, references: set[str] | None = None
+    ) -> dict[str, int | str | bool | None]:
         declared: dict[str, int | str | bool | None] = {}
         defaults: dict[str, int | str | None] = {
             "string": "",
@@ -185,7 +193,11 @@ class _Parser:
             "tstringlist": None,
             "tstrings": None,
         }
-        while self.peek() not in {"begin", "const", "var", "procedure", "function", ")", ""}:
+        boundaries = {"begin", "const", "procedure", "function", ")", ""}
+        if references is None:
+            boundaries.add("var")
+        while self.peek() not in boundaries:
+            by_reference = references is not None and self.accept("var")
             names = [self.identifier()]
             while self.accept(","):
                 names.append(self.identifier())
@@ -196,6 +208,8 @@ class _Parser:
             if set(names) & declared.keys() or len(set(names)) != len(names):
                 raise ValueError("duplicate script variable")
             declared.update(dict.fromkeys(names, defaults[kind]))
+            if by_reference and references is not None:
+                references.update(names)
             if not self.accept(";"):
                 break
         return declared
@@ -247,8 +261,9 @@ class _Parser:
             kind = self.take()
             name = self.identifier()
             arguments = {}
+            references: set[str] = set()
             if self.accept("("):
-                arguments = self.declarations()
+                arguments = self.declarations(references)
                 self.expect(")")
             if kind == "function":
                 self.expect(":")
@@ -259,7 +274,7 @@ class _Parser:
             locals_ = self.declarations() if self.accept("var") else {}
             if name in routines or arguments.keys() & locals_.keys():
                 raise ValueError("duplicate script declaration")
-            routines[name] = (arguments, locals_, self.block())
+            routines[name] = (arguments, references, locals_, self.block())
             self.expect(";")
         body = self.block()
         self.expect(".")
@@ -386,7 +401,7 @@ class _Parser:
 
 
 class ScriptCancelled(Exception):
-    """The user declined a script field choice."""
+    """The user cancelled a script prompt."""
 
 
 class _ExitRoutine(Exception):
@@ -409,6 +424,8 @@ class _Host:
         unit_root: Path,
         web: ScriptWeb | None,
         metadata: dict[str, object],
+        inputs: tuple[str, ...],
+        prompt_input: Callable[[str, str, str], str | None] | None,
     ) -> None:
         self.globals: dict[str, Any] = {}
         self.constants: dict[str, Any] = {}
@@ -438,6 +455,8 @@ class _Host:
         self.raise_connection_errors = True
         self.selection = deque(selected_fields)
         self.choose_field = choose_field
+        self.inputs = deque(inputs)
+        self.prompt_input = prompt_input
         self.choices: dict[str, str] = {}
         self.steps = 0
         self.list_characters = 0
@@ -505,7 +524,23 @@ class _Host:
             raise ValueError(f"unknown script variable {name!r}")
         if isinstance(value, str) and len(value) > _MAX_VALUE:
             raise ValueError("script string size limit reached")
-        target[name] = value
+        reference = target.get(name)
+        if isinstance(reference, _VariableReference):
+            reference.scope[reference.name] = value
+        else:
+            target[name] = value
+
+    def reference(self, argument: Any, local: dict[str, Any]) -> _VariableReference:
+        kind, *parts = argument
+        if kind == "name":
+            name = parts[0]
+            for scope in (local, self.globals):
+                if name in scope:
+                    value = scope[name]
+                    if isinstance(value, _VariableReference):
+                        return value
+                    return _VariableReference(scope, name)
+        raise ValueError("Pascal var parameter requires a writable script variable")
 
     def execute(self, statements: list[Any], local: dict[str, Any]) -> None:
         for node in statements:
@@ -581,7 +616,10 @@ class _Host:
                 {"true": True, "false": False},
             ):
                 if name in values:
-                    return values[name]
+                    value = values[name]
+                    if isinstance(value, _VariableReference):
+                        return value.scope[value.name]
+                    return value
             return self.call(name, [], local)
         if kind == "call":
             return self.call(args[0], args[1], local)
@@ -799,6 +837,24 @@ class _Host:
             raise ValueError("script cumulative list text limit reached")
 
     def call(self, name: str, arguments: list[Any], local: dict[str, Any]) -> Any:
+        if name == "input" and len(arguments) == 3:
+            target = self.reference(arguments[2], local)
+            title, message, default = (self.evaluate(arg, local) for arg in arguments)
+            if not all(isinstance(item, str) for item in (title, message, default)):
+                raise ValueError("script Input requires three string arguments")
+            answer: str | None
+            if self.inputs:
+                answer = self.inputs.popleft()
+            elif self.prompt_input is not None:
+                answer = self.prompt_input(title, message, default)
+                if answer is None:
+                    raise ScriptCancelled
+            else:
+                raise ValueError("script requires a text response; supply --input")
+            if len(answer) > _MAX_VALUE:
+                raise ValueError("script string size limit reached")
+            target.scope[target.name] = answer
+            return True
         if name == "picktreeexec":
             if len(arguments) != 1 or arguments[0][0] != "name":
                 raise ValueError("PickTreeExec requires a destination variable")
@@ -824,12 +880,18 @@ class _Host:
             self.assign(local, arguments[0][1], html.unescape(value))
             return None
 
-        values = [self.evaluate(arg, local) for arg in arguments]
         if name in self.routines:
-            params, variables, body = self.routines[name]
-            if len(params) != len(values):
+            params, references, variables, body = self.routines[name]
+            if len(params) != len(arguments):
                 raise ValueError(f"wrong argument count for {name}")
-            frame: dict[str, Any] = {**variables, **dict(zip(params, values, strict=True))}
+            frame: dict[str, Any] = dict(variables)
+            for param, argument in zip(params, arguments, strict=True):
+                frame[param] = (
+                    self.reference(argument, local)
+                    if param in references
+                    else self.evaluate(argument, local)
+                )
+            frame.setdefault("result", None)
             try:
                 self.execute(body, frame)
             except _ExitRoutine:
@@ -837,6 +899,7 @@ class _Host:
             except _LoopControl as error:
                 raise ValueError(f"{error} must be inside a loop") from error
             return frame.get("result")
+        values = [self.evaluate(arg, local) for arg in arguments]
         if name == "getpage" and len(values) == 1:
             return self.web_response("GET", values[0], "")
         if name in {"postpage", "postpage2", "postpage3"}:
@@ -1068,7 +1131,10 @@ def _read_source(path: Path) -> str:
     try:
         return raw.decode("utf-8-sig")
     except UnicodeDecodeError:
-        return raw.decode("cp1252")
+        # Preserve the five undefined CP1252 bytes as their corresponding C1
+        # code points. Other legacy Windows code pages use them in script text.
+        text = raw.decode("cp1252", errors="surrogateescape")
+        return re.sub(r"[\udc80-\udcff]", lambda match: chr(ord(match[0]) - 0xDC00), text)
 
 
 def preview_catalog_script(
@@ -1084,6 +1150,8 @@ def preview_catalog_script(
     units_dir: Path | None = None,
     web_hosts: tuple[str, ...] = (),
     metadata: dict[str, object] | None = None,
+    inputs: tuple[str, ...] = (),
+    prompt_input: Callable[[str, str, str], str | None] | None = None,
 ) -> ScriptMergePreview:
     if responses is not None and web_hosts:
         raise ValueError("choose a response recording or live web access, not both")
@@ -1110,6 +1178,8 @@ def preview_catalog_script(
             (units_dir or path.parent).resolve(),
             ScriptWeb(web_hosts) if web_hosts else None,
             metadata,
+            inputs,
+            prompt_input,
         )
         try:
             host.execute(host.initializers, {})

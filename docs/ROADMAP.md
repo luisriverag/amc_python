@@ -88,8 +88,9 @@ discovery and execution from the published installers.
   at a `TStringList` declaration. The runner now supports in-memory list
   creation, text assignment, indexed access, and basic mutation. A follow-up
   sweep advanced past the declarations and exposed other blockers, including
-  source encoding, `var` parameters, and unsupported host calls. Verify the
-  list behavior on original importers and extend the remaining list operations.
+  unsupported host calls. The runner now supports Pascal `var` parameters,
+  text prompts, and loading script comments containing bytes outside CP1252.
+  Verify provider responses and remaining list operations on original importers.
 - [ ] **Verify and package color-tag descriptions.** The original
   `ColorTagDesc.ifs` preview works for all 13 colors, a parameter override,
   and an absent destination field. Record comparison with original AMC,

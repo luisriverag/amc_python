@@ -53,6 +53,53 @@ def test_list_text_and_member_calls(tmp_path: Path):
     assert result.movie.comments == "FirstEditedThird"
 
 
+def test_pascal_var_parameters_preserve_aliases_across_units(tmp_path: Path):
+    (tmp_path / "edit.pas").write_text(
+        "unit Edit; "
+        "procedure Modify(var left, right: string; suffix: string); "
+        "begin left := left + suffix; right := right + left end; "
+        "begin end.",
+        encoding="utf-8",
+    )
+    script = tmp_path / "run.ifs"
+    script.write_bytes(
+        b"uses Edit; var text: string; procedure ForwardIt(var item: string); "
+        b"begin Modify(item, item, 'b') end; "
+        b"begin text := 'a'; ForwardIt(text); SetField(fieldComments, text); end."
+    )
+    assert preview_catalog_script(script, Movie()).movie.comments == "abab"
+    script.write_bytes(b"uses Edit; begin Modify('a', 'b', 'c'); end.")
+    with pytest.raises(ValueError, match="requires a writable script variable"):
+        preview_catalog_script(script, Movie())
+
+
+def test_script_with_non_cp1252_byte_in_comment(tmp_path: Path):
+    script = tmp_path / "legacy.ifs"
+    script.write_bytes(b"{legacy comment \x9d} begin SetField(fieldComments, 'OK'); end.")
+    assert preview_catalog_script(script, Movie()).movie.comments == "OK"
+
+
+def test_run_script_supplies_text_prompts_in_order(tmp_path: Path):
+    script = tmp_path / "input.ifs"
+    script.write_text(
+        "var answer: string; begin "
+        "Input('Title', 'First', answer); "
+        "SetField(fieldDirector, answer); "
+        "Input('Title', 'Second', answer); "
+        "SetField(fieldProducer, answer); end.",
+        encoding="utf-8",
+    )
+    catalog = tmp_path / "catalog.json"
+    assert main(["-c", str(catalog), "add", "Example"]) == 0
+    command = ["-c", str(catalog), "run-script", str(script), "1", "--apply"]
+    before = catalog.read_bytes()
+    assert main([*command, "--input", "First"]) != 0
+    assert catalog.read_bytes() == before
+    assert main([*command, "--input", "First", "--input", "Second"]) == 0
+    movie = load(catalog).get(1)
+    assert (movie.director, movie.producer) == ("First", "Second")
+
+
 def test_original_swap_fields_script(tmp_path: Path, capsys):
     catalog = tmp_path / "catalog.json"
     assert main(["-c", str(catalog), "add", "Example", "--director", "Director"]) == 0

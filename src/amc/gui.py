@@ -2840,6 +2840,9 @@ class CatalogWindow(ttk.Frame):
                 path,
                 movie,
                 choose_field=choose_field,
+                prompt_input=lambda caption, message, default: simpledialog.askstring(
+                    caption, message, initialvalue=default, parent=parent
+                ),
                 parameters=parameters,
                 metadata=self.service.catalog.metadata,
             )

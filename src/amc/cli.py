@@ -449,6 +449,8 @@ def parser() -> argparse.ArgumentParser:
     run_script.add_argument("--parameter", action="append", default=[], metavar="NAME=VALUE")
     run_script.add_argument("--load", type=Path, metavar="SETTINGS")
     run_script.add_argument("--responses", type=Path, metavar="RECORDING")
+    run_script.add_argument("--units-dir", type=Path, metavar="DIRECTORY")
+    run_script.add_argument("--allow-host", action="append", default=[], metavar="HOST")
     run_script.add_argument("--apply", action="store_true", help="save the validated changes")
     script_workspace = commands.add_parser(
         "prepare-script-run", help="make an isolated AMC catalog for an original AMC script run"
@@ -592,6 +594,8 @@ def _run(args: argparse.Namespace) -> int:
             parameters=dict(_assignments(args.parameter, "script parameter")),
             settings=args.load,
             responses=args.responses,
+            units_dir=args.units_dir,
+            web_hosts=tuple(args.allow_host),
         )
         if args.apply and preview.changes:
             service.replace(args.number, preview.movie)

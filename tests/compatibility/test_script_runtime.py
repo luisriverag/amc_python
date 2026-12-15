@@ -143,7 +143,7 @@ end.
 
 def test_original_actor_images_reports_missing_runtime_units():
     script = SWAP_FIELDS.parents[1] / "scripts" / "IMDB (Actor images).ifs"
-    with pytest.raises(ValueError, match="shared units.*stringutils1"):
+    with pytest.raises(ValueError, match="shared unit missing.*stringutils1"):
         preview_catalog_script(script, Movie(title="Example"))
 
 
@@ -163,3 +163,52 @@ def test_recorded_get_and_post_requests_never_touch_the_network(tmp_path: Path):
     )
     preview = preview_catalog_script(script, Movie(title="Example"), responses=recording)
     assert (preview.movie.director, preview.movie.producer) == ("Director", "Producer")
+
+
+def test_local_pascal_units_load_dependencies_once(tmp_path: Path):
+    script = tmp_path / "main.ifs"
+    script.write_text(
+        "program Example; uses Nested, Shared; begin SetField(fieldComments, LabelTitle()); end.",
+        encoding="utf-8",
+    )
+    (tmp_path / "Nested.pas").write_text(
+        "unit Nested; uses Shared; function LabelTitle: String; "
+        "begin Result := Prefix + GetField(fieldOriginalTitle); end; begin end.",
+        encoding="utf-8",
+    )
+    (tmp_path / "Shared.pas").write_text(
+        "unit Shared; var Prefix: String; begin Prefix := 'Movie: '; end.",
+        encoding="utf-8",
+    )
+    preview = preview_catalog_script(script, Movie(original_title="Example"))
+    assert preview.movie.comments == "Movie: Example"
+
+
+def test_unit_cycles_are_rejected(tmp_path: Path):
+    script = tmp_path / "main.ifs"
+    script.write_text("uses Loop; begin end.", encoding="utf-8")
+    (tmp_path / "Loop.pas").write_text("unit Loop; uses Loop; begin end.", encoding="utf-8")
+    with pytest.raises(ValueError, match="cyclic AMC shared unit"):
+        preview_catalog_script(script, Movie(title="Example"))
+
+
+def test_live_web_requires_host_approval_and_never_falls_back(tmp_path: Path, monkeypatch):
+    from amc.script_web import ScriptWeb
+
+    script = tmp_path / "web.ifs"
+    script.write_text(
+        "begin SetField(fieldComments, GetPage('https://example.com/movie')); end.",
+        encoding="utf-8",
+    )
+    seen = []
+
+    def fake_request(self, method, url, body, content_type):
+        seen.append((self.hosts, method, url, body))
+        return "Response"
+
+    monkeypatch.setattr(ScriptWeb, "request", fake_request)
+    with pytest.raises(ValueError, match="no recorded script response"):
+        preview_catalog_script(script, Movie(title="Example"))
+    result = preview_catalog_script(script, Movie(title="Example"), web_hosts=("example.com",))
+    assert result.movie.comments == "Response"
+    assert seen == [({"example.com"}, "GET", "https://example.com/movie", "")]

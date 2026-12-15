@@ -168,11 +168,20 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
   field pickers, and basic Extras operations. To override script metadata
   settings, use `--option NAME=INTEGER`, `--parameter NAME=VALUE`, or
   `--load SETTINGS` for saved settings. Extras changes respect the script's
-  add, modify, delete, and excluded-field settings. For compatibility testing,
-  `--responses RECORDING.json` replays `GetPage` and `PostPage` calls without
-  making network requests. The recording is a JSON array with `method`, `url`,
-  optional request `body`, and response text in `response`. Unrecorded requests,
-  unsupported shared units, and file access fail before a catalog save.
+  add, modify, delete, and excluded-field settings.
+
+  `uses` finds simple AMC-style `.pas` units next to the script or in
+  `--units-dir DIRECTORY`. The loader resolves nested units before execution.
+  For live `GetPage` and supported `PostPage` calls, pass one
+  `--allow-host HOST` per HTTPS host you intend to contact. Requests have size
+  and count limits and redirects are blocked. Only use live web access for
+  scripts you trust with the data they send.
+
+  Alternatively, `--responses RECORDING.json` replays requests offline. The
+  recording is a JSON array with `method`, `url`, optional request `body`,
+  and response text in `response`. This remains a subset of Pascal and the
+  AMC host API. Use the original AMC workflow below for website scripts that
+  need unsupported syntax or host operations.
 
 - For a legacy website script, use the original Ant Movie Catalog runtime
   with a working copy. These commands create an isolated workspace for the

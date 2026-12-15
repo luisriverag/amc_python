@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from .model import Movie
+from .script_web import ScriptWeb
 from .scripts import (
     ScriptFieldChange,
     ScriptInfo,
@@ -24,6 +25,8 @@ from .scripts import (
 _MAX_SOURCE = 128 * 1024
 _MAX_VALUE = 256 * 1024
 _MAX_RECORDING = 2 * 1024 * 1024
+_MAX_UNITS = 16
+_FORM = "application/x-www-form-urlencoded"
 _EXTRA_KEY = "native_supplementary_records"
 _TOKEN = re.compile(
     r"(?P<skip>\s+|\(\*[\s\S]*?\*\)|\{[^}]*\}|//[^\r\n]*)"
@@ -138,19 +141,20 @@ class _Parser:
             raise ValueError(f"expected a script identifier, found {name[:60]!r}")
         return name
 
-    def declarations(self) -> dict[str, int | str]:
-        declared: dict[str, int | str] = {}
+    def declarations(self) -> dict[str, int | str | bool]:
+        declared: dict[str, int | str | bool] = {}
+        defaults: dict[str, int | str] = {"string": "", "integer": 0, "boolean": False}
         while self.peek() not in {"begin", "const", "var", "procedure", "function", ")", ""}:
             names = [self.identifier()]
             while self.accept(","):
                 names.append(self.identifier())
             self.expect(":")
             kind = self.take()
-            if kind not in {"string", "integer"}:
+            if kind not in defaults:
                 raise ValueError(f"unsupported variable type {kind[:60]!r}")
             if set(names) & declared.keys() or len(set(names)) != len(names):
                 raise ValueError("duplicate script variable")
-            declared.update(dict.fromkeys(names, "" if kind == "string" else 0))
+            declared.update(dict.fromkeys(names, defaults[kind]))
             if not self.accept(";"):
                 break
         return declared
@@ -169,17 +173,23 @@ class _Parser:
             declared[name] = value[0]
         return declared
 
-    def program(self) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], Any]:
-        if self.accept("program"):
+    def header(self, *, unit: str | None = None) -> list[str]:
+        if unit is not None:
+            self.expect("unit")
+            self.expect(unit)
+            self.expect(";")
+        elif self.accept("program"):
             self.identifier()
             self.expect(";")
+        units = []
         if self.accept("uses"):
-            units = [self.identifier()]
+            units.append(self.identifier())
             while self.accept(","):
                 units.append(self.identifier())
-            raise ValueError(
-                f"AMC shared units are not supported by this runtime: {', '.join(units)}"
-            )
+            self.expect(";")
+        return units
+
+    def program(self) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], Any]:
         globals_: dict[str, Any] = {}
         constants: dict[str, Any] = {}
         while self.peek() in {"var", "const"}:
@@ -202,7 +212,7 @@ class _Parser:
             if kind == "function":
                 self.expect(":")
                 result = self.take()
-                if result not in {"string", "integer"}:
+                if result not in {"string", "integer", "boolean"}:
                     raise ValueError("unsupported function result type")
             self.expect(";")
             locals_ = self.declarations() if self.accept("var") else {}
@@ -331,8 +341,14 @@ class _Host:
         selected_fields: tuple[str, ...],
         choose_field: Callable[[tuple[str, ...]], int | None] | None,
         responses: dict[tuple[str, str, str], str],
+        unit_root: Path,
+        web: ScriptWeb | None,
     ) -> None:
-        self.globals, self.constants, self.routines, self.body = _Parser(source).program()
+        self.globals: dict[str, Any] = {}
+        self.constants: dict[str, Any] = {}
+        self.routines: dict[str, Any] = {}
+        self.initializers: list[Any] = []
+        self.body = self.load_program(source, unit_root)
         self.movie = movie
         self.script = script
         self.fields: dict[str, object] = {}
@@ -342,12 +358,61 @@ class _Host:
         self.extras = [_Extra(record) for record in records]
         self.extra_excluded = {_normalized(name) for name in script.excluded_extra_fields}
         self.responses = responses
+        self.web = web
         self.options = {option.name.casefold(): option.value for option in script.options}
         self.parameters = {param.name.casefold(): param.value for param in script.parameters}
         self.selection = deque(selected_fields)
         self.choose_field = choose_field
         self.choices: dict[str, str] = {}
         self.steps = 0
+
+    def load_program(self, source: str, root: Path) -> Any:
+        active: set[str] = set()
+        loaded: set[str] = set()
+        available: dict[str, list[Path]] = {}
+        main = _Parser(source)
+        units = main.header()
+        if units:
+            for path in root.iterdir():
+                if path.suffix.casefold() == ".pas":
+                    available.setdefault(path.stem.casefold(), []).append(path)
+
+        def merge(symbols: list[dict[str, Any]]) -> None:
+            names: set[str] = set()
+            for existing in (self.globals, self.constants, self.routines, *symbols):
+                if names & existing.keys():
+                    raise ValueError("duplicate declaration across script and shared units")
+                names.update(existing)
+            for target, incoming in zip(
+                (self.globals, self.constants, self.routines), symbols, strict=True
+            ):
+                target.update(incoming)
+
+        def include(name: str) -> None:
+            if name in loaded:
+                return
+            if name in active:
+                raise ValueError(f"cyclic AMC shared unit: {name}")
+            if len(active) + len(loaded) >= _MAX_UNITS:
+                raise ValueError("AMC shared unit limit reached")
+            matches = available.get(name, [])
+            if len(matches) != 1 or matches[0].resolve().parent != root:
+                raise ValueError(f"AMC shared unit missing or ambiguous: {name}")
+            active.add(name)
+            parser = _Parser(_read_source(matches[0]))
+            for child in parser.header(unit=name):
+                include(child)
+            variables, literals, functions, initializer = parser.program()
+            merge([variables, literals, functions])
+            self.initializers.extend(initializer)
+            active.remove(name)
+            loaded.add(name)
+
+        for unit in units:
+            include(unit)
+        globals_, constants, routines, body = main.program()
+        merge([globals_, constants, routines])
+        return body
 
     def tick(self) -> None:
         self.steps += 1
@@ -512,9 +577,11 @@ class _Host:
                 return None
         raise ValueError(f"unsupported AMC script operation: {name}")
 
-    def replay_response(self, method: str, url: str, body: str) -> str:
+    def web_response(self, method: str, url: str, body: str, content: str = _FORM) -> str:
         if not isinstance(url, str) or not isinstance(body, str):
             raise ValueError("script request URL and body must be strings")
+        if self.web is not None:
+            return self.web.request(method, url, body, content)
         try:
             return self.responses[method, url, body]
         except KeyError as error:
@@ -553,11 +620,24 @@ class _Host:
                 pass
             return frame.get("result")
         if name == "getpage" and len(values) == 1:
-            return self.replay_response("GET", values[0], "")
+            return self.web_response("GET", values[0], "")
         if name in {"postpage", "postpage2", "postpage3"}:
             arity = {"postpage": 2, "postpage2": 6, "postpage3": 7}[name]
             if len(values) == arity:
-                return self.replay_response("POST", values[0], values[1])
+                content = values[2] if arity > 2 else _FORM
+                if self.web is not None and arity > 2:
+                    header = values[6] if arity == 7 else ""
+                    if not isinstance(header, str):
+                        raise ValueError("script POST headers must be a string")
+                    if (
+                        values[3]
+                        or values[5]
+                        or (header and header.strip().lower() != f"content-type={content}".lower())
+                    ):
+                        raise ValueError(
+                            "live script POST only supports a matching Content-Type header"
+                        )
+                return self.web_response("POST", values[0], values[1], content)
         if name == "getoption" and len(values) == 1:
             return self.options.get(str(values[0]).casefold(), -1)
         if name == "getparam" and len(values) == 1:
@@ -645,6 +725,17 @@ def _load_responses(path: Path | None) -> dict[tuple[str, str, str], str]:
     return responses
 
 
+def _read_source(path: Path) -> str:
+    with path.open("rb") as stream:
+        raw = stream.read(_MAX_SOURCE + 1)
+    if len(raw) > _MAX_SOURCE:
+        raise ValueError("script source exceeds size limit")
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return raw.decode("cp1252")
+
+
 def preview_catalog_script(
     path: Path,
     movie: Movie,
@@ -655,15 +746,12 @@ def preview_catalog_script(
     parameters: dict[str, str] | None = None,
     settings: Path | None = None,
     responses: Path | None = None,
+    units_dir: Path | None = None,
+    web_hosts: tuple[str, ...] = (),
 ) -> ScriptMergePreview:
-    with path.open("rb") as stream:
-        raw = stream.read(_MAX_SOURCE + 1)
-    if len(raw) > _MAX_SOURCE:
-        raise ValueError("script source exceeds size limit")
-    try:
-        source = raw.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        source = raw.decode("cp1252")
+    if responses is not None and web_hosts:
+        raise ValueError("choose a response recording or live web access, not both")
+    source = _read_source(path)
     selections = []
     for field in selected_fields:
         if field not in _FIELD_IDS:
@@ -675,9 +763,17 @@ def preview_catalog_script(
     script = configure_script(script, options=options, parameters=parameters)
     try:
         host = _Host(
-            movie, script, source, tuple(selections), choose_field, _load_responses(responses)
+            movie,
+            script,
+            source,
+            tuple(selections),
+            choose_field,
+            _load_responses(responses),
+            (units_dir or path.parent).resolve(),
+            ScriptWeb(web_hosts) if web_hosts else None,
         )
         try:
+            host.execute(host.initializers, {})
             host.execute(host.body, {})
         except _ExitRoutine:
             pass

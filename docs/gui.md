@@ -268,6 +268,12 @@ grow or shrink already-retained history.
 
 ## Imported custom fields
 
+Select **Details** in the layout menu to browse **Overview**, **Custom Fields**,
+and **Extras** tabs for the selected movie. Extras lists supplementary titles,
+descriptions, and linked picture paths when present. **Clear filters** restores
+the All view and clears search options. In the movie form, **Cancel** or Escape
+discards unsaved edits.
+
 When a catalog has imported AMC custom-field definitions, **Add Movie** and
 **Edit Movie** show a **Custom Fields** section. Boolean and defined List
 choices appear in drop-downs, Text fields accept multiple lines, and the

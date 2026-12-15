@@ -17,6 +17,9 @@ rather than repeating it here.
 
 ### Added
 
+- The desktop Details layout now has Overview, Custom Fields, and Extras tabs.
+  Clear filters resets the catalog view, and the movie form has a Cancel button.
+
 - CI prepares native desktop previews as a Windows `.exe`, macOS `.dmg`
   disk images, and an Ubuntu `.deb`, with Python and Tcl/Tk included.
 

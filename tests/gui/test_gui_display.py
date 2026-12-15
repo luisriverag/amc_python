@@ -339,6 +339,51 @@ def test_saving_an_edit_preserves_the_visible_row_and_scroll(real_root: tk.Tk, t
     assert window.table.yview()[0] == pytest.approx(position)
 
 
+@pytest.mark.parametrize("extension", ["amc", "xml"])
+def test_details_tabs_display_migrated_data(real_root: tk.Tk, tmp_path: Path, extension: str):
+    fixture = Path(__file__).parents[1] / "fixtures" / "amc-4.2.3-expanded"
+    path = tmp_path / "movies.json"
+    save(load(fixture / f"expanded.{extension}"), path)
+    window = CatalogWindow(real_root, path, preferences_path=tmp_path / "prefs.json")
+    window.layout.set("Details")
+    window.apply_layout()
+    window.table.selection_set("1")
+    real_root.update()
+
+    assert [window.details_tabs.tab(tab, "text") for tab in window.details_tabs.tabs()] == [
+        "Overview",
+        "Custom Fields",
+        "Extras",
+    ]
+    assert "Review choice: Café" in window.custom_details.get("1.0", "end-1c")
+    extras = window.extra_details.get("1.0", "end-1c")
+    assert "Bonus clip" in extras and "Supplementary fixture" in extras and ".png" in extras
+    assert str(window.extra_details.cget("state")) == "disabled"
+
+
+def test_clear_filters_and_cancel_edit(real_root: tk.Tk, tmp_path: Path):
+    window = _open_window(real_root, tmp_path)
+    window.search_text.set("not a movie")
+    window.search_field.set("Title")
+    window.search_whole_field.set(True)
+    window.search_reverse.set(True)
+    window.view_filter.set("Checked")
+    _buttons(window)["Clear filters"].invoke()
+    assert window.table.get_children() == ("1",)
+    assert window.view_filter.get() == "All"
+    assert not (
+        window.search_text.get() or window.search_whole_field.get() or window.search_reverse.get()
+    )
+    window.table.selection_set("1")
+    original = window.service.path.read_bytes()
+    window.edit()
+    dialog = next(item for item in _toplevels(real_root) if item.title() == "Edit movie")
+    _labeled_entry(dialog, "Title").insert(0, "Changed ")
+    _buttons(dialog)["Cancel"].invoke()
+    assert not dialog.winfo_exists()
+    assert window.service.path.read_bytes() == original
+
+
 def test_import_and_export_catalog_dialogs_roundtrip_xml(real_root: tk.Tk, tmp_path: Path):
     window = _open_window(real_root, tmp_path)
     source = tmp_path / "source.xml"

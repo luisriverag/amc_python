@@ -196,6 +196,7 @@ def _window() -> CatalogWindow:
     window.winfo_toplevel = Mock(return_value=Mock())
     window.status = Mock()
     window.details = Mock()
+    window._show_retained_details = Mock()
     window.poster = Mock()
     window.html_view = Mock()
     window.html_preview_template = ""

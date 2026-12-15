@@ -75,18 +75,21 @@ read-only app while web editing proceeds under M5's authentication milestone.
 
 #### Improve desktop workflows first
 
-- [ ] **Movie details.** Place Overview, Custom Fields and Extras beside the
-  catalog list. Start with a read-only Extras view that shows record titles,
-  descriptions and picture references. Then add editing to the Extras view.
+- [x] **Movie detail tabs.** The Details layout now has Overview, Custom Fields
+  and Extras tabs. The Extras view shows record titles, descriptions and picture
+  references from native and XML imports.
+- [ ] **Supplementary-record editing.** Add editing to the Extras view.
   Test native and XML fixtures for retained order, values and image links.
 - [ ] **Keep place while browsing.** Keep search, filters and the result count
-  visible. Add a clear-filter action and persist configurable table columns
+  visible. The Clear filters button resets the current view and search options.
+  Persist configurable table columns
   in GUI preferences. The catalog now preserves scroll position and reveals
   a saved row that remains selected. Cover edits that remove a row from
   the filter or move it under the current sort.
+- [x] **Cancel edits explicitly.** Cancel and Escape dismiss the edit form
+  without saving. Save and Cancel sit below the scrolling fields.
 - [ ] **Faster movie editing.** Put titles, year, rating and watched state
-  near the top. Group less-used technical fields separately. Keep Save and
-  Cancel reachable in a narrow window. Show validation near the field and
+  near the top. Group less-used technical fields separately. Show validation near the field and
   move focus to the first error while retaining all input.
 - [ ] **Custom-field manager.** Start with adding definitions, changing
   display labels and editing List choices. Keep stored tags stable and

@@ -9,6 +9,7 @@ import io
 import os
 import tkinter as tk
 import webbrowser
+import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -572,6 +573,9 @@ class CatalogWindow(ttk.Frame):
             variable=self.search_reverse,
         ).pack(side="left")
         self.search_reverse.trace_add("write", lambda *_: self.refresh())
+        ttk.Button(search_options, text="Clear filters", command=self.clear_filters).pack(
+            side="left", padx=(12, 0)
+        )
 
         # Keep catalog actions on their own row. Putting every action beside the
         # search field clipped the right-most controls on common 760px displays.
@@ -633,10 +637,14 @@ class CatalogWindow(ttk.Frame):
         self.details_frame = details_frame
         details_frame.pack(fill="x", pady=(8, 0))
         self.poster = ttk.Label(details_frame, text="No poster", anchor="center")
-        self.details = tk.Text(
-            details_frame, height=6, wrap="word", state="disabled", takefocus=False
-        )
-        self.details.pack(fill="x")
+        self.details_tabs = ttk.Notebook(details_frame)
+        self.details = tk.Text(self.details_tabs, height=6, wrap="word", state="disabled")
+        self.custom_details = tk.Text(self.details_tabs, height=6, wrap="word", state="disabled")
+        self.extra_details = tk.Text(self.details_tabs, height=6, wrap="word", state="disabled")
+        self.details_tabs.add(self.details, text="Overview")
+        self.details_tabs.add(self.custom_details, text="Custom Fields")
+        self.details_tabs.add(self.extra_details, text="Extras")
+        self.details_tabs.enable_traversal()
         self.html_view = HtmlFrame(details_frame, messages_enabled=False)
         self.status = ttk.Label(self, anchor="w")
         self.status.pack(fill="x", pady=(6, 0))
@@ -655,7 +663,7 @@ class CatalogWindow(ttk.Frame):
     def apply_layout(self) -> None:
         """Switch among compact table, textual details, poster, and HTML views."""
         mode = self.layout.get()
-        self.details.pack_forget()
+        self.details_tabs.pack_forget()
         self.poster.pack_forget()
         self.html_view.pack_forget()
         if mode == "Table":
@@ -669,7 +677,7 @@ class CatalogWindow(ttk.Frame):
                 self.poster.pack(fill="both", expand=True)
             else:
                 self.poster.pack(side="left", fill="y", padx=(0, 8))
-                self.details.pack(side="left", fill="both", expand=True)
+                self.details_tabs.pack(side="left", fill="both", expand=True)
         self.show_selected()
 
     def _view_filter_changed(self) -> None:
@@ -934,6 +942,15 @@ class CatalogWindow(ttk.Frame):
         self.search_text.set("")
         self.table.focus_set()
 
+    def clear_filters(self) -> None:
+        self.view_filter.set("All")
+        self.search_text.set("")
+        self.search_field.set(_SEARCH_FIELDS[0][0])
+        self.search_whole_field.set(False)
+        self.search_reverse.set(False)
+        self._save_preferences()
+        self.table.focus_set()
+
     def selection_changed(self) -> None:
         """Refresh selection-dependent details and action availability."""
         self.show_selected()
@@ -1081,9 +1098,51 @@ class CatalogWindow(ttk.Frame):
         self.details.delete("1.0", tk.END)
         self.details.insert("1.0", "\n".join(lines))
         self.details.configure(state="disabled")
+        if self.layout.get() == "Details":
+            self._show_retained_details(movie)
         self._show_poster(movie)
         if self.layout.get() == "HTML":
             self._show_html_preview(movie)
+
+    def _show_retained_details(self, movie: Movie | None) -> None:
+        custom = []
+        extras = []
+        if movie is not None:
+            custom = [
+                f"{field.label}: {field.value or '—'}"
+                for field in editable_custom_fields(movie, self.service.catalog.metadata)
+            ]
+            records = movie.extras.get("native_supplementary_records", [])
+            for record in records if isinstance(records, list) else ():
+                if isinstance(record, dict):
+                    extras.append(
+                        (record.get("title"), record.get("description"), record.get("picture_path"))
+                    )
+            fragments = movie.extras.get("xml_movie_sections", [])
+            for fragment in fragments if isinstance(fragments, list) else ():
+                try:
+                    section = ET.fromstring(fragment)
+                except (ET.ParseError, TypeError):
+                    continue
+                if section.tag == "Extras":
+                    extras.extend(
+                        (node.get("ETitle"), node.get("EDescription"), node.get("EPicture"))
+                        for node in section.findall("Extra")
+                    )
+        summaries = [
+            "\n".join(
+                str(item) for item in (title or f"Extra {index}", description, picture) if item
+            )
+            for index, (title, description, picture) in enumerate(extras, 1)
+        ]
+        for widget, value in (
+            (self.custom_details, "\n".join(custom) or "No custom fields to display."),
+            (self.extra_details, "\n\n".join(summaries) or "No supplementary records to display."),
+        ):
+            widget.configure(state="normal")
+            widget.delete("1.0", tk.END)
+            widget.insert("1.0", value)
+            widget.configure(state="disabled")
 
     def _show_poster(self, movie: Movie | None) -> None:
         source = poster_source(movie, self.service.path) if movie is not None else None
@@ -2697,9 +2756,11 @@ class CatalogWindow(ttk.Frame):
             self.refresh(reveal=None if is_new else movie.number)
             dialog.destroy()
 
-        ttk.Button(dialog, text="Save", command=accept).grid(
-            row=1, column=1, sticky="e", padx=8, pady=10
-        )
+        buttons = ttk.Frame(dialog)
+        buttons.grid(row=1, column=0, columnspan=2, sticky="e", padx=8, pady=10)
+        ttk.Button(buttons, text="Cancel", command=dialog.destroy).pack(side="left", padx=(0, 4))
+        ttk.Button(buttons, text="Save", command=accept).pack(side="left")
+        dialog.bind("<Escape>", lambda _event: dialog.destroy())
         dialog.bind("<Return>", lambda _event: accept())
         make_modal(dialog, focus=title_entry)
 

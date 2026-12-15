@@ -314,6 +314,31 @@ def test_search_shortcuts_move_focus_between_search_and_table(real_root: tk.Tk, 
     assert window.search_text.get() == ""
 
 
+def test_saving_an_edit_preserves_the_visible_row_and_scroll(real_root: tk.Tk, tmp_path: Path):
+    path = tmp_path / "movies.json"
+    save(Catalog([Movie(number=i, title=f"Movie {i}") for i in range(1, 81)]), path)
+    window = CatalogWindow(real_root, path, preferences_path=tmp_path / "preferences.json")
+    real_root.update()
+    window.table.yview_moveto(0.55)
+    window.table.selection_set("50")
+    real_root.update()
+    position = window.table.yview()[0]
+    assert position > 0 and window.table.bbox("50")
+
+    window.edit()
+    dialog = next(item for item in _toplevels(real_root) if item.title() == "Edit movie")
+    title = _labeled_entry(dialog, "Title")
+    title.delete(0, tk.END)
+    title.insert(0, "Renamed movie")
+    _buttons(dialog)["Save"].invoke()
+    real_root.update()
+
+    assert load(path).get(50).title == "Renamed movie"
+    assert window.table.selection() == ("50",)
+    assert window.table.bbox("50")
+    assert window.table.yview()[0] == pytest.approx(position)
+
+
 def test_import_and_export_catalog_dialogs_roundtrip_xml(real_root: tk.Tk, tmp_path: Path):
     window = _open_window(real_root, tmp_path)
     source = tmp_path / "source.xml"

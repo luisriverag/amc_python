@@ -81,8 +81,8 @@ read-only app while web editing proceeds under M5's authentication milestone.
   Test native and XML fixtures for retained order, values and image links.
 - [ ] **Keep place while browsing.** Keep search, filters and the result count
   visible. Add a clear-filter action and persist configurable table columns
-  in GUI preferences. After saving a movie, keep its row selected and visible
-  if it still matches the current filter. Cover edits that remove a row from
+  in GUI preferences. The catalog now preserves scroll position and reveals
+  a saved row that remains selected. Cover edits that remove a row from
   the filter or move it under the current sort.
 - [ ] **Faster movie editing.** Put titles, year, rating and watched state
   near the top. Group less-used technical fields separately. Keep Save and

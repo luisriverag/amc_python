@@ -181,6 +181,9 @@ rather than repeating it here.
 
 ### Fixed
 
+- Saving a desktop movie edit preserves the table scroll position and keeps
+  the edited row visible when it still matches the current filter.
+
 - Native AMC export preserves an unchanged frame-rate spelling such as `25`
   instead of rewriting it as `25.0`. Editing or clearing the value overrides
   the retained spelling. The genuine seven-movie 4.2.0 sample now round-trips

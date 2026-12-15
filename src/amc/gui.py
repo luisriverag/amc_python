@@ -989,8 +989,9 @@ class CatalogWindow(ttk.Frame):
         for menu, index in getattr(self, "_menu_entries", {}).get(name, []):
             menu.entryconfigure(index, state="normal" if enabled else "disabled")
 
-    def refresh(self) -> None:
+    def refresh(self, *, reveal: int | None = None) -> None:
         selection = self.table.selection()
+        scroll_position = self.table.yview()[0]
         self.table.delete(*self.table.get_children())
         movies = self.service.catalog.search(
             self.search_text.get(),
@@ -1006,6 +1007,9 @@ class CatalogWindow(ttk.Frame):
         if retained:
             self.table.selection_set(retained)
             self.table.focus(retained[0])
+            self.table.yview_moveto(scroll_position)
+            if reveal is not None and str(reveal) in retained and not self.table.bbox(str(reveal)):
+                self.table.see(str(reveal))
         total = len(self.service.catalog)
         mode = self.view_filter.get().lower()
         self.status.configure(
@@ -2690,7 +2694,7 @@ class CatalogWindow(ttk.Frame):
             except _SERVICE_ERRORS as error:
                 messagebox.showerror("Could not save movie", str(error), parent=dialog)
                 return
-            self.refresh()
+            self.refresh(reveal=None if is_new else movie.number)
             dialog.destroy()
 
         ttk.Button(dialog, text="Save", command=accept).grid(

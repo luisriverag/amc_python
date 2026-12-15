@@ -101,7 +101,7 @@ installer scripts and representative revisions as runtime regression tests.
   Verify provider responses and remaining list operations on original importers.
 - [ ] **Replay the provider requests reached by the offline sweep.** With
   URL encoding, list pickers, and expanded Pascal grammar in place,
-  181 of 242 installer scripts reached an HTTP or picture request in a
+  182 of 242 installer scripts reached an HTTP or picture request in a
   no-network run. Run `python tools/audit_scripts.py PATH_TO_SCRIPTS --json`
   from an installed development checkout to reproduce the sweep and see
   the outcome for each file.
@@ -112,13 +112,23 @@ installer scripts and representative revisions as runtime regression tests.
   selection and movie-picture embedding. Live provider behavior remains open.
   The original `BDFCI (FR).ifs` also extracted seven catalog fields from a
   simulated XML details response.
-- [ ] **Expand parsing for the remaining scripts.** The parser loaded 232 of
-  242 installer scripts with their shared units. Add `--parse-only` to the
-  audit command to reproduce that count without evaluating script code.
-  The remaining errors include nested declarations and source problems such
-  as malformed string literals, missing `then`, and `=` in assignment position.
-  Compare the remaining failures against original IFPS before deciding which
-  ones require runtime support and which require corrected script revisions.
+- [ ] **Resolve the remaining installer source errors.** The parser loads
+  233 original scripts, including `ibs.ifs` and its semicolon-terminated
+  shared unit. The original IBS script also passed a simulated search-to-details
+  replay. The [corrected OMDb revision](../tests/fixtures/script-runtime/omdb.ifs)
+  passes simulated IMDb ID and title-search imports and brings the parse
+  count to 234 when substituted. Both providers still need live verification.
+
+  | Script | Observed source error or pending check |
+  | --- | --- |
+  | `Cine5x (ES).ifs` | Malformed string literal on line 77. |
+  | `Cinefantastico (ES).ifs` | Malformed string literal on line 77. |
+  | `Cinemapassion.com (FR).ifs` | Parser reaches the `AnalysePageFilm` declaration while expecting a statement separator. Check the preceding routine against IFPS before changing it. |
+  | `HKcinemagic.ifs` | Missing closing parenthesis in a `SetField` call. |
+  | `IAFD.ifs` | Unexpected closing parenthesis in a string replacement. |
+  | `Nautiljon.ifs` | Missing `then` before `SetField`. |
+  | `Terra cine.ifs` | Two-word program identifier `Terra Cine`. |
+  | `Zinema.ifs` | Stray `#` in a character literal on line 292. |
 - [ ] **Verify and package color-tag descriptions.** The original
   `ColorTagDesc.ifs` preview works for all 13 colors, a parameter override,
   and an absent destination field. Record comparison with original AMC,

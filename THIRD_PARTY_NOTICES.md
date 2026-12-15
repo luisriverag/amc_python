@@ -28,6 +28,10 @@ The separate script runtime fixture [SwapFields.ifs](tests/fixtures/script-runti
 is by scorpion7552, under GPL-2.0-or-later per its original header. See its
 [provenance](tests/fixtures/script-runtime/README.md).
 
+The [OMDb compatibility revision](tests/fixtures/script-runtime/omdb.ifs)
+adapts cage's GPL-2.0-or-later installer script. See the
+[source hash and revision details](tests/fixtures/script-runtime/README.md).
+
 ## Build-time components named but not included
 
 The upstream readme also names Toolbar 2000/TBX, SynEdit 2, PNGImage, Indy 10,

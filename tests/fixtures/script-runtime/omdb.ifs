@@ -1,0 +1,394 @@
+(***************************************************
+
+Ant Movie Catalog importation script
+www.antp.be/software/moviecatalog/
+
+[Infos]
+Authors=cage
+Title=omdb
+Description=Import entries from omdb
+Site=https://www.omdbapi.com/
+Language=EN
+Version=0.1.1 (AMC Python compatibility revision)
+Requires=4.1.2
+Comments=
+License=This program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation;  either version 2 of the License, or (at your option) any later version.
+GetInfo=1
+RequiresMovies=1
+
+[Options]
+FullPlot=0|1|0=Short plot description|1=Full plot description
+Tomato=0|1|0=Do NOT fill comments with Rotten Tomatoes data|1=Fill comments with Rotten Tomatoes data
+Misc=0|1|0=Do NOT fill comments with extra misc fields|1=Fill comments with extra misc fields
+
+[Parameters]
+ApiKey=||OMDb API key
+
+***************************************************)
+
+program omdb;
+
+uses
+  StringUtils1;
+var
+  Title, SiteUrl, Imdbid, ApiKey: string;
+
+procedure AnalyzePage(Url: string);
+var
+  Contents: string;
+begin
+
+  Contents := GetPage(Url);
+
+  if pos('<error>Incorrect IMDb ID</error>"}', Contents) = 0 then
+    begin
+      ParseXML(Contents);
+    end
+  else
+    begin
+      ShowMessage('Movie not found');
+    end;
+end;
+
+// set movie information
+procedure SetInformation(Contents: TStringList);
+var
+  Value, CommentString: String;
+begin
+
+  // ** amc easy fillable fields
+
+  // title
+  if CanSetField(fieldOriginalTitle) then
+  begin
+      Value := Contents.GetValue('Title');
+      SetField(fieldOriginalTitle, Value);
+  end;
+
+  // year
+  if CanSetField(fieldYear) then
+  begin
+      Value := Contents.GetValue('Year');
+      SetField(fieldYear, Value);
+  end;
+
+  // genre
+  if CanSetField(fieldCategory) then
+  begin
+      Value := Contents.GetValue('Genre');
+      SetField(fieldCategory, Value);
+  end;
+
+  // director
+  if CanSetField(fieldDirector) then
+  begin
+      Value := Contents.GetValue('Director');
+      SetField(fieldDirector, Value);
+  end;
+
+  // actors
+  if CanSetField(fieldActors) then
+  begin
+      Value := Contents.GetValue('Actors');
+      SetField(fieldActors, Value);
+  end;
+
+  // plot
+  if CanSetField(fieldDescription) then
+  begin
+      Value := Contents.GetValue('Plot');
+      SetField(fieldDescription, Value);
+  end;
+
+  // poster (annoying.. should be returning nothing or a blank string)
+  Value := Contents.GetValue('Poster');
+  if (Value <> 'N/A') and (Value <> '') then
+    begin
+      GetPicture(Value);
+    end;
+
+  // imdb rating
+  if CanSetField(fieldRating) then
+  begin
+      Value := Contents.GetValue('imdbRating');
+      SetField(fieldRating, Value);
+  end;
+
+  // imdb id
+  if CanSetField(fieldURL) then
+  begin
+      Value := 'http://www.imdb.com/title/' + Contents.GetValue('imdbID');
+      SetField(fieldURL, Value);
+  end;
+
+  // ** fields that don't really exist in amc
+  // or need reworking
+
+  if (GetOption('Misc') = 1) and CanSetField(fieldComments) then
+    begin
+
+      CommentString := CommentString + 'Misc Data' + #13#10 + #13#10;
+
+      // type
+
+      // rated
+      if CanSetField(fieldComments) then
+       Value := Contents.GetValue('rated');
+       CommentString := CommentString + 'rated: ' + Value + #13#10;
+
+      // full release year (DD MMM YYYY)
+      if CanSetField(fieldComments) then
+        Value := Contents.GetValue('released');
+        CommentString := CommentString + 'released: ' + Value + #13#10;
+
+      // runtime (2h 10 min)
+
+      // writer
+      if CanSetField(fieldComments) then
+       Value := Contents.GetValue('writer');
+       CommentString := CommentString + 'writer: ' + Value + #13#10;
+
+      // imdb votes
+      if CanSetField(fieldComments) then
+        Value := Contents.GetValue('imdbvotes');
+        CommentString := CommentString + 'imdbvotes: ' + Value + #13#10 + #13#10;
+   end;
+
+  // roten tomatoes data
+
+  if (GetOption('Tomato') = 1) and CanSetField(fieldComments) then
+    begin
+
+     CommentString := CommentString + 'Rotten Tomatoes' + #13#10 + #13#10;
+
+      // tomatometer
+     if CanSetField(fieldComments) then
+       Value := Contents.GetValue('tomatometer');
+       CommentString := CommentString + 'tomatometer: ' + Value + #13#10;
+
+     // tomatoimage
+     if CanSetField(fieldComments) then
+       Value := Contents.GetValue('tomatoimage');
+       CommentString := CommentString + 'tomatoimage: ' + Value + #13#10;
+
+     // tomatorating
+     if CanSetField(fieldComments) then
+       Value := Contents.GetValue('tomatometer');
+       CommentString := CommentString + 'tomatometer: ' + Value + #13#10;
+
+     // tomatoreviews
+     if CanSetField(fieldComments) then
+       Value := Contents.GetValue('tomatoreviews');
+       CommentString := CommentString + 'tomatoreviews: ' + Value + #13#10;
+
+     // tomatofresh
+     if CanSetField(fieldComments) then
+       Value := Contents.GetValue('tomatofresh');
+       CommentString := CommentString + 'tomatofresh: ' + Value + #13#10;
+
+     // tomatorotten
+     if CanSetField(fieldComments) then
+       Value := Contents.GetValue('tomatorotten');
+       CommentString := CommentString + 'tomatorotten: ' + Value + #13#10;
+
+     // tomatoconsensus
+     if CanSetField(fieldComments) then
+       Value := Contents.GetValue('tomatoconsensus');
+       CommentString := CommentString + 'tomatoconsensus: ' + Value + #13#10;
+
+     // tomatousermeter
+     if CanSetField(fieldComments) then
+       Value := Contents.GetValue('tomatousermeter');
+       CommentString := CommentString + 'tomatousermeter: ' + Value + #13#10;
+
+     // tomatouserrating
+     if CanSetField(fieldComments) then
+       Value := Contents.GetValue('tomatouserrating');
+       CommentString := CommentString + 'tomatouserrating: ' + Value + #13#10;
+
+     // tomatouserreviews
+     if CanSetField(fieldComments) then
+       Value := Contents.GetValue('tomatouserreviews');
+       CommentString := CommentString + 'tomatouserreviews: ' + Value + #13#10;
+
+     // dvd
+     if CanSetField(fieldComments) then
+       Value := Contents.GetValue('dvd');
+       CommentString := CommentString + 'dvd: ' + Value + #13#10;
+
+     // boxoffice
+     if CanSetField(fieldComments) then
+       Value := Contents.GetValue('boxoffice');
+       CommentString := CommentString + 'boxoffice: ' + Value + #13#10;
+
+     // production
+     if CanSetField(fieldComments) then
+       Value := Contents.GetValue('production');
+       CommentString := CommentString + 'production: ' + Value + #13#10;
+
+     // website
+     if CanSetField(fieldComments) then
+       Value := Contents.GetValue('website');
+       CommentString := CommentString + 'website: ' + Value + #13#10;
+
+  end;
+  if (CommentString <> '') and CanSetField(fieldComments) then
+    SetField(fieldComments, CommentString);
+
+end;
+
+function ReadAttribute(Props: TJvSimpleXmlProps; Name: string): string;
+var
+  Attr: TJvSimpleXmlProp;
+begin
+  Result := '';
+  Attr := Props.GetItemNamed(Name);
+  if Attr <> nil then Result := Attr.Value;
+end;
+
+procedure ParseXML(Response: string);
+var
+  Contents: TStringList;
+  Stitle, Syear, Simdbid, Stype, Selected: String;
+
+  XMLFile: TJvSimpleXml;
+  CurItem: TJvSimpleXmlProps;
+  i: Integer;
+
+begin
+
+  Contents := TStringList.Create;
+
+  XMLFile := TJvSimpleXml.Create(nil);
+  if XMLFile.LoadFromString(Response) <> '' then
+    ShowError('Invalid OMDb details response');
+  if (ReadAttribute(XMLFile.Root.Properties, 'response') = 'False') or
+     (XMLFile.Root.Items.Count = 0) then
+    ShowError('OMDb returned no movie details');
+
+  PickTreeClear;
+
+  for i := 0 to XMLFile.Root.Items.Count-1 do
+    begin
+      CurItem := XMLFile.Root.Items.GetItem(i).Properties;
+
+      Contents.SetValue('Title', ReadAttribute(CurItem, 'title'));
+      Contents.SetValue('Year', ReadAttribute(CurItem, 'year'));
+      Contents.SetValue('Rated', ReadAttribute(CurItem, 'rated'));
+      Contents.SetValue('Released', ReadAttribute(CurItem, 'released'));
+      Contents.SetValue('Runtime', ReadAttribute(CurItem, 'runtime'));
+      Contents.SetValue('Genre', ReadAttribute(CurItem, 'genre'));
+      Contents.SetValue('Director', ReadAttribute(CurItem, 'director'));
+      Contents.SetValue('Writer', ReadAttribute(CurItem, 'writer'));
+      Contents.SetValue('Actors', ReadAttribute(CurItem, 'actors'));
+      Contents.SetValue('Plot', ReadAttribute(CurItem, 'plot'));
+      Contents.SetValue('Poster', ReadAttribute(CurItem, 'poster'));
+      Contents.SetValue('Year', ReadAttribute(CurItem, 'year'));
+      Contents.SetValue('imdbRating', ReadAttribute(CurItem, 'imdbrating'));
+      Contents.SetValue('imdbVotes', ReadAttribute(CurItem, 'imdbvotes'));
+      Contents.SetValue('imdbID', ReadAttribute(CurItem, 'imdbid'));
+      Contents.SetValue('type', ReadAttribute(CurItem, 'type'));
+
+      // rotten tomatoes extras
+      Contents.SetValue('tomatoMeter', ReadAttribute(CurItem, 'tomatometer'));
+      Contents.SetValue('tomatoImage', ReadAttribute(CurItem, 'tomatoimage'));
+      Contents.SetValue('tomatoRating', ReadAttribute(CurItem, 'tomatorating'));
+      Contents.SetValue('tomatoReviews', ReadAttribute(CurItem, 'tomatoreviews'));
+      Contents.SetValue('tomatoFresh', ReadAttribute(CurItem, 'tomatofresh'));
+      Contents.SetValue('tomatoRotten', ReadAttribute(CurItem, 'tomatorotten'));
+      Contents.SetValue('tomatoConsensus', ReadAttribute(CurItem, 'tomatoconsensus'));
+      Contents.SetValue('tomatoUserMeter', ReadAttribute(CurItem, 'tomatousermeter'));
+      Contents.SetValue('tomatoUserRating', ReadAttribute(CurItem, 'tomatouserrating'));
+      Contents.SetValue('tomatoUserReviews', ReadAttribute(CurItem, 'tomatouserreviews'));
+      Contents.SetValue('DVD', ReadAttribute(CurItem, 'dvd'));
+      Contents.SetValue('BoxOffice', ReadAttribute(CurItem, 'boxoffice'));
+      Contents.SetValue('Production', ReadAttribute(CurItem, 'production'));
+      Contents.SetValue('Website', ReadAttribute(CurItem, 'website'));
+
+  end;
+
+  SetInformation(Contents);
+  Contents.Free;
+  XMLFile.Free;
+
+end;
+
+function SearchTitle(Url: String) : String;
+var
+  Stitle, Syear, Simdbid, Stype, Selected: String;
+  Contents: String;
+  XMLFile: TJvSimpleXml;
+  CurItem: TJvSimpleXmlProps;
+  i: Integer;
+begin
+
+  Contents := GetPage(Url);
+
+  if pos('response="False"', Contents) = 0 then
+    begin
+
+      XMLFile := TJvSimpleXml.Create(nil);
+      if XMLFile.LoadFromString(Contents) <> '' then
+        ShowError('Invalid OMDb search response');
+
+      PickTreeClear;
+
+      for i := 0 to XMLFile.Root.Items.Count-1 do
+        begin
+          CurItem := XMLFile.Root.Items.GetItem(i).Properties;
+
+          Stitle := ReadAttribute(CurItem, 'Title');
+          Syear := ReadAttribute(CurItem, 'Year');
+          Simdbid := ReadAttribute(CurItem, 'imdbID');
+          Stype := ReadAttribute(CurItem, 'Type');
+
+          PickTreeAdd(Stitle + ' (' + Syear + ')', Simdbid);
+        end;
+  end
+  else
+    begin
+      // on failure set to nothing
+      SearchTitle := '';
+  end;
+
+  if PickTreeExec(Selected) then
+    begin
+      SearchTitle := Selected;
+    end
+  else
+    begin
+      SearchTitle := '';
+    end
+end;
+
+function QueryValue(Value: string): string;
+begin
+  Result := StringReplace(StringReplace(UrlEncode(Value), '&', '%26'), '+', '%2B');
+end;
+
+// start program
+begin
+  if not CheckVersion(4,1,2) then
+    ShowError('This script requires Ant Movie Catalog 4.1.2');
+
+  Title := GetField(fieldOriginalTitle);
+  if Title = '' then Title := GetField(fieldTranslatedTitle);
+  if not Input('omdb import', 'Enter a movie title or IMDb ID:', Title) then Exit;
+
+  Title := Trim(Title);
+  if Title = '' then Exit;
+  ApiKey := Trim(GetParam('ApiKey'));
+  if ApiKey = '' then ShowError('An OMDb API key is required');
+  SiteUrl := 'https://www.omdbapi.com/?apikey=' + QueryValue(ApiKey);
+
+  if Pos('tt', AnsiLowerCase(Title)) = 1 then
+    Imdbid := AnsiLowerCase(Title)
+  else
+    Imdbid := SearchTitle(SiteUrl + '&s=' + QueryValue(Title) + '&r=xml');
+  if Imdbid = '' then Exit;
+
+  SiteUrl := SiteUrl + '&i=' + QueryValue(Imdbid) + '&r=xml';
+  if GetOption('FullPlot') = 1 then
+    SiteUrl := SiteUrl + '&plot=full';
+  AnalyzePage(SiteUrl);
+end.

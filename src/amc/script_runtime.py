@@ -445,10 +445,18 @@ class _Parser:
                 arguments.keys() & locals_.keys()
             ):
                 raise ValueError("duplicate script declaration")
-            routines[name] = (arguments, references, locals_, result_default, self.block())
+            routines[name] = (
+                arguments,
+                references,
+                locals_,
+                result_default,
+                section == "function",
+                self.block(),
+            )
             self.expect(";")
         body = [] if unit and self.accept("end") else self.block()
-        self.expect(".")
+        if not (unit and self.accept(";")):
+            self.expect(".")
         # Some installer scripts repeat the final terminator without adding code.
         if self.accept("end"):
             self.expect(".")
@@ -1143,6 +1151,33 @@ class _Host:
         if not isinstance(instance, _StringList) or instance.freed:
             raise ValueError("member access requires an active script object")
         items = instance.items
+        if (member, len(values)) in {("getvalue", 1), ("setvalue", 2)} and all(
+            isinstance(value, str) for value in values
+        ):
+            key = values[0]
+            for index, item in enumerate(items):
+                name, separator, value = item.partition("=")
+                if separator and name.casefold() == key.casefold():
+                    if member == "getvalue":
+                        return value
+                    if values[1]:
+                        replacement = f"{key}={values[1]}"
+                        instance.check_size(replacement, replacing=item)
+                        self.charge_list_text(replacement)
+                        items[index] = replacement
+                    else:
+                        del items[index]
+                    return None
+            if member == "getvalue":
+                return ""
+            if values[1]:
+                replacement = f"{key}={values[1]}"
+                if len(items) >= _MAX_LIST_ITEMS:
+                    raise ValueError("script list item limit reached")
+                instance.check_size(replacement)
+                self.charge_list_text(replacement)
+                items.append(replacement)
+            return None
         if not values:
             if member == "count":
                 return len(items)
@@ -1384,10 +1419,12 @@ class _Host:
 
         if name in self.scope.routines:
             owner, routine = self.scope.routines[name]
-            params, references, variables, result_default, body = routine
+            params, references, variables, result_default, returns_value, body = routine
             if len(params) != len(arguments):
                 raise ValueError(f"wrong argument count for {name}")
             frame = self.initialize_variables({**variables, "result": result_default})
+            if returns_value:
+                frame[name] = _VariableReference(frame, "result")
             for param, argument in zip(params, arguments, strict=True):
                 frame[param] = (
                     self.reference(argument, local)

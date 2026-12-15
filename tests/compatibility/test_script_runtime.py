@@ -38,6 +38,64 @@ def test_uses_can_follow_global_declarations(tmp_path: Path):
     assert preview_catalog_script(script, Movie()).movie.comments == "Hello world"
 
 
+def test_legacy_unit_can_end_in_semicolon(tmp_path: Path):
+    (tmp_path / "helper.pas").write_text(
+        "unit Helper; function Found: string; begin Result := 'Loaded'; end; end;",
+        encoding="utf-8",
+    )
+    script = tmp_path / "legacy-unit.ifs"
+    script.write_text("uses Helper; begin SetField(fieldComments, Found); end.", encoding="utf-8")
+    assert preview_catalog_script(script, Movie()).movie.comments == "Loaded"
+
+
+@pytest.mark.parametrize("query", ["tt1234567", "Example & More"])
+def test_revised_omdb_script_imports_recorded_xml(tmp_path: Path, query: str):
+    import json
+
+    script = SWAP_FIELDS.with_name("omdb.ifs")
+    base = "https://www.omdbapi.com/?apikey=fixture"
+    tape = tmp_path / "omdb.json"
+    tape.write_text(
+        json.dumps(
+            [
+                {
+                    "method": "GET",
+                    "url": base + "&s=Example%20%26%20More&r=xml",
+                    "response": '<root response="True"><result title="Example &amp; More" '
+                    'year="2004" imdbID="tt1234567" type="movie" /></root>',
+                },
+                {
+                    "method": "GET",
+                    "url": base + "&i=tt1234567&r=xml&plot=full",
+                    "response": '<root response="True"><movie title="Example &amp; More" '
+                    'year="2004" genre="Drama" director="Director" actors="Actor" '
+                    'plot="A story." poster="N/A" imdbRating="8.7" imdbID="tt1234567" '
+                    'rated="PG" writer="Writer" /></root>',
+                },
+            ]
+        ),
+        encoding="utf-8",
+    )
+    result = preview_catalog_script(
+        script,
+        Movie(),
+        inputs=(query,),
+        pick_indices=(0,),
+        parameters={"ApiKey": "fixture"},
+        options={"FullPlot": 1, "Misc": 1},
+        responses=tape,
+    )
+    movie = result.movie
+    assert (movie.original_title, movie.year, movie.rating) == ("Example & More", 2004, 8.7)
+    assert (movie.category, movie.director, movie.actors, movie.description) == (
+        "Drama",
+        "Director",
+        "Actor",
+        "A story.",
+    )
+    assert "writer: Writer" in movie.comments
+
+
 def test_sibling_unit_exports_use_import_order_and_keep_their_own_scope(tmp_path: Path):
     (tmp_path / "first.pas").write_text(
         "unit First; var State: string; function Collide: string; "

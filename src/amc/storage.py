@@ -27,6 +27,8 @@ from .native import (
     NATIVE_HEADERS,
     NativeReadLimits,
     NativeWriteLimits,
+    _native_framerate_string,
+    _parse_native_float,
     read_native_catalog,
     replace_and_sync_directory,
     unique_temporary_path,
@@ -538,24 +540,16 @@ def save_xml(catalog: Catalog, path: str | Path, *, encoding: str = "utf-8") -> 
             {"Number": str(movie.number), "Checked": str(movie.checked)},
         )
         for field, tag in _PYTHON_TO_XML.items():
-            if field == "file_size":
-                # Ant Movie Catalog's Size attribute is free-form text, not a
-                # plain integer: a multi-part release is exported as
-                # "+"-joined sizes (e.g. "698+696"), which load_xml cannot
-                # parse as a single int without discarding data, so it keeps
-                # the exact original text here instead. Writing that text
-                # straight back to the Size attribute (rather than as a
-                # generic extras child element) keeps both our own round
-                # trip and a re-import into genuine AMC faithful.
-                raw_text = movie.extras.get("xml_file_size_text")
-                if native_source and raw_text is None:
-                    raw_text = movie.extras.get("native_file_size_text")
-                if isinstance(raw_text, str) and raw_text.strip():
-                    node.set(tag, raw_text)
-                    continue
             value = getattr(movie, field)
-            if native_source and field == "framerate" and value is None:
-                value = movie.extras.get("native_framerate_text")
+            if field == "file_size" and value is None:
+                value = movie.extras.get(
+                    "xml_file_size_text", movie.extras.get("native_file_size_text")
+                )
+            if field == "framerate":
+                retained = movie.extras.get(
+                    "xml_framerate_text", movie.extras.get("native_framerate_text", "")
+                )
+                value = _native_framerate_string(value, retained)
             if field == "title" and not value:
                 # AMC always writes FormattedTitle in XML exports (for third-party
                 # compatibility, per upstream's own comment). Synthesise it from
@@ -578,6 +572,9 @@ def save_xml(catalog: Catalog, path: str | Path, *, encoding: str = "utf-8") -> 
         for tag, value in movie.extras.items():
             if tag in {
                 "xml_file_size_text",
+                "xml_framerate_text",
+                "native_file_size_text",
+                "native_framerate_text",
                 "native_picture_base64",
                 "native_supplementary_records",
             }:
@@ -878,6 +875,11 @@ def load_xml(path: str | Path, *, max_bytes: int | None = None) -> Catalog:
                 values[field] = parsed
                 if parsed is None and text.strip():
                     extras["xml_file_size_text"] = text
+            elif field == "framerate":
+                rate = _parse_native_float(text)
+                values[field] = rate
+                if text.strip() and text != str(rate):
+                    extras["xml_framerate_text"] = text
             elif field in _INTEGER_FIELDS:
                 values[field] = _number(text, int)
             elif field in _FLOAT_FIELDS:

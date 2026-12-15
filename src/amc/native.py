@@ -1266,10 +1266,13 @@ def _write_movie_42(stream: _BinaryWriter, movie: "Movie", tags: list[str], enco
         movie.video_format,
         movie.audio_format,
         movie.resolution,
-        _native_framerate_string(movie.framerate, extras.get("native_framerate_text", "")),
+        _native_framerate_string(
+            movie.framerate,
+            extras.get("xml_framerate_text", extras.get("native_framerate_text", "")),
+        ),
         movie.languages,
         movie.subtitles,
-        extras.get("native_file_size_text", "")
+        extras.get("xml_file_size_text", extras.get("native_file_size_text", ""))
         if movie.file_size is None
         else str(movie.file_size),
     )

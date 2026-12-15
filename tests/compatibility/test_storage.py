@@ -171,7 +171,42 @@ def test_import_realistic_attribute_based_ant_xml(tmp_path: Path):
         23.976,
     )
     assert movie.description == "Future imperfect."
-    assert movie.extras == {"UnknownAttribute": "kept"}
+    assert movie.extras == {"UnknownAttribute": "kept", "xml_framerate_text": "23,976"}
+
+
+@pytest.mark.parametrize(("frame_text", "rate"), [("23,976", 23.976), ("24000/1001", None)])
+def test_media_text_survives_xml_json_native_and_edited_numbers_win(
+    tmp_path: Path, frame_text: str, rate: float | None
+):
+    source, json_path, native, target = (
+        tmp_path / name for name in ("source.xml", "migrated.json", "copy.amc", "target.xml")
+    )
+    source.write_text(
+        '<AntMovieCatalog><Catalog><Contents><Movie Number="1" OriginalTitle="Test" '
+        f'Framerate="{frame_text}" Size="698+696" /></Contents></Catalog></AntMovieCatalog>',
+        encoding="utf-8",
+    )
+    imported = load_xml(source)
+    assert imported.get(1).framerate == rate
+    save(imported, json_path)
+    migrated = load(json_path)
+    save_native(migrated, native)
+
+    for catalog in (migrated, load(native)):
+        save_xml(catalog, target)
+        movie = ET.parse(target).find(".//Movie")
+        assert movie is not None
+        assert (movie.get("Framerate"), movie.get("Size")) == (frame_text, "698+696")
+
+        catalog.get(1).framerate = 25.0
+        catalog.get(1).file_size = 100
+        save_xml(catalog, target)
+        save_native(catalog, native)
+        edited = ET.parse(target).find(".//Movie")
+        assert edited is not None
+        assert (edited.get("Framerate"), edited.get("Size")) == ("25.0", "100")
+        rewritten = load(native).get(1)
+        assert (rewritten.framerate, rewritten.file_size) == (25.0, 100)
 
 
 def test_import_ant_xml_maps_disks_and_size_not_mediacount_and_filesize(tmp_path: Path):

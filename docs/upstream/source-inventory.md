@@ -124,6 +124,10 @@ mapping, behavior characterization, licensing, and tests remain open.
   `movieclass.pas` read and write `iDateWatched` as a signed integer in
   format 4.2. The desktop editor exposes the modeled ISO date. The native
   writer retains out-of-range stored integers through JSON.
+- **Frame rate and size:** `TMovie.ReadData` and `TMovie.WriteData` store
+  these values as strings in modern native records. The Python XML and native
+  writers retain free-form text through JSON unless a numeric value supersedes
+  it. See the [compatibility matrix](../compatibility.md).
 - **Record termination/error behavior:** modern records continue until end of file,
   but the upstream loop catches a record exception and stops without propagating
   it. AMC Python instead reports invalid records as corrupt input. Tests verify

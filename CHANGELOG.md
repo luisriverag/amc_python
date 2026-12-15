@@ -17,6 +17,9 @@ rather than repeating it here.
 
 ### Fixed
 
+- Preserve AMC frame-rate text and multi-part file sizes across XML, JSON and
+  native export. Numeric edits take precedence over retained text.
+
 - Preserve out-of-range native watched dates through JSON and native export.
 
 - XML-to-native export preserves repeated custom values in definition order

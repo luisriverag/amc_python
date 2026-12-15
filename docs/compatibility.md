@@ -40,6 +40,11 @@ Exporting native duplicate values to AMC XML raises an error because those
 values cannot share a single attribute name. These errors leave existing
 export destinations intact.
 
+XML, native and JSON also retain free-form frame-rate text such as
+`24000/1001` and multi-part sizes such as `698+696`. A decimal-comma frame
+rate remains available as a number and exports with its original spelling
+while unchanged. Explicit numeric changes take precedence on export.
+
 ## Parity accounting notes
 
 The web server, internal JSON format, JSON script-settings files, strict corrupt-file

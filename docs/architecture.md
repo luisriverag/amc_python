@@ -21,6 +21,8 @@
 | `media.py` | Bounded media discovery and dependency-free file/WAV/FLAC/AIFF/MP3/MP4/OGG facts | Network access or UI behavior |
 | `html_template.py` | Renders upstream's own `$$TAG_NAME` HTML export template syntax against `Movie`/`Catalog` | Reading/writing files (done via `storage._atomic_text`) |
 | `scripts.py` | Bounded legacy script metadata inspection | Script execution or network access |
+| `script_runtime.py` | Interpret AMC Pascal source and local units into a movie change preview | Catalog persistence or arbitrary file access |
+| `script_web.py` | Bounded HTTPS for explicitly allowed script hosts | Offline fixture replay or catalog changes |
 | `omdb.py` | First-party OMDb/IMDb metadata provider with preview-then-apply contract | Persistent state or catalog format rules |
 | `loans.py` | Atomic loan-history transitions, managed borrowers, and TSV export | UI behavior or format-specific rules |
 | `inspection.py` | Format-neutral inspect/validate without loading movie data | Catalog mutations |
@@ -157,8 +159,8 @@ whether redistribution is permitted. Synthetic fixtures must be clearly labeled.
 
 - `scripts.py` reads script metadata. `script_runtime.py` interprets a bounded
   catalog-only Pascal subset and sends proposed field changes through the shared
-  preview and validation boundary. Live providers use separately audited
-  integrations and explicit timeouts.
+  preview and validation boundary. Legacy provider scripts can replay recorded
+  requests or use explicitly allowed HTTPS hosts with timeouts and size limits.
 - `media.py` provides portable filesystem facts and PCM WAV/FLAC/AIFF/MP3/
   MP4/OGG metadata, parsed directly from each format's own public
   specification using only the standard library (AIFF deliberately
@@ -213,16 +215,5 @@ whether redistribution is permitted. Synthetic fixtures must be clearly labeled.
   bounded slice, disproportionate to the rest of this port.
   `export-html-template`/`html_template.py` already covers "produce a
   formatted report from the catalog" as a non-compatible baseline.
-- Website script *execution* has no Python code at all, and no decision
-  either way — real security exposure (running arbitrary third-party script
-  bytecode sourced from the web) makes this the one item in this list that
-  isn't this project's call alone to make. `omdb.py` is a deliberately
-  narrower, different thing: a small, hand-written, auditable first-party
-  provider for the two legacy-script use cases named as mattering most
-  (refreshing existing entries, IMDb lookups specifically), built against
-  the OMDb API instead of executing any script at all. It requires an
-  explicit, caller-supplied API key (never hardcoded, never persisted) and
-  a bounded timeout on every request, and its network call is always
-  injectable in tests (`fetch_omdb_record`'s `opener` parameter) so nothing
-  here reaches the network during the normal test suite, matching the
-  network-provider rule in "Security and resource limits" below.
+- The AMC source interpreter and the OMDb integration are covered by
+  [ADR-0010](decisions.md#adr-0010-interpret-amc-script-source-with-a-bounded-host).

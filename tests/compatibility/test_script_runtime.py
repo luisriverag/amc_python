@@ -95,6 +95,24 @@ def test_legacy_unit_constant_expressions_and_optional_statement_separator(tmp_p
     assert (result.movie.original_title, result.movie.comments) == ("Example title", "Done")
 
 
+def test_dynamic_arrays_and_fixed_bounds_in_legacy_scripts(tmp_path: Path):
+    script = tmp_path / "arrays.ifs"
+    script.write_text(
+        "var words: array of string; numbers: array[-1..1] of integer; "
+        "function Build: array of string; begin "
+        "SetArrayLength(Result, 1); Result[0] := 'first'; end; "
+        "begin words := Build; SetLength(words, 2); "
+        "words[1] := 'second'; numbers[-1] := 7; "
+        "SetField(fieldComments, words[Low(words)] + words[High(words)] + "
+        "IntToStr(numbers[-1]) + IntToStr(GetArrayLength(numbers))); end.",
+        encoding="utf-8",
+    )
+    assert preview_catalog_script(script, Movie()).movie.comments == "firstsecond73"
+    script.write_text("var a: array of string; begin a[-1] := 'bad'; end.", encoding="utf-8")
+    with pytest.raises(ValueError, match="array index out of bounds"):
+        preview_catalog_script(script, Movie())
+
+
 def test_legacy_picker_preserves_duplicate_labels_and_zero_based_index(tmp_path: Path):
     script = tmp_path / "pick.ifs"
     script.write_text(

@@ -21,11 +21,12 @@ from under it. Mark the old entry **Superseded**, with a forward link.
 | [0002](#adr-0002-catalogservice-as-the-one-shared-application-boundary) | `CatalogService` as the one shared application boundary | Accepted |
 | [0003](#adr-0003-structured-catalogerror-only-for-diagnosable-catalog-content-problems) | Structured `CatalogError` only for diagnosable catalog-content problems | Accepted |
 | [0004](#adr-0004-atomic-same-directory-temp-file-replace-for-every-writer) | Atomic same-directory temp-file replace for every writer | Accepted |
-| [0005](#adr-0005-do-not-execute-ifps-scripts-use-audited-providers-instead) | Do not execute IFPS scripts; use audited providers instead | Accepted |
+| [0005](#adr-0005-do-not-execute-ifps-scripts-use-audited-providers-instead) | Do not execute IFPS scripts; use audited providers instead | Superseded by ADR-0010 |
 | [0006](#adr-0006-freereport-and-localization-are-not-the-same-kind-of-no) | FreeReport and localization are not the same kind of "no" | Accepted |
 | [0007](#adr-0007-split-tests-by-kind-not-by-source-module) | Split tests by kind, not by source module | Accepted |
 | [0008](#adr-0008-adopt-mypy-in-default-mode-not-strict) | Adopt mypy in default mode, not strict | Accepted |
 | [0009](#adr-0009-adopt-tkinterweb-for-the-desktop-html-preview-pane) | Adopt `tkinterweb` for the desktop HTML preview pane | Accepted |
+| [0010](#adr-0010-interpret-amc-script-source-with-a-bounded-host) | Interpret AMC script source with a bounded host | Accepted |
 
 ## ADR-0001: No compatibility claim without a registered upstream fixture
 
@@ -137,6 +138,8 @@ follow the same pattern from day one rather than being retrofitted later; there
 is no "fast path" writer that skips atomicity.
 
 ## ADR-0005: Do not execute IFPS scripts; use audited providers instead
+
+**Status.** Superseded by [ADR-0010](#adr-0010-interpret-amc-script-source-with-a-bounded-host).
 
 **Context.** Ant Movie Catalog's "Get Info"/"Update" scripts run as compiled
 Innerfuse Pascal Script (IFPS) bytecode inside the Delphi application, with a
@@ -302,3 +305,18 @@ that this package installs cleanly across the supported Python/platform
 matrix. Fidelity is bounded by `Tkhtml3`'s own HTML/CSS support (a mature but
 not evergreen-browser-complete engine) — acceptable here since upstream's own
 templates target a similarly modest rendering target, not a modern web app.
+
+## ADR-0010: Interpret AMC script source with a bounded host
+
+**Context.** Users want to run the stock AMC scripts and later revisions of
+the same files against their catalogs.
+
+**Decision.** Interpret .ifs source and companion .pas units using the shared
+Pascal runtime. The host exposes explicit catalog operations, recorded
+responses, and opt-in HTTPS for allowlisted hosts. Catalog edits are staged as
+previews and persisted through the normal application service.
+
+**Consequences.** Updated source can run on the next invocation once it uses
+supported Pascal syntax and host APIs. The application continues to exclude
+IFPS bytecode execution. The installer inventory and verification criteria
+are tracked in the [v0.6 release gate](ROADMAP.md#v06-script-release-gate).

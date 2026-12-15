@@ -3,6 +3,15 @@
 AMC Python release notes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
+## [Unreleased]
+
+### Added
+
+- Expand the AMC Pascal runtime with local shared units, reference parameters,
+  list and tree pickers, in-memory string lists, and one-dimensional arrays.
+- Replay script web responses and preview movie fields, custom fields, and
+  embedded pictures before applying changes.
+
 ## [0.51.0]
 
 ### Added

@@ -97,16 +97,16 @@ installer scripts and representative revisions as runtime regression tests.
   Verify provider responses and remaining list operations on original importers.
 - [ ] **Replay the provider requests reached by the offline sweep.** With
   URL encoding, list pickers, and expanded Pascal grammar in place,
-  80 installer scripts reached an HTTP request in a no-network run.
+  89 of 242 installer scripts reached an HTTP request in a no-network run.
   Capture representative responses and compare catalog changes with the
   original AMC scripts.
   The original `AnimeNfo.ifs` passed preview, apply, and catalog reopen with a
   simulated details page. A separate simulated run also verified search-result
   selection and movie-picture embedding. Live provider behavior remains open.
-- [ ] **Expand parsing for the remaining scripts.** Add fixed arrays and
-  indexed access, extend supported constant expressions, and verify shared
-  units that still fail to load. Units with no initializer, decimal constants,
-  and string constants composed from other constants now parse.
+- [ ] **Expand parsing for the remaining scripts.** One-dimensional dynamic
+  and fixed arrays, indexed access, and AMC array length calls now work.
+  Investigate remaining argument syntax, extend constant expressions, and
+  verify shared units that still fail to load.
 - [ ] **Verify and package color-tag descriptions.** The original
   `ColorTagDesc.ifs` preview works for all 13 colors, a parameter override,
   and an absent destination field. Record comparison with original AMC,

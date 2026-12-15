@@ -48,7 +48,7 @@ _TOKEN = re.compile(
     r"(?P<skip>\s+|\(\*[\s\S]*?\*\)|\{[^}]*\}|//[^\r\n]*)"
     r"|(?P<string>'(?:''|[^'\r\n])*')|(?P<char>#[0-9]{1,7})"
     r"|(?P<real>[0-9]{1,10}\.[0-9]{1,15})|(?P<int>[0-9]{1,10})"
-    r"|(?P<word>[a-zA-Z_][a-zA-Z_0-9]*)|(?P<symbol>:=|<>|<=|>=|[(),;:.=+<>*\-])"
+    r"|(?P<word>[a-zA-Z_][a-zA-Z_0-9]*)|(?P<symbol>:=|\.\.|<>|<=|>=|[\[\](),;:.=+<>*\-])"
 )
 # IDs from the upstream fields.pas runtime contract.
 _FIELDS = {
@@ -131,6 +131,24 @@ class _VariableReference:
     name: str
 
 
+@dataclass(frozen=True)
+class _ArrayType:
+    default: str | int
+    low: int = 0
+    size: int | None = None
+
+
+@dataclass(eq=False)
+class _Array:
+    kind: _ArrayType
+    items: list[str | int]
+
+    def offset(self, index: Any) -> int:
+        if type(index) is not int or not 0 <= index - self.kind.low < len(self.items):
+            raise ValueError("script array index out of bounds")
+        return index - self.kind.low
+
+
 @dataclass(eq=False)
 class _StringList:
     items: list[str]
@@ -198,10 +216,7 @@ class _Parser:
             raise ValueError(f"expected a script identifier, found {name[:60]!r}")
         return name
 
-    def declarations(
-        self, references: set[str] | None = None
-    ) -> dict[str, int | str | bool | None]:
-        declared: dict[str, int | str | bool | None] = {}
+    def type_default(self) -> int | str | None | _ArrayType:
         defaults: dict[str, int | str | None] = {
             "string": "",
             "char": "",
@@ -210,6 +225,36 @@ class _Parser:
             "tstringlist": None,
             "tstrings": None,
         }
+        kind = self.take()
+        if kind == "array":
+            low, size = 0, None
+            if self.accept("["):
+                low = self.array_bound()
+                self.expect("..")
+                high = self.array_bound()
+                self.expect("]")
+                size = high - low + 1
+                if not 1 <= size <= _MAX_LIST_ITEMS:
+                    raise ValueError("script array bounds exceed the array item limit")
+            self.expect("of")
+            item_kind = self.take()
+            default = defaults.get(item_kind)
+            if default is None:
+                raise ValueError(f"unsupported array item type {item_kind[:60]!r}")
+            return _ArrayType(default, low, size)
+        if kind not in defaults:
+            raise ValueError(f"unsupported variable type {kind[:60]!r}")
+        return defaults[kind]
+
+    def array_bound(self) -> int:
+        negative = self.accept("-")
+        token = self.take()
+        if not token.isdecimal():
+            raise ValueError("script array bound must be an integer literal")
+        return -int(token) if negative else int(token)
+
+    def declarations(self, references: set[str] | None = None) -> dict[str, Any]:
+        declared: dict[str, Any] = {}
         boundaries = {"begin", "end", "const", "procedure", "function", ")", ""}
         if references is None:
             boundaries.add("var")
@@ -219,12 +264,10 @@ class _Parser:
             while self.accept(","):
                 names.append(self.identifier())
             self.expect(":")
-            kind = self.take()
-            if kind not in defaults:
-                raise ValueError(f"unsupported variable type {kind[:60]!r}")
+            default = self.type_default()
             if set(names) & declared.keys() or len(set(names)) != len(names):
                 raise ValueError("duplicate script variable")
-            declared.update(dict.fromkeys(names, defaults[kind]))
+            declared.update(dict.fromkeys(names, default))
             if by_reference and references is not None:
                 references.update(names)
             if not self.accept(";"):
@@ -312,16 +355,15 @@ class _Parser:
             if self.accept("("):
                 arguments = self.declarations(references)
                 self.expect(")")
+            result_default = None
             if kind == "function":
                 self.expect(":")
-                result = self.take()
-                if result not in {"string", "integer", "boolean", "tstringlist", "tstrings"}:
-                    raise ValueError("unsupported function result type")
+                result_default = self.type_default()
             self.expect(";")
             locals_ = self.declarations() if self.accept("var") else {}
             if name in routines or arguments.keys() & locals_.keys():
                 raise ValueError("duplicate script declaration")
-            routines[name] = (arguments, references, locals_, self.block())
+            routines[name] = (arguments, references, locals_, result_default, self.block())
             self.expect(";")
         body = [] if unit and self.accept("end") else self.block()
         self.expect(".")
@@ -401,6 +443,11 @@ class _Parser:
         if self.peek() in {"exit", "break", "continue"}:
             return (self.take(),)
         name = self.identifier()
+        if self.accept("["):
+            index = self.expression()
+            self.expect("]")
+            self.expect(":=")
+            return "index_assign", name, index, self.expression()
         if self.accept("."):
             member = self.identifier()
             if self.accept(":="):
@@ -449,6 +496,10 @@ class _Parser:
             result = ("call", token, self.arguments())
         else:
             result = ("name", token)
+        while self.accept("["):
+            index = self.expression()
+            self.expect("]")
+            result = ("index", result, index)
         while _PRECEDENCE.get(self.peek(), 0) >= minimum:
             operator = self.take()
             result = ("binary", operator, result, self.expression(_PRECEDENCE[operator] + 1))
@@ -519,6 +570,8 @@ class _Host:
         self.choices: dict[str, str] = {}
         self.steps = 0
         self.list_characters = 0
+        self.array_slots = 0
+        self.globals = self.initialize_variables(self.globals)
 
     def load_program(self, source: str, root: Path) -> Any:
         active: set[str] = set()
@@ -584,10 +637,47 @@ class _Host:
         if isinstance(value, str) and len(value) > _MAX_VALUE:
             raise ValueError("script string size limit reached")
         reference = target.get(name)
+        value = self.copy_value(value)
         if isinstance(reference, _VariableReference):
             reference.scope[reference.name] = value
         else:
             target[name] = value
+
+    def charge_array_slots(self, size: int) -> None:
+        self.array_slots += size
+        if self.array_slots > 10 * _MAX_LIST_ITEMS:
+            raise ValueError("script cumulative array allocation limit reached")
+
+    def copy_value(self, value: Any) -> Any:
+        if isinstance(value, _Array):
+            self.charge_array_slots(len(value.items))
+            return _Array(value.kind, value.items.copy())
+        return value
+
+    def initialize_variables(self, variables: dict[str, Any]) -> dict[str, Any]:
+        frame = dict(variables)
+        for name, kind in variables.items():
+            if isinstance(kind, _ArrayType):
+                size = kind.size or 0
+                self.charge_array_slots(size)
+                frame[name] = _Array(kind, [kind.default] * size)
+        return frame
+
+    def assign_index(self, local: dict[str, Any], name: str, index: Any, value: Any) -> None:
+        sequence = self.evaluate(("name", name), local)
+        if isinstance(sequence, _Array):
+            offset = sequence.offset(index)
+            if type(value) is not type(sequence.kind.default):
+                raise ValueError("script array item has the wrong type")
+            if isinstance(value, str):
+                self.charge_list_text(value)
+            sequence.items[offset] = value
+        elif isinstance(sequence, str) and type(index) is int and 1 <= index <= len(sequence):
+            if not isinstance(value, str) or len(value) != 1:
+                raise ValueError("indexed script string assignment requires a character")
+            self.assign(local, name, sequence[: index - 1] + value + sequence[index:])
+        else:
+            raise ValueError("script indexed assignment requires a valid array or string index")
 
     def reference(self, argument: Any, local: dict[str, Any]) -> _VariableReference:
         kind, *parts = argument
@@ -646,6 +736,10 @@ class _Host:
                         break
             elif kind == "assign":
                 self.assign(local, args[0], self.evaluate(args[1], local))
+            elif kind == "index_assign":
+                self.assign_index(
+                    local, args[0], self.evaluate(args[1], local), self.evaluate(args[2], local)
+                )
             elif kind == "member_assign":
                 self.string_list_call(args[0], f"set_{args[1]}", [args[2]], local)
             elif kind == "member":
@@ -684,6 +778,14 @@ class _Host:
             return self.call(args[0], args[1], local)
         if kind == "member":
             return self.string_list_call(args[0], args[1], args[2], local)
+        if kind == "index":
+            sequence = self.evaluate(args[0], local)
+            index = self.evaluate(args[1], local)
+            if isinstance(sequence, _Array):
+                return sequence.items[sequence.offset(index)]
+            if isinstance(sequence, str) and type(index) is int and 1 <= index <= len(sequence):
+                return sequence[index - 1]
+            raise ValueError("script indexed read requires a valid array or string index")
         if kind == "unary":
             value = self.evaluate(args[1], local)
             return not value if args[0] == "not" else -value
@@ -901,6 +1003,19 @@ class _Host:
             raise ValueError("script cumulative list text limit reached")
 
     def call(self, name: str, arguments: list[Any], local: dict[str, Any]) -> Any:
+        if name in {"setlength", "setarraylength"} and len(arguments) == 2:
+            target = self.reference(arguments[0], local)
+            array = target.scope[target.name]
+            size = self.evaluate(arguments[1], local)
+            if not isinstance(array, _Array) or array.kind.size is not None:
+                raise ValueError("script SetLength requires a dynamic array")
+            if type(size) is not int or not 0 <= size <= _MAX_LIST_ITEMS:
+                raise ValueError("script array size exceeds the array item limit")
+            self.charge_array_slots(size)
+            items = array.items[:size]
+            items.extend([array.kind.default] * (size - len(items)))
+            target.scope[target.name] = _Array(array.kind, items)
+            return None
         if name == "delete" and len(arguments) == 3:
             target = self.reference(arguments[0], local)
             value, position, count = (self.evaluate(arg, local) for arg in arguments)
@@ -997,17 +1112,16 @@ class _Host:
             return None
 
         if name in self.routines:
-            params, references, variables, body = self.routines[name]
+            params, references, variables, result_default, body = self.routines[name]
             if len(params) != len(arguments):
                 raise ValueError(f"wrong argument count for {name}")
-            frame: dict[str, Any] = dict(variables)
+            frame = self.initialize_variables({**variables, "result": result_default})
             for param, argument in zip(params, arguments, strict=True):
                 frame[param] = (
                     self.reference(argument, local)
                     if param in references
-                    else self.evaluate(argument, local)
+                    else self.copy_value(self.evaluate(argument, local))
                 )
-            frame.setdefault("result", None)
             try:
                 self.execute(body, frame)
             except _ExitRoutine:
@@ -1199,7 +1313,14 @@ class _Host:
             except ValueError:
                 return values[1]
         if name == "length" and len(values) == 1:
+            if isinstance(values[0], _Array):
+                return len(values[0].items)
             return len(values[0])
+        if name == "getarraylength" and len(values) == 1 and isinstance(values[0], _Array):
+            return len(values[0].items)
+        if name in {"low", "high"} and len(values) == 1 and isinstance(values[0], _Array):
+            array = values[0]
+            return array.kind.low if name == "low" else array.kind.low + len(array.items) - 1
         if name == "pos" and len(values) == 2:
             return values[1].find(values[0]) + 1 if values[0] else 0
         if name == "strget" and len(values) == 2:

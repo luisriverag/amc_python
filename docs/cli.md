@@ -168,8 +168,10 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
   amc -c movies.json run-script SwapFields.ifs 1 --field director --field producer
   ```
 
-  The runtime supports string fields, constants, routines, conditions, loops,
-  field pickers, and basic Extras operations. To override script metadata
+  The runtime supports constants, routines with `var` parameters, conditions,
+  loops, one-dimensional arrays, indexed strings, and in-memory `TStringList`
+  operations. Scripts can preview typed fields, custom fields, and Extras.
+  To override script metadata
   settings, use `--option NAME=INTEGER`, `--parameter NAME=VALUE`, or
   `--load SETTINGS` for saved settings. Extras changes respect the script's
   add, modify, delete, and excluded-field settings.

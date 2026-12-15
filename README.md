@@ -21,9 +21,7 @@ Download the desktop installers from the [v0.5 release](https://github.com/luisr
 The v0.5 installers report build version `0.1.0`.
 For installation instructions and offline Python bundles, see the
 [package guide](docs/packages.md). New desktop builds include
-[Help → Check for Updates](docs/packages.md#check-for-updates). The optional
-[AMC Extras bundle](docs/packages.md#optional-amc-extras-bundle) packages the
-retained legacy website scripts separately.
+[Help → Check for Updates](docs/packages.md#check-for-updates).
 
 ## Quick start
 

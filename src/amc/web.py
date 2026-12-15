@@ -25,6 +25,7 @@ from PIL import Image, UnidentifiedImageError
 from .application import CatalogService
 from .catalog import SEARCH_FIELDS, Catalog
 from .errors import CatalogError
+from .html_template import render_movie_card
 from .model import Movie
 from .omdb import fetch_omdb_record, imdb_id_from_url, preview_omdb_update
 from .presentation import VIEW_FILTERS, filter_movies, poster_source
@@ -401,6 +402,16 @@ def render_movie(
         for label, value in fields
         if value
     )
+    query = _catalog_query_values(catalog_query)
+    if parse_qs(catalog_query).get("movie_view") == ["template"]:
+        details = render_movie_card(movie)
+        switch_label = "Full details"
+    else:
+        details = f"<dl>{details}</dl>"
+        query["movie_view"] = "template"
+        switch_label = "HTML movie card"
+    view_url = html.escape(urlencode(query), quote=True)
+    view_link = f"<p><a href='/movie/{movie.number}?{view_url}'>{switch_label}</a></p>"
     poster = poster_source(movie, service.path)
     image = (
         f"<img src='/poster/{movie.number}' alt='Poster for {html.escape(movie.display_title(), quote=True)}'>"
@@ -414,7 +425,7 @@ def render_movie(
         link = f"<p><a href='{safe_url}' rel='noopener noreferrer'>Open movie URL</a></p>"
     return _page(
         movie.display_title(),
-        f"<header><a href='{back}'>← Catalog</a> {editor}<h1>{html.escape(movie.display_title())}</h1></header><main class='details'>{image}<section><dl>{details}</dl>{link}</section></main>",
+        f"<header><a href='{back}'>← Catalog</a> {editor}<h1>{html.escape(movie.display_title())}</h1></header><main class='details'>{image}<section>{view_link}{details}{link}</section></main>",
     )
 
 

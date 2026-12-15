@@ -243,6 +243,11 @@ def test_html_layout_maps_a_real_tkinterweb_widget_and_renders_the_selection(
     rendered = load_html.call_args.args[0]
     assert "Alien" in rendered
 
+    with patch.object(window.html_view, "load_html") as load_html:
+        window.use_builtin_html_template()
+        assert "<article" in load_html.call_args.args[0]
+        assert "Alien" in load_html.call_args.args[0]
+
 
 def test_main_window_toolbar_only_shows_the_tightest_edit_loop(real_root: tk.Tk, tmp_path: Path):
     """Every action still exists (test_main_window_renders_with_expected_controls,
@@ -460,6 +465,7 @@ def test_main_window_has_a_grouped_menu_bar(real_root: tk.Tk, tmp_path: Path):
         "Duplicates...",
         "---",
         "Choose HTML Preview Template...",
+        "Use Built-in Movie Card",
     ]
 
 

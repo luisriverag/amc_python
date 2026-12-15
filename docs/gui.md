@@ -266,6 +266,13 @@ states (1–1000) the desktop keeps in memory and writes to the JSON catalog on
 each undo/redo. The new limit takes effect immediately and does not retroactively
 grow or shrink already-retained history.
 
+## HTML movie preview
+
+The **HTML** layout starts with the built-in movie card. To use an AMC
+Individual template, choose **Tools → Choose HTML Preview Template…**.
+Choose **Tools → Use Built-in Movie Card** to restore the preset. The desktop
+remembers the template choice.
+
 ## Legacy AMC maintenance scripts
 
 Select one movie, then choose **Movie → Run AMC Script…** and open an

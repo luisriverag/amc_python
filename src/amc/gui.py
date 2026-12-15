@@ -35,7 +35,7 @@ from .custom_fields import (
     with_custom_values,
 )
 from .errors import CatalogError
-from .html_template import _read_template, render_individual_template
+from .html_template import _read_template, render_individual_template, render_movie_card
 from .loans import LoanEvent
 from .media import (
     DEFAULT_MEDIA_EXTENSIONS,
@@ -1262,6 +1262,9 @@ class CatalogWindow(ttk.Frame):
         tools_menu.add_command(
             label="Choose HTML Preview Template...", command=self.choose_html_preview_template
         )
+        tools_menu.add_command(
+            label="Use Built-in Movie Card", command=self.use_builtin_html_template
+        )
         menubar.add_cascade(label="Tools", menu=tools_menu)
 
         help_menu = tk.Menu(menubar, tearoff=False)
@@ -1731,13 +1734,11 @@ class CatalogWindow(ttk.Frame):
         template's own directory so its relative CSS/image references
         resolve the same way they would in a real HTML export.
         """
-        if not self.html_preview_template:
-            self.html_view.load_html(
-                "<p>Choose a template via <b>Tools → Choose HTML Preview Template...</b></p>"
-            )
-            return
         if movie is None:
             self.html_view.load_html("<p>No movie selected.</p>")
+            return
+        if not self.html_preview_template:
+            self.html_view.load_html(render_movie_card(movie))
             return
         template_path = Path(self.html_preview_template)
         try:
@@ -1764,6 +1765,12 @@ class CatalogWindow(ttk.Frame):
         if not directory_url.endswith("/"):
             directory_url += "/"
         self.html_view.load_html(rendered, base_url=directory_url)
+
+    def use_builtin_html_template(self) -> None:
+        self.html_preview_template = ""
+        self._save_preferences()
+        self.layout.set("HTML")
+        self._layout_changed()
 
     def choose_html_preview_template(self) -> None:
         """Pick the Individual-template file the HTML layout renders live."""

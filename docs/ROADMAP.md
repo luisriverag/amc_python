@@ -69,11 +69,19 @@ The native installers and optional Extras ZIP include only scripts verified by
 the packaged smoke test. Core website importers remain in the test set until
 they can be verified individually.
 
-- [ ] **Run a real website importer with recorded responses.** Start from a
-  retained IMDb script and enumerate its Pascal language features and AMC host
-  calls. Exercise includes, options, selection, and network operations through a
-  capability-limited host. Verify movie and supplementary-record changes against
-  recorded upstream results before claiming website script compatibility.
+- [x] **Run a genuine shared unit against a recorded response.** The retained
+  `JsonUtils.pas` now decodes a JSON title through the runner, including escaped
+  Unicode. The run exercises the supported `StringUtils1` functions, Pascal
+  loop control, and AMC string and HTML helpers.
+- [ ] **Run the IMDb actor-image importer end to end.** Complete the remaining
+  Pascal syntax and shared-unit calls used by the retained script. Exercise
+  request replay, actor selection, and supplementary picture handling. Compare
+  the changes against a recorded original AMC run.
+- [ ] **Extend to the core website pack.** Resolve the shared units and host calls
+  for the other retained IMDb, Allociné, Amazon France, ČSFD, Filmweb, OFDb,
+  MyMovies, and ItalianMultisite importers. Verify each with recorded responses
+  and a live lookup. Add a script to the installers only after its preview,
+  apply, and failure cases pass.
 
 ## Before expanding compatibility claims
 

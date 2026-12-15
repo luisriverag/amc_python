@@ -141,10 +141,39 @@ end.
     assert "description" not in records[1]
 
 
-def test_original_actor_images_reports_missing_runtime_units():
+def test_original_actor_images_reports_remaining_unsupported_syntax():
     script = SWAP_FIELDS.parents[1] / "scripts" / "IMDB (Actor images).ifs"
-    with pytest.raises(ValueError, match="shared unit missing.*stringutils1"):
+    with pytest.raises(ValueError, match="unsupported script syntax|expected"):
         preview_catalog_script(script, Movie(title="Example"))
+
+
+def test_original_jsonutils_unit_reads_recorded_response(tmp_path: Path):
+    import json
+    import shutil
+
+    fixture = SWAP_FIELDS.parents[1] / "scripts" / "JsonUtils.pas"
+    shutil.copyfile(fixture, tmp_path / "JsonUtils.pas")
+    script = tmp_path / "json.ifs"
+    script.write_text(
+        "uses JsonUtils; begin SetField(fieldOriginalTitle, "
+        "GetJsonValue(GetPage('https://example.com/movie'), 'title', 'Unknown')); end.",
+        encoding="utf-8",
+    )
+    recording = tmp_path / "responses.json"
+    recording.write_text(
+        json.dumps(
+            [
+                {
+                    "method": "GET",
+                    "url": "https://example.com/movie",
+                    "response": json.dumps({"title": "Amélie"}, separators=(",", ":")),
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+    preview = preview_catalog_script(script, Movie(title="Example"), responses=recording)
+    assert preview.movie.original_title == "Amélie"
 
 
 def test_recorded_get_and_post_requests_never_touch_the_network(tmp_path: Path):

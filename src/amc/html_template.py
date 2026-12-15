@@ -53,6 +53,24 @@ _ITEM_END = "$$ITEM_END"
 _ITEM_EXTRA_BEGIN = "$$ITEM_EXTRA_BEGIN"
 _ITEM_EXTRA_END = "$$ITEM_EXTRA_END"
 
+
+def render_movie_card(movie: Movie) -> str:
+    """Render the built-in HTML template with escaped catalog values."""
+    fields = (("Year", movie.year), ("Director", movie.director), ("Category", movie.category))
+    details = "".join(
+        f"<dt>{label}</dt><dd>{escape(str(value))}</dd>" for label, value in fields if value
+    )
+    sections = "".join(
+        f"<h3>{label}</h3><p style='white-space:pre-wrap'>{escape(value)}</p>"
+        for label, value in (("Description", movie.description), ("Cast", movie.actors))
+        if value
+    )
+    return (
+        "<article style='font-family:sans-serif;line-height:1.5'>"
+        f"<h2>{escape(movie.display_title())}</h2><dl>{details}</dl>{sections}</article>"
+    )
+
+
 _LABELS = {
     "$$LABEL_NUMBER": "Number",
     "$$LABEL_CHECKED": "Checked",

@@ -301,6 +301,16 @@ def test_movie_links_restore_catalog_browsing_state(tmp_path: Path, layout: str)
     }
 
 
+def test_builtin_movie_card_escapes_catalog_text_and_preserves_filters(tmp_path: Path):
+    service = _service(tmp_path)
+    movie = service.catalog.get(1)
+    page = render_movie(service, movie, catalog_query="q=Alien&movie_view=template")
+    assert "<article" in page
+    assert "Alien &lt;script&gt;" in page
+    assert "Full details" in page
+    assert "q=Alien" in page
+
+
 def test_movie_page_matches_details_and_allows_only_web_links(tmp_path: Path):
     service = _service(tmp_path)
     safe = Movie(number=3, title="Safe", url="https://example.com/movie", comments="A&B")

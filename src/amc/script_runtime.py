@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import json
 import re
 from collections import deque
@@ -143,7 +144,7 @@ class _Parser:
 
     def declarations(self) -> dict[str, int | str | bool]:
         declared: dict[str, int | str | bool] = {}
-        defaults: dict[str, int | str] = {"string": "", "integer": 0, "boolean": False}
+        defaults: dict[str, int | str] = {"string": "", "char": "", "integer": 0, "boolean": False}
         while self.peek() not in {"begin", "const", "var", "procedure", "function", ")", ""}:
             names = [self.identifier()]
             while self.accept(","):
@@ -278,8 +279,8 @@ class _Parser:
             condition = self.expression()
             self.expect("do")
             return "while", condition, self.statement()
-        if self.accept("exit"):
-            return ("exit",)
+        if self.peek() in {"exit", "break", "continue"}:
+            return (self.take(),)
         name = self.identifier()
         if self.accept(":="):
             return "assign", name, self.expression()
@@ -330,6 +331,10 @@ class ScriptCancelled(Exception):
 
 class _ExitRoutine(Exception):
     pass
+
+
+class _LoopControl(Exception):
+    """Stop or continue a Pascal loop."""
 
 
 class _Host:
@@ -396,6 +401,10 @@ class _Host:
             if len(active) + len(loaded) >= _MAX_UNITS:
                 raise ValueError("AMC shared unit limit reached")
             matches = available.get(name, [])
+            if name == "stringutils1" and not matches:
+                merge([{"remainingtext": ""}, {}, {}])
+                loaded.add(name)
+                return
             if len(matches) != 1 or matches[0].resolve().parent != root:
                 raise ValueError(f"AMC shared unit missing or ambiguous: {name}")
             active.add(name)
@@ -433,6 +442,8 @@ class _Host:
             kind, *args = node
             if kind == "exit":
                 raise _ExitRoutine
+            if kind in {"break", "continue"}:
+                raise _LoopControl(kind)
             if kind == "block":
                 self.execute(args[0], local)
             elif kind == "if":
@@ -456,15 +467,24 @@ class _Host:
                 step = 1 if direction == "to" else -1
                 for value in range(first, last + step, step):
                     self.assign(local, variable, value)
-                    self.execute([body], local)
+                    if self.loop_step(body, local):
+                        break
             elif kind == "while":
                 condition, body = args
                 while self.evaluate(condition, local):
-                    self.execute([body], local)
+                    if self.loop_step(body, local):
+                        break
             elif kind == "assign":
                 self.assign(local, args[0], self.evaluate(args[1], local))
             else:
                 self.call(args[0], args[1], local)
+
+    def loop_step(self, body: Any, local: dict[str, Any]) -> bool:
+        try:
+            self.execute([body], local)
+        except _LoopControl as control:
+            return control.args[0] == "break"
+        return False
 
     def evaluate(self, node: Any, local: dict[str, Any]) -> Any:
         self.tick()
@@ -608,6 +628,11 @@ class _Host:
             self.assign(local, arguments[0][1], choice)
             return True
 
+        if name == "htmldecode" and len(arguments) == 1 and arguments[0][0] == "name":
+            value = self.evaluate(arguments[0], local)
+            self.assign(local, arguments[0][1], html.unescape(value))
+            return None
+
         values = [self.evaluate(arg, local) for arg in arguments]
         if name in self.routines:
             params, variables, body = self.routines[name]
@@ -618,6 +643,8 @@ class _Host:
                 self.execute(body, frame)
             except _ExitRoutine:
                 pass
+            except _LoopControl as error:
+                raise ValueError(f"{error} must be inside a loop") from error
             return frame.get("result")
         if name == "getpage" and len(values) == 1:
             return self.web_response("GET", values[0], "")
@@ -669,9 +696,46 @@ class _Host:
             return str(values[0])
         if name == "strtoint" and len(values) == 2:
             try:
-                return int(values[0])
+                value = values[0]
+                return (
+                    int(value[1:], 16)
+                    if isinstance(value, str) and value.startswith("$")
+                    else int(value)
+                )
             except ValueError:
                 return values[1]
+        if name == "length" and len(values) == 1:
+            return len(values[0])
+        if name == "pos" and len(values) == 2:
+            return values[1].find(values[0]) + 1 if values[0] else 0
+        if name == "strget" and len(values) == 2:
+            text, position = values
+            return text[position - 1 : position] if position > 0 else ""
+        if name == "copy" and len(values) == 3:
+            text, position, count = values
+            start = max(position - 1, 0)
+            return text[start : start + max(count, 0)]
+        if name == "stringreplace" and len(values) == 3:
+            text, old, new = values
+            if not old:
+                return text
+            if len(text) + text.count(old) * max(0, len(new) - len(old)) > _MAX_VALUE:
+                raise ValueError("script string size limit reached")
+            return text.replace(old, new)
+        if "remainingtext" in self.globals:
+            if name == "textafter" and len(values) == 2:
+                text, marker = values
+                return text.partition(marker)[2] if marker else ""
+            if name == "textbetween" and len(values) == 3:
+                text, before, after = values
+                self.globals["remainingtext"] = text
+                if before and after:
+                    _, start, tail = text.partition(before)
+                    value, end, rest = tail.partition(after)
+                    if start and end:
+                        self.globals["remainingtext"] = rest
+                        return value
+                return ""
         if name == "checkversion" and len(values) == 3:
             return tuple(values) <= (3, 5, 0)
         if name == "trim" and len(values) == 1:
@@ -777,6 +841,8 @@ def preview_catalog_script(
             host.execute(host.body, {})
         except _ExitRoutine:
             pass
+    except _LoopControl as error:
+        raise ValueError(f"{error} must be inside a loop") from error
     except RecursionError as error:
         raise ValueError("script nesting limit reached") from error
     preview = preview_script_merge(script, movie, fields=host.fields)

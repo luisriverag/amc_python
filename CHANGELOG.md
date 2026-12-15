@@ -7,6 +7,9 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ### Added
 
+- Add a built-in HTML movie card to the desktop HTML layout and browser movie
+  pages.
+
 - Support AMC script options, parameters, loops, and supplementary record
   operations in the catalog-only runner. Native installers and the separate
   Extras download contain the verified swap and actor-record scripts.

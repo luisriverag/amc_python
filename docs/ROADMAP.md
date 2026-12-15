@@ -81,8 +81,9 @@ read-only app while web editing proceeds under M5's authentication milestone.
 - [x] **Edit supplementary titles and descriptions.** The Extras tab edits
   existing records in writable JSON catalogs. Desktop tests migrate native and
   XML fixtures, edit a record, and verify values, order and image links on export.
-- [ ] **Manage supplementary records.** Add, remove and reorder records and
-  update their pictures.
+- [x] **Manage supplementary records.** Add, remove and reorder records and
+  update their picture links in the desktop Extras tab. Tests cover new JSON
+  catalogs and native and XML imports.
 - [ ] **Keep place while browsing.** Keep search, filters and the result count
   visible. The Clear filters button resets the current view and search options.
   Persist configurable table columns

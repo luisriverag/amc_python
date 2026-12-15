@@ -38,7 +38,7 @@ from PIL import Image
 from amc.catalog import Catalog
 from amc.gui import _EDIT_FIELD_GROUPS, CatalogWindow, open_crop_dialog
 from amc.model import Movie
-from amc.storage import load, save, save_native
+from amc.storage import load, save, save_native, save_xml
 
 
 @pytest.fixture
@@ -422,6 +422,74 @@ def test_edit_extra_preserves_picture_and_record_order(
         before[0],
         {**before[1], "title": "Renamed bonus", "description": "First line\nSecond line"},
     ]
+
+
+@pytest.mark.parametrize("source", ["amc", "xml", "json"])
+def test_manage_supplementary_records(
+    real_root: tk.Tk, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, source: str
+):
+    fixture = Path(__file__).parents[1] / "fixtures" / "amc-4.2.3-expanded"
+    path = tmp_path / "movies.json"
+    catalog = (
+        Catalog([Movie(1, title="Movie")])
+        if source == "json"
+        else load(fixture / f"expanded.{source}")
+    )
+    save(catalog, path)
+    window = CatalogWindow(real_root, path, preferences_path=tmp_path / "prefs.json")
+    window.layout.set("Details")
+    window.apply_layout()
+    window.table.selection_set("1")
+    real_root.update()
+    assert window.edit_extra_button.instate(["disabled"]) == (source == "json")
+
+    window.add_extra_button.invoke()
+    dialog = next(
+        item for item in _toplevels(real_root) if item.title() == "Add supplementary record"
+    )
+    _labeled_entry(dialog, "Title").insert(0, "New extra")
+    _labeled_entry(dialog, "Picture path").insert(0, "images/new.png")
+    _buttons(dialog)["Save"].invoke()
+    real_root.update()
+    assert window.extra_picker.get().endswith("New extra")
+    if source != "json":
+        assert window.move_extra_up.instate(["!disabled"])
+        window.move_extra_up.invoke()
+        real_root.update()
+        assert window.extra_picker.get() == "1. New extra"
+        assert window.move_extra_up.instate(["disabled"])
+        assert window.move_extra_down.instate(["!disabled"])
+
+    xml_path = tmp_path / "export.xml"
+    save_xml(load(path), xml_path)
+    records = ET.parse(xml_path).findall("./Catalog/Contents/Movie[@Number='1']/Extras/Extra")
+    assert [(node.get("ETitle"), node.get("EPicture")) for node in records][:1] == [
+        ("New extra", "images/new.png"),
+    ]
+    assert len(records) == (1 if source == "json" else 2)
+
+    window.edit_extra_button.invoke()
+    dialog = next(
+        item for item in _toplevels(real_root) if item.title() == "Edit supplementary record"
+    )
+    _buttons(dialog)["Clear"].invoke()
+    _buttons(dialog)["Save"].invoke()
+    real_root.update()
+    save_xml(load(path), xml_path)
+    updated = ET.parse(xml_path).find("./Catalog/Contents/Movie[@Number='1']/Extras/Extra")
+    assert updated is not None and updated.get("EPicture") is None
+
+    monkeypatch.setattr("amc.gui.messagebox.askyesno", lambda *args, **kwargs: False)
+    window.remove_extra_button.invoke()
+    assert window.extra_picker.get() == "1. New extra"
+    monkeypatch.setattr("amc.gui.messagebox.askyesno", lambda *args, **kwargs: True)
+    window.remove_extra_button.invoke()
+    real_root.update()
+    assert window.extra_picker.get() == ("" if source == "json" else "1. Bonus clip")
+    native_path = tmp_path / "export.amc"
+    save_native(load(path), native_path)
+    remaining = load(native_path).get(1).extras.get("native_supplementary_records", [])
+    assert [record["title"] for record in remaining] == ([] if source == "json" else ["Bonus clip"])
 
 
 def test_clear_filters_and_cancel_edit(real_root: tk.Tk, tmp_path: Path):

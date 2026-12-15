@@ -17,6 +17,9 @@ rather than repeating it here.
 
 ### Added
 
+- Add, remove, and reorder supplementary records in the desktop Extras tab.
+  Set or clear a record’s picture link from the editor.
+
 - Edit existing supplementary titles and descriptions from the desktop Extras
   tab. Edits preserve record order and picture links.
 

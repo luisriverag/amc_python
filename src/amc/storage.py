@@ -549,8 +549,13 @@ def save_xml(catalog: Catalog, path: str | Path, *, encoding: str = "utf-8") -> 
         if embedded != "":
             node.set("Picture", _xml_picture_sidecar(embedded, sidecars))
         native_tags = _write_native_xml_sections(node, movie, sidecars) if native_source else set()
+        _write_native_xml_supplementary(node, movie, sidecars)
         for tag, value in movie.extras.items():
-            if tag in {"xml_file_size_text", "native_picture_base64"}:
+            if tag in {
+                "xml_file_size_text",
+                "native_picture_base64",
+                "native_supplementary_records",
+            }:
                 continue
             if native_source and (tag in native_tags or tag in _NATIVE_XML_INTERNALS):
                 continue
@@ -643,6 +648,12 @@ def _write_native_xml_sections(
     if attributes:
         ET.SubElement(node, "CustomFields", attributes)
 
+    return tags
+
+
+def _write_native_xml_supplementary(
+    node: ET.Element, movie: Movie, sidecars: dict[str, bytes]
+) -> None:
     records = movie.extras.get("native_supplementary_records", [])
     if not isinstance(records, list):
         raise TypeError("native supplementary records must be a list")
@@ -659,7 +670,6 @@ def _write_native_xml_sections(
             embedded = record.get("picture_base64", "")
             if embedded != "":
                 extra.set("EPicture", _xml_picture_sidecar(embedded, sidecars))
-    return tags
 
 
 def save_html(

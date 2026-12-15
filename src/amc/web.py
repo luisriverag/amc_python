@@ -28,6 +28,7 @@ from .errors import CatalogError
 from .model import Movie
 from .omdb import fetch_omdb_record, imdb_id_from_url, preview_omdb_update
 from .presentation import VIEW_FILTERS, filter_movies, poster_source
+from .web_api import MAX_BATCH_MOVIES, MOVIE_PATH, decode_json, movie_input
 from .web_edit import EditorAuth, movie_form, movie_from_post, movie_revision, post_form, text_input
 from .web_schema import openapi_document
 from .web_workflows import (
@@ -1111,12 +1112,134 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 ),
             )
 
+        def _api_body(self) -> dict[str, object]:
+            if self.headers.get_content_type() != "application/json":
+                raise ValueError("expected an application/json body")
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 < length <= FORM_LIMIT:
+                raise ValueError("invalid JSON body size")
+            raw = self.rfile.read(length)
+            if len(raw) != length:
+                raise ValueError("incomplete JSON body")
+            return decode_json(raw)
+
+        def _api_write(self, method: str, path: str) -> None:
+            auth = state.auth
+            if auth is None:
+                self._json({"error": "API editing is disabled"}, status=405)
+                return
+            scheme, _, secret = self.headers.get("Authorization", "").partition(" ")
+            if scheme.casefold() != "bearer" or not auth.verify_secret(secret):
+                self._json(
+                    {"error": "a valid editor bearer token is required"},
+                    status=401,
+                    headers={"WWW-Authenticate": 'Bearer realm="AMC Python"'},
+                )
+                return
+            try:
+                with state._lock:
+                    service = state.current()
+                    if not service.is_writable or state.reload_error:
+                        self._json({"error": "catalog is unavailable for editing"}, status=409)
+                        return
+                    payload, status, location = self._api_mutate(service, method, path)
+                    state._version = state._file_version()
+            except KeyError:
+                self._json({"error": "movie or endpoint not found"}, status=404)
+                return
+            except (CatalogError, LookupError, TypeError, ValueError, RecursionError) as error:
+                self._json({"error": str(error)}, status=422)
+                return
+            except OSError:
+                self._json({"error": "catalog could not be saved"}, status=500)
+                return
+            if status == 204:
+                self.send_response(204)
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+            else:
+                self._json(
+                    payload, status=status, headers={"Location": location} if location else None
+                )
+
+        def _api_mutate(
+            self, service: CatalogService, method: str, path: str
+        ) -> tuple[dict[str, object], int, str | None]:
+            if method == "POST" and path in {"/api/v1/movies", "/api/v1/movies/bulk"}:
+                body = self._api_body()
+                if path == "/api/v1/movies":
+                    movie = service.add(movie_input(body))
+                    return _movie_detail(movie), 201, f"/api/v1/movies/{movie.number}"
+                records = body.get("movies")
+                mode = body.get("mode", "add")
+                if not isinstance(records, list) or not 1 <= len(records) <= MAX_BATCH_MOVIES:
+                    raise ValueError(f"provide between 1 and {MAX_BATCH_MOVIES} movies")
+                if set(body) - {"mode", "movies"}:
+                    raise ValueError("bulk requests only accept mode and movies")
+                if mode == "add":
+                    movies = service.add_many(movie_input(record) for record in records)
+                elif mode == "replace":
+                    replacements = []
+                    for record in records:
+                        if not isinstance(record, dict) or type(record.get("number")) is not int:
+                            raise ValueError("each replacement must include an integer number")
+                        current = service.catalog.get(record["number"])
+                        replacements.append(movie_input(record, current=current))
+                    movies = service.replace_many(replacements)
+                else:
+                    raise ValueError("bulk mode must be add or replace")
+                return {"movies": [_movie_detail(movie) for movie in movies]}, 200, None
+
+            match = MOVIE_PATH.fullmatch(path)
+            if match is None:
+                raise KeyError(path)
+            number = int(match[1])
+            current = service.catalog.get(number)
+            if match[2]:
+                if method == "DELETE":
+                    service.clear_picture(number)
+                    return {}, 204, None
+                if method == "POST":
+                    form, uploads = self._form()
+                    if "picture" not in uploads:
+                        raise ValueError("choose a picture file")
+                    storage = form.get("storage", "embedded")
+                    if storage not in {"embedded", "linked"}:
+                        raise ValueError("picture storage must be embedded or linked")
+                    picture = service.upload_picture(
+                        number,
+                        uploads["picture"].data,
+                        embed=storage == "embedded",
+                        crop=crop_from(form),
+                    )
+                    return _movie_detail(picture), 200, None
+                raise KeyError(path)
+            if method == "DELETE":
+                service.remove(number)
+                return {}, 204, None
+            if method in {"PUT", "PATCH"}:
+                candidate = movie_input(self._api_body(), current=current, patch=method == "PATCH")
+                return _movie_detail(service.replace(number, candidate)), 200, None
+            raise KeyError(path)
+
+        def do_PUT(self) -> None:
+            self._api_write("PUT", urlparse(self.path).path)
+
+        def do_PATCH(self) -> None:
+            self._api_write("PATCH", urlparse(self.path).path)
+
+        def do_DELETE(self) -> None:
+            self._api_write("DELETE", urlparse(self.path).path)
+
         def do_POST(self) -> None:
+            path = urlparse(self.path).path
+            if path.startswith("/api/v1/"):
+                self._api_write("POST", path)
+                return
             auth = state.auth
             if auth is None:
                 self.send_error(405)
                 return
-            path = urlparse(self.path).path
             session = self._session()
             if self.headers.get("Sec-Fetch-Site") == "cross-site":
                 self.send_error(403)
@@ -1405,13 +1528,21 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             except (KeyError, ValueError):
                 self.send_error(404)
 
-        def _json(self, value: dict[str, object], *, status: int = 200) -> None:
+        def _json(
+            self,
+            value: dict[str, object],
+            *,
+            status: int = 200,
+            headers: dict[str, str] | None = None,
+        ) -> None:
             data = json.dumps(value, ensure_ascii=False, allow_nan=False).encode("utf-8")
             self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Content-Length", str(len(data)))
+            for name, item in (headers or {}).items():
+                self.send_header(name, item)
             self.end_headers()
             self.wfile.write(data)
 

@@ -273,7 +273,8 @@ Editing is enabled with a shared secret on loopback. See the
 A versioned HTTP API (`/api/v1/`) exposes the full `CatalogService` contract —
 movie CRUD, picture management, catalog import/export, backup/restore, and
 statistics — so catalogs can be managed programmatically from any language. An
-OpenAPI schema is served at `/api/v1/openapi.json`. Read-only Phase 1 routes are
+OpenAPI schema is served at `/api/v1/openapi.json`. Movie and picture writes use
+the editor bearer token. Read-only Phase 1 routes are
 available without authentication; mutation routes require the shared auth token
 configured for the web interface.
 

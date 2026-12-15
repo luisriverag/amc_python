@@ -35,6 +35,9 @@ rather than repeating it here.
 
 ### Added
 
+- Add bearer-authenticated movie CRUD, atomic bulk changes, and picture
+  uploads and clearing to REST API v1.
+
 - Add optional authenticated browser editing, including movie and loan
   workflows, picture upload and crop, import previews, export downloads,
   backups, duplicate review, and selective IMDb updates.

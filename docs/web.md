@@ -53,7 +53,7 @@ it before the next request. If the changed file is incomplete or invalid, reader
 continue seeing the last valid snapshot and receive a visible reload warning; a
 failed reload never replaces the published web view with partial data.
 
-## Read-only HTTP API
+## HTTP API
 
 The `/api/v1` endpoints serve UTF-8 JSON with the same network access and
 last-valid catalog behavior as the web page. Use `--host 127.0.0.1` for local
@@ -61,7 +61,7 @@ access.
 
 | Endpoint | Response |
 | --- | --- |
-| `GET /api/v1/openapi.json` | OpenAPI 3.0.3 document for client generation and API explorers. It describes the read-only paths, query parameters, JSON response models and binary poster response. |
+| `GET /api/v1/openapi.json` | OpenAPI 3.0.3 document for client generation and API explorers. It describes the paths, authorization, query parameters, JSON models and binary poster responses. |
 | `GET /api/v1/catalog` | Movie count, owner, description and custom-field definitions. Catalog-level values take precedence over XML and native metadata. Missing text and definitions use empty strings and an empty array. |
 | `GET /api/v1/stats` | The CLI statistics fields plus up to ten directors, categories (`top_genres`) and countries, sorted by count with alphabetical ties. Grouping uses the stored field text. `rating_distribution` counts each stored movie rating in ascending order. |
 | `GET /api/v1/movies` | `page`, `size`, total matching rows and a `movies` array containing scalar catalog fields. |
@@ -77,8 +77,8 @@ movie field name or blank for the default search fields), `whole_field` and
 Invalid list parameters return a JSON 400 error. A page beyond the result set
 returns an empty array with the matching row count.
 
-The versioned API currently serves read-only responses. Browser editing is
-available through the forms described below. Linked poster files are
+Read endpoints are available without signing in. The authenticated write endpoints
+are documented below. Linked poster files are
 served only after the same catalog-relative resolution used by the desktop UI.
 Responses include a restrictive content-security policy, referrer protection, and
 content-sniffing protection. Posters are decoded before serving and receive their
@@ -86,6 +86,26 @@ detected image MIME type rather than trusting the catalog filename. Poster respo
 are limited to 25 MiB and 40 million decoded pixels; missing, unreadable, malformed,
 or oversized images produce an HTTP error instead of terminating a request handler
 or consuming unbounded decode memory.
+
+## Movie write endpoints
+
+Enable editing using the setup below. API clients send
+`Authorization: Bearer <AMC_WEB_EDITOR_SECRET>` with each write request.
+The API uses the bearer header independently of browser cookies.
+
+| Endpoint | Request and result |
+| --- | --- |
+| `POST /api/v1/movies` | Send a Movie JSON object. Returns 201, the saved movie, and its location. The catalog assigns the number. |
+| `PUT /api/v1/movies/{number}` | Replace movie fields. Omitted scalar fields use their defaults. Omitting `picture` or `extras` keeps the corresponding existing data. |
+| `PATCH /api/v1/movies/{number}` | Update supplied fields. Supplied `extras` keys merge into the existing extras. |
+| `DELETE /api/v1/movies/{number}` | Remove a movie. Returns 204 on success and 404 for an unknown number. |
+| `POST /api/v1/movies/bulk` | Send a `movies` array with 1–250 entries and `mode` set to `add` or `replace`. Replacements require existing movie numbers. The batch saves atomically. |
+| `POST /api/v1/movies/{number}/picture` | Upload a multipart `picture` file with `storage` set to `embedded` or `linked`. Supply `left`, `top`, `width` and `height` together for cropping. |
+| `DELETE /api/v1/movies/{number}/picture` | Clear the linked or embedded picture and return 204. |
+
+Movie write errors return JSON. Missing or invalid credentials return 401.
+Disabled editing returns 405, read-only catalogs return 409, and invalid
+payloads return 422.
 
 ## Enable browser editing
 

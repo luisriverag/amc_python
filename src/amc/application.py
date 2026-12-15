@@ -156,6 +156,14 @@ class CatalogService:
 
         return self._persist(add_all)
 
+    def replace_many(self, movies: Iterable[Movie]) -> list[Movie]:
+        """Replace distinct existing movies in a single persisted operation."""
+        replacements = list(movies)
+        self._movie_numbers(movie.number for movie in replacements)
+        return self._persist(
+            lambda catalog: [catalog.replace(movie.number, movie) for movie in replacements]
+        )
+
     def merge(
         self,
         incoming: Catalog,

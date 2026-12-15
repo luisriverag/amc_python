@@ -460,6 +460,7 @@ def test_movie_api_lists_details_and_bounded_posters(tmp_path: Path):
                 "/api/v1/catalog",
                 "/api/v1/stats",
                 "/api/v1/movies",
+                "/api/v1/movies/bulk",
                 "/api/v1/movies/{number}",
                 "/api/v1/movies/{number}/picture",
             }

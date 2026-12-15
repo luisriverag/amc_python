@@ -1,10 +1,11 @@
-"""OpenAPI description of the versioned read-only HTTP endpoints."""
+"""OpenAPI description of the versioned HTTP endpoints."""
 
 from __future__ import annotations
 
 from typing import get_type_hints
 
 from .model import Movie
+from .web_api import MAX_BATCH_MOVIES
 
 
 def _object(properties: dict[str, object]) -> dict[str, object]:
@@ -21,6 +22,39 @@ def _ref(name: str) -> dict[str, object]:
 
 def _json_response(description: str, schema: dict[str, object]) -> dict[str, object]:
     return {"description": description, "content": {"application/json": {"schema": schema}}}
+
+
+def _movie_write(
+    operation: str,
+    *,
+    status: str = "200",
+    response: str = "MovieDetail",
+    body: dict[str, object] | None = None,
+    content_type: str = "application/json",
+) -> dict[str, object]:
+    responses: dict[str, dict[str, object]] = {
+        "401": _json_response("Editor bearer token required.", _ref("Error")),
+        "404": _json_response("Movie or endpoint not found.", _ref("Error")),
+        "405": _json_response("API editing is disabled.", _ref("Error")),
+        "409": _json_response("Catalog is unavailable for editing.", _ref("Error")),
+        "422": _json_response("Invalid mutation.", _ref("Error")),
+        "500": _json_response("Catalog could not be saved.", _ref("Error")),
+        status: (
+            {"description": "Completed without a response body."}
+            if status == "204"
+            else _json_response("Saved movie data.", _ref(response))
+        ),
+    }
+    result: dict[str, object] = {
+        "operationId": operation,
+        "security": [{"editorBearer": []}],
+        "responses": responses,
+    }
+    if body is not None:
+        result["requestBody"] = {"required": True, "content": {content_type: {"schema": body}}}
+    if status == "201":
+        responses[status]["headers"] = {"Location": {"schema": {"type": "string"}}}
+    return result
 
 
 def openapi_document(
@@ -69,6 +103,26 @@ def openapi_document(
         ),
         "NameCount": _object({"name": string, "count": integer}),
         "Movie": _object(movie),
+        "MovieInput": {
+            "type": "object",
+            "properties": {**movie, "extras": {"type": "object"}},
+            "additionalProperties": False,
+        },
+        "BulkMovieInput": {
+            "type": "object",
+            "required": ["movies"],
+            "additionalProperties": False,
+            "properties": {
+                "mode": {"type": "string", "enum": ["add", "replace"], "default": "add"},
+                "movies": {
+                    "type": "array",
+                    "items": _ref("MovieInput"),
+                    "minItems": 1,
+                    "maxItems": MAX_BATCH_MOVIES,
+                },
+            },
+        },
+        "BulkMovieResult": _object({"movies": _array(_ref("MovieDetail"))}),
         "MoviePage": _object(
             {"page": integer, "size": integer, "total": integer, "movies": _array(_ref("Movie"))}
         ),
@@ -99,7 +153,7 @@ def openapi_document(
     }
     number = {"name": "number", "in": "path", "required": True, "schema": {**integer, "minimum": 1}}
     missing_movie = _json_response("Movie not found.", _ref("Error"))
-    paths = {
+    paths: dict[str, dict[str, object]] = {
         "/api/v1/openapi.json": {
             "get": {
                 "operationId": "getOpenApiDocument",
@@ -166,9 +220,43 @@ def openapi_document(
             },
         },
     }
+    paths["/api/v1/movies"]["post"] = _movie_write(
+        "addMovie", status="201", body=_ref("MovieInput")
+    )
+    paths["/api/v1/movies/bulk"] = {
+        "post": _movie_write("writeMovies", response="BulkMovieResult", body=_ref("BulkMovieInput"))
+    }
+    paths["/api/v1/movies/{number}"].update(
+        put=_movie_write("replaceMovie", body=_ref("MovieInput")),
+        patch=_movie_write("updateMovie", body=_ref("MovieInput")),
+        delete=_movie_write("removeMovie", status="204"),
+    )
+    paths["/api/v1/movies/{number}/picture"].update(
+        post=_movie_write(
+            "uploadMoviePicture",
+            content_type="multipart/form-data",
+            body={
+                "type": "object",
+                "required": ["picture"],
+                "properties": {
+                    "picture": {"type": "string", "format": "binary"},
+                    "storage": {
+                        "type": "string",
+                        "enum": ["embedded", "linked"],
+                        "default": "embedded",
+                    },
+                    **{name: {"type": "integer"} for name in ("left", "top", "width", "height")},
+                },
+            },
+        ),
+        delete=_movie_write("clearMoviePicture", status="204"),
+    )
     return {
         "openapi": "3.0.3",
-        "info": {"title": "AMC Python read-only API", "version": "1.0.0"},
+        "info": {"title": "AMC Python API", "version": "1.0.0"},
         "paths": paths,
-        "components": {"schemas": schemas},
+        "components": {
+            "schemas": schemas,
+            "securitySchemes": {"editorBearer": {"type": "http", "scheme": "bearer"}},
+        },
     }

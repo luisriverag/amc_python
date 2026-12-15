@@ -248,18 +248,18 @@ that the web UI (M5), CI pipelines, and third-party tools can all consume.
 
 **Phase 2 – Mutation API v1** (requires auth from M5 Phase 1)
 
-- [ ] `POST /api/v1/movies` — add a movie; body is a Movie JSON object; returns
+- [x] `POST /api/v1/movies` — add a movie; body is a Movie JSON object; returns
   the assigned number.
-- [ ] `PUT /api/v1/movies/{number}` — replace a movie; body is a full Movie
+- [x] `PUT /api/v1/movies/{number}` — replace a movie; body is a full Movie
   object; failure-atomic via `CatalogService.replace`.
-- [ ] `PATCH /api/v1/movies/{number}` — partial update; only provided fields are
+- [x] `PATCH /api/v1/movies/{number}` — partial update; only provided fields are
   changed; uses the same merge shape as `CatalogService`.
-- [ ] `DELETE /api/v1/movies/{number}` — remove one movie; returns 404 for
+- [x] `DELETE /api/v1/movies/{number}` — remove one movie; returns 404 for
   unknown numbers.
-- [ ] `POST /api/v1/movies/bulk` — add or replace multiple movies atomically.
-- [ ] `POST /api/v1/movies/{number}/picture` — upload and link or embed a poster;
+- [x] `POST /api/v1/movies/bulk` — add or replace multiple movies atomically.
+- [x] `POST /api/v1/movies/{number}/picture` — upload and link or embed a poster;
   multipart/form-data with optional crop coordinates.
-- [ ] `DELETE /api/v1/movies/{number}/picture` — clear the picture link or embed.
+- [x] `DELETE /api/v1/movies/{number}/picture` — clear the picture link or embed.
 
 **Phase 3 – Catalog management API**
 

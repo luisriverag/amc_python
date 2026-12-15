@@ -1,6 +1,7 @@
 """Browser workflow contracts exercised through the real HTTP handler."""
 
 import io
+import json
 import re
 import threading
 from contextlib import contextmanager
@@ -27,10 +28,17 @@ def editor_server(service, *, media_root=None, secure=False):
         thread.start()
         connection = HTTPConnection("127.0.0.1", server.server_port, timeout=5)
 
-        def request(path, *, form=None, files=None, cookie=""):
+        def request(
+            path, *, form=None, files=None, cookie="", method=None, token="", json_body=None
+        ):
             headers = {"Cookie": cookie} if cookie else {}
+            if token:
+                headers["Authorization"] = f"Bearer {token}"
             body = None
-            if form is not None:
+            if json_body is not None:
+                body = json.dumps(json_body)
+                headers["Content-Type"] = "application/json"
+            elif form is not None:
                 if files:
                     boundary = "amc-test-boundary"
                     parts = [
@@ -50,7 +58,7 @@ def editor_server(service, *, media_root=None, secure=False):
                     body = urlencode(form)
                     headers["Content-Type"] = "application/x-www-form-urlencoded"
             connection.request(
-                "POST" if body is not None else "GET", path, body=body, headers=headers
+                method or ("POST" if body is not None else "GET"), path, body=body, headers=headers
             )
             response = connection.getresponse()
             return response.status, dict(response.getheaders()), response.read()
@@ -373,3 +381,113 @@ def test_duplicate_merge_and_selective_imdb_preview(tmp_path, monkeypatch):
         )
         assert load(service.path).get(1).title == "Duplicate"
         assert load(service.path).get(1).director == "Provider director"
+
+
+def test_api_movies_bearer_auth_patch_replace_and_atomic_bulk(tmp_path):
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(Movie(title="Original", year=1990, extras={"Note": "kept"}))
+    movies = "/api/v1/movies"
+    token = "test-editor-secret"
+    with editor_server(service) as request:
+        cookie, _ = login(request)
+        status, headers, _ = request(movies, json_body={"title": "Rejected"}, cookie=cookie)
+        assert status == 401 and headers["WWW-Authenticate"].startswith("Bearer")
+        status, headers, body = request(movies, json_body={"title": "Created"}, token=token)
+        assert status == 201 and headers["Location"] == f"{movies}/2"
+        assert json.loads(body)["number"] == 2
+
+        assert (
+            request(
+                f"{movies}/1",
+                method="PATCH",
+                json_body={"title": "Patched", "extras": {"Other": 2}},
+                token=token,
+            )[0]
+            == 200
+        )
+        patched = load(service.path).get(1)
+        assert (patched.title, patched.year, patched.extras) == (
+            "Patched",
+            1990,
+            {"Note": "kept", "Other": 2},
+        )
+        assert (
+            request(f"{movies}/1", method="PUT", json_body={"title": "Replaced"}, token=token)[0]
+            == 200
+        )
+        assert load(service.path).get(1).year is None
+
+        before = service.path.read_bytes()
+        assert (
+            request(f"{movies}/1", method="PATCH", json_body={"number": 2}, token=token)[0] == 422
+        )
+        assert (
+            request(
+                f"{movies}/bulk",
+                json_body={"movies": [{"title": "Valid"}, {"rating": "invalid"}]},
+                token=token,
+            )[0]
+            == 422
+        )
+        assert (
+            request(
+                f"{movies}/bulk",
+                json_body={
+                    "mode": "replace",
+                    "movies": [{"number": 1, "title": "Valid"}, {"number": 100}],
+                },
+                token=token,
+            )[0]
+            == 404
+        )
+        assert service.path.read_bytes() == before
+
+        assert (
+            request(
+                f"{movies}/bulk",
+                json_body={"movies": [{"title": "Third"}, {"title": "Fourth"}]},
+                token=token,
+            )[0]
+            == 200
+        )
+        assert (
+            request(
+                f"{movies}/bulk",
+                json_body={
+                    "mode": "replace",
+                    "movies": [{"number": 1, "title": "One"}, {"number": 2, "title": "Two"}],
+                },
+                token=token,
+            )[0]
+            == 200
+        )
+        assert request(f"{movies}/2", method="DELETE", token=token)[0] == 204
+        assert request(f"{movies}/2", method="DELETE", token=token)[0] == 404
+        assert [movie.title for movie in load(service.path)] == ["One", "Third", "Fourth"]
+
+
+def test_api_picture_upload_and_clear_with_openapi_security(tmp_path):
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(Movie(title="Movie"))
+    data = io.BytesIO()
+    Image.new("RGB", (4, 4), "navy").save(data, format="PNG")
+    endpoint = "/api/v1/movies/1/picture"
+    token = "test-editor-secret"
+    with editor_server(service) as request:
+        _, _, data_schema = request("/api/v1/openapi.json")
+        schema = json.loads(data_schema)
+        operation = schema["paths"]["/api/v1/movies/{number}/picture"]["post"]
+        assert operation["security"] == [{"editorBearer": []}]
+        assert "multipart/form-data" in operation["requestBody"]["content"]
+        status, _, movie = request(
+            endpoint,
+            form={"storage": "embedded", "left": "1", "top": "1", "width": "2", "height": "2"},
+            files={"picture": ("poster.png", data.getvalue())},
+            token=token,
+        )
+        assert status == 200 and json.loads(movie)["picture_info"]["embedded"]
+        status, _, poster = request(endpoint)
+        assert status == 200
+        assert Image.open(io.BytesIO(poster)).size == (2, 2)
+        assert request(endpoint, method="DELETE", token=token)[0] == 204
+        assert request(endpoint)[0] == 404

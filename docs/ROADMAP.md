@@ -29,8 +29,8 @@ FreeReport are outside the release scope.
 - [x] Desktop editing of imported custom-field values with type-aware inputs
   and validation. Native and XML fixture tests check the saved values.
 - [ ] Complete custom-field definition management. Display names and List
-  choices can be edited. Adding and removing definitions and changing their
-  types remain open. Supplementary-record editing is complete below.
+  choices can be edited and typed fields can be added. Removing definitions
+  and changing their types remain open. Supplementary-record editing is complete below.
 - [x] Windows real-display regression check: all 40 Tk display tests passed, including search focus, edit validation, import/export workflows and picture operations. Tests use controlled responses for OS file pickers and message boxes. Linux real-display coverage remains in CI.
 - [ ] Windows Narrator accessibility audit: walk the catalog list, toolbar, search, and key dialogs with Narrator; record announced names, focus transitions, and any controls with missing or misleading labels; retest any fixes with Narrator.
   The December 13 Windows 10 22H2 session confirmed Narrator was running and
@@ -106,9 +106,11 @@ read-only app while web editing proceeds under M5's authentication milestone.
 - [x] **Edit custom-field display names and List choices.** Native and XML
   fixture tests verify the saved definition order, stable tags and populated
   values after editing and export.
-- [ ] **Add custom-field definitions.** Create typed definitions and extend
-  existing records without disturbing their stored custom values. Deletion
-  and type changes need separate migration rules.
+- [x] **Add custom-field definitions.** Append a typed definition without
+  shifting existing value slots, then enter its values in the movie form.
+  Native and XML fixture tests verify value order and export.
+- [ ] **Remove definitions and change types.** Define migration rules for
+  populated values and defaults before exposing these actions.
 - [ ] **Import and batch feedback.** Preview proposed additions, skips and
   replacements before a catalog merge. Show the selected count on batch
   actions. Report what changed, preserve failure-atomic writes and surface

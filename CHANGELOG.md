@@ -35,6 +35,9 @@ rather than repeating it here.
 
 ### Added
 
+- Add typed movie fields from **File → Add Custom Field**. New definitions
+  append to the existing order and leave previously stored values intact.
+
 - Edit existing custom-field display names and ordered List choices from
   **File → Custom Field Definitions**. Stored tags and movie values stay intact.
 

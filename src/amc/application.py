@@ -11,7 +11,11 @@ from typing import TypeVar
 from PIL import Image, UnidentifiedImageError
 
 from .catalog import Catalog, CatalogProperties, sort_movies
-from .custom_fields import CustomFieldDefinition, update_custom_field_definition
+from .custom_fields import (
+    CustomFieldDefinition,
+    add_custom_field_definition,
+    update_custom_field_definition,
+)
 from .html_template import export_html_template
 from .loans import (
     LoanEvent,
@@ -91,6 +95,16 @@ class CatalogService:
     def set_catalog_properties(self, properties: CatalogProperties) -> None:
         """Persist the owner fields as a single undoable catalog change."""
         self._persist(lambda catalog: catalog.set_properties(properties))
+
+    def add_custom_field_definition(
+        self, *, namespace: str, tag: str, label: str, field_type: str
+    ) -> None:
+        """Append a custom field definition as one undoable catalog change."""
+        self._persist(
+            lambda catalog: add_custom_field_definition(
+                catalog, namespace=namespace, tag=tag, label=label, field_type=field_type
+            )
+        )
 
     def edit_custom_field_definition(
         self, definition: CustomFieldDefinition, *, label: str, choices: tuple[str, ...] | None

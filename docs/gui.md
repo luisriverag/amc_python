@@ -165,7 +165,7 @@ File, search/view, and catalog-action toolbar rows so controls remain reachable
 at the supported 760-pixel minimum window width. The desktop opens at 1100×720
 by default and remains resizable down to 760×480.
 
-- **File**: Open Catalog, Reload, Save As, Catalog Properties, Custom Field Definitions, Import Catalog, Import Media,
+- **File**: Open Catalog, Reload, Save As, Catalog Properties, Add Custom Field, Custom Field Definitions, Import Catalog, Import Media,
   Export, Backup, Restore, Preferences, Exit.
 - **Edit**: Add/Edit/Remove Movie, Undo, Redo, Toggle Checked, Find, Clear
   Search.
@@ -298,8 +298,11 @@ field. Changes keep the native field order or the retained XML sections.
 Use **File → Custom Field Definitions** in a writable catalog to change an
 existing definition's display name or enter its List choices in order, one
 per line. Saved movie values remain available even if a choice is removed
-from the definition. Adding or removing definitions, changing types, and
-editing ambiguous duplicate values remain open.
+from the definition. Use **File → Add Custom Field** to append a typed
+definition with a unique tag. Its values start blank and become editable
+in the movie form. For a List field, enter its choices in **Custom Field
+Definitions**. Removing definitions, changing types, and editing ambiguous
+duplicate values remain open.
 
 ## Known limitations
 

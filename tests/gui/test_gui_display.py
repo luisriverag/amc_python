@@ -350,6 +350,67 @@ def test_edit_custom_definition_preserves_tags_and_imported_movie_values(
     assert load(path).metadata == original.metadata
 
 
+@pytest.mark.parametrize("extension", ["amc", "xml"])
+def test_add_custom_field_preserves_existing_values_and_exports(
+    real_root: tk.Tk, tmp_path: Path, extension: str
+):
+    fixture = Path(__file__).parents[1] / "fixtures" / "amc-4.2.3-expanded"
+    original = load(fixture / f"expanded.{extension}")
+    path = tmp_path / "working.json"
+    save(original, path)
+    window = CatalogWindow(real_root, path, preferences_path=tmp_path / "prefs.json")
+    window.table.selection_set("1")
+    real_root.update()
+    file_menu = real_root.nametowidget(window.menubar.entrycget(0, "menu"))
+    file_menu.invoke(_menu_labels(file_menu).index("Add Custom Field..."))
+    dialog = next(item for item in _toplevels(real_root) if item.title() == "Add Custom Field")
+    _labeled_entry(dialog, "Tag").insert(0, "ShelfNumber")
+    _labeled_entry(dialog, "Display name").insert(0, "Shelf number")
+    kind = _labeled_widget(dialog, "Type")
+    assert isinstance(kind, ttk.Combobox)
+    kind.set("Integer")
+    _buttons(dialog)["Add"].invoke()
+    real_root.update()
+
+    added = load(path)
+    namespace = "native" if extension == "amc" else "amc_xml"
+    definitions = added.metadata[namespace]["custom_fields"]
+    assert definitions[:-1] == original.metadata[namespace]["custom_fields"]
+    assert definitions[-1] == {
+        "tag": "ShelfNumber",
+        "name": "Shelf number",
+        "field_type": "ftInteger",
+    }
+    window.edit()
+    edit = next(item for item in _toplevels(real_root) if item.title() == "Edit movie")
+    _labeled_entry(edit, "Shelf number").insert(0, "42")
+    _buttons(edit)["Save"].invoke()
+    saved = load(path)
+    native = tmp_path / "export.amc"
+    xml = tmp_path / "export.xml"
+    save_native(saved, native)
+    save_xml(saved, xml)
+
+    for exported in (native, xml):
+        definition = load(exported).metadata["native" if exported == native else "amc_xml"][
+            "custom_fields"
+        ][-1]
+        assert definition["tag"] == "ShelfNumber"
+    native_movie = load(native).get(1)
+    original_native = load(fixture / "expanded.amc").get(1)
+    assert native_movie.extras["native_custom_values"] == [
+        *original_native.extras["native_custom_values"],
+        {"tag": "ShelfNumber", "value": "42"},
+    ]
+    section = ET.parse(xml).find(".//Movie[@Number='1']/CustomFields")
+    assert section is not None and section.get("ShelfNumber") == "42"
+
+    window.undo()
+    assert load(path).metadata == added.metadata
+    window.undo()
+    assert load(path).metadata == original.metadata
+
+
 def test_catalog_properties_are_viewable_in_read_only_import(real_root: tk.Tk, tmp_path: Path):
     fixture = Path(__file__).parents[1] / "fixtures" / "amc-4.2.3-expanded" / "expanded.amc"
     window = CatalogWindow(real_root, fixture, preferences_path=tmp_path / "prefs.json")

@@ -25,7 +25,12 @@ from tkinterweb import HtmlFrame
 from . import __version__
 from .application import CatalogService
 from .catalog import CatalogProperties
-from .custom_fields import custom_field_definitions, editable_custom_fields, with_custom_values
+from .custom_fields import (
+    CUSTOM_FIELD_TYPES,
+    custom_field_definitions,
+    editable_custom_fields,
+    with_custom_values,
+)
 from .errors import CatalogError
 from .html_template import _read_template, render_individual_template
 from .loans import LoanEvent
@@ -948,6 +953,59 @@ class CatalogWindow(ttk.Frame):
         dialog.bind("<Escape>", lambda _event: dialog.destroy())
         make_modal(dialog, focus=entries[0] if editable else close)
 
+    def add_custom_field_definition(self) -> None:
+        if not self.service.is_writable:
+            return
+        dialog = tk.Toplevel(self)
+        dialog.title("Add Custom Field")
+        dialog.transient(self.winfo_toplevel())
+        dialog.columnconfigure(1, weight=1)
+        fields: dict[str, ttk.Entry] = {}
+        for row, label in enumerate(("Tag", "Display name")):
+            ttk.Label(dialog, text=label).grid(row=row, column=0, sticky="w", padx=8, pady=4)
+            fields[label] = ttk.Entry(dialog, width=36)
+            fields[label].grid(row=row, column=1, sticky="ew", padx=8, pady=4)
+        ttk.Label(dialog, text="Type").grid(row=2, column=0, sticky="w", padx=8, pady=4)
+        kind = ttk.Combobox(dialog, state="readonly", values=tuple(CUSTOM_FIELD_TYPES))
+        kind.current(0)
+        kind.grid(row=2, column=1, sticky="ew", padx=8, pady=4)
+
+        names = {"Native": "native", "XML": "amc_xml"}
+        metadata = self.service.catalog.metadata
+        available = [label for label, namespace in names.items() if namespace in metadata] or [
+            "XML"
+        ]
+        namespace = tk.StringVar(dialog, value=available[0])
+        if len(available) > 1:
+            ttk.Label(dialog, text="Definition set").grid(
+                row=3, column=0, sticky="w", padx=8, pady=4
+            )
+            ttk.Combobox(dialog, state="readonly", textvariable=namespace, values=available).grid(
+                row=3, column=1, sticky="ew", padx=8, pady=4
+            )
+
+        def accept() -> None:
+            try:
+                self.service.add_custom_field_definition(
+                    namespace=names[namespace.get()],
+                    tag=fields["Tag"].get().strip(),
+                    label=fields["Display name"].get().strip(),
+                    field_type=CUSTOM_FIELD_TYPES[kind.get()],
+                )
+            except _SERVICE_ERRORS as error:
+                messagebox.showerror("Could not add custom field", str(error), parent=dialog)
+                return
+            dialog.destroy()
+            self.update_action_states()
+            self.show_selected()
+
+        buttons = ttk.Frame(dialog)
+        buttons.grid(row=4, column=0, columnspan=2, sticky="e", padx=8, pady=8)
+        ttk.Button(buttons, text="Cancel", command=dialog.destroy).pack(side="left")
+        ttk.Button(buttons, text="Add", command=accept).pack(side="left", padx=(4, 0))
+        dialog.bind("<Escape>", lambda _event: dialog.destroy())
+        make_modal(dialog, focus=fields["Tag"])
+
     def edit_custom_field_definitions(self) -> None:
         if not self.service.is_writable:
             return
@@ -1120,6 +1178,9 @@ class CatalogWindow(ttk.Frame):
             "Custom Field Definitions...",
             "Custom Field Definitions",
             self.edit_custom_field_definitions,
+        )
+        add_tracked(
+            file_menu, "Add Custom Field...", "Add Custom Field", self.add_custom_field_definition
         )
         file_menu.add_separator()
         add_tracked(file_menu, "Import Catalog...", "Import", self.import_catalog)
@@ -1314,6 +1375,7 @@ class CatalogWindow(ttk.Frame):
         self._set_menu_state("Import", writable)
         self._set_menu_state("Import Media", writable)
         self._set_menu_state("Restore", writable)
+        self._set_menu_state("Add Custom Field", writable)
         if "Custom Field Definitions" in getattr(self, "_menu_entries", {}):
             self._set_menu_state(
                 "Custom Field Definitions",

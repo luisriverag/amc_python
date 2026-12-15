@@ -8,6 +8,34 @@ from amc.model import Movie
 from amc.storage import load, save
 
 
+def test_new_custom_field_rejects_reserved_and_preexisting_values_without_writing(tmp_path: Path):
+    path = tmp_path / "catalog.json"
+    service = CatalogService(path)
+    service.add(Movie(title="Movie", extras={"Existing": "older data"}))
+    original = path.read_bytes()
+    for tag in ("Framerate", "eCreatedBy", "native_date", "Existing", "bad tag"):
+        with pytest.raises(ValueError):
+            service.add_custom_field_definition(
+                namespace="amc_xml", tag=tag, label=tag, field_type="ftString"
+            )
+        assert path.read_bytes() == original
+        assert service.catalog.metadata == {}
+
+    service.add_custom_field_definition(
+        namespace="amc_xml", tag="Shelf", label="Shelf label", field_type="ftString"
+    )
+    assert load(path).metadata["amc_xml"]["custom_fields"] == [
+        {"tag": "Shelf", "name": "Shelf label", "field_type": "ftString"}
+    ]
+    assert load(path).get(1).extras == {"Existing": "older data"}
+    with pytest.raises(ValueError, match="already exists"):
+        service.add_custom_field_definition(
+            namespace="amc_xml", tag="shelf", label="Duplicate", field_type="ftString"
+        )
+    service.undo()
+    assert load(path).metadata == {}
+
+
 def test_new_catalog_properties_persist_and_undo(tmp_path: Path):
     path = tmp_path / "catalog.json"
     service = CatalogService(path)

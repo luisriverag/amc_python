@@ -10,7 +10,44 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from urllib.parse import urlsplit
 
+from .catalog import Catalog
 from .model import Movie
+from .storage import _XML_FIELDS
+
+CUSTOM_FIELD_TYPES = {
+    "String": "ftString",
+    "Text": "ftText",
+    "Boolean": "ftBoolean",
+    "Date": "ftDate",
+    "Integer": "ftInteger",
+    "Real": "ftReal",
+    "List": "ftList",
+    "URL": "ftUrl",
+}
+
+# IsValidTag in movieclass.pas reserves the built-in movie and extra tags.
+_RESERVED_TAGS = {
+    tag.casefold()
+    for tag in (
+        *_XML_FIELDS,
+        "Number",
+        "Checked",
+        "PictureStatus",
+        "NbExtras",
+        "ENumber",
+        "EChecked",
+        "ETag",
+        "ETitle",
+        "ECategory",
+        "EURL",
+        "EDescription",
+        "EComments",
+        "ECreatedBy",
+        "EPictureStatus",
+        "EPicture",
+        "xmlns",
+    )
+}
 
 
 @dataclass(frozen=True)
@@ -82,6 +119,61 @@ def custom_field_definitions(metadata: dict[str, object]) -> list[CustomFieldDef
                 )
             )
     return result
+
+
+def add_custom_field_definition(
+    catalog: Catalog, *, namespace: str, tag: str, label: str, field_type: str
+) -> None:
+    """Append a definition and keep existing positional native values aligned."""
+    if namespace not in {"native", "amc_xml"}:
+        raise ValueError("Choose a native or XML definition set.")
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", tag):
+        raise ValueError(
+            "Use letters, numbers, or underscores in the tag. Start with a letter or underscore."
+        )
+    normalized = tag.casefold()
+    if normalized in _RESERVED_TAGS or normalized.startswith(("native_", "xml_", "amc_python_")):
+        raise ValueError(f"{tag!r} is reserved for catalog data.")
+    if not label.strip():
+        raise ValueError("A display name is required.")
+    if field_type not in CUSTOM_FIELD_TYPES.values():
+        raise ValueError("Choose a supported custom field type.")
+    properties = catalog.metadata.get(namespace, {})
+    if not isinstance(properties, dict):
+        raise TypeError("Custom field metadata must be an object.")
+    definitions = properties.get("custom_fields", [])
+    if not isinstance(definitions, list):
+        raise TypeError("Custom field definitions must be a list.")
+    existing = _definitions(catalog.metadata, namespace)
+    if len(existing) != len(definitions):
+        raise ValueError("Existing custom field definitions are incomplete.")
+    if any(item["tag"].casefold() == normalized for item in existing):
+        raise ValueError(f"A field with tag {tag!r} already exists.")
+
+    tags = [item["tag"] for item in existing]
+    for movie in catalog:
+        if any(key.casefold() == normalized for key in movie.extras) or any(
+            key.casefold() == normalized
+            for _, section in _xml_sections(movie)
+            for key in section.attrib
+        ):
+            raise ValueError(f"Movie {movie.number} already stores data under {tag!r}.")
+        if namespace == "native":
+            entries = movie.extras.get("native_custom_values")
+            if entries is None or entries == []:
+                continue
+            if (
+                not isinstance(entries, list)
+                or [entry.get("tag") if isinstance(entry, dict) else None for entry in entries]
+                != tags
+            ):
+                raise ValueError(f"Movie {movie.number} has misaligned native custom values.")
+            movie.extras["native_custom_values"] = [*entries, {"tag": tag, "value": ""}]
+
+    catalog.metadata[namespace] = {
+        **properties,
+        "custom_fields": [*definitions, {"tag": tag, "name": label, "field_type": field_type}],
+    }
 
 
 def update_custom_field_definition(

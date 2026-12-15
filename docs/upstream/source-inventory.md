@@ -144,8 +144,9 @@ mapping, behavior characterization, licensing, and tests remain open.
   catalogs and preserves them in native and XML exports.
 - **Custom-field definitions:** `Movie Catalog/customfieldsmanager.pas`
   is the upstream editor. Python exposes display-name and List-choice
-  changes through **File → Custom Field Definitions**, with definition tags
-  and stored movie values retained in their original order.
+  changes through **File → Custom Field Definitions**. **Add Custom Field**
+  follows the upstream `IsValidTag` identifier shape and reserves built-in
+  tags. Appending a definition preserves the order of stored movie values.
 - **Catalog custom-field settings:** `TCustomFieldsProperties.WriteData`
   writes column and GUI settings even when there are zero definitions. The
   corresponding XML methods also support `OtherProperties`, which the

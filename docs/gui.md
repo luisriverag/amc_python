@@ -46,7 +46,7 @@ The packaging check verifies that an isolated wheel installation can import both
   the CLI, the catalog is only mutated once, after every selected file has
   been inspected, so cancelling, an empty folder, or an invalid file leaves it
   untouched.
-- Export XML, CSV, static HTML, or experimental native AMC 4.2 output.
+- Export XML, CSV, static HTML, or native AMC 4.2 output.
   For AMC templates, choose **File → Export HTML Template...** directly:
   first choose the destination filename for the full catalog page, then use
   **Browse...** beside **Full catalog page** to load its template. Enable
@@ -231,8 +231,8 @@ this project's environment, so no assistive-technology compatibility claim is ma
 
 Mutations go through `CatalogService`. A failed persistent mutation is reported in
 a dialog and the table is not refreshed with unpublished state. Restore and
-renumber require confirmation. Native AMC compatibility remains unverified; the GUI
-does not change that status.
+renumber require confirmation. The native export confirmation identifies the
+verified AMC build, Windows-1252 code page, and backup path when replacing a file.
 
 Native reads currently default to Windows-1252. Delphi ANSI strings may contain
 byte values that Python's strict CP-1252 codec leaves undefined (including `0x90`);

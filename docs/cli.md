@@ -100,8 +100,8 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
 
 ## Safety-sensitive commands
 
-- `export-amc` remains experimental. AMC 4.2.3.2 beta opened, saved and reopened
-  selected Windows-1252 fixtures. See the [compatibility matrix](compatibility.md)
+- `export-amc` was verified with AMC 4.2.3.2 beta on Windows-1252. The CLI
+  warns when an export uses a different codec. See the [compatibility matrix](compatibility.md)
   for field coverage. The command atomically writes AMC 4.2 bytes and preserves
   an existing destination under the sibling `.bak` name. Keep the JSON source.
 - `backup` and `restore` copy to a same-directory temporary file, fsync it,

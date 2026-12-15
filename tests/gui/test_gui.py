@@ -710,7 +710,7 @@ def test_window_exports_using_destination_extension():
     )
 
 
-def test_window_requires_confirmation_for_experimental_native_export():
+def test_window_native_export_confirms_verified_scope():
     window = _window()
     with (
         patch("amc.gui.filedialog.asksaveasfilename", return_value="movies.amc"),
@@ -719,7 +719,7 @@ def test_window_requires_confirmation_for_experimental_native_export():
         window.export_catalog()
 
     window.service.export.assert_not_called()
-    assert "limited compatibility coverage" in confirm.call_args.args[1]
+    assert "verified with AMC 4.2.3.2 beta" in confirm.call_args.args[1]
 
 
 def test_window_native_export_explains_existing_backup(tmp_path: Path):

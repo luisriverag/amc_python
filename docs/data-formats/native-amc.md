@@ -51,7 +51,7 @@ The Python reader preserves embedded bytes and applies configurable size limits.
 ## Compatibility evidence
 
 Genuine files cover native 3.5, 4.1 and 4.2. Earlier layouts are source-derived
-and exercised with synthetic fixtures. The first release targets format 4.2 for experimental export. Older native
+and exercised with synthetic fixtures. The first release targets format 4.2 on Windows-1252 for export. Older native
 formats are import paths with the coverage documented below. AMC 4.2.3.2 beta on Windows-1252 opened, saved and reopened representative
 Python-written catalogs. See the [fixture guide](../../tests/fixtures/README.md)
 and [compatibility matrix](../compatibility.md) for the tested scope.

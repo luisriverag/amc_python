@@ -160,7 +160,10 @@ upstream acceptance evidence for the additional formats or code pages.
 - [x] Native desktop previews: CI builds and smoke-tests a Windows `.exe`,
   Apple Silicon and Intel `.dmg` files, and an Ubuntu x64 `.deb`. Publisher
   signing and macOS notarization remain open.
-- [ ] Native writer promotion: all nine registered 4.2 files now round-trip through JSON byte for byte. The upstream open/save/reopen evidence covers AMC 4.2.3.2 beta on Windows-1252. Retain the experimental label until the release promotion gate is complete.
+- [x] Native writer promotion for AMC 4.2 on Windows-1252. All nine registered
+  4.2 files round-trip through JSON byte for byte. The upstream
+  open/save/reopen evidence covers AMC 4.2.3.2 beta. The CLI warns when choosing
+  a codec outside that verified scope.
 
 ### M5 – Web Interface Feature Parity: grow the read-only `amc-web` server into a full-featured web application matching the desktop GUI's capabilities.
 

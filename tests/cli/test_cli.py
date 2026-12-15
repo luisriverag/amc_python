@@ -11,6 +11,18 @@ from amc.cli import main
 from amc.storage import load, load_xml, save
 
 
+@pytest.mark.parametrize(("encoding", "warns"), [("windows-1252", False), ("utf-8", True)])
+def test_native_export_reports_unverified_codecs(tmp_path, capsys, encoding, warns):
+    catalog = tmp_path / "source.json"
+    target = tmp_path / "export.amc"
+    assert main(["-c", str(catalog), "add", "Example"]) == 0
+    capsys.readouterr()
+
+    assert main(["-c", str(catalog), "export-amc", str(target), "--encoding", encoding]) == 0
+    assert target.exists()
+    assert ("have not been verified with AMC" in capsys.readouterr().err) == warns
+
+
 def test_cli_add_and_list(tmp_path: Path, capsys):
     target = tmp_path / "movies.json"
     assert main(["-c", str(target), "add", "Moon", "--year", "2009"]) == 0

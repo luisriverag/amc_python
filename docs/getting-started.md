@@ -75,7 +75,8 @@ amc validate catalog.xml
    Open `review.xml` in AMC and keep its referenced image sidecars beside it.
 
 The [compatibility matrix](compatibility.md) lists the versions, field families,
-and locales checked. Native `.amc` export remains experimental. CSV is a flat
+and locales checked. Native `.amc` export was verified with AMC 4.2.3.2 beta
+on Windows-1252. CSV is a flat
 spreadsheet format and omits the structures needed to reconstruct native custom
 fields and supplementary records.
 

@@ -32,6 +32,9 @@ rather than repeating it here.
 
 ### Added
 
+- Promote AMC 4.2 native export for the verified AMC 4.2.3.2 beta and
+  Windows-1252 combination. The CLI warns for other export codecs.
+
 - View, edit, or clear Date Watched in the desktop app.
 
 - Add, remove, and reorder supplementary records in the desktop Extras tab.

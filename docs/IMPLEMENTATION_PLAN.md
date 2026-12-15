@@ -206,7 +206,7 @@ all omitted or opaque data is reported.
 
 ## Milestone 4: native AMC write support
 
-- [x] Implement the experimental writer for the first release's supported
+- [x] Implement the native writer for the first release's supported
   output format, AMC 4.2. The writer is atomic and enforces configurable
   output, movie, picture, string, custom-field and supplementary-record
   limits. All registered genuine 4.2 files run through the byte-for-byte
@@ -219,7 +219,10 @@ all omitted or opaque data is reported.
   backup and catalog renames also fsync their parent directory on POSIX systems.
 - [x] Open, save, and reopen generated native files with AMC 4.2.3.2 beta on
   Windows-1252. AMC reproduced representative exports byte for byte.
-- [ ] Remove the experimental flag only after all compatibility fixtures pass.
+- [x] Promote the native writer for the verified first-release scope. All
+  registered genuine format 4.2 fixtures round-trip byte for byte. AMC
+  4.2.3.2 beta on Windows-1252 is the verified upstream target, and the CLI
+  warns for other codecs.
 
 ## Milestone 5: application services and interfaces
 
@@ -240,8 +243,8 @@ all omitted or opaque data is reported.
   field, read-only detail review, statistics, duplicate review, and confirmed
   renumbering are complete;
   linked/size-bounded embedded picture set/clear/export, validated cropping, and
-  native retention are complete; unverified native export is confirmation-gated
-  and reports its replacement backup; native/XML/CSV sources are protected as
+  native retention are complete; native export shows the verified scope and
+  reports its replacement backup; native/XML/CSV sources are protected as
   read-only until saved as JSON; batch picture set/assign/clear across an
   extended table selection is complete from both the CLI (`picture-set-many
   --crop`/`--crop-for`) and the desktop toolbar (Set/Assign/Clear Pictures),

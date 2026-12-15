@@ -1839,8 +1839,8 @@ class CatalogWindow(ttk.Frame):
                 else ""
             )
             if not messagebox.askyesno(
-                "Export experimental native catalog?",
-                "Native AMC 4.2 export has limited compatibility coverage. "
+                "Export AMC 4.2 catalog?",
+                "Windows-1252 export was verified with AMC 4.2.3.2 beta. "
                 "Keep your AMC Python JSON catalog and test the exported file "
                 f"in your AMC version before relying on it.{backup_note}\n\n"
                 "Continue?",

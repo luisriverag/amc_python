@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import codecs
 import json
 import os
 import sys
@@ -371,14 +372,18 @@ def parser() -> argparse.ArgumentParser:
     _add_export_scope_arguments(ant_html_export)
     native_export = commands.add_parser(
         "export-amc",
-        help="write an experimental, source-derived AMC 4.2 native catalog",
+        help="write an AMC 4.2 native catalog",
         description=(
-            "Write an experimental AMC 4.2 catalog. Test the export in your AMC version. "
+            "Write an AMC 4.2 catalog. Export was verified with AMC 4.2.3.2 beta on Windows-1252. "
             "An existing destination is preserved as .bak."
         ),
     )
     native_export.add_argument("destination", type=Path)
-    native_export.add_argument("--encoding", default="cp1252")
+    native_export.add_argument(
+        "--encoding",
+        default="cp1252",
+        help="native string encoding (Windows-1252 was verified with AMC)",
+    )
     native_export.add_argument("--max-output-bytes", type=int)
     native_export.add_argument("--max-string-bytes", type=int)
     native_export.add_argument("--max-picture-bytes", type=int)
@@ -888,6 +893,11 @@ def _run(args: argparse.Namespace) -> int:
             sort_by=args.sort_by,
             sort_reverse=args.sort_reverse,
         )
+        if codecs.lookup(args.encoding).name != "cp1252":
+            print(
+                f"Warning: {args.encoding} native exports have not been verified with AMC.",
+                file=sys.stderr,
+            )
     elif args.command == "renumber":
         service.renumber()
     elif args.command == "stats":

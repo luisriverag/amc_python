@@ -37,7 +37,7 @@ references.
 > [!CAUTION]
 > This project is a prototype. Keep the source catalog and a separate backup while
 > evaluating it. Start with the [migration guide](docs/getting-started.md#import-an-existing-collection).
-> Native `.amc` writing remains experimental outside the documented test coverage.
+> AMC 4.2 export was verified with AMC 4.2.3.2 beta on Windows-1252.
 
 > **Project status: prototype.** AMC Python reads native `.amc` files and retains
 > catalog metadata in JSON. Cross-version verification and upstream script
@@ -57,8 +57,8 @@ references.
 > thumbnails. See the [fixture evidence](tests/fixtures/README.md#amc-4232-fixture-capture-and-reopen-test).
 >
 > AMC Python identifies native 1.0–4.2 headers, applies configurable read
-> limits, and imports native catalog data into JSON. Native AMC 4.2 writing
-> remains experimental. XML export defaults to UTF-8. Use
+> limits, and imports native catalog data into JSON. The verified native export
+> target is AMC 4.2 on Windows-1252. XML export defaults to UTF-8. Use
 > `export-xml --encoding windows-1252` for the tested legacy AMC setup on
 > Windows code page 1252.
 
@@ -69,9 +69,9 @@ archive digests and all 847 retained source files. See the
 
 ## Port progress
 
-**85% — 40 of 47 implementation-plan checklist items complete**
+**87% — 41 of 47 implementation-plan checklist items complete**
 
-`████████████████████████████████████████░░░░░░░` **40 / 47**
+`█████████████████████████████████████████░░░░░░` **41 / 47**
 
 The bar counts checked items in the [implementation plan](docs/IMPLEMENTATION_PLAN.md).
 Each task counts once, and the percentage is rounded. A task is checked when its

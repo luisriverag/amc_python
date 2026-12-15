@@ -35,7 +35,7 @@ and compatibility material first.
 - [Roadmap to finish the port](ROADMAP.md) — release scope, remaining batches,
   dependencies, and exit criteria.
 - [UI/UX audit](ui-ux-audit.md) — desktop and web improvements, verification, and open accessibility work.
-- [Implementation plan](IMPLEMENTATION_PLAN.md) — milestones and prioritized work.
+- [Implementation plan](IMPLEMENTATION_PLAN.md) — milestone checklist and open evidence.
 - [Upstream archive provenance](upstream/archive-provenance.md) — source snapshot
   origin, digests, and authentication limitations.
 - [Upstream source inventory](upstream/source-inventory.md) — Delphi-to-Python source
@@ -47,3 +47,4 @@ documentation for the Python application.
 ## Archive
 
 - [Critical port sprints](archive/NEXT_SPRINTS.md) — historical fixture, interchange, and release plan.
+- [Implementation backlog](archive/IMPLEMENTATION_BACKLOG.md) — historical port and interface work.

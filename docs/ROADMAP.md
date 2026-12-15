@@ -130,7 +130,9 @@ authentication. See the [first UI/UX audit pass](ui-ux-audit.md).
   and primary actions are easy to spot before applying the style throughout.
 - [ ] Apply the desktop styles to the catalog, details pane and edit form
   first, then to import, export and picture dialogs. Recheck compact layouts
-  and display scaling in the packaged app.
+  and display scaling in the packaged app. Windows Tk tests now cover
+  toolbar wrapping at 125% and 150% equivalents. A fresh Windows package
+  passed startup and the Add Movie shortcut was verified interactively.
 - [x] Preserve search, filter, sort, layout and page when returning from a movie.
 - [x] Apply web styles to the table, poster gallery and movie details.
   The first pass covers long-title reflow, empty states, missing posters

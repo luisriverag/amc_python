@@ -26,3 +26,28 @@ Remaining audit coverage is tracked in the [roadmap](ROADMAP.md).
 It includes packaged desktop layouts and scaling, Narrator and web
 screen-reader announcements, browser zoom and contrast checks, and
 macOS and Linux spot checks.
+
+## Windows scaling and keyboard follow-up
+
+Baseline commit `df9099b`. On Windows 10 22H2, Windows Tk tests used a
+760 × 650 window with Tk scaling set to the equivalents of 125% and
+150%. At 125% the Preferences button was clipped. At 150% Restore and
+Preferences were hidden, and Clear filters and Redo were clipped.
+
+The file, search-option and movie action toolbars now wrap when a row
+runs out of room. Tests verify that the affected controls stay visible
+at their requested size. The catalog path appears on its own line so
+that its length cannot crowd out those controls.
+
+A freshly built Windows x64 executable passed the native package smoke
+test. In the interactive package, the scratch catalog opened and Ctrl+N
+opened Add Movie. Windows UI Automation reported the catalog search
+focus and the Add Movie title focus as unnamed panes. The Windows menu
+bar exposed the File, Edit, Movie, Tools and Help names. The scaling
+settings above were simulated in Tk tests. Actual per-monitor scaling
+and control-by-control Narrator speech still need verification.
+
+Chrome also passed keyboard search and reset at 320 CSS pixels.
+Search in, View, Layout and Rows now expose explicit accessible names.
+The test exercised the search shortcut, results status and the return
+from no matches to the catalog table.

@@ -619,6 +619,30 @@ def movie_web_url(movie: Movie) -> str:
     return url
 
 
+def _wrap_toolbar(frame: ttk.Frame, controls: list[tk.Widget]) -> None:
+    """Keep toolbar controls at their requested size as the window narrows."""
+    gap = 6
+
+    def layout(_event: tk.Event) -> None:
+        available = frame.winfo_width()
+        if available <= 1:
+            return
+        x = y = row_height = 0
+        for control in controls:
+            width = control.winfo_reqwidth()
+            height = control.winfo_reqheight()
+            if x and x + width > available:
+                x = 0
+                y += row_height + gap
+                row_height = 0
+            control.place(x=x, y=y)
+            x += width + gap
+            row_height = max(row_height, height)
+        frame.configure(height=y + row_height)
+
+    frame.bind("<Configure>", layout)
+
+
 class CatalogWindow(ttk.Frame):
     """Browse and edit a catalog without third-party GUI dependencies."""
 
@@ -642,19 +666,26 @@ class CatalogWindow(ttk.Frame):
 
         files = ttk.Frame(self)
         files.pack(fill="x", pady=(0, 8))
-        ttk.Button(files, text="Open", command=self.open_catalog).pack(side="left")
-        ttk.Button(files, text="Save As", command=self.save_as).pack(side="left", padx=4)
+        open_button = ttk.Button(files, text="Open", command=self.open_catalog)
+        save_button = ttk.Button(files, text="Save As", command=self.save_as)
         self.import_button = ttk.Button(files, text="Import", command=self.import_catalog)
-        self.import_button.pack(side="left")
         self.import_media_button = ttk.Button(files, text="Import Media", command=self.import_media)
-        self.import_media_button.pack(side="left", padx=4)
-        ttk.Button(files, text="Export", command=self.export_catalog).pack(side="left", padx=4)
-        ttk.Button(files, text="Backup", command=self.backup_catalog).pack(side="left")
+        export_button = ttk.Button(files, text="Export", command=self.export_catalog)
+        backup_button = ttk.Button(files, text="Backup", command=self.backup_catalog)
         self.restore_button = ttk.Button(files, text="Restore", command=self.restore_catalog)
-        self.restore_button.pack(side="left", padx=4)
-        ttk.Button(files, text="Preferences", command=self.open_preferences).pack(side="right")
-        self.location_label = ttk.Label(files, text=str(path))
-        self.location_label.pack(side="left", fill="x", expand=True, padx=8)
+        file_buttons: list[tk.Widget] = [
+            open_button,
+            save_button,
+            self.import_button,
+            self.import_media_button,
+            export_button,
+            backup_button,
+            self.restore_button,
+            ttk.Button(files, text="Preferences", command=self.open_preferences),
+        ]
+        _wrap_toolbar(files, file_buttons)
+        self.location_label = ttk.Label(self, text=str(path))
+        self.location_label.pack(fill="x", pady=(0, 8))
 
         bar = ttk.Frame(self)
         bar.pack(fill="x", pady=(0, 8))
@@ -685,33 +716,33 @@ class CatalogWindow(ttk.Frame):
 
         search_options = ttk.Frame(self)
         search_options.pack(fill="x", pady=(0, 8))
-        ttk.Label(search_options, text="Search in field:").pack(side="left")
+        field_group = ttk.Frame(search_options)
+        ttk.Label(field_group, text="Search in field:").pack(side="left", padx=(0, 4))
         self.search_field = tk.StringVar(value=SEARCH_FIELDS[0][0])
         field_combo = ttk.Combobox(
-            search_options,
+            field_group,
             textvariable=self.search_field,
             values=[label for label, _ in SEARCH_FIELDS],
             state="readonly",
             width=16,
         )
-        field_combo.pack(side="left", padx=(0, 12))
+        field_combo.pack(side="left")
         self.search_field.trace_add("write", lambda *_: self.refresh())
         self.search_whole_field = tk.BooleanVar(value=False)
-        ttk.Checkbutton(
-            search_options,
-            text="Whole field only",
-            variable=self.search_whole_field,
-        ).pack(side="left", padx=(0, 12))
+        whole_field_check = ttk.Checkbutton(
+            search_options, text="Whole field only", variable=self.search_whole_field
+        )
         self.search_whole_field.trace_add("write", lambda *_: self.refresh())
         self.search_reverse = tk.BooleanVar(value=False)
-        ttk.Checkbutton(
-            search_options,
-            text="Reverse results",
-            variable=self.search_reverse,
-        ).pack(side="left")
+        reverse_check = ttk.Checkbutton(
+            search_options, text="Reverse results", variable=self.search_reverse
+        )
         self.search_reverse.trace_add("write", lambda *_: self.refresh())
-        ttk.Button(search_options, text="Clear filters", command=self.clear_filters).pack(
-            side="left", padx=(12, 0)
+        clear_filters_button = ttk.Button(
+            search_options, text="Clear filters", command=self.clear_filters
+        )
+        _wrap_toolbar(
+            search_options, [field_group, whole_field_check, reverse_check, clear_filters_button]
         )
 
         # Keep catalog actions on their own row. Putting every action beside the
@@ -727,29 +758,31 @@ class CatalogWindow(ttk.Frame):
         actions.pack(fill="x", pady=(0, 8))
         self.action_buttons: dict[str, ttk.Button] = {}
         toolbar_actions = {"Add", "Edit", "Remove", "Toggle Checked", "Undo", "Redo"}
-        for text, command, padding in (
-            ("Add", self.add, 0),
-            ("Edit", self.edit, 4),
-            ("Remove", self.remove, 0),
-            ("Loan Out", self.loan_out, 12),
-            ("Loan In", self.loan_in, 4),
-            ("Toggle Checked", self.toggle_checked, 12),
-            ("Set Pictures", self.set_pictures, 12),
-            ("Assign Pictures", self.assign_pictures, 4),
-            ("Clear Pictures", self.clear_pictures, 4),
-            ("Undo", self.undo, 12),
-            ("Redo", self.redo, 4),
-            ("Open URL", self.open_url, 12),
-            ("Update from IMDb", self.update_from_imdb, 4),
-            ("Stats", self.show_statistics, 12),
-            ("Loan History", self.show_loan_history, 4),
-            ("Duplicates", self.show_duplicates, 4),
-            ("Renumber", self.renumber, 0),
+        visible_actions: list[tk.Widget] = []
+        for text, command in (
+            ("Add", self.add),
+            ("Edit", self.edit),
+            ("Remove", self.remove),
+            ("Loan Out", self.loan_out),
+            ("Loan In", self.loan_in),
+            ("Toggle Checked", self.toggle_checked),
+            ("Set Pictures", self.set_pictures),
+            ("Assign Pictures", self.assign_pictures),
+            ("Clear Pictures", self.clear_pictures),
+            ("Undo", self.undo),
+            ("Redo", self.redo),
+            ("Open URL", self.open_url),
+            ("Update from IMDb", self.update_from_imdb),
+            ("Stats", self.show_statistics),
+            ("Loan History", self.show_loan_history),
+            ("Duplicates", self.show_duplicates),
+            ("Renumber", self.renumber),
         ):
             button = ttk.Button(actions, text=text, command=command)
             if text in toolbar_actions:
-                button.pack(side="left", padx=(padding, 0))
+                visible_actions.append(button)
             self.action_buttons[text] = button
+        _wrap_toolbar(actions, visible_actions)
 
         self.table = ttk.Treeview(
             self,

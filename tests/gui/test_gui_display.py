@@ -76,6 +76,24 @@ def _buttons(widget: tk.Misc) -> dict[str, ttk.Button]:
     }
 
 
+@pytest.mark.parametrize("scale", [1.25, 1.5])
+def test_toolbar_controls_fit_a_narrow_scaled_window(
+    real_root: tk.Tk, tmp_path: Path, scale: float
+):
+    real_root.tk.call("tk", "scaling", scale * 96 / 72)
+    window = _open_window(real_root, tmp_path)
+    real_root.geometry("760x650")
+    real_root.update()
+
+    buttons = _buttons(window)
+    for label in ("Open", "Restore", "Preferences", "Clear filters", "Add", "Redo"):
+        button = buttons[label]
+        assert button.winfo_ismapped(), label
+        assert button.winfo_width() >= button.winfo_reqwidth(), label
+        assert button.winfo_x() + button.winfo_width() <= button.master.winfo_width(), label
+        assert button.winfo_y() + button.winfo_height() <= button.master.winfo_height(), label
+
+
 def _comboboxes(widget: tk.Misc) -> list[ttk.Combobox]:
     return [child for child in _descendants(widget) if isinstance(child, ttk.Combobox)]
 

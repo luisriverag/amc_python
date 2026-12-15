@@ -1,8 +1,9 @@
-# Install an AMC Python CI package
+# Install AMC Python packages
 
 ## Native desktop packages
 
-Sign in to GitHub, open a successful `main` run, and download the matching
+Download a published installer from the [v0.5 release](https://github.com/luisriverag/amc_python/releases/tag/v0.5).
+For a newer CI build, sign in to GitHub, open a successful `main` run, and download the matching
 `amc-python-desktop-*` artifact from **Artifacts**. Extract the ZIP before
 opening the package. If its artifacts have expired, use another successful run.
 [Actions → CI](https://github.com/luisriverag/amc_python/actions/workflows/ci.yml?query=branch%3Amain)

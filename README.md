@@ -7,11 +7,18 @@ MCP server, and a Docker deployment for the web catalog.
 
 ## Download packages
 
-The CI workflow builds Windows x64 `.exe`, macOS Apple Silicon and Intel
-`.dmg`, and Ubuntu 24.04 x64 `.deb` previews. It also builds offline Python
-bundles for CPython 3.12. Sign in to GitHub and open **Artifacts** on a
-successful `main` run.
-[CI builds](https://github.com/luisriverag/amc_python/actions/workflows/ci.yml?query=branch%3Amain) · [Package installation](docs/packages.md)
+Download the desktop installers from the [v0.5 release](https://github.com/luisriverag/amc_python/releases/tag/v0.5).
+
+| Platform | Download |
+| --- | --- |
+| Windows x64 | [Portable executable (.exe)](https://github.com/luisriverag/amc_python/releases/download/v0.5/amc-python-0.1.0-windows-x64.exe) |
+| macOS Apple Silicon | [Disk image (.dmg)](https://github.com/luisriverag/amc_python/releases/download/v0.5/amc-python-0.1.0-macos-arm64.dmg) |
+| macOS Intel | [Disk image (.dmg)](https://github.com/luisriverag/amc_python/releases/download/v0.5/amc-python-0.1.0-macos-x64.dmg) |
+| Ubuntu 24.04 x64 | [Debian package (.deb)](https://github.com/luisriverag/amc_python/releases/download/v0.5/amc-python_0.1.0_amd64.deb) |
+
+The v0.5 installers report build version `0.1.0`.
+For installation instructions and offline Python bundles, see the
+[package guide](docs/packages.md).
 
 ## Quick start
 
@@ -252,7 +259,7 @@ documented in the [desktop guide](docs/gui.md).
 | [Web catalog](docs/web.md) | Start with `amc-web movies.json --host 127.0.0.1`. Anonymous browsing includes search, filters, table and posters. Optional authenticated editing covers movies, loans, pictures, imports, exports, backups, duplicates, and selective OMDb updates. |
 | [REST API v1](docs/web.md#http-api) | Discover routes at `/api/v1/openapi.json`. Read catalog data anonymously. Use the editor bearer token for movie and picture writes, import previews and commits, scoped exports, and backup management. |
 | [MCP](docs/mcp.md) | Install the `mcp` extra and run `amc-mcp` over stdio or loopback HTTP SSE. Clients can search, edit, record loans, preview OMDb changes, and export catalogs. |
-| [Docker](docs/deployment.md) | Compose serves a read-only catalog on the host's loopback interface and mounts catalog files read-only. A GitHub Actions workflow publishes and signs container images on version tags. The first tagged registry run is pending. |
+| [Docker](docs/deployment.md) | Compose serves a read-only catalog on the host's loopback interface and mounts catalog files read-only. The signed v0.5 image is available at `ghcr.io/luisriverag/amc_python:v0.5`. |
 
 ## Current development priorities
 

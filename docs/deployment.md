@@ -68,20 +68,19 @@ again. Use `docker compose logs amc` if startup fails.
 
 ## Tagged container images
 
-The workflow is configured. The first registry publication awaits a remote
-version tag on a commit that includes the workflow.
+The v0.5 image was published as `ghcr.io/luisriverag/amc_python:v0.5` and
+verified with Cosign in the [tagged workflow run](https://github.com/luisriverag/amc_python/actions/runs/49599170436).
 
 Pushing a version tag such as `v0.5` on a commit containing the publishing
 workflow builds the image, pushes it to `ghcr.io/luisriverag/amc_python`,
 and signs and verifies the published digest with Cosign. The package's
 visibility in GitHub controls who can pull it.
 
-Verify a published image by replacing the example tag and digest below with
-the version and digest from its publishing run.
+Verify the v0.5 image by its published digest.
 
 ```sh
 cosign verify \
   --certificate-identity https://github.com/luisriverag/amc_python/.github/workflows/publish-container.yml@refs/tags/v0.5 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  ghcr.io/luisriverag/amc_python@sha256:DIGEST
+  ghcr.io/luisriverag/amc_python@sha256:e87b50ffc56821645c256e3606b4253fc781b1e5a2a2267a78feb3b60dedb422
 ```

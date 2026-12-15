@@ -63,6 +63,14 @@ the [compatibility matrix](compatibility.md) defines supported formats.
   Preview affected movies and verify that cancel, undo, and interchange
   exports preserve data and field order as intended.
 
+## Expand AMC script compatibility
+
+- [ ] **Run a real website importer with recorded responses.** Start from a
+  retained IMDb script and enumerate its Pascal language features and AMC host
+  calls. Exercise includes, options, selection, and network operations through a
+  capability-limited host. Verify movie and supplementary-record changes against
+  recorded upstream results before claiming website script compatibility.
+
 ## Before expanding compatibility claims
 
 - [ ] **Additional native code pages.** Register a genuine fixture from

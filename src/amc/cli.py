@@ -437,6 +437,15 @@ def parser() -> argparse.ArgumentParser:
     configure.add_argument("--parameter", action="append", default=[], metavar="NAME=VALUE")
     configure.add_argument("--load", type=Path, metavar="SETTINGS")
     configure.add_argument("--save", type=Path, metavar="SETTINGS")
+    run_script = commands.add_parser(
+        "run-script", help="preview or apply a supported catalog-only AMC script"
+    )
+    run_script.add_argument("path", type=Path)
+    run_script.add_argument("number", type=int)
+    run_script.add_argument(
+        "--field", action="append", default=[], help="supply a script field choice"
+    )
+    run_script.add_argument("--apply", action="store_true", help="save the validated changes")
     imdb = commands.add_parser(
         "imdb-lookup",
         help="preview or apply an OMDb-sourced IMDb metadata update for a movie",
@@ -555,6 +564,16 @@ def _run(args: argparse.Namespace) -> int:
         return EXIT_SUCCESS
     service = CatalogService(args.catalog)
     catalog = service.catalog
+    if args.command == "run-script":
+        from .script_runtime import preview_catalog_script
+
+        preview = preview_catalog_script(
+            args.path, catalog.get(args.number), selected_fields=tuple(args.field)
+        )
+        if args.apply and preview.changes:
+            service.replace(args.number, preview.movie)
+        print(json.dumps([asdict(change) for change in preview.changes], ensure_ascii=False))
+        return EXIT_SUCCESS
     if args.command == "import":
         defaults = NativeReadLimits()
         count = service.import_from(

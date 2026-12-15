@@ -146,7 +146,7 @@ in scope to a standalone interpreter project — and, unlike every other
 un-ported subsystem, it carries genuine security exposure: running arbitrary
 third-party script bytecode sourced from the web, not just an effort question.
 
-**Decision.** AMC Python will not compile or execute IFPS scripts. Arbitrary
+**Decision.** AMC Python does not compile or execute IFPS bytecode. Arbitrary
 downloaded bytecode is outside this application's trust boundary, and safely
 hosting it would require a separately maintained compiler, capability-limited
 runtime, brokered network/filesystem APIs, resource quotas, update/signature
@@ -154,6 +154,11 @@ policy, and security-response process. That is a new sandbox product rather
 than a catalog feature. Non-executing metadata inspection remains supported.
 New live providers must be narrow, hand-written, auditable Python integrations
 with explicit network timeouts and preview-before-apply mutation boundaries.
+
+Catalog-only source compatibility is supported through a separate bounded
+interpreter. It exposes a fixed set of field and picker operations and stages
+changes for validation and confirmation. It has no network or filesystem
+operations. The original `SwapFields.ifs` is the first verified script.
 
 Once asked which legacy scripts actually mattered in practice, the answer
 scoped a much smaller need: refreshing existing catalog entries and IMDb

@@ -24,6 +24,10 @@ has been removed (see the ElTree note below).
 | `src/antcomponents/xml/` | Akretio/JVCL-derived XML units | File headers state GPL terms | Notice present; confirm exact GPL version and upstream provenance. |
 | `tests/fixtures/scripts/` | 14 genuine Ant Movie Catalog "Get Info" scripts, various community authors (Antoine Potten and others; Purfview) — see the file for the full per-file table | Each file's own `[Infos]` `License=` field: 12 GPLv2-or-later/GPLv3-or-later, 2 MIT (`IMDB_ALT.ifs`/`IMDB_ALT_ES.ifs`, Copyright (c) 2025 Purfview); full text and per-file attribution in `tests/fixtures/scripts/PROVENANCE.md` | Notice present per file; this is a curated subset of a larger contributor-supplied snapshot of `update.antp.be/amc/scripts/` — only files with their own explicit, redistribution-permitting license were selected, not the full snapshot (`PROVENANCE.md` records the selection criterion and what was excluded). |
 
+The separate script runtime fixture [SwapFields.ifs](tests/fixtures/script-runtime/SwapFields.ifs)
+is by scorpion7552, under GPL-2.0-or-later per its original header. See its
+[provenance](tests/fixtures/script-runtime/README.md).
+
 ## Build-time components named but not included
 
 The upstream readme also names Toolbar 2000/TBX, SynEdit 2, PNGImage, Indy 10,

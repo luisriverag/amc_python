@@ -155,6 +155,19 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
   list; `borrowers [--json]` combines that list with names on active loans without
   case-insensitive duplicates. An active borrower cannot be removed, avoiding the
   upstream dialog's implicit clearing of every associated loan.
+- `run-script SCRIPT NUMBER` runs the supported catalog-only Pascal Script
+  subset and prints a JSON change preview. Use repeated `--field NAME` options
+  for picker selections in order. Pass `--apply` to save a successful preview
+  to a writable JSON catalog. For example, with the original `SwapFields.ifs`:
+
+  ```console
+  amc -c movies.json run-script SwapFields.ifs 1 --field director --field producer
+  ```
+
+  The runtime supports string-field operations, local variables, routines,
+  conditions, and field pickers. Scripts requiring includes, website requests,
+  file access, and other unsupported host calls fail before any catalog save.
+
 - `inspect-script` and `list-scripts` emit metadata as JSON but never execute the
   inspected Pascal scripts. Static variable values are not returned.
 - `configure-script SCRIPT --option NAME=INTEGER --parameter NAME=VALUE` applies
@@ -162,7 +175,7 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
   resulting metadata as JSON. Named option values are validated against the choices
   declared by the script. `--load SETTINGS` restores a matching JSON settings file,
   command-line overrides take precedence, and `--save SETTINGS` atomically persists
-  the resulting public option/parameter values. Pascal is never executed and
+  the resulting public option/parameter values. This command never executes Pascal and
   static/session values are never written to the settings file.
 - `export-html` escapes modeled movie values. Document and row templates are
   bounded and unknown row markers are rejected before destination replacement.

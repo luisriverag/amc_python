@@ -3,6 +3,13 @@
 AMC Python release notes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
+## [Unreleased]
+
+### Added
+
+- Run supported catalog-only AMC scripts from the desktop Movie menu and CLI.
+  The original `SwapFields.ifs` previews and applies string-field swaps.
+
 ## [0.51.0]
 
 ### Added

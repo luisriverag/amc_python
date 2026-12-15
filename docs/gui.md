@@ -266,6 +266,15 @@ states (1–1000) the desktop keeps in memory and writes to the JSON catalog on
 each undo/redo. The new limit takes effect immediately and does not retroactively
 grow or shrink already-retained history.
 
+## Legacy AMC maintenance scripts
+
+Select one movie, then choose **Movie → Run AMC Script…** and open an
+`.ifs` file. For a script such as AMC's original `SwapFields.ifs`, the app
+asks for the fields and previews their old and new values. Confirm to save
+to a writable JSON catalog. Website scripts such as the original IMDb
+importer still require host features outside this subset. See the
+[CLI guide](cli.md) for running the same script from a terminal.
+
 ## Imported custom fields
 
 Select **Details** in the layout menu to browse **Overview**, **Custom Fields**,

@@ -1250,6 +1250,7 @@ class CatalogWindow(ttk.Frame):
         add_action(movie_menu, "Open URL", "Open URL", "Ctrl+U")
         movie_menu.add_separator()
         add_action(movie_menu, "Update from IMDb...", "Update from IMDb")
+        movie_menu.add_command(label="Run AMC Script...", command=self.run_catalog_script)
         movie_menu.add_separator()
         add_action(movie_menu, "Renumber", "Renumber")
         menubar.add_cascade(label="Movie", menu=movie_menu)
@@ -2789,6 +2790,49 @@ class CatalogWindow(ttk.Frame):
                 raise OSError("no web browser accepted the movie URL")
         except (OSError, ValueError) as error:
             messagebox.showerror("Could not open movie URL", str(error), parent=self)
+
+    def run_catalog_script(self) -> None:
+        from .script_runtime import ScriptCancelled, preview_catalog_script
+
+        parent = self.winfo_toplevel()
+        title = "Run AMC Script"
+        movie = self.selected()
+        if movie is None:
+            messagebox.showinfo(title, "Select a movie first.", parent=parent)
+            return
+        selected = filedialog.askopenfilename(
+            parent=parent, title=title, filetypes=[("AMC scripts", "*.ifs")]
+        )
+        if not selected:
+            return
+
+        def choose_field(labels: tuple[str, ...]) -> int | None:
+            options = "\n".join(f"{i}. {label}" for i, label in enumerate(labels, 1))
+            index = simpledialog.askinteger(
+                title, options, minvalue=1, maxvalue=len(labels), parent=parent
+            )
+            return index - 1 if index is not None else None
+
+        try:
+            preview = preview_catalog_script(Path(selected), movie, choose_field=choose_field)
+            if not preview.changes:
+                messagebox.showinfo(title, "The script made no changes.", parent=parent)
+                return
+            summary = "\n".join(
+                f"{item.field.replace('_', ' ').title()}: {str(item.before)[:120]} → {str(item.after)[:120]}"
+                for item in preview.changes[:12]
+            )
+            if len(preview.changes) > 12:
+                summary += f"\n…and {len(preview.changes) - 12} more."
+            if not messagebox.askyesno(title, f"{summary}\n\nSave these changes?", parent=parent):
+                return
+            self.service.replace(movie.number, preview.movie)
+        except ScriptCancelled:
+            return
+        except _SERVICE_ERRORS as error:
+            messagebox.showerror(title, str(error), parent=parent)
+            return
+        self.refresh(reveal=movie.number)
 
     def show_statistics(self) -> None:
         statistics = self.service.statistics()

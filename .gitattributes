@@ -2,3 +2,4 @@
 /tests/fixtures/**/*.amc -text
 /tests/fixtures/**/*.xml -text
 /tests/fixtures/**/*.csv -text
+/tests/fixtures/script-runtime/*.ifs -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof

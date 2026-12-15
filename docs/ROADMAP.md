@@ -45,11 +45,21 @@ the [compatibility matrix](compatibility.md) defines supported formats.
 
 ## Then — reduce friction in everyday workflows
 
-- [ ] **Preserve browsing context.** Persist configurable desktop columns.
+- [ ] **Add a desktop AMC Script Manager.** Browse bundled and user-added
+  scripts, show syntax and unit-loading diagnostics, and expose options,
+  parameters, and prompts. Preview old and new values for one movie before
+  saving. Verify the workflow in the Windows, macOS, and Linux packages.
+- [ ] **Run scripts on a desktop selection.** Add progress, cancellation,
+  and per-movie results. Preview the selected scope and save approved changes
+  through the catalog service with Undo. Coordinate iteration and shared
+  state with the [AMC host API work](#amc-host-api).
+- [ ] **Preserve browsing context.** Let users show, hide, resize, and
+  reorder desktop columns. Save their layout and sort order.
   Retain search, filters, selected rows, and the visible area where practical
   after edits, reordering, and reopening the app. Keep the result count visible.
 - [ ] **Preview imports and clarify batch actions.** Before merging catalogs
-  on desktop, show additions, skips, and replacements. Show selected and
+  on desktop, show additions, skips, and replacements and let users choose
+  how to handle duplicates. Show selected and
   changed counts, report validation errors, and surface Undo where supported.
   Verify cancellation and failure-atomic saves on scratch catalogs.
 - [ ] **Finish desktop and web visual design.** Define shared typography,
@@ -88,6 +98,34 @@ revisions for live testing. The installer inventory remains the release baseline
 Implement shared Pascal syntax and AMC host APIs so updated `.ifs` files
 and their companion `.pas` units can run from disk. Use the original
 installer scripts and representative revisions as runtime regression tests.
+
+### AMC host API
+
+- [ ] **Add license, confirmation, and information dialogs.** Implement
+  `AcceptLicense`, `ShowConfirmation`, `ShowInformation`, and `ShowWarning`.
+  Support explicit accept, decline, and cancel choices in interactive runs
+  and supplied answers in replays. In the offline sweep, `AcceptLicense`
+  was the first blocker for eight installer scripts.
+- [ ] **Complete result pickers.** Add `PickTreeTitle`, title reset,
+  sorting, pagination links, and the remaining `PickTreeExec` variants.
+  Verify that headings, duplicate labels, cancellation, and additional
+  result pages resolve to the expected values and indices.
+- [ ] **Extend text, numeric, and regex helpers.** Prioritize
+  `UTF8Encode`, `Ord`, `FloatToStr`, and `StringReplace2`. Add regex
+  search, captures, and replacement with bounded execution. Compare
+  encoding and regex results with original AMC.
+- [ ] **Add field enumeration and batch state.** Implement `GetFieldCount`,
+  `GetFieldName`, and `GetFieldTag`, then verify iteration, selection,
+  and the lifetime of static values across movies and script runs. Plan
+  preview and confirmation for scripts that queue new movies.
+- [ ] **Extend provider request support.** Cover request headers,
+  referers, cookies, and redirects where the core importers need them.
+  Verify recording fidelity and retain explicit destination approval and
+  request limits for live HTTPS.
+- [ ] **Cover remaining picture and file operations.** Prioritize picture
+  status, dimensions, and format. Design explicit file inputs and output
+  destinations for XML and string-list I/O and picture export. Evaluate
+  external program launching separately from catalog operations.
 
 ### Compatibility work
 

@@ -65,6 +65,10 @@ the [compatibility matrix](compatibility.md) defines supported formats.
 
 ## Expand AMC script compatibility
 
+The native installers and optional Extras ZIP include only scripts verified by
+the packaged smoke test. Core website importers remain in the test set until
+they can be verified individually.
+
 - [ ] **Run a real website importer with recorded responses.** Start from a
   retained IMDb script and enumerate its Pascal language features and AMC host
   calls. Exercise includes, options, selection, and network operations through a

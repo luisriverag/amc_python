@@ -22,8 +22,8 @@ The v0.5 installers report build version `0.1.0`.
 For installation instructions and offline Python bundles, see the
 [package guide](docs/packages.md). New desktop builds include
 [Help → Check for Updates](docs/packages.md#check-for-updates). The optional
-[AMC Extras bundle](docs/packages.md#optional-amc-extras-bundle) includes compatible maintenance scripts alongside
-the retained legacy website scripts.
+[AMC Extras bundle](docs/packages.md#optional-amc-extras-bundle) contains the same verified maintenance scripts
+that ship with the native installers.
 
 ## Quick start
 
@@ -79,9 +79,9 @@ archive digests and all 847 retained source files. See the
 
 ## Port progress
 
-**91% — 43 of 47 implementation-plan checklist items complete**
+**90% — 43 of 48 implementation-plan checklist items complete**
 
-`███████████████████████████████████████████░░░░` **43 / 47**
+`███████████████████████████████████████████░░░░░` **43 / 48**
 
 The bar counts checked items in the [implementation plan](docs/IMPLEMENTATION_PLAN.md).
 Each task counts once, and the percentage is rounded. A task is checked when its

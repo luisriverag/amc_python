@@ -8,8 +8,8 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 ### Added
 
 - Support AMC script options, parameters, loops, and supplementary record
-  operations in the catalog-only runner. The optional Extras download includes
-  the verified swap script, an actor-record example, and retained legacy sources.
+  operations in the catalog-only runner. Native installers and the separate
+  Extras download contain the verified swap and actor-record scripts.
   Simple shared Pascal units, opt-in HTTPS requests, and offline request replay
   are supported by the same runner.
 

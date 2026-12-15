@@ -225,12 +225,14 @@ all omitted or opaque data is reported.
   case-insensitive option/parameter configuration and atomic AMC Python JSON public
   settings are implemented; the decision not to reproduce upstream's INI cache,
   license acceptance, static state, compiler, or runtime is accepted in ADR-0005.)
-- [x] Define a provider interface with timeouts, caching, rate limits, and safe
-  field-level merge previews (isolated validated previews now enforce script-declared
-  movie, picture, and extra-field permissions; `amc.omdb` is the first-party provider
-  covering the two most-used script use cases; execution, timeouts, caching, and
-  rate limits are intentionally absent per ADR-0005 — no general IFPS execution is
-  planned.)
+- [x] Validate provider changes through isolated previews before saving.
+  The OMDb provider and catalog-only Pascal Script runner share the same
+  validation boundary for movie fields. The script host validates supplementary
+  permissions and applies the resulting preview only after confirmation.
+- [ ] Verify the intended core AMC scripts before shipping them. Native package
+  smoke tests execute every script in the shipped maintenance set. Keep website
+  importers out of the shipped set until they run end to end with their shared
+  units, produce the expected catalog changes, and have a live compatibility check.
 - [x] Add image download and full media-file analysis as optional capabilities
   (portable file facts and dependency-free PCM WAV/FLAC/AIFF/MP3/MP4/OGG
   duration and bitrate are available; video-track resolution, framerate, and codec

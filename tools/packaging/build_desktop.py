@@ -9,6 +9,9 @@ import subprocess
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from zipfile import ZipFile
+
+from build_extras import build as build_extras
 
 from amc import __version__
 
@@ -109,6 +112,11 @@ def build(output: Path) -> None:
     with TemporaryDirectory(prefix="amc-desktop-") as directory:
         workspace = Path(directory)
         frozen = workspace / "dist"
+        extras_archive = workspace / "amc-extras.zip"
+        extras = workspace / "amc-extras"
+        build_extras(extras_archive)
+        with ZipFile(extras_archive) as bundle:
+            bundle.extractall(extras)
         options: list[str] = []
         name = "amc-python"
         if sys.platform == "win32" and architecture == "x64":
@@ -150,6 +158,8 @@ def build(output: Path) -> None:
             f"{ROOT / 'THIRD_PARTY_NOTICES.md'}:.",
             "--add-data",
             f"{APP_ICON}:amc/assets",
+            "--add-data",
+            f"{extras}:amc/assets/amc-extras",
             *options,
             HERE / "desktop.py",
         )

@@ -60,7 +60,7 @@ from .preferences import (
     save_preferences,
 )
 from .presentation import filter_movies, poster_source
-from .scripts import ScriptMergePreview
+from .scripts import ScriptMergePreview, inspect_script
 
 _EDIT_TEXT_FIELDS = (
     "title",
@@ -2801,7 +2801,10 @@ class CatalogWindow(ttk.Frame):
             messagebox.showinfo(title, "Select a movie first.", parent=parent)
             return
         selected = filedialog.askopenfilename(
-            parent=parent, title=title, filetypes=[("AMC scripts", "*.ifs")]
+            parent=parent,
+            title=title,
+            filetypes=[("AMC scripts", "*.ifs")],
+            initialdir=str(BUNDLED_SCRIPTS) if BUNDLED_SCRIPTS.is_dir() else None,
         )
         if not selected:
             return
@@ -2814,7 +2817,21 @@ class CatalogWindow(ttk.Frame):
             return index - 1 if index is not None else None
 
         try:
-            preview = preview_catalog_script(Path(selected), movie, choose_field=choose_field)
+            path = Path(selected)
+            parameters = {}
+            for parameter in inspect_script(path).parameters:
+                value = simpledialog.askstring(
+                    title,
+                    parameter.description or parameter.name,
+                    initialvalue=parameter.value,
+                    parent=parent,
+                )
+                if value is None:
+                    return
+                parameters[parameter.name] = value
+            preview = preview_catalog_script(
+                path, movie, choose_field=choose_field, parameters=parameters
+            )
             if not preview.changes:
                 messagebox.showinfo(title, "The script made no changes.", parent=parent)
                 return
@@ -3472,6 +3489,9 @@ class CatalogWindow(ttk.Frame):
         dialog.bind("<Escape>", lambda _event: dialog.destroy())
         dialog.bind("<Return>", lambda _event: accept())
         make_modal(dialog, focus=title_entry)
+
+
+BUNDLED_SCRIPTS = Path(__file__).with_name("assets") / "amc-extras" / "Scripts"
 
 
 def set_app_icon(root: tk.Tk) -> None:

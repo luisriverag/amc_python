@@ -81,12 +81,13 @@ artifact directory so a later download can be unpacked separately.
 
 ## Optional AMC Extras bundle
 
-The `amc-python-amc-extras` CI artifact is a separate ZIP with
-`SwapFields.ifs`, the `Add Actor Extra.ifs` example, and the fourteen retained
-legacy AMC website scripts and shared units, with provenance and licenses.
-AMC Python runs the maintenance scripts. Website importers need the original
-AMC runtime and any additional shared units they require. The
-[CLI guide](cli.md) covers previewing changes and importing the results.
+The Windows, macOS, and Linux installers include the verified
+`SwapFields.ifs` and `Add Actor Extra.ifs` scripts. Choose
+**Movie → Run AMC Script…** to open the bundled folder. The same scripts
+and notices are available separately in the `amc-python-amc-extras` CI ZIP.
+The package smoke test executes both scripts from the installed resources.
+Legacy website scripts are tracked separately and require more compatibility
+work before inclusion in the installers.
 
 From the repository checkout, build the same archive with
 `python tools/packaging/build_extras.py`.

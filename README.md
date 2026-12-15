@@ -265,8 +265,7 @@ checks, screen-reader verification, and the format and release evidence in the
 ## Development
 
 See the [contribution guide](CONTRIBUTING.md) for development checks and
-the [critical port sprints](docs/NEXT_SPRINTS.md) for compatibility evidence
-and release gates.
+the [roadmap](docs/ROADMAP.md) for upcoming work and release gates.
 
 Install the project together with its development checks, then run both canonical
 commands from the repository root:

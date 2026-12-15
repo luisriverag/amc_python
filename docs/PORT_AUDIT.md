@@ -814,7 +814,7 @@ means Python implements useful behavior but not the complete upstream workflow.
 The publisher archives and genuine AMC 4.2.3.2 fixture pairs are recorded.
 The native save-and-reopen checks and the Windows-1252 XML display check
 passed for their tested cases. See the [fixture guide](../tests/fixtures/README.md)
-for test scope and the [roadmap](NEXT_SPRINTS.md) for expanded fixture
+for test scope and the [roadmap](ROADMAP.md) for expanded fixture
 coverage, interchange, and release gates.
 
 ## Audit reproduction

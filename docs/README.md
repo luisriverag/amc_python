@@ -36,8 +36,6 @@ and compatibility material first.
   dependencies, and exit criteria.
 - [UI/UX audit](ui-ux-audit.md) — desktop and web improvements, verification, and open accessibility work.
 - [Implementation plan](IMPLEMENTATION_PLAN.md) — milestones and prioritized work.
-- [Critical port sprints](NEXT_SPRINTS.md) — ordered near-term work, exit checks,
-  and deferred non-critical features.
 - [Upstream archive provenance](upstream/archive-provenance.md) — source snapshot
   origin, digests, and authentication limitations.
 - [Upstream source inventory](upstream/source-inventory.md) — Delphi-to-Python source
@@ -45,3 +43,7 @@ and compatibility material first.
 
 The checked-in files below `original/` are historical upstream help sources, not
 documentation for the Python application.
+
+## Archive
+
+- [Critical port sprints](archive/NEXT_SPRINTS.md) — historical fixture, interchange, and release plan.

@@ -1,4 +1,6 @@
-# Critical port sprints
+# Critical port sprints (archived)
+
+> Historical execution plan. The [roadmap](../ROADMAP.md) tracks upcoming work.
 
 This roadmap turns the evidence gaps in the implementation plan into the next four
 bounded sprints. The ordering is mandatory: completing prototype features does not
@@ -7,7 +9,7 @@ claim while an earlier gate is open.
 
 **Current status.** Publisher archive acquisition and exact-build fixture
 capture are complete. All 847 retained source files match the reacquired
-archives. See the [archive provenance record](upstream/archive-provenance.md).
+archives. See the [archive provenance record](../upstream/archive-provenance.md).
 
 Seven manifests and thirteen native expectations pass. The expanded Windows fixture
 adds relative picture links, two ratings, a watched date, and an ordered List. AMC 4.2.3.2 beta saved
@@ -34,7 +36,7 @@ Sprint 2 work now focuses on expanded genuine fixture coverage and
 field-by-field native/XML comparisons. Keep the populated XML and image
 sidecars local until their redistribution provenance is recorded. Later
 sprint compatibility claims still depend on the relevant exit checks.
-See the [Windows procedure and observations](../tests/fixtures/README.md#amc-4232-fixture-capture-and-reopen-test).
+See the [Windows procedure and observations](../../tests/fixtures/README.md#amc-4232-fixture-capture-and-reopen-test).
 
 ## Priority rules
 
@@ -44,7 +46,7 @@ See the [Windows procedure and observations](../tests/fixtures/README.md#amc-423
 2. **Redistribution clearance before release work.** The ElTree and
    `Common/ComboBoxAutoWidth.pas` restrictions are both resolved (by removing
    the affected files, not by obtained permission). The retained `Common` and `antcomponents` files are covered by the
-   [per-file inventory](upstream/license-inventory.json). Python packages
+   [per-file inventory](../upstream/license-inventory.json). Python packages
    exclude the historical source trees.
 3. **Losslessness before convenience features.** Unknown, duplicate, ordered, or
    typed interchange data must be retained or rejected with a diagnostic.
@@ -79,7 +81,7 @@ See the [Windows procedure and observations](../tests/fixtures/README.md#amc-423
 - [Done] Use upstream AMC 4.2.3.2 to create empty and one-movie native catalogs plus their
   XML exports. Record the exact producer build, operating-system locale, catalog
   code page, creation steps, SHA-256, expected values, and redistribution permission.
-  The registered [native and XML pairs](../tests/fixtures/amc-4.2.3-beta/manifest.json)
+  The registered [native and XML pairs](../../tests/fixtures/amc-4.2.3-beta/manifest.json)
   agree on the movie count and tested fields. The capture manifest records the
   executable version, hash, and launch evidence.
 - Register each accepted fixture with the existing provenance-manifest contract.

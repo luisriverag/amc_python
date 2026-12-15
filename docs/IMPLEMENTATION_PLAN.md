@@ -26,7 +26,7 @@ Every feature change must include:
 The publisher archives and genuine AMC 4.2.3.2 beta fixture pairs are now
 available. The verified beta opened Python-written native catalogs, saved
 copies, and reopened them. Use the [fixture evidence](../tests/fixtures/README.md)
-and [ordered sprints](NEXT_SPRINTS.md) to guide expanded 4.2 codec checks and
+and the [roadmap](ROADMAP.md) to guide further codec checks and
 native/XML/JSON interchange. Compatibility claims apply to the format
 versions and fields covered by the evidence.
 
@@ -1199,24 +1199,8 @@ need script execution at all — see the checked sub-item below.
     this project already applies to its own retained Delphi source. See
     `docs/PORT_AUDIT.md` finding 33.
 
-## Immediate next slice
+## Upcoming work
 
-Execution is organized into four gated sprints in
-[`NEXT_SPRINTS.md`](NEXT_SPRINTS.md):
-
-1. obtain trustworthy archives, redistribution decisions, and genuine AMC 4.2.3.2
-   empty/one-movie fixtures;
-2. verify and correct the 4.2 codec against an expanded genuine fixture set;
-3. prove lossless native/XML/JSON interchange and document CSV losses; then
-4. complete engineering and release gates for the evidence-backed subset.
-
-The source reacquisition and AMC 4.2.3.2 fixture capture are complete.
-AMC saved and reopened the empty, one-movie, and seven-movie native test
-catalogs. The XML checks verified the Windows-1252 export option and
-preservation of per-movie custom fields and supplementary records through
-JSON. Expand the genuine 4.2 cases next, then review the remaining
-native/XML differences in displayed titles, dates, and image representation.
-
-Do not add unrelated UI, CRUD, native writing, or further legacy parsing until this
-slice passes. A source-derived synthetic test is implementation evidence, not
-compatibility evidence.
+The [roadmap](ROADMAP.md) orders upcoming work and release checks. The
+[archived critical port sprints](archive/NEXT_SPRINTS.md) record the original
+sequence for source acquisition, codec validation, interchange, and packaging.

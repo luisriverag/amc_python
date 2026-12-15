@@ -36,6 +36,7 @@ from .web_workflows import (
     UPLOAD_LIMIT,
     Upload,
     backup_form,
+    backup_names,
     backup_path,
     crop_from,
     discover_movies,
@@ -45,7 +46,7 @@ from .web_workflows import (
     media_form,
     parse_upload,
     picture_form,
-    read_catalog,
+    preview_catalog_import,
 )
 
 HOST = "0.0.0.0"
@@ -947,6 +948,28 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             )
             self._editor_page("Preview catalog changes", f"<p>{summary}</p>{table}{tail}{confirm}")
 
+        def _export_scope(
+            self, service: CatalogService, form: dict[str, str]
+        ) -> list[Movie] | None:
+            scope = form.get("scope", "All")
+            movies: list[Movie] | None = None
+            if scope == "Checked":
+                movies = [movie for movie in service.catalog if movie.checked]
+            elif scope == "Filtered":
+                movies = _ordered_movies(
+                    service.catalog,
+                    query=form.get("query_q", ""),
+                    view=form.get("query_view", "All"),
+                    sort="number",
+                    descending=False,
+                    field=form.get("query_field") or None,
+                    whole_field=form.get("query_whole_field") == "1",
+                    reverse=form.get("query_reverse") == "1",
+                )
+            elif scope != "All":
+                raise ValueError("Choose a valid export scope.")
+            return movies
+
         def _manage_post(
             self,
             path: str,
@@ -959,23 +982,14 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             if path == "/manage/import":
                 if "catalog" not in uploads:
                     raise ValueError("Choose a catalog file.")
-                incoming = read_catalog(uploads["catalog"], form)
-                mode = form.get("mode", "merge")
-                options = {
-                    "collision": form.get("collision", "renumber"),
-                    "metadata": form.get("metadata", "error"),
-                }
-                if mode == "merge":
-                    candidate = Catalog(
-                        (Movie.from_dict(movie.to_dict()) for movie in service.catalog),
-                        metadata=service.catalog.metadata,
-                    )
-                    imported = candidate.merge(incoming, **options)
-                    summary = f"{imported} of {len(incoming)} incoming movies will be imported or replaced."
-                elif mode == "replace":
-                    summary = f"Replace the current catalog with {len(incoming)} movies."
-                else:
-                    raise ValueError("Choose merge or replace.")
+                incoming, mode, options, diff = preview_catalog_import(
+                    service.catalog, uploads["catalog"], form
+                )
+                summary = (
+                    f"{diff['processed']} of {diff['incoming']} incoming movies will be imported or replaced."
+                    if mode == "merge"
+                    else f"Replace the current catalog with {diff['total']} movies."
+                )
                 token = state.stage(session, mode, incoming, options)
                 self._preview_catalog(token, incoming, csrf, summary)
                 return None
@@ -990,23 +1004,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 )
                 return None
             if path == "/manage/export":
-                scope = form.get("scope", "All")
-                movies: list[Movie] | None = None
-                if scope == "Checked":
-                    movies = [movie for movie in service.catalog if movie.checked]
-                elif scope == "Filtered":
-                    movies = _ordered_movies(
-                        service.catalog,
-                        query=form.get("query_q", ""),
-                        view=form.get("query_view", "All"),
-                        sort="number",
-                        descending=False,
-                        field=form.get("query_field") or None,
-                        whole_field=form.get("query_whole_field") == "1",
-                        reverse=form.get("query_reverse") == "1",
-                    )
-                elif scope != "All":
-                    raise ValueError("Choose a valid export scope.")
+                movies = self._export_scope(service, form)
                 self._download(
                     *export_bytes(service, form, movies=movies, template=uploads.get("template"))
                 )
@@ -1123,11 +1121,11 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 raise ValueError("incomplete JSON body")
             return decode_json(raw)
 
-        def _api_write(self, method: str, path: str) -> None:
+        def _api_authorized(self) -> bool:
             auth = state.auth
             if auth is None:
                 self._json({"error": "API editing is disabled"}, status=405)
-                return
+                return False
             scheme, _, secret = self.headers.get("Authorization", "").partition(" ")
             if scheme.casefold() != "bearer" or not auth.verify_secret(secret):
                 self._json(
@@ -1135,6 +1133,103 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     status=401,
                     headers={"WWW-Authenticate": 'Bearer realm="AMC Python"'},
                 )
+                return False
+            return True
+
+        def _api_catalog_read(self, service: CatalogService, path: str, query: str) -> None:
+            if not self._api_authorized():
+                return
+            try:
+                if path == "/api/v1/backups":
+                    self._json({"backups": backup_names(service)})
+                elif path == "/api/v1/duplicates":
+                    self._json(
+                        {
+                            "groups": [
+                                [_movie_detail(movie) for movie in group]
+                                for group in service.duplicates()
+                            ]
+                        }
+                    )
+                else:
+                    params = {
+                        name: values[0]
+                        for name, values in parse_qs(query, keep_blank_values=True).items()
+                    }
+                    field, whole_field, reverse = _search_options(
+                        {name: [value] for name, value in params.items()}
+                    )
+                    if (
+                        params.get("desc", "0") not in {"0", "1"}
+                        or len(params.get("q", "")) > QUERY_LIMIT
+                    ):
+                        raise ValueError("invalid export query")
+                    form = {
+                        "format": path.removeprefix("/api/v1/export/"),
+                        "scope": params.get("scope", "All"),
+                        "sort": params.get("sort", "number"),
+                        "descending": params.get("desc", "0"),
+                        "encoding": params.get("encoding", "utf-8"),
+                        "csv_dialect": params.get("csv_dialect", "Spreadsheet"),
+                        "query_q": params.get("q", ""),
+                        "query_view": params.get("view", "All"),
+                        "query_field": field or "",
+                        "query_whole_field": str(int(whole_field)),
+                        "query_reverse": str(int(reverse)),
+                    }
+                    movies = self._export_scope(service, form)
+                    self._download(*export_bytes(service, form, movies=movies, template=None))
+            except (CatalogError, LookupError, TypeError, ValueError) as error:
+                self._json({"error": str(error)}, status=422)
+            except OSError:
+                self._json({"error": "catalog data could not be read"}, status=500)
+
+        def _api_catalog_write(
+            self, service: CatalogService, path: str
+        ) -> tuple[dict[str, object], int, str | None]:
+            if path == "/api/v1/import":
+                options, uploads = self._form()
+                if "catalog" not in uploads:
+                    raise ValueError("Choose a catalog file.")
+                incoming, mode, policies, diff = preview_catalog_import(
+                    service.catalog, uploads["catalog"], options
+                )
+                token = state.stage("api", mode, incoming, policies)
+                return {"preview": token, "mode": mode, "diff": diff}, 200, None
+            if path == "/api/v1/import/apply":
+                supplied_token = self._api_body().get("preview")
+                if not isinstance(supplied_token, str):
+                    raise ValueError("provide a preview token")
+                change = state.pending_change("api", supplied_token)
+                if change.action == "merge":
+                    processed = service.merge(change.incoming, **change.policy)
+                elif change.action == "replace":
+                    service.replace_catalog(change.incoming)
+                    processed = len(change.incoming)
+                else:
+                    raise ValueError("invalid import preview")
+                del state.pending[supplied_token]
+                return {"processed": processed, "total": len(service.catalog)}, 200, None
+            if path == "/api/v1/backup":
+                name = self._api_body().get("name")
+                if not isinstance(name, str):
+                    raise ValueError("provide a backup name")
+                destination = backup_path(service, name)
+                if destination.exists():
+                    return {"error": "that backup already exists"}, 409, None
+                service.backup(destination)
+                return {"name": name}, 201, "/api/v1/backups"
+            if path.startswith("/api/v1/restore/"):
+                name = path.removeprefix("/api/v1/restore/")
+                source = backup_path(service, name)
+                if not source.is_file():
+                    raise KeyError("backup")
+                service.restore(source)
+                return {"restored": name, "total": len(service.catalog)}, 200, None
+            raise KeyError(path)
+
+        def _api_write(self, method: str, path: str) -> None:
+            if not self._api_authorized():
                 return
             try:
                 with state._lock:
@@ -1165,6 +1260,11 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
         def _api_mutate(
             self, service: CatalogService, method: str, path: str
         ) -> tuple[dict[str, object], int, str | None]:
+            if method == "POST" and (
+                path in {"/api/v1/import", "/api/v1/import/apply", "/api/v1/backup"}
+                or path.startswith("/api/v1/restore/")
+            ):
+                return self._api_catalog_write(service, path)
             if method == "POST" and path in {"/api/v1/movies", "/api/v1/movies/bulk"}:
                 body = self._api_body()
                 if path == "/api/v1/movies":
@@ -1403,6 +1503,11 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                             query_limit=QUERY_LIMIT,
                         )
                     )
+                elif parsed.path in {
+                    "/api/v1/backups",
+                    "/api/v1/duplicates",
+                } or parsed.path.startswith("/api/v1/export/"):
+                    self._api_catalog_read(service, parsed.path, parsed.query)
                 elif parsed.path == "/api/v1/catalog":
                     self._json(_catalog_summary(service.catalog))
                 elif parsed.path == "/api/v1/stats":

@@ -135,6 +135,34 @@ def openapi_document(
         ),
         "Error": _object({"error": string}),
     }
+    schemas.update(
+        {
+            "CatalogImportPreview": _object(
+                {
+                    "preview": string,
+                    "mode": string,
+                    "diff": _object(
+                        {
+                            key: integer
+                            for key in (
+                                "incoming",
+                                "processed",
+                                "added",
+                                "removed",
+                                "changed",
+                                "total",
+                            )
+                        }
+                    ),
+                }
+            ),
+            "CatalogImportResult": _object({"processed": integer, "total": integer}),
+            "Backup": _object({"name": string}),
+            "Backups": _object({"backups": _array({"type": "string"})}),
+            "RestoreResult": _object({"restored": string, "total": integer}),
+            "DuplicateGroups": _object({"groups": _array(_array(_ref("MovieDetail")))}),
+        }
+    )
     query = {
         "q": {**string, "maxLength": query_limit, "default": ""},
         "field": {**string, "enum": ["", *movie], "default": ""},
@@ -251,6 +279,98 @@ def openapi_document(
         ),
         delete=_movie_write("clearMoviePicture", status="204"),
     )
+    paths.update(
+        {
+            "/api/v1/import": {
+                "post": _movie_write(
+                    "previewCatalogImport",
+                    response="CatalogImportPreview",
+                    content_type="multipart/form-data",
+                    body={
+                        "type": "object",
+                        "required": ["catalog"],
+                        "properties": {
+                            "catalog": {"type": "string", "format": "binary"},
+                            "mode": {**string, "enum": ["merge", "replace"]},
+                            "collision": {
+                                **string,
+                                "enum": ["renumber", "error", "skip", "replace"],
+                            },
+                            "metadata": {
+                                **string,
+                                "enum": ["error", "keep", "replace", "namespace"],
+                            },
+                            "delimiter": {**string, "enum": ["Comma", "Semicolon", "Tab"]},
+                            "csv_encoding": string,
+                            "native_encoding": string,
+                        },
+                    },
+                )
+            },
+            "/api/v1/import/apply": {
+                "post": _movie_write(
+                    "applyCatalogImport",
+                    response="CatalogImportResult",
+                    body=_object({"preview": string}),
+                )
+            },
+            "/api/v1/backup": {
+                "post": _movie_write(
+                    "createBackup", status="201", response="Backup", body=_ref("Backup")
+                )
+            },
+            "/api/v1/backups": {"get": _movie_write("listBackups", response="Backups")},
+            "/api/v1/restore/{name}": {
+                "parameters": [{"name": "name", "in": "path", "required": True, "schema": string}],
+                "post": _movie_write("restoreBackup", response="RestoreResult"),
+            },
+            "/api/v1/duplicates": {
+                "get": _movie_write("listDuplicates", response="DuplicateGroups")
+            },
+        }
+    )
+    export = _movie_write("exportCatalog")
+    export["parameters"] = [
+        {
+            "name": "format",
+            "in": "path",
+            "required": True,
+            "schema": {**string, "enum": ["json", "xml", "csv", "html", "amc"]},
+        },
+        *(
+            {"name": key, "in": "query", "schema": value}
+            for key, value in query.items()
+            if key not in {"page", "size"}
+        ),
+        {
+            "name": "scope",
+            "in": "query",
+            "schema": {**string, "enum": ["All", "Checked", "Filtered"]},
+        },
+        {"name": "encoding", "in": "query", "schema": string},
+        {
+            "name": "csv_dialect",
+            "in": "query",
+            "schema": {**string, "enum": ["Spreadsheet", "AMC"]},
+        },
+    ]
+    export_responses = export["responses"]
+    assert isinstance(export_responses, dict)
+    export_responses["200"] = {
+        "description": "Catalog download; XML with sidecars is packaged as a ZIP.",
+        "content": {
+            mime: {"schema": {"type": "string", "format": "binary"}}
+            for mime in (
+                "application/json",
+                "application/xml",
+                "text/csv",
+                "text/html",
+                "application/octet-stream",
+                "application/zip",
+            )
+        },
+    }
+    paths["/api/v1/export/{format}"] = {"get": export}
     return {
         "openapi": "3.0.3",
         "info": {"title": "AMC Python API", "version": "1.0.0"},

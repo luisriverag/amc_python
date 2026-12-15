@@ -107,6 +107,20 @@ Movie write errors return JSON. Missing or invalid credentials return 401.
 Disabled editing returns 405, read-only catalogs return 409, and invalid
 payloads return 422.
 
+## Catalog management endpoints
+
+These endpoints use the same editor bearer header.
+
+| Endpoint | Request and result |
+| --- | --- |
+| `POST /api/v1/import` | Send a multipart `catalog` upload with `mode` set to `merge` or `replace`. Optional `collision`, `metadata`, `delimiter`, `csv_encoding`, and `native_encoding` match browser import. Returns a diff and a preview token. |
+| `POST /api/v1/import/apply` | Send the token as `{"preview":"..."}`. The token is single-use, expires after ten minutes, and becomes invalid if the catalog changes. |
+| `GET /api/v1/export/{format}` | Download JSON, XML, CSV, HTML, or native AMC. Use `scope=All`, `Checked`, or `Filtered`, plus `sort` and `desc`. Filtered downloads accept the movie-list search and view options. |
+| `POST /api/v1/backup` | Send `{"name":"before-import"}` to create a named backup. Existing names return 409. |
+| `GET /api/v1/backups` | List named backups. |
+| `POST /api/v1/restore/{name}` | Replace the working catalog with the named backup. No request body is required. |
+| `GET /api/v1/duplicates` | List candidate duplicate groups using the catalog's normalized title and year. |
+
 ## Enable browser editing
 
 Set `AMC_WEB_EDITOR_SECRET` to a private, randomly generated shared secret,

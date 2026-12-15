@@ -263,13 +263,13 @@ that the web UI (M5), CI pipelines, and third-party tools can all consume.
 
 **Phase 3 – Catalog management API**
 
-- [ ] `POST /api/v1/import` — accept an uploaded AMC-native, XML, or CSV file
-  and merge or replace the catalog; returns a diff summary before committing.
-- [ ] `GET /api/v1/export/{format}` — download the full catalog as JSON, XML,
+- [x] `POST /api/v1/import` — accept an uploaded AMC-native, XML, or CSV file
+  and merge or replace the catalog; returns a diff and a single-use token for `POST /api/v1/import/apply`.
+- [x] `GET /api/v1/export/{format}` — download the full catalog as JSON, XML,
   CSV, or HTML; scope and sort query parameters match the CLI/web options.
-- [ ] `POST /api/v1/backup` — create a named backup; `GET /api/v1/backups` lists
+- [x] `POST /api/v1/backup` — create a named backup; `GET /api/v1/backups` lists
   available backups; `POST /api/v1/restore/{name}` restores one.
-- [ ] `GET /api/v1/duplicates` — returns candidate duplicate groups using the
+- [x] `GET /api/v1/duplicates` — returns candidate duplicate groups using the
   same normalisation as `Catalog.duplicates`.
 
 **Design constraints**

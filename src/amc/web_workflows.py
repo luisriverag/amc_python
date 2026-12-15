@@ -185,6 +185,38 @@ def read_catalog(upload: Upload, options: dict[str, str]) -> Catalog:
         )
 
 
+def preview_catalog_import(
+    current: Catalog, upload: Upload, options: dict[str, str]
+) -> tuple[Catalog, str, dict[str, str], dict[str, int]]:
+    incoming = read_catalog(upload, options)
+    mode = options.get("mode", "merge")
+    policies = {
+        "collision": options.get("collision", "renumber"),
+        "metadata": options.get("metadata", "error"),
+    }
+    if mode == "merge":
+        candidate = Catalog(
+            (Movie.from_dict(movie.to_dict()) for movie in current), metadata=current.metadata
+        )
+        processed = candidate.merge(incoming, **policies)
+    elif mode == "replace":
+        candidate = incoming
+        processed = len(incoming)
+    else:
+        raise ValueError("Choose merge or replace.")
+    before = {movie.number: movie for movie in current}
+    after = {movie.number: movie for movie in candidate}
+    diff = {
+        "incoming": len(incoming),
+        "processed": processed,
+        "added": len(after.keys() - before.keys()),
+        "removed": len(before.keys() - after.keys()),
+        "changed": sum(before[number] != after[number] for number in before.keys() & after.keys()),
+        "total": len(candidate),
+    }
+    return incoming, mode, policies, diff
+
+
 def discover_movies(root: Path, form: dict[str, str]) -> list[Movie]:
     root = root.resolve(strict=True)
     folder = (root / form.get("folder", ".")).resolve(strict=True)
@@ -277,21 +309,28 @@ def backup_path(service: CatalogService, name: str) -> Path:
     return path
 
 
-def backup_form(service: CatalogService, csrf: str) -> str:
+def backup_names(service: CatalogService) -> list[str]:
     root = backup_path(service, "backup").parent
+    return [
+        path.stem
+        for path in sorted(root.glob("*.json"))
+        if path.is_file() and not path.is_symlink() and SAFE_NAME.fullmatch(path.stem)
+    ]
+
+
+def backup_form(service: CatalogService, csrf: str) -> str:
     create = post_form(
         "/manage/backup", csrf, text_input("name", "Backup name") + "<button>Create backup</button>"
     )
     rows = []
-    for path in sorted(root.glob("*.json")):
-        if path.is_file() and not path.is_symlink() and SAFE_NAME.fullmatch(path.stem):
-            rows.append(
-                post_form(
-                    "/manage/restore",
-                    csrf,
-                    f"<input type='hidden' name='name' value='{path.stem}'>"
-                    f"<p>{html.escape(path.stem)}</p><label><input type='checkbox' name='confirm' value='yes' required> "
-                    "Replace current catalog with this backup</label><button>Restore</button>",
-                )
+    for name in backup_names(service):
+        rows.append(
+            post_form(
+                "/manage/restore",
+                csrf,
+                f"<input type='hidden' name='name' value='{name}'>"
+                f"<p>{html.escape(name)}</p><label><input type='checkbox' name='confirm' value='yes' required> "
+                "Replace current catalog with this backup</label><button>Restore</button>",
             )
+        )
     return create + "<h2>Saved backups</h2>" + ("".join(rows) if rows else "<p>No backups yet.</p>")

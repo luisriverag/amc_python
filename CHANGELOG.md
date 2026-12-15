@@ -35,6 +35,9 @@ rather than repeating it here.
 
 ### Added
 
+- Complete the versioned catalog API with previewed imports, scoped downloads,
+  backups, restores, and duplicate review.
+
 - Add bearer-authenticated movie CRUD, atomic bulk changes, and picture
   uploads and clearing to REST API v1.
 

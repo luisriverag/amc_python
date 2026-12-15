@@ -491,3 +491,58 @@ def test_api_picture_upload_and_clear_with_openapi_security(tmp_path):
         assert Image.open(io.BytesIO(poster)).size == (2, 2)
         assert request(endpoint, method="DELETE", token=token)[0] == 204
         assert request(endpoint)[0] == 404
+
+
+def test_api_catalog_preview_export_duplicates_backup_and_restore(tmp_path):
+    service = CatalogService(tmp_path / "movies.json")
+    service.add_many([Movie(original_title="Match", checked=True), Movie(original_title="Match")])
+    token = "test-editor-secret"
+    base = "/api/v1"
+    with editor_server(service) as request:
+        assert request(f"{base}/duplicates")[0] == 401
+        assert request(f"{base}/movies")[0] == 200
+        code, _, groups = request(f"{base}/duplicates", token=token)
+        assert code == 200 and [
+            [movie["number"] for movie in group] for group in json.loads(groups)["groups"]
+        ] == [[1, 2]]
+        assert request(f"{base}/backup", token=token, json_body={"name": "initial"})[0] == 201
+        assert request(f"{base}/backup", token=token, json_body={"name": "initial"})[0] == 409
+        assert json.loads(request(f"{base}/backups", token=token)[2]) == {"backups": ["initial"]}
+
+        path = f"{base}/import"
+        code, _, payload = request(
+            path,
+            token=token,
+            form={"mode": "merge", "collision": "renumber"},
+            files={"catalog": ("movies.csv", b"OriginalTitle,Year\r\nIncoming,2024\r\n")},
+        )
+        preview = json.loads(payload)
+        assert code == 200 and preview["diff"] == {
+            "incoming": 1,
+            "processed": 1,
+            "added": 1,
+            "removed": 0,
+            "changed": 0,
+            "total": 3,
+        }
+        assert len(load(service.path)) == 2
+        apply = {"preview": preview["preview"]}
+        assert request(f"{path}/apply", token=token, json_body=apply)[0] == 200
+        assert request(f"{path}/apply", token=token, json_body=apply)[0] == 422
+        assert len(load(service.path)) == 3
+
+        for kind in ("json", "xml", "csv", "html", "amc"):
+            code, headers, body = request(f"{base}/export/{kind}?scope=Checked", token=token)
+            assert (
+                code == 200
+                and headers["Content-Disposition"] == f'attachment; filename="catalog.{kind}"'
+            )
+            assert b"Match" in body and b"Incoming" not in body
+        code, _, body = request(
+            f"{base}/export/json?scope=Filtered&q=Incoming&field=original_title", token=token
+        )
+        assert code == 200
+        assert [movie["original_title"] for movie in json.loads(body)["movies"]] == ["Incoming"]
+
+        assert request(f"{base}/restore/initial", method="POST", token=token)[0] == 200
+        assert [movie.original_title for movie in load(service.path)] == ["Match", "Match"]

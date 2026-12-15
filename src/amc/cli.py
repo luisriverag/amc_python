@@ -448,6 +448,13 @@ def parser() -> argparse.ArgumentParser:
     run_script.add_argument("--option", action="append", default=[], metavar="NAME=INTEGER")
     run_script.add_argument("--input", action="append", default=[], help="answer a text prompt")
     run_script.add_argument(
+        "--decision",
+        choices=("yes", "no"),
+        action="append",
+        default=[],
+        help="answer a license, confirmation, or warning prompt",
+    )
+    run_script.add_argument(
         "--pick-index", action="append", type=int, default=[], help="choose a zero-based list entry"
     )
     run_script.add_argument("--parameter", action="append", default=[], metavar="NAME=VALUE")
@@ -603,6 +610,8 @@ def _run(args: argparse.Namespace) -> int:
             metadata=catalog.metadata,
             inputs=tuple(args.input),
             pick_indices=tuple(args.pick_index),
+            decisions=tuple(value == "yes" for value in args.decision),
+            notify=lambda message: print(message, file=sys.stderr),
         )
         if args.apply and preview.changes:
             service.replace(args.number, preview.movie)

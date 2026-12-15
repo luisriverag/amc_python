@@ -7,6 +7,10 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ### Added
 
+- Add a desktop AMC Script Manager with bundled and user script discovery,
+  syntax diagnostics, offline replay, and a single-movie change preview.
+- Support explicit script license, warning, and confirmation decisions.
+
 - Expand the AMC Pascal runtime with local shared units, reference parameters,
   list and tree pickers, in-memory string lists, and one-dimensional arrays.
 - Replay script web responses and preview movie fields, custom fields, and

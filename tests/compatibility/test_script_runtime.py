@@ -48,6 +48,25 @@ def test_legacy_unit_can_end_in_semicolon(tmp_path: Path):
     assert preview_catalog_script(script, Movie()).movie.comments == "Loaded"
 
 
+def test_script_license_and_confirmation_require_explicit_answers(tmp_path: Path):
+    script = tmp_path / "decisions.ifs"
+    script.write_text(
+        "(*\n[Infos]\nTitle=Example\nLicense=Sample terms\n*)\n"
+        "begin if not AcceptLicense(1) then Exit; "
+        "if AcceptLicense(1) and ShowConfirmation('Update?') then begin "
+        "SetField(fieldComments, 'Accepted'); ShowInformation('Finished'); end; end.",
+        encoding="utf-8",
+    )
+    movie = Movie()
+    with pytest.raises(ValueError, match="requires a decision"):
+        preview_catalog_script(script, movie)
+    assert not preview_catalog_script(script, movie, decisions=(False,)).changes
+    notices = []
+    result = preview_catalog_script(script, movie, decisions=(True, True), notify=notices.append)
+    assert result.movie.comments == "Accepted"
+    assert notices == ["Finished"]
+
+
 @pytest.mark.parametrize("query", ["tt1234567", "Example & More"])
 def test_revised_omdb_script_imports_recorded_xml(tmp_path: Path, query: str):
     import json

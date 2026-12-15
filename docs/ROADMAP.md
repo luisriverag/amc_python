@@ -1,9 +1,9 @@
 # AMC Python roadmap
 
-The next preview focuses on finding, editing, and returning to a movie with
-the keyboard, including in narrow or scaled windows. Once the release commit
-passes CI, publish a version tag and verify the downloadable packages and
-signed container. Completed changes are in the [changelog](../CHANGELOG.md).
+The v0.6.1 preview focuses on running and reviewing scripts from the desktop.
+Verify the Script Manager in the downloadable packages before tagging.
+Keyboard and scaling work continues alongside it. Completed changes are in
+the [changelog](../CHANGELOG.md).
 The [implementation plan](IMPLEMENTATION_PLAN.md) tracks port evidence and
 the [compatibility matrix](compatibility.md) defines supported formats.
 
@@ -25,7 +25,7 @@ the [compatibility matrix](compatibility.md) defines supported formats.
   return, WCAG AA contrast, and reflow at browser zoom. Track findings in the
   [UI/UX audit](ui-ux-audit.md).
 
-## Next — publish the first tagged preview
+## Next — verify the v0.6.1 desktop preview
 
 - [ ] **Verify the release commit.** Confirm the Windows/Linux test matrix
   and package jobs pass on the commit selected for release. Open the Windows
@@ -45,10 +45,15 @@ the [compatibility matrix](compatibility.md) defines supported formats.
 
 ## Then — reduce friction in everyday workflows
 
-- [ ] **Add a desktop AMC Script Manager.** Browse bundled and user-added
-  scripts, show syntax and unit-loading diagnostics, and expose options,
-  parameters, and prompts. Preview old and new values for one movie before
-  saving. Verify the workflow in the Windows, macOS, and Linux packages.
+- [x] **Add a single-movie desktop AMC Script Manager.** Browse bundled and
+  user-added scripts, check syntax and shared units, configure options and
+  parameters, and review old and new values before applying.
+- [ ] **Verify the package workflow.** Test Script Manager discovery, a
+  bundled script, and an updated user script in the Windows, macOS, and
+  Linux packages. Record any platform-specific launch or access issues.
+  The local Windows x64 build passed the native smoke check for bundled
+  script discovery and execution. Updating a user script in place passed
+  the Windows Tk display test.
 - [ ] **Run scripts on a desktop selection.** Add progress, cancellation,
   and per-movie results. Preview the selected scope and save approved changes
   through the catalog service with Undo. Coordinate iteration and shared
@@ -75,8 +80,10 @@ the [compatibility matrix](compatibility.md) defines supported formats.
 
 ## v0.6 script release gate
 
-Tag v0.6 only after all 242 script entry points from the upstream Ant Movie
-Catalog 4.2.3.3 standard installer are fully compatible. The publisher lists
+The v0.6 preview shipped with partial script support. Full port compatibility
+still covers all 242 script entry points from the upstream Ant Movie Catalog
+4.2.3.3 standard installer. Live IMDb availability is outside the v0.6.1
+Script Manager release checks. The publisher lists
 its portable package as equivalent to the installer. The archive contains
 242 .ifs scripts and 27 shared .pas units under Scripts/. See the
 [upstream download page](https://antp.be/software/moviecatalog/download)
@@ -87,8 +94,8 @@ The amc_full.rar snapshot has SHA-256
 
 For each script, verify the outcomes against original AMC, including applicable
 options, preview, apply and failure cases. Use reproducible fixtures and check
-live providers where applicable. Track unavailable providers separately and
-keep the release gate open while their functionality is unresolved. Verify
+live providers where applicable. Keep unavailable providers open in the full
+port compatibility inventory while their functionality is unresolved. Verify
 discovery and execution from the published installers.
 
 Use the publisher's [current script feed](https://update.antp.be/amc/scripts/)
@@ -101,11 +108,13 @@ installer scripts and representative revisions as runtime regression tests.
 
 ### AMC host API
 
-- [ ] **Add license, confirmation, and information dialogs.** Implement
-  `AcceptLicense`, `ShowConfirmation`, `ShowInformation`, and `ShowWarning`.
-  Support explicit accept, decline, and cancel choices in interactive runs
-  and supplied answers in replays. In the offline sweep, `AcceptLicense`
-  was the first blocker for eight installer scripts.
+- [x] **Add license, confirmation, and information dialogs.** The desktop
+  supports accept, decline, and cancel. The CLI accepts explicit replay
+  decisions. License acceptance lasts for the current script run.
+- [ ] **Verify scripts that prompt for license acceptance or confirmation.**
+  Test both branches against original AMC and record the next blockers.
+  An offline sweep declined seven installer license prompts and returned
+  previews with zero catalog changes for all seven.
 - [ ] **Complete result pickers.** Add `PickTreeTitle`, title reset,
   sorting, pagination links, and the remaining `PickTreeExec` variants.
   Verify that headings, duplicate labels, cancellation, and additional

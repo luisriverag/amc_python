@@ -721,6 +721,9 @@ class _Host:
         inputs: tuple[str, ...],
         prompt_input: Callable[[str, str, str], str | None] | None,
         pick_indices: tuple[int, ...],
+        decisions: tuple[bool, ...],
+        confirm: Callable[[str, str], bool | None] | None,
+        notify: Callable[[str], object] | None,
     ) -> None:
         self.scope, self.units = _load_program(source, unit_root)
         self.movie = movie
@@ -750,6 +753,10 @@ class _Host:
         self.inputs = deque(inputs)
         self.prompt_input = prompt_input
         self.pick_indices = deque(pick_indices)
+        self.decisions = deque(decisions)
+        self.confirm = confirm
+        self.notify = notify
+        self.license_accepted: int | None = None
         self.pick_list: list[str] = []
         self.choices: dict[str, str] = {}
         self.steps = 0
@@ -1294,6 +1301,16 @@ class _Host:
         if self.list_characters > 8 * _MAX_VALUE:
             raise ValueError("script cumulative list text limit reached")
 
+    def request_decision(self, title: str, message: str) -> bool:
+        if self.decisions:
+            return self.decisions.popleft()
+        if self.confirm is None:
+            raise ValueError(f"{title} requires a decision; supply --decision yes or no")
+        answer = self.confirm(title, message)
+        if answer is None:
+            raise ScriptCancelled
+        return answer
+
     def call(self, name: str, arguments: list[Any], local: dict[str, Any]) -> Any:
         if name == "insert" and len(arguments) == 3:
             target = self.reference(arguments[1], local)
@@ -1538,6 +1555,27 @@ class _Host:
             return self.regex_match
         if name == "utf8decode" and len(values) == 1:
             return values[0]  # The host already decodes request bodies to Unicode.
+        if name == "acceptlicense" and len(values) == 1 and type(values[0]) is int:
+            version = values[0]
+            if self.license_accepted is not None and version <= self.license_accepted:
+                return True
+            if not self.script.license.strip():
+                raise ValueError("script requested license acceptance without license text")
+            accepted = self.request_decision(
+                f"Accept license for {self.script.title}", self.script.license.replace("|", "\n")
+            )
+            if accepted:
+                self.license_accepted = version
+            return accepted
+        if name in {"showconfirmation", "showwarning"} and len(values) == 1:
+            return self.request_decision(
+                "Script confirmation" if name == "showconfirmation" else "Script warning",
+                str(values[0]),
+            )
+        if name == "showinformation" and len(values) == 1:
+            if self.notify is not None:
+                self.notify(str(values[0]))
+            return None
         if name in {"showmessage", "showerror"} and len(values) == 1:
             raise ValueError(str(values[0])[:300])
         if "extra" in name:
@@ -1787,6 +1825,9 @@ def preview_catalog_script(
     inputs: tuple[str, ...] = (),
     prompt_input: Callable[[str, str, str], str | None] | None = None,
     pick_indices: tuple[int, ...] = (),
+    decisions: tuple[bool, ...] = (),
+    confirm: Callable[[str, str], bool | None] | None = None,
+    notify: Callable[[str], object] | None = None,
 ) -> ScriptMergePreview:
     if responses is not None and web_hosts:
         raise ValueError("choose a response recording or live web access, not both")
@@ -1816,6 +1857,9 @@ def preview_catalog_script(
             inputs,
             prompt_input,
             pick_indices,
+            decisions,
+            confirm,
+            notify,
         )
         try:
             host.run()

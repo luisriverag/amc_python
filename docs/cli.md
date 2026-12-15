@@ -160,6 +160,8 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
   for picker selections and repeated `--input TEXT` options for text prompts.
   Use `--pick-index INDEX` for a zero-based result from an AMC list or tree
   picker. Tree heading rows are excluded from the index.
+  Supply `--decision yes` or `--decision no` for each license, confirmation,
+  or warning prompt. License acceptance lasts for the current run.
   Supply each kind of answer in the order the script requests it. Pass
   `--apply` to save a successful preview
   to a writable JSON catalog. For example, with the original `SwapFields.ifs`:

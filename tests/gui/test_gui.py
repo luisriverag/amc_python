@@ -1472,14 +1472,14 @@ def test_non_html_layout_selection_does_not_render_the_html_preview():
     window._show_html_preview.assert_not_called()
 
 
-def test_html_preview_shows_a_placeholder_when_no_template_is_chosen():
+def test_html_preview_shows_builtin_card_when_no_template_is_chosen():
     window = _window()
     window.html_preview_template = ""
 
     window._show_html_preview(Movie(number=1, title="Alien"))
 
     rendered = window.html_view.load_html.call_args.args[0]
-    assert "Choose a template" in rendered
+    assert "<h2>Alien</h2>" in rendered
 
 
 def test_html_preview_shows_a_placeholder_when_nothing_is_selected():

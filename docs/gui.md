@@ -273,14 +273,21 @@ Individual template, choose **Tools → Choose HTML Preview Template…**.
 Choose **Tools → Use Built-in Movie Card** to restore the preset. The desktop
 remembers the template choice.
 
-## Legacy AMC maintenance scripts
+## AMC Script Manager
 
-Select one movie, then choose **Movie → Run AMC Script…** and open an
-`.ifs` file. For a script such as AMC's original `SwapFields.ifs`, the app
-asks for the fields and previews their old and new values. Confirm to save
-to a writable JSON catalog. For website scripts such as the original IMDb importer, the [CLI guide](cli.md)
-explains how to run the original AMC engine on a working copy and merge the
-results, including supplementary records.
+Select one movie, then choose **Movie → AMC Script Manager…**. The manager
+lists bundled scripts and scripts in the `Scripts` folder next to your
+desktop preferences. Use **Open Script…** or **Open Folder…** to add files
+from elsewhere for the current session.
+
+Select a script to check its syntax and shared units. **Preview** collects
+options, parameters, picker choices, and confirmations, then displays the
+proposed old and new values. **Apply** saves that preview to a writable
+catalog. Each preview reads the script and shared files again.
+
+Use **Open Recording…** to preview a website script offline. The
+[CLI guide](cli.md#safety-sensitive-commands) covers live HTTPS requests and
+the original AMC workflow for scripts with unsupported operations.
 
 ## Imported custom fields
 

@@ -1250,7 +1250,7 @@ class CatalogWindow(ttk.Frame):
         add_action(movie_menu, "Open URL", "Open URL", "Ctrl+U")
         movie_menu.add_separator()
         add_action(movie_menu, "Update from IMDb...", "Update from IMDb")
-        movie_menu.add_command(label="Run AMC Script...", command=self.run_catalog_script)
+        movie_menu.add_command(label="AMC Script Manager...", command=self.run_catalog_script)
         movie_menu.add_separator()
         add_action(movie_menu, "Renumber", "Renumber")
         menubar.add_cascade(label="Movie", menu=movie_menu)
@@ -2799,71 +2799,290 @@ class CatalogWindow(ttk.Frame):
             messagebox.showerror("Could not open movie URL", str(error), parent=self)
 
     def run_catalog_script(self) -> None:
-        from .script_runtime import ScriptCancelled, preview_catalog_script
+        from .script_runtime import ScriptCancelled, preview_catalog_script, validate_catalog_script
 
         parent = self.winfo_toplevel()
-        title = "Run AMC Script"
+        title = "AMC Script Manager"
         movie = self.selected()
         if movie is None:
             messagebox.showinfo(title, "Select a movie first.", parent=parent)
             return
-        selected = filedialog.askopenfilename(
-            parent=parent,
-            title=title,
-            filetypes=[("AMC scripts", "*.ifs")],
-            initialdir=str(BUNDLED_SCRIPTS) if BUNDLED_SCRIPTS.is_dir() else None,
-        )
-        if not selected:
-            return
 
-        def choose_field(labels: tuple[str, ...]) -> int | None:
+        dialog = tk.Toplevel(parent)
+        dialog.title(title)
+        dialog.transient(parent)
+        dialog.columnconfigure(0, weight=1)
+        dialog.rowconfigure(5, weight=1)
+        ttk.Label(dialog, text=movie.display_title()).grid(
+            row=0, column=0, sticky="w", padx=12, pady=4
+        )
+
+        paths: list[Path] = []
+        script_choice = ttk.Combobox(dialog, width=52, state="readonly")
+        script_choice.grid(row=1, column=0, sticky="ew", padx=12, pady=4)
+        sources = ttk.Frame(dialog)
+        sources.grid(row=2, column=0, sticky="w", padx=12, pady=4)
+        details = tk.StringVar()
+        ttk.Label(dialog, textvariable=details, wraplength=480, justify="left").grid(
+            row=3, column=0, sticky="ew", padx=12, pady=4
+        )
+        recording_label = tk.StringVar(value="Local execution")
+        recording = ttk.Frame(dialog)
+        recording.grid(row=4, column=0, sticky="ew", padx=12, pady=4)
+        ttk.Label(recording, textvariable=recording_label).pack(side="left", padx=(0, 8))
+        results_panel = ttk.Frame(dialog)
+        results_panel.grid(row=5, column=0, sticky="nsew", padx=12, pady=4)
+        results_panel.columnconfigure(0, weight=1)
+        results_panel.rowconfigure(0, weight=1)
+        results = tk.Text(results_panel, width=55, height=10, state="disabled", wrap="word")
+        results.grid(row=0, column=0, sticky="nsew")
+        scrollbar = ttk.Scrollbar(results_panel, orient="vertical", command=results.yview)
+        scrollbar.grid(row=0, column=1, sticky="ns")
+        results.configure(yscrollcommand=scrollbar.set)
+
+        response_file: Path | None = None
+        current_preview: ScriptMergePreview | None = None
+
+        def show(text: str) -> None:
+            results.configure(state="normal")
+            results.delete("1.0", "end")
+            results.insert("1.0", text)
+            results.configure(state="disabled")
+
+        def clear_preview() -> None:
+            nonlocal current_preview
+            current_preview = None
+            apply_button.configure(state="disabled")
+
+        def selected_path() -> Path | None:
+            index = script_choice.current()
+            return paths[index] if index >= 0 else None
+
+        def select_script(_event: tk.Event | None = None) -> None:
+            clear_preview()
+            path = selected_path()
+            preview_button.configure(state="disabled")
+            if path is None:
+                details.set("Open a script file or folder to get started.")
+                show("")
+                return
+            try:
+                info = inspect_script(path)
+                validate_catalog_script(path)
+            except _SERVICE_ERRORS as error:
+                details.set(path.name)
+                show(f"Script could not be loaded.\n{error}")
+                return
+            details.set(
+                " · ".join(item for item in (info.title, info.version, info.description) if item)
+            )
+            notes = [
+                "Syntax and shared units loaded.",
+                *(f"Option {option.name} = {option.value}" for option in info.options),
+                *(f"Parameter {item.name}: {item.description}" for item in info.parameters),
+                *info.metadata_warnings,
+            ]
+            show("\n".join(notes))
+            preview_button.configure(state="normal")
+
+        def add_paths(new_paths: list[Path]) -> None:
+            if not new_paths:
+                return
+            for path in new_paths:
+                if path not in paths:
+                    paths.append(path)
+            script_choice.configure(
+                values=[
+                    f"{path.name} — {'Bundled' if path.parent == BUNDLED_SCRIPTS else path.parent.name}"
+                    for path in paths
+                ]
+            )
+            script_choice.current(paths.index(new_paths[0]))
+            select_script()
+
+        def open_script() -> None:
+            picked = filedialog.askopenfilename(
+                parent=dialog, title="Open AMC script", filetypes=[("AMC scripts", "*.ifs")]
+            )
+            if picked:
+                add_paths([Path(picked)])
+
+        def open_folder() -> None:
+            picked = filedialog.askdirectory(parent=dialog, title="Open scripts folder")
+            if not picked:
+                return
+            try:
+                candidates = sorted(Path(picked).glob("*.ifs"))
+                if not candidates:
+                    messagebox.showinfo(
+                        title, "No .ifs scripts found in this folder.", parent=dialog
+                    )
+                    return
+                add_paths(candidates)
+            except OSError as error:
+                messagebox.showerror(title, str(error), parent=dialog)
+
+        def open_recording() -> None:
+            nonlocal response_file
+            picked = filedialog.askopenfilename(
+                parent=dialog,
+                title="Open response recording",
+                filetypes=[("JSON recordings", "*.json")],
+            )
+            if picked:
+                response_file = Path(picked)
+                recording_label.set(response_file.name)
+                select_script()
+
+        def clear_recording() -> None:
+            nonlocal response_file
+            response_file = None
+            recording_label.set("Local execution")
+            select_script()
+
+        def choose_field(
+            labels: tuple[str, ...], default: int = 0, caption: str = title
+        ) -> int | None:
             options = "\n".join(f"{i}. {label}" for i, label in enumerate(labels, 1))
             index = simpledialog.askinteger(
-                title, options, minvalue=1, maxvalue=len(labels), parent=parent
+                caption,
+                options,
+                initialvalue=default + 1,
+                minvalue=1,
+                maxvalue=len(labels),
+                parent=dialog,
             )
             return index - 1 if index is not None else None
 
-        try:
-            path = Path(selected)
-            parameters = {}
-            for parameter in inspect_script(path).parameters:
-                value = simpledialog.askstring(
-                    title,
-                    parameter.description or parameter.name,
-                    initialvalue=parameter.value,
-                    parent=parent,
-                )
-                if value is None:
+        def preview_script() -> None:
+            nonlocal current_preview
+            clear_preview()
+            path = selected_path()
+            if path is None:
+                return
+            try:
+                info = inspect_script(path)
+                options = {}
+                for option in info.options:
+                    if option.values:
+                        default = next(
+                            (
+                                i
+                                for i, (value, _) in enumerate(option.values)
+                                if value == option.value
+                            ),
+                            0,
+                        )
+                        index = choose_field(
+                            tuple(label for _, label in option.values), default, option.name
+                        )
+                        if index is None:
+                            return
+                        options[option.name] = option.values[index][0]
+                    else:
+                        value = simpledialog.askinteger(
+                            title, option.name, initialvalue=option.value, parent=dialog
+                        )
+                        if value is None:
+                            return
+                        options[option.name] = value
+                parameters = {}
+                for parameter in info.parameters:
+                    parameter_value = simpledialog.askstring(
+                        title,
+                        parameter.description or parameter.name,
+                        initialvalue=parameter.value,
+                        parent=dialog,
+                        **(
+                            {"show": "*"}
+                            if parameter.name.casefold().replace("_", "") == "apikey"
+                            else {}
+                        ),
+                    )
+                    if parameter_value is None:
+                        return
+                    parameters[parameter.name] = parameter_value
+                snapshot = self.service.catalog.get(movie.number)
+                if snapshot != movie:
+                    show(
+                        "The selected movie changed. Reopen the Script Manager to use its latest values."
+                    )
                     return
-                parameters[parameter.name] = value
-            preview = preview_catalog_script(
-                path,
-                movie,
-                choose_field=choose_field,
-                prompt_input=lambda caption, message, default: simpledialog.askstring(
-                    caption, message, initialvalue=default, parent=parent
-                ),
-                parameters=parameters,
-                metadata=self.service.catalog.metadata,
-            )
+                preview = preview_catalog_script(
+                    path,
+                    snapshot,
+                    choose_field=choose_field,
+                    prompt_input=lambda caption, message, default: simpledialog.askstring(
+                        caption, message, initialvalue=default, parent=dialog
+                    ),
+                    options=options,
+                    parameters=parameters,
+                    responses=response_file,
+                    metadata=self.service.catalog.metadata,
+                    confirm=lambda caption, message: messagebox.askyesnocancel(
+                        caption, message, parent=dialog
+                    ),
+                    notify=lambda message: messagebox.showinfo(title, message, parent=dialog),
+                )
+            except ScriptCancelled:
+                show("Script cancelled.")
+                return
+            except _SERVICE_ERRORS as error:
+                error_text = str(error)
+                if error_text.startswith("no recorded script"):
+                    error_text += (
+                        "\nOpen a response recording, or use the CLI for an approved live request."
+                    )
+                show(error_text)
+                return
             if not preview.changes:
-                messagebox.showinfo(title, "The script made no changes.", parent=parent)
+                show("The script made no changes.")
                 return
-            summary = "\n".join(
-                f"{item.field.replace('_', ' ').title()}: {str(item.before)[:120]} → {str(item.after)[:120]}"
-                for item in preview.changes[:12]
+            current_preview = preview
+            show(
+                "\n\n".join(
+                    f"{item.field.replace('_', ' ').title()}\n"
+                    f"Before: {str(item.before)[:1200]}\nAfter: {str(item.after)[:1200]}"
+                    for item in preview.changes
+                )
             )
-            if len(preview.changes) > 12:
-                summary += f"\n…and {len(preview.changes) - 12} more."
-            if not messagebox.askyesno(title, f"{summary}\n\nSave these changes?", parent=parent):
+            apply_button.configure(state="normal")
+
+        def apply() -> None:
+            if current_preview is None:
                 return
-            self.service.replace(movie.number, preview.movie)
-        except ScriptCancelled:
-            return
-        except _SERVICE_ERRORS as error:
-            messagebox.showerror(title, str(error), parent=parent)
-            return
-        self.refresh(reveal=movie.number)
+            try:
+                if self.service.catalog.get(movie.number) != movie:
+                    clear_preview()
+                    show("The selected movie changed. Reopen the Script Manager before applying.")
+                    return
+                self.service.replace(movie.number, current_preview.movie)
+            except _SERVICE_ERRORS as error:
+                messagebox.showerror("Could not save script changes", str(error), parent=dialog)
+                return
+            dialog.destroy()
+            self.refresh(reveal=movie.number)
+
+        open_button = ttk.Button(sources, text="Open Script…", command=open_script)
+        open_button.pack(side="left")
+        ttk.Button(sources, text="Open Folder…", command=open_folder).pack(side="left", padx=6)
+        ttk.Button(recording, text="Open Recording…", command=open_recording).pack(side="left")
+        ttk.Button(recording, text="Clear", command=clear_recording).pack(side="left", padx=6)
+        actions = ttk.Frame(dialog)
+        actions.grid(row=6, column=0, sticky="e", padx=12, pady=4)
+        ttk.Button(actions, text="Close", command=dialog.destroy).pack(side="left")
+        preview_button = ttk.Button(actions, text="Preview", command=preview_script)
+        preview_button.pack(side="left", padx=6)
+        apply_button = ttk.Button(actions, text="Apply", command=apply, state="disabled")
+        apply_button.pack(side="left")
+        script_choice.bind("<<ComboboxSelected>>", select_script)
+        dialog.bind("<Escape>", lambda _event: dialog.destroy())
+
+        user_scripts = self.preferences_path.parent / "Scripts"
+        add_paths([*sorted(BUNDLED_SCRIPTS.glob("*.ifs")), *sorted(user_scripts.glob("*.ifs"))])
+        if not paths:
+            select_script()
+        make_modal(dialog, focus=script_choice if paths else open_button)
 
     def show_statistics(self) -> None:
         statistics = self.service.statistics()

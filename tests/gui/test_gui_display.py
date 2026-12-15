@@ -175,6 +175,40 @@ def _menu_labels(menu: tk.Menu) -> list[str]:
     ]
 
 
+def test_script_manager_discovers_updates_and_applies_only_after_preview(
+    real_root: tk.Tk, tmp_path: Path, monkeypatch
+):
+    bundled = tmp_path / "bundled"
+    bundled.mkdir()
+    monkeypatch.setattr("amc.gui.BUNDLED_SCRIPTS", bundled)
+    (bundled / "maintenance.ifs").write_text(
+        "begin SetField(fieldComments, 'Bundled'); end.", encoding="utf-8"
+    )
+    scripts = tmp_path / "Scripts"
+    scripts.mkdir()
+    custom = scripts / "custom.ifs"
+    custom.write_text("begin SetField(fieldComments, 'Original'); end.", encoding="utf-8")
+    window = _open_window(real_root, tmp_path)
+    window.table.selection_set(window.table.get_children()[0])
+    window.run_catalog_script()
+    (dialog,) = _toplevels(real_root)
+    picker = next(widget for widget in _descendants(dialog) if isinstance(widget, ttk.Combobox))
+    assert picker.cget("values") == ("maintenance.ifs — Bundled", "custom.ifs — Scripts")
+    picker.current(1)
+    picker.event_generate("<<ComboboxSelected>>")
+    real_root.update()
+    buttons = _buttons(dialog)
+    buttons["Preview"].invoke()
+    results = next(widget for widget in _descendants(dialog) if isinstance(widget, tk.Text))
+    assert "After: Original" in results.get("1.0", "end")
+    assert load(window.path).get(1).comments == ""
+    custom.write_text("begin SetField(fieldComments, 'Updated'); end.", encoding="utf-8")
+    buttons["Preview"].invoke()
+    assert "After: Updated" in results.get("1.0", "end")
+    buttons["Apply"].invoke()
+    assert load(window.path).get(1).comments == "Updated"
+
+
 def test_main_window_renders_with_expected_controls(real_root: tk.Tk, tmp_path: Path):
     window = _open_window(real_root, tmp_path)
 

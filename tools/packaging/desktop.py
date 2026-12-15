@@ -3,6 +3,7 @@
 import sys
 import tkinter as tk
 from pathlib import Path
+from tkinter import ttk
 
 from tkinterweb import HtmlFrame
 
@@ -34,7 +35,27 @@ def smoke_test(directory: Path) -> None:
             raise RuntimeError("bundled field-swap script failed")
         if actor.movie.extras["native_supplementary_records"][0]["title"] != "Example Actor":
             raise RuntimeError("bundled actor-extra script failed")
-        CatalogWindow(root, directory / "catalog.json", preferences_path=directory / "prefs.json")
+        window = CatalogWindow(
+            root, directory / "catalog.json", preferences_path=directory / "prefs.json"
+        )
+        movie = window.service.add(Movie(title="Example"))
+        window.refresh(reveal=movie.number)
+        window.table.selection_set(str(movie.number))
+        root.deiconify()
+        root.update()
+        window.run_catalog_script()
+        manager = next(
+            child
+            for child in root.winfo_children()
+            if isinstance(child, tk.Toplevel) and child.title() == "AMC Script Manager"
+        )
+        chooser = next(
+            child for child in manager.winfo_children() if isinstance(child, ttk.Combobox)
+        )
+        if set(chooser.cget("values")) != {f"{name} — Bundled" for name in scripts}:
+            raise RuntimeError("AMC Script Manager did not discover the bundled scripts")
+        manager.destroy()
+        root.withdraw()
         preview = HtmlFrame(root, messages_enabled=False)
         preview.load_html("<p>AMC Python</p>")
         root.update()

@@ -178,6 +178,8 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
 
   `uses` finds simple AMC-style `.pas` units next to the script or in
   `--units-dir DIRECTORY`. The loader resolves nested units before execution.
+  Legacy XML scripts can read elements and attributes from bounded response
+  strings using the `TJvSimpleXml` API subset.
   For live `GetPage` and supported `PostPage` calls, pass one
   `--allow-host HOST` per HTTPS host you intend to contact. Requests have size
   and count limits and redirects are blocked. Only use live web access for

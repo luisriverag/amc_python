@@ -9,6 +9,7 @@ import json
 import math
 import re
 import time
+import xml.etree.ElementTree as ET
 from collections import deque
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -41,6 +42,13 @@ _FORM = "application/x-www-form-urlencoded"
 _GET_ARITIES = {"getpage": 1, "getpage2": 2, "getpage3": 3, "getpage4": 4, "getpage5": 5}
 _EXTRA_KEY = "native_supplementary_records"
 _PICTURE_KEY = "native_picture_base64"
+_XML_TYPES = {
+    "tjvsimplexml",
+    "tjvsimplexmlelem",
+    "tjvsimplexmlelems",
+    "tjvsimplexmlprop",
+    "tjvsimplexmlprops",
+}
 # AMC delegates URLEncode to Indy's ParamsEncode, which preserves ASCII query
 # separators and encodes spaces as %20.
 _URL_PARAM_SAFE = "".join(
@@ -49,11 +57,16 @@ _URL_PARAM_SAFE = "".join(
 _TOKEN = re.compile(
     r"(?P<skip>\s+|\(\*[\s\S]*?\*\)|\{[^}]*\}|//[^\r\n]*)"
     r"|(?P<string>'(?:''|[^'\r\n])*')|(?P<char>#[0-9]{1,7})"
-    r"|(?P<real>[0-9]{1,10}\.[0-9]{1,15})|(?P<int>[0-9]{1,10})"
+    r"|(?P<real>[0-9]{1,10}\.[0-9]{1,15})|(?P<hex>\$[0-9A-Fa-f]{1,8})|(?P<int>[0-9]{1,10})"
     r"|(?P<word>[a-zA-Z_][a-zA-Z_0-9]*)|(?P<symbol>:=|\.\.|<>|<=|>=|[\[\](),;:.=+<>*/\-])"
 )
 # IDs from the upstream fields.pas runtime contract.
 _FIELDS = {
+    3: "media_label",
+    4: "media_type",
+    5: "source",
+    6: "date",
+    7: "borrower",
     8: "date_watched",
     9: "user_rating",
     10: "rating",
@@ -74,8 +87,16 @@ _FIELDS = {
     25: "description",
     26: "comments",
     27: "file_path",
+    28: "video_format",
+    29: "video_bitrate",
+    30: "audio_format",
+    31: "audio_bitrate",
+    32: "resolution",
+    33: "framerate",
     34: "languages",
     35: "subtitles",
+    36: "file_size",
+    37: "media_count",
 }
 _FIELD_IDS = {field: index for index, field in _FIELDS.items()}
 _CONSTANTS = {
@@ -90,6 +111,12 @@ _CONSTANTS.update(
     fnumber=0,
     fieldcolortag=2,
     fcolortag=2,
+    fieldmedia=3,
+    fmedia=3,
+    fielddisks=37,
+    fdisks=37,
+    fieldsize=36,
+    fsize=36,
 )
 _EXTRA_FIELDS = (
     "number",
@@ -111,6 +138,7 @@ _CONSTANTS.update(
 )
 _PRECEDENCE = {
     "or": 1,
+    "xor": 1,
     "and": 2,
     "=": 3,
     "<>": 3,
@@ -124,6 +152,8 @@ _PRECEDENCE = {
     "/": 5,
     "div": 5,
     "mod": 5,
+    "shl": 5,
+    "shr": 5,
 }
 
 
@@ -155,6 +185,23 @@ class _Array:
         if type(index) is not int or not 0 <= index - self.kind.low < len(self.items):
             raise ValueError("script array index out of bounds")
         return index - self.kind.low
+
+
+@dataclass(eq=False)
+class _XmlDocument:
+    root: ET.Element | None = None
+    freed: bool = False
+
+
+@dataclass(frozen=True)
+class _XmlProperty:
+    name: str
+    value: str
+
+
+@dataclass(frozen=True)
+class _XmlItems:
+    items: tuple[ET.Element | _XmlProperty, ...]
 
 
 @dataclass(eq=False)
@@ -240,6 +287,8 @@ class _Parser:
             "boolean": False,
             "tstringlist": None,
             "tstrings": None,
+            "tstringlistex": None,
+            **dict.fromkeys(_XML_TYPES),
         }
         kind = self.take()
         if kind == "array":
@@ -271,11 +320,13 @@ class _Parser:
 
     def declarations(self, references: set[str] | None = None) -> dict[str, Any]:
         declared: dict[str, Any] = {}
-        boundaries = {"begin", "end", "const", "procedure", "function", ")", ""}
+        boundaries = {"begin", "end", "uses", "procedure", "function", ")", ""}
         if references is None:
-            boundaries.add("var")
+            boundaries.update({"var", "const"})
         while self.peek() not in boundaries:
             by_reference = references is not None and self.accept("var")
+            if references is not None and not by_reference:
+                self.accept("const")
             names = [self.identifier()]
             while self.accept(","):
                 names.append(self.identifier())
@@ -296,6 +347,8 @@ class _Parser:
             return parts[0]
         if kind == "name" and parts[0] in available:
             return available[parts[0]]
+        if kind == "name" and parts[0] in _CONSTANTS:
+            return _CONSTANTS[parts[0]]
         if kind == "name" and parts[0] in {"true", "false"}:
             return parts[0] == "true"
         if kind == "binary" and parts[0] == "+":
@@ -309,13 +362,26 @@ class _Parser:
             value = self.constant_value(parts[1], available)
             if type(value) in (int, float):
                 return -value
+        if kind == "call" and parts[0] == "chr" and len(parts[1]) == 1:
+            code = self.constant_value(parts[1][0], available)
+            if type(code) is int and 0 <= code <= 0x10FFFF and not 0xD800 <= code <= 0xDFFF:
+                return chr(code)
         raise ValueError("unsupported script constant expression")
 
     def constants(self, available: dict[str, Any]) -> dict[str, Any]:
         declared: dict[str, Any] = {}
         visible = dict(available)
         text_size = 0
-        while self.peek() not in {"begin", "end", "var", "procedure", "function", ""}:
+        while self.peek() not in {
+            "begin",
+            "end",
+            "var",
+            "const",
+            "uses",
+            "procedure",
+            "function",
+            "",
+        }:
             name = self.identifier()
             self.expect("=")
             value = self.constant_value(self.expression(), visible)
@@ -330,7 +396,7 @@ class _Parser:
             visible[name] = value
         return declared
 
-    def header(self, *, unit: str | None = None) -> list[str]:
+    def header(self, *, unit: str | None = None) -> None:
         if unit is not None:
             self.expect("unit")
             self.expect(unit)
@@ -338,35 +404,31 @@ class _Parser:
         elif self.accept("program"):
             self.identifier()
             self.expect(";")
-        units = []
-        if self.accept("uses"):
-            units.append(self.identifier())
-            while self.accept(","):
-                units.append(self.identifier())
-            self.expect(";")
-        return units
 
     def program(
-        self, inherited: dict[str, Any], *, unit: bool = False
+        self, inherited: dict[str, Any], include: Callable[[str], None], *, unit: bool = False
     ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], Any]:
         globals_: dict[str, Any] = {}
         constants: dict[str, Any] = {}
-        while self.peek() in {"var", "const"}:
-            section = self.take()
-            values = (
-                self.constants({**inherited, **constants})
-                if section == "const"
-                else self.declarations()
-            )
-            if values.keys() & (globals_.keys() | constants.keys()):
-                raise ValueError("duplicate script declaration")
-            if section == "const":
-                constants.update(values)
-            else:
-                globals_.update(values)
         routines: dict[str, Any] = {}
-        while self.peek() in {"function", "procedure"}:
-            kind = self.take()
+        while self.peek() in {"uses", "var", "const", "function", "procedure"}:
+            section = self.take()
+            if section == "uses":
+                include(self.identifier())
+                while self.accept(","):
+                    include(self.identifier())
+                self.expect(";")
+                continue
+            if section in {"var", "const"}:
+                values = (
+                    self.constants({**inherited, **constants})
+                    if section == "const"
+                    else self.declarations()
+                )
+                if values.keys() & (globals_.keys() | constants.keys() | routines.keys()):
+                    raise ValueError("duplicate script declaration")
+                (constants if section == "const" else globals_).update(values)
+                continue
             name = self.identifier()
             arguments = {}
             references: set[str] = set()
@@ -374,17 +436,22 @@ class _Parser:
                 arguments = self.declarations(references)
                 self.expect(")")
             result_default = None
-            if kind == "function":
+            if section == "function":
                 self.expect(":")
                 result_default = self.type_default()
             self.expect(";")
             locals_ = self.declarations() if self.accept("var") else {}
-            if name in routines or arguments.keys() & locals_.keys():
+            if name in (routines.keys() | globals_.keys() | constants.keys()) or (
+                arguments.keys() & locals_.keys()
+            ):
                 raise ValueError("duplicate script declaration")
             routines[name] = (arguments, references, locals_, result_default, self.block())
             self.expect(";")
         body = [] if unit and self.accept("end") else self.block()
         self.expect(".")
+        # Some installer scripts repeat the final terminator without adding code.
+        if self.accept("end"):
+            self.expect(".")
         # A separate example program after a unit's final dot is documentation.
         if self.peek() and not (unit and self.peek() == "program"):
             raise ValueError("unexpected code after the end of the script")
@@ -411,14 +478,21 @@ class _Parser:
         return statements
 
     def statement(self) -> Any:
+        if self.peek() == ";":
+            return "block", []
         if self.peek() == "begin":
             return "block", self.block()
         if self.accept("if"):
             condition = self.expression()
             self.expect("then")
             branch = self.statement()
-            fallback = self.statement() if self.accept("else") else None
+            fallback = None
+            if self.accept("else"):
+                fallback = ("block", []) if self.peek() == "end" else self.statement()
             return "if", condition, branch, fallback
+        if self.accept("try"):
+            body = self.statements_until("finally")
+            return "try_finally", body, self.statements_until("end")
         if self.accept("case"):
             value = self.expression()
             self.expect("of")
@@ -463,11 +537,13 @@ class _Parser:
             self.expect("]")
             self.expect(":=")
             return "index_assign", name, index, self.expression()
-        if self.accept("."):
-            member = self.identifier()
+        if self.peek() == ".":
+            receiver, member, arguments = self.member_chain(("name", name))[1:]
             if self.accept(":="):
-                return "member_assign", name, member, self.expression()
-            return "member", name, member, self.arguments()
+                if arguments:
+                    raise ValueError("script property assignment cannot take arguments")
+                return "member_assign", receiver, member, self.expression()
+            return "member", receiver, member, arguments
         if self.accept(":="):
             return "assign", name, self.expression()
         return "call", name, self.arguments()
@@ -480,6 +556,11 @@ class _Parser:
                 values.append(self.expression())
             self.expect(")")
         return values
+
+    def member_chain(self, receiver: Any) -> Any:
+        while self.accept("."):
+            receiver = ("member", receiver, self.identifier(), self.arguments())
+        return receiver
 
     def expression(self, minimum: int = 1) -> Any:
         token = self.take()
@@ -496,21 +577,30 @@ class _Parser:
             result = ("literal", "".join(parts))
         elif token.isdecimal():
             result = ("literal", int(token))
+        elif token.startswith("$"):
+            result = ("literal", int(token[1:], 16))
         elif re.fullmatch(r"[0-9]+\.[0-9]+", token):
             result = ("literal", float(token))
         elif token == "(":
             result = self.expression()
             self.expect(")")
+        elif token == "[":
+            items = []
+            if not self.accept("]"):
+                items.append(self.expression())
+                while self.accept(","):
+                    items.append(self.expression())
+                self.expect("]")
+            result = ("array_literal", items)
         elif token in {"not", "-", "+"}:
             result = ("unary", token, self.expression(6))
         elif token == "nil":
             result = ("literal", None)
-        elif self.accept("."):
-            result = ("member", token, self.identifier(), self.arguments())
         elif self.peek() == "(":
             result = ("call", token, self.arguments())
         else:
             result = ("name", token)
+        result = self.member_chain(result)
         while self.accept("["):
             index = self.expression()
             self.expect("]")
@@ -534,67 +624,78 @@ class _LoopControl(Exception):
 
 
 @dataclass
-class _Program:
+class _ScriptScope:
     variables: dict[str, Any]
     constants: dict[str, Any]
-    routines: dict[str, Any]
-    initializers: list[Any]
+    routines: dict[str, tuple[_ScriptScope, Any]]
     body: list[Any]
 
 
-def _load_program(source: str, root: Path) -> _Program:
-    program = _Program({}, {}, {}, [], [])
+def _load_program(source: str, root: Path) -> tuple[_ScriptScope, list[_ScriptScope]]:
     active: set[str] = set()
-    loaded: set[str] = set()
-    available: dict[str, list[Path]] = {}
-    main = _Parser(source)
-    units = main.header()
-    if units:
-        for path in root.iterdir():
-            if path.suffix.casefold() == ".pas":
-                available.setdefault(path.stem.casefold(), []).append(path)
+    loaded: dict[str, _ScriptScope] = {}
+    available: dict[str, list[Path]] | None = None
 
-    def merge(symbols: list[dict[str, Any]]) -> None:
-        names: set[str] = set()
-        for existing in (program.variables, program.constants, program.routines, *symbols):
-            if names & existing.keys():
-                raise ValueError("duplicate declaration across script and shared units")
-            names.update(existing)
-        for target, incoming in zip(
-            (program.variables, program.constants, program.routines), symbols, strict=True
-        ):
-            target.update(incoming)
-
-    def include(name: str) -> None:
+    def load(name: str) -> _ScriptScope:
+        nonlocal available
         if name in loaded:
-            return
+            return loaded[name]
         if name in active:
             raise ValueError(f"cyclic AMC shared unit: {name}")
         if len(active) + len(loaded) >= _MAX_UNITS:
             raise ValueError("AMC shared unit limit reached")
+        if available is None:
+            available = {}
+            for path in root.iterdir():
+                if path.suffix.casefold() == ".pas":
+                    available.setdefault(path.stem.casefold(), []).append(path)
         matches = available.get(name, [])
         if name == "stringutils1" and not matches:
-            merge([{"remainingtext": ""}, {}, {}])
-            loaded.add(name)
-            return
-        if len(matches) != 1 or matches[0].resolve().parent != root:
-            raise ValueError(f"AMC shared unit missing or ambiguous: {name}")
-        active.add(name)
-        parser = _Parser(_read_source(matches[0]))
-        for child in parser.header(unit=name):
-            include(child)
-        variables, literals, functions, initializer = parser.program(program.constants, unit=True)
-        merge([variables, literals, functions])
-        program.initializers.extend(initializer)
-        active.remove(name)
-        loaded.add(name)
+            scope = _ScriptScope({"remainingtext": ""}, {}, {}, [])
+        else:
+            if len(matches) != 1 or matches[0].resolve().parent != root:
+                raise ValueError(f"AMC shared unit missing or ambiguous: {name}")
+            active.add(name)
+            scope = parse(_read_source(matches[0]), unit=name)
+            active.remove(name)
+        loaded[name] = scope
+        return scope
 
-    for unit in units:
-        include(unit)
-    globals_, constants, routines, body = main.program(program.constants)
-    merge([globals_, constants, routines])
-    program.body = body
-    return program
+    def parse(text: str, *, unit: str | None = None) -> _ScriptScope:
+        scope = _ScriptScope({}, {}, {}, [])
+        parser = _Parser(text)
+        parser.header(unit=unit)
+
+        def include(name: str) -> None:
+            dependency = load(name)
+            # AMC resolves competing imports in their attachment order. Each
+            # imported routine keeps its own scope for calls and global state.
+            for key, value in dependency.variables.items():
+                reference = (
+                    value
+                    if isinstance(value, _VariableReference)
+                    else (_VariableReference(dependency.variables, key))
+                )
+                scope.variables.setdefault(key, reference)
+            for key, value in dependency.constants.items():
+                scope.constants.setdefault(key, value)
+            for key, routine in dependency.routines.items():
+                scope.routines.setdefault(key, routine)
+
+        variables, constants, routines, scope.body = parser.program(
+            scope.constants, include, unit=unit is not None
+        )
+        occupied = scope.variables.keys() | scope.constants.keys() | scope.routines.keys()
+        duplicate = occupied & (variables.keys() | constants.keys() | routines.keys())
+        if duplicate:
+            raise ValueError(f"declaration conflicts with imported symbol: {min(duplicate)}")
+        scope.variables.update(variables)
+        scope.constants.update(constants)
+        scope.routines.update((key, (scope, value)) for key, value in routines.items())
+        return scope
+
+    program = parse(source)
+    return program, list(loaded.values())
 
 
 class _Host:
@@ -613,12 +714,7 @@ class _Host:
         prompt_input: Callable[[str, str, str], str | None] | None,
         pick_indices: tuple[int, ...],
     ) -> None:
-        program = _load_program(source, unit_root)
-        self.globals = program.variables
-        self.constants = program.constants
-        self.routines = program.routines
-        self.initializers = program.initializers
-        self.body = program.body
+        self.scope, self.units = _load_program(source, unit_root)
         self.movie = movie
         self.script = script
         self.fields: dict[str, object] = {}
@@ -651,7 +747,18 @@ class _Host:
         self.steps = 0
         self.list_characters = 0
         self.array_slots = 0
-        self.globals = self.initialize_variables(self.globals)
+        for scope in [*self.units, self.scope]:
+            scope.variables.update(self.initialize_variables(scope.variables))
+
+    def run(self) -> None:
+        main = self.scope
+        try:
+            for unit in self.units:
+                self.scope = unit
+                self.execute(unit.body, {})
+        finally:
+            self.scope = main
+        self.execute(main.body, {})
 
     def tick(self) -> None:
         self.steps += 1
@@ -659,7 +766,7 @@ class _Host:
             raise ValueError("script execution limit reached")
 
     def assign(self, local: dict[str, Any], name: str, value: Any) -> None:
-        target = local if name in local or name == "result" else self.globals
+        target = local if name in local or name == "result" else self.scope.variables
         if name != "result" and name not in target:
             raise ValueError(f"unknown script variable {name!r}")
         if isinstance(value, str) and len(value) > _MAX_VALUE:
@@ -711,7 +818,7 @@ class _Host:
         kind, *parts = argument
         if kind == "name":
             name = parts[0]
-            for scope in (local, self.globals):
+            for scope in (local, self.scope.variables):
                 if name in scope:
                     value = scope[name]
                     if isinstance(value, _VariableReference):
@@ -729,6 +836,11 @@ class _Host:
                 raise _LoopControl(kind)
             if kind == "block":
                 self.execute(args[0], local)
+            elif kind == "try_finally":
+                try:
+                    self.execute(args[0], local)
+                finally:
+                    self.execute(args[1], local)
             elif kind == "if":
                 branch = args[1] if self.evaluate(args[0], local) else args[2]
                 if branch is not None:
@@ -769,9 +881,9 @@ class _Host:
                     local, args[0], self.evaluate(args[1], local), self.evaluate(args[2], local)
                 )
             elif kind == "member_assign":
-                self.string_list_call(args[0], f"set_{args[1]}", [args[2]], local)
+                self.member_call(args[0], f"set_{args[1]}", [args[2]], local)
             elif kind == "member":
-                self.string_list_call(args[0], args[1], args[2], local)
+                self.member_call(args[0], args[1], args[2], local)
             else:
                 self.call(args[0], args[1], local)
 
@@ -787,12 +899,23 @@ class _Host:
         kind, *args = node
         if kind == "literal":
             return args[0]
+        if kind == "array_literal":
+            items = [self.evaluate(item, local) for item in args[0]]
+            if len(items) > _MAX_LIST_ITEMS:
+                raise ValueError("script array literal exceeds the array item limit")
+            sample = items[0] if items else 0
+            if type(sample) not in (int, float, str) or any(
+                type(item) is not type(sample) for item in items
+            ):
+                raise ValueError("script array literal requires one supported item type")
+            self.charge_array_slots(len(items))
+            return _Array(_ArrayType(type(sample)()), items)
         if kind == "name":
             name = args[0]
             for values in (
                 local,
-                self.globals,
-                self.constants,
+                self.scope.variables,
+                self.scope.constants,
                 _CONSTANTS,
                 {"true": True, "false": False},
             ):
@@ -805,7 +928,7 @@ class _Host:
         if kind == "call":
             return self.call(args[0], args[1], local)
         if kind == "member":
-            return self.string_list_call(args[0], args[1], args[2], local)
+            return self.member_call(args[0], args[1], args[2], local)
         if kind == "index":
             sequence = self.evaluate(args[0], local)
             index = self.evaluate(args[1], local)
@@ -821,11 +944,26 @@ class _Host:
             return -value if args[0] == "-" else value
         op, left, right = args
         a = self.evaluate(left, local)
+        if op in {"and", "or"} and type(a) is int:
+            mask = self.evaluate(right, local)
+            if type(mask) is not int:
+                raise ValueError(f"script {op} requires two booleans or two integers")
+            return (a & mask) if op == "and" else (a | mask)
         if op == "and":
             return bool(a and self.evaluate(right, local))
         if op == "or":
             return bool(a or self.evaluate(right, local))
         b = self.evaluate(right, local)
+        if op == "xor":
+            if type(a) is type(b) and type(a) in (bool, int):
+                return a ^ b
+            raise ValueError("script xor requires two booleans or two integers")
+        if op in {"shl", "shr"}:
+            if type(a) is not int or type(b) is not int or not 0 <= b < 32:
+                raise ValueError("script bit shift requires an integer and a count from 0 to 31")
+            unsigned = a & 0xFFFFFFFF
+            shifted = (unsigned << b) & 0xFFFFFFFF if op == "shl" else unsigned >> b
+            return shifted if shifted < 0x80000000 else shifted - 0x100000000
         if op == "+":
             if isinstance(a, str) and isinstance(b, str) and len(a) + len(b) > _MAX_VALUE:
                 raise ValueError("script string size limit reached")
@@ -983,17 +1121,27 @@ class _Host:
             raise ValueError(f"recorded script response for {method} must contain text")
         return response
 
-    def string_list_call(
-        self, name: str, member: str, arguments: list[Any], local: dict[str, Any]
+    def member_call(
+        self, receiver: Any, member: str, arguments: list[Any], local: dict[str, Any]
     ) -> Any:
-        if name == "tstringlist" and member == "create" and not arguments:
+        if receiver in (("name", "tstringlist"), ("name", "tstringlistex")) and (
+            member == "create" and not arguments
+        ):
             return _StringList([])
-        instance = self.evaluate(("name", name), local)
+        if (
+            receiver == ("name", "tjvsimplexml")
+            and member == "create"
+            and (len(arguments) == 1 and self.evaluate(arguments[0], local) is None)
+        ):
+            return _XmlDocument()
+        instance = self.evaluate(receiver, local)
         if instance is None and member == "free" and not arguments:
             return None
-        if not isinstance(instance, _StringList) or instance.freed:
-            raise ValueError(f"{name} is not an active script string list")
         values = [self.evaluate(arg, local) for arg in arguments]
+        if isinstance(instance, (_XmlDocument, ET.Element, _XmlItems, _XmlProperty)):
+            return self.xml_call(instance, member, values)
+        if not isinstance(instance, _StringList) or instance.freed:
+            raise ValueError("member access requires an active script object")
         items = instance.items
         if not values:
             if member == "count":
@@ -1046,6 +1194,65 @@ class _Host:
                 items[index], items[other] = items[other], items[index]
                 return None
         raise ValueError(f"unsupported AMC script string list operation: {member}")
+
+    def xml_call(
+        self,
+        instance: _XmlDocument | ET.Element | _XmlItems | _XmlProperty,
+        member: str,
+        values: list[Any],
+    ) -> Any:
+        if isinstance(instance, _XmlDocument) and not instance.freed:
+            if member == "root" and not values:
+                return instance.root
+            if member == "free" and not values:
+                instance.root = None
+                instance.freed = True
+                return None
+            if member == "loadfromstring" and len(values) == 1 and isinstance(values[0], str):
+                text = values[0]
+                if len(text) > _MAX_VALUE or re.search(r"<!\s*(?:DOCTYPE|ENTITY)\b", text, re.I):
+                    raise ValueError("script XML exceeds limits or contains a document type")
+                self.charge_list_text(text)
+                try:
+                    instance.root = ET.fromstring(text)
+                except ET.ParseError as error:
+                    instance.root = None
+                    return str(error)
+                return ""
+        if isinstance(instance, ET.Element) and not values:
+            if member == "name":
+                return instance.tag
+            if member == "value":
+                return instance.text or ""
+            if member == "items":
+                return _XmlItems(tuple(instance))
+            if member == "properties":
+                return _XmlItems(
+                    tuple(_XmlProperty(key, value) for key, value in instance.attrib.items())
+                )
+        if isinstance(instance, _XmlProperty) and not values:
+            if member == "name":
+                return instance.name
+            if member == "value":
+                return instance.value
+        if isinstance(instance, _XmlItems):
+            if member == "count" and not values:
+                return len(instance.items)
+            if member == "getitem" and len(values) == 1 and type(values[0]) is int:
+                index = values[0]
+                return instance.items[index] if 0 <= index < len(instance.items) else None
+            if member == "getitemnamed" and len(values) == 1 and isinstance(values[0], str):
+                name = values[0].casefold()
+                return next(
+                    (
+                        item
+                        for item in instance.items
+                        if (item.tag if isinstance(item, ET.Element) else item.name).casefold()
+                        == name
+                    ),
+                    None,
+                )
+        raise ValueError(f"unsupported AMC script XML operation: {member}")
 
     def charge_list_text(self, text: str) -> None:
         self.list_characters += len(text)
@@ -1175,8 +1382,9 @@ class _Host:
             self.assign(local, arguments[0][1], transformed)
             return None
 
-        if name in self.routines:
-            params, references, variables, result_default, body = self.routines[name]
+        if name in self.scope.routines:
+            owner, routine = self.scope.routines[name]
+            params, references, variables, result_default, body = routine
             if len(params) != len(arguments):
                 raise ValueError(f"wrong argument count for {name}")
             frame = self.initialize_variables({**variables, "result": result_default})
@@ -1186,12 +1394,16 @@ class _Host:
                     if param in references
                     else self.copy_value(self.evaluate(argument, local))
                 )
+            previous_scope = self.scope
+            self.scope = owner
             try:
                 self.execute(body, frame)
             except _ExitRoutine:
                 pass
             except _LoopControl as error:
                 raise ValueError(f"{error} must be inside a loop") from error
+            finally:
+                self.scope = previous_scope
             return frame.get("result")
         values = [self.evaluate(arg, local) for arg in arguments]
         if name in _GET_ARITIES and len(values) == _GET_ARITIES[name]:
@@ -1345,18 +1557,27 @@ class _Host:
             value = values[1]
             if not isinstance(value, str) or len(value) > _MAX_VALUE:
                 raise ValueError("SetField requires a string within the script size limit")
-            if field in {"year", "length"}:
+            if field in {
+                "year",
+                "length",
+                "video_bitrate",
+                "audio_bitrate",
+                "file_size",
+                "media_count",
+            }:
                 try:
                     integer = int(value)
                 except ValueError:
                     integer = -1
                 self.fields[field] = None if integer == -1 else integer
-            elif field in {"rating", "user_rating"}:
+            elif field in {"rating", "user_rating", "framerate"}:
                 try:
                     rating = float(value.replace(",", "."))
                 except ValueError:
                     rating = -1.0
-                self.fields[field] = None if rating == -1 else round(rating, 1)
+                self.fields[field] = (
+                    None if rating == -1 else rating if field == "framerate" else round(rating, 1)
+                )
             else:
                 self.fields[field] = value
             return None
@@ -1411,7 +1632,7 @@ class _Host:
             if len(text) + text.count(old) * max(0, len(new) - len(old)) > _MAX_VALUE:
                 raise ValueError("script string size limit reached")
             return text.replace(old, new)
-        if "remainingtext" in self.globals:
+        if "remainingtext" in self.scope.variables:
             if name == "textbefore" and len(values) == 3 and not values[2]:
                 text, marker, _ = values
                 return text.split(marker, 1)[0] if marker and marker in text else ""
@@ -1420,12 +1641,12 @@ class _Host:
                 return text.partition(marker)[2] if marker else ""
             if name == "textbetween" and len(values) == 3:
                 text, before, after = values
-                self.globals["remainingtext"] = text
+                self.assign({}, "remainingtext", text)
                 if before and after:
                     _, start, tail = text.partition(before)
                     value, end, rest = tail.partition(after)
                     if start and end:
-                        self.globals["remainingtext"] = rest
+                        self.assign({}, "remainingtext", rest)
                         return value
                 return ""
         if name == "checkversion" and len(values) == 3:
@@ -1560,8 +1781,7 @@ def preview_catalog_script(
             pick_indices,
         )
         try:
-            host.execute(host.initializers, {})
-            host.execute(host.body, {})
+            host.run()
         except _ExitRoutine:
             pass
     except _LoopControl as error:

@@ -101,7 +101,7 @@ installer scripts and representative revisions as runtime regression tests.
   Verify provider responses and remaining list operations on original importers.
 - [ ] **Replay the provider requests reached by the offline sweep.** With
   URL encoding, list pickers, and expanded Pascal grammar in place,
-  163 of 242 installer scripts reached an HTTP or picture request in a
+  181 of 242 installer scripts reached an HTTP or picture request in a
   no-network run. Run `python tools/audit_scripts.py PATH_TO_SCRIPTS --json`
   from an installed development checkout to reproduce the sweep and see
   the outcome for each file.
@@ -110,14 +110,15 @@ installer scripts and representative revisions as runtime regression tests.
   The original `AnimeNfo.ifs` passed preview, apply, and catalog reopen with a
   simulated details page. A separate simulated run also verified search-result
   selection and movie-picture embedding. Live provider behavior remains open.
-- [ ] **Expand parsing for the remaining scripts.** The parser loaded 202 of
+  The original `BDFCI (FR).ifs` also extracted seven catalog fields from a
+  simulated XML details response.
+- [ ] **Expand parsing for the remaining scripts.** The parser loaded 232 of
   242 installer scripts with their shared units. Add `--parse-only` to the
   audit command to reproduce that count without evaluating script code.
-  One-dimensional dynamic
-  and fixed arrays, indexed access, and AMC array length calls now work.
-  Unary plus, signed modulo, real arithmetic, more numeric type declarations,
-  and omitted line separators inside repeat loops now work. Extend constant expressions and
-  verify shared units that still fail to load.
+  The remaining errors include nested declarations and source problems such
+  as malformed string literals, missing `then`, and `=` in assignment position.
+  Compare the remaining failures against original IFPS before deciding which
+  ones require runtime support and which require corrected script revisions.
 - [ ] **Verify and package color-tag descriptions.** The original
   `ColorTagDesc.ifs` preview works for all 13 colors, a parameter override,
   and an absent destination field. Record comparison with original AMC,

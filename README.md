@@ -55,8 +55,8 @@ references.
 > Catalog is in scope. Full compatibility with all **242 scripts** in the AMC
 > 4.2.3.3 installer, including their shared Pascal units, is the
 > [v0.6 release gate](docs/ROADMAP.md#v06-script-release-gate).
-> The parser loaded **202 of 242** installer scripts with their shared units.
-> In the separate offline preview sweep, **163 of 242** reached a provider request.
+> The parser loaded **232 of 242** installer scripts with their shared units.
+> In the separate offline preview sweep, **181 of 242** reached a provider request.
 > Full script verification includes the request, response parsing, and
 > resulting catalog changes. See the [script inventory](docs/upstream-script-inventory.md),
 > [implementation plan](docs/IMPLEMENTATION_PLAN.md),

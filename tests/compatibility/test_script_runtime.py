@@ -24,6 +24,88 @@ def test_validate_catalog_script_parses_units_without_running_initializers(tmp_p
         validate_catalog_script(script)
 
 
+def test_uses_can_follow_global_declarations(tmp_path: Path):
+    (tmp_path / "helper.pas").write_text(
+        "unit Helper; const Suffix = ' world'; end.", encoding="utf-8"
+    )
+    script = tmp_path / "late-uses.ifs"
+    script.write_text(
+        "var message: string; const Greeting = 'Hello'; uses Helper; "
+        "const Full = Greeting + Suffix; "
+        "begin message := Full; SetField(fieldComments, message); end.",
+        encoding="utf-8",
+    )
+    assert preview_catalog_script(script, Movie()).movie.comments == "Hello world"
+
+
+def test_sibling_unit_exports_use_import_order_and_keep_their_own_scope(tmp_path: Path):
+    (tmp_path / "first.pas").write_text(
+        "unit First; var State: string; function Collide: string; "
+        "begin Result := State; end; begin State := 'first'; end.",
+        encoding="utf-8",
+    )
+    (tmp_path / "second.pas").write_text(
+        "unit Second; var State: string; function Collide: string; "
+        "begin Result := State; end; function SecondCall: string; "
+        "begin Result := Collide; end; begin State := 'second'; end.",
+        encoding="utf-8",
+    )
+    script = tmp_path / "imports.ifs"
+    script.write_text(
+        "uses First, Second; begin SetField(fieldComments, Collide + ':' + SecondCall); end.",
+        encoding="utf-8",
+    )
+    assert preview_catalog_script(script, Movie()).movie.comments == "first:second"
+
+
+def test_legacy_try_finally_handles_exit_and_empty_else(tmp_path: Path):
+    script = tmp_path / "cleanup.ifs"
+    script.write_text(
+        "begin try if True xor False then Exit else ; "
+        "finally SetField(fieldComments, 'cleaned'); end; end.",
+        encoding="utf-8",
+    )
+    assert preview_catalog_script(script, Movie()).movie.comments == "cleaned"
+
+
+def test_legacy_const_parameters_and_array_literals(tmp_path: Path):
+    script = tmp_path / "legacy-types.ifs"
+    script.write_text(
+        "const Field = fieldDisks; Break = Chr(10); "
+        "function FormatCount(const count: Integer): string; "
+        "begin Result := IntToStr(count); end; "
+        "var entries: array of Integer; begin "
+        "entries := [$01 shl 4, $0A shr 1]; "
+        "SetField(Field, FormatCount((entries[0] or entries[1]) and $0F)); "
+        "SetField(fieldComments, 'end' + Break); end. end.",
+        encoding="utf-8",
+    )
+    result = preview_catalog_script(script, Movie())
+    assert result.movie.media_count == 5
+    assert result.movie.comments == "end\n"
+
+
+def test_legacy_xml_members_read_provider_data_without_filesystem_access(tmp_path: Path):
+    script = tmp_path / "xml.ifs"
+    script.write_text(
+        "var xml: TJvSimpleXml; begin xml := TJvSimpleXml.Create(nil); "
+        "xml.LoadFromString('<movies><movie title='#34'Sample'#34'><year>2004</year></movie></movies>'); "
+        "SetField(fieldOriginalTitle, xml.Root.Items.GetItem(0).Properties.GetItemNamed('title').Value); "
+        "SetField(fieldYear, xml.Root.Items.GetItem(0).Items.GetItemNamed('year').Value); "
+        "xml.Free; end.",
+        encoding="utf-8",
+    )
+    result = preview_catalog_script(script, Movie())
+    assert (result.movie.original_title, result.movie.year) == ("Sample", 2004)
+    script.write_text(
+        "var xml: TJvSimpleXml; begin xml := TJvSimpleXml.Create(nil); "
+        "xml.LoadFromString('<!DOCTYPE movie><movie/>'); end.",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="contains a document type"):
+        preview_catalog_script(script, Movie())
+
+
 def test_script_custom_field_updates_use_catalog_definitions(tmp_path: Path):
     script = tmp_path / "custom.ifs"
     script.write_text(

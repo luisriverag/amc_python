@@ -446,6 +446,17 @@ def parser() -> argparse.ArgumentParser:
         "--field", action="append", default=[], help="supply a script field choice"
     )
     run_script.add_argument("--apply", action="store_true", help="save the validated changes")
+    script_workspace = commands.add_parser(
+        "prepare-script-run", help="make an isolated AMC catalog for an original AMC script run"
+    )
+    script_workspace.add_argument("workspace", type=Path)
+    script_workspace.add_argument("numbers", type=int, nargs="+")
+    script_workspace.add_argument("--native-encoding", default="cp1252")
+    script_results = commands.add_parser(
+        "import-script-results", help="preview changes to movies in an AMC script workspace"
+    )
+    script_results.add_argument("workspace", type=Path)
+    script_results.add_argument("--apply", action="store_true", help="save the validated changes")
     imdb = commands.add_parser(
         "imdb-lookup",
         help="preview or apply an OMDb-sourced IMDb metadata update for a movie",
@@ -573,6 +584,36 @@ def _run(args: argparse.Namespace) -> int:
         if args.apply and preview.changes:
             service.replace(args.number, preview.movie)
         print(json.dumps([asdict(change) for change in preview.changes], ensure_ascii=False))
+        return EXIT_SUCCESS
+    if args.command == "prepare-script-run":
+        from .script_exchange import prepare_script_workspace
+
+        working = prepare_script_workspace(
+            service, args.workspace, args.numbers, encoding=args.native_encoding
+        )
+        print(working)
+        return EXIT_SUCCESS
+    if args.command == "import-script-results":
+        from .script_exchange import preview_script_results
+
+        results = preview_script_results(service, args.workspace)
+        output = []
+        for result in results:
+            old = catalog.get(result.movie.number)
+            changes = [
+                {"field": field}
+                if field.startswith("extras.")
+                else {
+                    "field": field,
+                    "before": getattr(old, field),
+                    "after": getattr(result.movie, field),
+                }
+                for field in result.fields
+            ]
+            output.append({"number": result.movie.number, "changes": changes})
+        if args.apply and results:
+            service.replace_many(result.movie for result in results)
+        print(json.dumps(output, ensure_ascii=False))
         return EXIT_SUCCESS
     if args.command == "import":
         defaults = NativeReadLimits()

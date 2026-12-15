@@ -168,6 +168,26 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
   conditions, and field pickers. Scripts requiring includes, website requests,
   file access, and other unsupported host calls fail before any catalog save.
 
+- For a legacy website script, use the original Ant Movie Catalog runtime
+  with a working copy. These commands create an isolated workspace for the
+  chosen movie numbers and show the result before updating your JSON:
+
+  ```console
+  amc -c movies.json prepare-script-run amc-job 1 2
+  # In Ant Movie Catalog, run the script on amc-job/working.amc and save it.
+  amc -c movies.json import-script-results amc-job
+  amc -c movies.json import-script-results amc-job --apply
+  ```
+
+  Keep the other workspace files intact. In original AMC, set picture imports
+  to store images inside the catalog. Changes to existing movies can carry
+  metadata, embedded posters, and supplementary records back. The importer
+  rejects changed movie numbers, changed custom-field definitions, newly linked
+  pictures, and conflicting edits to the same field in AMC Python.
+  Use `--native-encoding` when preparing the workspace if your AMC build uses
+  a code page other than Windows-1252. Keep the script's original shared units
+  installed in Ant Movie Catalog for the site you use.
+
 - `inspect-script` and `list-scripts` emit metadata as JSON but never execute the
   inspected Pascal scripts. Static variable values are not returned.
 - `configure-script SCRIPT --option NAME=INTEGER --parameter NAME=VALUE` applies

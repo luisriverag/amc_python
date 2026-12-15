@@ -7,6 +7,9 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ### Added
 
+- Export a scratch catalog for running original AMC website scripts and preview
+  the resulting metadata, embedded pictures, and Extras before merging them.
+
 - Run supported catalog-only AMC scripts from the desktop Movie menu and CLI.
   The original `SwapFields.ifs` previews and applies string-field swaps.
 

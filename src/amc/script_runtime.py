@@ -590,8 +590,8 @@ class _Host:
         if name == "cansetextrafield" and len(values) == 1:
             return self._can_set_extra(_extra_field(values[0]))
         if name in {"getextrapicture", "extrapictureexists"}:
-            arity = 2 if name == "getextrapicture" else 1
-            if len(values) == arity:
+            picture_arity = 2 if name == "getextrapicture" else 1
+            if len(values) == picture_arity:
                 index = values[0]
                 if type(index) is not int or not 0 <= index < len(self.extras):
                     return False

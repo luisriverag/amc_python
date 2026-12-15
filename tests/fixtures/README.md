@@ -235,3 +235,9 @@ The native tests generate corrupt cases from its single-movie file and check
 the reported byte offsets. They also build synthetic Windows-1250 and UTF-8
 files and verify byte-identical Python/JSON round trips with explicit codecs.
 Upstream AMC acceptance remains verified for Windows-1252.
+
+The native writer regression discovers every format 4.2 entry marked
+`upstream-generated` and `amc-native` in the fixture manifests. Each entry
+must produce byte-identical native output after import through JSON with
+the default Windows-1252 codec. This check runs without the Delphi app.
+The independent AMC open/save/reopen evidence is recorded above.

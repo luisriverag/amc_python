@@ -132,8 +132,9 @@ read-only app while web editing proceeds under M5's authentication milestone.
 
 ### M4 – Engineering Release: reach clean package checks, complete documentation, and evidence-backed promotion of the native writer for the first tagged release.
 
-Proposed first-release native export scope is format 4.2 on Windows-1252,
-with AMC 4.2.3.2 beta as the reference reader and writer. The
+First-release native export targets format 4.2 on Windows-1252, with
+AMC 4.2.3.2 beta as the reference reader and writer. Older native formats
+are supported for import to the extent recorded in the compatibility matrix. The
 [native format reference](data-formats/native-amc.md) and
 [compatibility matrix](compatibility.md) record the current evidence and the
 separate coverage for older native imports. Broader export claims require
@@ -159,7 +160,7 @@ upstream acceptance evidence for the additional formats or code pages.
 - [x] Native desktop previews: CI builds and smoke-tests a Windows `.exe`,
   Apple Silicon and Intel `.dmg` files, and an Ubuntu x64 `.deb`. Publisher
   signing and macOS notarization remain open.
-- [ ] Native writer promotion: all nine registered 4.2 files now round-trip through JSON byte for byte. The upstream open/save/reopen evidence covers AMC 4.2.3.2 beta on Windows-1252. Retain the experimental label until the first release declares its supported AMC versions and code pages and the upstream evidence covers that scope.
+- [ ] Native writer promotion: all nine registered 4.2 files now round-trip through JSON byte for byte. The upstream open/save/reopen evidence covers AMC 4.2.3.2 beta on Windows-1252. Retain the experimental label until the release promotion gate is complete.
 
 ### M5 – Web Interface Feature Parity: grow the read-only `amc-web` server into a full-featured web application matching the desktop GUI's capabilities.
 

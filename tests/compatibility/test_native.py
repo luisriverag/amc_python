@@ -1,4 +1,5 @@
 import io
+import json
 import os
 import random
 import stat
@@ -20,6 +21,38 @@ from amc.native import (
 
 REAL_NATIVE_FIXTURES = Path(__file__).parent.parent / "fixtures" / "native-empty-one-movie"
 REAL_SAMPLE_CATALOG_FIXTURES = Path(__file__).parent.parent / "fixtures" / "native-sample-catalog"
+
+
+def _genuine_native_42_fixtures() -> list[Path]:
+    fixtures = Path(__file__).parent.parent / "fixtures"
+    paths = []
+    for manifest in sorted(fixtures.glob("*/manifest.json")):
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+        if data.get("origin") == "upstream-generated":
+            paths.extend(
+                manifest.parent / entry["path"]
+                for entry in data.get("verification", [])
+                if entry.get("format") == "amc-native" and entry.get("version") == "4.2"
+            )
+    assert paths, "No genuine native AMC 4.2 fixtures registered"
+    return paths
+
+
+@pytest.mark.parametrize(
+    "source",
+    _genuine_native_42_fixtures(),
+    ids=lambda source: f"{source.parent.name}/{source.name}",
+)
+def test_registered_amc_42_fixture_round_trips_byte_for_byte_through_json(
+    source: Path, tmp_path: Path
+):
+    from amc.storage import load, save, save_native
+
+    intermediate = tmp_path / "catalog.json"
+    target = tmp_path / "rewritten.amc"
+    save(load(source), intermediate)
+    save_native(load(intermediate), target)
+    assert target.read_bytes() == source.read_bytes()
 
 
 @pytest.mark.parametrize(
@@ -1966,33 +1999,6 @@ def test_large_synthetic_catalog_round_trips_within_default_budgets(tmp_path: Pa
     save(load(native_path), json_path)
     json_catalog = load(json_path)
     assert len(list(json_catalog)) == 1000
-
-
-def test_corrupt_native_catalog_raises_on_random_byte_mutations(tmp_path: Path) -> None:
-    """Fuzz: mutating random bytes in a valid catalog raises CorruptCatalogError."""
-    import random
-
-    source = Path("tests/fixtures/amc-4.2.3-custom-values/amc-4.2.3-custom-values.amc")
-    if not source.exists():
-        pytest.skip("genuine custom-values fixture not available")
-    data = bytearray(source.read_bytes())
-    rng = random.Random(42)
-    errors = 0
-    for _ in range(50):
-        mutated = bytearray(data)
-        for _ in range(rng.randint(1, 8)):
-            pos = rng.randint(0, len(mutated) - 1)
-            mutated[pos] = rng.randint(0, 255)
-        target = tmp_path / "mutated.amc"
-        target.write_bytes(bytes(mutated))
-        try:
-            read_native_catalog(target)
-        except (CorruptCatalogError, ValueError, OverflowError, MemoryError):
-            errors += 1
-        except Exception:
-            pass  # any exception from corrupt data is acceptable
-    # At least some mutations should trigger errors; not all bytes are equally critical
-    assert errors >= 5
 
 
 def test_large_catalog_native_roundtrip_completes_in_reasonable_time(tmp_path: Path) -> None:

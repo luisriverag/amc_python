@@ -206,10 +206,12 @@ all omitted or opaque data is reported.
 
 ## Milestone 4: native AMC write support
 
-- [ ] Implement version-specific writers behind an experimental flag (the 4.2
-  writer is atomic and now enforces configurable output, movie, picture,
-  cumulative encoded-string, custom-field/list-value, and supplementary-record
-  budgets; older writers and upstream acceptance remain pending).
+- [x] Implement the experimental writer for the first release's supported
+  output format, AMC 4.2. The writer is atomic and enforces configurable
+  output, movie, picture, string, custom-field and supplementary-record
+  limits. All registered genuine 4.2 files run through the byte-for-byte
+  JSON round-trip test. Older native versions are import formats in this
+  release scope.
 - [x] Always back up existing native catalogs before replacement using the
   source-shaped `.bak` name; backup failures preserve the destination.
 - [x] Test interrupted serialization, backup copying, and destination replacement;

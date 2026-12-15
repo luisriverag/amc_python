@@ -1,15 +1,20 @@
 # Upstream source inventory
 
-This file is intentionally a fillable inventory. It must be completed from the
-actual `amc_sources.rar` archive before source-port claims are made.
+The [retained file inventory](retained-files.tsv) lists all 847 files in
+the checked-in upstream trees, including Delphi source units, forms,
+resources, help, templates, scripts and sample data. Each row gives the Git
+blob ID and repository path. The manifest is based on commit
+`98590805217d01cea234480c30c7a4c40f695d40`. It can be verified against
+`git ls-tree -r --full-tree HEAD -- src/original src/antcomponents`.
+
+The filenames have these extensions: `.bat` (7), `.bmp` (81), `.bpg` (1), `.bpk` (1), `.c` (47), `.cfg` (7), `.cnt` (1), `.cpp` (1), `.css` (1), `.dcr` (2), `.ddp` (1), `.dfm` (111), `.diz` (1), `.doc` (1), `.dof` (7), `.dpk` (8), `.dpr` (3), `.gif` (16), `.h` (13), `.hhc` (3), `.hhk` (3), `.hhp` (3), `.hlp` (1), `.html` (123), `.ico` (5), `.inc` (4), `.iss` (1), `.kwf` (1), `.manifest` (1), `.obj` (47), `.pas` (216), `.ph` (1), `.png` (68), `.prj` (3), `.rc` (10), `.res` (29), `.txt` (18).
 
 ## Current acquisition and mapping status
 
-An extracted source snapshot is checked in at `src/original/`, with companion
-components at `src/antcomponents/`. The two trees contain 952 files: 418 belong to
-`Movie Catalog`, while the rest are shared units, bundled/modified dependencies,
-help, resources, and components. This corrects the previous statement that no
-upstream source was present.
+The inventory covers 771 paths in `src/original/` and 76 companion paths in
+`src/antcomponents/`. The original expanded trees contained 952 paths
+before ElTree and `ComboBoxAutoWidth.pas` were removed. The subsystem map
+below covers the priority units. The per-unit mapping remains open.
 
 The contributor later supplied the original RAR and companion ZIP. Their byte
 sizes and digests are recorded in `archive-provenance.md`, and clean extraction

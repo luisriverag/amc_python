@@ -95,10 +95,11 @@ backlog it runs in parallel with.
   item previously named — ElTree and `ComboBoxAutoWidth.pas` — are resolved
   by removal, per the item above; retaining every remaining component's
   required notice/attribution is ongoing, not a one-time completed task).
-- [ ] Inventory every source unit, form, resource, script, and file
-  format (952 files originally counted, now 847 after removing ElTree's 104
-  files and the unlicensed `ComboBoxAutoWidth.pas`; initial subsystem map
-  recorded).
+- [x] Inventory every retained source unit, form, resource, script, and file
+  format. The [retained file manifest](upstream/retained-files.tsv) records
+  all 847 paths and blob IDs, and the [source inventory](upstream/source-inventory.md)
+  summarizes their extensions. The archived 952-file comparison is recorded
+  separately.
 - [ ] Map each unit to a Python subsystem or an explicit omission
   (priority units only mapped).
 - [ ] Generate reference catalogs using each supported AMC release.

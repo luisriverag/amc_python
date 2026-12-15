@@ -17,6 +17,11 @@ rather than repeating it here.
 
 ### Fixed
 
+- Preserve line breaks in AMC XML custom-field attributes and synthesize the
+  formatted title from original and translated titles when needed. Explicit
+  formatted titles continue to take precedence.
+- Preserve the web catalog's search, filter, sort, layout, and page when
+  returning from movie details.
 - Wrap Windows desktop toolbars at narrow widths and enlarged Tk scaling.
 - Keep the desktop list scrolled to the same area when an edited movie leaves
   the current filter.
@@ -41,6 +46,11 @@ rather than repeating it here.
 
 ### Added
 
+- Put titles, year, ratings, and watched controls first in the desktop movie
+  form. Media and technical fields have their own sections.
+- Verify typed custom fields across native and XML interchange using genuine
+  AMC 4.2 fixtures, and exercise the native reader's resource limits against
+  a genuine AMC catalog.
 - Add an optional MCP server with typed catalog tools, stdio and loopback SSE.
 - Configure version tags to publish signed Docker images to GitHub Container Registry.
 

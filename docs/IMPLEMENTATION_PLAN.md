@@ -142,8 +142,9 @@ unit and compatibility evidence are recorded.
 
 ## Milestone 2: native AMC read support
 
-- [ ] Identify the native signature, header, versions, encodings, record framing,
-  checksums, compression, and picture representation.
+- [x] Identify the native signature, header, versions, encodings, record framing,
+  checksums, compression, and picture representation. See the
+  [source-derived native format reference](data-formats/native-amc.md).
 - [ ] Add empty, one-record, all-fields, Unicode, picture, and corrupt fixtures.
   Empty, one-record, all-fields, custom-field, and picture are done
   (`tests/fixtures/native-empty-one-movie/`: genuine 3.5/4.1/4.2 empty
@@ -151,8 +152,9 @@ unit and compatibility evidence are recorded.
   `upstream-generated` native fixtures — see `docs/PORT_AUDIT.md`
   finding 38; `tests/fixtures/native-sample-catalog/`: genuine 3.5/4.2
   populated catalogs with all eight represented custom-field types and
-  embedded pictures — see finding 39). Unicode/code-page and corrupt
-  fixtures remain.
+  embedded pictures — see finding 39). The 4.2.3.2 beta pair covers
+  accented Windows-1252 text, and tests generate corrupt cases from the
+  genuine one-movie file. Broader code-page fixture coverage remains open.
 - [x] Implement source-derived native 1.0–4.2 header detection and read-only
   record parsing. Registered genuine fixtures cover 3.5, 4.1 and 4.2.
 - [x] Add explicit, atomic source-derived AMC 4.2 export. All nine registered
@@ -325,8 +327,10 @@ unblock earlier evidence gates.
    (not confirmed as specifically 4.2.3.2) — see `docs/PORT_AUDIT.md` finding 38.
    All-fields, custom-field, embedded-picture, and supplementary-record catalogs
    are also done, across AMC 3.5.1/4.2.0 (`tests/fixtures/native-sample-catalog/`,
-   AMC's own bundled demo catalog — see finding 39). Linked-picture,
-   Unicode/code-page, and corrupt catalogs remain.
+   AMC's own bundled demo catalog — see finding 39). The 4.2.3.2 beta fixtures
+   also cover linked pictures and accented Windows-1252 text. Deterministic
+   corrupt cases are generated from the genuine one-movie file in tests.
+   Broader code-page coverage remains open.
 4. Record producer version, creation steps, SHA-256, expected contents, mutations,
    and redistribution permission for every fixture. [Done for the fixtures generated
    so far] — `tests/fixtures/native-empty-one-movie/manifest.json`,

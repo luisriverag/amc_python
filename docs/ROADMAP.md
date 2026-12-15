@@ -132,6 +132,13 @@ read-only app while web editing proceeds under M5's authentication milestone.
 
 ### M4 – Engineering Release: reach clean package checks, complete documentation, and evidence-backed promotion of the native writer for the first tagged release.
 
+Proposed first-release native export scope is format 4.2 on Windows-1252,
+with AMC 4.2.3.2 beta as the reference reader and writer. The
+[native format reference](data-formats/native-amc.md) and
+[compatibility matrix](compatibility.md) record the current evidence and the
+separate coverage for older native imports. Broader export claims require
+upstream acceptance evidence for the additional formats or code pages.
+
 - [x] Clean CI matrix: `check.py` and `check_package.py` passed on Windows and
   Linux for Python 3.10 through 3.13 after adding bounded retries for transient
   Windows replacement errors. [Hosted run](https://github.com/luisriverag/amc_python/actions/runs/49075633204)

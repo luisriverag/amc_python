@@ -122,8 +122,8 @@ mapping, behavior characterization, licensing, and tests remain open.
   Version 4.0 and later then include custom-field definitions.
 - **Record termination/error behavior:** modern records continue until end of file,
   but the upstream loop catches a record exception and stops without propagating
-  it. This needs fixture-backed characterization before choosing compatible versus
-  stricter Python behavior.
+  it. AMC Python instead reports invalid records as corrupt input. Tests verify
+  exact failure offsets for selected mutations of genuine format 4.2 files.
 - **Legacy sidecars:** versions before 3.0 can read pictures from an extensionless
   filename prefix (`<catalog>_<movie number>.jpg`, then GIF, then PNG) and borrowers
   from sections and movie-number keys in an `.amcl` INI sidecar. AMC Python now
@@ -137,15 +137,17 @@ mapping, behavior characterization, licensing, and tests remain open.
   Fixed records declared in `movieclass_old.pas`, including inline 3.0 pictures,
   are parsed for versions 1.0–3.0. Modern movie rows, pictures, and per-movie
   custom values are parsed for versions 3.1–4.2. AMC 4.2 supplementary records
-  and their safely skipped embedded pictures are represented separately. Generic
+  and their retained embedded pictures are represented separately. Generic
   storage dispatch and CLI import can convert supported native catalogs to JSON,
   retaining catalog metadata and embedded picture bytes. Explicit `export-amc`
   output serializes source-derived 4.2 properties, custom definitions and values,
   movie pictures, and supplementary records. Configurable read bounds cover
   file size, movie count, individual pictures, and cumulative picture bytes.
-- **Evidence still missing:** no genuine empty, one-record, corrupt, picture, or
-  sidecar fixture is committed, so header recognition has not been cross-checked and
-  no record-level Python behavior is verified.
+- **Verified fixtures:** genuine 3.5, 4.1 and 4.2 files cover empty and
+  populated catalogs and embedded pictures. Mutations of genuine 4.2 files
+  exercise corrupt-input diagnostics. Legacy sidecars still need genuine
+  fixtures. See the [native format reference](../data-formats/native-amc.md)
+  and [fixture guide](../../tests/fixtures/README.md).
 
 ## Behavior characterization template
 

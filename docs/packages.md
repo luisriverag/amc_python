@@ -79,6 +79,17 @@ web interface and REST API. The offline wheelhouse covers the base installation.
 MCP uses the separate [optional dependency](mcp.md). Store your catalog outside the unpacked
 artifact directory so a later download can be unpacked separately.
 
+## Optional AMC Extras bundle
+
+The `amc-python-amc-extras` CI artifact contains a separate ZIP with the
+fourteen retained legacy Ant Movie Catalog scripts and shared units, their
+provenance, and licenses. AMC Python can [inspect script metadata](cli.md).
+To run legacy scripts, use Ant Movie Catalog. Per-movie Extras data is
+stored in the catalog and travels with your catalog files.
+
+From the repository checkout, build the same archive with
+`python tools/packaging/build_extras.py`.
+
 ## Release notices and recovery
 
 The AMC Python wheel and source distribution carry the project license and

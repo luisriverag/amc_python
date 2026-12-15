@@ -83,6 +83,16 @@ discovery and execution from the published installers.
 
 ### Compatibility work
 
+- [ ] **Implement the shared string-list APIs.** A no-network preview sweep
+  of the 242 installer scripts on a synthetic movie found 148 stopped first
+  at a `TStringList` declaration. Prioritize list creation, indexed reads,
+  and the list helpers used by importers, then repeat the sweep to find the
+  next blockers.
+- [ ] **Verify and package color-tag descriptions.** The original
+  `ColorTagDesc.ifs` preview works for all 13 colors, a parameter override,
+  and an absent destination field. Record comparison with original AMC,
+  apply and reopen results, and resolve redistribution before bundling it.
+
 The native installers and optional Extras ZIP include only scripts verified by
 the packaged smoke test. Core website importers remain in the test set until
 they can be verified individually.

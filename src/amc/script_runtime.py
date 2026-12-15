@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from .application import CatalogService
+from .custom_fields import CustomField, editable_custom_fields, with_custom_values
 from .model import Movie
 from .script_web import ScriptConnectionError, ScriptWeb
 from .scripts import (
@@ -62,7 +63,14 @@ _CONSTANTS = {
     for index, field in _FIELDS.items()
     for prefix in ("field", "f")
 }
-_CONSTANTS.update(fieldformattedtitle=13, fformattedtitle=13, fieldnumber=0, fnumber=0)
+_CONSTANTS.update(
+    fieldformattedtitle=13,
+    fformattedtitle=13,
+    fieldnumber=0,
+    fnumber=0,
+    fieldcolortag=2,
+    fcolortag=2,
+)
 _EXTRA_FIELDS = (
     "number",
     "checked",
@@ -353,6 +361,7 @@ class _Host:
         responses: dict[tuple[str, str, str], str | bytes],
         unit_root: Path,
         web: ScriptWeb | None,
+        metadata: dict[str, object],
     ) -> None:
         self.globals: dict[str, Any] = {}
         self.constants: dict[str, Any] = {}
@@ -362,6 +371,11 @@ class _Host:
         self.movie = movie
         self.script = script
         self.fields: dict[str, object] = {}
+        self.custom_fields: dict[str, CustomField] = {}
+        for field in editable_custom_fields(movie, metadata):
+            self.custom_fields[field.tag.casefold()] = field
+        self.custom_values: dict[str, str] = {}
+        self.excluded_fields = {_normalized(name) for name in script.excluded_fields}
         records = movie.to_dict()["extras"].get(_EXTRA_KEY, [])
         if not isinstance(records, list) or not all(isinstance(item, dict) for item in records):
             raise ValueError("invalid supplementary records")
@@ -763,9 +777,50 @@ class _Host:
             raise ValueError(str(values[0])[:300])
         if "extra" in name:
             return self.extra_call(name, values)
+        if name == "getcustomfieldcount" and not values:
+            return len(self.custom_fields)
+        if name == "getcustomfieldtag" and len(values) == 1:
+            index = values[0]
+            fields = tuple(self.custom_fields.values())
+            return fields[index].tag if type(index) is int and 0 <= index < len(fields) else ""
+        if name in {
+            "getcustomfield",
+            "getcustomfieldname",
+            "getcustomfieldtype",
+            "customfieldexists",
+            "cansetcustomfield",
+            "setcustomfield",
+        } and len(values) == (2 if name == "setcustomfield" else 1):
+            custom_field = self.custom_fields.get(str(values[0]).casefold())
+            if name == "customfieldexists":
+                return custom_field is not None
+            writable = (
+                custom_field is not None
+                and _normalized(custom_field.tag) not in self.excluded_fields
+            )
+            if name == "cansetcustomfield":
+                return writable
+            if name == "setcustomfield":
+                if custom_field is not None and writable:
+                    value = values[1]
+                    if not isinstance(value, str) or len(value) > _MAX_VALUE:
+                        raise ValueError(
+                            "SetCustomField requires a string within the script size limit"
+                        )
+                    self.custom_values[custom_field.tag] = custom_field.validate(value)
+                return None
+            if custom_field is None:
+                return ""
+            if name == "getcustomfieldname":
+                return custom_field.label
+            if name == "getcustomfieldtype":
+                return custom_field.kind
+            return self.custom_values.get(custom_field.tag, custom_field.value)
         if name == "getfield" and len(values) == 1:
             if values[0] == 0:
                 return str(self.movie.number)
+            if values[0] == 2:
+                return str(self.movie.color_tag or 0)
             field = self.field(values[0])
             return self.fields.get(field, getattr(self.movie, field))
         if name == "setfield" and len(values) == 2:
@@ -910,6 +965,7 @@ def preview_catalog_script(
     responses: Path | None = None,
     units_dir: Path | None = None,
     web_hosts: tuple[str, ...] = (),
+    metadata: dict[str, object] | None = None,
 ) -> ScriptMergePreview:
     if responses is not None and web_hosts:
         raise ValueError("choose a response recording or live web access, not both")
@@ -923,6 +979,8 @@ def preview_catalog_script(
     if settings is not None:
         script = load_script_configuration(script, settings)
     script = configure_script(script, options=options, parameters=parameters)
+    if metadata is None:
+        metadata = {}
     try:
         host = _Host(
             movie,
@@ -933,6 +991,7 @@ def preview_catalog_script(
             _load_responses(responses),
             (units_dir or path.parent).resolve(),
             ScriptWeb(web_hosts) if web_hosts else None,
+            metadata,
         )
         try:
             host.execute(host.initializers, {})
@@ -944,6 +1003,19 @@ def preview_catalog_script(
     except RecursionError as error:
         raise ValueError("script nesting limit reached") from error
     preview = preview_script_merge(script, movie, fields=host.fields)
+    values: dict[str, str] = {}
+    changes = []
+    for custom_field in host.custom_fields.values():
+        value = host.custom_values.get(custom_field.tag, custom_field.value)
+        if value != custom_field.value:
+            values[custom_field.tag] = value
+            changes.append(
+                ScriptFieldChange(f"custom_fields.{custom_field.tag}", custom_field.value, value)
+            )
+    if values:
+        preview = ScriptMergePreview(
+            with_custom_values(preview.movie, metadata, values), (*preview.changes, *changes)
+        )
     records = [record.values for record in host.extras]
     before = movie.extras.get(_EXTRA_KEY, [])
     if records == before:

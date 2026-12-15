@@ -596,6 +596,7 @@ def _run(args: argparse.Namespace) -> int:
             responses=args.responses,
             units_dir=args.units_dir,
             web_hosts=tuple(args.allow_host),
+            metadata=catalog.metadata,
         )
         if args.apply and preview.changes:
             service.replace(args.number, preview.movie)

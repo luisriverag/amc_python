@@ -3,11 +3,32 @@ from pathlib import Path
 import pytest
 
 from amc.cli import main
+from amc.custom_fields import editable_custom_fields
 from amc.model import Movie
 from amc.script_runtime import preview_catalog_script
 from amc.storage import load
 
 SWAP_FIELDS = Path(__file__).parents[1] / "fixtures" / "script-runtime" / "SwapFields.ifs"
+
+
+def test_script_custom_field_updates_use_catalog_definitions(tmp_path: Path):
+    script = tmp_path / "custom.ifs"
+    script.write_text(
+        "begin "
+        "SetCustomField('unknown', 'ignored'); "
+        "SetCustomField('status', GetField(fieldColorTag)); "
+        "SetCustomField('Status', GetCustomField('STATUS') + ' tag'); "
+        "end.",
+        encoding="utf-8",
+    )
+    metadata = {"amc_xml": {"custom_fields": [{"tag": "Status", "type": "ftString"}]}}
+    movie = Movie(title="Example", color_tag=4)
+    result = preview_catalog_script(script, movie, metadata=metadata)
+    (change,) = result.changes
+    assert (change.field, change.before, change.after) == ("custom_fields.Status", "", "4 tag")
+    assert editable_custom_fields(result.movie, metadata)[0].value == "4 tag"
+    assert movie.extras == {}
+    assert not preview_catalog_script(script, movie).changes
 
 
 def test_original_swap_fields_script(tmp_path: Path, capsys):

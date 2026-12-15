@@ -2837,7 +2837,11 @@ class CatalogWindow(ttk.Frame):
                     return
                 parameters[parameter.name] = value
             preview = preview_catalog_script(
-                path, movie, choose_field=choose_field, parameters=parameters
+                path,
+                movie,
+                choose_field=choose_field,
+                parameters=parameters,
+                metadata=self.service.catalog.metadata,
             )
             if not preview.changes:
                 messagebox.showinfo(title, "The script made no changes.", parent=parent)

@@ -35,6 +35,9 @@ rather than repeating it here.
 
 ### Added
 
+- Add field-scoped search, whole-field matching, and exclusion to the web catalog
+  and movie-list API. The web catalog also has a Statistics page.
+
 - Add typed movie fields from **File → Add Custom Field**. New definitions
   append to the existing order and leave previously stored values intact.
 

@@ -227,8 +227,9 @@ proceeds in phases, each leaving the server in a deployable state.
 
 - [ ] OMDb / IMDb lookup: a per-movie **Update from IMDb...** flow matching the
   desktop dialog — fetch, diff preview, selective field apply — via `amc.omdb`.
-- [ ] Statistics: a summary page (counts, top directors/genres/countries, rating
-  distribution) equivalent to the desktop Statistics dialog.
+- [x] Statistics: a summary page shows catalog totals, top
+  directors/categories/countries, and rating distribution using the API's
+  aggregate logic. Return navigation preserves catalog browsing state.
 - [ ] Duplicate detection: a page listing candidate duplicates using the same
   title-normalisation logic as `Catalog.duplicates`; one-click merge or
   dismiss.
@@ -238,8 +239,9 @@ proceeds in phases, each leaving the server in a deployable state.
 
 **Phase 5 – Parity polish**
 
-- [ ] Field-scoped search: expose `--field`/`--whole-field`/`--reverse` controls
-  alongside the existing search bar, matching the desktop's second search row.
+- [x] Field-scoped search: choose a field, match the whole field, or exclude
+  matching movies. The web catalog preserves those settings during navigation,
+  and the versioned movie-list API accepts the same options.
 - [ ] Loan history: a read-only loan-history page and TSV export, matching the
   desktop Loan History dialog.
 - [ ] Keyboard shortcuts: define and document a minimal set of single-key shortcuts

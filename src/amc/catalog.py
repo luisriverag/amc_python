@@ -8,6 +8,24 @@ from dataclasses import asdict, dataclass
 
 from .model import Movie
 
+SEARCH_FIELDS: tuple[tuple[str, str | None], ...] = (
+    ("All fields", None),
+    ("Title", "title"),
+    ("Original title", "original_title"),
+    ("Translated title", "translated_title"),
+    ("Director", "director"),
+    ("Producer", "producer"),
+    ("Actors", "actors"),
+    ("Category", "category"),
+    ("Country", "country"),
+    ("Year", "year"),
+    ("Description", "description"),
+    ("Comments", "comments"),
+    ("Borrower", "borrower"),
+    ("URL", "url"),
+    ("File Path", "file_path"),
+)
+
 DEFAULT_SEARCH_FIELDS = (
     "title",
     "original_title",

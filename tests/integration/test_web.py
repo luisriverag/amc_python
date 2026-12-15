@@ -27,6 +27,7 @@ from amc.web import (
     poster_response,
     render_catalog,
     render_movie,
+    render_statistics,
 )
 
 
@@ -77,6 +78,42 @@ def test_catalog_page_sorts_columns_and_preserves_filter_parameters(tmp_path: Pa
     assert "Title ▼" in page
     assert "sort=year&amp;desc=0" in page
     assert "<caption class='sr-only'>Movie catalog</caption>" in page
+
+
+def test_web_search_supports_fields_exact_matching_and_exclusion(tmp_path: Path):
+    service = _service(tmp_path)
+    service.add(Movie(title="Another film", description="Moon"))
+    page = render_catalog(service, query="Moon", field="description", whole_field=True)
+    assert "Showing 1–1 of 1 matching movie(s)" in page
+    assert "Another film</a>" in page
+    assert "<option value='description' selected>" in page
+    assert "name='whole_field' value='1' checked" in page
+
+    page = render_catalog(
+        service, query="Moon", field="description", whole_field=True, reverse=True
+    )
+    assert "Showing 1–2 of 2 matching movie(s)" in page
+    assert "Another film</a>" not in page
+    assert "field=description&amp;whole_field=1&amp;reverse=1" in page
+
+
+def test_statistics_page_escapes_catalog_names_and_restores_search(tmp_path: Path):
+    catalog = Catalog(
+        [
+            Movie(number=1, title="Movie", director="<Director>", checked=True, rating=8.5),
+            Movie(number=2, title="Second", director="<Director>", rating=7.0),
+        ]
+    )
+    page = render_statistics(
+        catalog, catalog_query="q=moon&field=title&reverse=1&next=//example.test"
+    )
+    assert "<h1>Catalog statistics</h1>" in page
+    assert "<dt>Average rating</dt><dd>7.75</dd>" in page
+    assert "<th scope='row'>&lt;Director&gt;</th><td>2</td>" in page
+    assert "<Director>" not in page
+    assert "<th scope='row'>8.5</th><td>1</td>" in page
+    assert "href='/?q=moon&amp;field=title&amp;reverse=1'" in page
+    assert "example.test" not in page
 
 
 def test_catalog_page_rejects_unknown_sort_field(tmp_path: Path):
@@ -358,6 +395,25 @@ def test_movie_api_lists_details_and_bounded_posters(tmp_path: Path):
                 "/api/v1/movies/{number}/picture",
             }
             schemas = specification["components"]["schemas"]
+            movie_query = specification["paths"]["/api/v1/movies"]["get"]["parameters"]
+            assert {"field", "whole_field", "reverse"} <= {item["name"] for item in movie_query}
+            with urlopen(f"{base}?q=moon&field=title&whole_field=1", timeout=5) as response:
+                assert [row["title"] for row in json.load(response)["movies"]] == ["Moon"]
+            with urlopen(
+                f"{base}?q=moon&field=title&whole_field=1&reverse=1", timeout=5
+            ) as response:
+                assert [row["title"] for row in json.load(response)["movies"]] == [
+                    "Alien <script>",
+                    "Moons",
+                ]
+            web_base = base.removesuffix("/api/v1/movies")
+            with urlopen(f"{web_base}/statistics?q=moon&field=title", timeout=5) as response:
+                assert response.headers.get_content_type() == "text/html"
+                assert "<h1>Catalog statistics</h1>" in response.read().decode()
+            with pytest.raises(HTTPError) as invalid:
+                urlopen(f"{web_base}/?field=extras", timeout=5)
+            with invalid.value as response:
+                assert response.code == 400
             with urlopen(
                 f"{base}?q=moon&view=Checked&sort=title&desc=1&size=25", timeout=5
             ) as response:
@@ -383,7 +439,13 @@ def test_movie_api_lists_details_and_bounded_posters(tmp_path: Path):
             with urlopen(f"{base}/{movie.number}/picture", timeout=5) as response:
                 assert response.headers.get_content_type() == "image/png"
                 assert response.read() == data
-            for suffix, expected in (("?size=999", 400), ("/999", 404), ("/1/picture", 404)):
+            for suffix, expected in (
+                ("?size=999", 400),
+                ("?field=extras", 400),
+                ("?reverse=yes", 400),
+                ("/999", 404),
+                ("/1/picture", 404),
+            ):
                 with pytest.raises(HTTPError) as error:
                     urlopen(f"{base}{suffix}", timeout=5)
                 with error.value as response:

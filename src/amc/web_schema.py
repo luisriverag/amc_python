@@ -83,6 +83,14 @@ def openapi_document(
     }
     query = {
         "q": {**string, "maxLength": query_limit, "default": ""},
+        "field": {**string, "enum": ["", *movie], "default": ""},
+        "whole_field": {**string, "enum": ["0", "1"], "default": "0"},
+        "reverse": {
+            **string,
+            "enum": ["0", "1"],
+            "default": "0",
+            "description": "Exclude matching movies.",
+        },
         "view": {**string, "enum": list(views), "default": "All"},
         "sort": {**string, "enum": sorted(sort_fields), "default": "number"},
         "desc": {**string, "enum": ["0", "1"], "default": "0"},

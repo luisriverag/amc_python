@@ -13,12 +13,13 @@ from dataclasses import fields
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import RLock
+from typing import cast
 from urllib.parse import parse_qs, urlencode, urlparse
 
 from PIL import Image, UnidentifiedImageError
 
 from .application import CatalogService
-from .catalog import Catalog
+from .catalog import SEARCH_FIELDS, Catalog
 from .model import Movie
 from .presentation import VIEW_FILTERS, filter_movies, poster_source
 from .web_schema import openapi_document
@@ -30,7 +31,18 @@ MAX_POSTER_PIXELS = 40_000_000
 PAGE_SIZES = {25, 50, 100, 250}
 SORT_FIELDS = {"number", "title", "year", "director", "checked", "borrower"}
 QUERY_LIMIT = 500
-CATALOG_QUERY_KEYS = ("q", "view", "sort", "desc", "page", "size", "layout")
+CATALOG_QUERY_KEYS = (
+    "q",
+    "field",
+    "whole_field",
+    "reverse",
+    "view",
+    "sort",
+    "desc",
+    "page",
+    "size",
+    "layout",
+)
 MOVIE_LIST_FIELDS = tuple(field.name for field in fields(Movie) if field.name != "extras")
 
 
@@ -71,8 +83,11 @@ def _ordered_movies(
     view: str,
     sort: str,
     descending: bool,
+    field: str | None,
+    whole_field: bool,
+    reverse: bool,
 ) -> list[Movie]:
-    movies = catalog.search(query) if query.strip() else list(catalog)
+    movies = catalog.search(query, field=field, whole_field=whole_field, reverse=reverse)
     movies = filter_movies(movies, view)
     if sort not in SORT_FIELDS:
         raise ValueError(f"unknown web sort field: {sort}")
@@ -90,10 +105,22 @@ def _ordered_movies(
     return sorted(present, key=key, reverse=descending) + missing
 
 
+def _reload_notice(error: str | None) -> str:
+    if error is None:
+        return ""
+    return (
+        "<p class='warning' role='alert'>Catalog reload failed; showing the last valid snapshot: "
+        f"{html.escape(error)}</p>"
+    )
+
+
 def render_catalog(
     service: CatalogService,
     *,
     query: str = "",
+    field: str | None = None,
+    whole_field: bool = False,
+    reverse: bool = False,
     view: str = "All",
     sort: str = "number",
     descending: bool = False,
@@ -104,7 +131,14 @@ def render_catalog(
 ) -> str:
     """Render the searchable table and selected-movie links as escaped HTML."""
     movies = _ordered_movies(
-        service.catalog, query=query, view=view, sort=sort, descending=descending
+        service.catalog,
+        query=query,
+        view=view,
+        sort=sort,
+        descending=descending,
+        field=field,
+        whole_field=whole_field,
+        reverse=reverse,
     )
     if page < 1:
         raise ValueError("web page must be positive")
@@ -120,6 +154,9 @@ def render_catalog(
     movies = movies[start : start + page_size]
     catalog_state = {
         "q": query,
+        **({"field": field} if field is not None else {}),
+        **({"whole_field": 1} if whole_field else {}),
+        **({"reverse": 1} if reverse else {}),
         "view": view,
         "sort": sort,
         "desc": int(descending),
@@ -135,16 +172,7 @@ def render_catalog(
 
     def heading(field: str, label: str) -> str:
         reverse = sort == field and not descending
-        params = urlencode(
-            {
-                "q": query,
-                "view": view,
-                "sort": field,
-                "desc": int(reverse),
-                "size": page_size,
-                "layout": layout,
-            }
-        )
+        params = urlencode({**catalog_state, "sort": field, "desc": int(reverse), "page": 1})
         marker = " ▼" if sort == field and descending else " ▲" if sort == field else ""
         return f"<th scope='col'><a href='/?{html.escape(params, quote=True)}'>{label}{marker}</a></th>"
 
@@ -197,21 +225,36 @@ def render_catalog(
     )
     previous = page_link(page - 1, "← Previous") if page > 1 else ""
     following = page_link(page + 1, "Next →") if page < total_pages else ""
+    searchable = dict(SEARCH_FIELDS)
+    if field is not None and field not in searchable.values():
+        searchable[field.replace("_", " ").capitalize()] = field
+    field_options = "".join(
+        f"<option value='{html.escape(key or '', quote=True)}'{' selected' if key == field else ''}>"
+        f"{html.escape(label)}</option>"
+        for label, key in searchable.items()
+    )
     body = f"""
-<header><h1>AMC Python</h1><p>{html.escape(service.path.name)}</p></header>
-<main><form><label>Search <input name='q' value='{html.escape(query, quote=True)}'></label>
-<label>View <select name='view'>{options}</select></label><label>Layout <select name='layout'>{layouts}</select></label><label>Rows <select name='size'>{sizes}</select></label><input type='hidden' name='sort' value='{html.escape(sort, quote=True)}'><button>Apply</button></form>
-{f"<p class='warning' role='alert'>Catalog reload failed; showing the last valid snapshot: {html.escape(reload_error)}</p>" if reload_error else ""}
+<header><h1>AMC Python</h1><p>{html.escape(service.path.name)}</p><a href='/statistics?{detail_query}'>Statistics</a></header>
+<main><form><label>Search <input name='q' maxlength='{QUERY_LIMIT}' value='{html.escape(query, quote=True)}'></label>
+<label>Search in <select name='field'>{field_options}</select></label>
+<label><input type='checkbox' name='whole_field' value='1'{" checked" if whole_field else ""}> Whole field only</label>
+<label><input type='checkbox' name='reverse' value='1'{" checked" if reverse else ""}> Exclude matches</label>
+<label>View <select name='view'>{options}</select></label><label>Layout <select name='layout'>{layouts}</select></label><label>Rows <select name='size'>{sizes}</select></label><input type='hidden' name='sort' value='{html.escape(sort, quote=True)}'><input type='hidden' name='desc' value='{int(descending)}'><button>Apply</button></form>
+{_reload_notice(reload_error)}
 <p role='status'>Showing {start + 1 if total_results else 0}–{start + len(movies)} of {total_results} matching movie(s); {len(service.catalog)} total</p>
 {f"<div class='table-scroll'><table><caption class='sr-only'>Movie catalog</caption><thead><tr><th scope='col'>Poster</th>{heading('number', '#')}{heading('title', 'Title')}{heading('year', 'Year')}{heading('director', 'Director')}</tr></thead><tbody>{rows}</tbody></table></div>" if layout == "Table" else f"<section class='poster-grid' aria-label='Movie posters'>{cards}</section>"}<nav aria-label='Catalog pages'>{previous}<span>Page {page} of {total_pages}</span>{following}</nav></main>"""
     return _page("Catalog", body)
 
 
+def _catalog_back_link(query_string: str) -> str:
+    params = parse_qs(query_string, keep_blank_values=True)
+    query = urlencode({key: params[key][0] for key in CATALOG_QUERY_KEYS if key in params})
+    return f"/?{html.escape(query, quote=True)}" if query else "/"
+
+
 def render_movie(service: CatalogService, movie: Movie, *, catalog_query: str = "") -> str:
     """Render one movie using the desktop details/poster vocabulary."""
-    params = parse_qs(catalog_query, keep_blank_values=True)
-    query = urlencode({key: params[key][0] for key in CATALOG_QUERY_KEYS if key in params})
-    back = "/?" + html.escape(query, quote=True) if query else "/"
+    back = _catalog_back_link(catalog_query)
     fields = (
         ("Number", movie.number),
         ("Original title", movie.original_title),
@@ -346,12 +389,71 @@ def _catalog_statistics(catalog: Catalog) -> dict[str, object]:
     return result
 
 
+def render_statistics(
+    catalog: Catalog, *, catalog_query: str = "", reload_error: str | None = None
+) -> str:
+    """Render the same whole-catalog aggregates as the statistics API."""
+    stats = _catalog_statistics(catalog)
+    labels = (
+        ("Movies", "movies"),
+        ("Checked", "checked"),
+        ("Total minutes", "total_length"),
+        ("Average rating", "average_rating"),
+        ("Earliest year", "earliest_year"),
+        ("Latest year", "latest_year"),
+    )
+    average = stats["average_rating"]
+    if isinstance(average, float):
+        stats["average_rating"] = f"{average:.2f}"
+    summary = "".join(
+        f"<div><dt>{label}</dt><dd>{stats[key] if stats[key] is not None else '—'}</dd></div>"
+        for label, key in labels
+    )
+    sections = []
+    for label, key, column in (
+        ("Top directors", "top_directors", "name"),
+        ("Top categories", "top_genres", "name"),
+        ("Top countries", "top_countries", "name"),
+        ("Rating distribution", "rating_distribution", "rating"),
+    ):
+        data = cast(list[dict[str, object]], stats[key])
+        rows = "".join(
+            f"<tr><th scope='row'>{html.escape(str(row[column]))}</th><td>{row['count']}</td></tr>"
+            for row in data
+        )
+        table = (
+            f"<table><caption class='sr-only'>{label}</caption>"
+            f"<thead><tr><th scope='col'>{column.title()}</th><th scope='col'>Movies</th></tr></thead>"
+            f"<tbody>{rows}</tbody></table>"
+            if rows
+            else "<p>No data</p>"
+        )
+        sections.append(f"<section><h2>{label}</h2>{table}</section>")
+    return _page(
+        "Statistics",
+        f"<header><h1>Catalog statistics</h1><a href='{_catalog_back_link(catalog_query)}'>"
+        f"Back to catalog</a></header><main>{_reload_notice(reload_error)}"
+        f"<dl class='stat-summary'>{summary}</dl>"
+        f"<div class='stat-tables'>{''.join(sections)}</div></main>",
+    )
+
+
+def _search_options(params: dict[str, list[str]]) -> tuple[str | None, bool, bool]:
+    field = params.get("field", [""])[0] or None
+    whole_field = params.get("whole_field", ["0"])[0]
+    reverse = params.get("reverse", ["0"])[0]
+    if whole_field not in {"0", "1"} or reverse not in {"0", "1"}:
+        raise ValueError("whole_field and reverse must be 0 or 1")
+    return field, whole_field == "1", reverse == "1"
+
+
 def _movie_list(catalog: Catalog, query_string: str) -> dict[str, object]:
     params = parse_qs(query_string, keep_blank_values=True)
     query = params.get("q", [""])[0]
     page = int(params.get("page", ["1"])[0])
     size = int(params.get("size", ["100"])[0])
     direction = params.get("desc", ["0"])[0]
+    field, whole_field, reverse = _search_options(params)
     if (
         len(query) > QUERY_LIMIT
         or page < 1
@@ -365,6 +467,9 @@ def _movie_list(catalog: Catalog, query_string: str) -> dict[str, object]:
         view=params.get("view", ["All"])[0],
         sort=params.get("sort", ["number"])[0],
         descending=direction == "1",
+        field=field,
+        whole_field=whole_field,
+        reverse=reverse,
     )
     start = (page - 1) * size
     return {
@@ -397,6 +502,7 @@ def _movie_detail(movie: Movie) -> dict[str, object]:
 def _page(title: str, body: str) -> str:
     return f"""<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width'><title>{html.escape(title)} — AMC Python</title><style>
 :root{{--accent:#234f78;--line:#c8d2dc;--paper:#fff;--bg:#edf1f5}}*{{box-sizing:border-box}}body{{margin:0;background:var(--bg);font:16px system-ui;color:#17212b}}header,main{{max-width:1100px;margin:auto;padding:1rem}}header{{background:var(--accent);color:white}}header a{{color:white}}form{{display:flex;gap:1rem;align-items:end;flex-wrap:wrap}}input,select,button{{font:inherit;padding:.5rem}}.warning{{padding:.75rem;border-left:5px solid #a33;background:#fff0f0}}.table-scroll{{overflow-x:auto}}table{{width:100%;border-collapse:collapse;background:var(--paper)}}th,td{{padding:.65rem;border:1px solid var(--line);text-align:left}}th{{background:#dce6ef}}th a{{color:#17212b}}tbody tr:hover{{background:#f4f8fb}}.poster-cell{{width:76px;text-align:center;padding:.3rem}}.poster-thumb{{display:block;width:56px;height:78px;object-fit:cover;margin:auto;background:#dce6ef}}.poster-placeholder{{display:grid;place-items:center;width:56px;height:78px;margin:auto;background:#e7edf2;color:#687783}}nav{{display:flex;justify-content:center;align-items:center;gap:1.5rem;padding:1rem}}.poster-grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:1rem}}.card{{background:white;border:1px solid var(--line);padding:.75rem}}.card a{{color:inherit;text-decoration:none}}.card h2{{font-size:1.05rem;margin:.65rem 0}}.card p{{margin:.35rem 0;color:#45515d}}.cover{{height:250px;display:grid;place-items:center;background:#dce6ef;color:#586875}}.cover img{{width:100%;height:100%;object-fit:contain}}.details{{display:grid;grid-template-columns:minmax(220px,320px) 1fr;gap:2rem;background:white}}.details img{{max-width:100%;max-height:420px}}dt{{font-weight:700;margin-top:.8rem}}dd{{margin:.2rem 0;overflow-wrap:anywhere;white-space:pre-wrap}}.sr-only{{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}}a:focus-visible,input:focus-visible,select:focus-visible,button:focus-visible{{outline:3px solid #f5b942;outline-offset:2px}}@media(max-width:650px){{.details{{grid-template-columns:1fr}}table{{font-size:.85rem}}}}
+.stat-summary,.stat-tables{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:1rem}}.stat-summary{{margin:0 0 1rem}}.stat-summary div,.stat-tables section{{background:var(--paper);border:1px solid var(--line);padding:1rem}}.stat-summary dt,.stat-tables h2{{margin:0 0 .5rem}}.stat-summary dd{{font-size:1.75rem;font-weight:650}}
 </style></head><body>{body}</body></html>"""
 
 
@@ -447,15 +553,19 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         else:
                             self._json(_movie_detail(movie))
                 elif parsed.path == "/":
-                    params = parse_qs(parsed.query)
+                    params = parse_qs(parsed.query, keep_blank_values=True)
                     query = params.get("q", [""])[0]
                     if len(query) > QUERY_LIMIT:
                         self.send_error(400, "search query is too long")
                         return
-                    self._html(
-                        render_catalog(
+                    try:
+                        field, whole_field, reverse = _search_options(params)
+                        page = render_catalog(
                             service,
                             query=query,
+                            field=field,
+                            whole_field=whole_field,
+                            reverse=reverse,
                             view=params.get("view", ["All"])[0],
                             sort=params.get("sort", ["number"])[0],
                             descending=params.get("desc", ["0"])[0] == "1",
@@ -463,6 +573,17 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                             page=int(params.get("page", ["1"])[0]),
                             page_size=int(params.get("size", ["100"])[0]),
                             layout=params.get("layout", ["Table"])[0],
+                        )
+                    except ValueError:
+                        self.send_error(400, "invalid catalog query")
+                    else:
+                        self._html(page)
+                elif parsed.path == "/statistics":
+                    self._html(
+                        render_statistics(
+                            service.catalog,
+                            catalog_query=parsed.query,
+                            reload_error=state.reload_error,
                         )
                     )
                 elif parsed.path.startswith("/movie/"):

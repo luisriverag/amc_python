@@ -35,6 +35,13 @@ links, preventing a large catalog from producing an unbounded HTML response.
 The **Catalog** link on a movie page also restores the search, filter, sort,
 layout and page from which the movie was opened.
 
+Use **Search in** to restrict matching to a movie field, **Whole field only**
+for an exact case-insensitive match, and **Exclude matches** to invert the
+search. These options stay active in sort, page, and movie-detail links.
+**Statistics** shows whole-catalog totals, ratings, and the most common
+directors, categories, and countries. Its **Back to catalog** link restores
+your browsing state.
+
 The server notices when another AMC Python process replaces the catalog and reloads
 it before the next request. If the changed file is incomplete or invalid, readers
 continue seeing the last valid snapshot and receive a visible reload warning; a
@@ -55,7 +62,9 @@ access.
 | `GET /api/v1/movies/{number}` | Movie fields, retained extras and `picture_info` containing an embedded flag and a poster URL when the catalog has a picture reference. Embedded image bytes are omitted from the JSON. |
 | `GET /api/v1/movies/{number}/picture` | Original validated image bytes with a detected image MIME type. Missing movies or pictures return 404. Unreadable, invalid or oversized pictures return 422. |
 
-Movie-list query parameters are `q` (up to 500 characters), `view` (`All`,
+Movie-list query parameters are `q` (up to 500 characters), `field` (a scalar
+movie field name or blank for the default search fields), `whole_field` and
+`reverse` (`0` or `1`), `view` (`All`,
 `Loaned`, `Available`, `Checked`, or `Unchecked`), `sort` (`number`, `title`,
 `year`, `director`, `checked`, or `borrower`), `desc` (`0` or `1`), `page`
 (starting at 1), and `size` (25, 50, 100, or 250). Defaults match the web table.

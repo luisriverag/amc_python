@@ -24,7 +24,7 @@ from tkinterweb import HtmlFrame
 
 from . import __version__
 from .application import CatalogService
-from .catalog import CatalogProperties
+from .catalog import SEARCH_FIELDS, CatalogProperties
 from .custom_fields import (
     CUSTOM_FIELD_TYPES,
     custom_field_definitions,
@@ -200,24 +200,7 @@ _EDIT_FIELD_FULL_WIDTH = 40
 # Canvas width (pixels) at or above which a multi-field row packs side by
 # side (landscape); narrower reflows every field to its own row (portrait).
 _EDIT_WIDE_LAYOUT_MIN_WIDTH = 640
-_SEARCH_FIELDS: tuple[tuple[str, str | None], ...] = (
-    ("All fields", None),
-    ("Title", "title"),
-    ("Original title", "original_title"),
-    ("Translated title", "translated_title"),
-    ("Director", "director"),
-    ("Producer", "producer"),
-    ("Actors", "actors"),
-    ("Category", "category"),
-    ("Country", "country"),
-    ("Year", "year"),
-    ("Description", "description"),
-    ("Comments", "comments"),
-    ("Borrower", "borrower"),
-    ("URL", "url"),
-    ("File Path", "file_path"),
-)
-_SEARCH_FIELD_BY_LABEL = dict(_SEARCH_FIELDS)
+_SEARCH_FIELD_BY_LABEL = dict(SEARCH_FIELDS)
 _EXPORT_SORT_FIELDS = (
     "title",
     "original_title",
@@ -705,11 +688,11 @@ class CatalogWindow(ttk.Frame):
         search_options = ttk.Frame(self)
         search_options.pack(fill="x", pady=(0, 8))
         ttk.Label(search_options, text="Search in field:").pack(side="left")
-        self.search_field = tk.StringVar(value=_SEARCH_FIELDS[0][0])
+        self.search_field = tk.StringVar(value=SEARCH_FIELDS[0][0])
         field_combo = ttk.Combobox(
             search_options,
             textvariable=self.search_field,
-            values=[label for label, _ in _SEARCH_FIELDS],
+            values=[label for label, _ in SEARCH_FIELDS],
             state="readonly",
             width=16,
         )
@@ -1333,7 +1316,7 @@ class CatalogWindow(ttk.Frame):
     def clear_filters(self) -> None:
         self.view_filter.set("All")
         self.search_text.set("")
-        self.search_field.set(_SEARCH_FIELDS[0][0])
+        self.search_field.set(SEARCH_FIELDS[0][0])
         self.search_whole_field.set(False)
         self.search_reverse.set(False)
         self._save_preferences()

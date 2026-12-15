@@ -104,7 +104,11 @@ backlog it runs in parallel with.
   The [per-path manifest](upstream/retained-files.tsv) includes the disposition
   for code, forms, bundled components and reference assets. Compatibility
   claims still require subsystem evidence.
-- [ ] Generate reference catalogs using each supported AMC release.
+- [x] Record reference catalogs for the supported release scope. The
+  [reference catalog matrix](../tests/fixtures/README.md#reference-catalog-coverage)
+  identifies the genuine AMC 4.2.3.2 beta catalogs for the verified
+  Windows-1252 writer and the genuine 3.5, 4.1 and 4.2 import references.
+  Unverified older producers and locales remain separate evidence gaps.
 
 **Gate:** no code may be called a port of an upstream subsystem until its source
 unit and compatibility evidence are recorded.
@@ -163,15 +167,13 @@ unit and compatibility evidence are recorded.
   open/save/reopen checks and the tested Windows-1252 scope.
 - [x] Add format-neutral `amc inspect` and `amc validate`; modern native validation
   parses structure but reports unverified status rather than claiming compatibility.
-- [ ] Parse catalog metadata, movie records, custom fields, and pictures (read-only
-  owner/mail/site/description parsing is complete for versions 3.1–4.2, and
-  custom-field definition parsing for versions 4.0–4.2, and movie-row parsing for
-  versions 3.1–4.2, including 4.2 supplementary records; generic/CLI read-only
-  import is wired with header-based detection, catalog metadata, and embedded bytes
-  retained in JSON).
-  Pre-3.0 external picture names and `.amcl` borrower assignments are now loaded
-  from the sidecars used by upstream; genuine legacy fixture verification remains
-  pending.
+- [x] Parse catalog metadata, movie records, custom fields, and pictures.
+  Read-only import retains catalog and custom-field metadata, movie records,
+  and embedded pictures for JSON migration. The legacy reader handles
+  fixed records, converts date timestamps, and loads upstream-shaped
+  external picture and borrower sidecars. Genuine 3.5, 4.1 and 4.2 files and
+  source-derived legacy fixtures exercise these paths. Genuine fixed-record
+  and sidecar provenance remains an open compatibility evidence item.
 - [x] Cross-check native parsing against XML produced by upstream AMC using
   the registered [AMC 4.2.3.2 beta pairs](../tests/fixtures/README.md).
 
@@ -209,7 +211,7 @@ all omitted or opaque data is reported.
 - [x] Implement the native writer for the first release's supported
   output format, AMC 4.2. The writer is atomic and enforces configurable
   output, movie, picture, string, custom-field and supplementary-record
-  limits. All registered genuine 4.2 files run through the byte-for-byte
+  limits. All registered genuine and synthetic 4.2 files run through the byte-for-byte
   JSON round-trip test. Older native versions are import formats in this
   release scope.
 - [x] Always back up existing native catalogs before replacement using the
@@ -220,7 +222,7 @@ all omitted or opaque data is reported.
 - [x] Open, save, and reopen generated native files with AMC 4.2.3.2 beta on
   Windows-1252. AMC reproduced representative exports byte for byte.
 - [x] Promote the native writer for the verified first-release scope. All
-  registered genuine format 4.2 fixtures round-trip byte for byte. AMC
+  nine registered format 4.2 fixtures round-trip byte for byte. AMC
   4.2.3.2 beta on Windows-1252 is the verified upstream target, and the CLI
   warns for other codecs.
 

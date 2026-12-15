@@ -32,6 +32,12 @@ The [upstream format guide](https://github.com/luisriverag/amc_python/blob/65419
 lists the field order for modern records. Use the Delphi stream methods for
 implementation details, including the owner, mail, site and description order.
 
+Format 2.1 and 3.0 dates are Delphi `TTimeStamp.Date` day numbers counted
+from 0001-01-01 as day one. The upstream `TMovieList.ReadRecords` converts
+them to the modern AMC date epoch. The 2.1 reader treats the historical
+1901-01-01 placeholder as unset. JSON retains the raw legacy day number
+alongside any modeled date.
+
 ## Text and pictures
 
 Native strings contain bytes in the producer's code page. The headers carry no

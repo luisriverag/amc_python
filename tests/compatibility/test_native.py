@@ -23,24 +23,24 @@ REAL_NATIVE_FIXTURES = Path(__file__).parent.parent / "fixtures" / "native-empty
 REAL_SAMPLE_CATALOG_FIXTURES = Path(__file__).parent.parent / "fixtures" / "native-sample-catalog"
 
 
-def _genuine_native_42_fixtures() -> list[Path]:
+def _native_42_fixtures() -> list[Path]:
     fixtures = Path(__file__).parent.parent / "fixtures"
     paths = []
     for manifest in sorted(fixtures.glob("*/manifest.json")):
         data = json.loads(manifest.read_text(encoding="utf-8"))
-        if data.get("origin") == "upstream-generated":
+        if data.get("origin") in {"upstream-generated", "synthetic"}:
             paths.extend(
                 manifest.parent / entry["path"]
                 for entry in data.get("verification", [])
                 if entry.get("format") == "amc-native" and entry.get("version") == "4.2"
             )
-    assert paths, "No genuine native AMC 4.2 fixtures registered"
+    assert paths, "No native AMC 4.2 round-trip fixtures registered"
     return paths
 
 
 @pytest.mark.parametrize(
     "source",
-    _genuine_native_42_fixtures(),
+    _native_42_fixtures(),
     ids=lambda source: f"{source.parent.name}/{source.name}",
 )
 def test_registered_amc_42_fixture_round_trips_byte_for_byte_through_json(
@@ -1489,6 +1489,7 @@ def test_read_fixed_record_amc_30_catalog(tmp_path: Path):
         "Sam",
     )
     assert movie.extras["native_picture_base64"] == "aW1n"
+    assert (movie.date, movie.extras["native_legacy_date"]) == ("1999-09-03", 730000)
 
     with pytest.raises(CorruptCatalogError, match="cumulative picture-size limit"):
         read_native_catalog(target, limits=NativeReadLimits(max_total_picture_bytes=2))
@@ -1531,6 +1532,40 @@ def test_read_older_fixed_record_catalogs(tmp_path: Path, version: str):
     movie = read_native_catalog(target).movies[0]
     assert movie.original_title == "Legacy"
     assert movie.rating == (None if version == "1.0" else 9.0)
+
+
+@pytest.mark.parametrize(
+    ("version", "raw_date", "expected"),
+    [("2.1", 693961, ""), ("2.1", 730000, "1999-09-03"), ("3.0", 693961, "1901-01-01")],
+)
+def test_legacy_dates_upgrade_through_new_and_existing_json(tmp_path, version, raw_date, expected):
+    from amc.storage import load, save, save_native, save_xml
+
+    header = next(key for key, item in NATIVE_HEADERS.items() if item == version)
+    source = tmp_path / "legacy.amc"
+    source.write_bytes(
+        header + _legacy_properties() + _legacy_record(version, {"number": 1, "date": raw_date})
+    )
+    catalog = load(source)
+    movie = catalog.get(1)
+    assert (movie.date, movie.extras["native_legacy_date"]) == (expected, raw_date)
+
+    intermediate = tmp_path / "migrated.json"
+    native = tmp_path / "upgraded.amc"
+    xml = tmp_path / "export.xml"
+    save(catalog, intermediate)
+    save_xml(load(intermediate), xml)
+    assert load(xml).get(1).date == expected
+    assert b"native_legacy_date" not in xml.read_bytes()
+    save_native(load(intermediate), native)
+    assert load(native).get(1).date == expected
+
+    movie.date = ""
+    movie.extras.pop("native_legacy_date")
+    movie.extras["native_date"] = raw_date
+    save(catalog, intermediate)
+    save_native(load(intermediate), native)
+    assert load(native).get(1).date == expected
 
 
 def test_write_native_42_round_trip_retained_data(tmp_path: Path):

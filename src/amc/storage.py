@@ -361,6 +361,7 @@ _XML_SUPPLEMENT_FIELDS = {
 _NATIVE_XML_INTERNALS = {
     "native_custom_values",
     "native_date",
+    "native_legacy_date",
     "native_date_watched",
     "native_file_size_text",
     "native_framerate_text",

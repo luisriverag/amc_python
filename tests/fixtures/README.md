@@ -6,6 +6,27 @@ decision. Run `python tools/validate_fixtures.py --require-manifests` when genui
 fixtures are available; the canonical check validates every manifest currently
 present without requiring one so external/private fixture sets remain usable.
 
+## Reference catalog coverage
+
+| AMC producer | Registered reference catalogs | Scope |
+| --- | --- | --- |
+| 3.5.1 | [Bundled populated demo](native-sample-catalog/manifest.json) | Genuine native 3.5 import evidence. |
+| 4.1.x | [Empty and one-movie catalogs](native-empty-one-movie/manifest.json) | Genuine native 4.1 format evidence. The exact producer patch build was not independently confirmed. |
+| 4.2.0 | [Bundled populated demo](native-sample-catalog/manifest.json) | Genuine native 4.2 import, embedded pictures, and custom-field evidence. |
+| 4.2.3.2 beta | [Empty and one movie](amc-4.2.3-beta/manifest.json), [expanded interchange](amc-4.2.3-expanded/manifest.json), [custom values](amc-4.2.3-custom-values/manifest.json), [remaining types](amc-4.2.3-remaining-types/manifest.json) | First-release native export reference on Windows-1252. Covers both empty and populated catalogs. |
+
+Run these commands from the repository root to verify the retained bytes and
+the declared native contents against the current checkout.
+
+```text
+python tools/validate_fixtures.py --require-manifests
+python tools/verify_fixtures.py --require-expectations
+```
+
+Source-derived older formats and synthetic fixtures provide additional parser
+coverage. See the [compatibility matrix](../../docs/compatibility.md) for the
+limits of build and locale claims.
+
 A manifest has this shape:
 
 ```json
@@ -236,8 +257,10 @@ the reported byte offsets. They also build synthetic Windows-1250 and UTF-8
 files and verify byte-identical Python/JSON round trips with explicit codecs.
 Upstream AMC acceptance remains verified for Windows-1252.
 
-The native writer regression discovers every format 4.2 entry marked
-`upstream-generated` and `amc-native` in the fixture manifests. Each entry
+The native writer regression discovers format 4.2 `amc-native` entries
+marked `upstream-generated` or `synthetic` in the fixture manifests.
+The suite currently covers eight genuine native files and one synthetic
+native file. Each entry
 must produce byte-identical native output after import through JSON with
 the default Windows-1252 codec. This check runs without the Delphi app.
 The independent AMC open/save/reopen evidence is recorded above.

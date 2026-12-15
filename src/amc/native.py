@@ -589,7 +589,7 @@ def _read_legacy_catalog(
             extras: dict[str, object] = {}
             raw_date = get_int("date") if "date" in layout else 0
             if raw_date:
-                extras["native_date"] = raw_date
+                extras["native_legacy_date"] = raw_date
             picture_size = get_int("picture_size") if "picture_size" in layout else 0
             if picture_size < 0 or picture_size > limits.max_picture_bytes:
                 raise CorruptCatalogError("invalid legacy native picture size", offset=offset)
@@ -613,6 +613,7 @@ def _read_legacy_catalog(
             try:
                 movie = Movie(
                     number=max(raw_number, 0),
+                    date=_native_date_text(_legacy_date_days(raw_date, version)),
                     original_title=str(get("original_title")),
                     translated_title=str(get("translated_title")),
                     director=str(get("director")),
@@ -903,6 +904,13 @@ def _read_int(stream: _BinaryReader, label: str) -> int:
     return struct.unpack("<i", _read_exact(stream, 4, label))[0]
 
 
+def _legacy_date_days(value: int, version: str) -> int:
+    """Convert Delphi TTimeStamp.Date to days since the modern AMC epoch."""
+    if value == 0 or (version == "2.1" and value == 693961):
+        return 0
+    return value - _AMC_DATE_EPOCH.toordinal()
+
+
 def _native_date_text(value: int) -> str:
     if value == 0:
         return ""
@@ -1013,7 +1021,7 @@ def write_native_catalog(
                 total_pictures += sum(map(len, pictures))
                 if total_pictures > limits.max_total_picture_bytes:
                     raise ValueError("native catalog exceeds cumulative picture-size limit")
-                _write_movie_42(bounded, movie, tags, encoding)
+                _write_movie_42(bounded, movie, tags, encoding, native.get("version"))
             stream.flush()
             os.fsync(stream.fileno())
         if path.exists():
@@ -1209,7 +1217,9 @@ def _picture_bytes(extras: dict[str, object], key: str) -> bytes:
         raise ValueError(f"movie extra {key} is not valid base64") from error
 
 
-def _write_movie_42(stream: _BinaryWriter, movie: "Movie", tags: list[str], encoding: str) -> None:
+def _write_movie_42(
+    stream: _BinaryWriter, movie: "Movie", tags: list[str], encoding: str, source_version: object
+) -> None:
     extras = movie.extras
     rating = -1 if movie.rating is None else round(movie.rating * 10)
     if movie.date_watched:
@@ -1220,13 +1230,16 @@ def _write_movie_42(stream: _BinaryWriter, movie: "Movie", tags: list[str], enco
         date_watched = (
             retained if isinstance(retained, int) and not _native_date_text(retained) else 0
         )
+    if movie.date:
+        date_added = _native_date_value(movie.number, "date added", movie.date)
+    else:
+        date_added = _retained_int(extras, "native_date", 0)
+        # Older JSON imports used native_date for the unconverted legacy word.
+        if source_version in ("2.1", "3.0"):
+            date_added = _legacy_date_days(date_added, str(source_version))
     integers = (
         _retained_int(extras, "native_movie_number", movie.number),
-        (
-            _native_date_value(movie.number, "date added", movie.date)
-            if movie.date
-            else _retained_int(extras, "native_date", 0)
-        ),
+        date_added,
         date_watched,
         _retained_rating(movie),
         rating,

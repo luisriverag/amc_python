@@ -146,6 +146,10 @@ mapping, behavior characterization, licensing, and tests remain open.
   but the upstream loop catches a record exception and stops without propagating
   it. AMC Python instead reports invalid records as corrupt input. Tests verify
   exact failure offsets for selected mutations of genuine format 4.2 files.
+- **Legacy dates:** `TMovieList.ReadRecords` converts the fixed-record date
+  word with `TimeStampToDateTime`. The 2.1 `DefaultDate` sentinel is defined
+  in `movieclass_old.pas`. Synthetic tests cover that sentinel and conversion
+  into ISO dates and native 4.2.
 - **Legacy sidecars:** versions before 3.0 can read pictures from an extensionless
   filename prefix (`<catalog>_<movie number>.jpg`, then GIF, then PNG) and borrowers
   from sections and movie-number keys in an `.amcl` INI sidecar. AMC Python now

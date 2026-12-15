@@ -17,6 +17,9 @@ rather than repeating it here.
 
 ### Fixed
 
+- Convert legacy AMC 2.1 and 3.0 dates using their original day numbering
+  when importing files or upgrading older JSON migrations.
+
 - Preserve catalog column and GUI settings in XML exports without custom-field
   definitions, and import legacy XML movie-level custom attributes into native
   catalogs.

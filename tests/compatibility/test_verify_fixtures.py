@@ -12,12 +12,6 @@ from amc.native import write_native_catalog
 AMC_42_HEADER = " AMC_4.2 Ant Movie Catalog 4.2.x   antp/soulsnake    www.antp.be "
 
 
-def verifier_environment() -> dict[str, str]:
-    environment = os.environ.copy()
-    environment["PYTHONPATH"] = str(Path("src").resolve())
-    return environment
-
-
 def test_verifier_checks_declared_native_version_and_movie_count(tmp_path: Path):
     fixture = tmp_path / "one.amc"
     write_native_catalog(Catalog([Movie(original_title="Alien")]), fixture)
@@ -52,12 +46,16 @@ def test_verifier_checks_declared_native_version_and_movie_count(tmp_path: Path)
     }
     (tmp_path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
 
+    shadow = tmp_path / "installed"
+    shadow.mkdir()
+    (shadow / "amc.py").write_text("raise RuntimeError('wrong AMC installation')", encoding="utf-8")
+    environment = {**os.environ, "PYTHONPATH": str(shadow)}
     result = subprocess.run(
         [sys.executable, "tools/verify_fixtures.py", str(tmp_path)],
         text=True,
         capture_output=True,
         check=False,
-        env=verifier_environment(),
+        env=environment,
     )
 
     assert (result.returncode, result.stdout.strip()) == (
@@ -77,7 +75,6 @@ def test_verifier_reports_missing_expectations(tmp_path: Path):
         text=True,
         capture_output=True,
         check=False,
-        env=verifier_environment(),
     )
 
     assert result.returncode == 1

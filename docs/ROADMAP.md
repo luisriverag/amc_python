@@ -12,6 +12,10 @@ FreeReport are outside the release scope.
 
 - [x] Additional custom-field type coverage: the genuine AMC 4.2.3.2 beta [fixture pair](../tests/fixtures/amc-4.2.3-remaining-types/manifest.json) covers Integer, Real, String and URL with populated and unset values. Both conversion directions passed, and AMC saved and reopened the Python-generated native file with identical bytes.
 - [ ] Additional ANSI code page: register a fixture from a second Windows ANSI code page if the release will claim multi-code-page support, using an independently configured Windows environment.
+- [ ] Genuine fixed-record and sidecar fixtures. The 1.0–3.0 reader uses
+  source-derived tests, including timestamp conversion, embedded pictures,
+  and external picture and borrower sidecars. Verify with original files
+  if claiming compatibility for those producers.
 - [x] Malformed-input boundary tests: all eight `NativeReadLimits` budgets (`max_picture_bytes`, `max_total_picture_bytes`, `max_custom_fields`, `max_extras_per_movie`, `max_total_extras`, `max_list_values_per_field`, `max_total_string_bytes`, `max_movies`) are now verified against the genuine 4.2.0 sample catalog with deterministic error codes and exact byte offsets.
 
 ### M2 – Interchange Round-Trip: resolve all remaining format-conversion losses between native, XML, JSON, and CSV so every field round-trips without data loss.

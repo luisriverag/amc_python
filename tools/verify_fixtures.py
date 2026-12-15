@@ -9,6 +9,9 @@ from pathlib import Path
 
 from validate_fixtures import ManifestError, validate_manifest
 
+# Verify the checkout even when the interpreter has an older wheel installed.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
 from amc.inspection import inspect_catalog
 from amc.native import NATIVE_HEADER_SIZE, read_native_catalog
 from amc.storage import load

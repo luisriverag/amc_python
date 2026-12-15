@@ -294,3 +294,28 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
   writes embedded bytes or copies a linked picture, resolving relative links beside
   the catalog. `picture-clear NUMBER [NUMBER ...]` removes both linked and embedded
   state for one or more distinct movie numbers in a single atomic write.
+
+## Writing and testing scripts
+
+AMC's original authoring guide covers the `.ifs` metadata header, Pascal
+syntax, shared `.pas` units referenced by `uses`, field constants, host
+functions, classes, and debugging in the original editor. The repository
+also preserves the English help page in its upstream source snapshot.
+[AMC script-authoring reference](https://www.antp.be/doc/moviecatalog/tech_script_en.html) ·
+[Checked-in English help](../src/original/Movie%20Catalog/help/tech_script_en.html)
+
+Put the script and its shared units in the same directory, or point the
+runner at a separate unit directory with `--units-dir`. From an installed
+development checkout, use the parse-only audit to check scripts and their
+unit dependencies. Then preview a script on a test catalog to inspect the
+changes it proposes. For a provider script, add `--responses RECORDING.json`
+to verify its requests and response handling offline.
+
+```console
+python tools/audit_scripts.py path/to/Scripts --parse-only --json
+amc -c test-catalog.json run-script path/to/Scripts/Example.ifs 1
+```
+
+The original help documents AMC's API. AMC Python implements a subset of
+that API. Its [compatibility matrix](compatibility.md) records the current
+support and verification status.

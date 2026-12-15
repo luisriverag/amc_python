@@ -238,7 +238,8 @@ The installer scripts are the compatibility test baseline. The runner can replay
 recorded web responses or use opt-in HTTPS access to explicitly allowed hosts. The installers
 include the maintenance scripts verified for packaging. Support for the remaining
 installer scripts and provider workflows is tracked in the
-[roadmap](docs/ROADMAP.md#v06-script-release-gate).
+[roadmap](docs/ROADMAP.md#v06-script-release-gate). For AMC's original reference
+and local validation commands, see [Writing and testing scripts](docs/cli.md#writing-and-testing-scripts).
 
 `list`, `search`, `stats`, and `duplicates` accept `--json` for stable
 machine-readable output. Duplicate groups use normalized display title plus year;

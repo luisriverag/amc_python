@@ -41,6 +41,8 @@ changes.
 ## Contributing and upstream references
 
 - [Contribution guide](../CONTRIBUTING.md) — development setup, checks, and fixture requirements.
+- [Writing and testing scripts](cli.md#writing-and-testing-scripts) — AMC's
+  original `.ifs` authoring reference and AMC Python's validation workflow.
 - [Upstream archive provenance](upstream/archive-provenance.md) — source snapshot
   origin, digests, and authentication limitations.
 - [Upstream source inventory](upstream/source-inventory.md) — Delphi-to-Python source

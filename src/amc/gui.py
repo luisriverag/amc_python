@@ -8,6 +8,7 @@ import functools
 import io
 import math
 import os
+import sys
 import tkinter as tk
 import webbrowser
 import xml.etree.ElementTree as ET
@@ -15,6 +16,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
+from queue import Empty, Queue
+from threading import Thread
 from tkinter import filedialog, messagebox, simpledialog, ttk
 from tkinter import font as tkfont
 from urllib.parse import urlparse
@@ -22,7 +25,7 @@ from urllib.parse import urlparse
 from PIL import Image, ImageTk, UnidentifiedImageError
 from tkinterweb import HtmlFrame
 
-from . import __version__
+from . import __version__, updates
 from .application import CatalogService
 from .catalog import SEARCH_FIELDS, CatalogProperties
 from .custom_fields import (
@@ -658,6 +661,7 @@ class CatalogWindow(ttk.Frame):
         self.view_filter = tk.StringVar(value=self._preferences.view_filter)
         self.layout = tk.StringVar(value=self._preferences.layout)
         self.html_preview_template = self._preferences.html_preview_template
+        self._checking_updates = False
         self.sort_field: str | None = None
         self.sort_reverse = False
         master.geometry(f"{self._preferences.window_width}x{self._preferences.window_height}")
@@ -1260,6 +1264,7 @@ class CatalogWindow(ttk.Frame):
         menubar.add_cascade(label="Tools", menu=tools_menu)
 
         help_menu = tk.Menu(menubar, tearoff=False)
+        help_menu.add_command(label="Check for Updates...", command=self.check_for_updates)
         help_menu.add_command(label="About AMC Python...", command=self.show_about)
         menubar.add_cascade(label="Help", menu=help_menu)
 
@@ -2882,6 +2887,61 @@ class CatalogWindow(ttk.Frame):
                 )
             )
         messagebox.showinfo("Duplicate movies", "\n".join(lines), parent=self)
+
+    def check_for_updates(self) -> None:
+        """Check release metadata off the Tk thread and offer a browser download."""
+        if self._checking_updates:
+            return
+        self._checking_updates = True
+        parent = self.winfo_toplevel()
+        result: Queue[updates.AvailableUpdate | updates.UpdateCheckError | None] = Queue()
+
+        def request() -> None:
+            try:
+                result.put(
+                    updates.check_for_update(
+                        __version__, native_package=bool(getattr(sys, "frozen", False))
+                    )
+                )
+            except updates.UpdateCheckError as error:
+                result.put(error)
+
+        def finish() -> None:
+            try:
+                update = result.get_nowait()
+            except Empty:
+                self.after(100, finish)
+                return
+            self._checking_updates = False
+            title = "AMC Python Updates"
+            if isinstance(update, updates.UpdateCheckError):
+                messagebox.showwarning(title, str(update), parent=parent)
+                return
+            if update is None:
+                messagebox.showinfo(
+                    title, f"No newer stable release is available for {__version__}.", parent=parent
+                )
+                return
+            if update.download_url:
+                prompt = "Download the installer from GitHub in your browser?"
+            else:
+                prompt = "Open the GitHub release for downloads and installation instructions?"
+            if messagebox.askyesno(
+                title, f"AMC Python {update.tag} is available.\n\n{prompt}", parent=parent
+            ):
+                try:
+                    opened = webbrowser.open(update.download_url or update.release_url)
+                except (OSError, webbrowser.Error):
+                    opened = False
+                if not opened:
+                    messagebox.showwarning(
+                        title,
+                        f"Could not open your browser. Visit {update.release_url}",
+                        parent=parent,
+                    )
+
+        Thread(target=request, daemon=True).start()
+        self.after(100, finish)
 
     def show_about(self) -> None:
         """Version, license, and a project link, matching upstream's own

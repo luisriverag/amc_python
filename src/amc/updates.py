@@ -1,0 +1,102 @@
+"""Check GitHub Releases for a newer stable desktop build."""
+
+from __future__ import annotations
+
+import json
+import platform
+import re
+import sys
+from dataclasses import dataclass
+from http.client import HTTPException
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+_RELEASES = "https://github.com/luisriverag/amc_python/releases"
+_LATEST = "https://api.github.com/repos/luisriverag/amc_python/releases/latest"
+_VERSION = r"[0-9]{1,6}\.[0-9]{1,6}(?:\.[0-9]{1,6})?"
+_MAX_RESPONSE = 1024 * 1024
+
+
+class UpdateCheckError(ValueError):
+    """The release metadata could not be checked."""
+
+
+@dataclass(frozen=True)
+class AvailableUpdate:
+    tag: str
+    release_url: str
+    download_url: str | None
+
+
+def _version_key(version: str) -> tuple[int, ...]:
+    parts = tuple(map(int, version.removeprefix("v").split(".")))
+    return parts + (0,) * (3 - len(parts))
+
+
+def _installer_suffix(system: str, machine: str) -> str | None:
+    architecture = {"x86_64": "x64", "amd64": "x64", "aarch64": "arm64", "arm64": "arm64"}.get(
+        machine.lower()
+    )
+    if architecture is None:
+        return None
+    return {
+        ("win32", "x64"): "-windows-x64.exe",
+        ("darwin", "x64"): "-macos-x64.dmg",
+        ("darwin", "arm64"): "-macos-arm64.dmg",
+        ("linux", "x64"): "_amd64.deb",
+    }.get((system, architecture))
+
+
+def check_for_update(
+    current_version: str,
+    *,
+    system: str = sys.platform,
+    machine: str | None = None,
+    native_package: bool = False,
+) -> AvailableUpdate | None:
+    """Find a newer release and select an installer only for native installs."""
+    request = Request(
+        _LATEST, headers={"Accept": "application/vnd.github+json", "User-Agent": "AMC Python"}
+    )
+    try:
+        with urlopen(request, timeout=8) as response:
+            data = response.read(_MAX_RESPONSE + 1)
+    except HTTPError as error:
+        if error.code == 404:
+            return None  # The repository has no published stable release.
+        raise UpdateCheckError(f"GitHub returned HTTP {error.code}. Try again later.") from error
+    except (OSError, HTTPException) as error:
+        raise UpdateCheckError("Could not read the latest release from GitHub.") from error
+    if len(data) > _MAX_RESPONSE:
+        raise UpdateCheckError("GitHub returned an unusually large release response.")
+    try:
+        release = json.loads(data)
+    except ValueError as error:
+        raise UpdateCheckError("GitHub returned invalid release information.") from error
+
+    if not isinstance(release, dict):
+        raise UpdateCheckError("GitHub returned invalid release information.")
+    if release.get("draft") is True or release.get("prerelease") is True:
+        return None
+    tag = release.get("tag_name")
+    if not isinstance(tag, str) or not re.fullmatch(rf"v?{_VERSION}", tag):
+        raise UpdateCheckError("GitHub returned an unsupported release tag.")
+    if _version_key(tag) <= _version_key(current_version):
+        return None
+
+    suffix = _installer_suffix(system, machine or platform.machine()) if native_package else None
+    assets = release.get("assets")
+    download = None
+    if suffix and isinstance(assets, list):
+        prefix = "amc-python_" if suffix.endswith(".deb") else "amc-python-"
+        pattern = rf"{re.escape(prefix)}{_VERSION}{re.escape(suffix)}"
+        for asset in assets:
+            if not isinstance(asset, dict) or asset.get("state") != "uploaded":
+                continue
+            name = asset.get("name")
+            if isinstance(name, str) and re.fullmatch(pattern, name):
+                url = f"{_RELEASES}/download/{tag}/{name}"
+                if asset.get("browser_download_url") == url:
+                    download = url
+                    break
+    return AvailableUpdate(tag, f"{_RELEASES}/tag/{tag}", download)

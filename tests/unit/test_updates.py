@@ -1,0 +1,82 @@
+import io
+import json
+from urllib.error import HTTPError
+
+import pytest
+
+from amc import updates
+
+ROOT = "https://github.com/luisriverag/amc_python/releases"
+
+
+@pytest.fixture
+def release(monkeypatch):
+    metadata = {
+        "tag_name": "v0.6",
+        "draft": False,
+        "prerelease": False,
+        "assets": [
+            {
+                "name": name,
+                "state": "uploaded",
+                "browser_download_url": f"{ROOT}/download/v0.6/{name}",
+            }
+            for name in (
+                "amc-python-0.6.0-windows-x64.exe",
+                "amc-python-0.6.0-macos-x64.dmg",
+                "amc-python-0.6.0-macos-arm64.dmg",
+                "amc-python_0.6.0_amd64.deb",
+            )
+        ],
+    }
+
+    def fetch(request, *, timeout):
+        assert request.full_url.endswith("/repos/luisriverag/amc_python/releases/latest")
+        assert timeout > 0
+        return io.BytesIO(json.dumps(metadata).encode())
+
+    monkeypatch.setattr(updates, "urlopen", fetch)
+    return metadata
+
+
+@pytest.mark.parametrize(
+    ("system", "machine", "ending"),
+    [
+        ("win32", "AMD64", "-windows-x64.exe"),
+        ("darwin", "x86_64", "-macos-x64.dmg"),
+        ("darwin", "arm64", "-macos-arm64.dmg"),
+        ("linux", "x86_64", "_amd64.deb"),
+    ],
+)
+def test_native_update_selects_platform_asset(release, system, machine, ending):
+    update = updates.check_for_update("0.5.0", system=system, machine=machine, native_package=True)
+    assert update is not None
+    assert update.download_url is not None
+    assert update.download_url.endswith(ending)
+    assert update.release_url == f"{ROOT}/tag/v0.6"
+
+
+def test_current_and_older_releases_do_not_prompt(release):
+    assert updates.check_for_update("0.6.0") is None
+    assert updates.check_for_update("0.7.0") is None
+    release["prerelease"] = True
+    assert updates.check_for_update("0.5.0") is None
+
+
+def test_source_and_untrusted_asset_use_release_page(release):
+    source = updates.check_for_update("0.5.0")
+    assert source is not None and source.download_url is None
+
+    release["assets"][0]["browser_download_url"] = "https://example.com/amc-python.exe"
+    native = updates.check_for_update("0.5.0", system="win32", machine="AMD64", native_package=True)
+    assert native is not None and native.download_url is None
+    assert native.release_url == f"{ROOT}/tag/v0.6"
+
+
+def test_rate_limit_reports_failure(monkeypatch):
+    def fetch(request, *, timeout):
+        raise HTTPError(request.full_url, 403, "rate limited", {}, None)
+
+    monkeypatch.setattr(updates, "urlopen", fetch)
+    with pytest.raises(updates.UpdateCheckError, match="HTTP 403"):
+        updates.check_for_update("0.5.0")

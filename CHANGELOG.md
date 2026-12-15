@@ -46,6 +46,9 @@ rather than repeating it here.
 
 ### Added
 
+- Add **Help → Check for Updates** to find stable GitHub releases and offer
+  the installer for the current desktop platform.
+
 - Add an original project mark to the desktop window, native packages,
   web catalog, and README.
 

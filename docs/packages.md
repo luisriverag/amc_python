@@ -22,6 +22,20 @@ the app under local policy. Use the Python bundle below if that happens.
 The native launcher stores its default `catalog.json` beside the per-user
 GUI preferences. Use **File → Open** to select an existing catalog.
 
+## Check for updates
+
+In desktop builds that include the updater, choose **Help → Check for Updates**.
+AMC Python checks the latest stable GitHub release. When a newer version is
+available, a native build offers the matching installer in your browser.
+Install the download using the platform instructions above. Python installs
+open the release page so you can update through the same installation method
+you used originally.
+
+When publishing new builds, set `amc.__version__` to match the release tag
+(for example, `0.6.0` for `v0.6.0`), then attach the native installers to a
+published stable release and mark it as latest. The original v0.5 installers
+predate this feature.
+
 ## Offline Python bundles
 
 Choose the `-py312` artifact for your platform from the same **Artifacts** list.

@@ -447,6 +447,9 @@ def parser() -> argparse.ArgumentParser:
     )
     run_script.add_argument("--option", action="append", default=[], metavar="NAME=INTEGER")
     run_script.add_argument("--input", action="append", default=[], help="answer a text prompt")
+    run_script.add_argument(
+        "--pick-index", action="append", type=int, default=[], help="choose a zero-based list entry"
+    )
     run_script.add_argument("--parameter", action="append", default=[], metavar="NAME=VALUE")
     run_script.add_argument("--load", type=Path, metavar="SETTINGS")
     run_script.add_argument("--responses", type=Path, metavar="RECORDING")
@@ -599,6 +602,7 @@ def _run(args: argparse.Namespace) -> int:
             web_hosts=tuple(args.allow_host),
             metadata=catalog.metadata,
             inputs=tuple(args.input),
+            pick_indices=tuple(args.pick_index),
         )
         if args.apply and preview.changes:
             service.replace(args.number, preview.movie)

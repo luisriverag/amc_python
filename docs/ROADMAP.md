@@ -91,6 +91,10 @@ discovery and execution from the published installers.
   unsupported host calls. The runner now supports Pascal `var` parameters,
   text prompts, and loading script comments containing bytes outside CP1252.
   Verify provider responses and remaining list operations on original importers.
+- [ ] **Replay the provider requests reached by the offline sweep.** With
+  URL encoding and list pickers in place, 46 installer scripts reached an
+  HTTP request after a text prompt in a no-network run. Capture representative
+  responses and compare catalog changes with the original AMC scripts.
 - [ ] **Verify and package color-tag descriptions.** The original
   `ColorTagDesc.ifs` preview works for all 13 colors, a parameter override,
   and an absent destination field. Record comparison with original AMC,

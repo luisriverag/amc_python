@@ -12,6 +12,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote, unquote
 
 from .application import CatalogService
 from .custom_fields import CustomField, editable_custom_fields, with_custom_values
@@ -34,6 +35,11 @@ _MAX_UNITS = 16
 _MAX_LIST_ITEMS = 10_000
 _FORM = "application/x-www-form-urlencoded"
 _EXTRA_KEY = "native_supplementary_records"
+# AMC delegates URLEncode to Indy's ParamsEncode, which preserves ASCII query
+# separators and encodes spaces as %20.
+_URL_PARAM_SAFE = "".join(
+    chr(value) for value in range(33, 127) if chr(value) not in '*<>#%"{}|\\^[]`'
+)
 _TOKEN = re.compile(
     r"(?P<skip>\s+|\(\*[\s\S]*?\*\)|\{[^}]*\}|//[^\r\n]*)"
     r"|(?P<string>'(?:''|[^'\r\n])*')|(?P<char>#[0-9]{1,7})|(?P<int>[0-9]{1,9})"
@@ -426,6 +432,7 @@ class _Host:
         metadata: dict[str, object],
         inputs: tuple[str, ...],
         prompt_input: Callable[[str, str, str], str | None] | None,
+        pick_indices: tuple[int, ...],
     ) -> None:
         self.globals: dict[str, Any] = {}
         self.constants: dict[str, Any] = {}
@@ -457,6 +464,8 @@ class _Host:
         self.choose_field = choose_field
         self.inputs = deque(inputs)
         self.prompt_input = prompt_input
+        self.pick_indices = deque(pick_indices)
+        self.pick_list: list[str] = []
         self.choices: dict[str, str] = {}
         self.steps = 0
         self.list_characters = 0
@@ -837,6 +846,30 @@ class _Host:
             raise ValueError("script cumulative list text limit reached")
 
     def call(self, name: str, arguments: list[Any], local: dict[str, Any]) -> Any:
+        if (name, len(arguments)) in {("picklistexec", 2), ("picklistexec2", 3)}:
+            if not isinstance(self.evaluate(arguments[0], local), str):
+                raise ValueError("script list prompt must be a string")
+            selected = self.reference(arguments[1], local)
+            list_index = -1
+            if len(self.pick_list) == 1:
+                list_index = 0
+            elif self.pick_list:
+                if self.pick_indices:
+                    list_index = self.pick_indices.popleft()
+                elif self.choose_field is not None:
+                    list_choice = self.choose_field(tuple(self.pick_list))
+                    if list_choice is None:
+                        raise ScriptCancelled
+                    list_index = list_choice
+                else:
+                    raise ValueError("script requires a list choice; supply --pick-index")
+                if not 0 <= list_index < len(self.pick_list):
+                    raise ValueError("invalid script list choice index")
+            selected.scope[selected.name] = self.pick_list[list_index] if list_index >= 0 else ""
+            if len(arguments) == 3:
+                destination = self.reference(arguments[2], local)
+                destination.scope[destination.name] = list_index
+            return list_index >= 0
         if name == "input" and len(arguments) == 3:
             target = self.reference(arguments[2], local)
             title, message, default = (self.evaluate(arg, local) for arg in arguments)
@@ -902,6 +935,23 @@ class _Host:
         values = [self.evaluate(arg, local) for arg in arguments]
         if name == "getpage" and len(values) == 1:
             return self.web_response("GET", values[0], "")
+        if name == "urlencode" and len(values) == 1 and isinstance(values[0], str):
+            return quote(values[0], safe=_URL_PARAM_SAFE)
+        if name == "urldecode" and len(values) == 1 and isinstance(values[0], str):
+            return unquote(values[0])
+        if name == "chr" and len(values) == 1 and type(values[0]) is int:
+            if not 0 <= values[0] <= 0x10FFFF or 0xD800 <= values[0] <= 0xDFFF:
+                raise ValueError("invalid script character code")
+            return chr(values[0])
+        if name == "picklistclear" and not values:
+            self.pick_list.clear()
+            return None
+        if name == "picklistcount" and not values:
+            return len(self.pick_list)
+        if name == "picklistadd" and len(values) == 1 and isinstance(values[0], str):
+            self.charge_list_text(values[0])
+            self.pick_list.append(values[0])
+            return None
         if name in {"postpage", "postpage2", "postpage3"}:
             arity = {"postpage": 2, "postpage2": 6, "postpage3": 7}[name]
             if len(values) == arity:
@@ -1073,9 +1123,9 @@ class _Host:
             return tuple(values) <= (4, 2, 3)
         if name == "trim" and len(values) == 1:
             return str.strip(values[0])
-        if name == "uppercase" and len(values) == 1:
+        if name in {"uppercase", "ansiuppercase"} and len(values) == 1:
             return str.upper(values[0])
-        if name == "lowercase" and len(values) == 1:
+        if name in {"lowercase", "ansilowercase"} and len(values) == 1:
             return str.lower(values[0])
         raise ValueError(f"unsupported AMC script operation: {name}")
 
@@ -1152,6 +1202,7 @@ def preview_catalog_script(
     metadata: dict[str, object] | None = None,
     inputs: tuple[str, ...] = (),
     prompt_input: Callable[[str, str, str], str | None] | None = None,
+    pick_indices: tuple[int, ...] = (),
 ) -> ScriptMergePreview:
     if responses is not None and web_hosts:
         raise ValueError("choose a response recording or live web access, not both")
@@ -1180,6 +1231,7 @@ def preview_catalog_script(
             metadata,
             inputs,
             prompt_input,
+            pick_indices,
         )
         try:
             host.execute(host.initializers, {})

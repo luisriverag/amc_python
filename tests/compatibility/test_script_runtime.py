@@ -79,6 +79,20 @@ def test_script_with_non_cp1252_byte_in_comment(tmp_path: Path):
     assert preview_catalog_script(script, Movie()).movie.comments == "OK"
 
 
+def test_legacy_picker_preserves_duplicate_labels_and_zero_based_index(tmp_path: Path):
+    script = tmp_path / "pick.ifs"
+    script.write_text(
+        "var item: string; index: Integer; begin "
+        "PickListClear; PickListAdd('Same'); PickListAdd('Same'); "
+        "if PickListExec2('Choose one', item, index) then "
+        "SetField(fieldComments, item + ':' + IntToStr(index) + ':' + "
+        "UrlEncode('A B&C=#') + ':' + UrlDecode('%2B+')); end.",
+        encoding="utf-8",
+    )
+    result = preview_catalog_script(script, Movie(), pick_indices=(1,))
+    assert result.movie.comments == "Same:1:A%20B&C=%23:++"
+
+
 def test_run_script_supplies_text_prompts_in_order(tmp_path: Path):
     script = tmp_path / "input.ifs"
     script.write_text(

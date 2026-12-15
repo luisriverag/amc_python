@@ -158,6 +158,7 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
 - `run-script SCRIPT NUMBER` runs the supported catalog-only Pascal Script
   subset and prints a JSON change preview. Use repeated `--field NAME` options
   for picker selections and repeated `--input TEXT` options for text prompts.
+  Use `--pick-index INDEX` for a zero-based result from an AMC list picker.
   Supply each kind of answer in the order the script requests it. Pass
   `--apply` to save a successful preview
   to a writable JSON catalog. For example, with the original `SwapFields.ifs`:

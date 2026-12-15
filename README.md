@@ -51,8 +51,12 @@ references.
 > AMC 4.2 export was verified with AMC 4.2.3.2 beta on Windows-1252.
 
 > **Project status: prototype.** AMC Python reads native `.amc` files and retains
-> catalog metadata in JSON. Cross-version verification and upstream script
-> coverage remain incomplete. See the [implementation plan](docs/IMPLEMENTATION_PLAN.md),
+> catalog metadata in JSON. Compatibility with the scripts bundled by Ant Movie
+> Catalog is in scope. Full compatibility with all **242 scripts** in the AMC
+> 4.2.3.3 installer, including their shared Pascal units, is the
+> [v0.6 release gate](docs/ROADMAP.md#v06-script-release-gate). See the
+> [script inventory](docs/upstream-script-inventory.md) and
+> [implementation plan](docs/IMPLEMENTATION_PLAN.md),
 > [compatibility matrix](docs/compatibility.md), and
 > [architecture](docs/architecture.md) before relying on it for migration.
 > The current evidence-based progress assessment is in the
@@ -218,12 +222,13 @@ metadata is read immediately versus deferred or skipped; and
 title. `--progress` reports inspection progress to stderr for large
 trees; the catalog is only written after every file is inspected, so
 interrupting the command at any point leaves it untouched.
-Legacy `.ifs` script metadata can be inspected and inventoried without executing
-Pascal code. Script execution and network providers remain intentionally disabled
-until a sandboxed, timeout-bound provider boundary is implemented. Integrators can
-validate provider-produced movie and extra-field proposals with
-`amc.scripts.preview_script_merge`; it returns an isolated candidate plus a
-field-level change list and enforces the permissions declared in the script header.
+Use `inspect-script` and `list-scripts` to read legacy `.ifs` metadata.
+The [script runner](docs/cli.md#safety-sensitive-commands) previews changes made
+by supported Pascal scripts before applying them. It can replay recorded web
+responses or use opt-in HTTPS access to explicitly allowed hosts. The installers
+include the maintenance scripts verified for packaging. Support for the remaining
+installer scripts and provider workflows is tracked in the
+[roadmap](docs/ROADMAP.md#v06-script-release-gate).
 
 `list`, `search`, `stats`, and `duplicates` accept `--json` for stable
 machine-readable output. Duplicate groups use normalized display title plus year;

@@ -31,6 +31,28 @@ def test_script_custom_field_updates_use_catalog_definitions(tmp_path: Path):
     assert not preview_catalog_script(script, movie).changes
 
 
+def test_list_text_and_member_calls(tmp_path: Path):
+    script = tmp_path / "list.ifs"
+    script.write_text(
+        "var lines: TStringList; i: Integer; resultText: string; "
+        "begin "
+        "if lines = nil then lines := TStringList.Create; "
+        "lines.Text := 'First'#13#10'Second'#10; "
+        "lines.SetString(1, 'Edited'); "
+        "lines.Add('Third'); "
+        "lines.SetString(-1, 'Ignored'); "
+        "i := 0; "
+        "repeat resultText := resultText + lines.GetString(i); i := i+1 "
+        "until i = lines.Count; "
+        "SetField(fieldComments, resultText + lines.GetString(3)); "
+        "lines.Free; "
+        "end.",
+        encoding="utf-8",
+    )
+    result = preview_catalog_script(script, Movie(title="Example"))
+    assert result.movie.comments == "FirstEditedThird"
+
+
 def test_original_swap_fields_script(tmp_path: Path, capsys):
     catalog = tmp_path / "catalog.json"
     assert main(["-c", str(catalog), "add", "Example", "--director", "Director"]) == 0

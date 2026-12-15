@@ -85,9 +85,11 @@ discovery and execution from the published installers.
 
 - [ ] **Implement the shared string-list APIs.** A no-network preview sweep
   of the 242 installer scripts on a synthetic movie found 148 stopped first
-  at a `TStringList` declaration. Prioritize list creation, indexed reads,
-  and the list helpers used by importers, then repeat the sweep to find the
-  next blockers.
+  at a `TStringList` declaration. The runner now supports in-memory list
+  creation, text assignment, indexed access, and basic mutation. A follow-up
+  sweep advanced past the declarations and exposed other blockers, including
+  source encoding, `var` parameters, and unsupported host calls. Verify the
+  list behavior on original importers and extend the remaining list operations.
 - [ ] **Verify and package color-tag descriptions.** The original
   `ColorTagDesc.ifs` preview works for all 13 colors, a parameter override,
   and an absent destination field. Record comparison with original AMC,

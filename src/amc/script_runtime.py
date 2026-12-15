@@ -31,6 +31,7 @@ _MAX_SOURCE = 128 * 1024
 _MAX_VALUE = 256 * 1024
 _MAX_RECORDING = 2 * 1024 * 1024
 _MAX_UNITS = 16
+_MAX_LIST_ITEMS = 10_000
 _FORM = "application/x-www-form-urlencoded"
 _EXTRA_KEY = "native_supplementary_records"
 _TOKEN = re.compile(
@@ -111,6 +112,25 @@ class _Extra:
     added: bool = False
 
 
+@dataclass(eq=False)
+class _StringList:
+    items: list[str]
+    freed: bool = False
+
+    def set_text(self, value: str) -> None:
+        if len(value) > _MAX_VALUE:
+            raise ValueError("script list text size limit reached")
+        lines = value.replace("\r\n", "\n").replace("\r", "\n").removesuffix("\n")
+        items = lines.split("\n") if value else []
+        if len(items) > _MAX_LIST_ITEMS:
+            raise ValueError("script list item limit reached")
+        self.items = items
+
+    def check_size(self, value: str, *, replacing: str = "") -> None:
+        if len(value) + sum(map(len, self.items)) - len(replacing) > _MAX_VALUE:
+            raise ValueError("script list text size limit reached")
+
+
 class _Parser:
     def __init__(self, source: str) -> None:
         self.tokens = self._tokens(source)
@@ -155,9 +175,16 @@ class _Parser:
             raise ValueError(f"expected a script identifier, found {name[:60]!r}")
         return name
 
-    def declarations(self) -> dict[str, int | str | bool]:
-        declared: dict[str, int | str | bool] = {}
-        defaults: dict[str, int | str] = {"string": "", "char": "", "integer": 0, "boolean": False}
+    def declarations(self) -> dict[str, int | str | bool | None]:
+        declared: dict[str, int | str | bool | None] = {}
+        defaults: dict[str, int | str | None] = {
+            "string": "",
+            "char": "",
+            "integer": 0,
+            "boolean": False,
+            "tstringlist": None,
+            "tstrings": None,
+        }
         while self.peek() not in {"begin", "const", "var", "procedure", "function", ")", ""}:
             names = [self.identifier()]
             while self.accept(","):
@@ -226,7 +253,7 @@ class _Parser:
             if kind == "function":
                 self.expect(":")
                 result = self.take()
-                if result not in {"string", "integer", "boolean"}:
+                if result not in {"string", "integer", "boolean", "tstringlist", "tstrings"}:
                     raise ValueError("unsupported function result type")
             self.expect(";")
             locals_ = self.declarations() if self.accept("var") else {}
@@ -244,6 +271,8 @@ class _Parser:
         self.expect("begin")
         statements = []
         while not self.accept("end"):
+            if self.accept(";"):
+                continue
             statements.append(self.statement())
             if not self.accept(";") and self.peek() != "end":
                 self.expect(";")
@@ -292,9 +321,23 @@ class _Parser:
             condition = self.expression()
             self.expect("do")
             return "while", condition, self.statement()
+        if self.accept("repeat"):
+            statements = []
+            while not self.accept("until"):
+                if self.accept(";"):
+                    continue
+                statements.append(self.statement())
+                if self.peek() != "until":
+                    self.expect(";")
+            return "repeat", ("block", statements), self.expression()
         if self.peek() in {"exit", "break", "continue"}:
             return (self.take(),)
         name = self.identifier()
+        if self.accept("."):
+            member = self.identifier()
+            if self.accept(":="):
+                return "member_assign", name, member, self.expression()
+            return "member", name, member, self.arguments()
         if self.accept(":="):
             return "assign", name, self.expression()
         return "call", name, self.arguments()
@@ -328,6 +371,10 @@ class _Parser:
             self.expect(")")
         elif token in {"not", "-"}:
             result = ("unary", token, self.expression(6))
+        elif token == "nil":
+            result = ("literal", None)
+        elif self.accept("."):
+            result = ("member", token, self.identifier(), self.arguments())
         elif self.peek() == "(":
             result = ("call", token, self.arguments())
         else:
@@ -393,6 +440,7 @@ class _Host:
         self.choose_field = choose_field
         self.choices: dict[str, str] = {}
         self.steps = 0
+        self.list_characters = 0
 
     def load_program(self, source: str, root: Path) -> Any:
         active: set[str] = set()
@@ -497,8 +545,17 @@ class _Host:
                 while self.evaluate(condition, local):
                     if self.loop_step(body, local):
                         break
+            elif kind == "repeat":
+                body, condition = args
+                while True:
+                    if self.loop_step(body, local) or self.evaluate(condition, local):
+                        break
             elif kind == "assign":
                 self.assign(local, args[0], self.evaluate(args[1], local))
+            elif kind == "member_assign":
+                self.string_list_call(args[0], f"set_{args[1]}", [args[2]], local)
+            elif kind == "member":
+                self.string_list_call(args[0], args[1], args[2], local)
             else:
                 self.call(args[0], args[1], local)
 
@@ -528,6 +585,8 @@ class _Host:
             return self.call(name, [], local)
         if kind == "call":
             return self.call(args[0], args[1], local)
+        if kind == "member":
+            return self.string_list_call(args[0], args[1], args[2], local)
         if kind == "unary":
             value = self.evaluate(args[1], local)
             return not value if args[0] == "not" else -value
@@ -679,6 +738,65 @@ class _Host:
         if not isinstance(response, str):
             raise ValueError(f"recorded script response for {method} must contain text")
         return response
+
+    def string_list_call(
+        self, name: str, member: str, arguments: list[Any], local: dict[str, Any]
+    ) -> Any:
+        if name == "tstringlist" and member == "create" and not arguments:
+            return _StringList([])
+        instance = self.evaluate(("name", name), local)
+        if instance is None and member == "free" and not arguments:
+            return None
+        if not isinstance(instance, _StringList) or instance.freed:
+            raise ValueError(f"{name} is not an active script string list")
+        values = [self.evaluate(arg, local) for arg in arguments]
+        items = instance.items
+        if not values:
+            if member == "count":
+                return len(items)
+            if member == "text":
+                return "".join(line + "\r\n" for line in items)
+            if member in {"free", "clear"}:
+                items.clear()
+                instance.freed = member == "free"
+                return None
+        if len(values) == 1 and isinstance(values[0], str):
+            text = values[0]
+            if member == "set_text":
+                self.charge_list_text(text)
+                instance.set_text(text)
+                return None
+            if member in {"add", "append"}:
+                if len(items) >= _MAX_LIST_ITEMS:
+                    raise ValueError("script list item limit reached")
+                instance.check_size(text)
+                self.charge_list_text(text)
+                items.append(text)
+                return len(items) - 1 if member == "add" else None
+            if member == "indexof":
+                return next(
+                    (i for i, item in enumerate(items) if item.casefold() == text.casefold()), -1
+                )
+        if values and type(values[0]) is int:
+            index = values[0]
+            valid = 0 <= index < len(items)
+            if len(values) == 1 and member == "getstring":
+                return items[index] if valid else ""
+            if len(values) == 2 and member == "setstring" and isinstance(values[1], str):
+                if valid:
+                    instance.check_size(values[1], replacing=items[index])
+                    self.charge_list_text(values[1])
+                    items[index] = values[1]
+                return None
+            if len(values) == 1 and member == "delete" and valid:
+                del items[index]
+                return None
+        raise ValueError(f"unsupported AMC script string list operation: {member}")
+
+    def charge_list_text(self, text: str) -> None:
+        self.list_characters += len(text)
+        if self.list_characters > 8 * _MAX_VALUE:
+            raise ValueError("script cumulative list text limit reached")
 
     def call(self, name: str, arguments: list[Any], local: dict[str, Any]) -> Any:
         if name == "picktreeexec":

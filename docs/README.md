@@ -11,7 +11,8 @@ and compatibility material first.
 - [Command-line contract](cli.md) — stable machine-readable output, exit statuses,
   and safety-sensitive operations.
 - [Desktop interface](gui.md) — Tk setup, supported workflows, and limitations.
-- [Web interface](web.md) — starting and safely binding the read-only web view.
+- [Web interface and REST API](web.md) — browsing, authenticated editing, and API routes.
+- [MCP server](mcp.md) — agent setup, catalog tools, and transport options.
 - [Deployment](deployment.md) — Docker, Compose, host files, and backups.
 
 ## Formats and compatibility
@@ -33,6 +34,7 @@ and compatibility material first.
 - [Changelog](../CHANGELOG.md) — notable changes, newest first.
 - [Roadmap to finish the port](ROADMAP.md) — release scope, remaining batches,
   dependencies, and exit criteria.
+- [UI/UX audit](ui-ux-audit.md) — desktop and web improvements, verification, and open accessibility work.
 - [Implementation plan](IMPLEMENTATION_PLAN.md) — milestones and prioritized work.
 - [Critical port sprints](NEXT_SPRINTS.md) — ordered near-term work, exit checks,
   and deferred non-critical features.

@@ -1,7 +1,8 @@
-# Deploy the read-only web catalog
+# Deploy the web catalog
 
-The container serves the [web catalog and API](web.md). Use the CLI or desktop
-app to edit the working collection.
+The Docker and Compose setup serves the [web catalog and API](web.md)
+read-only. A local Python installation can also enable
+[authenticated editing](web.md#enable-browser-editing).
 
 ## Docker Compose
 
@@ -66,6 +67,9 @@ To upgrade, update the checkout and run `docker compose up --build --wait`
 again. Use `docker compose logs amc` if startup fails.
 
 ## Tagged container images
+
+The workflow is configured. The first registry publication awaits a remote
+version tag on a commit that includes the workflow.
 
 Pushing a version tag such as `v0.5` on a commit containing the publishing
 workflow builds the image, pushes it to `ghcr.io/luisriverag/amc_python`,

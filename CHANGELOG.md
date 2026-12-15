@@ -17,6 +17,12 @@ rather than repeating it here.
 
 ### Fixed
 
+- Wrap Windows desktop toolbars at narrow widths and enlarged Tk scaling.
+- Keep the desktop list scrolled to the same area when an edited movie leaves
+  the current filter.
+- Keep long titles within the responsive web catalog and give filter controls
+  explicit accessible names.
+
 - Convert legacy AMC 2.1 and 3.0 dates using their original day numbering
   when importing files or upgrading older JSON migrations.
 

@@ -1,18 +1,17 @@
 # AMC Python
 
-A cross-platform Python catalog inspired by [Ant Movie Catalog](https://antp.be/software/moviecatalog). It provides a
-reusable model, JSON persistence, import and export tools, command-line and desktop
-interfaces, a read-only web view — and a planned path to a full-featured web
-application, versioned REST API, MCP server for LLM agent integration, and
-Docker deployment.
+AMC Python is a cross-platform movie catalog inspired by [Ant Movie Catalog](https://antp.be/software/moviecatalog).
+Use it from the desktop, command line, or browser. It saves working catalogs
+as JSON, imports native AMC catalogs, and provides a REST API, an optional
+MCP server, and a Docker deployment for the web catalog.
 
 ## Download packages
 
-Windows `.exe`, macOS `.dmg` and Ubuntu `.deb` desktop previews are available
-under **Actions → CI → Artifacts**. CI also produces offline Python bundles for
-CPython 3.12. Sign in to GitHub to download a build.
-[Native desktop downloads](https://github.com/luisriverag/amc_python/actions/runs/49163233388#artifacts)
-· [Platform links and installation instructions](docs/packages.md)
+The CI workflow builds Windows x64 `.exe`, macOS Apple Silicon and Intel
+`.dmg`, and Ubuntu 24.04 x64 `.deb` previews. It also builds offline Python
+bundles for CPython 3.12. Sign in to GitHub and open **Artifacts** on a
+successful `main` run.
+[CI builds](https://github.com/luisriverag/amc_python/actions/workflows/ci.yml?query=branch%3Amain) · [Package installation](docs/packages.md)
 
 ## Quick start
 
@@ -46,9 +45,8 @@ references.
 > [architecture](docs/architecture.md) before relying on it for migration.
 > The current evidence-based progress assessment is in the
 > [port audit](docs/PORT_AUDIT.md).
-> License and source-snapshot redistribution findings, including unresolved
-> release blockers, are tracked in
-> [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+> See [third-party notices](THIRD_PARTY_NOTICES.md) for the retained source
+> inventory and distribution scope.
 > **Upstream status.** Registered fixtures cover native AMC 3.5, 4.1, and
 > 4.2, including paired native and XML catalogs from AMC 4.2.3.2 beta. That
 > beta also saved and reopened empty, one-movie, and seven-movie catalogs
@@ -247,64 +245,28 @@ backup/restore, loan controls, Previous/Next movie navigation, and catalog
 review tools. Setup, supported workflows, and explicit limitations are
 documented in the [desktop guide](docs/gui.md).
 
-AMC Python also includes a web interface with read-only browsing by default at `http://0.0.0.0:6910/` via
-`amc-web movies.json`. This is a new convenience interface beyond the upstream port,
-but its searchable table, All/Loaned/Available/Checked/Unchecked views, details, and
-poster presentation intentionally mirror the desktop/original GUI vocabulary. The
-default bind exposes the catalog to every network interface; use
-`amc-web movies.json --host 127.0.0.1` for local-only access. See the
-[web interface guide](docs/web.md).
+## Web, API, MCP, and Docker
 
-## Modern extensions (planned)
+| Use | Current support |
+| --- | --- |
+| [Web catalog](docs/web.md) | Start with `amc-web movies.json --host 127.0.0.1`. Anonymous browsing includes search, filters, table and posters. Optional authenticated editing covers movies, loans, pictures, imports, exports, backups, duplicates, and selective OMDb updates. |
+| [REST API v1](docs/web.md#http-api) | Discover routes at `/api/v1/openapi.json`. Read catalog data anonymously. Use the editor bearer token for movie and picture writes, import previews and commits, scoped exports, and backup management. |
+| [MCP](docs/mcp.md) | Install the `mcp` extra and run `amc-mcp` over stdio or loopback HTTP SSE. Clients can search, edit, record loans, preview OMDb changes, and export catalogs. |
+| [Docker](docs/deployment.md) | Compose serves a read-only catalog on the host's loopback interface and mounts catalog files read-only. A GitHub Actions workflow publishes and signs container images on version tags. The first tagged registry run is pending. |
 
-These milestones extend AMC Python beyond its upstream compatibility scope and
-bring it up to current open-source standards. Full plans are in the
-[release roadmap](docs/ROADMAP.md).
+## Current development priorities
 
-### M5 – Web catalog and editor
-
-The browser can edit movies, manage loans and pictures, import and export
-catalogs, restore backups, review duplicates, and apply selected OMDb updates.
-Editing is enabled with a shared secret on loopback. See the
-[web guide](docs/web.md#enable-browser-editing) for setup.
-
-### M6 – REST API
-
-A versioned HTTP API (`/api/v1/`) exposes the full `CatalogService` contract —
-movie CRUD, picture management, catalog import/export, backup/restore, and
-statistics — so catalogs can be managed programmatically from any language. An
-OpenAPI schema is served at `/api/v1/openapi.json`. Movie and picture writes use
-the editor bearer token. Read-only Phase 1 routes are
-available without authentication; mutation routes require the shared auth token
-configured for the web interface.
-
-### M7 – MCP server for LLM agent integration
-
-Install the optional `amc-python[mcp]` extra to run `amc-mcp` over stdio or
-loopback HTTP SSE. Clients can search and edit movies, record loans, preview
-OMDb changes, and export catalogs. See the [MCP guide](docs/mcp.md) for client
-setup and editor authentication.
-
-### M8 – Docker deployment
-
-A production-ready `Dockerfile` and `compose.yaml` let users run
-`docker compose up` and immediately get a usable AMC catalog server without
-configuring a Python environment. Key features: `python:3.12-slim` base, catalog
-mounted as a Docker volume (`/data/catalog.json`), non-root container user,
-environment-variable configuration (`AMC_CATALOG`, `AMC_PORT`, `AMC_AUTH_TOKEN`,
-`OMDB_API_KEY`), optional Caddy/nginx sidecar for TLS termination, a health-check
-endpoint, and optional GHCR image publishing on release tags.
+The [UI/UX audit](docs/ui-ux-audit.md) records the first desktop and browser
+improvements, including keeping your place after an edit, responsive layouts,
+and Windows toolbar wrapping. Remaining work includes packaged display-scale
+checks, screen-reader verification, and the format and release evidence in the
+[roadmap](docs/ROADMAP.md).
 
 ## Development
 
-Work is source-driven and test-first. The next compatibility work is to
-expand the genuine AMC 4.2 fixtures and compare native and XML fields,
-including dates and picture references. Continue with the verified Windows
-procedure in the [fixture guide](tests/fixtures/README.md). See
-[`CONTRIBUTING.md`](CONTRIBUTING.md) for checks, fixture requirements, and the
-definition of an acceptable compatibility change. The ordered near-term work and
-blocking exit criteria are in the [critical port sprints](docs/NEXT_SPRINTS.md). The
-[release roadmap](docs/ROADMAP.md) lists the remaining work and acceptance checks.
+See the [contribution guide](CONTRIBUTING.md) for development checks and
+the [critical port sprints](docs/NEXT_SPRINTS.md) for compatibility evidence
+and release gates.
 
 Install the project together with its development checks, then run both canonical
 commands from the repository root:

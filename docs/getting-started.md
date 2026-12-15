@@ -101,9 +101,10 @@ outside the project directory.
   coverage.
 - Run `amc-gui movies.json` (or `amc -c movies.json gui`) for the editable desktop
   interface described in the [desktop guide](gui.md).
-- Run `amc-web movies.json --host 127.0.0.1` for a local, read-only browser view.
-  Binding to `0.0.0.0` exposes the catalog on every network interface; review the
-  [web guide](web.md) before doing so.
+- Run `amc-web movies.json --host 127.0.0.1` for local browser browsing or REST API access.
+  To turn on editing, follow the [web guide](web.md#enable-browser-editing).
+- For an agent client, install the optional extra and configure the
+  [MCP server](mcp.md).
 
 ## Next steps
 

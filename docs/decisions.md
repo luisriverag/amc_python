@@ -72,8 +72,8 @@ mutating workflow and persists against an isolated copy, publishing to the calle
 only after atomic persistence succeeds. The CLI and GUI are adapters over it —
 argument parsing and terminal/Tk presentation only, per `docs/architecture.md`'s
 "One application core" principle — not separate implementations of catalog
-policy. The web interface (`amc.web`) is read-only and does not (yet) need this
-boundary for mutation, only for `catalog` access.
+policy. Authenticated browser and REST API mutations and MCP writes also use
+this service boundary.
 
 **Consequences.** A stale-movie-number `KeyError`, a validation `ValueError`, or
 a `CatalogError` subclass raised inside `CatalogService` surfaces identically

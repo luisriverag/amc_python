@@ -4,7 +4,7 @@
 
 - **Source-driven:** upstream source and generated fixtures define compatibility.
 - **Lossless by default:** unknown data is retained or explicitly rejected.
-- **One application core:** CLI and GUI are adapters, not separate implementations.
+- **One application core:** CLI, Tk, web/API, and MCP share catalog services.
 - **Read before write:** a format reader must be mature before its writer is enabled.
 - **Safe persistence:** writes use a same-directory temporary file and atomic replace.
 - **Deterministic tests:** routine tests do not depend on websites or live services.
@@ -29,11 +29,14 @@
 | `errors.py` | Shared `CatalogError` exception hierarchy | Business logic |
 | `cli.py` | Argument parsing and terminal presentation | Domain policy |
 | `gui.py` | Tk widgets and interaction | Format-specific rules |
-| `web.py` | Read-only HTTP server, HTML rendering, and security headers | Mutations or Tk widgets |
-| `web_schema.py` | OpenAPI contract for the read-only HTTP API | Request handling or storage access |
+| `web.py` | HTTP routing, HTML rendering, editor sessions, and security headers | Persistence or Tk widgets |
+| `web_schema.py` | OpenAPI contract for REST API v1 | Request handling or storage access |
+| `web_api.py` | HTTP API mutation dispatch and input validation | Catalog persistence |
+| `web_edit.py` and `web_workflows.py` | Browser editor forms and shared catalog import/export handling | Tk widgets or storage internals |
+| `mcp_server.py` | Typed catalog tools, resources, and transport setup | Catalog persistence |
 | `custom_fields.py` | Editable view of retained AMC custom-field definitions and values | Catalog persistence or widget layout |
 
-`CatalogService` is the first shared application boundary. It opens and reloads a
+`CatalogService` is the shared application boundary. It opens and reloads a
 catalog and performs add, batch add, replace, remove, merge, sort, and renumber
 operations against an isolated copy.
 The copy is published to the UI only after atomic persistence succeeds, so a failed
@@ -45,7 +48,7 @@ Storage dispatch remains a repository concern used behind this boundary.
 ## Target boundaries
 
 ```text
-UI adapters (CLI, Tk)
+Interface adapters (CLI, Tk, web/API, MCP)
           |
 Application services (catalog, import, export, pictures, loans, scripts)
           |

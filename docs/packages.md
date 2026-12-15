@@ -2,10 +2,10 @@
 
 ## Native desktop packages
 
-Download the matching `amc-python-desktop-*` artifact from the
-[native desktop build](https://github.com/luisriverag/amc_python/actions/runs/49163233388#artifacts).
-Extract its ZIP before opening the desktop package. For newer builds or when
-an artifact expires, see [Actions → CI](https://github.com/luisriverag/amc_python/actions/workflows/ci.yml?query=branch%3Amain).
+Sign in to GitHub, open a successful `main` run, and download the matching
+`amc-python-desktop-*` artifact from **Artifacts**. Extract the ZIP before
+opening the package. If its artifacts have expired, use another successful run.
+[Actions → CI](https://github.com/luisriverag/amc_python/actions/workflows/ci.yml?query=branch%3Amain)
 
 | Platform | File inside the artifact | Installation |
 | --- | --- | --- |
@@ -23,19 +23,14 @@ GUI preferences. Use **File → Open** to select an existing catalog.
 
 ## Offline Python bundles
 
-Sign in to GitHub, choose your platform below, and unpack the bundle into an
-empty directory. Downloads are stored in the **Artifacts** section of the
-[verified CI run](https://github.com/luisriverag/amc_python/actions/runs/49135104947#artifacts).
-If the links expire, open the most recent successful `main` run in
-[Actions → CI](https://github.com/luisriverag/amc_python/actions/workflows/ci.yml?query=branch%3Amain)
-and scroll to **Artifacts**.
+Choose the `-py312` artifact for your platform from the same **Artifacts** list.
 
 | Platform | Artifact |
 | --- | --- |
-| Windows x64 | [amc-python-windows-x64-py312](https://github.com/luisriverag/amc_python/actions/runs/49135104947/artifacts/16684513286) |
-| macOS Apple Silicon | [amc-python-macos-arm64-py312](https://github.com/luisriverag/amc_python/actions/runs/49135104947/artifacts/16684683405) |
-| macOS Intel | [amc-python-macos-x64-py312](https://github.com/luisriverag/amc_python/actions/runs/49135104947/artifacts/16685117118) |
-| Linux x64 (glibc) | [amc-python-linux-x64-py312](https://github.com/luisriverag/amc_python/actions/runs/49135104947/artifacts/16685226482) |
+| Windows x64 | `amc-python-windows-x64-py312` |
+| macOS Apple Silicon | `amc-python-macos-arm64-py312` |
+| macOS Intel | `amc-python-macos-x64-py312` |
+| Linux x64 (glibc) | `amc-python-linux-x64-py312` |
 
 These are offline Python packages. Each includes the AMC Python wheel, binary
 dependency wheels for its platform and CPython 3.12, and the AMC Python source
@@ -65,7 +60,8 @@ On macOS or Linux, install and launch with:
 ```
 
 The same environment includes `amc` for the CLI and `amc-web` for the
-read-only browser interface. Store your catalog outside the unpacked
+web interface and REST API. The offline wheelhouse covers the base installation.
+MCP uses the separate [optional dependency](mcp.md). Store your catalog outside the unpacked
 artifact directory so a later download can be unpacked separately.
 
 ## Release notices and recovery

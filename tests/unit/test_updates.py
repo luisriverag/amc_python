@@ -63,6 +63,13 @@ def test_current_and_older_releases_do_not_prompt(release):
     assert updates.check_for_update("0.5.0") is None
 
 
+def test_two_component_release_tag_matches_package_version(release):
+    release["tag_name"] = "v0.51"
+    assert updates.check_for_update("0.51.0") is None
+    update = updates.check_for_update("0.5.0")
+    assert update is not None and update.tag == "v0.51"
+
+
 def test_source_and_untrusted_asset_use_release_page(release):
     source = updates.check_for_update("0.5.0")
     assert source is not None and source.download_url is None

@@ -1,19 +1,18 @@
 # Changelog
 
-All notable changes to this project are documented here. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), adapted for a
-project that has not yet made a tagged release: everything currently lands
-under **Unreleased**, grouped by when it was added rather than by version.
-This project intends to follow [Semantic Versioning](https://semver.org/)
-starting from its first tagged release.
+AMC Python release notes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
-Entries here describe *what changed*, for someone deciding whether to update
-or what to test. They are not a substitute for `docs/PORT_AUDIT.md` (evidence
-and confidence per subsystem), `docs/compatibility.md` (status per format),
-or `docs/decisions.md` (why a choice was made) — link to those for detail
-rather than repeating it here.
+## [0.51.0]
 
-## [Unreleased]
+### Added
+
+- Add **Help → Check for Updates** to find stable GitHub releases and open
+  the matching desktop installer in the browser.
+- Add an original project mark to the desktop window, native packages,
+  web catalog, and README.
+
+## [0.5]
 
 ### Fixed
 
@@ -45,12 +44,6 @@ rather than repeating it here.
   values before replacing an existing export.
 
 ### Added
-
-- Add **Help → Check for Updates** to find stable GitHub releases and offer
-  the installer for the current desktop platform.
-
-- Add an original project mark to the desktop window, native packages,
-  web catalog, and README.
 
 - Put titles, year, ratings, and watched controls first in the desktop movie
   form. Media and technical fields have their own sections.

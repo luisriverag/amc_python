@@ -138,6 +138,10 @@ mapping, behavior characterization, licensing, and tests remain open.
   these values as strings in modern native records. The Python XML and native
   writers retain free-form text through JSON unless a numeric value supersedes
   it. See the [compatibility matrix](../compatibility.md).
+- **Catalog owner fields:** `TPropertiesWin.Execute` in
+  `Movie Catalog/properties.pas` edits the catalog owner, mail, site and
+  description. The Python File menu exposes the same four fields for JSON
+  catalogs and preserves them in native and XML exports.
 - **Catalog custom-field settings:** `TCustomFieldsProperties.WriteData`
   writes column and GUI settings even when there are zero definitions. The
   corresponding XML methods also support `OtherProperties`, which the

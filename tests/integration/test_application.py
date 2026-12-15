@@ -3,9 +3,22 @@ from pathlib import Path
 import pytest
 
 from amc.application import CatalogService
-from amc.catalog import Catalog
+from amc.catalog import Catalog, CatalogProperties
 from amc.model import Movie
 from amc.storage import load, save
+
+
+def test_new_catalog_properties_persist_and_undo(tmp_path: Path):
+    path = tmp_path / "catalog.json"
+    service = CatalogService(path)
+    properties = CatalogProperties(owner="Archive", description="Catalog description")
+    service.set_catalog_properties(properties)
+
+    assert load(path).properties == properties
+    service.undo()
+    assert load(path).properties == CatalogProperties()
+    service.redo()
+    assert load(path).properties == properties
 
 
 def test_service_opens_missing_catalog_and_persists_crud(tmp_path: Path):

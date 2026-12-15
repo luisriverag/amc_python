@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterable, Iterator
+from dataclasses import asdict, dataclass
 
 from .model import Movie
 
@@ -22,6 +23,21 @@ DEFAULT_SEARCH_FIELDS = (
 )
 
 
+@dataclass(frozen=True)
+class CatalogProperties:
+    """Editable owner information shared by native and XML catalogs."""
+
+    owner: str = ""
+    mail: str = ""
+    site: str = ""
+    description: str = ""
+
+    def __post_init__(self) -> None:
+        for name, value in asdict(self).items():
+            if not isinstance(value, str):
+                raise TypeError(f"catalog {name} must be a string")
+
+
 class Catalog:
     def __init__(
         self, movies: Iterable[Movie] = (), *, metadata: dict[str, object] | None = None
@@ -36,6 +52,30 @@ class Catalog:
 
     def __len__(self) -> int:
         return len(self._movies)
+
+    @property
+    def properties(self) -> CatalogProperties:
+        """Read the owner fields from the same namespace as XML export."""
+        for namespace in ("amc_xml", "native"):
+            values = self.metadata.get(namespace)
+            if isinstance(values, dict):
+                return CatalogProperties(
+                    owner=str(values.get("owner") or ""),
+                    mail=str(values.get("mail") or ""),
+                    site=str(values.get("site") or ""),
+                    description=str(values.get("description") or ""),
+                )
+        return CatalogProperties()
+
+    def set_properties(self, properties: CatalogProperties) -> None:
+        """Update imported property namespaces while preserving other metadata."""
+        values = asdict(properties)
+        namespaces = [name for name in ("amc_xml", "native") if name in self.metadata]
+        for name in namespaces or ["amc_xml"]:
+            existing = self.metadata.get(name, {})
+            if not isinstance(existing, dict):
+                raise TypeError(f"catalog {name} metadata must be an object")
+            self.metadata[name] = {**existing, **values}
 
     def add(self, movie: Movie, *, renumber: bool = True) -> Movie:
         used = {item.number for item in self._movies}

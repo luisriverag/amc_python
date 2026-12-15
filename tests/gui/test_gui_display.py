@@ -238,6 +238,66 @@ def test_main_window_toolbar_only_shows_the_tightest_edit_loop(real_root: tk.Tk,
     assert set(visible) == {"Add", "Edit", "Remove", "Toggle Checked", "Undo", "Redo"}
 
 
+@pytest.mark.parametrize("extension", ["amc", "xml"])
+def test_edit_catalog_properties_preserves_imported_metadata(
+    real_root: tk.Tk, tmp_path: Path, extension: str
+):
+    fixture = Path(__file__).parents[1] / "fixtures" / "amc-4.2.3-expanded"
+    source = fixture / f"expanded.{extension}"
+    path = tmp_path / "working.json"
+    original = load(source)
+    save(original, path)
+    window = CatalogWindow(real_root, path, preferences_path=tmp_path / "prefs.json")
+    file_menu = real_root.nametowidget(window.menubar.entrycget(0, "menu"))
+    file_menu.invoke(_menu_labels(file_menu).index("Catalog Properties..."))
+    dialog = next(item for item in _toplevels(real_root) if item.title() == "Catalog Properties")
+
+    owner = _labeled_entry(dialog, "Owner")
+    assert owner.get() == original.properties.owner
+    for label, value in (
+        ("Owner", "Café Archive"),
+        ("Email", "owner@example.test"),
+        ("Website", "https://example.test"),
+    ):
+        entry = _labeled_entry(dialog, label)
+        entry.delete(0, tk.END)
+        entry.insert(0, value)
+    description = _labeled_widget(dialog, "Description")
+    assert isinstance(description, tk.Text)
+    description.delete("1.0", tk.END)
+    description.insert("1.0", "Private collection\nFilm club")
+    _buttons(dialog)["Save"].invoke()
+
+    updated = load(path)
+    namespace = "native" if extension == "amc" else "amc_xml"
+    assert (
+        updated.metadata[namespace]["custom_fields"]
+        == original.metadata[namespace]["custom_fields"]
+    )
+    assert updated.get(1) == original.get(1)
+    assert updated.properties.owner == "Café Archive"
+    native = tmp_path / "export.amc"
+    xml = tmp_path / "export.xml"
+    save_native(updated, native)
+    save_xml(updated, xml)
+    assert load(native).properties == load(xml).properties == updated.properties
+
+    window.undo()
+    assert load(path).properties == original.properties
+    window.redo()
+    assert load(path).properties == updated.properties
+
+
+def test_catalog_properties_are_viewable_in_read_only_import(real_root: tk.Tk, tmp_path: Path):
+    fixture = Path(__file__).parents[1] / "fixtures" / "amc-4.2.3-expanded" / "expanded.amc"
+    window = CatalogWindow(real_root, fixture, preferences_path=tmp_path / "prefs.json")
+    window.edit_catalog_properties()
+    dialog = next(item for item in _toplevels(real_root) if item.title() == "Catalog Properties")
+    assert _labeled_entry(dialog, "Owner").instate(["readonly"])
+    assert "Save" not in _buttons(dialog)
+    _buttons(dialog)["Close"].invoke()
+
+
 def test_main_window_has_a_grouped_menu_bar(real_root: tk.Tk, tmp_path: Path):
     window = _open_window(real_root, tmp_path)
 

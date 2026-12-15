@@ -10,7 +10,7 @@ from typing import TypeVar
 
 from PIL import Image, UnidentifiedImageError
 
-from .catalog import Catalog, sort_movies
+from .catalog import Catalog, CatalogProperties, sort_movies
 from .html_template import export_html_template
 from .loans import (
     LoanEvent,
@@ -86,6 +86,10 @@ class CatalogService:
         self._require_working_format(self.path)
         save(self.catalog, self.path)
         self.dirty = False
+
+    def set_catalog_properties(self, properties: CatalogProperties) -> None:
+        """Persist the owner fields as a single undoable catalog change."""
+        self._persist(lambda catalog: catalog.set_properties(properties))
 
     def add(self, movie: Movie) -> Movie:
         isolated = Movie.from_dict(movie.to_dict())

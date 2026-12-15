@@ -24,6 +24,7 @@ from tkinterweb import HtmlFrame
 
 from . import __version__
 from .application import CatalogService
+from .catalog import CatalogProperties
 from .custom_fields import editable_custom_fields, with_custom_values
 from .errors import CatalogError
 from .html_template import _read_template, render_individual_template
@@ -900,6 +901,53 @@ class CatalogWindow(ttk.Frame):
         self._save_preferences()
         self.winfo_toplevel().destroy()
 
+    def edit_catalog_properties(self) -> None:
+        properties = self.service.catalog.properties
+        editable = self.service.is_writable
+        dialog = tk.Toplevel(self)
+        dialog.title("Catalog Properties")
+        dialog.transient(self.winfo_toplevel())
+        dialog.columnconfigure(1, weight=1)
+        dialog.rowconfigure(3, weight=1)
+        entries = []
+        for row, (label, value) in enumerate(
+            (("Owner", properties.owner), ("Email", properties.mail), ("Website", properties.site))
+        ):
+            ttk.Label(dialog, text=label).grid(row=row, column=0, sticky="w", padx=8, pady=4)
+            entry = ttk.Entry(dialog, width=48)
+            entry.insert(0, value)
+            entry.grid(row=row, column=1, sticky="ew", padx=8, pady=4)
+            if not editable:
+                entry.configure(state="readonly")
+            entries.append(entry)
+        ttk.Label(dialog, text="Description").grid(row=3, column=0, sticky="nw", padx=8, pady=4)
+        description = tk.Text(dialog, width=48, height=6, wrap="word")
+        description.insert("1.0", properties.description)
+        description.grid(row=3, column=1, sticky="nsew", padx=8, pady=4)
+        if not editable:
+            description.configure(state="disabled")
+
+        def save_edit() -> None:
+            owner, mail, site = (entry.get() for entry in entries)
+            replacement = CatalogProperties(owner, mail, site, description.get("1.0", "end-1c"))
+            try:
+                if replacement != properties:
+                    self.service.set_catalog_properties(replacement)
+            except _SERVICE_ERRORS as error:
+                messagebox.showerror("Could not save catalog properties", str(error), parent=dialog)
+                return
+            self.update_action_states()
+            dialog.destroy()
+
+        buttons = ttk.Frame(dialog)
+        buttons.grid(row=4, column=0, columnspan=2, sticky="e", padx=8, pady=8)
+        close = ttk.Button(buttons, text="Cancel" if editable else "Close", command=dialog.destroy)
+        close.pack(side="left")
+        if editable:
+            ttk.Button(buttons, text="Save", command=save_edit).pack(side="left", padx=(4, 0))
+        dialog.bind("<Escape>", lambda _event: dialog.destroy())
+        make_modal(dialog, focus=entries[0] if editable else close)
+
     def open_preferences(self) -> None:
         """Edit Python-owned desktop preferences (currently: undo/redo depth)."""
         dialog = tk.Toplevel(self)
@@ -978,6 +1026,7 @@ class CatalogWindow(ttk.Frame):
         )
         file_menu.add_command(label="Reload", command=self.reload_catalog, accelerator="F5")
         file_menu.add_command(label="Save As...", command=self.save_as, accelerator="Ctrl+Shift+S")
+        file_menu.add_command(label="Catalog Properties...", command=self.edit_catalog_properties)
         file_menu.add_separator()
         add_tracked(file_menu, "Import Catalog...", "Import", self.import_catalog)
         add_tracked(file_menu, "Import Media...", "Import Media", self.import_media, "Ctrl+M")

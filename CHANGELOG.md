@@ -35,6 +35,9 @@ rather than repeating it here.
 
 ### Added
 
+- View and edit the catalog owner, email, website, and description from
+  **File → Catalog Properties**. Changes support undo and native or XML export.
+
 - Keep the focused movie form field visible while navigating with the keyboard.
   Field validation stays beside the input and returns focus there without
   discarding other edits.

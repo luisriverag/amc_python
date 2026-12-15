@@ -165,7 +165,7 @@ File, search/view, and catalog-action toolbar rows so controls remain reachable
 at the supported 760-pixel minimum window width. The desktop opens at 1100×720
 by default and remains resizable down to 760×480.
 
-- **File**: Open Catalog, Reload, Save As, Import Catalog, Import Media,
+- **File**: Open Catalog, Reload, Save As, Catalog Properties, Import Catalog, Import Media,
   Export, Backup, Restore, Preferences, Exit.
 - **Edit**: Add/Edit/Remove Movie, Undo, Redo, Toggle Checked, Find, Clear
   Search.
@@ -277,6 +277,10 @@ description, or linked picture. Enter a picture path, choose a file with
 **Move up**, **Move down**, and **Remove…** on the selected record. **Clear filters** restores
 the All view and clears search options. In the movie form, **Cancel** or Escape
 discards unsaved edits.
+
+**File → Catalog Properties** shows the owner, email, website, and
+description stored in an AMC catalog. Edit them in a writable JSON catalog.
+Changes can be undone and carry through native AMC and XML export.
 
 The movie form scrolls to the focused control during keyboard navigation.
 If a title, number, watched date, or custom field fails validation, the

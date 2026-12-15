@@ -64,3 +64,20 @@ a copy with the [recovery workflow](getting-started.md#back-up-and-restore),
 then replace the configured host catalog and restore its image layout.
 To upgrade, update the checkout and run `docker compose up --build --wait`
 again. Use `docker compose logs amc` if startup fails.
+
+## Tagged container images
+
+Pushing a version tag such as `v0.5` on a commit containing the publishing
+workflow builds the image, pushes it to `ghcr.io/luisriverag/amc_python`,
+and signs and verifies the published digest with Cosign. The package's
+visibility in GitHub controls who can pull it.
+
+Verify a published image by replacing the example tag and digest below with
+the version and digest from its publishing run.
+
+```sh
+cosign verify \
+  --certificate-identity https://github.com/luisriverag/amc_python/.github/workflows/publish-container.yml@refs/tags/v0.5 \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  ghcr.io/luisriverag/amc_python@sha256:DIGEST
+```

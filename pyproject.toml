@@ -40,10 +40,12 @@ Repository = "https://github.com/luisriverag/amc_python"
 Changelog = "https://github.com/luisriverag/amc_python/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
+mcp = ["mcp>=1.28,<2"]
 dev = [
   "build>=1.2",
   "coverage[toml]>=7.6",
   "mypy>=1.11",
+  "mcp>=1.28,<2",
   "pytest>=8.3",
   "ruff>=0.12",
 ]
@@ -52,6 +54,7 @@ dev = [
 amc = "amc.cli:main"
 amc-gui = "amc.gui:main"
 amc-web = "amc.web:main"
+amc-mcp = "amc.mcp_server:main"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -91,3 +94,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 amc = ["py.typed"]
+
+[[tool.mypy.overrides]]
+module = ["mcp.*", "pydantic.*"]
+ignore_missing_imports = true

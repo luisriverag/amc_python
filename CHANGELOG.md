@@ -35,6 +35,9 @@ rather than repeating it here.
 
 ### Added
 
+- Add an optional MCP server with typed catalog tools, stdio and loopback SSE.
+- Configure version tags to publish signed Docker images to GitHub Container Registry.
+
 - Complete the versioned catalog API with previewed imports, scoped downloads,
   backups, restores, and duplicate review.
 

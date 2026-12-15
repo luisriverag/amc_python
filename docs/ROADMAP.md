@@ -285,37 +285,36 @@ that the web UI (M5), CI pipelines, and third-party tools can all consume.
 
 ### M7 – MCP Server: expose the catalog as a Model Context Protocol server so LLM tools and agents can query and manage movies through natural language.
 
-A `amc-mcp` entry point (or `amc-web --mcp`) runs an MCP server alongside or
-instead of the web interface, exposing catalog operations as typed MCP tools.
+The [`amc-mcp` entry point](mcp.md) exposes catalog operations as typed MCP tools.
 This lets Claude, Cursor, and any MCP-compatible client manage an AMC catalog
 through conversation without manual CLI invocations.
 
 **Core tools to expose**
 
-- [ ] `search_movies` — search with field, whole-field, and reverse options;
+- [x] `search_movies` — search with field, whole-field, and reverse options;
   returns a bounded list of movie summaries.
-- [ ] `get_movie` — full detail for a single movie by number, including custom
+- [x] `get_movie` — full detail for a single movie by number, including custom
   fields and borrower status.
-- [ ] `add_movie` — add a movie with any combination of typed fields; returns the
+- [x] `add_movie` — add a movie with any combination of typed fields; returns the
   assigned number.
-- [ ] `edit_movie` — update specific fields on an existing movie (partial update).
-- [ ] `remove_movie` — delete a movie by number.
-- [ ] `list_borrowers` — active loans with borrower name, movie title, and media
+- [x] `edit_movie` — update specific fields on an existing movie (partial update).
+- [x] `remove_movie` — delete a movie by number.
+- [x] `list_borrowers` — active loans with borrower name, movie title, and media
   label.
-- [ ] `loan_out` / `loan_in` — record a loan transition for one or more movies.
-- [ ] `get_stats` — catalog summary (count, top genres/directors, rating
+- [x] `loan_out` / `loan_in` — record a loan transition for one or more movies.
+- [x] `get_stats` — catalog summary (count, top genres/directors, rating
   distribution).
-- [ ] `imdb_lookup` — fetch and preview an OMDb update for a movie (uses
+- [x] `imdb_lookup` — fetch and preview an OMDb update for a movie (uses
   `amc.omdb`); returns the diff; a separate `apply_imdb_update` tool commits it.
-- [ ] `export_catalog` — stream the catalog as JSON, XML, or CSV; returns a
+- [x] `export_catalog` — stream the catalog as JSON, XML, or CSV; returns a
   resource URI or inline text for small catalogs.
 
 **Resources to expose**
 
-- [ ] `amc://catalog/metadata` — catalog properties (owner, description, custom
+- [x] `amc://catalog/metadata` — catalog properties (owner, description, custom
   field definitions).
-- [ ] `amc://movies/{number}` — individual movie as a JSON resource.
-- [ ] `amc://catalog/all` — full catalog as a paginated or single JSON resource.
+- [x] `amc://movies/{number}` — individual movie as a JSON resource.
+- [x] `amc://catalog/all` — full catalog as a paginated or single JSON resource.
 
 **Design constraints**
 
@@ -326,8 +325,8 @@ through conversation without manual CLI invocations.
   token as the web interface (M5 Phase 1) if one is configured.
 - MCP transport: stdio (default, for local agent integration) and HTTP SSE
   (optional, for remote agent access — same TLS guidance as M5/M6).
-- Implement against the `mcp` Python SDK once it stabilises; keep the tool
-  schema auto-generated from the `Movie` dataclass field annotations.
+- The MCP Python SDK generates tool schemas from the `Movie` dataclass field
+  annotations.
 
 ### M8 – Docker: package the web interface (and optionally the MCP server) as a production-ready container image for easy self-hosted deployment.
 
@@ -351,8 +350,8 @@ lets users run `docker compose up` and immediately get a usable AMC catalog serv
 
 - [x] GitHub Actions builds and starts the Compose stack and checks its API
   and non-root process on pushes and pull requests.
-- [ ] Optionally push to GHCR (`ghcr.io/luisriverag/amc_python`) on release tags,
-  signed with cosign.
+- [x] Configure GHCR publishing and Cosign verification on version tags.
+  The first registry run is pending a remote version tag.
 
 **Documentation**
 

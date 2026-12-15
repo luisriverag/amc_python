@@ -280,14 +280,10 @@ configured for the web interface.
 
 ### M7 – MCP server for LLM agent integration
 
-An `amc-mcp` entry point (or `amc-web --mcp`) runs a
-[Model Context Protocol](https://modelcontextprotocol.io/) server, exposing catalog
-operations as typed MCP tools (`search_movies`, `add_movie`, `edit_movie`,
-`loan_out`, `imdb_lookup`, and more). This lets Claude, Cursor, and any
-MCP-compatible client manage an AMC catalog through natural language. Both stdio
-(for local agent integration) and HTTP SSE (for remote access) transports are
-planned, with read-only tools always available and mutation tools requiring the
-configured auth token.
+Install the optional `amc-python[mcp]` extra to run `amc-mcp` over stdio or
+loopback HTTP SSE. Clients can search and edit movies, record loans, preview
+OMDb changes, and export catalogs. See the [MCP guide](docs/mcp.md) for client
+setup and editor authentication.
 
 ### M8 – Docker deployment
 

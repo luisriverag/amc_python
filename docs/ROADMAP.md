@@ -28,8 +28,9 @@ FreeReport are outside the release scope.
 
 - [x] Desktop editing of imported custom-field values with type-aware inputs
   and validation. Native and XML fixture tests check the saved values.
-- [ ] Custom-field definition management and supplementary-record editing.
-  The desktop workflow phases below define how these features roll out.
+- [ ] Complete custom-field definition management. Display names and List
+  choices can be edited. Adding and removing definitions and changing their
+  types remain open. Supplementary-record editing is complete below.
 - [x] Windows real-display regression check: all 40 Tk display tests passed, including search focus, edit validation, import/export workflows and picture operations. Tests use controlled responses for OS file pickers and message boxes. Linux real-display coverage remains in CI.
 - [ ] Windows Narrator accessibility audit: walk the catalog list, toolbar, search, and key dialogs with Narrator; record announced names, focus transitions, and any controls with missing or misleading labels; retest any fixes with Narrator.
   The December 13 Windows 10 22H2 session confirmed Narrator was running and
@@ -102,10 +103,12 @@ read-only app while web editing proceeds under M5's authentication milestone.
   other edits.
 - [ ] **Faster movie editing.** Put titles, year, rating and watched state
   near the top. Group less-used technical fields separately.
-- [ ] **Custom-field manager.** Start with adding definitions, changing
-  display labels and editing List choices. Keep stored tags stable and
-  preserve populated values and ordering. Exercise rename and choice changes
-  against genuine native and XML imports before adding deletion.
+- [x] **Edit custom-field display names and List choices.** Native and XML
+  fixture tests verify the saved definition order, stable tags and populated
+  values after editing and export.
+- [ ] **Add custom-field definitions.** Create typed definitions and extend
+  existing records without disturbing their stored custom values. Deletion
+  and type changes need separate migration rules.
 - [ ] **Import and batch feedback.** Preview proposed additions, skips and
   replacements before a catalog merge. Show the selected count on batch
   actions. Report what changed, preserve failure-atomic writes and surface

@@ -35,6 +35,9 @@ rather than repeating it here.
 
 ### Added
 
+- Edit existing custom-field display names and ordered List choices from
+  **File → Custom Field Definitions**. Stored tags and movie values stay intact.
+
 - View and edit the catalog owner, email, website, and description from
   **File → Catalog Properties**. Changes support undo and native or XML export.
 

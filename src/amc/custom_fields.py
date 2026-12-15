@@ -44,6 +44,71 @@ class CustomField:
         return value
 
 
+@dataclass(frozen=True)
+class CustomFieldDefinition:
+    namespace: str
+    index: int
+    tag: str
+    label: str
+    choices: tuple[str, ...] | None
+
+
+def custom_field_definitions(metadata: dict[str, object]) -> list[CustomFieldDefinition]:
+    """List stored definitions with their original positions and namespaces."""
+    result = []
+    for namespace in ("native", "amc_xml"):
+        properties = metadata.get(namespace)
+        definitions = properties.get("custom_fields") if isinstance(properties, dict) else None
+        if not isinstance(definitions, list):
+            continue
+        for index, item in enumerate(definitions):
+            if not isinstance(item, dict):
+                continue
+            tag = item.get("tag")
+            if not isinstance(tag, str) or not tag:
+                continue
+            kind = item.get("field_type", item.get("type"))
+            choices = item.get("list_values", [])
+            editable_choices = None
+            if str(kind).casefold() == "ftlist" and isinstance(choices, list):
+                if all(
+                    isinstance(choice, str) and "\n" not in choice and "\r" not in choice
+                    for choice in choices
+                ):
+                    editable_choices = tuple(choices)
+            result.append(
+                CustomFieldDefinition(
+                    namespace, index, tag, str(item.get("name") or tag), editable_choices
+                )
+            )
+    return result
+
+
+def update_custom_field_definition(
+    metadata: dict[str, object],
+    definition: CustomFieldDefinition,
+    *,
+    label: str,
+    choices: tuple[str, ...] | None,
+) -> None:
+    """Update display properties without changing a field's tag or value slots."""
+    if definition not in custom_field_definitions(metadata):
+        raise ValueError(f"custom field {definition.tag!r} has changed")
+    if not label.strip():
+        raise ValueError("A display name is required.")
+    if choices is not None and definition.choices is None:
+        raise ValueError("List choices cannot be edited for this field.")
+    properties = metadata[definition.namespace]
+    assert isinstance(properties, dict)
+    definitions = properties["custom_fields"]
+    assert isinstance(definitions, list)
+    entry = definitions[definition.index]
+    if label != definition.label:
+        entry["name"] = label
+    if choices is not None and choices != definition.choices:
+        entry["list_values"] = list(choices)
+
+
 def _namespace(movie: Movie, metadata: dict[str, object]) -> str:
     if "native" in metadata and (
         "native_movie_number" in movie.extras or "amc_xml" not in metadata

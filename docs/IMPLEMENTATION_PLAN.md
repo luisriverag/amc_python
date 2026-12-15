@@ -188,8 +188,9 @@ all omitted or opaque data is reported.
   certification, file path, user rating, color tag, and date watched are typed
   across native/JSON/XML/CSV and desktop editing. Catalog owner, email, website
   and description now have a typed editor and persist through native and XML.
-  Custom-field definitions are retained, and remaining upstream fields still
-  need typed coverage).
+  Imported custom-field definitions retain their tags and values when display
+  names or List choices change. Remaining upstream fields still need typed
+  coverage).
 - [x] Preserve duplicate custom fields, ordering, types, and attributes where
   the target format can represent them. Native and JSON preserve ordered
   definitions and values, including duplicate tags. XML/JSON retains custom

@@ -288,6 +288,68 @@ def test_edit_catalog_properties_preserves_imported_metadata(
     assert load(path).properties == updated.properties
 
 
+@pytest.mark.parametrize("extension", ["amc", "xml"])
+def test_edit_custom_definition_preserves_tags_and_imported_movie_values(
+    real_root: tk.Tk, tmp_path: Path, extension: str
+):
+    fixture = Path(__file__).parents[1] / "fixtures" / "amc-4.2.3-expanded"
+    original = load(fixture / f"expanded.{extension}")
+    path = tmp_path / "working.json"
+    save(original, path)
+    window = CatalogWindow(real_root, path, preferences_path=tmp_path / "prefs.json")
+    window.table.selection_set("1")
+    real_root.update()
+    file_menu = real_root.nametowidget(window.menubar.entrycget(0, "menu"))
+    file_menu.invoke(_menu_labels(file_menu).index("Custom Field Definitions..."))
+    dialog = next(
+        item for item in _toplevels(real_root) if item.title() == "Custom Field Definitions"
+    )
+    name = _labeled_entry(dialog, "Display name")
+    choices = _labeled_widget(dialog, "List choices\n(one per line)")
+    assert isinstance(choices, tk.Text)
+    assert name.get() == "Review choice"
+    assert choices.get("1.0", "end-1c") == "First\nSecond\nCafé"
+    name.delete(0, tk.END)
+    name.insert(0, "Review status")
+    choices.delete("1.0", tk.END)
+    choices.insert("1.0", "Second\nFirst\nNew")
+    _buttons(dialog)["Save"].invoke()
+    real_root.update()
+
+    updated = load(path)
+    namespace = "native" if extension == "amc" else "amc_xml"
+    definitions = updated.metadata[namespace]["custom_fields"]
+    original_definitions = original.metadata[namespace]["custom_fields"]
+    assert definitions == [
+        {
+            **original_definitions[0],
+            "name": "Review status",
+            "list_values": ["Second", "First", "New"],
+        },
+        *original_definitions[1:],
+    ]
+    assert [movie.to_dict() for movie in updated] == [movie.to_dict() for movie in original]
+
+    window.edit()
+    editor = next(item for item in _toplevels(real_root) if item.title() == "Edit movie")
+    dropdown = _labeled_widget(editor, "Review status")
+    assert isinstance(dropdown, ttk.Combobox)
+    assert dropdown.get() == "Café"
+    assert tuple(dropdown.cget("values")) == ("", "Second", "First", "New", "Café")
+    _buttons(editor)["Cancel"].invoke()
+
+    native, xml = tmp_path / "export.amc", tmp_path / "export.xml"
+    save_native(updated, native)
+    save_xml(updated, xml)
+    for exported, key in ((native, "native"), (xml, "amc_xml")):
+        field = load(exported).metadata[key]["custom_fields"][0]
+        assert field["tag"] == original_definitions[0]["tag"]
+        assert field["name"] == "Review status"
+        assert field["list_values"] == ["Second", "First", "New"]
+    window.undo()
+    assert load(path).metadata == original.metadata
+
+
 def test_catalog_properties_are_viewable_in_read_only_import(real_root: tk.Tk, tmp_path: Path):
     fixture = Path(__file__).parents[1] / "fixtures" / "amc-4.2.3-expanded" / "expanded.amc"
     window = CatalogWindow(real_root, fixture, preferences_path=tmp_path / "prefs.json")

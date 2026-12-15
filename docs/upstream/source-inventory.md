@@ -142,6 +142,10 @@ mapping, behavior characterization, licensing, and tests remain open.
   `Movie Catalog/properties.pas` edits the catalog owner, mail, site and
   description. The Python File menu exposes the same four fields for JSON
   catalogs and preserves them in native and XML exports.
+- **Custom-field definitions:** `Movie Catalog/customfieldsmanager.pas`
+  is the upstream editor. Python exposes display-name and List-choice
+  changes through **File → Custom Field Definitions**, with definition tags
+  and stored movie values retained in their original order.
 - **Catalog custom-field settings:** `TCustomFieldsProperties.WriteData`
   writes column and GUI settings even when there are zero definitions. The
   corresponding XML methods also support `OtherProperties`, which the

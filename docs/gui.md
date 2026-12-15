@@ -165,7 +165,7 @@ File, search/view, and catalog-action toolbar rows so controls remain reachable
 at the supported 760-pixel minimum window width. The desktop opens at 1100×720
 by default and remains resizable down to 760×480.
 
-- **File**: Open Catalog, Reload, Save As, Catalog Properties, Import Catalog, Import Media,
+- **File**: Open Catalog, Reload, Save As, Catalog Properties, Custom Field Definitions, Import Catalog, Import Media,
   Export, Backup, Restore, Preferences, Exit.
 - **Edit**: Add/Edit/Remove Movie, Undo, Redo, Toggle Checked, Find, Clear
   Search.
@@ -295,7 +295,11 @@ When a catalog has imported AMC custom-field definitions, **Add Movie** and
 choices appear in drop-downs, Text fields accept multiple lines, and the
 editor validates dates, numbers and URLs on save. An empty value clears the
 field. Changes keep the native field order or the retained XML sections.
-Managing definitions and editing ambiguous duplicate tags remain open.
+Use **File → Custom Field Definitions** in a writable catalog to change an
+existing definition's display name or enter its List choices in order, one
+per line. Saved movie values remain available even if a choice is removed
+from the definition. Adding or removing definitions, changing types, and
+editing ambiguous duplicate values remain open.
 
 ## Known limitations
 

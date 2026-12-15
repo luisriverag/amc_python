@@ -25,7 +25,7 @@ from tkinterweb import HtmlFrame
 from . import __version__
 from .application import CatalogService
 from .catalog import CatalogProperties
-from .custom_fields import editable_custom_fields, with_custom_values
+from .custom_fields import custom_field_definitions, editable_custom_fields, with_custom_values
 from .errors import CatalogError
 from .html_template import _read_template, render_individual_template
 from .loans import LoanEvent
@@ -948,6 +948,94 @@ class CatalogWindow(ttk.Frame):
         dialog.bind("<Escape>", lambda _event: dialog.destroy())
         make_modal(dialog, focus=entries[0] if editable else close)
 
+    def edit_custom_field_definitions(self) -> None:
+        if not self.service.is_writable:
+            return
+        definitions = custom_field_definitions(self.service.catalog.metadata)
+        if not definitions:
+            return
+        dialog = tk.Toplevel(self)
+        dialog.title("Custom Field Definitions")
+        dialog.transient(self.winfo_toplevel())
+        dialog.columnconfigure(1, weight=1)
+        dialog.rowconfigure(2, weight=1)
+
+        ttk.Label(dialog, text="Field").grid(row=0, column=0, sticky="w", padx=8, pady=4)
+        namespaces = {"native": "Native", "amc_xml": "XML"}
+        picker = ttk.Combobox(
+            dialog,
+            state="readonly",
+            width=44,
+            values=[
+                f"{item.label} ({item.tag}, {namespaces[item.namespace]} #{item.index + 1})"
+                for item in definitions
+            ],
+        )
+        picker.grid(row=0, column=1, sticky="ew", padx=8, pady=4)
+        ttk.Label(dialog, text="Display name").grid(row=1, column=0, sticky="w", padx=8, pady=4)
+        name = ttk.Entry(dialog)
+        name.grid(row=1, column=1, sticky="ew", padx=8, pady=4)
+        choices_label = ttk.Label(dialog, text="List choices\n(one per line)")
+        choices_label.grid(row=2, column=0, sticky="nw", padx=8, pady=4)
+        choices = tk.Text(dialog, width=44, height=8, wrap="none")
+        choices.grid(row=2, column=1, sticky="nsew", padx=8, pady=4)
+
+        active_index = 0
+
+        def show_definition(_event: tk.Event | None = None) -> None:
+            nonlocal active_index
+            selected = picker.current()
+            previous = definitions[active_index]
+            if selected != active_index and (
+                name.get() != previous.label
+                or choices.get("1.0", "end-1c") != "\n".join(previous.choices or ())
+            ):
+                if not messagebox.askyesno(
+                    "Discard changes?", "Discard unsaved changes to this field?", parent=dialog
+                ):
+                    picker.current(active_index)
+                    return
+            active_index = selected
+            definition = definitions[active_index]
+            name.delete(0, tk.END)
+            name.insert(0, definition.label)
+            choices.configure(state="normal")
+            choices.delete("1.0", tk.END)
+            if definition.choices is not None:
+                choices.insert("1.0", "\n".join(definition.choices))
+            else:
+                choices.configure(state="disabled")
+
+        def save_edit() -> None:
+            definition = definitions[picker.current()]
+            label = name.get()
+            updated_choices = definition.choices
+            if updated_choices is not None:
+                text = choices.get("1.0", "end-1c")
+                if text != "\n".join(updated_choices):
+                    updated_choices = tuple(text.split("\n")) if text else ()
+            try:
+                if label != definition.label or updated_choices != definition.choices:
+                    self.service.edit_custom_field_definition(
+                        definition, label=label, choices=updated_choices
+                    )
+            except _SERVICE_ERRORS as error:
+                messagebox.showerror("Could not save custom field", str(error), parent=dialog)
+                return
+            self.update_action_states()
+            self.show_selected()
+            dialog.destroy()
+
+        buttons = ttk.Frame(dialog)
+        buttons.grid(row=3, column=0, columnspan=2, sticky="e", padx=8, pady=8)
+        ttk.Button(buttons, text="Cancel", command=dialog.destroy).pack(side="left")
+        ttk.Button(buttons, text="Save", command=save_edit).pack(side="left", padx=(4, 0))
+        picker.bind("<<ComboboxSelected>>", show_definition)
+        picker.current(0)
+        show_definition()
+        dialog.bind("<Escape>", lambda _event: dialog.destroy())
+        make_modal(dialog, focus=picker)
+
     def open_preferences(self) -> None:
         """Edit Python-owned desktop preferences (currently: undo/redo depth)."""
         dialog = tk.Toplevel(self)
@@ -1027,6 +1115,12 @@ class CatalogWindow(ttk.Frame):
         file_menu.add_command(label="Reload", command=self.reload_catalog, accelerator="F5")
         file_menu.add_command(label="Save As...", command=self.save_as, accelerator="Ctrl+Shift+S")
         file_menu.add_command(label="Catalog Properties...", command=self.edit_catalog_properties)
+        add_tracked(
+            file_menu,
+            "Custom Field Definitions...",
+            "Custom Field Definitions",
+            self.edit_custom_field_definitions,
+        )
         file_menu.add_separator()
         add_tracked(file_menu, "Import Catalog...", "Import", self.import_catalog)
         add_tracked(file_menu, "Import Media...", "Import Media", self.import_media, "Ctrl+M")
@@ -1220,6 +1314,11 @@ class CatalogWindow(ttk.Frame):
         self._set_menu_state("Import", writable)
         self._set_menu_state("Import Media", writable)
         self._set_menu_state("Restore", writable)
+        if "Custom Field Definitions" in getattr(self, "_menu_entries", {}):
+            self._set_menu_state(
+                "Custom Field Definitions",
+                writable and bool(custom_field_definitions(self.service.catalog.metadata)),
+            )
         self.import_button.configure(state="normal" if writable else "disabled")
         self.import_media_button.configure(state="normal" if writable else "disabled")
         self.restore_button.configure(state="normal" if writable else "disabled")

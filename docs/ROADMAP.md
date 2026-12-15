@@ -44,9 +44,9 @@ FreeReport are outside the release scope.
 
 ### M3A – Desktop and web UI/UX audit and visual redesign
 
-Improve how users browse, inspect and maintain a collection. The desktop
-remains the editing surface. The web redesign can ship on the existing
-read-only app while web editing proceeds under M5's authentication milestone.
+Improve how users browse, inspect and maintain a collection on desktop and
+web. The web serves read-only catalogs by default and supports editing with
+authentication. See the [first UI/UX audit pass](ui-ux-audit.md).
 
 #### Audit the current experience
 
@@ -93,16 +93,17 @@ read-only app while web editing proceeds under M5's authentication milestone.
   visible. The Clear filters button resets the current view and search options.
   Persist configurable table columns
   in GUI preferences. The catalog now preserves scroll position and reveals
-  a saved row that remains selected. Cover edits that remove a row from
-  the filter or move it under the current sort.
+  a saved row that remains selected. Windows tests cover saving an edit that
+  removes the row from the active filter. Verify position after reordering.
 - [x] **Cancel edits explicitly.** Cancel and Escape dismiss the edit form
   without saving. Save and Cancel sit below the scrolling fields.
 - [x] **Field validation and keyboard visibility.** The movie form scrolls to
   the focused input. Validation for titles, numbers, watched dates and custom
   fields appears beside the relevant control and moves focus to it, retaining
   other edits.
-- [ ] **Faster movie editing.** Put titles, year, rating and watched state
-  near the top. Group less-used technical fields separately.
+- [x] **Faster movie editing.** Titles, year, ratings and watched controls are
+  in the first group. Media and technical fields have separate sections.
+  Windows Tk tests cover the wide and narrow form layouts.
 - [x] **Edit custom-field display names and List choices.** Native and XML
   fixture tests verify the saved definition order, stable tags and populated
   values after editing and export.
@@ -131,11 +132,10 @@ read-only app while web editing proceeds under M5's authentication milestone.
   first, then to import, export and picture dialogs. Recheck compact layouts
   and display scaling in the packaged app.
 - [x] Preserve search, filter, sort, layout and page when returning from a movie.
-- [ ] Apply the web styles to the table, poster gallery and movie detail
-  views.
-  Verify mobile browsing, missing-image states and the last-valid-catalog
-  reload warning. Keep the existing API responses and read-only routes
-  compatible.
+- [x] Apply web styles to the table, poster gallery and movie details.
+  The first pass covers long-title reflow, empty states, missing posters
+  and a keyboard-focusable scrolling table. Chrome checks cover phone and
+  desktop layouts, and integration tests cover the reload warning and routes.
 - [ ] Repeat the audit on both surfaces. Record before-and-after screenshots,
   task results and remaining issues. Verify keyboard-only workflows,
   narrow layouts, readable contrast and unchanged import/export behavior.

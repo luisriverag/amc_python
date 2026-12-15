@@ -1,0 +1,28 @@
+# UI/UX audit
+
+## First pass
+
+Baseline commit `0c99dc2`. Checked in Chrome 159 on Windows at
+1280 × 900 and 390 × 844 CSS pixels, at device pixel ratio 1. Samples
+were an empty catalog, the retained AMC 4.2 expanded XML fixture, and a
+150-movie scratch catalog with a deliberately long title and missing
+posters. Windows Tk tests exercised the desktop edit dialog at 900 × 700
+and 380 × 700.
+
+| Priority | Workflow and reproduction | Change |
+| --- | --- | --- |
+| High | In the poster view at phone width, open a catalog with a long unbroken title. The baseline page grew to 1,666 CSS pixels in a 375-pixel content viewport. | Poster cards and detail headings wrap long titles. The updated table, poster grid and detail page fit the phone viewport. The table can scroll inside its own labeled, keyboard-focusable region. |
+| Medium | Open an empty catalog, then search a populated catalog for an absent title. Both flows originally showed an empty results layout. | Distinct messages explain each state. Zero matches includes a link to clear filters. |
+| Medium | Open Edit Movie to change a year, rating or watched date. The baseline put media fields before titles and split everyday edits across groups. | The first group holds titles, year, ratings and watched controls. Media and technical fields are grouped separately. |
+| Medium | With an active filter and the desktop list scrolled down, edit the selected title so it no longer matches. The table originally jumped to the top. | Saving preserves the scroll position for the remaining rows. The edited row stays selected and visible when it still matches. |
+
+The browser check also followed a poster to its detail page, confirmed the
+return link preserved the layout, and verified a visible focus target for
+the scrollable table. The first styling pass uses a dark catalog and detail
+header, a bordered filter surface, consistent card edges and a high-contrast
+focus outline.
+
+Remaining audit coverage is tracked in the [roadmap](ROADMAP.md).
+It includes packaged desktop layouts and scaling, Narrator and web
+screen-reader announcements, browser zoom and contrast checks, and
+macOS and Linux spot checks.

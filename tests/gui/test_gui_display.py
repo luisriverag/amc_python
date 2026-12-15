@@ -498,11 +498,17 @@ def test_search_shortcuts_move_focus_between_search_and_table(real_root: tk.Tk, 
     assert window.search_text.get() == ""
 
 
-def test_saving_an_edit_preserves_the_visible_row_and_scroll(real_root: tk.Tk, tmp_path: Path):
+@pytest.mark.parametrize("filter_active", [False, True])
+def test_saving_an_edit_preserves_the_visible_row_and_scroll(
+    real_root: tk.Tk, tmp_path: Path, filter_active: bool
+):
     path = tmp_path / "movies.json"
     save(Catalog([Movie(number=i, title=f"Movie {i}") for i in range(1, 81)]), path)
     window = CatalogWindow(real_root, path, preferences_path=tmp_path / "preferences.json")
     real_root.update()
+    if filter_active:
+        window.search_text.set("Movie")
+        real_root.update()
     window.table.yview_moveto(0.55)
     window.table.selection_set("50")
     real_root.update()
@@ -513,14 +519,19 @@ def test_saving_an_edit_preserves_the_visible_row_and_scroll(real_root: tk.Tk, t
     dialog = next(item for item in _toplevels(real_root) if item.title() == "Edit movie")
     title = _labeled_entry(dialog, "Title")
     title.delete(0, tk.END)
-    title.insert(0, "Renamed movie")
+    title.insert(0, "Renamed title")
     _buttons(dialog)["Save"].invoke()
     real_root.update()
 
-    assert load(path).get(50).title == "Renamed movie"
-    assert window.table.selection() == ("50",)
-    assert window.table.bbox("50")
-    assert window.table.yview()[0] == pytest.approx(position)
+    assert load(path).get(50).title == "Renamed title"
+    if filter_active:
+        assert window.search_text.get() == "Movie"
+        assert not window.table.exists("50")
+        assert window.table.selection() == ()
+    else:
+        assert window.table.selection() == ("50",)
+        assert window.table.bbox("50")
+    assert window.table.yview()[0] == pytest.approx(position, abs=1 / 79)
 
 
 @pytest.mark.parametrize("extension", ["amc", "xml"])
@@ -1427,7 +1438,7 @@ def _label_frames(widget: tk.Misc) -> dict[str, ttk.LabelFrame]:
 
 def test_edit_dialog_groups_fields_into_named_sections(real_root: tk.Tk, tmp_path: Path):
     """The edit dialog groups its ~30 fields into named LabelFrame
-    sections (Identification, Classification, ...) instead of one flat
+    sections (Movie, Classification, ...) instead of one flat
     list, matching upstream AMC's own grouped layout. Every field must be
     reachable within its declared group, regardless of row-pairing mode."""
     window = _open_window(real_root, tmp_path)
@@ -1451,7 +1462,7 @@ def test_edit_dialog_groups_fields_into_named_sections(real_root: tk.Tk, tmp_pat
 
 
 def test_edit_dialog_packs_paired_fields_side_by_side_when_wide(real_root: tk.Tk, tmp_path: Path):
-    """In a wide (landscape) window, a multi-field row like Year/Length
+    """In a wide (landscape) window, a multi-field row like Year/Rating
     packs its fields side by side: same grid row, increasing column."""
     window = _open_window(real_root, tmp_path)
     movie = next(iter(window.service.catalog))
@@ -1465,12 +1476,12 @@ def test_edit_dialog_packs_paired_fields_side_by_side_when_wide(real_root: tk.Tk
     real_root.update()
 
     frames = _label_frames(dialog)
-    classification = frames["Classification"]
-    year_entry = _labeled_entry(classification, "Year")
-    length_entry = _labeled_entry(classification, "Length")
+    movie_group = frames["Movie"]
+    year_entry = _labeled_entry(movie_group, "Year")
+    rating_entry = _labeled_entry(movie_group, "Rating")
 
-    assert year_entry.grid_info()["row"] == length_entry.grid_info()["row"]
-    assert year_entry.grid_info()["column"] < length_entry.grid_info()["column"]
+    assert year_entry.grid_info()["row"] == rating_entry.grid_info()["row"]
+    assert year_entry.grid_info()["column"] < rating_entry.grid_info()["column"]
 
     dialog.destroy()
 
@@ -1493,12 +1504,12 @@ def test_edit_dialog_stacks_every_field_on_its_own_row_when_narrow(
     real_root.update()
 
     frames = _label_frames(dialog)
-    classification = frames["Classification"]
-    year_entry = _labeled_entry(classification, "Year")
-    length_entry = _labeled_entry(classification, "Length")
+    movie_group = frames["Movie"]
+    year_entry = _labeled_entry(movie_group, "Year")
+    rating_entry = _labeled_entry(movie_group, "Rating")
 
-    assert year_entry.grid_info()["column"] == length_entry.grid_info()["column"]
-    assert year_entry.grid_info()["row"] != length_entry.grid_info()["row"]
+    assert year_entry.grid_info()["column"] == rating_entry.grid_info()["column"]
+    assert year_entry.grid_info()["row"] != rating_entry.grid_info()["row"]
 
     dialog.destroy()
 

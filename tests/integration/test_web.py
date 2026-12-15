@@ -53,6 +53,16 @@ def test_catalog_page_filters_and_escapes_movies(tmp_path: Path):
     assert "<option selected>Checked</option>" in page
 
 
+def test_catalog_page_distinguishes_empty_catalog_from_no_matches(tmp_path: Path):
+    empty_catalog = CatalogService(tmp_path / "empty.json")
+    assert "This catalog has no movies yet." in render_catalog(empty_catalog)
+
+    filtered = render_catalog(_service(tmp_path), query="no such title", layout="Posters")
+    assert "No movies match these filters." in filtered
+    assert "<a href='/'>Clear filters</a>" in filtered
+    assert "<section class='poster-grid'" not in filtered
+
+
 def test_catalog_page_escapes_untrusted_fields(tmp_path: Path):
     page = render_catalog(_service(tmp_path))
 

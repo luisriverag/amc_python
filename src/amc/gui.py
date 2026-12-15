@@ -111,10 +111,9 @@ _EDIT_LABEL_WIDTH = max(
     len(name.replace("_", " ").title())
     for name in _EDIT_TEXT_FIELDS + _EDIT_INTEGER_FIELDS + _EDIT_FLOAT_FIELDS
 )
-# Visual grouping for the Add/Edit movie dialog, matching upstream AMC's own
-# grouped, multi-field-per-row layout (Identification / Classification /
-# Cast & Crew / Description / Technical Details) instead of one flat field
-# list. Each group is a tuple of "rows"; a row naming more than one field is
+# The Add/Edit dialog groups common movie fields first, followed by media,
+# credits and technical fields. Each group is a tuple of rows. A row naming
+# more than one field is
 # packed side by side only in landscape/wide mode (see
 # _EDIT_WIDE_LAYOUT_MIN_WIDTH) — in portrait/narrow mode every field always
 # gets its own row, one per line. The flattened field set must stay a
@@ -123,28 +122,27 @@ _EDIT_LABEL_WIDTH = max(
 # The "Checked" checkbox has no dedicated field and is appended to this one
 # group's frame after the fields below are built; referenced by this
 # constant rather than a repeated literal so the two spots can't desync.
-_EDIT_CHECKED_GROUP_TITLE = "Classification"
+_EDIT_CHECKED_GROUP_TITLE = "Movie"
 _EDIT_FIELD_GROUPS: tuple[tuple[str, tuple[tuple[str, ...], ...]], ...] = (
-    (
-        "Identification",
-        (
-            ("media_label", "media_type"),
-            ("source",),
-            ("title",),
-            ("original_title", "rating"),
-            ("translated_title", "user_rating"),
-            ("picture",),
-        ),
-    ),
     (
         _EDIT_CHECKED_GROUP_TITLE,
         (
-            ("category", "certification"),
-            ("country", "year", "length"),
-            ("date", "color_tag"),
+            ("title",),
+            ("original_title",),
+            ("translated_title",),
+            ("year", "rating", "user_rating"),
             ("date_watched",),
         ),
     ),
+    (
+        "Classification",
+        (
+            ("category", "certification"),
+            ("country", "length"),
+            ("date", "color_tag"),
+        ),
+    ),
+    ("Media", (("media_label", "media_type"), ("source",), ("picture",))),
     (
         "Cast & Crew",
         (
@@ -1401,9 +1399,10 @@ class CatalogWindow(ttk.Frame):
         if retained:
             self.table.selection_set(retained)
             self.table.focus(retained[0])
+        if retained or reveal is not None:
             self.table.yview_moveto(scroll_position)
-            if reveal is not None and str(reveal) in retained and not self.table.bbox(str(reveal)):
-                self.table.see(str(reveal))
+        if reveal is not None and str(reveal) in retained and not self.table.bbox(str(reveal)):
+            self.table.see(str(reveal))
         total = len(self.service.catalog)
         mode = self.view_filter.get().lower()
         self.status.configure(
@@ -2969,7 +2968,7 @@ class CatalogWindow(ttk.Frame):
         field_labels: dict[str, ttk.Label] = {}
         field_widgets: dict[str, tk.Widget] = {}
         field_reflow: dict[str, Callable[[bool], None]] = {}
-        classification_group: ttk.LabelFrame | None = None
+        checked_group: ttk.LabelFrame | None = None
         # One independent grid per row (not one shared grid per group): grid
         # column widths are uniform across every row sharing one grid master,
         # so the Picture row's much wider composite Entry-plus-buttons widget
@@ -2982,7 +2981,7 @@ class CatalogWindow(ttk.Frame):
             group = ttk.LabelFrame(fields_frame, text=group_title)
             group.pack(fill="x", padx=8, pady=(4, 8))
             if group_title == _EDIT_CHECKED_GROUP_TITLE:
-                classification_group = group
+                checked_group = group
             for row_fields in group_rows:
                 row_frame = ttk.Frame(group)
                 row_frame.pack(fill="x")
@@ -3125,8 +3124,8 @@ class CatalogWindow(ttk.Frame):
                         title_entry = entry
                 rows.append((row_frame, row_fields))
 
-        assert classification_group is not None
-        checked_check = ttk.Checkbutton(classification_group, text="Checked", variable=checked)
+        assert checked_group is not None
+        checked_check = ttk.Checkbutton(checked_group, text="Checked", variable=checked)
         checked_check.pack(anchor="w", padx=8, pady=4)
 
         metadata = self.service.catalog.metadata

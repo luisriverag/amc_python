@@ -327,16 +327,24 @@ def render_catalog(
         f"<datalist id='catalog-borrowers'>{borrower_options}</datalist>" if csrf else ""
     )
     action_heading = "<th scope='col'>Actions</th>" if csrf else ""
+    empty = ""
+    if not movies:
+        empty = (
+            "<p class='catalog-empty'>No movies match these filters. "
+            "<a href='/'>Clear filters</a></p>"
+            if len(service.catalog)
+            else "<p class='catalog-empty'>This catalog has no movies yet.</p>"
+        )
     body = f"""
-<header><h1>AMC Python</h1><p>{html.escape(service.path.name)}</p><nav class='catalog-links' aria-label='Catalog views'><a href='/statistics?{detail_query}'>Statistics</a><a href='/loan-history?{detail_query}'>Loan history</a>{editor_links}</nav></header>
-<main id='catalog-keyboard' tabindex='0' aria-label='Movie catalog'><form><label>Search <input name='q' maxlength='{QUERY_LIMIT}' value='{html.escape(query, quote=True)}'></label>
+<header class='catalog-header'><h1>AMC Python</h1><p>{html.escape(service.path.name)}</p><nav class='catalog-links' aria-label='Catalog views'><a href='/statistics?{detail_query}'>Statistics</a><a href='/loan-history?{detail_query}'>Loan history</a>{editor_links}</nav></header>
+<main id='catalog-keyboard' tabindex='0' aria-label='Movie catalog'><form class='catalog-filters'><label class='catalog-search'>Search <input name='q' maxlength='{QUERY_LIMIT}' value='{html.escape(query, quote=True)}'></label>
 <label>Search in <select name='field'>{field_options}</select></label>
 <label><input type='checkbox' name='whole_field' value='1'{" checked" if whole_field else ""}> Whole field only</label>
 <label><input type='checkbox' name='reverse' value='1'{" checked" if reverse else ""}> Exclude matches</label>
-<label>View <select name='view'>{options}</select></label><label>Layout <select name='layout'>{layouts}</select></label><label>Rows <select name='size'>{sizes}</select></label><input type='hidden' name='sort' value='{html.escape(sort, quote=True)}'><input type='hidden' name='desc' value='{int(descending)}'><button>Apply</button></form>
+<label>View <select name='view'>{options}</select></label><label>Layout <select name='layout'>{layouts}</select></label><label>Rows <select name='size'>{sizes}</select></label><input type='hidden' name='sort' value='{html.escape(sort, quote=True)}'><input type='hidden' name='desc' value='{int(descending)}'><button>Apply filters</button></form>
 {_reload_notice(reload_error)}{borrower_list}
-<p role='status'>Showing {start + 1 if total_results else 0}–{start + len(movies)} of {total_results} matching movie(s); {len(service.catalog)} total</p>
-{f"<div class='table-scroll'><table><caption class='sr-only'>Movie catalog</caption><thead><tr><th scope='col'>Poster</th>{heading('number', '#')}{heading('title', 'Title')}{heading('year', 'Year')}{heading('director', 'Director')}{action_heading}</tr></thead><tbody>{rows}</tbody></table></div>" if layout == "Table" else f"<section class='poster-grid' aria-label='Movie posters'>{cards}</section>"}<nav aria-label='Catalog pages'>{previous}<span>Page {page} of {total_pages}</span>{following}</nav><p><a href='/shortcuts'>Keyboard shortcuts</a></p></main>"""
+<p class='catalog-count' role='status'>Showing {start + 1 if total_results else 0}–{start + len(movies)} of {total_results} matching movie(s); {len(service.catalog)} total</p>
+{empty or (f"<div class='table-scroll' tabindex='0' role='region' aria-label='Scrollable movie table'><table><caption class='sr-only'>Movie catalog</caption><thead><tr><th scope='col'>Poster</th>{heading('number', '#')}{heading('title', 'Title')}{heading('year', 'Year')}{heading('director', 'Director')}{action_heading}</tr></thead><tbody>{rows}</tbody></table></div>" if layout == "Table" else f"<section class='poster-grid' aria-label='Movie posters'>{cards}</section>")}<nav aria-label='Catalog pages'>{previous}<span>Page {page} of {total_pages}</span>{following}</nav><p><a href='/shortcuts'>Keyboard shortcuts</a></p></main>"""
     return _page("Catalog", body)
 
 
@@ -659,6 +667,34 @@ def _page(title: str, body: str) -> str:
 .catalog-links{{justify-content:flex-start;flex-wrap:wrap;padding:0}}.stat-summary,.stat-tables{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:1rem}}.stat-summary{{margin:0 0 1rem}}.stat-summary div,.stat-tables section{{background:var(--paper);border:1px solid var(--line);padding:1rem}}.stat-summary dt,.stat-tables h2{{margin:0 0 .5rem}}.stat-summary dd{{font-size:1.75rem;font-weight:650}}
 .editor-form{{display:grid;align-items:start}}.editor-form fieldset{{min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:.75rem}}.editor-form label{{display:grid;gap:.2rem}}.editor-form textarea{{font:inherit;width:100%}}.editor-form button{{justify-self:start}}.workflow-form{{align-items:start}}.workflow-form fieldset{{max-width:100%;min-width:0}}input,select{{max-width:100%}}
 [hidden]{{display:none!important}}.crop-preview{{position:relative;width:fit-content;max-width:100%}}.crop-preview img{{display:block;max-width:100%;max-height:300px}}.crop-preview span{{position:absolute;border:3px solid white;box-shadow:0 0 0 1px #17212b;pointer-events:none}}
+/* Catalog and movie detail share spacing, surfaces and focus treatment. */
+.catalog-header, header:has(+ .details) {{background:#182835;border-radius:0 0 1rem 1rem}}
+.catalog-header h1, header:has(+ .details) h1 {{margin:.25rem 0;overflow-wrap:anywhere;line-height:1.15}}
+.catalog-header p {{margin:.4rem 0 .85rem;color:#d0dde6;overflow-wrap:anywhere}}
+.catalog-filters {{padding:1rem;background:var(--paper);border:1px solid var(--line);border-radius:.85rem;gap:.75rem}}
+.catalog-filters label:has(select),.catalog-search {{display:grid;min-width:0;gap:.25rem;font-weight:600}}
+.catalog-search {{flex:1 1 16rem}}
+.catalog-filters button {{background:var(--accent);border:1px solid var(--accent);border-radius:.4rem;color:white;cursor:pointer}}
+.catalog-count {{color:#45515d}}
+.catalog-empty {{padding:1rem;background:var(--paper);border:1px solid var(--line);border-radius:.75rem}}
+.table-scroll {{border:1px solid var(--line);border-radius:.75rem}}
+.table-scroll:focus-visible {{outline:3px solid var(--accent);outline-offset:2px}}
+.table-scroll th,.table-scroll td {{border-width:0 0 1px}}
+.table-scroll td {{overflow-wrap:anywhere}}
+body:has(.catalog-header) nav {{flex-wrap:wrap;gap:.75rem 1.25rem}}
+.poster-grid {{grid-template-columns:repeat(auto-fill,minmax(min(100%,8.5rem),1fr))}}
+.card {{border-radius:.75rem;min-width:0;overflow-wrap:anywhere}}
+.card h2 {{line-height:1.25}}
+.card a:hover h2 {{text-decoration:underline}}
+.cover {{height:auto;aspect-ratio:2 / 3;border-radius:.4rem;overflow:hidden}}
+.details {{margin-top:1rem;border:1px solid var(--line);border-radius:.85rem;grid-template-columns:minmax(0,320px) minmax(0,1fr)}}
+.details > section {{min-width:0}}
+@media(max-width:650px) {{
+  .catalog-search {{flex-basis:100%}}
+  .catalog-filters button {{min-height:44px}}
+  .details {{grid-template-columns:minmax(0,1fr);gap:1rem}}
+  .details img {{max-height:300px}}
+}}
 </style><script src='/catalog-keys.js' defer></script></head><body>{body}</body></html>"""
 
 

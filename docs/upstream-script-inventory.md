@@ -78,7 +78,7 @@ Cinemovies (FR).ifs
 Cineol (+Culturalia) (ES).ifs
 CinePlayers.ifs
 Cineteka (PT).ifs
-Cin�store.ifs
+Cinéstore.ifs
 ClearField.ifs
 Clubedevideo (PT).ifs
 ColorTagDesc.ifs

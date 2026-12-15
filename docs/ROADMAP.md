@@ -110,7 +110,10 @@ installer scripts and representative revisions as runtime regression tests.
   The original `AnimeNfo.ifs` passed preview, apply, and catalog reopen with a
   simulated details page. A separate simulated run also verified search-result
   selection and movie-picture embedding. Live provider behavior remains open.
-- [ ] **Expand parsing for the remaining scripts.** One-dimensional dynamic
+- [ ] **Expand parsing for the remaining scripts.** The parser loaded 202 of
+  242 installer scripts with their shared units. Add `--parse-only` to the
+  audit command to reproduce that count without evaluating script code.
+  One-dimensional dynamic
   and fixed arrays, indexed access, and AMC array length calls now work.
   Unary plus, signed modulo, real arithmetic, more numeric type declarations,
   and omitted line separators inside repeat loops now work. Extend constant expressions and

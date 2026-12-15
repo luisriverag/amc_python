@@ -5,10 +5,23 @@ import pytest
 from amc.cli import main
 from amc.custom_fields import editable_custom_fields
 from amc.model import Movie
-from amc.script_runtime import preview_catalog_script
+from amc.script_runtime import preview_catalog_script, validate_catalog_script
 from amc.storage import load
 
 SWAP_FIELDS = Path(__file__).parents[1] / "fixtures" / "script-runtime" / "SwapFields.ifs"
+
+
+def test_validate_catalog_script_parses_units_without_running_initializers(tmp_path: Path):
+    unit = tmp_path / "helper.pas"
+    unit.write_text("unit Helper; begin MissingHostCall; end.", encoding="utf-8")
+    script = tmp_path / "script.ifs"
+    script.write_text("uses Helper; begin end.", encoding="utf-8")
+    validate_catalog_script(script)
+    with pytest.raises(ValueError, match="unsupported AMC script operation: missinghostcall"):
+        preview_catalog_script(script, Movie())
+    unit.write_text("unit Helper; begin if then end.", encoding="utf-8")
+    with pytest.raises(ValueError):
+        validate_catalog_script(script)
 
 
 def test_script_custom_field_updates_use_catalog_definitions(tmp_path: Path):

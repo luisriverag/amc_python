@@ -533,6 +533,70 @@ class _LoopControl(Exception):
     """Stop or continue a Pascal loop."""
 
 
+@dataclass
+class _Program:
+    variables: dict[str, Any]
+    constants: dict[str, Any]
+    routines: dict[str, Any]
+    initializers: list[Any]
+    body: list[Any]
+
+
+def _load_program(source: str, root: Path) -> _Program:
+    program = _Program({}, {}, {}, [], [])
+    active: set[str] = set()
+    loaded: set[str] = set()
+    available: dict[str, list[Path]] = {}
+    main = _Parser(source)
+    units = main.header()
+    if units:
+        for path in root.iterdir():
+            if path.suffix.casefold() == ".pas":
+                available.setdefault(path.stem.casefold(), []).append(path)
+
+    def merge(symbols: list[dict[str, Any]]) -> None:
+        names: set[str] = set()
+        for existing in (program.variables, program.constants, program.routines, *symbols):
+            if names & existing.keys():
+                raise ValueError("duplicate declaration across script and shared units")
+            names.update(existing)
+        for target, incoming in zip(
+            (program.variables, program.constants, program.routines), symbols, strict=True
+        ):
+            target.update(incoming)
+
+    def include(name: str) -> None:
+        if name in loaded:
+            return
+        if name in active:
+            raise ValueError(f"cyclic AMC shared unit: {name}")
+        if len(active) + len(loaded) >= _MAX_UNITS:
+            raise ValueError("AMC shared unit limit reached")
+        matches = available.get(name, [])
+        if name == "stringutils1" and not matches:
+            merge([{"remainingtext": ""}, {}, {}])
+            loaded.add(name)
+            return
+        if len(matches) != 1 or matches[0].resolve().parent != root:
+            raise ValueError(f"AMC shared unit missing or ambiguous: {name}")
+        active.add(name)
+        parser = _Parser(_read_source(matches[0]))
+        for child in parser.header(unit=name):
+            include(child)
+        variables, literals, functions, initializer = parser.program(program.constants, unit=True)
+        merge([variables, literals, functions])
+        program.initializers.extend(initializer)
+        active.remove(name)
+        loaded.add(name)
+
+    for unit in units:
+        include(unit)
+    globals_, constants, routines, body = main.program(program.constants)
+    merge([globals_, constants, routines])
+    program.body = body
+    return program
+
+
 class _Host:
     def __init__(
         self,
@@ -549,11 +613,12 @@ class _Host:
         prompt_input: Callable[[str, str, str], str | None] | None,
         pick_indices: tuple[int, ...],
     ) -> None:
-        self.globals: dict[str, Any] = {}
-        self.constants: dict[str, Any] = {}
-        self.routines: dict[str, Any] = {}
-        self.initializers: list[Any] = []
-        self.body = self.load_program(source, unit_root)
+        program = _load_program(source, unit_root)
+        self.globals = program.variables
+        self.constants = program.constants
+        self.routines = program.routines
+        self.initializers = program.initializers
+        self.body = program.body
         self.movie = movie
         self.script = script
         self.fields: dict[str, object] = {}
@@ -587,58 +652,6 @@ class _Host:
         self.list_characters = 0
         self.array_slots = 0
         self.globals = self.initialize_variables(self.globals)
-
-    def load_program(self, source: str, root: Path) -> Any:
-        active: set[str] = set()
-        loaded: set[str] = set()
-        available: dict[str, list[Path]] = {}
-        main = _Parser(source)
-        units = main.header()
-        if units:
-            for path in root.iterdir():
-                if path.suffix.casefold() == ".pas":
-                    available.setdefault(path.stem.casefold(), []).append(path)
-
-        def merge(symbols: list[dict[str, Any]]) -> None:
-            names: set[str] = set()
-            for existing in (self.globals, self.constants, self.routines, *symbols):
-                if names & existing.keys():
-                    raise ValueError("duplicate declaration across script and shared units")
-                names.update(existing)
-            for target, incoming in zip(
-                (self.globals, self.constants, self.routines), symbols, strict=True
-            ):
-                target.update(incoming)
-
-        def include(name: str) -> None:
-            if name in loaded:
-                return
-            if name in active:
-                raise ValueError(f"cyclic AMC shared unit: {name}")
-            if len(active) + len(loaded) >= _MAX_UNITS:
-                raise ValueError("AMC shared unit limit reached")
-            matches = available.get(name, [])
-            if name == "stringutils1" and not matches:
-                merge([{"remainingtext": ""}, {}, {}])
-                loaded.add(name)
-                return
-            if len(matches) != 1 or matches[0].resolve().parent != root:
-                raise ValueError(f"AMC shared unit missing or ambiguous: {name}")
-            active.add(name)
-            parser = _Parser(_read_source(matches[0]))
-            for child in parser.header(unit=name):
-                include(child)
-            variables, literals, functions, initializer = parser.program(self.constants, unit=True)
-            merge([variables, literals, functions])
-            self.initializers.extend(initializer)
-            active.remove(name)
-            loaded.add(name)
-
-        for unit in units:
-            include(unit)
-        globals_, constants, routines, body = main.program(self.constants)
-        merge([globals_, constants, routines])
-        return body
 
     def tick(self) -> None:
         self.steps += 1
@@ -1490,6 +1503,14 @@ def _read_source(path: Path) -> str:
         # code points. Other legacy Windows code pages use them in script text.
         text = raw.decode("cp1252", errors="surrogateescape")
         return re.sub(r"[\udc80-\udcff]", lambda match: chr(ord(match[0]) - 0xDC00), text)
+
+
+def validate_catalog_script(path: Path, *, units_dir: Path | None = None) -> None:
+    """Parse a legacy script and its local dependencies without executing either."""
+    try:
+        _load_program(_read_source(path), (units_dir or path.parent).resolve())
+    except RecursionError as error:
+        raise ValueError("script nesting limit reached") from error
 
 
 def preview_catalog_script(

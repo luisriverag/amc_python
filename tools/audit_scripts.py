@@ -6,13 +6,14 @@ from collections import Counter
 from pathlib import Path
 
 from amc.model import Movie
-from amc.script_runtime import preview_catalog_script
+from amc.script_runtime import preview_catalog_script, validate_catalog_script
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("scripts", type=Path, help="directory containing the .ifs and .pas files")
     parser.add_argument("--json", action="store_true", help="include the outcome for each script")
+    parser.add_argument("--parse-only", action="store_true", help="load syntax and units only")
     args = parser.parse_args()
     paths = sorted(path for path in args.scripts.iterdir() if path.suffix.casefold() == ".ifs")
     if not paths:
@@ -23,11 +24,14 @@ def main() -> None:
     for path in paths:
         reason = ""
         try:
-            preview_catalog_script(
-                path,
-                Movie(number=1, title="Example", original_title="Example"),
-                prompt_input=lambda _title, _message, default: default or "Example",
-            )
+            if args.parse_only:
+                validate_catalog_script(path)
+            else:
+                preview_catalog_script(
+                    path,
+                    Movie(number=1, title="Example", original_title="Example"),
+                    prompt_input=lambda _title, _message, default: default or "Example",
+                )
         except (ValueError, TypeError) as error:
             reason = str(error)
             status = (
@@ -38,14 +42,15 @@ def main() -> None:
                 else "blocked"
             )
         else:
-            status = "preview returned"
+            status = "parsed" if args.parse_only else "preview returned"
         counts[status] += 1
         results.append({"script": path.name, "status": status, "reason": reason})
 
     if args.json:
         print(json.dumps({"total": len(paths), "counts": counts, "scripts": results}, indent=2))
     else:
-        print(f"{len(paths)} scripts tested in an offline preview")
+        mode = "without execution" if args.parse_only else "in an offline preview"
+        print(f"{len(paths)} scripts tested {mode}")
         for status, count in sorted(counts.items()):
             print(f"{count:3} {status}")
 

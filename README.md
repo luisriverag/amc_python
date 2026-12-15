@@ -69,9 +69,9 @@ archive digests and all 847 retained source files. See the
 
 ## Port progress
 
-**79% — 37 of 47 implementation-plan checklist items complete**
+**81% — 38 of 47 implementation-plan checklist items complete**
 
-`█████████████████████████████████████░░░░░░░░░░` **37 / 47**
+`██████████████████████████████████████░░░░░░░░░` **38 / 47**
 
 The bar counts checked items in the [implementation plan](docs/IMPLEMENTATION_PLAN.md).
 Each task counts once, and the percentage is rounded. A task is checked when its

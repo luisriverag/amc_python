@@ -13,8 +13,13 @@ The filenames have these extensions: `.bat` (7), `.bmp` (81), `.bpg` (1), `.bpk`
 
 The inventory covers 771 paths in `src/original/` and 76 companion paths in
 `src/antcomponents/`. The original expanded trees contained 952 paths
-before ElTree and `ComboBoxAutoWidth.pas` were removed. The subsystem map
-below covers the priority units. The per-unit mapping remains open.
+before ElTree and `ComboBoxAutoWidth.pas` were removed.
+
+The manifest maps 129 paths to Python subsystems, records 449 omissions and
+marks 269 paths as reference material. Related forms, resources and bundled
+units share a disposition where they belong to the same workflow or dependency.
+A mapped file can have partial coverage. Check the
+[compatibility matrix](../compatibility.md) for verified behavior.
 
 The contributor later supplied the original RAR and companion ZIP. Their byte
 sizes and digests are recorded in `archive-provenance.md`, and clean extraction
@@ -62,16 +67,16 @@ removals. For the component ZIP, pass
 and compare with `src/antcomponents`. The expected component comparison lists
 76 matches with no differences.
 
-## Initial unit inventory
+## Priority subsystem details
 
-This is a subsystem-level map, not an exhaustive 952-file review. “Mapped” means a
-source location has been identified; it does not mean the Python behavior matches.
+The table below gives context for priority mappings. The retained file manifest
+contains the complete per-path disposition.
 
 | Upstream path/unit | Responsibility | Python target | Status | Tests/fixtures | Notes |
 |---|---|---|---|---|---|
 | `Movie Catalog/MovieCatalog.dpr` | Application startup and form wiring | `amc.cli`, `amc.gui` | mapped, not compared | none upstream-derived | Delphi desktop startup is not a CLI analogue |
 | `Movie Catalog/movieclass.pas` | Movies, catalog, native and XML persistence, pictures | `amc.model`, `amc.catalog`, `amc.storage`, `amc.inspection` | priority mapping | synthetic only | Defines native headers 1.0–4.2 and `TMovieList.LoadFromFile`/`SaveToFile`; import callers can select the native string codec while automatic code-page behavior remains unverified |
-| `Movie Catalog/movieclass_old.pas` | Legacy movie/catalog representations | future native codec | mapped, not reviewed | none | Required for old native versions |
+| `Movie Catalog/movieclass_old.pas` | Legacy movie/catalog representations | `amc.native` | source-derived reader | synthetic legacy records | Genuine fixed-record and sidecar fixtures remain open |
 | `Movie Catalog/fields.pas` | Built-in field identifiers and metadata | `amc.model` | mapped, not compared | internal and synthetic interchange tests | Writer, composer, certification, file path, user rating, and color tag now join the original flat modeled subset; remaining field/type behavior is incomplete |
 | `Movie Catalog/main.pas` | Main workflows, open/save, search, UI actions | future services; `amc.cli`, `amc.gui` | mapped, not compared | none upstream-derived | Selects AMC 3.5, 4.1, and current save formats |
 | `Movie Catalog/import2*.pas` | Import workflow and engines, including CSV | `amc.storage` | mapped, not reviewed | synthetic CSV | Dialect behavior still unverified |
@@ -79,7 +84,7 @@ source location has been identified; it does not mean the Python behavior matche
 | `Movie Catalog/getscript*.pas`, `ifps/` | Website scripts and Pascal runtime | `amc.scripts` | metadata/configuration/merge-preview prototype; execution intentionally omitted | synthetic header, configuration, persistence, permission, isolation, and validation tests | `TScriptInfo.Load` reads bracketed metadata from the leading Pascal comment; `TScriptOptions` and `TScriptParameters` provide source-shaped configurable inputs; registered `CanSetField`, `CanSetPicture`, and extra permission APIs shape an isolated field-level merge preview; Python validates and atomically stores public settings but never persists static state or executes IFPS code |
 | `Common/MediaInfo.pas`, `Movie Catalog/getmedia.pas` | Media metadata extraction | `amc.media` | prototype, not compared | synthetic file/WAV/FLAC/AIFF/MP3 tests | Portable path/name/extension/size and WAV/FLAC/AIFF/MP3 audio facts only, parsed directly from each format's own public specification rather than calling `MediaInfo.dll` the way upstream does for every format including WAV; MP3 duration/bitrate come from the first MPEG audio frame header and are exact for CBR files, approximate for VBR files without a parsed Xing/VBRI header; MP4 and OGG are unimplemented; upstream exposes 28 media tags and filtering/merge behavior |
 | `Movie Catalog/loan.pas`, `loanhistory.pas` | Borrower and loan-history workflows | `amc.application`, `amc.loans`, `amc.cli` | prototype subset | synthetic service/CLI tests | Atomic single/multi-movie transitions follow `strBorrower`; opt-in media-label and retained-native-number expansion follow `ActionOptionsIncLab`/`ActionOptionsIncNum`; empty labels are not grouped; managed names combine with active values case-insensitively; unlike upstream deletion, active names cannot be removed implicitly; Python retains ISO-8601 events and exports the seven-column TSV layout as UTF-8; upstream verification remains pending |
-| `Movie Catalog/programsettings.pas` | Preferences and settings XML | none | mapped, not ported | none | Separate from catalog data |
+| `Movie Catalog/programsettings.pas` | Preferences and settings XML | `amc.preferences`, `amc.gui` | partial counterpart | Python preferences tests | Python uses its own settings representation |
 | `Movie Catalog/printform.pas`, `amcreport/`, `FreeReport/` | Printing/report design | none | mapped, not ported | none | Bundled modified report dependency |
 | `Movie Catalog/languages/`, `help/` | Localization and user documentation | none | mapped, not ported | none | Multiple language assets are present |
 

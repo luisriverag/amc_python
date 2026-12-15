@@ -100,8 +100,10 @@ backlog it runs in parallel with.
   all 847 paths and blob IDs, and the [source inventory](upstream/source-inventory.md)
   summarizes their extensions. The archived 952-file comparison is recorded
   separately.
-- [ ] Map each unit to a Python subsystem or an explicit omission
-  (priority units only mapped).
+- [x] Map each retained unit to a Python subsystem or an explicit omission.
+  The [per-path manifest](upstream/retained-files.tsv) includes the disposition
+  for code, forms, bundled components and reference assets. Compatibility
+  claims still require subsystem evidence.
 - [ ] Generate reference catalogs using each supported AMC release.
 
 **Gate:** no code may be called a port of an upstream subsystem until its source

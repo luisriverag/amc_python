@@ -30,6 +30,9 @@ The packaging check verifies that an isolated wheel installation can import both
   results. **Edit → Select Current Results** selects the displayed movies,
   including the active group, for actions such as **Check Selection** and
   **Uncheck Selection**.
+- **View → Sort Movies…** remembers up to three sort fields, each with its
+  own direction. This dialog sorts the view. Clicking a column heading
+  returns to single-column sorting.
 
 - **Advanced Search** combines built-in fields and custom-field tags with
   comparisons, contains (`<--`), parentheses, and `not`, `and`, `or`.
@@ -331,6 +334,18 @@ changes in one undoable operation. Movies that failed or had no changes
 stay as they were. Cancelling a script prompt discards the preview.
 Each run reads the script and shared files again, and script state starts
 fresh for each movie.
+
+Use **Cancel Preview** or Escape to stop a running preview. Cancellation is
+checked between movies and during Pascal execution, and discards all pending
+changes.
+
+**Edit Script…** opens the selected source. Save a bundled script as a user
+copy, or save an editable script in place. **Check for Update…** checks the
+[AMC publisher's feed](https://update.antp.be/amc/scripts/) for the selected
+filename and asks before installing a different revision in your Scripts
+folder. Both actions validate syntax and shared units before saving and
+keep a `.ifs.bak` copy when replacing a file. Place any additional `.pas`
+dependencies beside the user script. Bundled units are also available.
 
 Use **Open Recording…** to preview a website script offline. The
 [CLI guide](cli.md#safety-sensitive-commands) covers live HTTPS requests and

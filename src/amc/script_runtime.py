@@ -640,7 +640,9 @@ class _ScriptScope:
     body: list[Any]
 
 
-def _load_program(source: str, root: Path) -> tuple[_ScriptScope, list[_ScriptScope]]:
+def _load_program(
+    source: str, root: Path, fallback_root: Path | None = None
+) -> tuple[_ScriptScope, list[_ScriptScope]]:
     active: set[str] = set()
     loaded: dict[str, _ScriptScope] = {}
     available: dict[str, list[Path]] | None = None
@@ -655,14 +657,20 @@ def _load_program(source: str, root: Path) -> tuple[_ScriptScope, list[_ScriptSc
             raise ValueError("AMC shared unit limit reached")
         if available is None:
             available = {}
-            for path in root.iterdir():
-                if path.suffix.casefold() == ".pas":
-                    available.setdefault(path.stem.casefold(), []).append(path)
+            for directory in (root, fallback_root):
+                if directory is None or not directory.is_dir():
+                    continue
+                directory_units: dict[str, list[Path]] = {}
+                for path in directory.iterdir():
+                    if path.suffix.casefold() == ".pas":
+                        directory_units.setdefault(path.stem.casefold(), []).append(path)
+                for unit, paths in directory_units.items():
+                    available.setdefault(unit, paths)
         matches = available.get(name, [])
         if name == "stringutils1" and not matches:
             scope = _ScriptScope({"remainingtext": ""}, {}, {}, [])
         else:
-            if len(matches) != 1 or matches[0].resolve().parent != root:
+            if len(matches) != 1 or matches[0].resolve().parent != matches[0].parent:
                 raise ValueError(f"AMC shared unit missing or ambiguous: {name}")
             active.add(name)
             scope = parse(_read_source(matches[0]), unit=name)
@@ -726,8 +734,10 @@ class _Host:
         decisions: tuple[bool, ...],
         confirm: Callable[[str, str], bool | None] | None,
         notify: Callable[[str], object] | None,
+        cancelled: Callable[[], bool] | None,
+        fallback_units_dir: Path | None,
     ) -> None:
-        self.scope, self.units = _load_program(source, unit_root)
+        self.scope, self.units = _load_program(source, unit_root, fallback_units_dir)
         self.movie = movie
         self.script = script
         self.fields: dict[str, object] = {}
@@ -758,6 +768,7 @@ class _Host:
         self.decisions = deque(decisions)
         self.confirm = confirm
         self.notify = notify
+        self.cancelled = cancelled
         self.license_accepted: int | None = None
         self.pick_list: list[str] = []
         self.choose_tree = choose_tree
@@ -783,6 +794,8 @@ class _Host:
 
     def tick(self) -> None:
         self.steps += 1
+        if self.cancelled is not None and self.steps % 64 == 0 and self.cancelled():
+            raise ScriptCancelled()
         if self.steps > 10_000:
             raise ValueError("script execution limit reached")
 
@@ -1856,10 +1869,13 @@ def _read_source(path: Path) -> str:
         return re.sub(r"[\udc80-\udcff]", lambda match: chr(ord(match[0]) - 0xDC00), text)
 
 
-def validate_catalog_script(path: Path, *, units_dir: Path | None = None) -> None:
+def validate_catalog_script(
+    path: Path, *, units_dir: Path | None = None, fallback_units_dir: Path | None = None
+) -> None:
     """Parse a legacy script and its local dependencies without executing either."""
     try:
-        _load_program(_read_source(path), (units_dir or path.parent).resolve())
+        fallback = fallback_units_dir.resolve() if fallback_units_dir is not None else None
+        _load_program(_read_source(path), (units_dir or path.parent).resolve(), fallback)
     except RecursionError as error:
         raise ValueError("script nesting limit reached") from error
 
@@ -1884,7 +1900,11 @@ def preview_catalog_script(
     decisions: tuple[bool, ...] = (),
     confirm: Callable[[str, str], bool | None] | None = None,
     notify: Callable[[str], object] | None = None,
+    cancelled: Callable[[], bool] | None = None,
+    fallback_units_dir: Path | None = None,
 ) -> ScriptMergePreview:
+    if cancelled is not None and cancelled():
+        raise ScriptCancelled()
     if responses is not None and web_hosts:
         raise ValueError("choose a response recording or live web access, not both")
     source = _read_source(path)
@@ -1917,6 +1937,8 @@ def preview_catalog_script(
             decisions,
             confirm,
             notify,
+            cancelled,
+            fallback_units_dir.resolve() if fallback_units_dir is not None else None,
         )
         try:
             host.run()

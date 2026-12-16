@@ -236,6 +236,71 @@ def test_script_manager_previews_batch_and_undoes_it_in_one_step(
     assert [movie.comments for movie in load(window.path)] == ["", "", ""]
 
 
+def test_script_editor_installs_user_copy_and_preserves_backup_on_update(
+    real_root: tk.Tk, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    bundled = tmp_path / "bundled"
+    bundled.mkdir()
+    monkeypatch.setattr("amc.gui.BUNDLED_SCRIPTS", bundled)
+    original = b"begin SetField(fieldComments, 'Bundled'); end."
+    edited = "begin SetField(fieldComments, 'Edited'); end."
+    updated = b"begin SetField(fieldComments, 'Updated'); end."
+    filename = "sample.ifs"
+    (bundled / filename).write_bytes(original)
+    window = _open_window(real_root, tmp_path)
+    window.table.selection_set("1")
+    window.run_catalog_script()
+    manager = _toplevels(real_root)[0]
+    _buttons(manager)["Edit Script…"].invoke()
+    editor = next(dialog for dialog in _toplevels(real_root) if dialog.title().startswith("Edit Script"))
+    code = next(widget for widget in editor.winfo_children() if isinstance(widget, tk.Text))
+    code.delete("1.0", "end")
+    code.insert("1.0", edited)
+    _buttons(editor)["Save User Copy"].invoke()
+    user_script = tmp_path / "Scripts" / filename
+    assert user_script.read_text(encoding="utf-8") == edited
+    assert (bundled / filename).read_bytes() == original
+
+    with (
+        patch("amc.gui.download_script_update", return_value=updated) as download,
+        patch("amc.gui.messagebox.askyesno", return_value=True),
+    ):
+        _buttons(manager)["Check for Update…"].invoke()
+    download.assert_called_once_with(filename)
+    assert user_script.read_bytes() == updated
+    assert user_script.with_suffix(".ifs.bak").read_text(encoding="utf-8") == edited
+    with (
+        patch("amc.gui.download_script_update", return_value=b"begin broken("),
+        patch("amc.gui.messagebox.askyesno", return_value=True),
+        patch("amc.gui.messagebox.showerror") as error,
+    ):
+        _buttons(manager)["Check for Update…"].invoke()
+    error.assert_called_once()
+    assert user_script.read_bytes() == updated
+    assert user_script.with_suffix(".ifs.bak").read_text(encoding="utf-8") == edited
+
+
+def test_script_manager_cancel_button_discards_pending_preview(
+    real_root: tk.Tk, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    scripts = tmp_path / "bundled"
+    scripts.mkdir()
+    monkeypatch.setattr("amc.gui.BUNDLED_SCRIPTS", scripts)
+    (scripts / "batch.ifs").write_text(
+        "begin SetField(fieldComments, 'Reviewed'); end.", encoding="utf-8"
+    )
+    window = _open_window(real_root, tmp_path)
+    window.table.selection_set("1")
+    window.run_catalog_script()
+    manager = _toplevels(real_root)[0]
+    manager.after(0, lambda: _buttons(manager)["Cancel Preview"].invoke())
+    _buttons(manager)["Preview"].invoke()
+    results = next(widget for widget in _descendants(manager) if isinstance(widget, tk.Text))
+    assert "Preview cancelled." in results.get("1.0", "end")
+    assert _buttons(manager)["Apply"].instate(["disabled"])
+    assert load(window.path).get(1).comments == ""
+
+
 def test_recent_catalogs_reopen_and_clear(real_root: tk.Tk, tmp_path: Path):
     window = _open_window(real_root, tmp_path)
     initial = window.path
@@ -673,6 +738,30 @@ def test_compact_toolbar_keeps_file_actions_and_reopens_compact(
     reopened.view_menu.invoke("Show File Toolbar")
     real_root.update()
     assert reopened.file_toolbar.winfo_ismapped()
+
+
+def test_multi_field_sort_persists_without_reordering_the_catalog(
+    real_root: tk.Tk, tmp_path: Path
+):
+    window = _open_window(real_root, tmp_path)
+    window.service.add(Movie(title="Zeta", year=2009))
+    window.service.add(Movie(title="Alpha", year=2009))
+    window.refresh()
+    window.view_menu.invoke("Sort Movies...")
+    dialog = _toplevels(real_root)[0]
+    primary, secondary, _ = _comboboxes(dialog)
+    primary.set("Year")
+    checkboxes = [widget for widget in _descendants(dialog) if isinstance(widget, ttk.Checkbutton)]
+    checkboxes[0].invoke()
+    secondary.set("Title")
+    _buttons(dialog)["Apply"].invoke()
+    assert window.table.get_children() == ("3", "2", "1")
+    assert [movie.number for movie in load(window.path)] == [1, 2, 3]
+    window.destroy()
+    reopened = CatalogWindow(
+        real_root, tmp_path / "catalog.json", preferences_path=tmp_path / "prefs.json"
+    )
+    assert reopened.table.get_children() == ("3", "2", "1")
 
 
 def test_grouped_browsing_counts_multivalue_categories_within_search(

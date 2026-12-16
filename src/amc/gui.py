@@ -9,6 +9,7 @@ import io
 import math
 import os
 import random
+import shutil
 import sys
 import tkinter as tk
 import webbrowser
@@ -63,8 +64,9 @@ from .preferences import (
     save_preferences,
 )
 from .presentation import MOVIE_GROUP_FIELDS, filter_movies, group_movies, poster_source
+from .script_web import SCRIPT_UPDATE_URL, download_script_update
 from .scripts import ScriptMergePreview, inspect_script
-from .storage import default_catalog_path
+from .storage import _atomic_binary, default_catalog_path
 
 _EDIT_TEXT_FIELDS = (
     "title",
@@ -1428,6 +1430,7 @@ class CatalogWindow(ttk.Frame):
                 )
         view_menu.add_cascade(label="Movie Columns", menu=columns_menu)
         view_menu.add_command(label="Arrange Movie Columns...", command=self._arrange_movie_columns)
+        view_menu.add_command(label="Sort Movies...", command=self._sort_movies_dialog)
         view_menu.add_checkbutton(
             label="Show File Toolbar", variable=self.show_file_toolbar,
             command=self._toggle_file_toolbar,
@@ -1697,8 +1700,11 @@ class CatalogWindow(ttk.Frame):
         if self._advanced_predicate is not None:
             movies = [movie for movie in movies if self._advanced_predicate(movie)]
         if self.sort_field:
+            reverse_results = self.search_reverse.get()
+            for field, descending in reversed(self._preferences.movie_secondary_sort):
+                movies = sort_movies(movies, field, reverse=descending != reverse_results)
             movies = sort_movies(
-                movies, self.sort_field, reverse=self.sort_reverse != self.search_reverse.get()
+                movies, self.sort_field, reverse=self.sort_reverse != reverse_results
             )
         movies = self._filter_movie_group(movies)
         for movie in movies:
@@ -3188,7 +3194,12 @@ class CatalogWindow(ttk.Frame):
             messagebox.showerror("Could not open movie URL", str(error), parent=self)
 
     def run_catalog_script(self) -> None:
-        from .script_runtime import ScriptCancelled, preview_catalog_script, validate_catalog_script
+        from .script_runtime import (
+            ScriptCancelled,
+            _read_source,
+            preview_catalog_script,
+            validate_catalog_script,
+        )
 
         parent = self.winfo_toplevel()
         title = "AMC Script Manager"
@@ -3208,6 +3219,7 @@ class CatalogWindow(ttk.Frame):
         )
 
         paths: list[Path] = []
+        user_scripts = self.preferences_path.parent / "Scripts"
         script_choice = ttk.Combobox(dialog, width=52, state="readonly")
         script_choice.grid(row=1, column=0, sticky="ew", padx=12, pady=4)
         sources = ttk.Frame(dialog)
@@ -3232,6 +3244,19 @@ class CatalogWindow(ttk.Frame):
 
         response_file: Path | None = None
         current_previews: list[ScriptMergePreview] = []
+        preview_running = False
+        cancel_requested = False
+
+        def cancel_or_close() -> None:
+            nonlocal cancel_requested
+            if preview_running:
+                cancel_requested = True
+            else:
+                dialog.destroy()
+
+        def poll_cancel() -> bool:
+            dialog.update()
+            return cancel_requested
 
         def show(text: str) -> None:
             results.configure(state="normal")
@@ -3257,7 +3282,7 @@ class CatalogWindow(ttk.Frame):
                 return
             try:
                 info = inspect_script(path)
-                validate_catalog_script(path)
+                validate_catalog_script(path, fallback_units_dir=BUNDLED_SCRIPTS)
             except _SERVICE_ERRORS as error:
                 details.set(path.name)
                 show(f"Script could not be loaded.\n{error}")
@@ -3310,6 +3335,97 @@ class CatalogWindow(ttk.Frame):
                 add_paths(candidates)
             except OSError as error:
                 messagebox.showerror(title, str(error), parent=dialog)
+
+        def save_script(destination: Path, payload: bytes) -> None:
+            with _atomic_binary(destination) as stream:
+                stream.write(payload)
+                stream.flush()
+                validate_catalog_script(Path(stream.name), fallback_units_dir=BUNDLED_SCRIPTS)
+                if destination.exists():
+                    backup = destination.with_suffix(".ifs.bak")
+                    with destination.open("rb") as source, _atomic_binary(backup) as copy:
+                        shutil.copyfileobj(source, copy)
+
+        def edit_script() -> None:
+            path = selected_path()
+            if path is None:
+                return
+            try:
+                source = _read_source(path)
+            except _SERVICE_ERRORS as error:
+                messagebox.showerror(title, str(error), parent=dialog)
+                return
+            bundled = path.parent.resolve() == BUNDLED_SCRIPTS.resolve()
+            destination = user_scripts / path.name if bundled else path
+            editor = tk.Toplevel(dialog)
+            editor.title(f"Edit Script — {path.name}")
+            editor.transient(dialog)
+            editor.rowconfigure(0, weight=1)
+            editor.columnconfigure(0, weight=1)
+            code = tk.Text(editor, width=78, height=22, wrap="none", undo=True)
+            code.grid(row=0, column=0, sticky="nsew")
+            code.insert("1.0", source)
+            scroll = ttk.Scrollbar(editor, command=code.yview)
+            scroll.grid(row=0, column=1, sticky="ns")
+            horizontal = ttk.Scrollbar(editor, orient="horizontal", command=code.xview)
+            horizontal.grid(row=1, column=0, sticky="ew")
+            code.configure(yscrollcommand=scroll.set, xscrollcommand=horizontal.set)
+            actions = ttk.Frame(editor, padding=8)
+            actions.grid(row=2, column=0, columnspan=2, sticky="ew")
+
+            def close_editor() -> None:
+                editor.destroy()
+                dialog.grab_set()
+
+            def save_source() -> None:
+                if bundled and destination.exists() and not messagebox.askyesno(
+                    "Save User Copy", f"Replace the existing user copy of {path.name}?", parent=editor
+                ):
+                    return
+                try:
+                    save_script(destination, code.get("1.0", "end-1c").encode("utf-8"))
+                except _SERVICE_ERRORS as error:
+                    messagebox.showerror("Could not save script", str(error), parent=editor)
+                    return
+                close_editor()
+                add_paths([destination])
+
+            ttk.Button(actions, text="Cancel", command=close_editor).pack(side="right")
+            ttk.Button(
+                actions, text="Save User Copy" if bundled else "Save Script", command=save_source
+            ).pack(side="right", padx=4)
+            editor.protocol("WM_DELETE_WINDOW", close_editor)
+            editor.bind("<Escape>", lambda _event: close_editor())
+            make_modal(editor, focus=code)
+
+        def get_script_update() -> None:
+            path = selected_path()
+            if path is None:
+                return
+            if not messagebox.askyesno(
+                "Check for Script Update", f"Check the AMC publisher for {path.name}?",
+                parent=dialog,
+            ):
+                return
+            destination = user_scripts / path.name
+            try:
+                payload = download_script_update(path.name)
+                comparison = destination if destination.exists() else path
+                with comparison.open("rb") as source:
+                    if source.read(len(payload) + 1) == payload:
+                        show("The publisher's copy matches the local script.")
+                        return
+                if not messagebox.askyesno(
+                    "Install Script Revision",
+                    f"Install the publisher's copy of {path.name} in your Scripts folder?",
+                    parent=dialog,
+                ):
+                    return
+                save_script(destination, payload)
+            except _SERVICE_ERRORS as error:
+                messagebox.showerror("Could not install script update", str(error), parent=dialog)
+                return
+            add_paths([destination])
 
         def open_recording() -> None:
             nonlocal response_file
@@ -3396,6 +3512,29 @@ class CatalogWindow(ttk.Frame):
             except _SERVICE_ERRORS as error:
                 show(str(error))
                 return
+            nonlocal preview_running, cancel_requested
+            preview_running = True
+            cancel_requested = False
+            controls = (
+                *sources.winfo_children(), *maintenance.winfo_children(),
+                *recording.winfo_children(), preview_button,
+            )
+            for control in controls:
+                if isinstance(control, ttk.Button):
+                    control.state(["disabled"])
+            script_choice.state(["disabled"])
+            close_button.configure(text="Cancel Preview")
+            try:
+                preview_batch(path, options, parameters)
+            finally:
+                preview_running = False
+                close_button.configure(text="Close")
+                script_choice.state(["!disabled"])
+                for control in controls:
+                    if isinstance(control, ttk.Button):
+                        control.state(["!disabled"])
+
+        def preview_batch(path: Path, options: dict[str, int], parameters: dict[str, str]) -> None:
             outcomes = []
             failures = 0
             for index, movie in enumerate(movies, 1):
@@ -3421,6 +3560,8 @@ class CatalogWindow(ttk.Frame):
                             caption, message, parent=dialog
                         ),
                         notify=lambda message: messagebox.showinfo(title, message, parent=dialog),
+                        cancelled=poll_cancel,
+                        fallback_units_dir=BUNDLED_SCRIPTS,
                     )
                 except ScriptCancelled:
                     clear_preview()
@@ -3448,6 +3589,10 @@ class CatalogWindow(ttk.Frame):
                 outcomes.insert(
                     0, f"{len(current_previews)} to change · {unchanged} unchanged · {failures} failed"
                 )
+            if poll_cancel():
+                clear_preview()
+                show("Preview cancelled. The catalog has not changed.")
+                return
             show("\n\n".join(outcomes))
             if current_previews and self.service.is_writable:
                 apply_button.configure(state="normal")
@@ -3470,19 +3615,29 @@ class CatalogWindow(ttk.Frame):
         open_button = ttk.Button(sources, text="Open Script…", command=open_script)
         open_button.pack(side="left")
         ttk.Button(sources, text="Open Folder…", command=open_folder).pack(side="left", padx=6)
+        maintenance = ttk.Frame(sources)
+        maintenance.pack(side="bottom", anchor="w", fill="x", pady=(4, 0))
+        ttk.Button(maintenance, text="Edit Script…", command=edit_script).pack(side="left")
+        ttk.Button(maintenance, text="Check for Update…", command=get_script_update).pack(
+            side="left", padx=6
+        )
+        ttk.Button(maintenance, text="Publisher’s Scripts", command=lambda: webbrowser.open(
+            SCRIPT_UPDATE_URL
+        )).pack(side="left")
         ttk.Button(recording, text="Open Recording…", command=open_recording).pack(side="left")
         ttk.Button(recording, text="Clear", command=clear_recording).pack(side="left", padx=6)
         actions = ttk.Frame(dialog)
         actions.grid(row=6, column=0, sticky="e", padx=12, pady=4)
-        ttk.Button(actions, text="Close", command=dialog.destroy).pack(side="left")
+        close_button = ttk.Button(actions, text="Close", command=cancel_or_close)
+        close_button.pack(side="left")
         preview_button = ttk.Button(actions, text="Preview", command=preview_script)
         preview_button.pack(side="left", padx=6)
         apply_button = ttk.Button(actions, text="Apply", command=apply, state="disabled")
         apply_button.pack(side="left")
         script_choice.bind("<<ComboboxSelected>>", select_script)
-        dialog.bind("<Escape>", lambda _event: dialog.destroy())
+        dialog.bind("<Escape>", lambda _event: cancel_or_close())
+        dialog.protocol("WM_DELETE_WINDOW", cancel_or_close)
 
-        user_scripts = self.preferences_path.parent / "Scripts"
         add_paths([*sorted(BUNDLED_SCRIPTS.glob("*.ifs")), *sorted(user_scripts.glob("*.ifs"))])
         if not paths:
             select_script()
@@ -3708,7 +3863,8 @@ class CatalogWindow(ttk.Frame):
         self.sort_field = field
         self.sort_reverse = reverse
         self._preferences = replace(
-            self._preferences, movie_sort_field=field, movie_sort_reverse=reverse
+            self._preferences, movie_sort_field=field, movie_sort_reverse=reverse,
+            movie_secondary_sort=(),
         )
         self._update_movie_sort_headings()
         self.refresh()
@@ -3718,6 +3874,51 @@ class CatalogWindow(ttk.Frame):
         marker = " ▼" if self.sort_reverse else " ▲"
         for name, label, _ in MOVIE_TABLE_COLUMNS:
             self.table.heading(name, text=label + (marker if name == self.sort_field else ""))
+
+    def _sort_movies_dialog(self) -> None:
+        dialog = tk.Toplevel(self)
+        dialog.title("Sort Movies")
+        dialog.transient(self.winfo_toplevel())
+        body = ttk.Frame(dialog, padding=12)
+        body.pack(fill="both", expand=True)
+        fields = {label: name for name, label, _ in MOVIE_TABLE_COLUMNS}
+        labels = {name: label for label, name in fields.items()}
+        configured = [(self.sort_field or "title", self.sort_reverse), *self._preferences.movie_secondary_sort]
+        controls: list[tuple[ttk.Combobox, tk.BooleanVar]] = []
+        for index, caption in enumerate(("Sort by", "Then by", "Then by")):
+            row = ttk.Frame(body)
+            row.pack(fill="x", pady=4)
+            ttk.Label(row, text=caption, width=8).pack(side="left")
+            choices = tuple(fields) if index == 0 else ("None", *fields)
+            field = ttk.Combobox(row, state="readonly", values=choices, width=16)
+            field.pack(side="left", padx=4)
+            name, reverse = configured[index] if index < len(configured) else ("", False)
+            field.set(labels.get(name, "None"))
+            descending = tk.BooleanVar(dialog, value=reverse)
+            ttk.Checkbutton(row, text="Descending", variable=descending).pack(side="left")
+            controls.append((field, descending))
+
+        def apply() -> None:
+            keys = [(fields[field.get()], reverse.get()) for field, reverse in controls if field.get() != "None"]
+            if len({name for name, _ in keys}) != len(keys):
+                messagebox.showerror("Sort Movies", "Choose each sort field once.", parent=dialog)
+                return
+            (self.sort_field, self.sort_reverse), *secondary = keys
+            self._preferences = replace(
+                self._preferences, movie_sort_field=self.sort_field,
+                movie_sort_reverse=self.sort_reverse, movie_secondary_sort=tuple(secondary),
+            )
+            dialog.destroy()
+            self._update_movie_sort_headings()
+            self.refresh()
+            self._save_preferences()
+
+        actions = ttk.Frame(body)
+        actions.pack(fill="x", pady=(8, 0))
+        ttk.Button(actions, text="Apply", command=apply).pack(side="right")
+        ttk.Button(actions, text="Cancel", command=dialog.destroy).pack(side="right", padx=4)
+        dialog.bind("<Escape>", lambda _event: dialog.destroy())
+        make_modal(dialog, focus=controls[0][0])
 
     def _dialog(self, movie: Movie, *, is_new: bool) -> None:
         dialog = tk.Toplevel(self)

@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from http.client import HTTPException
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 _HOST = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*")
@@ -14,6 +14,16 @@ _MAX_BODY = 64 * 1024
 _MAX_REPLY = 256 * 1024
 _MAX_PICTURE = 2 * 1024 * 1024
 _CONTENT_TYPES = {"application/x-www-form-urlencoded", "application/json"}
+SCRIPT_UPDATE_URL = "https://update.antp.be/amc/scripts/"
+
+
+def download_script_update(filename: str) -> bytes:
+    """Fetch one named .ifs file from the publisher without following redirects."""
+    if not filename.lower().endswith(".ifs") or any(char in filename for char in "/\\:"):
+        raise ValueError("Invalid script filename.")
+    client = ScriptWeb(("update.antp.be",))
+    payload, _ = client._fetch("GET", SCRIPT_UPDATE_URL + quote(filename, safe=""), "", "", _MAX_REPLY)
+    return payload
 
 
 class ScriptConnectionError(ValueError):

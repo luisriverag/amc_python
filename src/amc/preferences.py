@@ -53,6 +53,7 @@ class GuiPreferences:
     movie_column_order: tuple[str, ...] = MOVIE_COLUMN_NAMES
     movie_sort_field: str | None = None
     movie_sort_reverse: bool = False
+    movie_secondary_sort: tuple[tuple[str, bool], ...] = ()
     show_file_toolbar: bool = True
     recent_catalogs: tuple[str, ...] = ()
 
@@ -110,6 +111,7 @@ def load_preferences(path: str | Path) -> GuiPreferences:
     widths = document.get("movie_column_widths")
     order = document.get("movie_column_order")
     sort_field = document.get("movie_sort_field")
+    secondary = document.get("movie_secondary_sort")
     recent = document.get("recent_catalogs")
     return GuiPreferences(
         view_filter=(view_filter if view_filter in VALID_VIEW_FILTERS else defaults.view_filter),
@@ -168,6 +170,15 @@ def load_preferences(path: str | Path) -> GuiPreferences:
         ),
         movie_sort_field=sort_field if sort_field in MOVIE_COLUMN_NAMES else None,
         movie_sort_reverse=document.get("movie_sort_reverse") is True,
+        movie_secondary_sort=(
+            tuple(
+                (name, reverse)
+                for name, reverse in secondary.items()
+                if name in MOVIE_COLUMN_NAMES and name != sort_field and isinstance(reverse, bool)
+            )[:2]
+            if isinstance(secondary, dict) and sort_field in MOVIE_COLUMN_NAMES
+            else ()
+        ),
         show_file_toolbar=document.get("show_file_toolbar") is not False,
         recent_catalogs=(
             tuple(dict.fromkeys(item for item in recent if isinstance(item, str) and item.strip()))[
@@ -197,6 +208,7 @@ def save_preferences(preferences: GuiPreferences, path: str | Path) -> None:
         "movie_column_order": preferences.movie_column_order,
         "movie_sort_field": preferences.movie_sort_field,
         "movie_sort_reverse": preferences.movie_sort_reverse,
+        "movie_secondary_sort": dict(preferences.movie_secondary_sort),
         "show_file_toolbar": preferences.show_file_toolbar,
         "recent_catalogs": preferences.recent_catalogs,
     }

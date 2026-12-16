@@ -23,6 +23,9 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
   movie from the current results.
 - Select, check, and uncheck displayed movies. Preview scripts on a
   selection and apply successful changes in one undoable save.
+- Save a desktop view sort on up to three fields with separate directions.
+- Edit scripts, install selected-script updates from the AMC publisher,
+  and cancel script previews during execution.
 - Preview desktop catalog imports and choose whether to renumber or skip an
   incoming movie, or replace the existing movie with the same number.
 - Include 112 original AMC 4.2.3.3 installer scripts and four shared units in

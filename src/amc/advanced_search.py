@@ -12,12 +12,16 @@ from .model import Movie
 
 _TOKEN = re.compile(
     r'\s*(\[[^\[\]\r\n]+\]|"(?:[^"\\]|\\.)*"|<--|<>|>=|<=|[=()<>]'
-    r'|-?\d+(?:\.\d+)?|\b(?:and|or|not|true|false)\b)',
+    r"|-?\d+(?:\.\d+)?|\b(?:and|or|not|true|false)\b)",
     re.IGNORECASE,
 )
 _COMPARISONS = {
-    "=": operator.eq, "<>": operator.ne, ">": operator.gt,
-    ">=": operator.ge, "<": operator.lt, "<=": operator.le,
+    "=": operator.eq,
+    "<>": operator.ne,
+    ">": operator.gt,
+    ">=": operator.ge,
+    "<": operator.lt,
+    "<=": operator.le,
 }
 
 Predicate = Callable[[Movie], bool]
@@ -27,14 +31,17 @@ Operand = Callable[[Movie], Value]
 
 def _compare(left: Value, right: Value, comparison: str) -> bool:
     if comparison == "<--":
-        return str(right if right is not None else "").casefold() in str(
-            left if left is not None else ""
-        ).casefold()
+        return (
+            str(right if right is not None else "").casefold()
+            in str(left if left is not None else "").casefold()
+        )
     if left is None or right is None or isinstance(left, str) or isinstance(right, str):
-        return bool(_COMPARISONS[comparison](
-            str(left if left is not None else "").casefold(),
-            str(right if right is not None else "").casefold(),
-        ))
+        return bool(
+            _COMPARISONS[comparison](
+                str(left if left is not None else "").casefold(),
+                str(right if right is not None else "").casefold(),
+            )
+        )
     return bool(_COMPARISONS[comparison](left, right))
 
 
@@ -98,8 +105,11 @@ def compile_search(expression: str, metadata: dict[str, object]) -> Predicate:
             if key in tags:
                 tag = tags[key]
                 return lambda movie: next(
-                    (_custom_value(field) for field in editable_custom_fields(movie, metadata)
-                     if field.tag == tag),
+                    (
+                        _custom_value(field)
+                        for field in editable_custom_fields(movie, metadata)
+                        if field.tag == tag
+                    ),
                     "",
                 )
             raise ValueError(f"Unknown search field {token}.")

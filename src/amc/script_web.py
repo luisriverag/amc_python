@@ -22,7 +22,9 @@ def download_script_update(filename: str) -> bytes:
     if not filename.lower().endswith(".ifs") or any(char in filename for char in "/\\:"):
         raise ValueError("Invalid script filename.")
     client = ScriptWeb(("update.antp.be",))
-    payload, _ = client._fetch("GET", SCRIPT_UPDATE_URL + quote(filename, safe=""), "", "", _MAX_REPLY)
+    payload, _ = client._fetch(
+        "GET", SCRIPT_UPDATE_URL + quote(filename, safe=""), "", "", _MAX_REPLY
+    )
     return payload
 
 

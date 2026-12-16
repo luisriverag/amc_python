@@ -24,7 +24,9 @@ from amc.web_edit import EditorAuth, movie_revision
 @contextmanager
 def editor_server(service, *, media_root=None, scripts_dir=None, secure=False):
     state = CatalogWebState(
-        service.path, auth=EditorAuth("test-editor-secret", secure=secure), media_root=media_root,
+        service.path,
+        auth=EditorAuth("test-editor-secret", secure=secure),
+        media_root=media_root,
         scripts_dir=scripts_dir,
     )
     with ThreadingHTTPServer(("127.0.0.1", 0), handler_for(state)) as server:
@@ -103,23 +105,28 @@ def test_web_batch_scripts_use_configured_sources_and_atomic_apply(tmp_path):
         assert request("/manage/scripts")[0] == 403
         cookie, csrf = login(request)
         status, headers, _ = request(
-            "/manage/selection", cookie=cookie,
-            form={"csrf": csrf, "action": "script", "select_1": movie_revision(first),
-                  "select_2": movie_revision(second)},
+            "/manage/selection",
+            cookie=cookie,
+            form={
+                "csrf": csrf,
+                "action": "script",
+                "select_1": movie_revision(first),
+                "select_2": movie_revision(second),
+            },
         )
         assert status == 303
         assert headers["Location"] == "/manage/scripts?numbers=1%2C2"
-        status, _, page = request(
-            "/manage/scripts?script=review.ifs&numbers=1%2C2", cookie=cookie
-        )
+        status, _, page = request("/manage/scripts?script=review.ifs&numbers=1%2C2", cookie=cookie)
         assert status == 200 and b"Preview script" in page
         status, _, page = request(
-            "/manage/scripts/preview", cookie=cookie,
+            "/manage/scripts/preview",
+            cookie=cookie,
             form={"csrf": csrf, "script": "../review.ifs", "numbers": "1,2"},
         )
         assert status == 404
         status, _, page = request(
-            "/manage/scripts/preview", cookie=cookie,
+            "/manage/scripts/preview",
+            cookie=cookie,
             form={"csrf": csrf, "script": "review.ifs", "numbers": "1,2"},
         )
         assert status == 200 and b"2 of 2 movies will change." in page
@@ -140,7 +147,9 @@ def test_web_batch_checked_rejects_stale_movie_revisions(tmp_path):
     with editor_server(service) as request:
         cookie, csrf = login(request)
         form = {
-            "csrf": csrf, "action": "check", "select_1": movie_revision(movie),
+            "csrf": csrf,
+            "action": "check",
+            "select_1": movie_revision(movie),
             "catalog_query": "group=Year&q=Alien",
         }
         status, headers, _ = request("/manage/selection", cookie=cookie, form=form)
@@ -195,15 +204,25 @@ def test_web_extras_crud_checks_revisions_and_reopens_catalog(tmp_path, extensio
             return status
 
         assert action("add", title="<Interview>", description="Director notes") == 303
-        assert request(
-            path, cookie=cookie,
-            form={"csrf": csrf, "revision": original_revision, "action": "add", "title": "Stale"},
-        )[0] == 422
+        assert (
+            request(
+                path,
+                cookie=cookie,
+                form={
+                    "csrf": csrf,
+                    "revision": original_revision,
+                    "action": "add",
+                    "title": "Stale",
+                },
+            )[0]
+            == 422
+        )
         assert action("add", title="Trailer") == 303
         assert action("edit", index="1", title="Trailer", picture="covers/trailer.jpg") == 303
         assert action("up", index="1") == 303
         assert [row.title for row in supplementary_rows(load(service.path).get(1))] == [
-            "Trailer", "<Interview>",
+            "Trailer",
+            "<Interview>",
         ]
         status, _, page = request("/movie/1")
         assert status == 200 and b"&lt;Interview&gt;" in page and b"Director notes" in page
@@ -223,33 +242,58 @@ def test_web_custom_field_definition_edits_keep_existing_value(tmp_path, extensi
         assert request(path)[0] == 403
         cookie, csrf = login(request)
         status, _, _ = request(
-            path, cookie=cookie,
-            form={"csrf": csrf, "action": "add", "namespace": namespace, "tag": "Shelf",
-                  "label": "Shelf", "field_type": "ftList"},
+            path,
+            cookie=cookie,
+            form={
+                "csrf": csrf,
+                "action": "add",
+                "namespace": namespace,
+                "tag": "Shelf",
+                "label": "Shelf",
+                "field_type": "ftList",
+            },
         )
         assert status == 303
         status, _, page = request(path, cookie=cookie)
         assert status == 200 and b"Shelf" in page
         revision = field(page, "definition")
-        assert request(
-            path, cookie=cookie,
-            form={"csrf": csrf, "action": "edit", "definition": revision,
-                  "label": "Shelf", "choices": "A1\nB2"},
-        )[0] == 303
+        assert (
+            request(
+                path,
+                cookie=cookie,
+                form={
+                    "csrf": csrf,
+                    "action": "edit",
+                    "definition": revision,
+                    "label": "Shelf",
+                    "choices": "A1\nB2",
+                },
+            )[0]
+            == 303
+        )
         movie = load(service.path).get(1)
-        assert request(
-            "/edit/1", cookie=cookie,
-            form={"csrf": csrf, "revision": movie_revision(movie), "custom_0": "A1"},
-        )[0] == 303
+        assert (
+            request(
+                "/edit/1",
+                cookie=cookie,
+                form={"csrf": csrf, "revision": movie_revision(movie), "custom_0": "A1"},
+            )[0]
+            == 303
+        )
         _, _, page = request(path, cookie=cookie)
-        form = {"csrf": csrf, "action": "edit", "definition": field(page, "definition"),
-                "label": "Storage shelf", "choices": "B2\nC3"}
+        form = {
+            "csrf": csrf,
+            "action": "edit",
+            "definition": field(page, "definition"),
+            "label": "Storage shelf",
+            "choices": "B2\nC3",
+        }
         assert request(path, cookie=cookie, form=form)[0] == 303
         assert request(path, cookie=cookie, form=form)[0] == 422
         catalog = load(service.path)
-        definition, = custom_field_definitions(catalog.metadata)
+        (definition,) = custom_field_definitions(catalog.metadata)
         assert definition.tag == "Shelf" and definition.choices == ("B2", "C3")
-        custom, = editable_custom_fields(catalog.get(1), catalog.metadata)
+        (custom,) = editable_custom_fields(catalog.get(1), catalog.metadata)
         assert (custom.label, custom.value) == ("Storage shelf", "A1")
 
 
@@ -376,21 +420,31 @@ def test_batch_picture_assignment_validates_all_uploads_and_undoes_one_save(tmp_
         cookie, csrf = login(request)
         current = load(service.path)
         status, headers, _ = request(
-            "/manage/selection", cookie=cookie,
-            form={"csrf": csrf, "action": "pictures", "catalog_query": "layout=Details",
-                  "select_1": movie_revision(current.get(1)), "select_2": movie_revision(current.get(2))},
+            "/manage/selection",
+            cookie=cookie,
+            form={
+                "csrf": csrf,
+                "action": "pictures",
+                "catalog_query": "layout=Details",
+                "select_1": movie_revision(current.get(1)),
+                "select_2": movie_revision(current.get(2)),
+            },
         )
         assert status == 303
         path = headers["Location"]
         status, _, page = request(path, cookie=cookie)
         assert status == 200 and b"picture_1" in page and b"picture_2" in page
         form = {
-            "csrf": csrf, "revision_1": field(page, "revision_1"),
-            "revision_2": field(page, "revision_2"), "catalog_query": "layout=Details",
+            "csrf": csrf,
+            "revision_1": field(page, "revision_1"),
+            "revision_2": field(page, "revision_2"),
+            "catalog_query": "layout=Details",
             "storage": "Linked",
         }
         status, _, _ = request(
-            "/manage/assign-pictures", cookie=cookie, form=form,
+            "/manage/assign-pictures",
+            cookie=cookie,
+            form=form,
             files={"picture_1": picture, "picture_2": ("invalid.png", b"invalid image")},
         )
         assert status == 422 and all(not movie.picture for movie in load(service.path))
@@ -404,7 +458,9 @@ def test_batch_picture_assignment_validates_all_uploads_and_undoes_one_save(tmp_
         assert request("/manage/undo", cookie=cookie, form={"csrf": csrf})[0] == 303
         assert all(not movie.picture for movie in load(service.path))
         status, _, _ = request(
-            "/manage/assign-pictures", cookie=cookie, form={**form, "storage": "Embedded"},
+            "/manage/assign-pictures",
+            cookie=cookie,
+            form={**form, "storage": "Embedded"},
             files={"picture_2": picture},
         )
         assert status == 303

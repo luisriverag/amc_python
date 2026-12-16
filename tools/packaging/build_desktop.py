@@ -165,6 +165,8 @@ def build(output: Path) -> None:
             "tkinterweb",
             "--collect-all",
             "tkinterweb_tkhtml",
+            "--hidden-import",
+            "PIL._tkinter_finder",
             "--collect-data",
             "certifi",
             "--copy-metadata",

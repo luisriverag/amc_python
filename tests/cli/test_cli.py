@@ -826,9 +826,12 @@ def test_cli_default_creates_native_amc(tmp_path: Path, monkeypatch: pytest.Monk
     assert main(["add", "Aliens"]) == 0
     target = tmp_path / "catalog.amc"
     assert [movie.original_title for movie in read_native_catalog(target).movies] == [
-        "Alien", "Aliens",
+        "Alien",
+        "Aliens",
     ]
-    assert [movie.original_title for movie in read_native_catalog(target.with_suffix(".bak")).movies] == [
+    assert [
+        movie.original_title for movie in read_native_catalog(target.with_suffix(".bak")).movies
+    ] == [
         "Alien",
     ]
 

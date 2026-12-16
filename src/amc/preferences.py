@@ -27,15 +27,31 @@ ICON_THEMES = ("Outline", "Color", "Text only")
 THUMBNAIL_SIZES = ("Small", "Medium", "Large")
 GRID_DENSITIES = ("Compact", "Standard", "Spacious")
 DEFAULT_TOOLBAR_COMMANDS = {
-    "File": ("Open", "Save As", "Import", "Import Media", "Export", "Backup", "Restore", "Preferences"),
+    "File": (
+        "Open",
+        "Save As",
+        "Import",
+        "Import Media",
+        "Export",
+        "Backup",
+        "Restore",
+        "Preferences",
+    ),
     "Movie": ("Add", "Edit", "Remove", "Toggle Checked", "Undo", "Redo"),
     "Picture": ("Set Pictures", "Assign Pictures", "Clear Pictures"),
 }
 AVAILABLE_TOOLBAR_COMMANDS = {
     **DEFAULT_TOOLBAR_COMMANDS,
-    "Movie": DEFAULT_TOOLBAR_COMMANDS["Movie"] + (
-        "Loan Out", "Loan In", "Open URL", "Update from IMDb", "Stats", "Loan History",
-        "Duplicates", "Renumber",
+    "Movie": DEFAULT_TOOLBAR_COMMANDS["Movie"]
+    + (
+        "Loan Out",
+        "Loan In",
+        "Open URL",
+        "Update from IMDb",
+        "Stats",
+        "Loan History",
+        "Duplicates",
+        "Renumber",
     ),
 }
 MOVIE_TABLE_COLUMNS = (
@@ -215,12 +231,23 @@ def load_preferences(path: str | Path) -> GuiPreferences:
         icon_theme=icon_theme if icon_theme in ICON_THEMES else defaults.icon_theme,
         toolbar_commands=(
             tuple(
-                (area, tuple(dict.fromkeys(label for label in labels if label in AVAILABLE_TOOLBAR_COMMANDS[area])))
+                (
+                    area,
+                    tuple(
+                        dict.fromkeys(
+                            label for label in labels if label in AVAILABLE_TOOLBAR_COMMANDS[area]
+                        )
+                    ),
+                )
                 for area, labels in commands.items()
                 if area in AVAILABLE_TOOLBAR_COMMANDS and isinstance(labels, list)
-            ) if isinstance(commands, dict) else ()
+            )
+            if isinstance(commands, dict)
+            else ()
         ),
-        thumbnail_size=thumbnail_size if thumbnail_size in THUMBNAIL_SIZES else defaults.thumbnail_size,
+        thumbnail_size=thumbnail_size
+        if thumbnail_size in THUMBNAIL_SIZES
+        else defaults.thumbnail_size,
         grid_density=grid_density if grid_density in GRID_DENSITIES else defaults.grid_density,
         show_color_tags=document.get("show_color_tags") is not False,
         recent_catalogs=(

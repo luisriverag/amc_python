@@ -85,9 +85,15 @@ def test_catalog_combines_grouping_advanced_search_and_multi_sort(tmp_path: Path
     service.add(Movie(title="Alpha", category="Sci-fi", year=2020))
     service.add(Movie(title="Moon", category="Sci-fi", year=2009))
     page = render_catalog(
-        service, expression="[Year] >= 2010", group="Category", group_value="Category:Sci-fi",
-        sort="year", descending=True, secondary_sort=(("title", False),),
-        navigation="jump", jump=2,
+        service,
+        expression="[Year] >= 2010",
+        group="Category",
+        group_value="Category:Sci-fi",
+        sort="year",
+        descending=True,
+        secondary_sort=(("title", False),),
+        navigation="jump",
+        jump=2,
     )
     assert "Sci-fi (2)" in page and "Drama (1)" in page
     assert page.index("id='movie-2'") < page.index("id='movie-1'")

@@ -5,6 +5,8 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ## [Unreleased]
 
+## [0.6.5]
+
 ### Changed
 
 - Default new desktop and command-line catalogs to native AMC 4.2. Keep

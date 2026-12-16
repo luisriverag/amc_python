@@ -79,6 +79,9 @@ jobs:
           if-no-files-found: error
 
   container:
+    env:
+      # Pull the public Python base image without runner-provided Docker Hub credentials.
+      DOCKER_CONFIG: ${{ github.workspace }}/.docker-ci
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

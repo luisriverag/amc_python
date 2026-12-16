@@ -1891,9 +1891,10 @@ def save_catalog_script(
         stream.flush()
         validate_catalog_script(Path(stream.name), fallback_units_dir=fallback_units_dir)
         if destination.exists():
-            with destination.open("rb") as source, _atomic_binary(
-                destination.with_suffix(".ifs.bak")
-            ) as backup:
+            with (
+                destination.open("rb") as source,
+                _atomic_binary(destination.with_suffix(".ifs.bak")) as backup,
+            ):
                 shutil.copyfileobj(source, backup)
 
 

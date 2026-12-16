@@ -1259,7 +1259,9 @@ def test_gui_entry_point_defaults_to_catalog_amc(tmp_path: Path, monkeypatch: py
     run.assert_called_once_with(Path("catalog.amc"))
 
 
-def test_gui_entry_point_keeps_existing_default_catalog(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+def test_gui_entry_point_keeps_existing_default_catalog(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
     monkeypatch.chdir(tmp_path)
     Path("catalog.json").touch()
     with patch("amc.gui.run") as run:

@@ -240,7 +240,7 @@ def _load_native(path: Path, encoding: str, limits: NativeReadLimits | None) -> 
             "column_settings": native.properties.column_settings,
             "gui_properties": gui_properties,
             "custom_fields": [asdict(field) for field in native.properties.custom_fields],
-        }
+        },
     }
     return Catalog(native.movies, metadata=metadata)
 
@@ -271,9 +271,7 @@ def default_catalog_path(directory: Path = Path(".")) -> Path:
 
 def save_working_catalog(catalog: Catalog, path: Path) -> Catalog:
     """Persist editable catalogs and return the validated state stored on disk."""
-    if path.suffix.casefold() != ".amc" or (
-        path.exists() and _looks_like_json(_read_prefix(path))
-    ):
+    if path.suffix.casefold() != ".amc" or (path.exists() and _looks_like_json(_read_prefix(path))):
         save(catalog, path)
         return catalog
 
@@ -287,7 +285,9 @@ def save_working_catalog(catalog: Catalog, path: Path) -> Catalog:
             if key in xml:
                 native.setdefault(key, xml[key])
     if app_metadata:
-        encoded = base64.b64encode(json.dumps(app_metadata, allow_nan=False).encode()).decode("ascii")
+        encoded = base64.b64encode(json.dumps(app_metadata, allow_nan=False).encode()).decode(
+            "ascii"
+        )
         existing = native.get("gui_properties", "")
         native["gui_properties"] = f"{existing}{_NATIVE_APP_METADATA_MARKER}{encoded}"
     movies = []
@@ -295,10 +295,14 @@ def save_working_catalog(catalog: Catalog, path: Path) -> Catalog:
         original_title = movie.original_title
         if not original_title and not movie.translated_title:
             original_title = movie.title
-        movies.append(replace(
-            movie, title="", original_title=original_title,
-            extras={**movie.extras, "native_movie_number": movie.number},
-        ))
+        movies.append(
+            replace(
+                movie,
+                title="",
+                original_title=original_title,
+                extras={**movie.extras, "native_movie_number": movie.number},
+            )
+        )
     writable = Catalog(movies, metadata={"native": native})
     persisted = catalog
 
@@ -307,7 +311,9 @@ def save_working_catalog(catalog: Catalog, path: Path) -> Catalog:
         restored = _load_native(temporary, "cp1252", None)
         expected_native = catalog.metadata.get("native", {})
         if isinstance(expected_native, dict):
-            expected_native = {key: value for key, value in expected_native.items() if key != "version"}
+            expected_native = {
+                key: value for key, value in expected_native.items() if key != "version"
+            }
         if not _native_contains(restored.metadata, {**app_metadata, "native": expected_native}):
             raise ValueError("AMC cannot preserve this catalog's metadata. Use a JSON catalog.")
         for original, normalized, actual in zip(catalog, movies, restored, strict=True):
@@ -333,14 +339,19 @@ def save_working_catalog(catalog: Catalog, path: Path) -> Catalog:
     try:
         write_native_catalog(writable, path, validate=validate)
     except UnicodeEncodeError as error:
-        raise ValueError("AMC cannot store this text in Windows-1252. Use a JSON catalog.") from error
+        raise ValueError(
+            "AMC cannot store this text in Windows-1252. Use a JSON catalog."
+        ) from error
     return persisted
 
 
 def _native_contains(actual: object, expected: object) -> bool:
     """Accept extra defaults supplied by the native reader."""
     if isinstance(expected, dict) and isinstance(actual, dict):
-        return all(key in actual and _native_contains(actual[key], value) for key, value in expected.items())
+        return all(
+            key in actual and _native_contains(actual[key], value)
+            for key, value in expected.items()
+        )
     if isinstance(expected, list) and isinstance(actual, list):
         return len(actual) == len(expected) and all(
             _native_contains(item, value) for item, value in zip(actual, expected)

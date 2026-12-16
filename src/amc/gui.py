@@ -542,15 +542,24 @@ def _wrap_toolbar(frame: ttk.Frame, controls: list[tk.Widget]) -> Callable[[], N
 
 _TOOLBAR_STROKES = {
     "Open": ((2, 5, 6, 5, 8, 7, 14, 7, 12, 13, 2, 13, 2, 5), (2, 10, 4, 7, 8, 7)),
-    "Save As": ((3, 2, 11, 2, 14, 5, 14, 14, 3, 14, 3, 2), (5, 2, 5, 6, 10, 6, 10, 2),
-                (5, 14, 5, 9, 12, 9, 12, 14)),
+    "Save As": (
+        (3, 2, 11, 2, 14, 5, 14, 14, 3, 14, 3, 2),
+        (5, 2, 5, 6, 10, 6, 10, 2),
+        (5, 14, 5, 9, 12, 9, 12, 14),
+    ),
     "Import": ((3, 10, 3, 14, 13, 14, 13, 10), (8, 2, 8, 10), (5, 7, 8, 10, 11, 7)),
     "Import Media": ((3, 3, 13, 3, 13, 13, 3, 13, 3, 3), (6, 5, 6, 11, 11, 8, 6, 5)),
     "Export": ((3, 10, 3, 14, 13, 14, 13, 10), (8, 10, 8, 2), (5, 5, 8, 2, 11, 5)),
     "Backup": ((2, 6, 14, 6, 14, 13, 2, 13, 2, 6), (2, 6, 4, 3, 12, 3, 14, 6), (6, 9, 10, 9)),
     "Restore": ((3, 6, 3, 2), (3, 6, 7, 6), (3, 6, 6, 3, 11, 3, 14, 6, 14, 10, 11, 13, 6, 13)),
-    "Preferences": ((2, 4, 14, 4), (2, 8, 14, 8), (2, 12, 14, 12),
-                    (6, 2, 6, 6), (10, 6, 10, 10), (5, 10, 5, 14)),
+    "Preferences": (
+        (2, 4, 14, 4),
+        (2, 8, 14, 8),
+        (2, 12, 14, 12),
+        (6, 2, 6, 6),
+        (10, 6, 10, 10),
+        (5, 10, 5, 14),
+    ),
     "Add": ((8, 3, 8, 13), (3, 8, 13, 8)),
     "Edit": ((3, 13, 4, 9, 11, 2, 14, 5, 7, 12, 3, 13), (9, 4, 12, 7)),
     "Remove": ((3, 4, 13, 4), (6, 4, 6, 2, 10, 2, 10, 4), (4, 4, 5, 14, 11, 14, 12, 4)),
@@ -558,13 +567,19 @@ _TOOLBAR_STROKES = {
     "Undo": ((6, 3, 2, 7, 6, 11), (2, 7, 10, 7, 13, 9, 13, 13)),
     "Redo": ((10, 3, 14, 7, 10, 11), (14, 7, 6, 7, 3, 9, 3, 13)),
     "Set Pictures": ((2, 3, 14, 3, 14, 13, 2, 13, 2, 3), (2, 11, 6, 7, 10, 11, 12, 9, 14, 11)),
-    "Assign Pictures": ((4, 2, 14, 2, 14, 11), (2, 5, 11, 5, 11, 14, 2, 14, 2, 5), (2, 12, 6, 8, 11, 12)),
+    "Assign Pictures": (
+        (4, 2, 14, 2, 14, 11),
+        (2, 5, 11, 5, 11, 14, 2, 14, 2, 5),
+        (2, 12, 6, 8, 11, 12),
+    ),
     "Clear Pictures": ((2, 3, 14, 3, 14, 13, 2, 13, 2, 3), (5, 5, 11, 11), (11, 5, 5, 11)),
     "Loan Out": ((7, 3, 3, 3, 3, 13, 7, 13), (6, 8, 14, 8), (11, 5, 14, 8, 11, 11)),
     "Loan In": ((7, 3, 3, 3, 3, 13, 7, 13), (14, 8, 6, 8), (9, 5, 6, 8, 9, 11)),
     "Open URL": ((7, 3, 3, 3, 3, 13, 13, 13, 13, 9), (8, 3, 13, 3, 13, 8), (13, 3, 7, 9)),
-    "Update from IMDb": ((4, 6, 6, 3, 11, 3, 14, 6, 14, 10, 11, 13, 6, 13, 3, 10),
-                         (3, 3, 3, 7, 7, 7)),
+    "Update from IMDb": (
+        (4, 6, 6, 3, 11, 3, 14, 6, 14, 10, 11, 13, 6, 13, 3, 10),
+        (3, 3, 3, 7, 7, 7),
+    ),
     "Stats": ((2, 2, 2, 14, 14, 14), (5, 14, 5, 9), (8, 14, 8, 6), (11, 14, 11, 3)),
     "Loan History": ((3, 3, 13, 3, 13, 13, 3, 13, 3, 3), (8, 5, 8, 8, 11, 10)),
     "Duplicates": ((6, 3, 13, 3, 13, 10), (3, 6, 10, 6, 10, 13, 3, 13, 3, 6)),
@@ -573,10 +588,19 @@ _TOOLBAR_STROKES = {
     "Move down": ((3, 8, 8, 13, 13, 8), (8, 3, 8, 13)),
 }
 _COLOR_TAGS = (
-    ("No tag", ""), ("Red", "#ed1c24"), ("Orange", "#ff7f27"), ("Yellow", "#fff200"),
-    ("Lime", "#b5e61d"), ("Green", "#22b14c"), ("Cyan", "#1ceeee"),
-    ("Sky blue", "#40b0ff"), ("Lavender", "#a080ff"), ("Pink", "#ff60e0"),
-    ("Purple", "#d00ee0"), ("Brown", "#b98657"), ("Gray", "#999999"),
+    ("No tag", ""),
+    ("Red", "#ed1c24"),
+    ("Orange", "#ff7f27"),
+    ("Yellow", "#fff200"),
+    ("Lime", "#b5e61d"),
+    ("Green", "#22b14c"),
+    ("Cyan", "#1ceeee"),
+    ("Sky blue", "#40b0ff"),
+    ("Lavender", "#a080ff"),
+    ("Pink", "#ff60e0"),
+    ("Purple", "#d00ee0"),
+    ("Brown", "#b98657"),
+    ("Gray", "#999999"),
 )
 _THUMBNAIL_WIDTHS = {"Small": 80, "Medium": 120, "Large": 160}
 _THUMBNAIL_PAGE_SIZE = 24
@@ -611,7 +635,9 @@ class CatalogWindow(ttk.Frame):
         self._toolbar_layouts: dict[str, tuple[list[tk.Widget], Callable[[], None]]] = {}
         self.icon_theme = tk.StringVar(self, value=self._preferences.icon_theme)
         self.show_movie_toolbar = tk.BooleanVar(self, value=self._preferences.show_movie_toolbar)
-        self.show_picture_toolbar = tk.BooleanVar(self, value=self._preferences.show_picture_toolbar)
+        self.show_picture_toolbar = tk.BooleanVar(
+            self, value=self._preferences.show_picture_toolbar
+        )
         self.show_extras_toolbar = tk.BooleanVar(self, value=self._preferences.show_extras_toolbar)
         self.show_status_bar = tk.BooleanVar(self, value=self._preferences.show_status_bar)
 
@@ -717,8 +743,13 @@ class CatalogWindow(ttk.Frame):
         _wrap_toolbar(
             search_options,
             [
-                field_group, whole_field_check, reverse_check, grouping_controls,
-                self.group_picker, advanced_search_button, clear_filters_button,
+                field_group,
+                whole_field_check,
+                reverse_check,
+                grouping_controls,
+                self.group_picker,
+                advanced_search_button,
+                clear_filters_button,
             ],
         )
 
@@ -787,19 +818,28 @@ class CatalogWindow(ttk.Frame):
         for key, label, width in MOVIE_TABLE_COLUMNS:
             self.table.heading(key, text=label, command=functools.partial(self.sort, key))
             self.table.column(
-                key, width=saved_widths.get(key, width), stretch=key == "title",
-                minwidth=20, anchor="e" if key in {"number", "year"} else "w"
+                key,
+                width=saved_widths.get(key, width),
+                stretch=key == "title",
+                minwidth=20,
+                anchor="e" if key in {"number", "year"} else "w",
             )
         for tag, (_, color) in enumerate(_COLOR_TAGS[1:], 1):
-            self.table.tag_configure(f"color-{tag}", background=self._color_tag_tint(color), foreground="#17212b")
+            self.table.tag_configure(
+                f"color-{tag}", background=self._color_tag_tint(color), foreground="#17212b"
+            )
         self._update_movie_sort_headings()
         self._apply_movie_columns()
         self._resizing_movie_column = False
         self.table.bind("<ButtonPress-1>", self._start_movie_column_resize)
         self.table.bind("<ButtonRelease-1>", self._finish_movie_column_resize)
         vertical_scroll = ttk.Scrollbar(table_frame, orient="vertical", command=self.table.yview)
-        horizontal_scroll = ttk.Scrollbar(table_frame, orient="horizontal", command=self.table.xview)
-        self.table.configure(yscrollcommand=vertical_scroll.set, xscrollcommand=horizontal_scroll.set)
+        horizontal_scroll = ttk.Scrollbar(
+            table_frame, orient="horizontal", command=self.table.xview
+        )
+        self.table.configure(
+            yscrollcommand=vertical_scroll.set, xscrollcommand=horizontal_scroll.set
+        )
         self.table.grid(row=0, column=0, sticky="nsew")
         vertical_scroll.grid(row=0, column=1, sticky="ns")
         horizontal_scroll.grid(row=1, column=0, sticky="ew")
@@ -819,19 +859,24 @@ class CatalogWindow(ttk.Frame):
             0, 0, window=self.thumbnail_tiles, anchor="nw"
         )
         self.thumbnail_tiles.bind(
-            "<Configure>", lambda _event: self.thumbnail_canvas.configure(
+            "<Configure>",
+            lambda _event: self.thumbnail_canvas.configure(
                 scrollregion=self.thumbnail_canvas.bbox("all")
-            )
+            ),
         )
         self.thumbnail_canvas.bind("<Configure>", self._reflow_thumbnails)
         self.thumbnail_canvas.bind("<MouseWheel>", self._scroll_thumbnails)
         navigation = ttk.Frame(self.thumbnail_view)
         navigation.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(4, 0))
-        self.thumbnail_previous = ttk.Button(navigation, text="Previous page", command=lambda: self._thumbnail_step(-1))
+        self.thumbnail_previous = ttk.Button(
+            navigation, text="Previous page", command=lambda: self._thumbnail_step(-1)
+        )
         self.thumbnail_previous.pack(side="left")
         self.thumbnail_count = ttk.Label(navigation)
         self.thumbnail_count.pack(side="left", padx=8)
-        self.thumbnail_next = ttk.Button(navigation, text="Next page", command=lambda: self._thumbnail_step(1))
+        self.thumbnail_next = ttk.Button(
+            navigation, text="Next page", command=lambda: self._thumbnail_step(1)
+        )
         self.thumbnail_next.pack(side="left")
         self._thumbnail_page = 0
         self._thumbnail_buttons: dict[str, tk.Button] = {}
@@ -854,14 +899,24 @@ class CatalogWindow(ttk.Frame):
         self._extra_movie_number: int | None = None
         self.extra_picker = ttk.Combobox(extra_actions, state="readonly")
         self.extra_picker.pack(side="left", fill="x", expand=True, padx=6)
-        self.edit_extra_button = self._toolbar_button(extra_actions, "Edit extra…", self.edit_extra, "Edit")
+        self.edit_extra_button = self._toolbar_button(
+            extra_actions, "Edit extra…", self.edit_extra, "Edit"
+        )
         self.edit_extra_button.pack(side="right")
         record_actions = ttk.Frame(self.extras_toolbar)
         record_actions.pack(fill="x", pady=(4, 0))
-        self.add_extra_button = self._toolbar_button(record_actions, "Add extra…", self.add_extra, "Add")
-        self.remove_extra_button = self._toolbar_button(record_actions, "Remove…", self.remove_extra, "Remove")
-        self.move_extra_up = self._toolbar_button(record_actions, "Move up", lambda: self.move_extra(-1))
-        self.move_extra_down = self._toolbar_button(record_actions, "Move down", lambda: self.move_extra(1))
+        self.add_extra_button = self._toolbar_button(
+            record_actions, "Add extra…", self.add_extra, "Add"
+        )
+        self.remove_extra_button = self._toolbar_button(
+            record_actions, "Remove…", self.remove_extra, "Remove"
+        )
+        self.move_extra_up = self._toolbar_button(
+            record_actions, "Move up", lambda: self.move_extra(-1)
+        )
+        self.move_extra_down = self._toolbar_button(
+            record_actions, "Move down", lambda: self.move_extra(1)
+        )
         for button in (
             self.add_extra_button,
             self.remove_extra_button,
@@ -888,12 +943,14 @@ class CatalogWindow(ttk.Frame):
         """Use a readable Treeview row height derived from the active Tk font."""
         font = tkfont.nametofont("TkDefaultFont")
         padding = {"Compact": 3, "Standard": 8, "Spacious": 16}[self._preferences.grid_density]
-        ttk.Style(self).configure("Treeview", rowheight=max(18, font.metrics("linespace") + padding))
+        ttk.Style(self).configure(
+            "Treeview", rowheight=max(18, font.metrics("linespace") + padding)
+        )
 
     @staticmethod
     def _color_tag_tint(color: str) -> str:
-        rgb = [int(color[start:start + 2], 16) for start in (1, 3, 5)]
-        return "#" + "".join(f"{round(255 * .76 + channel * .24):02x}" for channel in rgb)
+        rgb = [int(color[start : start + 2], 16) for start in (1, 3, 5)]
+        return "#" + "".join(f"{round(255 * 0.76 + channel * 0.24):02x}" for channel in rgb)
 
     def _toolbar_button(
         self, parent: ttk.Frame, text: str, command: Callable[[], object], icon: str | None = None
@@ -917,7 +974,9 @@ class CatalogWindow(ttk.Frame):
             ink = tuple(value // 257 for value in self.winfo_rgb(foreground))
             if theme == "Color":
                 accent = {
-                    "Add": (29, 103, 63), "Remove": (157, 51, 53), "Clear Pictures": (157, 51, 53),
+                    "Add": (29, 103, 63),
+                    "Remove": (157, 51, 53),
+                    "Clear Pictures": (157, 51, 53),
                     "Toggle Checked": (29, 103, 63),
                 }.get(name, (29, 75, 135))
                 draw.rounded_rectangle((0, 0, 47, 47), radius=9, fill=(226, 238, 251))
@@ -930,16 +989,16 @@ class CatalogWindow(ttk.Frame):
             )
         button.configure(image=self._toolbar_icons[name], compound="left")
 
-    def _configure_toolbar(
-        self, area: str, parent: ttk.Frame, buttons: list[ttk.Button]
-    ) -> None:
+    def _configure_toolbar(self, area: str, parent: ttk.Frame, buttons: list[ttk.Button]) -> None:
         self._toolbar_controls[area] = {str(button.cget("text")): button for button in buttons}
         controls: list[tk.Widget] = []
         self._toolbar_layouts[area] = (controls, _wrap_toolbar(parent, controls))
         self._refresh_toolbar_commands(area)
 
     def _refresh_toolbar_commands(self, area: str) -> None:
-        selected = dict(self._preferences.toolbar_commands).get(area, DEFAULT_TOOLBAR_COMMANDS[area])
+        selected = dict(self._preferences.toolbar_commands).get(
+            area, DEFAULT_TOOLBAR_COMMANDS[area]
+        )
         buttons = self._toolbar_controls[area]
         controls, reflow = self._toolbar_layouts[area]
         for button in buttons.values():
@@ -972,8 +1031,10 @@ class CatalogWindow(ttk.Frame):
         available = ttk.Combobox(body, state="readonly")
         available.pack(fill="x")
         entries = {
-            name: list(labels) for name, labels in {
-                **DEFAULT_TOOLBAR_COMMANDS, **dict(self._preferences.toolbar_commands)
+            name: list(labels)
+            for name, labels in {
+                **DEFAULT_TOOLBAR_COMMANDS,
+                **dict(self._preferences.toolbar_commands),
             }.items()
         }
 
@@ -984,7 +1045,9 @@ class CatalogWindow(ttk.Frame):
             order.insert("end", *commands)
             if index is not None and 0 <= index < len(commands):
                 order.selection_set(index)
-            choices = tuple(label for label in AVAILABLE_TOOLBAR_COMMANDS[name] if label not in commands)
+            choices = tuple(
+                label for label in AVAILABLE_TOOLBAR_COMMANDS[name] if label not in commands
+            )
             available.configure(values=choices)
             available.set(choices[0] if choices else "")
 
@@ -1025,8 +1088,11 @@ class CatalogWindow(ttk.Frame):
         actions = ttk.Frame(body)
         actions.pack(fill="x", pady=6)
         for text, command in (
-            ("Add", add), ("Remove", remove), ("Move up", lambda: move(-1)),
-            ("Move down", lambda: move(1)), ("Restore defaults", reset),
+            ("Add", add),
+            ("Remove", remove),
+            ("Move up", lambda: move(-1)),
+            ("Move down", lambda: move(1)),
+            ("Restore defaults", reset),
         ):
             ttk.Button(actions, text=text, command=command).pack(side="left", padx=(0, 4))
         ttk.Button(body, text="Apply", command=apply).pack(side="right")
@@ -1045,20 +1111,32 @@ class CatalogWindow(ttk.Frame):
         density = tk.StringVar(dialog, value=self._preferences.grid_density)
         size = tk.StringVar(dialog, value=self._preferences.thumbnail_size)
         colors = tk.BooleanVar(dialog, value=self._preferences.show_color_tags)
-        for row, (label, variable, choices) in enumerate((
-            ("Table row spacing", density, GRID_DENSITIES), ("Thumbnail size", size, THUMBNAIL_SIZES)
-        )):
+        for row, (label, variable, choices) in enumerate(
+            (
+                ("Table row spacing", density, GRID_DENSITIES),
+                ("Thumbnail size", size, THUMBNAIL_SIZES),
+            )
+        ):
             ttk.Label(body, text=label).grid(row=row, column=0, sticky="w", pady=4)
             ttk.Combobox(body, textvariable=variable, values=choices, state="readonly").grid(
-                row=row, column=1, padx=(8, 0), pady=4,
+                row=row,
+                column=1,
+                padx=(8, 0),
+                pady=4,
             )
         ttk.Checkbutton(body, text="Highlight color-tagged movies", variable=colors).grid(
-            row=2, column=0, columnspan=2, sticky="w", pady=6,
+            row=2,
+            column=0,
+            columnspan=2,
+            sticky="w",
+            pady=6,
         )
 
         def apply() -> None:
             self._preferences = replace(
-                self._preferences, grid_density=density.get(), thumbnail_size=size.get(),
+                self._preferences,
+                grid_density=density.get(),
+                thumbnail_size=size.get(),
                 show_color_tags=colors.get(),
             )
             self._configure_style()
@@ -1117,9 +1195,13 @@ class CatalogWindow(ttk.Frame):
             self._thumbnail_page = rows.index(active) // _THUMBNAIL_PAGE_SIZE
         pages = max(1, math.ceil(len(rows) / _THUMBNAIL_PAGE_SIZE))
         self._thumbnail_page = max(0, min(self._thumbnail_page, pages - 1))
-        self.thumbnail_count.configure(text=f"Page {self._thumbnail_page + 1} of {pages}" if rows else "No movies to display")
+        self.thumbnail_count.configure(
+            text=f"Page {self._thumbnail_page + 1} of {pages}" if rows else "No movies to display"
+        )
         self.thumbnail_previous.configure(state="normal" if self._thumbnail_page else "disabled")
-        self.thumbnail_next.configure(state="normal" if self._thumbnail_page + 1 < pages else "disabled")
+        self.thumbnail_next.configure(
+            state="normal" if self._thumbnail_page + 1 < pages else "disabled"
+        )
         for button in self._thumbnail_buttons.values():
             button.destroy()
         self._thumbnail_buttons.clear()
@@ -1127,18 +1209,24 @@ class CatalogWindow(ttk.Frame):
         first = self._thumbnail_page * _THUMBNAIL_PAGE_SIZE
         width = _THUMBNAIL_WIDTHS[self._preferences.thumbnail_size]
         height = width * 3 // 2
-        for item in rows[first:first + _THUMBNAIL_PAGE_SIZE]:
+        for item in rows[first : first + _THUMBNAIL_PAGE_SIZE]:
             movie = self.service.catalog.get(int(item))
             tile = Image.new("RGB", (width, height), "#dce6ef")
             source = poster_source(movie, self.service.path)
             has_picture = False
             if source is not None:
                 try:
-                    raw = io.BytesIO(base64.b64decode(source[1], validate=True)) if source[0] == "data" else source[1]
+                    raw = (
+                        io.BytesIO(base64.b64decode(source[1], validate=True))
+                        if source[0] == "data"
+                        else source[1]
+                    )
                     with Image.open(raw) as image:
                         if image.width * image.height <= 40_000_000:
                             image.thumbnail((width, height), Image.Resampling.LANCZOS)
-                            tile.paste(image, ((width - image.width) // 2, (height - image.height) // 2))
+                            tile.paste(
+                                image, ((width - image.width) // 2, (height - image.height) // 2)
+                            )
                             has_picture = True
                 except (OSError, ValueError, Image.DecompressionBombError):
                     pass
@@ -1147,15 +1235,20 @@ class CatalogWindow(ttk.Frame):
             label = movie.display_title()
             color = movie.color_tag or 0
             button = tk.Button(
-                self.thumbnail_tiles, image=photo, text=label if has_picture else f"{label}\nNo poster",
-                compound="top", wraplength=width, relief="sunken" if item in selection else "raised",
+                self.thumbnail_tiles,
+                image=photo,
+                text=label if has_picture else f"{label}\nNo poster",
+                compound="top",
+                wraplength=width,
+                relief="sunken" if item in selection else "raised",
                 command=functools.partial(self._select_thumbnail, item),
             )
             if self._preferences.show_color_tags and 0 < color < len(_COLOR_TAGS):
                 tag_name, tag_color = _COLOR_TAGS[color]
                 button.configure(
                     text=f"{button.cget('text')}\n{tag_name}",
-                    background=self._color_tag_tint(tag_color), foreground="#17212b",
+                    background=self._color_tag_tint(tag_color),
+                    foreground="#17212b",
                 )
             button.bind("<Control-Button-1>", functools.partial(self._toggle_thumbnail, item))
             button.bind("<Control-space>", functools.partial(self._toggle_thumbnail, item))
@@ -1229,7 +1322,8 @@ class CatalogWindow(ttk.Frame):
     def _apply_movie_columns(self) -> None:
         self.table.configure(
             displaycolumns=tuple(
-                name for name in self._preferences.movie_column_order
+                name
+                for name in self._preferences.movie_column_order
                 if self.movie_column_visible[name].get()
             )
         )
@@ -1253,7 +1347,8 @@ class CatalogWindow(ttk.Frame):
             self._preferences = replace(
                 self._preferences,
                 movie_column_widths=tuple(
-                    (name, int(self.table.column(name, "width"))) for name, _, _ in MOVIE_TABLE_COLUMNS
+                    (name, int(self.table.column(name, "width")))
+                    for name, _, _ in MOVIE_TABLE_COLUMNS
                 ),
             )
             self._save_preferences()
@@ -1633,11 +1728,15 @@ class CatalogWindow(ttk.Frame):
         edit_menu.add_separator()
         add_action(edit_menu, "Toggle Checked", "Toggle Checked", "Space")
         add_tracked(
-            edit_menu, "Check Selection", "Check Selection",
+            edit_menu,
+            "Check Selection",
+            "Check Selection",
             functools.partial(self.set_selection_checked, True),
         )
         add_tracked(
-            edit_menu, "Uncheck Selection", "Uncheck Selection",
+            edit_menu,
+            "Uncheck Selection",
+            "Uncheck Selection",
             functools.partial(self.set_selection_checked, False),
         )
         edit_menu.add_command(label="Select Current Results", command=self.select_current_results)
@@ -1711,7 +1810,8 @@ class CatalogWindow(ttk.Frame):
             )
         view_menu.add_cascade(label="Toolbar Icon Theme", menu=icon_menu)
         view_menu.add_checkbutton(
-            label="Show File Toolbar", variable=self.show_file_toolbar,
+            label="Show File Toolbar",
+            variable=self.show_file_toolbar,
             command=self._toggle_file_toolbar,
         )
         for label, variable in (
@@ -1720,7 +1820,9 @@ class CatalogWindow(ttk.Frame):
             ("Show Extras Toolbar", self.show_extras_toolbar),
             ("Show Status Bar", self.show_status_bar),
         ):
-            view_menu.add_checkbutton(label=label, variable=variable, command=self._toolbar_visibility_changed)
+            view_menu.add_checkbutton(
+                label=label, variable=variable, command=self._toolbar_visibility_changed
+            )
         view_menu.add_separator()
         view_menu.add_command(
             label="Give Movie List More Space", command=lambda: self._resize_catalog_list(1)
@@ -1885,9 +1987,7 @@ class CatalogWindow(ttk.Frame):
         expression = tk.StringVar(dialog, value=self._advanced_search)
         entry = ttk.Entry(body, textvariable=expression, width=48)
         entry.pack(fill="x", pady=(4, 6))
-        ttk.Label(
-            body, text='Example: [Year] >= 2000 and [Director] <-- "Scott"'
-        ).pack(anchor="w")
+        ttk.Label(body, text='Example: [Year] >= 2000 and [Director] <-- "Scott"').pack(anchor="w")
         error_text = tk.StringVar(dialog)
         ttk.Label(body, textvariable=error_text, wraplength=320).pack(anchor="w")
 
@@ -1934,13 +2034,13 @@ class CatalogWindow(ttk.Frame):
         active = self._active_movie_group
         if active is not None:
             groups.setdefault(active, [])
-        self._movie_group_keys = sorted(
-            groups, key=lambda name: (not name, name.casefold(), name)
-        )
+        self._movie_group_keys = sorted(groups, key=lambda name: (not name, name.casefold(), name))
         labels = [
             f"{name or '(No value)'} ({len(groups[name])})" for name in self._movie_group_keys
         ]
-        self.group_picker.configure(values=(f"All groups ({len(movies)})", *labels), state="readonly")
+        self.group_picker.configure(
+            values=(f"All groups ({len(movies)})", *labels), state="readonly"
+        )
         self.group_picker.current(0 if active is None else self._movie_group_keys.index(active) + 1)
         return movies if active is None else groups[active]
 
@@ -1979,8 +2079,12 @@ class CatalogWindow(ttk.Frame):
         for name, enabled in selection_actions.items():
             self._set_action_state(name, enabled)
         self._set_action_state("Add", writable)
-        self._set_menu_state("Check Selection", writable and any(not movie.checked for movie in movies))
-        self._set_menu_state("Uncheck Selection", writable and any(movie.checked for movie in movies))
+        self._set_menu_state(
+            "Check Selection", writable and any(not movie.checked for movie in movies)
+        )
+        self._set_menu_state(
+            "Uncheck Selection", writable and any(movie.checked for movie in movies)
+        )
         self._set_menu_state("Import", writable)
         self._set_menu_state("Import Media", writable)
         self._set_menu_state("Restore", writable)
@@ -2031,7 +2135,11 @@ class CatalogWindow(ttk.Frame):
             )
         movies = self._filter_movie_group(movies)
         for movie in movies:
-            tags = (f"color-{movie.color_tag}",) if self._preferences.show_color_tags and movie.color_tag else ()
+            tags = (
+                (f"color-{movie.color_tag}",)
+                if self._preferences.show_color_tags and movie.color_tag
+                else ()
+            )
             self.table.insert("", "end", iid=str(movie.number), values=movie_row(movie), tags=tags)
         visible = {str(movie.number) for movie in movies}
         retained = [item for item in selection if item in visible]
@@ -2071,8 +2179,10 @@ class CatalogWindow(ttk.Frame):
 
     def go_to_movie_number(self) -> None:
         number = simpledialog.askinteger(
-            "Go to Movie Number", "Movie number in the current results:",
-            minvalue=1, parent=self,
+            "Go to Movie Number",
+            "Movie number in the current results:",
+            minvalue=1,
+            parent=self,
         )
         if number is None:
             return
@@ -2112,7 +2222,8 @@ class CatalogWindow(ttk.Frame):
             return
         replacements = [
             replace(movie, color_tag=value)
-            for movie in self.selected_movies() if (movie.color_tag or 0) != value
+            for movie in self.selected_movies()
+            if (movie.color_tag or 0) != value
         ]
         if not replacements:
             return
@@ -2159,7 +2270,12 @@ class CatalogWindow(ttk.Frame):
                 ("Original title", movie.original_title),
                 ("Director", movie.director),
                 ("Category", movie.category),
-                ("Color tag", _COLOR_TAGS[movie.color_tag][0] if movie.color_tag and 0 < movie.color_tag < len(_COLOR_TAGS) else movie.color_tag),
+                (
+                    "Color tag",
+                    _COLOR_TAGS[movie.color_tag][0]
+                    if movie.color_tag and 0 < movie.color_tag < len(_COLOR_TAGS)
+                    else movie.color_tag,
+                ),
                 ("Actors", movie.actors),
                 ("Borrower", movie.borrower),
                 ("URL", movie.url),
@@ -2230,9 +2346,7 @@ class CatalogWindow(ttk.Frame):
             ),
             (
                 self.move_extra_down,
-                selected
-                and index + 1 < len(rows)
-                and rows[index].can_swap_with(rows[index + 1]),
+                selected and index + 1 < len(rows) and rows[index].can_swap_with(rows[index + 1]),
             ),
         ):
             button.configure(state="normal" if enabled else "disabled")
@@ -2476,7 +2590,11 @@ class CatalogWindow(ttk.Frame):
             parent=self.winfo_toplevel(),
             title="Save catalog as",
             defaultextension=".amc",
-            filetypes=(("Ant Movie Catalog", "*.amc"), ("AMC Python JSON", "*.json"), ("All files", "*")),
+            filetypes=(
+                ("Ant Movie Catalog", "*.amc"),
+                ("AMC Python JSON", "*.json"),
+                ("All files", "*"),
+            ),
         )
         if not selected:
             return
@@ -2549,9 +2667,9 @@ class CatalogWindow(ttk.Frame):
         policy = tk.StringVar(dialog, value=next(iter(policies)))
         chooser = None
         if collisions:
-            ttk.Label(
-                body, text=f"Matching movie numbers: {len(collisions)}"
-            ).pack(anchor="w", pady=(8, 0))
+            ttk.Label(body, text=f"Matching movie numbers: {len(collisions)}").pack(
+                anchor="w", pady=(8, 0)
+            )
             chooser = ttk.Combobox(
                 body, textvariable=policy, values=tuple(policies), state="readonly", width=34
             )
@@ -3558,9 +3676,7 @@ class CatalogWindow(ttk.Frame):
         dialog.columnconfigure(0, weight=1)
         dialog.rowconfigure(5, weight=1)
         scope = movies[0].display_title() if len(movies) == 1 else f"{len(movies)} selected movies"
-        ttk.Label(dialog, text=scope).grid(
-            row=0, column=0, sticky="w", padx=12, pady=4
-        )
+        ttk.Label(dialog, text=scope).grid(row=0, column=0, sticky="w", padx=12, pady=4)
 
         paths: list[Path] = []
         user_scripts = self.preferences_path.parent / "Scripts"
@@ -3715,8 +3831,14 @@ class CatalogWindow(ttk.Frame):
                 dialog.grab_set()
 
             def save_source() -> None:
-                if bundled and destination.exists() and not messagebox.askyesno(
-                    "Save User Copy", f"Replace the existing user copy of {path.name}?", parent=editor
+                if (
+                    bundled
+                    and destination.exists()
+                    and not messagebox.askyesno(
+                        "Save User Copy",
+                        f"Replace the existing user copy of {path.name}?",
+                        parent=editor,
+                    )
                 ):
                     return
                 try:
@@ -3740,7 +3862,8 @@ class CatalogWindow(ttk.Frame):
             if path is None:
                 return
             if not messagebox.askyesno(
-                "Check for Script Update", f"Check the AMC publisher for {path.name}?",
+                "Check for Script Update",
+                f"Check the AMC publisher for {path.name}?",
                 parent=dialog,
             ):
                 return
@@ -3844,7 +3967,9 @@ class CatalogWindow(ttk.Frame):
                         return
                     parameters[parameter.name] = parameter_value
                 if any(self.service.catalog.get(movie.number) != movie for movie in movies):
-                    show("The selected movies changed. Reopen the Script Manager and preview again.")
+                    show(
+                        "The selected movies changed. Reopen the Script Manager and preview again."
+                    )
                     return
             except _SERVICE_ERRORS as error:
                 show(str(error))
@@ -3853,8 +3978,10 @@ class CatalogWindow(ttk.Frame):
             preview_running = True
             cancel_requested = False
             controls = (
-                *sources.winfo_children(), *maintenance.winfo_children(),
-                *recording.winfo_children(), preview_button,
+                *sources.winfo_children(),
+                *maintenance.winfo_children(),
+                *recording.winfo_children(),
+                preview_button,
             )
             for control in controls:
                 if isinstance(control, ttk.Button):
@@ -3924,7 +4051,8 @@ class CatalogWindow(ttk.Frame):
             if len(movies) > 1:
                 unchanged = len(movies) - len(current_previews) - failures
                 outcomes.insert(
-                    0, f"{len(current_previews)} to change · {unchanged} unchanged · {failures} failed"
+                    0,
+                    f"{len(current_previews)} to change · {unchanged} unchanged · {failures} failed",
                 )
             if poll_cancel():
                 clear_preview()
@@ -3958,9 +4086,11 @@ class CatalogWindow(ttk.Frame):
         ttk.Button(maintenance, text="Check for Update…", command=get_script_update).pack(
             side="left", padx=6
         )
-        ttk.Button(maintenance, text="Publisher’s Scripts", command=lambda: webbrowser.open(
-            SCRIPT_UPDATE_URL
-        )).pack(side="left")
+        ttk.Button(
+            maintenance,
+            text="Publisher’s Scripts",
+            command=lambda: webbrowser.open(SCRIPT_UPDATE_URL),
+        ).pack(side="left")
         ttk.Button(recording, text="Open Recording…", command=open_recording).pack(side="left")
         ttk.Button(recording, text="Clear", command=clear_recording).pack(side="left", padx=6)
         actions = ttk.Frame(dialog)
@@ -4200,7 +4330,9 @@ class CatalogWindow(ttk.Frame):
         self.sort_field = field
         self.sort_reverse = reverse
         self._preferences = replace(
-            self._preferences, movie_sort_field=field, movie_sort_reverse=reverse,
+            self._preferences,
+            movie_sort_field=field,
+            movie_sort_reverse=reverse,
             movie_secondary_sort=(),
         )
         self._update_movie_sort_headings()
@@ -4220,7 +4352,10 @@ class CatalogWindow(ttk.Frame):
         body.pack(fill="both", expand=True)
         fields = {label: name for name, label, _ in MOVIE_TABLE_COLUMNS}
         labels = {name: label for label, name in fields.items()}
-        configured = [(self.sort_field or "title", self.sort_reverse), *self._preferences.movie_secondary_sort]
+        configured = [
+            (self.sort_field or "title", self.sort_reverse),
+            *self._preferences.movie_secondary_sort,
+        ]
         controls: list[tuple[ttk.Combobox, tk.BooleanVar]] = []
         for index, caption in enumerate(("Sort by", "Then by", "Then by")):
             row = ttk.Frame(body)
@@ -4236,14 +4371,20 @@ class CatalogWindow(ttk.Frame):
             controls.append((field, descending))
 
         def apply() -> None:
-            keys = [(fields[field.get()], reverse.get()) for field, reverse in controls if field.get() != "None"]
+            keys = [
+                (fields[field.get()], reverse.get())
+                for field, reverse in controls
+                if field.get() != "None"
+            ]
             if len({name for name, _ in keys}) != len(keys):
                 messagebox.showerror("Sort Movies", "Choose each sort field once.", parent=dialog)
                 return
             (self.sort_field, self.sort_reverse), *secondary = keys
             self._preferences = replace(
-                self._preferences, movie_sort_field=self.sort_field,
-                movie_sort_reverse=self.sort_reverse, movie_secondary_sort=tuple(secondary),
+                self._preferences,
+                movie_sort_field=self.sort_field,
+                movie_sort_reverse=self.sort_reverse,
+                movie_secondary_sort=tuple(secondary),
             )
             dialog.destroy()
             self._update_movie_sort_headings()

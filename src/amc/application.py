@@ -631,12 +631,19 @@ class CatalogService:
                 raise ValueError("cropped picture exceeds the byte limit")
             with Image.open(io.BytesIO(picture)) as image:
                 suffix = {
-                    "JPEG": ".jpg", "PNG": ".png", "GIF": ".gif", "BMP": ".bmp", "WEBP": ".webp",
+                    "JPEG": ".jpg",
+                    "PNG": ".png",
+                    "GIF": ".gif",
+                    "BMP": ".bmp",
+                    "WEBP": ".webp",
                 }.get(image.format or "")
             if suffix is None:
                 raise ValueError("unsupported uploaded picture format")
             prepared[data] = (picture, suffix)
-        if embed and sum(len(prepared[data][0]) for data in assignments.values()) > _MAX_PICTURE_BYTES:
+        if (
+            embed
+            and sum(len(prepared[data][0]) for data in assignments.values()) > _MAX_PICTURE_BYTES
+        ):
             raise ValueError("the combined embedded pictures exceed the byte limit")
 
         paths: dict[bytes, str] = {}

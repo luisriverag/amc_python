@@ -253,7 +253,9 @@ def test_script_editor_installs_user_copy_and_preserves_backup_on_update(
     window.run_catalog_script()
     manager = _toplevels(real_root)[0]
     _buttons(manager)["Edit Script…"].invoke()
-    editor = next(dialog for dialog in _toplevels(real_root) if dialog.title().startswith("Edit Script"))
+    editor = next(
+        dialog for dialog in _toplevels(real_root) if dialog.title().startswith("Edit Script")
+    )
     code = next(widget for widget in editor.winfo_children() if isinstance(widget, tk.Text))
     code.delete("1.0", "end")
     code.insert("1.0", edited)
@@ -665,9 +667,7 @@ def test_movie_columns_menu_preserves_selection_and_saves_visibility(
     assert load_preferences(window.preferences_path).hidden_movie_columns == ()
 
 
-def test_catalog_split_resizes_movie_list_and_preserves_selection(
-    real_root: tk.Tk, tmp_path: Path
-):
+def test_catalog_split_resizes_movie_list_and_preserves_selection(real_root: tk.Tk, tmp_path: Path):
     window = _open_window(real_root, tmp_path)
     window.table.selection_set("1")
     panes = window.catalog_panes
@@ -719,9 +719,7 @@ def test_desktop_column_layout_reopens_with_saved_settings(real_root: tk.Tk, tmp
     assert reopened.table.heading("year", "text") == "Year ▼"
 
 
-def test_compact_toolbar_keeps_file_actions_and_reopens_compact(
-    real_root: tk.Tk, tmp_path: Path
-):
+def test_compact_toolbar_keeps_file_actions_and_reopens_compact(real_root: tk.Tk, tmp_path: Path):
     window = _open_window(real_root, tmp_path)
     window.view_menu.invoke("Show File Toolbar")
     real_root.update()
@@ -752,7 +750,12 @@ def test_desktop_toolbars_and_status_toggle_independently_and_reopen(
     assert window.extras_toolbar.winfo_ismapped()
     assert not window.picture_toolbar.winfo_ismapped()
 
-    for label in ("Show Picture Toolbar", "Show Movie Toolbar", "Show Extras Toolbar", "Show Status Bar"):
+    for label in (
+        "Show Picture Toolbar",
+        "Show Movie Toolbar",
+        "Show Extras Toolbar",
+        "Show Status Bar",
+    ):
         window.view_menu.invoke(label)
     real_root.update()
     assert window.picture_toolbar.winfo_ismapped()
@@ -794,7 +797,9 @@ def test_toolbar_customization_and_icon_theme_persist(real_root: tk.Tk, tmp_path
     assert not window.action_buttons["Edit"].cget("image")
     window.destroy()
 
-    reopened = CatalogWindow(real_root, tmp_path / "catalog.json", preferences_path=tmp_path / "prefs.json")
+    reopened = CatalogWindow(
+        real_root, tmp_path / "catalog.json", preferences_path=tmp_path / "prefs.json"
+    )
     real_root.update()
     assert not reopened.action_buttons["Add"].winfo_ismapped()
     assert reopened.action_buttons["Loan Out"].winfo_ismapped()
@@ -850,7 +855,9 @@ def test_native_color_tags_and_grid_settings(real_root: tk.Tk, tmp_path: Path):
     density, size = _comboboxes(dialog)
     density.set("Spacious")
     size.set("Large")
-    checkbox = next(widget for widget in _descendants(dialog) if isinstance(widget, ttk.Checkbutton))
+    checkbox = next(
+        widget for widget in _descendants(dialog) if isinstance(widget, ttk.Checkbutton)
+    )
     checkbox.invoke()
     _buttons(dialog)["Apply"].invoke()
     assert window.table.item("1", "tags") == ""
@@ -860,9 +867,7 @@ def test_native_color_tags_and_grid_settings(real_root: tk.Tk, tmp_path: Path):
     assert [movie.color_tag for movie in load(path)] == [0, 0]
 
 
-def test_multi_field_sort_persists_without_reordering_the_catalog(
-    real_root: tk.Tk, tmp_path: Path
-):
+def test_multi_field_sort_persists_without_reordering_the_catalog(real_root: tk.Tk, tmp_path: Path):
     window = _open_window(real_root, tmp_path)
     window.service.add(Movie(title="Zeta", year=2009))
     window.service.add(Movie(title="Alpha", year=2009))
@@ -897,7 +902,10 @@ def test_grouped_browsing_counts_multivalue_categories_within_search(
     window.group_field_picker.set("Category")
     window.group_field_picker.event_generate("<<ComboboxSelected>>")
     assert tuple(window.group_picker["values"]) == (
-        "All groups (3)", "Horror (1)", "Sci-fi (2)", "(No value) (1)"
+        "All groups (3)",
+        "Horror (1)",
+        "Sci-fi (2)",
+        "(No value) (1)",
     )
     window.group_picker.current(2)
     window.group_picker.event_generate("<<ComboboxSelected>>")
@@ -1242,7 +1250,9 @@ def test_import_and_export_catalog_dialogs_roundtrip_xml(real_root: tk.Tk, tmp_p
         patch("amc.gui.messagebox.showinfo"),
     ):
         window.import_catalog()
-        dialog = next(item for item in _toplevels(real_root) if item.title() == "Review catalog import")
+        dialog = next(
+            item for item in _toplevels(real_root) if item.title() == "Review catalog import"
+        )
         _buttons(dialog)["Import"].invoke()
     assert window.service.catalog.get(2).original_title == "Moon"
 
@@ -1283,7 +1293,9 @@ def test_import_preview_cancel_and_confirm(
     dialog = _toplevels(real_root)[0]
     widgets = dialog.winfo_children()[0].winfo_children()
     next(widget for widget in widgets if isinstance(widget, ttk.Combobox)).set(policy)
-    assert any(isinstance(widget, ttk.Label) and widget.cget("text") == counts for widget in widgets)
+    assert any(
+        isinstance(widget, ttk.Label) and widget.cget("text") == counts for widget in widgets
+    )
     assert window.service.path.read_bytes() == before
     with patch("amc.gui.messagebox.showinfo"):
         _buttons(dialog)["Import"].invoke()
@@ -1985,7 +1997,9 @@ def test_movie_editor_section_jump_keeps_unsaved_fields(real_root: tk.Tk, tmp_pa
     dialog = _toplevels(real_root)[0]
     title = _labeled_entry(dialog, "Title")
     title.insert(0, "New ")
-    navigation = next(widget for widget in dialog.winfo_children() if isinstance(widget, ttk.Menubutton))
+    navigation = next(
+        widget for widget in dialog.winfo_children() if isinstance(widget, ttk.Menubutton)
+    )
     menu = dialog.nametowidget(navigation.cget("menu"))
     canvas = next(widget for widget in dialog.winfo_children() if isinstance(widget, tk.Canvas))
     menu.invoke("Pictures")

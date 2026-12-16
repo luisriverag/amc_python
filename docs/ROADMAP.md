@@ -54,6 +54,8 @@ the [compatibility matrix](compatibility.md) defines supported formats.
   The local Windows x64 build passed the native smoke check for bundled
   script discovery and execution. Updating a user script in place passed
   the Windows Tk display test.
+  The Linux x64 and both macOS architecture CI package jobs also passed
+  bundled discovery and execution. Manual installed-app checks remain open.
 - [ ] **Run scripts on a desktop selection.** Add progress, cancellation,
   and per-movie results. Preview the selected scope and save approved changes
   through the catalog service with Undo. Coordinate iteration and shared
@@ -115,10 +117,11 @@ installer scripts and representative revisions as runtime regression tests.
   Test both branches against original AMC and record the next blockers.
   An offline sweep declined seven installer license prompts and returned
   previews with zero catalog changes for all seven.
-- [ ] **Complete result pickers.** Add `PickTreeTitle`, title reset,
-  sorting, pagination links, and the remaining `PickTreeExec` variants.
-  Verify that headings, duplicate labels, cancellation, and additional
-  result pages resolve to the expected values and indices.
+- [x] **Support titled and paginated tree pickers.** The desktop shows
+  script-provided titles and messages. All four `PickTreeExec` variants
+  work, including pagination and duplicate addresses in recorded tests.
+- [ ] **Finish tree picker presentation.** Verify heading display and
+  group sorting against original AMC.
 - [ ] **Extend text, numeric, and regex helpers.** Prioritize
   `UTF8Encode`, `Ord`, `FloatToStr`, and `StringReplace2`. Add regex
   search, captures, and replacement with bounded execution. Compare

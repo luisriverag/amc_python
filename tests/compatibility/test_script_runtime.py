@@ -11,6 +11,42 @@ from amc.storage import load
 SWAP_FIELDS = Path(__file__).parents[1] / "fixtures" / "script-runtime" / "SwapFields.ifs"
 
 
+def test_pick_tree_can_replay_pagination_and_return_a_duplicate_address_index(tmp_path: Path):
+    import json
+
+    script = tmp_path / "pagination.ifs"
+    script.write_text(
+        "var url: string; id: integer; begin "
+        "PickTreeTitle('Matches'); PickTreeAdd('Heading', ''); "
+        "PickTreeMoreLink('https://example.test/next'); "
+        "if PickTreeExec4('Choose a movie', url, id) and (id = -2) then begin "
+        "PickTreeClear; PickTreeDefaultTitle; "
+        "PickTreeAdd(GetPage(url), 'same'); PickTreeAdd('Duplicate', 'same'); "
+        "if PickTreeExec2(url, id) then "
+        "SetField(fieldComments, url + ':' + IntToStr(id) + ':' + IntToStr(PickTreeCount)); "
+        "end; end.",
+        encoding="utf-8",
+    )
+    tape = tmp_path / "responses.json"
+    tape.write_text(
+        json.dumps([{"method": "GET", "url": "https://example.test/next", "response": "Page two"}]),
+        encoding="utf-8",
+    )
+    prompts = []
+
+    def choose(title, message, labels):
+        prompts.append((title, message, labels))
+        return len(labels) - 1
+
+    for selection in ({"pick_indices": (-2, 1)}, {"choose_tree": choose}):
+        result = preview_catalog_script(script, Movie(), responses=tape, **selection)
+        assert result.movie.comments == "same:1:2"
+    assert prompts == [
+        ("Matches", "Choose a movie", ("More results…",)),
+        ("Select a result", "", ("Page two", "Duplicate")),
+    ]
+
+
 def test_validate_catalog_script_parses_units_without_running_initializers(tmp_path: Path):
     unit = tmp_path / "helper.pas"
     unit.write_text("unit Helper; begin MissingHostCall; end.", encoding="utf-8")

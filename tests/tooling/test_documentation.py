@@ -1,5 +1,6 @@
 import re
 from pathlib import Path
+from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 MARKDOWN_LINK = re.compile(r"(?<!!)\[[^]]+\]\(([^)]+)\)")
@@ -14,7 +15,7 @@ def test_relative_markdown_links_resolve():
         for target in MARKDOWN_LINK.findall(text):
             if target.startswith(("http://", "https://", "mailto:", "#")):
                 continue
-            relative = target.split("#", 1)[0]
+            relative = unquote(target.split("#", 1)[0])
             if relative and not (document.parent / relative).resolve().exists():
                 missing.append(f"{document.relative_to(ROOT)} -> {target}")
     assert missing == []
@@ -68,7 +69,9 @@ def test_markdown_link_anchors_resolve():
             if "#" not in target:
                 continue
             relative, anchor = target.split("#", 1)
-            target_path = document if not relative else (document.parent / relative).resolve()
+            target_path = (
+                document if not relative else (document.parent / unquote(relative)).resolve()
+            )
             slugs = slugs_by_path.get(target_path)
             if slugs is not None and anchor not in slugs:
                 broken.append(f"{document.relative_to(ROOT)} -> {target}")

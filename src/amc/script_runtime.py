@@ -39,6 +39,7 @@ _MAX_RECORDING = 2 * 1024 * 1024
 _MAX_UNITS = 16
 _MAX_LIST_ITEMS = 10_000
 _FORM = "application/x-www-form-urlencoded"
+_TREE_ARITIES = {"picktreeexec": 1, "picktreeexec2": 2, "picktreeexec3": 2, "picktreeexec4": 3}
 _GET_ARITIES = {"getpage": 1, "getpage2": 2, "getpage3": 3, "getpage4": 4, "getpage5": 5}
 _EXTRA_KEY = "native_supplementary_records"
 _PICTURE_KEY = "native_picture_base64"
@@ -721,6 +722,7 @@ class _Host:
         inputs: tuple[str, ...],
         prompt_input: Callable[[str, str, str], str | None] | None,
         pick_indices: tuple[int, ...],
+        choose_tree: Callable[[str, str, tuple[str, ...]], int | None] | None,
         decisions: tuple[bool, ...],
         confirm: Callable[[str, str], bool | None] | None,
         notify: Callable[[str], object] | None,
@@ -758,7 +760,11 @@ class _Host:
         self.notify = notify
         self.license_accepted: int | None = None
         self.pick_list: list[str] = []
-        self.choices: dict[str, str] = {}
+        self.choose_tree = choose_tree
+        self.tree_title = "Select a result"
+        self.tree_more = ""
+        self.tree_headings = 0
+        self.choices: list[tuple[str, str]] = []
         self.steps = 0
         self.list_characters = 0
         self.array_slots = 0
@@ -1311,6 +1317,52 @@ class _Host:
             raise ScriptCancelled
         return answer
 
+    def execute_tree_picker(self, name: str, arguments: list[Any], local: dict[str, Any]) -> bool:
+        message = ""
+        if name in {"picktreeexec3", "picktreeexec4"}:
+            message = self.evaluate(arguments[0], local)
+            if not isinstance(message, str):
+                raise ValueError("script tree prompt must be a string")
+            arguments = arguments[1:]
+        address = self.reference(arguments[0], local)
+        identifier = self.reference(arguments[1], local) if len(arguments) == 2 else None
+        index = -1
+        selected = ""
+        if self.choices or self.tree_more:
+            if self.selection:
+                value = self.selection.popleft()
+                index = next(
+                    (i for i, (_, candidate) in enumerate(self.choices) if value == candidate), -1
+                )
+                if index == -1:
+                    raise ValueError("script field choice is not offered by this picker")
+            elif self.pick_indices:
+                index = self.pick_indices.popleft()
+            elif self.choose_tree is not None or self.choose_field is not None:
+                labels = tuple(label for label, _ in self.choices)
+                if self.tree_more:
+                    labels += ("More results…",)
+                if self.choose_tree is not None:
+                    choice = self.choose_tree(self.tree_title, message, labels)
+                else:
+                    assert self.choose_field is not None
+                    choice = self.choose_field(labels)
+                if choice is None:
+                    raise ScriptCancelled
+                index = -2 if self.tree_more and choice == len(self.choices) else choice
+            else:
+                raise ValueError("script requires another choice; supply --field or --pick-index")
+            if index == -2 and self.tree_more:
+                selected = self.tree_more
+            elif 0 <= index < len(self.choices):
+                selected = self.choices[index][1]
+            else:
+                raise ValueError("invalid script tree choice index")
+        address.scope[address.name] = selected
+        if identifier is not None:
+            identifier.scope[identifier.name] = index
+        return index != -1
+
     def call(self, name: str, arguments: list[Any], local: dict[str, Any]) -> Any:
         if name == "insert" and len(arguments) == 3:
             target = self.reference(arguments[1], local)
@@ -1390,33 +1442,8 @@ class _Host:
                 raise ValueError("script string size limit reached")
             target.scope[target.name] = answer
             return True
-        if name == "picktreeexec":
-            if len(arguments) != 1 or arguments[0][0] != "name":
-                raise ValueError("PickTreeExec requires a destination variable")
-            if not self.choices:
-                self.assign(local, arguments[0][1], "")
-                return False
-            if self.selection:
-                choice = self.selection.popleft()
-            elif self.pick_indices:
-                tree_index = self.pick_indices.popleft()
-                if not 0 <= tree_index < len(self.choices):
-                    raise ValueError("invalid script tree choice index")
-                choice = tuple(self.choices)[tree_index]
-            elif self.choose_field is not None:
-                choices = tuple(self.choices)
-                index = self.choose_field(tuple(self.choices.values()))
-                if index is None:
-                    raise ScriptCancelled
-                if not 0 <= index < len(choices):
-                    raise ValueError("invalid script field choice")
-                choice = choices[index]
-            else:
-                raise ValueError("script requires another choice; supply --field or --pick-index")
-            if choice not in self.choices:
-                raise ValueError("script field choice is not offered by this picker")
-            self.assign(local, arguments[0][1], choice)
-            return True
+        if name in _TREE_ARITIES and len(arguments) == _TREE_ARITIES[name]:
+            return self.execute_tree_picker(name, arguments, local)
 
         if (
             name in {"htmldecode", "htmlremovetags"}
@@ -1662,10 +1689,38 @@ class _Host:
             return field.replace("_", "") not in excluded
         if name == "picktreeclear" and not values:
             self.choices.clear()
+            self.tree_headings = 0
+            self.tree_more = ""
             return None
-        if name == "picktreeadd" and len(values) == 2:
-            if values[1]:
-                self.choices[values[1]] = values[0]
+        if (
+            name == "picktreeadd"
+            and len(values) == 2
+            and all(isinstance(item, str) for item in values)
+        ):
+            label, address = values
+            self.charge_list_text(label)
+            self.charge_list_text(address)
+            if address:
+                self.choices.append((label, address))
+            else:
+                self.tree_headings += 1
+            return None
+        if name == "picktreecount" and not values:
+            return len(self.choices) + self.tree_headings
+        if name == "picktreecountaddresses" and not values:
+            return len(self.choices)
+        if (
+            name in {"picktreetitle", "picktreemorelink"}
+            and len(values) == 1
+            and isinstance(values[0], str)
+        ):
+            if name == "picktreetitle":
+                self.tree_title = values[0]
+            else:
+                self.tree_more = values[0]
+            return None
+        if name == "picktreedefaulttitle" and not values:
+            self.tree_title = "Select a result"
             return None
         if name == "inttostr" and len(values) == 1:
             return str(values[0])
@@ -1825,6 +1880,7 @@ def preview_catalog_script(
     inputs: tuple[str, ...] = (),
     prompt_input: Callable[[str, str, str], str | None] | None = None,
     pick_indices: tuple[int, ...] = (),
+    choose_tree: Callable[[str, str, tuple[str, ...]], int | None] | None = None,
     decisions: tuple[bool, ...] = (),
     confirm: Callable[[str, str], bool | None] | None = None,
     notify: Callable[[str], object] | None = None,
@@ -1857,6 +1913,7 @@ def preview_catalog_script(
             inputs,
             prompt_input,
             pick_indices,
+            choose_tree,
             decisions,
             confirm,
             notify,

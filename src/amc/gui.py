@@ -2941,12 +2941,12 @@ class CatalogWindow(ttk.Frame):
             select_script()
 
         def choose_field(
-            labels: tuple[str, ...], default: int = 0, caption: str = title
+            labels: tuple[str, ...], default: int = 0, caption: str = title, message: str = ""
         ) -> int | None:
             options = "\n".join(f"{i}. {label}" for i, label in enumerate(labels, 1))
             index = simpledialog.askinteger(
                 caption,
-                options,
+                f"{message}\n\n{options}" if message else options,
                 initialvalue=default + 1,
                 minvalue=1,
                 maxvalue=len(labels),
@@ -3012,6 +3012,9 @@ class CatalogWindow(ttk.Frame):
                     path,
                     snapshot,
                     choose_field=choose_field,
+                    choose_tree=lambda caption, message, labels: choose_field(
+                        labels, caption=caption, message=message
+                    ),
                     prompt_input=lambda caption, message, default: simpledialog.askstring(
                         caption, message, initialvalue=default, parent=dialog
                     ),

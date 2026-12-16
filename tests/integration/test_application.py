@@ -5,7 +5,34 @@ import pytest
 from amc.application import CatalogService
 from amc.catalog import Catalog, CatalogProperties
 from amc.model import Movie
-from amc.storage import load, save
+from amc.presentation import poster_source
+from amc.storage import load, save, save_xml
+
+
+def test_import_rebases_windows_picture_links_to_the_destination(tmp_path: Path):
+    source = tmp_path / "source" / "movies.xml"
+    destination = tmp_path / "destination" / "movies.json"
+    destination.parent.mkdir()
+    poster = source.parent / "Images" / "Cover.png"
+    poster.parent.mkdir(parents=True)
+    poster.write_bytes(b"poster")
+    save_xml(
+        Catalog(
+            [
+                Movie(number=1, title="Linked", picture=r"Images\Cover.png"),
+                Movie(number=2, title="Missing", picture=r"Images\Missing.png"),
+            ]
+        ),
+        source,
+    )
+    service = CatalogService(destination)
+    assert service.import_from(source) == 2
+    catalog = load(destination)
+    assert catalog.get(1).picture == "../source/Images/Cover.png"
+    assert catalog.get(2).picture == "Images/Missing.png"
+    result = poster_source(catalog.get(1), destination)
+    assert result is not None
+    assert Path(result[1]).resolve() == poster.resolve()
 
 
 def test_new_custom_field_rejects_reserved_and_preexisting_values_without_writing(tmp_path: Path):

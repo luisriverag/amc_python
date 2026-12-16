@@ -5,6 +5,11 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ## [Unreleased]
 
+### Fixed
+
+- Preserve linked posters when merging a catalog from another folder and
+  store imported picture links with forward slashes.
+
 ### Added
 
 - Add a desktop AMC Script Manager with bundled and user script discovery,

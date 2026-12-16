@@ -58,6 +58,8 @@ def linked_picture_path(picture: str, catalog_path: Path) -> Path | None:
     path = Path(*windows_path.parts[1:]) if windows_path.drive else normalized
     catalog_roots = list(dict.fromkeys((catalog_path.parent, catalog_path.resolve().parent)))
     candidates = [path] if path.is_absolute() else [root / path for root in catalog_roots]
+    if normalized.is_absolute() and normalized != path:
+        candidates.insert(0, normalized)
     if windows_path.is_absolute():
         for root in catalog_roots:
             parent_name = _fold(root.name)

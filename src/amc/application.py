@@ -6,6 +6,7 @@ import base64
 import hashlib
 import io
 import json
+import os
 import secrets
 from collections.abc import Callable, Iterable
 from contextlib import suppress
@@ -197,18 +198,36 @@ class CatalogService:
         max_bytes: int | None = None,
     ) -> int:
         """Load and atomically merge an interchange catalog."""
-        return self.merge(
-            load(
-                source,
-                native_encoding=native_encoding,
-                native_limits=native_limits,
-                csv_encoding=csv_encoding,
-                csv_delimiter=csv_delimiter,
-                max_bytes=max_bytes,
-            ),
-            collision=collision,
-            metadata=metadata,
+        source_path = Path(source)
+        incoming = load(
+            source_path,
+            native_encoding=native_encoding,
+            native_limits=native_limits,
+            csv_encoding=csv_encoding,
+            csv_delimiter=csv_delimiter,
+            max_bytes=max_bytes,
         )
+        destination = self.path.resolve().parent
+        picture_links: dict[str, str] = {}
+        for movie in incoming:
+            if not movie.picture or movie.extras.get("native_picture_base64"):
+                continue
+            picture = movie.picture
+            if picture not in picture_links:
+                # Relative links from AMC are based on the source catalog.
+                # Resolve them before merging into a catalog in another folder.
+                resolved = linked_picture_path(picture, source_path)
+                normalized = picture.replace("\\", "/")
+                if resolved is not None:
+                    try:
+                        normalized = Path(
+                            os.path.relpath(resolved.resolve(), destination)
+                        ).as_posix()
+                    except ValueError:
+                        normalized = resolved.resolve().as_posix()
+                picture_links[picture] = normalized
+            movie.picture = picture_links[picture]
+        return self.merge(incoming, collision=collision, metadata=metadata)
 
     def renumber(self, start: int = 1) -> None:
         """Renumber all movies and persist the complete result."""

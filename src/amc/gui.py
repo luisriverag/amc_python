@@ -3212,28 +3212,33 @@ class CatalogWindow(ttk.Frame):
             self._checking_updates = False
             title = "AMC Python Updates"
             if isinstance(update, updates.UpdateCheckError):
-                messagebox.showwarning(title, str(update), parent=parent)
-                return
+                notice = str(update)
+                target = updates.RELEASES_URL
+                prompt = "Open GitHub Releases in your browser?"
+            elif update is not None:
+                notice = f"AMC Python {update.tag} is available."
+                target = update.download_url or update.release_url
+                prompt = (
+                    "Download the installer from GitHub in your browser?"
+                    if update.download_url
+                    else "Open the GitHub release for downloads and installation instructions?"
+                )
             if update is None:
                 messagebox.showinfo(
                     title, f"No newer stable release is available for {__version__}.", parent=parent
                 )
                 return
-            if update.download_url:
-                prompt = "Download the installer from GitHub in your browser?"
             else:
-                prompt = "Open the GitHub release for downloads and installation instructions?"
-            if messagebox.askyesno(
-                title, f"AMC Python {update.tag} is available.\n\n{prompt}", parent=parent
-            ):
+                if not messagebox.askyesno(title, f"{notice}\n\n{prompt}", parent=parent):
+                    return
                 try:
-                    opened = webbrowser.open(update.download_url or update.release_url)
+                    opened = webbrowser.open(target)
                 except (OSError, webbrowser.Error):
                     opened = False
                 if not opened:
                     messagebox.showwarning(
                         title,
-                        f"Could not open your browser. Visit {update.release_url}",
+                        f"Could not open your browser. Visit {target}",
                         parent=parent,
                     )
 

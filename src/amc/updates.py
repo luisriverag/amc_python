@@ -5,13 +5,16 @@ from __future__ import annotations
 import json
 import platform
 import re
+import ssl
 import sys
 from dataclasses import dataclass
 from http.client import HTTPException
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-_RELEASES = "https://github.com/luisriverag/amc_python/releases"
+import certifi
+
+RELEASES_URL = "https://github.com/luisriverag/amc_python/releases"
 _LATEST = "https://api.github.com/repos/luisriverag/amc_python/releases/latest"
 _VERSION = r"[0-9]{1,6}\.[0-9]{1,6}(?:\.[0-9]{1,6})?"
 _MAX_RESPONSE = 1024 * 1024
@@ -47,6 +50,20 @@ def _installer_suffix(system: str, machine: str) -> str | None:
     }.get((system, architecture))
 
 
+def _read_release(request: Request) -> bytes:
+    try:
+        with urlopen(request, timeout=8) as response:
+            return response.read(_MAX_RESPONSE + 1)
+    except URLError as error:
+        if not isinstance(error.reason, ssl.SSLCertVerificationError):
+            raise
+    # Some bundled Python installations lack a usable system CA store.
+    # Retry a certificate failure using Mozilla's roots with verification enabled.
+    context = ssl.create_default_context(cafile=certifi.where())
+    with urlopen(request, timeout=8, context=context) as response:
+        return response.read(_MAX_RESPONSE + 1)
+
+
 def check_for_update(
     current_version: str,
     *,
@@ -59,14 +76,20 @@ def check_for_update(
         _LATEST, headers={"Accept": "application/vnd.github+json", "User-Agent": "AMC Python"}
     )
     try:
-        with urlopen(request, timeout=8) as response:
-            data = response.read(_MAX_RESPONSE + 1)
+        data = _read_release(request)
     except HTTPError as error:
         if error.code == 404:
             return None  # The repository has no published stable release.
         raise UpdateCheckError(f"GitHub returned HTTP {error.code}. Try again later.") from error
     except (OSError, HTTPException) as error:
-        raise UpdateCheckError("Could not read the latest release from GitHub.") from error
+        reason = error.reason if isinstance(error, URLError) else error
+        if isinstance(reason, ssl.SSLCertVerificationError):
+            message = "Could not verify GitHub's HTTPS certificate."
+        elif isinstance(reason, TimeoutError):
+            message = "The connection to GitHub timed out."
+        else:
+            message = "Could not connect to GitHub to check for updates."
+        raise UpdateCheckError(message) from error
     if len(data) > _MAX_RESPONSE:
         raise UpdateCheckError("GitHub returned an unusually large release response.")
     try:
@@ -95,8 +118,8 @@ def check_for_update(
                 continue
             name = asset.get("name")
             if isinstance(name, str) and re.fullmatch(pattern, name):
-                url = f"{_RELEASES}/download/{tag}/{name}"
+                url = f"{RELEASES_URL}/download/{tag}/{name}"
                 if asset.get("browser_download_url") == url:
                     download = url
                     break
-    return AvailableUpdate(tag, f"{_RELEASES}/tag/{tag}", download)
+    return AvailableUpdate(tag, f"{RELEASES_URL}/tag/{tag}", download)

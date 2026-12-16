@@ -9,6 +9,8 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 - Preserve linked posters when merging a catalog from another folder and
   store imported picture links with forward slashes.
+- Retry update checks with a bundled CA store after certificate verification
+  fails. Offer to open GitHub Releases when a check fails.
 
 ### Added
 

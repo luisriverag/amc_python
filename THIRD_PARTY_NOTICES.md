@@ -32,6 +32,10 @@ The [OMDb compatibility revision](tests/fixtures/script-runtime/omdb.ifs)
 adapts cage's GPL-2.0-or-later installer script. See the
 [source hash and revision details](tests/fixtures/script-runtime/README.md).
 
+AMC Python uses certifi's Mozilla CA bundle under MPL-2.0 as a verified
+HTTPS fallback for update checks. Native packages include certifi's license
+metadata. [Certifi source and license](https://github.com/certifi/python-certifi)
+
 ## Build-time components named but not included
 
 The upstream readme also names Toolbar 2000/TBX, SynEdit 2, PNGImage, Indy 10,

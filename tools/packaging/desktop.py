@@ -1,10 +1,12 @@
 """Launcher embedded in native desktop packages."""
 
+import ssl
 import sys
 import tkinter as tk
 from pathlib import Path
 from tkinter import ttk
 
+import certifi
 from tkinterweb import HtmlFrame
 
 from amc.gui import BUNDLED_SCRIPTS, CatalogWindow, main, set_app_icon
@@ -17,6 +19,8 @@ def smoke_test(directory: Path) -> None:
     root = tk.Tk()
     root.withdraw()
     try:
+        if not ssl.create_default_context(cafile=certifi.where()).get_ca_certs():
+            raise RuntimeError("update checker CA bundle is empty")
         set_app_icon(root)
         scripts = {path.name for path in BUNDLED_SCRIPTS.glob("*.ifs")}
         if scripts != {"SwapFields.ifs", "Add Actor Extra.ifs"}:

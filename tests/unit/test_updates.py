@@ -1,6 +1,7 @@
 import io
 import json
-from urllib.error import HTTPError
+import ssl
+from urllib.error import HTTPError, URLError
 
 import pytest
 
@@ -87,3 +88,29 @@ def test_rate_limit_reports_failure(monkeypatch):
     monkeypatch.setattr(updates, "urlopen", fetch)
     with pytest.raises(updates.UpdateCheckError, match="HTTP 403"):
         updates.check_for_update("0.5.0")
+
+
+def test_certificate_failure_retries_with_verified_bundle(monkeypatch):
+    contexts = []
+
+    def fetch(request, *, timeout, context=None):
+        contexts.append(context)
+        if context is None:
+            raise URLError(ssl.SSLCertVerificationError("no system CA certificates"))
+        assert context.check_hostname and context.verify_mode == ssl.CERT_REQUIRED
+        assert context.get_ca_certs()
+        return io.BytesIO(b'{"tag_name":"v0.6.2"}')
+
+    monkeypatch.setattr(updates, "urlopen", fetch)
+    update = updates.check_for_update("0.6.0")
+    assert update is not None and update.tag == "v0.6.2"
+    assert len(contexts) == 2
+
+
+def test_connection_timeout_has_an_actionable_message(monkeypatch):
+    def fetch(request, *, timeout):
+        raise URLError(TimeoutError())
+
+    monkeypatch.setattr(updates, "urlopen", fetch)
+    with pytest.raises(updates.UpdateCheckError, match="timed out"):
+        updates.check_for_update("0.6.0")

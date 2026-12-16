@@ -8,7 +8,7 @@ dynamic = ["version"]
 description = "A portable Python movie catalog inspired by Ant Movie Catalog"
 readme = "README.md"
 requires-python = ">=3.10"
-dependencies = ["Pillow>=10", "tkinterweb>=4.25"]
+dependencies = ["Pillow>=10", "certifi", "tkinterweb>=4.25"]
 license = "GPL-2.0-or-later"
 license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
 keywords = ["movie", "catalog", "ant-movie-catalog"]

@@ -495,7 +495,7 @@ class _Parser:
             condition = self.expression()
             self.expect("then")
             branch = self.statement()
-            fallback = None
+            fallback: Any = None
             if self.accept("else"):
                 fallback = ("block", []) if self.peek() == "end" else self.statement()
             return "if", condition, branch, fallback

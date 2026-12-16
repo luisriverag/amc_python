@@ -12,7 +12,7 @@ from tkinterweb import HtmlFrame
 from amc.gui import BUNDLED_SCRIPTS, CatalogWindow, main, set_app_icon
 from amc.model import Movie
 from amc.preferences import default_preferences_path
-from amc.script_runtime import preview_catalog_script
+from amc.script_runtime import preview_catalog_script, validate_catalog_script
 
 
 def smoke_test(directory: Path) -> None:
@@ -23,8 +23,15 @@ def smoke_test(directory: Path) -> None:
             raise RuntimeError("update checker CA bundle is empty")
         set_app_icon(root)
         scripts = {path.name for path in BUNDLED_SCRIPTS.glob("*.ifs")}
-        if scripts != {"SwapFields.ifs", "Add Actor Extra.ifs"}:
+        if scripts != {
+            "SwapFields.ifs",
+            "Add Actor Extra.ifs",
+            "omdb.ifs",
+            "IMDB (Actor images).ifs",
+        }:
             raise RuntimeError(f"unexpected bundled scripts: {sorted(scripts)}")
+        for name in scripts:
+            validate_catalog_script(BUNDLED_SCRIPTS / name)
         swapped = preview_catalog_script(
             BUNDLED_SCRIPTS / "SwapFields.ifs",
             Movie(director="Director", producer="Producer"),

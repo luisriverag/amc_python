@@ -184,9 +184,9 @@ installer scripts and representative revisions as runtime regression tests.
   and an absent destination field. Record comparison with original AMC,
   apply and reopen results, and resolve redistribution before bundling it.
 
-The native installers and optional Extras ZIP include only scripts verified by
-the packaged smoke test. Core website importers remain in the test set until
-they can be verified individually.
+The packaging workflow parses four bundled scripts. Its smoke test runs the
+two maintenance scripts, and regression tests replay OMDb and IMDb Actor
+Images offline. Remaining importers still need individual verification.
 
 - [x] **Run a genuine shared unit against a recorded response.** The retained
   `JsonUtils.pas` now decodes a JSON title through the runner, including escaped

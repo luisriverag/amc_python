@@ -81,13 +81,14 @@ artifact directory so a later download can be unpacked separately.
 
 ## Optional AMC Extras bundle
 
-The Windows, macOS, and Linux installers include the verified
-`SwapFields.ifs` and `Add Actor Extra.ifs` scripts. Choose
-**Movie → Run AMC Script…** to open the bundled folder. The same scripts
-and notices are available separately in the `amc-python-amc-extras` CI ZIP.
-The package smoke test executes both scripts from the installed resources.
-Legacy website scripts are tracked separately and require more compatibility
-work before inclusion in the installers.
+The v0.6.2 native packages include `SwapFields.ifs` and `Add Actor Extra.ifs`.
+The next builds also include the revised `omdb.ifs`, the retained
+`IMDB (Actor images).ifs`, and its `JsonUtils.pas` unit. Find them under
+**Movie → AMC Script Manager…**. The Extras ZIP contains the same files.
+
+The packaging smoke test parses all four scripts and runs the maintenance
+scripts. The provider scripts have offline replay coverage. Live OMDb
+requires an API key, and live IMDb verification remains open.
 
 From the repository checkout, build the same archive with
 `python tools/packaging/build_extras.py`.

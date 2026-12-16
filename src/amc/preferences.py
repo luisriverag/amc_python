@@ -23,6 +23,14 @@ _FORMAT = "amc-python-gui-preferences"
 _VERSION = 1
 VALID_VIEW_FILTERS = ("All", "Loaned", "Available", "Checked", "Unchecked")
 VALID_LAYOUTS = ("Table", "Details", "Poster", "HTML")
+MOVIE_TABLE_COLUMNS = (
+    ("number", "Movie number", 90),
+    ("title", "Title", 300),
+    ("year", "Year", 70),
+    ("director", "Director", 180),
+    ("checked", "Checked", 70),
+    ("borrower", "Borrower", 150),
+)
 MIN_WINDOW_SIZE = (760, 480)
 MIN_HISTORY_LIMIT = 1
 MAX_HISTORY_LIMIT = 1000
@@ -38,6 +46,7 @@ class GuiPreferences:
     window_height: int = 720
     history_limit: int = 100
     html_preview_template: str = ""
+    hidden_movie_columns: tuple[str, ...] = ()
 
 
 def default_preferences_path() -> Path:
@@ -89,6 +98,7 @@ def load_preferences(path: str | Path) -> GuiPreferences:
     height = document.get("window_height")
     history_limit = document.get("history_limit")
     html_preview_template = document.get("html_preview_template")
+    hidden_columns = document.get("hidden_movie_columns")
     return GuiPreferences(
         view_filter=(view_filter if view_filter in VALID_VIEW_FILTERS else defaults.view_filter),
         layout=layout if layout in VALID_LAYOUTS else defaults.layout,
@@ -118,6 +128,15 @@ def load_preferences(path: str | Path) -> GuiPreferences:
             if isinstance(html_preview_template, str)
             else defaults.html_preview_template
         ),
+        hidden_movie_columns=(
+            tuple(
+                name
+                for name, _, _ in MOVIE_TABLE_COLUMNS
+                if name != "title" and name in hidden_columns
+            )
+            if isinstance(hidden_columns, list)
+            else defaults.hidden_movie_columns
+        ),
     )
 
 
@@ -134,6 +153,7 @@ def save_preferences(preferences: GuiPreferences, path: str | Path) -> None:
         "window_height": preferences.window_height,
         "history_limit": preferences.history_limit,
         "html_preview_template": preferences.html_preview_template,
+        "hidden_movie_columns": preferences.hidden_movie_columns,
     }
     temporary = path.with_name(f".{path.name}.tmp")
     try:

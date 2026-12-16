@@ -242,6 +242,10 @@ upstream fixtures.
 
 ## Preferences
 
+Use **View → Movie Columns** to show or hide movie number, year, director,
+checked status, and borrower. The title stays visible, and the app remembers
+your choices between sessions.
+
 The desktop remembers the last-used view filter, layout, window size,
 undo/redo history depth, and chosen HTML preview template path across
 restarts. This is an AMC Python convenience with

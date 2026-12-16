@@ -54,7 +54,7 @@ from .omdb import (
 from .preferences import (
     MAX_HISTORY_LIMIT,
     MIN_HISTORY_LIMIT,
-    GuiPreferences,
+    MOVIE_TABLE_COLUMNS,
     default_preferences_path,
     load_preferences,
     save_preferences,
@@ -788,22 +788,20 @@ class CatalogWindow(ttk.Frame):
             self.action_buttons[text] = button
         _wrap_toolbar(actions, visible_actions)
 
+        self.movie_column_visible = {
+            name: tk.BooleanVar(self, value=name not in self._preferences.hidden_movie_columns)
+            for name, _, _ in MOVIE_TABLE_COLUMNS
+        }
         self.table = ttk.Treeview(
             self,
-            columns=("number", "title", "year", "director", "checked", "borrower"),
+            columns=tuple(name for name, _, _ in MOVIE_TABLE_COLUMNS),
             show="headings",
             selectmode="extended",
         )
-        for key, label, width in (
-            ("number", "#", 55),
-            ("title", "Title", 300),
-            ("year", "Year", 70),
-            ("director", "Director", 180),
-            ("checked", "Checked", 70),
-            ("borrower", "Borrower", 150),
-        ):
+        for key, label, width in MOVIE_TABLE_COLUMNS:
             self.table.heading(key, text=label, command=functools.partial(self.sort, key))
             self.table.column(key, width=width, anchor="e" if key in {"number", "year"} else "w")
+        self._apply_movie_columns()
         self.table.pack(fill="both", expand=True)
         self.table.bind("<Double-1>", lambda _event: self.edit())
         self.table.bind("<<TreeviewSelect>>", lambda _event: self.selection_changed())
@@ -896,6 +894,23 @@ class CatalogWindow(ttk.Frame):
         self.apply_layout()
         self._save_preferences()
 
+    def _apply_movie_columns(self) -> None:
+        self.table.configure(
+            displaycolumns=tuple(
+                name for name, visible in self.movie_column_visible.items() if visible.get()
+            )
+        )
+
+    def _movie_columns_changed(self) -> None:
+        self._apply_movie_columns()
+        self._preferences = replace(
+            self._preferences,
+            hidden_movie_columns=tuple(
+                name for name, visible in self.movie_column_visible.items() if not visible.get()
+            ),
+        )
+        self._save_preferences()
+
     def _save_preferences(self) -> None:
         """Persist the current view/layout and window size, best-effort.
 
@@ -906,7 +921,8 @@ class CatalogWindow(ttk.Frame):
         toplevel = self.winfo_toplevel()
         width = toplevel.winfo_width()
         height = toplevel.winfo_height()
-        preferences = GuiPreferences(
+        preferences = replace(
+            self._preferences,
             view_filter=self.view_filter.get(),
             layout=self.layout.get(),
             window_width=width if width > 1 else self._preferences.window_width,
@@ -1266,6 +1282,18 @@ class CatalogWindow(ttk.Frame):
             label="Use Built-in Movie Card", command=self.use_builtin_html_template
         )
         menubar.add_cascade(label="Tools", menu=tools_menu)
+
+        view_menu = tk.Menu(menubar, tearoff=False)
+        columns_menu = tk.Menu(view_menu, tearoff=False)
+        for name, label, _ in MOVIE_TABLE_COLUMNS:
+            if name != "title":
+                columns_menu.add_checkbutton(
+                    label=label,
+                    variable=self.movie_column_visible[name],
+                    command=self._movie_columns_changed,
+                )
+        view_menu.add_cascade(label="Movie Columns", menu=columns_menu)
+        menubar.add_cascade(label="View", menu=view_menu)
 
         help_menu = tk.Menu(menubar, tearoff=False)
         help_menu.add_command(label="Check for Updates...", command=self.check_for_updates)
@@ -3305,15 +3333,7 @@ class CatalogWindow(ttk.Frame):
             return
         self.sort_field = field
         self.sort_reverse = reverse
-        labels = {
-            "number": "#",
-            "title": "Title",
-            "year": "Year",
-            "director": "Director",
-            "checked": "Checked",
-            "borrower": "Borrower",
-        }
-        for name, label in labels.items():
+        for name, label, _ in MOVIE_TABLE_COLUMNS:
             marker = " ▼" if reverse else " ▲"
             self.table.heading(name, text=label + (marker if name == field else ""))
         self.refresh()

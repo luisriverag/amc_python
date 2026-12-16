@@ -1,9 +1,9 @@
 # AMC Python roadmap
 
-The v0.6.1 preview focuses on running and reviewing scripts from the desktop.
-Verify the Script Manager in the downloadable packages before tagging.
-Keyboard and scaling work continues alongside it. Completed changes are in
-the [changelog](../CHANGELOG.md).
+The desktop redesign starts with the catalog workspace, where browsing,
+searching, and editing meet. The web redesign will carry the same workflow
+priorities into a responsive layout. Completed changes are in the
+[changelog](../CHANGELOG.md).
 The [implementation plan](IMPLEMENTATION_PLAN.md) tracks port evidence and
 the [compatibility matrix](compatibility.md) defines supported formats.
 
@@ -25,7 +25,23 @@ the [compatibility matrix](compatibility.md) defines supported formats.
   return, WCAG AA contrast, and reflow at browser zoom. Track findings in the
   [UI/UX audit](ui-ux-audit.md).
 
-## Next — verify the v0.6.1 desktop preview
+## Next — redesign the catalog workspace
+
+- [ ] Prototype the desktop and web catalog screens with a persistent movie
+  list, a resizable details area on desktop, and a compact layout that makes
+  search, add, edit, and selection actions easy to reach. Use the same scratch
+  catalogs as the scaling checks to compare both designs.
+- [ ] Restore original AMC's grouped browsing. Start with genre, director,
+  year, and borrower. Verify group counts, empty values, and movies with
+  multiple genres against the original's grouping options.
+- [ ] Restore field-based advanced search. Verify combined conditions,
+  operator precedence, empty values, and search across custom fields against
+  the original help. Keep basic search available from the catalog workspace.
+- [ ] Streamline movie editing. Keep frequently edited fields in view and
+  make pictures, extras, custom fields, and loan details easy to reach.
+  Verify that Save, Cancel, and Undo preserve the original catalog data.
+
+## Release verification
 
 - [ ] **Verify the release commit.** Confirm the Windows/Linux test matrix
   and package jobs pass on the commit selected for release. Open the Windows
@@ -60,8 +76,9 @@ the [compatibility matrix](compatibility.md) defines supported formats.
   and per-movie results. Preview the selected scope and save approved changes
   through the catalog service with Undo. Coordinate iteration and shared
   state with the [AMC host API work](#amc-host-api).
-- [ ] **Preserve browsing context.** Let users show, hide, resize, and
-  reorder desktop columns. Save their layout and sort order.
+- [ ] **Preserve browsing context.** Add desktop column reordering and
+  persist widths and sort order. Column visibility is available under
+  **View → Movie Columns** and is saved between sessions.
   Retain search, filters, selected rows, and the visible area where practical
   after edits, reordering, and reopening the app. Keep the result count visible.
 - [ ] **Preview imports and clarify batch actions.** Before merging catalogs

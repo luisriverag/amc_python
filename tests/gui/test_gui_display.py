@@ -483,7 +483,7 @@ def test_main_window_has_a_grouped_menu_bar(real_root: tk.Tk, tmp_path: Path):
 
     menubar = window.menubar
     top_level = [menubar.entrycget(i, "label") for i in range(menubar.index("end") + 1)]
-    assert top_level == ["File", "Edit", "Movie", "Tools", "Help"]
+    assert top_level == ["File", "Edit", "Movie", "Tools", "View", "Help"]
 
     file_menu = real_root.nametowidget(menubar.entrycget(0, "menu"))
     assert "Open Catalog..." in _menu_labels(file_menu)
@@ -501,6 +501,29 @@ def test_main_window_has_a_grouped_menu_bar(real_root: tk.Tk, tmp_path: Path):
         "Choose HTML Preview Template...",
         "Use Built-in Movie Card",
     ]
+
+
+def test_movie_columns_menu_preserves_selection_and_saves_visibility(
+    real_root: tk.Tk, tmp_path: Path
+):
+    from amc.preferences import load_preferences
+
+    window = _open_window(real_root, tmp_path)
+    window.table.selection_set(window.table.get_children()[0])
+    selected_rows = window.table.selection()
+    view_menu = real_root.nametowidget(window.menubar.entrycget("View", "menu"))
+    columns_menu = real_root.nametowidget(view_menu.entrycget("Movie Columns", "menu"))
+
+    columns_menu.invoke("Director")
+
+    assert "director" not in window.table["displaycolumns"]
+    assert window.table.selection() == selected_rows
+    assert load_preferences(window.preferences_path).hidden_movie_columns == ("director",)
+
+    columns_menu.invoke("Director")
+
+    assert "director" in window.table["displaycolumns"]
+    assert load_preferences(window.preferences_path).hidden_movie_columns == ()
 
 
 def test_menu_bar_disabled_state_tracks_selection_like_the_toolbar(

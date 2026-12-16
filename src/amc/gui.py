@@ -53,10 +53,16 @@ from .omdb import (
     preview_omdb_update,
 )
 from .preferences import (
+    AVAILABLE_TOOLBAR_COMMANDS,
+    DEFAULT_TOOLBAR_COMMANDS,
+    GRID_DENSITIES,
+    ICON_THEMES,
     MAX_HISTORY_LIMIT,
     MIN_HISTORY_LIMIT,
     MOVIE_TABLE_COLUMNS,
     RECENT_CATALOG_LIMIT,
+    THUMBNAIL_SIZES,
+    VALID_LAYOUTS,
     default_preferences_path,
     load_preferences,
     save_preferences,
@@ -509,11 +515,11 @@ def movie_web_url(movie: Movie) -> str:
     return url
 
 
-def _wrap_toolbar(frame: ttk.Frame, controls: list[tk.Widget]) -> None:
+def _wrap_toolbar(frame: ttk.Frame, controls: list[tk.Widget]) -> Callable[[], None]:
     """Keep toolbar controls at their requested size as the window narrows."""
     gap = 6
 
-    def layout(_event: tk.Event) -> None:
+    def layout(_event: tk.Event | None = None) -> None:
         available = frame.winfo_width()
         if available <= 1:
             return
@@ -531,6 +537,7 @@ def _wrap_toolbar(frame: ttk.Frame, controls: list[tk.Widget]) -> None:
         frame.configure(height=y + row_height)
 
     frame.bind("<Configure>", layout)
+    return layout
 
 
 _TOOLBAR_STROKES = {
@@ -553,9 +560,26 @@ _TOOLBAR_STROKES = {
     "Set Pictures": ((2, 3, 14, 3, 14, 13, 2, 13, 2, 3), (2, 11, 6, 7, 10, 11, 12, 9, 14, 11)),
     "Assign Pictures": ((4, 2, 14, 2, 14, 11), (2, 5, 11, 5, 11, 14, 2, 14, 2, 5), (2, 12, 6, 8, 11, 12)),
     "Clear Pictures": ((2, 3, 14, 3, 14, 13, 2, 13, 2, 3), (5, 5, 11, 11), (11, 5, 5, 11)),
+    "Loan Out": ((7, 3, 3, 3, 3, 13, 7, 13), (6, 8, 14, 8), (11, 5, 14, 8, 11, 11)),
+    "Loan In": ((7, 3, 3, 3, 3, 13, 7, 13), (14, 8, 6, 8), (9, 5, 6, 8, 9, 11)),
+    "Open URL": ((7, 3, 3, 3, 3, 13, 13, 13, 13, 9), (8, 3, 13, 3, 13, 8), (13, 3, 7, 9)),
+    "Update from IMDb": ((4, 6, 6, 3, 11, 3, 14, 6, 14, 10, 11, 13, 6, 13, 3, 10),
+                         (3, 3, 3, 7, 7, 7)),
+    "Stats": ((2, 2, 2, 14, 14, 14), (5, 14, 5, 9), (8, 14, 8, 6), (11, 14, 11, 3)),
+    "Loan History": ((3, 3, 13, 3, 13, 13, 3, 13, 3, 3), (8, 5, 8, 8, 11, 10)),
+    "Duplicates": ((6, 3, 13, 3, 13, 10), (3, 6, 10, 6, 10, 13, 3, 13, 3, 6)),
+    "Renumber": ((2, 4, 14, 4), (2, 11, 14, 11), (6, 2, 4, 14), (12, 2, 10, 14)),
     "Move up": ((3, 8, 8, 3, 13, 8), (8, 3, 8, 13)),
     "Move down": ((3, 8, 8, 13, 13, 8), (8, 3, 8, 13)),
 }
+_COLOR_TAGS = (
+    ("No tag", ""), ("Red", "#ed1c24"), ("Orange", "#ff7f27"), ("Yellow", "#fff200"),
+    ("Lime", "#b5e61d"), ("Green", "#22b14c"), ("Cyan", "#1ceeee"),
+    ("Sky blue", "#40b0ff"), ("Lavender", "#a080ff"), ("Pink", "#ff60e0"),
+    ("Purple", "#d00ee0"), ("Brown", "#b98657"), ("Gray", "#999999"),
+)
+_THUMBNAIL_WIDTHS = {"Small": 80, "Medium": 120, "Large": 160}
+_THUMBNAIL_PAGE_SIZE = 24
 
 
 class CatalogWindow(ttk.Frame):
@@ -582,6 +606,10 @@ class CatalogWindow(ttk.Frame):
         self.pack(fill="both", expand=True)
         self._configure_style()
         self._toolbar_icons: dict[str, ImageTk.PhotoImage] = {}
+        self._icon_buttons: dict[ttk.Button, str] = {}
+        self._toolbar_controls: dict[str, dict[str, ttk.Button]] = {}
+        self._toolbar_layouts: dict[str, tuple[list[tk.Widget], Callable[[], None]]] = {}
+        self.icon_theme = tk.StringVar(self, value=self._preferences.icon_theme)
         self.show_movie_toolbar = tk.BooleanVar(self, value=self._preferences.show_movie_toolbar)
         self.show_picture_toolbar = tk.BooleanVar(self, value=self._preferences.show_picture_toolbar)
         self.show_extras_toolbar = tk.BooleanVar(self, value=self._preferences.show_extras_toolbar)
@@ -599,7 +627,7 @@ class CatalogWindow(ttk.Frame):
         export_button = self._toolbar_button(files, "Export", self.export_catalog)
         backup_button = self._toolbar_button(files, "Backup", self.backup_catalog)
         self.restore_button = self._toolbar_button(files, "Restore", self.restore_catalog)
-        file_buttons: list[tk.Widget] = [
+        file_buttons = [
             open_button,
             save_button,
             self.import_button,
@@ -609,7 +637,7 @@ class CatalogWindow(ttk.Frame):
             self.restore_button,
             self._toolbar_button(files, "Preferences", self.open_preferences),
         ]
-        _wrap_toolbar(files, file_buttons)
+        self._configure_toolbar("File", files, file_buttons)
         self.location_label = ttk.Label(self, text=str(path))
         self.location_label.pack(fill="x", pady=(0, 8))
 
@@ -633,7 +661,7 @@ class CatalogWindow(ttk.Frame):
         layout = ttk.Combobox(
             bar,
             textvariable=self.layout,
-            values=("Table", "Details", "Poster", "HTML"),
+            values=VALID_LAYOUTS,
             state="readonly",
             width=8,
         )
@@ -707,10 +735,9 @@ class CatalogWindow(ttk.Frame):
         self.movie_toolbar = actions
         self.picture_toolbar = ttk.Frame(self)
         self.action_buttons: dict[str, ttk.Button] = {}
-        toolbar_actions = {"Add", "Edit", "Remove", "Toggle Checked", "Undo", "Redo"}
-        picture_actions = {"Set Pictures", "Assign Pictures", "Clear Pictures"}
-        visible_actions: list[tk.Widget] = []
-        picture_buttons: list[tk.Widget] = []
+        picture_actions = DEFAULT_TOOLBAR_COMMANDS["Picture"]
+        movie_buttons: list[ttk.Button] = []
+        picture_buttons: list[ttk.Button] = []
         for text, command in (
             ("Add", self.add),
             ("Edit", self.edit),
@@ -732,13 +759,13 @@ class CatalogWindow(ttk.Frame):
         ):
             parent = self.picture_toolbar if text in picture_actions else actions
             button = self._toolbar_button(parent, text, command)
-            if text in toolbar_actions:
-                visible_actions.append(button)
             if text in picture_actions:
                 picture_buttons.append(button)
+            else:
+                movie_buttons.append(button)
             self.action_buttons[text] = button
-        _wrap_toolbar(actions, visible_actions)
-        _wrap_toolbar(self.picture_toolbar, picture_buttons)
+        self._configure_toolbar("Movie", actions, movie_buttons)
+        self._configure_toolbar("Picture", self.picture_toolbar, picture_buttons)
 
         self.movie_column_visible = {
             name: tk.BooleanVar(self, value=name not in self._preferences.hidden_movie_columns)
@@ -763,6 +790,8 @@ class CatalogWindow(ttk.Frame):
                 key, width=saved_widths.get(key, width), stretch=key == "title",
                 minwidth=20, anchor="e" if key in {"number", "year"} else "w"
             )
+        for tag, (_, color) in enumerate(_COLOR_TAGS[1:], 1):
+            self.table.tag_configure(f"color-{tag}", background=self._color_tag_tint(color), foreground="#17212b")
         self._update_movie_sort_headings()
         self._apply_movie_columns()
         self._resizing_movie_column = False
@@ -774,6 +803,39 @@ class CatalogWindow(ttk.Frame):
         self.table.grid(row=0, column=0, sticky="nsew")
         vertical_scroll.grid(row=0, column=1, sticky="ns")
         horizontal_scroll.grid(row=1, column=0, sticky="ew")
+        self._table_widgets = (self.table, vertical_scroll, horizontal_scroll)
+        self.thumbnail_view = ttk.Frame(table_frame)
+        self.thumbnail_view.columnconfigure(0, weight=1)
+        self.thumbnail_view.rowconfigure(0, weight=1)
+        self.thumbnail_canvas = tk.Canvas(self.thumbnail_view, highlightthickness=0, takefocus=True)
+        self.thumbnail_canvas.grid(row=0, column=0, sticky="nsew")
+        thumbnail_scroll = ttk.Scrollbar(
+            self.thumbnail_view, orient="vertical", command=self.thumbnail_canvas.yview
+        )
+        thumbnail_scroll.grid(row=0, column=1, sticky="ns")
+        self.thumbnail_canvas.configure(yscrollcommand=thumbnail_scroll.set)
+        self.thumbnail_tiles = ttk.Frame(self.thumbnail_canvas)
+        self._thumbnail_window = self.thumbnail_canvas.create_window(
+            0, 0, window=self.thumbnail_tiles, anchor="nw"
+        )
+        self.thumbnail_tiles.bind(
+            "<Configure>", lambda _event: self.thumbnail_canvas.configure(
+                scrollregion=self.thumbnail_canvas.bbox("all")
+            )
+        )
+        self.thumbnail_canvas.bind("<Configure>", self._reflow_thumbnails)
+        self.thumbnail_canvas.bind("<MouseWheel>", self._scroll_thumbnails)
+        navigation = ttk.Frame(self.thumbnail_view)
+        navigation.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(4, 0))
+        self.thumbnail_previous = ttk.Button(navigation, text="Previous page", command=lambda: self._thumbnail_step(-1))
+        self.thumbnail_previous.pack(side="left")
+        self.thumbnail_count = ttk.Label(navigation)
+        self.thumbnail_count.pack(side="left", padx=8)
+        self.thumbnail_next = ttk.Button(navigation, text="Next page", command=lambda: self._thumbnail_step(1))
+        self.thumbnail_next.pack(side="left")
+        self._thumbnail_page = 0
+        self._thumbnail_buttons: dict[str, tk.Button] = {}
+        self._thumbnail_images: list[ImageTk.PhotoImage] = []
         self.table.bind("<Double-1>", lambda _event: self.edit())
         self.table.bind("<<TreeviewSelect>>", lambda _event: self.selection_changed())
         details_frame = ttk.LabelFrame(self.catalog_panes, text="Movie details", padding=6)
@@ -825,20 +887,41 @@ class CatalogWindow(ttk.Frame):
     def _configure_style(self) -> None:
         """Use a readable Treeview row height derived from the active Tk font."""
         font = tkfont.nametofont("TkDefaultFont")
-        ttk.Style(self).configure("Treeview", rowheight=max(24, font.metrics("linespace") + 8))
+        padding = {"Compact": 3, "Standard": 8, "Spacious": 16}[self._preferences.grid_density]
+        ttk.Style(self).configure("Treeview", rowheight=max(18, font.metrics("linespace") + padding))
+
+    @staticmethod
+    def _color_tag_tint(color: str) -> str:
+        rgb = [int(color[start:start + 2], 16) for start in (1, 3, 5)]
+        return "#" + "".join(f"{round(255 * .76 + channel * .24):02x}" for channel in rgb)
 
     def _toolbar_button(
         self, parent: ttk.Frame, text: str, command: Callable[[], object], icon: str | None = None
     ) -> ttk.Button:
         button = ttk.Button(parent, text=text, command=command)
         name = icon or text
-        if name not in _TOOLBAR_STROKES:
-            return button
+        if name in _TOOLBAR_STROKES:
+            self._icon_buttons[button] = name
+            self._set_toolbar_icon(button, name)
+        return button
+
+    def _set_toolbar_icon(self, button: ttk.Button, name: str) -> None:
+        theme = self.icon_theme.get()
+        if theme == "Text only":
+            button.configure(image="")
+            return
         if name not in self._toolbar_icons:
             glyph = Image.new("RGBA", (48, 48))
             draw = ImageDraw.Draw(glyph)
             foreground = ttk.Style(self).lookup("TButton", "foreground") or "black"
             ink = tuple(value // 257 for value in self.winfo_rgb(foreground))
+            if theme == "Color":
+                accent = {
+                    "Add": (29, 103, 63), "Remove": (157, 51, 53), "Clear Pictures": (157, 51, 53),
+                    "Toggle Checked": (29, 103, 63),
+                }.get(name, (29, 75, 135))
+                draw.rounded_rectangle((0, 0, 47, 47), radius=9, fill=(226, 238, 251))
+                ink = accent
             for stroke in _TOOLBAR_STROKES[name]:
                 draw.line(tuple(value * 3 for value in stroke), fill=ink, width=4, joint="curve")
             size = max(12, round(self.winfo_fpixels("12p")))
@@ -846,16 +929,269 @@ class CatalogWindow(ttk.Frame):
                 glyph.resize((size, size), Image.Resampling.LANCZOS), master=self
             )
         button.configure(image=self._toolbar_icons[name], compound="left")
-        return button
+
+    def _configure_toolbar(
+        self, area: str, parent: ttk.Frame, buttons: list[ttk.Button]
+    ) -> None:
+        self._toolbar_controls[area] = {str(button.cget("text")): button for button in buttons}
+        controls: list[tk.Widget] = []
+        self._toolbar_layouts[area] = (controls, _wrap_toolbar(parent, controls))
+        self._refresh_toolbar_commands(area)
+
+    def _refresh_toolbar_commands(self, area: str) -> None:
+        selected = dict(self._preferences.toolbar_commands).get(area, DEFAULT_TOOLBAR_COMMANDS[area])
+        buttons = self._toolbar_controls[area]
+        controls, reflow = self._toolbar_layouts[area]
+        for button in buttons.values():
+            button.place_forget()
+        controls[:] = [buttons[label] for label in selected if label in buttons]
+        reflow()
+
+    def _change_icon_theme(self) -> None:
+        self._toolbar_icons.clear()
+        for button, name in self._icon_buttons.items():
+            self._set_toolbar_icon(button, name)
+        self.update_idletasks()
+        for _, reflow in self._toolbar_layouts.values():
+            reflow()
+        self._preferences = replace(self._preferences, icon_theme=self.icon_theme.get())
+        self._save_preferences()
+
+    def _customize_toolbars(self) -> None:
+        dialog = tk.Toplevel(self)
+        dialog.title("Customize Toolbars")
+        dialog.transient(self.winfo_toplevel())
+        body = ttk.Frame(dialog, padding=12)
+        body.pack(fill="both", expand=True)
+        ttk.Label(body, text="Toolbar").pack(anchor="w")
+        area = ttk.Combobox(body, state="readonly", values=tuple(DEFAULT_TOOLBAR_COMMANDS))
+        area.pack(fill="x")
+        area.current(0)
+        order = tk.Listbox(body, exportselection=False, height=8)
+        order.pack(fill="both", expand=True, pady=6)
+        available = ttk.Combobox(body, state="readonly")
+        available.pack(fill="x")
+        entries = {
+            name: list(labels) for name, labels in {
+                **DEFAULT_TOOLBAR_COMMANDS, **dict(self._preferences.toolbar_commands)
+            }.items()
+        }
+
+        def display(index: int | None = None) -> None:
+            name = area.get()
+            commands = entries[name]
+            order.delete(0, "end")
+            order.insert("end", *commands)
+            if index is not None and 0 <= index < len(commands):
+                order.selection_set(index)
+            choices = tuple(label for label in AVAILABLE_TOOLBAR_COMMANDS[name] if label not in commands)
+            available.configure(values=choices)
+            available.set(choices[0] if choices else "")
+
+        def add() -> None:
+            if available.get():
+                entries[area.get()].append(available.get())
+                display(len(entries[area.get()]) - 1)
+
+        def remove() -> None:
+            selected = order.curselection()
+            if selected:
+                entries[area.get()].pop(selected[0])
+                display(min(selected[0], len(entries[area.get()]) - 1))
+
+        def move(delta: int) -> None:
+            selected = order.curselection()
+            if selected:
+                commands = entries[area.get()]
+                target = selected[0] + delta
+                if 0 <= target < len(commands):
+                    commands.insert(target, commands.pop(selected[0]))
+                    display(target)
+
+        def reset() -> None:
+            entries[area.get()] = list(DEFAULT_TOOLBAR_COMMANDS[area.get()])
+            display(0)
+
+        def apply() -> None:
+            self._preferences = replace(
+                self._preferences,
+                toolbar_commands=tuple((name, tuple(labels)) for name, labels in entries.items()),
+            )
+            for name in entries:
+                self._refresh_toolbar_commands(name)
+            self._save_preferences()
+            dialog.destroy()
+
+        actions = ttk.Frame(body)
+        actions.pack(fill="x", pady=6)
+        for text, command in (
+            ("Add", add), ("Remove", remove), ("Move up", lambda: move(-1)),
+            ("Move down", lambda: move(1)), ("Restore defaults", reset),
+        ):
+            ttk.Button(actions, text=text, command=command).pack(side="left", padx=(0, 4))
+        ttk.Button(body, text="Apply", command=apply).pack(side="right")
+        ttk.Button(body, text="Cancel", command=dialog.destroy).pack(side="right", padx=4)
+        area.bind("<<ComboboxSelected>>", lambda _event: display(0))
+        dialog.bind("<Escape>", lambda _event: dialog.destroy())
+        display(0)
+        make_modal(dialog, focus=area)
+
+    def _grid_settings_dialog(self) -> None:
+        dialog = tk.Toplevel(self)
+        dialog.title("Grid Settings")
+        dialog.transient(self.winfo_toplevel())
+        body = ttk.Frame(dialog, padding=12)
+        body.pack(fill="both", expand=True)
+        density = tk.StringVar(dialog, value=self._preferences.grid_density)
+        size = tk.StringVar(dialog, value=self._preferences.thumbnail_size)
+        colors = tk.BooleanVar(dialog, value=self._preferences.show_color_tags)
+        for row, (label, variable, choices) in enumerate((
+            ("Table row spacing", density, GRID_DENSITIES), ("Thumbnail size", size, THUMBNAIL_SIZES)
+        )):
+            ttk.Label(body, text=label).grid(row=row, column=0, sticky="w", pady=4)
+            ttk.Combobox(body, textvariable=variable, values=choices, state="readonly").grid(
+                row=row, column=1, padx=(8, 0), pady=4,
+            )
+        ttk.Checkbutton(body, text="Highlight color-tagged movies", variable=colors).grid(
+            row=2, column=0, columnspan=2, sticky="w", pady=6,
+        )
+
+        def apply() -> None:
+            self._preferences = replace(
+                self._preferences, grid_density=density.get(), thumbnail_size=size.get(),
+                show_color_tags=colors.get(),
+            )
+            self._configure_style()
+            self.refresh()
+            self._save_preferences()
+            dialog.destroy()
+
+        actions = ttk.Frame(body)
+        actions.grid(row=3, column=0, columnspan=2, sticky="e")
+        ttk.Button(actions, text="Cancel", command=dialog.destroy).pack(side="left", padx=4)
+        ttk.Button(actions, text="Apply", command=apply).pack(side="left")
+        dialog.bind("<Escape>", lambda _event: dialog.destroy())
+        make_modal(dialog)
+
+    def _scroll_thumbnails(self, event: tk.Event) -> str:
+        self.thumbnail_canvas.yview_scroll(-1 if event.delta > 0 else 1, "units")
+        return "break"
+
+    def _reflow_thumbnails(self, _event: tk.Event | None = None) -> None:
+        width = self.thumbnail_canvas.winfo_width()
+        tile_width = _THUMBNAIL_WIDTHS[self._preferences.thumbnail_size] + 30
+        columns = max(1, width // tile_width)
+        self.thumbnail_canvas.itemconfigure(self._thumbnail_window, width=width)
+        for index, tile in enumerate(self._thumbnail_buttons.values()):
+            tile.grid(row=index // columns, column=index % columns, padx=4, pady=4, sticky="n")
+
+    def _thumbnail_step(self, delta: int) -> None:
+        self._thumbnail_page += delta
+        self._render_thumbnails(follow_selection=False)
+
+    def _select_thumbnail(self, item: str, *, toggle: bool = False) -> str:
+        if toggle:
+            self.table.selection_toggle(item)
+        else:
+            self.table.selection_set(item)
+        self.table.focus(item)
+        self._thumbnail_buttons[item].focus_set()
+        self.selection_changed()
+        return "break"
+
+    def _toggle_thumbnail(self, item: str, _event: tk.Event) -> str:
+        return self._select_thumbnail(item, toggle=True)
+
+    def _edit_thumbnail(self, item: str, _event: tk.Event) -> str:
+        self._select_thumbnail(item)
+        if self.service.is_writable:
+            self.edit()
+        return "break"
+
+    def _render_thumbnails(self, *, follow_selection: bool = True) -> None:
+        rows = self.table.get_children()
+        selection = self.table.selection()
+        focus = self.table.focus()
+        active = focus if focus in selection else selection[0] if selection else ""
+        if follow_selection and active in rows:
+            self._thumbnail_page = rows.index(active) // _THUMBNAIL_PAGE_SIZE
+        pages = max(1, math.ceil(len(rows) / _THUMBNAIL_PAGE_SIZE))
+        self._thumbnail_page = max(0, min(self._thumbnail_page, pages - 1))
+        self.thumbnail_count.configure(text=f"Page {self._thumbnail_page + 1} of {pages}" if rows else "No movies to display")
+        self.thumbnail_previous.configure(state="normal" if self._thumbnail_page else "disabled")
+        self.thumbnail_next.configure(state="normal" if self._thumbnail_page + 1 < pages else "disabled")
+        for button in self._thumbnail_buttons.values():
+            button.destroy()
+        self._thumbnail_buttons.clear()
+        self._thumbnail_images.clear()
+        first = self._thumbnail_page * _THUMBNAIL_PAGE_SIZE
+        width = _THUMBNAIL_WIDTHS[self._preferences.thumbnail_size]
+        height = width * 3 // 2
+        for item in rows[first:first + _THUMBNAIL_PAGE_SIZE]:
+            movie = self.service.catalog.get(int(item))
+            tile = Image.new("RGB", (width, height), "#dce6ef")
+            source = poster_source(movie, self.service.path)
+            has_picture = False
+            if source is not None:
+                try:
+                    raw = io.BytesIO(base64.b64decode(source[1], validate=True)) if source[0] == "data" else source[1]
+                    with Image.open(raw) as image:
+                        if image.width * image.height <= 40_000_000:
+                            image.thumbnail((width, height), Image.Resampling.LANCZOS)
+                            tile.paste(image, ((width - image.width) // 2, (height - image.height) // 2))
+                            has_picture = True
+                except (OSError, ValueError, Image.DecompressionBombError):
+                    pass
+            photo = ImageTk.PhotoImage(tile, master=self)
+            self._thumbnail_images.append(photo)
+            label = movie.display_title()
+            color = movie.color_tag or 0
+            button = tk.Button(
+                self.thumbnail_tiles, image=photo, text=label if has_picture else f"{label}\nNo poster",
+                compound="top", wraplength=width, relief="sunken" if item in selection else "raised",
+                command=functools.partial(self._select_thumbnail, item),
+            )
+            if self._preferences.show_color_tags and 0 < color < len(_COLOR_TAGS):
+                tag_name, tag_color = _COLOR_TAGS[color]
+                button.configure(
+                    text=f"{button.cget('text')}\n{tag_name}",
+                    background=self._color_tag_tint(tag_color), foreground="#17212b",
+                )
+            button.bind("<Control-Button-1>", functools.partial(self._toggle_thumbnail, item))
+            button.bind("<Control-space>", functools.partial(self._toggle_thumbnail, item))
+            button.bind("<Double-Button-1>", functools.partial(self._edit_thumbnail, item))
+            button.bind("<MouseWheel>", self._scroll_thumbnails)
+            self._thumbnail_buttons[item] = button
+        self._reflow_thumbnails()
+        self.thumbnail_canvas.yview_moveto(0)
+
+    def _sync_thumbnail_selection(self) -> None:
+        selected = self.table.selection()
+        focus = self.table.focus()
+        active = focus if focus in selected else selected[0] if selected else ""
+        if active and active not in self._thumbnail_buttons:
+            self._render_thumbnails()
+        else:
+            for item, button in self._thumbnail_buttons.items():
+                button.configure(relief="sunken" if item in selected else "raised")
 
     def apply_layout(self) -> None:
         """Switch among compact table, textual details, poster, and HTML views."""
         mode = self.layout.get()
+        if mode == "Thumbnails":
+            for widget in self._table_widgets:
+                widget.grid_remove()
+            self.thumbnail_view.grid(row=0, column=0, columnspan=2, sticky="nsew")
+            self._render_thumbnails()
+        else:
+            self.thumbnail_view.grid_remove()
+            for widget in self._table_widgets:
+                widget.grid()
         self.details_tabs.pack_forget()
         self.poster.pack_forget()
         self.html_view.pack_forget()
         details_visible = str(self.details_frame) in self.catalog_panes.panes()
-        if mode == "Table":
+        if mode in {"Table", "Thumbnails"}:
             if details_visible:
                 self.catalog_panes.forget(self.details_frame)
         else:
@@ -869,7 +1205,7 @@ class CatalogWindow(ttk.Frame):
                 self.poster.pack(side="left", fill="y", padx=(0, 8))
                 self.details_tabs.pack(side="left", fill="both", expand=True)
         self.show_selected()
-        resize_state = "disabled" if mode == "Table" else "normal"
+        resize_state = "disabled" if mode in {"Table", "Thumbnails"} else "normal"
         self.view_menu.entryconfigure("Give Movie List More Space", state=resize_state)
         self.view_menu.entryconfigure("Give Preview More Space", state=resize_state)
 
@@ -1319,6 +1655,12 @@ class CatalogWindow(ttk.Frame):
         )
         movie_menu.add_command(label="Go to Movie Number...", command=self.go_to_movie_number)
         movie_menu.add_command(label="Random Movie", command=self.select_random_movie)
+        color_menu = tk.Menu(movie_menu, tearoff=False)
+        for value, (label, _) in enumerate(_COLOR_TAGS):
+            color_menu.add_command(
+                label=label, command=functools.partial(self.set_selection_color_tag, value)
+            )
+        movie_menu.add_cascade(label="Color Tag", menu=color_menu)
         movie_menu.add_separator()
         add_action(movie_menu, "Loan Out...", "Loan Out")
         add_action(movie_menu, "Loan In", "Loan In")
@@ -1360,6 +1702,14 @@ class CatalogWindow(ttk.Frame):
         view_menu.add_cascade(label="Movie Columns", menu=columns_menu)
         view_menu.add_command(label="Arrange Movie Columns...", command=self._arrange_movie_columns)
         view_menu.add_command(label="Sort Movies...", command=self._sort_movies_dialog)
+        view_menu.add_command(label="Grid Settings...", command=self._grid_settings_dialog)
+        view_menu.add_command(label="Customize Toolbars...", command=self._customize_toolbars)
+        icon_menu = tk.Menu(view_menu, tearoff=False)
+        for theme in ICON_THEMES:
+            icon_menu.add_radiobutton(
+                label=theme, value=theme, variable=self.icon_theme, command=self._change_icon_theme
+            )
+        view_menu.add_cascade(label="Toolbar Icon Theme", menu=icon_menu)
         view_menu.add_checkbutton(
             label="Show File Toolbar", variable=self.show_file_toolbar,
             command=self._toggle_file_toolbar,
@@ -1503,7 +1853,14 @@ class CatalogWindow(ttk.Frame):
     def clear_search(self) -> None:
         """Clear filtering and return keyboard focus to the movie table."""
         self.search_text.set("")
-        self.table.focus_set()
+        self._focus_catalog_results()
+
+    def _focus_catalog_results(self) -> None:
+        if self.layout.get() == "Thumbnails":
+            focused = self._thumbnail_buttons.get(self.table.focus())
+            (focused if focused is not None else self.thumbnail_canvas).focus_set()
+        else:
+            self.table.focus_set()
 
     def clear_filters(self) -> None:
         self.view_filter.set("All")
@@ -1516,7 +1873,7 @@ class CatalogWindow(ttk.Frame):
         self.search_whole_field.set(False)
         self.search_reverse.set(False)
         self._save_preferences()
-        self.table.focus_set()
+        self._focus_catalog_results()
 
     def open_advanced_search(self) -> None:
         dialog = tk.Toplevel(self)
@@ -1546,7 +1903,7 @@ class CatalogWindow(ttk.Frame):
             self._advanced_predicate = predicate
             dialog.destroy()
             self.refresh()
-            self.table.focus_set()
+            self._focus_catalog_results()
 
         actions = ttk.Frame(body)
         actions.pack(fill="x", pady=(8, 0))
@@ -1589,6 +1946,8 @@ class CatalogWindow(ttk.Frame):
 
     def selection_changed(self) -> None:
         """Refresh selection-dependent details and action availability."""
+        if self.layout.get() == "Thumbnails":
+            self._sync_thumbnail_selection()
         self.show_selected()
         self.update_action_states()
 
@@ -1672,7 +2031,8 @@ class CatalogWindow(ttk.Frame):
             )
         movies = self._filter_movie_group(movies)
         for movie in movies:
-            self.table.insert("", "end", iid=str(movie.number), values=movie_row(movie))
+            tags = (f"color-{movie.color_tag}",) if self._preferences.show_color_tags and movie.color_tag else ()
+            self.table.insert("", "end", iid=str(movie.number), values=movie_row(movie), tags=tags)
         visible = {str(movie.number) for movie in movies}
         retained = [item for item in selection if item in visible]
         if retained:
@@ -1689,6 +2049,8 @@ class CatalogWindow(ttk.Frame):
             + (" — advanced search active" if self._advanced_predicate is not None else "")
             + (" — read-only; use Save As to edit" if not self.service.is_writable else "")
         )
+        if self.layout.get() == "Thumbnails":
+            self._render_thumbnails()
         self.update_action_states()
 
     def selected(self) -> Movie | None:
@@ -1733,13 +2095,33 @@ class CatalogWindow(ttk.Frame):
             self.table.selection_set(rows)
             self.table.focus(rows[0])
             self.table.see(rows[0])
-            self.table.focus_set()
+            self._focus_catalog_results()
 
     def _reveal_movie_row(self, target: str) -> None:
         self.table.selection_set(target)
         self.table.focus(target)
         self.table.see(target)
-        self.table.focus_set()
+        if self.layout.get() == "Thumbnails":
+            self._sync_thumbnail_selection()
+            self._thumbnail_buttons[target].focus_set()
+        else:
+            self.table.focus_set()
+
+    def set_selection_color_tag(self, value: int) -> None:
+        if not self.service.is_writable:
+            return
+        replacements = [
+            replace(movie, color_tag=value)
+            for movie in self.selected_movies() if (movie.color_tag or 0) != value
+        ]
+        if not replacements:
+            return
+        try:
+            self.service.replace_many(replacements)
+        except _SERVICE_ERRORS as error:
+            messagebox.showerror("Could not save color tags", str(error), parent=self)
+            return
+        self.refresh()
 
     def _step_selection(self, delta: int) -> None:
         """Move the current row selection by one, matching upstream
@@ -1777,6 +2159,7 @@ class CatalogWindow(ttk.Frame):
                 ("Original title", movie.original_title),
                 ("Director", movie.director),
                 ("Category", movie.category),
+                ("Color tag", _COLOR_TAGS[movie.color_tag][0] if movie.color_tag and 0 < movie.color_tag < len(_COLOR_TAGS) else movie.color_tag),
                 ("Actors", movie.actors),
                 ("Borrower", movie.borrower),
                 ("URL", movie.url),

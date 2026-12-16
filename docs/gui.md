@@ -45,6 +45,17 @@ The packaging check verifies that an isolated wheel installation can import both
   **Picture Toolbar**, **Extras Toolbar**, or **Status Bar** individually.
   The desktop remembers your choices. The toolbars pair custom icons with
   text labels, and file and movie actions stay available from the menus.
+- **View → Customize Toolbars** changes which commands appear and in what
+  order on the File, Movie, and Picture toolbars. Choose **Toolbar Icon
+  Theme** for Outline, Color, or Text only. Both settings persist between
+  sessions.
+- Choose **Thumbnails** in the layout picker to browse the current
+  filtered results as poster tiles. Page through the results or use the
+  existing movie navigation commands. Ctrl-click a tile to toggle it in
+  the selection. **View → Grid Settings** sets the thumbnail size, table
+  row spacing, and color-tag highlighting.
+- **Movie → Color Tag** applies one of original AMC's numbered colors to
+  the selection. **No tag** clears it. One Undo reverses the batch.
 
 - Use **Group by** to browse the current search and filter results by category,
   director, year, or borrower. Pick a group to see its movies. Counts reflect

@@ -35,6 +35,7 @@ from unittest.mock import patch
 import pytest
 from PIL import Image
 
+from amc.application import CatalogService
 from amc.catalog import Catalog
 from amc.gui import _EDIT_FIELD_GROUPS, CatalogWindow, open_crop_dialog
 from amc.model import Movie
@@ -771,6 +772,92 @@ def test_desktop_toolbars_and_status_toggle_independently_and_reopen(
     assert not reopened.movie_toolbar.winfo_ismapped()
     assert not reopened.extras_toolbar.winfo_ismapped()
     assert not reopened.status.winfo_ismapped()
+
+
+def test_toolbar_customization_and_icon_theme_persist(real_root: tk.Tk, tmp_path: Path):
+    window = _open_window(real_root, tmp_path)
+    window.view_menu.invoke("Customize Toolbars...")
+    dialog = _toplevels(real_root)[0]
+    area, available = _comboboxes(dialog)
+    area.set("Movie")
+    area.event_generate("<<ComboboxSelected>>")
+    _buttons(dialog)["Move down"].invoke()
+    _buttons(dialog)["Remove"].invoke()
+    available.set("Loan Out")
+    _buttons(dialog)["Add"].invoke()
+    _buttons(dialog)["Apply"].invoke()
+    theme = real_root.nametowidget(window.view_menu.entrycget("Toolbar Icon Theme", "menu"))
+    theme.invoke("Text only")
+    real_root.update()
+    assert not window.action_buttons["Add"].winfo_ismapped()
+    assert window.action_buttons["Loan Out"].winfo_ismapped()
+    assert not window.action_buttons["Edit"].cget("image")
+    window.destroy()
+
+    reopened = CatalogWindow(real_root, tmp_path / "catalog.json", preferences_path=tmp_path / "prefs.json")
+    real_root.update()
+    assert not reopened.action_buttons["Add"].winfo_ismapped()
+    assert reopened.action_buttons["Loan Out"].winfo_ismapped()
+    assert reopened.icon_theme.get() == "Text only"
+    theme = real_root.nametowidget(reopened.view_menu.entrycget("Toolbar Icon Theme", "menu"))
+    theme.invoke("Color")
+    assert reopened.action_buttons["Edit"].cget("image")
+
+
+def test_thumbnail_layout_filters_paginates_and_keeps_movie_selection(
+    real_root: tk.Tk, tmp_path: Path
+):
+    window = _open_window(real_root, tmp_path)
+    window.service.add_many(Movie(title=f"Movie {number:02}") for number in range(2, 27))
+    poster = tmp_path / "linked.png"
+    poster.write_bytes(_png_bytes())
+    window.service.set_picture(1, poster)
+    window.service.upload_picture(2, _png_bytes(), embed=True)
+    window.layout.set("Thumbnails")
+    window._layout_changed()
+    window.refresh()
+    real_root.update()
+    assert window.thumbnail_view.winfo_ismapped()
+    assert not window.table.winfo_ismapped()
+    assert len(window._thumbnail_buttons) == 24
+    assert window._thumbnail_buttons["1"].cget("text") == "Alien"
+    assert window._thumbnail_buttons["2"].cget("text") == "Movie 02"
+    assert "No poster" in window._thumbnail_buttons["3"].cget("text")
+    window.thumbnail_next.invoke()
+    assert list(window._thumbnail_buttons) == ["25", "26"]
+    window._thumbnail_buttons["26"].invoke()
+    assert window.selected().number == 26
+
+    window.search_text.set("Movie 26")
+    assert list(window._thumbnail_buttons) == ["26"]
+    window.layout.set("Details")
+    window._layout_changed()
+    assert window.table.selection() == ("26",)
+
+
+def test_native_color_tags_and_grid_settings(real_root: tk.Tk, tmp_path: Path):
+    path = tmp_path / "movies.amc"
+    service = CatalogService(path)
+    service.add(Movie(title="Alien"))
+    service.add(Movie(title="Moon"))
+    window = CatalogWindow(real_root, path, preferences_path=tmp_path / "prefs.json")
+    window.table.selection_set("1", "2")
+    window.set_selection_color_tag(1)
+    assert [movie.color_tag for movie in load(path)] == [1, 1]
+    assert window.table.item("1", "tags") == ("color-1",)
+    window.view_menu.invoke("Grid Settings...")
+    dialog = _toplevels(real_root)[0]
+    density, size = _comboboxes(dialog)
+    density.set("Spacious")
+    size.set("Large")
+    checkbox = next(widget for widget in _descendants(dialog) if isinstance(widget, ttk.Checkbutton))
+    checkbox.invoke()
+    _buttons(dialog)["Apply"].invoke()
+    assert window.table.item("1", "tags") == ""
+    assert window._preferences.thumbnail_size == "Large"
+    assert window._preferences.grid_density == "Spacious"
+    window.service.undo()
+    assert [movie.color_tag for movie in load(path)] == [0, 0]
 
 
 def test_multi_field_sort_persists_without_reordering_the_catalog(

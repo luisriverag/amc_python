@@ -1295,6 +1295,7 @@ def test_window_focuses_and_selects_search_text():
 def test_window_escape_clears_search_and_focuses_table():
     window = _window()
     window.search_text = Mock()
+    window.layout = Mock(get=Mock(return_value="Table"))
 
     window.clear_search()
 

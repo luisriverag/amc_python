@@ -80,7 +80,7 @@ record the expected behavior, including selection, cancellation, and saves.
 | Area | Available in AMC Python | Remaining original-interface work |
 | --- | --- | --- |
 | Catalog lifecycle | Open, persistent recent catalogs, reload, Save As, properties, AMC 4.2 and JSON editing, backup and restore | New Catalog from the menu, Open Without Adding to Recent, startup catalog choices, backup options and autosave preferences. Verify native picture links on Save As and close/reopen. |
-| Main window and toolbars | Table, Details, Poster and HTML layouts, resizable split, icons and independent File, Movie, Picture, and Extras toolbar controls, status-bar visibility, keyboard shortcuts | Customizable toolbar command sets, stretch-list modes, thumbnail sizing and layout options, remembered pane geometry, menu and context-menu parity. |
+| Main window and toolbars | Table, Details, Poster, HTML and Thumbnails layouts, resizable split, independent toolbars and status bar, saved toolbar commands, icon themes, thumbnail sizing, keyboard shortcuts | Stretch-list modes, remembered pane geometry, custom bitmap icon sets, and menu and context-menu parity. |
 | Browse and select | Previous/next, random and direct movie-number navigation, select current results, check or uncheck selection, saved sorting on up to three fields with independent directions, saved visible columns, checked filters | Copy/Paste Movie, additional sort and list fields, and custom-field columns. |
 | Group and format titles | Category, director, year and borrower groups with counts, empty values, and comma-separated categories | Full grouping field selection, expandable groups, count/alphabetical ordering, empty/error group placement, singleton grouping, configurable multi-value separators, group-format rules, and configurable formatted title order and styles. |
 | Search | Live basic search, field filter, whole-field and inverse results, initial field expression support | Find Next and repeat navigation, original field/operator insertion lists, search options and history. Complete AMC expression parity for regular expressions, arithmetic, concatenation, types and casts, dates and locale formats, conditional expressions, and bounded nested evaluation. |
@@ -103,13 +103,19 @@ menu and toolbar item order.
 
 - [x] Add toolbar icons and remember independent toolbar and status-bar
   visibility. AMC Python also lets users hide the separate File toolbar.
-- [ ] Audit main toolbar command selection and order, optional menu icons,
-  icon sets and inactive icon treatment, and context-menu placement.
+- [x] Choose commands and their order on the File, Movie, and Picture
+  toolbars. Select a saved outline, color, or text-only theme.
+- [x] Browse a resizable, paginated thumbnail grid. Save thumbnail size
+  and table row spacing, and preserve filtering and selection across layouts.
+- [x] Apply original AMC color-tag values to one or more movies, with Undo.
+  Highlight tagged rows and thumbnails using the original palette.
+- [ ] Audit optional menu icons, custom bitmap icon sets, inactive icon
+  treatment, and context-menu placement.
 - [ ] Compare the original Stretch List and automatic stretch behaviors
   for grid and thumbnail modes. Check grid field selection, field text
-  truncation, thumbnail sizing, and saved list/picture pane geometry.
+  truncation and saved list/picture pane geometry.
 - [ ] Compare movie-list checkboxes, thumbnail checkboxes, color tags
-  on rows or checkboxes, hover tracking, and confirmation preferences.
+  on checkboxes, hover tracking, custom color palettes, and confirmation preferences.
   Verify checkbox state in selection, export, and script workflows.
 - [ ] Compare the Extras list’s numbering, checkbox filters, grouping,
   sorting, and deletion confirmation.

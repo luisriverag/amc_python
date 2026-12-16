@@ -22,7 +22,22 @@ from .native import replace_and_sync_directory
 _FORMAT = "amc-python-gui-preferences"
 _VERSION = 1
 VALID_VIEW_FILTERS = ("All", "Loaned", "Available", "Checked", "Unchecked")
-VALID_LAYOUTS = ("Table", "Details", "Poster", "HTML")
+VALID_LAYOUTS = ("Table", "Details", "Poster", "HTML", "Thumbnails")
+ICON_THEMES = ("Outline", "Color", "Text only")
+THUMBNAIL_SIZES = ("Small", "Medium", "Large")
+GRID_DENSITIES = ("Compact", "Standard", "Spacious")
+DEFAULT_TOOLBAR_COMMANDS = {
+    "File": ("Open", "Save As", "Import", "Import Media", "Export", "Backup", "Restore", "Preferences"),
+    "Movie": ("Add", "Edit", "Remove", "Toggle Checked", "Undo", "Redo"),
+    "Picture": ("Set Pictures", "Assign Pictures", "Clear Pictures"),
+}
+AVAILABLE_TOOLBAR_COMMANDS = {
+    **DEFAULT_TOOLBAR_COMMANDS,
+    "Movie": DEFAULT_TOOLBAR_COMMANDS["Movie"] + (
+        "Loan Out", "Loan In", "Open URL", "Update from IMDb", "Stats", "Loan History",
+        "Duplicates", "Renumber",
+    ),
+}
 MOVIE_TABLE_COLUMNS = (
     ("number", "Movie number", 90),
     ("title", "Title", 300),
@@ -59,6 +74,11 @@ class GuiPreferences:
     show_picture_toolbar: bool = False
     show_extras_toolbar: bool = True
     show_status_bar: bool = True
+    icon_theme: str = "Outline"
+    toolbar_commands: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    thumbnail_size: str = "Medium"
+    grid_density: str = "Standard"
+    show_color_tags: bool = True
     recent_catalogs: tuple[str, ...] = ()
 
 
@@ -117,6 +137,10 @@ def load_preferences(path: str | Path) -> GuiPreferences:
     sort_field = document.get("movie_sort_field")
     secondary = document.get("movie_secondary_sort")
     recent = document.get("recent_catalogs")
+    icon_theme = document.get("icon_theme")
+    commands = document.get("toolbar_commands")
+    thumbnail_size = document.get("thumbnail_size")
+    grid_density = document.get("grid_density")
     return GuiPreferences(
         view_filter=(view_filter if view_filter in VALID_VIEW_FILTERS else defaults.view_filter),
         layout=layout if layout in VALID_LAYOUTS else defaults.layout,
@@ -188,6 +212,17 @@ def load_preferences(path: str | Path) -> GuiPreferences:
         show_picture_toolbar=document.get("show_picture_toolbar") is True,
         show_extras_toolbar=document.get("show_extras_toolbar") is not False,
         show_status_bar=document.get("show_status_bar") is not False,
+        icon_theme=icon_theme if icon_theme in ICON_THEMES else defaults.icon_theme,
+        toolbar_commands=(
+            tuple(
+                (area, tuple(dict.fromkeys(label for label in labels if label in AVAILABLE_TOOLBAR_COMMANDS[area])))
+                for area, labels in commands.items()
+                if area in AVAILABLE_TOOLBAR_COMMANDS and isinstance(labels, list)
+            ) if isinstance(commands, dict) else ()
+        ),
+        thumbnail_size=thumbnail_size if thumbnail_size in THUMBNAIL_SIZES else defaults.thumbnail_size,
+        grid_density=grid_density if grid_density in GRID_DENSITIES else defaults.grid_density,
+        show_color_tags=document.get("show_color_tags") is not False,
         recent_catalogs=(
             tuple(dict.fromkeys(item for item in recent if isinstance(item, str) and item.strip()))[
                 :RECENT_CATALOG_LIMIT
@@ -222,6 +257,11 @@ def save_preferences(preferences: GuiPreferences, path: str | Path) -> None:
         "show_picture_toolbar": preferences.show_picture_toolbar,
         "show_extras_toolbar": preferences.show_extras_toolbar,
         "show_status_bar": preferences.show_status_bar,
+        "icon_theme": preferences.icon_theme,
+        "toolbar_commands": dict(preferences.toolbar_commands),
+        "thumbnail_size": preferences.thumbnail_size,
+        "grid_density": preferences.grid_density,
+        "show_color_tags": preferences.show_color_tags,
         "recent_catalogs": preferences.recent_catalogs,
     }
     temporary = path.with_name(f".{path.name}.tmp")

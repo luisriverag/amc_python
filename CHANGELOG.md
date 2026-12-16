@@ -16,6 +16,10 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 - Add desktop toolbar icons and independent visibility settings for the
   movie, picture, and Extras toolbars and the status bar.
+- Customize toolbar commands and order, choose an icon theme, and browse
+  desktop thumbnail pages at a preferred size.
+- Set desktop grid row spacing and apply original AMC color tags to
+  selected movies with Undo.
 - Add browser grouping, advanced search, multi-field sorting, table column
   choices, movie navigation, and batch check and uncheck.
 - Add browser Script Manager for authenticated editors, with script

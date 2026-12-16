@@ -24,9 +24,11 @@ Use **More filters → Table columns** to choose visible columns, including
 checked status and borrower. Movie pages show the modeled catalog
 and technical media fields, including a retained native file path when available.
 Column headings toggle ascending/descending sorting and display the active direction.
-The Layout selector switches between the information-dense original-style table and
-a responsive poster-card gallery. Cards retain the current search/view/sort/page
-controls and show availability or the current borrower without exposing mutations.
+The Layout selector offers **Table**, **Details**, **Posters**, and **HTML**.
+Details and HTML keep the movie table visible while showing the selected
+movie in an adjacent preview. HTML uses the built-in movie card. On narrow
+screens the preview appears below the table. Poster cards retain the current
+search and show availability or the current borrower.
 The catalog supports keyboard navigation and narrow screens, and runs without Tk.
 Search, navigation, and individual selection work without JavaScript.
 Results are paginated with selectable, bounded page sizes of 25, 50, 100, or 250
@@ -160,7 +162,7 @@ displayed page. Individual row and card selections work without JavaScript.
 Setting `OMDB_API_KEY` adds an IMDb preview with checkboxes for which fields
 to apply.
 
-Use **Manage catalog** for imports, exports, backups, batch picture clearing,
+Use **Manage catalog** for imports, exports, backups, batch picture assignment and clearing,
 duplicate review, and undo/redo for recent editor changes. Media imports use
 a folder within `--media-root`
 (defaulting to the catalog directory). Catalog and media previews must be
@@ -170,6 +172,12 @@ the browser downloads a ZIP containing the catalog and its sidecars. Restore
 requires selecting a named backup and confirming replacement. Duplicate
 merges fill blank scalar fields in the selected record and preserve removed
 records under `amc_python_duplicate_archive` in JSON metadata.
+
+Choose **Assign pictures** after selecting movies, or enter their numbers
+from **Manage catalog → Assign pictures**. Upload one picture for all selected
+movies or choose separate files. Movies without an upload keep their
+pictures. The editor validates all uploads before saving the selected
+assignments together. **Undo last change** reverses the batch.
 
 **Manage catalog → Custom Field Definitions** adds fields and edits their
 display names and list choices. Existing tags and movie values stay intact

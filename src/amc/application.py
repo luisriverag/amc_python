@@ -609,46 +609,74 @@ class CatalogService:
         crop: tuple[int, int, int, int] | None = None,
     ) -> Movie:
         """Validate uploaded bytes and publish an embedded or managed linked picture."""
-        if len(data) > _MAX_PICTURE_BYTES:
-            raise ValueError("uploaded picture exceeds the byte limit")
-        prepared = self._prepare_picture(data, max_pixels=_MAX_PICTURE_PIXELS, crop=crop)
-        if len(prepared) > _MAX_PICTURE_BYTES:
-            raise ValueError("cropped picture exceeds the byte limit")
-        movie = self.catalog.get(number)
-        values = movie.to_dict()
-        extras = dict(movie.extras)
-        with Image.open(io.BytesIO(prepared)) as image:
-            suffix = {
-                "JPEG": ".jpg",
-                "PNG": ".png",
-                "GIF": ".gif",
-                "BMP": ".bmp",
-                "WEBP": ".webp",
-            }.get(image.format or "")
-        if suffix is None:
-            raise ValueError("unsupported uploaded picture format")
-        values["extras"] = extras
-        if embed:
-            values["picture"] = f"picture{suffix}"
-            extras["native_picture_base64"] = base64.b64encode(prepared).decode("ascii")
-            return self.replace(number, Movie.from_dict(values))
+        return self.upload_pictures({number: data}, embed=embed, crop=crop)[0]
 
-        extras.pop("native_picture_base64", None)
-        directory = self.path.parent / f".{self.path.name}-pictures"
-        directory.mkdir(exist_ok=True)
-        if directory.resolve().parent != self.path.parent.resolve():
-            raise ValueError("managed picture directory must be beside the catalog")
-        destination = directory / (secrets.token_hex(16) + suffix)
-        values["picture"] = destination.relative_to(self.path.parent).as_posix()
-        with _atomic_binary(destination) as stream:
-            stream.write(prepared)
+    def upload_pictures(
+        self,
+        assignments: dict[int, bytes],
+        *,
+        embed: bool,
+        crop: tuple[int, int, int, int] | None = None,
+    ) -> list[Movie]:
+        """Validate all uploads before applying them in one undoable save."""
+        originals = [self.catalog.get(number) for number in self._movie_numbers(assignments)]
+        if not originals:
+            return []
+        prepared: dict[bytes, tuple[bytes, str]] = {}
+        for data in dict.fromkeys(assignments.values()):
+            if len(data) > _MAX_PICTURE_BYTES:
+                raise ValueError("uploaded picture exceeds the byte limit")
+            picture = self._prepare_picture(data, max_pixels=_MAX_PICTURE_PIXELS, crop=crop)
+            if len(picture) > _MAX_PICTURE_BYTES:
+                raise ValueError("cropped picture exceeds the byte limit")
+            with Image.open(io.BytesIO(picture)) as image:
+                suffix = {
+                    "JPEG": ".jpg", "PNG": ".png", "GIF": ".gif", "BMP": ".bmp", "WEBP": ".webp",
+                }.get(image.format or "")
+            if suffix is None:
+                raise ValueError("unsupported uploaded picture format")
+            prepared[data] = (picture, suffix)
+        if embed and sum(len(prepared[data][0]) for data in assignments.values()) > _MAX_PICTURE_BYTES:
+            raise ValueError("the combined embedded pictures exceed the byte limit")
+
+        paths: dict[bytes, str] = {}
+        embedded: dict[bytes, str] = {}
+        created: list[Path] = []
         try:
-            return self.replace(number, Movie.from_dict(values))
+            if embed:
+                for data, (picture, suffix) in prepared.items():
+                    paths[data] = f"picture{suffix}"
+                    embedded[data] = base64.b64encode(picture).decode("ascii")
+            else:
+                directory = self.path.parent / f".{self.path.name}-pictures"
+                directory.mkdir(exist_ok=True)
+                if directory.resolve().parent != self.path.parent.resolve():
+                    raise ValueError("managed picture directory must be beside the catalog")
+                for data, (picture, suffix) in prepared.items():
+                    destination = directory / (secrets.token_hex(16) + suffix)
+                    created.append(destination)
+                    paths[data] = destination.relative_to(self.path.parent).as_posix()
+                    with _atomic_binary(destination) as stream:
+                        stream.write(picture)
+            replacements = []
+            for movie in originals:
+                data = assignments[movie.number]
+                values = movie.to_dict()
+                values["picture"] = paths[data]
+                extras = values["extras"]
+                if embed:
+                    extras["native_picture_base64"] = embedded[data]
+                else:
+                    extras.pop("native_picture_base64", None)
+                replacements.append(Movie.from_dict(values))
+            return self.replace_many(replacements)
         except Exception:
             # Publication may have reached disk before a directory sync failed.
             with suppress(CatalogError, KeyError, OSError, TypeError, ValueError):
-                if load(self.path).get(number).picture != values["picture"]:
-                    destination.unlink(missing_ok=True)
+                live = {movie.picture for movie in load(self.path)} if self.path.exists() else set()
+                for destination in created:
+                    if destination.relative_to(self.path.parent).as_posix() not in live:
+                        destination.unlink(missing_ok=True)
             raise
 
     def clear_picture(self, number: int) -> Movie:

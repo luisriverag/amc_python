@@ -297,6 +297,21 @@ def test_catalog_page_rejects_unknown_layout(tmp_path: Path):
         raise AssertionError("unknown web layout was accepted")
 
 
+@pytest.mark.parametrize("layout", ["Details", "HTML"])
+def test_catalog_split_layout_keeps_table_and_selected_movie(tmp_path: Path, layout: str):
+    service = _service(tmp_path)
+    page = render_catalog(service, layout=layout, preview_number=2)
+    assert "class='catalog-split'" in page and "id='catalog-preview'" in page
+    assert "id='movie-1'" in page and "id='movie-2'" in page
+    assert "preview=2#catalog-preview' aria-current='true'" in page
+    preview = page.split("id='catalog-preview'", 1)[1]
+    assert "<h2>Moon</h2>" in preview and "Open full details" in preview
+    assert f"layout={layout}&amp;preview=2" in preview
+    filtered = render_catalog(service, query="Alien", layout=layout, preview_number=2)
+    assert "preview=1#catalog-preview' aria-current='true'" in filtered
+    assert "id='movie-2'" not in filtered
+
+
 @pytest.mark.parametrize("layout", ["Table", "Posters"])
 def test_movie_links_restore_catalog_browsing_state(tmp_path: Path, layout: str):
     service = _service(tmp_path)

@@ -364,6 +364,54 @@ def test_picture_upload_crop_link_embed_and_batch_clear(tmp_path):
         assert all(not movie.picture for movie in load(service.path))
 
 
+@pytest.mark.parametrize("extension", ["amc", "json"])
+def test_batch_picture_assignment_validates_all_uploads_and_undoes_one_save(tmp_path, extension):
+    service = CatalogService(tmp_path / f"movies.{extension}")
+    service.add(Movie(title="Alien"))
+    service.add(Movie(title="Moon"))
+    image = io.BytesIO()
+    Image.new("RGB", (10, 10), "navy").save(image, format="PNG")
+    picture = ("poster.png", image.getvalue())
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+        current = load(service.path)
+        status, headers, _ = request(
+            "/manage/selection", cookie=cookie,
+            form={"csrf": csrf, "action": "pictures", "catalog_query": "layout=Details",
+                  "select_1": movie_revision(current.get(1)), "select_2": movie_revision(current.get(2))},
+        )
+        assert status == 303
+        path = headers["Location"]
+        status, _, page = request(path, cookie=cookie)
+        assert status == 200 and b"picture_1" in page and b"picture_2" in page
+        form = {
+            "csrf": csrf, "revision_1": field(page, "revision_1"),
+            "revision_2": field(page, "revision_2"), "catalog_query": "layout=Details",
+            "storage": "Linked",
+        }
+        status, _, _ = request(
+            "/manage/assign-pictures", cookie=cookie, form=form,
+            files={"picture_1": picture, "picture_2": ("invalid.png", b"invalid image")},
+        )
+        assert status == 422 and all(not movie.picture for movie in load(service.path))
+        assert not list(tmp_path.glob(".*-pictures"))
+        status, headers, _ = request(
+            "/manage/assign-pictures", cookie=cookie, form=form, files={"shared": picture}
+        )
+        assert status == 303 and headers["Location"] == "/?layout=Details"
+        first, second = list(load(service.path))
+        assert first.picture == second.picture and (tmp_path / first.picture).is_file()
+        assert request("/manage/undo", cookie=cookie, form={"csrf": csrf})[0] == 303
+        assert all(not movie.picture for movie in load(service.path))
+        status, _, _ = request(
+            "/manage/assign-pictures", cookie=cookie, form={**form, "storage": "Embedded"},
+            files={"picture_2": picture},
+        )
+        assert status == 303
+        first, second = list(load(service.path))
+        assert not first.picture and second.extras["native_picture_base64"]
+
+
 def test_catalog_import_media_export_backup_and_restore(tmp_path):
     service = CatalogService(tmp_path / "movies.json")
     service.add(Movie(title="Original", checked=True))

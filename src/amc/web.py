@@ -109,6 +109,7 @@ CATALOG_QUERY_KEYS = (
     "sort3",
     "desc3",
     "columns",
+    "preview",
 )
 MOVIE_LIST_FIELDS = tuple(field.name for field in fields(Movie) if field.name != "extras")
 
@@ -254,6 +255,7 @@ def render_catalog(
     jump: int | None = None,
     scripts_enabled: bool = False,
     columns: tuple[str, ...] = DEFAULT_CATALOG_COLUMNS,
+    preview_number: int | None = None,
 ) -> str:
     """Render the searchable table and selected-movie links as escaped HTML."""
     query_error = ""
@@ -271,7 +273,7 @@ def render_catalog(
         raise ValueError("web page must be positive")
     if page_size not in PAGE_SIZES:
         raise ValueError("unsupported web page size")
-    if layout not in {"Table", "Posters"}:
+    if layout not in {"Table", "Posters", "Details", "HTML"}:
         raise ValueError("unknown web layout")
     if "title" not in columns or len(columns) != len(set(columns)) or any(
         name not in CATALOG_COLUMNS for name in columns
@@ -335,6 +337,11 @@ def render_catalog(
         page = total_pages
     start = (page - 1) * page_size
     movies = movies[start : start + page_size]
+    split_view = layout in {"Details", "HTML"}
+    preview = None
+    if split_view and movies:
+        selected = target_number if target_number is not None else preview_number
+        preview = next((movie for movie in movies if movie.number == selected), movies[0])
     catalog_state = {
         "q": query,
         **({"field": field} if field is not None else {}),
@@ -350,6 +357,7 @@ def render_catalog(
         **({"group": group} if group else {}),
         **({"group_value": group_value} if group_value else {}),
         **({"columns": ",".join(columns)} if columns != DEFAULT_CATALOG_COLUMNS else {}),
+        **({"preview": preview.number} if preview is not None else {}),
     }
     for level, (name, reverse_key) in enumerate(secondary_sort, 2):
         catalog_state[f"sort{level}"] = name
@@ -403,11 +411,17 @@ def render_catalog(
     def row(movie: Movie) -> str:
         title = html.escape(movie.display_title())
         focus = " autofocus" if movie.number == target_number else ""
+        if split_view:
+            query = html.escape(urlencode({**catalog_state, "preview": movie.number}), quote=True)
+            target = f"/?{query}#catalog-preview"
+        else:
+            target = f"/movie/{movie.number}?{detail_query}"
+        current = " aria-current='true'" if preview is not None and movie.number == preview.number else ""
         cells = {
             "number": str(movie.number),
             "title": (
                 f"{selection_control(movie)}<a id='movie-{movie.number}' "
-                f"href='/movie/{movie.number}?{detail_query}'{focus}>{title}</a>"
+                f"href='{target}'{focus}{current}>{title}</a>"
             ),
             "year": str(movie.year or ""),
             "director": html.escape(movie.director),
@@ -427,7 +441,7 @@ def render_catalog(
                 rendered.append(f"<td>{cells[column]}</td>")
         return f"<tr>{''.join(rendered)}{row_actions(movie)}</tr>"
 
-    rows = "".join(row(movie) for movie in movies) if layout == "Table" else ""
+    rows = "".join(row(movie) for movie in movies) if layout != "Posters" else ""
     cards = "".join(
         "<article class='card'>{selection}<a id='movie-{number}' href='/movie/{number}?{query}'{focus}>"
         "<div class='cover'>{poster}</div><h2>{title}</h2></a>"
@@ -448,7 +462,7 @@ def render_catalog(
             focus=" autofocus" if movie.number == target_number else "",
         )
         for movie in movies
-    )
+    ) if layout == "Posters" else ""
     options = "".join(
         f"<option{' selected' if item == view else ''}>{item}</option>" for item in VIEW_FILTERS
     )
@@ -458,7 +472,7 @@ def render_catalog(
     )
     layouts = "".join(
         f"<option{' selected' if item == layout else ''}>{item}</option>"
-        for item in ("Table", "Posters")
+        for item in ("Table", "Details", "Posters", "HTML")
     )
     previous = page_link(page - 1, "← Previous") if page > 1 else ""
     following = page_link(page + 1, "Next →") if page < total_pages else ""
@@ -493,6 +507,7 @@ def render_catalog(
             "<button type='button' id='select-page'>Select page</button>"
             "<button name='action' value='check'>Check selection</button>"
             "<button name='action' value='uncheck'>Uncheck selection</button>"
+            "<button name='action' value='pictures'>Assign pictures</button>"
             + ("<button name='action' value='script'>Run script on selection</button>" if scripts_enabled else ""),
             attributes="id='batch-selection'",
         )
@@ -522,6 +537,37 @@ def render_catalog(
             if len(service.catalog)
             else "<p class='catalog-empty'>This catalog has no movies yet.</p>"
         )
+    table = (
+        "<div class='table-scroll' tabindex='0' role='region' aria-label='Scrollable movie table'>"
+        f"<table><caption class='sr-only'>Movie catalog</caption><thead><tr>{headings}{action_heading}"
+        f"</tr></thead><tbody>{rows}</tbody></table></div>"
+    )
+    results = table if layout != "Posters" else f"<section class='poster-grid' aria-label='Movie posters'>{cards}</section>"
+    if preview is not None:
+        name = html.escape(preview.display_title())
+        if layout == "HTML":
+            content = render_movie_card(preview)
+        else:
+            poster = (
+                f"<img src='/poster/{preview.number}' alt='Poster for {html.escape(preview.display_title(), quote=True)}'>"
+                if poster_source(preview, service.path)
+                else ""
+            )
+            preview_fields = (
+                ("Year", preview.year), ("Director", preview.director),
+                ("Category", preview.category), ("Borrower", preview.borrower),
+                ("Description", preview.description),
+            )
+            content = f"<h2>{name}</h2>" + poster + "<dl>" + "".join(
+                f"<dt>{label}</dt><dd>{html.escape(str(value))}</dd>"
+                for label, value in preview_fields if value
+            ) + "</dl>"
+        edit_link = f" · <a href='/edit/{preview.number}'>Edit movie</a>" if csrf else ""
+        results = (
+            f"<div class='catalog-split'>{table}<section id='catalog-preview' class='catalog-preview' tabindex='-1'>"
+            f"{content}<p><a href='/movie/{preview.number}?{detail_query}'>"
+            f"Open full details</a>{edit_link}</p></section></div>"
+        )
     body = f"""
 <header class='catalog-header'><h1><img class='catalog-mark' src='/favicon.png' width='40' height='40' alt=''>AMC Python</h1><p>{html.escape(service.path.name)}</p><nav class='catalog-links' aria-label='Catalog views'><a href='/statistics?{detail_query}'>Statistics</a><a href='/loan-history?{detail_query}'>Loan history</a>{editor_links}</nav></header>
 <main id='catalog-keyboard' tabindex='0' aria-label='Movie catalog'><form class='catalog-filters'><label class='catalog-search'>Search <input name='q' maxlength='{QUERY_LIMIT}' value='{html.escape(query, quote=True)}'></label>
@@ -544,7 +590,7 @@ def render_catalog(
 {_reload_notice(reload_error)}{borrower_list}
 <p class='catalog-count' role='status'>Showing {start + 1 if total_results else 0}–{start + len(movies)} of {total_results} matching movie(s); {len(service.catalog)} total</p>
 {batch}
-{empty or (f"<div class='table-scroll' tabindex='0' role='region' aria-label='Scrollable movie table'><table><caption class='sr-only'>Movie catalog</caption><thead><tr>{headings}{action_heading}</tr></thead><tbody>{rows}</tbody></table></div>" if layout == "Table" else f"<section class='poster-grid' aria-label='Movie posters'>{cards}</section>")}<nav aria-label='Catalog pages'>{previous}<span>Page {page} of {total_pages}</span>{following}</nav><p><a href='/shortcuts'>Keyboard shortcuts</a></p></main>"""
+{empty or results}<nav aria-label='Catalog pages'>{previous}<span>Page {page} of {total_pages}</span>{following}</nav><p><a href='/shortcuts'>Keyboard shortcuts</a></p></main>"""
     return _page("Catalog", body)
 
 
@@ -919,6 +965,13 @@ def _page(title: str, body: str) -> str:
 .catalog-more-filters summary:focus-visible {{outline:3px solid var(--accent);outline-offset:2px}}
 .catalog-more-filters > div {{display:flex;align-items:end;flex-wrap:wrap;gap:.75rem;padding-top:.45rem}}
 .catalog-more-filters fieldset {{display:flex;flex-wrap:wrap;gap:.65rem;min-width:0;margin:.65rem 0 0}}
+.catalog-split {{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:1rem;align-items:start}}
+.catalog-preview {{min-width:0;background:var(--paper);border:1px solid var(--line);border-radius:.75rem;padding:1rem;overflow-wrap:anywhere}}
+.catalog-preview h2 {{margin:0 0 .75rem}}
+.catalog-preview img {{max-width:100%;max-height:300px;object-fit:contain}}
+.catalog-split [aria-current=true] {{font-weight:700}}
+.picture-assignments {{display:grid;gap:.65rem;overflow-wrap:anywhere;flex-basis:100%}}
+.picture-assignments label {{display:grid;gap:.25rem}}
 .catalog-more-filters input[type=number] {{width:10ch}}
 .script-source {{display:block;width:min(78vw,62rem);max-width:100%;font-family:monospace}}
 .catalog-filters button {{background:var(--accent);border:1px solid var(--accent);border-radius:.4rem;color:white;cursor:pointer}}
@@ -941,6 +994,7 @@ body:has(.catalog-header) nav {{flex-wrap:wrap;gap:.75rem 1.25rem}}
   .catalog-filters button {{min-height:44px}}
   .details {{grid-template-columns:minmax(0,1fr);gap:1rem}}
   .details img {{max-height:300px}}
+  .catalog-split {{grid-template-columns:minmax(0,1fr)}}
 }}
 </style><script src='/catalog-keys.js' defer></script></head><body>{body}</body></html>"""
 
@@ -1217,6 +1271,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         ("backup", "Backups"),
                         ("duplicates", "Review duplicates"),
                         ("pictures", "Clear pictures"),
+                        ("assign-pictures", "Assign pictures"),
                         ("custom-fields", "Custom Field Definitions"),
                         *((("scripts", "Script Manager"),) if state.scripts_dir is not None else ()),
                     )
@@ -1249,6 +1304,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         + "<button>Clear pictures</button>",
                     ),
                 )
+            elif path == "/manage/assign-pictures":
+                self._assign_pictures_page(query, service, csrf)
             elif path == "/manage/duplicates":
                 self._duplicates_page(service, csrf)
             elif path == "/manage/custom-fields":
@@ -1269,6 +1326,82 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 self._script_editor(selected, source, source, csrf)
             else:
                 self.send_error(404)
+
+        def _assign_pictures_page(self, query: str, service: CatalogService, csrf: str) -> None:
+            path = "/manage/assign-pictures"
+            params = parse_qs(query, keep_blank_values=True)
+            numbers = params.get("numbers", [""])[0]
+            if not numbers:
+                self._editor_page(
+                    "Assign pictures",
+                    f"<form method='get' action='{path}'>"
+                    + text_input("numbers", "Movie numbers (comma-separated)")
+                    + "<button>Choose movies</button></form>",
+                )
+                return
+            try:
+                requested = [int(value.strip()) for value in numbers.split(",")]
+                if not 1 <= len(requested) <= MAX_BATCH_MOVIES or len(set(requested)) != len(requested):
+                    raise ValueError(f"Choose between 1 and {MAX_BATCH_MOVIES} distinct movies.")
+                movies = [service.catalog.get(number) for number in requested]
+            except (KeyError, ValueError) as error:
+                self._editor_page(
+                    "Assign pictures", f"<p role='alert'>{html.escape(str(error))}</p>", status=422
+                )
+                return
+            rows = "".join(
+                f"<input type='hidden' name='revision_{movie.number}' value='{movie_revision(movie)}'>"
+                f"<label>#{movie.number} {html.escape(movie.display_title())} "
+                f"<input type='file' name='picture_{movie.number}' accept='image/*'></label>"
+                for movie in movies
+            )
+            catalog_query = urlencode(_catalog_query_values(params.get("catalog_query", [""])[0]))
+            back = _catalog_back_link(catalog_query)
+            form = post_form(
+                path, csrf,
+                f"<input type='hidden' name='catalog_query' value='{html.escape(catalog_query, quote=True)}'>"
+                "<label>Picture for all selected movies <input type='file' name='shared' accept='image/*'></label>"
+                "<label>Picture storage <select name='storage'><option>Embedded</option><option>Linked</option></select></label>"
+                f"<fieldset class='picture-assignments'><legend>Or choose individual pictures</legend>{rows}</fieldset>"
+                "<button>Save pictures</button>",
+                attributes="enctype='multipart/form-data' class='workflow-form'",
+            )
+            self._editor_page(
+                "Assign pictures",
+                f"<p><a href='{back}'>Back to catalog</a></p><p>{len(movies)} selected. "
+                f"Movies without a chosen picture keep their current picture.</p>{form}",
+            )
+
+        def _assign_pictures(
+            self, service: CatalogService, form: dict[str, str], uploads: dict[str, Upload]
+        ) -> str:
+            requested = [
+                int(name.removeprefix("revision_")) for name in form if name.startswith("revision_")
+            ]
+            if not 1 <= len(requested) <= MAX_BATCH_MOVIES or len(set(requested)) != len(requested):
+                raise ValueError("Choose distinct movies before assigning pictures.")
+            if set(uploads) - {"shared", *(f"picture_{number}" for number in requested)}:
+                raise ValueError("An upload does not match the selected movies.")
+            shared = uploads.get("shared")
+            if shared is not None and len(uploads) != 1:
+                raise ValueError("Choose either a shared picture or individual pictures.")
+            assignments = {}
+            for number in requested:
+                upload = shared or uploads.get(f"picture_{number}")
+                if upload is None:
+                    continue
+                movie = service.catalog.get(number)
+                if movie_revision(movie) != form.get(f"revision_{number}"):
+                    raise ValueError("A movie changed. Reopen Assign pictures and try again.")
+                assignments[number] = upload.data
+            if not assignments:
+                raise ValueError("Choose at least one picture.")
+            storage = form.get("storage", "Embedded")
+            if storage not in {"Embedded", "Linked"}:
+                raise ValueError("Choose embedded or linked picture storage.")
+            service.upload_pictures(assignments, embed=storage == "Embedded")
+            query = urlencode(_catalog_query_values(form.get("catalog_query", "")))
+            return f"/?{query}" if query else "/"
 
         def _custom_fields_page(self, service: CatalogService, csrf: str) -> None:
             metadata = service.catalog.metadata
@@ -1667,6 +1800,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     int(item.strip()) for item in form.get("numbers", "").split(",")
                 )
                 return "/"
+            if path == "/manage/assign-pictures":
+                return self._assign_pictures(service, form, uploads)
             if path == "/manage/duplicates":
                 self._apply_duplicate_review(service, form)
                 return "/manage/duplicates"
@@ -1680,7 +1815,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 return self._script_source_post(path, form, csrf)
             if path == "/manage/selection":
                 action = form.get("action")
-                if action not in {"check", "uncheck", "script"}:
+                if action not in {"check", "uncheck", "script", "pictures"}:
                     raise ValueError("Choose a selection action.")
                 selected_movies = [
                     service.catalog.get(int(name.removeprefix("select_")))
@@ -1697,6 +1832,10 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         raise ValueError(f"Select up to {SCRIPT_BATCH_LIMIT} movies for a script preview.")
                     numbers = ",".join(str(movie.number) for movie in selected_movies)
                     return f"/manage/scripts?{urlencode({'numbers': numbers})}"
+                if action == "pictures":
+                    numbers = ",".join(str(movie.number) for movie in selected_movies)
+                    query = urlencode(_catalog_query_values(form.get("catalog_query", "")))
+                    return f"/manage/assign-pictures?{urlencode({'numbers': numbers, 'catalog_query': query})}"
                 service.set_checked_many((movie.number for movie in selected_movies), action == "check")
                 query = urlencode(_catalog_query_values(form.get("catalog_query", "")))
                 return f"/?{query}" if query else "/"
@@ -2257,6 +2396,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                             jump=int(params["jump"][0]) if params.get("jump", [""])[0] else None,
                             scripts_enabled=state.scripts_dir is not None,
                             columns=_catalog_columns(params),
+                            preview_number=int(params["preview"][0]) if params.get("preview", [""])[0] else None,
                         )
                     except ValueError:
                         self.send_error(400, "invalid catalog query")

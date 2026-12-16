@@ -138,10 +138,13 @@ record the expected behavior, including selection, cancellation, and saves.
   interactive script pickers and prompts, and per-script saved settings.
 - [x] Add, edit, reorder, and remove Extras in the browser. Add custom fields
   and edit their display names and list choices without changing stored values.
-- [ ] Close browser catalog-editing gaps for picture assignment and catalog
-  presentation.
-  Add configurable column order and widths, and layouts with in-place
-  details and HTML preview. Verify navigation and accessibility at narrow widths.
+- [x] Assign a shared picture or individual uploads to selected browser
+  movies in one undoable save.
+- [x] Keep the movie table visible with in-place Details and built-in HTML
+  preview layouts.
+- [ ] Add configurable browser column order and widths, per-picture crop
+  in batch assignment, and custom templates in the HTML preview. Verify
+  navigation and accessibility at narrow widths.
 
 ## Full script compatibility
 

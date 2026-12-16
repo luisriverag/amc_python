@@ -82,6 +82,7 @@ _XML_FIELDS = {
     "Size": "file_size",
     "Picture": "picture",
 }
+_NATIVE_APP_METADATA_MARKER = ":amcpy1="
 _PYTHON_TO_XML = {value: key for key, value in _XML_FIELDS.items()}
 _INTEGER_FIELDS = {
     "year",
@@ -216,7 +217,20 @@ def _looks_like_json(prefix: bytes) -> bool:
 
 def _load_native(path: Path, encoding: str, limits: NativeReadLimits | None) -> Catalog:
     native = read_native_catalog(path, encoding=encoding, limits=limits)
+    gui_properties = native.properties.gui_properties
+    app_metadata: dict[str, object] = {}
+    settings, marker, encoded = gui_properties.rpartition(_NATIVE_APP_METADATA_MARKER)
+    if marker:
+        try:
+            decoded = json.loads(base64.b64decode(encoded, validate=True))
+        except (ValueError, UnicodeError):
+            pass
+        else:
+            if isinstance(decoded, dict) and "native" not in decoded:
+                gui_properties = settings
+                app_metadata = decoded
     metadata: dict[str, object] = {
+        **app_metadata,
         "native": {
             "version": native.properties.version,
             "owner": native.properties.owner,
@@ -224,7 +238,7 @@ def _load_native(path: Path, encoding: str, limits: NativeReadLimits | None) -> 
             "site": native.properties.site,
             "description": native.properties.description,
             "column_settings": native.properties.column_settings,
-            "gui_properties": native.properties.gui_properties,
+            "gui_properties": gui_properties,
             "custom_fields": [asdict(field) for field in native.properties.custom_fields],
         }
     }
@@ -248,6 +262,88 @@ def save(catalog: Catalog, path: str | Path) -> None:
         stream.write("\n")
 
 
+def default_catalog_path(directory: Path = Path(".")) -> Path:
+    """Prefer AMC for new catalogs and keep opening an existing JSON default."""
+    native = directory / "catalog.amc"
+    legacy = directory / "catalog.json"
+    return legacy if not native.exists() and legacy.exists() else native
+
+
+def save_working_catalog(catalog: Catalog, path: Path) -> None:
+    """Persist editable catalogs, checking native round trips before replacing files."""
+    if path.suffix.casefold() != ".amc" or (
+        path.exists() and _looks_like_json(_read_prefix(path))
+    ):
+        save(catalog, path)
+        return
+
+    app_metadata = {key: value for key, value in catalog.metadata.items() if key != "native"}
+    native = catalog.metadata.get("native", {})
+    if not isinstance(native, dict):
+        raise TypeError("catalog native metadata must be an object")
+    native = dict(native)
+    if isinstance(xml := app_metadata.get("amc_xml"), dict):
+        for key in ("owner", "mail", "site", "description"):
+            if key in xml:
+                native.setdefault(key, xml[key])
+    if app_metadata:
+        encoded = base64.b64encode(json.dumps(app_metadata, allow_nan=False).encode()).decode("ascii")
+        existing = native.get("gui_properties", "")
+        native["gui_properties"] = f"{existing}{_NATIVE_APP_METADATA_MARKER}{encoded}"
+    movies = []
+    for movie in catalog:
+        original_title = movie.original_title
+        if not original_title and not movie.translated_title:
+            original_title = movie.title
+        movies.append(replace(
+            movie, title="", original_title=original_title,
+            extras={**movie.extras, "native_movie_number": movie.number},
+        ))
+    writable = Catalog(movies, metadata={"native": native})
+
+    def validate(temporary: Path) -> None:
+        restored = _load_native(temporary, "cp1252", None)
+        expected_native = catalog.metadata.get("native", {})
+        if isinstance(expected_native, dict):
+            expected_native = {key: value for key, value in expected_native.items() if key != "version"}
+        if not _native_contains(restored.metadata, {**app_metadata, "native": expected_native}):
+            raise ValueError("AMC cannot preserve this catalog's metadata. Use a JSON catalog.")
+        for original, normalized, actual in zip(catalog, movies, restored, strict=True):
+            if original.title and original.display_title() != actual.display_title():
+                raise ValueError(
+                    f"AMC cannot preserve the display title for movie {original.number}. "
+                    "Edit its original or translated title, or use a JSON catalog."
+                )
+            expected = normalized.to_dict()
+            expected["color_tag"] = normalized.color_tag or 0
+            extras = expected["extras"]
+            for key in ("native_date", "native_date_watched", "native_movie_number"):
+                extras.pop(key, None)
+            actual_data = actual.to_dict()
+            for key, value in expected.items():
+                if not _native_contains(actual_data[key], value):
+                    raise ValueError(
+                        f"AMC cannot preserve {key.replace('_', ' ')} for movie "
+                        f"{original.number}. Use a JSON catalog for this value."
+                    )
+
+    try:
+        write_native_catalog(writable, path, validate=validate)
+    except UnicodeEncodeError as error:
+        raise ValueError("AMC cannot store this text in Windows-1252. Use a JSON catalog.") from error
+
+
+def _native_contains(actual: object, expected: object) -> bool:
+    """Accept extra defaults supplied by the native reader."""
+    if isinstance(expected, dict) and isinstance(actual, dict):
+        return all(key in actual and _native_contains(actual[key], value) for key, value in expected.items())
+    if isinstance(expected, list) and isinstance(actual, list):
+        return len(actual) == len(expected) and all(
+            _native_contains(item, value) for item, value in zip(actual, expected)
+        )
+    return actual == expected
+
+
 def save_native(
     catalog: Catalog,
     path: str | Path,
@@ -255,7 +351,7 @@ def save_native(
     encoding: str = "cp1252",
     limits: NativeWriteLimits | None = None,
 ) -> None:
-    """Write an AMC 4.2 native catalog without changing the JSON default format."""
+    """Write an AMC 4.2 interchange export."""
     xml = catalog.metadata.get("amc_xml")
     if "native" not in catalog.metadata:
         if isinstance(xml, dict):

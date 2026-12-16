@@ -269,7 +269,7 @@ def sort_movies(
         raise ValueError(f"unknown movie field: {field}")
 
     def key(item: Movie):
-        value = getattr(item, field)
+        value = (item.title or item.translated_title or item.original_title) if field == "title" else getattr(item, field)
         return value.casefold() if isinstance(value, str) else value
 
     movies = list(movies)

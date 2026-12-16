@@ -27,7 +27,7 @@ from tkinterweb import HtmlFrame
 
 from . import __version__, updates
 from .application import CatalogService
-from .catalog import SEARCH_FIELDS, Catalog, CatalogProperties
+from .catalog import SEARCH_FIELDS, Catalog, CatalogProperties, sort_movies
 from .custom_fields import (
     CUSTOM_FIELD_TYPES,
     custom_field_definitions,
@@ -61,6 +61,7 @@ from .preferences import (
 )
 from .presentation import filter_movies, poster_source
 from .scripts import ScriptMergePreview, inspect_script
+from .storage import default_catalog_path
 
 _EDIT_TEXT_FIELDS = (
     "title",
@@ -662,8 +663,8 @@ class CatalogWindow(ttk.Frame):
         self.layout = tk.StringVar(value=self._preferences.layout)
         self.html_preview_template = self._preferences.html_preview_template
         self._checking_updates = False
-        self.sort_field: str | None = None
-        self.sort_reverse = False
+        self.sort_field = self._preferences.movie_sort_field
+        self.sort_reverse = self._preferences.movie_sort_reverse
         master.geometry(f"{self._preferences.window_width}x{self._preferences.window_height}")
         self.pack(fill="both", expand=True)
         self._configure_style()
@@ -804,10 +805,18 @@ class CatalogWindow(ttk.Frame):
             show="headings",
             selectmode="extended",
         )
+        saved_widths = dict(self._preferences.movie_column_widths)
         for key, label, width in MOVIE_TABLE_COLUMNS:
             self.table.heading(key, text=label, command=functools.partial(self.sort, key))
-            self.table.column(key, width=width, anchor="e" if key in {"number", "year"} else "w")
+            self.table.column(
+                key, width=saved_widths.get(key, width), stretch=key == "title",
+                minwidth=20, anchor="e" if key in {"number", "year"} else "w"
+            )
+        self._update_movie_sort_headings()
         self._apply_movie_columns()
+        self._resizing_movie_column = False
+        self.table.bind("<ButtonPress-1>", self._start_movie_column_resize)
+        self.table.bind("<ButtonRelease-1>", self._finish_movie_column_resize)
         vertical_scroll = ttk.Scrollbar(table_frame, orient="vertical", command=self.table.yview)
         horizontal_scroll = ttk.Scrollbar(table_frame, orient="horizontal", command=self.table.xview)
         self.table.configure(yscrollcommand=vertical_scroll.set, xscrollcommand=horizontal_scroll.set)
@@ -921,7 +930,8 @@ class CatalogWindow(ttk.Frame):
     def _apply_movie_columns(self) -> None:
         self.table.configure(
             displaycolumns=tuple(
-                name for name, visible in self.movie_column_visible.items() if visible.get()
+                name for name in self._preferences.movie_column_order
+                if self.movie_column_visible[name].get()
             )
         )
 
@@ -934,6 +944,60 @@ class CatalogWindow(ttk.Frame):
             ),
         )
         self._save_preferences()
+
+    def _start_movie_column_resize(self, event: tk.Event) -> None:
+        self._resizing_movie_column = self.table.identify_region(event.x, event.y) == "separator"
+
+    def _finish_movie_column_resize(self, _event: tk.Event) -> None:
+        if self._resizing_movie_column:
+            self._resizing_movie_column = False
+            self._preferences = replace(
+                self._preferences,
+                movie_column_widths=tuple(
+                    (name, int(self.table.column(name, "width"))) for name, _, _ in MOVIE_TABLE_COLUMNS
+                ),
+            )
+            self._save_preferences()
+
+    def _arrange_movie_columns(self) -> None:
+        dialog = tk.Toplevel(self)
+        dialog.title("Arrange movie columns")
+        dialog.transient(self.winfo_toplevel())
+        body = ttk.Frame(dialog, padding=12)
+        body.pack(fill="both", expand=True)
+        order = list(self._preferences.movie_column_order)
+        labels = {name: label for name, label, _ in MOVIE_TABLE_COLUMNS}
+        columns = tk.Listbox(body, exportselection=False, height=len(order))
+        columns.pack(fill="x")
+        columns.insert("end", *(labels[name] for name in order))
+        columns.selection_set(0)
+
+        def move(delta: int) -> None:
+            selection = columns.curselection()
+            if not selection:
+                return
+            index = selection[0]
+            destination = index + delta
+            if 0 <= destination < len(order):
+                order.insert(destination, order.pop(index))
+                columns.delete(index)
+                columns.insert(destination, labels[order[destination]])
+                columns.selection_set(destination)
+
+        def apply_order() -> None:
+            self._preferences = replace(self._preferences, movie_column_order=tuple(order))
+            self._apply_movie_columns()
+            self._save_preferences()
+            dialog.destroy()
+
+        actions = ttk.Frame(body)
+        actions.pack(fill="x", pady=(8, 0))
+        ttk.Button(actions, text="Move up", command=lambda: move(-1)).pack(side="left")
+        ttk.Button(actions, text="Move down", command=lambda: move(1)).pack(side="left", padx=4)
+        ttk.Button(actions, text="Apply", command=apply_order).pack(side="right")
+        ttk.Button(actions, text="Cancel", command=dialog.destroy).pack(side="right", padx=4)
+        dialog.bind("<Escape>", lambda _event: dialog.destroy())
+        make_modal(dialog, focus=columns)
 
     def _save_preferences(self) -> None:
         """Persist the current view/layout and window size, best-effort.
@@ -1317,6 +1381,7 @@ class CatalogWindow(ttk.Frame):
                     command=self._movie_columns_changed,
                 )
         view_menu.add_cascade(label="Movie Columns", menu=columns_menu)
+        view_menu.add_command(label="Arrange Movie Columns...", command=self._arrange_movie_columns)
         view_menu.add_separator()
         view_menu.add_command(
             label="Give Movie List More Space", command=lambda: self._resize_catalog_list(1)
@@ -1491,9 +1556,13 @@ class CatalogWindow(ttk.Frame):
             self.search_text.get(),
             field=_SEARCH_FIELD_BY_LABEL.get(self.search_field.get()),
             whole_field=self.search_whole_field.get(),
-            reverse=self.search_reverse.get(),
+            reverse=self.search_reverse.get() and not self.sort_field,
         )
         movies = filter_movies(movies, self.view_filter.get())
+        if self.sort_field:
+            movies = sort_movies(
+                movies, self.sort_field, reverse=self.sort_reverse != self.search_reverse.get()
+            )
         for movie in movies:
             self.table.insert("", "end", iid=str(movie.number), values=movie_row(movie))
         visible = {str(movie.number) for movie in movies}
@@ -1860,12 +1929,10 @@ class CatalogWindow(ttk.Frame):
             messagebox.showerror("Could not open catalog", str(error), parent=self)
             return
         self._path_changed()
-        if Path(selected).suffix.casefold() in {".amc", ".xml", ".csv"}:
+        if not self.service.is_writable:
             messagebox.showinfo(
                 "Catalog opened read-only",
-                "Interchange catalogs are protected from in-place editing. Use "
-                "Save As to create an AMC Python JSON working catalog before "
-                "making changes.",
+                "Use Save As to create an editable AMC 4.2 or JSON copy.",
                 parent=self,
             )
 
@@ -1881,8 +1948,8 @@ class CatalogWindow(ttk.Frame):
         selected = filedialog.asksaveasfilename(
             parent=self.winfo_toplevel(),
             title="Save catalog as",
-            defaultextension=".json",
-            filetypes=(("AMC Python JSON", "*.json"), ("All files", "*")),
+            defaultextension=".amc",
+            filetypes=(("Ant Movie Catalog", "*.amc"), ("AMC Python JSON", "*.json"), ("All files", "*")),
         )
         if not selected:
             return
@@ -3412,16 +3479,24 @@ class CatalogWindow(ttk.Frame):
     def sort(self, field: str) -> None:
         reverse = self.sort_field == field and not self.sort_reverse
         try:
-            self.service.sort(field, reverse=reverse)
+            if self.service.is_writable:
+                self.service.sort(field, reverse=reverse)
         except _SERVICE_ERRORS as error:
             messagebox.showerror("Could not sort movies", str(error), parent=self)
             return
         self.sort_field = field
         self.sort_reverse = reverse
-        for name, label, _ in MOVIE_TABLE_COLUMNS:
-            marker = " ▼" if reverse else " ▲"
-            self.table.heading(name, text=label + (marker if name == field else ""))
+        self._preferences = replace(
+            self._preferences, movie_sort_field=field, movie_sort_reverse=reverse
+        )
+        self._update_movie_sort_headings()
         self.refresh()
+        self._save_preferences()
+
+    def _update_movie_sort_headings(self) -> None:
+        marker = " ▼" if self.sort_reverse else " ▲"
+        for name, label, _ in MOVIE_TABLE_COLUMNS:
+            self.table.heading(name, text=label + (marker if name == self.sort_field else ""))
 
     def _dialog(self, movie: Movie, *, is_new: bool) -> None:
         dialog = tk.Toplevel(self)
@@ -3860,6 +3935,6 @@ def run(path: Path) -> None:
 def main(argv: list[str] | None = None) -> None:
     """Launch the installed desktop entry point."""
     parser = argparse.ArgumentParser(prog="amc-gui", description="AMC Python desktop")
-    parser.add_argument("catalog", nargs="?", type=Path, default=Path("catalog.json"))
+    parser.add_argument("catalog", nargs="?", type=Path, default=default_catalog_path())
     args = parser.parse_args(argv)
     run(args.catalog)

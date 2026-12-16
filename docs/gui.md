@@ -1,12 +1,11 @@
 # Desktop interface
 
 AMC Python includes a prototype desktop interface built with Python's Tk toolkit.
-JSON is the default editable catalog format. Running `amc-gui` uses
-`catalog.json` in the current directory. Launching the installed desktop app
-without a catalog uses `catalog.json` in the per-user configuration directory.
-To choose a file, run `amc-gui movies.json` or `amc --catalog movies.json gui`.
-Open an existing `.amc` catalog for read-only browsing, then use **File → Save As**
-to make an editable JSON copy.
+New catalogs default to native AMC 4.2. Running `amc-gui` uses `catalog.amc`
+in the current directory. The installed desktop app uses the per-user
+configuration directory. If that directory already contains `catalog.json`
+and no `catalog.amc`, the app keeps using the JSON catalog. Pass a path to
+`amc-gui` to choose another catalog.
 
 ## Tk installation
 
@@ -219,14 +218,16 @@ label next to its command. Action shortcuts follow the same enabled/disabled
 state as their toolbar buttons and menu entries, so they cannot bypass
 read-only, selection, URL-safety, or history checks.
 Destructive removal, restore, and renumber workflows require confirmation.
-Native `.amc` export also requires confirmation because writer output has not been
-verified in upstream AMC. The dialog advises retaining the AMC Python JSON catalog
-and, when replacing an existing destination, names the `.bak` file that will retain
-its previous bytes. Successful replacement repeats that backup path.
-Native AMC, XML, and CSV inputs open as read-only interchange catalogs. The desktop
-shows a notice after opening one and requires **Save As** to create a JSON working
-catalog before any edit, loan, picture, import, or other persisted mutation. This
-prevents the JSON persistence layer from replacing interchange bytes in place.
+Native `.amc` export asks for confirmation and, when replacing an existing
+destination, names the `.bak` file that will retain its previous bytes.
+Successful replacement repeats that backup path.
+AMC 4.2 and JSON catalogs are editable. Older native versions, XML, and CSV
+open read-only. Use **File → Save As** to make an editable copy. Native saves
+keep the previous file as `.bak` and reject changes the writer cannot store
+without losing data. Use JSON for those changes.
+AMC Python stores catalog-level data such as loan history in an extension to
+the native settings. Keep a backup before saving the same file in original AMC,
+which may rewrite those settings.
 
 Editor and loan dialogs wait until the window manager has made them viewable before
 taking a modal input grab. This avoids the `grab failed: window not viewable` error
@@ -259,7 +260,9 @@ use the whole workspace for browsing.
 
 Use **View → Movie Columns** to show or hide movie number, year, director,
 checked status, and borrower. The title stays visible, and the app remembers
-your choices between sessions.
+your choices between sessions. Drag table header boundaries to resize
+columns, use **View → Arrange Movie Columns…** to change their order, and
+click a heading to sort. The app remembers all three settings.
 
 The desktop remembers the last-used view filter, layout, window size,
 undo/redo history depth, and chosen HTML preview template path across

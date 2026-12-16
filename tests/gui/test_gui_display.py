@@ -469,7 +469,7 @@ def test_add_custom_field_preserves_existing_values_and_exports(
 
 
 def test_catalog_properties_are_viewable_in_read_only_import(real_root: tk.Tk, tmp_path: Path):
-    fixture = Path(__file__).parents[1] / "fixtures" / "amc-4.2.3-expanded" / "expanded.amc"
+    fixture = Path(__file__).parents[1] / "fixtures" / "amc-4.2.3-expanded" / "expanded.xml"
     window = CatalogWindow(real_root, fixture, preferences_path=tmp_path / "prefs.json")
     window.edit_catalog_properties()
     dialog = next(item for item in _toplevels(real_root) if item.title() == "Catalog Properties")
@@ -556,6 +556,28 @@ def test_catalog_split_resizes_movie_list_and_preserves_selection(
     assert window.view_menu.entrycget("Give Preview More Space", "state") == "normal"
     assert window.details_tabs.winfo_ismapped()
     assert window.table.selection() == ("1",)
+
+
+def test_desktop_column_layout_reopens_with_saved_settings(real_root: tk.Tk, tmp_path: Path):
+    window = _open_window(real_root, tmp_path)
+    window.view_menu.invoke("Arrange Movie Columns...")
+    dialog = next(item for item in _toplevels(real_root) if item.title() == "Arrange movie columns")
+    _buttons(dialog)["Move down"].invoke()
+    _buttons(dialog)["Apply"].invoke()
+    window.table.column("year", width=104)
+    window._resizing_movie_column = True
+    window._finish_movie_column_resize(tk.Event())
+    window.sort("year")
+    window.sort("year")
+    window.destroy()
+
+    reopened = CatalogWindow(
+        real_root, tmp_path / "catalog.json", preferences_path=tmp_path / "prefs.json"
+    )
+    real_root.update()
+    assert tuple(reopened.table["displaycolumns"])[:2] == ("title", "number")
+    assert reopened.table.column("year", "width") == 104
+    assert reopened.table.heading("year", "text") == "Year ▼"
 
 
 def test_menu_bar_disabled_state_tracks_selection_like_the_toolbar(

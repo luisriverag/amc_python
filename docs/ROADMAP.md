@@ -34,7 +34,7 @@ workflow complete once its behavior and UI checks pass.
   selection between sessions.
 - [x] Resize the desktop list and preview from the divider or View menu.
   Keep the movie selected when switching to the full-height table.
-- [ ] Save desktop column widths, display order, and sort preferences.
+- [x] Save desktop column widths, display order, and sort preferences.
 - [ ] Prototype the desktop and web catalog screens with a compact layout
   that makes search, add, edit, and selection actions easy to reach. Use the
   same scratch catalogs as the scaling checks to compare both designs.

@@ -818,16 +818,19 @@ def test_cli_reports_missing_movie_without_traceback(tmp_path: Path, capsys):
     assert "movie 99 does not exist" in capsys.readouterr().err
 
 
-def test_cli_does_not_overwrite_native_catalog_with_json(tmp_path: Path, capsys):
-    from amc.native import write_native_catalog
+def test_cli_default_creates_native_amc(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    from amc.native import read_native_catalog
 
-    target = tmp_path / "movies.amc"
-    write_native_catalog(Catalog([Movie(original_title="Alien")]), target)
-    original_bytes = target.read_bytes()
-
-    assert main(["-c", str(target), "add", "Aliens"]) == 2
-    assert "read-only" in capsys.readouterr().err
-    assert target.read_bytes() == original_bytes
+    monkeypatch.chdir(tmp_path)
+    assert main(["add", "Alien"]) == 0
+    assert main(["add", "Aliens"]) == 0
+    target = tmp_path / "catalog.amc"
+    assert [movie.original_title for movie in read_native_catalog(target).movies] == [
+        "Alien", "Aliens",
+    ]
+    assert [movie.original_title for movie in read_native_catalog(target.with_suffix(".bak")).movies] == [
+        "Alien",
+    ]
 
 
 def test_cli_edit_set_supports_complete_typed_fields(tmp_path: Path):

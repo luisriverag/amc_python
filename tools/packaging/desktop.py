@@ -14,6 +14,7 @@ from amc.gui import BUNDLED_SCRIPTS, CatalogWindow, main, set_app_icon
 from amc.model import Movie
 from amc.preferences import default_preferences_path
 from amc.script_runtime import preview_catalog_script, validate_catalog_script
+from amc.storage import default_catalog_path
 
 
 def smoke_test(directory: Path) -> None:
@@ -44,7 +45,7 @@ def smoke_test(directory: Path) -> None:
         if actor.movie.extras["native_supplementary_records"][0]["title"] != "Example Actor":
             raise RuntimeError("bundled actor-extra script failed")
         window = CatalogWindow(
-            root, directory / "catalog.json", preferences_path=directory / "prefs.json"
+            root, default_catalog_path(directory), preferences_path=directory / "prefs.json"
         )
         movie = window.service.add(Movie(title="Example"))
         window.refresh(reveal=movie.number)
@@ -77,4 +78,4 @@ if __name__ == "__main__":
     if len(arguments) == 2 and arguments[0] == "--package-smoke-test":
         smoke_test(Path(arguments[1]))
     else:
-        main(arguments or [str(default_preferences_path().with_name("catalog.json"))])
+        main(arguments or [str(default_catalog_path(default_preferences_path().parent))])

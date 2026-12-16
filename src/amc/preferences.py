@@ -31,6 +31,7 @@ MOVIE_TABLE_COLUMNS = (
     ("checked", "Checked", 70),
     ("borrower", "Borrower", 150),
 )
+MOVIE_COLUMN_NAMES = tuple(name for name, _, _ in MOVIE_TABLE_COLUMNS)
 MIN_WINDOW_SIZE = (760, 480)
 MIN_HISTORY_LIMIT = 1
 MAX_HISTORY_LIMIT = 1000
@@ -47,6 +48,10 @@ class GuiPreferences:
     history_limit: int = 100
     html_preview_template: str = ""
     hidden_movie_columns: tuple[str, ...] = ()
+    movie_column_widths: tuple[tuple[str, int], ...] = ()
+    movie_column_order: tuple[str, ...] = MOVIE_COLUMN_NAMES
+    movie_sort_field: str | None = None
+    movie_sort_reverse: bool = False
 
 
 def default_preferences_path() -> Path:
@@ -99,6 +104,9 @@ def load_preferences(path: str | Path) -> GuiPreferences:
     history_limit = document.get("history_limit")
     html_preview_template = document.get("html_preview_template")
     hidden_columns = document.get("hidden_movie_columns")
+    widths = document.get("movie_column_widths")
+    order = document.get("movie_column_order")
+    sort_field = document.get("movie_sort_field")
     return GuiPreferences(
         view_filter=(view_filter if view_filter in VALID_VIEW_FILTERS else defaults.view_filter),
         layout=layout if layout in VALID_LAYOUTS else defaults.layout,
@@ -137,6 +145,25 @@ def load_preferences(path: str | Path) -> GuiPreferences:
             if isinstance(hidden_columns, list)
             else defaults.hidden_movie_columns
         ),
+        movie_column_widths=(
+            tuple(
+                (name, width)
+                for name, width in widths.items()
+                if name in MOVIE_COLUMN_NAMES and type(width) is int and 20 <= width <= 8192
+            )
+            if isinstance(widths, dict)
+            else defaults.movie_column_widths
+        ),
+        movie_column_order=(
+            tuple(order)
+            if isinstance(order, list)
+            and all(name in MOVIE_COLUMN_NAMES for name in order)
+            and len(order) == len(MOVIE_COLUMN_NAMES)
+            and len(set(order)) == len(MOVIE_COLUMN_NAMES)
+            else defaults.movie_column_order
+        ),
+        movie_sort_field=sort_field if sort_field in MOVIE_COLUMN_NAMES else None,
+        movie_sort_reverse=document.get("movie_sort_reverse") is True,
     )
 
 
@@ -154,6 +181,10 @@ def save_preferences(preferences: GuiPreferences, path: str | Path) -> None:
         "history_limit": preferences.history_limit,
         "html_preview_template": preferences.html_preview_template,
         "hidden_movie_columns": preferences.hidden_movie_columns,
+        "movie_column_widths": dict(preferences.movie_column_widths),
+        "movie_column_order": preferences.movie_column_order,
+        "movie_sort_field": preferences.movie_sort_field,
+        "movie_sort_reverse": preferences.movie_sort_reverse,
     }
     temporary = path.with_name(f".{path.name}.tmp")
     try:

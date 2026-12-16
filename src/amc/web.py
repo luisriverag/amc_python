@@ -29,6 +29,7 @@ from .html_template import render_movie_card
 from .model import Movie
 from .omdb import fetch_omdb_record, imdb_id_from_url, preview_omdb_update
 from .presentation import VIEW_FILTERS, filter_movies, poster_source
+from .storage import default_catalog_path
 from .web_api import MAX_BATCH_MOVIES, MOVIE_PATH, decode_json, movie_input
 from .web_edit import EditorAuth, movie_form, movie_from_post, movie_revision, post_form, text_input
 from .web_schema import openapi_document
@@ -1769,7 +1770,7 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         prog="amc-web", description="AMC Python web catalog with optional editing"
     )
-    parser.add_argument("catalog", nargs="?", type=Path, default=Path("catalog.json"))
+    parser.add_argument("catalog", nargs="?", type=Path, default=default_catalog_path())
     parser.add_argument("--host", default=HOST)
     parser.add_argument("--port", type=int, default=PORT)
     parser.add_argument(

@@ -19,7 +19,7 @@ such as glibc and X11. These CI previews have no Windows publisher signature
 or Apple notarization. Windows or macOS may display a trust warning or block
 the app under local policy. Use the Python bundle below if that happens.
 
-The native launcher stores its default `catalog.json` beside the per-user
+The native launcher stores its default `catalog.amc` beside the per-user
 GUI preferences. Use **File → Open** to select an existing catalog.
 
 ## Check for updates
@@ -35,6 +35,9 @@ When publishing new builds, set `amc.__version__` to match the release tag
 (for example, `0.6.0` for `v0.6.0`), then attach the native installers to a
 published stable release and mark it as latest. The original v0.5 installers
 predate this feature.
+
+For new GitHub releases, omit `--prerelease` from `gh release create`. Use a
+draft while attaching and checking assets, then publish it as a stable release.
 
 ## Offline Python bundles
 

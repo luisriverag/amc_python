@@ -41,6 +41,7 @@ from .scripts import (
     load_script_configuration,
     save_script_configuration,
 )
+from .storage import default_catalog_path
 
 EXIT_SUCCESS = 0
 EXIT_INVALID_CATALOG = 1
@@ -127,7 +128,7 @@ def _export_scope_movies(catalog: Catalog, scope: str) -> list[Movie] | None:
 
 def parser() -> argparse.ArgumentParser:
     result = argparse.ArgumentParser(prog="amc", description="Portable Ant Movie Catalog")
-    result.add_argument("--catalog", "-c", type=Path, default=Path("catalog.json"))
+    result.add_argument("--catalog", "-c", type=Path, default=default_catalog_path())
     commands = result.add_subparsers(dest="command", required=True)
     listing = commands.add_parser("list", help="list movies")
     listing.add_argument("--json", action="store_true", dest="as_json")

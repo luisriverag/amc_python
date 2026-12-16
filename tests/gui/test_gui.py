@@ -45,6 +45,8 @@ def test_window_sort_delegates_to_application_service():
     window.table = Mock()
     window.sort_field = None
     window.sort_reverse = False
+    window._preferences = GuiPreferences()
+    window._save_preferences = Mock()
 
     window.sort("director")
 
@@ -59,6 +61,8 @@ def test_window_repeated_column_sort_toggles_direction():
     window.table = Mock()
     window.sort_field = "year"
     window.sort_reverse = False
+    window._preferences = GuiPreferences()
+    window._save_preferences = Mock()
 
     window.sort("year")
 
@@ -446,13 +450,14 @@ def test_window_save_as_ignores_cancel_and_saves_selection():
 
 def test_window_warns_that_opened_interchange_catalog_is_read_only():
     window = _window()
+    window.service.is_writable = False
     with (
-        patch("amc.gui.filedialog.askopenfilename", return_value="movies.amc"),
+        patch("amc.gui.filedialog.askopenfilename", return_value="movies.xml"),
         patch("amc.gui.messagebox.showinfo") as showinfo,
     ):
         window.open_catalog()
 
-    window.service.open.assert_called_once_with("movies.amc")
+    window.service.open.assert_called_once_with("movies.xml")
     assert "Save As" in showinfo.call_args.args[1]
 
 
@@ -1246,7 +1251,17 @@ def test_gui_entry_point_accepts_catalog_path():
     run.assert_called_once_with(Path("movies.json"))
 
 
-def test_gui_entry_point_defaults_to_catalog_json():
+def test_gui_entry_point_defaults_to_catalog_amc(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.chdir(tmp_path)
+    with patch("amc.gui.run") as run:
+        main([])
+
+    run.assert_called_once_with(Path("catalog.amc"))
+
+
+def test_gui_entry_point_keeps_existing_default_catalog(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.chdir(tmp_path)
+    Path("catalog.json").touch()
     with patch("amc.gui.run") as run:
         main([])
 

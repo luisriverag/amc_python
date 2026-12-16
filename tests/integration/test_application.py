@@ -89,31 +89,45 @@ def test_service_opens_missing_catalog_and_persists_crud(tmp_path: Path):
     assert list(load(path)) == []
 
 
-def test_native_catalog_is_read_only_until_saved_as_json(tmp_path: Path):
+def test_native_catalog_edits_round_trip_and_keep_a_backup(tmp_path: Path):
     from amc.native import write_native_catalog
 
     native_path = tmp_path / "catalog.amc"
-    json_path = tmp_path / "catalog.json"
     write_native_catalog(Catalog([Movie(original_title="Alien")]), native_path)
     original_bytes = native_path.read_bytes()
     service = CatalogService(native_path)
-    assert service.is_writable is False
-
-    with pytest.raises(ValueError, match="read-only.*save as"):
-        service.replace(1, Movie(original_title="Aliens"))
-    with pytest.raises(ValueError, match="read-only.*save as"):
-        service.save()
-    with pytest.raises(ValueError, match="read-only.*save as"):
-        service.save_as(tmp_path / "copy.amc")
-
-    assert native_path.read_bytes() == original_bytes
-    assert service.catalog.get(1).original_title == "Alien"
-
-    service.save_as(json_path)
     assert service.is_writable is True
     service.replace(1, Movie(original_title="Aliens"))
-    assert load(json_path).get(1).original_title == "Aliens"
-    assert native_path.read_bytes() == original_bytes
+    assert load(native_path).get(1).original_title == "Aliens"
+    assert native_path.with_suffix(".bak").read_bytes() == original_bytes
+    service.undo()
+    assert load(native_path).get(1).original_title == "Alien"
+    service.redo()
+    assert load(native_path).get(1).original_title == "Aliens"
+
+
+def test_native_catalog_rejects_unrepresentable_edits_without_overwriting(tmp_path: Path):
+    path = tmp_path / "catalog.amc"
+    service = CatalogService(path)
+    service.add(Movie(title="Alien"))
+    assert load(path).get(1).display_title() == "Alien"
+    before = path.read_bytes()
+    with pytest.raises(ValueError, match="cannot preserve extras"):
+        service.replace(1, Movie(original_title="Aliens", extras={"unmapped": "keep me"}))
+    assert path.read_bytes() == before
+    assert service.catalog.get(1).display_title() == "Alien"
+
+
+def test_native_catalog_keeps_loan_history_across_reopen(tmp_path: Path):
+    path = tmp_path / "catalog.amc"
+    service = CatalogService(path)
+    service.add(Movie(title="Alien"))
+    service.check_out(1, "Sam")
+    reopened = CatalogService(path)
+    assert reopened.catalog.get(1).borrower == "Sam"
+    assert reopened.loan_history()[0].borrower == "Sam"
+    reopened.check_in(1)
+    assert len(CatalogService(path).loan_history()) == 2
 
 
 def test_service_does_not_publish_failed_persistence(
@@ -126,7 +140,7 @@ def test_service_does_not_publish_failed_persistence(
     def fail(_catalog: Catalog, _path: Path) -> None:
         raise OSError("disk full")
 
-    monkeypatch.setattr("amc.application.save", fail)
+    monkeypatch.setattr("amc.storage.save", fail)
     with pytest.raises(OSError, match="disk full"):
         service.replace(1, Movie(title="Changed"))
 
@@ -215,7 +229,7 @@ def test_service_failed_undo_preserves_state_and_history(
     def fail(*_args: object) -> None:
         raise OSError("full")
 
-    monkeypatch.setattr("amc.application.save", fail)
+    monkeypatch.setattr("amc.storage.save", fail)
 
     with pytest.raises(OSError, match="full"):
         service.undo()
@@ -328,7 +342,7 @@ def test_service_batch_failure_does_not_publish_partial_state(
     def fail(_catalog: Catalog, _path: Path) -> None:
         raise OSError("disk full")
 
-    monkeypatch.setattr("amc.application.save", fail)
+    monkeypatch.setattr("amc.storage.save", fail)
     with pytest.raises(OSError, match="disk full"):
         service.add_many([Movie(title="One"), Movie(title="Two")])
 
@@ -533,7 +547,7 @@ def test_service_sort_failure_does_not_publish_order(
     def fail(_catalog: Catalog, _path: Path) -> None:
         raise OSError("disk full")
 
-    monkeypatch.setattr("amc.application.save", fail)
+    monkeypatch.setattr("amc.storage.save", fail)
     with pytest.raises(OSError, match="disk full"):
         service.sort("title")
 

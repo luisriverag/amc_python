@@ -52,10 +52,11 @@ header row and automatic column assignment. This mode exports flat movie
 fields with AMC headers. AMC computes the formatted title. Picture paths,
 custom fields and supplementary records require native or XML interchange.
 
-Catalogs opened directly from `.amc`, `.xml`, or `.csv` are read-only working
-inputs: mutation commands fail with status 2 rather than overwriting interchange
-bytes with JSON. Use `import-xml` or another conversion workflow to create a JSON
-working catalog first.
+New working catalogs default to native AMC 4.2 at `catalog.amc`. If only
+`catalog.json` already exists at the default location, it stays active.
+Native saves retain a `.bak` copy and reject unrepresentable edits before
+replacing the file. Use JSON for arbitrary movie extras and text outside
+Windows-1252. Older native versions, XML, and CSV remain read-only inputs.
 
 The JSON shapes are part of the CLI contract:
 

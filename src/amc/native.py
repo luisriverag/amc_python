@@ -9,6 +9,7 @@ import os
 import shutil
 import struct
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
@@ -954,6 +955,7 @@ def write_native_catalog(
     *,
     encoding: str = "cp1252",
     limits: NativeWriteLimits | None = None,
+    validate: Callable[[Path], None] | None = None,
 ) -> None:
     """Atomically write a source-derived AMC 4.2 catalog.
 
@@ -1024,6 +1026,8 @@ def write_native_catalog(
                 _write_movie_42(bounded, movie, tags, encoding, native.get("version"))
             stream.flush()
             os.fsync(stream.fileno())
+        if validate is not None:
+            validate(temporary)
         if path.exists():
             _backup_native_destination(path)
         replace_and_sync_directory(temporary, path)

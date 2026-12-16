@@ -51,9 +51,9 @@ references.
 > AMC 4.2 export was verified with AMC 4.2.3.2 beta on Windows-1252.
 
 > **Project status: prototype.** AMC Python reads native `.amc` files and retains
-> catalog metadata in JSON. JSON is the default editable format. Open `.amc`
-> files read-only, save or import into JSON to edit, and export a separate
-> `.amc` file for use in original Ant Movie Catalog.
+> catalog metadata. New catalogs default to native AMC 4.2 (`catalog.amc`).
+> Existing JSON catalogs stay editable. Use JSON for content the native
+> format cannot represent, including text outside Windows-1252.
 >
 > Compatibility with the scripts bundled by Ant Movie
 > Catalog is in scope. Full compatibility with all **242 scripts** in the AMC

@@ -44,6 +44,7 @@ from .storage import (
     save_csv,
     save_html,
     save_native,
+    save_working_catalog,
     save_xml,
 )
 
@@ -51,7 +52,7 @@ _Result = TypeVar("_Result")
 _HISTORY_LIMIT = 100
 _MAX_PICTURE_BYTES = 64 * 1024 * 1024
 _MAX_PICTURE_PIXELS = 40_000_000
-_READ_ONLY_INTERCHANGE_SUFFIXES = {".amc", ".xml", ".csv"}
+_READ_ONLY_INTERCHANGE_SUFFIXES = {".xml", ".csv"}
 
 
 class CatalogService:
@@ -90,13 +91,20 @@ class CatalogService:
         """Save to a new path and adopt it only after persistence succeeds."""
         candidate_path = Path(path)
         self._require_working_format(candidate_path)
-        save(self.catalog, candidate_path)
+        if candidate_path == self.path:
+            self.save()
+            return
+        save_working_catalog(self.catalog, candidate_path)
+        if candidate_path.suffix.casefold() == ".amc":
+            self.catalog = load(candidate_path)
+            self._clear_history()
         self.path = candidate_path
         self.dirty = False
 
     def save(self) -> None:
         self._require_working_format(self.path)
-        save(self.catalog, self.path)
+        self._require_editable_version()
+        save_working_catalog(self.catalog, self.path)
         self.dirty = False
 
     def set_catalog_properties(self, properties: CatalogProperties) -> None:
@@ -737,7 +745,22 @@ class CatalogService:
     @property
     def is_writable(self) -> bool:
         """Return whether the active path is an internal, mutable catalog."""
-        return self.path.suffix.casefold() not in _READ_ONLY_INTERCHANGE_SUFFIXES
+        return (
+            self.path.suffix.casefold() not in _READ_ONLY_INTERCHANGE_SUFFIXES
+            and not self._is_legacy_native()
+        )
+
+    def _is_legacy_native(self) -> bool:
+        native = self.catalog.metadata.get("native")
+        return (
+            self.path.suffix.casefold() == ".amc"
+            and isinstance(native, dict)
+            and native.get("version", "4.2") != "4.2"
+        )
+
+    def _require_editable_version(self) -> None:
+        if self._is_legacy_native():
+            raise ValueError("Older AMC catalogs are read-only; save a copy before editing.")
 
     def undo(self) -> None:
         """Atomically restore the catalog state before the last mutation."""
@@ -745,7 +768,8 @@ class CatalogService:
             raise ValueError("nothing to undo")
         self._require_working_format(self.path)
         previous = self._clone(self._undo[-1])
-        save(previous, self.path)
+        self._require_editable_version()
+        save_working_catalog(previous, self.path)
         self._undo.pop()
         self._redo.append(self._clone(self.catalog))
         del self._redo[: -self.history_limit]
@@ -757,7 +781,8 @@ class CatalogService:
             raise ValueError("nothing to redo")
         self._require_working_format(self.path)
         following = self._clone(self._redo[-1])
-        save(following, self.path)
+        self._require_editable_version()
+        save_working_catalog(following, self.path)
         self._redo.pop()
         self._undo.append(self._clone(self.catalog))
         del self._undo[: -self.history_limit]
@@ -786,9 +811,11 @@ class CatalogService:
         *,
         max_bytes: int | None = None,
     ) -> CatalogService:
-        """Load an interchange catalog and atomically write internal JSON output."""
+        """Load an interchange catalog and atomically write working output."""
         catalog = load(source, max_bytes=max_bytes)
-        save(catalog, destination)
+        target = Path(destination)
+        cls._require_working_format(target)
+        save_working_catalog(catalog, target)
         return cls(destination)
 
     def _scoped_export_catalog(
@@ -916,12 +943,13 @@ class CatalogService:
     def _persist(self, mutation: Callable[[Catalog], _Result]) -> _Result:
         """Save a mutation before publishing it as current application state."""
         self._require_working_format(self.path)
+        self._require_editable_version()
         previous = self._clone(self.catalog)
         candidate = self._clone(self.catalog)
         result = mutation(candidate)
         self.dirty = True
         try:
-            save(candidate, self.path)
+            save_working_catalog(candidate, self.path)
         except Exception:
             self.dirty = False
             raise
@@ -938,7 +966,7 @@ class CatalogService:
         if path.suffix.casefold() in _READ_ONLY_INTERCHANGE_SUFFIXES:
             raise ValueError(
                 f"{path.suffix or 'interchange'} catalogs are read-only; save as an "
-                "AMC Python JSON catalog before editing"
+                "native AMC or JSON catalog before editing"
             )
 
     @staticmethod

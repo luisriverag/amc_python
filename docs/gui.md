@@ -24,6 +24,11 @@ The packaging check verifies that an isolated wheel installation can import both
 
 ## Implemented workflows
 
+- Use **Group by** to browse the current search and filter results by category,
+  director, year, or borrower. Pick a group to see its movies. Counts reflect
+  the current results. A comma-separated category such as Action, Thriller
+  appears in both groups, while **All groups** counts each movie once.
+
 - **Import Catalog** previews how many movies the merge will add, replace,
   or skip. When two movies have the same number, choose to keep both by
   renumbering the incoming movie, skip the incoming movie, or replace the

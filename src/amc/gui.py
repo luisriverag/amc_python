@@ -59,7 +59,7 @@ from .preferences import (
     load_preferences,
     save_preferences,
 )
-from .presentation import filter_movies, poster_source
+from .presentation import MOVIE_GROUP_FIELDS, filter_movies, group_movies, poster_source
 from .scripts import ScriptMergePreview, inspect_script
 from .storage import default_catalog_path
 
@@ -746,8 +746,28 @@ class CatalogWindow(ttk.Frame):
         clear_filters_button = ttk.Button(
             search_options, text="Clear filters", command=self.clear_filters
         )
+        grouping_controls = ttk.Frame(search_options)
+        ttk.Label(grouping_controls, text="Group by:").pack(side="left", padx=(0, 4))
+        self.group_field = tk.StringVar(value="None")
+        self.group_field_picker = ttk.Combobox(
+            grouping_controls,
+            textvariable=self.group_field,
+            values=("None", *MOVIE_GROUP_FIELDS),
+            state="readonly",
+            width=10,
+        )
+        self.group_field_picker.pack(side="left")
+        self.group_field_picker.bind("<<ComboboxSelected>>", self._change_movie_group_field)
+        self.group_picker = ttk.Combobox(search_options, state="disabled", width=22)
+        self.group_picker.bind("<<ComboboxSelected>>", self._change_movie_group)
+        self._active_movie_group: str | None = None
+        self._movie_group_keys: list[str] = []
         _wrap_toolbar(
-            search_options, [field_group, whole_field_check, reverse_check, clear_filters_button]
+            search_options,
+            [
+                field_group, whole_field_check, reverse_check, grouping_controls,
+                self.group_picker, clear_filters_button,
+            ],
         )
 
         # Keep catalog actions on their own row. Putting every action beside the
@@ -1480,12 +1500,45 @@ class CatalogWindow(ttk.Frame):
 
     def clear_filters(self) -> None:
         self.view_filter.set("All")
+        self.group_field.set("None")
+        self._active_movie_group = None
         self.search_text.set("")
         self.search_field.set(SEARCH_FIELDS[0][0])
         self.search_whole_field.set(False)
         self.search_reverse.set(False)
         self._save_preferences()
         self.table.focus_set()
+
+    def _change_movie_group_field(self, _event: tk.Event) -> None:
+        self._active_movie_group = None
+        self.refresh()
+
+    def _change_movie_group(self, _event: tk.Event) -> None:
+        index = self.group_picker.current()
+        self._active_movie_group = self._movie_group_keys[index - 1] if index > 0 else None
+        self.refresh()
+
+    def _filter_movie_group(self, movies: list[Movie]) -> list[Movie]:
+        field = self.group_field.get()
+        if field == "None":
+            self.group_picker.configure(values=(), state="disabled")
+            self.group_picker.set("")
+            self._movie_group_keys.clear()
+            return movies
+
+        groups = group_movies(movies, field)
+        active = self._active_movie_group
+        if active is not None:
+            groups.setdefault(active, [])
+        self._movie_group_keys = sorted(
+            groups, key=lambda name: (not name, name.casefold(), name)
+        )
+        labels = [
+            f"{name or '(No value)'} ({len(groups[name])})" for name in self._movie_group_keys
+        ]
+        self.group_picker.configure(values=(f"All groups ({len(movies)})", *labels), state="readonly")
+        self.group_picker.current(0 if active is None else self._movie_group_keys.index(active) + 1)
+        return movies if active is None else groups[active]
 
     def selection_changed(self) -> None:
         """Refresh selection-dependent details and action availability."""
@@ -1563,6 +1616,7 @@ class CatalogWindow(ttk.Frame):
             movies = sort_movies(
                 movies, self.sort_field, reverse=self.sort_reverse != self.search_reverse.get()
             )
+        movies = self._filter_movie_group(movies)
         for movie in movies:
             self.table.insert("", "end", iid=str(movie.number), values=movie_row(movie))
         visible = {str(movie.number) for movie in movies}

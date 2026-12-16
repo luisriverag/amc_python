@@ -38,9 +38,9 @@ workflow complete once its behavior and UI checks pass.
 - [ ] Prototype the desktop and web catalog screens with a compact layout
   that makes search, add, edit, and selection actions easy to reach. Use the
   same scratch catalogs as the scaling checks to compare both designs.
-- [ ] Restore original AMC's grouped browsing. Start with genre, director,
-  year, and borrower. Verify group counts, empty values, and movies with
-  multiple genres against the original's grouping options.
+- [x] Browse desktop movies by category, director, year, and borrower.
+  Show counts and include empty values and comma-separated categories,
+  following the original AMC grouping options.
 - [ ] Restore field-based advanced search. Verify combined conditions,
   operator precedence, empty values, and search across custom fields against
   the original help. Keep basic search available from the catalog workspace.

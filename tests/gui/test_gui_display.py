@@ -580,6 +580,53 @@ def test_desktop_column_layout_reopens_with_saved_settings(real_root: tk.Tk, tmp
     assert reopened.table.heading("year", "text") == "Year ▼"
 
 
+def test_grouped_browsing_counts_multivalue_categories_within_search(
+    real_root: tk.Tk, tmp_path: Path
+):
+    window = _open_window(real_root, tmp_path)
+    window.service.replace(1, Movie(title="Alien", category="Sci-fi, Horror, Sci-fi"))
+    window.service.add(Movie(title="Arrival", category="Sci-fi"))
+    window.service.add(Movie(title="Moon"))
+    window.refresh()
+    window.table.selection_set("1")
+
+    window.group_field_picker.set("Category")
+    window.group_field_picker.event_generate("<<ComboboxSelected>>")
+    assert tuple(window.group_picker["values"]) == (
+        "All groups (3)", "Horror (1)", "Sci-fi (2)", "(No value) (1)"
+    )
+    window.group_picker.current(2)
+    window.group_picker.event_generate("<<ComboboxSelected>>")
+    assert window.table.get_children() == ("1", "2")
+    assert window.table.selection() == ("1",)
+
+    window.search_text.set("Moon")
+    assert window.group_picker.get() == "Sci-fi (0)"
+    assert window.table.get_children() == ()
+
+    window.clear_filters()
+    assert window.table.get_children() == ("1", "2", "3")
+    assert window.group_field.get() == "None"
+
+
+@pytest.mark.parametrize(
+    ("field", "group"), [("Director", "Scott"), ("Year", "1979"), ("Borrower", "Sam")]
+)
+def test_grouped_browsing_respects_view_filter(
+    real_root: tk.Tk, tmp_path: Path, field: str, group: str
+):
+    window = _open_window(real_root, tmp_path)
+    window.service.replace(1, Movie(title="Alien", year=1979, director="Scott", borrower="Sam"))
+    window.service.add(Movie(title="Moon", year=2009))
+    window.view_filter.set("Loaned")
+    window.group_field_picker.set(field)
+    window.group_field_picker.event_generate("<<ComboboxSelected>>")
+    assert tuple(window.group_picker["values"]) == ("All groups (1)", f"{group} (1)")
+    window.group_picker.current(1)
+    window.group_picker.event_generate("<<ComboboxSelected>>")
+    assert window.table.get_children() == ("1",)
+
+
 def test_menu_bar_disabled_state_tracks_selection_like_the_toolbar(
     real_root: tk.Tk, tmp_path: Path
 ):

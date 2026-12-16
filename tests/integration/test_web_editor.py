@@ -19,9 +19,10 @@ from amc.web_edit import EditorAuth, movie_revision
 
 
 @contextmanager
-def editor_server(service, *, media_root=None, secure=False):
+def editor_server(service, *, media_root=None, scripts_dir=None, secure=False):
     state = CatalogWebState(
-        service.path, auth=EditorAuth("test-editor-secret", secure=secure), media_root=media_root
+        service.path, auth=EditorAuth("test-editor-secret", secure=secure), media_root=media_root,
+        scripts_dir=scripts_dir,
     )
     with ThreadingHTTPServer(("127.0.0.1", 0), handler_for(state)) as server:
         thread = threading.Thread(target=server.serve_forever)
@@ -84,6 +85,94 @@ def login(request):
     status, _, page = request("/edit/new", cookie=cookie)
     assert status == 200
     return cookie, field(page, "csrf")
+
+
+def test_web_batch_scripts_use_configured_sources_and_atomic_apply(tmp_path):
+    service = CatalogService(tmp_path / "movies.json")
+    first = service.add(Movie(title="Alien"))
+    second = service.add(Movie(title="Moon"))
+    scripts = tmp_path / "Scripts"
+    scripts.mkdir()
+    (scripts / "review.ifs").write_text(
+        "begin SetField(fieldComments, 'Reviewed'); end.", encoding="utf-8"
+    )
+    with editor_server(service, scripts_dir=scripts) as request:
+        assert request("/manage/scripts")[0] == 403
+        cookie, csrf = login(request)
+        status, headers, _ = request(
+            "/manage/selection", cookie=cookie,
+            form={"csrf": csrf, "action": "script", "select_1": movie_revision(first),
+                  "select_2": movie_revision(second)},
+        )
+        assert status == 303
+        assert headers["Location"] == "/manage/scripts?numbers=1%2C2"
+        status, _, page = request(
+            "/manage/scripts?script=review.ifs&numbers=1%2C2", cookie=cookie
+        )
+        assert status == 200 and b"Preview script" in page
+        status, _, page = request(
+            "/manage/scripts/preview", cookie=cookie,
+            form={"csrf": csrf, "script": "../review.ifs", "numbers": "1,2"},
+        )
+        assert status == 404
+        status, _, page = request(
+            "/manage/scripts/preview", cookie=cookie,
+            form={"csrf": csrf, "script": "review.ifs", "numbers": "1,2"},
+        )
+        assert status == 200 and b"2 of 2 movies will change." in page
+        assert all(not movie.comments for movie in load(service.path))
+        token = field(page, "preview")
+        status, _, _ = request(
+            "/manage/apply", cookie=cookie, form={"csrf": csrf, "preview": token}
+        )
+        assert status == 303
+        assert [movie.comments for movie in load(service.path)] == ["Reviewed", "Reviewed"]
+        assert request("/manage/undo", cookie=cookie, form={"csrf": csrf})[0] == 303
+        assert all(not movie.comments for movie in load(service.path))
+
+
+def test_web_batch_checked_rejects_stale_movie_revisions(tmp_path):
+    service = CatalogService(tmp_path / "movies.json")
+    movie = service.add(Movie(title="Alien"))
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+        form = {
+            "csrf": csrf, "action": "check", "select_1": movie_revision(movie),
+            "catalog_query": "group=Year&q=Alien",
+        }
+        status, headers, _ = request("/manage/selection", cookie=cookie, form=form)
+        assert status == 303 and headers["Location"] == "/?q=Alien&group=Year"
+        assert load(service.path).get(1).checked
+        assert request("/manage/selection", cookie=cookie, form=form)[0] == 422
+
+
+def test_web_script_update_requires_review_and_keeps_previous_source(tmp_path, monkeypatch):
+    service = CatalogService(tmp_path / "movies.json")
+    scripts = tmp_path / "Scripts"
+    scripts.mkdir()
+    script = scripts / "review.ifs"
+    original = "begin SetField(fieldComments, 'Original'); end."
+    revision = "begin SetField(fieldComments, 'Updated'); end."
+    script.write_text(original, encoding="utf-8")
+    monkeypatch.setattr("amc.web.download_script_update", lambda _name: revision.encode())
+    with editor_server(service, scripts_dir=scripts) as request:
+        cookie, csrf = login(request)
+        status, _, page = request("/manage/scripts/edit?script=review.ifs", cookie=cookie)
+        assert status == 200 and b"Original" in page
+        form = {"csrf": csrf, "script": script.name, "revision": field(page, "revision")}
+        status, _, page = request("/manage/scripts/update", cookie=cookie, form=form)
+        assert status == 200 and b"Publisher revision loaded." in page
+        assert script.read_text(encoding="utf-8") == original
+        status, _, _ = request(
+            "/manage/scripts/save", cookie=cookie, form={**form, "source": "broken"}
+        )
+        assert status == 422 and script.read_text(encoding="utf-8") == original
+        status, _, _ = request(
+            "/manage/scripts/save", cookie=cookie, form={**form, "source": revision}
+        )
+        assert status == 303 and script.read_text(encoding="utf-8") == revision
+        assert script.with_suffix(".ifs.bak").read_text(encoding="utf-8") == original
+        assert request("/manage/scripts/update", cookie=cookie, form=form)[0] == 422
 
 
 def test_editor_requires_session_and_csrf_and_supports_movie_and_loan_actions(tmp_path):

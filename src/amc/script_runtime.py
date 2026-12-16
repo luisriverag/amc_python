@@ -8,6 +8,7 @@ import io
 import json
 import math
 import re
+import shutil
 import time
 import xml.etree.ElementTree as ET
 from collections import deque
@@ -32,6 +33,7 @@ from .scripts import (
     load_script_configuration,
     preview_script_merge,
 )
+from .storage import _atomic_binary
 
 _MAX_SOURCE = 128 * 1024
 _MAX_VALUE = 256 * 1024
@@ -1878,6 +1880,21 @@ def validate_catalog_script(
         _load_program(_read_source(path), (units_dir or path.parent).resolve(), fallback)
     except RecursionError as error:
         raise ValueError("script nesting limit reached") from error
+
+
+def save_catalog_script(
+    destination: Path, payload: bytes, *, fallback_units_dir: Path | None = None
+) -> None:
+    """Validate a revision before atomically saving it and keeping its previous bytes."""
+    with _atomic_binary(destination) as stream:
+        stream.write(payload)
+        stream.flush()
+        validate_catalog_script(Path(stream.name), fallback_units_dir=fallback_units_dir)
+        if destination.exists():
+            with destination.open("rb") as source, _atomic_binary(
+                destination.with_suffix(".ifs.bak")
+            ) as backup:
+                shutil.copyfileobj(source, backup)
 
 
 def preview_catalog_script(

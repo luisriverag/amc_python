@@ -9,7 +9,6 @@ import io
 import math
 import os
 import random
-import shutil
 import sys
 import tkinter as tk
 import webbrowser
@@ -66,7 +65,7 @@ from .preferences import (
 from .presentation import MOVIE_GROUP_FIELDS, filter_movies, group_movies, poster_source
 from .script_web import SCRIPT_UPDATE_URL, download_script_update
 from .scripts import ScriptMergePreview, inspect_script
-from .storage import _atomic_binary, default_catalog_path
+from .storage import default_catalog_path
 
 _EDIT_TEXT_FIELDS = (
     "title",
@@ -3198,6 +3197,7 @@ class CatalogWindow(ttk.Frame):
             ScriptCancelled,
             _read_source,
             preview_catalog_script,
+            save_catalog_script,
             validate_catalog_script,
         )
 
@@ -3337,14 +3337,7 @@ class CatalogWindow(ttk.Frame):
                 messagebox.showerror(title, str(error), parent=dialog)
 
         def save_script(destination: Path, payload: bytes) -> None:
-            with _atomic_binary(destination) as stream:
-                stream.write(payload)
-                stream.flush()
-                validate_catalog_script(Path(stream.name), fallback_units_dir=BUNDLED_SCRIPTS)
-                if destination.exists():
-                    backup = destination.with_suffix(".ifs.bak")
-                    with destination.open("rb") as source, _atomic_binary(backup) as copy:
-                        shutil.copyfileobj(source, copy)
+            save_catalog_script(destination, payload, fallback_units_dir=BUNDLED_SCRIPTS)
 
         def edit_script() -> None:
             path = selected_path()

@@ -79,6 +79,28 @@ def test_catalog_collapses_secondary_filters_until_in_use(tmp_path: Path):
     assert "<details class='catalog-more-filters' open>" in render_catalog(service, field="year")
 
 
+def test_catalog_combines_grouping_advanced_search_and_multi_sort(tmp_path: Path):
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(Movie(title="Zeta", category="Sci-fi, Drama", year=2020))
+    service.add(Movie(title="Alpha", category="Sci-fi", year=2020))
+    service.add(Movie(title="Moon", category="Sci-fi", year=2009))
+    page = render_catalog(
+        service, expression="[Year] >= 2010", group="Category", group_value="Category:Sci-fi",
+        sort="year", descending=True, secondary_sort=(("title", False),),
+        navigation="jump", jump=2,
+    )
+    assert "Sci-fi (2)" in page and "Drama (1)" in page
+    assert page.index("id='movie-2'") < page.index("id='movie-1'")
+    assert "id='movie-3'" not in page
+    assert " autofocus" in page
+    assert "group_value=Category%3ASci-fi" in page
+    assert "sort2=title" in page
+    assert "role='alert'" in render_catalog(service, expression="[Unknown] = 1")
+    compact = render_catalog(service, columns=("title", "borrower"))
+    assert "class='poster-cell'" not in compact
+    assert "columns=title%2Cborrower" in compact
+
+
 def test_catalog_page_distinguishes_empty_catalog_from_no_matches(tmp_path: Path):
     empty_catalog = CatalogService(tmp_path / "empty.json")
     assert "This catalog has no movies yet." in render_catalog(empty_catalog)

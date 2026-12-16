@@ -20,15 +20,15 @@ The web interface is a new AMC Python feature rather than a ported upstream web
 server. Its UX deliberately follows the original/desktop catalog manager: a movie
 table, search, All/Loaned/Available/Checked/Unchecked views, movie details, linked
 or embedded posters, poster thumbnails in the table, and safe HTTP(S) movie links.
-The compact table omits checked and borrower columns; those values remain available
-through filters and the individual movie page. Movie pages show the modeled catalog
+Use **More filters → Table columns** to choose visible columns, including
+checked status and borrower. Movie pages show the modeled catalog
 and technical media fields, including a retained native file path when available.
 Column headings toggle ascending/descending sorting and display the active direction.
 The Layout selector switches between the information-dense original-style table and
 a responsive poster-card gallery. Cards retain the current search/view/sort/page
 controls and show availability or the current borrower without exposing mutations.
-It is keyboard accessible, responsive for narrower screens, requires no JavaScript,
-and does not import or require Tk.
+The catalog supports keyboard navigation and narrow screens, and runs without Tk.
+Search, navigation, and individual selection work without JavaScript.
 Results are paginated with selectable, bounded page sizes of 25, 50, 100, or 250
 rows. Search, view, sorting, direction, and page size are retained in navigation
 links, preventing a large catalog from producing an unbounded HTML response.
@@ -38,6 +38,10 @@ layout and page from which the movie was opened.
 Use **Search in** to restrict matching to a movie field, **Whole field only**
 for an exact case-insensitive match, and **Exclude matches** to invert the
 search. These options stay active in sort, page, and movie-detail links.
+**More filters** also offers field expressions, up to three independent sort
+levels, category/director/year/borrower groups, movie-number navigation, and
+a random movie from the current results. Grouping and advanced search also
+apply to filtered browser exports. Catalog links preserve the browse settings.
 **Statistics** shows whole-catalog totals, ratings, and the most common
 directors, categories, and countries. Its **Back to catalog** link restores
 your browsing state.
@@ -124,7 +128,7 @@ These endpoints use the same editor bearer header.
 ## Enable browser editing
 
 Set `AMC_WEB_EDITOR_SECRET` to a private, randomly generated shared secret,
-then start the server on loopback with a writable JSON catalog.
+then start the server on loopback with a writable AMC 4.2 or JSON catalog.
 
 ```powershell
 $env:AMC_WEB_EDITOR_SECRET = (python -c "import secrets; print(secrets.token_urlsafe(32))")
@@ -148,6 +152,8 @@ catalog.example.com {
 The editor uses the same service as the desktop. Tables expose check state
 and loan controls with borrower suggestions. Open **Edit** for movie fields,
 custom values, picture upload, a keyboard-operable crop preview, and removal.
+Check or uncheck a selection in one undoable save. **Select page** selects the
+displayed page. Individual row and card selections work without JavaScript.
 Setting `OMDB_API_KEY` adds an IMDb preview with checkboxes for which fields
 to apply.
 
@@ -161,6 +167,23 @@ the browser downloads a ZIP containing the catalog and its sidecars. Restore
 requires selecting a named backup and confirming replacement. Duplicate
 merges fill blank scalar fields in the selected record and preserve removed
 records under `amc_python_duplicate_archive` in JSON metadata.
+
+### Browser Script Manager
+
+Start the authenticated editor with `--scripts-dir PATH` to make scripts
+installed by the server operator available under **Manage catalog → Script
+Manager**. Put any companion Pascal units beside the scripts.
+
+Open a script and enter movie numbers, or choose **Run script on selection**
+from the catalog. Review the proposed changes before applying them. A preview
+covers up to 25 movies. Website scripts can replay an uploaded recording.
+Browser runs may require scripts that can operate without desktop picker
+dialogs. Approved changes save together and can be undone together.
+
+**Edit script** opens the server copy. Checking the publisher loads its
+revision for review. **Validate and save** replaces the source and keeps the
+previous copy as `.ifs.bak`. Script source and updates use the same sign-in
+and form-token checks as catalog editing.
 
 ## Browser accessibility check
 

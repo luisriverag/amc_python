@@ -128,6 +128,19 @@ record the expected behavior, including selection, cancellation, and saves.
   Preview affected movies and verify that cancel, undo, and interchange
   exports preserve data and field order as intended.
 
+## Web workflow parity
+
+- [x] Add grouped browsing, field expressions, three-level sort, column
+  visibility, jump and random navigation, and batch check/uncheck.
+- [x] Add authenticated browser script selection, recorded preview, atomic
+  apply and Undo, editing, and review of publisher revisions.
+- [ ] Add background browser script jobs with progress and cancellation,
+  interactive script pickers and prompts, and per-script saved settings.
+- [ ] Close browser catalog-editing gaps for managing Extras and custom-field
+  definitions, picture assignment workflows, and catalog presentation.
+  Add configurable column order and widths, and layouts with in-place
+  details and HTML preview. Verify navigation and accessibility at narrow widths.
+
 ## Full script compatibility
 
 The v0.6 preview shipped with partial script support. Full port compatibility

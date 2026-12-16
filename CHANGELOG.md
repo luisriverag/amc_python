@@ -12,6 +12,11 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ### Added
 
+- Add browser grouping, advanced search, multi-field sorting, table column
+  choices, movie navigation, and batch check and uncheck.
+- Add browser Script Manager for authenticated editors, with script
+  selection, recorded previews, atomic apply, source editing, and publisher
+  updates for server-configured scripts.
 - Remember which desktop movie columns are visible. Resize the list and
   preview using the divider or the View menu.
 - Restore desktop column widths, display order, and sort settings.

@@ -4,6 +4,7 @@ import json
 import ssl
 import sys
 import tkinter as tk
+import traceback
 from pathlib import Path
 from tkinter import ttk
 
@@ -76,6 +77,11 @@ def smoke_test(directory: Path) -> None:
 if __name__ == "__main__":
     arguments = sys.argv[1:]
     if len(arguments) == 2 and arguments[0] == "--package-smoke-test":
-        smoke_test(Path(arguments[1]))
+        workspace = Path(arguments[1])
+        try:
+            smoke_test(workspace)
+        except Exception:
+            (workspace / "desktop-smoke.log").write_text(traceback.format_exc(), encoding="utf-8")
+            raise SystemExit(1) from None
     else:
         main(arguments or [str(default_catalog_path(default_preferences_path().parent))])

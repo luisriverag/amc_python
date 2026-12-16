@@ -14,6 +14,8 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ### Added
 
+- Add desktop toolbar icons and independent visibility settings for the
+  movie, picture, and Extras toolbars and the status bar.
 - Add browser grouping, advanced search, multi-field sorting, table column
   choices, movie navigation, and batch check and uncheck.
 - Add browser Script Manager for authenticated editors, with script

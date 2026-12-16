@@ -41,8 +41,10 @@ The packaging check verifies that an isolated wheel installation can import both
 - In **Edit movie**, use **Go to section** to reach pictures and custom fields
   while keeping unsaved changes. If a movie has extras or is on loan, the
   **Extras and Loan** section shows the extra titles and current borrower.
-- Turn off **View → Show File Toolbar** to give the catalog more space.
-  File actions stay available in the **File** menu.
+- Use **View** to show or hide the **File Toolbar**, **Movie Toolbar**,
+  **Picture Toolbar**, **Extras Toolbar**, or **Status Bar** individually.
+  The desktop remembers your choices. The toolbars pair custom icons with
+  text labels, and file and movie actions stay available from the menus.
 
 - Use **Group by** to browse the current search and filter results by category,
   director, year, or borrower. Pick a group to see its movies. Counts reflect

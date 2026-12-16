@@ -740,6 +740,39 @@ def test_compact_toolbar_keeps_file_actions_and_reopens_compact(
     assert reopened.file_toolbar.winfo_ismapped()
 
 
+def test_desktop_toolbars_and_status_toggle_independently_and_reopen(
+    real_root: tk.Tk, tmp_path: Path
+):
+    window = _open_window(real_root, tmp_path)
+    window.details_tabs.select(2)
+    real_root.update()
+    assert window.action_buttons["Add"].cget("image")
+    assert window.add_extra_button.cget("image")
+    assert window.extras_toolbar.winfo_ismapped()
+    assert not window.picture_toolbar.winfo_ismapped()
+
+    for label in ("Show Picture Toolbar", "Show Movie Toolbar", "Show Extras Toolbar", "Show Status Bar"):
+        window.view_menu.invoke(label)
+    real_root.update()
+    assert window.picture_toolbar.winfo_ismapped()
+    assert window.action_buttons["Set Pictures"].cget("image")
+    assert not window.movie_toolbar.winfo_ismapped()
+    assert not window.extras_toolbar.winfo_ismapped()
+    assert not window.status.winfo_ismapped()
+    assert window.file_toolbar.winfo_ismapped()
+    window.destroy()
+
+    reopened = CatalogWindow(
+        real_root, tmp_path / "catalog.json", preferences_path=tmp_path / "prefs.json"
+    )
+    reopened.details_tabs.select(2)
+    real_root.update()
+    assert reopened.picture_toolbar.winfo_ismapped()
+    assert not reopened.movie_toolbar.winfo_ismapped()
+    assert not reopened.extras_toolbar.winfo_ismapped()
+    assert not reopened.status.winfo_ismapped()
+
+
 def test_multi_field_sort_persists_without_reordering_the_catalog(
     real_root: tk.Tk, tmp_path: Path
 ):

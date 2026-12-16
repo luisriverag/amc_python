@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import platform
 import shutil
+import ssl
 import subprocess
 import sys
 from pathlib import Path
@@ -28,11 +29,18 @@ def run(*arguments: str | Path) -> None:
 
 def smoke_test(executable: Path, workspace: Path) -> None:
     marker = workspace / "desktop-smoke.ok"
+    diagnostics = workspace / "desktop-smoke.log"
     marker.unlink(missing_ok=True)
+    diagnostics.unlink(missing_ok=True)
     command: list[str | Path] = [executable, "--package-smoke-test", workspace]
     if sys.platform == "linux":
         command = ["xvfb-run", "-a", *command]
-    run(*command)
+    try:
+        run(*command)
+    except subprocess.CalledProcessError as error:
+        if diagnostics.is_file():
+            raise RuntimeError(diagnostics.read_text(encoding="utf-8")) from error
+        raise
     if not marker.is_file():
         raise RuntimeError(f"desktop startup did not complete: {executable}")
 
@@ -135,6 +143,11 @@ def build(output: Path) -> None:
             options = ["--onedir"]
         else:
             raise ValueError(f"unsupported desktop platform: {sys.platform}/{architecture}")
+        # Some Windows Python runtimes load a supplemental certificate policy
+        # from a file adjacent to ssl.py even when a caller supplies its CA roots.
+        supplemental_trust = Path(ssl.__file__).with_name("codex-rejected-cas.pem")
+        if supplemental_trust.is_file():
+            options.extend(("--add-data", f"{supplemental_trust}:."))
         run(
             sys.executable,
             "-m",

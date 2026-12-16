@@ -22,7 +22,7 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 from tkinter import font as tkfont
 from urllib.parse import urlparse
 
-from PIL import Image, ImageTk, UnidentifiedImageError
+from PIL import Image, ImageDraw, ImageTk, UnidentifiedImageError
 from tkinterweb import HtmlFrame
 
 from . import __version__, updates
@@ -533,6 +533,31 @@ def _wrap_toolbar(frame: ttk.Frame, controls: list[tk.Widget]) -> None:
     frame.bind("<Configure>", layout)
 
 
+_TOOLBAR_STROKES = {
+    "Open": ((2, 5, 6, 5, 8, 7, 14, 7, 12, 13, 2, 13, 2, 5), (2, 10, 4, 7, 8, 7)),
+    "Save As": ((3, 2, 11, 2, 14, 5, 14, 14, 3, 14, 3, 2), (5, 2, 5, 6, 10, 6, 10, 2),
+                (5, 14, 5, 9, 12, 9, 12, 14)),
+    "Import": ((3, 10, 3, 14, 13, 14, 13, 10), (8, 2, 8, 10), (5, 7, 8, 10, 11, 7)),
+    "Import Media": ((3, 3, 13, 3, 13, 13, 3, 13, 3, 3), (6, 5, 6, 11, 11, 8, 6, 5)),
+    "Export": ((3, 10, 3, 14, 13, 14, 13, 10), (8, 10, 8, 2), (5, 5, 8, 2, 11, 5)),
+    "Backup": ((2, 6, 14, 6, 14, 13, 2, 13, 2, 6), (2, 6, 4, 3, 12, 3, 14, 6), (6, 9, 10, 9)),
+    "Restore": ((3, 6, 3, 2), (3, 6, 7, 6), (3, 6, 6, 3, 11, 3, 14, 6, 14, 10, 11, 13, 6, 13)),
+    "Preferences": ((2, 4, 14, 4), (2, 8, 14, 8), (2, 12, 14, 12),
+                    (6, 2, 6, 6), (10, 6, 10, 10), (5, 10, 5, 14)),
+    "Add": ((8, 3, 8, 13), (3, 8, 13, 8)),
+    "Edit": ((3, 13, 4, 9, 11, 2, 14, 5, 7, 12, 3, 13), (9, 4, 12, 7)),
+    "Remove": ((3, 4, 13, 4), (6, 4, 6, 2, 10, 2, 10, 4), (4, 4, 5, 14, 11, 14, 12, 4)),
+    "Toggle Checked": ((3, 8, 6, 11, 13, 4),),
+    "Undo": ((6, 3, 2, 7, 6, 11), (2, 7, 10, 7, 13, 9, 13, 13)),
+    "Redo": ((10, 3, 14, 7, 10, 11), (14, 7, 6, 7, 3, 9, 3, 13)),
+    "Set Pictures": ((2, 3, 14, 3, 14, 13, 2, 13, 2, 3), (2, 11, 6, 7, 10, 11, 12, 9, 14, 11)),
+    "Assign Pictures": ((4, 2, 14, 2, 14, 11), (2, 5, 11, 5, 11, 14, 2, 14, 2, 5), (2, 12, 6, 8, 11, 12)),
+    "Clear Pictures": ((2, 3, 14, 3, 14, 13, 2, 13, 2, 3), (5, 5, 11, 11), (11, 5, 5, 11)),
+    "Move up": ((3, 8, 8, 3, 13, 8), (8, 3, 8, 13)),
+    "Move down": ((3, 8, 8, 13, 13, 8), (8, 3, 8, 13)),
+}
+
+
 class CatalogWindow(ttk.Frame):
     """Browse and edit a catalog without third-party GUI dependencies."""
 
@@ -556,19 +581,24 @@ class CatalogWindow(ttk.Frame):
         master.geometry(f"{self._preferences.window_width}x{self._preferences.window_height}")
         self.pack(fill="both", expand=True)
         self._configure_style()
+        self._toolbar_icons: dict[str, ImageTk.PhotoImage] = {}
+        self.show_movie_toolbar = tk.BooleanVar(self, value=self._preferences.show_movie_toolbar)
+        self.show_picture_toolbar = tk.BooleanVar(self, value=self._preferences.show_picture_toolbar)
+        self.show_extras_toolbar = tk.BooleanVar(self, value=self._preferences.show_extras_toolbar)
+        self.show_status_bar = tk.BooleanVar(self, value=self._preferences.show_status_bar)
 
         files = ttk.Frame(self)
         self.file_toolbar = files
         self.show_file_toolbar = tk.BooleanVar(self, value=self._preferences.show_file_toolbar)
         if self.show_file_toolbar.get():
             files.pack(fill="x", pady=(0, 8))
-        open_button = ttk.Button(files, text="Open", command=self.open_catalog)
-        save_button = ttk.Button(files, text="Save As", command=self.save_as)
-        self.import_button = ttk.Button(files, text="Import", command=self.import_catalog)
-        self.import_media_button = ttk.Button(files, text="Import Media", command=self.import_media)
-        export_button = ttk.Button(files, text="Export", command=self.export_catalog)
-        backup_button = ttk.Button(files, text="Backup", command=self.backup_catalog)
-        self.restore_button = ttk.Button(files, text="Restore", command=self.restore_catalog)
+        open_button = self._toolbar_button(files, "Open", self.open_catalog)
+        save_button = self._toolbar_button(files, "Save As", self.save_as)
+        self.import_button = self._toolbar_button(files, "Import", self.import_catalog)
+        self.import_media_button = self._toolbar_button(files, "Import Media", self.import_media)
+        export_button = self._toolbar_button(files, "Export", self.export_catalog)
+        backup_button = self._toolbar_button(files, "Backup", self.backup_catalog)
+        self.restore_button = self._toolbar_button(files, "Restore", self.restore_catalog)
         file_buttons: list[tk.Widget] = [
             open_button,
             save_button,
@@ -577,7 +607,7 @@ class CatalogWindow(ttk.Frame):
             export_button,
             backup_button,
             self.restore_button,
-            ttk.Button(files, text="Preferences", command=self.open_preferences),
+            self._toolbar_button(files, "Preferences", self.open_preferences),
         ]
         _wrap_toolbar(files, file_buttons)
         self.location_label = ttk.Label(self, text=str(path))
@@ -674,10 +704,13 @@ class CatalogWindow(ttk.Frame):
         # update_action_states keep working unchanged for their keyboard
         # shortcuts and menu entries.
         actions = ttk.Frame(self)
-        actions.pack(fill="x", pady=(0, 8))
+        self.movie_toolbar = actions
+        self.picture_toolbar = ttk.Frame(self)
         self.action_buttons: dict[str, ttk.Button] = {}
         toolbar_actions = {"Add", "Edit", "Remove", "Toggle Checked", "Undo", "Redo"}
+        picture_actions = {"Set Pictures", "Assign Pictures", "Clear Pictures"}
         visible_actions: list[tk.Widget] = []
+        picture_buttons: list[tk.Widget] = []
         for text, command in (
             ("Add", self.add),
             ("Edit", self.edit),
@@ -697,11 +730,15 @@ class CatalogWindow(ttk.Frame):
             ("Duplicates", self.show_duplicates),
             ("Renumber", self.renumber),
         ):
-            button = ttk.Button(actions, text=text, command=command)
+            parent = self.picture_toolbar if text in picture_actions else actions
+            button = self._toolbar_button(parent, text, command)
             if text in toolbar_actions:
                 visible_actions.append(button)
+            if text in picture_actions:
+                picture_buttons.append(button)
             self.action_buttons[text] = button
         _wrap_toolbar(actions, visible_actions)
+        _wrap_toolbar(self.picture_toolbar, picture_buttons)
 
         self.movie_column_visible = {
             name: tk.BooleanVar(self, value=name not in self._preferences.hidden_movie_columns)
@@ -748,30 +785,21 @@ class CatalogWindow(ttk.Frame):
         extra_tab = ttk.Frame(self.details_tabs)
         self.extra_details = tk.Text(extra_tab, height=6, wrap="word", state="disabled")
         self.extra_details.pack(fill="both", expand=True)
-        extra_actions = ttk.Frame(extra_tab)
+        self.extras_toolbar = ttk.Frame(extra_tab)
+        extra_actions = ttk.Frame(self.extras_toolbar)
         extra_actions.pack(fill="x", pady=(4, 0))
         ttk.Label(extra_actions, text="Record").pack(side="left")
         self._extra_movie_number: int | None = None
         self.extra_picker = ttk.Combobox(extra_actions, state="readonly")
         self.extra_picker.pack(side="left", fill="x", expand=True, padx=6)
-        self.edit_extra_button = ttk.Button(
-            extra_actions, text="Edit extra…", command=self.edit_extra
-        )
+        self.edit_extra_button = self._toolbar_button(extra_actions, "Edit extra…", self.edit_extra, "Edit")
         self.edit_extra_button.pack(side="right")
-        record_actions = ttk.Frame(extra_tab)
+        record_actions = ttk.Frame(self.extras_toolbar)
         record_actions.pack(fill="x", pady=(4, 0))
-        self.add_extra_button = ttk.Button(
-            record_actions, text="Add extra…", command=self.add_extra
-        )
-        self.remove_extra_button = ttk.Button(
-            record_actions, text="Remove…", command=self.remove_extra
-        )
-        self.move_extra_up = ttk.Button(
-            record_actions, text="Move up", command=lambda: self.move_extra(-1)
-        )
-        self.move_extra_down = ttk.Button(
-            record_actions, text="Move down", command=lambda: self.move_extra(1)
-        )
+        self.add_extra_button = self._toolbar_button(record_actions, "Add extra…", self.add_extra, "Add")
+        self.remove_extra_button = self._toolbar_button(record_actions, "Remove…", self.remove_extra, "Remove")
+        self.move_extra_up = self._toolbar_button(record_actions, "Move up", lambda: self.move_extra(-1))
+        self.move_extra_down = self._toolbar_button(record_actions, "Move down", lambda: self.move_extra(1))
         for button in (
             self.add_extra_button,
             self.remove_extra_button,
@@ -786,7 +814,7 @@ class CatalogWindow(ttk.Frame):
         self.details_tabs.enable_traversal()
         self.html_view = HtmlFrame(details_frame, messages_enabled=False)
         self.status = ttk.Label(self, anchor="w")
-        self.status.pack(fill="x", pady=(6, 0))
+        self._apply_toolbar_visibility()
         self._bind_shortcuts()
         self._build_menu_bar(master)
         self._build_context_menu()
@@ -798,6 +826,27 @@ class CatalogWindow(ttk.Frame):
         """Use a readable Treeview row height derived from the active Tk font."""
         font = tkfont.nametofont("TkDefaultFont")
         ttk.Style(self).configure("Treeview", rowheight=max(24, font.metrics("linespace") + 8))
+
+    def _toolbar_button(
+        self, parent: ttk.Frame, text: str, command: Callable[[], object], icon: str | None = None
+    ) -> ttk.Button:
+        button = ttk.Button(parent, text=text, command=command)
+        name = icon or text
+        if name not in _TOOLBAR_STROKES:
+            return button
+        if name not in self._toolbar_icons:
+            glyph = Image.new("RGBA", (48, 48))
+            draw = ImageDraw.Draw(glyph)
+            foreground = ttk.Style(self).lookup("TButton", "foreground") or "black"
+            ink = tuple(value // 257 for value in self.winfo_rgb(foreground))
+            for stroke in _TOOLBAR_STROKES[name]:
+                draw.line(tuple(value * 3 for value in stroke), fill=ink, width=4, joint="curve")
+            size = max(12, round(self.winfo_fpixels("12p")))
+            self._toolbar_icons[name] = ImageTk.PhotoImage(
+                glyph.resize((size, size), Image.Resampling.LANCZOS), master=self
+            )
+        button.configure(image=self._toolbar_icons[name], compound="left")
+        return button
 
     def apply_layout(self) -> None:
         """Switch among compact table, textual details, poster, and HTML views."""
@@ -1315,6 +1364,13 @@ class CatalogWindow(ttk.Frame):
             label="Show File Toolbar", variable=self.show_file_toolbar,
             command=self._toggle_file_toolbar,
         )
+        for label, variable in (
+            ("Show Movie Toolbar", self.show_movie_toolbar),
+            ("Show Picture Toolbar", self.show_picture_toolbar),
+            ("Show Extras Toolbar", self.show_extras_toolbar),
+            ("Show Status Bar", self.show_status_bar),
+        ):
+            view_menu.add_checkbutton(label=label, variable=variable, command=self._toolbar_visibility_changed)
         view_menu.add_separator()
         view_menu.add_command(
             label="Give Movie List More Space", command=lambda: self._resize_catalog_list(1)
@@ -1341,6 +1397,34 @@ class CatalogWindow(ttk.Frame):
             self.file_toolbar.pack_forget()
             self.search_entry.focus_set()
         self._preferences = replace(self._preferences, show_file_toolbar=visible)
+        self._save_preferences()
+
+    def _apply_toolbar_visibility(self) -> None:
+        for toolbar, visible in (
+            (self.movie_toolbar, self.show_movie_toolbar),
+            (self.picture_toolbar, self.show_picture_toolbar),
+        ):
+            toolbar.pack_forget()
+            if visible.get():
+                toolbar.pack(fill="x", pady=(0, 8), before=self.catalog_panes)
+        if self.show_extras_toolbar.get():
+            self.extras_toolbar.pack(fill="x")
+        else:
+            self.extras_toolbar.pack_forget()
+        if self.show_status_bar.get():
+            self.status.pack(fill="x", pady=(6, 0))
+        else:
+            self.status.pack_forget()
+
+    def _toolbar_visibility_changed(self) -> None:
+        self._apply_toolbar_visibility()
+        self._preferences = replace(
+            self._preferences,
+            show_movie_toolbar=self.show_movie_toolbar.get(),
+            show_picture_toolbar=self.show_picture_toolbar.get(),
+            show_extras_toolbar=self.show_extras_toolbar.get(),
+            show_status_bar=self.show_status_bar.get(),
+        )
         self._save_preferences()
 
     def _add_menu_action(self, menu: tk.Menu, label: str, name: str, accelerator: str = "") -> None:

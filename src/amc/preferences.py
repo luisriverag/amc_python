@@ -55,6 +55,10 @@ class GuiPreferences:
     movie_sort_reverse: bool = False
     movie_secondary_sort: tuple[tuple[str, bool], ...] = ()
     show_file_toolbar: bool = True
+    show_movie_toolbar: bool = True
+    show_picture_toolbar: bool = False
+    show_extras_toolbar: bool = True
+    show_status_bar: bool = True
     recent_catalogs: tuple[str, ...] = ()
 
 
@@ -180,6 +184,10 @@ def load_preferences(path: str | Path) -> GuiPreferences:
             else ()
         ),
         show_file_toolbar=document.get("show_file_toolbar") is not False,
+        show_movie_toolbar=document.get("show_movie_toolbar") is not False,
+        show_picture_toolbar=document.get("show_picture_toolbar") is True,
+        show_extras_toolbar=document.get("show_extras_toolbar") is not False,
+        show_status_bar=document.get("show_status_bar") is not False,
         recent_catalogs=(
             tuple(dict.fromkeys(item for item in recent if isinstance(item, str) and item.strip()))[
                 :RECENT_CATALOG_LIMIT
@@ -210,6 +218,10 @@ def save_preferences(preferences: GuiPreferences, path: str | Path) -> None:
         "movie_sort_reverse": preferences.movie_sort_reverse,
         "movie_secondary_sort": dict(preferences.movie_secondary_sort),
         "show_file_toolbar": preferences.show_file_toolbar,
+        "show_movie_toolbar": preferences.show_movie_toolbar,
+        "show_picture_toolbar": preferences.show_picture_toolbar,
+        "show_extras_toolbar": preferences.show_extras_toolbar,
+        "show_status_bar": preferences.show_status_bar,
         "recent_catalogs": preferences.recent_catalogs,
     }
     temporary = path.with_name(f".{path.name}.tmp")

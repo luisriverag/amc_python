@@ -61,6 +61,20 @@ the same movie link and preserves the page and layout. Both views fit a
 region. This is a narrow-viewport reflow check. Browser zoom and spoken
 screen-reader announcements still need a separate pass.
 
+## Windows release handoff
+
+The Windows 10 handoff verified an AMC Python native save and reopen against
+the expanded AMC fixture. The catalog retained two movies, the custom-field
+definition and values, and the supplementary record. A scratch copy reopened
+with both a linked poster and an embedded poster. The original AMC window
+could not be controlled during this unattended check, so a save and reopen
+through original AMC remains open.
+
+A fresh Windows x64 executable passed the frozen launcher smoke test,
+including the certificate bundle, catalog startup, 114 bundled scripts,
+and both maintenance script examples. The build carries a supplemental
+certificate-policy file when the build runtime's SSL module requires it.
+
 Sampled contrast ratios for the catalog were 15.07:1 for white text on the
 dark header, 8.53:1 for the primary button text, 7.15:1 for the result count,
 and 7.52:1 for the focus outline against the page surface.

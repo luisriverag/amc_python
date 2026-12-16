@@ -26,6 +26,7 @@ from PIL import Image, ImageTk, UnidentifiedImageError
 from tkinterweb import HtmlFrame
 
 from . import __version__, updates
+from .advanced_search import Predicate, compile_search
 from .application import CatalogService
 from .catalog import SEARCH_FIELDS, Catalog, CatalogProperties, sort_movies
 from .custom_fields import (
@@ -146,7 +147,8 @@ _EDIT_FIELD_GROUPS: tuple[tuple[str, tuple[tuple[str, ...], ...]], ...] = (
             ("date", "color_tag"),
         ),
     ),
-    ("Media", (("media_label", "media_type"), ("source",), ("picture",))),
+    ("Pictures", (("picture",),)),
+    ("Media", (("media_label", "media_type"), ("source",))),
     (
         "Cast & Crew",
         (
@@ -659,6 +661,8 @@ class CatalogWindow(ttk.Frame):
         self._preferences = load_preferences(self.preferences_path)
         self.service = CatalogService(path, history_limit=self._preferences.history_limit)
         self.search_text = tk.StringVar()
+        self._advanced_search = ""
+        self._advanced_predicate: Predicate | None = None
         self.view_filter = tk.StringVar(value=self._preferences.view_filter)
         self.layout = tk.StringVar(value=self._preferences.layout)
         self.html_preview_template = self._preferences.html_preview_template
@@ -670,7 +674,10 @@ class CatalogWindow(ttk.Frame):
         self._configure_style()
 
         files = ttk.Frame(self)
-        files.pack(fill="x", pady=(0, 8))
+        self.file_toolbar = files
+        self.show_file_toolbar = tk.BooleanVar(self, value=self._preferences.show_file_toolbar)
+        if self.show_file_toolbar.get():
+            files.pack(fill="x", pady=(0, 8))
         open_button = ttk.Button(files, text="Open", command=self.open_catalog)
         save_button = ttk.Button(files, text="Save As", command=self.save_as)
         self.import_button = ttk.Button(files, text="Import", command=self.import_catalog)
@@ -746,6 +753,9 @@ class CatalogWindow(ttk.Frame):
         clear_filters_button = ttk.Button(
             search_options, text="Clear filters", command=self.clear_filters
         )
+        advanced_search_button = ttk.Button(
+            search_options, text="Advanced Search…", command=self.open_advanced_search
+        )
         grouping_controls = ttk.Frame(search_options)
         ttk.Label(grouping_controls, text="Group by:").pack(side="left", padx=(0, 4))
         self.group_field = tk.StringVar(value="None")
@@ -766,7 +776,7 @@ class CatalogWindow(ttk.Frame):
             search_options,
             [
                 field_group, whole_field_check, reverse_check, grouping_controls,
-                self.group_picker, clear_filters_button,
+                self.group_picker, advanced_search_button, clear_filters_button,
             ],
         )
 
@@ -1402,6 +1412,10 @@ class CatalogWindow(ttk.Frame):
                 )
         view_menu.add_cascade(label="Movie Columns", menu=columns_menu)
         view_menu.add_command(label="Arrange Movie Columns...", command=self._arrange_movie_columns)
+        view_menu.add_checkbutton(
+            label="Show File Toolbar", variable=self.show_file_toolbar,
+            command=self._toggle_file_toolbar,
+        )
         view_menu.add_separator()
         view_menu.add_command(
             label="Give Movie List More Space", command=lambda: self._resize_catalog_list(1)
@@ -1419,6 +1433,16 @@ class CatalogWindow(ttk.Frame):
 
         master.config(menu=menubar)
         self.menubar = menubar
+
+    def _toggle_file_toolbar(self) -> None:
+        visible = self.show_file_toolbar.get()
+        if visible:
+            self.file_toolbar.pack(fill="x", pady=(0, 8), before=self.location_label)
+        else:
+            self.file_toolbar.pack_forget()
+            self.search_entry.focus_set()
+        self._preferences = replace(self._preferences, show_file_toolbar=visible)
+        self._save_preferences()
 
     def _add_menu_action(self, menu: tk.Menu, label: str, name: str, accelerator: str = "") -> None:
         """Add a menu entry that invokes an `action_buttons` action, tracked
@@ -1500,6 +1524,8 @@ class CatalogWindow(ttk.Frame):
 
     def clear_filters(self) -> None:
         self.view_filter.set("All")
+        self._advanced_search = ""
+        self._advanced_predicate = None
         self.group_field.set("None")
         self._active_movie_group = None
         self.search_text.set("")
@@ -1508,6 +1534,44 @@ class CatalogWindow(ttk.Frame):
         self.search_reverse.set(False)
         self._save_preferences()
         self.table.focus_set()
+
+    def open_advanced_search(self) -> None:
+        dialog = tk.Toplevel(self)
+        dialog.title("Advanced Search")
+        dialog.transient(self.winfo_toplevel())
+        body = ttk.Frame(dialog, padding=12)
+        body.pack(fill="both", expand=True)
+        ttk.Label(body, text="Search expression").pack(anchor="w")
+        expression = tk.StringVar(dialog, value=self._advanced_search)
+        entry = ttk.Entry(body, textvariable=expression, width=48)
+        entry.pack(fill="x", pady=(4, 6))
+        ttk.Label(
+            body, text='Example: [Year] >= 2000 and [Director] <-- "Scott"'
+        ).pack(anchor="w")
+        error_text = tk.StringVar(dialog)
+        ttk.Label(body, textvariable=error_text, wraplength=320).pack(anchor="w")
+
+        def apply() -> None:
+            text = expression.get().strip()
+            try:
+                predicate = compile_search(text, self.service.catalog.metadata) if text else None
+            except ValueError as error:
+                error_text.set(str(error))
+                entry.focus_set()
+                return
+            self._advanced_search = text
+            self._advanced_predicate = predicate
+            dialog.destroy()
+            self.refresh()
+            self.table.focus_set()
+
+        actions = ttk.Frame(body)
+        actions.pack(fill="x", pady=(8, 0))
+        ttk.Button(actions, text="Apply", command=apply).pack(side="right")
+        ttk.Button(actions, text="Cancel", command=dialog.destroy).pack(side="right", padx=4)
+        dialog.bind("<Escape>", lambda _event: dialog.destroy())
+        dialog.bind("<Return>", lambda _event: apply())
+        make_modal(dialog, focus=entry)
 
     def _change_movie_group_field(self, _event: tk.Event) -> None:
         self._active_movie_group = None
@@ -1612,6 +1676,8 @@ class CatalogWindow(ttk.Frame):
             reverse=self.search_reverse.get() and not self.sort_field,
         )
         movies = filter_movies(movies, self.view_filter.get())
+        if self._advanced_predicate is not None:
+            movies = [movie for movie in movies if self._advanced_predicate(movie)]
         if self.sort_field:
             movies = sort_movies(
                 movies, self.sort_field, reverse=self.sort_reverse != self.search_reverse.get()
@@ -1632,6 +1698,7 @@ class CatalogWindow(ttk.Frame):
         mode = self.view_filter.get().lower()
         self.status.configure(
             text=f"Showing {len(movies)} of {total} movie(s) — {mode} view"
+            + (" — advanced search active" if self._advanced_predicate is not None else "")
             + (" — read-only; use Save As to edit" if not self.service.is_writable else "")
         )
         self.update_action_states()
@@ -1982,6 +2049,8 @@ class CatalogWindow(ttk.Frame):
         except _SERVICE_ERRORS as error:
             messagebox.showerror("Could not open catalog", str(error), parent=self)
             return
+        self._advanced_search = ""
+        self._advanced_predicate = None
         self._path_changed()
         if not self.service.is_writable:
             messagebox.showinfo(
@@ -3584,19 +3653,16 @@ class CatalogWindow(ttk.Frame):
         )
         canvas_window = canvas.create_window((0, 0), window=fields_frame, anchor="nw")
         canvas.configure(yscrollcommand=scrollbar.set)
-        canvas.grid(row=0, column=0, sticky="nsew")
-        # sticky="w" (not just "ns"): column 1 also holds the Save button
-        # (row 1), which is wider than the scrollbar, so column 1 is sized
-        # to the button's width. Without "w" the scrollbar centers in that
-        # wider column instead of hugging the canvas it scrolls.
-        scrollbar.grid(row=0, column=1, sticky="nsw")
-        dialog.rowconfigure(0, weight=1)
+        canvas.grid(row=1, column=0, sticky="nsew")
+        scrollbar.grid(row=1, column=1, sticky="nsw")
+        dialog.rowconfigure(1, weight=1)
         dialog.columnconfigure(0, weight=1)
 
         title_entry: ttk.Entry | None = None
         field_labels: dict[str, ttk.Label] = {}
         field_widgets: dict[str, tk.Widget] = {}
         field_reflow: dict[str, Callable[[bool], None]] = {}
+        section_targets: dict[str, tuple[ttk.LabelFrame, tk.Widget]] = {}
         checked_group: ttk.LabelFrame | None = None
         # One independent grid per row (not one shared grid per group): grid
         # column widths are uniform across every row sharing one grid master,
@@ -3745,6 +3811,7 @@ class CatalogWindow(ttk.Frame):
                                 button_row.pack(side="top", anchor="w", pady=(4, 0))
 
                         field_widgets[name] = wrapper
+                        section_targets[group_title] = (group, entry)
                         field_reflow[name] = layout_picture
                         continue
                     entry = ttk.Entry(row_frame, textvariable=value, width=_EDIT_FIELD_FULL_WIDTH)
@@ -3752,6 +3819,7 @@ class CatalogWindow(ttk.Frame):
                     if name == "title":
                         title_entry = entry
                 rows.append((row_frame, row_fields))
+            section_targets.setdefault(group_title, (group, field_widgets[group_rows[0][0]]))
 
         assert checked_group is not None
         checked_check = ttk.Checkbutton(checked_group, text="Checked", variable=checked)
@@ -3792,6 +3860,19 @@ class CatalogWindow(ttk.Frame):
                         custom_widget = ttk.Entry(custom_row, textvariable=variable)
                 custom_widgets[field.tag] = custom_widget
                 custom_widget.grid(row=0, column=1, sticky="ew", padx=8, pady=4)
+                section_targets.setdefault("Custom Fields", (custom_group, custom_widget))
+
+        extras = supplementary_rows(movie)
+        if extras or movie.borrower:
+            related_group = ttk.LabelFrame(fields_frame, text="Extras and Loan")
+            related_group.pack(fill="x", padx=8, pady=(4, 8))
+            summary = tk.Text(related_group, height=4, width=30, wrap="word")
+            summary.pack(fill="x", padx=8, pady=4)
+            lines = [f"Loaned to {movie.borrower}" if movie.borrower else "Available"]
+            lines.extend(row.title or f"Extra {index}" for index, row in enumerate(extras, 1))
+            summary.insert("1.0", "\n".join(lines))
+            summary.configure(state="disabled")
+            section_targets["Extras and Loan"] = (related_group, summary)
 
         def layout_row(row_frame: ttk.Frame, row_fields: tuple[str, ...], wide: bool) -> None:
             """Grid *row_fields* into *row_frame*, side by side only in wide
@@ -3900,6 +3981,20 @@ class CatalogWindow(ttk.Frame):
 
         dialog.bind("<FocusIn>", on_field_focus)
 
+        def jump_to_section(section: ttk.LabelFrame, widget: tk.Widget) -> None:
+            top = section.winfo_rooty() - fields_frame.winfo_rooty()
+            canvas.yview_moveto(top / max(1, fields_frame.winfo_height()))
+            widget.focus_set()
+
+        navigation = ttk.Menubutton(dialog, text="Go to section")
+        section_menu = tk.Menu(navigation, tearoff=False)
+        for label, (section, widget) in section_targets.items():
+            section_menu.add_command(
+                label=label, command=functools.partial(jump_to_section, section, widget)
+            )
+        navigation.configure(menu=section_menu)
+        navigation.grid(row=0, column=0, columnspan=2, sticky="w", padx=8, pady=(8, 4))
+
         def accept() -> None:
             nonlocal error_label
             if error_label is not None:
@@ -3958,7 +4053,7 @@ class CatalogWindow(ttk.Frame):
             dialog.destroy()
 
         buttons = ttk.Frame(dialog)
-        buttons.grid(row=1, column=0, columnspan=2, sticky="e", padx=8, pady=10)
+        buttons.grid(row=2, column=0, columnspan=2, sticky="e", padx=8, pady=10)
         ttk.Button(buttons, text="Cancel", command=dialog.destroy).pack(side="left", padx=(0, 4))
         ttk.Button(buttons, text="Save", command=accept).pack(side="left")
         dialog.bind("<Escape>", lambda _event: dialog.destroy())

@@ -24,6 +24,16 @@ The packaging check verifies that an isolated wheel installation can import both
 
 ## Implemented workflows
 
+- **Advanced Search** combines built-in fields and custom-field tags with
+  comparisons, contains (`<--`), parentheses, and `not`, `and`, `or`.
+  For example, `[Year] >= 2000 and [Director] <-- "Scott"` narrows the current
+  search results. Use **Clear filters** to reset both search modes.
+- In **Edit movie**, use **Go to section** to reach pictures and custom fields
+  while keeping unsaved changes. If a movie has extras or is on loan, the
+  **Extras and Loan** section shows the extra titles and current borrower.
+- Turn off **View → Show File Toolbar** to give the catalog more space.
+  File actions stay available in the **File** menu.
+
 - Use **Group by** to browse the current search and filter results by category,
   director, year, or borrower. Pick a group to see its movies. Counts reflect
   the current results. A comma-separated category such as Action, Thriller

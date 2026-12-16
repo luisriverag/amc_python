@@ -580,6 +580,28 @@ def test_desktop_column_layout_reopens_with_saved_settings(real_root: tk.Tk, tmp
     assert reopened.table.heading("year", "text") == "Year ▼"
 
 
+def test_compact_toolbar_keeps_file_actions_and_reopens_compact(
+    real_root: tk.Tk, tmp_path: Path
+):
+    window = _open_window(real_root, tmp_path)
+    window.view_menu.invoke("Show File Toolbar")
+    real_root.update()
+    assert not window.file_toolbar.winfo_ismapped()
+    file_menu = real_root.nametowidget(window.menubar.entrycget("File", "menu"))
+    assert "Open Catalog..." in _menu_labels(file_menu)
+    assert window.search_entry.winfo_ismapped()
+    window.destroy()
+
+    reopened = CatalogWindow(
+        real_root, tmp_path / "catalog.json", preferences_path=tmp_path / "prefs.json"
+    )
+    real_root.update()
+    assert not reopened.file_toolbar.winfo_ismapped()
+    reopened.view_menu.invoke("Show File Toolbar")
+    real_root.update()
+    assert reopened.file_toolbar.winfo_ismapped()
+
+
 def test_grouped_browsing_counts_multivalue_categories_within_search(
     real_root: tk.Tk, tmp_path: Path
 ):
@@ -1673,6 +1695,44 @@ def test_edit_dialog_groups_fields_into_named_sections(real_root: tk.Tk, tmp_pat
                 assert _labeled_widget(frame, label_text) is not None
 
     dialog.destroy()
+
+
+def test_movie_editor_section_jump_keeps_unsaved_fields(real_root: tk.Tk, tmp_path: Path):
+    window = _open_window(real_root, tmp_path)
+    window._dialog(window.service.catalog.get(1), is_new=False)
+    dialog = _toplevels(real_root)[0]
+    title = _labeled_entry(dialog, "Title")
+    title.insert(0, "New ")
+    navigation = next(widget for widget in dialog.winfo_children() if isinstance(widget, ttk.Menubutton))
+    menu = dialog.nametowidget(navigation.cget("menu"))
+    canvas = next(widget for widget in dialog.winfo_children() if isinstance(widget, tk.Canvas))
+    menu.invoke("Pictures")
+    real_root.update()
+    assert canvas.yview()[0] > 0
+    menu.invoke("Movie")
+    real_root.update()
+    assert title.get() == "New Alien"
+    _buttons(dialog)["Cancel"].invoke()
+    assert window.service.catalog.get(1).title == "Alien"
+
+
+def test_advanced_search_combines_with_basic_search_and_can_be_cleared(
+    real_root: tk.Tk, tmp_path: Path
+):
+    window = _open_window(real_root, tmp_path)
+    window.service.add(Movie(title="Arrival", year=2016))
+    window.service.add(Movie(title="Moon", year=2009))
+    window.refresh()
+    window.open_advanced_search()
+    dialog = _toplevels(real_root)[0]
+    expression = next(widget for widget in _descendants(dialog) if isinstance(widget, ttk.Entry))
+    expression.insert(0, '[Year] >= 2000 and not [Title] = "Moon"')
+    _buttons(dialog)["Apply"].invoke()
+    assert window.table.get_children() == ("2",)
+    window.search_text.set("Alien")
+    assert window.table.get_children() == ()
+    window.clear_filters()
+    assert window.table.get_children() == ("1", "2", "3")
 
 
 def test_edit_dialog_packs_paired_fields_side_by_side_when_wide(real_root: tk.Tk, tmp_path: Path):

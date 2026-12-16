@@ -340,10 +340,13 @@ def render_catalog(
     body = f"""
 <header class='catalog-header'><h1><img class='catalog-mark' src='/favicon.png' width='40' height='40' alt=''>AMC Python</h1><p>{html.escape(service.path.name)}</p><nav class='catalog-links' aria-label='Catalog views'><a href='/statistics?{detail_query}'>Statistics</a><a href='/loan-history?{detail_query}'>Loan history</a>{editor_links}</nav></header>
 <main id='catalog-keyboard' tabindex='0' aria-label='Movie catalog'><form class='catalog-filters'><label class='catalog-search'>Search <input name='q' maxlength='{QUERY_LIMIT}' value='{html.escape(query, quote=True)}'></label>
+<label><span id='filter-view'>View</span> <select name='view' aria-labelledby='filter-view'>{options}</select></label><label><span id='filter-layout'>Layout</span> <select name='layout' aria-labelledby='filter-layout'>{layouts}</select></label>
+<button>Apply filters</button>
+<details class='catalog-more-filters'{" open" if field or whole_field or reverse or page_size != 100 else ""}><summary>More filters</summary><div>
 <label><span id='filter-field'>Search in</span> <select name='field' aria-labelledby='filter-field'>{field_options}</select></label>
 <label><input type='checkbox' name='whole_field' value='1'{" checked" if whole_field else ""}> Whole field only</label>
 <label><input type='checkbox' name='reverse' value='1'{" checked" if reverse else ""}> Exclude matches</label>
-<label><span id='filter-view'>View</span> <select name='view' aria-labelledby='filter-view'>{options}</select></label><label><span id='filter-layout'>Layout</span> <select name='layout' aria-labelledby='filter-layout'>{layouts}</select></label><label><span id='filter-size'>Rows</span> <select name='size' aria-labelledby='filter-size'>{sizes}</select></label><input type='hidden' name='sort' value='{html.escape(sort, quote=True)}'><input type='hidden' name='desc' value='{int(descending)}'><button>Apply filters</button></form>
+<label><span id='filter-size'>Rows</span> <select name='size' aria-labelledby='filter-size'>{sizes}</select></label></div></details><input type='hidden' name='sort' value='{html.escape(sort, quote=True)}'><input type='hidden' name='desc' value='{int(descending)}'></form>
 {_reload_notice(reload_error)}{borrower_list}
 <p class='catalog-count' role='status'>Showing {start + 1 if total_results else 0}–{start + len(movies)} of {total_results} matching movie(s); {len(service.catalog)} total</p>
 {empty or (f"<div class='table-scroll' tabindex='0' role='region' aria-label='Scrollable movie table'><table><caption class='sr-only'>Movie catalog</caption><thead><tr><th scope='col'>Poster</th>{heading('number', '#')}{heading('title', 'Title')}{heading('year', 'Year')}{heading('director', 'Director')}{action_heading}</tr></thead><tbody>{rows}</tbody></table></div>" if layout == "Table" else f"<section class='poster-grid' aria-label='Movie posters'>{cards}</section>")}<nav aria-label='Catalog pages'>{previous}<span>Page {page} of {total_pages}</span>{following}</nav><p><a href='/shortcuts'>Keyboard shortcuts</a></p></main>"""
@@ -688,6 +691,10 @@ def _page(title: str, body: str) -> str:
 .catalog-filters {{padding:1rem;background:var(--paper);border:1px solid var(--line);border-radius:.85rem;gap:.75rem}}
 .catalog-filters label:has(select),.catalog-search {{display:grid;min-width:0;gap:.25rem;font-weight:600}}
 .catalog-search {{flex:1 1 16rem}}
+.catalog-more-filters {{flex-basis:100%}}
+.catalog-more-filters summary {{cursor:pointer;width:fit-content;padding:.35rem 0}}
+.catalog-more-filters summary:focus-visible {{outline:3px solid var(--accent);outline-offset:2px}}
+.catalog-more-filters > div {{display:flex;align-items:end;flex-wrap:wrap;gap:.75rem;padding-top:.45rem}}
 .catalog-filters button {{background:var(--accent);border:1px solid var(--accent);border-radius:.4rem;color:white;cursor:pointer}}
 .catalog-count {{color:#45515d}}
 .catalog-empty {{padding:1rem;background:var(--paper);border:1px solid var(--line);border-radius:.75rem}}

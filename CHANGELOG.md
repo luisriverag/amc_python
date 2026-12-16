@@ -16,6 +16,9 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
   preview using the divider or the View menu.
 - Restore desktop column widths, display order, and sort settings.
 - Browse desktop catalog results by category, director, year, or borrower.
+- Combine field and custom-field conditions in desktop Advanced Search.
+- Jump between movie editor sections without discarding the draft.
+- Hide the desktop file toolbar and collapse secondary catalog filters on the web.
 - Preview desktop catalog imports and choose whether to renumber or skip an
   incoming movie, or replace the existing movie with the same number.
 - Include 112 original AMC 4.2.3.3 installer scripts and four shared units in

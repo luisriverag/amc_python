@@ -52,6 +52,7 @@ class GuiPreferences:
     movie_column_order: tuple[str, ...] = MOVIE_COLUMN_NAMES
     movie_sort_field: str | None = None
     movie_sort_reverse: bool = False
+    show_file_toolbar: bool = True
 
 
 def default_preferences_path() -> Path:
@@ -164,6 +165,7 @@ def load_preferences(path: str | Path) -> GuiPreferences:
         ),
         movie_sort_field=sort_field if sort_field in MOVIE_COLUMN_NAMES else None,
         movie_sort_reverse=document.get("movie_sort_reverse") is True,
+        show_file_toolbar=document.get("show_file_toolbar") is not False,
     )
 
 
@@ -185,6 +187,7 @@ def save_preferences(preferences: GuiPreferences, path: str | Path) -> None:
         "movie_column_order": preferences.movie_column_order,
         "movie_sort_field": preferences.movie_sort_field,
         "movie_sort_reverse": preferences.movie_sort_reverse,
+        "show_file_toolbar": preferences.show_file_toolbar,
     }
     temporary = path.with_name(f".{path.name}.tmp")
     try:

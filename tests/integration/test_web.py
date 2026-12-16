@@ -73,6 +73,12 @@ def test_catalog_page_filters_and_escapes_movies(tmp_path: Path):
     assert "<option selected>Checked</option>" in page
 
 
+def test_catalog_collapses_secondary_filters_until_in_use(tmp_path: Path):
+    service = _service(tmp_path)
+    assert "<details class='catalog-more-filters'><summary>More filters" in render_catalog(service)
+    assert "<details class='catalog-more-filters' open>" in render_catalog(service, field="year")
+
+
 def test_catalog_page_distinguishes_empty_catalog_from_no_matches(tmp_path: Path):
     empty_catalog = CatalogService(tmp_path / "empty.json")
     assert "This catalog has no movies yet." in render_catalog(empty_catalog)

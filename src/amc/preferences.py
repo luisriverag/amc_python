@@ -35,6 +35,7 @@ MOVIE_COLUMN_NAMES = tuple(name for name, _, _ in MOVIE_TABLE_COLUMNS)
 MIN_WINDOW_SIZE = (760, 480)
 MIN_HISTORY_LIMIT = 1
 MAX_HISTORY_LIMIT = 1000
+RECENT_CATALOG_LIMIT = 8
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,6 +54,7 @@ class GuiPreferences:
     movie_sort_field: str | None = None
     movie_sort_reverse: bool = False
     show_file_toolbar: bool = True
+    recent_catalogs: tuple[str, ...] = ()
 
 
 def default_preferences_path() -> Path:
@@ -108,6 +110,7 @@ def load_preferences(path: str | Path) -> GuiPreferences:
     widths = document.get("movie_column_widths")
     order = document.get("movie_column_order")
     sort_field = document.get("movie_sort_field")
+    recent = document.get("recent_catalogs")
     return GuiPreferences(
         view_filter=(view_filter if view_filter in VALID_VIEW_FILTERS else defaults.view_filter),
         layout=layout if layout in VALID_LAYOUTS else defaults.layout,
@@ -166,6 +169,13 @@ def load_preferences(path: str | Path) -> GuiPreferences:
         movie_sort_field=sort_field if sort_field in MOVIE_COLUMN_NAMES else None,
         movie_sort_reverse=document.get("movie_sort_reverse") is True,
         show_file_toolbar=document.get("show_file_toolbar") is not False,
+        recent_catalogs=(
+            tuple(dict.fromkeys(item for item in recent if isinstance(item, str) and item.strip()))[
+                :RECENT_CATALOG_LIMIT
+            ]
+            if isinstance(recent, list)
+            else ()
+        ),
     )
 
 
@@ -188,6 +198,7 @@ def save_preferences(preferences: GuiPreferences, path: str | Path) -> None:
         "movie_sort_field": preferences.movie_sort_field,
         "movie_sort_reverse": preferences.movie_sort_reverse,
         "show_file_toolbar": preferences.show_file_toolbar,
+        "recent_catalogs": preferences.recent_catalogs,
     }
     temporary = path.with_name(f".{path.name}.tmp")
     try:

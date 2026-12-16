@@ -79,9 +79,9 @@ record the expected behavior, including selection, cancellation, and saves.
 
 | Area | Available in AMC Python | Remaining original-interface work |
 | --- | --- | --- |
-| Catalog lifecycle | Open, reload, Save As, properties, AMC 4.2 and JSON editing, backup and restore | New Catalog from the menu, recent catalogs and Open Without Adding to Recent, startup catalog choices, backup options and autosave preferences. Verify native picture links on Save As and close/reopen. |
+| Catalog lifecycle | Open, persistent recent catalogs, reload, Save As, properties, AMC 4.2 and JSON editing, backup and restore | New Catalog from the menu, Open Without Adding to Recent, startup catalog choices, backup options and autosave preferences. Verify native picture links on Save As and close/reopen. |
 | Main window and toolbars | Table, Details, Poster and HTML layouts, resizable split, collapsible file toolbar, keyboard shortcuts | Customizable toolbar command sets, independent picture/Extras toolbar and status-bar visibility, stretch-list modes, thumbnail sizing and layout options, remembered pane geometry, menu and context-menu parity. |
-| Browse and select | Previous/next, multiselect, sorting by a column, saved visible columns, checked filters | Random movie, jump to movie number, Copy/Paste Movie, check or uncheck selection and group, select group, multi-field sort with independent directions, and support for additional list columns and custom fields. |
+| Browse and select | Previous/next, random and direct movie-number navigation, select current results, check or uncheck selection, sorting by a column, saved visible columns, checked filters | Copy/Paste Movie, multi-field sort with independent directions, and support for additional list columns and custom fields. |
 | Group and format titles | Category, director, year and borrower groups with counts, empty values, and comma-separated categories | Full grouping field selection, expandable groups, count/alphabetical ordering, empty/error group placement, singleton grouping, configurable multi-value separators, group-format rules, and configurable formatted title order and styles. |
 | Search | Live basic search, field filter, whole-field and inverse results, initial field expression support | Find Next and repeat navigation, original field/operator insertion lists, search options and history. Complete AMC expression parity for regular expressions, arithmetic, concatenation, types and casts, dates and locale formats, conditional expressions, and bounded nested evaluation. |
 | Edit movies and Extras | Grouped editor, custom values, pictures, one-save movie edits, separate Extras editing and loans | Easier transitions between movie fields, extra records and loans; original information layouts, input defaults and dropdown lists, linked URL/file commands, and custom-field removal, type conversion and defaults. Verify different Extra view, group and sort settings. |
@@ -89,7 +89,7 @@ record the expected behavior, including selection, cancellation, and saves.
 | Loans, media and web links | Checkout and return, loan history, file/folder import, open movie URL | Match original loan-dialog grouping and borrower choices, optical-disc import and media-label options, metadata extraction preferences, and the original configurable Internet lookup shortcuts and URL copy/browser/file commands. |
 | Data exchange | AMC, JSON, XML, CSV, media and image workflows, HTML templates and import preview | Sources documented by the original for Microsoft Access, DVD Profiler XML and GCStar. Add SQL export, compare CSV mapping and import policies, and verify HTML/template options, image naming and export preferences. |
 | Printing and reports | Statistics, HTML export | Original print preview, report templates and page setup, scope and sort selection, and printer/PDF output. Evaluate template editing against the original reports. |
-| Scripting | Script Manager discovery, syntax check, preview and single-movie execution | Batch selection runs, original script list and update options, script-editor workflow, dialogs, per-script options and defaults. Runtime coverage is tracked under [Full script compatibility](#full-script-compatibility). |
+| Scripting | Script Manager discovery, syntax check, single-movie and selection previews, per-movie results, atomic batch apply and Undo | Dedicated cancellation during long-running previews, shared script state across movies, original script list and update options, script-editor workflow, dialogs, per-script options and defaults. Runtime coverage is tracked under [Full script compatibility](#full-script-compatibility). |
 | Preferences, help and localization | Per-user desktop settings, help links, update check | Original language selection and localized labels, help topics from commands, path/folder preferences, and remaining display, drop-down, picture, export and script options. Track Narrator, keyboard and screen-reader testing under [keyboard and layout verification](#now-keyboard-and-layout-verification). |
 
 ## Then — reduce friction in everyday workflows
@@ -105,9 +105,10 @@ record the expected behavior, including selection, cancellation, and saves.
   the Windows Tk display test.
   The Linux x64 and both macOS architecture CI package jobs also passed
   bundled discovery and execution. Manual installed-app checks remain open.
-- [ ] **Run scripts on a desktop selection.** Add progress, cancellation,
-  and per-movie results. Preview the selected scope and save approved changes
-  through the catalog service with Undo. Coordinate iteration and shared
+- [x] **Preview and apply scripts on a desktop selection.** Show progress
+  and per-movie results. Apply successful changes in one undoable save.
+- [ ] **Make long script previews cancellable.** Add a dedicated cancel
+  action outside the script's own prompts. Coordinate iteration and shared
   state with the [AMC host API work](#amc-host-api).
 - [ ] **Preserve browsing context.** Retain search, filters, selected rows,
   and the visible area where practical

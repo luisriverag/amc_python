@@ -8,6 +8,7 @@ import functools
 import io
 import math
 import os
+import random
 import sys
 import tkinter as tk
 import webbrowser
@@ -56,6 +57,7 @@ from .preferences import (
     MAX_HISTORY_LIMIT,
     MIN_HISTORY_LIMIT,
     MOVIE_TABLE_COLUMNS,
+    RECENT_CATALOG_LIMIT,
     default_preferences_path,
     load_preferences,
     save_preferences,
@@ -1322,6 +1324,9 @@ class CatalogWindow(ttk.Frame):
         file_menu.add_command(
             label="Open Catalog...", command=self.open_catalog, accelerator="Ctrl+O"
         )
+        self.recent_catalog_menu = tk.Menu(file_menu, tearoff=False)
+        file_menu.add_cascade(label="Recent Catalogs", menu=self.recent_catalog_menu)
+        self._refresh_recent_catalogs()
         file_menu.add_command(label="Reload", command=self.reload_catalog, accelerator="F5")
         file_menu.add_command(label="Save As...", command=self.save_as, accelerator="Ctrl+Shift+S")
         file_menu.add_command(label="Catalog Properties...", command=self.edit_catalog_properties)
@@ -1360,6 +1365,15 @@ class CatalogWindow(ttk.Frame):
         add_action(edit_menu, "Redo", "Redo", "Ctrl+Y")
         edit_menu.add_separator()
         add_action(edit_menu, "Toggle Checked", "Toggle Checked", "Space")
+        add_tracked(
+            edit_menu, "Check Selection", "Check Selection",
+            functools.partial(self.set_selection_checked, True),
+        )
+        add_tracked(
+            edit_menu, "Uncheck Selection", "Uncheck Selection",
+            functools.partial(self.set_selection_checked, False),
+        )
+        edit_menu.add_command(label="Select Current Results", command=self.select_current_results)
         edit_menu.add_separator()
         edit_menu.add_command(label="Find", command=self.focus_search, accelerator="Ctrl+F")
         edit_menu.add_command(label="Clear Search", command=self.clear_search, accelerator="Esc")
@@ -1372,6 +1386,8 @@ class CatalogWindow(ttk.Frame):
         movie_menu.add_command(
             label="Next Movie", command=self.select_next, accelerator="Ctrl+PageDown"
         )
+        movie_menu.add_command(label="Go to Movie Number...", command=self.go_to_movie_number)
+        movie_menu.add_command(label="Random Movie", command=self.select_random_movie)
         movie_menu.add_separator()
         add_action(movie_menu, "Loan Out...", "Loan Out")
         add_action(movie_menu, "Loan In", "Loan In")
@@ -1637,6 +1653,8 @@ class CatalogWindow(ttk.Frame):
         for name, enabled in selection_actions.items():
             self._set_action_state(name, enabled)
         self._set_action_state("Add", writable)
+        self._set_menu_state("Check Selection", writable and any(not movie.checked for movie in movies))
+        self._set_menu_state("Uncheck Selection", writable and any(movie.checked for movie in movies))
         self._set_menu_state("Import", writable)
         self._set_menu_state("Import Media", writable)
         self._set_menu_state("Restore", writable)
@@ -1718,6 +1736,40 @@ class CatalogWindow(ttk.Frame):
     def select_previous(self) -> None:
         """Select the previous row, matching upstream's ActionMoviePrevious."""
         self._step_selection(-1)
+
+    def go_to_movie_number(self) -> None:
+        number = simpledialog.askinteger(
+            "Go to Movie Number", "Movie number in the current results:",
+            minvalue=1, parent=self,
+        )
+        if number is None:
+            return
+        target = str(number)
+        if not self.table.exists(target):
+            messagebox.showinfo(
+                "Go to Movie Number", f"Movie {number} is outside the current results.", parent=self
+            )
+            return
+        self._reveal_movie_row(target)
+
+    def select_random_movie(self) -> None:
+        rows = self.table.get_children()
+        if rows:
+            self._reveal_movie_row(random.choice(rows))
+
+    def select_current_results(self) -> None:
+        rows = self.table.get_children()
+        if rows:
+            self.table.selection_set(rows)
+            self.table.focus(rows[0])
+            self.table.see(rows[0])
+            self.table.focus_set()
+
+    def _reveal_movie_row(self, target: str) -> None:
+        self.table.selection_set(target)
+        self.table.focus(target)
+        self.table.see(target)
+        self.table.focus_set()
 
     def _step_selection(self, delta: int) -> None:
         """Move the current row selection by one, matching upstream
@@ -2044,6 +2096,9 @@ class CatalogWindow(ttk.Frame):
         )
         if not selected:
             return
+        self._open_catalog_path(selected)
+
+    def _open_catalog_path(self, selected: str) -> None:
         try:
             self.service.open(selected)
         except _SERVICE_ERRORS as error:
@@ -2085,9 +2140,32 @@ class CatalogWindow(ttk.Frame):
 
     def _path_changed(self) -> None:
         self.path = self.service.path
+        path = str(self.path.resolve())
+        recent = tuple(item for item in self._preferences.recent_catalogs if item != path)
+        self._preferences = replace(
+            self._preferences, recent_catalogs=(path, *recent)[:RECENT_CATALOG_LIMIT]
+        )
+        self._refresh_recent_catalogs()
+        self._save_preferences()
         self.location_label.configure(text=str(self.path))
         self.winfo_toplevel().title(f"AMC Python — {self.path.name}")
         self.refresh()
+
+    def _refresh_recent_catalogs(self) -> None:
+        menu = self.recent_catalog_menu
+        menu.delete(0, "end")
+        for path in self._preferences.recent_catalogs:
+            menu.add_command(label=path, command=functools.partial(self._open_catalog_path, path))
+        if self._preferences.recent_catalogs:
+            menu.add_separator()
+            menu.add_command(label="Clear Recent Catalogs", command=self._clear_recent_catalogs)
+        else:
+            menu.add_command(label="No recent catalogs", state="disabled")
+
+    def _clear_recent_catalogs(self) -> None:
+        self._preferences = replace(self._preferences, recent_catalogs=())
+        self._refresh_recent_catalogs()
+        self._save_preferences()
 
     def import_catalog(self) -> None:
         selected = filedialog.askopenfilename(
@@ -2809,6 +2887,14 @@ class CatalogWindow(ttk.Frame):
         if not movies:
             return
         checked = not all(movie.checked for movie in movies)
+        self._set_checked_movies(movies, checked)
+
+    def set_selection_checked(self, checked: bool) -> None:
+        movies = [movie for movie in self.selected_movies() if movie.checked != checked]
+        if movies:
+            self._set_checked_movies(movies, checked)
+
+    def _set_checked_movies(self, movies: list[Movie], checked: bool) -> None:
         try:
             self.service.set_checked_many((movie.number for movie in movies), checked)
         except _SERVICE_ERRORS as error:
@@ -3106,9 +3192,9 @@ class CatalogWindow(ttk.Frame):
 
         parent = self.winfo_toplevel()
         title = "AMC Script Manager"
-        movie = self.selected()
-        if movie is None:
-            messagebox.showinfo(title, "Select a movie first.", parent=parent)
+        movies = self.selected_movies()
+        if not movies:
+            messagebox.showinfo(title, "Select one or more movies first.", parent=parent)
             return
 
         dialog = tk.Toplevel(parent)
@@ -3116,7 +3202,8 @@ class CatalogWindow(ttk.Frame):
         dialog.transient(parent)
         dialog.columnconfigure(0, weight=1)
         dialog.rowconfigure(5, weight=1)
-        ttk.Label(dialog, text=movie.display_title()).grid(
+        scope = movies[0].display_title() if len(movies) == 1 else f"{len(movies)} selected movies"
+        ttk.Label(dialog, text=scope).grid(
             row=0, column=0, sticky="w", padx=12, pady=4
         )
 
@@ -3144,7 +3231,7 @@ class CatalogWindow(ttk.Frame):
         results.configure(yscrollcommand=scrollbar.set)
 
         response_file: Path | None = None
-        current_preview: ScriptMergePreview | None = None
+        current_previews: list[ScriptMergePreview] = []
 
         def show(text: str) -> None:
             results.configure(state="normal")
@@ -3153,8 +3240,7 @@ class CatalogWindow(ttk.Frame):
             results.configure(state="disabled")
 
         def clear_preview() -> None:
-            nonlocal current_preview
-            current_preview = None
+            current_previews.clear()
             apply_button.configure(state="disabled")
 
         def selected_path() -> Path | None:
@@ -3258,7 +3344,6 @@ class CatalogWindow(ttk.Frame):
             return index - 1 if index is not None else None
 
         def preview_script() -> None:
-            nonlocal current_preview
             clear_preview()
             path = selected_path()
             if path is None:
@@ -3305,69 +3390,82 @@ class CatalogWindow(ttk.Frame):
                     if parameter_value is None:
                         return
                     parameters[parameter.name] = parameter_value
-                snapshot = self.service.catalog.get(movie.number)
-                if snapshot != movie:
-                    show(
-                        "The selected movie changed. Reopen the Script Manager to use its latest values."
-                    )
+                if any(self.service.catalog.get(movie.number) != movie for movie in movies):
+                    show("The selected movies changed. Reopen the Script Manager and preview again.")
                     return
-                preview = preview_catalog_script(
-                    path,
-                    snapshot,
-                    choose_field=choose_field,
-                    choose_tree=lambda caption, message, labels: choose_field(
-                        labels, caption=caption, message=message
-                    ),
-                    prompt_input=lambda caption, message, default: simpledialog.askstring(
-                        caption, message, initialvalue=default, parent=dialog
-                    ),
-                    options=options,
-                    parameters=parameters,
-                    responses=response_file,
-                    metadata=self.service.catalog.metadata,
-                    confirm=lambda caption, message: messagebox.askyesnocancel(
-                        caption, message, parent=dialog
-                    ),
-                    notify=lambda message: messagebox.showinfo(title, message, parent=dialog),
-                )
-            except ScriptCancelled:
-                show("Script cancelled.")
-                return
             except _SERVICE_ERRORS as error:
-                error_text = str(error)
-                if error_text.startswith("no recorded script"):
-                    error_text += (
-                        "\nOpen a response recording, or use the CLI for an approved live request."
+                show(str(error))
+                return
+            outcomes = []
+            failures = 0
+            for index, movie in enumerate(movies, 1):
+                heading = f"#{movie.number} {movie.display_title()}"
+                show(f"Previewing {index} of {len(movies)}\n{heading}")
+                dialog.update_idletasks()
+                try:
+                    preview = preview_catalog_script(
+                        path,
+                        movie,
+                        choose_field=choose_field,
+                        choose_tree=lambda caption, message, labels: choose_field(
+                            labels, caption=caption, message=message
+                        ),
+                        prompt_input=lambda caption, message, default: simpledialog.askstring(
+                            caption, message, initialvalue=default, parent=dialog
+                        ),
+                        options=options,
+                        parameters=parameters,
+                        responses=response_file,
+                        metadata=self.service.catalog.metadata,
+                        confirm=lambda caption, message: messagebox.askyesnocancel(
+                            caption, message, parent=dialog
+                        ),
+                        notify=lambda message: messagebox.showinfo(title, message, parent=dialog),
                     )
-                show(error_text)
-                return
-            if not preview.changes:
-                show("The script made no changes.")
-                return
-            current_preview = preview
-            show(
-                "\n\n".join(
-                    f"{item.field.replace('_', ' ').title()}\n"
-                    f"Before: {str(item.before)[:1200]}\nAfter: {str(item.after)[:1200]}"
-                    for item in preview.changes
+                except ScriptCancelled:
+                    clear_preview()
+                    show("Preview cancelled. The catalog has not changed.")
+                    return
+                except _SERVICE_ERRORS as error:
+                    failures += 1
+                    error_text = str(error)
+                    if error_text.startswith("no recorded script"):
+                        error_text += "\nOpen a response recording for this script."
+                    outcomes.append(f"{heading}\nFailed: {error_text}")
+                    continue
+                if preview.changes:
+                    current_previews.append(preview)
+                    changes = "\n\n".join(
+                        f"{item.field.replace('_', ' ').title()}\n"
+                        f"Before: {str(item.before)[:1200]}\nAfter: {str(item.after)[:1200]}"
+                        for item in preview.changes
+                    )
+                    outcomes.append(f"{heading}\n{changes}")
+                else:
+                    outcomes.append(f"{heading}\nThe script made no changes.")
+            if len(movies) > 1:
+                unchanged = len(movies) - len(current_previews) - failures
+                outcomes.insert(
+                    0, f"{len(current_previews)} to change · {unchanged} unchanged · {failures} failed"
                 )
-            )
-            apply_button.configure(state="normal")
+            show("\n\n".join(outcomes))
+            if current_previews and self.service.is_writable:
+                apply_button.configure(state="normal")
 
         def apply() -> None:
-            if current_preview is None:
+            if not current_previews:
                 return
             try:
-                if self.service.catalog.get(movie.number) != movie:
+                if any(self.service.catalog.get(movie.number) != movie for movie in movies):
                     clear_preview()
-                    show("The selected movie changed. Reopen the Script Manager before applying.")
+                    show("The selected movies changed. Reopen the Script Manager before applying.")
                     return
-                self.service.replace(movie.number, current_preview.movie)
+                self.service.replace_many(preview.movie for preview in current_previews)
             except _SERVICE_ERRORS as error:
                 messagebox.showerror("Could not save script changes", str(error), parent=dialog)
                 return
             dialog.destroy()
-            self.refresh(reveal=movie.number)
+            self.refresh(reveal=movies[0].number)
 
         open_button = ttk.Button(sources, text="Open Script…", command=open_script)
         open_button.pack(side="left")

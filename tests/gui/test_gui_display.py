@@ -209,6 +209,79 @@ def test_script_manager_discovers_updates_and_applies_only_after_preview(
     assert load(window.path).get(1).comments == "Updated"
 
 
+def test_script_manager_previews_batch_and_undoes_it_in_one_step(
+    real_root: tk.Tk, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    scripts = tmp_path / "bundled"
+    scripts.mkdir()
+    monkeypatch.setattr("amc.gui.BUNDLED_SCRIPTS", scripts)
+    (scripts / "batch.ifs").write_text(
+        "begin SetField(fieldComments, 'Reviewed'); end.", encoding="utf-8"
+    )
+    window = _open_window(real_root, tmp_path)
+    window.service.add(Movie(title="Arrival"))
+    window.service.add(Movie(title="Moon"))
+    window.refresh()
+    window.table.selection_set("1", "3")
+    window.run_catalog_script()
+    dialog = _toplevels(real_root)[0]
+    buttons = _buttons(dialog)
+    buttons["Preview"].invoke()
+    results = next(widget for widget in _descendants(dialog) if isinstance(widget, tk.Text))
+    assert "2 to change · 0 unchanged · 0 failed" in results.get("1.0", "end")
+    assert [movie.comments for movie in load(window.path)] == ["", "", ""]
+    buttons["Apply"].invoke()
+    assert [movie.comments for movie in load(window.path)] == ["Reviewed", "", "Reviewed"]
+    window.service.undo()
+    assert [movie.comments for movie in load(window.path)] == ["", "", ""]
+
+
+def test_recent_catalogs_reopen_and_clear(real_root: tk.Tk, tmp_path: Path):
+    window = _open_window(real_root, tmp_path)
+    initial = window.path
+    alternate = tmp_path / "other.json"
+    save(Catalog([Movie(title="Moon")]), alternate)
+    with patch("amc.gui.filedialog.askopenfilename", side_effect=[str(alternate), str(initial)]):
+        window.open_catalog()
+        window.open_catalog()
+    assert _menu_labels(window.recent_catalog_menu)[:2] == [str(initial), str(alternate)]
+    window.recent_catalog_menu.invoke(1)
+    assert window.path == alternate
+    assert _menu_labels(window.recent_catalog_menu)[:2] == [str(alternate), str(initial)]
+    window.destroy()
+
+    reopened = CatalogWindow(real_root, initial, preferences_path=tmp_path / "prefs.json")
+    assert _menu_labels(reopened.recent_catalog_menu)[:2] == [str(alternate), str(initial)]
+    reopened.recent_catalog_menu.invoke("Clear Recent Catalogs")
+    assert _menu_labels(reopened.recent_catalog_menu) == ["No recent catalogs"]
+    assert alternate.exists()
+
+
+def test_movie_navigation_respects_visible_results(real_root: tk.Tk, tmp_path: Path):
+    window = _open_window(real_root, tmp_path)
+    window.service.add(Movie(title="Arrival"))
+    window.service.add(Movie(title="Moon"))
+    window.refresh()
+    with patch("amc.gui.simpledialog.askinteger", return_value=2):
+        window.go_to_movie_number()
+    assert window.table.selection() == ("2",)
+    window.search_text.set("Moon")
+    with (
+        patch("amc.gui.simpledialog.askinteger", return_value=2),
+        patch("amc.gui.messagebox.showinfo") as info,
+    ):
+        window.go_to_movie_number()
+    info.assert_called_once()
+    window.select_random_movie()
+    assert window.table.selection() == ("3",)
+    window.search_text.set("Arrival")
+    window.select_current_results()
+    window.set_selection_checked(True)
+    assert [movie.checked for movie in window.service.catalog] == [False, True, False]
+    window.set_selection_checked(False)
+    assert not any(movie.checked for movie in window.service.catalog)
+
+
 def test_main_window_renders_with_expected_controls(real_root: tk.Tk, tmp_path: Path):
     window = _open_window(real_root, tmp_path)
 

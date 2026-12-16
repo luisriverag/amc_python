@@ -24,6 +24,13 @@ The packaging check verifies that an isolated wheel installation can import both
 
 ## Implemented workflows
 
+- **File → Recent Catalogs** reopens files you opened or saved with **Save As**.
+  Clearing the recent list leaves the catalog files in place.
+- **Movie → Go to Movie Number…** and **Random Movie** navigate the current
+  results. **Edit → Select Current Results** selects the displayed movies,
+  including the active group, for actions such as **Check Selection** and
+  **Uncheck Selection**.
+
 - **Advanced Search** combines built-in fields and custom-field tags with
   comparisons, contains (`<--`), parentheses, and `not`, `and`, `or`.
   For example, `[Year] >= 2000 and [Director] <-- "Scott"` narrows the current
@@ -312,15 +319,18 @@ remembers the template choice.
 
 ## AMC Script Manager
 
-Select one movie, then choose **Movie → AMC Script Manager…**. The manager
+Select one or more movies, then choose **Movie → AMC Script Manager…**. The manager
 lists bundled scripts and scripts in the `Scripts` folder next to your
 desktop preferences. Use **Open Script…** or **Open Folder…** to add files
 from elsewhere for the current session.
 
 Select a script to check its syntax and shared units. **Preview** collects
 options, parameters, picker choices, and confirmations, then displays the
-proposed old and new values. **Apply** saves that preview to a writable
-catalog. Each preview reads the script and shared files again.
+proposed old and new values for each movie. **Apply** saves the successful
+changes in one undoable operation. Movies that failed or had no changes
+stay as they were. Cancelling a script prompt discards the preview.
+Each run reads the script and shared files again, and script state starts
+fresh for each movie.
 
 Use **Open Recording…** to preview a website script offline. The
 [CLI guide](cli.md#safety-sensitive-commands) covers live HTTPS requests and

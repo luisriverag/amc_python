@@ -19,6 +19,10 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 - Combine field and custom-field conditions in desktop Advanced Search.
 - Jump between movie editor sections without discarding the draft.
 - Hide the desktop file toolbar and collapse secondary catalog filters on the web.
+- Reopen recent desktop catalogs, jump to a movie number, or pick a random
+  movie from the current results.
+- Select, check, and uncheck displayed movies. Preview scripts on a
+  selection and apply successful changes in one undoable save.
 - Preview desktop catalog imports and choose whether to renumber or skip an
   incoming movie, or replace the existing movie with the same number.
 - Include 112 original AMC 4.2.3.3 installer scripts and four shared units in

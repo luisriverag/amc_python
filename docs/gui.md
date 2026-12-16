@@ -21,6 +21,12 @@ The packaging check verifies that an isolated wheel installation can import both
 
 ## Implemented workflows
 
+- **Import Catalog** previews how many movies the merge will add, replace,
+  or skip. When two movies have the same number, choose to keep both by
+  renumbering the incoming movie, skip the incoming movie, or replace the
+  current movie. Choose **Import** to save the merge or **Cancel** to leave
+  the catalog as it was.
+
 - Open an existing JSON, XML, CSV, or native AMC catalog.
 - Save the active catalog under a new JSON path.
 - Merge another catalog using safe default collision policies.
@@ -241,6 +247,11 @@ open the catalog. Locale-specific code-page verification still requires genuine
 upstream fixtures.
 
 ## Preferences
+
+Drag the divider between the movie list and preview or resize it with
+**View → Give Movie List More Space** and **View → Give Preview More Space**.
+Use the scrollbars to reach more rows or columns, or switch to **Table** to
+use the whole workspace for browsing.
 
 Use **View → Movie Columns** to show or hide movie number, year, director,
 checked status, and borrower. The title stays visible, and the app remembers

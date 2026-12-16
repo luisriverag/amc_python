@@ -456,17 +456,15 @@ def test_window_warns_that_opened_interchange_catalog_is_read_only():
     assert "Save As" in showinfo.call_args.args[1]
 
 
-def test_window_imports_and_refreshes():
+def test_window_loads_import_for_review():
     window = _window()
-    window.service.import_from.return_value = 2
-    with (
-        patch("amc.gui.filedialog.askopenfilename", return_value="incoming.xml"),
-        patch("amc.gui.messagebox.showinfo") as showinfo,
-    ):
+    window._show_import_preview = Mock()
+    with patch("amc.gui.filedialog.askopenfilename", return_value="incoming.xml"):
         window.import_catalog()
-    window.service.import_from.assert_called_once_with("incoming.xml")
-    window.refresh.assert_called_once_with()
-    showinfo.assert_called_once()
+    window.service.prepare_import.assert_called_once_with("incoming.xml")
+    window._show_import_preview.assert_called_once_with(window.service.prepare_import.return_value)
+    window.service.merge.assert_not_called()
+    window.refresh.assert_not_called()
 
 
 def test_window_import_media_ignores_cancelled_mode_prompt():

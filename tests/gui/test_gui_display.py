@@ -526,6 +526,38 @@ def test_movie_columns_menu_preserves_selection_and_saves_visibility(
     assert load_preferences(window.preferences_path).hidden_movie_columns == ()
 
 
+def test_catalog_split_resizes_movie_list_and_preserves_selection(
+    real_root: tk.Tk, tmp_path: Path
+):
+    window = _open_window(real_root, tmp_path)
+    window.table.selection_set("1")
+    panes = window.catalog_panes
+    before = window.table.winfo_height()
+    window.view_menu.invoke("Give Preview More Space")
+    real_root.update()
+
+    assert window.table.winfo_height() < before
+    assert window.table.selection() == ("1",)
+
+    window.layout.set("Table")
+    window.apply_layout()
+    real_root.update()
+
+    assert len(panes.panes()) == 1
+    assert window.view_menu.entrycget("Give Preview More Space", "state") == "disabled"
+    assert window.table.winfo_height() > before
+    assert window.table.selection() == ("1",)
+
+    window.layout.set("Details")
+    window.apply_layout()
+    real_root.update()
+
+    assert panes.panes()[-1] == str(window.details_frame)
+    assert window.view_menu.entrycget("Give Preview More Space", "state") == "normal"
+    assert window.details_tabs.winfo_ismapped()
+    assert window.table.selection() == ("1",)
+
+
 def test_menu_bar_disabled_state_tracks_selection_like_the_toolbar(
     real_root: tk.Tk, tmp_path: Path
 ):
@@ -837,6 +869,8 @@ def test_import_and_export_catalog_dialogs_roundtrip_xml(real_root: tk.Tk, tmp_p
         patch("amc.gui.messagebox.showinfo"),
     ):
         window.import_catalog()
+        dialog = next(item for item in _toplevels(real_root) if item.title() == "Review catalog import")
+        _buttons(dialog)["Import"].invoke()
     assert window.service.catalog.get(2).original_title == "Moon"
 
     with (
@@ -851,6 +885,36 @@ def test_import_and_export_catalog_dialogs_roundtrip_xml(real_root: tk.Tk, tmp_p
     assert not dialog.winfo_exists()
     assert real_root.grab_current() is None
     assert load(destination).get(2).original_title == "Moon"
+
+
+@pytest.mark.parametrize(
+    ("policy", "counts", "expected"),
+    [
+        ("Keep both (renumber incoming)", "Add 1  ·  Replace 0  ·  Skip 0", ["Alien", "Moon"]),
+        ("Skip incoming duplicates", "Add 0  ·  Replace 0  ·  Skip 1", ["Alien"]),
+        ("Replace existing movies", "Add 0  ·  Replace 1  ·  Skip 0", ["Moon"]),
+    ],
+)
+def test_import_preview_cancel_and_confirm(
+    real_root: tk.Tk, tmp_path: Path, policy: str, counts: str, expected: list[str]
+):
+    window = _open_window(real_root, tmp_path)
+    before = window.service.path.read_bytes()
+    incoming = Catalog([Movie(number=1, title="Moon")])
+    window._show_import_preview(incoming)
+    dialog = _toplevels(real_root)[0]
+    _buttons(dialog)["Cancel"].invoke()
+    assert window.service.path.read_bytes() == before
+
+    window._show_import_preview(incoming)
+    dialog = _toplevels(real_root)[0]
+    widgets = dialog.winfo_children()[0].winfo_children()
+    next(widget for widget in widgets if isinstance(widget, ttk.Combobox)).set(policy)
+    assert any(isinstance(widget, ttk.Label) and widget.cget("text") == counts for widget in widgets)
+    assert window.service.path.read_bytes() == before
+    with patch("amc.gui.messagebox.showinfo"):
+        _buttons(dialog)["Import"].invoke()
+    assert [movie.title for movie in load(window.service.path)] == expected
 
 
 def test_context_menu_state_tracks_the_edit_menu_together(real_root: tk.Tk, tmp_path: Path):

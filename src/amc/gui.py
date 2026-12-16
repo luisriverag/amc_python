@@ -27,7 +27,7 @@ from tkinterweb import HtmlFrame
 
 from . import __version__, updates
 from .application import CatalogService
-from .catalog import SEARCH_FIELDS, CatalogProperties
+from .catalog import SEARCH_FIELDS, Catalog, CatalogProperties
 from .custom_fields import (
     CUSTOM_FIELD_TYPES,
     custom_field_definitions,
@@ -792,8 +792,14 @@ class CatalogWindow(ttk.Frame):
             name: tk.BooleanVar(self, value=name not in self._preferences.hidden_movie_columns)
             for name, _, _ in MOVIE_TABLE_COLUMNS
         }
+        self.catalog_panes = ttk.Panedwindow(self, orient="vertical")
+        self.catalog_panes.pack(fill="both", expand=True)
+        table_frame = ttk.Frame(self.catalog_panes)
+        table_frame.columnconfigure(0, weight=1)
+        table_frame.rowconfigure(0, weight=1)
+        self.catalog_panes.add(table_frame, weight=1)
         self.table = ttk.Treeview(
-            self,
+            table_frame,
             columns=tuple(name for name, _, _ in MOVIE_TABLE_COLUMNS),
             show="headings",
             selectmode="extended",
@@ -802,12 +808,16 @@ class CatalogWindow(ttk.Frame):
             self.table.heading(key, text=label, command=functools.partial(self.sort, key))
             self.table.column(key, width=width, anchor="e" if key in {"number", "year"} else "w")
         self._apply_movie_columns()
-        self.table.pack(fill="both", expand=True)
+        vertical_scroll = ttk.Scrollbar(table_frame, orient="vertical", command=self.table.yview)
+        horizontal_scroll = ttk.Scrollbar(table_frame, orient="horizontal", command=self.table.xview)
+        self.table.configure(yscrollcommand=vertical_scroll.set, xscrollcommand=horizontal_scroll.set)
+        self.table.grid(row=0, column=0, sticky="nsew")
+        vertical_scroll.grid(row=0, column=1, sticky="ns")
+        horizontal_scroll.grid(row=1, column=0, sticky="ew")
         self.table.bind("<Double-1>", lambda _event: self.edit())
         self.table.bind("<<TreeviewSelect>>", lambda _event: self.selection_changed())
-        details_frame = ttk.LabelFrame(self, text="Movie details", padding=6)
+        details_frame = ttk.LabelFrame(self.catalog_panes, text="Movie details", padding=6)
         self.details_frame = details_frame
-        details_frame.pack(fill="x", pady=(8, 0))
         self.poster = ttk.Label(details_frame, text="No poster", anchor="center")
         self.details_tabs = ttk.Notebook(details_frame)
         self.details = tk.Text(self.details_tabs, height=6, wrap="word", state="disabled")
@@ -872,23 +882,37 @@ class CatalogWindow(ttk.Frame):
         self.details_tabs.pack_forget()
         self.poster.pack_forget()
         self.html_view.pack_forget()
+        details_visible = str(self.details_frame) in self.catalog_panes.panes()
         if mode == "Table":
-            self.details_frame.pack_forget()
-        elif mode == "HTML":
-            self.details_frame.pack(fill="both", expand=True, pady=(8, 0))
-            self.html_view.pack(fill="both", expand=True)
+            if details_visible:
+                self.catalog_panes.forget(self.details_frame)
         else:
-            self.details_frame.pack(fill="x", pady=(8, 0))
-            if mode == "Poster":
+            if not details_visible:
+                self.catalog_panes.add(self.details_frame, weight=0)
+            if mode == "HTML":
+                self.html_view.pack(fill="both", expand=True)
+            elif mode == "Poster":
                 self.poster.pack(fill="both", expand=True)
             else:
                 self.poster.pack(side="left", fill="y", padx=(0, 8))
                 self.details_tabs.pack(side="left", fill="both", expand=True)
         self.show_selected()
+        resize_state = "disabled" if mode == "Table" else "normal"
+        self.view_menu.entryconfigure("Give Movie List More Space", state=resize_state)
+        self.view_menu.entryconfigure("Give Preview More Space", state=resize_state)
 
     def _view_filter_changed(self) -> None:
         self.refresh()
         self._save_preferences()
+
+    def _resize_catalog_list(self, direction: int) -> None:
+        if len(self.catalog_panes.panes()) < 2:
+            return
+        step = round(self.winfo_fpixels("0.5i"))
+        position = self.catalog_panes.sashpos(0) + direction * step
+        self.catalog_panes.sashpos(
+            0, max(step, min(position, self.catalog_panes.winfo_height() - step))
+        )
 
     def _layout_changed(self) -> None:
         self.apply_layout()
@@ -1293,6 +1317,14 @@ class CatalogWindow(ttk.Frame):
                     command=self._movie_columns_changed,
                 )
         view_menu.add_cascade(label="Movie Columns", menu=columns_menu)
+        view_menu.add_separator()
+        view_menu.add_command(
+            label="Give Movie List More Space", command=lambda: self._resize_catalog_list(1)
+        )
+        view_menu.add_command(
+            label="Give Preview More Space", command=lambda: self._resize_catalog_list(-1)
+        )
+        self.view_menu = view_menu
         menubar.add_cascade(label="View", menu=view_menu)
 
         help_menu = tk.Menu(menubar, tearoff=False)
@@ -1876,12 +1908,65 @@ class CatalogWindow(ttk.Frame):
         if not selected:
             return
         try:
-            count = self.service.import_from(selected)
+            incoming = self.service.prepare_import(selected)
         except _SERVICE_ERRORS as error:
             messagebox.showerror("Could not import catalog", str(error), parent=self)
             return
-        self.refresh()
-        messagebox.showinfo("Import complete", f"Imported {count} movie(s).", parent=self)
+        self._show_import_preview(incoming)
+
+    def _show_import_preview(self, incoming: Catalog) -> None:
+        dialog = tk.Toplevel(self)
+        dialog.title("Review catalog import")
+        dialog.transient(self.winfo_toplevel())
+        body = ttk.Frame(dialog, padding=12)
+        body.pack(fill="both", expand=True)
+        counts = ttk.Label(body)
+        counts.pack(anchor="w")
+        current_numbers = {movie.number for movie in self.service.catalog}
+        collisions = [movie for movie in incoming if movie.number in current_numbers]
+        policies = {
+            "Keep both (renumber incoming)": "renumber",
+            "Skip incoming duplicates": "skip",
+            "Replace existing movies": "replace",
+        }
+        policy = tk.StringVar(dialog, value=next(iter(policies)))
+        chooser = None
+        if collisions:
+            ttk.Label(
+                body, text=f"Matching movie numbers: {len(collisions)}"
+            ).pack(anchor="w", pady=(8, 0))
+            chooser = ttk.Combobox(
+                body, textvariable=policy, values=tuple(policies), state="readonly", width=34
+            )
+            chooser.pack(fill="x", pady=(4, 0))
+
+        def update_counts(*_args: str) -> None:
+            mode = policies[policy.get()]
+            affected = len(collisions)
+            added = len(incoming) if mode == "renumber" else len(incoming) - affected
+            replaced = affected if mode == "replace" else 0
+            skipped = affected if mode == "skip" else 0
+            counts.configure(text=f"Add {added}  ·  Replace {replaced}  ·  Skip {skipped}")
+
+        def apply_import() -> None:
+            try:
+                count = self.service.merge(incoming, collision=policies[policy.get()])
+            except _SERVICE_ERRORS as error:
+                messagebox.showerror("Could not import catalog", str(error), parent=dialog)
+                return
+            dialog.destroy()
+            self.refresh()
+            messagebox.showinfo("Import complete", f"Imported {count} movie(s).", parent=self)
+
+        policy.trace_add("write", update_counts)
+        update_counts()
+        actions = ttk.Frame(body)
+        actions.pack(fill="x", pady=(12, 0))
+        cancel = ttk.Button(actions, text="Cancel", command=dialog.destroy)
+        cancel.pack(side="right")
+        ttk.Button(actions, text="Import", command=apply_import).pack(side="right", padx=(0, 6))
+        dialog.bind("<Escape>", lambda _event: dialog.destroy())
+        make_modal(dialog, focus=chooser if chooser is not None else cancel)
 
     def import_media(self) -> None:
         """Batch-add movies from chosen media files or a folder.

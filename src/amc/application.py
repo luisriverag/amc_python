@@ -198,6 +198,27 @@ class CatalogService:
         max_bytes: int | None = None,
     ) -> int:
         """Load and atomically merge an interchange catalog."""
+        incoming = self.prepare_import(
+            source,
+            native_encoding=native_encoding,
+            native_limits=native_limits,
+            csv_encoding=csv_encoding,
+            csv_delimiter=csv_delimiter,
+            max_bytes=max_bytes,
+        )
+        return self.merge(incoming, collision=collision, metadata=metadata)
+
+    def prepare_import(
+        self,
+        source: str | Path,
+        *,
+        native_encoding: str = "cp1252",
+        native_limits: NativeReadLimits | None = None,
+        csv_encoding: str = "utf-8-sig",
+        csv_delimiter: str = ",",
+        max_bytes: int | None = None,
+    ) -> Catalog:
+        """Load an incoming catalog and resolve pictures for this destination."""
         source_path = Path(source)
         incoming = load(
             source_path,
@@ -227,7 +248,7 @@ class CatalogService:
                         normalized = resolved.resolve().as_posix()
                 picture_links[picture] = normalized
             movie.picture = picture_links[picture]
-        return self.merge(incoming, collision=collision, metadata=metadata)
+        return incoming
 
     def renumber(self, start: int = 1) -> None:
         """Renumber all movies and persist the complete result."""

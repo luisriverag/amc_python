@@ -25,12 +25,19 @@ the [compatibility matrix](compatibility.md) defines supported formats.
   return, WCAG AA contrast, and reflow at browser zoom. Track findings in the
   [UI/UX audit](ui-ux-audit.md).
 
-## Next — redesign the catalog workspace
+## v0.6.5 — catalog workspace
 
-- [ ] Prototype the desktop and web catalog screens with a persistent movie
-  list, a resizable details area on desktop, and a compact layout that makes
-  search, add, edit, and selection actions easy to reach. Use the same scratch
-  catalogs as the scaling checks to compare both designs.
+Target at least five of the eight workflows below for v0.6.5. Mark each
+workflow complete once its behavior and UI checks pass.
+
+- [x] Choose visible columns from the desktop View menu and remember the
+  selection between sessions.
+- [x] Resize the desktop list and preview from the divider or View menu.
+  Keep the movie selected when switching to the full-height table.
+- [ ] Save desktop column widths, display order, and sort preferences.
+- [ ] Prototype the desktop and web catalog screens with a compact layout
+  that makes search, add, edit, and selection actions easy to reach. Use the
+  same scratch catalogs as the scaling checks to compare both designs.
 - [ ] Restore original AMC's grouped browsing. Start with genre, director,
   year, and borrower. Verify group counts, empty values, and movies with
   multiple genres against the original's grouping options.
@@ -40,6 +47,8 @@ the [compatibility matrix](compatibility.md) defines supported formats.
 - [ ] Streamline movie editing. Keep frequently edited fields in view and
   make pictures, extras, custom fields, and loan details easy to reach.
   Verify that Save, Cancel, and Undo preserve the original catalog data.
+- [x] Preview desktop catalog merges with additions, replacements, and
+  skipped duplicates visible before applying changes.
 
 ## Release verification
 
@@ -76,15 +85,11 @@ the [compatibility matrix](compatibility.md) defines supported formats.
   and per-movie results. Preview the selected scope and save approved changes
   through the catalog service with Undo. Coordinate iteration and shared
   state with the [AMC host API work](#amc-host-api).
-- [ ] **Preserve browsing context.** Add desktop column reordering and
-  persist widths and sort order. Column visibility is available under
-  **View → Movie Columns** and is saved between sessions.
-  Retain search, filters, selected rows, and the visible area where practical
+- [ ] **Preserve browsing context.** Retain search, filters, selected rows,
+  and the visible area where practical
   after edits, reordering, and reopening the app. Keep the result count visible.
-- [ ] **Preview imports and clarify batch actions.** Before merging catalogs
-  on desktop, show additions, skips, and replacements and let users choose
-  how to handle duplicates. Show selected and
-  changed counts, report validation errors, and surface Undo where supported.
+- [ ] **Clarify batch actions.** Show selected and changed counts,
+  report validation errors, and surface Undo where supported.
   Verify cancellation and failure-atomic saves on scratch catalogs.
 - [ ] **Finish desktop and web visual design.** Define shared typography,
   spacing, focus states, and patterns for tables, filters, buttons, and feedback.

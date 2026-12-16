@@ -1,5 +1,6 @@
 """Launcher embedded in native desktop packages."""
 
+import json
 import ssl
 import sys
 import tkinter as tk
@@ -23,12 +24,8 @@ def smoke_test(directory: Path) -> None:
             raise RuntimeError("update checker CA bundle is empty")
         set_app_icon(root)
         scripts = {path.name for path in BUNDLED_SCRIPTS.glob("*.ifs")}
-        if scripts != {
-            "SwapFields.ifs",
-            "Add Actor Extra.ifs",
-            "omdb.ifs",
-            "IMDB (Actor images).ifs",
-        }:
+        expected = json.loads((BUNDLED_SCRIPTS / "bundled-scripts.json").read_text(encoding="utf-8"))
+        if scripts != set(expected) or not {"SwapFields.ifs", "Add Actor Extra.ifs"} <= scripts:
             raise RuntimeError(f"unexpected bundled scripts: {sorted(scripts)}")
         for name in scripts:
             validate_catalog_script(BUNDLED_SCRIPTS / name)

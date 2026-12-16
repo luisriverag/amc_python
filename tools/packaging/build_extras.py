@@ -1,8 +1,9 @@
-"""Build the AMC Extras archive from scripts verified by the native runtime."""
+"""Build the AMC Extras archive with the vetted upstream installer scripts."""
 
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
@@ -16,16 +17,24 @@ def build(output: Path) -> None:
     entries = {
         "README.md": DOCS / "README.md",
         "licenses/GPL-2.0.txt": ROOT / "LICENSE",
-        "SwapFields-provenance.md": FIXTURES / "README.md",
+        "licenses/GPL-3.0.txt": DOCS / "GPL-3.0.txt",
         "IMDb-provenance.md": WEB_FIXTURES / "PROVENANCE.md",
         "Scripts/omdb.ifs": FIXTURES / "omdb.ifs",
-        "Scripts/IMDB (Actor images).ifs": WEB_FIXTURES / "IMDB (Actor images).ifs",
-        "Scripts/JsonUtils.pas": WEB_FIXTURES / "JsonUtils.pas",
-        "Scripts/SwapFields.ifs": FIXTURES / "SwapFields.ifs",
         "Scripts/Add Actor Extra.ifs": DOCS / "Add Actor Extra.ifs",
     }
     # Read every source first so a missing fixture cannot leave an incomplete bundle.
     files = {name: path.read_bytes() for name, path in entries.items()}
+    with ZipFile(DOCS / "amc-4.2.3.3-scripts.zip") as upstream:
+        for name in upstream.namelist():
+            path = Path(name)
+            if path.name != name or path.suffix.lower() not in {".ifs", ".pas"}:
+                raise ValueError(f"unexpected upstream archive entry: {name}")
+            target = f"Scripts/{name}"
+            if target in files:
+                raise ValueError(f"duplicate script bundle entry: {name}")
+            files[target] = upstream.read(name)
+    scripts = sorted(Path(name).name for name in files if name.lower().endswith(".ifs"))
+    files["Scripts/bundled-scripts.json"] = json.dumps(scripts, indent=2).encode("utf-8")
     output.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(output, "w") as archive:
         for name, data in files.items():

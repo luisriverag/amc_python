@@ -82,13 +82,14 @@ artifact directory so a later download can be unpacked separately.
 ## Optional AMC Extras bundle
 
 The v0.6.2 native packages include `SwapFields.ifs` and `Add Actor Extra.ifs`.
-The next builds also include the revised `omdb.ifs`, the retained
-`IMDB (Actor images).ifs`, and its `JsonUtils.pas` unit. Find them under
-**Movie → AMC Script Manager…**. The Extras ZIP contains the same files.
+The next builds include 112 unmodified scripts from the Ant Movie Catalog
+4.2.3.3 Windows installer, four shared units, the corrected `omdb.ifs`, and the
+AMC Python actor-extra example. Find them under **Movie → AMC Script Manager…**.
+The Extras ZIP contains the same files and their license notices.
 
-The packaging smoke test parses all four scripts and runs the maintenance
-scripts. The provider scripts have offline replay coverage. Live OMDb
-requires an API key, and live IMDb verification remains open.
+The packaging smoke test loads all 114 scripts and runs the field-swap and
+actor-extra examples. Runtime and live provider compatibility vary by script.
+Live OMDb requires an API key.
 
 From the repository checkout, build the same archive with
 `python tools/packaging/build_extras.py`.

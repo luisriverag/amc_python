@@ -201,9 +201,11 @@ installer scripts and representative revisions as runtime regression tests.
   and an absent destination field. Record comparison with original AMC,
   apply and reopen results, and resolve redistribution before bundling it.
 
-The packaging workflow parses four bundled scripts. Its smoke test runs the
-two maintenance scripts, and regression tests replay OMDb and IMDb Actor
-Images offline. Remaining importers still need individual verification.
+The packaging workflow parses 114 bundled scripts, including 112 unmodified
+scripts from the 4.2.3.3 Windows installer. The smoke test runs the field-swap
+and actor-extra examples. The remaining installer scripts need a review of
+their redistribution terms, shared-unit dependencies, or parse errors.
+Provider execution requires script-by-script verification.
 
 - [x] **Run a genuine shared unit against a recorded response.** The retained
   `JsonUtils.pas` now decodes a JSON title through the runner, including escaped

@@ -999,13 +999,14 @@ def test_saving_an_edit_preserves_the_visible_row_and_scroll(
     path = tmp_path / "movies.json"
     save(Catalog([Movie(number=i, title=f"Movie {i}") for i in range(1, 81)]), path)
     window = CatalogWindow(real_root, path, preferences_path=tmp_path / "preferences.json")
+    window.layout.set("Table")
+    window.apply_layout()
     real_root.update()
     if filter_active:
         window.search_text.set("Movie")
         real_root.update()
-    window.table.yview_moveto(0.55)
-    # The number of visible rows varies with toolbar wrapping and font metrics.
-    window.table.see("50")
+    # Leave one row above the target regardless of toolbar and font sizes.
+    window.table.yview(window.table.index("50") - 1)
     window.table.selection_set("50")
     real_root.update()
     position = window.table.yview()[0]

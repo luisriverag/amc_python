@@ -1004,6 +1004,8 @@ def test_saving_an_edit_preserves_the_visible_row_and_scroll(
         window.search_text.set("Movie")
         real_root.update()
     window.table.yview_moveto(0.55)
+    # The number of visible rows varies with toolbar wrapping and font metrics.
+    window.table.see("50")
     window.table.selection_set("50")
     real_root.update()
     position = window.table.yview()[0]

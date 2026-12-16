@@ -1,8 +1,12 @@
 # Desktop interface
 
 AMC Python includes a prototype desktop interface built with Python's Tk toolkit.
-Launch it for the default `catalog.json` with `amc-gui`, pass a catalog directly as
-`amc-gui movies.json`, or use `amc --catalog movies.json gui`.
+JSON is the default editable catalog format. Running `amc-gui` uses
+`catalog.json` in the current directory. Launching the installed desktop app
+without a catalog uses `catalog.json` in the per-user configuration directory.
+To choose a file, run `amc-gui movies.json` or `amc --catalog movies.json gui`.
+Open an existing `.amc` catalog for read-only browsing, then use **File → Save As**
+to make an editable JSON copy.
 
 ## Tk installation
 

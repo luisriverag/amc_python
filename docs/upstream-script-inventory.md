@@ -1,6 +1,6 @@
 # AMC 4.2.3.3 installer script inventory
 
-This inventory defines the scope of the [v0.6 release gate](ROADMAP.md#v06-script-release-gate).
+This inventory defines the scope of the [full script compatibility plan](ROADMAP.md#full-script-compatibility).
 It contains filenames from the upstream package. Compatibility evidence is tracked in the roadmap.
 
 ## Script entry points (242)

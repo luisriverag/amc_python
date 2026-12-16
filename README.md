@@ -51,10 +51,14 @@ references.
 > AMC 4.2 export was verified with AMC 4.2.3.2 beta on Windows-1252.
 
 > **Project status: prototype.** AMC Python reads native `.amc` files and retains
-> catalog metadata in JSON. Compatibility with the scripts bundled by Ant Movie
+> catalog metadata in JSON. JSON is the default editable format. Open `.amc`
+> files read-only, save or import into JSON to edit, and export a separate
+> `.amc` file for use in original Ant Movie Catalog.
+>
+> Compatibility with the scripts bundled by Ant Movie
 > Catalog is in scope. Full compatibility with all **242 scripts** in the AMC
 > 4.2.3.3 installer, including their shared Pascal units, is the
-> [v0.6 release gate](docs/ROADMAP.md#v06-script-release-gate).
+> [full script compatibility plan](docs/ROADMAP.md#full-script-compatibility).
 > The parser loaded **233 of 242** original installer scripts with their shared
 > units. A [corrected OMDb revision](tests/fixtures/script-runtime/omdb.ifs)
 > brings the count to **234 of 242** when substituted for the original.
@@ -238,7 +242,7 @@ The installer scripts are the compatibility test baseline. The runner can replay
 recorded web responses or use opt-in HTTPS access to explicitly allowed hosts. The installers
 include the maintenance scripts verified for packaging. Support for the remaining
 installer scripts and provider workflows is tracked in the
-[roadmap](docs/ROADMAP.md#v06-script-release-gate). For AMC's original reference
+[roadmap](docs/ROADMAP.md#full-script-compatibility). For AMC's original reference
 and local validation commands, see [Writing and testing scripts](docs/cli.md#writing-and-testing-scripts).
 
 `list`, `search`, `stats`, and `duplicates` accept `--json` for stable

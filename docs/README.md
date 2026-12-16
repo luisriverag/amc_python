@@ -22,7 +22,7 @@ changes.
 - [Compatibility matrix](compatibility.md) — current support claims and their
   evidence level.
 - [Upstream script inventory](upstream-script-inventory.md) — the installer
-  scripts and shared units covered by the [v0.6 gate](ROADMAP.md#v06-script-release-gate).
+  scripts and shared units covered by the [full script compatibility plan](ROADMAP.md#full-script-compatibility).
 - [JSON v1 contract](data-formats/json-v1.md) — the canonical storage schema and
   compatibility policy.
 - [Architecture](architecture.md) — module boundaries, error handling, and resource

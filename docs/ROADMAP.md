@@ -102,12 +102,12 @@ workflow complete once its behavior and UI checks pass.
   Preview affected movies and verify that cancel, undo, and interchange
   exports preserve data and field order as intended.
 
-## v0.6 script release gate
+## Full script compatibility
 
 The v0.6 preview shipped with partial script support. Full port compatibility
 still covers all 242 script entry points from the upstream Ant Movie Catalog
-4.2.3.3 standard installer. Live IMDb availability is outside the v0.6.1
-Script Manager release checks. The publisher lists
+4.2.3.3 standard installer. Successful live provider checks are tracked
+per script. The publisher lists
 its portable package as equivalent to the installer. The archive contains
 242 .ifs scripts and 27 shared .pas units under Scripts/. See the
 [upstream download page](https://antp.be/software/moviecatalog/download)

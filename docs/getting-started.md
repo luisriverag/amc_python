@@ -27,8 +27,9 @@ details.
 
 ## Create and inspect a catalog
 
-The `--catalog`/`-c` option selects the working catalog. A command that changes a
-missing JSON catalog creates it:
+JSON is the editable working format. The CLI defaults to `catalog.json` in the
+current directory. Use `--catalog`/`-c` to choose another file. A command that
+changes a missing JSON catalog creates it:
 
 ```console
 amc -c movies.json add "The Apartment" --year 1960 --director "Billy Wilder"
@@ -53,6 +54,11 @@ command based on the source:
 | Another JSON, XML, or CSV catalog | `amc -c movies.json import catalog.xml` | Merges into the destination; collision policies are configurable. |
 | Native `.amc` catalog | `amc -c movies.json import catalog.amc` | Read-only conversion; support is still being verified. |
 | A directory of media files | `amc -c movies.json import-media Movies/ --recursive` | Creates entries from filenames and portable media facts. |
+
+On desktop, use **File → Open Catalog** to browse the original `.amc` file
+read-only, then **File → Save As** to make an editable JSON copy. To merge
+into an existing JSON catalog, use **File → Import Catalog** and review the
+merge before applying it.
 
 Inspect or validate a source without changing it first:
 

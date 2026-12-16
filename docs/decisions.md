@@ -319,4 +319,4 @@ previews and persisted through the normal application service.
 **Consequences.** Updated source can run on the next invocation once it uses
 supported Pascal syntax and host APIs. The application continues to exclude
 IFPS bytecode execution. The installer inventory and verification criteria
-are tracked in the [v0.6 release gate](ROADMAP.md#v06-script-release-gate).
+are tracked in the [full script compatibility plan](ROADMAP.md#full-script-compatibility).

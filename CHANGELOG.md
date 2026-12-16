@@ -9,6 +9,8 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 - Default new desktop and command-line catalogs to native AMC 4.2. Keep
   using an existing default JSON catalog when no AMC catalog is present.
+- Use the validated on-disk state after native saves so successive editor
+  actions agree on the current catalog revision.
 
 ### Added
 
@@ -17,6 +19,7 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 - Add browser Script Manager for authenticated editors, with script
   selection, recorded previews, atomic apply, source editing, and publisher
   updates for server-configured scripts.
+- Manage Extras and custom-field definitions from the browser editor.
 - Remember which desktop movie columns are visible. Resize the list and
   preview using the divider or the View menu.
 - Restore desktop column widths, display order, and sort settings.

@@ -94,9 +94,8 @@ class CatalogService:
         if candidate_path == self.path:
             self.save()
             return
-        save_working_catalog(self.catalog, candidate_path)
+        self.catalog = save_working_catalog(self.catalog, candidate_path)
         if candidate_path.suffix.casefold() == ".amc":
-            self.catalog = load(candidate_path)
             self._clear_history()
         self.path = candidate_path
         self.dirty = False
@@ -104,7 +103,7 @@ class CatalogService:
     def save(self) -> None:
         self._require_working_format(self.path)
         self._require_editable_version()
-        save_working_catalog(self.catalog, self.path)
+        self.catalog = save_working_catalog(self.catalog, self.path)
         self.dirty = False
 
     def set_catalog_properties(self, properties: CatalogProperties) -> None:
@@ -769,11 +768,11 @@ class CatalogService:
         self._require_working_format(self.path)
         previous = self._clone(self._undo[-1])
         self._require_editable_version()
-        save_working_catalog(previous, self.path)
+        persisted = save_working_catalog(previous, self.path)
         self._undo.pop()
         self._redo.append(self._clone(self.catalog))
         del self._redo[: -self.history_limit]
-        self.catalog = previous
+        self.catalog = persisted
 
     def redo(self) -> None:
         """Atomically reapply the most recently undone mutation."""
@@ -782,11 +781,11 @@ class CatalogService:
         self._require_working_format(self.path)
         following = self._clone(self._redo[-1])
         self._require_editable_version()
-        save_working_catalog(following, self.path)
+        persisted = save_working_catalog(following, self.path)
         self._redo.pop()
         self._undo.append(self._clone(self.catalog))
         del self._undo[: -self.history_limit]
-        self.catalog = following
+        self.catalog = persisted
 
     def backup(self, destination: str | Path) -> None:
         """Copy the persisted catalog bytes to a validated backup."""
@@ -949,11 +948,11 @@ class CatalogService:
         result = mutation(candidate)
         self.dirty = True
         try:
-            save_working_catalog(candidate, self.path)
+            persisted = save_working_catalog(candidate, self.path)
         except Exception:
             self.dirty = False
             raise
-        self.catalog = candidate
+        self.catalog = persisted
         self._undo.append(previous)
         del self._undo[: -self.history_limit]
         self._redo.clear()

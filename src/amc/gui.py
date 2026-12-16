@@ -12,7 +12,6 @@ import random
 import sys
 import tkinter as tk
 import webbrowser
-import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import date
@@ -66,6 +65,7 @@ from .presentation import MOVIE_GROUP_FIELDS, filter_movies, group_movies, poste
 from .script_web import SCRIPT_UPDATE_URL, download_script_update
 from .scripts import ScriptMergePreview, inspect_script
 from .storage import default_catalog_path
+from .supplementary import SupplementaryRow, new_supplementary_row, supplementary_rows
 
 _EDIT_TEXT_FIELDS = (
     "title",
@@ -304,125 +304,6 @@ def movie_row(movie: Movie) -> tuple[object, ...]:
         "Yes" if movie.checked else "",
         movie.borrower,
     )
-
-
-@dataclass(frozen=True)
-class SupplementaryRow:
-    title: str
-    description: str
-    picture: str
-    index: int
-    fragment: int | None = None
-
-    def update(self, movie: Movie, title: str, description: str, picture: str | None) -> Movie:
-        extras = dict(movie.extras)
-        if self.fragment is None:
-            records = list(extras.get("native_supplementary_records", []))
-            if self.index == len(records):
-                records.append({})
-            record = {**records[self.index], "title": title, "description": description}
-            if picture is not None:
-                record["picture_path"] = picture
-                record.pop("picture_base64", None)
-            records[self.index] = record
-            extras["native_supplementary_records"] = records
-        else:
-            sections = list(extras.get("xml_movie_sections", []))
-            if self.fragment == len(sections):
-                sections.append("<Extras />")
-            section = ET.fromstring(sections[self.fragment])
-            nodes = section.findall("Extra")
-            node = nodes[self.index] if self.index < len(nodes) else ET.SubElement(section, "Extra")
-            for key, value in (
-                ("ETitle", title),
-                ("EDescription", description),
-                ("EPicture", picture),
-            ):
-                if value is None:
-                    continue
-                if value:
-                    node.set(key, value)
-                else:
-                    node.attrib.pop(key, None)
-            sections[self.fragment] = ET.tostring(section, encoding="unicode")
-            extras["xml_movie_sections"] = sections
-        return replace(movie, extras=extras)
-
-    def remove_or_swap(self, movie: Movie, neighbor: SupplementaryRow | None = None) -> Movie:
-        extras = dict(movie.extras)
-        if self.fragment is None:
-            records = list(extras["native_supplementary_records"])
-            if neighbor is None:
-                records.pop(self.index)
-            else:
-                records[self.index], records[neighbor.index] = (
-                    records[neighbor.index],
-                    records[self.index],
-                )
-            extras["native_supplementary_records"] = records
-        else:
-            sections = list(extras["xml_movie_sections"])
-            section = ET.fromstring(sections[self.fragment])
-            node = section.findall("Extra")[self.index]
-            if neighbor is None:
-                section.remove(node)
-            else:
-                assert neighbor.fragment is not None
-                other = (
-                    section
-                    if self.fragment == neighbor.fragment
-                    else ET.fromstring(sections[neighbor.fragment])
-                )
-                other_node = other.findall("Extra")[neighbor.index]
-                here, there = list(section).index(node), list(other).index(other_node)
-                section[here], other[there] = other_node, node
-                sections[neighbor.fragment] = ET.tostring(other, encoding="unicode")
-            sections[self.fragment] = ET.tostring(section, encoding="unicode")
-            extras["xml_movie_sections"] = sections
-        return replace(movie, extras=extras)
-
-
-def supplementary_rows(movie: Movie) -> list[SupplementaryRow]:
-    rows = []
-    records = movie.extras.get("native_supplementary_records", [])
-    for index, record in enumerate(records if isinstance(records, list) else ()):
-        if isinstance(record, dict):
-            title, description, picture = (
-                str(record.get(key) or "") for key in ("title", "description", "picture_path")
-            )
-            rows.append(SupplementaryRow(title, description, picture, index))
-    fragments = movie.extras.get("xml_movie_sections", [])
-    for fragment, text in enumerate(fragments if isinstance(fragments, list) else ()):
-        try:
-            section = ET.fromstring(text)
-        except (ET.ParseError, TypeError):
-            continue
-        if section.tag == "Extras":
-            rows.extend(
-                SupplementaryRow(
-                    node.get("ETitle", ""),
-                    node.get("EDescription", ""),
-                    node.get("EPicture", ""),
-                    index,
-                    fragment,
-                )
-                for index, node in enumerate(section.findall("Extra"))
-            )
-    return rows
-
-
-def new_supplementary_row(movie: Movie, *, xml: bool) -> SupplementaryRow:
-    sections = movie.extras.get("xml_movie_sections", [])
-    if xml:
-        for index in range(len(sections) - 1, -1, -1):
-            try:
-                section = ET.fromstring(sections[index])
-            except (ET.ParseError, TypeError):
-                continue
-            if section.tag == "Extras":
-                return SupplementaryRow("", "", "", len(section.findall("Extra")), index)
-        return SupplementaryRow("", "", "", 0, len(sections))
-    return SupplementaryRow("", "", "", len(movie.extras.get("native_supplementary_records", [])))
 
 
 def loan_event_row(event: LoanEvent) -> tuple[object, ...]:
@@ -1128,7 +1009,7 @@ class CatalogWindow(ttk.Frame):
         names = {"Native": "native", "XML": "amc_xml"}
         metadata = self.service.catalog.metadata
         available = [label for label, namespace in names.items() if namespace in metadata] or [
-            "XML"
+            "Native" if self.service.path.suffix.casefold() == ".amc" else "XML"
         ]
         namespace = tk.StringVar(dialog, value=available[0])
         if len(available) > 1:
@@ -1878,20 +1759,16 @@ class CatalogWindow(ttk.Frame):
             (self.remove_extra_button, selected),
             (
                 self.move_extra_up,
-                selected and index > 0 and self._same_extra_format(rows[index], rows[index - 1]),
+                selected and index > 0 and rows[index].can_swap_with(rows[index - 1]),
             ),
             (
                 self.move_extra_down,
                 selected
                 and index + 1 < len(rows)
-                and self._same_extra_format(rows[index], rows[index + 1]),
+                and rows[index].can_swap_with(rows[index + 1]),
             ),
         ):
             button.configure(state="normal" if enabled else "disabled")
-
-    @staticmethod
-    def _same_extra_format(left: SupplementaryRow, right: SupplementaryRow) -> bool:
-        return (left.fragment is None) == (right.fragment is None)
 
     def _save_extra(self, replacement: Movie, index: int, *, parent: tk.Misc) -> bool:
         try:
@@ -1940,7 +1817,7 @@ class CatalogWindow(ttk.Frame):
         if (
             0 <= index < len(rows)
             and 0 <= target < len(rows)
-            and self._same_extra_format(rows[index], rows[target])
+            and rows[index].can_swap_with(rows[target])
         ):
             self._save_extra(rows[index].remove_or_swap(movie, rows[target]), target, parent=self)
 

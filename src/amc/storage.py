@@ -269,13 +269,13 @@ def default_catalog_path(directory: Path = Path(".")) -> Path:
     return legacy if not native.exists() and legacy.exists() else native
 
 
-def save_working_catalog(catalog: Catalog, path: Path) -> None:
-    """Persist editable catalogs, checking native round trips before replacing files."""
+def save_working_catalog(catalog: Catalog, path: Path) -> Catalog:
+    """Persist editable catalogs and return the validated state stored on disk."""
     if path.suffix.casefold() != ".amc" or (
         path.exists() and _looks_like_json(_read_prefix(path))
     ):
         save(catalog, path)
-        return
+        return catalog
 
     app_metadata = {key: value for key, value in catalog.metadata.items() if key != "native"}
     native = catalog.metadata.get("native", {})
@@ -300,8 +300,10 @@ def save_working_catalog(catalog: Catalog, path: Path) -> None:
             extras={**movie.extras, "native_movie_number": movie.number},
         ))
     writable = Catalog(movies, metadata={"native": native})
+    persisted = catalog
 
     def validate(temporary: Path) -> None:
+        nonlocal persisted
         restored = _load_native(temporary, "cp1252", None)
         expected_native = catalog.metadata.get("native", {})
         if isinstance(expected_native, dict):
@@ -326,11 +328,13 @@ def save_working_catalog(catalog: Catalog, path: Path) -> None:
                         f"AMC cannot preserve {key.replace('_', ' ')} for movie "
                         f"{original.number}. Use a JSON catalog for this value."
                     )
+        persisted = restored
 
     try:
         write_native_catalog(writable, path, validate=validate)
     except UnicodeEncodeError as error:
         raise ValueError("AMC cannot store this text in Windows-1252. Use a JSON catalog.") from error
+    return persisted
 
 
 def _native_contains(actual: object, expected: object) -> bool:

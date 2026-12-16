@@ -9,11 +9,14 @@ from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
 from urllib.parse import urlencode
 
+import pytest
 from PIL import Image
 
 from amc.application import CatalogService
+from amc.custom_fields import custom_field_definitions, editable_custom_fields
 from amc.model import Movie
 from amc.storage import load
+from amc.supplementary import supplementary_rows
 from amc.web import CatalogWebState, handler_for
 from amc.web_edit import EditorAuth, movie_revision
 
@@ -173,6 +176,81 @@ def test_web_script_update_requires_review_and_keeps_previous_source(tmp_path, m
         assert status == 303 and script.read_text(encoding="utf-8") == revision
         assert script.with_suffix(".ifs.bak").read_text(encoding="utf-8") == original
         assert request("/manage/scripts/update", cookie=cookie, form=form)[0] == 422
+
+
+@pytest.mark.parametrize("extension", ["amc", "json"])
+def test_web_extras_crud_checks_revisions_and_reopens_catalog(tmp_path, extension):
+    service = CatalogService(tmp_path / f"movies.{extension}")
+    service.add(Movie(title="Alien"))
+    path = "/edit/1/extras"
+    with editor_server(service) as request:
+        assert request(path)[0] == 403
+        cookie, csrf = login(request)
+        original_revision = movie_revision(load(service.path).get(1))
+
+        def action(name, **values):
+            movie = load(service.path).get(1)
+            form = {"csrf": csrf, "revision": movie_revision(movie), "action": name, **values}
+            status, _, _ = request(path, cookie=cookie, form=form)
+            return status
+
+        assert action("add", title="<Interview>", description="Director notes") == 303
+        assert request(
+            path, cookie=cookie,
+            form={"csrf": csrf, "revision": original_revision, "action": "add", "title": "Stale"},
+        )[0] == 422
+        assert action("add", title="Trailer") == 303
+        assert action("edit", index="1", title="Trailer", picture="covers/trailer.jpg") == 303
+        assert action("up", index="1") == 303
+        assert [row.title for row in supplementary_rows(load(service.path).get(1))] == [
+            "Trailer", "<Interview>",
+        ]
+        status, _, page = request("/movie/1")
+        assert status == 200 and b"&lt;Interview&gt;" in page and b"Director notes" in page
+        assert b"covers/trailer.jpg" in page
+        assert action("remove", index="0") == 422
+        assert action("remove", index="0", confirm="yes") == 303
+        assert action("remove", index="0", confirm="yes") == 303
+        assert supplementary_rows(load(service.path).get(1)) == []
+
+
+@pytest.mark.parametrize(("extension", "namespace"), [("amc", "native"), ("json", "amc_xml")])
+def test_web_custom_field_definition_edits_keep_existing_value(tmp_path, extension, namespace):
+    service = CatalogService(tmp_path / f"movies.{extension}")
+    service.add(Movie(original_title="Alien"))
+    path = "/manage/custom-fields"
+    with editor_server(service) as request:
+        assert request(path)[0] == 403
+        cookie, csrf = login(request)
+        status, _, _ = request(
+            path, cookie=cookie,
+            form={"csrf": csrf, "action": "add", "namespace": namespace, "tag": "Shelf",
+                  "label": "Shelf", "field_type": "ftList"},
+        )
+        assert status == 303
+        status, _, page = request(path, cookie=cookie)
+        assert status == 200 and b"Shelf" in page
+        revision = field(page, "definition")
+        assert request(
+            path, cookie=cookie,
+            form={"csrf": csrf, "action": "edit", "definition": revision,
+                  "label": "Shelf", "choices": "A1\nB2"},
+        )[0] == 303
+        movie = load(service.path).get(1)
+        assert request(
+            "/edit/1", cookie=cookie,
+            form={"csrf": csrf, "revision": movie_revision(movie), "custom_0": "A1"},
+        )[0] == 303
+        _, _, page = request(path, cookie=cookie)
+        form = {"csrf": csrf, "action": "edit", "definition": field(page, "definition"),
+                "label": "Storage shelf", "choices": "B2\nC3"}
+        assert request(path, cookie=cookie, form=form)[0] == 303
+        assert request(path, cookie=cookie, form=form)[0] == 422
+        catalog = load(service.path)
+        definition, = custom_field_definitions(catalog.metadata)
+        assert definition.tag == "Shelf" and definition.choices == ("B2", "C3")
+        custom, = editable_custom_fields(catalog.get(1), catalog.metadata)
+        assert (custom.label, custom.value) == ("Storage shelf", "A1")
 
 
 def test_editor_requires_session_and_csrf_and_supports_movie_and_loan_actions(tmp_path):

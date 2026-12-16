@@ -14,7 +14,7 @@ import os
 import secrets
 import time
 from collections import Counter
-from dataclasses import dataclass, fields
+from dataclasses import asdict, dataclass, fields
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -27,6 +27,12 @@ from PIL import Image, UnidentifiedImageError
 from .advanced_search import compile_search
 from .application import CatalogService
 from .catalog import SEARCH_FIELDS, Catalog, sort_movies
+from .custom_fields import (
+    CUSTOM_FIELD_TYPES,
+    CustomFieldDefinition,
+    custom_field_definitions,
+    editable_custom_fields,
+)
 from .errors import CatalogError
 from .html_template import render_movie_card
 from .model import Movie
@@ -48,6 +54,7 @@ from .script_runtime import (
 from .script_web import download_script_update
 from .scripts import inspect_script
 from .storage import default_catalog_path
+from .supplementary import new_supplementary_row, supplementary_rows
 from .web_api import MAX_BATCH_MOVIES, MOVIE_PATH, decode_json, movie_input
 from .web_edit import EditorAuth, movie_form, movie_from_post, movie_revision, post_form, text_input
 from .web_schema import openapi_document
@@ -217,6 +224,9 @@ def _reload_notice(error: str | None) -> str:
         "<p class='warning' role='alert'>Catalog reload failed; showing the last valid snapshot: "
         f"{html.escape(error)}</p>"
     )
+
+def _definition_revision(definition: CustomFieldDefinition) -> str:
+    return hashlib.sha256(json.dumps(asdict(definition), sort_keys=True).encode()).hexdigest()
 
 
 def render_catalog(
@@ -609,6 +619,22 @@ def render_movie(
         switch_label = "Full details"
     else:
         details = f"<dl>{details}</dl>"
+        custom = editable_custom_fields(movie, service.catalog.metadata)
+        if custom:
+            values = "".join(
+                f"<dt>{html.escape(field.label)}</dt><dd>{html.escape(field.value) or '—'}</dd>"
+                for field in custom
+            )
+            details += f"<h2>Custom Fields</h2><dl>{values}</dl>"
+        extras = supplementary_rows(movie)
+        if extras:
+            records = "".join(
+                f"<dt>{html.escape(row.title or f'Extra {index}')}</dt>"
+                f"<dd>{html.escape(row.description)}</dd>"
+                + (f"<dd>Picture: {html.escape(row.picture)}</dd>" if row.picture else "")
+                for index, row in enumerate(extras, 1)
+            )
+            details += f"<h2>Extras</h2><dl>{records}</dl>"
         query["movie_view"] = "template"
         switch_label = "HTML movie card"
     view_url = html.escape(urlencode(query), quote=True)
@@ -1054,12 +1080,18 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     movie_form(Movie(), service.catalog.metadata, csrf=csrf, adding=True),
                 )
                 return
-            if len(parts) != 2 or not parts[1].isascii() or not parts[1].isdecimal():
+            if (
+                len(parts) not in {2, 3} or not parts[1].isascii() or not parts[1].isdecimal()
+                or (len(parts) == 3 and parts[2] != "extras")
+            ):
                 self.send_error(404)
                 return
             movie = service.catalog.get(int(parts[1]))
+            if len(parts) == 3:
+                self._extras_page(movie, csrf)
+                return
             revision = f"<input type='hidden' name='revision' value='{movie_revision(movie)}'>"
-            actions = post_form(
+            actions = f"<p><a href='/edit/{movie.number}/extras'>Manage Extras</a></p>" + post_form(
                 f"/edit/{movie.number}/checked",
                 csrf,
                 revision + f"<button>{'Uncheck' if movie.checked else 'Check'}</button>",
@@ -1108,6 +1140,72 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 movie_form(movie, service.catalog.metadata, csrf=csrf, adding=False) + actions,
             )
 
+        def _extras_page(self, movie: Movie, csrf: str) -> None:
+            path = f"/edit/{movie.number}/extras"
+            revision = f"<input type='hidden' name='revision' value='{movie_revision(movie)}'>"
+            rows = supplementary_rows(movie)
+            sections = []
+            for index, row in enumerate(rows):
+                moves = ""
+                for delta, action in ((-1, "up"), (1, "down")):
+                    target = index + delta
+                    if 0 <= target < len(rows) and row.can_swap_with(rows[target]):
+                        moves += f"<button name='action' value='{action}'>Move {action}</button>"
+                form = post_form(
+                    path, csrf, revision + f"<input type='hidden' name='index' value='{index}'>"
+                    + text_input("title", "Title", row.title)
+                    + text_input("description", "Description", row.description, kind="textarea")
+                    + text_input("picture", "Picture path", row.picture)
+                    + "<button name='action' value='edit'>Save extra</button>" + moves
+                    + "<label><input type='checkbox' name='confirm' value='yes'> Confirm removal</label>"
+                    + "<button name='action' value='remove'>Remove extra</button>",
+                )
+                sections.append(
+                    f"<details><summary>{index + 1}. {html.escape(row.title or 'Untitled extra')}</summary>"
+                    f"{form}</details>"
+                )
+            add = post_form(
+                path, csrf, revision + text_input("title", "Title")
+                + text_input("description", "Description", kind="textarea")
+                + text_input("picture", "Picture path")
+                + "<button name='action' value='add'>Add extra</button>",
+            )
+            self._editor_page(
+                "Manage Extras",
+                f"<p><a href='/edit/{movie.number}'>Back to movie editor</a></p>"
+                f"<h2>{html.escape(movie.display_title())}</h2>"
+                f"{''.join(sections) or '<p>No extras.</p>'}<h2>Add extra</h2>{add}",
+            )
+
+        def _update_extras(
+            self, movie: Movie, service: CatalogService, form: dict[str, str]
+        ) -> Movie:
+            action = form.get("action")
+            rows = supplementary_rows(movie)
+            title = form.get("title", "").strip()
+            description = form.get("description", "")
+            picture = form.get("picture", "").strip()
+            if action == "add":
+                metadata = service.catalog.metadata
+                xml = "amc_xml" in metadata and "native" not in metadata
+                row = new_supplementary_row(movie, xml=xml)
+                return row.update(movie, title, description, picture or None)
+            index = int(form.get("index", "-1"))
+            if not 0 <= index < len(rows):
+                raise ValueError("Choose an existing extra.")
+            row = rows[index]
+            if action == "edit":
+                return row.update(movie, title, description, None if picture == row.picture else picture)
+            if action == "remove":
+                if form.get("confirm") != "yes":
+                    raise ValueError("Confirm removal before continuing.")
+                return row.remove_or_swap(movie)
+            if action in {"up", "down"}:
+                target = index + (-1 if action == "up" else 1)
+                if 0 <= target < len(rows) and row.can_swap_with(rows[target]):
+                    return row.remove_or_swap(movie, rows[target])
+            raise ValueError("That extra cannot move in the selected direction.")
+
         def _manage_get(self, path: str, query: str, service: CatalogService, csrf: str) -> None:
             if path == "/manage":
                 links = "".join(
@@ -1119,6 +1217,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         ("backup", "Backups"),
                         ("duplicates", "Review duplicates"),
                         ("pictures", "Clear pictures"),
+                        ("custom-fields", "Custom Field Definitions"),
                         *((("scripts", "Script Manager"),) if state.scripts_dir is not None else ()),
                     )
                 )
@@ -1152,6 +1251,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 )
             elif path == "/manage/duplicates":
                 self._duplicates_page(service, csrf)
+            elif path == "/manage/custom-fields":
+                self._custom_fields_page(service, csrf)
             elif path == "/manage/scripts" and state.scripts_dir is not None:
                 self._script_manager(query, csrf)
             elif path == "/manage/scripts/edit" and state.scripts_dir is not None:
@@ -1168,6 +1269,74 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 self._script_editor(selected, source, source, csrf)
             else:
                 self.send_error(404)
+
+        def _custom_fields_page(self, service: CatalogService, csrf: str) -> None:
+            metadata = service.catalog.metadata
+            definitions = custom_field_definitions(metadata)
+            entries = []
+            for definition in definitions:
+                label = html.escape(definition.label)
+                tag = html.escape(definition.tag)
+                revision = _definition_revision(definition)
+                choices = (
+                    text_input("choices", "List choices (one per line)", "\n".join(definition.choices), kind="textarea")
+                    if definition.choices is not None else ""
+                )
+                form = post_form(
+                    "/manage/custom-fields", csrf,
+                    f"<input type='hidden' name='definition' value='{revision}'>"
+                    + text_input("label", "Display name", definition.label)
+                    + choices + "<button name='action' value='edit'>Save definition</button>",
+                )
+                entries.append(
+                    f"<details><summary>{label} ({tag}, "
+                    f"{'Native' if definition.namespace == 'native' else 'XML'})</summary>{form}</details>"
+                )
+            namespaces = [key for key in ("native", "amc_xml") if key in metadata] or [
+                "native" if service.path.suffix.casefold() == ".amc" else "amc_xml"
+            ]
+            sets = "".join(
+                f"<option value='{key}'>{'Native' if key == 'native' else 'XML'}</option>"
+                for key in namespaces
+            )
+            kinds = "".join(
+                f"<option value='{value}'>{label}</option>" for label, value in CUSTOM_FIELD_TYPES.items()
+            )
+            add = post_form(
+                "/manage/custom-fields", csrf,
+                text_input("tag", "Tag") + text_input("label", "Display name")
+                + f"<label>Definition set <select name='namespace'>{sets}</select></label>"
+                + f"<label>Type <select name='field_type'>{kinds}</select></label>"
+                + "<button name='action' value='add'>Add custom field</button>",
+            )
+            self._editor_page(
+                "Custom Field Definitions",
+                f"{''.join(entries) or '<p>No custom fields.</p>'}<h2>Add custom field</h2>{add}",
+            )
+
+        def _update_custom_fields(self, service: CatalogService, form: dict[str, str]) -> None:
+            action = form.get("action")
+            label = form.get("label", "").strip()
+            if action == "add":
+                service.add_custom_field_definition(
+                    namespace=form.get("namespace", ""), tag=form.get("tag", "").strip(),
+                    label=label, field_type=form.get("field_type", ""),
+                )
+                return
+            if action != "edit":
+                raise ValueError("Choose a custom-field action.")
+            revision = form.get("definition", "")
+            definition = next(
+                (item for item in custom_field_definitions(service.catalog.metadata)
+                 if _definition_revision(item) == revision), None,
+            )
+            if definition is None:
+                raise ValueError("The definition changed. Reopen it before saving.")
+            choices = None
+            if definition.choices is not None and "choices" in form:
+                value = form["choices"].replace("\r\n", "\n")
+                choices = tuple(value.split("\n")) if value else ()
+            service.edit_custom_field_definition(definition, label=label, choices=choices)
 
         def _script_manager(self, query: str, csrf: str) -> None:
             scripts = state.scripts()
@@ -1501,6 +1670,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             if path == "/manage/duplicates":
                 self._apply_duplicate_review(service, form)
                 return "/manage/duplicates"
+            if path == "/manage/custom-fields":
+                self._update_custom_fields(service, form)
+                return "/manage/custom-fields"
             if path == "/manage/scripts/preview" and state.scripts_dir is not None:
                 self._script_preview(service, form, uploads, session, csrf)
                 return None
@@ -1940,6 +2112,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 )
             elif action == "clear-picture":
                 service.clear_picture(number)
+            elif action == "extras":
+                service.replace(number, self._update_extras(movie, service, form))
+                return f"/edit/{number}/extras"
             elif action == "remove":
                 if form.get("confirm") != "yes":
                     raise ValueError("Confirm removal before continuing.")

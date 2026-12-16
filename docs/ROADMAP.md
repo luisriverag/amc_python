@@ -136,8 +136,10 @@ record the expected behavior, including selection, cancellation, and saves.
   apply and Undo, editing, and review of publisher revisions.
 - [ ] Add background browser script jobs with progress and cancellation,
   interactive script pickers and prompts, and per-script saved settings.
-- [ ] Close browser catalog-editing gaps for managing Extras and custom-field
-  definitions, picture assignment workflows, and catalog presentation.
+- [x] Add, edit, reorder, and remove Extras in the browser. Add custom fields
+  and edit their display names and list choices without changing stored values.
+- [ ] Close browser catalog-editing gaps for picture assignment and catalog
+  presentation.
   Add configurable column order and widths, and layouts with in-place
   details and HTML preview. Verify navigation and accessibility at narrow widths.
 

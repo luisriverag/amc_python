@@ -152,6 +152,9 @@ catalog.example.com {
 The editor uses the same service as the desktop. Tables expose check state
 and loan controls with borrower suggestions. Open **Edit** for movie fields,
 custom values, picture upload, a keyboard-operable crop preview, and removal.
+**Manage Extras** in the movie editor adds, edits, reorders, and removes
+supplementary records. The movie detail page displays their titles and
+descriptions, picture paths, and current custom-field values.
 Check or uncheck a selection in one undoable save. **Select page** selects the
 displayed page. Individual row and card selections work without JavaScript.
 Setting `OMDB_API_KEY` adds an IMDb preview with checkboxes for which fields
@@ -167,6 +170,10 @@ the browser downloads a ZIP containing the catalog and its sidecars. Restore
 requires selecting a named backup and confirming replacement. Duplicate
 merges fill blank scalar fields in the selected record and preserve removed
 records under `amc_python_duplicate_archive` in JSON metadata.
+
+**Manage catalog → Custom Field Definitions** adds fields and edits their
+display names and list choices. Existing tags and movie values stay intact
+when the display name or choices change.
 
 ### Browser Script Manager
 

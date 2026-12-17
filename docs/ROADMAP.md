@@ -1,6 +1,6 @@
 # AMC Python roadmap
 
-**Current release — [0.7.3](../CHANGELOG.md#073).** The [desktop](gui.md)
+**Current release — [0.7.4](../CHANGELOG.md#074).** The [desktop](gui.md)
 and [web](web.md) guides describe what works today. The
 [compatibility matrix](compatibility.md) records format limits, and the
 [implementation plan](IMPLEMENTATION_PLAN.md) tracks evidence for the original port.
@@ -90,6 +90,9 @@ The physical display and Monterey checks remain open.
 - **P2** Look up editions by barcode.
 - **Verify** rescanning creates no duplicates. Move a folder between systems,
   reconnect its files, replace a poster and confirm two editions stay distinct.
+
+**0.7.4 scope** Separate copy relationships, storage locations, player
+selection and integrated artwork export move to 0.9.x.
 
 ### 0.7.5 Collection insights
 

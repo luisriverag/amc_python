@@ -922,6 +922,9 @@ class CatalogWindow(ttk.Frame):
         self.thumbnail_next.pack(side="left")
         self._thumbnail_page = 0
         self._thumbnail_buttons: dict[str, tk.Button] = {}
+        from .rescan import ThumbnailCache
+
+        self._thumbnail_cache = ThumbnailCache()
         self._thumbnail_images: list[ImageTk.PhotoImage] = []
         self.table.bind("<Double-1>", lambda _event: self.edit())
         self.table.bind("<<TreeviewSelect>>", lambda _event: self.selection_changed())
@@ -1342,25 +1345,10 @@ class CatalogWindow(ttk.Frame):
         height = width * 3 // 2
         for item in rows[first : first + _THUMBNAIL_PAGE_SIZE]:
             movie = self.service.catalog.get(int(item))
-            tile = Image.new("RGB", (width, height), "#dce6ef")
-            source = poster_source(movie, self.service.path)
-            has_picture = False
-            if source is not None:
-                try:
-                    raw = (
-                        io.BytesIO(base64.b64decode(source[1], validate=True))
-                        if source[0] == "data"
-                        else source[1]
-                    )
-                    with Image.open(raw) as image:
-                        if image.width * image.height <= 40_000_000:
-                            image.thumbnail((width, height), Image.Resampling.LANCZOS)
-                            tile.paste(
-                                image, ((width - image.width) // 2, (height - image.height) // 2)
-                            )
-                            has_picture = True
-                except (OSError, ValueError, Image.DecompressionBombError):
-                    pass
+            tile = self._thumbnail_cache.get(movie, self.service.path, width, height)
+            has_picture = tile is not None
+            if tile is None:
+                tile = Image.new("RGB", (width, height), "#dce6ef")
             photo = ImageTk.PhotoImage(tile, master=self)
             self._thumbnail_images.append(photo)
             label = movie.display_title()
@@ -2210,6 +2198,7 @@ class CatalogWindow(ttk.Frame):
         movie_menu.add_separator()
         add_action(movie_menu, "Open URL", "Open URL", "Ctrl+U")
         self._link_commands(movie_menu)
+        self._add_tracked_menu_command(movie_menu, "Export NFO...", "Export NFO", self.export_nfo)
         self._add_tracked_menu_command(
             movie_menu, "Play Media...", "Play Media", lambda: self.open_media(False)
         )
@@ -2236,7 +2225,9 @@ class CatalogWindow(ttk.Frame):
         tools_menu = tk.Menu(menubar, tearoff=False)
         # Maintenance commands share the selection and Undo history.
         tools_menu.add_command(label="Statistics...", command=self.show_statistics)
-        from .review import clean_window, duplicate_window, health_window
+        from .review import clean_window, duplicate_window, health_window, media_window
+
+        tools_menu.add_command(label="Rescan Media...", command=lambda: media_window(self))
 
         tools_menu.add_command(label="Clean Selection...", command=lambda: clean_window(self))
 
@@ -2587,6 +2578,7 @@ class CatalogWindow(ttk.Frame):
             "Uncheck Selection", writable and any(movie.checked for movie in movies)
         )
         single = movies[0] if selected == 1 else None
+        self._set_menu_state("Export NFO", selected == 1)
         self._set_menu_state("Copy URL", bool(single and single.url.strip()))
         for label in ("Copy File Path", "Play Media", "Show Media Folder"):
             self._set_menu_state(label, bool(single and single.file_path.strip()))
@@ -4304,6 +4296,21 @@ class CatalogWindow(ttk.Frame):
                 self.refresh()
         except (*_SERVICE_ERRORS, Image.DecompressionBombError, SyntaxError) as error:
             messagebox.showerror("Picture Links", str(error), parent=self)
+
+    def export_nfo(self) -> None:
+        from .rescan import write_nfo
+
+        target = filedialog.asksaveasfilename(
+            parent=self, defaultextension=".nfo", filetypes=[("Kodi NFO", "*.nfo")]
+        )
+        if not target:
+            return
+        try:
+            if Path(target).resolve() == self.path.resolve():
+                raise ValueError("Choose a separate file.")
+            write_nfo(self._single_movie(), Path(target))
+        except _SERVICE_ERRORS as exc:
+            messagebox.showerror("Export NFO", str(exc), parent=self)
 
     def open_media(self, folder: bool) -> None:
         try:

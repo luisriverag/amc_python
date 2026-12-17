@@ -5,6 +5,18 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ## [Unreleased]
 
+## [0.7.4]
+
+- Preview moved, renamed and new media before applying link changes.
+- Load thumbnails on demand with a bounded cache and refresh replaced artwork.
+- Optionally inspect local tracks with FFprobe and export movie metadata as Kodi NFO.
+
+Back up your catalog and linked pictures before editing. Native export
+verification covers AMC 4.2.3.2 beta on Windows-1252. Review the
+[migration guide](https://github.com/luisriverag/amc_python/blob/v0.7.4/docs/getting-started.md#import-an-existing-collection).
+The macOS applications use ad hoc signatures and are not notarized.
+The Windows executable is unsigned.
+
 ## [0.7.3]
 
 - Scan catalog health with progress and cancellation. Compare duplicate

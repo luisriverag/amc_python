@@ -637,6 +637,7 @@ def test_main_window_has_a_grouped_menu_bar(real_root: tk.Tk, tmp_path: Path):
     tools_menu = real_root.nametowidget(menubar.entrycget(3, "menu"))
     assert _menu_labels(tools_menu) == [
         "Statistics...",
+        "Rescan Media...",
         "Clean Selection...",
         "Duplicates...",
         "Review Duplicates...",
@@ -2352,3 +2353,31 @@ def test_cleanup_preview_cancel_and_undo(real_root, tmp_path):
     assert w.service.catalog.get(2).director == "Jones"
     w.undo()
     assert w.service.catalog.get(2).director == "  Jones   "
+
+
+def test_media_scan_confirms_new_file(real_root, tmp_path):
+    import time
+
+    from amc.review import media_window
+
+    w = _open_window(real_root, tmp_path)
+    (tmp_path / "New.mkv").write_bytes(b"demo")
+    with (
+        patch("tkinter.filedialog.askdirectory", return_value=str(tmp_path)),
+        patch("tkinter.simpledialog.askstring", return_value=""),
+        patch("shutil.which", return_value=None),
+    ):
+        media_window(w)
+    end = time.monotonic() + 12
+    while time.monotonic() < end:
+        real_root.update()
+        windows = [d for d in _toplevels(real_root) if d.title().startswith("Media scan —")]
+        if windows:
+            break
+        time.sleep(0.02)
+    assert windows
+    tree = next(c for c in _descendants(windows[0]) if isinstance(c, ttk.Treeview))
+    tree.selection_set("0")
+    with patch("amc.review.messagebox.askyesno", return_value=True):
+        _buttons(windows[0])["Apply Selected"].invoke()
+    assert w.service.catalog.get(2).file_path == str(tmp_path / "New.mkv")

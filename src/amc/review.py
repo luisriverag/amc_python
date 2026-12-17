@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import tkinter as tk
+from pathlib import Path
 from queue import Empty, Queue
 from threading import Event, Thread
 from tkinter import messagebox, ttk
@@ -280,3 +281,71 @@ def clean_window(parent: CatalogWindow) -> None:
 
     ttk.Button(dialog, text="Preview", command=preview).pack(pady=6)
     ttk.Button(dialog, text="Cancel", command=dialog.destroy).pack()
+
+
+def media_window(parent: CatalogWindow) -> None:
+    import shutil
+    from tkinter import filedialog, simpledialog
+
+    from .rescan import media_scan
+
+    path = filedialog.askdirectory(parent=parent, title="Scan media folder")
+    if not path:
+        return
+    old = simpledialog.askstring(
+        "Map media root", "Previous folder on the other computer (optional)", parent=parent
+    )
+    if old is None:
+        return
+    probe = shutil.which("ffprobe")
+    if probe and not messagebox.askyesno(
+        "Media scan", "Inspect new video tracks with local FFprobe?", parent=parent
+    ):
+        probe = None
+    service = parent.service
+    catalog = service.catalog
+
+    def display(items):
+        dialog, tree = review_table(
+            parent,
+            f"Media scan — {len(items)} findings",
+            ("Action", "Movie", "File"),
+            [(item.action, item.number or "New", item.path) for item in items],
+        )
+        tree.configure(selectmode="extended")
+        ttk.Label(
+            dialog,
+            text="Select Add or Relink rows. Verify Same size matches manually. Ambiguous rows are skipped.",
+        ).pack()
+
+        def apply():
+            selected = [
+                items[int(i)]
+                for i in tree.selection()
+                if items[int(i)].action in ("Add", "Relink", "Same size")
+            ]
+            if not selected:
+                return
+            if not messagebox.askyesno(
+                "Media scan", f"Apply {len(selected)} selected changes?", parent=dialog
+            ):
+                return
+            try:
+                service.apply_media_scan(catalog, selected)
+            except (ValueError, OSError, TypeError, CatalogError) as error:
+                messagebox.showerror("Media scan", str(error), parent=dialog)
+                return
+            dialog.destroy()
+            parent.refresh()
+
+        ttk.Button(dialog, text="Apply Selected", command=apply).pack(side="right", pady=6)
+        ttk.Button(dialog, text="Cancel", command=dialog.destroy).pack(side="right")
+
+    run_scan(
+        parent,
+        "Scan media folder",
+        lambda cancel, progress: media_scan(
+            catalog, service.path, Path(path), old, cancel, progress, probe
+        ),
+        display,
+    )

@@ -1,0 +1,272 @@
+"""Plan and apply media-library changes without guessing ambiguous links."""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import io
+from collections import OrderedDict, defaultdict
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path, PureWindowsPath
+from threading import Event
+
+from PIL import Image, ImageOps
+
+from .catalog import Catalog
+from .media import DEFAULT_MEDIA_EXTENSIONS, MAX_MEDIA_FILES, movie_from_media
+from .model import Movie
+from .presentation import poster_source
+from .write_guard import Revision, revision
+
+
+@dataclass(frozen=True)
+class Link:
+    action: str
+    path: Path
+    number: int
+    version: Revision
+    movie: Movie | None = None
+
+
+def media_scan(
+    catalog: Catalog,
+    base: Path,
+    root: Path,
+    old: str,
+    cancel: Event,
+    progress: Callable[[int], None],
+    probe: str | None = None,
+) -> list[Link]:
+    root = root.resolve(strict=True)
+    names: dict[str, list[Path]] = defaultdict(list)
+    sizes: dict[int, list[Path]] = defaultdict(list)
+    paths: set[Path] = set()
+    for path in root.rglob("*"):
+        if cancel.is_set():
+            return []
+        if (
+            path.suffix[1:].lower() not in DEFAULT_MEDIA_EXTENSIONS
+            or path.is_symlink()
+            or not path.is_file()
+            or not path.resolve().is_relative_to(root)
+        ):
+            continue
+        paths.add(path)
+        if len(paths) > MAX_MEDIA_FILES:
+            raise ValueError("Too many media files. Select a smaller folder.")
+        names[path.name.casefold()].append(path)
+        sizes[path.stat().st_size].append(path)
+        if len(paths) % 100 == 0:
+            progress(len(paths))
+    claimed: set[Path] = set()
+    missing = []
+    for movie in catalog:
+        if cancel.is_set():
+            return []
+        raw = movie.file_path or str(movie.extras.get("media_path", ""))
+        if not raw:
+            continue
+        current = base.parent / Path(raw.replace(chr(92), "/"))
+        if not raw.startswith(("//", "\\\\")) and current.is_file():
+            claimed.add(current.resolve())
+        else:
+            missing.append((movie, raw))
+    possible: dict[int, list[Path]] = {}
+    owners: dict[Path, list[int]] = defaultdict(list)
+    for m, raw in missing:
+        matches = []
+        if old.strip():
+            source = PureWindowsPath(raw)
+            if source.is_relative_to(PureWindowsPath(old)):
+                suffix = source.relative_to(PureWindowsPath(old))
+                mapped = root.joinpath(*suffix.parts)
+                if mapped in paths:
+                    matches = [mapped]
+        if not matches:
+            matches = names.get(PureWindowsPath(raw).name.casefold(), [])
+        matches = [p for p in matches if p not in claimed]
+        if not matches and m.file_size:
+            matches = sizes.get(m.file_size, [])
+        matches = [p for p in matches if p not in claimed]
+        possible[m.number] = matches
+        for match in matches:
+            owners[match].append(m.number)
+    result = []
+    for m, raw in missing:
+        candidates = possible[m.number]
+        if not candidates:
+            result.append(Link("Missing", Path(raw), m.number, None))
+        for match in candidates:
+            action = "Ambiguous"
+            if len(candidates) == 1 and len(owners[match]) == 1:
+                action = (
+                    "Relink"
+                    if match.name.casefold() == PureWindowsPath(raw).name.casefold()
+                    else "Same size"
+                )
+            result.append(Link(action, match, m.number, revision(match)))
+    for i, path in enumerate(sorted(paths - claimed - owners.keys()), 1):
+        if cancel.is_set():
+            return []
+        entry = movie_from_media(path)
+        entry.file_path = str(path)
+        entry.extras.pop("media_path", None)
+        if probe:
+            entry = probe_tracks(entry, probe)
+        result.append(Link("Add", path, 0, revision(path), entry))
+        if i % 50 == 0:
+            progress(i)
+    progress(len(paths))
+    return result
+
+
+def apply_links(catalog: Catalog, links: list[Link]) -> None:
+    additions = []
+    existing = {m.number: m for m in catalog}
+    for link in links:
+        if (
+            link.action not in ("Relink", "Same size", "Add")
+            or link.version is None
+            or revision(link.path) != link.version
+        ):
+            raise ValueError("Review fresh scan results before applying changes.")
+        if link.movie is not None:
+            additions.append(link.movie)
+        else:
+            movie = existing[link.number]
+            movie.file_path = str(link.path)
+            if "media_path" in movie.extras:
+                movie.extras["media_path"] = str(link.path)
+
+    if additions:
+        catalog.merge(additions, collision="renumber")
+
+
+class ThumbnailCache:
+    def __init__(self, capacity: int = 96) -> None:
+        self.capacity = capacity
+        self.tiles: OrderedDict[tuple, Image.Image] = OrderedDict()
+
+    def get(self, movie: Movie, path: Path, width: int, height: int) -> Image.Image | None:
+        try:
+            source = poster_source(movie, path)
+            if not source:
+                return None
+            kind, data = source
+            key = (
+                width,
+                height,
+                kind,
+                hashlib.sha256(data.encode()).digest()
+                if kind == "data"
+                else (data, revision(Path(data))),
+            )
+            if key in self.tiles:
+                self.tiles.move_to_end(key)
+                return self.tiles[key]
+            if kind == "data" and len(data) > 90_000_000:
+                return None
+            raw = io.BytesIO(base64.b64decode(data, validate=True)) if kind == "data" else data
+            with Image.open(raw) as image:
+                if image.width * image.height > 40_000_000:
+                    return None
+                image.thumbnail((width, height), Image.Resampling.LANCZOS)
+                thumb = ImageOps.exif_transpose(image)
+                thumb.thumbnail((width, height))
+                tile = Image.new("RGB", (width, height), "#dce6ef")
+                tile.paste(thumb, ((width - thumb.width) // 2, (height - thumb.height) // 2))
+            self.tiles[key] = tile
+            if len(self.tiles) > self.capacity:
+                self.tiles.popitem(last=False)
+            return tile
+        except (ValueError, OSError, Image.DecompressionBombError):
+            return None
+
+
+def probe_tracks(movie: Movie, executable: str) -> Movie:
+    """Optional local-only stream inspection for user-selected media."""
+    import json
+    import subprocess
+    from dataclasses import replace
+
+    path = Path(movie.file_path)
+    if not path.is_file() or path.suffix[1:].lower() not in DEFAULT_MEDIA_EXTENSIONS:
+        raise ValueError("Select a local video file.")
+    try:
+        result = subprocess.run(
+            [
+                executable,
+                "-v",
+                "error",
+                "-protocol_whitelist",
+                "file",
+                "-show_entries",
+                "stream=codec_type,codec_name,width,height,color_transfer:stream_tags=language:format=duration",
+                "-of",
+                "json",
+                str(path.resolve()),
+            ],
+            capture_output=True,
+            timeout=12,
+            check=True,
+        )
+    except (OSError, subprocess.SubprocessError) as error:
+        raise ValueError(
+            f"Cannot inspect {path.name}. Check the file or disable FFprobe."
+        ) from error
+    info = json.loads(result.stdout)
+    streams = info.get("streams", [])
+    video: dict = next((s for s in streams if s.get("codec_type") == "video"), {})
+    audio = [s for s in streams if s.get("codec_type") == "audio"]
+
+    def languages(kind):
+        return ", ".join(
+            dict.fromkeys(
+                s["tags"]["language"]
+                for s in streams
+                if s.get("codec_type") == kind and s.get("tags", {}).get("language")
+            )
+        )
+
+    resolution = movie.resolution
+    if video.get("width") and video.get("height"):
+        resolution = f"{video['width']}x{video['height']}"
+    transfer = {"smpte2084": " PQ", "arib-std-b67": " HLG"}.get(video.get("color_transfer", ""), "")
+    duration = info.get("format", {}).get("duration")
+    return replace(
+        movie,
+        resolution=resolution,
+        video_format=video.get("codec_name", movie.video_format) + transfer,
+        audio_format=", ".join(dict.fromkeys(s["codec_name"] for s in audio if s.get("codec_name")))
+        or movie.audio_format,
+        languages=languages("audio") or movie.languages,
+        subtitles=languages("subtitle") or movie.subtitles,
+        length=round(float(duration) / 60) if duration else movie.length,
+    )
+
+
+def write_nfo(movie: Movie, target: Path) -> None:
+    from xml.etree import ElementTree as ET
+
+    from .storage import _atomic_binary
+
+    if target.suffix.casefold() != ".nfo":
+        raise ValueError("Choose an NFO file.")
+    root = ET.Element("movie")
+    for tag, value in (
+        ("title", movie.display_title()),
+        ("originaltitle", movie.original_title),
+        ("year", movie.year),
+        ("plot", movie.description),
+        ("director", movie.director),
+        ("runtime", movie.length),
+        ("rating", movie.rating),
+    ):
+        if value is not None and value != "":
+            ET.SubElement(root, tag).text = str(value)
+    for genre in movie.category.split(","):
+        if genre.strip():
+            ET.SubElement(root, "genre").text = genre.strip()
+    with _atomic_binary(target) as stream:
+        ET.ElementTree(root).write(stream, encoding="utf-8", xml_declaration=True)

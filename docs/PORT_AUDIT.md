@@ -41,7 +41,7 @@ Two progress measures are tracked deliberately:
 
 | Measure | Result | Meaning |
 |---|---:|---|
-| Prototype implementation | 36 functional package modules and 8 repository tools. GUI display tests require a working display. | Python foundation and guarded prototype features exist |
+| Prototype implementation | 37 functional package modules and 8 repository tools. GUI display tests require a working display. | Python foundation and guarded prototype features exist |
 | Source-analysis progress | 847 checked-in upstream/component files (952 before removing ElTree Lite's 104 files and `ComboBoxAutoWidth.pas` — see `THIRD_PARTY_NOTICES.md`); 13 subsystem mappings | Archive/tree identity is established; detailed per-file review is incomplete |
 | Upstream port verification | Three upstream-generated fixture sets containing eleven files | Exact-build native/XML pairs supplement the older native fixtures. AMC 4.2.3.2 saved and reopened three Python-written native catalogs byte for byte. The evidence is limited to the tested cases. See the [fixture guide](../tests/fixtures/README.md). |
 

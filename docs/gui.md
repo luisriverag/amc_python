@@ -550,3 +550,17 @@ commit. With automatic rotation disabled, the last safety copy is
 `.amc-backups/<catalog filename>/before-batch.<extension>`. Use Recover
 from Snapshot for that copy. The CLI recover-latest command searches
 timestamped snapshots only.
+
+## Media maintenance
+
+Choose Tools → Rescan Media and select the new folder. Supply the previous
+root to reconnect paths from another computer. Review the proposed changes.
+A size match alone cannot establish identity. Check renamed files manually
+and resolve ambiguous matches separately. Scan again after applying changes
+to check the remaining files. Thumbnails load as you browse and the cache
+refreshes when the picture changes.
+
+If FFprobe is on PATH you can opt into local stream inspection for new
+movies. It can read resolution, codec, PQ or HLG transfer, track languages
+and duration. Use the Movie menu to export a single Kodi NFO with title,
+year, plot, director, runtime, rating and genres.

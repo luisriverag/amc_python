@@ -37,6 +37,7 @@ from .loans import (
 from .model import Movie
 from .native import NativeReadLimits, NativeWriteLimits
 from .presentation import linked_picture_path
+from .rescan import Link, apply_links
 from .storage import (
     _atomic_binary,
     copy_catalog,
@@ -200,6 +201,12 @@ class CatalogService:
     def enable_identities(self) -> None:
         """Opt into the versioned identity prototype on a working copy."""
         self._persist(lambda catalog: catalog.enable_identities())
+
+    def apply_media_scan(self, baseline: Catalog, links: list[Link]) -> None:
+        if baseline is not self.catalog:
+            raise ValueError("Catalog changed. Scan again.")
+        if links:
+            self._persist(lambda catalog: apply_links(catalog, links))
 
     def set_catalog_properties(self, properties: CatalogProperties) -> None:
         """Persist the owner fields as a single undoable catalog change."""

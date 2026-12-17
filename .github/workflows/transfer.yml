@@ -1,0 +1,40 @@
+name: Portable archive exchange
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  produce:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install .
+      - run: python tools/check_transfer.py produce ${{ runner.os }}.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: transfer-${{ runner.os }}
+          path: ${{ runner.os }}.zip
+          if-no-files-found: error
+  restore:
+    needs: produce
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install .
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: transfer-*
+          merge-multiple: true
+      - run: python tools/check_transfer.py verify Windows.zip macOS.zip Linux.zip

@@ -14,9 +14,11 @@ permissions:
 jobs:
   benchmark:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -25,6 +27,17 @@ jobs:
       - name: Measure catalog operations on one runner
         run: |
           lscpu | grep -E '^Model name|^CPU\(s\):'
-          for count in 10000 50000 100000; do
-            xvfb-run -a python tools/benchmark_catalog.py "$count"
+          for ref in ee69084045a790f7b7f9e986342c11e7090916e3 70f67e34817e600c659fe05da1ec431730417cfa "$GITHUB_SHA"; do
+            mkdir "$RUNNER_TEMP/$ref"
+            git archive "$ref" src | tar -x -C "$RUNNER_TEMP/$ref"
+            export PYTHONPATH="$RUNNER_TEMP/$ref/src"
+            python -c "import amc, os; print(amc.__file__); assert amc.__file__.startswith(os.environ['PYTHONPATH'])"
+            for count in 10000 50000 100000; do
+              xvfb-run -a python tools/benchmark_catalog.py "$count" --runs 3 | tee -a "$ref.jsonl"
+            done
           done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: matched-benchmarks
+          path: '*.jsonl'
+          if-no-files-found: error

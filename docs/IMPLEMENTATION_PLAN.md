@@ -9,6 +9,16 @@ do not change the original port milestone count. Use the
 [interface checklist](upstream/interface-checklist.tsv) for individual
 commands and the [port audit](PORT_AUDIT.md) for detailed findings.
 
+## Release evidence
+
+Starting in 0.7.1, record the baseline catalog fixtures, test environment,
+performance measurements and offline script results. Repeat the
+[release checks](ROADMAP.md#release-verification) with each candidate.
+Keep the [interface review](ROADMAP.md#released-milestones-and-interface-review)
+separate from the port count. Multiple toolbar and menu entries can invoke
+one command. Compare each workflow once per interface, then test each
+entry point for availability, focus and selection.
+
 ## Open evidence
 
 - **Release licensing and attribution.** The archive comparison and retained

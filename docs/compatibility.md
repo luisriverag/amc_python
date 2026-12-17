@@ -68,6 +68,12 @@ viewing and loan records. Support for these records in original AMC files
 is unverified. An optional companion file is under consideration. Current
 backup and migration instructions remain in the [getting started guide](getting-started.md#import-an-existing-collection).
 
+The 0.7.1 design calls for persistent IDs independent of movie numbers.
+Test that edits, renumbering and recovery preserve identity, duplication
+creates a distinct identity and merges retain a mapping to the surviving
+record. Test Save As and migration with and without extension data.
+The current file format is unchanged.
+
 Before extending the support table, document which fields survive a
 save and reopen in both applications, which are kept outside the native
 file and which are lost on export. Check linked pictures, record identity

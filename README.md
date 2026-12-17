@@ -291,10 +291,13 @@ documented in the [desktop guide](docs/gui.md).
 ## Current development priorities
 
 The [release plan](docs/ROADMAP.md#release-plan) starts with **0.7.1**
-desktop commands and **0.7.2** templates and translations. The rest of
+data safety, performance baselines and desktop commands, followed by
+**0.7.2** templates and translations. The rest of
 0.7.x targets catalog cleanup, media and viewing history, desktop and
 mobile usability, portable backups and large-catalog testing. **0.8.0**
-targets [compatibility testing for all 242 original scripts](docs/ROADMAP.md#full-script-compatibility).
+targets published [results for all 242 original scripts](docs/ROADMAP.md#full-script-compatibility).
+The [longer-term plan](docs/ROADMAP.md#path-to-10) covers migration and
+compatibility guarantees for 1.0.
 
 See the [changelog](CHANGELOG.md) for shipped features and the
 [UI/UX audit](docs/ui-ux-audit.md) for outstanding platform checks.

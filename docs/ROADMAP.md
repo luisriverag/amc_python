@@ -11,6 +11,11 @@ These versions are targets. Each milestone includes a practical check to run
 before shipping. The [release verification](#release-verification) steps
 apply to every version.
 
+- **P0** blocks the release until verified.
+- **P1** is expected for the release. Record a revised target if deferred.
+- **P2** is optional and can move to a later milestone.
+- **Verify** describes the acceptance scenario for the work that ships.
+
 For established collections, prioritize duplicate merging and link repair
 in 0.7.3, media inspection in 0.7.4, smart collections in 0.7.5 and portable
 backups in 0.7.8. Build on the existing duplicate report, picture repair,
@@ -18,7 +23,7 @@ saved filters and catalog snapshots.
 
 | Target | Focus | Main outcome |
 | --- | --- | --- |
-| [0.7.1](#071-desktop-commands) | Desktop commands | Copy a URL or path and finish common tasks with the keyboard |
+| [0.7.1](#071-desktop-commands) | Data safety and desktop commands | Preserve identity through renumbering and recover from interrupted saves |
 | [0.7.2](#072-templates-and-language) | Templates and language | Edit a template and preview a localized report |
 | [0.7.3](#073-catalog-maintenance) | Catalog maintenance | Find errors and merge duplicates without losing fields |
 | [0.7.4](#074-media-library) | Media library | Reconnect moved files and track editions |
@@ -31,106 +36,133 @@ saved filters and catalog snapshots.
 
 ### 0.7.1 Desktop commands
 
-- Add Copy URL and Copy File Path to the relevant menus. Match the available
-  commands to the selection and keep text shortcuts working inside editors.
-- Improve system picture clipboard support, custom-field editing and loan
-  workflows. Check cancellation and Undo for populated fields.
-- **Verify** Command shortcuts on Intel macOS Monterey and scaling on
-  Windows using the [keyboard checks](#now-keyboard-and-layout-verification).
+- **P0** Define a versioned data model for extensions and persistent movie
+  IDs independent of display numbers. Prototype renumbering, duplication,
+  merge, Save As and recovery against the [catalog rules](#catalog-compatibility-across-releases).
+- **P0** Detect conflicting writes across desktop, web and CLI. Exercise
+  interrupted saves and restore the last valid snapshot before adding
+  new multi-record operations. Establish performance and script baselines.
+- **P1** Add Copy URL and Copy File Path. Match menu availability to the
+  selection and preserve editor shortcuts. Improve system picture clipboard
+  support, custom fields and loans. Check cancellation and Undo.
+- **Verify** renumbering preserves identity, a duplicate gets a new ID and
+  a stale editor cannot overwrite another save. Test Command shortcuts on
+  Intel Monterey and Windows scaling using the [keyboard checks](#now-keyboard-and-layout-verification).
 
 ### 0.7.2 Templates and language
 
-- Build an HTML template editor with live preview and custom-field insertion.
-  Extend the three built-in print reports with editable layouts and page setup.
-- Expand import and export settings. Complete Spanish and French translations
-  beyond the menu and report labels in 0.7.0.
-- **Verify** a template can be saved, reopened and printed with accented text,
-  empty fields and special characters. Check that preview leaves the catalog unchanged.
+- **P0** Build an HTML template editor with live preview and custom-field
+  insertion. Keep preview separate from catalog writes.
+- **P1** Add editable print layouts, page setup and import and export settings.
+  Complete Spanish and French translations beyond menus and reports.
+- **Verify** save, reopen and print a template with accented text, empty
+  fields and special characters. Compare catalog contents before and after.
 
 ### 0.7.3 Catalog maintenance
 
-- Extend title-and-year duplicate detection with side-by-side comparison,
-  a choice of value for each field and a merge preview. Compare two catalogs
-  and preview synchronization before writing either one.
-- Show missing metadata, broken picture and media links, and inconsistent
-  actor, director and category names in a catalog health dashboard.
-- Add multi-field edits, text and regular expression replacement, and case
-  and whitespace cleanup. Preview the affected rows and highlight conflicts.
-- **Verify** merging two copies preserves chosen values, pictures, Extras,
-  custom fields and loans. Test cancellation, failed saves and Undo.
+- **P0** Verify backup integrity and test restoration before bulk changes.
+  Run scans in the background with progress and cancellation. Commit a
+  confirmed batch in one transaction or leave the catalog unchanged.
+- **P0** Extend duplicate detection with side-by-side comparison, per-field
+  choices and a merge preview. Show missing metadata, broken links and
+  inconsistent names in a health dashboard. Preview link repairs.
+- **P1** Add change history, selective rollback, copying selected fields,
+  reusable batch presets, multi-field edits, regular expression replacement
+  and case and whitespace cleanup. Preview conflicts between two catalogs
+  before synchronizing them.
+- **Verify** preserve pictures, Extras, custom fields and loans during merge.
+  Test a corrupt backup, cancellation, a failed write and rollback after
+  unrelated edits.
 
 ### 0.7.4 Media library
 
-- Rescan folders for new, moved and renamed files. Offer relinking for
-  unique matches and ask the user to resolve ambiguous ones.
-- Extend [media inspection](compatibility.md) across more containers.
+- **P0** Rescan for new, moved and renamed files. Map media roots between
+  operating systems, preview unique matches and flag ambiguous links.
+  Add lazy thumbnail loading and a bounded cache with invalidation.
+- **P1** Extend [media inspection](compatibility.md) to more containers.
   Read duration, resolution, codecs, audio tracks, subtitles and HDR where
-  available. Track 4K resolution separately from UHD Blu-ray, Blu-ray and DVD editions.
-- Track multiple editions, shelf and box locations, and barcode lookups.
-  Add player selection and artwork and NFO export for media centers.
-- **Verify** a second scan creates no duplicate records. Move a folder,
-  reconnect its files and confirm that two editions remain distinct.
+  available. Track resolution separately from disc format.
+- **P1** Link physical and digital copies to editions. Track shelves and
+  boxes, select a player and export artwork and NFO files.
+- **P2** Look up editions by barcode.
+- **Verify** rescanning creates no duplicates. Move a folder between systems,
+  reconnect its files, replace a poster and confirm two editions stay distinct.
 
 ### 0.7.5 Collection insights
 
-- Add watchlists, favorites, viewing dates, rewatch counts, personal reviews
-  and ratings. Build rule-based smart collections and a filtered random picker.
-- Expand statistics with interactive charts by decade, country, actor and
-  director, annual viewing summaries, purchase history and collection value.
-- Add loan due dates and overdue indicators.
-- **Verify** a viewing updates the annual summary and smart collections,
-  and a returned movie leaves the overdue list without losing loan history.
+- **P0** Build rule-based smart collections, watchlists, favorites, viewing
+  history and rewatch counts. Add loan due dates and overdue indicators.
+- **P1** Track franchises, box sets, missing installments, alternate titles by
+  language, actor and director filmographies, wishlists and acquisitions.
+  Add personal reviews, ratings and a filtered random picker.
+- **P1** Show charts by decade, country, actor and director, annual viewing
+  summaries, purchase history and collection value.
+- **Verify** a viewing updates the annual summary and smart collections.
+  Returning a movie clears the overdue indicator and retains loan history.
 
 ### 0.7.6 Desktop layout and accessibility
 
-- Add light and dark themes, editable shortcuts and context menus, and
-  customizable detail layouts. Extend toolbar and panel settings with
-  collapsible panes, a scalable poster wall and full-screen browsing.
-- **Verify** keyboard focus, screen-reader labels, scaling and saved layouts
-  on Windows, macOS Retina and Linux. Repeat the [UI audit](ui-ux-audit.md)
-  with empty catalogs, long titles, missing posters and large selections.
+- **P0** Make common workflows keyboard accessible with visible focus,
+  screen-reader labels and layouts that adapt to display scaling.
+- **P1** Add light and dark themes, editable shortcuts and menus, a command
+  palette, recently edited movies and saved workspaces. Support dragging
+  fields and columns, collapsible panes, custom detail layouts, a scalable
+  poster wall and full-screen browsing.
+- **Verify** repeat the [UI audit](ui-ux-audit.md) on Windows, macOS Retina
+  and Linux with empty catalogs, long titles, missing posters and large
+  selections. Reopen a saved layout at a different scale.
 
 ### 0.7.7 Web and mobile
 
-- Adapt [browser workflows](#web-workflow-parity) to phones and tablets.
-  Add an installable web app, optional offline browsing, QR access to the
-  catalog, camera barcode scanning and mobile checkout and return.
-- Extend existing anonymous browsing and authenticated editing with
-  accounts, permissions and read-only guest access.
-- **Verify** a guest cannot change a catalog through the UI or API. Test
-  logout, cached data, connectivity loss and reconnection on a phone.
+- **P0** Adapt [browser workflows](#web-workflow-parity) to phones and
+  tablets, including checkout and return. Add account permissions, catalog
+  privacy settings, read-only guest access and session revocation.
+- **P1** Offer an installable web app and QR access without embedding credentials.
+- **P2** Add camera barcode scanning and opt-in offline browsing.
+- **Verify** a guest cannot write through the UI or API. Test logout and
+  revocation. If offline mode ships, test cache isolation and reconnection.
 
 ### 0.7.8 Migration and backups
 
-- Build a migration wizard for original AMC collections. Add DVD Profiler
-  and GCstar import, Kodi NFO and Excel interchange, and Plex and Jellyfin
-  integration. Document the fields and directions supported by each connector.
-- Bundle the catalog, linked pictures and templates in a portable archive.
-  Add scheduled backups, retention, integrity checks and path mapping
-  between operating systems.
-- **Verify** a Windows archive restores into a fresh directory on another
-  platform. Compare record counts, custom values and linked pictures.
+- **P0** Build a migration wizard and a portable archive for catalogs,
+  linked pictures, templates and any extension data. Reuse verified restore
+  and path mapping. Add scheduled backups and retention.
+- **P1** Add DVD Profiler and GCstar import, Kodi NFO interchange and
+  Jellyfin integration. Document fields and directions for each connector.
+- **P2** Add Excel interchange and Plex integration.
+- **Verify** restore a Windows archive into a fresh directory on another
+  platform. Compare record identities, custom values and linked pictures.
   A damaged archive must leave the existing collection intact.
 
 ### 0.7.9 Stability and performance
 
-- Measure opening, search, scrolling, saving and memory use with 10,000,
-  50,000 and 100,000 movies. Record hardware and timings before and after
-  lazy loading, thumbnail caching and cancellable background work.
-- Exercise crash recovery, diagnostic reports, native AMC round trips,
-  clean installs and upgrades. Finish the interface review and user manual.
-  Pursue Apple signing and notarization and Windows publisher signing
-  when credentials are available.
-- **Verify** interrupted saves and upgrades against backed-up catalogs.
-  Publish measured limits, unresolved compatibility gaps and signing status.
+- **P0** Compare large catalogs with the 0.7.1 baseline. Exercise crash
+  recovery, native round trips, upgrades and clean installs. Include
+  diagnostic exports that redact credentials, personal data and local paths.
+- **P1** Finish the interface review and user manual. Publish measured
+  limits, unresolved compatibility gaps and signing status.
+- **Verify** interrupt saves and upgrades on backed-up catalogs. Inspect a
+  diagnostic export containing test secrets and confirm they were removed.
 
 ### 0.8.0 Script compatibility
 
-- Expand Pascal and host APIs, script configuration, updates and metadata
-  provider support. Follow the [script test plan](#full-script-compatibility).
-- **Verify** all 242 original entry points against the inventory. Record
-  offline replay, live provider, preview, apply and failure results separately.
-  Identify unavailable providers and unsupported operations explicitly.
+- **P0** Publish results for every original script. Extend Pascal and host
+  APIs, retain explicit network permissions and use secure credential storage.
+  Protect manually locked fields when previewing and applying updates.
+- **P1** Record metadata source and last update per field. Improve script
+  settings, updates and provider support using the accumulated regression cases.
+- **Verify** record offline replay, live provider, preview, apply and failure
+  results separately for all 242 entry points. Identify unavailable providers
+  and unsupported operations. Test denied network access and locked fields.
+
+## Path to 1.0
+
+| Series | Goal | Evidence to publish |
+| --- | --- | --- |
+| 0.7.x | Everyday collection management | Verified editing, recovery and migration workflows |
+| 0.8.x | Script ecosystem and metadata providers | Reproducible script results and provider limitations |
+| 0.9.x | Original AMC parity and migration | Workflow comparisons, verified round trips and documented differences |
+| 1.0.0 | Stable production release | Published compatibility guarantees for supported formats, upgrades and recovery, with no unresolved data-loss failures in those workflows |
 
 ## Catalog compatibility across releases
 
@@ -160,6 +192,19 @@ counterpart. Upstream stub means the original handler is empty.
 Review marks controls still awaiting comparison. Update the
 status after testing each workflow. Generated menus and runtime key bindings
 require separate checks against the Pascal handlers.
+
+The original seven columns retain the initial comparison. Use **Desktop**
+and **Web** for ongoing reviews. A dash means no entry yet. N/A means the
+operation does not apply. Text prefixed with `Caption:` comes from a form
+label and still needs behavioral verification. **Target** and **Priority**
+refer to planned work or retesting, even when a command is already available.
+**Automated test** lists pytest selectors separated by a vertical bar.
+A linked test covers part of a workflow and may leave other behavior open.
+
+Group repeated entries by form and command when reporting progress.
+Review unnamed handlers individually. Report verified workflows and
+outstanding differences separately for desktop and web. Keep unreviewed
+items visible in the totals and exclude upstream stubs from parity claims.
 
 The ten main-window entries originally marked missing refer to four actions.
 Copy URL/File Path and the HTML editor are planned for 0.7.1 and 0.7.2.
@@ -213,6 +258,21 @@ All eight workspace workflows shipped in v0.6.5.
   skipped duplicates visible before applying changes.
 
 ## Release verification
+
+Starting in 0.7.1, attach the results below to each release candidate.
+These are planning targets. The configured coverage floor remains 80%.
+
+| Check | Evidence expected |
+| --- | --- |
+| Tests and coverage | All supported CI jobs pass. Maintain at least 82% aggregate coverage and aim for 85%. |
+| Data integrity | Compare native fixtures before and after round trips, with no unexplained loss. Restore a backup into a clean directory and compare records and pictures. |
+| Performance | Record median open, search, scroll and save times and peak memory over three runs with 10,000, 50,000 and 100,000 movies. Compare the same hardware, fixtures and cache state with 0.7.1. Investigate repeatable regressions over 10% before shipping. |
+| Script compatibility | Run the [offline regression suite](#full-script-compatibility) each release from 0.7.1. Track newly failing scripts against the baseline. Record live provider checks separately. |
+| Accessibility | Complete browse, search, edit, save and recovery by keyboard. Record platform and focus issues in the [UI audit](ui-ux-audit.md). |
+| Packaging | Verify clean install, launch and upgrade on supported platforms. Start Apple signing and notarization and Windows publisher signing as soon as credentials are available. |
+| Security | Review new dependencies and network permissions. Verify denied requests, credential storage, session boundaries and diagnostic redaction where applicable. |
+| Documentation | Update the changelog, affected guides, compatibility matrix and parity evidence. List deferred P1 items and remaining limitations. |
+
 
 - [ ] **Verify the release commit.** Confirm the Windows/Linux test matrix
   and package jobs pass on the commit selected for release. Open the Windows

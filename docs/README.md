@@ -34,7 +34,8 @@ changes.
 
 - [Changelog](../CHANGELOG.md) — notable changes, newest first.
 - [Release plan](ROADMAP.md#release-plan) — proposed milestones from 0.7.1
-  through 0.8.0, with a verification task for each release.
+  through 0.8.0 with priorities and acceptance checks. See also the
+  [goals through 1.0](ROADMAP.md#path-to-10).
 - [Interface checklist](upstream/interface-checklist.tsv) — original AMC controls
   and their Python counterparts. See [how to read the statuses](ROADMAP.md#released-milestones-and-interface-review).
 - [Release verification](ROADMAP.md#release-verification) — packaging, signing,

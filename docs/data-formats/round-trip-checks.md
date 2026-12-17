@@ -1,7 +1,7 @@
-# Catalog preservation checks for 0.8.2 development
+# Catalog preservation checks for 0.8.2
 
 This is the first A1/A2 experiment for the [1.0 plan](../V1_PLAN.md#first-reproducible-experiment).
-The changes below are unreleased. For published 0.8.1 behavior use the
+For the scope of the tested formats see the
 [compatibility matrix](../compatibility.md).
 
 ## Exporting one of two movies

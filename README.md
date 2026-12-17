@@ -2,7 +2,7 @@
 
 <img src="src/amc/assets/amc-python.png" alt="AMC Python logo" width="96" height="96">
 
-AMC Python 0.8.1 is a cross-platform movie catalog inspired by
+AMC Python 0.8.2 is a cross-platform movie catalog inspired by
 [Ant Movie Catalog](https://antp.be/software/moviecatalog). Manage movies,
 editions, loans and artwork on the desktop, browse or edit in a browser,
 or automate catalog work with the CLI, REST API or optional MCP server.
@@ -11,14 +11,14 @@ or automate catalog work with the CLI, REST API or optional MCP server.
 
 ## Download packages
 
-Download the desktop installers from the [v0.8.1 release](https://github.com/luisriverag/amc_python/releases/tag/v0.8.1).
+Download the desktop installers from the [v0.8.2 release](https://github.com/luisriverag/amc_python/releases/tag/v0.8.2).
 
 | Platform | Download |
 | --- | --- |
-| Windows x64 | [Portable executable (.exe)](https://github.com/luisriverag/amc_python/releases/download/v0.8.1/amc-python-0.8.1-windows-x64.exe) |
-| macOS Apple Silicon | [Disk image (.dmg)](https://github.com/luisriverag/amc_python/releases/download/v0.8.1/amc-python-0.8.1-macos-arm64.dmg) |
-| macOS Intel | [Disk image (.dmg)](https://github.com/luisriverag/amc_python/releases/download/v0.8.1/amc-python-0.8.1-macos-x64.dmg) |
-| Ubuntu 24.04 x64 | [Debian package (.deb)](https://github.com/luisriverag/amc_python/releases/download/v0.8.1/amc-python_0.8.1_amd64.deb) |
+| Windows x64 | [Portable executable (.exe)](https://github.com/luisriverag/amc_python/releases/download/v0.8.2/amc-python-0.8.2-windows-x64.exe) |
+| macOS Apple Silicon | [Disk image (.dmg)](https://github.com/luisriverag/amc_python/releases/download/v0.8.2/amc-python-0.8.2-macos-arm64.dmg) |
+| macOS Intel | [Disk image (.dmg)](https://github.com/luisriverag/amc_python/releases/download/v0.8.2/amc-python-0.8.2-macos-x64.dmg) |
+| Ubuntu 24.04 x64 | [Debian package (.deb)](https://github.com/luisriverag/amc_python/releases/download/v0.8.2/amc-python_0.8.2_amd64.deb) |
 
 The macOS builds lack Apple Developer ID signing and notarization. If macOS
 blocks launch, see [macOS troubleshooting](docs/packages.md#macos-troubleshooting).
@@ -270,7 +270,7 @@ documented in the [desktop guide](docs/gui.md).
 | [Web catalog](docs/web.md) | Start with `amc-web movies.json --host 127.0.0.1`. Anonymous browsing includes search, filters, table and posters. Optional authenticated editing covers movies, loans, pictures, imports, exports, backups, duplicates, and selective OMDb updates. |
 | [REST API v1](docs/web.md#http-api) | Discover routes at `/api/v1/openapi.json`. Reads are public by default. [Private mode](docs/web.md#private-catalogs-and-reader-accounts) requires sign-in. Use the editor bearer token for movie and picture writes, import previews and commits, scoped exports, and backup management. |
 | [MCP](docs/mcp.md) | Install the `mcp` extra and run `amc-mcp` over stdio or loopback HTTP SSE. Clients can search, edit, record loans, preview OMDb changes, and export catalogs. |
-| [Docker](docs/deployment.md) | Compose serves a read-only catalog on the host's loopback interface and mounts catalog files read-only. Build from the checkout for 0.8.1. |
+| [Docker](docs/deployment.md) | Compose serves a read-only catalog on the host's loopback interface and mounts catalog files read-only. Build from the checkout for 0.8.2. |
 
 ## Current development priorities
 

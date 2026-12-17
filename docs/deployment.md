@@ -70,7 +70,7 @@ again. Use `docker compose logs amc` if startup fails.
 
 ## Tagged container images
 
-For 0.8.1, build from the v0.8.1 checkout using [Compose](#docker-compose).
+For 0.8.2, build from the v0.8.2 checkout using [Compose](#docker-compose).
 The digest below documents an earlier smoke test and identifies only 0.7.1.
 
 ### Historical verification of 0.7.1

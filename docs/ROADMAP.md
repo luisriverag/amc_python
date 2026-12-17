@@ -1,9 +1,13 @@
 # AMC Python roadmap
 
-**Current release — [0.8.1](../CHANGELOG.md#081).** The [desktop](gui.md)
+**Current release — [0.8.2](../CHANGELOG.md#082).** The [desktop](gui.md)
 and [web](web.md) guides describe what works today. The
 [compatibility matrix](compatibility.md) records format limits, and the
 [implementation plan](IMPLEMENTATION_PLAN.md) tracks evidence for the original port.
+
+The [0.8.2 maintenance release](data-formats/round-trip-checks.md) delivers
+the first export, sync and recovery safeguards. Remaining 0.8.2 engineering
+tasks carry forward to the next checkpoint.
 
 ## Release plan
 

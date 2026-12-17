@@ -1,4 +1,4 @@
-# Collection workflows in 0.8.1
+# Collection workflows in 0.8.2
 
 Start with a [backup](gui.md#portable-collections-and-script-protection). Keep the original file
 and pictures together until you have checked the restored collection.
@@ -44,7 +44,9 @@ records and changes to loans, pictures, checked flags or supplementary data.
 
 **Tools → Sync from Catalog** reads a second AMC or JSON catalog. If both
 have IDs, only matching IDs qualify. Otherwise the title bar warns that matching
-uses movie numbers. Confirm that each pair describes the same movie before
+uses movie numbers. In 0.8.2, uncertain pairs such as repeated titles
+require confirmation. Cancel stops the batch. Compare again if the source
+changes during review. Confirm that each pair describes the same movie before
 choosing fields. The operation writes only to the open catalog. To propagate
 changes back, reopen the other catalog and repeat the comparison. New rows,
 extension data and file contents require separate import or migration.

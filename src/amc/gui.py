@@ -1025,6 +1025,24 @@ class CatalogWindow(ttk.Frame):
         translate(self.menubar)
         translate(self.context_menu)
 
+        def localize_controls(parent: tk.Misc) -> None:
+            for child in parent.winfo_children():
+                if isinstance(child, (ttk.Label, ttk.Button, ttk.Checkbutton)) and not child.cget(
+                    "textvariable"
+                ):
+                    original = str(child.cget("text"))
+                    translated = command_label(language, original)
+                    if translated != original:
+                        child.configure(text=translated)
+                if isinstance(child, (ttk.Frame, ttk.LabelFrame, tk.Frame, ttk.Panedwindow)):
+                    localize_controls(child)
+
+        localize_controls(self)
+        for column in self.table["columns"]:
+            self.table.heading(
+                column, text=command_label(language, self.table.heading(column, "text"))
+            )
+
     def _configure_style(self) -> None:
         """Use a readable Treeview row height derived from the active Tk font."""
         font = tkfont.nametofont("TkDefaultFont").copy()
@@ -2115,6 +2133,7 @@ class CatalogWindow(ttk.Frame):
         add_tracked(file_menu, "Import Catalog...", "Import", self.import_catalog)
         add_tracked(file_menu, "Import Media...", "Import Media", self.import_media, "Ctrl+M")
         file_menu.add_separator()
+        file_menu.add_command(label="HTML Template Editor...", command=self.edit_html_template)
         file_menu.add_command(label="Print Preview...", command=self.print_preview)
         file_menu.add_command(label="Recover from Snapshot...", command=self.recover_snapshot)
         file_menu.add_command(label="Export...", command=self.export_catalog)
@@ -4321,6 +4340,17 @@ class CatalogWindow(ttk.Frame):
         except _SERVICE_ERRORS as error:
             messagebox.showerror("Recovery", str(error), parent=self)
 
+    def edit_html_template(self) -> None:
+        from .template_editor import open_editor
+
+        movie = next(iter(self.selected_movies()), None) or next(
+            iter(self.service.catalog), Movie(title="Example")
+        )
+        dialog = open_editor(
+            self, self.service.catalog, self.path, movie, self._preferences.language
+        )
+        make_modal(dialog)
+
     def print_preview(self) -> None:
         dialog = tk.Toplevel(self)
         dialog.title("Print Preview")
@@ -4337,6 +4367,8 @@ class CatalogWindow(ttk.Frame):
         language = picker("Language", tuple(LABELS), row + 1)
         language.set(self._preferences.language)
         orientation = picker("Orientation", ("Portrait", "Landscape"), row + 2)
+        paper = picker("Paper", ("A4", "Letter", "A5"), row + 3)
+        margin = picker("Margin (mm)", ("14", "5", "10", "20", "25"), row + 4)
 
         def render() -> None:
             try:
@@ -4346,7 +4378,12 @@ class CatalogWindow(ttk.Frame):
                 if sort.get():
                     items = sort_movies(items, sort.get(), reverse=reverse.get())
                 content = render_report(
-                    items, template.get(), language.get(), landscape=orientation.current() == 1
+                    items,
+                    template.get(),
+                    language.get(),
+                    landscape=orientation.current() == 1,
+                    paper=paper.get(),
+                    margin=int(margin.get()),
                 )
                 target = filedialog.asksaveasfilename(
                     title="Save printable preview",
@@ -4370,7 +4407,7 @@ class CatalogWindow(ttk.Frame):
                 messagebox.showerror("Report", str(error), parent=dialog)
 
         ttk.Button(dialog, text="Save and Preview", command=render).grid(
-            row=row + 3, column=1, pady=8
+            row=row + 5, column=1, pady=8
         )
         make_modal(dialog)
 

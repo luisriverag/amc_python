@@ -62,10 +62,14 @@ def render_report(
     *,
     landscape: bool = False,
     online: bool = False,
+    paper: str = "",
+    margin: int = 14,
 ) -> str:
     """Standalone, escaped, offline report. No catalog markup or linked media runs."""
     if template not in REPORTS or lang not in LABELS:
         raise ValueError("Unknown report template or language")
+    if paper not in ("", "A4", "A5", "Letter") or not 5 <= margin <= 40:
+        raise ValueError("Invalid page size or margin")
     labels = LABELS[lang]
     heading = labels[REPORTS.index(template)]
     fields = ["title", "year", "director", "borrower", "category"]
@@ -97,8 +101,9 @@ def render_report(
         else """<button onclick="window.print()">"""
     )
     orientation = "landscape" if landscape else "portrait"
+    orientation = (paper + " " + orientation).strip()
     return f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><title>{heading} · AMC Python</title>
-<style>@page{{size:{orientation};margin:14mm}}body{{font:11pt/1.45 system-ui;color:#162739;margin:4%}}
+<style>@page{{size:{orientation};margin:{margin}mm}}body{{font:11pt/1.45 system-ui;color:#162739;margin:4%}}
 h1{{font:700 24pt Georgia}}table{{width:100%;border-collapse:collapse;text-align:left}}thead{{display:table-header-group}}
 td,th{{padding:7px;vertical-align:top;overflow-wrap:anywhere;border-bottom:1px solid #ccc}}
 thead th{{border-bottom:2px solid #176a6a}}.description{{white-space:pre-wrap}}tbody{{break-inside:avoid}}

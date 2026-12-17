@@ -985,7 +985,7 @@ main.dfm	1161	TBItemScripting	TTBXItem	ActionToolsScripting		Partial	Run scripts
 main.dfm	1165	TBItemRenumber	TTBXItem	ActionMovieRenumber		Available	Caption: Renumber...	-	Available	Review	-	-	-	-
 main.dfm	1169	TBItemLoans	TTBXItem	ActionLoan		Partial	Manage loans	Checkout and return	Partial	Partial	0.7.1	P1	tests/gui/test_gui_display.py::test_loan_out_dialog_checks_out_a_real_movie | tests/integration/test_web_editor.py::test_editor_requires_session_and_csrf_and_supports_movie_and_loan_actions | tests/gui/test_gui_display.py::test_group_loan_cancel_apply_undo	Due dates planned separately
 main.dfm	1172	TBItemStats	TTBXItem	ActionMovieStats		Available	Caption: Statistics...	-	Available	Review	-	-	-	-
-main.dfm	1175	TBItemHTMLEdit	TTBXItem	ActionHTMLEditor		Missing	Edit HTML templates	Planned template editor	Missing	Review	0.7.2	P0	-	Existing HTML layout previews templates
+main.dfm	1175	TBItemHTMLEdit	TTBXItem	ActionHTMLEditor		Missing	Edit HTML templates	HTML Template Editor	Partial	Review	0.7.2	P0	tests/gui/test_gui_display.py::test_html_template_editor_save_reopen_print_preserves_catalog	Single-movie layouts with structural HTML
 main.dfm	1179	TBItemPreferences	TTBXItem	ActionOptions		Partial	Caption: Preferences...	-	Partial	Review	-	-	-	-
 main.dfm	1182	TBItemLanguage	TTBXItem	ActionLanguage		Partial	Select language	Menu language	Partial	Review	0.7.2	P1	-	Partial Spanish and French labels
 main.dfm	1186	TBSeparatorMisc	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
@@ -1092,7 +1092,7 @@ main.dfm	1575	MnuTlsScr	TTBXItem	ActionToolsScripting		Partial	Run scripts	Scrip
 main.dfm	1578	MnuTlsRen	TTBXItem	ActionMovieRenumber		Available	Caption: Renumber...	-	Available	Review	-	-	-	-
 main.dfm	1581	MnuTlsLoa	TTBXItem	ActionLoan		Partial	Manage loans	Checkout and return	Partial	Partial	0.7.1	P1	tests/gui/test_gui_display.py::test_loan_out_dialog_checks_out_a_real_movie | tests/integration/test_web_editor.py::test_editor_requires_session_and_csrf_and_supports_movie_and_loan_actions | tests/gui/test_gui_display.py::test_group_loan_cancel_apply_undo	Due dates planned separately
 main.dfm	1584	MnuTlsSta	TTBXItem	ActionMovieStats		Available	Caption: Statistics...	-	Available	Review	-	-	-	-
-main.dfm	1587	MnuTlsHed	TTBXItem	ActionHTMLEditor		Missing	Edit HTML templates	Planned template editor	Missing	Review	0.7.2	P0	-	Existing HTML layout previews templates
+main.dfm	1587	MnuTlsHed	TTBXItem	ActionHTMLEditor		Missing	Edit HTML templates	HTML Template Editor	Partial	Review	0.7.2	P0	tests/gui/test_gui_display.py::test_html_template_editor_save_reopen_print_preserves_catalog	Single-movie layouts with structural HTML
 main.dfm	1590	MnuTls__2	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
 main.dfm	1592	MnuTlsOpt	TTBXItem	ActionOptions		Partial	Caption: Preferences...	-	Partial	Review	-	-	-	-
 main.dfm	1595	MnuTlsLng	TTBXItem	ActionLanguage		Partial	Select language	Menu language	Partial	Review	0.7.2	P1	-	Partial Spanish and French labels
@@ -1191,7 +1191,7 @@ main.dfm	2337	ActionMovieUrl	TAction	ActionMovieUrl		Partial	Caption: URL	-	Part
 main.dfm	2343	ActionManagePictures	TAction	ActionManagePictures		Partial	Caption: Manage pictures...	-	Partial	Review	-	-	-	-
 main.dfm	2349	ActionPicPaste	TAction	ActionPicPaste		Partial	Copy or paste the picture	Movie > Picture	Partial	Review	0.7.1	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview | tests/gui/test_gui_display.py::test_picture_file_clipboard_cancel_and_undo	Internal clipboard and separate system paste
 main.dfm	2355	ActionFindReverse	TAction	ActionFindReverse		Available	Caption: Reverse results	-	Available	Review	-	-	-	-
-main.dfm	2362	ActionHTMLEditor	TAction	ActionHTMLEditor	16507	Missing	Edit HTML templates	Planned template editor	Missing	Review	0.7.2	P0	-	Existing HTML layout previews templates
+main.dfm	2362	ActionHTMLEditor	TAction	ActionHTMLEditor	16507	Missing	Edit HTML templates	HTML Template Editor	Partial	Review	0.7.2	P0	tests/gui/test_gui_display.py::test_html_template_editor_save_reopen_print_preserves_catalog	Single-movie layouts with structural HTML
 main.dfm	2369	ActionMenuGroupsFormat	TAction	ActionMenuGroupsFormat		Partial	Caption: Groups formatting	-	Partial	Review	-	-	-	-
 main.dfm	2386	PopupMovieList	TTBXPopupMenu			Review	-	-	Review	Review	-	-	-	-
 main.dfm	2390	MnuMlpAdd	TTBXItem	ActionMovieAdd		Available	Caption: Add...	-	Available	Review	-	-	-	-

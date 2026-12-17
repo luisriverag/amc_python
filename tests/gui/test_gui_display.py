@@ -2266,3 +2266,33 @@ def test_group_loan_cancel_apply_undo(real_root, tmp_path):
     assert [m.borrower for m in w.service.catalog] == ["Sam", "Sam"]
     w.undo()
     assert not any(m.borrower for m in w.service.catalog)
+
+
+def test_html_template_editor_save_reopen_print_preserves_catalog(real_root, tmp_path):
+    w = _open_window(real_root, tmp_path)
+    w.service.replace(1, Movie(title="Café <Life> & Co"))
+    original = w.path.read_bytes()
+    w.edit_html_template()
+    dialog = next(d for d in _toplevels(real_root) if d.title() == "HTML Template Editor")
+    editor = next(c for c in _descendants(dialog) if type(c) is tk.Text)
+    editor.delete("1.0", "end")
+    _buttons(dialog)["Insert Field"].invoke()
+    real_root.update()
+    template = tmp_path / "layout.html"
+    output = tmp_path / "print.html"
+    with (
+        patch(
+            "amc.template_editor.filedialog.asksaveasfilename",
+            side_effect=[str(template), str(output)],
+        ),
+        patch("amc.template_editor.filedialog.askopenfilename", return_value=str(template)),
+        patch("amc.template_editor.webbrowser.open") as browser,
+    ):
+        _buttons(dialog)["Save As..."].invoke()
+        assert template.read_text() == "$$ITEM_FORMATTEDTITLE"
+        _buttons(dialog)["Open..."].invoke()
+        _buttons(dialog)["Save and Preview"].invoke()
+        browser.assert_called_once()
+        assert "Café &lt;Life&gt; &amp; Co" in output.read_text(encoding="utf-8")
+    _buttons(dialog)["Close"].invoke()
+    assert original == w.path.read_bytes()

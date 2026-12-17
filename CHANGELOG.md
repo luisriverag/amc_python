@@ -5,6 +5,20 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ## [Unreleased]
 
+## [0.7.2]
+
+- Edit single-movie HTML templates with live preview, custom fields and
+  printable copies. Choose paper size, orientation and margins.
+- Translate more desktop controls and headings into Spanish and French.
+  Some dialogs still use English.
+- Retry transient macOS disk-image verification resource failures.
+
+Back up your catalog and linked pictures before editing. Native export
+verification covers AMC 4.2.3.2 beta on Windows-1252. Review the
+[migration guide](https://github.com/luisriverag/amc_python/blob/v0.7.2/docs/getting-started.md#import-an-existing-collection).
+The macOS applications use ad hoc signatures and are not notarized.
+The Windows executable is unsigned.
+
 ## [0.7.1]
 
 ### Added

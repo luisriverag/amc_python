@@ -406,3 +406,19 @@ def test_cli_export_html_template_writes_full_page(tmp_path: Path, capsys):
     assert "Wrote 1 file(s)" in capsys.readouterr().out
     assert destination.read_text(encoding="utf-8") == "Alien (1979)"
     assert load(catalog_path).get(1).title == "Alien"
+
+
+def test_print_layout_custom_fields_and_restricted_preview(tmp_path):
+    import pytest
+
+    from amc.storage import load
+    from amc.template_editor import layout_html, write_html
+
+    catalog = load(Path(__file__).parents[1] / "fixtures/amc-4.2.3-expanded/expanded.amc")
+    tag = catalog.metadata["native"]["custom_fields"][0]["tag"]
+    source = f'<h2 onclick="bad()">$$ITEM_CF_{tag}</h2><script>bad()</script><img src="bad">'
+    page = layout_html(source, catalog, catalog.get(1), landscape=True, margin=10)
+    assert "Café" in page and "bad" not in page and "A4 landscape" in page
+    assert "$$" not in layout_html("$$ITEM_YEAR", Catalog(), Movie())
+    with pytest.raises(ValueError):
+        write_html(tmp_path / "live.html", "x", tmp_path / "live.html")

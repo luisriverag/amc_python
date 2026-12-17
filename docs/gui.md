@@ -518,3 +518,17 @@ Other labels remain in English. In Script Manager, approve only the HTTPS
 hosts needed by the selected script. Numeric options and shared state
 apply to the preview batch. Some original scripts still require unsupported
 Pascal functions or dialogs.
+
+## Editing a printable movie template
+
+Select a movie and use **File → HTML Template Editor**. Edit structural HTML
+on the left. Choose a standard or custom field and press **Insert Field**.
+The live preview uses a single movie. It escapes field values and omits
+scripts, styles, external resources and HTML attributes. **Save As** writes
+the source, while **Save and Preview** writes a separate printable page.
+Use the browser to print or save PDF. Use trusted templates for the separate
+legacy HTML export and HTML layout commands, which support richer markup.
+
+Print Preview also offers A4, A5 and Letter with configurable margins.
+Spanish and French cover the editor and more headings and filter controls.
+Some dialogs, options and errors remain in English.

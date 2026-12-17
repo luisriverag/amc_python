@@ -102,7 +102,23 @@ def make_dmg(app: Path, workspace: Path, output: Path) -> None:
         "UDZO",
         output,
     )
-    run("hdiutil", "verify", output)
+    for attempt in range(4):
+        result = subprocess.run(
+            ["hdiutil", "verify", str(output)],
+            cwd=ROOT,
+            timeout=600,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
+        print(result.stdout, flush=True)
+        if not result.returncode:
+            break
+        if attempt == 3 or (
+            "Resource temporarily unavailable" not in result.stdout and result.returncode != 16
+        ):
+            result.check_returncode()
+        time.sleep(2**attempt)
     mounted = workspace / "mounted"
     mounted.mkdir()
     run("hdiutil", "attach", "-readonly", "-nobrowse", "-mountpoint", mounted, output)

@@ -637,7 +637,10 @@ def test_main_window_has_a_grouped_menu_bar(real_root: tk.Tk, tmp_path: Path):
     tools_menu = real_root.nametowidget(menubar.entrycget(3, "menu"))
     assert _menu_labels(tools_menu) == [
         "Statistics...",
+        "Clean Selection...",
         "Duplicates...",
+        "Review Duplicates...",
+        "Catalog Health...",
         "---",
         "Choose HTML Preview Template...",
         "Use Built-in Movie Card",

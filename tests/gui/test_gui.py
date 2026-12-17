@@ -1273,6 +1273,7 @@ def test_gui_entry_point_keeps_existing_default_catalog(
 def test_run_sets_title_and_resizable_minimum_size():
     root = Mock()
     with (
+        patch("tkinterdnd2.TkinterDnD._require", return_value="2.10.3"),
         patch("amc.gui.tk.Tk", return_value=root),
         patch("amc.gui.CatalogWindow") as window,
     ):

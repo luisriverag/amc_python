@@ -158,7 +158,13 @@ custom values, picture upload, a keyboard-operable crop preview, and removal.
 supplementary records. The movie detail page displays their titles and
 descriptions, picture paths, and current custom-field values.
 Check or uncheck a selection in one undoable save. **Select page** selects the
-displayed page. Individual row and card selections work without JavaScript.
+displayed page. With JavaScript, the current tab remembers selection across
+pages of the same search. Invert page affects just this page. Select none
+clears the entire selection. Select all matches is available for up to 250
+matches. Script previews accept 25 movies. Duplicate selection assigns new
+numbers. Edit selection replaces one shared field with a nonempty value.
+The server checks each source revision before writing. Without JavaScript,
+use individual checkboxes on the current page.
 Setting `OMDB_API_KEY` adds an IMDb preview with checkboxes for which fields
 to apply.
 

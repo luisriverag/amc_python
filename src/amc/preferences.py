@@ -18,10 +18,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .native import replace_and_sync_directory
+from .presentation import VIEW_FILTERS as VALID_VIEW_FILTERS
 
 _FORMAT = "amc-python-gui-preferences"
 _VERSION = 1
-VALID_VIEW_FILTERS = ("All", "Loaned", "Available", "Checked", "Unchecked")
+
 VALID_LAYOUTS = ("Table", "Details", "Poster", "HTML", "Thumbnails")
 ICON_THEMES = ("Outline", "Color", "Text only")
 THUMBNAIL_SIZES = ("Small", "Medium", "Large")
@@ -95,6 +96,18 @@ class GuiPreferences:
     thumbnail_size: str = "Medium"
     grid_density: str = "Standard"
     show_color_tags: bool = True
+    backup_limit: int = 0
+    grid_font_size: int = 0
+    grid_font: str = ""
+    stripes: bool = False
+    reopen_last: bool = False
+    last_catalog: str = ""
+    last_movie: int = 0
+    last_scroll: int = 0
+    position: str = ""
+    maximized: bool = False
+    saved_filters: tuple[str, ...] = ()
+    search_history: tuple[str, ...] = ()
     recent_catalogs: tuple[str, ...] = ()
 
 
@@ -157,7 +170,36 @@ def load_preferences(path: str | Path) -> GuiPreferences:
     commands = document.get("toolbar_commands")
     thumbnail_size = document.get("thumbnail_size")
     grid_density = document.get("grid_density")
+
+    def integer(key: str, low: int, high: int, fallback: int) -> int:
+        n = document.get(key)
+        return n if type(n) is int and low <= n <= high else fallback
+
+    def string(key: str) -> str:
+        v = document.get(key)
+        return v if isinstance(v, str) else ""
+
+    def strings(key: str) -> tuple[str, ...]:
+        values = document.get(key)
+        return (
+            tuple(v for v in values if isinstance(v, str) and v)[:20]
+            if isinstance(values, list)
+            else ()
+        )
+
     return GuiPreferences(
+        backup_limit=integer("backup_limit", 0, 100, 0),
+        grid_font_size=integer("grid_font_size", 0, 32, 0),
+        grid_font=string("grid_font"),
+        stripes=document.get("stripes") is True,
+        reopen_last=document.get("reopen_last") is True,
+        last_catalog=string("last_catalog"),
+        last_movie=integer("last_movie", 0, 2**63, 0),
+        last_scroll=integer("last_scroll", 0, 1000000, 0),
+        position=string("position"),
+        maximized=document.get("maximized") is True,
+        saved_filters=strings("saved_filters"),
+        search_history=strings("search_history"),
         view_filter=(view_filter if view_filter in VALID_VIEW_FILTERS else defaults.view_filter),
         layout=layout if layout in VALID_LAYOUTS else defaults.layout,
         window_width=(
@@ -289,6 +331,18 @@ def save_preferences(preferences: GuiPreferences, path: str | Path) -> None:
         "thumbnail_size": preferences.thumbnail_size,
         "grid_density": preferences.grid_density,
         "show_color_tags": preferences.show_color_tags,
+        "backup_limit": preferences.backup_limit,
+        "grid_font_size": preferences.grid_font_size,
+        "grid_font": preferences.grid_font,
+        "stripes": preferences.stripes,
+        "reopen_last": preferences.reopen_last,
+        "last_catalog": preferences.last_catalog,
+        "last_movie": preferences.last_movie,
+        "last_scroll": preferences.last_scroll,
+        "position": preferences.position,
+        "maximized": preferences.maximized,
+        "saved_filters": preferences.saved_filters,
+        "search_history": preferences.search_history,
         "recent_catalogs": preferences.recent_catalogs,
     }
     temporary = path.with_name(f".{path.name}.tmp")

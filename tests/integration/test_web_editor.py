@@ -817,3 +817,40 @@ def test_api_catalog_preview_export_duplicates_backup_and_restore(tmp_path):
 
         assert request(f"{base}/restore/initial", method="POST", token=token)[0] == 200
         assert [movie.original_title for movie in load(service.path)] == ["Match", "Match"]
+
+
+def test_editor_all_matching_and_revision_checked_bulk_actions(tmp_path):
+    service = CatalogService(tmp_path / "movies.json")
+    movies = service.add_many([Movie(title=f"Film {i}") for i in range(26)])
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+        page = request("/?size=25", cookie=cookie)[2]
+        assert b"Select all 26 matches" in page and b"Invert page" in page
+        form = {
+            "csrf": csrf,
+            "action": "bulk",
+            "bulk_field": "category",
+            "bulk_value": "Comedy",
+            "select_1": movie_revision(movies[0]),
+            "select_26": movie_revision(movies[-1]),
+        }
+        assert request("/manage/selection", cookie=cookie, form=form)[0] == 303
+        assert (
+            request("/manage/selection", cookie=cookie, form={**form, "action": "duplicate"})[0]
+            != 303
+        )
+        saved = load(service.path)
+        assert [m.number for m in saved if m.category == "Comedy"] == [1, 26]
+        assert (
+            request(
+                "/manage/selection",
+                cookie=cookie,
+                form={
+                    "csrf": csrf,
+                    "action": "duplicate",
+                    "select_1": movie_revision(saved.get(1)),
+                },
+            )[0]
+            == 303
+        )
+        assert load(service.path).get(27).category == "Comedy"

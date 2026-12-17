@@ -11,7 +11,7 @@ from tkinter import ttk
 import certifi
 from tkinterweb import HtmlFrame
 
-from amc.gui import BUNDLED_SCRIPTS, CatalogWindow, main, set_app_icon
+from amc.gui import BUNDLED_SCRIPTS, CatalogWindow, main, set_app_icon, startup_catalog
 from amc.model import Movie
 from amc.preferences import default_preferences_path
 from amc.script_runtime import preview_catalog_script, validate_catalog_script
@@ -86,4 +86,7 @@ if __name__ == "__main__":
             (workspace / "desktop-smoke.log").write_text(traceback.format_exc(), encoding="utf-8")
             raise SystemExit(1) from None
     else:
-        main(arguments or [str(default_catalog_path(default_preferences_path().parent))])
+        main(
+            arguments
+            or [str(startup_catalog(default_catalog_path(default_preferences_path().parent)))]
+        )

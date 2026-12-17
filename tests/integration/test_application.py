@@ -808,3 +808,21 @@ def test_service_sets_checked_state_atomically(tmp_path: Path):
     assert load(path).get(1).checked is True
     with pytest.raises(TypeError, match="checked must be a boolean"):
         service.set_checked(1, 1)  # type: ignore[arg-type]
+
+
+def test_guarded_saves_rotate_snapshots_and_reject_external_changes(tmp_path):
+    path = tmp_path / "movies.json"
+    app = CatalogService(path)
+    app.guard_external_changes = True
+    app.backup_limit = 2
+    for title in ("One", "Two", "Three", "Four"):
+        app.add(Movie(title=title))
+    snapshots = sorted((tmp_path / ".amc-backups" / path.name).glob("*.json"))
+    assert [len(load(p)) for p in snapshots] == [2, 3]
+    CatalogService(path).add(Movie(title="External"))
+    with pytest.raises(ValueError, match="changed on disk"):
+        app.undo()
+    assert len(load(path)) == 5 and len(app.catalog) == 4
+    app.reload()
+    app.add(Movie(title="Six"))
+    assert len(load(path)) == 6

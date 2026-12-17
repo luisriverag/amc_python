@@ -6,10 +6,13 @@ import argparse
 import base64
 import functools
 import io
+import json
 import math
 import os
 import random
+import re
 import sys
+import time
 import tkinter as tk
 import webbrowser
 from collections.abc import Callable
@@ -63,6 +66,7 @@ from .preferences import (
     RECENT_CATALOG_LIMIT,
     THUMBNAIL_SIZES,
     VALID_LAYOUTS,
+    VALID_VIEW_FILTERS,
     default_preferences_path,
     load_preferences,
     save_preferences,
@@ -617,6 +621,12 @@ class CatalogWindow(ttk.Frame):
         )
         self._preferences = load_preferences(self.preferences_path)
         self.service = CatalogService(path, history_limit=self._preferences.history_limit)
+        self.service.guard_external_changes = True
+        self.service.backup_limit = self._preferences.backup_limit
+        self._clipboard: list[Movie] = []
+        self._clipboard_dir = path.resolve().parent
+        self._typed = ""
+        self._typed_at = 0.0
         self.search_text = tk.StringVar()
         self._advanced_search = ""
         self._advanced_predicate: Predicate | None = None
@@ -627,6 +637,18 @@ class CatalogWindow(ttk.Frame):
         self.sort_field = self._preferences.movie_sort_field
         self.sort_reverse = self._preferences.movie_sort_reverse
         master.geometry(f"{self._preferences.window_width}x{self._preferences.window_height}")
+        pos = re.fullmatch(r"[+](\d{1,5})[+](\d{1,5})", self._preferences.position)
+        if (
+            pos
+            and int(pos[1]) < master.winfo_screenwidth() - 80
+            and int(pos[2]) < master.winfo_screenheight() - 80
+        ):
+            master.geometry(self._preferences.position)
+        if self._preferences.maximized:
+            if sys.platform.startswith("linux"):
+                master.attributes("-zoomed", True)
+            else:
+                master.state("zoomed")
         self.pack(fill="both", expand=True)
         self._configure_style()
         self._toolbar_icons: dict[str, ImageTk.PhotoImage] = {}
@@ -677,7 +699,7 @@ class CatalogWindow(ttk.Frame):
         view = ttk.Combobox(
             bar,
             textvariable=self.view_filter,
-            values=("All", "Loaned", "Available", "Checked", "Unchecked"),
+            values=VALID_VIEW_FILTERS,
             state="readonly",
             width=10,
         )
@@ -828,6 +850,9 @@ class CatalogWindow(ttk.Frame):
             self.table.tag_configure(
                 f"color-{tag}", background=self._color_tag_tint(color), foreground="#17212b"
             )
+        self._custom_columns: dict[str, str] = {}
+        self._drag_column = ""
+        self.table.tag_configure("stripe", background="#e9f1fb", foreground="#17212b")
         self._update_movie_sort_headings()
         self._apply_movie_columns()
         self._resizing_movie_column = False
@@ -937,14 +962,31 @@ class CatalogWindow(ttk.Frame):
         self._build_context_menu()
         self.refresh()
         self.apply_layout()
+        if str(path.resolve()) == self._preferences.last_catalog:
+            row = str(self._preferences.last_movie)
+            if self.table.exists(row):
+                self.table.selection_set(row)
+                self.table.focus(row)
+            self.table.yview_moveto(self._preferences.last_scroll / 1000000)
         master.protocol("WM_DELETE_WINDOW", self._on_close)
+        if sys.platform == "darwin":
+            master.createcommand("tk::mac::Quit", self._on_close)
+            master.createcommand("tk::mac::ShowPreferences", self.open_preferences)
+            master.createcommand(
+                "tk::mac::OpenDocument", lambda filename, *_: self._open_catalog_path(filename)
+            )
 
     def _configure_style(self) -> None:
         """Use a readable Treeview row height derived from the active Tk font."""
-        font = tkfont.nametofont("TkDefaultFont")
+        font = tkfont.nametofont("TkDefaultFont").copy()
+        if self._preferences.grid_font_size:
+            font.configure(size=max(7, self._preferences.grid_font_size))
+        if self._preferences.grid_font:
+            font.configure(family=self._preferences.grid_font)
+        self._grid_font = font
         padding = {"Compact": 3, "Standard": 8, "Spacious": 16}[self._preferences.grid_density]
         ttk.Style(self).configure(
-            "Treeview", rowheight=max(18, font.metrics("linespace") + padding)
+            "Treeview", font=font, rowheight=max(18, font.metrics("linespace") + padding)
         )
 
     @staticmethod
@@ -1132,9 +1174,31 @@ class CatalogWindow(ttk.Frame):
             pady=6,
         )
 
+        stripes = tk.BooleanVar(dialog, value=self._preferences.stripes)
+        family = tk.StringVar(dialog, value=self._preferences.grid_font)
+        points = tk.IntVar(dialog, value=self._preferences.grid_font_size)
+        ttk.Checkbutton(body, text="Alternate row colors", variable=stripes).grid(
+            row=3, columnspan=2, sticky="w"
+        )
+        ttk.Label(body, text="Font (blank for default)").grid(row=4, column=0, sticky="w")
+        ttk.Entry(body, textvariable=family).grid(row=4, column=1)
+        ttk.Label(body, text="Size (0 for default)").grid(row=5, column=0, sticky="w")
+        ttk.Spinbox(body, from_=0, to=32, textvariable=points).grid(row=5, column=1)
+
         def apply() -> None:
+            try:
+                if points.get() != 0 and not 7 <= points.get() <= 32:
+                    raise ValueError
+            except (tk.TclError, ValueError):
+                messagebox.showerror(
+                    "Grid Settings", "Enter 0 or a size between 7 and 32.", parent=dialog
+                )
+                return
             self._preferences = replace(
                 self._preferences,
+                grid_font_size=points.get(),
+                grid_font=family.get().strip(),
+                stripes=stripes.get(),
                 grid_density=density.get(),
                 thumbnail_size=size.get(),
                 show_color_tags=colors.get(),
@@ -1145,7 +1209,7 @@ class CatalogWindow(ttk.Frame):
             dialog.destroy()
 
         actions = ttk.Frame(body)
-        actions.grid(row=3, column=0, columnspan=2, sticky="e")
+        actions.grid(row=6, column=0, columnspan=2, sticky="e")
         ttk.Button(actions, text="Cancel", command=dialog.destroy).pack(side="left", padx=4)
         ttk.Button(actions, text="Apply", command=apply).pack(side="left")
         dialog.bind("<Escape>", lambda _event: dialog.destroy())
@@ -1250,6 +1314,7 @@ class CatalogWindow(ttk.Frame):
                     background=self._color_tag_tint(tag_color),
                     foreground="#17212b",
                 )
+            self._bind_results(button)
             button.bind("<Control-Button-1>", functools.partial(self._toggle_thumbnail, item))
             button.bind("<Control-space>", functools.partial(self._toggle_thumbnail, item))
             button.bind("<Double-Button-1>", functools.partial(self._edit_thumbnail, item))
@@ -1326,6 +1391,7 @@ class CatalogWindow(ttk.Frame):
                 for name in self._preferences.movie_column_order
                 if self.movie_column_visible[name].get()
             )
+            + tuple(self._custom_columns)
         )
 
     def _movie_columns_changed(self) -> None:
@@ -1338,10 +1404,65 @@ class CatalogWindow(ttk.Frame):
         )
         self._save_preferences()
 
-    def _start_movie_column_resize(self, event: tk.Event) -> None:
+    def _fit_columns(self) -> None:
+        for key in self.table["displaycolumns"]:
+            width = self._grid_font.measure(self.table.heading(key, "text")) + 32
+            for row in self.table.get_children():
+                width = max(width, self._grid_font.measure(self.table.set(row, key)) + 22)
+                if width >= 600:
+                    break
+            self.table.column(key, width=min(width, 600))
+        self._resizing_movie_column = True
+        self._finish_movie_column_resize(None)
+
+    def _toggle_custom_columns(self) -> None:
+        widths = {k: self.table.column(k, "width") for k, _, _ in MOVIE_TABLE_COLUMNS}
+        definitions = custom_field_definitions(self.service.catalog.metadata)
+        self._custom_columns = (
+            {f"custom_{d.tag}": d.tag for d in definitions} if self._show_custom.get() else {}
+        )
+        self.table.configure(displaycolumns="#all")
+        self.table.configure(columns=(*widths, *self._custom_columns))
+        for key, _, _ in MOVIE_TABLE_COLUMNS:
+            self.table.column(key, width=widths[key], stretch=key == "title")
+            self.table.heading(key, command=functools.partial(self.sort, key))
+        self._update_movie_sort_headings()
+        for d in definitions:
+            if self._show_custom.get():
+                self.table.heading("custom_" + d.tag, text=d.label or d.tag)
+        self._apply_movie_columns()
+        self.refresh()
+
+    def _column_at(self, x: int) -> str:
+        column = self.table.identify_column(x)
+        return str(self.table.column(column, "id")) if column and column != "#0" else ""
+
+    def _start_movie_column_resize(self, event: tk.Event) -> str | None:
+        region = self.table.identify_region(event.x, event.y)
+        key = self._column_at(event.x)
+        self._drag_column = key if region == "heading" else ""
+        if region == "cell" and key == "checked" and self.service.is_writable:
+            row = self.table.identify_row(event.y)
+            if row:
+                movie = self.service.catalog.get(int(row))
+                self._set_checked_movies([movie], not movie.checked)
+                return "break"
         self._resizing_movie_column = self.table.identify_region(event.x, event.y) == "separator"
 
-    def _finish_movie_column_resize(self, _event: tk.Event) -> None:
+        return None
+
+    def _finish_movie_column_resize(self, _event: tk.Event | None) -> None:
+        source, self._drag_column = self._drag_column, ""
+        if source and _event and self.table.identify_region(_event.x, _event.y) == "heading":
+            target = self._column_at(_event.x)
+            order = list(self._preferences.movie_column_order)
+            if source != target and source in order and target in order:
+                index = order.index(target)
+                order.remove(source)
+                order.insert(index, source)
+                self._preferences = replace(self._preferences, movie_column_order=tuple(order))
+                self._apply_movie_columns()
+                self._save_preferences()
         if self._resizing_movie_column:
             self._resizing_movie_column = False
             self._preferences = replace(
@@ -1419,6 +1540,19 @@ class CatalogWindow(ttk.Frame):
             pass
 
     def _on_close(self) -> None:
+        if hasattr(self, "table"):
+            root = self.winfo_toplevel()
+            zoom = root.state() == "zoomed" or (
+                sys.platform.startswith("linux") and bool(root.attributes("-zoomed"))
+            )
+            self._preferences = replace(
+                self._preferences,
+                last_catalog=str(self.path.resolve()),
+                last_movie=int(next(iter(self.table.selection()), "0")),
+                last_scroll=round(self.table.yview()[0] * 1000000),
+                maximized=zoom,
+                position=f"+{max(0, root.winfo_x())}+{max(0, root.winfo_y())}",
+            )
         self._save_preferences()
         self.winfo_toplevel().destroy()
 
@@ -1611,7 +1745,7 @@ class CatalogWindow(ttk.Frame):
         make_modal(dialog, focus=picker)
 
     def open_preferences(self) -> None:
-        """Edit Python-owned desktop preferences (currently: undo/redo depth)."""
+        """Edit Python-owned desktop preferences."""
         dialog = tk.Toplevel(self)
         dialog.title("Preferences")
         dialog.transient(self.winfo_toplevel())
@@ -1627,19 +1761,37 @@ class CatalogWindow(ttk.Frame):
             width=8,
         )
         spinbox.grid(row=0, column=1, padx=8, pady=8)
+        backups = tk.IntVar(dialog, value=self.service.backup_limit)
+        reopen = tk.BooleanVar(dialog, value=self._preferences.reopen_last)
+        ttk.Label(dialog, text="Automatic backups per catalog (0 disables)").grid(
+            row=1, column=0, padx=8
+        )
+        ttk.Spinbox(dialog, from_=0, to=100, textvariable=backups, width=8).grid(
+            row=1, column=1, padx=8
+        )
+        ttk.Checkbutton(dialog, text="Reopen last catalog on startup", variable=reopen).grid(
+            row=2, columnspan=2, pady=8, sticky="w"
+        )
 
         def accept() -> None:
             try:
                 value = parse_history_limit(limit.get())
+                count = backups.get()
+                if not 0 <= count <= 100:
+                    raise ValueError("Choose 0 to 100 backups.")
             except (ValueError, tk.TclError) as error:
                 messagebox.showerror("Preferences", str(error), parent=dialog)
                 return
             self.service.history_limit = value
+            self.service.backup_limit = count
+            self._preferences = replace(
+                self._preferences, reopen_last=reopen.get(), backup_limit=count
+            )
             self._save_preferences()
             dialog.destroy()
 
         buttons = ttk.Frame(dialog)
-        buttons.grid(row=1, column=0, columnspan=2, sticky="e", padx=8, pady=(0, 8))
+        buttons.grid(row=3, column=0, columnspan=2, sticky="e", padx=8, pady=(0, 8))
         ttk.Button(buttons, text="Cancel", command=dialog.destroy).pack(side="left", padx=(0, 4))
         ttk.Button(buttons, text="Save", command=accept).pack(side="left")
         dialog.bind("<Return>", lambda _event: accept())
@@ -1653,14 +1805,204 @@ class CatalogWindow(ttk.Frame):
         root.bind("<Escape>", lambda _event: self.clear_search())
         root.bind("<Control-n>", lambda _event: self.invoke_action("Add"))
         root.bind("<Control-m>", lambda _event: self.import_media_button.invoke())
-        root.bind("<Delete>", lambda _event: self.invoke_action("Remove"))
-        root.bind("<space>", lambda _event: self.invoke_action("Toggle Checked"))
         root.bind("<F5>", lambda _event: self.reload_catalog())
-        root.bind("<Control-z>", lambda _event: self.invoke_action("Undo"))
-        root.bind("<Control-y>", lambda _event: self.invoke_action("Redo"))
-        root.bind("<Control-u>", lambda _event: self.invoke_action("Open URL"))
-        root.bind("<Control-Prior>", lambda _event: self.select_previous())
-        root.bind("<Control-Next>", lambda _event: self.select_next())
+        root.bind("<F3>", lambda _: self._find_result(1))
+        root.bind("<Shift-F3>", lambda _: self._find_result(-1))
+        self.search_entry.bind("<FocusOut>", lambda _: self._remember_search())
+        self.search_entry.bind("<Return>", lambda _: self._find_result(1))
+        if sys.platform == "darwin":
+            for key, action in (
+                ("o", self.open_catalog),
+                ("f", self.focus_search),
+                ("n", lambda: self.invoke_action("Add")),
+                ("g", lambda: self._find_result(1)),
+                ("comma", self.open_preferences),
+            ):
+                root.bind(f"<Command-{key}>", lambda _, fn=action: fn())
+            root.bind("<Command-Shift-S>", lambda _: self.save_as())
+        self._bind_results(self.table)
+        self._bind_results(self.thumbnail_canvas)
+        self.table.bind("<KeyPress>", self._type_title)
+
+    def _bind_results(self, widget: tk.Widget) -> None:
+        def shortcut(sequence: str, command: Callable[[], object]) -> None:
+            def invoke(_event: tk.Event) -> str:
+                command()
+                return "break"
+
+            widget.bind(sequence, invoke)
+
+        shortcut("<Delete>", lambda: self.invoke_action("Remove"))
+        shortcut("<space>", lambda: self.invoke_action("Toggle Checked"))
+        shortcut("<Home>", lambda: self._edge(0))
+        shortcut("<End>", lambda: self._edge(-1))
+        for modifier in ("Control", "Command") if sys.platform == "darwin" else ("Control",):
+            for key, command in (
+                ("a", self.select_current_results),
+                ("c", self.copy_movies),
+                ("v", self.paste_movies),
+                ("x", self.cut_movies),
+                ("d", self.duplicate_movies),
+                ("z", lambda: self.invoke_action("Undo")),
+                ("y", lambda: self.invoke_action("Redo")),
+                ("u", lambda: self.invoke_action("Open URL")),
+                ("Prior", self.select_previous),
+                ("Next", self.select_next),
+            ):
+                shortcut(f"<{modifier}-{key}>", command)
+        if sys.platform == "darwin":
+            shortcut("<Command-Shift-Z>", lambda: self.invoke_action("Redo"))
+
+    def _edge(self, index: int) -> None:
+        rows = self.table.get_children()
+        if rows:
+            self._reveal_movie_row(rows[index])
+
+    def _type_title(self, event: tk.Event) -> str | None:
+        if int(event.state) & (4 | 8 | 64) or not event.char.isprintable() or not event.char:
+            return None
+        now = time.monotonic()
+        self._typed = (self._typed if now - self._typed_at < 1 else "") + event.char.casefold()
+        self._typed_at = now
+        for row in self.table.get_children():
+            if self.table.set(row, "title").casefold().startswith(self._typed):
+                self._reveal_movie_row(row)
+                break
+        return "break"
+
+    def _remember_search(self) -> None:
+        text = self.search_text.get().strip()
+        if text and text not in self._preferences.search_history[:1]:
+            self._preferences = replace(
+                self._preferences,
+                search_history=tuple(dict.fromkeys((text, *self._preferences.search_history)))[:20],
+            )
+
+    def _save_filter(self) -> None:
+        name = simpledialog.askstring("Save Filter", "Name", parent=self)
+        if not name or not name.strip():
+            return
+        record = json.dumps(
+            [
+                name.strip(),
+                self.search_text.get(),
+                self.search_field.get(),
+                self.view_filter.get(),
+                self.search_whole_field.get(),
+                self.search_reverse.get(),
+                self._advanced_search,
+                self.group_field.get(),
+                self._active_movie_group,
+            ]
+        )
+        saved = [record]
+        for old in self._preferences.saved_filters:
+            if not old.startswith("[" + json.dumps(name.strip()) + ","):
+                saved.append(old)
+        self._preferences = replace(self._preferences, saved_filters=tuple(saved[:20]))
+        self._save_preferences()
+
+    def _list_filters(self) -> None:
+        menu = self._search_menu
+        menu.delete(0, "end")
+        menu.add_command(label="Save Current Filter...", command=self._save_filter)
+        for record in self._preferences.saved_filters:
+            try:
+                data = json.loads(record)
+            except ValueError:
+                continue
+            if (
+                isinstance(data, list)
+                and len(data) == 9
+                and all(isinstance(data[i], str) for i in (0, 1, 2, 3, 6, 7))
+                and data[2] in _SEARCH_FIELD_BY_LABEL
+                and data[3] in VALID_VIEW_FILTERS
+                and data[7] in ("None", *MOVIE_GROUP_FIELDS)
+                and (data[8] is None or isinstance(data[8], str))
+                and all(isinstance(data[i], bool) for i in (4, 5))
+            ):
+                menu.add_command(
+                    label=data[0], command=functools.partial(self._load_filter, *data[1:])
+                )
+        menu.add_separator()
+        for text in self._preferences.search_history:
+            menu.add_command(label=text, command=functools.partial(self.search_text.set, text))
+        menu.add_command(label="Clear Saved Filters and History", command=self._clear_history)
+
+    def _clear_history(self) -> None:
+        if messagebox.askyesno(
+            "Clear History", "Remove all saved filters and search history?", parent=self
+        ):
+            self._preferences = replace(self._preferences, saved_filters=(), search_history=())
+            self._save_preferences()
+
+    def _load_filter(
+        self,
+        text: str,
+        field: str,
+        view: str,
+        whole: bool,
+        reverse: bool,
+        expression: str,
+        group: str,
+        active: str | None,
+    ) -> None:
+        try:
+            predicate = (
+                compile_search(expression, self.service.catalog.metadata) if expression else None
+            )
+        except ValueError as error:
+            messagebox.showerror("Saved Filter", str(error), parent=self)
+            return
+        self._advanced_search = expression
+        self._advanced_predicate = predicate
+        self.group_field.set(group)
+        self._active_movie_group = active
+        self.view_filter.set(view)
+        self.search_field.set(field)
+        self.search_whole_field.set(whole)
+        self.search_reverse.set(reverse)
+        self.search_text.set(text)
+        self.refresh()
+
+    def _find_result(self, delta: int) -> None:
+        rows = self.table.get_children()
+        if rows:
+            active = self.table.focus()
+            index = (
+                rows.index(active) + delta
+                if active in rows and self.table.selection()
+                else (0 if delta > 0 else -1)
+            )
+            self._reveal_movie_row(rows[index % len(rows)])
+
+    def _selection_menu(self, menu: tk.Menu) -> None:
+        modifier = "Cmd+" if sys.platform == "darwin" else "Ctrl+"
+        for label, mode in (
+            ("Select All", "all"),
+            ("Select None", "none"),
+            ("Invert Selection", "invert"),
+            ("Select Checked", "checked"),
+            ("Select Unchecked", "unchecked"),
+        ):
+            menu.add_command(
+                label=label,
+                command=functools.partial(self.select_results, mode),
+                accelerator=modifier + "A" if mode == "all" else "",
+            )
+        for label, value in (("Check All Results", True), ("Uncheck All Results", False)):
+            self._add_tracked_menu_command(
+                menu, label, label, functools.partial(self._check_results, value)
+            )
+        menu.add_separator()
+        for label, key, fn in (
+            ("Copy Movies", "C", self.copy_movies),
+            ("Cut Movies", "X", self.cut_movies),
+            ("Paste Movies", "V", self.paste_movies),
+            ("Duplicate Movies", "D", self.duplicate_movies),
+            ("Edit Selected Movies...", "", self.edit_selection),
+        ):
+            self._add_tracked_menu_command(menu, label, label, fn, modifier + key if key else "")
 
     def _build_menu_bar(self, master: tk.Tk) -> None:
         """Group every action into a standard File/Edit/Movie/Tools menu bar.
@@ -1683,6 +2025,7 @@ class CatalogWindow(ttk.Frame):
         menubar = tk.Menu(master, tearoff=False)
 
         file_menu = tk.Menu(menubar, tearoff=False)
+        file_menu.add_command(label="New Catalog...", command=self.new_catalog)
         file_menu.add_command(
             label="Open Catalog...", command=self.open_catalog, accelerator="Ctrl+O"
         )
@@ -1739,10 +2082,18 @@ class CatalogWindow(ttk.Frame):
             "Uncheck Selection",
             functools.partial(self.set_selection_checked, False),
         )
-        edit_menu.add_command(label="Select Current Results", command=self.select_current_results)
+        self._selection_menu(edit_menu)
+        edit_menu.add_command(
+            label="Find Next", command=lambda: self._find_result(1), accelerator="F3"
+        )
+        edit_menu.add_command(
+            label="Find Previous", command=lambda: self._find_result(-1), accelerator="Shift+F3"
+        )
         edit_menu.add_separator()
         edit_menu.add_command(label="Find", command=self.focus_search, accelerator="Ctrl+F")
         edit_menu.add_command(label="Clear Search", command=self.clear_search, accelerator="Esc")
+        self._search_menu = tk.Menu(edit_menu, tearoff=False, postcommand=self._list_filters)
+        edit_menu.add_cascade(label="Saved Filters and History", menu=self._search_menu)
         menubar.add_cascade(label="Edit", menu=edit_menu)
 
         movie_menu = tk.Menu(menubar, tearoff=False)
@@ -1799,6 +2150,13 @@ class CatalogWindow(ttk.Frame):
                     command=self._movie_columns_changed,
                 )
         view_menu.add_cascade(label="Movie Columns", menu=columns_menu)
+        self._show_custom = tk.BooleanVar(self, value=False)
+        view_menu.add_checkbutton(
+            label="Show Custom Fields",
+            variable=self._show_custom,
+            command=self._toggle_custom_columns,
+        )
+        view_menu.add_command(label="Fit Columns to Contents", command=self._fit_columns)
         view_menu.add_command(label="Arrange Movie Columns...", command=self._arrange_movie_columns)
         view_menu.add_command(label="Sort Movies...", command=self._sort_movies_dialog)
         view_menu.add_command(label="Grid Settings...", command=self._grid_settings_dialog)
@@ -1838,6 +2196,13 @@ class CatalogWindow(ttk.Frame):
         help_menu.add_command(label="About AMC Python...", command=self.show_about)
         menubar.add_cascade(label="Help", menu=help_menu)
 
+        if sys.platform == "darwin":
+            for menu in (file_menu, edit_menu, movie_menu):
+                for i in range((menu.index("end") or 0) + 1):
+                    if menu.type(i) == "command":
+                        key = menu.entrycget(i, "accelerator")
+                        if key.startswith("Ctrl+") and key != "Ctrl+M":
+                            menu.entryconfigure(i, accelerator=key.replace("Ctrl+", "Cmd+"))
         master.config(menu=menubar)
         self.menubar = menubar
 
@@ -1926,6 +2291,8 @@ class CatalogWindow(ttk.Frame):
         self._add_menu_action(menu, "Loan In", "Loan In")
         menu.add_separator()
         self._add_menu_action(menu, "Open URL", "Open URL")
+        menu.add_separator()
+        self._selection_menu(menu)
         self.context_menu = menu
         self.table.bind("<Button-3>", self._show_context_menu)
 
@@ -2049,6 +2416,7 @@ class CatalogWindow(ttk.Frame):
         if self.layout.get() == "Thumbnails":
             self._sync_thumbnail_selection()
         self.show_selected()
+        self._update_counts()
         self.update_action_states()
 
     def update_action_states(self) -> None:
@@ -2085,6 +2453,12 @@ class CatalogWindow(ttk.Frame):
         self._set_menu_state(
             "Uncheck Selection", writable and any(movie.checked for movie in movies)
         )
+        self._set_menu_state("Copy Movies", bool(selected))
+        for name in ("Cut Movies", "Duplicate Movies", "Edit Selected Movies..."):
+            self._set_menu_state(name, writable and bool(selected))
+        self._set_menu_state("Paste Movies", writable and bool(getattr(self, "_clipboard", [])))
+        for name in ("Check All Results", "Uncheck All Results"):
+            self._set_menu_state(name, writable and bool(self.table.get_children()))
         self._set_menu_state("Import", writable)
         self._set_menu_state("Import Media", writable)
         self._set_menu_state("Restore", writable)
@@ -2134,13 +2508,23 @@ class CatalogWindow(ttk.Frame):
                 movies, self.sort_field, reverse=self.sort_reverse != reverse_results
             )
         movies = self._filter_movie_group(movies)
-        for movie in movies:
+        for index, movie in enumerate(movies):
             tags = (
                 (f"color-{movie.color_tag}",)
                 if self._preferences.show_color_tags and movie.color_tag
                 else ()
             )
-            self.table.insert("", "end", iid=str(movie.number), values=movie_row(movie), tags=tags)
+            if not tags and index % 2 and self._preferences.stripes:
+                tags = ("stripe",)
+            values = list(movie_row(movie))
+            values[4] = "☑" if movie.checked else "☐"
+            if self._custom_columns:
+                custom = {
+                    field.tag: field.value
+                    for field in editable_custom_fields(movie, self.service.catalog.metadata)
+                }
+                values.extend(custom.get(tag, "") for tag in self._custom_columns.values())
+            self.table.insert("", "end", iid=str(movie.number), values=values, tags=tags)
         visible = {str(movie.number) for movie in movies}
         retained = [item for item in selection if item in visible]
         if retained:
@@ -2150,16 +2534,21 @@ class CatalogWindow(ttk.Frame):
             self.table.yview_moveto(scroll_position)
         if reveal is not None and str(reveal) in retained and not self.table.bbox(str(reveal)):
             self.table.see(str(reveal))
-        total = len(self.service.catalog)
-        mode = self.view_filter.get().lower()
-        self.status.configure(
-            text=f"Showing {len(movies)} of {total} movie(s) — {mode} view"
-            + (" — advanced search active" if self._advanced_predicate is not None else "")
-            + (" — read-only; use Save As to edit" if not self.service.is_writable else "")
-        )
+        self._checked_count = sum(m.checked for m in self.service.catalog)
+        self._update_counts()
         if self.layout.get() == "Thumbnails":
             self._render_thumbnails()
         self.update_action_states()
+
+    def _update_counts(self) -> None:
+        total = len(self.service.catalog)
+        mode = self.view_filter.get().lower()
+        self.status.configure(
+            text=f"Showing {len(self.table.get_children())} of {total} movie(s) — {mode} view"
+            f" — {len(self.table.selection())} selected · {self._checked_count} checked overall"
+            + (" — advanced search active" if self._advanced_predicate is not None else "")
+            + (" — read-only; use Save As to edit" if not self.service.is_writable else "")
+        )
 
     def selected(self) -> Movie | None:
         selection = self.table.selection()
@@ -2200,12 +2589,143 @@ class CatalogWindow(ttk.Frame):
             self._reveal_movie_row(random.choice(rows))
 
     def select_current_results(self) -> None:
+        self.select_results("all")
+
+    def select_results(self, mode: str) -> None:
         rows = self.table.get_children()
-        if rows:
-            self.table.selection_set(rows)
-            self.table.focus(rows[0])
-            self.table.see(rows[0])
-            self._focus_catalog_results()
+        old = set(self.table.selection())
+        checked = {str(m.number) for m in self.service.catalog if m.checked}
+        match = {
+            "all": lambda row: True,
+            "none": lambda row: False,
+            "invert": lambda row: row not in old,
+            "checked": lambda row: row in checked,
+            "unchecked": lambda row: row not in checked,
+        }
+        selected = [row for row in rows if match[mode](row)]
+        self.table.selection_set(selected)
+        if selected and self.table.focus() not in selected:
+            self.table.focus(
+                next((r for r in selected if r in self._thumbnail_buttons), selected[0])
+                if self.layout.get() == "Thumbnails"
+                else selected[0]
+            )
+        self.selection_changed()
+        self._focus_catalog_results()
+
+    def _check_results(self, value: bool) -> None:
+        if not self.service.is_writable:
+            return
+        rows = set(self.table.get_children())
+        changes = [m for m in self.service.catalog if str(m.number) in rows and m.checked != value]
+        if changes:
+            self._set_checked_movies(changes, value)
+
+    def copy_movies(self) -> None:
+        selected = self.selected_movies()
+        if selected:
+            self._clipboard = [Movie.from_dict(m.to_dict()) for m in selected]
+            self._clipboard_dir = self.path.resolve().parent
+            self.update_action_states()
+
+    def cut_movies(self) -> None:
+        movies = self.selected_movies()
+        if (
+            not movies
+            or not self.service.is_writable
+            or not messagebox.askyesno(
+                "Cut Movies",
+                f"Remove {len(movies)} movies and keep them in the AMC clipboard until you copy again or close AMC?",
+                parent=self,
+            )
+        ):
+            return
+        copies = [Movie.from_dict(m.to_dict()) for m in movies]
+        try:
+            self.service.remove_many(m.number for m in movies)
+        except _SERVICE_ERRORS as error:
+            messagebox.showerror("Could not cut movies", str(error), parent=self)
+            return
+        self._clipboard = copies
+        self._clipboard_dir = self.path.resolve().parent
+        self.refresh()
+
+    def paste_movies(self) -> None:
+        movies = []
+        for m in self._clipboard:
+            if (
+                m.picture
+                and self._clipboard_dir != self.path.resolve().parent
+                and not Path(m.picture).is_absolute()
+            ):
+                m = replace(m, picture=str(self._clipboard_dir / m.picture.replace(chr(92), "/")))
+            movies.append(m)
+        self._insert_movies(movies)
+
+    def duplicate_movies(self) -> None:
+        self._insert_movies(self.selected_movies())
+
+    def _insert_movies(self, movies: list[Movie]) -> None:
+        if not movies or not self.service.is_writable:
+            return
+        try:
+            added = self.service.add_many(movies)
+        except _SERVICE_ERRORS as error:
+            messagebox.showerror("Could not add movies", str(error), parent=self)
+            return
+        self.refresh()
+        visible = [str(m.number) for m in added if self.table.exists(str(m.number))]
+        self.table.selection_set(visible)
+        if visible:
+            self.table.focus(visible[0])
+            self.table.see(visible[0])
+        else:
+            messagebox.showinfo(
+                "Movies added", "The added movies are outside the current filters.", parent=self
+            )
+
+    def edit_selection(self) -> None:
+        movies = self.selected_movies()
+        if not movies or not self.service.is_writable:
+            return
+        dialog = tk.Toplevel(self)
+        dialog.title("Edit Selected Movies")
+        fields = (
+            "category",
+            "country",
+            "director",
+            "producer",
+            "languages",
+            "media_type",
+            "source",
+            "certification",
+            "comments",
+        )
+        ttk.Label(
+            dialog, text=f"Replace one field on {len(movies)} movies. A blank value clears it."
+        ).grid(row=0, columnspan=2, padx=12, pady=10)
+        ttk.Label(dialog, text="Field").grid(row=1, column=0)
+        field = ttk.Combobox(dialog, state="readonly", values=fields)
+        field.current(0)
+        field.grid(row=1, column=1, sticky="ew", padx=10)
+        ttk.Label(dialog, text="Value").grid(row=2, column=0)
+        value = ttk.Entry(dialog)
+        value.grid(row=2, column=1, sticky="ew", padx=10, pady=6)
+
+        def apply() -> None:
+            try:
+                self.service.replace_many(
+                    [Movie.from_dict({**m.to_dict(), field.get(): value.get()}) for m in movies]
+                )
+            except _SERVICE_ERRORS as error:
+                messagebox.showerror("Could not update selection", str(error), parent=dialog)
+                return
+            dialog.destroy()
+            self.refresh()
+
+        ttk.Button(dialog, text="Cancel", command=dialog.destroy).grid(row=3, column=0, pady=8)
+        ttk.Button(dialog, text="Apply", command=apply).grid(row=3, column=1, pady=8)
+        make_modal(dialog, focus=value)
 
     def _reveal_movie_row(self, target: str) -> None:
         self.table.selection_set(target)
@@ -2551,6 +3071,40 @@ class CatalogWindow(ttk.Frame):
         if self.layout.get() == "HTML":
             self.show_selected()
 
+    def _forget_recent(self, path: str) -> None:
+        self._preferences = replace(
+            self._preferences,
+            recent_catalogs=tuple(p for p in self._preferences.recent_catalogs if p != path),
+        )
+        self._refresh_recent_catalogs()
+        self._save_preferences()
+
+    def new_catalog(self) -> None:
+        selected = filedialog.asksaveasfilename(
+            title="New Catalog",
+            defaultextension=".amc",
+            filetypes=(("AMC 4.2", "*.amc"), ("JSON", "*.json")),
+            parent=self,
+        )
+        if not selected:
+            return
+        target = Path(selected)
+        try:
+            if target.exists() or target.is_symlink():
+                raise ValueError(
+                    "Choose a new filename. Existing catalogs are never replaced here."
+                )
+            service = CatalogService(target, history_limit=self.service.history_limit)
+            service.guard_external_changes = True
+            service.backup_limit = self.service.backup_limit
+            service.save()
+        except _SERVICE_ERRORS as error:
+            messagebox.showerror("Could not create catalog", str(error), parent=self)
+            return
+        self.service = service
+        self.clear_filters()
+        self._path_changed()
+
     def open_catalog(self) -> None:
         selected = filedialog.askopenfilename(
             parent=self.winfo_toplevel(),
@@ -2607,6 +3161,7 @@ class CatalogWindow(ttk.Frame):
 
     def _path_changed(self) -> None:
         self.path = self.service.path
+        self.table.selection_set()
         path = str(self.path.resolve())
         recent = tuple(item for item in self._preferences.recent_catalogs if item != path)
         self._preferences = replace(
@@ -2614,6 +3169,8 @@ class CatalogWindow(ttk.Frame):
         )
         self._refresh_recent_catalogs()
         self._save_preferences()
+        if self._show_custom.get():
+            self._toggle_custom_columns()
         self.location_label.configure(text=str(self.path))
         self.winfo_toplevel().title(f"AMC Python — {self.path.name}")
         self.refresh()
@@ -2625,6 +3182,10 @@ class CatalogWindow(ttk.Frame):
             menu.add_command(label=path, command=functools.partial(self._open_catalog_path, path))
         if self._preferences.recent_catalogs:
             menu.add_separator()
+            remove = tk.Menu(menu, tearoff=False)
+            for item in self._preferences.recent_catalogs:
+                remove.add_command(label=item, command=functools.partial(self._forget_recent, item))
+            menu.add_cascade(label="Remove from Recent", menu=remove)
             menu.add_command(label="Clear Recent Catalogs", command=self._clear_recent_catalogs)
         else:
             menu.add_command(label="No recent catalogs", state="disabled")
@@ -4858,9 +5419,18 @@ def run(path: Path) -> None:
     root.mainloop()
 
 
+def startup_catalog(default: Path) -> Path:
+    prefs = load_preferences(default_preferences_path())
+    if prefs.reopen_last and prefs.last_catalog and Path(prefs.last_catalog).is_file():
+        return Path(prefs.last_catalog)
+    return default
+
+
 def main(argv: list[str] | None = None) -> None:
     """Launch the installed desktop entry point."""
     parser = argparse.ArgumentParser(prog="amc-gui", description="AMC Python desktop")
-    parser.add_argument("catalog", nargs="?", type=Path, default=default_catalog_path())
+    parser.add_argument(
+        "catalog", nargs="?", type=Path, default=startup_catalog(default_catalog_path())
+    )
     args = parser.parse_args(argv)
     run(args.catalog)

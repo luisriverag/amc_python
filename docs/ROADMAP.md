@@ -7,6 +7,27 @@ priorities into a responsive layout. Completed changes are in the
 The [implementation plan](IMPLEMENTATION_PLAN.md) tracks port evidence and
 the [compatibility matrix](compatibility.md) defines supported formats.
 
+## Two release milestones
+
+- **0.6.7** covers selection and keyboard safety, movie clipboard and bulk
+  edits, search and navigation, catalog creation and backups, grid settings
+  and browser selection. See the [desktop](gui.md) and [browser](web.md)
+  guides for boundaries. Manually test Command shortcuts and display scaling
+  on macOS. Verify the app on Windows at the scales below.
+- **0.7.0** covers picture and media tools, script execution and providers,
+  data exchange and recovery, reports and printing, localization and
+  browser workflows. Developer ID signing and notarization require credentials.
+
+The [interface checklist](upstream/interface-checklist.tsv) indexes controls
+in the main application's 57 Delphi forms. Search by form, action name or
+handler. A command may have several menu and toolbar entries. The shortcut
+column preserves the Delphi integer. Available means a corresponding user
+operation exists. Partial means some behavior remains. Different includes
+automatic saving and pasting movies as new records. Missing means no direct
+counterpart. Review marks controls still awaiting comparison. Update the
+status after testing each workflow. Generated menus and runtime key bindings
+require separate checks against the Pascal handlers.
+
 ## Now — keyboard and layout verification
 
 - [ ] **Verify the packaged Windows workflow.** Test opening or importing a
@@ -79,9 +100,9 @@ record the expected behavior, including selection, cancellation, and saves.
 
 | Area | Available in AMC Python | Remaining original-interface work |
 | --- | --- | --- |
-| Catalog lifecycle | Open, persistent recent catalogs, reload, Save As, properties, AMC 4.2 and JSON editing, backup and restore | New Catalog from the menu, Open Without Adding to Recent, startup catalog choices, backup options and autosave preferences. Verify native picture links on Save As and close/reopen. |
+| Catalog lifecycle | Open, persistent recent catalogs, reload, Save As, properties, AMC 4.2 and JSON editing, backup and restore | Open Without Adding to Recent, startup catalog choices, backup options and autosave preferences. Verify native picture links on Save As and close/reopen. |
 | Main window and toolbars | Table, Details, Poster, HTML and Thumbnails layouts, resizable split, independent toolbars and status bar, saved toolbar commands, icon themes, thumbnail sizing, keyboard shortcuts | Stretch-list modes, remembered pane geometry, custom bitmap icon sets, and menu and context-menu parity. |
-| Browse and select | Previous/next, random and direct movie-number navigation, select current results, check or uncheck selection, saved sorting on up to three fields with independent directions, saved visible columns, checked filters | Copy/Paste Movie, additional sort and list fields, and custom-field columns. |
+| Browse and select | Previous/next, random and direct movie-number navigation, select current results, check or uncheck selection, saved sorting on up to three fields with independent directions, saved visible columns, checked filters | Paste chosen fields onto existing movies, additional sort and list fields, and custom-field ordering. |
 | Group and format titles | Category, director, year and borrower groups with counts, empty values, and comma-separated categories | Full grouping field selection, expandable groups, count/alphabetical ordering, empty/error group placement, singleton grouping, configurable multi-value separators, group-format rules, and configurable formatted title order and styles. |
 | Search | Live basic search, field filter, whole-field and inverse results, initial field expression support | Find Next and repeat navigation, original field/operator insertion lists, search options and history. Complete AMC expression parity for regular expressions, arithmetic, concatenation, types and casts, dates and locale formats, conditional expressions, and bounded nested evaluation. |
 | Edit movies and Extras | Grouped editor, custom values, pictures, one-save movie edits, separate Extras editing and loans | Easier transitions between movie fields, extra records and loans; original information layouts, input defaults and dropdown lists, linked URL/file commands, and custom-field removal, type conversion and defaults. Verify different Extra view, group and sort settings. |

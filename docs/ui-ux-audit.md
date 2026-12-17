@@ -78,3 +78,56 @@ certificate-policy file when the build runtime's SSL module requires it.
 Sampled contrast ratios for the catalog were 15.07:1 for white text on the
 dark header, 8.53:1 for the primary button text, 7.15:1 for the result count,
 and 7.52:1 for the focus outline against the page surface.
+
+## Selection and keyboard review for v0.6.6
+
+Reviewed commit `bd1ca05` on 17 December 2026. A scratch catalog held 30
+movies, of which 26 matched the search. Desktop checks used Tk on Linux
+under Xvfb. Browser checks inspected the rendered editor HTML for Table,
+Posters, Details and HTML views and the JavaScript that handles selection.
+Native macOS keyboard behavior still needs a hands-on check.
+
+### 1. Keep text editing separate from movie commands
+
+With 26 matches selected, focus Search, place the caret after the word
+`Match` and type a space. The space appeared and all 26 records became
+checked. Pressing Delete at the end of the field also opened a confirmation
+to remove all 26 movies. The test declined removal and verified that one Undo restored all 26 flags.
+The bindings in
+`CatalogWindow._bind_shortcuts` apply to the entire main window.
+
+Scope movie shortcuts to result widgets. Test Space, Delete, Undo and
+Select All in Search, editable drop-downs, the table and thumbnail buttons.
+Editing text must leave the catalog, selection and movie undo history intact.
+
+### 2. Make Select All easy to find and clear
+
+**Edit → Select Current Results** already selects all matching rows across
+thumbnail pages. The test showed 24 tiles, selected all 26 matches, left
+the four hidden movies out, and changed no checked flags. Ctrl+A in the
+table left one row selected. The status bar showed the match count only.
+
+- Label the command **Select All Results**. Bind Ctrl+A on Linux and
+  Windows and Command+A on macOS while focus is in the movie results.
+- Add **Clear Selection** and **Invert Selection** to Edit and the results
+  context menu. Show a live count such as “26 selected · 26 matches · 30 total”.
+- Keep selection temporary. Check and Uncheck persist movie data. Export
+  already distinguishes All, Selected, Checked and Visible.
+- Test zero results, one group, read-only catalogs, changed filters and
+  multi-page thumbnails. Keep the viewport stable when selecting all.
+
+### 3. Clarify web selection limits
+
+In each authenticated editor layout, a page size of 25 produced 25 selection
+controls on page one and one on page two. **Select page** checks only the
+current page. Add **Clear page**, a live selection count and a visible limit
+before running a script. A page may contain 250 movies, but script previews
+accept at most 25. Preserve revision checks and require explicit scope before
+offering **Select all matching movies** across pages.
+
+### 4. Other menu gaps
+
+The desktop still lacks **File → New Catalog**, **Find Next**, **Copy Movie**
+and **Paste Movie**. Ctrl+N adds a movie. Keep that shortcut distinct from
+creating a catalog. The [roadmap](ROADMAP.md) covers broader gaps including
+picture clipboard support and print preview.

@@ -9,12 +9,27 @@ from pathlib import Path, PureWindowsPath
 
 from .model import Movie
 
-VIEW_FILTERS = ("All", "Loaned", "Available", "Checked", "Unchecked")
+VIEW_FILTERS = (
+    "All",
+    "Loaned",
+    "Available",
+    "Checked",
+    "Unchecked",
+    "Missing poster",
+    "Missing description",
+    "Missing year",
+    "Missing rating",
+)
 MOVIE_GROUP_FIELDS = {
     "Category": "category",
     "Director": "director",
     "Year": "year",
     "Borrower": "borrower",
+    "Country": "country",
+    "Languages": "languages",
+    "Producer": "producer",
+    "Media type": "media_type",
+    "Certification": "certification",
 }
 
 
@@ -25,6 +40,12 @@ def filter_movies(movies: list[Movie], mode: str) -> list[Movie]:
         "Available": lambda movie: not movie.borrower,
         "Checked": lambda movie: movie.checked,
         "Unchecked": lambda movie: not movie.checked,
+        "Missing poster": lambda movie: (
+            not movie.picture and not movie.extras.get("native_picture_base64")
+        ),
+        "Missing description": lambda movie: not movie.description.strip(),
+        "Missing year": lambda movie: movie.year is None,
+        "Missing rating": lambda movie: movie.rating is None,
     }
     try:
         predicate = filters[mode]
@@ -40,7 +61,11 @@ def group_movies(movies: list[Movie], label: str) -> dict[str, list[Movie]]:
     for movie in movies:
         value = getattr(movie, field)
         text = "" if value is None else str(value).strip()
-        names = (part.strip() for part in text.split(",")) if field == "category" else (text,)
+        names = (
+            (part.strip() for part in text.split(","))
+            if field in {"category", "languages", "country"}
+            else (text,)
+        )
         for name in dict.fromkeys(name for name in names if name) or ("",):
             groups.setdefault(name, []).append(movie)
     return groups

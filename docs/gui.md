@@ -22,12 +22,48 @@ the CPython Tk extension and native Tk libraries, not a package published for pi
 The packaging check verifies that an isolated wheel installation can import both
 `tkinter` and `amc.gui`, and that it registers the `amc-gui` entry point.
 
+## Selection and catalog shortcuts
+
+Focus the movie table or a thumbnail. Ctrl+A selects every filtered match,
+including other thumbnail pages. Use Command on macOS. **Edit** and the
+right-click menu also offer Select None, Invert Selection, Select Checked
+and Select Unchecked. Selection is temporary. Space changes the checked
+flags in the catalog. Click a single checkbox to change just that movie.
+The status bar counts selected matches and checked movies in the entire
+catalog. Search and text controls keep their own editing keys.
+
+- Ctrl+C, X and V copy, cut and paste movies using a private clipboard in
+  the current window. Cut asks before removing rows. Paste and Ctrl+D create
+  new movie numbers. Undo reverses each change separately. Paste before
+  closing the window. Copying movies does not transfer catalog-level field
+  definitions, file contents of linked posters or loan history.
+- **Edit Selected Movies** replaces one shared field on the selected rows.
+  A blank value clears that field. Use Undo to reverse the entire batch.
+- Type a title prefix in the table or use Home, End, F3 and Shift+F3.
+  **Edit → Saved Filters and History** stores up to 20 searches and 20
+  named filters in local preferences. Advanced filters require compatible
+  field definitions in the target catalog.
+- **File → New Catalog** creates a fresh AMC or JSON file. Under Recent
+  Catalogs, **Remove from Recent** forgets a path without deleting its file.
+  **Preferences** can reopen the last file when launching without a path.
+  Closing the window records its position, last selection and scroll offset.
+- **Preferences** can keep up to 100 timestamped copies of each catalog
+  before edits under `.amc-backups/<catalog filename>/` beside the file.
+  Zero disables automatic copies. These snapshots exclude external media.
+  If another program replaces or modifies a catalog, reload before editing
+  or use Save As to preserve a separate copy. This check is not a file lock.
+- Drag a column heading to reorder it. **View → Fit Columns to Contents**
+  sizes columns up to 600 pixels. **Show Custom Fields** appends field
+  values. **Grid Settings** controls font family, size and alternating rows.
+  The missing poster filter finds absent picture references. Broken links
+  need a separate file check.
+
 ## Implemented workflows
 
 - **File → Recent Catalogs** reopens files you opened or saved with **Save As**.
   Clearing the recent list leaves the catalog files in place.
 - **Movie → Go to Movie Number…** and **Random Movie** navigate the current
-  results. **Edit → Select Current Results** selects the displayed movies,
+  results. **Edit → Select All** selects the displayed movies,
   including the active group, for actions such as **Check Selection** and
   **Uncheck Selection**.
 - **View → Sort Movies…** remembers up to three sort fields, each with its

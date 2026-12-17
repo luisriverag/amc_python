@@ -5,6 +5,33 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ## [Unreleased]
 
+## [0.6.7]
+
+### Fixed
+
+- Keep Space, Delete and movie editing shortcuts out of desktop Search.
+  Check for external file changes before saving a desktop edit.
+
+### Added
+
+- Select All, Select None, Invert Selection, checked and unchecked
+  selection, counts, context commands, movie clipboard, duplication and
+  one-field batch editing with Undo. Use Ctrl+A or Command+A in results.
+- Create catalogs, manage recent paths, restore the last view and optionally
+  rotate automatic backups. Add saved filters, history, missing-data filters,
+  grouping fields, F3 navigation and title prefix lookup.
+- Adjust grid fonts, stripe rows, toggle checkboxes, drag and fit columns,
+  and display custom values.
+- Keep browser selections across pages of the same search. Select up to
+  250 matching movies, duplicate them or edit a shared field.
+
+### Installation
+
+- Back up catalogs and linked images separately before migration. Native
+  export coverage is for AMC 4.2.3.2 beta with Windows-1252. Windows builds
+  lack a publisher signature. macOS builds are ad hoc signed and lack Apple
+  notarization.
+
 ## [0.6.6]
 
 ### Fixed

@@ -10,6 +10,7 @@ import os
 import secrets
 from collections.abc import Callable, Iterable
 from contextlib import suppress
+from datetime import datetime
 from pathlib import Path
 from typing import TypeVar
 
@@ -71,10 +72,50 @@ class CatalogService:
         self.history_limit = history_limit
         self._undo: list[Catalog] = []
         self._redo: list[Catalog] = []
+        self.backup_limit = 0
+        self.guard_external_changes = False
+        self._revision = self._file_revision()
+
+    def _file_revision(self) -> tuple[int, int, int] | None:
+        try:
+            info = self.path.stat()
+        except FileNotFoundError:
+            return None
+        return info.st_ino, info.st_size, info.st_mtime_ns
+
+    def _before_write(self) -> None:
+        current = self._file_revision()
+        if self.guard_external_changes and current != self._revision:
+            raise ValueError(
+                "This catalog changed on disk. Reload it or use Save As to keep a separate copy."
+            )
+        if current is None or self.backup_limit <= 0:
+            return
+        directory = self.path.parent / ".amc-backups" / self.path.name
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+        copy_catalog(self.path, directory / f"{stamp}{self.path.suffix}")
+        backups = sorted(
+            item
+            for item in directory.iterdir()
+            if item.suffix == self.path.suffix
+            and len(item.stem) == 22
+            and item.stem[8:9] == "-"
+            and item.stem[15:16] == "-"
+            and item.stem.replace("-", "").isdigit()
+        )
+        for old in backups[: -self.backup_limit]:
+            old.unlink()
+
+    def _write(self, catalog: Catalog) -> Catalog:
+        self._before_write()
+        saved = save_working_catalog(catalog, self.path)
+        self._revision = self._file_revision()
+        return saved
 
     def reload(self) -> None:
         """Discard in-memory changes and reopen the configured catalog."""
         self.catalog = load(self.path) if self.path.exists() else Catalog()
+        self._revision = self._file_revision()
         self.dirty = False
         self._clear_history()
 
@@ -84,6 +125,7 @@ class CatalogService:
         candidate = load(candidate_path)
         self.path = candidate_path
         self.catalog = candidate
+        self._revision = self._file_revision()
         self.dirty = False
         self._clear_history()
 
@@ -98,12 +140,13 @@ class CatalogService:
         if candidate_path.suffix.casefold() == ".amc":
             self._clear_history()
         self.path = candidate_path
+        self._revision = self._file_revision()
         self.dirty = False
 
     def save(self) -> None:
         self._require_working_format(self.path)
         self._require_editable_version()
-        self.catalog = save_working_catalog(self.catalog, self.path)
+        self.catalog = self._write(self.catalog)
         self.dirty = False
 
     def set_catalog_properties(self, properties: CatalogProperties) -> None:
@@ -803,7 +846,7 @@ class CatalogService:
         self._require_working_format(self.path)
         previous = self._clone(self._undo[-1])
         self._require_editable_version()
-        persisted = save_working_catalog(previous, self.path)
+        persisted = self._write(previous)
         self._undo.pop()
         self._redo.append(self._clone(self.catalog))
         del self._redo[: -self.history_limit]
@@ -816,7 +859,7 @@ class CatalogService:
         self._require_working_format(self.path)
         following = self._clone(self._redo[-1])
         self._require_editable_version()
-        persisted = save_working_catalog(following, self.path)
+        persisted = self._write(following)
         self._redo.pop()
         self._undo.append(self._clone(self.catalog))
         del self._undo[: -self.history_limit]
@@ -828,6 +871,7 @@ class CatalogService:
 
     def restore(self, source: str | Path) -> None:
         """Atomically restore persisted bytes, then publish the restored catalog."""
+        self._before_write()
         copy_catalog(source, self.path)
         self.reload()
 
@@ -983,7 +1027,7 @@ class CatalogService:
         result = mutation(candidate)
         self.dirty = True
         try:
-            persisted = save_working_catalog(candidate, self.path)
+            persisted = self._write(candidate)
         except Exception:
             self.dirty = False
             raise

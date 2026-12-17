@@ -338,6 +338,11 @@ def render_catalog(
     )
     if selected_value is not None:
         movies = grouped[selected_value]
+    selection_data = ""
+    if csrf and len(movies) <= MAX_BATCH_MOVIES:
+        selection_data = html.escape(
+            json.dumps({f"select_{m.number}": movie_revision(m) for m in movies}), quote=True
+        )
     total_results = len(movies)
     total_pages = max(1, (total_results + page_size - 1) // page_size)
     target_number = (
@@ -540,21 +545,48 @@ def render_catalog(
         for name, label in CATALOG_COLUMNS.items()
         if name != "title"
     )
+    scope = hashlib.sha256(
+        (
+            csrf
+            + str(service.path)
+            + urlencode(
+                {
+                    k: v
+                    for k, v in catalog_state.items()
+                    if k not in {"page", "preview", "layout", "size", "columns"}
+                }
+            )
+        ).encode()
+    ).hexdigest()
+    select_all = (
+        f"<button type='button' id='select-all'>Select all {total_results} matches</button>"
+        if selection_data and total_pages > 1
+        else ""
+    )
     batch = (
         post_form(
             "/manage/selection",
             csrf,
             f"<input type='hidden' name='catalog_query' value='{detail_query}'>"
             "<button type='button' id='select-page'>Select page</button>"
+            "<button type='button' id='invert-page'>Invert page</button>"
+            f"{select_all}<button type='button' id='clear-selection'>Select none</button>"
+            f"<output aria-live='polite' id='selection-count'>0 selected (limit {MAX_BATCH_MOVIES})</output>"
+            "<button name='action' value='duplicate'>Duplicate selection</button>"
             "<button name='action' value='check'>Check selection</button>"
             "<button name='action' value='uncheck'>Uncheck selection</button>"
             "<button name='action' value='pictures'>Assign pictures</button>"
+            "<details><summary>Edit selection</summary><label>Field <select name='bulk_field'>"
+            "<option value='category'>Category</option><option value='country'>Country</option>"
+            "<option value='director'>Director</option><option value='languages'>Languages</option></select></label>"
+            "<label>Replacement <input name='bulk_value' maxlength='1024'></label>"
+            "<button name='action' value='bulk'>Apply to selected movies</button></details>"
             + (
-                "<button name='action' value='script'>Run script on selection</button>"
+                f"<button name='action' value='script'>Run script on selection</button> (up to {SCRIPT_BATCH_LIMIT})"
                 if scripts_enabled
                 else ""
             ),
-            attributes="id='batch-selection'",
+            attributes=f"id='batch-selection' data-key='{scope}' data-matches='{selection_data}' data-max='{MAX_BATCH_MOVIES}' data-scripts='{SCRIPT_BATCH_LIMIT}'",
         )
         if csrf and movies
         else ""
@@ -1070,11 +1102,66 @@ body:has(.catalog-header) nav {{flex-wrap:wrap;gap:.75rem 1.25rem}}
 
 
 _KEYBOARD_SCRIPT = """
-document.getElementById("select-page")?.addEventListener("click", () => {
-  for (const control of document.querySelectorAll("input[form='batch-selection']")) {
-    control.checked = true;
+const batch = document.getElementById("batch-selection");
+if (batch) {
+  const page = [...document.querySelectorAll("input[form='batch-selection']")];
+  const key = "amc-selection-" + batch.dataset.key;
+  const max = Number(batch.dataset.max);
+  const selected = new Map();
+  try {
+    for (const [name, revision] of JSON.parse(sessionStorage.getItem(key) || "[]")) {
+      if (/^select_[0-9]+$/.test(name) && /^[a-f0-9]{64}$/.test(revision) && selected.size < max)
+        selected.set(name, revision);
+    }
+  } catch { selected.clear(); }
+  for (const c of page) {
+    if (selected.get(c.name) !== c.value) selected.delete(c.name);
+    c.addEventListener("change", () => update([c], () => c.checked));
   }
-});
+  function sync() {
+    for (const c of page) c.checked = selected.has(c.name);
+    document.getElementById("selection-count").textContent = selected.size + " selected (limit " + max + ")";
+    for (const button of batch.querySelectorAll("button[name=action]"))
+      button.disabled = !selected.size || (button.value === "script" && selected.size > Number(batch.dataset.scripts));
+    try {
+      if (selected.size) sessionStorage.setItem(key, JSON.stringify([...selected]));
+      else sessionStorage.removeItem(key);
+    } catch { /* Single page selection still works without browser storage. */ }
+  }
+  function update(items, choose) {
+    const next = new Map(selected);
+    for (const c of items) {
+      if (choose(c)) next.set(c.name, c.value);
+      else next.delete(c.name);
+    }
+    if (next.size > max) window.alert("Select up to " + max + " movies at once.");
+    else {
+      selected.clear();
+      for (const [name, revision] of next) selected.set(name, revision);
+    }
+    sync();
+  }
+  document.getElementById("select-page").onclick = () => update(page, () => true);
+  document.getElementById("invert-page").onclick = () => update(page, c => !c.checked);
+  document.getElementById("clear-selection").onclick = () => { selected.clear(); sync(); };
+  document.getElementById("select-all")?.addEventListener("click", () => {
+    selected.clear();
+    for (const [name, revision] of Object.entries(JSON.parse(batch.dataset.matches))) selected.set(name, revision);
+    sync();
+  });
+  batch.addEventListener("submit", event => {
+    if (["bulk", "duplicate"].includes(event.submitter?.value) &&
+        !confirm("Apply this change to " + selected.size + " selected movies?")) {
+      event.preventDefault();
+      return;
+    }
+  });
+  batch.addEventListener("formdata", event => {
+    for (const [name, revision] of selected) event.formData.set(name, revision);
+    try { sessionStorage.removeItem(key); } catch { /* storage disabled */ }
+  });
+  sync();
+}
 const catalog = document.getElementById("catalog-keyboard");
 if (catalog) {
   catalog.addEventListener("keydown", (event) => {
@@ -1959,7 +2046,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 return self._script_source_post(path, form, csrf)
             if path == "/manage/selection":
                 action = form.get("action")
-                if action not in {"check", "uncheck", "script", "pictures"}:
+                if action not in {"check", "uncheck", "script", "pictures", "duplicate", "bulk"}:
                     raise ValueError("Choose a selection action.")
                 selected_movies = [
                     service.catalog.get(int(name.removeprefix("select_")))
@@ -1986,9 +2073,24 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     numbers = ",".join(str(movie.number) for movie in selected_movies)
                     query = urlencode(_catalog_query_values(form.get("catalog_query", "")))
                     return f"/manage/assign-pictures?{urlencode({'numbers': numbers, 'catalog_query': query})}"
-                service.set_checked_many(
-                    (movie.number for movie in selected_movies), action == "check"
-                )
+                if action == "duplicate":
+                    service.add_many(selected_movies)
+                elif action == "bulk":
+                    field = form.get("bulk_field", "")
+                    value = form.get("bulk_value", "").strip()
+                    if (
+                        field not in {"category", "director", "country", "languages"}
+                        or not value
+                        or len(value) > 1024
+                    ):
+                        raise ValueError("Choose a supported field and a non-empty replacement.")
+                    service.replace_many(
+                        [Movie.from_dict({**m.to_dict(), field: value}) for m in selected_movies]
+                    )
+                else:
+                    service.set_checked_many(
+                        (movie.number for movie in selected_movies), action == "check"
+                    )
                 query = urlencode(_catalog_query_values(form.get("catalog_query", "")))
                 return f"/?{query}" if query else "/"
             if path == "/manage/apply":

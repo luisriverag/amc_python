@@ -2109,3 +2109,70 @@ def test_edit_dialog_scrollbar_has_no_gap_from_its_canvas(real_root: tk.Tk, tmp_
     assert scrollbar.winfo_x() == canvas.winfo_x() + canvas.winfo_width()
 
     dialog.destroy()
+
+
+def test_result_shortcuts_do_not_modify_movies_in_search(real_root, tmp_path):
+    window = _open_window(real_root, tmp_path)
+    window.service.add_many([Movie(title="Alien 2", checked=True), Movie(title="Moon")])
+    window.search_text.set("Alien")
+    window.table.focus_force()
+    real_root.update()
+    window.table.event_generate("<Control-a>")
+    real_root.update()
+    assert window.table.selection() == ("1", "2")
+    assert "2 selected" in window.status.cget("text")
+    window.search_entry.focus_force()
+    window.search_entry.icursor("end")
+    real_root.update()
+    with patch("amc.gui.messagebox.askyesno", return_value=False) as confirm:
+        for key in ("space", "Delete", "Control-z"):
+            window.search_entry.event_generate(f"<{key}>")
+            real_root.update()
+        confirm.assert_not_called()
+    assert [m.checked for m in window.service.catalog] == [False, True, False]
+    window.select_results("checked")
+    assert window.table.selection() == ("2",)
+    window.select_results("invert")
+    assert window.table.selection() == ("1",)
+    window.select_results("none")
+    assert not window.table.selection()
+
+
+def test_movie_clipboard_and_bulk_edit(real_root, tmp_path):
+    w = _open_window(real_root, tmp_path)
+    w.service.add(Movie(title="Moon"))
+    w.refresh()
+    w.select_current_results()
+    w.copy_movies()
+    w.paste_movies()
+    assert [m.title for m in w.service.catalog] == ["Alien", "Moon"] * 2
+    assert w.table.selection() == ("3", "4")
+    w.edit_selection()
+    dialog = next(d for d in _toplevels(real_root) if d.title() == "Edit Selected Movies")
+    _labeled_entry(dialog, "Value").insert(0, "Drama")
+    _buttons(dialog)["Apply"].invoke()
+    assert [m.category for m in w.service.catalog] == ["", "", "Drama", "Drama"]
+    w.undo()
+    assert not any(m.category for m in w.service.catalog)
+    w.undo()
+    assert len(w.service.catalog) == 2
+
+
+def test_catalog_creation_saved_filter_and_grid(real_root, tmp_path):
+    window = _open_window(real_root, tmp_path)
+    window.search_text.set("Alien")
+    window.view_filter.set("Missing rating")
+    with patch("amc.gui.simpledialog.askstring", return_value="Unrated"):
+        window._save_filter()
+    window.clear_filters()
+    window._list_filters()
+    window._search_menu.invoke("Unrated")
+    assert window.search_text.get() == "Alien" and window.view_filter.get() == "Missing rating"
+    window._fit_columns()
+    window.view_menu.invoke("Show Custom Fields")
+    path = tmp_path / "new.amc"
+    with patch("amc.gui.filedialog.asksaveasfilename", return_value=str(path)):
+        window.new_catalog()
+    assert len(load(path)) == 0
+    assert window.service.path == path and window.service.guard_external_changes
+    assert len(load(tmp_path / "catalog.json")) == 1

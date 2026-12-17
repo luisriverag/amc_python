@@ -580,3 +580,12 @@ Clear filters to see all movies. The random picker uses the visible rows.
 Activity is personal data stored in the working catalog, including AMC
 Python metadata in native files. Keep a backup before using other editors
 that may discard this extension. Review copies before sharing.
+
+## Keyboard browsing
+
+Use Help → Find a Command or Ctrl+Shift+P (Command+Shift+P on a Mac).
+Type words from the menu path, move with arrow keys and press Enter.
+Escape dismisses the command list. F6 moves between the movie table and
+search. Enter edits a selected row. F11 toggles full screen. F1 opens a
+dialog naming the focused control or movie field. The window title also
+identifies search, table and poster focus.

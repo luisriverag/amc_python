@@ -2382,3 +2382,24 @@ def test_media_scan_confirms_new_file(real_root, tmp_path):
     with patch("amc.review.messagebox.askyesno", return_value=True):
         _buttons(windows[0])["Apply Selected"].invoke()
     assert w.service.catalog.get(2).file_path == str(tmp_path / "New.mkv")
+
+
+def test_keyboard_palette_and_focus_labels(real_root, tmp_path):
+    from amc.accessibility import palette
+
+    window = _open_window(real_root, tmp_path)
+    window.search_entry.focus_force()
+    real_root.update()
+    assert "Search catalog" in real_root.title()
+    window.search_entry.event_generate("<F6>")
+    real_root.update()
+    assert real_root.focus_get() is window.table
+    palette(window)
+    real_root.update()
+    dialog = next(top for top in _toplevels(real_root) if top.title() == "Find a command")
+    entry = next(w for w in dialog.winfo_children() if isinstance(w, ttk.Entry))
+    results = next(w for w in dialog.winfo_children() if isinstance(w, tk.Listbox))
+    entry.insert(0, "tools collections")
+    assert results.size() == 1
+    assert "Smart Collections" in results.get(0)
+    dialog.destroy()

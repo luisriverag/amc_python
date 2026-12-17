@@ -928,6 +928,7 @@ class CatalogWindow(ttk.Frame):
         self._thumbnail_cache = ThumbnailCache()
         self._thumbnail_images: list[ImageTk.PhotoImage] = []
         self.table.bind("<Double-1>", lambda _event: self.edit())
+        self.table.bind("<Return>", lambda _: self.edit() if self.table.selection() else None)
         self.table.bind("<<TreeviewSelect>>", lambda _event: self.selection_changed())
         details_frame = ttk.LabelFrame(self.catalog_panes, text="Movie details", padding=6)
         self.details_frame = details_frame
@@ -990,6 +991,9 @@ class CatalogWindow(ttk.Frame):
         self._build_menu_bar(master)
         self._build_context_menu()
         self._localize_menus()
+        from .accessibility import install
+
+        install(self)
         self.refresh()
         self.apply_layout()
         if str(path.resolve()) == self._preferences.last_catalog:
@@ -2308,6 +2312,11 @@ class CatalogWindow(ttk.Frame):
         menubar.add_cascade(label="View", menu=view_menu)
 
         help_menu = tk.Menu(menubar, tearoff=False)
+        from .accessibility import palette
+
+        help_menu.add_command(
+            label="Find a Command...", accelerator="Ctrl+Shift+P", command=lambda: palette(self)
+        )
         help_menu.add_command(label="Check for Updates...", command=self.check_for_updates)
         help_menu.add_command(label="About AMC Python...", command=self.show_about)
         menubar.add_cascade(label="Help", menu=help_menu)
@@ -5882,6 +5891,16 @@ class CatalogWindow(ttk.Frame):
             if isinstance(event.widget, tk.Widget):
                 reveal_focus(event.widget)
 
+        from .accessibility import describe
+
+        names = {
+            widget: str(field_labels[key].cget("text")) for key, widget in field_widgets.items()
+        }
+        names.update({widget: key for key, widget in custom_widgets.items()})
+        dialog.bind(
+            "<F1>",
+            lambda _: messagebox.showinfo("Current field", describe(dialog, names), parent=dialog),
+        )
         dialog.bind("<FocusIn>", on_field_focus)
 
         def jump_to_section(section: ttk.LabelFrame, widget: tk.Widget) -> None:

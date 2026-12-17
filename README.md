@@ -9,14 +9,14 @@ MCP server, and a Docker deployment for the web catalog.
 
 ## Download packages
 
-Download the desktop installers from the [v0.7.5 release](https://github.com/luisriverag/amc_python/releases/tag/v0.7.5).
+Download the desktop installers from the [v0.7.6 release](https://github.com/luisriverag/amc_python/releases/tag/v0.7.6).
 
 | Platform | Download |
 | --- | --- |
-| Windows x64 | [Portable executable (.exe)](https://github.com/luisriverag/amc_python/releases/download/v0.7.5/amc-python-0.7.5-windows-x64.exe) |
-| macOS Apple Silicon | [Disk image (.dmg)](https://github.com/luisriverag/amc_python/releases/download/v0.7.5/amc-python-0.7.5-macos-arm64.dmg) |
-| macOS Intel | [Disk image (.dmg)](https://github.com/luisriverag/amc_python/releases/download/v0.7.5/amc-python-0.7.5-macos-x64.dmg) |
-| Ubuntu 24.04 x64 | [Debian package (.deb)](https://github.com/luisriverag/amc_python/releases/download/v0.7.5/amc-python_0.7.5_amd64.deb) |
+| Windows x64 | [Portable executable (.exe)](https://github.com/luisriverag/amc_python/releases/download/v0.7.6/amc-python-0.7.6-windows-x64.exe) |
+| macOS Apple Silicon | [Disk image (.dmg)](https://github.com/luisriverag/amc_python/releases/download/v0.7.6/amc-python-0.7.6-macos-arm64.dmg) |
+| macOS Intel | [Disk image (.dmg)](https://github.com/luisriverag/amc_python/releases/download/v0.7.6/amc-python-0.7.6-macos-x64.dmg) |
+| Ubuntu 24.04 x64 | [Debian package (.deb)](https://github.com/luisriverag/amc_python/releases/download/v0.7.6/amc-python_0.7.6_amd64.deb) |
 
 The macOS builds lack Apple Developer ID signing and notarization. If macOS
 blocks launch, see [macOS troubleshooting](docs/packages.md#macos-troubleshooting).

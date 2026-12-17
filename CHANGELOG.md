@@ -5,6 +5,18 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ## [Unreleased]
 
+## [0.7.6]
+
+- Search enabled menu commands from the keyboard with Ctrl+Shift+P or Command+Shift+P.
+- Use F6 for search and results, Enter to edit, F11 for full screen and F1 for focus descriptions.
+- Size movie rows to the desktop font. Native screen reader and per-monitor testing remains open.
+
+Back up your catalog and linked pictures before editing. Native export
+verification covers AMC 4.2.3.2 beta on Windows-1252. Review the
+[migration guide](https://github.com/luisriverag/amc_python/blob/v0.7.6/docs/getting-started.md#import-an-existing-collection).
+The macOS applications use ad hoc signatures and are not notarized.
+The Windows executable is unsigned.
+
 ## [0.7.5]
 
 - Track favorites, watchlists, wishlists and viewings in Smart Collections.

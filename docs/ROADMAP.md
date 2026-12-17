@@ -1,6 +1,6 @@
 # AMC Python roadmap
 
-**Current release — [0.7.5](../CHANGELOG.md#075).** The [desktop](gui.md)
+**Current release — [0.7.6](../CHANGELOG.md#076).** The [desktop](gui.md)
 and [web](web.md) guides describe what works today. The
 [compatibility matrix](compatibility.md) records format limits, and the
 [implementation plan](IMPLEMENTATION_PLAN.md) tracks evidence for the original port.
@@ -120,6 +120,10 @@ titles, personal reviews, acquisition reports and charts move to 0.9.x.
 - **Verify** repeat the [UI audit](ui-ux-audit.md) on Windows, macOS Retina
   and Linux with empty catalogs, long titles, missing posters and large
   selections. Reopen a saved layout at a different scale.
+
+**0.7.6 scope** Full themes, shortcut remapping, recent edits and additional
+workspace and layout customization move to 0.9.x. See the UI audit for
+remaining platform-specific verification.
 
 ### 0.7.7 Web and mobile
 

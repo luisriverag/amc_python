@@ -131,3 +131,12 @@ The desktop still lacks **File → New Catalog**, **Find Next**, **Copy Movie**
 and **Paste Movie**. Ctrl+N adds a movie. Keep that shortcut distinct from
 creating a catalog. The [roadmap](ROADMAP.md) covers broader gaps including
 picture clipboard support and print preview.
+
+## 0.7.6 keyboard review
+
+Linux virtual display checks cover command filtering, focus changes,
+opening a movie dialog and two simulated scaling settings. The movie row
+height follows the default font. F1 offers an explicit focus description
+through a system dialog. Direct UI Automation and VoiceOver exposure of
+individual Tk widgets remains unverified. Repeat with Narrator, Retina
+scaling and hardware keyboards on packaged builds.

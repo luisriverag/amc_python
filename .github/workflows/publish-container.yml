@@ -10,6 +10,8 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    env:
+      DOCKER_CONFIG: ${{ github.workspace }}/.docker-ci
     permissions:
       contents: read
       packages: write
@@ -21,7 +23,7 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/setup-buildx-action@v3
+      # Use the runner’s built-in builder to avoid a separate BuildKit pull.
       - name: Build and publish
         id: image
         shell: bash

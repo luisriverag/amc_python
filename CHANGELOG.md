@@ -5,6 +5,17 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ## [Unreleased]
 
+## [0.6.6]
+
+### Fixed
+
+- Fix the macOS “damaged” warning caused by a change in the Unicode spelling
+  of a bundled script after copying the app. Both Intel and Apple Silicon
+  packages now use `Cinestore.ifs` with the original script contents.
+- Verify the app signature inside each mounted disk image and again after
+  copying the app. The builds still lack Apple Developer ID signing and
+  notarization.
+
 ## [0.6.5]
 
 ### Changed

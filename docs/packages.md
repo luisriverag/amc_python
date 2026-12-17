@@ -2,7 +2,7 @@
 
 ## Native desktop packages
 
-Download a published installer from the [v0.5 release](https://github.com/luisriverag/amc_python/releases/tag/v0.5).
+Download a published installer from the [latest release](https://github.com/luisriverag/amc_python/releases/latest).
 For a newer CI build, sign in to GitHub, open a successful `main` run, and download the matching
 `amc-python-desktop-*` artifact from **Artifacts**. Extract the ZIP before
 opening the package. If its artifacts have expired, use another successful run.
@@ -21,6 +21,39 @@ the app under local policy. Use the Python bundle below if that happens.
 
 The native launcher stores its default `catalog.amc` beside the per-user
 GUI preferences. Use **File → Open** to select an existing catalog.
+
+## macOS troubleshooting
+
+The macOS builds use ad hoc signing and lack Apple notarization. On Monterey,
+copying v0.6.5 could invalidate the signature when the accented filename
+`Cinéstore.ifs` changed its Unicode representation. If the signature check
+lists this script as both added and missing, replace the app with v0.6.6
+or later. The macOS package now uses `Cinestore.ifs` for the same script.
+
+If macOS reports damage, leave Gatekeeper enabled. For the Intel release,
+run these commands in Terminal and compare the SHA-256 with the digest
+shown on the [release page](https://github.com/luisriverag/amc_python/releases/tag/v0.6.6).
+
+```sh
+cd ~/Downloads
+shasum -a 256 amc-python-0.6.6-macos-x64.dmg
+hdiutil verify amc-python-0.6.6-macos-x64.dmg
+```
+
+If the hash differs or verification fails, discard the download.
+
+If the image verifies and the warning appears when launching the copied app,
+check the bundle signature and macOS policy separately:
+
+```sh
+codesign --verify --deep --strict --verbose=2 "/Applications/AMC Python.app"
+spctl --assess --type execute --verbose=4 "/Applications/AMC Python.app"
+```
+
+Include the output, macOS version and exact alert in a bug report.
+A valid bundle signature alone does not establish developer identity.
+See [Apple’s guidance](https://support.apple.com/en-us/102445).
+To run without the DMG, use the [offline Python bundle](#offline-python-bundles).
 
 ## Check for updates
 
@@ -84,8 +117,7 @@ artifact directory so a later download can be unpacked separately.
 
 ## Optional AMC Extras bundle
 
-The v0.6.2 native packages include `SwapFields.ifs` and `Add Actor Extra.ifs`.
-The next builds include 112 unmodified scripts from the Ant Movie Catalog
+The native packages include 112 unmodified scripts from the Ant Movie Catalog
 4.2.3.3 Windows installer, four shared units, the corrected `omdb.ifs`, and the
 AMC Python actor-extra example. Find them under **Movie → AMC Script Manager…**.
 The Extras ZIP contains the same files and their license notices.

@@ -5,6 +5,7 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ## [Unreleased]
 
+- Include linked Extra pictures in portable collections and scheduled backups. Stop rotation if a picture is missing or the catalog changes during packing. Keep separate copies of Extra pictures for archives created with 0.8.1.
 - Confirm ambiguous number-only matches before syncing fields and reject a changed source catalog.
 - Keep catalog-wide loan history, managed borrowers, archived duplicates and imported metadata namespaces out of partial JSON exports. Selected records can still contain private data.
 - Preserve the generic title during native AMC export when both original and translated titles are empty.

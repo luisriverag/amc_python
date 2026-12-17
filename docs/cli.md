@@ -361,13 +361,25 @@ Use absolute paths and run the rotate command daily in Task Scheduler or
 cron. It keeps seven verified copies per source path by default. Templates
 are optional for pack. Rotation includes the catalog and movie pictures.
 Restoration creates a new folder with catalog.json and numbered relative
-picture and template files. Copy videos, linked Extra pictures, template dependencies,
+picture and template files. In 0.8.1 copy videos, linked Extra pictures, template dependencies,
 preferences and custom scripts separately. Reconnect videos using Rescan Media. Supported linked picture
 extensions are jpg, jpeg, png, gif, bmp and webp. Templates use html, htm
 or tpl. Missing artwork stops the backup. The uncompressed limit is 4 GiB.
 Use trusted archives only. Checksums detect corruption. ZIP contents are
 unencrypted. Diagnostics prints version, platform, aggregate counts and
 an identity flag, excluding names, paths, settings and field contents.
+
+### Portable archive changes in development
+
+Starting with the unreleased 0.8.2 work, pack and rotate also copy linked
+Extra pictures from native records and XML Extras. Embedded artwork stays
+in the JSON copy. Missing linked artwork stops the backup. If the catalog
+changes during packing, retry after the edit finishes. Rotation keeps
+previous backups when packing fails.
+
+**For 0.8.1 and older archives**, keep the original linked Extra pictures
+separately. Restoring an old ZIP cannot recover files it never included.
+See the [restore checks](data-formats/round-trip-checks.md#extra-artwork-and-backup-failures).
 
 ## Script credentials
 

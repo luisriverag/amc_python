@@ -110,7 +110,7 @@ fields and supplementary records.
 | Undo a recent field edit | [Selective Rollback](workflows.md#restore-a-field-without-discarding-later-work) within the current session | A backup for changes outside undo history |
 | Recover after a failed edit | **File → Recover from Snapshot** or [recover-latest](cli.md#recovering-an-automatic-snapshot) if snapshots exist | Linked pictures and media |
 | Preserve the exact catalog file | **File → Backup** or the commands below | All external files |
-| Move to another computer | **File → Portable Collection** or [portable pack](cli.md#portable-collections) | Video files, separately linked Extra artwork, template dependencies, scripts and preferences |
+| Move to another computer | **File → Portable Collection** or [portable pack](cli.md#portable-collections) | Video files, separately linked Extra artwork [in 0.8.1](cli.md#portable-archive-changes-in-development), template dependencies, scripts and preferences |
 
 A portable ZIP contains a JSON working copy, movie pictures and any selected
 templates. Restore to a new folder. Check the restored titles, pictures,

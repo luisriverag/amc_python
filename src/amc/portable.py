@@ -6,14 +6,21 @@ import hashlib
 import json
 import re
 import tempfile
+import xml.etree.ElementTree as ET
 import zipfile
 import zlib
+from collections.abc import Callable
 from datetime import datetime, timezone
+from functools import partial
 from pathlib import Path
 
+from defusedxml.ElementTree import fromstring
+
+from .model import Movie
 from .presentation import linked_picture_path
 from .storage import _atomic_binary, load, save
 from .translations import local
+from .write_guard import revision
 
 LIMIT = 4 * 1024**3
 MEMBER = re.compile(
@@ -76,22 +83,80 @@ def restore_archive(source: Path, destination: Path) -> Path:
     return destination / "catalog.json"
 
 
+def _pack_extra_pictures(movie: Movie, include: Callable[[str], str]) -> None:
+    """Rewrite only picture references on the private archive copy."""
+    records = movie.extras.get("native_supplementary_records")
+    if isinstance(records, list):
+        for record in records:
+            if not isinstance(record, dict) or not record.get("picture_path"):
+                continue
+            if record.get("picture_base64"):
+                record["picture_path"] = ""
+            else:
+                record["picture_path"] = include(record["picture_path"])
+
+    sections = movie.extras.get("xml_movie_sections")
+    if isinstance(sections, list):
+        for i, text in enumerate(sections):
+            if not isinstance(text, str) or "EPicture" not in text:
+                continue
+            try:
+                section = fromstring(text)
+            except ET.ParseError as exc:
+                raise ValueError(f"Invalid Extra XML for movie {movie.number}") from exc
+            if section.tag != "Extras":
+                continue
+            changed = False
+            for extra in section.findall("Extra"):
+                if picture := extra.get("EPicture"):
+                    extra.set("EPicture", include(picture))
+                    changed = True
+            if changed:
+                sections[i] = ET.tostring(section, encoding="unicode")
+
+
 def pack_archive(source: Path, destination: Path, templates: tuple[Path, ...] = ()) -> None:
-    if not source.is_file() or destination.suffix.lower() != ".zip" or destination.exists():
+    if (
+        not source.is_file()
+        or destination.suffix.lower() != ".zip"
+        or destination.exists()
+        or destination.is_symlink()
+    ):
         raise ValueError("Select an existing catalog and a new ZIP file")
+    source_revision = revision(source)
     catalog = load(source)
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
-        files = {}
+        files: dict[str, Path] = {}
+        # Keep the numeric picture names recognized by existing restorers.
+        next_extra = max((movie.number for movie in catalog), default=0) + 1
+
+        extra_names: dict[Path, str] = {}
+
+        def include(number: int, picture: str, *, extra: bool = False) -> str:
+            nonlocal next_extra
+            if not isinstance(picture, str):
+                raise ValueError(f"Invalid picture path for movie {number}")
+            path = linked_picture_path(picture, source)
+            if not path or not path.is_file():
+                raise ValueError(f"Missing picture for movie {number}")
+            if extra:
+                if path in extra_names:
+                    return extra_names[path]
+                number = next_extra
+                next_extra += 1
+            name = f"pictures/{number}{path.suffix.lower()}"
+            files[name] = path
+            if extra:
+                extra_names[path] = name
+            return name
+
         for movie in catalog:
             if movie.extras.get("native_picture_base64"):
                 movie.picture = ""
             elif movie.picture:
-                path = linked_picture_path(movie.picture, source)
-                if not path or not path.is_file():
-                    raise ValueError(f"Missing picture for movie {movie.number}")
-                movie.picture = f"pictures/{movie.number}{path.suffix.lower()}"
-                files[movie.picture] = path
+                movie.picture = include(movie.number, movie.picture)
+            _pack_extra_pictures(movie, partial(include, movie.number, extra=True))
         for i, path in enumerate(templates, 1):
             files[f"templates/{i}{path.suffix.lower()}"] = path
         save(catalog, root / "catalog.json")
@@ -112,6 +177,10 @@ def pack_archive(source: Path, destination: Path, templates: tuple[Path, ...] = 
         with (root / "backup.zip").open("rb") as stream, _atomic_binary(destination) as out:
             for chunk in iter(lambda: stream.read(1024**2), b""):
                 out.write(chunk)
+            if revision(source) != source_revision:
+                raise ValueError("Catalog changed during backup. Retry with the updated catalog.")
+            if destination.exists() or destination.is_symlink():
+                raise ValueError("Choose a new ZIP file")
 
 
 def scheduled_backup(source: Path, folder: Path, keep: int) -> Path:

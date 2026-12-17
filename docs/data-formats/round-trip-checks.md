@@ -51,15 +51,40 @@ different titles or years. Cancel stops the batch. If the source file changes
 during review, compare again. Matching numbers, names and years alone
 cannot establish that two records refer to the same physical copy.
 
+## Extra artwork and backup failures
+
+The [portable recovery tests](../../tests/integration/test_portable_recovery.py)
+exercise the [original AMC fixture sets](../../tests/fixtures/README.md)
+and synthetic failure cases. All restores use a fresh destination.
+
+| Source | What must survive in the restored JSON |
+| --- | --- |
+| Expanded AMC and XML | Catalog metadata, ordered List values, Extra title and description, poster and Extra image bytes after the source directory is moved |
+| Custom values AMC and XML | All loaded movie fields and metadata, including Boolean, date, multiline text, blank values and borrower |
+| Remaining types AMC and XML | All loaded movie fields and metadata, including integer, real, accented string and URL |
+| Mixed JSON pictures | Embedded bytes, distinct images with identical filenames and repeated links to the same Extra picture |
+
+Packing rewrites the archive copy only. Linked Extra images receive numeric
+filenames above the highest movie number. Embedded Extra data takes precedence
+over a stale link. Original paths and XML formatting may change. The ZIP
+continues to use the existing picture naming and checksum scheme.
+
+| Injected failure | Expected result |
+| --- | --- |
+| Missing Extra picture | Report the affected movie and keep the last scheduled backup |
+| Disk error at ZIP replacement | Remove the temporary output and leave the previous ZIP byte-for-byte intact |
+| Catalog edited during archive verification | Reject the stale backup, retain the previous ZIP and preserve the new edit |
+| Drive unavailable at final restore rename | Remove the staging folder, preserve the archive and allow a fresh retry |
+
 ## Reproduce
 
 From the checkout with development dependencies installed, run
 
 ```sh
-python -m pytest -q tests/integration/test_collection_roundtrip.py tests/gui/test_sync_review.py
+python -m pytest -q tests/integration/test_collection_roundtrip.py tests/integration/test_portable_recovery.py tests/gui/test_sync_review.py
 ```
 
-These synthetic checks cover a local filesystem and Python readers.
+These checks compare data as loaded by AMC Python on a local filesystem.
 They leave physical cross-machine restoration, original AMC re-save,
-other code pages, embedded images, repeated custom tags, unknown sections
+other code pages, rendering of embedded images, repeated custom tags, unknown sections
 and raw date conversion for further testing. Keep A1 and A2 open.

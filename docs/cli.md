@@ -347,3 +347,35 @@ replacement. Cooperating writers lock a sibling file named
 Keep it in place. If another save wins, reload and review the changes.
 Other programs may ignore the lock. Avoid concurrent edits on shares
 that do not implement local file locking semantics.
+
+## Portable collections
+
+```console
+amc -c movies.amc portable pack collection.zip --template report.html
+amc -c collection.zip portable restore NewCollection
+amc -c movies.amc portable rotate Backups --keep 7
+amc -c movies.amc diagnostics
+```
+
+Use absolute paths and run the rotate command daily in Task Scheduler or
+cron. It keeps seven verified copies per source path by default. Templates
+are optional for pack. Rotation includes the catalog and its pictures.
+Restoration creates a new folder with catalog.json and numbered relative
+picture and template files. Media files and template dependencies stay
+external. Reconnect videos using Rescan Media. Supported linked picture
+extensions are jpg, jpeg, png, gif, bmp and webp. Templates use html, htm
+or tpl. Missing artwork stops the backup. The uncompressed limit is 4 GiB.
+Use trusted archives only. Checksums detect corruption. ZIP contents are
+unencrypted. Diagnostics prints version, platform, aggregate counts and
+an identity flag, excluding names, paths, settings and field contents.
+
+## Script credentials
+
+For trusted scripts, install the optional credentials extra and use the
+system keyring. For example, run `keyring set amc-python omdb` and supply
+`--keyring ApiKey=omdb` to run-script. The optional keyring integration
+requires a supported native backend. It fails if no supported store or
+entry is available. The script receives the value and can disclose it.
+Review scripts and explicitly allow only trusted live hosts. Avoid secrets
+in command arguments and settings. Common credential parameter names are
+omitted on settings save. Review and rotate any credentials in old files.

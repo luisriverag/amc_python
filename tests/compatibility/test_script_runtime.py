@@ -792,3 +792,42 @@ def test_script_field_iteration_and_batch_state(tmp_path):
             result.movie.comments == f"{i}/2:{'A' * (i + 1)}OriginalTitle:Director:40:65:1.25:!bA"
         )
     assert preview_catalog_script(path, Movie()).movie.comments.startswith("0/1:AOriginal")
+
+
+@pytest.mark.parametrize("ext", ["amc", "json"])
+def test_locked_fields_checked_at_preview_and_apply(tmp_path, ext):
+    from amc.application import CatalogService
+
+    service = CatalogService(tmp_path / f"movies.{ext}")
+    service.add(Movie(original_title="Keep me"))
+    script = tmp_path / "test.ifs"
+    script.write_text(
+        "begin SetField(fieldOriginalTitle, 'Overwrite'); SetField(fieldComments, IncludeTrailingPathDelimiter('Movies')); end."
+    )
+    old = preview_catalog_script(script, service.catalog.get(1))
+    service.set_script_locks(["original_title", "picture"])
+    service = CatalogService(service.path)
+    with pytest.raises(ValueError, match="locked"):
+        service.apply_script_movies([old.movie])
+    preview = preview_catalog_script(
+        script, service.catalog.get(1), metadata=service.catalog.metadata
+    )
+    assert [c.field for c in preview.changes] == ["comments"]
+    service.apply_script_movies([preview.movie])
+    assert service.catalog.get(1).original_title == "Keep me"
+    assert service.catalog.get(1).comments == "Movies" + chr(92)
+
+
+def test_settings_omit_sensitive_parameters(tmp_path, monkeypatch):
+    from amc.scripts import inspect_script, keyring_parameter, save_script_configuration
+
+    path = tmp_path / "test.ifs"
+    path.write_text(
+        "(*\n[Parameters]\nApi_Key=private|private|Credential\nQuery=Moon|Moon|Title\n*)"
+    )
+    output = tmp_path / "settings.json"
+    save_script_configuration(inspect_script(path), output)
+    assert "private" not in output.read_text() and "Moon" in output.read_text()
+    monkeypatch.setattr("amc.scripts.importlib.import_module", lambda name: None)
+    with pytest.raises(ValueError, match="keyring"):
+        keyring_parameter("example")

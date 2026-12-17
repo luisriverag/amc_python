@@ -786,6 +786,10 @@ class _Host:
         fallback_units_dir: Path | None,
     ) -> None:
         self.scope, self.units = _load_program(source, unit_root, fallback_units_dir)
+        locks = metadata.get("script_field_locks", [])
+        if not isinstance(locks, list) or not all(isinstance(item, str) for item in locks):
+            raise ValueError("Invalid catalog script field locks")
+        self.locks = {_normalized(item) for item in locks}
         self.movie = movie
         self.script = script
         self.fields: dict[str, object] = {}
@@ -1276,6 +1280,15 @@ class _Host:
                 self.charge_list_text(text)
                 items.append(text)
                 return len(items) - 1 if member == "add" else None
+            if member == "indexofname":
+                return next(
+                    (
+                        i
+                        for i, item in enumerate(items)
+                        if "=" in item and item.partition("=")[0].casefold() == text.casefold()
+                    ),
+                    -1,
+                )
             if member == "indexof":
                 return next(
                     (i for i, item in enumerate(items) if item.casefold() == text.casefold()), -1
@@ -1559,7 +1572,18 @@ class _Host:
             ):
                 raise ValueError("script GET request metadata requires a response recording")
             return self.web_response("GET", url, "")
+        if (
+            name == "includetrailingpathdelimiter"
+            and len(values) == 1
+            and isinstance(values[0], str)
+        ):
+            path = values[0]
+            return path if path.endswith(("/", "\\")) else path + "\\"
+        if name == "cansetpicture" and not values:
+            return self.script.picture and "picture" not in self.locks
         if name == "getpicture" and len(values) == 1:
+            if "picture" in self.locks:
+                return False
             if not self.script.picture:
                 return False
             picture = self.download_picture(values[0])
@@ -1707,6 +1731,7 @@ class _Host:
                 return custom_field is not None
             writable = (
                 custom_field is not None
+                and _normalized("custom_fields." + custom_field.tag) not in self.locks
                 and _normalized(custom_field.tag) not in self.excluded_fields
             )
             if name == "cansetcustomfield":
@@ -1751,6 +1776,8 @@ class _Host:
             return "" if stored_value is None else str(stored_value)
         if name == "setfield" and len(values) == 2:
             field = self.field(values[0])
+            if _normalized(field) in self.locks:
+                return None
             value = values[1]
             if not isinstance(value, str) or len(value) > _MAX_VALUE:
                 raise ValueError("SetField requires a string within the script size limit")
@@ -1781,7 +1808,7 @@ class _Host:
         if name == "cansetfield" and len(values) == 1:
             field = self.field(values[0])
             excluded = {item.casefold().replace("_", "") for item in self.script.excluded_fields}
-            return field.replace("_", "") not in excluded
+            return _normalized(field) not in self.locks and field.replace("_", "") not in excluded
         if name == "picktreeclear" and not values:
             self.choices.clear()
             self.tree_headings = 0
@@ -2096,7 +2123,7 @@ def preview_catalog_script(
     if batch_static is not None:
         batch_static.clear()
         batch_static.update(host.static)
-    if records == before:
+    if "extras" in host.locks or records == before:
         return preview
     candidate = preview.movie.to_dict()
     candidate["extras"][_EXTRA_KEY] = records

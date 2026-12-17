@@ -5,65 +5,21 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ## [Unreleased]
 
-## [0.7.7]
+## [0.8.0]
 
-- Require sign-in for browsing with --private and configure named read-only accounts.
-- Invalidate sessions on sign-out or revoke all active browsers as an editor.
-- Improve small-screen sizing of forms and touch controls, including loans.
+- Protect catalog fields from script updates. Use the optional system keyring for trusted CLI scripts and review the [242-script compatibility report](https://github.com/luisriverag/amc_python/blob/v0.8.0/docs/verification-0.8.0.md). Live provider success remains unverified.
+- Run health checks, compare duplicates, clean selections and verify a recovery copy before batch edits.
+- Preview media relinking, inspect streams with optional FFprobe and export Kodi NFO files.
+- Track favorites, watchlists, viewing history and overdue loans in Smart Collections.
+- Find desktop commands from the keyboard, browse full screen and request focus descriptions.
+- Require web sign-in with --private, configure reader accounts and revoke browser sessions.
+- Move catalogs, pictures and templates in verified ZIP archives. Rotate backups from a scheduler and export anonymous diagnostic counts.
 
-Back up your catalog and linked pictures before editing. Native export
-verification covers AMC 4.2.3.2 beta on Windows-1252. Review the
-[migration guide](https://github.com/luisriverag/amc_python/blob/v0.7.7/docs/getting-started.md#import-an-existing-collection).
-The macOS applications use ad hoc signatures and are not notarized.
-The Windows executable is unsigned.
-
-## [0.7.6]
-
-- Search enabled menu commands from the keyboard with Ctrl+Shift+P or Command+Shift+P.
-- Use F6 for search and results, Enter to edit, F11 for full screen and F1 for focus descriptions.
-- Size movie rows to the desktop font. Native screen reader and per-monitor testing remains open.
+This release combines the work planned for 0.7.3 through 0.7.9. Those milestones have no separate downloads. Activity and loans can contain personal data. Keep archives private.
 
 Back up your catalog and linked pictures before editing. Native export
 verification covers AMC 4.2.3.2 beta on Windows-1252. Review the
-[migration guide](https://github.com/luisriverag/amc_python/blob/v0.7.6/docs/getting-started.md#import-an-existing-collection).
-The macOS applications use ad hoc signatures and are not notarized.
-The Windows executable is unsigned.
-
-## [0.7.5]
-
-- Track favorites, watchlists, wishlists and viewings in Smart Collections.
-- Combine collection rules with saved filters, review annual totals and pick a random visible movie.
-- Assign due dates to active loans and find overdue movies. Returns preserve loan history.
-- Recording activity enables persistent IDs and stores personal metadata inside the catalog. Review the catalog before sharing it.
-
-Back up your catalog and linked pictures before editing. Native export
-verification covers AMC 4.2.3.2 beta on Windows-1252. Review the
-[migration guide](https://github.com/luisriverag/amc_python/blob/v0.7.5/docs/getting-started.md#import-an-existing-collection).
-The macOS applications use ad hoc signatures and are not notarized.
-The Windows executable is unsigned.
-
-## [0.7.4]
-
-- Preview moved, renamed and new media before applying link changes.
-- Load thumbnails on demand with a bounded cache and refresh replaced artwork.
-- Optionally inspect local tracks with FFprobe and export movie metadata as Kodi NFO.
-
-Back up your catalog and linked pictures before editing. Native export
-verification covers AMC 4.2.3.2 beta on Windows-1252. Review the
-[migration guide](https://github.com/luisriverag/amc_python/blob/v0.7.4/docs/getting-started.md#import-an-existing-collection).
-The macOS applications use ad hoc signatures and are not notarized.
-The Windows executable is unsigned.
-
-## [0.7.3]
-
-- Scan catalog health with progress and cancellation. Compare duplicate
-  fields side by side, preview the result and archive removed records.
-- Clean multiple text fields in one undoable save. Batch edits verify a
-  backup before replacing the catalog, including when rotation is disabled.
-
-Back up your catalog and linked pictures before editing. Native export
-verification covers AMC 4.2.3.2 beta on Windows-1252. Review the
-[migration guide](https://github.com/luisriverag/amc_python/blob/v0.7.3/docs/getting-started.md#import-an-existing-collection).
+[migration guide](https://github.com/luisriverag/amc_python/blob/v0.8.0/docs/getting-started.md#import-an-existing-collection).
 The macOS applications use ad hoc signatures and are not notarized.
 The Windows executable is unsigned.
 

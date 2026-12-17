@@ -2125,7 +2125,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 elif change.action == "media":
                     service.add_many(change.incoming)
                 elif change.action == "script":
-                    service.replace_many(change.incoming)
+                    service.apply_script_movies(change.incoming)
                 elif change.action == "imdb":
                     number = int(change.policy["number"])
                     before = service.catalog.get(number)

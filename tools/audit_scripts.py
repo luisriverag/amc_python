@@ -23,15 +23,17 @@ def main() -> None:
     results = []
     for path in paths:
         reason = ""
+        changes = 0
         try:
             if args.parse_only:
                 validate_catalog_script(path)
             else:
-                preview_catalog_script(
+                preview = preview_catalog_script(
                     path,
                     Movie(number=1, title="Example", original_title="Example"),
                     prompt_input=lambda _title, _message, default: default or "Example",
                 )
+                changes = len(preview.changes)
         except (ValueError, TypeError) as error:
             reason = str(error)
             status = (
@@ -44,7 +46,9 @@ def main() -> None:
         else:
             status = "parsed" if args.parse_only else "preview returned"
         counts[status] += 1
-        results.append({"script": path.name, "status": status, "reason": reason})
+        results.append(
+            {"script": path.name, "status": status, "reason": reason, "changes": changes}
+        )
 
     if args.json:
         print(json.dumps({"total": len(paths), "counts": counts, "scripts": results}, indent=2))

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib
 import json
 import os
 from dataclasses import asdict, dataclass, replace
@@ -44,7 +45,11 @@ class ScriptInfo:
     metadata_warnings: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, object]:
-        return asdict(self)
+        result = asdict(self)
+        for parameter in result["parameters"]:
+            if sensitive_parameter(parameter["name"]):
+                parameter["value"] = parameter["default"] = ""
+        return result
 
 
 @dataclass(frozen=True, slots=True)
@@ -326,6 +331,33 @@ def configure_script(
     )
 
 
+def keyring_parameter(account: str) -> str:
+    try:
+        ring = importlib.import_module("keyring")
+        backend = ring.get_keyring()
+        if type(backend).__module__ not in {
+            "keyring.backends.macOS",
+            "keyring.backends.Windows",
+            "keyring.backends.SecretService",
+            "keyring.backends.kwallet",
+        }:
+            raise ValueError("Unsupported keyring")
+        value = backend.get_password("amc-python", account)
+    except Exception as error:
+        raise ValueError("Configure a supported system keyring for AMC Python") from error
+    if not isinstance(value, str) or not value:
+        raise ValueError("Missing AMC Python keyring entry")
+    return value
+
+
+def sensitive_parameter(name: str) -> bool:
+    key = "".join(c for c in name.casefold() if c.isalnum())
+    return any(
+        part in key
+        for part in ("password", "passwd", "apikey", "token", "secret", "credential", "accesskey")
+    )
+
+
 def save_script_configuration(script: ScriptInfo, path: str | Path) -> None:
     """Atomically persist public option/parameter values without static state."""
     path = Path(path)
@@ -336,7 +368,11 @@ def save_script_configuration(script: ScriptInfo, path: str | Path) -> None:
         "version": 1,
         "script": Path(script.path).name,
         "options": {item.name: item.value for item in script.options},
-        "parameters": {item.name: item.value for item in script.parameters},
+        "parameters": {
+            item.name: item.value
+            for item in script.parameters
+            if not sensitive_parameter(item.name)
+        },
     }
     try:
         with temporary.open("w", encoding="utf-8") as stream:

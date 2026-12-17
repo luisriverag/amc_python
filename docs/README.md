@@ -6,6 +6,8 @@ counts port milestones, the compatibility matrix states what is supported,
 the audits record verification evidence, and the changelog records shipped
 changes.
 
+[0.8.0 verification and script results](verification-0.8.0.md)
+
 ## Install and use
 
 - [Getting started](getting-started.md) — first catalog, migration, backups, and interface selection.

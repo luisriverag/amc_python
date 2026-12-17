@@ -91,17 +91,35 @@ def make_dmg(app: Path, workspace: Path, output: Path) -> None:
     volume.mkdir()
     run("ditto", app, volume / app.name)
     (volume / "Applications").symlink_to("/Applications")
-    run(
-        "hdiutil",
-        "create",
-        "-volname",
-        "AMC Python",
-        "-srcfolder",
-        volume,
-        "-format",
-        "UDZO",
-        output,
-    )
+    for attempt in range(7):
+        result = subprocess.run(
+            [
+                "hdiutil",
+                "create",
+                "-volname",
+                "AMC Python",
+                "-srcfolder",
+                str(volume),
+                "-format",
+                "UDZO",
+                "-ov",
+                str(output),
+            ],
+            cwd=ROOT,
+            timeout=600,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
+        print(result.stdout, flush=True)
+        if not result.returncode:
+            break
+        if attempt == 6 or not any(
+            reason in result.stdout
+            for reason in ("Resource busy", "Resource temporarily unavailable")
+        ):
+            result.check_returncode()
+        time.sleep(2**attempt)
     for attempt in range(7):
         result = subprocess.run(
             ["hdiutil", "verify", str(output)],

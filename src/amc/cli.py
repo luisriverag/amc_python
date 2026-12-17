@@ -396,6 +396,15 @@ def parser() -> argparse.ArgumentParser:
     native_export.add_argument("--max-total-extras", type=int)
     _add_export_scope_arguments(native_export)
     commands.add_parser("renumber", help="assign consecutive movie numbers")
+    commands.add_parser("diagnostics", help="print anonymous catalog counts and runtime versions")
+    portable = commands.add_parser(
+        "portable",
+        help="verify a portable backup, restore to a fresh folder or rotate scheduled backups",
+    )
+    portable.add_argument("action", choices=("pack", "restore", "rotate"))
+    portable.add_argument("destination", type=Path)
+    portable.add_argument("--template", action="append", type=Path, default=[])
+    portable.add_argument("--keep", type=int, default=7)
     backup = commands.add_parser("backup", help="copy the catalog to a validated backup")
     backup.add_argument("destination", type=Path)
     recover = commands.add_parser(
@@ -461,6 +470,13 @@ def parser() -> argparse.ArgumentParser:
     )
     run_script.add_argument(
         "--pick-index", action="append", type=int, default=[], help="choose a zero-based list entry"
+    )
+    run_script.add_argument(
+        "--keyring",
+        action="append",
+        default=[],
+        metavar="PARAMETER=ACCOUNT",
+        help="load an account from the system keyring service amc-python",
     )
     run_script.add_argument("--parameter", action="append", default=[], metavar="NAME=VALUE")
     run_script.add_argument("--load", type=Path, metavar="SETTINGS")
@@ -589,6 +605,21 @@ def _run(args: argparse.Namespace) -> int:
 
         run(args.catalog)
         return EXIT_SUCCESS
+    if args.command == "diagnostics":
+        from .portable import diagnostics as catalog_diagnostics
+
+        print(json.dumps(catalog_diagnostics(Path(args.catalog))))
+        return EXIT_SUCCESS
+    if args.command == "portable":
+        from .portable import pack_archive, restore_archive, scheduled_backup
+
+        if args.action == "pack":
+            pack_archive(Path(args.catalog), args.destination, tuple(args.template))
+        elif args.action == "restore":
+            print(restore_archive(Path(args.catalog), args.destination))
+        else:
+            print(scheduled_backup(Path(args.catalog), args.destination, args.keep))
+        return EXIT_SUCCESS
     if args.command == "backup":
         CatalogService(args.catalog).backup(args.destination)
         return EXIT_SUCCESS
@@ -602,7 +633,11 @@ def _run(args: argparse.Namespace) -> int:
     catalog = service.catalog
     if args.command == "run-script":
         from .script_runtime import preview_catalog_script
+        from .scripts import keyring_parameter
 
+        parameters = dict(_assignments(args.parameter, "script parameter"))
+        for parameter, account in _assignments(args.keyring, "keyring parameter"):
+            parameters[parameter] = keyring_parameter(account)
         preview = preview_catalog_script(
             args.path,
             catalog.get(args.number),
@@ -610,7 +645,7 @@ def _run(args: argparse.Namespace) -> int:
             options={
                 name: int(value) for name, value in _assignments(args.option, "script option")
             },
-            parameters=dict(_assignments(args.parameter, "script parameter")),
+            parameters=parameters,
             settings=args.load,
             responses=args.responses,
             units_dir=args.units_dir,
@@ -622,7 +657,7 @@ def _run(args: argparse.Namespace) -> int:
             notify=lambda message: print(message, file=sys.stderr),
         )
         if args.apply and preview.changes:
-            service.replace(args.number, preview.movie)
+            service.apply_script_movies([preview.movie])
         print(json.dumps([asdict(change) for change in preview.changes], ensure_ascii=False))
         return EXIT_SUCCESS
     if args.command == "prepare-script-run":

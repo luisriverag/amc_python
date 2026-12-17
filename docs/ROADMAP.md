@@ -1,13 +1,16 @@
 # AMC Python roadmap
 
-**Current release — [0.7.7](../CHANGELOG.md#077).** The [desktop](gui.md)
+**Current release — [0.8.0](../CHANGELOG.md#080).** The [desktop](gui.md)
 and [web](web.md) guides describe what works today. The
 [compatibility matrix](compatibility.md) records format limits, and the
 [implementation plan](IMPLEMENTATION_PLAN.md) tracks evidence for the original port.
 
 ## Release plan
 
-These versions are targets. Each milestone includes a practical check to run
+The 0.7.3 through 0.7.9 headings below describe development milestones
+combined into 0.8.0. The previous public version was 0.7.2. See the
+[0.8.0 verification report](verification-0.8.0.md) for delivered scope,
+measurements and remaining work. Other versions are targets. Each milestone includes a practical check to run
 before shipping. The [release verification](#release-verification) steps
 apply to every version.
 
@@ -220,7 +223,7 @@ outstanding differences separately for desktop and web. Keep unreviewed
 items visible in the totals and exclude upstream stubs from parity claims.
 
 The ten main-window entries originally marked missing refer to four actions.
-Copy URL and Copy File Path shipped in 0.7.1. The single-movie HTML editor shipped in 0.7.2. Remaining translations, import presets and full-catalog layout editing move to 0.7.6.
+Copy URL and Copy File Path shipped in 0.7.1. The single-movie HTML editor shipped in 0.7.2. Remaining translations, import presets and full-catalog layout editing move to 0.9.x.
 The disabled “No recent file” placeholder already has a counterpart.
 The original `ActionMovieImportCDExecute` handler is empty, so the media
 inspection work in 0.7.4 is an enhancement.

@@ -589,3 +589,17 @@ Escape dismisses the command list. F6 moves between the movie table and
 search. Enter edits a selected row. F11 toggles full screen. F1 opens a
 dialog naming the focused control or movie field. The window title also
 identifies search, table and poster focus.
+
+## Portable collections and script protection
+
+File → Portable Collection guides you through saving a ZIP or restoring
+into a new folder. Choose optional templates, then a new ZIP filename.
+Restore opens the JSON working copy. See the [CLI guide](cli.md#portable-collections)
+for limits and scheduled backups.
+
+In AMC Script Manager, choose Lock Fields and enter comma-separated model
+names such as `original_title, rating, picture, custom_fields.Shelf`.
+Use `extras` for supplementary records. Leave the input empty to clear
+locks. These catalog-wide locks apply to built-in Pascal script previews
+and saves. Manual edits, external programs and separate import tools
+remain independent.

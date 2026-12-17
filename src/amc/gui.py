@@ -2138,6 +2138,11 @@ class CatalogWindow(ttk.Frame):
         )
         file_menu.add_separator()
         file_menu.add_command(label="Backup...", command=self.backup_catalog)
+        from .portable import migration_wizard
+
+        file_menu.add_command(
+            label="Portable Collection...", command=lambda: migration_wizard(self)
+        )
         add_tracked(file_menu, "Restore...", "Restore", self.restore_catalog)
         file_menu.add_separator()
         file_menu.add_command(label="Preferences...", command=self.open_preferences)
@@ -5204,13 +5209,30 @@ class CatalogWindow(ttk.Frame):
                     clear_preview()
                     show("The selected movies changed. Reopen the Script Manager before applying.")
                     return
-                self.service.replace_many(preview.movie for preview in current_previews)
+                self.service.apply_script_movies(preview.movie for preview in current_previews)
             except _SERVICE_ERRORS as error:
                 messagebox.showerror("Could not save script changes", str(error), parent=dialog)
                 return
             dialog.destroy()
             self.refresh(reveal=movies[0].number)
 
+        def lock_fields():
+            old = self.service.catalog.metadata.get("script_field_locks", [])
+            fields = simpledialog.askstring(
+                "Catalog script locks",
+                "Comma-separated field names, e.g. original_title, rating, picture, extras. Empty clears locks.",
+                initialvalue=", ".join(old) if isinstance(old, list) else "",
+                parent=dialog,
+            )
+            if fields is not None:
+                try:
+                    self.service.set_script_locks(fields.split(","))
+                    clear_preview()
+                    show("Locks saved. Preview the script again.")
+                except _SERVICE_ERRORS as error:
+                    messagebox.showerror("Catalog script locks", str(error), parent=dialog)
+
+        ttk.Button(sources, text="Lock Fields…", command=lock_fields).pack(side="left")
         open_button = ttk.Button(sources, text="Open Script…", command=open_script)
         open_button.pack(side="left")
         ttk.Button(sources, text="Open Folder…", command=open_folder).pack(side="left", padx=6)

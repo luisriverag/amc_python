@@ -300,6 +300,51 @@ class CatalogService:
 
         return self._persist(add_all)
 
+    def set_script_locks(self, fields: Iterable[str]) -> None:
+        from .custom_fields import editable_custom_fields
+
+        names = sorted(set(field.strip() for field in fields if field.strip()))
+        known = set(Movie().to_dict()) | {
+            "custom_fields." + item.tag
+            for item in editable_custom_fields(Movie(), self.catalog.metadata)
+        }
+        if not set(names) <= known:
+            raise ValueError("Unknown script fields: " + ", ".join(sorted(set(names) - known)))
+
+        def update(catalog: Catalog) -> None:
+            if names:
+                catalog.metadata["script_field_locks"] = names
+            else:
+                catalog.metadata.pop("script_field_locks", None)
+
+        self._persist(update)
+
+    def apply_script_movies(self, movies: Iterable[Movie]) -> list[Movie]:
+        from .custom_fields import editable_custom_fields
+
+        locks = self.catalog.metadata.get("script_field_locks", [])
+        if not isinstance(locks, list) or not all(isinstance(k, str) for k in locks):
+            raise ValueError("Invalid script locks")
+
+        def protected(movie: Movie) -> dict:
+            values = movie.to_dict()
+            values["picture"] = (movie.picture, movie.extras.get("native_picture_base64"))
+            values["extras"] = movie.extras.get("native_supplementary_records", [])
+            if any(k.startswith("custom_fields.") for k in locks):
+                values.update(
+                    {
+                        "custom_fields." + item.tag: item.value
+                        for item in editable_custom_fields(movie, self.catalog.metadata)
+                    }
+                )
+            return {key: values.get(key) for key in locks}
+
+        candidates = list(movies)
+        for movie in candidates:
+            if locks and protected(movie) != protected(self.catalog.get(movie.number)):
+                raise ValueError("Script changes a locked field. Preview again.")
+        return self.replace_many(candidates)
+
     def replace_many(self, movies: Iterable[Movie]) -> list[Movie]:
         """Replace distinct existing movies in a single persisted operation."""
         replacements = list(movies)

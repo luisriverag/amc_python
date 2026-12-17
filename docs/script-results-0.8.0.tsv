@@ -1,0 +1,243 @@
+Installer script	Parser	Offline execution	Recorded replay	Live provider	Preview	Apply	Stopping reason
+35mm.it.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+365dni.cz.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+7arte.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+AFdigitale (IT).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Abandomoviez.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Adult DVD Empire.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Adult Video Universe.ifs	parsed	blocked	no fixture	untested	not reached	not attempted	Decision required
+Alapage (Large Pic).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+All Movie Guide (pic).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+AllMovie.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for POST request
+Allocine (FR).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Alpacine.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Amazon (FR).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Amazon (large pic).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Amazon.de.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+AmazonWSPro.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Americanas (Br).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Animator (RU).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+AnimeFrozen.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+AnimeNfo.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Animeka (FR).ifs	parsed	blocked	no fixture	untested	not reached	not attempted	Decision required
+Animenewsnetwork.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Asian World (IT).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+BDFCI (FR).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+BaseCine.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Beyazperde.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+CDUniverse.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+CDiscount (FR).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Caratulasdecine (ES).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Caratulin.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+CartelMania (ES).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Carteles-Metropoli (ES).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Carteles-Metropoli Global Caratula.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Carteles-Metropoli Global Sinposis.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+CartelesMix (ES).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+CartelesPeliculas (ES).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Cdiscount EAN (FR).ifs	parsed	blocked	no fixture	untested	not reached	not attempted	Decision required
+ChangeBaseURL.ifs	parsed	blocked	no fixture	untested	not reached	not attempted	script execution limit reached
+ChangeLetterDrive.ifs	parsed	blocked	no fixture	untested	not reached	not attempted	script requires another choice; supply --field or --pick-index
+CinEmotions (FR).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Cine5x (ES).ifs	blocked	blocked	no fixture	untested	not reached	not attempted	unsupported script syntax on line 77
+CineGR.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+CineLycos (ES).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+CinePlayers.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Cinedvd (Br).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Cinefania (ES).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Cinefantastico (ES).ifs	blocked	blocked	no fixture	untested	not reached	not attempted	unsupported script syntax on line 77
+Cinefil (FR).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Cineguide_nl.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Cinema - PTGate.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+CinemaMontreal (FR).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Cinemacomrapadura.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Cinemagia.ro.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Cinemapassion.com (FR).ifs	blocked	blocked	no fixture	untested	not reached	not attempted	expected ';', found 'analysepagefilm'
+Cinemasie (FR).ifs	parsed	blocked	no fixture	untested	not reached	not attempted	Decision required
+Cinematografo (IT).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Cinemovies (FR).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Cineol (+Culturalia) (ES).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Cineteka (PT).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Cinéstore.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+ClearField.ifs	parsed	blocked	no fixture	untested	not reached	not attempted	script requires another choice; supply --field or --pick-index
+Clubedevideo (PT).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for POST request
+ColorTagDesc.ifs	parsed	preview returned	no fixture	untested	no changes	no changes	none
+Comingsoon.it.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Comohacercine (ES).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+CoverCaratulas.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Culturalia.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+DVD-film-shop.ru.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+DVDAdultos (AR).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+DVDFR.ifs	parsed	blocked	no fixture	untested	not reached	not attempted	Decision required
+DVDMovies (AR).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+DVDPost (FR).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+DVDSpecial (RU).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+DVDWorld (BR).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+DVDenlared (ES).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+DVDgo.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+DeCine21.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+DiscountManga (FR).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+ElMulticine.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Elitefreak.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Em Cena (PT).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Erreurs de films (FR).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for POST request
+EstoEsCine (ES).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+ExcaliburFilms.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Exler (RU).ifs	parsed	blocked	no fixture	untested	not reached	not attempted	script requires another choice; supply --field or --pick-index
+ExportPictures.ifs	parsed	blocked	no fixture	untested	not reached	not attempted	unsupported AMC script operation: pictureext
+ExportToTxt.ifs	parsed	blocked	no fixture	untested	not reached	not attempted	unsupported AMC script operation: fileexists
+Film.tv.it.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+FilmAffinity (ES).ifs	parsed	blocked	no fixture	untested	not reached	not attempted	unsupported AMC script operation: dirscripts
+FilmOnet (PL).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+FilmPub.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+FilmUP (IT).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+FilmWP (PL).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for POST request
+FilmZona.hu.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Filmposter-archiv (DE).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for POST request
+Filmstarts.de.ifs	parsed	blocked	no fixture	untested	not reached	not attempted	Decision required
+Filmweb (PL).ifs	parsed	blocked	no fixture	untested	not reached	not attempted	Skrypt jest modyfikacj¹ poprzednich edycji skryptu. U¿ywa dodatkowych pól w których zamieszcza wiele informacji (daty premier, resztê twórców, ciekawostki, nagrody, odcinki seriali, tytu³y AKA i inne) Jeœli chcesz by skrypt utworzy³ plik XML z dodatkowymi polami który mo¿esz zaimportowaæ w progr
+Find Duplicates.ifs	parsed	blocked	no fixture	untested	not reached	not attempted	unsupported AMC script string list operation: savetofile
+Friends-forum.com (RU) (pic).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+GetEmbeddedTrailerFromYouTube.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+GooglePics.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+HKcinemagic.ifs	blocked	blocked	no fixture	untested	not reached	not attempted	expected ')', found ';'
+HoyCinema.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+HtmlToChm.ifs	parsed	blocked	no fixture	untested	not reached	not attempted	unsupported AMC script operation: dirapp
+HurtomCom (UA).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+IAFD.ifs	blocked	blocked	no fixture	untested	not reached	not attempted	expected ';', found ')'
+IMDB (Actor images).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+IMDB.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+IMDB_ALT.ifs	parsed	blocked	no fixture	untested	not reached	not attempted	unsupported AMC script regular expression
+IMP Awards.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Image.be.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+IndexDVD (ES).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+InfoFilmes (BR).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for POST request
+InterFilmes (Br).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for POST request
+ItalianMultisite (IT).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+John Silver (RU).ifs	parsed	blocked	no fixture	untested	not reached	not attempted	script requires another choice; supply --field or --pick-index
+Kino-govno (RU).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Kino.dir.bg (BG).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Kino.gbg.bg (BG).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+KinoExpert (RU).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+KinoKolo (UA).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Kinoafisha (RU).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+KultVideo (IT).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+KultVideo Shared (IT).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+LaFeltrinelli.it.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Libreria Universitaria Film.IT.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Linkara (ES).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+MXP (ES).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Maesen Adulto.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+MangaFilms.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Mange Distribution (FR).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+MaxCaratulas.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Mediadis.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Megafilm (PL).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Moveextras.ifs	parsed	blocked	no fixture	untested	not reached	not attempted	unsupported AMC script operation: filecurrentcatalog
+MovieGoods.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+MovieMeter (NL).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+MoviePlayer (IT).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+MoviePosterDB.ifs	parsed	blocked	no fixture	untested	not reached	not attempted	You need to provide a valid IMDB URL either in the URL field or on request to use this script.
+Moviecovers (FR).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+MoviesNnov (RU).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+MyAnimeList.ifs	parsed	blocked	no fixture	untested	not reached	not attempted	invalid value 2 for script option 'Reviews'; expected one of [0, 1]
+MyMovies (IT).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+NasheKino (RU).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Nautiljon.ifs	blocked	blocked	no fixture	untested	not reached	not attempted	expected 'then', found 'setfield'
+NientePopcorn (IT).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Nihon (FR).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+OFDb (DE).ifs	parsed	blocked	no fixture	untested	not reached	not attempted	Decision required
+OFDb - IMDb (DE).ifs	parsed	blocked	no fixture	untested	not reached	not attempted	Decision required
+OFDb-mobi-IMDb.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+OFLC.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+OceanDVD (PL) small pic.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Oper (RU).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Planeta Comic.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Port.hu.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+ReimportPictures.ifs	parsed	preview returned	no fixture	untested	no changes	no changes	none
+RemoveBadChars.ifs	parsed	blocked	no fixture	untested	not reached	not attempted	unsupported AMC script operation: regexprset
+RenameFiles.ifs	parsed	blocked	no fixture	untested	not reached	not attempted	script requires another choice; supply --field or --pick-index
+Renumber.ifs	parsed	preview returned	no fixture	untested	no changes	no changes	none
+SDG (ES) 2.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+SDG (ES).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for POST request
+Serakon (ES).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+ShareNetUa (UA).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+ShareReactor (RU) (large pic).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Sosatko.cz DVD Obaly.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Startrek.ifs	parsed	blocked	no fixture	untested	not reached	not attempted	script requires another choice; supply --field or --pick-index
+Stereo.pl.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+StopKlatka (PL).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+SwapFields.ifs	parsed	blocked	no fixture	untested	not reached	not attempted	script requires another choice; supply --field or --pick-index
+TMdb.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Targumon.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+TerminalVideo.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Terra cine.ifs	blocked	blocked	no fixture	untested	not reached	not attempted	expected ';', found 'cine'
+The Dreamers (ES).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+TodoCine.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Todoenvideo.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+TrovaCinema Repubblica.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Tuspelis (ES).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+UPDATE_SCRIPTS.ifs	parsed	blocked	no fixture	untested	not reached	not attempted	Decision required
+Update Fields (FR-US).ifs	parsed	blocked	no fixture	untested	not reached	not attempted	script requires another choice; supply --field or --pick-index
+VenAlCine (ES).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+Vervideo (Br).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for POST request
+Video Guide (RU) (pic).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+XBMC-nfo.ifs	parsed	blocked	no fixture	untested	not reached	not attempted	unsupported AMC script string list operation: savetofile
+XMLImport Movies NNov Edition.ifs	parsed	blocked	no fixture	untested	not reached	not attempted	unsupported AMC script XML operation: loadfromfile
+XMLImport.ifs	parsed	blocked	no fixture	untested	not reached	not attempted	unsupported AMC script XML operation: loadfromfile
+Yusuketeam (FR).ifs	parsed	blocked	no fixture	untested	not reached	not attempted	Decision required
+Zinema.ifs	blocked	blocked	no fixture	untested	not reached	not attempted	unsupported script syntax on line 292
+adictosalcine (ES).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+adorocinema.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+affichescinema.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+animeSearch.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+auto.imdb.com.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+auto.tools.ifs	parsed	blocked	no fixture	untested	not reached	not attempted	script requires another choice; supply --field or --pick-index
+auto.tv.com.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+berserkme (FR).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+bing pictures.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+blockbuster.com.mx.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+cinefacts.de.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+cinefilo.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+cineman.ru.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+csfd.cz.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+csfd.cz_sk.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+darktown (FR).ifs	parsed	blocked	no fixture	untested	not reached	not attempted	script requires another choice; supply --field or --pick-index
+datacd.ru.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for POST request
+discshop.fi.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+discshop.se.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+dvd-bonus.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for POST request
+dvd-maxxx.com (FR).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+dvd.it.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for POST request
+dvdempire.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+dvdexpress.cz.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+dvdinfo (BE).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for POST request
+dvdnet.ru.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+e-Pipoca (Br).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for POST request
+elleu (IT).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+fdb.pl.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+fdb_cz.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+film.pl.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+film.sarnet.pl.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+filmow.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+filmscoop.it.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+hispashare (ES).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+ibs.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+jadedvideo.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+kfilmu.net (CZ).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+kfilmu.net DVD Obaly (CZ).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+labutaca.net (ES).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+lionetwork.ifs	parsed	blocked	no fixture	untested	not reached	not attempted	script array size exceeds the array item limit
+lovefilm.se.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+movieweb.com.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+netpiac.hu.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for POST request
+omdb.ifs	blocked	blocked	no fixture	untested	not reached	not attempted	expected ';', found '='
+otakuland.cz.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+sensacine (ES).ifs	parsed	blocked	no fixture	untested	not reached	not attempted	script requested license acceptance without license text
+tvcom.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+tvtome.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+videoteka.com.pl.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for POST request
+wikipedia.it.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+world-art (RU).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+wuz.it.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
+xpress.hu.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request

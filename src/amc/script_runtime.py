@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import html
 import io
 import json
@@ -13,7 +14,7 @@ import time
 import xml.etree.ElementTree as ET
 from collections import deque
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, unquote
@@ -812,6 +813,8 @@ class _Host:
         self.iteration = 0
         self.iteration_count = 1
         self.regex_match = ""
+        self.regex_pattern = ""
+        self.regex_matches: Iterator[re.Match[str]] = iter(())
         self.sleep_ms = 0
         self.raise_connection_errors = True
         self.selection = deque(selected_fields)
@@ -1668,13 +1671,36 @@ class _Host:
             if self.web is not None:
                 time.sleep(delay / 1000)
             return None
-        if name == "regexprsetexec" and len(values) == 2:
-            pattern, text = values
-            if pattern not in {"tt[0-9]+", "nm[0-9]+"}:
+        if (name, len(values)) in {("regexprsetexec", 2), ("regexprset", 1)}:
+            pattern = values[0]
+            # Reviewed installer expressions only. Never compile arbitrary script input.
+            if pattern not in (
+                "tt[0-9]+",
+                "nm[0-9]+",
+                r"\d{4}$",
+                "^[^,]+",
+                "FORBIDDEN",
+                '"node"',
+                r"[\x00-\x09\x0B\x0C\x0E-\x1F\x7F]",
+            ):
                 raise ValueError("unsupported AMC script regular expression")
-            match = re.search(pattern, text)
+            self.regex_pattern = pattern
+            self.regex_match = ""
+            self.regex_matches = iter(())
+            if name == "regexprset":
+                return None
+            name, values = "regexprexec", values[1:]
+        if name == "regexprexec" and len(values) == 1 and self.regex_pattern:
+            self.regex_matches = re.finditer(self.regex_pattern, str(values[0]))
+            name, values = "regexprexecnext", []
+        if name == "regexprexecnext" and not values:
+            match = next(self.regex_matches, None)
             self.regex_match = match.group() if match else ""
             return match is not None
+        if name == "regexprreplace" and len(values) == 3 and self.regex_pattern:
+            if values[1] != "" or values[2] is not False:
+                raise ValueError("Only literal removal is supported by RegExprReplace")
+            return re.sub(self.regex_pattern, "", str(values[0]))
         if name == "regexprmatch" and values == [0]:
             return self.regex_match
         if name == "ord" and len(values) == 1:
@@ -2123,9 +2149,11 @@ def preview_catalog_script(
     if batch_static is not None:
         batch_static.clear()
         batch_static.update(host.static)
-    if "extras" in host.locks or records == before:
-        return preview
-    candidate = preview.movie.to_dict()
-    candidate["extras"][_EXTRA_KEY] = records
-    change = ScriptFieldChange(f"extras.{_EXTRA_KEY}", before, records)
-    return ScriptMergePreview(Movie.from_dict(candidate), (*preview.changes, change))
+    if "extras" not in host.locks and records != before:
+        candidate = preview.movie.to_dict()
+        candidate["extras"][_EXTRA_KEY] = records
+        change = ScriptFieldChange(f"extras.{_EXTRA_KEY}", before, records)
+        preview = ScriptMergePreview(Movie.from_dict(candidate), (*preview.changes, change))
+    return replace(
+        preview, script_name=path.name, source_hash=hashlib.sha256(source.encode()).hexdigest()
+    )

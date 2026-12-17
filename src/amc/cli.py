@@ -657,7 +657,9 @@ def _run(args: argparse.Namespace) -> int:
             notify=lambda message: print(message, file=sys.stderr),
         )
         if args.apply and preview.changes:
-            service.apply_script_movies([preview.movie])
+            service.apply_script_movies(
+                [preview.movie], script_name=preview.script_name, source_hash=preview.source_hash
+            )
         print(json.dumps([asdict(change) for change in preview.changes], ensure_ascii=False))
         return EXIT_SUCCESS
     if args.command == "prepare-script-run":

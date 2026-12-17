@@ -45,6 +45,13 @@ def validate_identities(metadata: dict[str, object], numbers: Iterable[int]) -> 
     for record in records.values():
         if not isinstance(record, dict) or not isinstance(record.get("views", []), list):
             raise ValueError("Invalid movie activity")
+        sources = record.get("script_sources", {})
+        if not isinstance(sources, dict) or any(
+            not isinstance(source, dict)
+            or not all(isinstance(source.get(key), str) for key in ("script", "sha256", "applied"))
+            for source in sources.values()
+        ):
+            raise ValueError("Invalid script sources")
         if "profile" in record:
             from .insights import validate_profile
 

@@ -1918,6 +1918,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             )
             replacements = []
             results = []
+            script_source: dict[str, str] = {}
             with TemporaryDirectory(prefix="amc-script-preview-") as work:
                 response_file = None
                 if recording := uploads.get("responses"):
@@ -1949,6 +1950,12 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     if not preview.changes:
                         results.append(f"{heading}<p>No changes</p>")
                         continue
+                    if script_source and script_source["source_hash"] != preview.source_hash:
+                        raise ValueError("Script changed during preview. Preview again.")
+                    script_source = {
+                        "script_name": preview.script_name,
+                        "source_hash": preview.source_hash,
+                    }
                     replacements.append(preview.movie)
                     rows = "".join(
                         f"<li>{html.escape(change.field)}<br>Before: {html.escape(str(change.before)[:1200])}"
@@ -1958,7 +1965,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     results.append(f"{heading}<ul>{rows}</ul>")
             apply = ""
             if replacements:
-                token = state.stage(session, "script", Catalog(replacements), {})
+                token = state.stage(session, "script", Catalog(replacements), script_source)
                 apply = post_form(
                     "/manage/apply",
                     csrf,
@@ -2195,7 +2202,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 elif change.action == "media":
                     service.add_many(change.incoming)
                 elif change.action == "script":
-                    service.apply_script_movies(change.incoming)
+                    service.apply_script_movies(change.incoming, **change.policy)
                 elif change.action == "imdb":
                     number = int(change.policy["number"])
                     before = service.catalog.get(number)

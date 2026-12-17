@@ -83,6 +83,8 @@ class ScriptMergePreview:
 
     movie: Movie
     changes: tuple[ScriptFieldChange, ...]
+    script_name: str = ""
+    source_hash: str = ""
 
 
 def preview_script_merge(

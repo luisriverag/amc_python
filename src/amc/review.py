@@ -709,3 +709,148 @@ def insights_window(parent: CatalogWindow) -> None:
     tree.bind("<Double-1>", browse)
     tree.bind("<Return>", browse)
     draw()
+
+
+def script_sources_window(parent: CatalogWindow) -> None:
+    from .identity import KEY, activity
+
+    service = parent.service
+    if KEY not in service.catalog.metadata:
+        if not messagebox.askyesno(
+            "Script Sources",
+            "Enable persistent movie IDs in this catalog to record future script changes? This saves the catalog.",
+            default="no",
+            parent=parent,
+        ):
+            return
+        try:
+            service.enable_identities()
+        except (CatalogError, ValueError, OSError) as exc:
+            messagebox.showerror("Script Sources", str(exc), parent=parent)
+            return
+        parent.refresh()
+    rows = [
+        (
+            m.number,
+            key,
+            record["script"],
+            record["applied"],
+            "Edited" if record.get("edited") else "Applied",
+            record["sha256"],
+        )
+        for m in parent.selected_movies() or service.catalog
+        for key, record in activity(service.catalog.metadata, m.number)
+        .get("script_sources", {})
+        .items()
+    ]
+    review_table(
+        parent,
+        f"Script Sources — {len(rows)} fields",
+        ("Movie", "Field", "Script", "UTC", "Status", "SHA-256"),
+        rows,
+    )
+
+
+def structure_window(parent: CatalogWindow, editor: tk.Toplevel, field) -> None:
+    from .custom_fields import CUSTOM_FIELD_TYPES, _definitions
+    from .gui import make_modal
+    from .schema_review import plan_field_change
+
+    source = parent.service.catalog
+    definitions = _definitions(source.metadata, field.namespace)
+    entry = definitions[field.index]
+    dialog = tk.Toplevel(editor)
+    dialog.title("Change Field Structure")
+    tag = ttk.Entry(dialog)
+    tag.insert(0, field.tag)
+    kind = ttk.Combobox(dialog, values=list(CUSTOM_FIELD_TYPES.values()), state="readonly")
+    kind.set(entry.get("field_type", entry.get("type", "")))
+    position = ttk.Spinbox(dialog, from_=1, to=len(definitions))
+    position.set(str(field.index + 1))
+    fill = ttk.Entry(dialog)
+    for i, (label, control) in enumerate(
+        (("Tag", tag), ("Type", kind), ("Position", position), ("Fill blanks once", fill))
+    ):
+        ttk.Label(dialog, text=label).grid(row=i, column=0, padx=8, pady=4, sticky="w")
+        control.grid(row=i, column=1, padx=8, pady=4, sticky="ew")
+    remove = tk.BooleanVar(dialog)
+    ttk.Checkbutton(dialog, text="Delete field and all values", variable=remove).grid(
+        row=4, columnspan=2
+    )
+
+    def preview():
+        try:
+            plan = plan_field_change(
+                source,
+                field,
+                tag=tag.get(),
+                kind=kind.get(),
+                position=int(position.get()),
+                fill=fill.get(),
+                remove=remove.get(),
+            )
+            action = (
+                f"Delete {field.tag} and its values"
+                if remove.get()
+                else f"{field.tag} → {tag.get()} ({kind.get()}, position {position.get()})"
+            )
+            if not messagebox.askokcancel(
+                "Review Field Change",
+                f"{action}\nPopulated movies: {plan.populated}\nBlanks filled: {plan.filled}\nSaved filters and templates are not rewritten. Apply?",
+                parent=dialog,
+                default="cancel",
+            ):
+                return
+            if source is not parent.service.catalog:
+                raise ValueError("Catalog changed. Reopen this dialog.")
+            parent.service.replace_catalog(plan.catalog)
+        except (CatalogError, ValueError, OSError) as exc:
+            messagebox.showerror("Change Field Structure", str(exc), parent=dialog)
+            return
+        editor.destroy()
+        parent.refresh()
+
+    ttk.Button(dialog, text="Cancel", command=dialog.destroy).grid(row=5, column=0, pady=8)
+    ttk.Button(dialog, text="Preview…", command=preview).grid(row=5, column=1, pady=8)
+    dialog.bind("<Escape>", lambda event: dialog.destroy())
+    make_modal(dialog, focus=tag)
+
+
+def paste_fields_window(parent: CatalogWindow) -> None:
+    from .maintenance import apply_differences
+
+    if len(parent._clipboard) != 1:
+        return
+    source = parent._clipboard[0].to_dict()
+    rows = [
+        (movie.number, key, getattr(movie, key), value)
+        for movie in parent.selected_movies()
+        for key, value in source.items()
+        if key not in PROTECTED and getattr(movie, key) != value
+    ]
+    dialog, tree = review_table(
+        parent,
+        f"Paste Selected Fields — {len(rows)} differences",
+        ("Movie", "Field", "Current", "Copied"),
+        rows,
+    )
+    tree.configure(selectmode="extended")
+
+    def apply():
+        selected = [rows[int(i)] for i in tree.selection()]
+        if not selected or not messagebox.askokcancel(
+            "Paste Selected Fields",
+            f"Replace {len(selected)} values, including any selected blanks?",
+            parent=dialog,
+            default="cancel",
+        ):
+            return
+        try:
+            parent.service.replace_many(apply_differences(parent.service.catalog, selected))
+        except (CatalogError, ValueError, OSError) as exc:
+            messagebox.showerror("Paste Selected Fields", str(exc), parent=dialog)
+            return
+        dialog.destroy()
+        parent.refresh()
+
+    ttk.Button(dialog, text="Apply Selected", command=apply).pack(pady=6)

@@ -1,0 +1,151 @@
+"""Plan changes to a single custom field without mutating the working catalog."""
+
+from __future__ import annotations
+
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass
+
+from .catalog import Catalog
+from .custom_fields import (
+    CUSTOM_FIELD_TYPES,
+    CustomField,
+    CustomFieldDefinition,
+    _definitions,
+    _namespace,
+    _xml_sections,
+    add_custom_field_definition,
+    custom_field_definitions,
+)
+from .model import Movie
+
+
+@dataclass(frozen=True)
+class FieldPlan:
+    catalog: Catalog
+    populated: int
+    filled: int
+
+
+def plan_field_change(
+    source: Catalog,
+    field: CustomFieldDefinition,
+    *,
+    tag: str,
+    kind: str,
+    position: int,
+    fill: str = "",
+    remove: bool = False,
+) -> FieldPlan:
+    """Preserve raw values and unknown properties, or reject an unsafe conversion."""
+    namespace = field.namespace
+    if field not in custom_field_definitions(source.metadata):
+        raise ValueError("Field definition changed. Reopen this dialog.")
+    result = Catalog((Movie.from_dict(m.to_dict()) for m in source), metadata=source.metadata)
+    props = result.metadata[namespace]
+    assert isinstance(props, dict)
+    definitions = _definitions(result.metadata, namespace)
+    names = [entry["tag"] for entry in definitions]
+    if len(set(n.casefold() for n in names)) != len(names) or definitions != props["custom_fields"]:
+        raise ValueError("Resolve duplicate or incomplete definitions before editing.")
+    if not 1 <= position <= len(names):
+        raise ValueError("Choose a position within the field list.")
+    old = field.tag
+    original = definitions[field.index]
+    previous_kind = original.get("field_type", original.get("type"))
+    if previous_kind not in CUSTOM_FIELD_TYPES.values():
+        raise ValueError("This field type cannot be changed safely.")
+    if not remove and kind not in CUSTOM_FIELD_TYPES.values():
+        raise ValueError("Choose a supported type.")
+    if tag != old and not remove:
+        # Reuse the same reserved-name and existing-value checks as Add Field.
+        validation = Catalog(
+            (Movie.from_dict(m.to_dict()) for m in source), metadata=source.metadata
+        )
+        add_custom_field_definition(
+            validation, namespace=namespace, tag=tag, label=field.label, field_type=kind
+        )
+    if old.startswith(("native_", "xml_", "amc_python_")) or old == "DateWatched":
+        raise ValueError("Reserved field cannot be changed.")
+    populated = filled = 0
+    validator = CustomField(tag, field.label, kind, "", field.choices or ())
+    for movie in result:
+        if _namespace(movie, result.metadata) != namespace:
+            raise ValueError("Mixed field schemas must be separated before changing definitions.")
+        records = movie.extras.get("native_custom_values", [])
+        sections = _xml_sections(movie)
+        matches = [(i, s) for i, s in sections if old in s.attrib]
+        if namespace == "native":
+            if (
+                matches
+                or not isinstance(records, list)
+                or (
+                    records
+                    and [r.get("tag") if isinstance(r, dict) else None for r in records] != names
+                )
+            ):
+                raise ValueError(f"Movie {movie.number} has misaligned values.")
+            value = records[field.index].get("value", "") if records else movie.extras.get(old, "")
+            if movie.extras.get(old, value) != value:
+                raise ValueError(f"Movie {movie.number} has conflicting values.")
+        else:
+            if records or len(matches) > 1 or old in movie.extras:
+                raise ValueError(f"Movie {movie.number} has ambiguous values.")
+            value = matches[0][1].get(old, "") if matches else ""
+        if not isinstance(value, str):
+            raise ValueError(f"Movie {movie.number} has an unsupported value.")
+        populated += bool(value)
+        new_value = "" if remove else value or fill
+        filled += bool(new_value and not value)
+        if new_value and (previous_kind != kind or not value):
+            try:
+                validator.validate(new_value)
+                if kind == "ftBoolean" and new_value not in {"True", "False"}:
+                    raise ValueError("Use True or False.")
+                if kind == "ftList" and validator.choices and new_value not in validator.choices:
+                    raise ValueError("Choose a listed value.")
+            except ValueError as exc:
+                raise ValueError(f"Movie {movie.number}: {exc}") from exc
+        if namespace == "native":
+            if not records and new_value:
+                records = [{"tag": n, "value": movie.extras.get(n, "")} for n in names]
+                movie.extras["native_custom_values"] = records
+            if records:
+                item = records.pop(field.index)
+                if not remove:
+                    records.insert(position - 1, {**item, "tag": tag, "value": new_value})
+            if old in movie.extras or new_value:
+                movie.extras.pop(old, None)
+                if not remove:
+                    movie.extras[tag] = new_value
+        elif matches or new_value:
+            fragments = movie.extras.setdefault("xml_movie_sections", [])
+            if not isinstance(fragments, list):
+                raise ValueError("Invalid XML field data.")
+            if matches or sections:
+                index, node = (matches or sections)[0]
+            else:
+                index, node = len(fragments), ET.Element("CustomFields")
+                fragments.append("")
+            node.attrib.pop(old, None)
+            if not remove:
+                node.set(tag, new_value)
+            fragments[index] = ET.tostring(node, encoding="unicode")
+    entry = definitions.pop(field.index)
+    if not remove:
+        entry["tag"] = tag
+        if kind != previous_kind:
+            entry["field_type"] = kind
+            if "type" in entry:
+                entry["type"] = kind
+        definitions.insert(position - 1, entry)
+    props["custom_fields"] = definitions
+    if "script_field_locks" in result.metadata:
+        locks = result.metadata["script_field_locks"]
+        if not isinstance(locks, list):
+            raise ValueError("Invalid script locks.")
+        result.metadata["script_field_locks"] = [
+            ("custom_fields." + tag if key == "custom_fields." + old else key)
+            for key in locks
+            if not (remove and key == "custom_fields." + old)
+        ]
+    return FieldPlan(result, populated, filled)

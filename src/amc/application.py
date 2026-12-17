@@ -10,7 +10,7 @@ import os
 import secrets
 from collections.abc import Callable, Iterable
 from contextlib import suppress
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import TypeVar
 
@@ -150,8 +150,14 @@ class CatalogService:
                         changes += 1
                         if changes >= 2:
                             break
+
+            def schema(data: Catalog, namespace: str) -> object:
+                section = data.metadata.get(namespace)
+                return section.get("custom_fields") if isinstance(section, dict) else None
+
             self._before_write(
                 bulk=changes >= 2
+                or any(schema(catalog, n) != schema(self.catalog, n) for n in ("native", "amc_xml"))
                 or (
                     len(catalog) < len(self.catalog)
                     and "amc_python_duplicate_archive" in catalog.metadata
@@ -332,7 +338,9 @@ class CatalogService:
 
         self._persist(update)
 
-    def apply_script_movies(self, movies: Iterable[Movie]) -> list[Movie]:
+    def apply_script_movies(
+        self, movies: Iterable[Movie], *, script_name: str = "", source_hash: str = ""
+    ) -> list[Movie]:
         from .custom_fields import editable_custom_fields
 
         locks = self.catalog.metadata.get("script_field_locks", [])
@@ -356,7 +364,32 @@ class CatalogService:
         for movie in candidates:
             if locks and protected(movie) != protected(self.catalog.get(movie.number)):
                 raise ValueError("Script changes a locked field. Preview again.")
-        return self.replace_many(candidates)
+        from .identity import KEY, activity
+
+        if not script_name or KEY not in self.catalog.metadata:
+            return self.replace_many(candidates)
+        self._movie_numbers(movie.number for movie in candidates)
+        stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+        def apply(catalog: Catalog) -> list[Movie]:
+            saved = []
+            for movie in candidates:
+                previous = catalog.get(movie.number)
+                result = catalog.replace(movie.number, movie)
+                sources = activity(catalog.metadata, movie.number, create=True).setdefault(
+                    "script_sources", {}
+                )
+                for field, value in result.to_dict().items():
+                    if value != getattr(previous, field):
+                        sources[field] = {
+                            "script": script_name,
+                            "sha256": source_hash,
+                            "applied": stamp,
+                        }
+                saved.append(result)
+            return saved
+
+        return self._persist(apply)
 
     def replace_many(self, movies: Iterable[Movie]) -> list[Movie]:
         """Replace distinct existing movies in a single persisted operation."""

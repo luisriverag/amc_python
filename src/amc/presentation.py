@@ -27,6 +27,7 @@ MOVIE_GROUP_FIELDS = {
     "Borrower": "borrower",
     "Country": "country",
     "Languages": "languages",
+    "Actors": "actors",
     "Producer": "producer",
     "Media type": "media_type",
     "Certification": "certification",
@@ -55,15 +56,17 @@ def filter_movies(movies: list[Movie], mode: str) -> list[Movie]:
 
 
 def group_movies(movies: list[Movie], label: str) -> dict[str, list[Movie]]:
-    """Partition matching movies, with one membership per comma-separated category."""
+    """Partition matching movies, with one membership per distinct value."""
     field = MOVIE_GROUP_FIELDS[label]
     groups: dict[str, list[Movie]] = {}
     for movie in movies:
         value = getattr(movie, field)
         text = "" if value is None else str(value).strip()
         names = (
-            (part.strip() for part in text.split(","))
+            (part.strip() for part in text.replace(";", ",").split(","))
             if field in {"category", "languages", "country"}
+            else (part.strip() for part in text.split(";"))
+            if field in {"actors", "director", "producer"}
             else (text,)
         )
         for name in dict.fromkeys(name for name in names if name) or ("",):

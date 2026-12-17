@@ -31,3 +31,18 @@ def test_amc_custom_field_can_be_found_by_tag():
 def test_amc_invalid_expressions_fail_before_filtering(expression):
     with pytest.raises(ValueError):
         compile_search(expression, {})
+
+
+def test_nested_search_functions():
+    movie = Movie(title="Alien", director="Scott")
+    assert compile_search(
+        'if(length([title]) = 5, concat(upper([director]), lower([title])), "") = "ScottAlien"', {}
+    )(movie)
+    assert compile_search('number("10,25") > 9.5 and date("2024-02-29") < date("2025-01-01")', {})(
+        movie
+    )
+    assert not compile_search('date("2023-02-29") < date("2025-01-01") or number("") < 10', {})(
+        movie
+    )
+    with pytest.raises(ValueError):
+        compile_search("concat([Year]) = 2", {})

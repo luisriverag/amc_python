@@ -1826,6 +1826,22 @@ class CatalogWindow(ttk.Frame):
         buttons.grid(row=4, column=0, columnspan=2, sticky="e", padx=8, pady=8)
         ttk.Button(buttons, text="Cancel", command=dialog.destroy).pack(side="left")
         ttk.Button(buttons, text="Save", command=save_edit).pack(side="left", padx=(4, 0))
+        from .review import structure_window
+
+        def structure():
+            field = definitions[active_index]
+            if name.get() != field.label or choices.get("1.0", "end-1c") != "\n".join(
+                field.choices or ()
+            ):
+                messagebox.showinfo(
+                    "Change Field Structure",
+                    "Save or revert the name and list choices first.",
+                    parent=dialog,
+                )
+                return
+            structure_window(self, dialog, field)
+
+        ttk.Button(buttons, text="Structure…", command=structure).pack(side="left", padx=4)
         picker.bind("<<ComboboxSelected>>", show_definition)
         picker.current(0)
         show_definition()
@@ -2095,10 +2111,13 @@ class CatalogWindow(ttk.Frame):
                 menu, label, label, functools.partial(self._check_results, value)
             )
         menu.add_separator()
+        from .review import paste_fields_window
+
         for label, key, fn in (
             ("Copy Movies", "C", self.copy_movies),
             ("Cut Movies", "X", self.cut_movies),
             ("Paste Movies", "V", self.paste_movies),
+            ("Paste Selected Fields...", "", lambda: paste_fields_window(self)),
             ("Duplicate Movies", "D", self.duplicate_movies),
             ("Edit Selected Movies...", "", self.edit_selection),
         ):
@@ -2283,7 +2302,11 @@ class CatalogWindow(ttk.Frame):
             label="Smart Collections...", command=lambda: collection_window(self)
         )
 
-        from .review import compare_window
+        from .review import compare_window, script_sources_window
+
+        tools_menu.add_command(
+            label="Script Sources...", command=lambda: script_sources_window(self)
+        )
 
         tools_menu.add_command(
             label="Selective Rollback...", command=lambda: compare_window(self, True)
@@ -2558,6 +2581,45 @@ class CatalogWindow(ttk.Frame):
         expression = tk.StringVar(dialog, value=self._advanced_search)
         entry = ttk.Entry(body, textvariable=expression, width=48)
         entry.pack(fill="x", pady=(4, 6))
+        insertions = ttk.Frame(body)
+        insertions.pack(fill="x", pady=4)
+        fields = [key for key in Movie.__dataclass_fields__ if key != "extras"]
+        fields.extend(item.tag for item in custom_field_definitions(self.service.catalog.metadata))
+
+        def insert(event):
+            box = event.widget
+            entry.insert("insert", box.get())
+            entry.focus_set()
+
+        for caption, options in (
+            ("Insert field", [f"[{key}]" for key in sorted(fields)]),
+            (
+                "Insert operator",
+                [
+                    " = ",
+                    " <> ",
+                    " <-- ",
+                    " >= ",
+                    " <= ",
+                    " > ",
+                    " < ",
+                    " and ",
+                    " or ",
+                    "not ",
+                    "if(",
+                    "concat(",
+                    "number(",
+                    "length(",
+                    "upper(",
+                    "lower(",
+                    "date(",
+                ],
+            ),
+        ):
+            picker = ttk.Combobox(insertions, values=options, state="readonly")
+            picker.set(caption)
+            picker.bind("<<ComboboxSelected>>", insert)
+            picker.pack(side="left", expand=True, fill="x")
         ttk.Label(body, text='Example: [Year] >= 2000 and [Director] <-- "Scott"').pack(anchor="w")
         error_text = tk.StringVar(dialog)
         ttk.Label(body, textvariable=error_text, wraplength=320).pack(anchor="w")
@@ -2676,6 +2738,10 @@ class CatalogWindow(ttk.Frame):
         self._set_menu_state("Copy Movies", bool(selected))
         for name in ("Cut Movies", "Duplicate Movies", "Edit Selected Movies..."):
             self._set_menu_state(name, writable and bool(selected))
+        self._set_menu_state(
+            "Paste Selected Fields...",
+            writable and bool(selected) and len(getattr(self, "_clipboard", [])) == 1,
+        )
         self._set_menu_state("Paste Movies", writable and bool(getattr(self, "_clipboard", [])))
         for name in ("Check All Results", "Uncheck All Results"):
             self._set_menu_state(name, writable and bool(self.table.get_children()))
@@ -5422,7 +5488,14 @@ class CatalogWindow(ttk.Frame):
                     clear_preview()
                     show("The selected movies changed. Reopen the Script Manager before applying.")
                     return
-                self.service.apply_script_movies(preview.movie for preview in current_previews)
+                first = current_previews[0]
+                if any(p.source_hash != first.source_hash for p in current_previews):
+                    raise ValueError("Script changed during preview. Preview again.")
+                self.service.apply_script_movies(
+                    (preview.movie for preview in current_previews),
+                    script_name=first.script_name,
+                    source_hash=first.source_hash,
+                )
             except _SERVICE_ERRORS as error:
                 messagebox.showerror(
                     local(dialog, "Could not save script changes"), str(error), parent=dialog

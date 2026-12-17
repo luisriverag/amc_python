@@ -174,6 +174,10 @@ class Catalog:
         replacement.number = number
         if current.borrower != replacement.borrower:
             identity.activity(self.metadata, number).pop("due", None)
+        sources = identity.activity(self.metadata, number).get("script_sources", {})
+        for field, source in sources.items():
+            if getattr(current, field, None) != getattr(replacement, field, None):
+                source["edited"] = True
         self._movies[self._movies.index(current)] = replacement
         return replacement
 

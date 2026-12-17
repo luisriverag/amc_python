@@ -3,16 +3,18 @@
 from __future__ import annotations
 
 import json
+import math
 import operator
 import re
 from collections.abc import Callable
+from datetime import date
 
 from .custom_fields import CustomField, custom_field_definitions, editable_custom_fields
 from .model import Movie
 
 _TOKEN = re.compile(
-    r'\s*(\[[^\[\]\r\n]+\]|"(?:[^"\\]|\\.)*"|<--|<>|>=|<=|[=()<>]'
-    r"|-?\d+(?:\.\d+)?|\b(?:and|or|not|true|false)\b)",
+    r'\s*(\[[^\[\]\r\n]+\]|"(?:[^"\\]|\\.)*"|<--|<>|>=|<=|[=()<>,]'
+    r"|-?\d+(?:\.\d+)?|\b(?:and|or|not|true|false|number|date|lower|upper|length|concat|if)\b)",
     re.IGNORECASE,
 )
 _COMPARISONS = {
@@ -35,6 +37,8 @@ def _compare(left: Value, right: Value, comparison: str) -> bool:
             str(right if right is not None else "").casefold()
             in str(left if left is not None else "").casefold()
         )
+    if comparison in {"<", ">", "<=", ">="} and (left is None or right is None):
+        return False
     if left is None or right is None or isinstance(left, str) or isinstance(right, str):
         return bool(
             _COMPARISONS[comparison](
@@ -58,6 +62,29 @@ def _custom_value(field: CustomField) -> Value:
     if field.kind == "ftBoolean" and field.value.casefold() in {"true", "false"}:
         return field.value.casefold() == "true"
     return field.value
+
+
+def _convert(function: str, value: Value) -> Value:
+    text = "" if value is None else str(value)
+    if function == "length":
+        return len(text)
+    if function == "lower":
+        return text.lower()
+    if function == "upper":
+        return text.upper()
+    if function == "date":
+        try:
+            return (
+                date.fromisoformat(text).isoformat()
+                if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", text)
+                else None
+            )
+        except ValueError:
+            return None
+    if not re.fullmatch(r"[+-]?[0-9]+(?:[.,][0-9]+)?", text.strip()):
+        return None
+    numeric = float(text.replace(",", "."))
+    return numeric if math.isfinite(numeric) else None
 
 
 def compile_search(expression: str, metadata: dict[str, object]) -> Predicate:
@@ -93,8 +120,37 @@ def compile_search(expression: str, metadata: dict[str, object]) -> Predicate:
         index += 1
         return token
 
+    def expect(symbol: str) -> None:
+        if take() != symbol:
+            raise ValueError(f"Expected {symbol!r} in search function.")
+
     def operand() -> Operand:
         token = take()
+        function = token.casefold()
+        if function in {"number", "date", "lower", "upper", "length", "concat", "if"}:
+            expect("(")
+            if function == "if":
+                condition = alternatives()
+                expect(",")
+                yes = operand()
+                expect(",")
+                no = operand()
+                expect(")")
+                return lambda movie: yes(movie) if condition(movie) else no(movie)
+            argument = operand()
+            if function == "concat":
+                expect(",")
+                second = operand()
+                expect(")")
+
+                def concatenate(movie: Movie) -> str:
+                    return "".join(
+                        str(v) for v in (argument(movie), second(movie)) if v is not None
+                    )
+
+                return concatenate
+            expect(")")
+            return lambda movie: _convert(function, argument(movie))
         if token.startswith("["):
             key = token[1:-1].strip().casefold()
             name = fields.get(key.replace("_", "").replace(" ", ""))

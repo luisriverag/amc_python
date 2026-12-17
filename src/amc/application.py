@@ -125,19 +125,37 @@ class CatalogService:
                 return snapshot
         raise ValueError("No readable automatic snapshot found.")
 
-    def _before_write(self) -> None:
-        if self._revision is None or self.backup_limit <= 0:
+    def _before_write(self, *, bulk: bool = False) -> None:
+        if self._revision is None or (not bulk and self.backup_limit <= 0):
             return
         directory = self.path.parent / ".amc-backups" / self.path.name
+        from .maintenance import verified_backup
+
+        if not self.backup_limit:
+            verified_backup(self.path, directory / ("before-batch" + self.path.suffix))
+            return
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-        copy_catalog(self.path, directory / f"{stamp}{self.path.suffix}")
+        verified_backup(self.path, directory / f"{stamp}{self.path.suffix}")
         backups = self.snapshots(self.path)
         for old in backups[: -self.backup_limit]:
             old.unlink()
 
     def _write(self, catalog: Catalog) -> Catalog:
         with writing(self.path, self._revision):
-            self._before_write()
+            changes = abs(len(catalog) - len(self.catalog))
+            if changes < 2:
+                for a, b in zip(catalog, self.catalog):
+                    if a != b:
+                        changes += 1
+                        if changes >= 2:
+                            break
+            self._before_write(
+                bulk=changes >= 2
+                or (
+                    len(catalog) < len(self.catalog)
+                    and "amc_python_duplicate_archive" in catalog.metadata
+                )
+            )
             saved = save_working_catalog(catalog, self.path)
             self._revision = revision(self.path)
             return saved
@@ -365,7 +383,9 @@ class CatalogService:
             if self.duplicate_group_key(group) not in dismissed
         ]
 
-    def review_duplicate_group(self, key: str, *, keep: int, dismiss: bool = False) -> None:
+    def review_duplicate_group(
+        self, key: str, *, keep: int, dismiss: bool = False, choices: dict[str, int] | None = None
+    ) -> None:
         """Dismiss a stable group or merge it while archiving removed records."""
 
         def update(catalog: Catalog) -> None:
@@ -398,6 +418,10 @@ class CatalogService:
                         "extras",
                     } and merged[name] in ("", None):
                         merged[name] = value
+            if choices is not None:
+                from .maintenance import merge_preview
+
+                merged = merge_preview(group, keep, choices).to_dict()
             archive = catalog.metadata.get("amc_python_duplicate_archive", [])
             if not isinstance(archive, list):
                 raise ValueError("Invalid duplicate archive metadata.")

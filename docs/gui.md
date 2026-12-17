@@ -532,3 +532,21 @@ legacy HTML export and HTML layout commands, which support richer markup.
 Print Preview also offers A4, A5 and Letter with configurable margins.
 Spanish and French cover the editor and more headings and filter controls.
 Some dialogs, options and errors remain in English.
+
+## Catalog maintenance
+
+**Tools → Catalog Health** checks local links, missing data and inconsistent
+capitalization or spacing. Select a finding to jump to the movie. For
+**Review Duplicates**, choose the record to keep, then select a field and
+use **Use Other** to copy it. Changing the retained movie resets choices.
+Confirm the result before merging. Removed records are archived in Python
+metadata. Return any loaned copies before removing them.
+
+**Clean Selection** previews whitespace cleanup, title case, literal
+replacement or copying chosen fields from the first selected row.
+Undo reverts the entire confirmed batch. Writes changing multiple movies
+and duplicate merges verify a readable SHA-256 matching backup before
+commit. With automatic rotation disabled, the last safety copy is
+`.amc-backups/<catalog filename>/before-batch.<extension>`. Use Recover
+from Snapshot for that copy. The CLI recover-latest command searches
+timestamped snapshots only.

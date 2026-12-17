@@ -953,3 +953,46 @@ def test_web_and_cli_share_desktop_conflict_guard(tmp_path):
         with pytest.raises(ValueError, match="changed on disk"):
             service.add(Movie(title="Stale"))
     assert len(web.current().catalog) == 2
+
+
+def test_health_and_verified_duplicate_repair(tmp_path, monkeypatch):
+    from threading import Event
+
+    from amc.maintenance import merge_preview, scan_health
+
+    app = CatalogService(tmp_path / "library.json")
+    app.add_many(
+        [
+            Movie(
+                title="Alien",
+                category="Sci-Fi",
+                director="Scott",
+                picture="old.jpg",
+                extras={"data": "keep"},
+            ),
+            Movie(title="Alien", category="sci-fi", director="Other", extras={"data": "archive"}),
+        ]
+    )
+    group = list(app.catalog)
+    key = app.duplicate_group_key(group)
+    stop = Event()
+    issues = scan_health(app.catalog, app.path, stop, lambda n: None)
+    assert {"Missing year", "Check picture", "Inconsistent category"} <= {r[1] for r in issues}
+    stop.set()
+    assert scan_health(app.catalog, app.path, stop, lambda n: None) == []
+    with pytest.raises(ValueError):
+        merge_preview(group, 1, {"number": 2})
+    before = app.path.read_bytes()
+    with monkeypatch.context() as patch:
+        patch.setattr("amc.maintenance.fingerprint", lambda path: str(path))
+        with pytest.raises(ValueError, match="integrity"):
+            app.review_duplicate_group(key, keep=1, choices={"director": 2})
+    assert app.path.read_bytes() == before
+    app.review_duplicate_group(key, keep=1, choices={"director": 2})
+    backup = tmp_path / ".amc-backups" / "library.json" / "before-batch.json"
+    assert backup.read_bytes() == before
+    assert app.catalog.get(1).director == "Other"
+    assert app.catalog.get(1).picture == "old.jpg"
+    assert app.catalog.metadata["amc_python_duplicate_archive"][0]["extras"]["data"] == "archive"
+    app.undo()
+    assert len(app.catalog) == 2

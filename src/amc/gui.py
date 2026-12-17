@@ -2234,8 +2234,15 @@ class CatalogWindow(ttk.Frame):
         menubar.add_cascade(label="Movie", menu=movie_menu)
 
         tools_menu = tk.Menu(menubar, tearoff=False)
+        # Maintenance commands share the selection and Undo history.
         tools_menu.add_command(label="Statistics...", command=self.show_statistics)
+        from .review import clean_window, duplicate_window, health_window
+
+        tools_menu.add_command(label="Clean Selection...", command=lambda: clean_window(self))
+
         tools_menu.add_command(label="Duplicates...", command=self.show_duplicates)
+        tools_menu.add_command(label="Review Duplicates...", command=lambda: duplicate_window(self))
+        tools_menu.add_command(label="Catalog Health...", command=lambda: health_window(self))
         tools_menu.add_separator()
         tools_menu.add_command(
             label="Choose HTML Preview Template...", command=self.choose_html_preview_template

@@ -2296,3 +2296,56 @@ def test_html_template_editor_save_reopen_print_preserves_catalog(real_root, tmp
         assert "Café &lt;Life&gt; &amp; Co" in output.read_text(encoding="utf-8")
     _buttons(dialog)["Close"].invoke()
     assert original == w.path.read_bytes()
+
+
+def test_review_health_and_duplicate_commit(real_root, tmp_path):
+    import time
+
+    from amc.review import duplicate_window, health_window
+
+    w = _open_window(real_root, tmp_path)
+    w.service.add(Movie(title="Alien", year=1979, director="Ridley Scott"))
+    health_window(w)
+    end = time.monotonic() + 10
+    while time.monotonic() < end:
+        real_root.update()
+        windows = [d for d in _toplevels(real_root) if d.title().startswith("Catalog Health —")]
+        if windows:
+            break
+        time.sleep(0.02)
+    assert windows
+    tree = next(c for c in _descendants(windows[0]) if isinstance(c, ttk.Treeview))
+    tree.selection_set("0")
+    _buttons(windows[0])["Show Movie"].invoke()
+    duplicate_window(w)
+    review = next(d for d in _toplevels(real_root) if d.title() == "Review Duplicates")
+    _buttons(review)["Compare..."].invoke()
+    dialog = next(d for d in _toplevels(real_root) if d.title() == "Choose values")
+    tree = next(c for c in _descendants(dialog) if isinstance(c, ttk.Treeview))
+    tree.selection_set("director")
+    _buttons(dialog)["Use Other"].invoke()
+    with patch("amc.review.messagebox.askyesno", side_effect=[False, True]):
+        _buttons(dialog)["Merge..."].invoke()
+        assert len(w.service.catalog) == 2
+        _buttons(dialog)["Merge..."].invoke()
+    assert w.service.catalog.get(1).director == "Ridley Scott"
+    assert len(w.service.catalog) == 1
+
+
+def test_cleanup_preview_cancel_and_undo(real_root, tmp_path):
+    from amc.review import clean_window
+
+    w = _open_window(real_root, tmp_path)
+    w.service.add(Movie(title="Moon", director="  Jones   "))
+    w.refresh()
+    w.select_current_results()
+    clean_window(w)
+    d = next(item for item in _toplevels(real_root) if item.title() == "Clean Selection")
+    next(c for c in _descendants(d) if isinstance(c, tk.Listbox)).selection_set(0)
+    for action in ("Cancel", "Apply to 1 movies"):
+        _buttons(d)["Preview"].invoke()
+        check = next(item for item in _toplevels(real_root) if item.title() == "Confirm changes")
+        _buttons(check)[action].invoke()
+    assert w.service.catalog.get(2).director == "Jones"
+    w.undo()
+    assert w.service.catalog.get(2).director == "  Jones   "

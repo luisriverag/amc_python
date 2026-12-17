@@ -1,6 +1,6 @@
 # AMC Python roadmap
 
-**Current release — [0.7.2](../CHANGELOG.md#072).** The [desktop](gui.md)
+**Current release — [0.7.3](../CHANGELOG.md#073).** The [desktop](gui.md)
 and [web](web.md) guides describe what works today. The
 [compatibility matrix](compatibility.md) records format limits, and the
 [implementation plan](IMPLEMENTATION_PLAN.md) tracks evidence for the original port.
@@ -536,3 +536,7 @@ Provider execution requires script-by-script verification.
   sidecars. Verify legacy timestamps, embedded pictures, external pictures,
   and borrowers against those fixtures before claiming producer compatibility.
   Follow the [fixture procedure](../tests/fixtures/README.md).
+
+The 0.7.3 desktop adds health checks, field-level duplicate review and batch
+cleanup. Selective history rollback, regular expressions, presets and
+two-way synchronization remain open for the 0.9.x parity review.

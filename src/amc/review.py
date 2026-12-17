@@ -536,12 +536,16 @@ def collection_window(parent: CatalogWindow) -> None:
 def compare_window(parent: CatalogWindow, history: bool) -> None:
     from tkinter import filedialog, simpledialog
 
-    from .maintenance import apply_differences, differences
+    from .maintenance import apply_differences, differences, uncertain_number_matches
     from .storage import load
+    from .write_guard import Revision, revision
 
     service = parent.service
     title = "Selective rollback" if history else "Sync from catalog"
     baseline = service.catalog
+    source_path = None
+    source_revision: Revision = None
+    uncertain = {}
     try:
         if history:
             if not service.history_count:
@@ -563,8 +567,13 @@ def compare_window(parent: CatalogWindow, history: bool) -> None:
             )
             if not source:
                 return
-            other = load(source)
+            source_path = Path(source)
+            source_revision = revision(source_path)
+            other = load(source_path)
+            if revision(source_path) != source_revision:
+                raise ValueError("Source catalog changed. Compare again.")
             rows = differences(baseline, other)
+            uncertain = uncertain_number_matches(baseline, other)
             if not all("amc_python_identity" in c.metadata for c in (baseline, other)):
                 title += " • matched by movie number"
         if not rows:
@@ -582,7 +591,23 @@ def compare_window(parent: CatalogWindow, history: bool) -> None:
         ):
             return
         try:
-            if baseline is not service.catalog:
+            for number in dict.fromkeys(row[0] for row in selected):
+                if number not in uncertain:
+                    continue
+                current, incoming = uncertain[number]
+                if not messagebox.askokcancel(
+                    title,
+                    f"Movie #{number} matched by number alone. Check that these are the same copy.\n\n"
+                    f"Current: {current.display_title()} ({current.year or '?'}) — {current.director}\n"
+                    f"Source: {incoming.display_title()} ({incoming.year or '?'}) — {incoming.director}\n\n"
+                    "Use the selected fields from this source? Cancel stops the entire batch.",
+                    default="cancel",
+                    parent=dialog,
+                ):
+                    return
+            if source_path is not None and revision(source_path) != source_revision:
+                raise ValueError("Source catalog changed. Compare again.")
+            if service is not parent.service or baseline is not service.catalog:
                 raise ValueError("Catalog changed. Compare again.")
             service.replace_many(apply_differences(baseline, selected))
         except (CatalogError, ValueError, OSError, TypeError) as exc:

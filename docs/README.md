@@ -34,6 +34,7 @@ These files are planning snapshots. Save both in the same folder and open the HT
   evidence level.
 - [Upstream script inventory](upstream-script-inventory.md) — the installer
   scripts and shared units covered by the [full script compatibility plan](ROADMAP.md#full-script-compatibility).
+- [0.8.2 preservation checks](data-formats/round-trip-checks.md) — unreleased export and sync changes, privacy limits and restore tests.
 - [JSON v1 contract](data-formats/json-v1.md) — the canonical storage schema and
   compatibility policy.
 - [Architecture](architecture.md) — module boundaries, error handling, and resource

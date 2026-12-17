@@ -138,8 +138,9 @@ python -m pytest -q -rs tests/integration/test_application.py tests/integration/
 ```
 
 On Linux at the 0.8.1 code baseline, 92 tests passed and two Windows
-replacement cases skipped. Run those on Windows. The combined experiment
-above and physical cross-machine restoration still need separate evidence.
+replacement cases skipped. Run those on Windows. [Initial round-trip checks](data-formats/round-trip-checks.md) cover local
+restore, stale edits, export fields and selected sync conflicts. Physical
+cross-machine restoration and the full comparison matrix remain open.
 
 ### First ten command checks
 

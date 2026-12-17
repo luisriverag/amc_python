@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import hashlib
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable
 from pathlib import Path
 from threading import Event
@@ -149,6 +149,36 @@ def clean_values(
         if updated != movie:
             updates.append(updated)
     return updates
+
+
+def uncertain_number_matches(current: Catalog, source: Catalog) -> dict[int, tuple[Movie, Movie]]:
+    """Flag number-only pairs that need explicit review before a sync."""
+    from .identity import KEY
+
+    if KEY in current.metadata and KEY in source.metadata:
+        return {}
+
+    def title(movie: Movie) -> str:
+        return movie.display_title().strip().casefold()
+
+    incoming = {movie.number: movie for movie in source}
+    current_titles = Counter(map(title, current))
+    source_titles = Counter(map(title, source))
+    uncertain = {}
+    for movie in current:
+        other = incoming.get(movie.number)
+        if other is None:
+            continue
+        name = title(movie)
+        if (
+            name in {"", "(untitled)"}
+            or name != title(other)
+            or movie.year != other.year
+            or current_titles[name] > 1
+            or source_titles[name] > 1
+        ):
+            uncertain[movie.number] = (movie, other)
+    return uncertain
 
 
 def differences(

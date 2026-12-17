@@ -1269,7 +1269,7 @@ def _write_movie_42(
         movie.media_type,
         movie.source,
         movie.borrower,
-        movie.original_title,
+        movie.original_title or ("" if movie.translated_title else movie.title),
         movie.translated_title,
         movie.director,
         movie.producer,

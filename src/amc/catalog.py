@@ -91,9 +91,21 @@ class Catalog:
 
     def subset(self, movies: Iterable[Movie]) -> Catalog:
         selected = list(movies)
-        metadata = _copy_metadata(self.metadata)
+        keep = {m.number for m in selected}
+        # Historical numbers can be reused. Filtering old events by today's
+        # numbers could disclose another movie's borrower or archived data.
+        omit = set()
+        if any(movie.number not in keep for movie in self):
+            from .loans import BORROWERS_KEY, METADATA_KEY
+
+            omit = {
+                BORROWERS_KEY,
+                METADATA_KEY,
+                "amc_python_duplicate_archive",
+                "amc_python_merge_namespaces",
+            }
+        metadata = _copy_metadata({k: v for k, v in self.metadata.items() if k not in omit})
         if identity.KEY in metadata:
-            keep = {m.number for m in selected}
             for movie in self:
                 if movie.number not in keep:
                     identity.forget(metadata, movie.number)

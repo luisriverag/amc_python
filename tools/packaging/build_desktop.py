@@ -106,7 +106,14 @@ def make_dmg(app: Path, workspace: Path, output: Path) -> None:
     mounted.mkdir()
     run("hdiutil", "attach", "-readonly", "-nobrowse", "-mountpoint", mounted, output)
     try:
-        smoke_test(mounted / app.name / "Contents/MacOS/AMC Python", workspace)
+        # Direct executable startup can miss a broken app bundle signature.
+        mounted_app = mounted / app.name
+        run("codesign", "--verify", "--deep", "--strict", "--verbose=2", mounted_app)
+        installed = workspace / "Applications" / app.name
+        installed.parent.mkdir()
+        run("ditto", mounted_app, installed)
+        run("codesign", "--verify", "--deep", "--strict", "--verbose=2", installed)
+        smoke_test(mounted_app / "Contents/MacOS/AMC Python", workspace)
     finally:
         run("hdiutil", "detach", mounted)
 
@@ -122,7 +129,7 @@ def build(output: Path) -> None:
         frozen = workspace / "dist"
         extras_archive = workspace / "amc-extras.zip"
         extras = workspace / "amc-extras"
-        build_extras(extras_archive)
+        build_extras(extras_archive, macos_bundle=sys.platform == "darwin")
         with ZipFile(extras_archive) as bundle:
             bundle.extractall(extras)
         options: list[str] = []

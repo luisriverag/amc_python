@@ -13,7 +13,7 @@ WEB_FIXTURES = FIXTURES.with_name("scripts")
 DOCS = Path(__file__).with_name("extras")
 
 
-def build(output: Path) -> None:
+def build(output: Path, *, macos_bundle: bool = False) -> None:
     entries = {
         "README.md": DOCS / "README.md",
         "licenses/GPL-2.0.txt": ROOT / "LICENSE",
@@ -29,7 +29,10 @@ def build(output: Path) -> None:
             path = Path(name)
             if path.name != name or path.suffix.lower() not in {".ifs", ".pas"}:
                 raise ValueError(f"unexpected upstream archive entry: {name}")
-            target = f"Scripts/{name}"
+            # A change in accent normalization during a macOS copy breaks the
+            # signed resource seal. Use the same ASCII name in the manifest.
+            filename = "Cinestore.ifs" if macos_bundle and name == "Cinéstore.ifs" else name
+            target = f"Scripts/{filename}"
             if target in files:
                 raise ValueError(f"duplicate script bundle entry: {name}")
             files[target] = upstream.read(name)

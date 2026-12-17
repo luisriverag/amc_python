@@ -102,7 +102,7 @@ def make_dmg(app: Path, workspace: Path, output: Path) -> None:
         "UDZO",
         output,
     )
-    for attempt in range(4):
+    for attempt in range(7):
         result = subprocess.run(
             ["hdiutil", "verify", str(output)],
             cwd=ROOT,
@@ -114,7 +114,7 @@ def make_dmg(app: Path, workspace: Path, output: Path) -> None:
         print(result.stdout, flush=True)
         if not result.returncode:
             break
-        if attempt == 3 or (
+        if attempt == 6 or (
             "Resource temporarily unavailable" not in result.stdout and result.returncode != 16
         ):
             result.check_returncode()

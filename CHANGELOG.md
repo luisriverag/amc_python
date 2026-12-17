@@ -5,6 +5,19 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ## [Unreleased]
 
+## [0.7.5]
+
+- Track favorites, watchlists, wishlists and viewings in Smart Collections.
+- Combine collection rules with saved filters, review annual totals and pick a random visible movie.
+- Assign due dates to active loans and find overdue movies. Returns preserve loan history.
+- Recording activity enables persistent IDs and stores personal metadata inside the catalog. Review the catalog before sharing it.
+
+Back up your catalog and linked pictures before editing. Native export
+verification covers AMC 4.2.3.2 beta on Windows-1252. Review the
+[migration guide](https://github.com/luisriverag/amc_python/blob/v0.7.5/docs/getting-started.md#import-an-existing-collection).
+The macOS applications use ad hoc signatures and are not notarized.
+The Windows executable is unsigned.
+
 ## [0.7.4]
 
 - Preview moved, renamed and new media before applying link changes.

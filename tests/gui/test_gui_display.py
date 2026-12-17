@@ -638,6 +638,7 @@ def test_main_window_has_a_grouped_menu_bar(real_root: tk.Tk, tmp_path: Path):
     assert _menu_labels(tools_menu) == [
         "Statistics...",
         "Rescan Media...",
+        "Smart Collections...",
         "Clean Selection...",
         "Duplicates...",
         "Review Duplicates...",

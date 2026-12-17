@@ -646,6 +646,7 @@ class CatalogWindow(ttk.Frame):
         self._typed_at = 0.0
         self.search_text = tk.StringVar()
         self._advanced_search = ""
+        self._collection_rule = ""
         self._advanced_predicate: Predicate | None = None
         self.view_filter = tk.StringVar(value=self._preferences.view_filter)
         self.layout = tk.StringVar(value=self._preferences.layout)
@@ -1966,6 +1967,7 @@ class CatalogWindow(ttk.Frame):
                 self._advanced_search,
                 self.group_field.get(),
                 self._active_movie_group,
+                self._collection_rule,
             ]
         )
         saved = [record]
@@ -1986,7 +1988,7 @@ class CatalogWindow(ttk.Frame):
                 continue
             if (
                 isinstance(data, list)
-                and len(data) == 9
+                and (len(data) == 9 or (len(data) == 10 and isinstance(data[9], str)))
                 and all(isinstance(data[i], str) for i in (0, 1, 2, 3, 6, 7))
                 and data[2] in _SEARCH_FIELD_BY_LABEL
                 and data[3] in VALID_VIEW_FILTERS
@@ -2019,6 +2021,7 @@ class CatalogWindow(ttk.Frame):
         expression: str,
         group: str,
         active: str | None,
+        rule: str = "",
     ) -> None:
         try:
             predicate = (
@@ -2027,6 +2030,7 @@ class CatalogWindow(ttk.Frame):
         except ValueError as error:
             messagebox.showerror("Saved Filter", str(error), parent=self)
             return
+        self._collection_rule = rule
         self._advanced_search = expression
         self._advanced_predicate = predicate
         self.group_field.set(group)
@@ -2225,9 +2229,18 @@ class CatalogWindow(ttk.Frame):
         tools_menu = tk.Menu(menubar, tearoff=False)
         # Maintenance commands share the selection and Undo history.
         tools_menu.add_command(label="Statistics...", command=self.show_statistics)
-        from .review import clean_window, duplicate_window, health_window, media_window
+        from .review import (
+            clean_window,
+            collection_window,
+            duplicate_window,
+            health_window,
+            media_window,
+        )
 
         tools_menu.add_command(label="Rescan Media...", command=lambda: media_window(self))
+        tools_menu.add_command(
+            label="Smart Collections...", command=lambda: collection_window(self)
+        )
 
         tools_menu.add_command(label="Clean Selection...", command=lambda: clean_window(self))
 
@@ -2458,6 +2471,7 @@ class CatalogWindow(ttk.Frame):
     def clear_filters(self) -> None:
         self.view_filter.set("All")
         self._advanced_search = ""
+        self._collection_rule = ""
         self._advanced_predicate = None
         self.group_field.set("None")
         self._active_movie_group = None
@@ -2638,6 +2652,14 @@ class CatalogWindow(ttk.Frame):
             reverse=self.search_reverse.get() and not self.sort_field,
         )
         movies = filter_movies(movies, self.view_filter.get())
+        if self._collection_rule:
+            from .identity import matches
+
+            movies = [
+                m
+                for m in movies
+                if matches(self.service.catalog.metadata, m.number, self._collection_rule)
+            ]
         if self._advanced_predicate is not None:
             movies = [movie for movie in movies if self._advanced_predicate(movie)]
         if self.sort_field:
@@ -2686,6 +2708,7 @@ class CatalogWindow(ttk.Frame):
         self.status.configure(
             text=f"Showing {len(self.table.get_children())} of {total} movie(s) — {mode} view"
             f" — {len(self.table.selection())} selected · {self._checked_count} checked overall"
+            + (f" — {self._collection_rule}" if self._collection_rule else "")
             + (" — advanced search active" if self._advanced_predicate is not None else "")
             + (" — read-only; use Save As to edit" if not self.service.is_writable else "")
         )
@@ -3261,6 +3284,7 @@ class CatalogWindow(ttk.Frame):
             messagebox.showerror("Could not open catalog", str(error), parent=self)
             return
         self._advanced_search = ""
+        self._collection_rule = ""
         self._advanced_predicate = None
         self._path_changed()
         if not self.service.is_writable:

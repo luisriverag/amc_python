@@ -160,6 +160,8 @@ class Catalog:
         current = self.get(number)
         replacement = Movie.from_dict(movie.to_dict())
         replacement.number = number
+        if current.borrower != replacement.borrower:
+            identity.activity(self.metadata, number).pop("due", None)
         self._movies[self._movies.index(current)] = replacement
         return replacement
 

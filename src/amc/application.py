@@ -198,6 +198,40 @@ class CatalogService:
         self.catalog = self._write(self.catalog)
         self.dirty = False
 
+    def record_activity(self, numbers: Iterable[int], action: str, value: str = "") -> None:
+        from datetime import date
+
+        from .identity import activity
+
+        requested = self._movie_numbers(numbers)
+        if not requested:
+            raise ValueError("Select movies first.")
+
+        def update(catalog: Catalog) -> None:
+            catalog.enable_identities()
+            for number in requested:
+                movie = catalog.get(number)
+                data = activity(catalog.metadata, number, create=True)
+                if action in ("favorite", "watchlist", "wishlist"):
+                    data[action] = not data.get(action, False)
+                elif action == "view":
+                    day = date.fromisoformat(value)
+                    if day > date.today():
+                        raise ValueError("Choose today or an earlier date.")
+                    data.setdefault("views", []).append(day.isoformat())
+                    data["watchlist"] = False
+                elif action == "due":
+                    if not movie.borrower:
+                        raise ValueError("Only checked out movies can have a due date.")
+                    if value:
+                        data["due"] = date.fromisoformat(value).isoformat()
+                    else:
+                        data.pop("due", None)
+                else:
+                    raise ValueError("Unknown activity")
+
+        self._persist(update)
+
     def enable_identities(self) -> None:
         """Opt into the versioned identity prototype on a working copy."""
         self._persist(lambda catalog: catalog.enable_identities())

@@ -564,3 +564,19 @@ If FFprobe is on PATH you can opt into local stream inspection for new
 movies. It can read resolution, codec, PQ or HLG transfer, track languages
 and duration. Use the Movie menu to export a single Kodi NFO with title,
 year, plot, director, runtime, rating and genres.
+
+## Smart Collections
+
+Choose Tools → Smart Collections. Select movies first to log viewings, toggle
+membership or set due dates after checkout. Recording activity assigns stable
+IDs to the catalog. A viewing removes the movie from the watchlist. The
+window shows selected viewing dates, counts and catalog totals by year.
+An overdue loan has a due date before today. Returning it clears the date.
+
+Choose a collection rule, refine with Advanced Search and use Edit → Saved
+Filters and History → Save Current Filter. The rule runs again on refresh.
+Clear filters to see all movies. The random picker uses the visible rows.
+
+Activity is personal data stored in the working catalog, including AMC
+Python metadata in native files. Keep a backup before using other editors
+that may discard this extension. Review copies before sharing.

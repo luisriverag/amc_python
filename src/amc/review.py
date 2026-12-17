@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import tkinter as tk
+from functools import partial
 from pathlib import Path
 from queue import Empty, Queue
 from threading import Event, Thread
@@ -349,3 +350,118 @@ def media_window(parent: CatalogWindow) -> None:
         ),
         display,
     )
+
+
+def collection_window(parent: CatalogWindow) -> None:
+    from collections import Counter
+    from datetime import date
+    from random import choice
+    from tkinter import simpledialog
+
+    from .identity import activity, matches
+
+    dialog = tk.Toplevel(parent)
+    dialog.title("Smart Collections")
+    dialog.transient(parent.winfo_toplevel())
+    body = ttk.Frame(dialog, padding=12)
+    body.pack(fill="both", expand=True)
+    selected = parent.selected_movies()
+    catalog = parent.service.catalog
+    years = Counter(
+        day[:4]
+        for movie in catalog
+        for day in activity(catalog.metadata, movie.number).get("views", [])
+    )
+    ttk.Label(
+        body,
+        text="Viewings by year • "
+        + (", ".join(f"{year} ({years[year]})" for year in sorted(years, reverse=True)) or "None"),
+        wraplength=460,
+    ).pack(anchor="w")
+    ttk.Label(
+        body, text=f"{len(selected)} selected • Changes enable persistent IDs in this catalog"
+    ).pack(anchor="w", pady=6)
+    if selected:
+        history = tk.Listbox(body, width=65, height=5)
+        history.pack(fill="both", expand=True)
+        for movie in selected:
+            data = activity(catalog.metadata, movie.number)
+            views = data.get("views", [])
+            status = "Overdue" if matches(catalog.metadata, movie.number, "overdue") else "Due"
+            history.insert(
+                "end",
+                f"{movie.number} • {movie.display_title()} • {len(views)} viewings"
+                + (f" • {status} {data['due']}" if data.get("due") else ""),
+            )
+            for day in sorted(views, reverse=True):
+                history.insert("end", f"    {day}")
+
+    def change(action):
+        value = ""
+        if action in ("view", "due"):
+            value = simpledialog.askstring(
+                "Viewing date" if action == "view" else "Loan due date",
+                "YYYY-MM-DD" + (" (empty clears due date)" if action == "due" else ""),
+                initialvalue=date.today().isoformat(),
+                parent=dialog,
+            )
+            if value is None:
+                return
+        try:
+            parent.service.record_activity([m.number for m in selected], action, value)
+        except (CatalogError, ValueError, OSError) as exc:
+            messagebox.showerror("Smart Collections", str(exc), parent=dialog)
+            return
+        dialog.destroy()
+        parent.refresh()
+
+    def show(rule):
+        dialog.destroy()
+        parent.clear_filters()
+        parent._collection_rule = rule
+        parent.refresh()
+
+    def pick():
+        rows = parent.table.get_children()
+        if rows:
+            dialog.destroy()
+            parent.refresh(reveal=int(choice(rows)))
+
+    actions = ttk.Frame(body)
+    actions.pack(fill="x")
+    for i, (label, key) in enumerate(
+        [
+            ("Toggle favorite", "favorite"),
+            ("Toggle watchlist", "watchlist"),
+            ("Toggle wishlist", "wishlist"),
+            ("Log viewing", "view"),
+            ("Set due date", "due"),
+        ]
+    ):
+        ttk.Button(
+            actions,
+            text=label,
+            command=partial(change, key),
+            state="normal" if selected else "disabled",
+        ).grid(row=i // 3, column=i % 3, sticky="ew")
+    ttk.Label(body, text="Show movies matching").pack(anchor="w", pady=6)
+    filters = ttk.Frame(body)
+    filters.pack(fill="x")
+    for i, (label, rule) in enumerate(
+        [
+            ("Favorites", "favorite"),
+            ("Watchlist", "watchlist"),
+            ("Wishlist", "wishlist"),
+            ("Watched", "views"),
+            ("Unwatched", "unwatched"),
+            ("Rewatched", "rewatched"),
+            ("Loans with dates", "due"),
+            ("Overdue", "overdue"),
+        ]
+    ):
+        ttk.Button(filters, text=label, command=partial(show, rule)).grid(
+            row=i // 3, column=i % 3, sticky="ew"
+        )
+    ttk.Button(body, text="Pick a random visible movie", command=pick).pack(pady=6)
+    dialog.bind("<Escape>", lambda event: dialog.destroy())
+    dialog.grab_set()

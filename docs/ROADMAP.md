@@ -1,6 +1,6 @@
 # AMC Python roadmap
 
-**Current release — [0.7.4](../CHANGELOG.md#074).** The [desktop](gui.md)
+**Current release — [0.7.5](../CHANGELOG.md#075).** The [desktop](gui.md)
 and [web](web.md) guides describe what works today. The
 [compatibility matrix](compatibility.md) records format limits, and the
 [implementation plan](IMPLEMENTATION_PLAN.md) tracks evidence for the original port.
@@ -105,6 +105,9 @@ selection and integrated artwork export move to 0.9.x.
   summaries, purchase history and collection value.
 - **Verify** a viewing updates the annual summary and smart collections.
   Returning a movie clears the overdue indicator and retains loan history.
+
+**0.7.5 scope** Franchise and edition tracking, filmographies, multilingual
+titles, personal reviews, acquisition reports and charts move to 0.9.x.
 
 ### 0.7.6 Desktop layout and accessibility
 

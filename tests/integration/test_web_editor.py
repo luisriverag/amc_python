@@ -854,3 +854,13 @@ def test_editor_all_matching_and_revision_checked_bulk_actions(tmp_path):
             == 303
         )
         assert load(service.path).get(27).category == "Comedy"
+
+
+def test_web_report_with_checked_scope(tmp_path):
+    service = CatalogService(tmp_path / "movies.json")
+    service.add_many([Movie(title="First", checked=True), Movie(title="Second")])
+    with editor_server(service) as request:
+        assert request("/reports")[0] == 200
+        status, headers, html = request("/print?checked=1&lang=es")
+        assert status == 200 and b"First" in html and b"Second" not in html
+        assert b"print-report" in html and headers["Cache-Control"] == "no-store"

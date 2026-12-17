@@ -5,6 +5,30 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ## [Unreleased]
 
+## [0.7.0]
+
+### Added
+
+- View, zoom, pan and rotate posters. Copy pictures between movies, paste
+  system images, drop image files and repair broken links by filename.
+  Open a movie's media file or containing folder.
+- Preview Catalog, Loans and Details reports in English, Spanish or French
+  on desktop and web. Print or save a PDF from the browser. Choose Spanish
+  or French for common desktop menu commands.
+- Recover a snapshot into a new catalog, choose CSV delimiters and encoding
+  on import, export AMC field tags in CSV and export JSON.
+- Share script state across a batch, inspect field names and tags, and
+  configure numeric options and approved HTTPS hosts for desktop previews.
+
+### Fixed
+
+- Retry transient busy disk image operations during macOS packaging.
+
+### Installation
+
+Back up your catalog before editing. The macOS apps use ad hoc signatures
+and are not notarized. The Windows executable is unsigned.
+
 ## [0.6.7]
 
 ### Fixed

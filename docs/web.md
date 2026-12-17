@@ -220,3 +220,11 @@ background. The checks cover these workflows and criteria.
 
 Use Tab to focus the catalog region and press **/** for Search, **S** for
 Statistics, **L** for Loan history, or **N** to add a movie when signed in.
+
+## Printable reports
+
+Open **Print reports** from the catalog. Choose Catalog, Loans or Details,
+then English, Spanish or French. The report starts with the whole catalog
+regardless of the current search. Choose **Checked only** to restrict it
+to checked movies. Landscape changes the print orientation. Use the
+preview's print button to print or save a PDF through the browser.

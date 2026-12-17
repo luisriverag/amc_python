@@ -9,7 +9,10 @@ MARKDOWN_LINK = re.compile(r"(?<!!)\[[^]]+\]\(([^)]+)\)")
 def test_relative_markdown_links_resolve():
     missing = []
     for document in sorted(ROOT.rglob("*.md")):
-        if any(part in {".git", "build", "dist", "upstream"} for part in document.parts):
+        if any(
+            part in {".git", ".venv", "venv", "build", "dist", "upstream"}
+            for part in document.parts
+        ):
             continue
         text = document.read_text(encoding="utf-8")
         for target in MARKDOWN_LINK.findall(text):
@@ -55,7 +58,10 @@ def test_markdown_link_anchors_resolve():
     documents = [
         document
         for document in sorted(ROOT.rglob("*.md"))
-        if not any(part in {".git", "build", "dist", "upstream"} for part in document.parts)
+        if not any(
+            part in {".git", ".venv", "venv", "build", "dist", "upstream"}
+            for part in document.parts
+        )
     ]
     slugs_by_path = {
         document: _heading_slugs(document.read_text(encoding="utf-8")) for document in documents

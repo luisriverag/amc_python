@@ -1944,6 +1944,7 @@ def test_window_preferences_dialog_updates_service_history_limit():
 
     with (
         patch("amc.gui.tk.Toplevel", return_value=dialog),
+        patch("amc.gui.ttk.Combobox", return_value=Mock(get=Mock(return_value="es"))),
         patch("amc.gui.tk.IntVar", side_effect=[limit, Mock(get=Mock(return_value=4))]),
         patch("amc.gui.tk.BooleanVar", return_value=Mock(get=Mock(return_value=True))),
         patch("amc.gui.ttk.Checkbutton"),
@@ -1962,6 +1963,7 @@ def test_window_preferences_dialog_updates_service_history_limit():
     showerror.assert_not_called()
     assert window.service.history_limit == 250
     assert window.service.backup_limit == window._preferences.backup_limit == 4
+    assert window._preferences.language == "es"
     assert window._preferences.reopen_last
     window._save_preferences.assert_called_once_with()
     dialog.destroy.assert_called_once_with()

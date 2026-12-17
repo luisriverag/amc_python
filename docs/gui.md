@@ -443,7 +443,7 @@ duplicate values remain open.
 The GUI remains a prototype. Mutations currently save immediately, so there is no
 unsaved dirty state to prompt about. Import Media has cancellable progress
 reporting. Bulk `merge` and batch picture operations run without progress
-reporting, and localization remains open. On Windows 10 22H2, Narrator tracked
+reporting, and localization is partial. On Windows 10 22H2, Narrator tracked
 focus visually. Windows UI Automation exposed named menus and reported an
 unnamed pane during search, movie-list and toolbar traversal and in the Add
 Movie dialog. A listener heard Narrator say “pane” during the pass. The
@@ -473,3 +473,33 @@ substitute for the still-missing assistive-technology verification above; a
 real, unpatched `messagebox`/`simpledialog` prompt still has to be mocked in
 every one of these tests regardless of display availability, since an
 unpatched one blocks waiting for a click that will never come.
+
+## Pictures, media and recovery in 0.7.0
+
+Double-click the poster or use **Movie → Picture → View Picture** to zoom,
+pan or rotate the view. Rotation leaves the stored image unchanged. Copy
+Picture and Paste Picture share an image within AMC. Paste System Image
+uses the operating system clipboard where supported. With TkDND available,
+drop an image file on the poster or a movie row and confirm embedding.
+
+Use **Repair Missing Links** to search a folder for unique filename
+matches. Review the count before applying. **Movie → Play Media** asks
+before opening the local file in your default player. **Show Media Folder**
+opens its directory.
+
+Use **File → Recover from Snapshot** to open a backup and save the recovered
+catalog under a new filename. Keep the original until you verify the copy.
+CSV import supports comma, semicolon or tab and UTF-8 or Windows-1252.
+CSV export can use original AMC tags. JSON export is also available.
+
+## Printing and language
+
+In **File → Print Preview**, choose the scope, sort order, report, language
+and page orientation. Save and Preview writes an HTML file. Use the
+browser print dialog for a printer or PDF. The file contains catalog data.
+
+Preferences offers en, es and fr for common menu commands after restart.
+Other labels remain in English. In Script Manager, approve only the HTTPS
+hosts needed by the selected script. Numeric options and shared state
+apply to the preview batch. Some original scripts still require unsupported
+Pascal functions or dialogs.

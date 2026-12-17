@@ -773,3 +773,22 @@ def test_original_imdb_actor_script_replays_credits_into_extras(tmp_path: Path, 
     )
     if with_picture:
         assert base64.b64decode(record["picture_base64"]) == image.getvalue()
+
+
+def test_script_field_iteration_and_batch_state(tmp_path):
+    path = tmp_path / "batch.ifs"
+    path.write_text("""begin
+    SetStatic('seen', GetStatic('seen') + 'A');
+    SetField(fieldComments, IntToStr(GetIteration) + '/' + IntToStr(GetIterationCount) + ':' +
+    GetStatic('seen') + GetFieldTag(11) + ':' + GetFieldName(14) + ':' + IntToStr(GetFieldCount)
+    + ':' + IntToStr(Ord('A')) + ':' + FloatToStr(1.25) + ':' +
+    StringReplace2('AbA','a','!',True,False)); end.""")
+    shared = {}
+    for i in range(2):
+        result = preview_catalog_script(
+            path, Movie(), iteration=i, iteration_count=2, batch_static=shared
+        )
+        assert (
+            result.movie.comments == f"{i}/2:{'A' * (i + 1)}OriginalTitle:Director:40:65:1.25:!bA"
+        )
+    assert preview_catalog_script(path, Movie()).movie.comments.startswith("0/1:AOriginal")

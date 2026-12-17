@@ -932,10 +932,10 @@ main.dfm	642	ToolbarExtras	TTBXToolbar			Review
 main.dfm	844	ToolbarPicture	TTBXToolbar			Review
 main.dfm	855	MnuPicLoa	TTBXItem	ActionPicSelect		Available
 main.dfm	858	MnuPicSav	TTBXItem	ActionPicSaveAs		Partial
-main.dfm	861	MnuPicCpy	TTBXItem	ActionPicCopy		Missing
-main.dfm	864	MnuPicPst	TTBXItem	ActionPicPaste		Missing
+main.dfm	861	MnuPicCpy	TTBXItem	ActionPicCopy		Partial
+main.dfm	864	MnuPicPst	TTBXItem	ActionPicPaste		Partial
 main.dfm	867	MnuPicDel	TTBXItem	ActionPicDelete		Available
-main.dfm	870	MnuPicDck	TTBXItem	ActionPicUndock		Missing
+main.dfm	870	MnuPicDck	TTBXItem	ActionPicUndock		Partial
 main.dfm	904	ThumbsSizer	TTrackBar			Review
 main.dfm	926	ThumbsDisplayTitle	TCheckBox	ThumbsDisplayTitleClick		Review
 main.dfm	993	ToolbarMain	TTBXToolbar			Review
@@ -946,7 +946,7 @@ main.dfm	1015	TBItemFileOpenNone	TTBXItem	ActionFileOpenNoRecent		Missing
 main.dfm	1018	TBMRUListItem2	TTBXMRUListItem			Review
 main.dfm	1022	TBItemFileSave	TTBXItem	ActionFileSave		Different
 main.dfm	1025	TBItemFileSaveAs	TTBXItem	ActionFileSaveAs		Available
-main.dfm	1029	TBItemFilePrint	TTBXItem	ActionFilePrint		Missing
+main.dfm	1029	TBItemFilePrint	TTBXItem	ActionFilePrint		Partial
 main.dfm	1032	TBItemFileImport	TTBXItem	ActionFileImport		Partial
 main.dfm	1036	TBItemFileExport	TTBXItem	ActionFileExport		Available
 main.dfm	1039	TBItemFileProperties	TTBXItem	ActionFileProperties		Available
@@ -987,7 +987,7 @@ main.dfm	1169	TBItemLoans	TTBXItem	ActionLoan		Partial
 main.dfm	1172	TBItemStats	TTBXItem	ActionMovieStats		Available
 main.dfm	1175	TBItemHTMLEdit	TTBXItem	ActionHTMLEditor		Missing
 main.dfm	1179	TBItemPreferences	TTBXItem	ActionOptions		Partial
-main.dfm	1182	TBItemLanguage	TTBXItem	ActionLanguage		Missing
+main.dfm	1182	TBItemLanguage	TTBXItem	ActionLanguage		Partial
 main.dfm	1186	TBSeparatorMisc	TTBXSeparatorItem			Review
 main.dfm	1188	TBItemHelp	TTBXItem	ActionHelpIndex		Partial
 main.dfm	1191	TBItemAbout	TTBXItem	ActionHelpAbout		Available
@@ -1000,7 +1000,7 @@ main.dfm	1224	MnuFilOpn	TTBXItem	ActionFileOpen		Available
 main.dfm	1227	MnuFilSav	TTBXItem	ActionFileSave		Different
 main.dfm	1230	MnuFilSaa	TTBXItem	ActionFileSaveAs		Available
 main.dfm	1233	MnuFil__1	TTBXSeparatorItem			Review
-main.dfm	1235	MnuFilPrn	TTBXItem	ActionFilePrint		Missing
+main.dfm	1235	MnuFilPrn	TTBXItem	ActionFilePrint		Partial
 main.dfm	1238	MnuFilImp	TTBXItem	ActionFileImport		Partial
 main.dfm	1241	MnuFilExp	TTBXItem	ActionFileExport		Available
 main.dfm	1244	MnuFilPrp	TTBXItem	ActionFileProperties		Available
@@ -1017,12 +1017,12 @@ main.dfm	1272	MnuMov__1	TTBXSeparatorItem			Review
 main.dfm	1274	MnuMovNum	TTBXItem	ActionMovieNumber		Partial
 main.dfm	1277	MnuMovPic	TTBXSubmenuItem	ActionMenuPicture		Partial
 main.dfm	1279	MnuMpiDis	TTBXItem	ActionMoviePictureShow		Partial
-main.dfm	1282	MnuMpiDck	TTBXItem	ActionPicUndock		Missing
+main.dfm	1282	MnuMpiDck	TTBXItem	ActionPicUndock		Partial
 main.dfm	1285	MnuMpi__1	TTBXSeparatorItem			Review
 main.dfm	1287	MnuMpiLoa	TTBXItem	ActionPicSelect		Available
 main.dfm	1290	MnuMpiSav	TTBXItem	ActionPicSaveAs		Partial
-main.dfm	1293	MnuMpiCpy	TTBXItem	ActionPicCopy		Missing
-main.dfm	1296	MnuMpiPst	TTBXItem	ActionPicPaste		Missing
+main.dfm	1293	MnuMpiCpy	TTBXItem	ActionPicCopy		Partial
+main.dfm	1296	MnuMpiPst	TTBXItem	ActionPicPaste		Partial
 main.dfm	1299	MnuMpiDel	TTBXItem	ActionPicDelete		Available
 main.dfm	1303	MnuMovExt	TTBXItem	ActionMovieExtrasShow		Partial
 main.dfm	1306	MnuMovUrl	TTBXSubmenuItem	ActionMovieUrl		Partial
@@ -1095,7 +1095,7 @@ main.dfm	1584	MnuTlsSta	TTBXItem	ActionMovieStats		Available
 main.dfm	1587	MnuTlsHed	TTBXItem	ActionHTMLEditor		Missing
 main.dfm	1590	MnuTls__2	TTBXSeparatorItem			Review
 main.dfm	1592	MnuTlsOpt	TTBXItem	ActionOptions		Partial
-main.dfm	1595	MnuTlsLng	TTBXItem	ActionLanguage		Missing
+main.dfm	1595	MnuTlsLng	TTBXItem	ActionLanguage		Partial
 main.dfm	1599	MnuMnuHlp	TTBXSubmenuItem	ActionMenuHelp		Partial
 main.dfm	1601	MnuHlpIdx	TTBXItem	ActionHelpIndex		Partial
 main.dfm	1604	MnuHlpAbt	TTBXItem	ActionHelpAbout		Available
@@ -1111,7 +1111,7 @@ main.dfm	1736	BtnInsertOperator	TTBXButton			Review
 main.dfm	1799	ActionMovieRandom	TAction	ActionMovieRandom	119	Available
 main.dfm	1806	ActionOptions	TAction	ActionOptions	121	Partial
 main.dfm	1813	ActionFileNew	TAction	ActionFileNew	16462	Available
-main.dfm	1820	ActionLanguage	TAction	ActionLanguage		Missing
+main.dfm	1820	ActionLanguage	TAction	ActionLanguage		Partial
 main.dfm	1826	ActionFindFindnext	TAction	ActionFindFindnext	114	Available
 main.dfm	1833	ActionHelpVersion	TAction	ActionHelpVersion		Available
 main.dfm	1839	ActionToolsScripting	TAction	ActionToolsScripting	8309	Partial
@@ -1139,7 +1139,7 @@ main.dfm	1989	ActionHelpAbout	TAction	ActionHelpAbout		Available
 main.dfm	1995	ActionExit	TAction	ActionExit	32883	Available
 main.dfm	2002	ActionPicSelect	TAction	ActionPicSelect	8310	Available
 main.dfm	2011	ActionPicDelete	TAction	ActionPicDelete		Available
-main.dfm	2017	ActionPicUndock	TAction	ActionPicUndock	8314	Missing
+main.dfm	2017	ActionPicUndock	TAction	ActionPicUndock	8314	Partial
 main.dfm	2026	ActionMenuFile	TAction	ActionMenuFile		Partial
 main.dfm	2031	ActionMenuMovie	TAction	ActionMenuMovie		Partial
 main.dfm	2036	ActionMenuTools	TAction	ActionMenuTools		Partial
@@ -1156,7 +1156,7 @@ main.dfm	2104	ActionMovieSelGroup	TAction	ActionMovieSelGroup		Available
 main.dfm	2110	ActionMovieSelCheck	TAction	ActionMovieSelCheck		Available
 main.dfm	2116	ActionMovieSelUncheck	TAction	ActionMovieSelUncheck		Available
 main.dfm	2122	ActionPicSaveAs	TAction	ActionPicSaveAs		Partial
-main.dfm	2128	ActionPicCopy	TAction	ActionPicCopy		Missing
+main.dfm	2128	ActionPicCopy	TAction	ActionPicCopy		Partial
 main.dfm	2134	ActionMenuPicture	TAction	ActionMenuPicture		Partial
 main.dfm	2140	ActionMovieStats	TAction	ActionMovieStats		Available
 main.dfm	2148	ActionMenuGet	TAction	ActionMenuGet		Partial
@@ -1169,7 +1169,7 @@ main.dfm	2185	ActionMenuGroup	TAction	ActionMenuGroup		Partial
 main.dfm	2191	ActionGroupNone	TAction	ActionGroupNone		Available
 main.dfm	2200	ActionRefresh	TAction	ActionRefresh	116	Available
 main.dfm	2207	ActionGroupsFormatNone	TAction	ActionGroupsFormatNone		Partial
-main.dfm	2216	ActionFilePrint	TAction	ActionFilePrint	16464	Missing
+main.dfm	2216	ActionFilePrint	TAction	ActionFilePrint	16464	Partial
 main.dfm	2225	ActionFindWholefield	TAction	ActionFindWholefield		Available
 main.dfm	2234	ActionDisplayExtrasToolbar	TAction	ActionDisplayExtrasToolbar		Available
 main.dfm	2241	ActionDisplayStatusBar	TAction	ActionDisplayStatusBar		Available
@@ -1189,7 +1189,7 @@ main.dfm	2326	ActionURLExplore	TAction	ActionURLExplore		Partial
 main.dfm	2332	ActionMenuDisplay	TAction	ActionMenuDisplay		Partial
 main.dfm	2337	ActionMovieUrl	TAction	ActionMovieUrl		Partial
 main.dfm	2343	ActionManagePictures	TAction	ActionManagePictures		Partial
-main.dfm	2349	ActionPicPaste	TAction	ActionPicPaste		Missing
+main.dfm	2349	ActionPicPaste	TAction	ActionPicPaste		Partial
 main.dfm	2355	ActionFindReverse	TAction	ActionFindReverse		Available
 main.dfm	2362	ActionHTMLEditor	TAction	ActionHTMLEditor	16507	Missing
 main.dfm	2369	ActionMenuGroupsFormat	TAction	ActionMenuGroupsFormat		Partial
@@ -1232,8 +1232,8 @@ main.dfm	2638	MnuPopupUrlBrw	TTBXItem	ActionURLBrowse		Partial
 main.dfm	2642	PopupImage	TTBXPopupMenu			Review
 main.dfm	2645	TBXMnuPicSelect	TTBXItem	ActionPicSelect		Available
 main.dfm	2648	TBXMnuPicSaveAs	TTBXItem	ActionPicSaveAs		Partial
-main.dfm	2651	TBXMnuPicCopy	TTBXItem	ActionPicCopy		Missing
-main.dfm	2654	TBXMnuPicPaste	TTBXItem	ActionPicPaste		Missing
+main.dfm	2651	TBXMnuPicCopy	TTBXItem	ActionPicCopy		Partial
+main.dfm	2654	TBXMnuPicPaste	TTBXItem	ActionPicPaste		Partial
 main.dfm	2657	TBXMnuPicDelete	TTBXItem	ActionPicDelete		Available
 main.dfm	2661	PopupHTMLViewer	TTBXPopupMenu			Review
 main.dfm	2664	MnuHtmlCopy	TTBXItem	MnuHtmlCopyClick		Review

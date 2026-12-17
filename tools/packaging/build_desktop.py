@@ -8,6 +8,7 @@ import shutil
 import ssl
 import subprocess
 import sys
+import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
@@ -115,7 +116,14 @@ def make_dmg(app: Path, workspace: Path, output: Path) -> None:
         run("codesign", "--verify", "--deep", "--strict", "--verbose=2", installed)
         smoke_test(mounted_app / "Contents/MacOS/AMC Python", workspace)
     finally:
-        run("hdiutil", "detach", mounted)
+        for attempt in range(4):
+            try:
+                run("hdiutil", "detach", mounted)
+                break
+            except subprocess.CalledProcessError as error:
+                if error.returncode != 16 or attempt == 3:
+                    raise
+                time.sleep(2**attempt)
 
 
 def build(output: Path) -> None:
@@ -150,6 +158,14 @@ def build(output: Path) -> None:
             options = ["--onedir"]
         else:
             raise ValueError(f"unsupported desktop platform: {sys.platform}/{architecture}")
+        import tkinterdnd2
+
+        platform_name = {"win32": "win", "darwin": "osx", "linux": "linux"}[sys.platform]
+        dnd = f"{platform_name}-{architecture}"
+        library = Path(tkinterdnd2.__file__).parent / "tkdnd" / dnd
+        options.extend(
+            ["--add-data", f"{library}:tkinterdnd2/tkdnd/{dnd}", "--copy-metadata", "tkinterdnd2"]
+        )
         # Some Windows Python runtimes load a supplemental certificate policy
         # from a file adjacent to ssl.py even when a caller supplies its CA roots.
         supplemental_trust = Path(ssl.__file__).with_name("codex-rejected-cas.pem")

@@ -35,6 +35,7 @@ from .custom_fields import (
 )
 from .errors import CatalogError
 from .html_template import render_movie_card
+from .library_tools import render_report
 from .model import Movie
 from .omdb import fetch_omdb_record, imdb_id_from_url, preview_omdb_update
 from .presentation import (
@@ -671,7 +672,7 @@ def render_catalog(
             f"Open full details</a>{edit_link}</p></section></div>"
         )
     body = f"""
-<header class='catalog-header'><h1><img class='catalog-mark' src='/favicon.png' width='40' height='40' alt=''>AMC Python</h1><p>{html.escape(service.path.name)}</p><nav class='catalog-links' aria-label='Catalog views'><a href='/statistics?{detail_query}'>Statistics</a><a href='/loan-history?{detail_query}'>Loan history</a>{editor_links}</nav></header>
+<header class='catalog-header'><h1><img class='catalog-mark' src='/favicon.png' width='40' height='40' alt=''>AMC Python</h1><p>{html.escape(service.path.name)}</p><nav class='catalog-links' aria-label='Catalog views'><a href='/statistics?{detail_query}'>Statistics</a><a href='/reports'>Print reports</a><a href='/loan-history?{detail_query}'>Loan history</a>{editor_links}</nav></header>
 <main id='catalog-keyboard' tabindex='0' aria-label='Movie catalog'><form class='catalog-filters'><label class='catalog-search'>Search <input name='q' maxlength='{QUERY_LIMIT}' value='{html.escape(query, quote=True)}'></label>
 <label><span id='filter-view'>View</span> <select name='view' aria-labelledby='filter-view'>{options}</select></label><label><span id='filter-layout'>Layout</span> <select name='layout' aria-labelledby='filter-layout'>{layouts}</select></label>
 <button>Apply filters</button>
@@ -1102,6 +1103,7 @@ body:has(.catalog-header) nav {{flex-wrap:wrap;gap:.75rem 1.25rem}}
 
 
 _KEYBOARD_SCRIPT = """
+document.getElementById("print-report")?.addEventListener("click", () => window.print());
 const batch = document.getElementById("batch-selection");
 if (batch) {
   const page = [...document.querySelectorAll("input[form='batch-selection']")];
@@ -1163,6 +1165,19 @@ if (batch) {
   sync();
 }
 const catalog = document.getElementById("catalog-keyboard");
+if (catalog) {
+  const links = [...catalog.querySelectorAll("a[href^='/movie/'],a[href$='#catalog-preview']")];
+  const titles = links.filter((link, i) => links.findIndex(other => other.href === link.href) === i);
+  catalog.addEventListener("keydown", event => {
+    if (event.altKey || event.metaKey || event.ctrlKey ||
+        event.target.closest("input,textarea,button,select,[contenteditable]")) return;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      const current = titles.indexOf(document.activeElement);
+      const index = current === -1 ? 0 : current + (event.key === "ArrowDown" ? 1 : -1);
+      if (titles[index]) { event.preventDefault(); titles[index].focus(); }
+    }
+  });
+}
 if (catalog) {
   catalog.addEventListener("keydown", (event) => {
     if (event.target !== catalog || event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
@@ -1835,12 +1850,16 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 if recording := uploads.get("responses"):
                     response_file = Path(work) / "responses.json"
                     response_file.write_bytes(recording.data)
-                for movie in movies:
+                batch_static: dict[str, str] = {}
+                for index, movie in enumerate(movies):
                     heading = f"<h2>#{movie.number} {html.escape(movie.display_title())}</h2>"
                     try:
                         preview = preview_catalog_script(
                             path,
                             movie,
+                            iteration=index,
+                            iteration_count=len(movies),
+                            batch_static=batch_static,
                             selected_fields=selected_fields,
                             options=options,
                             parameters=parameters,
@@ -2536,6 +2555,31 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     self.send_header("Content-Length", str(len(data)))
                     self.end_headers()
                     self.wfile.write(data)
+                elif parsed.path == "/reports":
+                    self._editor_page(
+                        "Print reports",
+                        """<form action='/print'>
+                    <label>Report <select name='template'><option>Catalog</option><option>Loans</option><option>Details</option></select></label>
+                    <label>Language <select name='lang'><option value='en'>English</option><option value='es'>Español</option><option value='fr'>Français</option></select></label>
+                    <label><input type='checkbox' name='checked' value='1'> Checked only</label>
+                    <label><input type='checkbox' name='landscape' value='1'> Landscape</label>
+                    <button>Preview report</button></form>""",
+                    )
+                elif parsed.path == "/print":
+                    parameters = parse_qs(parsed.query, max_num_fields=4)
+                    items = [
+                        m
+                        for m in service.catalog
+                        if m.checked or parameters.get("checked") != ["1"]
+                    ]
+                    report = render_report(
+                        items,
+                        parameters.get("template", ["Catalog"])[0],
+                        parameters.get("lang", ["en"])[0],
+                        landscape=parameters.get("landscape") == ["1"],
+                        online=True,
+                    )
+                    self._html(report, no_store=True)
                 elif parsed.path == "/shortcuts":
                     self._editor_page(
                         "Keyboard shortcuts",

@@ -19,7 +19,9 @@ from amc.storage import default_catalog_path
 
 
 def smoke_test(directory: Path) -> None:
-    root = tk.Tk()
+    from tkinterdnd2 import TkinterDnD
+
+    root = TkinterDnD.Tk()
     root.withdraw()
     try:
         if not ssl.create_default_context(cafile=certifi.where()).get_ca_certs():

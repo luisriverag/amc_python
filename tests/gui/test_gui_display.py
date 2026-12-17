@@ -2176,3 +2176,31 @@ def test_catalog_creation_saved_filter_and_grid(real_root, tmp_path):
     assert len(load(path)) == 0
     assert window.service.path == path and window.service.guard_external_changes
     assert len(load(tmp_path / "catalog.json")) == 1
+
+
+def test_picture_clipboard_viewer_and_print_preview(real_root, tmp_path):
+    w = _open_window(real_root, tmp_path)
+    w.service.upload_picture(1, _png_bytes(), embed=True)
+    w.service.add(Movie(title="Arrival"))
+    w.refresh()
+    w.table.selection_set("1")
+    w.copy_picture()
+    w.table.selection_set("2")
+    w.paste_picture()
+    assert w.service.catalog.get(2).extras["native_picture_base64"]
+    w.view_picture()
+    real_root.update()
+    viewer = next(d for d in _toplevels(real_root) if d.title() == "Arrival")
+    for label in ("Rotate", "Fit", "+", "−", "100%"):
+        _buttons(viewer)[label].invoke()
+    viewer.destroy()
+    w.print_preview()
+    dialog = next(d for d in _toplevels(real_root) if d.title() == "Print Preview")
+    target = tmp_path / "report.html"
+    with (
+        patch("amc.gui.filedialog.asksaveasfilename", return_value=str(target)),
+        patch("amc.gui.webbrowser.open") as browser,
+    ):
+        _buttons(dialog)["Save and Preview"].invoke()
+    browser.assert_called_once_with(target.resolve().as_uri())
+    assert "Arrival" in target.read_text(encoding="utf-8")

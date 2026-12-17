@@ -101,6 +101,48 @@ _FIELDS = {
     36: "file_size",
     37: "media_count",
 }
+_FIELD_TAGS = (
+    "Number",
+    "Checked",
+    "ColorTag",
+    "MediaLabel",
+    "MediaType",
+    "Source",
+    "Date",
+    "Borrower",
+    "DateWatched",
+    "UserRating",
+    "Rating",
+    "OriginalTitle",
+    "TranslatedTitle",
+    "FormattedTitle",
+    "Director",
+    "Producer",
+    "Writer",
+    "Composer",
+    "Actors",
+    "Country",
+    "Year",
+    "Length",
+    "Category",
+    "Certification",
+    "URL",
+    "Description",
+    "Comments",
+    "FilePath",
+    "VideoFormat",
+    "VideoBitrate",
+    "AudioFormat",
+    "AudioBitrate",
+    "Resolution",
+    "Framerate",
+    "Languages",
+    "Subtitles",
+    "Size",
+    "Disks",
+    "PictureStatus",
+    "NbExtras",
+)
 _FIELD_IDS = {field: index for index, field in _FIELDS.items()}
 _CONSTANTS = {
     prefix + field.replace("_", ""): index
@@ -108,6 +150,10 @@ _CONSTANTS = {
     for prefix in ("field", "f")
 }
 _CONSTANTS.update(
+    fieldchecked=1,
+    fchecked=1,
+    fieldpicturestatus=38,
+    fieldnbextras=39,
     fieldformattedtitle=13,
     fformattedtitle=13,
     fieldnumber=0,
@@ -759,6 +805,8 @@ class _Host:
         self.options = {option.name.casefold(): option.value for option in script.options}
         self.parameters = {param.name.casefold(): param.value for param in script.parameters}
         self.static: dict[str, str] = {}
+        self.iteration = 0
+        self.iteration_count = 1
         self.regex_match = ""
         self.sleep_ms = 0
         self.raise_connection_errors = True
@@ -1567,14 +1615,24 @@ class _Host:
         if name == "getparam" and len(values) == 1:
             return self.parameters.get(str(values[0]).casefold(), "")
         if name == "setstatic" and len(values) == 2:
-            self.static[str(values[0]).casefold()] = str(values[1])
+            key, value = str(values[0]).casefold(), str(values[1])
+            if (
+                len(self.static) >= 1024
+                and key not in self.static
+                or sum(len(k) + len(v) for k, v in self.static.items() if k != key)
+                + len(key)
+                + len(value)
+                > _MAX_VALUE
+            ):
+                raise ValueError("script static storage limit reached")
+            self.static[key] = value
             return None
         if name == "getstatic" and len(values) == 1:
             return self.static.get(str(values[0]).casefold(), "")
         if name == "getiteration" and not values:
-            return 0
+            return self.iteration
         if name == "getiterationcount" and not values:
-            return 1
+            return self.iteration_count
         if name == "raiseconnectionerrors" and len(values) == 1:
             self.raise_connection_errors = bool(values[0])
             return None
@@ -1595,7 +1653,15 @@ class _Host:
             return match is not None
         if name == "regexprmatch" and values == [0]:
             return self.regex_match
-        if name == "utf8decode" and len(values) == 1:
+        if name == "ord" and len(values) == 1:
+            if type(values[0]) in (int, bool):
+                return int(values[0])
+            if isinstance(values[0], str) and len(values[0]) == 1:
+                return ord(values[0])
+            raise ValueError("Ord expects a single character or ordinal")
+        if name == "floattostr" and len(values) == 1:
+            return format(float(values[0]), ".15g")
+        if name in {"utf8encode", "utf8decode"} and len(values) == 1:
             return values[0]  # The host already decodes request bodies to Unicode.
         if name == "acceptlicense" and len(values) == 1 and type(values[0]) is int:
             version = values[0]
@@ -1661,7 +1727,21 @@ class _Host:
             if name == "getcustomfieldtype":
                 return custom_field.kind
             return self.custom_values.get(custom_field.tag, custom_field.value)
+        if name == "getfieldcount" and not values:
+            return len(_FIELD_TAGS)
+        if name in {"getfieldtag", "getfieldname"} and len(values) == 1:
+            idx = values[0]
+            if type(idx) is not int or not 0 <= idx < len(_FIELD_TAGS):
+                return ""
+            tag = _FIELD_TAGS[idx]
+            return tag if name == "getfieldtag" else re.sub(r"(?<=[a-z])(?=[A-Z])", " ", tag)
+        if name == "cansetfield" and len(values) == 1 and values[0] in (0, 1, 2, 38, 39):
+            return False
         if name == "getfield" and len(values) == 1:
+            if values[0] == 1:
+                return "True" if self.movie.checked else "False"
+            if values[0] == 39:
+                return str(len(self.extras))
             if values[0] == 0:
                 return str(self.movie.number)
             if values[0] == 2:
@@ -1770,6 +1850,21 @@ class _Host:
         if name == "left" and len(values) == 2:
             text, count = values
             return text[: max(count, 0)]
+        if name == "stringreplace2" and len(values) == 5:
+            text, old, new, ignore_case, replace_all = values
+            if not old:
+                return text
+            # Literal patterns only. Bound output before allocating replacements.
+            pattern = re.compile(re.escape(old), re.I if ignore_case else 0)
+            limit = 0 if replace_all else 1
+            count = (
+                sum(1 for _ in pattern.finditer(text))
+                if replace_all
+                else int(bool(pattern.search(text)))
+            )
+            if len(text) + count * (len(new) - len(old)) > _MAX_VALUE:
+                raise ValueError("script string size limit reached")
+            return pattern.sub(lambda _: new, text, count=limit)
         if name == "stringreplace" and len(values) == 3:
             text, old, new = values
             if not old:
@@ -1920,6 +2015,9 @@ def preview_catalog_script(
     notify: Callable[[str], object] | None = None,
     cancelled: Callable[[], bool] | None = None,
     fallback_units_dir: Path | None = None,
+    iteration: int = 0,
+    iteration_count: int = 1,
+    batch_static: dict[str, str] | None = None,
 ) -> ScriptMergePreview:
     if cancelled is not None and cancelled():
         raise ScriptCancelled()
@@ -1958,6 +2056,12 @@ def preview_catalog_script(
             cancelled,
             fallback_units_dir.resolve() if fallback_units_dir is not None else None,
         )
+        if not 0 <= iteration < iteration_count:
+            raise ValueError("invalid script iteration")
+        host.iteration = iteration
+        host.iteration_count = iteration_count
+        if batch_static is not None:
+            host.static = batch_static.copy()
         try:
             host.run()
         except _ExitRoutine:
@@ -1989,6 +2093,9 @@ def preview_catalog_script(
         )
     records = [record.values for record in host.extras]
     before = movie.extras.get(_EXTRA_KEY, [])
+    if batch_static is not None:
+        batch_static.clear()
+        batch_static.update(host.static)
     if records == before:
         return preview
     candidate = preview.movie.to_dict()

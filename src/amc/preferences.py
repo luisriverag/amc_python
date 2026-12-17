@@ -96,6 +96,7 @@ class GuiPreferences:
     thumbnail_size: str = "Medium"
     grid_density: str = "Standard"
     show_color_tags: bool = True
+    language: str = "en"
     backup_limit: int = 0
     grid_font_size: int = 0
     grid_font: str = ""
@@ -188,6 +189,7 @@ def load_preferences(path: str | Path) -> GuiPreferences:
         )
 
     return GuiPreferences(
+        language=string("language") if string("language") in ("es", "fr") else "en",
         backup_limit=integer("backup_limit", 0, 100, 0),
         grid_font_size=integer("grid_font_size", 0, 32, 0),
         grid_font=string("grid_font"),
@@ -331,6 +333,7 @@ def save_preferences(preferences: GuiPreferences, path: str | Path) -> None:
         "thumbnail_size": preferences.thumbnail_size,
         "grid_density": preferences.grid_density,
         "show_color_tags": preferences.show_color_tags,
+        "language": preferences.language,
         "backup_limit": preferences.backup_limit,
         "grid_font_size": preferences.grid_font_size,
         "grid_font": preferences.grid_font,

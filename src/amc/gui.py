@@ -637,7 +637,6 @@ class CatalogWindow(ttk.Frame):
         )
         self._preferences = load_preferences(self.preferences_path)
         self.service = CatalogService(path, history_limit=self._preferences.history_limit)
-        self.service.guard_external_changes = True
         self.service.backup_limit = self._preferences.backup_limit
         self._clipboard: list[Movie] = []
         self._clipboard_dir = path.resolve().parent
@@ -1736,6 +1735,8 @@ class CatalogWindow(ttk.Frame):
         choices = tk.Text(dialog, width=44, height=8, wrap="none")
         choices.grid(row=2, column=1, sticky="nsew", padx=8, pady=4)
 
+        usage = ttk.Label(dialog)
+        usage.grid(row=3, column=0, columnspan=2, sticky="w", padx=8)
         active_index = 0
 
         def show_definition(_event: tk.Event | None = None) -> None:
@@ -1753,6 +1754,16 @@ class CatalogWindow(ttk.Frame):
                     return
             active_index = selected
             definition = definitions[active_index]
+            populated = sum(
+                any(
+                    field.tag == definition.tag and field.value
+                    for field in editable_custom_fields(movie, self.service.catalog.metadata)
+                )
+                for movie in self.service.catalog
+            )
+            usage.configure(
+                text=f"{populated} movies have a value. Editing the label keeps the stored tag."
+            )
             name.delete(0, tk.END)
             name.insert(0, definition.label)
             choices.configure(state="normal")
@@ -1783,7 +1794,7 @@ class CatalogWindow(ttk.Frame):
             dialog.destroy()
 
         buttons = ttk.Frame(dialog)
-        buttons.grid(row=3, column=0, columnspan=2, sticky="e", padx=8, pady=8)
+        buttons.grid(row=4, column=0, columnspan=2, sticky="e", padx=8, pady=8)
         ttk.Button(buttons, text="Cancel", command=dialog.destroy).pack(side="left")
         ttk.Button(buttons, text="Save", command=save_edit).pack(side="left", padx=(4, 0))
         picker.bind("<<ComboboxSelected>>", show_definition)
@@ -2178,17 +2189,23 @@ class CatalogWindow(ttk.Frame):
         add_action(movie_menu, "Clear Pictures", "Clear Pictures")
         movie_menu.add_separator()
         add_action(movie_menu, "Open URL", "Open URL", "Ctrl+U")
-        movie_menu.add_command(label="Play Media...", command=lambda: self.open_media(False))
-        movie_menu.add_command(label="Show Media Folder", command=lambda: self.open_media(True))
+        self._link_commands(movie_menu)
+        self._add_tracked_menu_command(
+            movie_menu, "Play Media...", "Play Media", lambda: self.open_media(False)
+        )
+        self._add_tracked_menu_command(
+            movie_menu, "Show Media Folder", "Show Media Folder", lambda: self.open_media(True)
+        )
         pictures = tk.Menu(movie_menu, tearoff=False)
         movie_menu.add_cascade(label="Picture", menu=pictures)
-        pictures.add_command(label="View Picture...", command=self.view_picture)
-        pictures.add_command(label="Copy Picture", command=self.copy_picture)
-        pictures.add_command(label="Paste Picture", command=self.paste_picture)
-        pictures.add_command(
-            label="Paste System Image", command=lambda: self.paste_picture(system=True)
-        )
-        pictures.add_command(label="Repair Missing Links...", command=self.repair_links)
+        for label, callback in (
+            ("View Picture...", self.view_picture),
+            ("Copy Picture", self.copy_picture),
+            ("Paste Picture", self.paste_picture),
+            ("Paste System Image", lambda: self.paste_picture(system=True)),
+            ("Repair Missing Links...", self.repair_links),
+        ):
+            self._add_tracked_menu_command(pictures, label, label, callback)
         movie_menu.add_separator()
         add_action(movie_menu, "Update from IMDb...", "Update from IMDb")
         movie_menu.add_command(label="AMC Script Manager...", command=self.run_catalog_script)
@@ -2340,6 +2357,26 @@ class CatalogWindow(ttk.Frame):
         assert end_index is not None  # add_command above always adds an entry
         self._menu_entries.setdefault(name, []).append((menu, end_index))
 
+    def _link_commands(self, menu: tk.Menu) -> None:
+        self._add_tracked_menu_command(menu, "Copy URL", "Copy URL", lambda: self.copy_link(False))
+        self._add_tracked_menu_command(
+            menu, "Copy File Path", "Copy File Path", lambda: self.copy_link(True)
+        )
+
+    def copy_link(self, file_path: bool) -> None:
+        movies = self.selected_movies()
+        if len(movies) != 1:
+            return
+        text = movies[0].file_path if file_path else movies[0].url
+        if not text.strip():
+            return
+        try:
+            self.clipboard_clear()
+            self.clipboard_append(text)
+            self.status.configure(text="File path copied" if file_path else "URL copied")
+        except tk.TclError as error:
+            messagebox.showerror("Clipboard", str(error), parent=self)
+
     def _build_context_menu(self) -> None:
         """Right-click the movie table for a selection-aware context menu.
 
@@ -2359,6 +2396,7 @@ class CatalogWindow(ttk.Frame):
         self._add_menu_action(menu, "Loan In", "Loan In")
         menu.add_separator()
         self._add_menu_action(menu, "Open URL", "Open URL")
+        self._link_commands(menu)
         menu.add_separator()
         self._selection_menu(menu)
         self.context_menu = menu
@@ -2521,6 +2559,21 @@ class CatalogWindow(ttk.Frame):
         self._set_menu_state(
             "Uncheck Selection", writable and any(movie.checked for movie in movies)
         )
+        single = movies[0] if selected == 1 else None
+        self._set_menu_state("Copy URL", bool(single and single.url.strip()))
+        for label in ("Copy File Path", "Play Media", "Show Media Folder"):
+            self._set_menu_state(label, bool(single and single.file_path.strip()))
+        for label in ("Copy Picture", "View Picture..."):
+            self._set_menu_state(
+                label,
+                bool(single and (single.picture or single.extras.get("native_picture_base64"))),
+            )
+        self._set_menu_state(
+            "Paste Picture",
+            writable and selected == 1 and bool(getattr(self, "_picture_clipboard", None)),
+        )
+        self._set_menu_state("Paste System Image", writable and selected == 1)
+        self._set_menu_state("Repair Missing Links...", writable)
         self._set_menu_state("Copy Movies", bool(selected))
         for name in ("Cut Movies", "Duplicate Movies", "Edit Selected Movies..."):
             self._set_menu_state(name, writable and bool(selected))
@@ -3163,7 +3216,6 @@ class CatalogWindow(ttk.Frame):
                     "Choose a new filename. Existing catalogs are never replaced here."
                 )
             service = CatalogService(target, history_limit=self.service.history_limit)
-            service.guard_external_changes = True
             service.backup_limit = self.service.backup_limit
             service.save()
         except _SERVICE_ERRORS as error:
@@ -4002,17 +4054,28 @@ class CatalogWindow(ttk.Frame):
         )
         entry.grid(row=0, column=1, padx=8, pady=8)
 
+        group = tk.BooleanVar(value=False)
+        ttk.Checkbutton(
+            dialog, text="Include movies with the same media label", variable=group
+        ).grid(row=1, column=0, columnspan=2, sticky="w", padx=8)
+
         def accept() -> None:
             try:
-                self.service.check_out_many((movie.number for movie in movies), borrower.get())
+                self.service.check_out_many(
+                    (movie.number for movie in movies),
+                    borrower.get(),
+                    include_media_label=group.get(),
+                )
             except _SERVICE_ERRORS as error:
                 messagebox.showerror("Could not check out movie", str(error), parent=dialog)
                 return
             dialog.destroy()
             self.refresh()
 
+        ttk.Button(dialog, text="Cancel", command=dialog.destroy).grid(row=2, column=0, padx=8)
+        dialog.bind("<Escape>", lambda _event: dialog.destroy())
         ttk.Button(dialog, text="Check Out", command=accept).grid(
-            row=1, column=1, sticky="e", padx=8, pady=(0, 8)
+            row=2, column=1, sticky="e", padx=8, pady=(0, 8)
         )
         dialog.bind("<Return>", lambda _event: accept())
         make_modal(dialog, focus=entry)
@@ -4091,6 +4154,7 @@ class CatalogWindow(ttk.Frame):
             data = io.BytesIO()
             image.save(data, format="PNG")
             self._picture_clipboard = data.getvalue()
+            self.update_action_states()
             self.status.configure(text="Picture copied to AMC clipboard")
         except (*_SERVICE_ERRORS, Image.DecompressionBombError) as error:
             messagebox.showerror("Copy Picture", str(error), parent=self)
@@ -4101,8 +4165,26 @@ class CatalogWindow(ttk.Frame):
             data = self._picture_clipboard
             if system:
                 image = ImageGrab.grabclipboard()
+                if isinstance(image, list) and len(image) == 1:
+                    file = Path(image[0])
+                    if not file.is_file() or file.suffix.lower() not in {
+                        ".png",
+                        ".jpg",
+                        ".jpeg",
+                        ".webp",
+                        ".gif",
+                        ".bmp",
+                    }:
+                        raise ValueError("Copy one supported image file.")
+                    if not messagebox.askyesno("Paste Picture", f"Embed {file.name}?", parent=self):
+                        return
+                    self.service.set_picture(movie.number, file, embed=True)
+                    self.refresh(reveal=movie.number)
+                    return
                 if not isinstance(image, Image.Image):
-                    raise ValueError("The system clipboard has no image.")
+                    raise ValueError("Copy one image to the system clipboard first.")
+                if image.width * image.height > 40_000_000:
+                    raise ValueError("Picture exceeds 40 megapixels")
                 buf = io.BytesIO()
                 image.save(buf, format="PNG")
                 data = buf.getvalue()

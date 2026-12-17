@@ -21,6 +21,7 @@ if TYPE_CHECKING:
     from .model import Movie
 
 from .errors import CorruptCatalogError, UnsupportedFormatError, UnsupportedVersionError
+from .write_guard import check_destination
 
 _AMC_DATE_EPOCH = date(1899, 12, 30)
 
@@ -1057,6 +1058,7 @@ def _backup_native_destination(path: Path) -> None:
 
 def replace_and_sync_directory(source: Path, destination: Path) -> None:
     """Replace a file and persist its directory entry where the OS supports it."""
+    check_destination(destination)
     if os.name == "nt":
         # Concurrent renames and short-lived open handles can block MoveFileEx.
         # Retry the same atomic replacement, then report any persistent error.
@@ -1067,6 +1069,7 @@ def replace_and_sync_directory(source: Path, destination: Path) -> None:
                 if getattr(error, "winerror", None) not in {5, 32, 33}:
                     raise
                 sleep(delay)
+                check_destination(destination)
             else:
                 return
         source.replace(destination)

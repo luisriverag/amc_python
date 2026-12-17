@@ -6,6 +6,7 @@ import json
 from collections.abc import Iterable, Iterator
 from dataclasses import asdict, dataclass
 
+from . import identity
 from .model import Movie
 
 SEARCH_FIELDS: tuple[tuple[str, str | None], ...] = (
@@ -62,8 +63,41 @@ class Catalog:
     ) -> None:
         self._movies: list[Movie] = []
         self.metadata = _copy_metadata(metadata)
+        # Preserve add(..., renumber=False) semantics without rescanning all
+        # previous rows on each load or history snapshot.
+        used: set[int] = set()
+        highest = 0
         for movie in movies:
-            self.add(movie, renumber=False)
+            if movie.number <= 0 or movie.number in used:
+                movie.number = highest + 1
+            highest = max(highest, movie.number)
+            used.add(movie.number)
+            self._movies.append(movie)
+
+        identity.validate_identities(self.metadata, used)
+
+    def enable_identities(self) -> None:
+        """Assign identifiers once. Existing catalogs remain unchanged by default."""
+        if identity.KEY not in self.metadata:
+            self.metadata[identity.KEY] = {
+                "version": 1,
+                "ids": {str(movie.number): identity.new_id() for movie in self},
+                "merged": {},
+            }
+
+    def movie_id(self, number: int) -> str:
+        ids, _ = identity.identity_maps(self.metadata)
+        return ids[str(number)]
+
+    def subset(self, movies: Iterable[Movie]) -> Catalog:
+        selected = list(movies)
+        metadata = _copy_metadata(self.metadata)
+        if identity.KEY in metadata:
+            keep = {m.number for m in selected}
+            for movie in self:
+                if movie.number not in keep:
+                    identity.forget(metadata, movie.number)
+        return Catalog(selected, metadata=metadata)
 
     def __iter__(self) -> Iterator[Movie]:
         return iter(self._movies)
@@ -99,11 +133,19 @@ class Catalog:
         used = {item.number for item in self._movies}
         if renumber or movie.number <= 0 or movie.number in used:
             movie.number = max(used, default=0) + 1
+        if identity.KEY in self.metadata:
+            ids, _ = identity.identity_maps(self.metadata)
+            ids[str(movie.number)] = identity.new_id()
         self._movies.append(movie)
         return movie
 
-    def remove(self, number: int) -> Movie:
+    def remove(self, number: int, *, merged_into: int | None = None) -> Movie:
         movie = self.get(number)
+        if merged_into is not None:
+            if merged_into == number:
+                raise ValueError("Cannot merge a record into itself")
+            self.get(merged_into)
+        identity.forget(self.metadata, number, survivor=merged_into)
         self._movies.remove(movie)
         return movie
 
@@ -162,6 +204,11 @@ class Catalog:
         """Assign consecutive numbers while preserving the current order."""
         if start < 1:
             raise ValueError("starting number must be positive")
+        if identity.KEY in self.metadata:
+            ids, _ = identity.identity_maps(self.metadata)
+            ordered = [ids[str(m.number)] for m in self]
+            ids.clear()
+            ids.update({str(i): key for i, key in enumerate(ordered, start=start)})
         for number, movie in enumerate(self._movies, start=start):
             movie.number = number
 
@@ -211,6 +258,10 @@ class Catalog:
         merged_metadata = _copy_metadata(self.metadata)
         if isinstance(movies, Catalog):
             incoming = _copy_metadata(movies.metadata)
+            # Imported records are copies. Never transplant an incoming number
+            # index over existing identities, regardless of metadata policy.
+            if incoming.pop(identity.KEY, None) is not None and identity.KEY not in merged_metadata:
+                raise ValueError("Enable movie identities on the destination before importing IDs")
             conflicts = [
                 key
                 for key, value in incoming.items()
@@ -249,6 +300,9 @@ class Catalog:
                 result = [item for item in result if item.number != movie.number]
             elif movie.number <= 0 or duplicate:
                 movie.number = max(used, default=0) + 1
+            if identity.KEY in merged_metadata and not (duplicate and collision == "replace"):
+                ids, _ = identity.identity_maps(merged_metadata)
+                ids[str(movie.number)] = identity.new_id()
             result.append(movie)
             used.add(movie.number)
             count += 1

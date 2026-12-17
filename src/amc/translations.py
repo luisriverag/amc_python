@@ -30,6 +30,8 @@ _COMMANDS = {
     "Edit Movie": ("Editar película", "Modifier le film"),
     "Picture": ("Imagen", "Image"),
     "View Picture...": ("Ver imagen...", "Afficher l’image..."),
+    "Copy URL": ("Copiar URL", "Copier l’URL"),
+    "Copy File Path": ("Copiar ruta del archivo", "Copier le chemin du fichier"),
     "Copy Picture": ("Copiar imagen", "Copier l’image"),
     "Paste Picture": ("Pegar imagen", "Coller l’image"),
     "Statistics...": ("Estadísticas...", "Statistiques..."),

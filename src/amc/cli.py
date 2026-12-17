@@ -398,6 +398,10 @@ def parser() -> argparse.ArgumentParser:
     commands.add_parser("renumber", help="assign consecutive movie numbers")
     backup = commands.add_parser("backup", help="copy the catalog to a validated backup")
     backup.add_argument("destination", type=Path)
+    recover = commands.add_parser(
+        "recover-latest", help="copy the newest readable automatic snapshot to a new file"
+    )
+    recover.add_argument("destination", type=Path)
     restore = commands.add_parser("restore", help="replace the catalog from a validated backup")
     restore.add_argument("source", type=Path)
     stats = commands.add_parser("stats", help="show catalog statistics")
@@ -587,6 +591,9 @@ def _run(args: argparse.Namespace) -> int:
         return EXIT_SUCCESS
     if args.command == "backup":
         CatalogService(args.catalog).backup(args.destination)
+        return EXIT_SUCCESS
+    if args.command == "recover-latest":
+        print(CatalogService.recover_latest(Path(args.catalog), args.destination))
         return EXIT_SUCCESS
     if args.command == "restore":
         CatalogService.restore_to(args.source, args.catalog)

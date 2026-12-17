@@ -76,6 +76,8 @@ from .web_workflows import (
     picture_form,
     preview_catalog_import,
 )
+from .write_guard import Revision
+from .write_guard import revision as disk_revision
 
 HOST = "0.0.0.0"
 PORT = 6910
@@ -124,7 +126,7 @@ MOVIE_LIST_FIELDS = tuple(field.name for field in fields(Movie) if field.name !=
 class PendingChange:
     session: str
     created: float
-    version: tuple[int, int, int, int] | None
+    version: Revision
     action: str
     incoming: Catalog
     policy: dict[str, str]
@@ -146,7 +148,7 @@ class CatalogWebState:
         self.scripts_dir = scripts_dir.resolve() if scripts_dir is not None else None
         self.pending: dict[str, PendingChange] = {}
         self.service = CatalogService(path)
-        self._version = self._file_version()
+        self._version = self.service.file_revision
         self._lock = RLock()
         self.reload_error: str | None = None
 
@@ -171,7 +173,7 @@ class CatalogWebState:
                 except (CatalogError, OSError, TypeError, ValueError) as error:
                     self.reload_error = str(error)
                 else:
-                    self._version = version
+                    self._version = self.service.file_revision
                     self.reload_error = None
             return self.service
 
@@ -194,12 +196,8 @@ class CatalogWebState:
             raise ValueError("The catalog changed. Preview the changes again.")
         return change
 
-    def _file_version(self) -> tuple[int, int, int, int] | None:
-        try:
-            stat = self.service.path.stat()
-            return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns
-        except FileNotFoundError:
-            return None
+    def _file_version(self) -> Revision:
+        return disk_revision(self.service.path)
 
 
 def _ordered_movies(
@@ -2315,7 +2313,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         self._json({"error": "catalog is unavailable for editing"}, status=409)
                         return
                     payload, status, location = self._api_mutate(service, method, path)
-                    state._version = state._file_version()
+                    state._version = service.file_revision
             except KeyError:
                 self._json({"error": "movie or endpoint not found"}, status=404)
                 return
@@ -2476,7 +2474,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 except OSError:
                     self.send_error(500, "Catalog could not be saved")
                     return
-                state._version = state._file_version()
+                state._version = service.file_revision
             if location is not None:
                 self._redirect(location)
 

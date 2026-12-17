@@ -38,7 +38,7 @@ def prepare_script_workspace(
     movies = [service.catalog.get(number) for number in numbers]
     workspace.mkdir()
     try:
-        save(Catalog(movies, metadata=service.catalog.metadata), workspace / _SNAPSHOT)
+        save(service.catalog.subset(movies), workspace / _SNAPSHOT)
         service.export(workspace / _BASELINE, format="amc", native_encoding=encoding, movies=movies)
         shutil.copyfile(workspace / _BASELINE, workspace / _WORKING)
         (workspace / _JOB).write_text(

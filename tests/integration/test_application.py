@@ -813,7 +813,6 @@ def test_service_sets_checked_state_atomically(tmp_path: Path):
 def test_guarded_saves_rotate_snapshots_and_reject_external_changes(tmp_path):
     path = tmp_path / "movies.json"
     app = CatalogService(path)
-    app.guard_external_changes = True
     app.backup_limit = 2
     for title in ("One", "Two", "Three", "Four"):
         app.add(Movie(title=title))
@@ -826,3 +825,131 @@ def test_guarded_saves_rotate_snapshots_and_reject_external_changes(tmp_path):
     app.reload()
     app.add(Movie(title="Six"))
     assert len(load(path)) == 6
+
+
+@pytest.mark.parametrize("suffix", [".json", ".amc"])
+def test_opt_in_identities_survive_working_catalog_operations(tmp_path, suffix):
+    path = tmp_path / ("movies" + suffix)
+    app = CatalogService(path)
+    app.add(Movie(title="Alien", year=1979))
+    assert "amc_python_identity" not in app.catalog.metadata
+    app.enable_identities()
+    first = app.catalog.movie_id(1)
+    app.add(app.catalog.get(1))
+    second = app.catalog.movie_id(2)
+    assert first != second
+    app.renumber(2)
+    app.reload()
+    assert [app.catalog.movie_id(n) for n in (2, 3)] == [first, second]
+    app.save_as(tmp_path / ("working" + suffix))
+    key = app.duplicate_group_key(list(app.catalog))
+    app.review_duplicate_group(key, keep=2)
+    app.reload()
+    assert app.catalog.movie_id(2) == first
+    assert app.catalog.metadata["amc_python_identity"]["merged"] == {second: first}
+    app.backup(tmp_path / ("backup" + suffix))
+    app.remove(2)
+    app.restore(tmp_path / ("backup" + suffix))
+    assert app.catalog.movie_id(2) == first
+    app.merge(Catalog([Movie(number=2, title="Moon")]))
+    assert app.catalog.movie_id(3) not in (first, second)
+    app.undo()
+    assert app.catalog.movie_id(2) == first
+    app.redo()
+    subset = tmp_path / "subset.json"
+    app.export(subset, format="json", movies=[app.catalog.get(3)])
+    assert load(subset).movie_id(3) == app.catalog.movie_id(3)
+
+
+def test_identity_rejects_bad_indexes_and_preserves_target_on_replace(tmp_path):
+    c = Catalog([Movie(title="A")])
+    c.enable_identities()
+    original = c.movie_id(1)
+    c.merge(Catalog([Movie(title="B")]), collision="replace")
+    assert c.movie_id(1) == original
+    c.merge(c)
+    assert c.movie_id(2) != original
+    with pytest.raises(ValueError, match="one to one"):
+        Catalog([Movie(title="A")], metadata=c.metadata)
+    c.metadata["amc_python_identity"]["version"] = 2
+    with pytest.raises(ValueError, match="version"):
+        Catalog([], metadata=c.metadata)
+
+
+def test_stale_writers_and_interrupted_save_leave_catalog_intact(tmp_path, monkeypatch):
+    from amc.write_guard import writing
+
+    path = tmp_path / "movies.json"
+    first = CatalogService(path)
+    other = CatalogService(path)
+    first.add(Movie(title="Original"))
+    expected = path.read_bytes()
+    with pytest.raises(ValueError, match="changed on disk"):
+        other.save()
+    with writing(path, first.file_revision), pytest.raises(ValueError, match="lock"):
+        first.add(Movie(title="Locked"))
+
+    def interrupted(*args):
+        raise OSError("interrupted")
+
+    monkeypatch.setattr("amc.storage.replace_and_sync_directory", interrupted)
+    with pytest.raises(OSError, match="interrupted"):
+        first.add(Movie(title="Lost"))
+    assert path.read_bytes() == expected
+    assert len(first.catalog) == 1 and not first.dirty
+
+
+def test_recover_latest_skips_corrupt_snapshot_for_unreadable_catalog(tmp_path):
+    from amc.cli import main
+
+    path = tmp_path / "movies.json"
+    app = CatalogService(path)
+    app.backup_limit = 3
+    for name in ("One", "Two", "Three"):
+        app.add(Movie(title=name))
+    snapshots = app.snapshots(path)
+    snapshots[-1].write_bytes(b"broken")
+    path.write_bytes(b"broken")
+    destination = tmp_path / "recovered.json"
+    assert main(["-c", str(path), "recover-latest", str(destination)]) == 0
+    assert destination.read_bytes() == snapshots[0].read_bytes()
+    assert path.read_bytes() == b"broken"
+    with pytest.raises(ValueError):
+        app.recover_latest(path, destination)
+    with pytest.raises(ValueError, match="No readable"):
+        app.recover_latest(tmp_path / "absent.json", tmp_path / "fresh.json")
+
+
+def test_external_edit_during_serialization_is_preserved(tmp_path, monkeypatch):
+    from amc import storage
+
+    path = tmp_path / "movies.json"
+    app = CatalogService(path)
+    app.add(Movie(title="Before"))
+    original = storage.replace_and_sync_directory
+
+    def race(source, target):
+        target.write_bytes(b'{"movies":[]}')
+        original(source, target)
+
+    monkeypatch.setattr(storage, "replace_and_sync_directory", race)
+    with pytest.raises(ValueError, match="changed on disk"):
+        app.add(Movie(title="Stale"))
+    assert path.read_bytes() == b'{"movies":[]}'
+    assert len(app.catalog) == 1
+
+
+def test_web_and_cli_share_desktop_conflict_guard(tmp_path):
+    from amc.cli import main
+    from amc.web import CatalogWebState
+
+    path = tmp_path / "movies.json"
+    desktop = CatalogService(path)
+    desktop.add(Movie(title="Original"))
+    web = CatalogWebState(path)
+    stale = web.current()
+    assert main(["-c", str(path), "add", "CLI movie"]) == 0
+    for service in (desktop, stale):
+        with pytest.raises(ValueError, match="changed on disk"):
+            service.add(Movie(title="Stale"))
+    assert len(web.current().catalog) == 2

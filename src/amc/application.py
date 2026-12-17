@@ -48,6 +48,7 @@ from .storage import (
     save_working_catalog,
     save_xml,
 )
+from .write_guard import Revision, revision, writing
 
 _Result = TypeVar("_Result")
 _HISTORY_LIMIT = 100
@@ -67,65 +68,87 @@ class CatalogService:
         ):
             raise ValueError("history_limit must be a positive integer")
         self.path = Path(path)
-        self.catalog = load(self.path) if self.path.exists() else Catalog()
+        self.catalog, self._revision = self._read(self.path, missing_ok=True)
         self.dirty = False
         self.history_limit = history_limit
         self._undo: list[Catalog] = []
         self._redo: list[Catalog] = []
         self.backup_limit = 0
-        self.guard_external_changes = False
-        self._revision = self._file_revision()
 
-    def _file_revision(self) -> tuple[int, int, int] | None:
-        try:
-            info = self.path.stat()
-        except FileNotFoundError:
-            return None
-        return info.st_ino, info.st_size, info.st_mtime_ns
+    @property
+    def file_revision(self) -> Revision:
+        return self._revision
 
-    def _before_write(self) -> None:
-        current = self._file_revision()
-        if self.guard_external_changes and current != self._revision:
-            raise ValueError(
-                "This catalog changed on disk. Reload it or use Save As to keep a separate copy."
-            )
-        if current is None or self.backup_limit <= 0:
-            return
-        directory = self.path.parent / ".amc-backups" / self.path.name
-        stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-        copy_catalog(self.path, directory / f"{stamp}{self.path.suffix}")
-        backups = sorted(
+    @staticmethod
+    def _read(path: Path, *, missing_ok: bool = False) -> tuple[Catalog, Revision]:
+        before = revision(path)
+        catalog = Catalog() if missing_ok and before is None else load(path)
+        if before != revision(path):
+            raise ValueError("This catalog changed on disk while opening. Reload it.")
+        return catalog, before
+
+    @staticmethod
+    def snapshots(path: Path) -> list[Path]:
+        directory = path.parent / ".amc-backups" / path.name
+        if not directory.is_dir():
+            return []
+        return sorted(
             item
             for item in directory.iterdir()
-            if item.suffix == self.path.suffix
+            if item.suffix == path.suffix
+            and item.is_file()
+            and not item.is_symlink()
             and len(item.stem) == 22
             and item.stem[8:9] == "-"
             and item.stem[15:16] == "-"
             and item.stem.replace("-", "").isdigit()
         )
+
+    @classmethod
+    def recover_latest(cls, path: Path, destination: Path) -> Path:
+        """Restore the newest readable snapshot to a new file, even if the original is corrupt."""
+        with writing(destination, None):
+            if destination.is_symlink() or destination.resolve() == path.resolve():
+                raise ValueError("Choose a new file for the recovered catalog.")
+            for snapshot in reversed(cls.snapshots(path)):
+                try:
+                    load(snapshot)
+                except (CatalogError, ValueError, TypeError, OSError):
+                    continue
+                copy_catalog(snapshot, destination)
+                return snapshot
+        raise ValueError("No readable automatic snapshot found.")
+
+    def _before_write(self) -> None:
+        if self._revision is None or self.backup_limit <= 0:
+            return
+        directory = self.path.parent / ".amc-backups" / self.path.name
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+        copy_catalog(self.path, directory / f"{stamp}{self.path.suffix}")
+        backups = self.snapshots(self.path)
         for old in backups[: -self.backup_limit]:
             old.unlink()
 
     def _write(self, catalog: Catalog) -> Catalog:
-        self._before_write()
-        saved = save_working_catalog(catalog, self.path)
-        self._revision = self._file_revision()
-        return saved
+        with writing(self.path, self._revision):
+            self._before_write()
+            saved = save_working_catalog(catalog, self.path)
+            self._revision = revision(self.path)
+            return saved
 
     def reload(self) -> None:
         """Discard in-memory changes and reopen the configured catalog."""
-        self.catalog = load(self.path) if self.path.exists() else Catalog()
-        self._revision = self._file_revision()
+        self.catalog, self._revision = self._read(self.path, missing_ok=True)
         self.dirty = False
         self._clear_history()
 
     def open(self, path: str | Path) -> None:
         """Open another catalog only after it has loaded successfully."""
         candidate_path = Path(path)
-        candidate = load(candidate_path)
+        candidate, current = self._read(candidate_path)
         self.path = candidate_path
         self.catalog = candidate
-        self._revision = self._file_revision()
+        self._revision = current
         self.dirty = False
         self._clear_history()
 
@@ -133,14 +156,15 @@ class CatalogService:
         """Save to a new path and adopt it only after persistence succeeds."""
         candidate_path = Path(path)
         self._require_working_format(candidate_path)
-        if candidate_path == self.path:
+        if candidate_path.resolve() == self.path.resolve():
             self.save()
             return
-        self.catalog = save_working_catalog(self.catalog, candidate_path)
+        with writing(candidate_path, revision(candidate_path)):
+            self.catalog = save_working_catalog(self.catalog, candidate_path)
+            self._revision = revision(candidate_path)
         if candidate_path.suffix.casefold() == ".amc":
             self._clear_history()
         self.path = candidate_path
-        self._revision = self._file_revision()
         self.dirty = False
 
     def save(self) -> None:
@@ -148,6 +172,10 @@ class CatalogService:
         self._require_editable_version()
         self.catalog = self._write(self.catalog)
         self.dirty = False
+
+    def enable_identities(self) -> None:
+        """Opt into the versioned identity prototype on a working copy."""
+        self._persist(lambda catalog: catalog.enable_identities())
 
     def set_catalog_properties(self, properties: CatalogProperties) -> None:
         """Persist the owner fields as a single undoable catalog change."""
@@ -373,7 +401,7 @@ class CatalogService:
             ]
             catalog.replace(keep, Movie.from_dict(merged))
             for movie in removed:
-                catalog.remove(movie.number)
+                catalog.remove(movie.number, merged_into=keep)
 
         self._persist(update)
 
@@ -871,15 +899,17 @@ class CatalogService:
 
     def restore(self, source: str | Path) -> None:
         """Atomically restore persisted bytes, then publish the restored catalog."""
-        self._before_write()
-        copy_catalog(source, self.path)
-        self.reload()
+        with writing(self.path, self._revision):
+            self._before_write()
+            copy_catalog(source, self.path)
+            self.reload()
 
     @classmethod
     def restore_to(cls, source: str | Path, destination: str | Path) -> CatalogService:
         """Restore a path that may currently be missing or unreadable."""
-        copy_catalog(source, destination)
-        return cls(destination)
+        with writing(Path(destination), revision(Path(destination))):
+            copy_catalog(source, destination)
+            return cls(destination)
 
     @classmethod
     def convert_to(
@@ -890,11 +920,13 @@ class CatalogService:
         max_bytes: int | None = None,
     ) -> CatalogService:
         """Load an interchange catalog and atomically write working output."""
-        catalog = load(source, max_bytes=max_bytes)
         target = Path(destination)
+        expected = revision(target)
+        catalog = load(source, max_bytes=max_bytes)
         cls._require_working_format(target)
-        save_working_catalog(catalog, target)
-        return cls(destination)
+        with writing(target, expected):
+            save_working_catalog(catalog, target)
+            return cls(destination)
 
     def _scoped_export_catalog(
         self,
@@ -915,7 +947,7 @@ class CatalogService:
         selected = list(self.catalog) if movies is None else movies
         if sort_by is not None:
             selected = sort_movies(selected, sort_by, reverse=sort_reverse)
-        return Catalog(selected, metadata=self.catalog.metadata)
+        return self.catalog.subset(selected)
 
     def export(
         self,

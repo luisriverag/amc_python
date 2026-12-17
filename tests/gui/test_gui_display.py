@@ -2174,7 +2174,7 @@ def test_catalog_creation_saved_filter_and_grid(real_root, tmp_path):
     with patch("amc.gui.filedialog.asksaveasfilename", return_value=str(path)):
         window.new_catalog()
     assert len(load(path)) == 0
-    assert window.service.path == path and window.service.guard_external_changes
+    assert window.service.path == path and window.service.file_revision is not None
     assert len(load(tmp_path / "catalog.json")) == 1
 
 
@@ -2204,3 +2204,65 @@ def test_picture_clipboard_viewer_and_print_preview(real_root, tmp_path):
         _buttons(dialog)["Save and Preview"].invoke()
     browser.assert_called_once_with(target.resolve().as_uri())
     assert "Arrival" in target.read_text(encoding="utf-8")
+
+
+def test_copy_links_tracks_single_selection_in_both_menus(real_root, tmp_path):
+    w = _open_window(real_root, tmp_path)
+    w.service.replace(
+        1, Movie(title="Alien", url="https://example.org/1", file_path=r"D:\My Films\Alien.mkv")
+    )
+    w.service.add(Movie(title="Moon"))
+    w.refresh(reveal=1)
+    w.table.selection_set("1")
+    w.selection_changed()
+    for label, expected in [
+        ("Copy URL", "https://example.org/1"),
+        ("Copy File Path", r"D:\My Films\Alien.mkv"),
+    ]:
+        assert len(w._menu_entries[label]) == 2
+        for menu, index in w._menu_entries[label]:
+            menu.invoke(index)
+            assert w.clipboard_get() == expected
+    for selection in [("2",), ("1", "2"), ()]:
+        w.table.selection_set(selection)
+        w.selection_changed()
+        for label in ("Copy URL", "Copy File Path"):
+            assert all(
+                menu.entrycget(i, "state") == "disabled" for menu, i in w._menu_entries[label]
+            )
+
+
+def test_picture_file_clipboard_cancel_and_undo(real_root, tmp_path):
+    w = _open_window(real_root, tmp_path)
+    image = tmp_path / "photo.png"
+    image.write_bytes(_png_bytes())
+    w.table.selection_set("1")
+    with (
+        patch("amc.gui.ImageGrab.grabclipboard", return_value=[str(image)]),
+        patch("amc.gui.messagebox.askyesno", side_effect=[False, True]),
+    ):
+        w.paste_picture(system=True)
+        assert not w.service.catalog.get(1).extras
+        w.paste_picture(system=True)
+    assert w.service.catalog.get(1).extras["native_picture_base64"]
+    w.undo()
+    assert not w.service.catalog.get(1).extras
+
+
+def test_group_loan_cancel_apply_undo(real_root, tmp_path):
+    w = _open_window(real_root, tmp_path)
+    w.service.replace(1, Movie(title="Alien", media_label="Disc"))
+    w.service.add(Movie(title="Aliens", media_label="Disc"))
+    w.refresh(reveal=1)
+    w.table.selection_set("1")
+    for action in ("Cancel", "Check Out"):
+        w.loan_out()
+        dialog = next(d for d in _toplevels(real_root) if d.title() == "Check out movie")
+        _comboboxes(dialog)[0].set("Sam")
+        next(c for c in _descendants(dialog) if isinstance(c, ttk.Checkbutton)).invoke()
+        _buttons(dialog)[action].invoke()
+        if action == "Cancel":
+            assert not any(m.borrower for m in w.service.catalog)
+    assert [m.borrower for m in w.service.catalog] == ["Sam", "Sam"]
+    w.undo()
+    assert not any(m.borrower for m in w.service.catalog)

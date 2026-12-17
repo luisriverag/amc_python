@@ -54,6 +54,12 @@ def test_catalog_serves_the_packaged_brand_icon(tmp_path: Path):
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
+            origin = f"http://127.0.0.1:{server.server_port}"
+            with urlopen(origin + "/", timeout=5) as reply:
+                assert "manifest-src 'self'" in reply.headers["Content-Security-Policy"]
+                assert b"href='/manifest.webmanifest'" in reply.read()
+            with urlopen(origin + "/manifest.webmanifest", timeout=5) as reply:
+                assert reply.headers.get_content_type() == "application/manifest+json"
             with urlopen(f"http://127.0.0.1:{server.server_port}/favicon.png", timeout=5) as reply:
                 assert reply.headers.get_content_type() == "image/png"
                 with Image.open(io.BytesIO(reply.read())) as icon:

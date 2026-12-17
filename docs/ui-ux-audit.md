@@ -140,3 +140,18 @@ height follows the default font. F1 offers an explicit focus description
 through a system dialog. Direct UI Automation and VoiceOver exposure of
 individual Tk widgets remains unverified. Repeat with Narrator, Retina
 scaling and hardware keyboards on packaged builds.
+
+## 0.8.1 workflow review
+
+Linux Tk tests covered localized Spanish and French startup, themes,
+quick commands, saving and reopening a workspace, collection reports and
+cancelling a comparison. Chrome with a fresh persistent profile signed in
+to a private catalog at 375 CSS pixels. A 155-character title stayed within
+the viewport. The browser registered one worker, loaded the manifest and
+reported zero installability errors. A first run caught a blocked manifest.
+The server now permits same-origin manifests and an HTTP regression test
+checks both the page policy and manifest route.
+
+The upstream checklist still contains 1,519 desktop and 1,736 web entries
+marked Review across 1,760 rows. Multiple entries can describe one command.
+These counts measure remaining review work. They do not measure feature parity.

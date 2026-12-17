@@ -3,8 +3,11 @@
 This checklist tracks the original port milestones and their supporting evidence.
 The README progress bar counts the top-level checkboxes below. Close an item
 when its tests, documentation, and required compatibility evidence are merged.
-See the [roadmap](ROADMAP.md) for priorities and the [port audit](PORT_AUDIT.md)
-for detailed findings.
+The [0.7.1–0.8.0 release plan](ROADMAP.md#release-plan) schedules product
+work separately. New features such as smart collections and mobile scanning
+do not change the original port milestone count. Use the
+[interface checklist](upstream/interface-checklist.tsv) for individual
+commands and the [port audit](PORT_AUDIT.md) for detailed findings.
 
 ## Open evidence
 
@@ -262,7 +265,7 @@ all omitted or opaque data is reported.
   (`tools/check_package.py` builds an sdist and wheel, rejects retained historical
   evidence trees, and installs/smoke-tests both entry points in a fresh venv; this
   ran in clean GitHub Actions environments across Python 3.10–3.13 on both Windows
-  and Linux — the hosted CI run is the clean matrix; see ROADMAP M4.)
+  and Linux. See the [CI matrix](compatibility.md#supported-python-environments).)
 - [x] Produce cross-platform package artifacts and a compatibility report.
   Windows, macOS and Linux bundles are built, installed offline and uploaded
   in CI. See the [package guide](packages.md) and [compatibility matrix](compatibility.md).

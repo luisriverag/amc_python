@@ -61,12 +61,25 @@ catalog with an `.amc` filename is a migration aid for earlier AMC Python releas
 not support for another native AMC header. The detailed source-by-source gaps are
 tracked in the [port audit](PORT_AUDIT.md#gap-matrix-against-the-original-application).
 
+## Planned data and native catalogs
+
+The [release plan](ROADMAP.md#release-plan) proposes richer edition,
+viewing and loan records. Support for these records in original AMC files
+is unverified. An optional companion file is under consideration. Current
+backup and migration instructions remain in the [getting started guide](getting-started.md#import-an-existing-collection).
+
+Before extending the support table, document which fields survive a
+save and reopen in both applications, which are kept outside the native
+file and which are lost on export. Check linked pictures, record identity
+after renumbering and recovery on a second machine. Track each new import
+and export direction separately.
+
 ## Supported Python environments
 
 Python 3.10 and newer is declared. A Linux and Windows workflow is configured for
 Python 3.10–3.13; `check.py` and `check_package.py` passed on the hosted CI matrix
-across all four versions on both platforms — see the [recorded run](https://github.com/luisriverag/amc_python/actions/runs/49075633204)
-and `docs/ROADMAP.md` M4. The workflow installs the `dev` extra and runs
+across all four versions on both platforms — see the [recorded run](https://github.com/luisriverag/amc_python/actions/runs/49995168919)
+and the [release checks](ROADMAP.md#release-verification). The workflow installs the `dev` extra and runs
 `tools/check.py` (Ruff lint — E4/E7/E9/F/B/I rules — `ruff format --check`, `mypy`
 in its default non-strict mode — see ADR-0008 in `docs/decisions.md` — the full
 test suite with an 80% aggregate branch-coverage floor, compilation,

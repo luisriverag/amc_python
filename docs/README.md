@@ -33,7 +33,12 @@ changes.
 ## Project status and evidence
 
 - [Changelog](../CHANGELOG.md) — notable changes, newest first.
-- [Roadmap](ROADMAP.md) — upcoming work, priorities, and release gates.
+- [Release plan](ROADMAP.md#release-plan) — proposed milestones from 0.7.1
+  through 0.8.0, with a verification task for each release.
+- [Interface checklist](upstream/interface-checklist.tsv) — original AMC controls
+  and their Python counterparts. See [how to read the statuses](ROADMAP.md#released-milestones-and-interface-review).
+- [Release verification](ROADMAP.md#release-verification) — packaging, signing,
+  migration and publication checks.
 - [UI/UX audit](ui-ux-audit.md) — desktop and web improvements, verification, and open accessibility work.
 - [Implementation plan](IMPLEMENTATION_PLAN.md) — checklist behind the README progress count.
 - [Port audit](PORT_AUDIT.md) — evidence and confidence behind upstream compatibility claims.

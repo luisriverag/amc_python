@@ -290,11 +290,14 @@ documented in the [desktop guide](docs/gui.md).
 
 ## Current development priorities
 
-The [UI/UX audit](docs/ui-ux-audit.md) records the first desktop and browser
-improvements, including keeping your place after an edit, responsive layouts,
-and Windows toolbar wrapping. Remaining work includes packaged display-scale
-checks, screen-reader verification, and the format and release evidence in the
-[roadmap](docs/ROADMAP.md).
+The [release plan](docs/ROADMAP.md#release-plan) starts with **0.7.1**
+desktop commands and **0.7.2** templates and translations. The rest of
+0.7.x targets catalog cleanup, media and viewing history, desktop and
+mobile usability, portable backups and large-catalog testing. **0.8.0**
+targets [compatibility testing for all 242 original scripts](docs/ROADMAP.md#full-script-compatibility).
+
+See the [changelog](CHANGELOG.md) for shipped features and the
+[UI/UX audit](docs/ui-ux-audit.md) for outstanding platform checks.
 
 ## Development
 

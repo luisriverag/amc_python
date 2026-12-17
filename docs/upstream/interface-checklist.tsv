@@ -942,7 +942,7 @@ main.dfm	993	ToolbarMain	TTBXToolbar			Review
 main.dfm	1005	TBItemFileNew	TTBXItem	ActionFileNew		Available
 main.dfm	1008	TBItemFileOpen	TTBXItem	ActionFileOpen		Available
 main.dfm	1012	TBItemFileOpenMRU	TTBXSubmenuItem	ActionFileOpen		Available
-main.dfm	1015	TBItemFileOpenNone	TTBXItem	ActionFileOpenNoRecent		Missing
+main.dfm	1015	TBItemFileOpenNone	TTBXItem	ActionFileOpenNoRecent		Available
 main.dfm	1018	TBMRUListItem2	TTBXMRUListItem			Review
 main.dfm	1022	TBItemFileSave	TTBXItem	ActionFileSave		Different
 main.dfm	1025	TBItemFileSaveAs	TTBXItem	ActionFileSaveAs		Available
@@ -1145,7 +1145,7 @@ main.dfm	2031	ActionMenuMovie	TAction	ActionMenuMovie		Partial
 main.dfm	2036	ActionMenuTools	TAction	ActionMenuTools		Partial
 main.dfm	2041	ActionMenuHelp	TAction	ActionMenuHelp		Partial
 main.dfm	2046	ActionMovieImportScript	TAction	ActionMovieImportScript	117	Partial
-main.dfm	2055	ActionMovieImportCD	TAction	ActionMovieImportCD	16502	Missing
+main.dfm	2055	ActionMovieImportCD	TAction	ActionMovieImportCD	16502	Upstream stub
 main.dfm	2062	ActionMovieSearch	TAction	ActionMovieSearch		Partial
 main.dfm	2070	ActionMovieFind	TAction	ActionMovieFind	16454	Partial
 main.dfm	2078	ActionMoviePictureShow	TAction	ActionMoviePictureShow	8315	Partial
@@ -1164,7 +1164,7 @@ main.dfm	2154	ActionMovieNext	TAction	ActionMovieNext		Available
 main.dfm	2159	ActionMoviePrevious	TAction	ActionMoviePrevious		Available
 main.dfm	2164	ActionDisplayPictureToolbar	TAction	ActionDisplayPictureToolbar		Available
 main.dfm	2172	ActionDisplayMainToolbar	TAction	ActionDisplayMainToolbar		Available
-main.dfm	2179	ActionFileOpenNoRecent	TAction	ActionFileOpenNoRecent		Missing
+main.dfm	2179	ActionFileOpenNoRecent	TAction	ActionFileOpenNoRecent		Available
 main.dfm	2185	ActionMenuGroup	TAction	ActionMenuGroup		Partial
 main.dfm	2191	ActionGroupNone	TAction	ActionGroupNone		Available
 main.dfm	2200	ActionRefresh	TAction	ActionRefresh	116	Available

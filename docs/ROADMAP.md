@@ -1,22 +1,154 @@
 # AMC Python roadmap
 
-The desktop redesign starts with the catalog workspace, where browsing,
-searching, and editing meet. The web redesign will carry the same workflow
-priorities into a responsive layout. Completed changes are in the
-[changelog](../CHANGELOG.md).
-The [implementation plan](IMPLEMENTATION_PLAN.md) tracks port evidence and
-the [compatibility matrix](compatibility.md) defines supported formats.
+**Current release — [0.7.0](../CHANGELOG.md#070).** The [desktop](gui.md)
+and [web](web.md) guides describe what works today. The
+[compatibility matrix](compatibility.md) records format limits, and the
+[implementation plan](IMPLEMENTATION_PLAN.md) tracks evidence for the original port.
 
-## Two release milestones
+## Release plan
 
-- **0.6.7** covers selection and keyboard safety, movie clipboard and bulk
-  edits, search and navigation, catalog creation and backups, grid settings
-  and browser selection. See the [desktop](gui.md) and [browser](web.md)
-  guides for boundaries. Manually test Command shortcuts and display scaling
-  on macOS. Verify the app on Windows at the scales below.
-- **0.7.0** covers picture and media tools, script execution and providers,
-  data exchange and recovery, reports and printing, localization and
-  browser workflows. Developer ID signing and notarization require credentials.
+These versions are targets. Each milestone includes a practical check to run
+before shipping. The [release verification](#release-verification) steps
+apply to every version.
+
+For established collections, prioritize duplicate merging and link repair
+in 0.7.3, media inspection in 0.7.4, smart collections in 0.7.5 and portable
+backups in 0.7.8. Build on the existing duplicate report, picture repair,
+saved filters and catalog snapshots.
+
+| Target | Focus | Main outcome |
+| --- | --- | --- |
+| [0.7.1](#071-desktop-commands) | Desktop commands | Copy a URL or path and finish common tasks with the keyboard |
+| [0.7.2](#072-templates-and-language) | Templates and language | Edit a template and preview a localized report |
+| [0.7.3](#073-catalog-maintenance) | Catalog maintenance | Find errors and merge duplicates without losing fields |
+| [0.7.4](#074-media-library) | Media library | Reconnect moved files and track editions |
+| [0.7.5](#075-collection-insights) | Collection insights | Build smart collections and track viewing and loans |
+| [0.7.6](#076-desktop-layout-and-accessibility) | Desktop layout and accessibility | Adapt the workspace to the display and input method |
+| [0.7.7](#077-web-and-mobile) | Web and mobile | Browse and update a collection from a phone |
+| [0.7.8](#078-migration-and-backups) | Migration and backups | Move a catalog, pictures and templates between machines |
+| [0.7.9](#079-stability-and-performance) | Stability and performance | Verify large catalogs, recovery and upgrades |
+| [0.8.0](#080-script-compatibility) | Script compatibility | Publish reproducible results for all 242 original scripts |
+
+### 0.7.1 Desktop commands
+
+- Add Copy URL and Copy File Path to the relevant menus. Match the available
+  commands to the selection and keep text shortcuts working inside editors.
+- Improve system picture clipboard support, custom-field editing and loan
+  workflows. Check cancellation and Undo for populated fields.
+- **Verify** Command shortcuts on Intel macOS Monterey and scaling on
+  Windows using the [keyboard checks](#now-keyboard-and-layout-verification).
+
+### 0.7.2 Templates and language
+
+- Build an HTML template editor with live preview and custom-field insertion.
+  Extend the three built-in print reports with editable layouts and page setup.
+- Expand import and export settings. Complete Spanish and French translations
+  beyond the menu and report labels in 0.7.0.
+- **Verify** a template can be saved, reopened and printed with accented text,
+  empty fields and special characters. Check that preview leaves the catalog unchanged.
+
+### 0.7.3 Catalog maintenance
+
+- Extend title-and-year duplicate detection with side-by-side comparison,
+  a choice of value for each field and a merge preview. Compare two catalogs
+  and preview synchronization before writing either one.
+- Show missing metadata, broken picture and media links, and inconsistent
+  actor, director and category names in a catalog health dashboard.
+- Add multi-field edits, text and regular expression replacement, and case
+  and whitespace cleanup. Preview the affected rows and highlight conflicts.
+- **Verify** merging two copies preserves chosen values, pictures, Extras,
+  custom fields and loans. Test cancellation, failed saves and Undo.
+
+### 0.7.4 Media library
+
+- Rescan folders for new, moved and renamed files. Offer relinking for
+  unique matches and ask the user to resolve ambiguous ones.
+- Extend [media inspection](compatibility.md) across more containers.
+  Read duration, resolution, codecs, audio tracks, subtitles and HDR where
+  available. Track 4K resolution separately from UHD Blu-ray, Blu-ray and DVD editions.
+- Track multiple editions, shelf and box locations, and barcode lookups.
+  Add player selection and artwork and NFO export for media centers.
+- **Verify** a second scan creates no duplicate records. Move a folder,
+  reconnect its files and confirm that two editions remain distinct.
+
+### 0.7.5 Collection insights
+
+- Add watchlists, favorites, viewing dates, rewatch counts, personal reviews
+  and ratings. Build rule-based smart collections and a filtered random picker.
+- Expand statistics with interactive charts by decade, country, actor and
+  director, annual viewing summaries, purchase history and collection value.
+- Add loan due dates and overdue indicators.
+- **Verify** a viewing updates the annual summary and smart collections,
+  and a returned movie leaves the overdue list without losing loan history.
+
+### 0.7.6 Desktop layout and accessibility
+
+- Add light and dark themes, editable shortcuts and context menus, and
+  customizable detail layouts. Extend toolbar and panel settings with
+  collapsible panes, a scalable poster wall and full-screen browsing.
+- **Verify** keyboard focus, screen-reader labels, scaling and saved layouts
+  on Windows, macOS Retina and Linux. Repeat the [UI audit](ui-ux-audit.md)
+  with empty catalogs, long titles, missing posters and large selections.
+
+### 0.7.7 Web and mobile
+
+- Adapt [browser workflows](#web-workflow-parity) to phones and tablets.
+  Add an installable web app, optional offline browsing, QR access to the
+  catalog, camera barcode scanning and mobile checkout and return.
+- Extend existing anonymous browsing and authenticated editing with
+  accounts, permissions and read-only guest access.
+- **Verify** a guest cannot change a catalog through the UI or API. Test
+  logout, cached data, connectivity loss and reconnection on a phone.
+
+### 0.7.8 Migration and backups
+
+- Build a migration wizard for original AMC collections. Add DVD Profiler
+  and GCstar import, Kodi NFO and Excel interchange, and Plex and Jellyfin
+  integration. Document the fields and directions supported by each connector.
+- Bundle the catalog, linked pictures and templates in a portable archive.
+  Add scheduled backups, retention, integrity checks and path mapping
+  between operating systems.
+- **Verify** a Windows archive restores into a fresh directory on another
+  platform. Compare record counts, custom values and linked pictures.
+  A damaged archive must leave the existing collection intact.
+
+### 0.7.9 Stability and performance
+
+- Measure opening, search, scrolling, saving and memory use with 10,000,
+  50,000 and 100,000 movies. Record hardware and timings before and after
+  lazy loading, thumbnail caching and cancellable background work.
+- Exercise crash recovery, diagnostic reports, native AMC round trips,
+  clean installs and upgrades. Finish the interface review and user manual.
+  Pursue Apple signing and notarization and Windows publisher signing
+  when credentials are available.
+- **Verify** interrupted saves and upgrades against backed-up catalogs.
+  Publish measured limits, unresolved compatibility gaps and signing status.
+
+### 0.8.0 Script compatibility
+
+- Expand Pascal and host APIs, script configuration, updates and metadata
+  provider support. Follow the [script test plan](#full-script-compatibility).
+- **Verify** all 242 original entry points against the inventory. Record
+  offline replay, live provider, preview, apply and failure results separately.
+  Identify unavailable providers and unsupported operations explicitly.
+
+## Catalog compatibility across releases
+
+Keep original AMC catalogs usable in both applications. Before adding data
+such as viewing history or editions, test what survives a native round trip.
+For information that cannot be represented safely, evaluate an optional
+companion file. Decide how records stay associated after renumbering,
+merges and Save As, and include any companion data in backup and restore
+tests. No companion format has been adopted. See the
+[format limits](compatibility.md#planned-data-and-native-catalogs).
+
+## Released milestones and interface review
+
+- **0.6.7** added selection shortcuts, movie clipboard and bulk edits, saved
+  filters, grid options, catalog creation, backups and browser selection.
+- **0.7.0** added poster tools and link repair, media playback, snapshot
+  recovery, CSV options, printable reports, partial menu translations and
+  shared script state across a batch.
 
 The [interface checklist](upstream/interface-checklist.tsv) indexes controls
 in the main application's 57 Delphi forms. Search by form, action name or
@@ -24,12 +156,24 @@ handler. A command may have several menu and toolbar entries. The shortcut
 column preserves the Delphi integer. Available means a corresponding user
 operation exists. Partial means some behavior remains. Different includes
 automatic saving and pasting movies as new records. Missing means no direct
-counterpart. Review marks controls still awaiting comparison. Update the
+counterpart. Upstream stub means the original handler is empty.
+Review marks controls still awaiting comparison. Update the
 status after testing each workflow. Generated menus and runtime key bindings
 require separate checks against the Pascal handlers.
 
+The ten main-window entries originally marked missing refer to four actions.
+Copy URL/File Path and the HTML editor are planned for 0.7.1 and 0.7.2.
+The disabled “No recent file” placeholder already has a counterpart.
+The original `ActionMovieImportCDExecute` handler is empty, so the media
+inspection work in 0.7.4 is an enhancement.
+
 ## Now — keyboard and layout verification
 
+- [ ] **Verify the installed macOS app.** Copy the app from the DMG to
+  Applications on Intel Monterey and Apple Silicon. Verify the copied
+  signature, open a catalog and run a bundled script with an accented
+  filename. Check that Command+A selects text in Search and movies in
+  results. Repeat after changing display scaling and reopening the app.
 - [ ] **Verify the packaged Windows workflow.** Test opening or importing a
   catalog, searching, inspecting details, editing and saving, and returning to
   the same results. Include a filtered-out edit and a row moved by sorting.
@@ -48,8 +192,7 @@ require separate checks against the Pascal handlers.
 
 ## v0.6.5 — catalog workspace
 
-Target at least five of the eight workflows below for v0.6.5. Mark each
-workflow complete once its behavior and UI checks pass.
+All eight workspace workflows shipped in v0.6.5.
 
 - [x] Choose visible columns from the desktop View menu and remember the
   selection between sessions.
@@ -100,7 +243,7 @@ record the expected behavior, including selection, cancellation, and saves.
 
 | Area | Available in AMC Python | Remaining original-interface work |
 | --- | --- | --- |
-| Catalog lifecycle | Open, persistent recent catalogs, reload, Save As, properties, AMC 4.2 and JSON editing, backup and restore | Open Without Adding to Recent, startup catalog choices, backup options and autosave preferences. Verify native picture links on Save As and close/reopen. |
+| Catalog lifecycle | Open, persistent recent catalogs, reload, Save As, properties, AMC 4.2 and JSON editing, backup and restore | Compare startup choices, backup options and autosave preferences. Verify native picture links on Save As and close/reopen. |
 | Main window and toolbars | Table, Details, Poster, HTML and Thumbnails layouts, resizable split, independent toolbars and status bar, saved toolbar commands, icon themes, thumbnail sizing, keyboard shortcuts | Stretch-list modes, remembered pane geometry, custom bitmap icon sets, and menu and context-menu parity. |
 | Browse and select | Previous/next, random and direct movie-number navigation, select current results, check or uncheck selection, saved sorting on up to three fields with independent directions, saved visible columns, checked filters | Paste chosen fields onto existing movies, additional sort and list fields, and custom-field ordering. |
 | Group and format titles | Category, director, year and borrower groups with counts, empty values, and comma-separated categories | Full grouping field selection, expandable groups, count/alphabetical ordering, empty/error group placement, singleton grouping, configurable multi-value separators, group-format rules, and configurable formatted title order and styles. |
@@ -239,12 +382,11 @@ installer scripts and representative revisions as runtime regression tests.
   work, including pagination and duplicate addresses in recorded tests.
 - [ ] **Finish tree picker presentation.** Verify heading display and
   group sorting against original AMC.
-- [ ] **Extend text, numeric, and regex helpers.** Prioritize
-  `UTF8Encode`, `Ord`, `FloatToStr`, and `StringReplace2`. Add regex
-  search, captures, and replacement with bounded execution. Compare
-  encoding and regex results with original AMC.
-- [ ] **Add field enumeration and batch state.** Implement `GetFieldCount`,
-  `GetFieldName`, and `GetFieldTag`, then verify iteration, selection,
+- [ ] **Verify text and numeric helpers.** Compare `UTF8Encode`, `Ord`,
+  `FloatToStr` and `StringReplace2` in 0.7.0 with original AMC. Add bounded
+  regex search, captures and replacement, and compare the results.
+- [ ] **Verify field enumeration and batch state.** Compare `GetFieldCount`,
+  `GetFieldName`, and `GetFieldTag` with AMC. Verify iteration, selection,
   and the lifetime of static values across movies and script runs. Plan
   preview and confirmation for scripts that queue new movies.
 - [ ] **Extend provider request support.** Cover request headers,

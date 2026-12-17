@@ -1935,7 +1935,8 @@ def test_parse_history_limit_rejects_out_of_range_or_non_integer_values():
 
 def test_window_preferences_dialog_updates_service_history_limit():
     window = object.__new__(CatalogWindow)
-    window.service = Mock(history_limit=100)
+    window.service = Mock(history_limit=100, backup_limit=0)
+    window._preferences = GuiPreferences()
     window._save_preferences = Mock()
     dialog = Mock()
     limit = Mock(get=Mock(return_value=250))
@@ -1943,7 +1944,9 @@ def test_window_preferences_dialog_updates_service_history_limit():
 
     with (
         patch("amc.gui.tk.Toplevel", return_value=dialog),
-        patch("amc.gui.tk.IntVar", return_value=limit),
+        patch("amc.gui.tk.IntVar", side_effect=[limit, Mock(get=Mock(return_value=4))]),
+        patch("amc.gui.tk.BooleanVar", return_value=Mock(get=Mock(return_value=True))),
+        patch("amc.gui.ttk.Checkbutton"),
         patch("amc.gui.ttk.Spinbox", return_value=spinbox),
         patch("amc.gui.ttk.Label"),
         patch("amc.gui.ttk.Frame"),
@@ -1958,6 +1961,8 @@ def test_window_preferences_dialog_updates_service_history_limit():
 
     showerror.assert_not_called()
     assert window.service.history_limit == 250
+    assert window.service.backup_limit == window._preferences.backup_limit == 4
+    assert window._preferences.reopen_last
     window._save_preferences.assert_called_once_with()
     dialog.destroy.assert_called_once_with()
 

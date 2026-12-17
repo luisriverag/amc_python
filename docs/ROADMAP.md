@@ -1,6 +1,6 @@
 # AMC Python roadmap
 
-**Current release — [0.7.6](../CHANGELOG.md#076).** The [desktop](gui.md)
+**Current release — [0.7.7](../CHANGELOG.md#077).** The [desktop](gui.md)
 and [web](web.md) guides describe what works today. The
 [compatibility matrix](compatibility.md) records format limits, and the
 [implementation plan](IMPLEMENTATION_PLAN.md) tracks evidence for the original port.

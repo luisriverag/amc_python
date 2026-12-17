@@ -22,10 +22,15 @@ from amc.web_edit import EditorAuth, movie_revision
 
 
 @contextmanager
-def editor_server(service, *, media_root=None, scripts_dir=None, secure=False):
+def editor_server(service, *, media_root=None, scripts_dir=None, secure=False, private=False):
     state = CatalogWebState(
         service.path,
-        auth=EditorAuth("test-editor-secret", secure=secure),
+        auth=EditorAuth(
+            "test-editor-secret",
+            secure=secure,
+            private=private,
+            readers={"Pat": "reader-key"} if private else None,
+        ),
         media_root=media_root,
         scripts_dir=scripts_dir,
     )
@@ -864,3 +869,33 @@ def test_web_report_with_checked_scope(tmp_path):
         status, headers, html = request("/print?checked=1&lang=es")
         assert status == 200 and b"First" in html and b"Second" not in html
         assert b"print-report" in html and headers["Cache-Control"] == "no-store"
+
+
+def test_private_catalog_accounts_and_revocation(tmp_path):
+    service = CatalogService(tmp_path / "private.json")
+    service.add(Movie(title="Private movie"))
+    with editor_server(service, private=True) as request:
+        for path in ("/", "/reports", "/movie/1", "/picture/1"):
+            assert request(path)[1]["Location"] == "/login"
+        assert request("/api/v1/movies")[0] == 401
+        assert request("/api/v1/movies", token="test-editor-secret")[0] == 200
+        _, headers, _ = request("/login", form={"secret": "reader-key"})
+        reader = headers["Set-Cookie"].split(";", 1)[0]
+        status, headers, page = request("/", cookie=reader)
+        assert status == 200 and b"Private movie" in page and b"Add movie" not in page
+        assert headers["Cache-Control"] == "no-store"
+        csrf = field(page, "csrf")
+        assert request("/edit/new", cookie=reader)[0] == 403
+        assert request("/edit/new", cookie=reader, form={"csrf": csrf, "title": "Denied"})[0] == 403
+        assert (
+            request("/api/v1/movies", token="reader-key", json_body={"title": "Denied"})[0] == 401
+        )
+        assert request("/revoke", cookie=reader, form={"csrf": csrf})[0] == 403
+        editor, key = login(request)
+        assert request("/logout", cookie=editor, form={"csrf": key})[0] == 303
+        assert request("/edit/new", cookie=editor)[0] == 303
+        editor, key = login(request)
+        assert request("/revoke", cookie=editor, form={"csrf": key})[0] == 303
+        assert request("/", cookie=reader)[0] == 303
+        assert request("/", cookie=editor)[0] == 303
+        assert len(load(service.path)) == 1

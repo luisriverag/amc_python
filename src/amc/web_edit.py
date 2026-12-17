@@ -10,6 +10,7 @@ import secrets
 import time
 from datetime import date
 from http.cookies import CookieError, SimpleCookie
+from threading import Lock
 
 from .custom_fields import editable_custom_fields, with_custom_values
 from .model import Movie
@@ -56,11 +57,50 @@ GROUPS = {
 
 
 class EditorAuth:
-    def __init__(self, secret: str, *, secure: bool = False) -> None:
+    def __init__(
+        self,
+        secret: str,
+        *,
+        secure: bool = False,
+        readers: dict[str, str] | None = None,
+        private: bool = False,
+    ) -> None:
         if not secret:
             raise ValueError("the editor secret cannot be empty")
         self.secret = secret.encode()
         self.secure = secure
+        self.private = private
+        self.readers = readers or {}
+        if (
+            not isinstance(self.readers, dict)
+            or any(
+                not name or not isinstance(key, str) or not key or key == secret
+                for name, key in self.readers.items()
+            )
+            or len(set(self.readers.values())) != len(self.readers)
+        ):
+            raise ValueError("Reader accounts require unique names and distinct non-empty secrets")
+        self._active: dict[str, str | None] = {}
+        self._lock = Lock()
+
+    def authenticate(self, candidate: str) -> str | None:
+        if self.verify_secret(candidate):
+            return self.issue()
+        for name, key in self.readers.items():
+            if hmac.compare_digest(key.encode(), candidate.encode()):
+                return self.issue(name)
+        return None
+
+    def editor(self, token: str) -> bool:
+        with self._lock:
+            return token in self._active and self._active[token] is None
+
+    def revoke(self, token: str, *, everyone: bool = False) -> None:
+        with self._lock:
+            if everyone and token in self._active and self._active[token] is None:
+                self._active.clear()
+            else:
+                self._active.pop(token, None)
 
     def _sign(self, context: str, value: str) -> str:
         return hmac.digest(self.secret, f"{context}:{value}".encode(), "sha256").hex()
@@ -68,9 +108,14 @@ class EditorAuth:
     def verify_secret(self, candidate: str) -> bool:
         return hmac.compare_digest(self.secret, candidate.encode())
 
-    def issue(self) -> str:
+    def issue(self, reader: str | None = None) -> str:
         payload = f"{int(time.time())}.{secrets.token_urlsafe(24)}"
-        return f"{payload}.{self._sign('session', payload)}"
+        token = f"{payload}.{self._sign('session', payload)}"
+        with self._lock:
+            if len(self._active) >= 1024:
+                self._active.pop(next(iter(self._active)))
+            self._active[token] = reader
+        return token
 
     def session(self, header: str) -> str | None:
         cookies: SimpleCookie = SimpleCookie()
@@ -81,6 +126,9 @@ class EditorAuth:
         if COOKIE not in cookies:
             return None
         token = cookies[COOKIE].value
+        with self._lock:
+            if token not in self._active:
+                return None
         if len(token) > 160:
             return None
         parts = token.split(".")

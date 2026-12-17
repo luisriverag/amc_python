@@ -1091,6 +1091,11 @@ body:has(.catalog-header) nav {{flex-wrap:wrap;gap:.75rem 1.25rem}}
 .details {{margin-top:1rem;border:1px solid var(--line);border-radius:.85rem;grid-template-columns:minmax(0,320px) minmax(0,1fr)}}
 .details > section {{min-width:0}}
 @media(max-width:650px) {{
+  form,fieldset,label,input,select,textarea,button {{min-width:0;max-width:100%;overflow-wrap:anywhere}}
+  fieldset {{margin-inline:0}}
+  form button,form select,form input:not([type=checkbox],[type=radio]) {{min-height:44px}}
+  form label {{flex:1 1 12rem}}
+  nav {{flex-wrap:wrap;gap:.75rem}}
   .catalog-search {{flex-basis:100%}}
   .catalog-filters button {{min-height:44px}}
   .details {{grid-template-columns:minmax(0,1fr);gap:1rem}}
@@ -2428,25 +2433,30 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 self.send_error(400, "Invalid form submission")
                 return
             if path == "/login":
-                if not auth.verify_secret(form.get("secret", "")):
+                token = auth.authenticate(form.get("secret", ""))
+                if not token:
                     self._editor_page(
                         "Sign in",
                         "<p role='alert'>Incorrect editor secret.</p><a href='/login'>Try again</a>",
                         status=403,
                     )
                 else:
-                    self._redirect("/", cookie=auth.cookie(auth.issue()))
+                    self._redirect("/", cookie=auth.cookie(token))
                 return
             assert session is not None
             submitted = form.get("csrf", "")
             if not submitted.isascii() or not hmac.compare_digest(auth.csrf(session), submitted):
                 self.send_error(403, "Invalid form token")
                 return
-            if path == "/logout":
+            if path == "/logout" or (path == "/revoke" and auth.editor(session)):
+                auth.revoke(session, everyone=path == "/revoke")
                 self._redirect("/", cookie=auth.cookie())
                 return
 
             with state._lock:
+                if not auth.editor(session):
+                    self.send_error(403)
+                    return
                 service = state.current()
                 if not service.is_writable or state.reload_error:
                     self.send_error(409, "Catalog is unavailable for editing")
@@ -2538,7 +2548,25 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             parsed = urlparse(self.path)
             service = state.current()
             session = self._session()
-            csrf = state.auth.csrf(session) if state.auth and session else ""
+            auth = state.auth
+            if (
+                auth
+                and auth.private
+                and not session
+                and parsed.path not in {"/login", "/favicon.png", "/catalog-keys.js"}
+            ):
+                if parsed.path.startswith("/api/"):
+                    if not self._api_authorized():
+                        return
+                else:
+                    self._redirect("/login")
+                    return
+            csrf = auth.csrf(session) if auth and session and auth.editor(session) else ""
+            signout = (
+                post_form("/logout", auth.csrf(session), "<button>Sign out</button>")
+                if auth and session
+                else ""
+            )
             try:
                 if parsed.path in {"/catalog-keys.js", "/favicon.png"}:
                     if parsed.path == "/favicon.png":
@@ -2588,7 +2616,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 elif parsed.path == "/login" and state.auth:
                     self._editor_page(
                         "Sign in",
-                        "<form method='post' action='/login'><label>Editor secret "
+                        "<form method='post' action='/login'><label>Account secret "
                         "<input name='secret' type='password' autocomplete='current-password' required>"
                         "</label><button>Sign in</button></form>",
                     )
@@ -2671,9 +2699,12 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                             editor_links=(
                                 "<a href='/edit/new'>Add movie</a>"
                                 + f"<a href='/manage?{html.escape(urlencode(_catalog_query_values(parsed.query)), quote=True)}'>Manage catalog</a>"
-                                + post_form("/logout", csrf, "<button>Sign out</button>")
+                                + signout
+                                + post_form(
+                                    "/revoke", csrf, "<button>Sign out all browsers</button>"
+                                )
                                 if csrf and service.is_writable
-                                else '<a href="/login">Sign in to edit</a>'
+                                else signout or '<a href="/login">Sign in to edit</a>'
                                 if state.auth
                                 else ""
                             ),
@@ -2781,7 +2812,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             data = value.encode("utf-8")
             self.send_response(status)
             self.send_header("Content-Type", "text/html; charset=utf-8")
-            if no_store:
+            if no_store or state.auth:
                 self.send_header("Cache-Control", "no-store")
             self.send_header(
                 "Content-Security-Policy",
@@ -2810,7 +2841,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 return
             self.send_response(200)
             self.send_header("Content-Type", content_type)
-            self.send_header("Cache-Control", "private, max-age=300")
+            self.send_header("Cache-Control", "no-store" if state.auth else "private, max-age=300")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
@@ -2854,8 +2885,16 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--scripts-dir", type=Path, help="folder of scripts available to web editors"
     )
+    parser.add_argument(
+        "--private", action="store_true", help="require sign-in to browse the catalog"
+    )
     args = parser.parse_args(argv)
     secret = os.environ.get("AMC_WEB_EDITOR_SECRET")
+    readers = json.loads(os.environ.get("AMC_WEB_READERS", "{}"))
+    if not isinstance(readers, dict):
+        parser.error("AMC_WEB_READERS must be a JSON object")
+    if (args.private or readers) and not secret:
+        parser.error("Private access and readers require AMC_WEB_EDITOR_SECRET")
     if secret:
         if args.host not in {"127.0.0.1", "localhost"}:
             parser.error("AMC_WEB_EDITOR_SECRET requires --host 127.0.0.1")
@@ -2863,7 +2902,9 @@ def main(argv: list[str] | None = None) -> None:
             args.catalog,
             host=args.host,
             port=args.port,
-            auth=EditorAuth(secret, secure=args.secure_cookies),
+            auth=EditorAuth(
+                secret, secure=args.secure_cookies, readers=readers, private=args.private
+            ),
             media_root=args.media_root,
             scripts_dir=args.scripts_dir,
         )

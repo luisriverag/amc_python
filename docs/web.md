@@ -86,7 +86,7 @@ movie field name or blank for the default search fields), `whole_field` and
 Invalid list parameters return a JSON 400 error. A page beyond the result set
 returns an empty array with the matching row count.
 
-Read endpoints are available without signing in. The authenticated write endpoints
+By default, public read endpoints are available without signing in. The authenticated write endpoints
 are documented below. Linked poster files are
 served only after the same catalog-relative resolution used by the desktop UI.
 Responses include a restrictive content-security policy, referrer protection, and
@@ -141,7 +141,7 @@ amc-web movies.json --host 127.0.0.1
 ```
 
 Open `http://127.0.0.1:6910/` and select **Sign in to edit**. Signed cookies
-expire after eight hours. Anonymous visitors retain read-only access.
+expire after eight hours. Anonymous visitors retain read-only access by default.
 
 For access from another machine, keep AMC Python on loopback, add
 `--secure-cookies`, and use an HTTPS reverse proxy on the same host. For
@@ -231,3 +231,24 @@ then English, Spanish or French. The report starts with the whole catalog
 regardless of the current search. Choose **Checked only** to restrict it
 to checked movies. Landscape changes the print orientation. Use the
 preview's print button to print or save a PDF through the browser.
+
+## Private catalogs and reader accounts
+
+Start with the editor configuration above. Add `--private` to require
+sign-in for catalog pages, images and API reads. To grant read-only access,
+set `AMC_WEB_READERS` to a JSON object mapping account names to distinct
+random secrets. Give each person only their own secret. For example,
+generate a reader account in PowerShell with the following command.
+
+```powershell
+$env:AMC_WEB_READERS = (python -c "import json,secrets; print(json.dumps(dict(Pat=secrets.token_urlsafe(32))))")
+amc-web movies.json --private
+```
+
+Sign in with the account secret. Readers see the full browsing data,
+including loan details. Only the editor can change the catalog. API clients
+can use the editor bearer token. A reader secret cannot authorize API writes.
+Sign out ends this session. **Sign out all browsers** ends all sessions.
+The server retains up to 1,024 sessions in memory and clears them on restart.
+Remove or rotate a compromised secret and restart to prevent new logins.
+Use HTTPS and secure cookies when proxying remote access.

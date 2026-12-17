@@ -57,6 +57,19 @@ def smoke_test(directory: Path) -> None:
         window.table.selection_set(str(movie.number))
         root.deiconify()
         root.update()
+        modifier = "Command" if sys.platform == "darwin" else "Control"
+        shortcut = f"<{modifier}-a>"
+        if not window.table.bind(shortcut) or window.search_entry.bind(shortcut):
+            raise RuntimeError("Select All binding is missing or overrides Search")
+        if sys.platform == "win32":
+            initial = float(root.tk.call("tk", "scaling"))
+            for scale in (1, 1.25, 1.5):
+                root.tk.call("tk", "scaling", scale * 96 / 72)
+                root.geometry("900x600")
+                root.update()
+                if window.table.winfo_width() < 100 or not window.search_entry.winfo_ismapped():
+                    raise RuntimeError(f"Catalog controls unavailable at scale {scale}")
+            root.tk.call("tk", "scaling", initial)
         window.run_catalog_script()
         manager = next(
             child

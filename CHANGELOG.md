@@ -5,6 +5,33 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ## [Unreleased]
 
+## [0.7.1]
+
+### Added
+
+- Copy URL and Copy File Path from Movie or the right-click menu.
+  Paste a single copied image file on supported desktops, check out a
+  group by media label and see how many movies use a custom field.
+- Recover the newest readable automatic snapshot into a new file with
+  `amc -c movies.amc recover-latest recovered.amc`.
+- Prototype persistent IDs through the Python API on working copies.
+  Existing catalogs keep their current format and IDs are opt-in.
+
+### Fixed
+
+- Coordinate desktop, CLI and web writes and reject stale edits.
+  An empty lock file remains beside the catalog.
+- Avoid repeatedly scanning prior movie numbers while loading large catalogs.
+
+### Installation and migration
+
+Back up your catalog and linked pictures before editing. Native export
+verification covers AMC 4.2.3.2 beta on Windows-1252. Review the
+[migration guide](https://github.com/luisriverag/amc_python/blob/v0.7.1/docs/getting-started.md#import-an-existing-collection)
+and [verification limits](https://github.com/luisriverag/amc_python/blob/v0.7.1/docs/baseline-0.7.1.md).
+The macOS applications use ad hoc signatures and are not notarized.
+The Windows executable is unsigned.
+
 ## [0.7.0]
 
 ### Added

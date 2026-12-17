@@ -33,6 +33,7 @@ changes.
 ## Project status and evidence
 
 - [Changelog](../CHANGELOG.md) — notable changes, newest first.
+- [0.7.1 baseline](baseline-0.7.1.md) — performance, original scripts and recovery evidence.
 - [Release plan](ROADMAP.md#release-plan) — proposed milestones from 0.7.1
   through 0.8.0 with priorities and acceptance checks. See also the
   [goals through 1.0](ROADMAP.md#path-to-10).

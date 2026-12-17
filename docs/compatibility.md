@@ -68,11 +68,24 @@ viewing and loan records. Support for these records in original AMC files
 is unverified. An optional companion file is under consideration. Current
 backup and migration instructions remain in the [getting started guide](getting-started.md#import-an-existing-collection).
 
-The 0.7.1 design calls for persistent IDs independent of movie numbers.
-Test that edits, renumbering and recovery preserve identity, duplication
-creates a distinct identity and merges retain a mapping to the surviving
-record. Test Save As and migration with and without extension data.
-The current file format is unchanged.
+In 0.7.1, the Python API offers an opt-in identity prototype. On a
+**working copy**, call `CatalogService.enable_identities()` once, then
+`service.catalog.movie_id(number)` to read an ID. The metadata key
+`amc_python_identity` holds version 1, an `ids` map from decimal movie
+numbers to UUIDs and a `merged` map from retired UUIDs to surviving UUIDs.
+Existing catalogs acquire no IDs until explicitly enabled.
+
+Renumbering, editing, working Save As and recovery keep IDs. New copies
+and appended imports get fresh IDs. Collision replacement retains the
+destination ID. Duplicate review redirects retired IDs to the survivor.
+Removing a survivor removes its aliases. Importing an identified catalog
+requires enabling identities on the destination first.
+
+The prototype uses JSON metadata and the existing Python extension in
+native working files. Original AMC may rewrite those settings. External
+renumbering can invalidate the index or associate an ID with a different
+movie. Keep an independent backup. Interchange exports have no identity
+guarantee and no companion file format has been adopted.
 
 Before extending the support table, document which fields survive a
 save and reopen in both applications, which are kept outside the native

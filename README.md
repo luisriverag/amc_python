@@ -9,14 +9,14 @@ MCP server, and a Docker deployment for the web catalog.
 
 ## Download packages
 
-Download the desktop installers from the [v0.7.0 release](https://github.com/luisriverag/amc_python/releases/tag/v0.7.0).
+Download the desktop installers from the [v0.7.1 release](https://github.com/luisriverag/amc_python/releases/tag/v0.7.1).
 
 | Platform | Download |
 | --- | --- |
-| Windows x64 | [Portable executable (.exe)](https://github.com/luisriverag/amc_python/releases/download/v0.7.0/amc-python-0.7.0-windows-x64.exe) |
-| macOS Apple Silicon | [Disk image (.dmg)](https://github.com/luisriverag/amc_python/releases/download/v0.7.0/amc-python-0.7.0-macos-arm64.dmg) |
-| macOS Intel | [Disk image (.dmg)](https://github.com/luisriverag/amc_python/releases/download/v0.7.0/amc-python-0.7.0-macos-x64.dmg) |
-| Ubuntu 24.04 x64 | [Debian package (.deb)](https://github.com/luisriverag/amc_python/releases/download/v0.7.0/amc-python_0.7.0_amd64.deb) |
+| Windows x64 | [Portable executable (.exe)](https://github.com/luisriverag/amc_python/releases/download/v0.7.1/amc-python-0.7.1-windows-x64.exe) |
+| macOS Apple Silicon | [Disk image (.dmg)](https://github.com/luisriverag/amc_python/releases/download/v0.7.1/amc-python-0.7.1-macos-arm64.dmg) |
+| macOS Intel | [Disk image (.dmg)](https://github.com/luisriverag/amc_python/releases/download/v0.7.1/amc-python-0.7.1-macos-x64.dmg) |
+| Ubuntu 24.04 x64 | [Debian package (.deb)](https://github.com/luisriverag/amc_python/releases/download/v0.7.1/amc-python_0.7.1_amd64.deb) |
 
 The macOS builds lack Apple Developer ID signing and notarization. If macOS
 blocks launch, see [macOS troubleshooting](docs/packages.md#macos-troubleshooting).
@@ -64,7 +64,7 @@ references.
 > The parser loaded **233 of 242** original installer scripts with their shared
 > units. A [corrected OMDb revision](tests/fixtures/script-runtime/omdb.ifs)
 > brings the count to **234 of 242** when substituted for the original.
-> In the separate offline preview sweep of the original files, **182 of 242**
+> In the separate offline preview sweep of the original files, **191 of 242**
 > reached a provider request.
 > Full script verification includes the request, response parsing, and
 > resulting catalog changes. See the [script inventory](docs/upstream-script-inventory.md),
@@ -290,12 +290,12 @@ documented in the [desktop guide](docs/gui.md).
 
 ## Current development priorities
 
-The [release plan](docs/ROADMAP.md#release-plan) starts with **0.7.1**
-data safety, performance baselines and desktop commands, followed by
-**0.7.2** templates and translations. The rest of
-0.7.x targets catalog cleanup, media and viewing history, desktop and
-mobile usability, portable backups and large-catalog testing. **0.8.0**
-targets published [results for all 242 original scripts](docs/ROADMAP.md#full-script-compatibility).
+[0.7.1](docs/baseline-0.7.1.md) establishes data safety, performance
+and script baselines. Next in the [release plan](docs/ROADMAP.md#release-plan)
+are **0.7.2** templates and translations. The rest of 0.7.x covers catalog
+cleanup, media, viewing history, desktop and mobile usability, portable
+backups and large catalogs. **0.8.0** targets
+[full script compatibility](docs/ROADMAP.md#full-script-compatibility).
 The [longer-term plan](docs/ROADMAP.md#path-to-10) covers migration and
 compatibility guarantees for 1.0.
 

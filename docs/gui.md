@@ -51,7 +51,8 @@ catalog. Search and text controls keep their own editing keys.
   before edits under `.amc-backups/<catalog filename>/` beside the file.
   Zero disables automatic copies. These snapshots exclude external media.
   If another program replaces or modifies a catalog, reload before editing
-  or use Save As to preserve a separate copy. This check is not a file lock.
+  or use Save As to preserve a separate copy. AMC Python coordinates writes using a sibling lock file. Other programs
+  may ignore it. See [recovery instructions](cli.md#recovering-an-automatic-snapshot).
 - Drag a column heading to reorder it. **View → Fit Columns to Contents**
   sizes columns up to 600 pixels. **Show Custom Fields** appends field
   values. **Grid Settings** controls font family, size and alternating rows.
@@ -473,6 +474,20 @@ substitute for the still-missing assistive-technology verification above; a
 real, unpatched `messagebox`/`simpledialog` prompt still has to be mocked in
 every one of these tests regardless of display availability, since an
 unpatched one blocks waiting for a click that will never come.
+
+## Selection commands in 0.7.1
+
+Select one movie, then choose **Copy URL** or **Copy File Path** from
+Movie or the right-click menu. The command copies the stored text without
+opening the link or changing a relative path. Empty fields and multi-row
+selections disable the corresponding commands.
+
+**Paste System Image** also accepts one copied image file when the
+platform clipboard exposes a file list. Confirm to embed it. In Loan Out,
+select **Include movies with the same media label** to check out a group
+together. A conflict cancels the group. Undo reverses the checkout.
+Custom Field Definitions shows the number of movies with a populated
+editable value for the selected field.
 
 ## Pictures, media and recovery in 0.7.0
 

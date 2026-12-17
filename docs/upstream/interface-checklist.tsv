@@ -933,7 +933,7 @@ main.dfm	844	ToolbarPicture	TTBXToolbar			Review	-	-	Review	Review	-	-	-	-
 main.dfm	855	MnuPicLoa	TTBXItem	ActionPicSelect		Available	Caption: Select...	-	Available	Review	-	-	-	-
 main.dfm	858	MnuPicSav	TTBXItem	ActionPicSaveAs		Partial	Caption: Save as...	-	Partial	Review	-	-	-	-
 main.dfm	861	MnuPicCpy	TTBXItem	ActionPicCopy		Partial	Copy or paste the picture	Movie > Picture	Partial	Review	0.7.1	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview	Internal clipboard and separate system paste
-main.dfm	864	MnuPicPst	TTBXItem	ActionPicPaste		Partial	Copy or paste the picture	Movie > Picture	Partial	Review	0.7.1	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview	Internal clipboard and separate system paste
+main.dfm	864	MnuPicPst	TTBXItem	ActionPicPaste		Partial	Copy or paste the picture	Movie > Picture	Partial	Review	0.7.1	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview | tests/gui/test_gui_display.py::test_picture_file_clipboard_cancel_and_undo	Internal clipboard and separate system paste
 main.dfm	867	MnuPicDel	TTBXItem	ActionPicDelete		Available	Caption: Delete	-	Available	Review	-	-	-	-
 main.dfm	870	MnuPicDck	TTBXItem	ActionPicUndock		Partial	Undock the picture	View Picture	Partial	Review	0.7.6	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview	Separate viewer
 main.dfm	904	ThumbsSizer	TTrackBar			Review	-	-	Review	Review	-	-	-	-
@@ -983,7 +983,7 @@ main.dfm	1154	TBItemFieldsManager	TTBXItem	ActionManageFields		Partial	Manage cu
 main.dfm	1157	TBItemPicManager	TTBXItem	ActionManagePictures		Partial	Caption: Manage pictures...	-	Partial	Review	-	-	-	-
 main.dfm	1161	TBItemScripting	TTBXItem	ActionToolsScripting		Partial	Run scripts	Script Manager and browser previews	Partial	Partial	0.8.0	P0	tests/gui/test_gui_display.py::test_script_manager_previews_batch_and_undoes_it_in_one_step | tests/integration/test_web_editor.py::test_web_batch_scripts_use_configured_sources_and_atomic_apply	Pascal support varies by script
 main.dfm	1165	TBItemRenumber	TTBXItem	ActionMovieRenumber		Available	Caption: Renumber...	-	Available	Review	-	-	-	-
-main.dfm	1169	TBItemLoans	TTBXItem	ActionLoan		Partial	Manage loans	Checkout and return	Partial	Partial	0.7.1	P1	tests/gui/test_gui_display.py::test_loan_out_dialog_checks_out_a_real_movie | tests/integration/test_web_editor.py::test_editor_requires_session_and_csrf_and_supports_movie_and_loan_actions	Due dates planned separately
+main.dfm	1169	TBItemLoans	TTBXItem	ActionLoan		Partial	Manage loans	Checkout and return	Partial	Partial	0.7.1	P1	tests/gui/test_gui_display.py::test_loan_out_dialog_checks_out_a_real_movie | tests/integration/test_web_editor.py::test_editor_requires_session_and_csrf_and_supports_movie_and_loan_actions | tests/gui/test_gui_display.py::test_group_loan_cancel_apply_undo	Due dates planned separately
 main.dfm	1172	TBItemStats	TTBXItem	ActionMovieStats		Available	Caption: Statistics...	-	Available	Review	-	-	-	-
 main.dfm	1175	TBItemHTMLEdit	TTBXItem	ActionHTMLEditor		Missing	Edit HTML templates	Planned template editor	Missing	Review	0.7.2	P0	-	Existing HTML layout previews templates
 main.dfm	1179	TBItemPreferences	TTBXItem	ActionOptions		Partial	Caption: Preferences...	-	Partial	Review	-	-	-	-
@@ -1022,18 +1022,18 @@ main.dfm	1285	MnuMpi__1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
 main.dfm	1287	MnuMpiLoa	TTBXItem	ActionPicSelect		Available	Caption: Select...	-	Available	Review	-	-	-	-
 main.dfm	1290	MnuMpiSav	TTBXItem	ActionPicSaveAs		Partial	Caption: Save as...	-	Partial	Review	-	-	-	-
 main.dfm	1293	MnuMpiCpy	TTBXItem	ActionPicCopy		Partial	Copy or paste the picture	Movie > Picture	Partial	Review	0.7.1	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview	Internal clipboard and separate system paste
-main.dfm	1296	MnuMpiPst	TTBXItem	ActionPicPaste		Partial	Copy or paste the picture	Movie > Picture	Partial	Review	0.7.1	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview	Internal clipboard and separate system paste
+main.dfm	1296	MnuMpiPst	TTBXItem	ActionPicPaste		Partial	Copy or paste the picture	Movie > Picture	Partial	Review	0.7.1	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview | tests/gui/test_gui_display.py::test_picture_file_clipboard_cancel_and_undo	Internal clipboard and separate system paste
 main.dfm	1299	MnuMpiDel	TTBXItem	ActionPicDelete		Available	Caption: Delete	-	Available	Review	-	-	-	-
 main.dfm	1303	MnuMovExt	TTBXItem	ActionMovieExtrasShow		Partial	Display Extras	Extras editor	Partial	Partial	0.7.7	P0	tests/integration/test_web_editor.py::test_web_extras_crud_checks_revisions_and_reopens_catalog	-
 main.dfm	1306	MnuMovUrl	TTBXSubmenuItem	ActionMovieUrl		Partial	Caption: URL	-	Partial	Review	-	-	-	-
 main.dfm	1308	MnuUrlOpen	TTBXItem	ActionURLOpen	16469	Available	Caption: Open URL	-	Available	Review	-	-	-	-
 main.dfm	1312	MnuUrlExp	TTBXItem	ActionURLExplore	24661	Partial	Caption: Open Folder	-	Partial	Review	-	-	-	-
-main.dfm	1316	MnuUrlCopy	TTBXItem	ActionURLCopy		Missing	Copy URL or file path to clipboard	Planned Copy URL and Copy File Path	Missing	Review	0.7.1	P1	-	Opening a link does not copy it
+main.dfm	1316	MnuUrlCopy	TTBXItem	ActionURLCopy		Missing	Copy URL or file path to clipboard	Copy URL and Copy File Path	Available	Review	0.7.1	P1	tests/gui/test_gui_display.py::test_copy_links_tracks_single_selection_in_both_menus	One selected movie with a populated field
 main.dfm	1319	MnuUrlBrw	TTBXItem	ActionURLBrowse		Partial	Caption: Browse...	-	Partial	Review	-	-	-	-
 main.dfm	1323	MnuMovFPh	TTBXSubmenuItem	ActionMovieFilePath		Partial	Caption: File Path	-	Partial	Review	-	-	-	-
 main.dfm	1325	MnuFPhOpen	TTBXItem	ActionURLOpen	16461	Available	Caption: Open URL	-	Available	Review	-	-	-	-
 main.dfm	1329	MnuFPhExp	TTBXItem	ActionURLExplore	24653	Partial	Caption: Open Folder	-	Partial	Review	-	-	-	-
-main.dfm	1333	MnuFPhCopy	TTBXItem	ActionURLCopy		Missing	Copy URL or file path to clipboard	Planned Copy URL and Copy File Path	Missing	Review	0.7.1	P1	-	Opening a link does not copy it
+main.dfm	1333	MnuFPhCopy	TTBXItem	ActionURLCopy		Missing	Copy URL or file path to clipboard	Copy URL and Copy File Path	Available	Review	0.7.1	P1	tests/gui/test_gui_display.py::test_copy_links_tracks_single_selection_in_both_menus	One selected movie with a populated field
 main.dfm	1336	MnuFPhBrw	TTBXItem	ActionURLBrowse		Partial	Caption: Browse...	-	Partial	Review	-	-	-	-
 main.dfm	1340	MnuMovGet	TTBXSubmenuItem	ActionMenuGet		Partial	Caption: Get information	-	Partial	Review	-	-	-	-
 main.dfm	1342	MnuGetFil	TTBXItem	ActionMovieImportFiles		Partial	Import local files	Import Media	Partial	Partial	0.7.4	P0	tests/gui/test_gui_display.py::test_import_media_dialog_inspects_and_adds_a_real_file | tests/integration/test_web_editor.py::test_catalog_import_media_export_backup_and_restore	-
@@ -1090,7 +1090,7 @@ main.dfm	1569	MnuTlsMan	TTBXItem	ActionManageFields		Partial	Manage custom field
 main.dfm	1572	MnuTlsPic	TTBXItem	ActionManagePictures		Partial	Caption: Manage pictures...	-	Partial	Review	-	-	-	-
 main.dfm	1575	MnuTlsScr	TTBXItem	ActionToolsScripting		Partial	Run scripts	Script Manager and browser previews	Partial	Partial	0.8.0	P0	tests/gui/test_gui_display.py::test_script_manager_previews_batch_and_undoes_it_in_one_step | tests/integration/test_web_editor.py::test_web_batch_scripts_use_configured_sources_and_atomic_apply	Pascal support varies by script
 main.dfm	1578	MnuTlsRen	TTBXItem	ActionMovieRenumber		Available	Caption: Renumber...	-	Available	Review	-	-	-	-
-main.dfm	1581	MnuTlsLoa	TTBXItem	ActionLoan		Partial	Manage loans	Checkout and return	Partial	Partial	0.7.1	P1	tests/gui/test_gui_display.py::test_loan_out_dialog_checks_out_a_real_movie | tests/integration/test_web_editor.py::test_editor_requires_session_and_csrf_and_supports_movie_and_loan_actions	Due dates planned separately
+main.dfm	1581	MnuTlsLoa	TTBXItem	ActionLoan		Partial	Manage loans	Checkout and return	Partial	Partial	0.7.1	P1	tests/gui/test_gui_display.py::test_loan_out_dialog_checks_out_a_real_movie | tests/integration/test_web_editor.py::test_editor_requires_session_and_csrf_and_supports_movie_and_loan_actions | tests/gui/test_gui_display.py::test_group_loan_cancel_apply_undo	Due dates planned separately
 main.dfm	1584	MnuTlsSta	TTBXItem	ActionMovieStats		Available	Caption: Statistics...	-	Available	Review	-	-	-	-
 main.dfm	1587	MnuTlsHed	TTBXItem	ActionHTMLEditor		Missing	Edit HTML templates	Planned template editor	Missing	Review	0.7.2	P0	-	Existing HTML layout previews templates
 main.dfm	1590	MnuTls__2	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
@@ -1133,7 +1133,7 @@ main.dfm	1947	ActionMovieNumber	TAction	ActionMovieNumber	113	Partial	Caption: C
 main.dfm	1954	ActionMovieImportFiles	TAction	ActionMovieImportFiles	118	Partial	Import local files	Import Media	Partial	Partial	0.7.4	P0	tests/gui/test_gui_display.py::test_import_media_dialog_inspects_and_adds_a_real_file | tests/integration/test_web_editor.py::test_catalog_import_media_export_backup_and_restore	-
 main.dfm	1961	ActionMenuGridFields	TAction	ActionMenuGridFields		Partial	Caption: Grid fields	-	Partial	Review	-	-	-	-
 main.dfm	1967	ActionMovieRenumber	TAction	ActionMovieRenumber		Available	Caption: Renumber...	-	Available	Review	-	-	-	-
-main.dfm	1975	ActionLoan	TAction	ActionLoan	120	Partial	Manage loans	Checkout and return	Partial	Partial	0.7.1	P1	tests/gui/test_gui_display.py::test_loan_out_dialog_checks_out_a_real_movie | tests/integration/test_web_editor.py::test_editor_requires_session_and_csrf_and_supports_movie_and_loan_actions	Due dates planned separately
+main.dfm	1975	ActionLoan	TAction	ActionLoan	120	Partial	Manage loans	Checkout and return	Partial	Partial	0.7.1	P1	tests/gui/test_gui_display.py::test_loan_out_dialog_checks_out_a_real_movie | tests/integration/test_web_editor.py::test_editor_requires_session_and_csrf_and_supports_movie_and_loan_actions | tests/gui/test_gui_display.py::test_group_loan_cancel_apply_undo	Due dates planned separately
 main.dfm	1982	ActionHelpIndex	TAction	ActionHelpIndex	112	Partial	Caption: Help index	-	Partial	Review	-	-	-	-
 main.dfm	1989	ActionHelpAbout	TAction	ActionHelpAbout		Available	Caption: About...	-	Available	Review	-	-	-	-
 main.dfm	1995	ActionExit	TAction	ActionExit	32883	Available	Caption: Exit	-	Available	Review	-	-	-	-
@@ -1183,13 +1183,13 @@ main.dfm	2289	ActionMenuSort	TAction	ActionMenuSort		Partial	Caption: Sort by	-	
 main.dfm	2295	ActionSortAscend	TAction	ActionSortAscend		Available	Caption: Ascending	-	Available	Review	-	-	-	-
 main.dfm	2301	ActionSortDescend	TAction	ActionSortDescend		Available	Caption: Descending	-	Available	Review	-	-	-	-
 main.dfm	2307	ActionSortAdvanced	TAction	ActionSortAdvanced		Available	Caption: Advanced...	-	Available	Review	-	-	-	-
-main.dfm	2314	ActionURLCopy	TAction	ActionURLCopy		Missing	Copy URL or file path to clipboard	Planned Copy URL and Copy File Path	Missing	Review	0.7.1	P1	-	Opening a link does not copy it
+main.dfm	2314	ActionURLCopy	TAction	ActionURLCopy		Missing	Copy URL or file path to clipboard	Copy URL and Copy File Path	Available	Review	0.7.1	P1	tests/gui/test_gui_display.py::test_copy_links_tracks_single_selection_in_both_menus	One selected movie with a populated field
 main.dfm	2320	ActionManageFields	TAction	ActionManageFields		Partial	Manage custom fields	Custom field definitions	Partial	Review	0.7.1	P1	tests/gui/test_gui_display.py::test_edit_custom_definition_preserves_tags_and_imported_movie_values	Type conversion and removal remain open
 main.dfm	2326	ActionURLExplore	TAction	ActionURLExplore		Partial	Caption: Open Folder	-	Partial	Review	-	-	-	-
 main.dfm	2332	ActionMenuDisplay	TAction	ActionMenuDisplay		Partial	Caption: Display	-	Partial	Review	-	-	-	-
 main.dfm	2337	ActionMovieUrl	TAction	ActionMovieUrl		Partial	Caption: URL	-	Partial	Review	-	-	-	-
 main.dfm	2343	ActionManagePictures	TAction	ActionManagePictures		Partial	Caption: Manage pictures...	-	Partial	Review	-	-	-	-
-main.dfm	2349	ActionPicPaste	TAction	ActionPicPaste		Partial	Copy or paste the picture	Movie > Picture	Partial	Review	0.7.1	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview	Internal clipboard and separate system paste
+main.dfm	2349	ActionPicPaste	TAction	ActionPicPaste		Partial	Copy or paste the picture	Movie > Picture	Partial	Review	0.7.1	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview | tests/gui/test_gui_display.py::test_picture_file_clipboard_cancel_and_undo	Internal clipboard and separate system paste
 main.dfm	2355	ActionFindReverse	TAction	ActionFindReverse		Available	Caption: Reverse results	-	Available	Review	-	-	-	-
 main.dfm	2362	ActionHTMLEditor	TAction	ActionHTMLEditor	16507	Missing	Edit HTML templates	Planned template editor	Missing	Review	0.7.2	P0	-	Existing HTML layout previews templates
 main.dfm	2369	ActionMenuGroupsFormat	TAction	ActionMenuGroupsFormat		Partial	Caption: Groups formatting	-	Partial	Review	-	-	-	-
@@ -1227,13 +1227,13 @@ main.dfm	2476	MnuTbpStb	TTBXItem	ActionDisplayStatusBar		Available	Caption: Stat
 main.dfm	2624	PopupEURL	TTBXPopupMenu			Review	-	-	Review	Review	-	-	-	-
 main.dfm	2629	MnuPopupUrpOpen	TTBXItem	ActionURLOpen		Available	Caption: Open URL	-	Available	Review	-	-	-	-
 main.dfm	2632	MnuPopupUrlExp	TTBXItem	ActionURLExplore		Partial	Caption: Open Folder	-	Partial	Review	-	-	-	-
-main.dfm	2635	MnuPopupUrlCopy	TTBXItem	ActionURLCopy		Missing	Copy URL or file path to clipboard	Planned Copy URL and Copy File Path	Missing	Review	0.7.1	P1	-	Opening a link does not copy it
+main.dfm	2635	MnuPopupUrlCopy	TTBXItem	ActionURLCopy		Missing	Copy URL or file path to clipboard	Copy URL and Copy File Path	Available	Review	0.7.1	P1	tests/gui/test_gui_display.py::test_copy_links_tracks_single_selection_in_both_menus	One selected movie with a populated field
 main.dfm	2638	MnuPopupUrlBrw	TTBXItem	ActionURLBrowse		Partial	Caption: Browse...	-	Partial	Review	-	-	-	-
 main.dfm	2642	PopupImage	TTBXPopupMenu			Review	-	-	Review	Review	-	-	-	-
 main.dfm	2645	TBXMnuPicSelect	TTBXItem	ActionPicSelect		Available	Caption: Select...	-	Available	Review	-	-	-	-
 main.dfm	2648	TBXMnuPicSaveAs	TTBXItem	ActionPicSaveAs		Partial	Caption: Save as...	-	Partial	Review	-	-	-	-
 main.dfm	2651	TBXMnuPicCopy	TTBXItem	ActionPicCopy		Partial	Copy or paste the picture	Movie > Picture	Partial	Review	0.7.1	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview	Internal clipboard and separate system paste
-main.dfm	2654	TBXMnuPicPaste	TTBXItem	ActionPicPaste		Partial	Copy or paste the picture	Movie > Picture	Partial	Review	0.7.1	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview	Internal clipboard and separate system paste
+main.dfm	2654	TBXMnuPicPaste	TTBXItem	ActionPicPaste		Partial	Copy or paste the picture	Movie > Picture	Partial	Review	0.7.1	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview | tests/gui/test_gui_display.py::test_picture_file_clipboard_cancel_and_undo	Internal clipboard and separate system paste
 main.dfm	2657	TBXMnuPicDelete	TTBXItem	ActionPicDelete		Available	Caption: Delete	-	Available	Review	-	-	-	-
 main.dfm	2661	PopupHTMLViewer	TTBXPopupMenu			Review	-	-	Review	Review	-	-	-	-
 main.dfm	2664	MnuHtmlCopy	TTBXItem	MnuHtmlCopyClick		Review	-	-	Review	Review	-	-	-	-

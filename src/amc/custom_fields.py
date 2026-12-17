@@ -238,6 +238,14 @@ def _xml_sections(movie: Movie) -> list[tuple[int, ET.Element]]:
     return sections
 
 
+def populated_custom_fields(movie: Movie, metadata: dict[str, object]) -> set[tuple[str, str]]:
+    """Identify editable populated fields without conflating native and XML tags."""
+    namespace = _namespace(movie, metadata)
+    return {
+        (namespace, field.tag) for field in editable_custom_fields(movie, metadata) if field.value
+    }
+
+
 def editable_custom_fields(movie: Movie, metadata: dict[str, object]) -> list[CustomField]:
     namespace = _namespace(movie, metadata)
     definitions = _definitions(metadata, namespace)

@@ -16,6 +16,7 @@ import sys
 import time
 import tkinter as tk
 import webbrowser
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import date
@@ -37,6 +38,7 @@ from .custom_fields import (
     CUSTOM_FIELD_TYPES,
     custom_field_definitions,
     editable_custom_fields,
+    populated_custom_fields,
     with_custom_values,
 )
 from .errors import CatalogError
@@ -1735,6 +1737,11 @@ class CatalogWindow(ttk.Frame):
         choices = tk.Text(dialog, width=44, height=8, wrap="none")
         choices.grid(row=2, column=1, sticky="nsew", padx=8, pady=4)
 
+        counts = Counter(
+            key
+            for movie in self.service.catalog
+            for key in populated_custom_fields(movie, self.service.catalog.metadata)
+        )
         usage = ttk.Label(dialog)
         usage.grid(row=3, column=0, columnspan=2, sticky="w", padx=8)
         active_index = 0
@@ -1754,15 +1761,9 @@ class CatalogWindow(ttk.Frame):
                     return
             active_index = selected
             definition = definitions[active_index]
-            populated = sum(
-                any(
-                    field.tag == definition.tag and field.value
-                    for field in editable_custom_fields(movie, self.service.catalog.metadata)
-                )
-                for movie in self.service.catalog
-            )
+            populated = counts[definition.namespace, definition.tag]
             usage.configure(
-                text=f"{populated} movies have a value. Editing the label keeps the stored tag."
+                text=f"Movies with a value — {populated}. Editing the label keeps the stored tag."
             )
             name.delete(0, tk.END)
             name.insert(0, definition.label)

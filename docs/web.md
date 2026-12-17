@@ -58,6 +58,9 @@ The server notices when another AMC Python process replaces the catalog and relo
 it before the next request. If the changed file is incomplete or invalid, readers
 continue seeing the last valid snapshot and receive a visible reload warning; a
 failed reload never replaces the published web view with partial data.
+The editor shares a short-lived write lock and file revision checks with
+desktop and CLI edits. If a save conflicts, reload and review the current
+record before trying again. See [write coordination](cli.md#recovering-an-automatic-snapshot).
 
 ## HTTP API
 

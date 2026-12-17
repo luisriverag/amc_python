@@ -1,6 +1,6 @@
 # AMC Python roadmap
 
-**Current release — [0.7.0](../CHANGELOG.md#070).** The [desktop](gui.md)
+**Current release — [0.7.1](../CHANGELOG.md#071).** The [desktop](gui.md)
 and [web](web.md) guides describe what works today. The
 [compatibility matrix](compatibility.md) records format limits, and the
 [implementation plan](IMPLEMENTATION_PLAN.md) tracks evidence for the original port.
@@ -35,6 +35,9 @@ saved filters and catalog snapshots.
 | [0.8.0](#080-script-compatibility) | Script compatibility | Publish reproducible results for all 242 original scripts |
 
 ### 0.7.1 Desktop commands
+
+See the [implementation and baseline results](baseline-0.7.1.md).
+The physical display and Monterey checks remain open.
 
 - **P0** Define a versioned data model for extensions and persistent movie
   IDs independent of display numbers. Prototype renumbering, duplication,
@@ -207,7 +210,7 @@ outstanding differences separately for desktop and web. Keep unreviewed
 items visible in the totals and exclude upstream stubs from parity claims.
 
 The ten main-window entries originally marked missing refer to four actions.
-Copy URL/File Path and the HTML editor are planned for 0.7.1 and 0.7.2.
+Copy URL and Copy File Path shipped in 0.7.1. The HTML editor targets 0.7.2.
 The disabled “No recent file” placeholder already has a counterpart.
 The original `ActionMovieImportCDExecute` handler is empty, so the media
 inspection work in 0.7.4 is an enhancement.
@@ -470,7 +473,7 @@ installer scripts and representative revisions as runtime regression tests.
   Verify provider responses and remaining list operations on original importers.
 - [ ] **Replay the provider requests reached by the offline sweep.** With
   URL encoding, list pickers, and expanded Pascal grammar in place,
-  182 of 242 installer scripts reached an HTTP or picture request in a
+  191 of 242 installer scripts reached an HTTP or picture request in a
   no-network run. Run `python tools/audit_scripts.py PATH_TO_SCRIPTS --json`
   from an installed development checkout to reproduce the sweep and see
   the outcome for each file.

@@ -324,3 +324,26 @@ amc -c test-catalog.json run-script path/to/Scripts/Example.ifs 1
 The original help documents AMC's API. AMC Python implements a subset of
 that API. Its [compatibility matrix](compatibility.md) records the current
 support and verification status.
+
+## Recovering an automatic snapshot
+
+If the desktop previously created snapshots, recover into a new file
+with the same extension. The source catalog may be unreadable or missing.
+
+```console
+amc -c movies.amc recover-latest recovered.amc
+amc validate recovered.amc
+```
+
+The command searches `.amc-backups/movies.amc/` newest first, skips
+unreadable snapshots and prints the source it copied. It refuses to
+overwrite an existing destination. Check the movie count, Extras and
+linked pictures before using the recovered copy. Snapshots contain
+catalog bytes and exclude externally linked media.
+
+Desktop, CLI and browser edits check file revisions on load and before
+replacement. Cooperating writers lock a sibling file named
+`.movies.amc.amc-lock` while saving. The empty file remains after release.
+Keep it in place. If another save wins, reload and review the changes.
+Other programs may ignore the lock. Avoid concurrent edits on shares
+that do not implement local file locking semantics.

@@ -107,9 +107,15 @@ class CatalogService:
     @classmethod
     def recover_latest(cls, path: Path, destination: Path) -> Path:
         """Restore the newest readable snapshot to a new file, even if the original is corrupt."""
+        if (
+            destination.exists()
+            or destination.is_symlink()
+            or destination.resolve() == path.resolve()
+        ):
+            raise ValueError("Choose a new file for the recovered catalog.")
+        if path.suffix.casefold() != destination.suffix.casefold():
+            raise ValueError("Use the original catalog extension for recovery.")
         with writing(destination, None):
-            if destination.is_symlink() or destination.resolve() == path.resolve():
-                raise ValueError("Choose a new file for the recovered catalog.")
             for snapshot in reversed(cls.snapshots(path)):
                 try:
                     load(snapshot)

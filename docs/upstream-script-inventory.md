@@ -1,7 +1,7 @@
 # AMC 4.2.3.3 installer script inventory
 
 This inventory defines the scope of the [full script compatibility plan](ROADMAP.md#full-script-compatibility).
-It contains filenames from the upstream package. Compatibility evidence is tracked in the roadmap.
+It contains filenames from the upstream package. See the [0.7.1 offline results](script-baseline-0.7.1.tsv) and [test conditions](baseline-0.7.1.md).
 
 ## Script entry points (242)
 

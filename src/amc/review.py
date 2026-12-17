@@ -11,6 +11,7 @@ from tkinter import messagebox, ttk
 from typing import TYPE_CHECKING
 
 from .errors import CatalogError
+from .translations import local
 
 if TYPE_CHECKING:
     from .gui import CatalogWindow
@@ -129,7 +130,9 @@ def duplicate_window(parent: CatalogWindow) -> None:
     service = parent.service
     groups = service.duplicate_review_groups()
     if not groups:
-        messagebox.showinfo("Review Duplicates", "No duplicate groups.", parent=parent)
+        messagebox.showinfo(
+            local(parent, "Review Duplicates"), local(parent, "No duplicate groups."), parent=parent
+        )
         return
     dialog, tree = review_table(
         parent,
@@ -180,7 +183,7 @@ def duplicate_window(parent: CatalogWindow) -> None:
 
         def apply():
             if not messagebox.askyesno(
-                "Merge duplicates",
+                local(view, "Merge duplicates"),
                 f"Keep #{keep.get()} and archive {len(group) - 1} other records? Pictures, Extras, custom values and loan state stay with the retained record.",
                 parent=view,
             ):
@@ -188,7 +191,7 @@ def duplicate_window(parent: CatalogWindow) -> None:
             try:
                 service.review_duplicate_group(key, keep=int(keep.get()), choices=choices)
             except (CatalogError, ValueError, TypeError, OSError) as exc:
-                messagebox.showerror("Merge duplicates", str(exc), parent=view)
+                messagebox.showerror(local(view, "Merge duplicates"), str(exc), parent=view)
                 return
             view.destroy()
             parent.refresh()
@@ -215,7 +218,9 @@ def clean_window(parent: CatalogWindow) -> None:
     movies = parent.selected_movies()
     if not movies or not parent.service.is_writable:
         messagebox.showinfo(
-            "Clean Selection", "Select movies in a writable catalog.", parent=parent
+            local(parent, "Clean Selection"),
+            local(parent, "Select movies in a writable catalog."),
+            parent=parent,
         )
         return
     dialog = tk.Toplevel(parent)
@@ -228,7 +233,9 @@ def clean_window(parent: CatalogWindow) -> None:
     fields.pack()
     fields.insert("end", *TEXT_FIELDS)
     mode = ttk.Combobox(
-        dialog, state="readonly", values=("Trim spaces", "Title case", "Replace", "Copy from first")
+        dialog,
+        state="readonly",
+        values=("Trim spaces", "Title case", "Replace", "Regular expression", "Copy from first"),
     )
     mode.current(0)
     mode.pack(pady=5)
@@ -244,7 +251,9 @@ def clean_window(parent: CatalogWindow) -> None:
         try:
             updates = clean_values(movies, selected, mode.get(), entries[0].get(), entries[1].get())
             if not updates:
-                messagebox.showinfo("Clean Selection", "No changes.", parent=dialog)
+                messagebox.showinfo(
+                    local(dialog, "Clean Selection"), local(dialog, "No changes."), parent=dialog
+                )
                 return
             originals = {m.number: m for m in movies}
             rows = [
@@ -261,7 +270,7 @@ def clean_window(parent: CatalogWindow) -> None:
                 try:
                     parent.service.replace_many(updates)
                 except (ValueError, OSError, TypeError, CatalogError) as error:
-                    messagebox.showerror("Clean Selection", str(error), parent=check)
+                    messagebox.showerror(local(check, "Clean Selection"), str(error), parent=check)
                     return
                 check.destroy()
                 dialog.destroy()
@@ -278,8 +287,59 @@ def clean_window(parent: CatalogWindow) -> None:
                 side="right"
             )
         except ValueError as exc:
-            messagebox.showerror("Clean Selection", str(exc), parent=dialog)
+            messagebox.showerror(local(dialog, "Clean Selection"), str(exc), parent=dialog)
 
+    def preset(save):
+        import json
+        from tkinter import filedialog
+
+        from .storage import _atomic_text
+
+        pick = filedialog.asksaveasfilename if save else filedialog.askopenfilename
+        target = pick(
+            parent=dialog, defaultextension=".cleanup", filetypes=[("Cleanup preset", "*.cleanup")]
+        )
+        if not target:
+            return
+        try:
+            if (
+                Path(target).suffix.lower() != ".cleanup"
+                or Path(target).resolve() == parent.path.resolve()
+            ):
+                raise ValueError("Choose a separate .cleanup file")
+            if save:
+                with _atomic_text(Path(target)) as stream:
+                    json.dump(
+                        [
+                            [TEXT_FIELDS[i] for i in fields.curselection()],
+                            mode.get(),
+                            *[e.get() for e in entries],
+                        ],
+                        stream,
+                    )
+            else:
+                names, action, find, repl = json.loads(Path(target).read_text(encoding="utf-8"))
+                if (
+                    not isinstance(names, list)
+                    or set(names) - set(TEXT_FIELDS)
+                    or action not in mode["values"]
+                    or not all(isinstance(v, str) for v in (find, repl))
+                ):
+                    raise ValueError("Invalid preset")
+                fields.selection_clear(0, "end")
+                for name in names:
+                    fields.selection_set(TEXT_FIELDS.index(name))
+                mode.set(action)
+                for entry, value in zip(entries, (find, repl)):
+                    entry.delete(0, "end")
+                    entry.insert(0, value)
+        except (OSError, ValueError, TypeError) as exc:
+            messagebox.showerror(local(dialog, "Cleanup preset"), str(exc), parent=dialog)
+
+    buttons = ttk.Frame(dialog)
+    buttons.pack()
+    ttk.Button(buttons, text="Load preset", command=lambda: preset(False)).pack(side="left")
+    ttk.Button(buttons, text="Save preset", command=lambda: preset(True)).pack(side="left")
     ttk.Button(dialog, text="Preview", command=preview).pack(pady=6)
     ttk.Button(dialog, text="Cancel", command=dialog.destroy).pack()
 
@@ -290,17 +350,21 @@ def media_window(parent: CatalogWindow) -> None:
 
     from .rescan import media_scan
 
-    path = filedialog.askdirectory(parent=parent, title="Scan media folder")
+    path = filedialog.askdirectory(parent=parent, title=local(parent, "Scan media folder"))
     if not path:
         return
     old = simpledialog.askstring(
-        "Map media root", "Previous folder on the other computer (optional)", parent=parent
+        local(parent, "Map media root"),
+        "Previous folder on the other computer (optional)",
+        parent=parent,
     )
     if old is None:
         return
     probe = shutil.which("ffprobe")
     if probe and not messagebox.askyesno(
-        "Media scan", "Inspect new video tracks with local FFprobe?", parent=parent
+        local(parent, "Media scan"),
+        local(parent, "Inspect new video tracks with local FFprobe?"),
+        parent=parent,
     ):
         probe = None
     service = parent.service
@@ -328,13 +392,15 @@ def media_window(parent: CatalogWindow) -> None:
             if not selected:
                 return
             if not messagebox.askyesno(
-                "Media scan", f"Apply {len(selected)} selected changes?", parent=dialog
+                local(dialog, "Media scan"),
+                f"Apply {len(selected)} selected changes?",
+                parent=dialog,
             ):
                 return
             try:
                 service.apply_media_scan(catalog, selected)
             except (ValueError, OSError, TypeError, CatalogError) as error:
-                messagebox.showerror("Media scan", str(error), parent=dialog)
+                messagebox.showerror(local(dialog, "Media scan"), str(error), parent=dialog)
                 return
             dialog.destroy()
             parent.refresh()
@@ -410,7 +476,7 @@ def collection_window(parent: CatalogWindow) -> None:
         try:
             parent.service.record_activity([m.number for m in selected], action, value)
         except (CatalogError, ValueError, OSError) as exc:
-            messagebox.showerror("Smart Collections", str(exc), parent=dialog)
+            messagebox.showerror(local(dialog, "Smart Collections"), str(exc), parent=dialog)
             return
         dialog.destroy()
         parent.refresh()
@@ -465,3 +531,156 @@ def collection_window(parent: CatalogWindow) -> None:
     ttk.Button(body, text="Pick a random visible movie", command=pick).pack(pady=6)
     dialog.bind("<Escape>", lambda event: dialog.destroy())
     dialog.grab_set()
+
+
+def compare_window(parent: CatalogWindow, history: bool) -> None:
+    from tkinter import filedialog, simpledialog
+
+    from .maintenance import apply_differences, differences
+    from .storage import load
+
+    service = parent.service
+    title = "Selective rollback" if history else "Sync from catalog"
+    baseline = service.catalog
+    try:
+        if history:
+            if not service.history_count:
+                raise ValueError("No changes in this session.")
+            step = simpledialog.askinteger(
+                title,
+                f"Steps back (1 = latest, up to {service.history_count})",
+                parent=parent,
+                minvalue=1,
+                maxvalue=service.history_count,
+                initialvalue=1,
+            )
+            if step is None:
+                return
+            rows = service.history_changes(step)
+        else:
+            source = filedialog.askopenfilename(
+                parent=parent, title=title, filetypes=[("Catalogs", "*.amc *.json")]
+            )
+            if not source:
+                return
+            other = load(source)
+            rows = differences(baseline, other)
+            if not all("amc_python_identity" in c.metadata for c in (baseline, other)):
+                title += " • matched by movie number"
+        if not rows:
+            raise ValueError("No eligible field differences.")
+    except (OSError, CatalogError, ValueError, TypeError) as exc:
+        messagebox.showinfo(title, str(exc), parent=parent)
+        return
+    dialog, tree = review_table(parent, title, ("Movie", "Field", "Current", "Proposed"), rows)
+    tree.configure(selectmode="extended")
+
+    def apply():
+        selected = [rows[int(i)] for i in tree.selection()]
+        if not selected or not messagebox.askyesno(
+            title, f"Apply {len(selected)} selected field changes?", parent=dialog
+        ):
+            return
+        try:
+            if baseline is not service.catalog:
+                raise ValueError("Catalog changed. Compare again.")
+            service.replace_many(apply_differences(baseline, selected))
+        except (CatalogError, ValueError, OSError, TypeError) as exc:
+            messagebox.showerror(title, str(exc), parent=dialog)
+            return
+        dialog.destroy()
+        parent.refresh()
+
+    ttk.Button(dialog, text="Apply selected fields", command=apply).pack(pady=6)
+
+
+def insights_window(parent: CatalogWindow) -> None:
+    from .identity import activity
+    from .insights import FIELDS, REPORTS, report
+
+    service = parent.service
+    dialog, tree = review_table(
+        parent, "Collection insights", ("Movies", "Group", "Distribution"), []
+    )
+    tree.column("Group", width=350)
+    selector = ttk.Combobox(dialog, state="readonly", values=REPORTS)
+    selector.current(0)
+    selector.pack(side="left", padx=6, pady=8)
+    totals = ttk.Label(dialog)
+    totals.pack(side="left")
+    groups: dict[str, list[int]] = {}
+
+    def draw(event=None):
+        data, summary = report(service.catalog, selector.get())
+        groups.clear()
+        tree.delete(*tree.get_children())
+        peak = max((len(v) for v in data.values()), default=0)
+        for label, numbers in data.items():
+            bar = "█" * max(1, round(20 * len(numbers) / peak)) if numbers else ""
+            item = tree.insert("", "end", values=(len(numbers), label, bar))
+            groups[item] = numbers
+        totals.configure(
+            text="  ".join(f"{k} {v:.2f}" for k, v in sorted(summary.items())), wraplength=280
+        )
+
+    def browse(event=None):
+        if not tree.selection():
+            return
+        numbers = set(groups[tree.selection()[0]])
+        if numbers:
+            dialog.destroy()
+            parent.clear_filters()
+            parent._advanced_predicate = lambda m: m.number in numbers
+            parent.refresh()
+
+    def edit():
+        movie = parent.selected_movies()[0]
+        data = activity(service.catalog.metadata, movie.number).get("profile", {})
+        form = tk.Toplevel(dialog)
+        form.title(movie.display_title())
+        form.transient(dialog)
+        form.grab_set()
+        ttk.Label(
+            form, text="Use the same Edition for linked copies. Saving enables persistent IDs."
+        ).grid(row=0, columnspan=4, pady=8)
+        inputs = {}
+        for i, key in enumerate(FIELDS):
+            row = i // 2 + 1
+            col = 2 * (i % 2)
+            ttk.Label(form, text=key).grid(row=row, column=col, sticky="w", padx=6)
+            entry = ttk.Entry(form, width=25)
+            entry.grid(row=row, column=col + 1, padx=6, pady=4, sticky="ew")
+            entry.insert(0, data.get(key, ""))
+            inputs[key] = entry
+        ttk.Label(
+            form,
+            text="Dates YYYY-MM-DD • Currency EUR, USD, … • Alternate titles en=Title; fr=Titre",
+        ).grid(row=9, columnspan=4)
+
+        def save():
+            try:
+                service.set_profile(movie.number, {k: v.get() for k, v in inputs.items()})
+            except (CatalogError, ValueError, OSError) as exc:
+                messagebox.showerror(local(form, "Collection details"), str(exc), parent=form)
+                return
+            form.destroy()
+            dialog.grab_set()
+            parent.refresh()
+            draw()
+
+        ttk.Button(form, text="Save", command=save).grid(row=10, columnspan=4, pady=10)
+        form.protocol("WM_DELETE_WINDOW", lambda: (form.destroy(), dialog.grab_set()))
+
+    ttk.Button(
+        dialog,
+        text="Edit selected movie",
+        command=edit,
+        state="normal"
+        if len(parent.selected_movies()) == 1 and service.is_writable
+        else "disabled",
+    ).pack(side="right")
+    ttk.Button(dialog, text="Show movies", command=browse).pack(side="right")
+    selector.bind("<<ComboboxSelected>>", draw)
+    tree.bind("<Double-1>", browse)
+    tree.bind("<Return>", browse)
+    draw()

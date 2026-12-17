@@ -1,11 +1,15 @@
 # AMC Python roadmap
 
-**Current release — [0.8.0](../CHANGELOG.md#080).** The [desktop](gui.md)
+**Current release — [0.8.1](../CHANGELOG.md#081).** The [desktop](gui.md)
 and [web](web.md) guides describe what works today. The
 [compatibility matrix](compatibility.md) records format limits, and the
 [implementation plan](IMPLEMENTATION_PLAN.md) tracks evidence for the original port.
 
 ## Release plan
+
+[0.8.1 collection workflows](workflows.md) covers the follow-up to the
+pre-0.8 milestones. Automated verification and outstanding hardware and
+provider checks are listed in the guide.
 
 The 0.7.3 through 0.7.9 headings below describe development milestones
 combined into 0.8.0. The previous public version was 0.7.2. See the
@@ -94,8 +98,7 @@ The physical display and Monterey checks remain open.
 - **Verify** rescanning creates no duplicates. Move a folder between systems,
   reconnect its files, replace a poster and confirm two editions stay distinct.
 
-**0.7.4 scope** Separate copy relationships, storage locations, player
-selection and integrated artwork export move to 0.9.x.
+**0.7.4 scope** Edition groups, storage locations, player selection and artwork export follow in 0.8.1.
 
 ### 0.7.5 Collection insights
 
@@ -109,8 +112,7 @@ selection and integrated artwork export move to 0.9.x.
 - **Verify** a viewing updates the annual summary and smart collections.
   Returning a movie clears the overdue indicator and retains loan history.
 
-**0.7.5 scope** Franchise and edition tracking, filmographies, multilingual
-titles, personal reviews, acquisition reports and charts move to 0.9.x.
+**0.7.5 scope** The 0.8.1 collection report adds franchises, filmographies, alternate titles, reviews, purchases and charts.
 
 ### 0.7.6 Desktop layout and accessibility
 
@@ -124,8 +126,7 @@ titles, personal reviews, acquisition reports and charts move to 0.9.x.
   and Linux with empty catalogs, long titles, missing posters and large
   selections. Reopen a saved layout at a different scale.
 
-**0.7.6 scope** Full themes, shortcut remapping, recent edits and additional
-workspace and layout customization move to 0.9.x. See the UI audit for
+**0.7.6 scope** 0.8.1 adds themes, seven programmable function keys, recent edits and named workspaces. See the UI audit for
 remaining platform-specific verification.
 
 ### 0.7.7 Web and mobile
@@ -223,7 +224,7 @@ outstanding differences separately for desktop and web. Keep unreviewed
 items visible in the totals and exclude upstream stubs from parity claims.
 
 The ten main-window entries originally marked missing refer to four actions.
-Copy URL and Copy File Path shipped in 0.7.1. The single-movie HTML editor shipped in 0.7.2. Remaining translations, import presets and full-catalog layout editing move to 0.9.x.
+Copy URL and Copy File Path shipped in 0.7.1. The single-movie HTML editor shipped in 0.7.2. 0.8.1 expands translations and adds reusable CSV settings. Remaining messages and full-catalog layout editing move to 0.9.x.
 The disabled “No recent file” placeholder already has a counterpart.
 The original `ActionMovieImportCDExecute` handler is empty, so the media
 inspection work in 0.7.4 is an enhancement.
@@ -551,5 +552,4 @@ Provider execution requires script-by-script verification.
   Follow the [fixture procedure](../tests/fixtures/README.md).
 
 The 0.7.3 desktop adds health checks, field-level duplicate review and batch
-cleanup. Selective history rollback, regular expressions, presets and
-two-way synchronization remain open for the 0.9.x parity review.
+cleanup. 0.8.1 adds selective rollback, regular expressions, presets and one-way field sync. Automatic two-way sync remains open.

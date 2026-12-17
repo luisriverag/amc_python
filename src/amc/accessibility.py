@@ -7,6 +7,8 @@ from functools import partial
 from tkinter import font, messagebox, ttk
 from typing import TYPE_CHECKING
 
+from .translations import local
+
 if TYPE_CHECKING:
     from .gui import CatalogWindow
 
@@ -23,6 +25,7 @@ def describe(window: tk.Misc, names: dict) -> str:
 
 
 def install(window: CatalogWindow) -> None:
+    localize_dialogs(window)
     root = window.winfo_toplevel()
     style = ttk.Style(root)
     line = font.nametofont("TkDefaultFont", root=root).metrics("linespace")
@@ -35,7 +38,10 @@ def install(window: CatalogWindow) -> None:
         window.thumbnail_canvas: "Poster results",
     }
     root.bind(
-        "<F1>", lambda _: messagebox.showinfo("Keyboard focus", describe(root, names), parent=root)
+        "<F1>",
+        lambda _: messagebox.showinfo(
+            local(root, "Keyboard focus"), describe(root, names), parent=root
+        ),
     )
     root.bind(
         "<F6>",
@@ -131,3 +137,49 @@ def palette(window: CatalogWindow) -> None:
     dialog.bind("<Escape>", lambda _: dialog.destroy())
     dialog.grab_set()
     entry.focus_set()
+
+
+def localize_dialogs(window: CatalogWindow) -> None:
+    from .translations import command_label
+
+    language = window._preferences.language
+    if language == "en":
+        return
+
+    from weakref import WeakSet
+
+    translated: WeakSet[tk.Toplevel] = WeakSet()
+
+    def translate(event: tk.Event) -> None:
+        widget = event.widget
+        if not isinstance(widget, tk.Toplevel) or widget in translated:
+            return
+        translated.add(widget)
+        widget.title(command_label(language, widget.title()))
+
+        def visit(container):
+            for child in container.winfo_children():
+                if isinstance(
+                    child,
+                    (
+                        ttk.Label,
+                        ttk.LabelFrame,
+                        ttk.Checkbutton,
+                        ttk.Button,
+                        ttk.Radiobutton,
+                        ttk.Menubutton,
+                    ),
+                ):
+                    if "textvariable" in child.keys() and child.cget("textvariable"):
+                        continue
+                    label = str(child.cget("text"))
+                    if label:
+                        child.configure(text=command_label(language, label))
+                if isinstance(
+                    child, (ttk.Frame, ttk.LabelFrame, tk.Frame, ttk.Notebook, tk.Canvas)
+                ):
+                    visit(child)
+
+        visit(widget)
+
+    window.winfo_toplevel().bind_class("Toplevel", "<Map>", translate, add="+")

@@ -252,3 +252,15 @@ Sign out ends this session. **Sign out all browsers** ends all sessions.
 The server retains up to 1,024 sessions in memory and clears them on restart.
 Remove or rotate a compromised secret and restart to prevent new logins.
 Use HTTPS and secure cookies when proxying remote access.
+
+## Install and share
+
+Open the catalog over HTTPS and use the browser’s Install or Add to Home
+Screen action where available. The app opens at the catalog root. Its
+service worker forwards requests to the network without an offline cache.
+
+To show **Phone QR**, add `--share-origin https://catalog.example.com` to the
+server command, substituting your public HTTPS origin. The QR image is
+generated locally. It contains only the supplied origin. Paths, usernames,
+passwords, queries and fragments are rejected. Anyone with the URL can
+reach the server. Enable private access to require sign-in.

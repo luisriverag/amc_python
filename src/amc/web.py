@@ -132,6 +132,71 @@ class PendingChange:
     policy: dict[str, str]
 
 
+_APP_FILES = {
+    "/catalog-keys.js",
+    "/favicon.png",
+    "/manifest.webmanifest",
+    "/icon-192.png",
+    "/icon-512.png",
+    "/worker.js",
+}
+
+
+def share_qr(origin: str) -> bytes:
+    import qrcode
+
+    parsed = urlparse(origin)
+    if (
+        len(origin) > 300
+        or parsed.scheme != "https"
+        or not parsed.hostname
+        or parsed.username is not None
+        or parsed.path not in ("", "/")
+        or parsed.query
+        or parsed.fragment
+        or parsed.params
+        or any(c in origin for c in ("?", "#", "\\", ";", " ", "\n", "\r", "\t"))
+    ):
+        raise ValueError("Provide only the HTTPS origin, without credentials or a path")
+    data = io.BytesIO()
+    qrcode.make(origin.rstrip("/") + "/").save(data, format="PNG")
+    return data.getvalue()
+
+
+def app_asset(path: str) -> tuple[bytes, str]:
+    if path == "/manifest.webmanifest":
+        return json.dumps(
+            {
+                "name": "AMC Python",
+                "short_name": "AMC",
+                "start_url": "/",
+                "scope": "/",
+                "display": "standalone",
+                "theme_color": "#234f78",
+                "background_color": "#edf1f5",
+                "icons": [
+                    {"src": f"/icon-{size}.png", "sizes": f"{size}x{size}", "type": "image/png"}
+                    for size in (192, 512)
+                ],
+            }
+        ).encode(), "application/manifest+json"
+    if path == "/worker.js":
+        return (
+            b"self.addEventListener('fetch', event => {event.respondWith(fetch(event.request))})",
+            "application/javascript",
+        )
+    if path == "/catalog-keys.js":
+        return _KEYBOARD_SCRIPT.encode(), "application/javascript; charset=utf-8"
+    icon = Path(__file__).with_name("assets") / "amc-python.png"
+    if path == "/favicon.png":
+        return icon.read_bytes(), "image/png"
+    size = 192 if path == "/icon-192.png" else 512
+    data = io.BytesIO()
+    with Image.open(icon) as image:
+        image.resize((size, size)).save(data, format="PNG")
+    return data.getvalue(), "image/png"
+
+
 class CatalogWebState:
     """Reload a changed catalog safely while retaining the last valid snapshot."""
 
@@ -142,7 +207,9 @@ class CatalogWebState:
         auth: EditorAuth | None = None,
         media_root: Path | None = None,
         scripts_dir: Path | None = None,
+        share_origin: str = "",
     ) -> None:
+        self.qr = share_qr(share_origin) if share_origin else None
         self.auth = auth
         self.media_root = media_root or path.parent
         self.scripts_dir = scripts_dir.resolve() if scripts_dir is not None else None
@@ -1047,7 +1114,7 @@ def _movie_detail(movie: Movie) -> dict[str, object]:
 
 
 def _page(title: str, body: str) -> str:
-    return f"""<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width'><link rel='icon' type='image/png' href='/favicon.png'><title>{html.escape(title)} — AMC Python</title><style>
+    return f"""<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width'><link rel='manifest' href='/manifest.webmanifest'><link rel='icon' type='image/png' href='/favicon.png'><title>{html.escape(title)} — AMC Python</title><style>
 :root{{--accent:#234f78;--line:#c8d2dc;--paper:#fff;--bg:#edf1f5}}*{{box-sizing:border-box}}body{{margin:0;background:var(--bg);font:16px system-ui;color:#17212b}}header,main{{max-width:1100px;margin:auto;padding:1rem}}header{{background:var(--accent);color:white}}header a{{color:white}}form{{display:flex;gap:1rem;align-items:end;flex-wrap:wrap}}input,select,button{{font:inherit;padding:.5rem}}.warning{{padding:.75rem;border-left:5px solid #a33;background:#fff0f0}}.table-scroll{{overflow-x:auto}}table{{width:100%;border-collapse:collapse;background:var(--paper)}}th,td{{padding:.65rem;border:1px solid var(--line);text-align:left}}th{{background:#dce6ef}}th a{{color:#17212b}}tbody tr:hover{{background:#f4f8fb}}.poster-cell{{width:76px;text-align:center;padding:.3rem}}.poster-thumb{{display:block;width:56px;height:78px;object-fit:cover;margin:auto;background:#dce6ef}}.poster-placeholder{{display:grid;place-items:center;width:56px;height:78px;margin:auto;background:#e7edf2;color:#48586a}}nav{{display:flex;justify-content:center;align-items:center;gap:1.5rem;padding:1rem}}.poster-grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:1rem}}.card{{background:white;border:1px solid var(--line);padding:.75rem}}.card a{{color:inherit;text-decoration:none}}.card h2{{font-size:1.05rem;margin:.65rem 0}}.card p{{margin:.35rem 0;color:#45515d}}.cover{{height:250px;display:grid;place-items:center;background:#dce6ef;color:#48586a}}.cover img{{width:100%;height:100%;object-fit:contain}}.details{{display:grid;grid-template-columns:minmax(220px,320px) 1fr;gap:2rem;background:white}}.details img{{max-width:100%;max-height:420px}}dt{{font-weight:700;margin-top:.8rem}}dd{{margin:.2rem 0;overflow-wrap:anywhere;white-space:pre-wrap}}.sr-only{{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}}a:focus-visible,input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-visible,main:focus-visible{{outline:3px solid #234f78;outline-offset:2px}}header a:focus-visible,header button:focus-visible{{outline-color:white}}@media(max-width:650px){{.details{{grid-template-columns:1fr}}table{{font-size:.85rem}}}}
 .catalog-links{{justify-content:flex-start;flex-wrap:wrap;padding:0}}.stat-summary,.stat-tables{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:1rem}}.stat-summary{{margin:0 0 1rem}}.stat-summary div,.stat-tables section{{background:var(--paper);border:1px solid var(--line);padding:1rem}}.stat-summary dt,.stat-tables h2{{margin:0 0 .5rem}}.stat-summary dd{{font-size:1.75rem;font-weight:650}}
 .editor-form{{display:grid;align-items:start}}.editor-form fieldset{{min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:.75rem}}.editor-form label{{display:grid;gap:.2rem}}.editor-form textarea{{font:inherit;width:100%}}.editor-form button{{justify-self:start}}.workflow-form{{align-items:start}}.workflow-form fieldset{{max-width:100%;min-width:0}}input,select{{max-width:100%}}
@@ -1106,6 +1173,9 @@ body:has(.catalog-header) nav {{flex-wrap:wrap;gap:.75rem 1.25rem}}
 
 
 _KEYBOARD_SCRIPT = """
+if (window.isSecureContext && "serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/worker.js").catch(() => {});
+}
 document.getElementById("print-report")?.addEventListener("click", () => window.print());
 const batch = document.getElementById("batch-selection");
 if (batch) {
@@ -2553,7 +2623,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 auth
                 and auth.private
                 and not session
-                and parsed.path not in {"/login", "/favicon.png", "/catalog-keys.js"}
+                and parsed.path not in _APP_FILES
+                and parsed.path != "/login"
             ):
                 if parsed.path.startswith("/api/"):
                     if not self._api_authorized():
@@ -2568,15 +2639,15 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 else ""
             )
             try:
-                if parsed.path in {"/catalog-keys.js", "/favicon.png"}:
-                    if parsed.path == "/favicon.png":
-                        data = (Path(__file__).with_name("assets") / "amc-python.png").read_bytes()
-                        content_type = "image/png"
+                if parsed.path in _APP_FILES or (parsed.path == "/share.png" and state.qr):
+                    if parsed.path == "/share.png":
+                        assert state.qr
+                        data, content_type = state.qr, "image/png"
                     else:
-                        data = _KEYBOARD_SCRIPT.encode()
-                        content_type = "application/javascript; charset=utf-8"
+                        data, content_type = app_asset(parsed.path)
                     self.send_response(200)
                     self.send_header("Content-Type", content_type)
+                    self.send_header("Cache-Control", "no-store")
                     self.send_header("X-Content-Type-Options", "nosniff")
                     self.send_header("Content-Length", str(len(data)))
                     self.end_headers()
@@ -2696,7 +2767,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                             page=int(params.get("page", ["1"])[0]),
                             page_size=int(params.get("size", ["100"])[0]),
                             layout=params.get("layout", ["Table"])[0],
-                            editor_links=(
+                            editor_links=("<a href='/share.png'>Phone QR</a>" if state.qr else "")
+                            + (
                                 "<a href='/edit/new'>Add movie</a>"
                                 + f"<a href='/manage?{html.escape(urlencode(_catalog_query_values(parsed.query)), quote=True)}'>Manage catalog</a>"
                                 + signout
@@ -2858,12 +2930,15 @@ def run(
     auth: EditorAuth | None = None,
     media_root: Path | None = None,
     scripts_dir: Path | None = None,
+    share_origin: str = "",
 ) -> None:
     if auth is not None and host not in {"127.0.0.1", "localhost"}:
         raise ValueError(
             "editing requires a loopback listener; use a TLS reverse proxy for remote access"
         )
-    state = CatalogWebState(path, auth=auth, media_root=media_root, scripts_dir=scripts_dir)
+    state = CatalogWebState(
+        path, auth=auth, media_root=media_root, scripts_dir=scripts_dir, share_origin=share_origin
+    )
     server = ThreadingHTTPServer((host, port), handler_for(state))
     print(f"AMC Python web catalog: http://{host}:{port}/")
     server.serve_forever()
@@ -2888,6 +2963,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--private", action="store_true", help="require sign-in to browse the catalog"
     )
+    parser.add_argument("--share-origin", default="", help="HTTPS origin to share by QR code")
     args = parser.parse_args(argv)
     secret = os.environ.get("AMC_WEB_EDITOR_SECRET")
     readers = json.loads(os.environ.get("AMC_WEB_READERS", "{}"))
@@ -2907,7 +2983,10 @@ def main(argv: list[str] | None = None) -> None:
             ),
             media_root=args.media_root,
             scripts_dir=args.scripts_dir,
+            share_origin=args.share_origin,
         )
+    elif args.share_origin:
+        run(args.catalog, host=args.host, port=args.port, share_origin=args.share_origin)
     else:
         run(args.catalog, host=args.host, port=args.port)
 

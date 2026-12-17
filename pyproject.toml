@@ -8,7 +8,7 @@ dynamic = ["version"]
 description = "A portable Python movie catalog inspired by Ant Movie Catalog"
 readme = "README.md"
 requires-python = ">=3.10"
-dependencies = ["Pillow>=10", "certifi", "tkinterweb>=4.25", "tkinterdnd2>=0.7,<0.8"]
+dependencies = ["Pillow>=10", "regex>=2024.5", "qrcode>=7.4", "defusedxml>=0.7", "certifi", "tkinterweb>=4.25", "tkinterdnd2>=0.7,<0.8"]
 license = "GPL-2.0-or-later"
 license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
 keywords = ["movie", "catalog", "ant-movie-catalog"]
@@ -87,7 +87,7 @@ warn_unused_ignores = true
 warn_redundant_casts = true
 
 [[tool.mypy.overrides]]
-module = ["tkinterweb.*","tkinterdnd2.*"]
+module = ["regex.*","qrcode.*","defusedxml.*","tkinterweb.*","tkinterdnd2.*"]
 ignore_missing_imports = true
 
 [tool.setuptools.packages.find]

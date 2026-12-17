@@ -5,6 +5,23 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ## [Unreleased]
 
+## [0.8.1]
+
+- Preview individual fields before rolling back older edits or copying changes from another catalog. Reuse cleanup presets with regular expressions.
+- Track editions, shelves, franchises, alternate titles, personal reviews, purchases and values. Explore charts and filmographies.
+- Save workspaces, customize overview fields and quick commands, choose a player, export artwork and switch between light and dark themes.
+- Expand Spanish and French desktop translations. Some prompts and validation messages still appear in English.
+- Import DVD Profiler XML, GCstar and Kodi NFO files. Preview Jellyfin movie metadata over HTTPS. The Jellyfin adapter has been tested with simulated responses only.
+- Install the web catalog on supported browsers and optionally share a credential-free HTTPS origin by QR code.
+
+[Workflow guide and verification limits](https://github.com/luisriverag/amc_python/blob/v0.8.1/docs/workflows.md)
+
+Back up your catalog and linked pictures before editing. Native export
+verification covers AMC 4.2.3.2 beta on Windows-1252. Review the
+[migration guide](https://github.com/luisriverag/amc_python/blob/v0.8.1/docs/getting-started.md#import-an-existing-collection).
+The macOS applications use ad hoc signatures and are not notarized.
+The Windows executable is unsigned.
+
 ## [0.8.0]
 
 - Protect catalog fields from script updates. Use the optional system keyring for trusted CLI scripts and review the [242-script compatibility report](https://github.com/luisriverag/amc_python/blob/v0.8.0/docs/verification-0.8.0.md). Live provider success remains unverified.

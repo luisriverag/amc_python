@@ -637,8 +637,11 @@ def test_main_window_has_a_grouped_menu_bar(real_root: tk.Tk, tmp_path: Path):
     tools_menu = real_root.nametowidget(menubar.entrycget(3, "menu"))
     assert _menu_labels(tools_menu) == [
         "Statistics...",
+        "Collection Insights...",
         "Rescan Media...",
         "Smart Collections...",
+        "Selective Rollback...",
+        "Sync from Catalog...",
         "Clean Selection...",
         "Duplicates...",
         "Review Duplicates...",
@@ -2403,3 +2406,74 @@ def test_keyboard_palette_and_focus_labels(real_root, tmp_path):
     assert results.size() == 1
     assert "Smart Collections" in results.get(0)
     dialog.destroy()
+
+
+def test_workspace_theme_and_shortcuts(real_root, tmp_path, monkeypatch):
+    from amc.workspace import customize, workspace
+
+    window = _open_window(real_root, tmp_path)
+    customize(window)
+    real_root.update()
+    top = next(d for d in _toplevels(real_root) if d.title() == "Workspace")
+    controls = top.winfo_children()[0].winfo_children()
+    boxes = [w for w in controls if isinstance(w, ttk.Combobox)]
+    boxes[0].set("Dark")
+    boxes[1].set("Statistics")
+    next(w for w in controls if isinstance(w, ttk.Button) and w.cget("text") == "Apply").invoke()
+    assert window.quick_menu.entrycget(0, "label") == "Statistics"
+    target = tmp_path / "view.workspace"
+    monkeypatch.setattr("tkinter.filedialog.asksaveasfilename", lambda **kw: str(target))
+    monkeypatch.setattr("tkinter.filedialog.askopenfilename", lambda **kw: str(target))
+    workspace(window, True)
+    window.layout.set("Table")
+    workspace(window, False)
+    assert window.layout.get() == "Details"
+    assert window._preferences.desktop_theme == "Dark"
+    assert window.service.recent_edits() == []
+
+
+@pytest.mark.parametrize(
+    "language,translated", [("es", "Espacio de trabajo"), ("fr", "Espace de travail")]
+)
+def test_localized_workspace(real_root, tmp_path, language, translated):
+    from amc.preferences import GuiPreferences, save_preferences
+    from amc.workspace import customize
+
+    save_preferences(GuiPreferences(language=language), tmp_path / "prefs.json")
+    window = _open_window(real_root, tmp_path)
+    customize(window)
+    real_root.update()
+    assert translated in [top.title() for top in _toplevels(real_root)]
+
+
+def test_workspace_excludes_private_data_and_sync_preview(real_root, tmp_path, monkeypatch):
+    from amc.preferences import GuiPreferences
+    from amc.review import compare_window, insights_window
+    from amc.translations import local
+    from amc.workspace import snapshot
+
+    prefs = GuiPreferences(
+        last_catalog="private", player="private", search_history=("private",), csv_delimiter="tab"
+    )
+    saved = snapshot(prefs, GuiPreferences())
+    assert "private" not in repr(saved) and saved.csv_delimiter == "tab"
+    window = _open_window(real_root, tmp_path)
+    assert local(window, "Save") == "Save"
+    window.service.set_profile(1, {"Franchise": "Set", "Installment": "3"})
+    window.refresh(reveal=1)
+    insights_window(window)
+    real_root.update()
+    top = next(d for d in _toplevels(real_root) if d.title() == "Collection insights")
+    box = next(w for w in top.winfo_children() if isinstance(w, ttk.Combobox))
+    box.set("Franchise")
+    box.event_generate("<<ComboboxSelected>>")
+    real_root.update()
+    top.destroy()
+    other = tmp_path / "second.json"
+    save(Catalog([Movie(number=1, title="Other")]), other)
+    monkeypatch.setattr("tkinter.filedialog.askopenfilename", lambda **kw: str(other))
+    compare_window(window, False)
+    real_root.update()
+    top = next(d for d in _toplevels(real_root) if d.title().startswith("Sync from"))
+    top.destroy()
+    assert window.service.catalog.get(1).title == "Alien"

@@ -198,6 +198,19 @@ class CatalogService:
         self.catalog = self._write(self.catalog)
         self.dirty = False
 
+    def set_profile(self, number: int, profile: dict[str, str]) -> None:
+        from .identity import activity
+        from .insights import validate_profile
+
+        checked = validate_profile(profile)
+
+        def update(catalog: Catalog) -> None:
+            catalog.get(number)
+            catalog.enable_identities()
+            activity(catalog.metadata, number, create=True)["profile"] = checked
+
+        self._persist(update)
+
     def record_activity(self, numbers: Iterable[int], action: str, value: str = "") -> None:
         from datetime import date
 
@@ -982,6 +995,45 @@ class CatalogService:
     def _require_editable_version(self) -> None:
         if self._is_legacy_native():
             raise ValueError("Older AMC catalogs are read-only; save a copy before editing.")
+
+    def recent_edits(self) -> list[Movie]:
+        from .identity import KEY
+
+        current = self.catalog
+
+        def index(catalog):
+            return {
+                (catalog.movie_id(m.number) if KEY in catalog.metadata else m.number): m
+                for m in catalog
+            }
+
+        latest = index(current)
+        result: dict[int, Movie] = {}
+        following = latest
+        for snapshot in reversed(self._undo):
+            if (KEY in snapshot.metadata) != (KEY in current.metadata):
+                break
+            before = index(snapshot)
+            for key, movie in following.items():
+                if key in latest and before.get(key) != movie:
+                    result.setdefault(latest[key].number, latest[key])
+            following = before
+        return list(result.values())
+
+    def history_changes(self, steps: int) -> list[tuple[int, str, object, object]]:
+        from .maintenance import differences
+
+        if steps < 1 or steps > len(self._undo):
+            raise ValueError("Select an available history step")
+        return differences(
+            self.catalog,
+            self._undo[-steps],
+            after=self.catalog if steps == 1 else self._undo[1 - steps],
+        )
+
+    @property
+    def history_count(self) -> int:
+        return len(self._undo)
 
     def undo(self) -> None:
         """Atomically restore the catalog state before the last mutation."""

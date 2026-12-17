@@ -94,6 +94,7 @@ from .scripts import (
 )
 from .storage import _atomic_text, default_catalog_path
 from .supplementary import SupplementaryRow, new_supplementary_row, supplementary_rows
+from .translations import local
 
 _EDIT_TEXT_FIELDS = (
     "title",
@@ -502,8 +503,8 @@ def open_crop_dialog(
     def accept() -> None:
         if selection.rect is None:
             messagebox.showerror(
-                "Crop picture",
-                "Drag a rectangle to select a crop area.",
+                local(dialog, "Crop picture"),
+                local(dialog, "Drag a rectangle to select a crop area."),
                 parent=dialog,
             )
             return
@@ -513,7 +514,7 @@ def open_crop_dialog(
                 (rect_x1, rect_y1, rect_x2, rect_y2), display_size, image_size
             )
         except ValueError as error:
-            messagebox.showerror("Crop picture", str(error), parent=dialog)
+            messagebox.showerror(local(dialog, "Crop picture"), str(error), parent=dialog)
             return
         dialog.destroy()
         on_apply(box)
@@ -668,6 +669,7 @@ class CatalogWindow(ttk.Frame):
             else:
                 master.state("zoomed")
         self.pack(fill="both", expand=True)
+        self._system_theme = ttk.Style(self).theme_use()
         self._configure_style()
         self._toolbar_icons: dict[str, ImageTk.PhotoImage] = {}
         self._icon_buttons: dict[ttk.Button, str] = {}
@@ -994,6 +996,10 @@ class CatalogWindow(ttk.Frame):
         from .accessibility import install
 
         install(self)
+        from .workspace import bind_keys, theme
+
+        theme(self)
+        bind_keys(self)
         self.refresh()
         self.apply_layout()
         if str(path.resolve()) == self._preferences.last_catalog:
@@ -1266,7 +1272,9 @@ class CatalogWindow(ttk.Frame):
                     raise ValueError
             except (tk.TclError, ValueError):
                 messagebox.showerror(
-                    "Grid Settings", "Enter 0 or a size between 7 and 32.", parent=dialog
+                    local(dialog, "Grid Settings"),
+                    local(dialog, "Enter 0 or a size between 7 and 32."),
+                    parent=dialog,
                 )
                 return
             self._preferences = replace(
@@ -1424,8 +1432,9 @@ class CatalogWindow(ttk.Frame):
                 self.details_tabs.pack(side="left", fill="both", expand=True)
         self.show_selected()
         resize_state = "disabled" if mode in {"Table", "Thumbnails"} else "normal"
-        self.view_menu.entryconfigure("Give Movie List More Space", state=resize_state)
-        self.view_menu.entryconfigure("Give Preview More Space", state=resize_state)
+        for index in self._resize_menu_indices:
+            assert index is not None
+            self.view_menu.entryconfigure(index, state=resize_state)
 
     def _view_filter_changed(self) -> None:
         self.refresh()
@@ -1649,7 +1658,9 @@ class CatalogWindow(ttk.Frame):
                 if replacement != properties:
                     self.service.set_catalog_properties(replacement)
             except _SERVICE_ERRORS as error:
-                messagebox.showerror("Could not save catalog properties", str(error), parent=dialog)
+                messagebox.showerror(
+                    local(dialog, "Could not save catalog properties"), str(error), parent=dialog
+                )
                 return
             self.update_action_states()
             dialog.destroy()
@@ -1703,7 +1714,9 @@ class CatalogWindow(ttk.Frame):
                     field_type=CUSTOM_FIELD_TYPES[kind.get()],
                 )
             except _SERVICE_ERRORS as error:
-                messagebox.showerror("Could not add custom field", str(error), parent=dialog)
+                messagebox.showerror(
+                    local(dialog, "Could not add custom field"), str(error), parent=dialog
+                )
                 return
             dialog.destroy()
             self.update_action_states()
@@ -1766,7 +1779,9 @@ class CatalogWindow(ttk.Frame):
                 or choices.get("1.0", "end-1c") != "\n".join(previous.choices or ())
             ):
                 if not messagebox.askyesno(
-                    "Discard changes?", "Discard unsaved changes to this field?", parent=dialog
+                    local(dialog, "Discard changes?"),
+                    local(dialog, "Discard unsaved changes to this field?"),
+                    parent=dialog,
                 ):
                     picker.current(active_index)
                     return
@@ -1799,7 +1814,9 @@ class CatalogWindow(ttk.Frame):
                         definition, label=label, choices=updated_choices
                     )
             except _SERVICE_ERRORS as error:
-                messagebox.showerror("Could not save custom field", str(error), parent=dialog)
+                messagebox.showerror(
+                    local(dialog, "Could not save custom field"), str(error), parent=dialog
+                )
                 return
             self.update_action_states()
             self.show_selected()
@@ -1855,7 +1872,7 @@ class CatalogWindow(ttk.Frame):
                 if not 0 <= count <= 100:
                     raise ValueError("Choose 0 to 100 backups.")
             except (ValueError, tk.TclError) as error:
-                messagebox.showerror("Preferences", str(error), parent=dialog)
+                messagebox.showerror(local(dialog, "Preferences"), str(error), parent=dialog)
                 return
             self.service.history_limit = value
             self.service.backup_limit = count
@@ -1957,7 +1974,7 @@ class CatalogWindow(ttk.Frame):
             )
 
     def _save_filter(self) -> None:
-        name = simpledialog.askstring("Save Filter", "Name", parent=self)
+        name = simpledialog.askstring(local(self, "Save Filter"), local(self, "Name"), parent=self)
         if not name or not name.strip():
             return
         record = json.dumps(
@@ -2010,7 +2027,9 @@ class CatalogWindow(ttk.Frame):
 
     def _clear_history(self) -> None:
         if messagebox.askyesno(
-            "Clear History", "Remove all saved filters and search history?", parent=self
+            local(self, "Clear History"),
+            local(self, "Remove all saved filters and search history?"),
+            parent=self,
         ):
             self._preferences = replace(self._preferences, saved_filters=(), search_history=())
             self._save_preferences()
@@ -2032,7 +2051,7 @@ class CatalogWindow(ttk.Frame):
                 compile_search(expression, self.service.catalog.metadata) if expression else None
             )
         except ValueError as error:
-            messagebox.showerror("Saved Filter", str(error), parent=self)
+            messagebox.showerror(local(self, "Saved Filter"), str(error), parent=self)
             return
         self._collection_rule = rule
         self._advanced_search = expression
@@ -2127,6 +2146,10 @@ class CatalogWindow(ttk.Frame):
         )
         file_menu.add_separator()
         add_tracked(file_menu, "Import Catalog...", "Import", self.import_catalog)
+        add_tracked(
+            file_menu, "Import DVD Profiler, GCstar or NFO...", "Import", self.import_external
+        )
+        add_tracked(file_menu, "Import Jellyfin...", "Import", self.import_jellyfin)
         add_tracked(file_menu, "Import Media...", "Import Media", self.import_media, "Ctrl+M")
         file_menu.add_separator()
         file_menu.add_command(label="HTML Template Editor...", command=self.edit_html_template)
@@ -2211,6 +2234,10 @@ class CatalogWindow(ttk.Frame):
         movie_menu.add_separator()
         add_action(movie_menu, "Open URL", "Open URL", "Ctrl+U")
         self._link_commands(movie_menu)
+        self._add_tracked_menu_command(
+            movie_menu, "Export Artwork...", "Export Artwork", self.export_artwork
+        )
+        movie_menu.add_command(label="Choose Player...", command=self.choose_player)
         self._add_tracked_menu_command(movie_menu, "Export NFO...", "Export NFO", self.export_nfo)
         self._add_tracked_menu_command(
             movie_menu, "Play Media...", "Play Media", lambda: self.open_media(False)
@@ -2238,6 +2265,11 @@ class CatalogWindow(ttk.Frame):
         tools_menu = tk.Menu(menubar, tearoff=False)
         # Maintenance commands share the selection and Undo history.
         tools_menu.add_command(label="Statistics...", command=self.show_statistics)
+        from .review import insights_window
+
+        tools_menu.add_command(
+            label="Collection Insights...", command=lambda: insights_window(self)
+        )
         from .review import (
             clean_window,
             collection_window,
@@ -2251,6 +2283,14 @@ class CatalogWindow(ttk.Frame):
             label="Smart Collections...", command=lambda: collection_window(self)
         )
 
+        from .review import compare_window
+
+        tools_menu.add_command(
+            label="Selective Rollback...", command=lambda: compare_window(self, True)
+        )
+        tools_menu.add_command(
+            label="Sync from Catalog...", command=lambda: compare_window(self, False)
+        )
         tools_menu.add_command(label="Clean Selection...", command=lambda: clean_window(self))
 
         tools_menu.add_command(label="Duplicates...", command=self.show_duplicates)
@@ -2312,6 +2352,18 @@ class CatalogWindow(ttk.Frame):
         )
         view_menu.add_command(
             label="Give Preview More Space", command=lambda: self._resize_catalog_list(-1)
+        )
+        from .workspace import customize, recent, workspace
+
+        view_menu.add_command(label="Customize Workspace...", command=lambda: customize(self))
+        view_menu.add_command(label="Save Workspace...", command=lambda: workspace(self, True))
+        view_menu.add_command(label="Load Workspace...", command=lambda: workspace(self, False))
+        view_menu.add_command(label="Recently Edited...", command=lambda: recent(self))
+        self.quick_menu = tk.Menu(view_menu, tearoff=False)
+        view_menu.add_cascade(label="Quick Commands", menu=self.quick_menu)
+        self._resize_menu_indices = (
+            view_menu.index("Give Movie List More Space"),
+            view_menu.index("Give Preview More Space"),
         )
         self.view_menu = view_menu
         menubar.add_cascade(label="View", menu=view_menu)
@@ -2420,7 +2472,7 @@ class CatalogWindow(ttk.Frame):
             self.clipboard_append(text)
             self.status.configure(text="File path copied" if file_path else "URL copied")
         except tk.TclError as error:
-            messagebox.showerror("Clipboard", str(error), parent=self)
+            messagebox.showerror(local(self, "Clipboard"), str(error), parent=self)
 
     def _build_context_menu(self) -> None:
         """Right-click the movie table for a selection-aware context menu.
@@ -2610,7 +2662,7 @@ class CatalogWindow(ttk.Frame):
         self._set_menu_state("Copy URL", bool(single and single.url.strip()))
         for label in ("Copy File Path", "Play Media", "Show Media Folder"):
             self._set_menu_state(label, bool(single and single.file_path.strip()))
-        for label in ("Copy Picture", "View Picture..."):
+        for label in ("Copy Picture", "View Picture...", "Export Artwork"):
             self._set_menu_state(
                 label,
                 bool(single and (single.picture or single.extras.get("native_picture_base64"))),
@@ -2745,7 +2797,7 @@ class CatalogWindow(ttk.Frame):
 
     def go_to_movie_number(self) -> None:
         number = simpledialog.askinteger(
-            "Go to Movie Number",
+            local(self, "Go to Movie Number"),
             "Movie number in the current results:",
             minvalue=1,
             parent=self,
@@ -2755,7 +2807,9 @@ class CatalogWindow(ttk.Frame):
         target = str(number)
         if not self.table.exists(target):
             messagebox.showinfo(
-                "Go to Movie Number", f"Movie {number} is outside the current results.", parent=self
+                local(self, "Go to Movie Number"),
+                f"Movie {number} is outside the current results.",
+                parent=self,
             )
             return
         self._reveal_movie_row(target)
@@ -2811,7 +2865,7 @@ class CatalogWindow(ttk.Frame):
             not movies
             or not self.service.is_writable
             or not messagebox.askyesno(
-                "Cut Movies",
+                local(self, "Cut Movies"),
                 f"Remove {len(movies)} movies and keep them in the AMC clipboard until you copy again or close AMC?",
                 parent=self,
             )
@@ -2821,7 +2875,7 @@ class CatalogWindow(ttk.Frame):
         try:
             self.service.remove_many(m.number for m in movies)
         except _SERVICE_ERRORS as error:
-            messagebox.showerror("Could not cut movies", str(error), parent=self)
+            messagebox.showerror(local(self, "Could not cut movies"), str(error), parent=self)
             return
         self._clipboard = copies
         self._clipboard_dir = self.path.resolve().parent
@@ -2848,7 +2902,7 @@ class CatalogWindow(ttk.Frame):
         try:
             added = self.service.add_many(movies)
         except _SERVICE_ERRORS as error:
-            messagebox.showerror("Could not add movies", str(error), parent=self)
+            messagebox.showerror(local(self, "Could not add movies"), str(error), parent=self)
             return
         self.refresh()
         visible = [str(m.number) for m in added if self.table.exists(str(m.number))]
@@ -2858,7 +2912,9 @@ class CatalogWindow(ttk.Frame):
             self.table.see(visible[0])
         else:
             messagebox.showinfo(
-                "Movies added", "The added movies are outside the current filters.", parent=self
+                local(self, "Movies added"),
+                "The added movies are outside the current filters.",
+                parent=self,
             )
 
     def edit_selection(self) -> None:
@@ -2895,7 +2951,9 @@ class CatalogWindow(ttk.Frame):
                     [Movie.from_dict({**m.to_dict(), field.get(): value.get()}) for m in movies]
                 )
             except _SERVICE_ERRORS as error:
-                messagebox.showerror("Could not update selection", str(error), parent=dialog)
+                messagebox.showerror(
+                    local(dialog, "Could not update selection"), str(error), parent=dialog
+                )
                 return
             dialog.destroy()
             self.refresh()
@@ -2927,7 +2985,7 @@ class CatalogWindow(ttk.Frame):
         try:
             self.service.replace_many(replacements)
         except _SERVICE_ERRORS as error:
-            messagebox.showerror("Could not save color tags", str(error), parent=self)
+            messagebox.showerror(local(self, "Could not save color tags"), str(error), parent=self)
             return
         self.refresh()
 
@@ -2979,7 +3037,26 @@ class CatalogWindow(ttk.Frame):
                 ("Description", movie.description),
                 ("Comments", movie.comments),
             )
-            lines = [f"{label}: {value}" for label, value in values if value]
+            from .translations import command_label
+
+            mapping: dict[str, object] = dict(values)
+            mapping.update(
+                {
+                    "Year": movie.year,
+                    "Country": movie.country,
+                    "Rating": movie.rating,
+                    "Languages": movie.languages,
+                    "Source": movie.source,
+                    "File path": movie.file_path,
+                }
+            )
+            prefs = getattr(self, "_preferences", None)
+            labels = (prefs.detail_fields if prefs else ()) or tuple(key for key, _ in values)
+            lines = [
+                f"{command_label(prefs.language if prefs else 'en', label)}: {mapping[label]}"
+                for label in labels
+                if mapping.get(label)
+            ]
         self.details.configure(state="normal")
         self.details.delete("1.0", tk.END)
         self.details.insert("1.0", "\n".join(lines))
@@ -3052,7 +3129,9 @@ class CatalogWindow(ttk.Frame):
         try:
             self.service.replace(replacement.number, replacement)
         except _SERVICE_ERRORS as error:
-            messagebox.showerror("Could not save supplementary record", str(error), parent=parent)
+            messagebox.showerror(
+                local(parent, "Could not save supplementary record"), str(error), parent=parent
+            )
             return False
         self.refresh(reveal=replacement.number)
         self.show_selected()
@@ -3079,7 +3158,7 @@ class CatalogWindow(ttk.Frame):
         rows = supplementary_rows(movie)
         index = self.extra_picker.current()
         if 0 <= index < len(rows) and messagebox.askyesno(
-            "Remove supplementary record",
+            local(self, "Remove supplementary record"),
             f"Remove {rows[index].title or 'this supplementary record'}?",
             parent=self,
         ):
@@ -3133,7 +3212,7 @@ class CatalogWindow(ttk.Frame):
 
         def browse() -> None:
             selected = filedialog.askopenfilename(
-                parent=dialog, title="Choose supplementary picture"
+                parent=dialog, title=local(dialog, "Choose supplementary picture")
             )
             if selected:
                 picture.set(selected)
@@ -3238,7 +3317,7 @@ class CatalogWindow(ttk.Frame):
         """Pick the Individual-template file the HTML layout renders live."""
         chosen = filedialog.askopenfilename(
             parent=self.winfo_toplevel(),
-            title="Choose an individual-movie template for the HTML preview",
+            title=local(self, "Choose an individual-movie template for the HTML preview"),
             filetypes=(("HTML template", "*.html *.htm"), ("All files", "*")),
         )
         if not chosen:
@@ -3258,7 +3337,7 @@ class CatalogWindow(ttk.Frame):
 
     def new_catalog(self) -> None:
         selected = filedialog.asksaveasfilename(
-            title="New Catalog",
+            title=local(self, "New Catalog"),
             defaultextension=".amc",
             filetypes=(("AMC 4.2", "*.amc"), ("JSON", "*.json")),
             parent=self,
@@ -3275,7 +3354,7 @@ class CatalogWindow(ttk.Frame):
             service.backup_limit = self.service.backup_limit
             service.save()
         except _SERVICE_ERRORS as error:
-            messagebox.showerror("Could not create catalog", str(error), parent=self)
+            messagebox.showerror(local(self, "Could not create catalog"), str(error), parent=self)
             return
         self.service = service
         self.clear_filters()
@@ -3284,7 +3363,7 @@ class CatalogWindow(ttk.Frame):
     def open_catalog(self) -> None:
         selected = filedialog.askopenfilename(
             parent=self.winfo_toplevel(),
-            title="Open catalog",
+            title=local(self, "Open catalog"),
             filetypes=(("Catalogs", "*.json *.xml *.csv *.amc"), ("All files", "*")),
         )
         if not selected:
@@ -3295,7 +3374,7 @@ class CatalogWindow(ttk.Frame):
         try:
             self.service.open(selected)
         except _SERVICE_ERRORS as error:
-            messagebox.showerror("Could not open catalog", str(error), parent=self)
+            messagebox.showerror(local(self, "Could not open catalog"), str(error), parent=self)
             return
         self._advanced_search = ""
         self._collection_rule = ""
@@ -3303,7 +3382,7 @@ class CatalogWindow(ttk.Frame):
         self._path_changed()
         if not self.service.is_writable:
             messagebox.showinfo(
-                "Catalog opened read-only",
+                local(self, "Catalog opened read-only"),
                 "Use Save As to create an editable AMC 4.2 or JSON copy.",
                 parent=self,
             )
@@ -3312,14 +3391,14 @@ class CatalogWindow(ttk.Frame):
         try:
             self.service.reload()
         except _SERVICE_ERRORS as error:
-            messagebox.showerror("Could not reload catalog", str(error), parent=self)
+            messagebox.showerror(local(self, "Could not reload catalog"), str(error), parent=self)
             return
         self.refresh()
 
     def save_as(self) -> None:
         selected = filedialog.asksaveasfilename(
             parent=self.winfo_toplevel(),
-            title="Save catalog as",
+            title=local(self, "Save catalog as"),
             defaultextension=".amc",
             filetypes=(
                 ("Ant Movie Catalog", "*.amc"),
@@ -3332,7 +3411,7 @@ class CatalogWindow(ttk.Frame):
         try:
             self.service.save_as(selected)
         except _SERVICE_ERRORS as error:
-            messagebox.showerror("Could not save catalog", str(error), parent=self)
+            messagebox.showerror(local(self, "Could not save catalog"), str(error), parent=self)
             return
         self._path_changed()
 
@@ -3372,10 +3451,40 @@ class CatalogWindow(ttk.Frame):
         self._refresh_recent_catalogs()
         self._save_preferences()
 
+    def import_external(self) -> None:
+        from .connectors import import_external
+
+        path = filedialog.askopenfilename(
+            parent=self, filetypes=[("Movie data", "*.xml *.gcs *.nfo")]
+        )
+        if path:
+            try:
+                self._show_import_preview(import_external(Path(path)))
+            except _SERVICE_ERRORS as exc:
+                messagebox.showerror(local(self, "Import"), str(exc), parent=self)
+
+    def import_jellyfin(self) -> None:
+        from .connectors import jellyfin_movies
+        from .review import run_scan
+
+        server = simpledialog.askstring(
+            "Jellyfin", local(self, "HTTPS address of your trusted server"), parent=self
+        )
+        if not server:
+            return
+        token = simpledialog.askstring("Jellyfin", f"API key for {server}", show="*", parent=self)
+        if token:
+            run_scan(
+                self,
+                "Jellyfin",
+                lambda cancel, progress: jellyfin_movies(server, token, cancel),
+                self._show_import_preview,
+            )
+
     def import_catalog(self) -> None:
         selected = filedialog.askopenfilename(
             parent=self.winfo_toplevel(),
-            title="Import catalog",
+            title=local(self, "Import catalog"),
             filetypes=(("Catalogs", "*.json *.xml *.csv *.amc"), ("All files", "*")),
         )
         if not selected:
@@ -3383,9 +3492,9 @@ class CatalogWindow(ttk.Frame):
         try:
             if Path(selected).suffix.casefold() == ".csv":
                 delimiter = simpledialog.askstring(
-                    "CSV import",
-                    "Column separator (comma, semicolon or tab)",
-                    initialvalue=",",
+                    local(self, "CSV import"),
+                    local(self, "Column separator (comma, semicolon or tab)"),
+                    initialvalue=self._preferences.csv_delimiter,
                     parent=self,
                 )
                 if delimiter is None:
@@ -3396,9 +3505,9 @@ class CatalogWindow(ttk.Frame):
                 if separator not in (",", ";", "\t"):
                     raise ValueError("Choose comma, semicolon or tab.")
                 encoding = simpledialog.askstring(
-                    "CSV import",
+                    local(self, "CSV import"),
                     "Text encoding (utf-8-sig or cp1252)",
-                    initialvalue="utf-8-sig",
+                    initialvalue=self._preferences.csv_encoding,
                     parent=self,
                 )
                 if encoding is None:
@@ -3408,10 +3517,14 @@ class CatalogWindow(ttk.Frame):
                 incoming = self.service.prepare_import(
                     selected, csv_delimiter=separator, csv_encoding=encoding
                 )
+                self._preferences = replace(
+                    self._preferences, csv_delimiter=delimiter, csv_encoding=encoding
+                )
+                self._save_preferences()
             else:
                 incoming = self.service.prepare_import(selected)
         except _SERVICE_ERRORS as error:
-            messagebox.showerror("Could not import catalog", str(error), parent=self)
+            messagebox.showerror(local(self, "Could not import catalog"), str(error), parent=self)
             return
         self._show_import_preview(incoming)
 
@@ -3453,11 +3566,15 @@ class CatalogWindow(ttk.Frame):
             try:
                 count = self.service.merge(incoming, collision=policies[policy.get()])
             except _SERVICE_ERRORS as error:
-                messagebox.showerror("Could not import catalog", str(error), parent=dialog)
+                messagebox.showerror(
+                    local(dialog, "Could not import catalog"), str(error), parent=dialog
+                )
                 return
             dialog.destroy()
             self.refresh()
-            messagebox.showinfo("Import complete", f"Imported {count} movie(s).", parent=self)
+            messagebox.showinfo(
+                local(self, "Import complete"), f"Imported {count} movie(s).", parent=self
+            )
 
         policy.trace_add("write", update_counts)
         update_counts()
@@ -3476,8 +3593,8 @@ class CatalogWindow(ttk.Frame):
         folder-expansion bound (see `amc.media.discover_media`).
         """
         from_folder = messagebox.askyesnocancel(
-            "Import media",
-            "Import from a folder (Yes) or choose individual files (No)?",
+            local(self, "Import media"),
+            local(self, "Import from a folder (Yes) or choose individual files (No)?"),
             parent=self.winfo_toplevel(),
         )
         if from_folder is None:
@@ -3485,19 +3602,19 @@ class CatalogWindow(ttk.Frame):
         if from_folder:
             selected_folder = filedialog.askdirectory(
                 parent=self.winfo_toplevel(),
-                title="Choose a media folder",
+                title=local(self, "Choose a media folder"),
             )
             if not selected_folder:
                 return
             recursive = messagebox.askyesno(
-                "Import media",
-                "Include files in subfolders?",
+                local(self, "Import media"),
+                local(self, "Include files in subfolders?"),
                 parent=self.winfo_toplevel(),
             )
             max_depth = None
             if recursive:
                 depth_text = simpledialog.askstring(
-                    "Import media",
+                    local(self, "Import media"),
                     "Maximum subfolder depth (0 = this folder only)?\nLeave blank for unlimited.",
                     parent=self.winfo_toplevel(),
                 )
@@ -3506,43 +3623,43 @@ class CatalogWindow(ttk.Frame):
                         max_depth = int(depth_text)
                     except ValueError:
                         messagebox.showerror(
-                            "Could not import media",
+                            local(self, "Could not import media"),
                             "Maximum depth must be a non-negative integer.",
                             parent=self,
                         )
                         return
             extensions_text = simpledialog.askstring(
-                "Import media",
+                local(self, "Import media"),
                 "Limit to these extensions (comma-separated, e.g. mkv,mp4,wav)?\n"
                 "Enter 'default' for common video types; leave blank for every file.",
                 parent=self.winfo_toplevel(),
             )
             extensions = parse_extensions(extensions_text) if extensions_text else None
             title_filter_pattern = simpledialog.askstring(
-                "Import media",
+                local(self, "Import media"),
                 "Filename cleanup regex (matching text is removed)?\n"
                 "Leave blank to keep the original filename-derived title.",
                 parent=self.winfo_toplevel(),
             )
             title_filter_pattern = title_filter_pattern or None
             merge_parts = messagebox.askyesno(
-                "Import media",
+                local(self, "Import media"),
                 "Merge adjacent CD1/CD2-style files into one movie?",
                 parent=self.winfo_toplevel(),
             )
             import_pictures = messagebox.askyesno(
-                "Import media",
-                "Attach same-name or folder poster images?",
+                local(self, "Import media"),
+                local(self, "Attach same-name or folder poster images?"),
                 parent=self.winfo_toplevel(),
             )
             embed_pictures = import_pictures and messagebox.askyesno(
-                "Import media",
+                local(self, "Import media"),
                 "Embed found poster images in the catalog?\n"
                 "Choose No to keep links to the image files.",
                 parent=self.winfo_toplevel(),
             )
             extraction = simpledialog.askstring(
-                "Import media",
+                local(self, "Import media"),
                 "Metadata extraction mode: full, defer, or skip?",
                 initialvalue="full",
                 parent=self.winfo_toplevel(),
@@ -3552,7 +3669,7 @@ class CatalogWindow(ttk.Frame):
             extraction = extraction.strip().casefold()
             if extraction not in {"full", "defer", "skip"}:
                 messagebox.showerror(
-                    "Could not import media",
+                    local(self, "Could not import media"),
                     "Extraction mode must be full, defer, or skip.",
                     parent=self,
                 )
@@ -3565,15 +3682,19 @@ class CatalogWindow(ttk.Frame):
                     extensions=extensions,
                 )
             except ValueError as error:
-                messagebox.showerror("Could not import media", str(error), parent=self)
+                messagebox.showerror(local(self, "Could not import media"), str(error), parent=self)
                 return
             if not paths:
-                messagebox.showinfo("Import media", "No media files were found.", parent=self)
+                messagebox.showinfo(
+                    local(self, "Import media"),
+                    local(self, "No media files were found."),
+                    parent=self,
+                )
                 return
         else:
             selected = filedialog.askopenfilenames(
                 parent=self.winfo_toplevel(),
-                title="Choose media files",
+                title=local(self, "Choose media files"),
             )
             if not selected:
                 return
@@ -3636,7 +3757,9 @@ class CatalogWindow(ttk.Frame):
                     )
                 )
             except ValueError as error:
-                messagebox.showerror("Could not import media", str(error), parent=dialog)
+                messagebox.showerror(
+                    local(dialog, "Could not import media"), str(error), parent=dialog
+                )
                 dialog.destroy()
                 return
         if cancelled["value"]:
@@ -3647,7 +3770,9 @@ class CatalogWindow(ttk.Frame):
             try:
                 movies = attach_media_pictures(list(zip(paths, movies)), embed=embed_pictures)
             except (OSError, ValueError) as error:
-                messagebox.showerror("Could not import media", str(error), parent=dialog)
+                messagebox.showerror(
+                    local(dialog, "Could not import media"), str(error), parent=dialog
+                )
                 dialog.destroy()
                 return
         if merge_parts:
@@ -3655,7 +3780,7 @@ class CatalogWindow(ttk.Frame):
         try:
             self.service.add_many(movies)
         except _SERVICE_ERRORS as error:
-            messagebox.showerror("Could not import media", str(error), parent=dialog)
+            messagebox.showerror(local(dialog, "Could not import media"), str(error), parent=dialog)
             dialog.destroy()
             return
         dialog.destroy()
@@ -3665,12 +3790,12 @@ class CatalogWindow(ttk.Frame):
             if merge_parts
             else f"Imported {len(movies)} media file(s)."
         )
-        messagebox.showinfo("Import complete", summary, parent=self)
+        messagebox.showinfo(local(self, "Import complete"), summary, parent=self)
 
     def export_catalog(self) -> None:
         selected = filedialog.asksaveasfilename(
             parent=self.winfo_toplevel(),
-            title="Export catalog",
+            title=local(self, "Export catalog"),
             defaultextension=".xml",
             filetypes=(
                 ("AMC Python JSON", "*.json"),
@@ -3695,17 +3820,21 @@ class CatalogWindow(ttk.Frame):
             format_name = formats[suffix]
         except KeyError:
             messagebox.showerror(
-                "Could not export catalog",
+                local(self, "Could not export catalog"),
                 "Choose a .json, .xml, .csv, .html, or .amc destination.",
                 parent=self,
             )
             return
         if Path(selected).resolve() == self.service.path.resolve():
-            messagebox.showerror("Export", "Choose a separate file for the export.", parent=self)
+            messagebox.showerror(
+                local(self, "Export"),
+                local(self, "Choose a separate file for the export."),
+                parent=self,
+            )
             return
         destination_exists = Path(selected).exists()
         if format_name == "html" and messagebox.askyesno(
-            "Export HTML",
+            local(self, "Export HTML"),
             "Use an Ant Movie Catalog template — a real .html file with "
             "$$TAG_NAME placeholders from AMC's own HTML export? Choose No "
             "for AMC Python's own default table export.",
@@ -3720,7 +3849,7 @@ class CatalogWindow(ttk.Frame):
                 else ""
             )
             if not messagebox.askyesno(
-                "Export AMC 4.2 catalog?",
+                local(self, "Export AMC 4.2 catalog?"),
                 "Windows-1252 export was verified with AMC 4.2.3.2 beta. "
                 "Keep your AMC Python JSON catalog and test the exported file "
                 f"in your AMC version before relying on it.{backup_note}\n\n"
@@ -3734,7 +3863,7 @@ class CatalogWindow(ttk.Frame):
         """Open the two-template HTML exporter through a discoverable direct action."""
         destination = filedialog.asksaveasfilename(
             parent=self.winfo_toplevel(),
-            title="Export HTML template — choose full catalog page",
+            title=local(self, "Export HTML template — choose full catalog page"),
             defaultextension=".html",
             filetypes=(("HTML", "*.html *.htm"),),
         )
@@ -3815,7 +3944,11 @@ class CatalogWindow(ttk.Frame):
         def accept() -> None:
             movies = self._movies_by_scope(scope.get())
             if movies is not None and not movies:
-                messagebox.showerror("Export options", "No movies match that scope.", parent=dialog)
+                messagebox.showerror(
+                    local(dialog, "Export options"),
+                    local(dialog, "No movies match that scope."),
+                    parent=dialog,
+                )
                 return
             try:
                 export = self.service.export
@@ -3829,13 +3962,15 @@ class CatalogWindow(ttk.Frame):
                     sort_reverse=reverse.get(),
                 )
             except _SERVICE_ERRORS as error:
-                messagebox.showerror("Could not export catalog", str(error), parent=dialog)
+                messagebox.showerror(
+                    local(dialog, "Could not export catalog"), str(error), parent=dialog
+                )
                 return
             dialog.destroy()
             completion = f"Exported to {destination}."
             if format_name == "amc" and destination_exists:
                 completion += f"\nPrevious file: {Path(destination).with_suffix('.bak')}"
-            messagebox.showinfo("Export complete", completion, parent=self)
+            messagebox.showinfo(local(self, "Export complete"), completion, parent=self)
 
         buttons = ttk.Frame(dialog)
         buttons.grid(row=next_row, column=0, columnspan=3, sticky="e", padx=8, pady=8)
@@ -3881,7 +4016,7 @@ class CatalogWindow(ttk.Frame):
 
         def browse_dir(target: tk.StringVar) -> None:
             chosen = filedialog.askdirectory(
-                parent=dialog, title="Choose a folder for individual movie pages"
+                parent=dialog, title=local(dialog, "Choose a folder for individual movie pages")
             )
             if chosen:
                 target.set(chosen)
@@ -3974,21 +4109,21 @@ class CatalogWindow(ttk.Frame):
         def accept() -> None:
             if not full_enabled.get() and not individual_enabled.get():
                 messagebox.showerror(
-                    "Export HTML template",
+                    local(dialog, "Export HTML template"),
                     "Choose at least one of Full catalog page or Individual movie pages.",
                     parent=dialog,
                 )
                 return
             if full_enabled.get() and not full_template.get():
                 messagebox.showerror(
-                    "Export HTML template",
+                    local(dialog, "Export HTML template"),
                     "Choose a template file for the full catalog page.",
                     parent=dialog,
                 )
                 return
             if individual_enabled.get() and not individual_template.get():
                 messagebox.showerror(
-                    "Export HTML template",
+                    local(dialog, "Export HTML template"),
                     "Choose a template file for individual movie pages.",
                     parent=dialog,
                 )
@@ -3996,7 +4131,9 @@ class CatalogWindow(ttk.Frame):
             movies = self._movies_by_scope(scope.get())
             if movies is not None and not movies:
                 messagebox.showerror(
-                    "Export HTML template", "No movies match that scope.", parent=dialog
+                    local(dialog, "Export HTML template"),
+                    local(dialog, "No movies match that scope."),
+                    parent=dialog,
                 )
                 return
             try:
@@ -4016,10 +4153,14 @@ class CatalogWindow(ttk.Frame):
                     pictures_only_if_missing=pictures_only_if_missing.get(),
                 )
             except _SERVICE_ERRORS as error:
-                messagebox.showerror("Could not export catalog", str(error), parent=dialog)
+                messagebox.showerror(
+                    local(dialog, "Could not export catalog"), str(error), parent=dialog
+                )
                 return
             dialog.destroy()
-            messagebox.showinfo("Export complete", f"Wrote {len(written)} file(s).", parent=self)
+            messagebox.showinfo(
+                local(self, "Export complete"), f"Wrote {len(written)} file(s).", parent=self
+            )
 
         buttons = ttk.Frame(dialog)
         buttons.grid(row=next_row, column=0, columnspan=3, sticky="e", padx=8, pady=(0, 8))
@@ -4031,7 +4172,7 @@ class CatalogWindow(ttk.Frame):
     def backup_catalog(self) -> None:
         selected = filedialog.asksaveasfilename(
             parent=self.winfo_toplevel(),
-            title="Back up catalog",
+            title=local(self, "Back up catalog"),
             defaultextension=".json",
             initialfile=f"{self.path.stem}.backup{self.path.suffix or '.json'}",
             filetypes=(("Catalog backup", "*.*"),),
@@ -4042,31 +4183,35 @@ class CatalogWindow(ttk.Frame):
         try:
             self.service.backup(selected)
         except _SERVICE_ERRORS as error:
-            messagebox.showerror("Could not back up catalog", str(error), parent=self)
+            messagebox.showerror(local(self, "Could not back up catalog"), str(error), parent=self)
             return
-        messagebox.showinfo("Backup complete", f"Backed up to {selected}.", parent=self)
+        messagebox.showinfo(
+            local(self, "Backup complete"), f"Backed up to {selected}.", parent=self
+        )
 
     def restore_catalog(self) -> None:
         selected = filedialog.askopenfilename(
             parent=self.winfo_toplevel(),
-            title="Restore catalog",
+            title=local(self, "Restore catalog"),
             filetypes=(("Catalogs", "*.json *.xml *.csv *.amc"), ("All files", "*")),
         )
         if not selected:
             return
         if not messagebox.askyesno(
-            "Restore catalog",
-            "Replace the current catalog with this validated backup?",
+            local(self, "Restore catalog"),
+            local(self, "Replace the current catalog with this validated backup?"),
             parent=self,
         ):
             return
         try:
             self.service.restore(selected)
         except _SERVICE_ERRORS as error:
-            messagebox.showerror("Could not restore catalog", str(error), parent=self)
+            messagebox.showerror(local(self, "Could not restore catalog"), str(error), parent=self)
             return
         self.refresh()
-        messagebox.showinfo("Restore complete", "The catalog was restored.", parent=self)
+        messagebox.showinfo(
+            local(self, "Restore complete"), local(self, "The catalog was restored."), parent=self
+        )
 
     def add(self) -> None:
         self._dialog(Movie(), is_new=True)
@@ -4089,7 +4234,7 @@ class CatalogWindow(ttk.Frame):
             try:
                 self.service.remove_many(movie.number for movie in movies)
             except _SERVICE_ERRORS as error:
-                messagebox.showerror("Could not remove movie", str(error), parent=self)
+                messagebox.showerror(local(self, "Could not remove movie"), str(error), parent=self)
                 return
             self.refresh()
 
@@ -4124,7 +4269,9 @@ class CatalogWindow(ttk.Frame):
                     include_media_label=group.get(),
                 )
             except _SERVICE_ERRORS as error:
-                messagebox.showerror("Could not check out movie", str(error), parent=dialog)
+                messagebox.showerror(
+                    local(dialog, "Could not check out movie"), str(error), parent=dialog
+                )
                 return
             dialog.destroy()
             self.refresh()
@@ -4144,7 +4291,7 @@ class CatalogWindow(ttk.Frame):
         try:
             self.service.check_in_many(movie.number for movie in movies)
         except _SERVICE_ERRORS as error:
-            messagebox.showerror("Could not check in movie", str(error), parent=self)
+            messagebox.showerror(local(self, "Could not check in movie"), str(error), parent=self)
             return
         self.refresh()
 
@@ -4164,7 +4311,9 @@ class CatalogWindow(ttk.Frame):
         try:
             self.service.set_checked_many((movie.number for movie in movies), checked)
         except _SERVICE_ERRORS as error:
-            messagebox.showerror("Could not update checked state", str(error), parent=self)
+            messagebox.showerror(
+                local(self, "Could not update checked state"), str(error), parent=self
+            )
             return
         self.refresh()
 
@@ -4196,13 +4345,15 @@ class CatalogWindow(ttk.Frame):
             )
             movie = self.service.catalog.get(int(row)) if row else self._single_movie()
             if messagebox.askyesno(
-                "Set Picture", f"Embed {path.name} for {movie.display_title()}?", parent=self
+                local(self, "Set Picture"),
+                f"Embed {path.name} for {movie.display_title()}?",
+                parent=self,
             ):
                 self.service.set_picture(movie.number, path, embed=True)
                 self.refresh(reveal=movie.number)
                 return "copy"
         except _SERVICE_ERRORS as error:
-            messagebox.showerror("Set Picture", str(error), parent=self)
+            messagebox.showerror(local(self, "Set Picture"), str(error), parent=self)
         return "refuse_drop"
 
     def copy_picture(self) -> None:
@@ -4214,7 +4365,7 @@ class CatalogWindow(ttk.Frame):
             self.update_action_states()
             self.status.configure(text="Picture copied to AMC clipboard")
         except (*_SERVICE_ERRORS, Image.DecompressionBombError) as error:
-            messagebox.showerror("Copy Picture", str(error), parent=self)
+            messagebox.showerror(local(self, "Copy Picture"), str(error), parent=self)
 
     def paste_picture(self, *, system: bool = False) -> None:
         try:
@@ -4233,7 +4384,9 @@ class CatalogWindow(ttk.Frame):
                         ".bmp",
                     }:
                         raise ValueError("Copy one supported image file.")
-                    if not messagebox.askyesno("Paste Picture", f"Embed {file.name}?", parent=self):
+                    if not messagebox.askyesno(
+                        local(self, "Paste Picture"), f"Embed {file.name}?", parent=self
+                    ):
                         return
                     self.service.set_picture(movie.number, file, embed=True)
                     self.refresh(reveal=movie.number)
@@ -4255,14 +4408,14 @@ class CatalogWindow(ttk.Frame):
             NotImplementedError,
             subprocess.SubprocessError,
         ) as error:
-            messagebox.showerror("Paste Picture", str(error), parent=self)
+            messagebox.showerror(local(self, "Paste Picture"), str(error), parent=self)
 
     def view_picture(self) -> None:
         try:
             movie = self._single_movie()
             original = picture_image(movie, self.path)
         except (*_SERVICE_ERRORS, Image.DecompressionBombError) as error:
-            messagebox.showerror("View Picture", str(error), parent=self)
+            messagebox.showerror(local(self, "View Picture"), str(error), parent=self)
             return
         dialog = tk.Toplevel(self)
         dialog.title(movie.display_title())
@@ -4313,7 +4466,9 @@ class CatalogWindow(ttk.Frame):
         try:
             missing = missing_links(self.service.catalog, self.path)
             if not missing:
-                messagebox.showinfo("Picture Links", "No broken picture links.", parent=self)
+                messagebox.showinfo(
+                    local(self, "Picture Links"), "No broken picture links.", parent=self
+                )
                 return
             directory = filedialog.askdirectory(
                 title=f"Find {len(missing)} missing pictures", parent=self
@@ -4322,10 +4477,12 @@ class CatalogWindow(ttk.Frame):
                 return
             matches = repair_candidates(missing, self.path, Path(directory))
             if not matches:
-                messagebox.showinfo("Picture Links", "No unique filename matches.", parent=self)
+                messagebox.showinfo(
+                    local(self, "Picture Links"), "No unique filename matches.", parent=self
+                )
                 return
             if messagebox.askyesno(
-                "Repair Picture Links",
+                local(self, "Repair Picture Links"),
                 f"Relink {len(matches)} of {len(missing)} pictures? Ambiguous names will be skipped.\n"
                 + "\n".join(f"#{n} → {path}" for n, path in list(matches.items())[:8]),
                 parent=self,
@@ -4333,7 +4490,40 @@ class CatalogWindow(ttk.Frame):
                 self.service.set_picture_many(matches.items())
                 self.refresh()
         except (*_SERVICE_ERRORS, Image.DecompressionBombError, SyntaxError) as error:
-            messagebox.showerror("Picture Links", str(error), parent=self)
+            messagebox.showerror(local(self, "Picture Links"), str(error), parent=self)
+
+    def export_artwork(self) -> None:
+        try:
+            movie = self._single_movie()
+            target = filedialog.asksaveasfilename(
+                parent=self,
+                title=local(self, "Export Artwork"),
+                initialfile=Path(movie.picture).name or "poster.jpg",
+            )
+            if target:
+                if Path(target).resolve() == self.path.resolve():
+                    raise ValueError("Choose a separate file for the artwork.")
+                self.service.export_picture(movie.number, target)
+        except _SERVICE_ERRORS as exc:
+            messagebox.showerror(local(self, "Artwork"), str(exc), parent=self)
+
+    def choose_player(self) -> None:
+        choice = messagebox.askyesnocancel(
+            local(self, "Choose Player"),
+            local(self, "Yes to choose an executable, No to use the system default."),
+            parent=self,
+        )
+        if choice is None:
+            return
+        player = (
+            filedialog.askopenfilename(parent=self, title=local(self, "Player executable"))
+            if choice
+            else ""
+        )
+        if choice and not player:
+            return
+        self._preferences = replace(self._preferences, player=str(player))
+        self._save_preferences()
 
     def export_nfo(self) -> None:
         from .rescan import write_nfo
@@ -4348,28 +4538,35 @@ class CatalogWindow(ttk.Frame):
                 raise ValueError("Choose a separate file.")
             write_nfo(self._single_movie(), Path(target))
         except _SERVICE_ERRORS as exc:
-            messagebox.showerror("Export NFO", str(exc), parent=self)
+            messagebox.showerror(local(self, "Export NFO"), str(exc), parent=self)
 
     def open_media(self, folder: bool) -> None:
         try:
             path = media_file(self._single_movie(), self.path)
+            player = self._preferences.player
             if folder:
                 path = path.parent
             elif not messagebox.askyesno(
-                "Play Media", f"Open {path} in your default player?", parent=self
+                local(self, "Play Media"),
+                f"Open {path} with {player or 'the default player'}?",
+                parent=self,
             ):
                 return
-            if sys.platform == "win32":
+            if player and not folder:
+                if not Path(player).is_absolute() or not Path(player).is_file():
+                    raise ValueError("Choose an existing player executable.")
+                subprocess.Popen([player, str(path.resolve())])
+            elif sys.platform == "win32":
                 os.startfile(str(path))
             else:
                 subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(path)])
         except _SERVICE_ERRORS as error:
-            messagebox.showerror("Media", str(error), parent=self)
+            messagebox.showerror(local(self, "Media"), str(error), parent=self)
 
     def recover_snapshot(self) -> None:
         folder = self.path.parent / ".amc-backups" / self.path.name
         source = filedialog.askopenfilename(
-            title="Recover from Snapshot", initialdir=str(folder), parent=self
+            title=local(self, "Recover from Snapshot"), initialdir=str(folder), parent=self
         )
         if not source:
             return
@@ -4378,7 +4575,7 @@ class CatalogWindow(ttk.Frame):
                 raise ValueError("Snapshot no longer exists.")
             snapshot = CatalogService(source)
             target = filedialog.asksaveasfilename(
-                title="Save recovered catalog as a new file",
+                title=local(self, "Save recovered catalog as a new file"),
                 initialdir=str(self.path.parent),
                 defaultextension=self.path.suffix,
                 parent=self,
@@ -4390,7 +4587,7 @@ class CatalogWindow(ttk.Frame):
             snapshot.save_as(target)
             self._open_catalog_path(target)
         except _SERVICE_ERRORS as error:
-            messagebox.showerror("Recovery", str(error), parent=self)
+            messagebox.showerror(local(self, "Recovery"), str(error), parent=self)
 
     def edit_html_template(self) -> None:
         from .template_editor import open_editor
@@ -4438,7 +4635,7 @@ class CatalogWindow(ttk.Frame):
                     margin=int(margin.get()),
                 )
                 target = filedialog.asksaveasfilename(
-                    title="Save printable preview",
+                    title=local(dialog, "Save printable preview"),
                     defaultextension=".html",
                     filetypes=(("HTML", "*.html"),),
                     parent=dialog,
@@ -4456,7 +4653,7 @@ class CatalogWindow(ttk.Frame):
                 webbrowser.open(dest.resolve().as_uri())
                 dialog.destroy()
             except _SERVICE_ERRORS as error:
-                messagebox.showerror("Report", str(error), parent=dialog)
+                messagebox.showerror(local(dialog, "Report"), str(error), parent=dialog)
 
         ttk.Button(dialog, text="Save and Preview", command=render).grid(
             row=row + 5, column=1, pady=8
@@ -4470,7 +4667,7 @@ class CatalogWindow(ttk.Frame):
             return
         selected = filedialog.askopenfilename(
             parent=self.winfo_toplevel(),
-            title="Choose poster",
+            title=local(self, "Choose poster"),
             filetypes=_IMAGE_FILETYPES,
         )
         if not selected:
@@ -4481,7 +4678,7 @@ class CatalogWindow(ttk.Frame):
             else f"these {len(movies)} selected movies"
         )
         embed = messagebox.askyesno(
-            "Set pictures",
+            local(self, "Set pictures"),
             f"Embed this picture in the catalog for {description}? Choose "
             "No to store a linked path instead.",
             parent=self,
@@ -4491,7 +4688,7 @@ class CatalogWindow(ttk.Frame):
                 [(movie.number, selected) for movie in movies], embed=embed
             )
         except _SERVICE_ERRORS as error:
-            messagebox.showerror("Could not set pictures", str(error), parent=self)
+            messagebox.showerror(local(self, "Could not set pictures"), str(error), parent=self)
             return
         self.refresh()
 
@@ -4545,7 +4742,7 @@ class CatalogWindow(ttk.Frame):
             def choose(number: int = movie.number, status: ttk.Label = status) -> None:
                 selected = filedialog.askopenfilename(
                     parent=dialog,
-                    title="Choose poster",
+                    title=local(dialog, "Choose poster"),
                     filetypes=_IMAGE_FILETYPES,
                 )
                 if not selected:
@@ -4557,7 +4754,7 @@ class CatalogWindow(ttk.Frame):
             def crop(number: int = movie.number, status: ttk.Label = status) -> None:
                 if number not in assignments:
                     messagebox.showerror(
-                        "Crop picture",
+                        local(dialog, "Crop picture"),
                         "Choose a picture for this movie before cropping.",
                         parent=dialog,
                     )
@@ -4571,7 +4768,7 @@ class CatalogWindow(ttk.Frame):
                     image_bytes = Path(assignments[number]).read_bytes()
                     open_crop_dialog(dialog, image_bytes, on_apply=apply_crop)
                 except (OSError, UnidentifiedImageError) as error:
-                    messagebox.showerror("Crop picture", str(error), parent=dialog)
+                    messagebox.showerror(local(dialog, "Crop picture"), str(error), parent=dialog)
 
             browse_button = ttk.Button(rows_frame, text="Browse", command=choose)
             browse_button.grid(row=row, column=2, padx=(0, 4))
@@ -4587,7 +4784,7 @@ class CatalogWindow(ttk.Frame):
         def accept() -> None:
             if not assignments:
                 messagebox.showerror(
-                    "Assign pictures",
+                    local(dialog, "Assign pictures"),
                     "Choose a picture for at least one movie.",
                     parent=dialog,
                 )
@@ -4595,7 +4792,9 @@ class CatalogWindow(ttk.Frame):
             try:
                 self.service.set_picture_many(assignments.items(), embed=embed.get(), crops=crops)
             except _SERVICE_ERRORS as error:
-                messagebox.showerror("Could not assign pictures", str(error), parent=dialog)
+                messagebox.showerror(
+                    local(dialog, "Could not assign pictures"), str(error), parent=dialog
+                )
                 return
             dialog.destroy()
             self.refresh()
@@ -4621,7 +4820,7 @@ class CatalogWindow(ttk.Frame):
         try:
             self.service.clear_picture_many(movie.number for movie in movies)
         except _SERVICE_ERRORS as error:
-            messagebox.showerror("Could not clear pictures", str(error), parent=self)
+            messagebox.showerror(local(self, "Could not clear pictures"), str(error), parent=self)
             return
         self.refresh()
 
@@ -4689,7 +4888,9 @@ class CatalogWindow(ttk.Frame):
                 )
                 preview = preview_omdb_update(movie, record)
             except (OSError, ValueError) as error:
-                messagebox.showerror("Could not fetch IMDb metadata", str(error), parent=dialog)
+                messagebox.showerror(
+                    local(dialog, "Could not fetch IMDb metadata"), str(error), parent=dialog
+                )
                 show_lines([])
                 return
             current_preview = preview
@@ -4708,7 +4909,9 @@ class CatalogWindow(ttk.Frame):
             try:
                 self.service.replace(movie.number, preview.movie)
             except _SERVICE_ERRORS as error:
-                messagebox.showerror("Could not apply IMDb update", str(error), parent=dialog)
+                messagebox.showerror(
+                    local(dialog, "Could not apply IMDb update"), str(error), parent=dialog
+                )
                 return
             dialog.destroy()
             self.refresh()
@@ -4724,7 +4927,7 @@ class CatalogWindow(ttk.Frame):
         try:
             self.service.undo()
         except _SERVICE_ERRORS as error:
-            messagebox.showerror("Could not undo change", str(error), parent=self)
+            messagebox.showerror(local(self, "Could not undo change"), str(error), parent=self)
             return
         self.refresh()
 
@@ -4732,7 +4935,7 @@ class CatalogWindow(ttk.Frame):
         try:
             self.service.redo()
         except _SERVICE_ERRORS as error:
-            messagebox.showerror("Could not redo change", str(error), parent=self)
+            messagebox.showerror(local(self, "Could not redo change"), str(error), parent=self)
             return
         self.refresh()
 
@@ -4746,7 +4949,7 @@ class CatalogWindow(ttk.Frame):
             if not opened:
                 raise OSError("no web browser accepted the movie URL")
         except (OSError, ValueError) as error:
-            messagebox.showerror("Could not open movie URL", str(error), parent=self)
+            messagebox.showerror(local(self, "Could not open movie URL"), str(error), parent=self)
 
     def run_catalog_script(self) -> None:
         from .script_runtime import (
@@ -4761,7 +4964,9 @@ class CatalogWindow(ttk.Frame):
         title = "AMC Script Manager"
         movies = self.selected_movies()
         if not movies:
-            messagebox.showinfo(title, "Select one or more movies first.", parent=parent)
+            messagebox.showinfo(
+                title, local(parent, "Select one or more movies first."), parent=parent
+            )
             return
 
         dialog = tk.Toplevel(parent)
@@ -4870,13 +5075,17 @@ class CatalogWindow(ttk.Frame):
 
         def open_script() -> None:
             picked = filedialog.askopenfilename(
-                parent=dialog, title="Open AMC script", filetypes=[("AMC scripts", "*.ifs")]
+                parent=dialog,
+                title=local(dialog, "Open AMC script"),
+                filetypes=[("AMC scripts", "*.ifs")],
             )
             if picked:
                 add_paths([Path(picked)])
 
         def open_folder() -> None:
-            picked = filedialog.askdirectory(parent=dialog, title="Open scripts folder")
+            picked = filedialog.askdirectory(
+                parent=dialog, title=local(dialog, "Open scripts folder")
+            )
             if not picked:
                 return
             try:
@@ -4929,7 +5138,7 @@ class CatalogWindow(ttk.Frame):
                     bundled
                     and destination.exists()
                     and not messagebox.askyesno(
-                        "Save User Copy",
+                        local(editor, "Save User Copy"),
                         f"Replace the existing user copy of {path.name}?",
                         parent=editor,
                     )
@@ -4938,7 +5147,9 @@ class CatalogWindow(ttk.Frame):
                 try:
                     save_script(destination, code.get("1.0", "end-1c").encode("utf-8"))
                 except _SERVICE_ERRORS as error:
-                    messagebox.showerror("Could not save script", str(error), parent=editor)
+                    messagebox.showerror(
+                        local(editor, "Could not save script"), str(error), parent=editor
+                    )
                     return
                 close_editor()
                 add_paths([destination])
@@ -4956,7 +5167,7 @@ class CatalogWindow(ttk.Frame):
             if path is None:
                 return
             if not messagebox.askyesno(
-                "Check for Script Update",
+                local(dialog, "Check for Script Update"),
                 f"Check the AMC publisher for {path.name}?",
                 parent=dialog,
             ):
@@ -4970,14 +5181,16 @@ class CatalogWindow(ttk.Frame):
                         show("The publisher's copy matches the local script.")
                         return
                 if not messagebox.askyesno(
-                    "Install Script Revision",
+                    local(dialog, "Install Script Revision"),
                     f"Install the publisher's copy of {path.name} in your Scripts folder?",
                     parent=dialog,
                 ):
                     return
                 save_script(destination, payload)
             except _SERVICE_ERRORS as error:
-                messagebox.showerror("Could not install script update", str(error), parent=dialog)
+                messagebox.showerror(
+                    local(dialog, "Could not install script update"), str(error), parent=dialog
+                )
                 return
             add_paths([destination])
 
@@ -4985,7 +5198,7 @@ class CatalogWindow(ttk.Frame):
             nonlocal response_file
             picked = filedialog.askopenfilename(
                 parent=dialog,
-                title="Open response recording",
+                title=local(dialog, "Open response recording"),
                 filetypes=[("JSON recordings", "*.json")],
             )
             if picked:
@@ -5022,7 +5235,7 @@ class CatalogWindow(ttk.Frame):
         def choose_hosts() -> None:
             nonlocal approved_hosts
             raw = simpledialog.askstring(
-                "Live HTTPS",
+                local(dialog, "Live HTTPS"),
                 "Approved hostnames for this preview, separated by commas. Scripts can send movie data to these hosts. Leave blank for offline use.",
                 parent=dialog,
             )
@@ -5042,7 +5255,7 @@ class CatalogWindow(ttk.Frame):
                 if approved_hosts and (
                     response_file
                     or not messagebox.askyesno(
-                        "Live HTTPS",
+                        local(dialog, "Live HTTPS"),
                         f"Allow {path.name} to send requests for {len(movies)} movies to {', '.join(approved_hosts)}?",
                         parent=dialog,
                     )
@@ -5211,7 +5424,9 @@ class CatalogWindow(ttk.Frame):
                     return
                 self.service.apply_script_movies(preview.movie for preview in current_previews)
             except _SERVICE_ERRORS as error:
-                messagebox.showerror("Could not save script changes", str(error), parent=dialog)
+                messagebox.showerror(
+                    local(dialog, "Could not save script changes"), str(error), parent=dialog
+                )
                 return
             dialog.destroy()
             self.refresh(reveal=movies[0].number)
@@ -5219,7 +5434,7 @@ class CatalogWindow(ttk.Frame):
         def lock_fields():
             old = self.service.catalog.metadata.get("script_field_locks", [])
             fields = simpledialog.askstring(
-                "Catalog script locks",
+                local(dialog, "Catalog script locks"),
                 "Comma-separated field names, e.g. original_title, rating, picture, extras. Empty clears locks.",
                 initialvalue=", ".join(old) if isinstance(old, list) else "",
                 parent=dialog,
@@ -5230,7 +5445,9 @@ class CatalogWindow(ttk.Frame):
                     clear_preview()
                     show("Locks saved. Preview the script again.")
                 except _SERVICE_ERRORS as error:
-                    messagebox.showerror("Catalog script locks", str(error), parent=dialog)
+                    messagebox.showerror(
+                        local(dialog, "Catalog script locks"), str(error), parent=dialog
+                    )
 
         ttk.Button(sources, text="Lock Fields…", command=lock_fields).pack(side="left")
         open_button = ttk.Button(sources, text="Open Script…", command=open_script)
@@ -5283,14 +5500,16 @@ class CatalogWindow(ttk.Frame):
             for name, value in statistics.items()
         ]
         lines.append(f"Duplicate groups: {len(duplicates)}")
-        messagebox.showinfo("Catalog statistics", "\n".join(lines), parent=self)
+        messagebox.showinfo(local(self, "Catalog statistics"), "\n".join(lines), parent=self)
 
     def show_loan_history(self) -> None:
         """Show retained check-out and check-in events in a scrollable table."""
         try:
             events = self.service.loan_history()
         except (TypeError, ValueError) as error:
-            messagebox.showerror("Could not read loan history", str(error), parent=self)
+            messagebox.showerror(
+                local(self, "Could not read loan history"), str(error), parent=self
+            )
             return
         dialog = tk.Toplevel(self)
         dialog.title("Loan history")
@@ -5333,7 +5552,7 @@ class CatalogWindow(ttk.Frame):
         """Export retained loan events using the upstream-compatible TSV shape."""
         selected = filedialog.asksaveasfilename(
             parent=self.winfo_toplevel(),
-            title="Export loan history",
+            title=local(self, "Export loan history"),
             defaultextension=".csv",
             initialfile=f"{self.service.path.stem} loan history.csv",
             filetypes=(("Tab-separated history", "*.csv"), ("All files", "*")),
@@ -5343,15 +5562,21 @@ class CatalogWindow(ttk.Frame):
         try:
             self.service.export_loan_history(selected)
         except (OSError, TypeError, ValueError) as error:
-            messagebox.showerror("Could not export loan history", str(error), parent=self)
+            messagebox.showerror(
+                local(self, "Could not export loan history"), str(error), parent=self
+            )
             return
-        messagebox.showinfo("Loan history exported", f"Exported to {selected}.", parent=self)
+        messagebox.showinfo(
+            local(self, "Loan history exported"), f"Exported to {selected}.", parent=self
+        )
 
     def show_duplicates(self) -> None:
         groups = self.service.duplicates()
         if not groups:
             messagebox.showinfo(
-                "Duplicate movies", "No duplicate title/year groups found.", parent=self
+                local(self, "Duplicate movies"),
+                "No duplicate title/year groups found.",
+                parent=self,
             )
             return
         lines = []
@@ -5363,7 +5588,7 @@ class CatalogWindow(ttk.Frame):
                     for movie in group
                 )
             )
-        messagebox.showinfo("Duplicate movies", "\n".join(lines), parent=self)
+        messagebox.showinfo(local(self, "Duplicate movies"), "\n".join(lines), parent=self)
 
     def check_for_updates(self) -> None:
         """Check release metadata off the Tk thread and offer a browser download."""
@@ -5464,15 +5689,15 @@ class CatalogWindow(ttk.Frame):
         if not len(self.service.catalog):
             return
         if not messagebox.askyesno(
-            "Renumber movies",
-            "Assign consecutive numbers in the current catalog order?",
+            local(self, "Renumber movies"),
+            local(self, "Assign consecutive numbers in the current catalog order?"),
             parent=self,
         ):
             return
         try:
             self.service.renumber()
         except _SERVICE_ERRORS as error:
-            messagebox.showerror("Could not renumber movies", str(error), parent=self)
+            messagebox.showerror(local(self, "Could not renumber movies"), str(error), parent=self)
             return
         self.refresh()
 
@@ -5482,7 +5707,7 @@ class CatalogWindow(ttk.Frame):
             if self.service.is_writable:
                 self.service.sort(field, reverse=reverse)
         except _SERVICE_ERRORS as error:
-            messagebox.showerror("Could not sort movies", str(error), parent=self)
+            messagebox.showerror(local(self, "Could not sort movies"), str(error), parent=self)
             return
         self.sort_field = field
         self.sort_reverse = reverse
@@ -5534,7 +5759,11 @@ class CatalogWindow(ttk.Frame):
                 if field.get() != "None"
             ]
             if len({name for name, _ in keys}) != len(keys):
-                messagebox.showerror("Sort Movies", "Choose each sort field once.", parent=dialog)
+                messagebox.showerror(
+                    local(dialog, "Sort Movies"),
+                    local(dialog, "Choose each sort field once."),
+                    parent=dialog,
+                )
                 return
             (self.sort_field, self.sort_reverse), *secondary = keys
             self._preferences = replace(
@@ -5636,7 +5865,7 @@ class CatalogWindow(ttk.Frame):
                             nonlocal picture_bytes
                             selected = filedialog.askopenfilename(
                                 parent=dialog,
-                                title="Choose poster",
+                                title=local(dialog, "Choose poster"),
                                 filetypes=_IMAGE_FILETYPES,
                             )
                             if not selected:
@@ -5646,7 +5875,9 @@ class CatalogWindow(ttk.Frame):
                                     image.verify()
                                 picture_bytes = Path(selected).read_bytes()
                             except (OSError, UnidentifiedImageError) as error:
-                                messagebox.showerror("Invalid poster", str(error), parent=dialog)
+                                messagebox.showerror(
+                                    local(dialog, "Invalid poster"), str(error), parent=dialog
+                                )
                                 return
                             selected_path = Path(selected)
                             try:
@@ -5666,7 +5897,7 @@ class CatalogWindow(ttk.Frame):
                         def crop_picture() -> None:
                             if picture_bytes is None:
                                 messagebox.showerror(
-                                    "Crop picture",
+                                    local(dialog, "Crop picture"),
                                     "Choose a poster before cropping.",
                                     parent=dialog,
                                 )
@@ -5680,7 +5911,9 @@ class CatalogWindow(ttk.Frame):
                             try:
                                 open_crop_dialog(dialog, picture_bytes, on_apply=apply_crop)
                             except (OSError, UnidentifiedImageError) as error:
-                                messagebox.showerror("Crop picture", str(error), parent=dialog)
+                                messagebox.showerror(
+                                    local(dialog, "Crop picture"), str(error), parent=dialog
+                                )
 
                         # A single composite widget (Entry + its buttons),
                         # not a bare Entry beside a separately gridded
@@ -5921,7 +6154,9 @@ class CatalogWindow(ttk.Frame):
         names.update({widget: key for key, widget in custom_widgets.items()})
         dialog.bind(
             "<F1>",
-            lambda _: messagebox.showinfo("Current field", describe(dialog, names), parent=dialog),
+            lambda _: messagebox.showinfo(
+                local(dialog, "Current field"), describe(dialog, names), parent=dialog
+            ),
         )
         dialog.bind("<FocusIn>", on_field_focus)
 
@@ -5969,7 +6204,7 @@ class CatalogWindow(ttk.Frame):
                 show_field_error(field_widgets[error.field], str(error))
                 return
             except (TypeError, ValueError) as error:
-                messagebox.showerror("Invalid movie", str(error), parent=dialog)
+                messagebox.showerror(local(dialog, "Invalid movie"), str(error), parent=dialog)
                 return
             changes = {}
             for field in custom_fields:
@@ -5983,7 +6218,7 @@ class CatalogWindow(ttk.Frame):
             try:
                 replacement = with_custom_values(replacement, metadata, changes)
             except (TypeError, ValueError) as error:
-                messagebox.showerror("Invalid movie", str(error), parent=dialog)
+                messagebox.showerror(local(dialog, "Invalid movie"), str(error), parent=dialog)
                 return
             try:
                 if is_new:
@@ -5991,7 +6226,9 @@ class CatalogWindow(ttk.Frame):
                 else:
                     self.service.replace(movie.number, replacement)
             except _SERVICE_ERRORS as error:
-                messagebox.showerror("Could not save movie", str(error), parent=dialog)
+                messagebox.showerror(
+                    local(dialog, "Could not save movie"), str(error), parent=dialog
+                )
                 return
             self.refresh(reveal=None if is_new else movie.number)
             dialog.destroy()

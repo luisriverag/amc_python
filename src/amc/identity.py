@@ -45,6 +45,10 @@ def validate_identities(metadata: dict[str, object], numbers: Iterable[int]) -> 
     for record in records.values():
         if not isinstance(record, dict) or not isinstance(record.get("views", []), list):
             raise ValueError("Invalid movie activity")
+        if "profile" in record:
+            from .insights import validate_profile
+
+            validate_profile(record["profile"])
         for day in [*record.get("views", []), record.get("due", "2000-01-01")]:
             if not isinstance(day, str) or date.fromisoformat(day).isoformat() != day:
                 raise ValueError("Invalid activity date")
@@ -62,6 +66,8 @@ def forget(metadata: dict[str, object], number: int, *, survivor: int | None = N
     old = entry.get("activity", {}).pop(removed, {})
     if survivor is not None and old:
         target = activity(metadata, survivor, create=True)
+        if old.get("profile"):
+            target["profile"] = {**old["profile"], **target.get("profile", {})}
         for flag in ("favorite", "watchlist", "wishlist"):
             if old.get(flag):
                 target[flag] = True

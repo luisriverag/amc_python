@@ -1,5 +1,7 @@
 # Desktop interface
 
+[Collection workflows in 0.8.1](workflows.md)
+
 AMC Python includes a prototype desktop interface built with Python's Tk toolkit.
 New catalogs default to native AMC 4.2. Running `amc-gui` uses `catalog.amc`
 in the current directory. The installed desktop app uses the per-user

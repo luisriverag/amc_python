@@ -13,6 +13,7 @@ from pathlib import Path
 
 from .presentation import linked_picture_path
 from .storage import _atomic_binary, load, save
+from .translations import local
 
 LIMIT = 4 * 1024**3
 MEMBER = re.compile(
@@ -153,7 +154,7 @@ def migration_wizard(parent) -> None:
     from .errors import CatalogError
 
     answer = messagebox.askyesnocancel(
-        "Portable collection",
+        local(parent, "Portable collection"),
         "Yes — create a backup from the current catalog.\nNo — restore a trusted archive in a new folder.",
         parent=parent,
     )
@@ -163,38 +164,49 @@ def migration_wizard(parent) -> None:
         if answer:
             source = parent.service.path
             templates = filedialog.askopenfilenames(
-                title="Choose HTML templates or cancel to skip",
+                title=local(parent, "Choose HTML templates or cancel to skip"),
                 filetypes=[("Templates", "*.html *.htm *.tpl")],
                 parent=parent,
             )
             target = filedialog.asksaveasfilename(
-                title="New portable archive", defaultextension=".zip", parent=parent
+                title=local(parent, "New portable archive"), defaultextension=".zip", parent=parent
             )
             if target and messagebox.askokcancel(
-                "Confirm backup",
-                "Include catalog metadata and linked pictures? Keep the archive private.",
+                local(parent, "Confirm backup"),
+                local(
+                    parent,
+                    "Include catalog metadata and linked pictures? Keep the archive private.",
+                ),
                 parent=parent,
             ):
                 pack_archive(source, Path(target), tuple(Path(t) for t in templates))
                 messagebox.showinfo(
-                    "Portable collection", "Archive created and verified.", parent=parent
+                    local(parent, "Portable collection"),
+                    local(parent, "Archive created and verified."),
+                    parent=parent,
                 )
         else:
             archive = filedialog.askopenfilename(
-                title="Open trusted backup",
+                title=local(parent, "Open trusted backup"),
                 filetypes=[("Portable archive", "*.zip")],
                 parent=parent,
             )
             if not archive:
                 return
-            folder = filedialog.askdirectory(title="Choose parent folder", parent=parent)
+            folder = filedialog.askdirectory(
+                title=local(parent, "Choose parent folder"), parent=parent
+            )
             if not folder:
                 return
-            name = simpledialog.askstring("New folder", "New collection folder name", parent=parent)
+            name = simpledialog.askstring(
+                local(parent, "New folder"),
+                local(parent, "New collection folder name"),
+                parent=parent,
+            )
             if not name:
                 return
             if Path(name).name != name or name in (".", ".."):
                 raise ValueError("Enter a folder name")
             parent._open_catalog_path(str(restore_archive(Path(archive), Path(folder) / name)))
     except (ValueError, OSError, CatalogError, TypeError) as error:
-        messagebox.showerror("Portable collection", str(error), parent=parent)
+        messagebox.showerror(local(parent, "Portable collection"), str(error), parent=parent)

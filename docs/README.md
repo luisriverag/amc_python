@@ -1,5 +1,7 @@
 # Documentation
 
+[Collection workflows in 0.8.1](workflows.md)
+
 Start with the guide for the task you want to do. Each status document has
 a specific role: the roadmap orders future work, the implementation plan
 counts port milestones, the compatibility matrix states what is supported,

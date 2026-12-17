@@ -96,6 +96,12 @@ class GuiPreferences:
     thumbnail_size: str = "Medium"
     grid_density: str = "Standard"
     show_color_tags: bool = True
+    player: str = ""
+    csv_delimiter: str = ","
+    csv_encoding: str = "utf-8-sig"
+    desktop_theme: str = "System"
+    detail_fields: tuple[str, ...] = ()
+    shortcuts: tuple[str, ...] = ()
     language: str = "en"
     backup_limit: int = 0
     grid_font_size: int = 0
@@ -189,6 +195,14 @@ def load_preferences(path: str | Path) -> GuiPreferences:
         )
 
     return GuiPreferences(
+        player=string("player"),
+        csv_delimiter=string("csv_delimiter") or ",",
+        csv_encoding=string("csv_encoding") or "utf-8-sig",
+        desktop_theme=string("desktop_theme")
+        if string("desktop_theme") in ("Light", "Dark")
+        else "System",
+        detail_fields=strings("detail_fields"),
+        shortcuts=strings("shortcuts"),
         language=string("language") if string("language") in ("es", "fr") else "en",
         backup_limit=integer("backup_limit", 0, 100, 0),
         grid_font_size=integer("grid_font_size", 0, 32, 0),
@@ -313,6 +327,12 @@ def save_preferences(preferences: GuiPreferences, path: str | Path) -> None:
         "version": _VERSION,
         "view_filter": preferences.view_filter,
         "layout": preferences.layout,
+        "desktop_theme": preferences.desktop_theme,
+        "player": preferences.player,
+        "csv_delimiter": preferences.csv_delimiter,
+        "csv_encoding": preferences.csv_encoding,
+        "detail_fields": preferences.detail_fields,
+        "shortcuts": preferences.shortcuts,
         "window_width": preferences.window_width,
         "window_height": preferences.window_height,
         "history_limit": preferences.history_limit,

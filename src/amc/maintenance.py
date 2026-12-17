@@ -105,14 +105,35 @@ def clean_values(
 ) -> list[Movie]:
     if not fields or set(fields) - set(TEXT_FIELDS):
         raise ValueError("Select one or more text fields.")
-    if mode == "Replace" and not find:
+    import regex
+
+    if mode in ("Replace", "Regular expression") and not find:
         raise ValueError("Enter text to find.")
+    try:
+        pattern = regex.compile(find) if mode == "Regular expression" else None
+    except regex.error as error:
+        raise ValueError(str(error)) from error
     updates = []
     for movie in movies:
         values = movie.to_dict()
         for field in fields:
             value = values[field]
-            if mode == "Replace":
+            if pattern is not None:
+                try:
+                    parts: list[str] = []
+                    offset = 0
+                    size = 0
+                    for match in pattern.finditer(value, timeout=0.25):
+                        insert = match.expand(replacement)
+                        size += len(insert) + match.start() - offset
+                        if size > 2_000_000 or len(parts) > 200000:
+                            raise ValueError("Replacement is too large.")
+                        parts.extend((value[offset : match.start()], insert))
+                        offset = match.end()
+                    values[field] = "".join(parts) + value[offset:]
+                except (regex.error, TimeoutError, IndexError) as error:
+                    raise ValueError(f"Cannot apply expression: {error}") from error
+            elif mode == "Replace":
                 if value.count(find) * len(replacement) > 2_000_000:
                     raise ValueError("Replacement is too large.")
                 values[field] = value.replace(find, replacement)
@@ -128,3 +149,49 @@ def clean_values(
         if updated != movie:
             updates.append(updated)
     return updates
+
+
+def differences(
+    current: Catalog, source: Catalog, *, after: Catalog | None = None
+) -> list[tuple[int, str, object, object]]:
+    """Compare by stable ID where available. Never infer identity from title."""
+    from .identity import KEY
+
+    use_ids = KEY in current.metadata and KEY in source.metadata
+    if after is not None and (len({KEY in c.metadata for c in (current, source, after)}) != 1):
+        raise ValueError("Choose a change after persistent IDs were enabled.")
+
+    def index(catalog):
+        return {(catalog.movie_id(m.number) if use_ids else m.number): m for m in catalog}
+
+    incoming = index(source)
+    later = index(after) if after is not None else {}
+    rows = []
+    for key, movie in index(current).items():
+        if key not in incoming or (after is not None and key not in later):
+            continue
+        if (
+            after is not None
+            and not use_ids
+            and any(m.display_title() != movie.display_title() for m in (incoming[key], later[key]))
+        ):
+            continue
+        for field, value in incoming[key].to_dict().items():
+            if field in PROTECTED or value == getattr(movie, field):
+                continue
+            if after is not None and getattr(later[key], field) != getattr(movie, field):
+                continue
+            rows.append((movie.number, field, getattr(movie, field), value))
+    return rows
+
+
+def apply_differences(catalog: Catalog, rows: list[tuple[int, str, object, object]]) -> list[Movie]:
+    replacements: dict[int, dict] = {}
+    for number, field, expected, value in rows:
+        if number not in replacements:
+            replacements[number] = catalog.get(number).to_dict()
+        values = replacements[number]
+        if field in PROTECTED or field not in values or values[field] != expected:
+            raise ValueError("Fields changed. Review the differences again.")
+        values[field] = value
+    return [Movie.from_dict(data) for data in replacements.values()]

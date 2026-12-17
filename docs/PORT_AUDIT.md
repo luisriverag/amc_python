@@ -3,6 +3,22 @@
 **Audit date:** 2026-08-14
 **Audited commit:** `510d171` plus this documentation review
 
+## Reading this audit in 0.8.1
+
+The findings below describe the August review and subsequent follow-ups.
+Use the [current matrix](compatibility.md) to decide what to rely on today
+and the [1.0 work register](V1_PLAN.md#work-register) for outstanding work.
+
+| Earlier finding | Newer evidence |
+| --- | --- |
+| Missing original files and uncertain provenance | [Archive comparison](upstream/archive-provenance.md) and [registered native and XML fixtures](../tests/fixtures/README.md) |
+| No general script execution | [Bounded Pascal interpreter](decisions.md#adr-0010-interpret-amc-script-source-with-a-bounded-host) and [offline results](verification-0.8.0.md) |
+| Localization and printing deferred | [Partial desktop translations and printable HTML](gui.md#printing-and-language) |
+| Read-only web interface | [Optional editor, reader accounts and private access](web.md#enable-browser-editing) |
+| Limited migration and recovery | [Portable collections](cli.md#portable-collections), [rollback, sync and external imports](workflows.md) |
+
+## Historical audit
+
 **Method:** source review, documentation-claim comparison, CLI enumeration, the
 complete automated test suite, and inspection of the checked-in Delphi source
 snapshot. At audit time the supplied archives exactly matched all 952 expanded
@@ -37,7 +53,7 @@ instead (finding 31). Python-owned borrower/history metadata is deliberately
 distinguished from upstream
 file-format compatibility.
 
-Two progress measures are tracked deliberately:
+The audit distinguishes three measures.
 
 | Measure | Result | Meaning |
 |---|---:|---|

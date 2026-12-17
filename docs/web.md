@@ -1,18 +1,16 @@
 # Web interface
 
-Launch the web catalog with read-only browsing by default:
-
-```console
-amc-web movies.json
-```
-
-Open `http://localhost:6910/` from the same machine. The server binds to
-`0.0.0.0:6910`, as requested, so other machines that can reach the host may also
-read the catalog. For local-only use, run:
+For local browsing, start the server and open `http://127.0.0.1:6910/`.
 
 ```console
 amc-web movies.json --host 127.0.0.1
 ```
+
+With no editor secret, the server provides read-only browsing. Omitting
+`--host` binds to `0.0.0.0` and makes the catalog available to anyone who
+can reach that port. Review [private access](#private-catalogs-and-reader-accounts)
+before sharing. [Installing on a phone](#install-and-share) still requires
+a connection to this server.
 
 For container hosting, follow the [Docker deployment guide](deployment.md).
 
@@ -140,11 +138,14 @@ $env:AMC_WEB_EDITOR_SECRET = (python -c "import secrets; print(secrets.token_url
 amc-web movies.json --host 127.0.0.1
 ```
 
-Open `http://127.0.0.1:6910/` and select **Sign in to edit**. Signed cookies
+In a private PowerShell window you can read the generated value with
+`$env:AMC_WEB_EDITOR_SECRET` before starting the server. Keep it out of logs
+and screenshots. Open `http://127.0.0.1:6910/` and select **Sign in to edit**. Signed cookies
 expire after eight hours. Anonymous visitors retain read-only access by default.
 
 For access from another machine, keep AMC Python on loopback, add
-`--secure-cookies`, and use an HTTPS reverse proxy on the same host. For
+`--secure-cookies`, and use an HTTPS reverse proxy on the same host.
+Add [`--private`](#private-catalogs-and-reader-accounts) to require sign-in for reads. For
 example, direct a Caddy site for your DNS name to the local listener.
 [Caddy reverse proxy documentation](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
 
@@ -234,7 +235,9 @@ preview's print button to print or save a PDF through the browser.
 
 ## Private catalogs and reader accounts
 
-Start with the editor configuration above. Add `--private` to require
+Stop any previous server on this port. Keep the editor secret from
+[Enable browser editing](#enable-browser-editing) in the same shell.
+Add `--private` to require
 sign-in for catalog pages, images and API reads. To grant read-only access,
 set `AMC_WEB_READERS` to a JSON object mapping account names to distinct
 random secrets. Give each person only their own secret. For example,
@@ -242,10 +245,12 @@ generate a reader account in PowerShell with the following command.
 
 ```powershell
 $env:AMC_WEB_READERS = (python -c "import json,secrets; print(json.dumps(dict(Pat=secrets.token_urlsafe(32))))")
-amc-web movies.json --private
+amc-web movies.json --host 127.0.0.1 --private
 ```
 
-Sign in with the account secret. Readers see the full browsing data,
+Before launching, retrieve Pat's secret privately with
+`($env:AMC_WEB_READERS | ConvertFrom-Json).Pat`. Sign in with the account
+secret. Readers see the full browsing data,
 including loan details. Only the editor can change the catalog. API clients
 can use the editor bearer token. A reader secret cannot authorize API writes.
 Sign out ends this session. **Sign out all browsers** ends all sessions.

@@ -3,7 +3,7 @@
 This checklist tracks the original port milestones and their supporting evidence.
 The README progress bar counts the top-level checkboxes below. Close an item
 when its tests, documentation, and required compatibility evidence are merged.
-The [0.7.1–0.8.0 release plan](ROADMAP.md#release-plan) schedules product
+The [1.0 delivery plan](V1_PLAN.md) schedules product
 work separately. New features such as smart collections and mobile scanning
 do not change the original port milestone count. Use the
 [interface checklist](upstream/interface-checklist.tsv) for individual
@@ -11,8 +11,9 @@ commands and the [port audit](PORT_AUDIT.md) for detailed findings.
 
 ## Release evidence
 
-Starting in 0.7.1, record the baseline catalog fixtures, test environment,
-performance measurements and offline script results. Repeat the
+Compare the [0.7.1 baseline](baseline-0.7.1.md) with the
+[0.8.0 measurements](verification-0.8.0.md) and [0.8.1 workflow limits](workflows.md#browser-installation-and-remaining-checks).
+Record the fixtures, environment, timings and script outcomes for each new run. Repeat the
 [release checks](ROADMAP.md#release-verification) with each candidate.
 Keep the [interface review](ROADMAP.md#released-milestones-and-interface-review)
 separate from the port count. Multiple toolbar and menu entries can invoke
@@ -20,6 +21,18 @@ one command. Compare each workflow once per interface, then test each
 entry point for availability, focus and selection.
 
 ## Open evidence
+
+The five unchecked items below have the following owners in the
+[work register](V1_PLAN.md#work-register). Retain the original checkbox
+until the linked tests and required external evidence exist.
+
+| Original item | Delivery work |
+| --- | --- |
+| Milestone 0, dependency and application review | A7 and E1 |
+| Milestone 0, attribution in actual packages | E1 and E2 |
+| Milestone 3, typed fields and preservation | A1 and C1–C4 |
+| Milestone 5, interaction and accessibility | A4 and D1–D7 |
+| Milestone 6, core scripts | B1–B6 |
 
 - **Release licensing and attribution.** The archive comparison and retained
   source inventory are recorded. Review the dependency scope and applicable
@@ -210,8 +223,8 @@ all omitted or opaque data is reported.
   renumbering are complete;
   linked/size-bounded embedded picture set/clear/export, validated cropping, and
   native retention are complete; native export shows the verified scope and
-  reports its replacement backup; native/XML/CSV sources are protected as
-  read-only until saved as JSON; batch picture set/assign/clear across an
+  reports its replacement backup; older native, XML and CSV sources stay read-only
+  until saved as an editable working copy; batch picture set/assign/clear across an
   extended table selection is complete from both the CLI (`picture-set-many
   --crop`/`--crop-for`) and the desktop toolbar (Set/Assign/Clear Pictures),
   covering a shared picture across the selection, a distinct picture per

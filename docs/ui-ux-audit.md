@@ -1,5 +1,10 @@
 # UI/UX audit
 
+These are observations from specific builds and devices. For current
+behavior see [desktop selection](gui.md#selection-and-catalog-shortcuts),
+[web editing](web.md#enable-browser-editing) and [workspaces](workflows.md#personalize-the-desktop).
+Record outstanding accessibility checks under [D5](V1_PLAN.md#work-register).
+
 ## First pass
 
 Baseline commit `0c99dc2`. Checked in Chrome 159 on Windows at

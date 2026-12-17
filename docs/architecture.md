@@ -28,6 +28,12 @@
 | `inspection.py` | Format-neutral inspect/validate without loading movie data | Catalog mutations |
 | `presentation.py` | Portable linked-picture path resolution for UI adapters | Writing files |
 | `preferences.py` | Atomic per-user desktop GUI preferences, separate from any catalog | Catalog data or format-specific rules |
+| `identity.py`, `insights.py` | Persistent IDs, activity, copy profiles and collection reports | Display layout |
+| `review.py`, `maintenance.py`, `rescan.py` | Health and duplicate review, field comparisons, cleanup and media matching | Confirmation dialogs |
+| `write_guard.py`, `portable.py` | Cooperative write protection and collection archives respectively | UI selection state |
+| `connectors.py` | DVD Profiler, GCstar, Kodi and Jellyfin metadata import | Applying a merge to the working catalog |
+| `advanced_search.py`, `workspace.py`, `translations.py` | Filter rules, desktop customization and translated strings | File format policy |
+| `library_tools.py`, `template_editor.py` | Media tools, printable HTML and movie template editing | Native FreeReport compatibility |
 | `errors.py` | Shared `CatalogError` exception hierarchy | Business logic |
 | `cli.py` | Argument parsing and terminal presentation | Domain policy |
 | `gui.py` | Tk widgets and interaction | Format-specific rules |
@@ -65,7 +71,7 @@ or conflict-resolution rules.
 
 ## Error model
 
-Introduce explicit exception types before format work expands:
+The public exception hierarchy is defined in [errors.py](../src/amc/errors.py).
 
 - `CatalogError`: public base exception.
 - `UnsupportedFormatError`: unknown signature or extension.
@@ -196,24 +202,11 @@ whether redistribution is permitted. Synthetic fixtures must be clearly labeled.
   supplementary-record loop, most notably.
 - `storage.py` remains too broad; codec separation should follow genuine fixture
   contracts rather than moving unverified behavior between modules prematurely.
-- Localization has no Python code at all, deliberately. Upstream's `.lng`
-  mechanism (`Common/AntTranslator.pas`) is a runtime Delphi RTTI
-  object-graph patcher tied to live VCL form/component instances — it has no
-  Tk equivalent, so porting the format itself was never on the table. A
-  Python-owned i18n layer (externalize `gui.py`'s hardcoded strings behind a
-  key→string lookup, add a loader) is possible but not built: there is no
-  actual translated content anywhere in this repository to load, so building
-  the scaffolding now would ship untested, empty infrastructure. This is a
-  timing decision, not a permanent one — revisit once real translated
-  strings exist to load.
-- Printing/reports has no Python code at all, permanently. FreeReport's
-  license (LGPLv2, in `src/original/FreeReport/license.txt`) is
-  redistributable under this repository's GPLv2 posture, so licensing was
-  never the blocker; porting it would mean reimplementing a complete
-  standalone report designer and renderer (its own binary report format, a
-  design-time UI, print preview) — an application-sized project, not a
-  bounded slice, disproportionate to the rest of this port.
-  `export-html-template`/`html_template.py` already covers "produce a
-  formatted report from the catalog" as a non-compatible baseline.
+- Desktop translations use Python-owned Spanish and French strings. Several
+  prompts still use English. The app does not load Delphi `.lng` resources.
+- [Printing](gui.md#printing-and-language) produces HTML for browser printing
+  or PDF output. The desktop editor works on a single movie template. The
+  original binary FreeReport designer remains outside the port scope.
+
 - The AMC source interpreter and the OMDb integration are covered by
   [ADR-0010](decisions.md#adr-0010-interpret-amc-script-source-with-a-bounded-host).

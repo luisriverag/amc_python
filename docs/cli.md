@@ -359,10 +359,10 @@ amc -c movies.amc diagnostics
 
 Use absolute paths and run the rotate command daily in Task Scheduler or
 cron. It keeps seven verified copies per source path by default. Templates
-are optional for pack. Rotation includes the catalog and its pictures.
+are optional for pack. Rotation includes the catalog and movie pictures.
 Restoration creates a new folder with catalog.json and numbered relative
-picture and template files. Media files and template dependencies stay
-external. Reconnect videos using Rescan Media. Supported linked picture
+picture and template files. Copy videos, linked Extra pictures, template dependencies,
+preferences and custom scripts separately. Reconnect videos using Rescan Media. Supported linked picture
 extensions are jpg, jpeg, png, gif, bmp and webp. Templates use html, htm
 or tpl. Missing artwork stops the backup. The uncompressed limit is 4 GiB.
 Use trusted archives only. Checksums detect corruption. ZIP contents are

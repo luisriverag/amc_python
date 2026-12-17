@@ -1,7 +1,11 @@
 # AMC 4.2.3.3 installer script inventory
 
 This inventory defines the scope of the [full script compatibility plan](ROADMAP.md#full-script-compatibility).
-It contains filenames from the upstream package. See the [0.7.1 offline results](script-baseline-0.7.1.tsv) and [test conditions](baseline-0.7.1.md).
+It contains filenames from the upstream package. The [0.8.0 results](script-results-0.8.0.tsv)
+record parser and preview outcomes for each entry. See the [test conditions
+and comparison](verification-0.8.0.md) with the [0.7.1 baseline](script-baseline-0.7.1.tsv).
+An offline request indicates that execution reached the network boundary.
+It leaves live service availability and returned data unverified.
 
 ## Script entry points (242)
 

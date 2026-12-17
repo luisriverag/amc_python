@@ -2,10 +2,12 @@
 
 <img src="src/amc/assets/amc-python.png" alt="AMC Python logo" width="96" height="96">
 
-AMC Python is a cross-platform movie catalog inspired by [Ant Movie Catalog](https://antp.be/software/moviecatalog).
-Use it from the desktop, command line, or browser. It saves working catalogs
-as JSON, imports native AMC catalogs, and provides a REST API, an optional
-MCP server, and a Docker deployment for the web catalog.
+AMC Python 0.8.1 is a cross-platform movie catalog inspired by
+[Ant Movie Catalog](https://antp.be/software/moviecatalog). Manage movies,
+editions, loans and artwork on the desktop, browse or edit in a browser,
+or automate catalog work with the CLI, REST API or optional MCP server.
+
+[First catalog](docs/getting-started.md) · [Migrate from AMC](docs/getting-started.md#import-an-existing-collection) · [Everyday tasks](docs/workflows.md) · [All documentation](docs/README.md)
 
 ## Download packages
 
@@ -29,8 +31,11 @@ that ship with the native installers.
 
 ## Quick start
 
-AMC Python requires Python 3.10 or newer. Install it in a virtual environment, then
-create a catalog and add your first movie:
+**Desktop** — Install a package above. Choose **File → New Catalog**,
+save as `movies.json` for Unicode titles, then choose **Add Movie**.
+Confirmed edits save immediately. See [selection and shortcuts](docs/gui.md#selection-and-catalog-shortcuts).
+
+**From source** — Use Python 3.10 or newer. In the repository root, run
 
 ```console
 python -m venv .venv
@@ -52,41 +57,19 @@ references.
 > evaluating it. Start with the [migration guide](docs/getting-started.md#import-an-existing-collection).
 > AMC 4.2 export was verified with AMC 4.2.3.2 beta on Windows-1252.
 
-> **Project status: prototype.** AMC Python reads native `.amc` files and retains
-> catalog metadata. New catalogs default to native AMC 4.2 (`catalog.amc`).
-> Existing JSON catalogs stay editable. Use JSON for content the native
-> format cannot represent, including text outside Windows-1252.
->
-> Compatibility with the scripts bundled by Ant Movie
-> Catalog is in scope. Full compatibility with all **242 scripts** in the AMC
-> 4.2.3.3 installer, including their shared Pascal units, is the
-> [full script compatibility plan](docs/ROADMAP.md#full-script-compatibility).
-> The parser loaded **233 of 242** original installer scripts with their shared
-> units. A [corrected OMDb revision](tests/fixtures/script-runtime/omdb.ifs)
-> brings the count to **234 of 242** when substituted for the original.
-> In the separate offline preview sweep of the original files, **191 of 242**
-> reached a provider request.
-> Full script verification includes the request, response parsing, and
-> resulting catalog changes. See the [script inventory](docs/upstream-script-inventory.md),
-> [implementation plan](docs/IMPLEMENTATION_PLAN.md),
-> [compatibility matrix](docs/compatibility.md), and
-> [architecture](docs/architecture.md) before relying on it for migration.
-> The current evidence-based progress assessment is in the
-> [port audit](docs/PORT_AUDIT.md).
-> See [third-party notices](THIRD_PARTY_NOTICES.md) for the retained source
-> inventory and distribution scope.
-> **Upstream status.** Registered fixtures cover native AMC 3.5, 4.1, and
-> 4.2, including paired native and XML catalogs from AMC 4.2.3.2 beta. That
-> beta also saved and reopened empty, one-movie, and seven-movie catalogs
-> written by AMC Python. The saved files matched byte for byte. The populated
-> check included an embedded poster, a List custom field, and supplementary
-> thumbnails. See the [fixture evidence](tests/fixtures/README.md#amc-4232-fixture-capture-and-reopen-test).
->
-> AMC Python identifies native 1.0–4.2 headers, applies configurable read
-> limits, and imports native catalog data into JSON. The verified native export
-> target is AMC 4.2 on Windows-1252. XML export defaults to UTF-8. Use
-> `export-xml --encoding windows-1252` for the tested legacy AMC setup on
-> Windows code page 1252.
+### Compatibility at a glance
+
+- New catalogs default to native AMC 4.2. Existing JSON catalogs stay editable.
+  Choose JSON for text outside Windows-1252. Keep a working copy when testing
+  interchange. [Native fixture results](tests/fixtures/README.md#amc-4232-fixture-capture-and-reopen-test)
+  cover specific files, encodings and versions.
+- The [0.8.0 offline script sweep](docs/verification-0.8.0.md) parsed 233 of
+  242 installer scripts with their units. In a separate preview test, 193
+  reached an unrecorded request and three returned previews. Live provider
+  results still need verification. See the [script inventory](docs/upstream-script-inventory.md)
+  and [distribution notices](THIRD_PARTY_NOTICES.md).
+- See the [compatibility matrix](docs/compatibility.md) for tested features
+  and the [1.0 delivery plan](docs/V1_PLAN.md) for proposed work.
 
 For porting work, the checked-in Delphi snapshot is treated as the user-designated
 authoritative source baseline. Both publisher downloads match the recorded
@@ -99,6 +82,7 @@ archive digests and all 847 retained source files. See the
 
 `███████████████████████████████████████████░░░░░` **43 / 48**
 
+This measures the original port checklist only. The [collector tasks](docs/V1_PLAN.md#collector-tasks) track readiness for 1.0 separately.
 The bar counts checked items in the [implementation plan](docs/IMPLEMENTATION_PLAN.md).
 Each task counts once, and the percentage is rounded. A task is checked when its
 tests, documentation, and required compatibility evidence are complete. For
@@ -165,7 +149,7 @@ amc -c movies.json loan-history-export "Loans history.csv"
 amc -c movies.json borrower-add "Sam Bell"
 amc -c movies.json borrowers
 amc -c movies.json gui
-amc-web movies.json
+amc-web movies.json --host 127.0.0.1
 amc inspect movies.json --json
 amc validate movies.json
 amc inspect-script scripts/provider.ifs
@@ -284,20 +268,20 @@ documented in the [desktop guide](docs/gui.md).
 | Use | Current support |
 | --- | --- |
 | [Web catalog](docs/web.md) | Start with `amc-web movies.json --host 127.0.0.1`. Anonymous browsing includes search, filters, table and posters. Optional authenticated editing covers movies, loans, pictures, imports, exports, backups, duplicates, and selective OMDb updates. |
-| [REST API v1](docs/web.md#http-api) | Discover routes at `/api/v1/openapi.json`. Read catalog data anonymously. Use the editor bearer token for movie and picture writes, import previews and commits, scoped exports, and backup management. |
+| [REST API v1](docs/web.md#http-api) | Discover routes at `/api/v1/openapi.json`. Reads are public by default. [Private mode](docs/web.md#private-catalogs-and-reader-accounts) requires sign-in. Use the editor bearer token for movie and picture writes, import previews and commits, scoped exports, and backup management. |
 | [MCP](docs/mcp.md) | Install the `mcp` extra and run `amc-mcp` over stdio or loopback HTTP SSE. Clients can search, edit, record loans, preview OMDb changes, and export catalogs. |
-| [Docker](docs/deployment.md) | Compose serves a read-only catalog on the host's loopback interface and mounts catalog files read-only. The signed v0.5 image is available at `ghcr.io/luisriverag/amc_python:v0.5`. |
+| [Docker](docs/deployment.md) | Compose serves a read-only catalog on the host's loopback interface and mounts catalog files read-only. Build from the checkout for 0.8.1. |
 
 ## Current development priorities
 
-[0.7.1](docs/baseline-0.7.1.md) establishes data safety, performance
-and script baselines. Next in the [release plan](docs/ROADMAP.md#release-plan)
-are **0.7.2** templates and translations. The rest of 0.7.x covers catalog
-cleanup, media, viewing history, desktop and mobile usability, portable
-backups and large catalogs. **0.8.0** targets
-[full script compatibility](docs/ROADMAP.md#full-script-compatibility).
-The [longer-term plan](docs/ROADMAP.md#path-to-10) covers migration and
-compatibility guarantees for 1.0.
+The [1.0 delivery plan](docs/V1_PLAN.md) starts from
+[0.8.1](docs/workflows.md). First prove that catalog edits, backups and
+recovery preserve user data. In parallel, reproduce performance and script
+results and check the most important desktop and web commands.
+
+The [proposed sequence](docs/V1_PLAN.md#sequence-and-dependencies) groups
+short milestones into fewer public builds. The [roadmap](docs/ROADMAP.md)
+retains the original workflow and script inventories.
 
 See the [changelog](CHANGELOG.md) for shipped features and the
 [UI/UX audit](docs/ui-ux-audit.md) for outstanding platform checks.

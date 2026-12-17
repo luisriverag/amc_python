@@ -20,7 +20,7 @@ or Apple notarization. Windows or macOS may display a trust warning or block
 the app under local policy. Use the Python bundle below if that happens.
 
 The native launcher stores its default `catalog.amc` beside the per-user
-GUI preferences. Use **File → Open** to select an existing catalog.
+GUI preferences. Use **File → Open Catalog** to select an existing catalog.
 
 ## macOS troubleshooting
 
@@ -30,14 +30,14 @@ copying v0.6.5 could invalidate the signature when the accented filename
 lists this script as both added and missing, replace the app with v0.6.6
 or later. The macOS package now uses `Cinestore.ifs` for the same script.
 
-If macOS reports damage, leave Gatekeeper enabled. For the Intel release,
+If macOS reports damage, leave Gatekeeper enabled. For Intel 0.8.1,
 run these commands in Terminal and compare the SHA-256 with the digest
-shown on the [release page](https://github.com/luisriverag/amc_python/releases/tag/v0.6.6).
+shown on the [release page](https://github.com/luisriverag/amc_python/releases/tag/v0.8.1).
 
 ```sh
 cd ~/Downloads
-shasum -a 256 amc-python-0.6.6-macos-x64.dmg
-hdiutil verify amc-python-0.6.6-macos-x64.dmg
+shasum -a 256 amc-python-0.8.1-macos-x64.dmg
+hdiutil verify amc-python-0.8.1-macos-x64.dmg
 ```
 
 If the hash differs or verification fails, discard the download.

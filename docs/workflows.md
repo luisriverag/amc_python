@@ -4,6 +4,31 @@ Start with a [backup](gui.md#portable-collections-and-script-protection). Keep t
 and pictures together until you have checked the restored collection.
 The desktop saves after each confirmed edit.
 
+## Select the right movies before a bulk edit
+
+| Interface | Select multiple movies | What persists |
+| --- | --- | --- |
+| Desktop | Focus the table or a thumbnail. Ctrl+A (Command+A on Mac) selects all filtered matches across pages. In a text box it selects text. | Space updates checked flags in the catalog. Compare the selected and checked counts in the status bar. |
+| Web editor | **Select page** affects one page. With JavaScript, **Select all matches** covers up to 250 results. **Select none** clears the selection across pages. | Selection follows the same search in the current tab. Check or uncheck to save flags. |
+| CLI | For exports that support scopes, use `--scope checked` to include only checked movies. | Desktop selections and browser filters do not carry into CLI commands. |
+
+For a list to print, first review the **Checked** view for earlier selections.
+[Web reports](web.md#printable-reports) start with the whole catalog even
+when the table is filtered. Choose **Checked only** in the report.
+
+## Lend movies and record viewings
+
+Use **Loan Out** for selected movies. Enable **Include movies with the same
+media label** only when lending the whole group. A conflict cancels the group.
+Set the due date in **Tools → Smart Collections** after checkout. **Loan In**
+clears the due date. Use [loan history export](cli.md#safety-sensitive-commands)
+for a separate TSV record.
+
+To record a repeat viewing, select the movie in **Smart Collections** and
+log the date. This removes the movie from the watchlist. Keep a working
+catalog backup for viewing history and other personal data before exporting
+to another application.
+
 ## Restore a field without discarding later work
 
 1. Open **Tools → Selective Rollback**. Enter 1 for the last change or 2

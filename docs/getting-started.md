@@ -1,13 +1,25 @@
 # Getting started
 
-This guide takes a new user from a source checkout to a small, backed-up catalog.
-AMC Python is currently a prototype, so work on copies when migrating an existing
-collection.
+Use the desktop package for an interactive catalog or install from source
+for the CLI and web server. Work on a copy when migrating. AMC Python
+saves confirmed edits immediately.
+
+## First launch on desktop
+
+1. Install the [package for your platform](packages.md#native-desktop-packages).
+   The desktop packages include Python and Tk.
+2. Choose **File → New Catalog** and a new filename in a writable folder.
+   Choose JSON for multilingual text or AMC 4.2 for the tested Windows-1252
+   workflow. To bring in an existing collection, [follow the migration steps](#import-an-existing-collection).
+3. Choose **Add Movie**, enter a title and confirm. Close the app and use
+   **File → Open Catalog** to check the saved file. The packaged app's
+   default catalog lives beside your user preferences.
+4. Try [finding and selecting movies](gui.md#selection-and-catalog-shortcuts)
+   and [organizing editions and shelves](workflows.md#manage-copies-and-personal-information).
 
 ## Requirements and installation
 
-For a downloadable build, see the [CI package guide](packages.md). CI bundles
-include the Python package and platform dependencies for offline installation.
+For an offline Python installation, see [platform bundles](packages.md#offline-python-bundles).
 
 AMC Python requires Python 3.10 or newer. From the repository root, create an
 isolated environment and install the package:
@@ -55,12 +67,17 @@ command based on the source:
 | Native `.amc` catalog | `amc -c movies.json import catalog.amc` | Read-only conversion; support is still being verified. |
 | A directory of media files | `amc -c movies.json import-media Movies/ --recursive` | Creates entries from filenames and portable media facts. |
 
-On desktop, use **File → Open Catalog** to open the original `.amc` file.
+On desktop, use **File → Open Catalog** to open a **copy** of the `.amc` file.
 AMC 4.2 catalogs can be edited directly. For a migration or a format change,
 work on a copy or select **File → Import Catalog** in the destination
 catalog and review the merge before applying it.
 
-Inspect or validate a source without changing it first:
+For DVD Profiler XML, GCstar, Kodi NFO or Jellyfin use the
+[dedicated desktop importers](workflows.md#import-from-another-application).
+The Jellyfin tests use simulated responses. These importers handle metadata.
+Keep the source artwork separately.
+
+Inspect or validate a source before editing it.
 
 ```console
 amc inspect catalog.amc
@@ -88,7 +105,19 @@ fields and supplementary records.
 
 ## Back up and restore
 
-Create a validated backup before bulk imports, renumbering, or format experiments:
+| Need | Choose | What to keep separately |
+| --- | --- | --- |
+| Undo a recent field edit | [Selective Rollback](workflows.md#restore-a-field-without-discarding-later-work) within the current session | A backup for changes outside undo history |
+| Recover after a failed edit | **File → Recover from Snapshot** or [recover-latest](cli.md#recovering-an-automatic-snapshot) if snapshots exist | Linked pictures and media |
+| Preserve the exact catalog file | **File → Backup** or the commands below | All external files |
+| Move to another computer | **File → Portable Collection** or [portable pack](cli.md#portable-collections) | Video files, separately linked Extra artwork, template dependencies, scripts and preferences |
+
+A portable ZIP contains a JSON working copy, movie pictures and any selected
+templates. Restore to a new folder. Check the restored titles, pictures,
+loans and custom fields with the old drive disconnected. Keep the ZIP
+private because it is unencrypted and can contain personal details.
+
+For a catalog-only backup before a bulk edit, run
 
 ```console
 amc -c movies.json backup movies.backup.json
@@ -103,8 +132,7 @@ outside the project directory.
 
 ## Choose an interface
 
-- Continue with `amc -c movies.json COMMAND` for scripting and complete command
-  coverage.
+- Continue with `amc -c movies.json COMMAND` for the [CLI operations](cli.md).
 - Run `amc-gui movies.json` (or `amc -c movies.json gui`) for the editable desktop
   interface described in the [desktop guide](gui.md).
 - Run `amc-web movies.json --host 127.0.0.1` for local browser browsing or REST API access.

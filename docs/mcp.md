@@ -1,9 +1,11 @@
 # MCP server
 
-Install the optional Model Context Protocol server and start it with a catalog path.
+From the repository root in an [activated virtual environment](getting-started.md#requirements-and-installation),
+install the optional Model Context Protocol server. Start with a copy of
+your catalog. Connected clients can change records and export private data.
 
 ```sh
-python -m pip install "amc-python[mcp]"
+python -m pip install -e ".[mcp]"
 amc-mcp /path/to/catalog.json
 ```
 

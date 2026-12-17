@@ -1,19 +1,26 @@
 # Documentation
 
-[Collection workflows in 0.8.1](workflows.md)
+[Downloadable tracker](planning/AMC-Python-1.0-tracker.xlsx) · [HTML plan](planning/AMC-Python-1.0-plan.html)
 
-Start with the guide for the task you want to do. Each status document has
-a specific role: the roadmap orders future work, the implementation plan
-counts port milestones, the compatibility matrix states what is supported,
-the audits record verification evidence, and the changelog records shipped
-changes.
+These files are planning snapshots. Save both in the same folder and open the HTML file locally. The [delivery plan](V1_PLAN.md) is the maintained reference.
 
-[0.8.0 verification and script results](verification-0.8.0.md)
+## Find a task in 0.8.1
+
+| I want to… | Start here |
+| --- | --- |
+| Install or upgrade | [Desktop packages](packages.md) · [First catalog](getting-started.md) · [macOS launch checks](packages.md#macos-troubleshooting) |
+| Bring an existing collection | [AMC, XML, CSV or JSON](getting-started.md#import-an-existing-collection) · [DVD Profiler, GCstar, Kodi or Jellyfin](workflows.md#import-from-another-application) |
+| Select, edit or undo | [Desktop shortcuts](gui.md#selection-and-catalog-shortcuts) · [Selective rollback and sync](workflows.md#restore-a-field-without-discarding-later-work) |
+| Track copies, purchases or loans | [Collection profiles](workflows.md#manage-copies-and-personal-information) · [Loans and viewing history](workflows.md#lend-movies-and-record-viewings) |
+| Customize the desktop or print | [Workspaces](workflows.md#personalize-the-desktop) · [Print preview](gui.md#printing-and-language) |
+| Move or recover a library | [Choose a backup](getting-started.md#back-up-and-restore) · [Recover a snapshot](cli.md#recovering-an-automatic-snapshot) |
+| Use a phone or share with family | [Private access](web.md#private-catalogs-and-reader-accounts) · [Installation and QR codes](web.md#install-and-share) |
+| Check support or report a gap | [Compatibility](compatibility.md) · [Script results](verification-0.8.0.md) · [Collector tasks for 1.0](V1_PLAN.md#collector-tasks) |
 
 ## Install and use
 
 - [Getting started](getting-started.md) — first catalog, migration, backups, and interface selection.
-- [CI packages](packages.md) — native desktop downloads and offline Python bundles.
+- [Desktop and offline packages](packages.md) — native desktop downloads and offline Python bundles.
 - [Command-line contract](cli.md) — stable machine-readable output, exit statuses,
   and safety-sensitive operations.
 - [Desktop interface](gui.md) — Tk setup, supported workflows, and limitations.
@@ -38,16 +45,18 @@ changes.
 
 - [Changelog](../CHANGELOG.md) — notable changes, newest first.
 - [0.7.1 baseline](baseline-0.7.1.md) — performance, original scripts and recovery evidence.
-- [Release plan](ROADMAP.md#release-plan) — proposed milestones from 0.7.1
-  through 0.8.0 with priorities and acceptance checks. See also the
-  [goals through 1.0](ROADMAP.md#path-to-10).
+- [1.0 delivery plan](V1_PLAN.md) — proposed scope, first work cycle, dependencies, work register and release criteria.
+- [Milestone exit checks](V1_PLAN.md#milestone-exit-checks) — eight demonstrations and the evidence to collect.
+- [Participant sessions](V1_PLAN.md#who-to-involve-and-how-to-test) — accessibility, languages, shared libraries, constrained devices and handover.
+- [User acceptance](V1_PLAN.md#user-acceptance) — collector tasks, feedback and original interface crosswalk.
+- [Roadmap](ROADMAP.md) — release history, comparison with original AMC and script coverage.
 - [Interface checklist](upstream/interface-checklist.tsv) — original AMC controls
   and their Python counterparts. See [how to read the statuses](ROADMAP.md#released-milestones-and-interface-review).
 - [Release verification](ROADMAP.md#release-verification) — packaging, signing,
   migration and publication checks.
 - [UI/UX audit](ui-ux-audit.md) — desktop and web improvements, verification, and open accessibility work.
 - [Implementation plan](IMPLEMENTATION_PLAN.md) — checklist behind the README progress count.
-- [Port audit](PORT_AUDIT.md) — evidence and confidence behind upstream compatibility claims.
+- [Port audit](PORT_AUDIT.md) — historical findings and links to newer evidence.
 
 ## Contributing and upstream references
 

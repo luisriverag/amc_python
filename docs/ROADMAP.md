@@ -7,26 +7,36 @@ and [web](web.md) guides describe what works today. The
 
 ## Release plan
 
-[0.8.1 collection workflows](workflows.md) covers the follow-up to the
-pre-0.8 milestones. Automated verification and outstanding hardware and
-provider checks are listed in the guide.
+Start with the **[1.0 delivery plan](V1_PLAN.md)**. It contains the
+[work register](V1_PLAN.md#work-register), priorities, dependencies,
+external inputs and [go or hold criteria](V1_PLAN.md#candidate-and-stable-release).
+Use the [collector tasks](V1_PLAN.md#collector-tasks) to check what users might miss during migration and daily use.
+Use the [participant sessions](V1_PLAN.md#who-to-involve-and-how-to-test) to identify overlooked needs and record gaps in feedback.
+Start with the [two-copy recovery experiment](V1_PLAN.md#first-reproducible-experiment).
+Use [eight milestone exit checks](V1_PLAN.md#milestone-exit-checks) to
+review progress and decide when outside testing needs a packaged build.
 
-The 0.7.3 through 0.7.9 headings below describe development milestones
-combined into 0.8.0. The previous public version was 0.7.2. See the
-[0.8.0 verification report](verification-0.8.0.md) for delivered scope,
-measurements and remaining work. Other versions are targets. Each milestone includes a practical check to run
-before shipping. The [release verification](#release-verification) steps
-apply to every version.
+| Proposed milestone | Main outcome |
+| --- | --- |
+| 0.8.2 | Prove write safety and measure performance. Target translations and catalog templates as P1 work |
+| 0.8.3 | Verify the core scripts and make metadata changes traceable |
+| 0.9.0 | Prove migration and recovery across machines. Three-way sync is a separate P1 enhancement |
+| 0.9.1 | Complete essential desktop and web tasks and accessibility checks |
+| 0.9.2 | Freeze supported features and qualify the beta |
+| 1.0.0 candidates | Rehearse installation, upgrade and rollback before publication |
 
-- **P0** blocks the release until verified.
-- **P1** is expected for the release. Record a revised target if deferred.
-- **P2** is optional and can move to a later milestone.
-- **Verify** describes the acceptance scenario for the work that ships.
+These are work boundaries. Combine short milestones into one tested public
+build. See the [release sequence](V1_PLAN.md#sequence-and-dependencies)
+for proposed checkpoints.
 
-For established collections, prioritize duplicate merging and link repair
-in 0.7.3, media inspection in 0.7.4, smart collections in 0.7.5 and portable
-backups in 0.7.8. Build on the existing duplicate report, picture repair,
-saved filters and catalog snapshots.
+## Earlier milestone scope
+
+The entries below preserve the original targets and acceptance scenarios.
+0.7.3 through 0.7.9 were combined into 0.8.0. Check the
+[0.8.0 verification report](verification-0.8.0.md) and
+[0.8.1 workflow guide](workflows.md) for what shipped. Carry remaining work
+in the delivery plan. P0 marks blockers, P1 marks planned work and P2
+marks optional work.
 
 | Target | Focus | Main outcome |
 | --- | --- | --- |
@@ -98,7 +108,7 @@ The physical display and Monterey checks remain open.
 - **Verify** rescanning creates no duplicates. Move a folder between systems,
   reconnect its files, replace a poster and confirm two editions stay distinct.
 
-**0.7.4 scope** Edition groups, storage locations, player selection and artwork export follow in 0.8.1.
+**0.8.1 follow-up** [Collection Insights and movie commands](workflows.md#manage-copies-and-personal-information) add edition groups, storage locations, player selection and artwork export.
 
 ### 0.7.5 Collection insights
 
@@ -172,7 +182,19 @@ remaining platform-specific verification.
   results separately for all 242 entry points. Identify unavailable providers
   and unsupported operations. Test denied network access and locked fields.
 
+### 0.8.1 Collection workflows
+
+The [workflow guide](workflows.md) covers selective rollback, one-way sync,
+cleanup presets, collection profiles, workspaces, new importers and phone
+access. Live Jellyfin testing, physical cross-platform restore and assistive
+technology checks remain open. See the [release notes](../CHANGELOG.md#081)
+and [verification tasks](V1_PLAN.md#collector-tasks).
+
 ## Path to 1.0
+
+The [delivery plan](V1_PLAN.md#release-decision) proposes a stable contract
+for specific workflows. The original interface and script inventories
+remain in scope for comparison. Publish unsupported combinations explicitly.
 
 | Series | Goal | Evidence to publish |
 | --- | --- | --- |
@@ -199,8 +221,8 @@ tests. No companion format has been adopted. See the
   recovery, CSV options, printable reports, partial menu translations and
   shared script state across a batch.
 
-The [interface checklist](upstream/interface-checklist.tsv) indexes controls
-in the main application's 57 Delphi forms. Search by form, action name or
+The [interface checklist](upstream/interface-checklist.tsv) contains 1,760 entries
+across 54 distinct values in the Form column. Search by form, action name or
 handler. A command may have several menu and toolbar entries. The shortcut
 column preserves the Delphi integer. Available means a corresponding user
 operation exists. Partial means some behavior remains. Different includes
@@ -223,8 +245,8 @@ Review unnamed handlers individually. Report verified workflows and
 outstanding differences separately for desktop and web. Keep unreviewed
 items visible in the totals and exclude upstream stubs from parity claims.
 
-The ten main-window entries originally marked missing refer to four actions.
-Copy URL and Copy File Path shipped in 0.7.1. The single-movie HTML editor shipped in 0.7.2. 0.8.1 expands translations and adds reusable CSV settings. Remaining messages and full-catalog layout editing move to 0.9.x.
+The initial main-window review grouped missing entries under four actions.
+Copy URL and Copy File Path shipped in 0.7.1. The single-movie HTML editor shipped in 0.7.2. 0.8.1 expands translations and adds reusable CSV settings. The 0.8.2 plan covers remaining messages and full-catalog layout editing.
 The disabled “No recent file” placeholder already has a counterpart.
 The original `ActionMovieImportCDExecute` handler is empty, so the media
 inspection work in 0.7.4 is an enhancement.
@@ -328,7 +350,7 @@ record the expected behavior, including selection, cancellation, and saves.
 | Edit movies and Extras | Grouped editor, custom values, pictures, one-save movie edits, separate Extras editing and loans | Easier transitions between movie fields, extra records and loans; original information layouts, input defaults and dropdown lists, linked URL/file commands, and custom-field removal, type conversion and defaults. Verify different Extra view, group and sort settings. |
 | Pictures | Linked and embedded posters, choose, crop, clear, assign in batches and export images, clipboard, detached viewer, image drop and link repair | Original picture toolbar and management options, storage and naming policies, and original import rules for resizing, compression, and links. |
 | Loans, media and web links | Checkout and return, loan history, file/folder import, open movie URL, play media and show folder | Match original loan-dialog grouping and borrower choices, optical-disc import and media-label options, metadata extraction preferences, and the original configurable Internet lookup shortcuts and URL copy/browser/file commands. |
-| Data exchange | AMC, JSON, XML, CSV, media and image workflows, HTML templates and import preview | Sources documented by the original for Microsoft Access, DVD Profiler XML and GCStar. Add SQL export, compare CSV mapping and import policies, and verify HTML/template options, image naming and export preferences. |
+| Data exchange | AMC, JSON, XML, CSV, media and image workflows, HTML templates and import preview | Verify the 0.8.1 DVD Profiler XML and GCstar adapters with genuine collections. Compare CSV mapping and import policies, HTML templates, image naming and export preferences. Assess Access import and SQL export separately. |
 | Printing and reports | Statistics, HTML export, three printable reports, desktop scope and sort, browser PDF output | Match original templates and page setup. Evaluate template editing against the original reports. |
 | Scripting | Script Manager discovery, source editing with validation and backups, selected-script updates from the AMC publisher, cancellable selection previews, per-movie results, shared batch state, atomic apply and Undo | Multi-script update discovery and companion-unit downloads, original script editor features, remaining dialogs and per-script option defaults. Runtime coverage is tracked under [Full script compatibility](#full-script-compatibility). |
 | Preferences, help and localization | Per-user desktop settings, help links, update check, Spanish and French command and report labels | Translate remaining labels, help topics from commands, path/folder preferences, and remaining display, drop-down, picture, export and script options. Track Narrator, keyboard and screen-reader testing under [keyboard and layout verification](#now-keyboard-and-layout-verification). |
@@ -487,8 +509,8 @@ installer scripts and representative revisions as runtime regression tests.
   Verify provider responses and remaining list operations on original importers.
 - [ ] **Replay the provider requests reached by the offline sweep.** With
   URL encoding, list pickers, and expanded Pascal grammar in place,
-  191 of 242 installer scripts reached an HTTP or picture request in a
-  no-network run. Run `python tools/audit_scripts.py PATH_TO_SCRIPTS --json`
+  193 of 242 installer scripts reached an HTTP or picture request in the
+  [0.8.0 offline run](script-results-0.8.0.tsv), up from 191 in 0.7.1. Run `python tools/audit_scripts.py PATH_TO_SCRIPTS --json`
   from an installed development checkout to reproduce the sweep and see
   the outcome for each file.
   Capture representative responses and compare catalog changes with the
@@ -512,6 +534,7 @@ installer scripts and representative revisions as runtime regression tests.
   | `Cinemapassion.com (FR).ifs` | Parser reaches the `AnalysePageFilm` declaration while expecting a statement separator. Check the preceding routine against IFPS before changing it. |
   | `HKcinemagic.ifs` | Missing closing parenthesis in a `SetField` call. |
   | `IAFD.ifs` | Unexpected closing parenthesis in a string replacement. |
+  | `omdb.ifs` | Preserve the original parse failure separately from the revised replay fixture. |
   | `Nautiljon.ifs` | Missing `then` before `SetField`. |
   | `Terra cine.ifs` | Two-word program identifier `Terra Cine`. |
   | `Zinema.ifs` | Stray `#` in a character literal on line 292. |
@@ -552,4 +575,4 @@ Provider execution requires script-by-script verification.
   Follow the [fixture procedure](../tests/fixtures/README.md).
 
 The 0.7.3 desktop adds health checks, field-level duplicate review and batch
-cleanup. 0.8.1 adds selective rollback, regular expressions, presets and one-way field sync. Automatic two-way sync remains open.
+cleanup. 0.8.1 adds selective rollback, regular expressions, presets and one-way field sync. Conflict-aware two-way sync is proposed for 0.9.0 after identity and recovery verification.

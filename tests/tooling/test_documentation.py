@@ -1,3 +1,4 @@
+import csv
 import re
 from pathlib import Path
 from urllib.parse import unquote
@@ -119,3 +120,70 @@ def test_readme_commands_are_registered_by_cli_parser():
     }
     assert commands
     assert all(command in help_text for command in commands)
+
+
+def test_collector_tasks_cover_original_forms_and_main_actions():
+    plan = (ROOT / "docs/V1_PLAN.md").read_text(encoding="utf-8")
+    work = set(re.findall(r"^\| ([A-E]\d+) \|", plan, re.MULTILINE))
+    scenarios, crosswalk = plan.split("### Original interface crosswalk")
+    tasks = {}
+    for line in scenarios.splitlines():
+        if line.startswith("| U"):
+            task, parent, goal, check = map(str.strip, line.strip("|").split("|"))
+            assert task not in tasks and parent in work and goal and check, line
+            tasks[task] = parent
+
+    forms = set()
+    actions = set()
+    for line in crosswalk.splitlines():
+        if line.startswith("| U"):
+            ids, windows, commands = line.strip("|").split("|")
+            assert set(ids.split()) <= tasks.keys(), line
+            forms.update(windows.split())
+            actions.update(commands.split())
+
+    inventory = ROOT / "docs/upstream/interface-checklist.tsv"
+    with inventory.open(encoding="utf-8", newline="") as source:
+        rows = list(csv.DictReader(source, delimiter="\t"))
+    assert forms - {"—"} == {Path(row["Form"]).stem for row in rows}
+    assert actions - {"—"} == {
+        row["Command or handler"].removeprefix("Action")
+        for row in rows
+        if row["Form"] == "main.dfm" and row["Command or handler"].startswith("Action")
+    }
+
+
+def test_milestone_reviews_cover_each_work_item_and_collector_task_once():
+    plan = (ROOT / "docs/V1_PLAN.md").read_text(encoding="utf-8")
+    work = re.findall(r"^\| ([A-E]\d+) \| P[01] \|", plan, re.MULTILINE)
+    tasks = re.findall(r"^\| (U\d+) \| [A-E]\d+ \|", plan, re.MULTILINE)
+    reviews = set()
+    scheduled_work = []
+    scheduled_tasks = []
+    for line in plan.splitlines():
+        if re.match(r"^\| R\d+ \|", line):
+            run, milestone, items, checks, demo = map(str.strip, line.strip("|").split("|"))
+            assert run not in reviews and milestone and demo, line
+            reviews.add(run)
+            scheduled_work.extend(items.split())
+            scheduled_tasks.extend(checks.split())
+
+    assert reviews and work and tasks
+    assert sorted(scheduled_work) == sorted(work)
+    assert sorted(scheduled_tasks) == sorted(tasks)
+
+
+def test_every_collector_task_has_a_participant_session():
+    plan = (ROOT / "docs/V1_PLAN.md").read_text(encoding="utf-8")
+    tasks = set(re.findall(r"^\| (U\d+) \| [A-E]\d+ \|", plan, re.MULTILINE))
+    sessions = set()
+    covered = set()
+    for line in plan.splitlines():
+        if re.match(r"^\| S\d+ \|", line):
+            session, context, checks, question = map(str.strip, line.strip("|").split("|"))
+            assert session not in sessions and context and checks and question, line
+            sessions.add(session)
+            assert len(checks.split()) == len(set(checks.split())), line
+            covered.update(checks.split())
+
+    assert sessions and covered == tasks

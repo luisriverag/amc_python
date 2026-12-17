@@ -1,6 +1,18 @@
 # Desktop interface
 
-[Collection workflows in 0.8.1](workflows.md)
+**New to the desktop?** Start with [your first catalog](getting-started.md#first-launch-on-desktop).
+Press Ctrl+Shift+P (Command+Shift+P on macOS) to find a command by name.
+
+| Task | Where to go |
+| --- | --- |
+| Select all filtered movies or change checked flags | [Selection and shortcuts](#selection-and-catalog-shortcuts) |
+| Preview changes from another catalog or undo a single field | [Selective Rollback and Sync from Catalog](workflows.md#restore-a-field-without-discarding-later-work) |
+| Find duplicates or clean a batch | [Catalog maintenance](#catalog-maintenance) |
+| Record a viewing, watchlist entry or loan due date | [Smart Collections](#smart-collections) |
+| Track editions, shelves, prices and reviews | [Collection Insights](workflows.md#manage-copies-and-personal-information) |
+| Change theme, language, function keys or column order | [Workspace settings](workflows.md#personalize-the-desktop) |
+| Choose a media player or export a cover | [Movie commands](workflows.md#manage-copies-and-personal-information) |
+| Back up or move to another machine | [Portable collections](#portable-collections-and-script-protection) |
 
 AMC Python includes a prototype desktop interface built with Python's Tk toolkit.
 New catalogs default to native AMC 4.2. Running `amc-gui` uses `catalog.amc`
@@ -477,7 +489,7 @@ real, unpatched `messagebox`/`simpledialog` prompt still has to be mocked in
 every one of these tests regardless of display availability, since an
 unpatched one blocks waiting for a click that will never come.
 
-## Selection commands in 0.7.1
+## Copy links, paste artwork and lend a group
 
 Select one movie, then choose **Copy URL** or **Copy File Path** from
 Movie or the right-click menu. The command copies the stored text without
@@ -491,7 +503,7 @@ together. A conflict cancels the group. Undo reverses the checkout.
 Custom Field Definitions shows the number of movies with a populated
 editable value for the selected field.
 
-## Pictures, media and recovery in 0.7.0
+## Pictures, media and recovery
 
 Double-click the poster or use **Movie → Picture → View Picture** to zoom,
 pan or rotate the view. Rotation leaves the stored image unchanged. Copy
@@ -501,7 +513,7 @@ drop an image file on the poster or a movie row and confirm embedding.
 
 Use **Repair Missing Links** to search a folder for unique filename
 matches. Review the count before applying. **Movie → Play Media** asks
-before opening the local file in your default player. **Show Media Folder**
+before opening the local file. **Movie → Choose Player** sets the player or restores the system default. **Show Media Folder**
 opens its directory.
 
 Use **File → Recover from Snapshot** to open a backup and save the recovered
@@ -515,8 +527,9 @@ In **File → Print Preview**, choose the scope, sort order, report, language
 and page orientation. Save and Preview writes an HTML file. Use the
 browser print dialog for a printer or PDF. The file contains catalog data.
 
-Preferences offers en, es and fr for common menu commands after restart.
-Other labels remain in English. In Script Manager, approve only the HTTPS
+Choose English, Spanish or French in Preferences and restart. Translation
+coverage includes menus, the editor and some dialogs. Some messages remain
+in English. In Script Manager, approve only the HTTPS
 hosts needed by the selected script. Numeric options and shared state
 apply to the preview batch. Some original scripts still require unsupported
 Pascal functions or dialogs.
@@ -544,8 +557,10 @@ use **Use Other** to copy it. Changing the retained movie resets choices.
 Confirm the result before merging. Removed records are archived in Python
 metadata. Return any loaned copies before removing them.
 
-**Clean Selection** previews whitespace cleanup, title case, literal
-replacement or copying chosen fields from the first selected row.
+**Clean Selection** previews whitespace cleanup, title case, literal or
+[regular expression replacements](workflows.md#restore-a-field-without-discarding-later-work)
+and copying chosen fields from the first selected row. Save recurring
+searches and replacements as `.cleanup` presets.
 Undo reverts the entire confirmed batch. Writes changing multiple movies
 and duplicate merges verify a readable SHA-256 matching backup before
 commit. With automatic rotation disabled, the last safety copy is

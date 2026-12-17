@@ -182,8 +182,13 @@ but it is not part of AMC Python and must not be loaded in-process as a plugin.
 
 ## ADR-0006: FreeReport and localization are not the same kind of "no"
 
-**Context.** Two upstream subsystems have zero Python code and, on the surface,
-look like the same kind of gap: printing/reports (FreeReport) and localization
+**0.8.1 update.** Python-owned translations now cover parts of the desktop
+in Spanish and French. [Desktop print preview](gui.md#printing-and-language)
+and [web reports](web.md#printable-reports) use HTML. The exclusions for
+Delphi language resources and the FreeReport designer still apply.
+
+**Original context.** Two upstream subsystems had zero Python code and, on the surface,
+looked like the same kind of gap: printing/reports (FreeReport) and localization
 (`.lng` files via `Common/AntTranslator.pas`). Lumping them together as
 "unported, someday" would misrepresent both.
 

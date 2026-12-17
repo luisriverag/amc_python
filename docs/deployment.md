@@ -54,9 +54,11 @@ amc-web movies.json --host 127.0.0.1 --port 6910
 ```
 
 For remote access, keep the host port on loopback and put a TLS reverse proxy
-on the same host. Point the proxy at `http://127.0.0.1:6910`. Use proxy-level
-authentication or a private network for a private catalog because the app
-does not authenticate readers.
+on the same host. Point the proxy at `http://127.0.0.1:6910`. For the read-only Compose service, restrict
+access at the proxy or network. A Python server with an editor secret
+can require [reader sign-in](web.md#private-catalogs-and-reader-accounts)
+with `--private`. Keep that server on loopback and use `--secure-cookies`
+behind the HTTPS proxy. Readers can see loan information.
 
 ## Backups and upgrades
 
@@ -67,6 +69,11 @@ To upgrade, update the checkout and run `docker compose up --build --wait`
 again. Use `docker compose logs amc` if startup fails.
 
 ## Tagged container images
+
+For 0.8.1, build from the v0.8.1 checkout using [Compose](#docker-compose).
+The digest below documents an earlier smoke test and identifies only 0.7.1.
+
+### Historical verification of 0.7.1
 
 The [v0.7.1 release](https://github.com/luisriverag/amc_python/releases/tag/v0.7.1)
 is available as `ghcr.io/luisriverag/amc_python:v0.7.1`. The

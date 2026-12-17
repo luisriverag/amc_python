@@ -38,8 +38,7 @@ the zero-based item index.
 The same validation applies whether a movie is decoded from JSON or constructed
 through the Python API. String fields must be strings, integer fields do not accept
 Booleans or numeric strings, `checked` must be a Boolean, and floating-point fields
-must be finite numbers. `rating`, when present, is restricted to the inclusive range
-0 through 10. Ambiguous values are rejected rather than silently coerced.
+must be finite numbers. Both rating fields accept values from 0 through 10 inclusive or null. Ambiguous values are rejected rather than silently coerced.
 
 Movie keys use the Python field names documented by `Movie`. Missing keys receive
 their model defaults. Unknown keys are moved into `extras`. The explicit `extras`
@@ -49,8 +48,7 @@ Important invariants:
 
 - `number` is an integer greater than or equal to zero. Zero means unassigned.
 - `year`, `length`, media counts, bitrates, and file size are integers or null.
-- `rating` and `framerate` are numbers or null.
-- `rating`, when present, is between 0 and 10 inclusive.
+- `rating`, `user_rating` (personal rating) and `framerate` are numbers or null.
 - `checked` is a Boolean.
 - `date_watched` is a string (ISO date, e.g. `"2024-03-15"`, or empty). It is
   a first-class typed field — not stored in `extras`. Older files that stored
@@ -70,14 +68,28 @@ The implementation enforces these primitive type invariants for every declared
 field. Additional semantic rules (for example upstream-supported year ranges) will
 only be added after they are established from authoritative upstream evidence.
 
+## Working catalog metadata
+
+Keep the entire metadata object when copying a working catalog. Optional
+`amc_python_identity` version 1 maps movie numbers to persistent IDs and
+records merged IDs and activity. Viewing history, watchlist membership,
+due dates and collection profiles depend on this association. Changing
+movie numbers by hand can break it. See [identity and interchange limits](../compatibility.md#planned-data-and-native-catalogs).
+
+A catalog may also include script field locks, loan events and archived
+duplicate records. Inspect a copy before sharing. A visible filter does
+not remove personal data from a backup.
+
 ## Persistence guarantees
 
 Writes occur through a temporary file in the destination directory. The temporary
 file is flushed and synchronized before atomic replacement. If serialization fails,
 the previous destination remains unchanged and the temporary file is removed.
 
-Atomic replacement protects against partial application writes but does not provide
-multi-process locking. Concurrent writers remain unsupported.
+Cooperating AMC Python writers also take a sibling file lock and compare
+file revisions before replacing a catalog. After a conflict, reload and
+review the other changes before retrying. External editors and shared
+filesystems may bypass these safeguards. See [lock and recovery behavior](../cli.md#recovering-an-automatic-snapshot).
 
 ## Compatibility policy
 

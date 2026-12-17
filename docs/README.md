@@ -20,7 +20,7 @@ These files are planning snapshots. Save both in the same folder and open the HT
 ## Install and use
 
 - [Getting started](getting-started.md) — first catalog, migration, backups, and interface selection.
-- [Desktop and offline packages](packages.md) — native desktop downloads and offline Python bundles.
+- [Desktop and offline packages](packages.md) — downloads, [signing status and SHA-256 checks](packages.md#verify-a-download), and offline Python bundles.
 - [Command-line contract](cli.md) — stable machine-readable output, exit statuses,
   and safety-sensitive operations.
 - [Desktop interface](gui.md) — Tk setup, supported workflows, and limitations.

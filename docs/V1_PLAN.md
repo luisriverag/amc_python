@@ -192,7 +192,7 @@ intact.
 | A4 | P0 | Desktop | Reproduce the ten P0 commands on empty, single, filtered, sorted and multi-selected catalogs. Retain search, selection, scroll and focus after edit or reopen. Show when edits leave the current filter. Verify checked versus selected scope, changed counts, cancellation and Undo. |
 | A5 | P1 | Localization | Inventory untranslated messages, dynamic menus, editor fields, errors, prompts, accessibility text and reports. Finish Spanish and French. Test accented strings, long labels, restarts and untranslated catalog content with a reviewer for each language. |
 | A6 | P1 | Reports | Extend the single-movie editor to full catalogs. Preview and print full and individual pages, item and Extra loops, custom fields, artwork and rating icons. Save named import/export settings, encodings, paths and paper options. Compare output to AMC and prove preview leaves catalog and files untouched. |
-| A7 | P0 | Release | List shipped dependencies, script revisions, shared units, bundled assets, build tools and excluded historical trees by package. Start the notice review and confirm Windows signing and Apple signing/notarization access. Record which installers need physical test machines. |
+| A7 | P0 | Release | List shipped dependencies, script revisions, shared units, bundled assets, build tools and excluded historical trees by package. Start the notice review. Record the expected signing status and checksum verification method per artifact. Record which installers need physical test machines. |
 
 ### 0.8.3 Verify scripts and metadata
 
@@ -249,7 +249,7 @@ record, the recovery action and the result. Run this with disposable copies.
 | ID | Priority | Lead | Work and completion evidence |
 | --- | --- | --- | --- |
 | E1 | P0 | Release | Close A7 against actual wheel, sdist, Windows executable, both Mac DMGs, Debian package, Extras and container. Inspect included files, licenses, notices and script manifest. Exclude uncleared material. Record package hashes, signature status and provenance. |
-| E2 | P0 | QA | Clean install, upgrade from 0.8.1 and the last public preview, restore and roll back per supported target. Check file associations, user settings, scripts, accented asset names, real browser download and first launch. Test copied Mac app signatures and Gatekeeper separately. Verify Windows publisher identity and download warnings. |
+| E2 | P0 | QA | Clean install, upgrade from 0.8.1 and the last public preview, restore and roll back per supported target. Check file associations, user settings, scripts, accented asset names, real browser download and first launch. Test copied Mac app signatures and Gatekeeper separately. Record Windows warnings for the unsigned EXE. Verify the DEB checksum and installed version. |
 | E3 | P0 | Maintainers | Freeze the supported OS, Python, data, API and provider matrix. Resolve all five original checklist items with evidence or publish the remaining gap without checking it off. Define 1.x compatibility, deprecation, security reporting and recovery policy. Update examples, translations, release notes and troubleshooting. |
 | E4 | P0 | QA | Run all supported CI jobs and repeat A3, B1–B3, C1–C3 and D5–D6. Report test failures, skips, platform coverage, performance differences and open defects by severity. Recheck genuine data and installed packages. Link the evidence for each decision. |
 
@@ -269,9 +269,11 @@ record, the recovery action and the result. Run this with disposable copies.
    E1, E2 and E4 against that final build before tagging.
 4. **Go or hold.** Require zero open supported-path data-loss, access-control,
    upgrade, recovery, launch or essential-task blockers. Require clean
-   redistribution evidence. A failed signing check blocks that platform
-   until resolved or explicitly removed from the proposed support matrix.
-   Ad hoc signing and notarization are separate checks.
+   redistribution evidence. Windows publisher signing, Apple Developer ID
+   and notarization are deferred through 1.0 unless the policy changes.
+   Their absence and the expected trust warnings do not block release.
+   Hold an affected artifact for a checksum mismatch, invalid Mac ad hoc
+   signature, failed launch test or failed container signature verification.
 5. **Publish and verify.** Tag only the tested SHA. Compare asset hashes,
    verify the signed container digest, smoke-test the published downloads
    and check that user-facing links resolve. On a critical regression stop
@@ -302,7 +304,7 @@ record **Pass**, **Blocked** or **Excluded** with the corresponding decision.
 | Start of 0.8.2 | Supported OS versions and access to physical machines, including Intel Monterey | Build test catalogs, automate scale checks and prepare a manual test sheet. |
 | Start of 0.8.3 | Core provider list, test permissions, valid accounts and sanitized recordings | Run offline, compare revisions, test failures and prepare replay fixtures. |
 | Before 0.9.0 writes | Genuine AMC builds and non-sensitive catalogs, including a second code page if claimed | Characterize unsupported inputs and preserve current read/write limits. |
-| Before beta | Apple and Windows signing access and a named reviewer for the shipping inventory | Verify unsigned and ad hoc packages, license manifests and rollback behavior. |
+| Before beta | A named reviewer for the shipping inventory | Check published hashes, platform warnings, license manifests and rollback behavior. |
 | Before freeze | Language reviewers and real screen-reader users | Audit missing strings, test focus and supply reproducible task scripts. |
 
 ## Optional and later work
@@ -406,7 +408,7 @@ of every user or substitute for an individual task result.
 
 | ID | Work | User goal | What to try and observe |
 | --- | --- | --- | --- |
-| U01 | E2 | Install or upgrade without losing my setup | Launch a fresh download on each supported OS, including Intel Mac if supported. Check the installed signature and accented script names. Upgrade with personal settings, templates and edited scripts. Verify what survives and how to roll back. |
+| U01 | E2 | Install or upgrade without losing my setup | Launch a fresh download on each supported OS, including Intel Mac if supported. Check the download hash, expected platform warnings, copied Mac signature and accented script names. Upgrade with personal settings, templates and edited scripts. Verify what survives and how to roll back. |
 | U02 | D1 | Choose which catalog opens | Try an empty start, last file, named file, double-click and Open without adding to Recent. Remove a stale network path. Check title, location, catalog properties and recent history after restarting. |
 | U03 | C1 | Keep using my original catalog | Open a copy with accents, multiline notes, partial dates, blank and zero values, pictures, custom fields and Extras. Change one value, save as a second file and reopen in original AMC. Compare untouched fields and verify advance warnings for unsupported data. |
 | U04 | C3 | Recover from a failed save | Close with unsaved edits, cancel, then try a read-only folder, full disk and interrupted write. Find the last good backup, restore separately and compare. Check that retrying cannot destroy the good copy. |

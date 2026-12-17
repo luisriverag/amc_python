@@ -15,12 +15,52 @@ opening the package. If its artifacts have expired, use another successful run.
 | Ubuntu 24.04 x64 | `.deb` | Run `sudo apt install ./amc-python_*_amd64.deb` in the extracted artifact directory. |
 
 The desktop builds include Python and Tcl/Tk. Linux uses system libraries
-such as glibc and X11. These CI previews have no Windows publisher signature
-or Apple notarization. Windows or macOS may display a trust warning or block
-the app under local policy. Use the Python bundle below if that happens.
+such as glibc and X11. The signing policy below applies to published 0.8.2
+downloads. CI artifacts from other builds have different checksums.
 
 The native launcher stores its default `catalog.amc` beside the per-user
 GUI preferences. Use **File → Open Catalog** to select an existing catalog.
+
+## Verify a download
+
+| Platform | What to expect |
+| --- | --- |
+| Windows x64 | The portable EXE is unsigned. Windows may show an unknown publisher or a [SmartScreen warning](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation). |
+| macOS Intel and Apple Silicon | Both apps are ad hoc signed. Neither has a Developer ID signature or Apple notarization. Gatekeeper may block launch. |
+| Ubuntu 24.04 | The standalone DEB has no separate publisher signature. Check its SHA-256 before installing. |
+| Docker | The [container workflow signs and verifies the image digest with Cosign](deployment.md#tagged-container-images). |
+
+Compare the entire SHA-256 value with the one for the same file on the
+[0.8.2 release](https://github.com/luisriverag/amc_python/releases/tag/v0.8.2).
+A match checks that the bytes agree with the release. It cannot establish
+a trusted publisher identity. If the hash differs, discard the download.
+If your system blocks the file, keep its protections enabled. Use the
+[Python installation](getting-started.md#requirements-and-installation)
+where permitted or contact your administrator.
+
+Run the command for your platform in the download folder. For Apple
+Silicon substitute `arm64` for `x64` in the Mac commands.
+
+```powershell
+Get-FileHash -Algorithm SHA256 .\amc-python-0.8.2-windows-x64.exe
+```
+
+```sh
+# macOS
+shasum -a 256 amc-python-0.8.2-macos-x64.dmg
+# Ubuntu
+sha256sum amc-python_0.8.2_amd64.deb
+```
+
+### Published 0.8.2 checksums
+
+| File | SHA-256 |
+| --- | --- |
+| `amc-python-0.8.2-macos-arm64.dmg` | `ce2b3b65811d80db12d9fb742d9d91691dc5460cedf28587b668459dbc1540dd` |
+| `amc-python-0.8.2-macos-x64.dmg` | `b90bc934feafff474cadb346d367fd30977590dbe13cbdec3f528189e109e464` |
+| `amc-python-0.8.2-windows-x64.exe` | `c2169a5c04cfd91b472eb437ced138e820a583d3fd012b13cf7c8b10e3b90a53` |
+| `amc-python-amc-extras.zip` | `f05b096b530f286a50991978ac8992b6a0b6045a96b706e3b0e15a598daad939` |
+| `amc-python_0.8.2_amd64.deb` | `e8bd685b98168fe90432b0fbf34a2fcea91c63364cebdbabf04326e9a5a01f60` |
 
 ## macOS troubleshooting
 

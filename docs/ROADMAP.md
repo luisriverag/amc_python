@@ -302,6 +302,13 @@ All eight workspace workflows shipped in v0.6.5.
 
 ## Release verification
 
+[Desktop publisher signing is deferred](decisions.md#adr-0011-defer-desktop-publisher-signing).
+The current release path through 1.0 accepts an unsigned Windows EXE,
+ad hoc signed Mac apps without notarization and a standalone Ubuntu DEB.
+Keep [download verification](packages.md#verify-a-download), installed-app
+smoke tests and [Cosign verification](deployment.md#tagged-container-images)
+in the release checks.
+
 Starting in 0.7.1, attach the results below to each release candidate.
 These are planning targets. The configured coverage floor remains 80%.
 
@@ -312,7 +319,7 @@ These are planning targets. The configured coverage floor remains 80%.
 | Performance | Record median open, search, scroll and save times and peak memory over three runs with 10,000, 50,000 and 100,000 movies. Compare the same hardware, fixtures and cache state with 0.7.1. Investigate repeatable regressions over 10% before shipping. |
 | Script compatibility | Run the [offline regression suite](#full-script-compatibility) each release from 0.7.1. Track newly failing scripts against the baseline. Record live provider checks separately. |
 | Accessibility | Complete browse, search, edit, save and recovery by keyboard. Record platform and focus issues in the [UI audit](ui-ux-audit.md). |
-| Packaging | Verify clean install, launch and upgrade on supported platforms. Start Apple signing and notarization and Windows publisher signing as soon as credentials are available. |
+| Packaging | Verify clean install, launch and upgrade on supported platforms. Compare published hashes, verify copied Mac ad hoc signatures and document expected trust warnings. |
 | Security | Review new dependencies and network permissions. Verify denied requests, credential storage, session boundaries and diagnostic redaction where applicable. |
 | Documentation | Update the changelog, affected guides, compatibility matrix and parity evidence. List deferred P1 items and remaining limitations. |
 

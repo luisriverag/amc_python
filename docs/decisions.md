@@ -27,6 +27,7 @@ from under it. Mark the old entry **Superseded**, with a forward link.
 | [0008](#adr-0008-adopt-mypy-in-default-mode-not-strict) | Adopt mypy in default mode, not strict | Accepted |
 | [0009](#adr-0009-adopt-tkinterweb-for-the-desktop-html-preview-pane) | Adopt `tkinterweb` for the desktop HTML preview pane | Accepted |
 | [0010](#adr-0010-interpret-amc-script-source-with-a-bounded-host) | Interpret AMC script source with a bounded host | Accepted |
+| [0011](#adr-0011-defer-desktop-publisher-signing) | Defer desktop publisher signing | Accepted |
 
 ## ADR-0001: No compatibility claim without a registered upstream fixture
 
@@ -325,3 +326,21 @@ previews and persisted through the normal application service.
 supported Pascal syntax and host APIs. The application continues to exclude
 IFPS bytecode execution. The installer inventory and verification criteria
 are tracked in the [full script compatibility plan](ROADMAP.md#full-script-compatibility).
+
+## ADR-0011: Defer desktop publisher signing
+
+**Decision.** Continue distributing the unsigned Windows executable, ad hoc
+signed macOS applications without Developer ID or notarization, and the
+standalone Ubuntu package. Publisher certificates and notarization are
+optional for the planned releases through 1.0. Revisit this decision when
+signing becomes practical or installation reports warrant a review.
+
+**Release checks.** State the signing status in the release notes. Compare
+the downloaded assets with the tested artifacts using SHA-256. Verify the
+Mac application signature after copying it from each DMG. Record trust
+warnings separately from package damage or launch failures. Continue
+signing and verifying the container image by digest with Cosign.
+
+**User impact.** Some systems may block these downloads. Keep
+[verification and alternative installation instructions](packages.md#verify-a-download)
+available. No new signing keys or commercial services are required.

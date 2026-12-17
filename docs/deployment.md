@@ -70,8 +70,29 @@ again. Use `docker compose logs amc` if startup fails.
 
 ## Tagged container images
 
-For 0.8.2, build from the v0.8.2 checkout using [Compose](#docker-compose).
-The digest below documents an earlier smoke test and identifies only 0.7.1.
+Container images retain Cosign signing independently of the
+[desktop signing policy](decisions.md#adr-0011-defer-desktop-publisher-signing).
+To build locally instead, follow [Compose](#docker-compose).
+
+### Verified 0.8.2 image
+
+The [v0.8.2 release](https://github.com/luisriverag/amc_python/releases/tag/v0.8.2)
+is available as `ghcr.io/luisriverag/amc_python:v0.8.2`. The
+[publishing workflow](https://github.com/luisriverag/amc_python/actions/runs/50085210224)
+signed and verified the digest below with Cosign. A separate smoke test
+pulled that digest, mounted a one-movie catalog read-only and ran with
+a read-only root filesystem, no network access and all capabilities
+dropped. The process ran as UID 10001, reported version 0.8.2 and
+returned a movie count of one from `/api/v1/catalog` over loopback.
+
+Verify the image before deploying it by digest.
+
+```sh
+cosign verify \
+  --certificate-identity https://github.com/luisriverag/amc_python/.github/workflows/publish-container.yml@refs/tags/v0.8.2 \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  ghcr.io/luisriverag/amc_python@sha256:a6da7e5be508d232bd1d6152ccd6e049e8cd37299aaaaed4880957edc18e7045
+```
 
 ### Historical verification of 0.7.1
 

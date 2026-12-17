@@ -43,8 +43,8 @@ main{max-width:1460px;margin:auto;display:grid;grid-template-columns:255px minma
 </ul>
 </div>
 </nav><article><h1 id="amc-python-10-delivery-plan">AMC Python 1.0 delivery plan</h1>
-<p>Based on <a href="https://github.com/luisriverag/amc_python/blob/v0.8.1/CHANGELOG.md#081">0.8.1</a>, commit <code>70f67e3</code>, 17 December 2026.
-This is a proposal for the work through 1.0. Use the <a href="https://github.com/luisriverag/amc_python/blob/v0.8.1/docs/compatibility.md">compatibility
+<p>Based on <a href="https://github.com/luisriverag/amc_python/blob/v0.8.2/CHANGELOG.md#081">0.8.1</a>, commit <code>70f67e3</code>, 17 December 2026.
+This is a proposal for the work through 1.0. Use the <a href="https://github.com/luisriverag/amc_python/blob/v0.8.2/docs/compatibility.md">compatibility
 matrix</a> for what people can rely on today.</p>
 <h2 id="release-decision">Release decision</h2>
 <p>A collector should be able to migrate a supported catalog, maintain it on
@@ -77,19 +77,19 @@ machine and upgrade without unexplained loss. A user must be able to tell
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/luisriverag/amc_python/blob/v0.8.1/docs/IMPLEMENTATION_PLAN.md">43 of 48 original port items</a> checked</td>
+<td><a href="https://github.com/luisriverag/amc_python/blob/v0.8.2/docs/IMPLEMENTATION_PLAN.md">43 of 48 original port items</a> checked</td>
 <td>Five open items span licensing, packaged notices, fields, accessible workflows and core scripts. Each maps to work below. This count cannot forecast effort.</td>
 </tr>
 <tr>
-<td><a href="https://github.com/luisriverag/amc_python/blob/v0.8.1/docs/upstream/interface-checklist.tsv">1,760 interface rows</a></td>
+<td><a href="https://github.com/luisriverag/amc_python/blob/v0.8.2/docs/upstream/interface-checklist.tsv">1,760 interface rows</a></td>
 <td>1,519 desktop and 1,736 web rows still say Review. Start with the 30 P0 entries for ten commands and 40 P1 entries for 13 commands. Group duplicate handlers and separately test each route into a command.</td>
 </tr>
 <tr>
-<td><a href="https://github.com/luisriverag/amc_python/blob/v0.8.1/docs/script-results-0.8.0.tsv">242 original scripts</a></td>
+<td><a href="https://github.com/luisriverag/amc_python/blob/v0.8.2/docs/script-results-0.8.0.tsv">242 original scripts</a></td>
 <td>Nine fail parsing. Of 233 parsed scripts, 37 stop earlier than a request or preview, 193 reach a request and three return no changes. The sweep verified no live providers.</td>
 </tr>
 <tr>
-<td><a href="https://github.com/luisriverag/amc_python/blob/v0.8.1/docs/workflows.md">0.8.1 changes</a></td>
+<td><a href="https://github.com/luisriverag/amc_python/blob/v0.8.2/docs/workflows.md">0.8.1 changes</a></td>
 <td>One-way field sync, selective rollback, reports, presets, workspaces, QR sharing and file import exist. Remaining work includes conflict handling, complete translation, installed-app checks and genuine external samples.</td>
 </tr>
 <tr>
@@ -97,7 +97,7 @@ machine and upgrade without unexplained loss. A user must be able to tell
 <td>All 13 jobs passed. Ubuntu 3.11 reported 956 tests passed, two skipped and 81% coverage. The configured floor is 80%, below the 82% planning target.</td>
 </tr>
 <tr>
-<td><a href="https://github.com/luisriverag/amc_python/blob/v0.8.1/docs/verification-0.8.0.md#performance">Performance comparison</a></td>
+<td><a href="https://github.com/luisriverag/amc_python/blob/v0.8.2/docs/verification-0.8.0.md#performance">Performance comparison</a></td>
 <td>At 100,000 rows, opening took 3.91 s versus 2.30 s and saving took 3.96 s versus 2.65 s. The CPUs differed. Reproduce on one machine before assigning a cause or setting a new budget.</td>
 </tr>
 </tbody>
@@ -323,7 +323,7 @@ Use the first sessions to adjust priorities before estimating the next cycle.</p
 </tbody>
 </table></div>
 <p>Start the native and script fixtures in parallel. Keep storage changes
-serialized through the shared <a href="https://github.com/luisriverag/amc_python/blob/v0.8.1/docs/decisions.md#adr-0002-catalogservice-as-the-one-shared-application-boundary">application boundary</a>.
+serialized through the shared <a href="https://github.com/luisriverag/amc_python/blob/v0.8.2/docs/decisions.md#adr-0002-catalogservice-as-the-one-shared-application-boundary">application boundary</a>.
 Rerun all affected adapters after each change.</p>
 <h3 id="first-reproducible-experiment">First reproducible experiment</h3>
 <p>Use two movies with the same title and different numbers, covers and loans.
@@ -360,10 +360,11 @@ Run this first with JSON, then with the supported native working format.</p>
 <p><code>sh
 python -m pytest -q -rs tests/integration/test_application.py tests/integration/test_storage_failures.py tests/unit/test_portable.py tests/unit/test_workflows.py</code></p>
 <p>On Linux at the 0.8.1 code baseline, 92 tests passed and two Windows
-replacement cases skipped. Run those on Windows. The combined experiment
-above and physical cross-machine restoration still need separate evidence.</p>
+replacement cases skipped. Run those on Windows. <a href="https://github.com/luisriverag/amc_python/blob/v0.8.2/docs/data-formats/round-trip-checks.md">Initial round-trip checks</a> cover local
+restore, stale edits, export fields and selected sync conflicts. Physical
+cross-machine restoration and the full comparison matrix remain open.</p>
 <h3 id="first-ten-command-checks">First ten command checks</h3>
-<p>Each command has three entries in the <a href="https://github.com/luisriverag/amc_python/blob/v0.8.1/docs/upstream/interface-checklist.tsv">original interface inventory</a>.
+<p>Each command has three entries in the <a href="https://github.com/luisriverag/amc_python/blob/v0.8.2/docs/upstream/interface-checklist.tsv">original interface inventory</a>.
 Exercise all three entry points where they exist. Record desktop and browser
 outcomes separately. Mark a deliberate difference with the equivalent user
 action and its limitations. The rows below describe tests to run.</p>
@@ -495,7 +496,7 @@ intact.</p>
 <td>A7</td>
 <td>P0</td>
 <td>Release</td>
-<td>List shipped dependencies, script revisions, shared units, bundled assets, build tools and excluded historical trees by package. Start the notice review and confirm Windows signing and Apple signing/notarization access. Record which installers need physical test machines.</td>
+<td>List shipped dependencies, script revisions, shared units, bundled assets, build tools and excluded historical trees by package. Start the notice review. Record the expected signing status and checksum verification method per artifact. Record which installers need physical test machines.</td>
 </tr>
 </tbody>
 </table></div>
@@ -514,7 +515,7 @@ intact.</p>
 <td>B1</td>
 <td>P0</td>
 <td>Scripts</td>
-<td>Reproduce the <a href="https://github.com/luisriverag/amc_python/blob/v0.8.1/docs/baseline-0.7.1.md#original-scripts">installer sweep</a> using the pinned archive and 27 units. Keep installer originals, fixes and publisher revisions separate. Classify nine parse failures, 20 choice or decision stops and 17 other runtime stops. Record explicit fixture inputs. Never auto-accept a license.</td>
+<td>Reproduce the <a href="https://github.com/luisriverag/amc_python/blob/v0.8.2/docs/baseline-0.7.1.md#original-scripts">installer sweep</a> using the pinned archive and 27 units. Keep installer originals, fixes and publisher revisions separate. Classify nine parse failures, 20 choice or decision stops and 17 other runtime stops. Record explicit fixture inputs. Never auto-accept a license.</td>
 </tr>
 <tr>
 <td>B2</td>
@@ -526,7 +527,7 @@ intact.</p>
 <td>B3</td>
 <td>P0</td>
 <td>Providers</td>
-<td>Select a core set from the <a href="https://github.com/luisriverag/amc_python/blob/v0.8.1/docs/ROADMAP.md#full-script-compatibility">script plan</a>. Start with maintenance, corrected OMDb, IMDb actor Extras and one search-and-select importer. Test no match, multiple results, successful update with and without pictures, locked fields, stale apply, failure, Undo and reopen. Keep dated, authorized live evidence separate from sanitized replay.</td>
+<td>Select a core set from the <a href="https://github.com/luisriverag/amc_python/blob/v0.8.2/docs/ROADMAP.md#full-script-compatibility">script plan</a>. Start with maintenance, corrected OMDb, IMDb actor Extras and one search-and-select importer. Test no match, multiple results, successful update with and without pictures, locked fields, stale apply, failure, Undo and reopen. Keep dated, authorized live evidence separate from sanitized replay.</td>
 </tr>
 <tr>
 <td>B4</td>
@@ -550,9 +551,9 @@ intact.</p>
 </table></div>
 <p><strong>Script evidence rule.</strong> Count parser, offline execution, recorded replay,
 live check, preview, apply, failure and reopened data separately. Preserve
-the <a href="https://github.com/luisriverag/amc_python/blob/v0.8.1/docs/script-results-0.8.0.tsv">0.8.0 results</a> as a fixed reference.
+the <a href="https://github.com/luisriverag/amc_python/blob/v0.8.2/docs/script-results-0.8.0.tsv">0.8.0 results</a> as a fixed reference.
 A live check needs a provider, date, revision, consent and redacted result.
-Follow the <a href="https://github.com/luisriverag/amc_python/blob/v0.8.1/docs/decisions.md#adr-0010-interpret-amc-script-source-with-a-bounded-host">bounded source interpreter decision</a>.
+Follow the <a href="https://github.com/luisriverag/amc_python/blob/v0.8.2/docs/decisions.md#adr-0010-interpret-amc-script-source-with-a-bounded-host">bounded source interpreter decision</a>.
 Track the rest of the core website pack, including Allociné, Amazon France,
 ČSFD, Filmweb, OFDb, MyMovies and ItalianMultisite, even where an external
 service is unavailable.</p>
@@ -631,7 +632,7 @@ record, the recovery action and the result. Run this with disposable copies.</p>
 <td>D1</td>
 <td>P0</td>
 <td>UX</td>
-<td>Review the <a href="#collector-tasks">collector tasks</a>. Complete the 23 prioritized command comparisons and triage every remaining <a href="https://github.com/luisriverag/amc_python/blob/v0.8.1/docs/upstream/interface-checklist.tsv">interface entry</a>. Record availability, intentional difference, follow-up owner or exclusion per surface. Collapse duplicate handlers only for reporting. Reproduce each high-risk gap on the original app. No unclassified release-critical workflow at freeze.</td>
+<td>Review the <a href="#collector-tasks">collector tasks</a>. Complete the 23 prioritized command comparisons and triage every remaining <a href="https://github.com/luisriverag/amc_python/blob/v0.8.2/docs/upstream/interface-checklist.tsv">interface entry</a>. Record availability, intentional difference, follow-up owner or exclusion per surface. Collapse duplicate handlers only for reporting. Reproduce each high-risk gap on the original app. No unclassified release-critical workflow at freeze.</td>
 </tr>
 <tr>
 <td>D2</td>
@@ -655,7 +656,7 @@ record, the recovery action and the result. Run this with disposable copies.</p>
 <td>D5</td>
 <td>P0</td>
 <td>Accessibility</td>
-<td>Run <a href="https://github.com/luisriverag/amc_python/blob/v0.8.1/docs/ROADMAP.md#now-keyboard-and-layout-verification">installed keyboard and layout checks</a>. Include Windows 100/125/150%, Intel Monterey, Apple Silicon Retina, Linux, mobile portrait, browser zoom and screen readers. Record actual names, focus, contrast and recovery paths. Provide a tested equivalent for any inaccessible essential task.</td>
+<td>Run <a href="https://github.com/luisriverag/amc_python/blob/v0.8.2/docs/ROADMAP.md#now-keyboard-and-layout-verification">installed keyboard and layout checks</a>. Include Windows 100/125/150%, Intel Monterey, Apple Silicon Retina, Linux, mobile portrait, browser zoom and screen readers. Record actual names, focus, contrast and recovery paths. Provide a tested equivalent for any inaccessible essential task.</td>
 </tr>
 <tr>
 <td>D6</td>
@@ -692,7 +693,7 @@ record, the recovery action and the result. Run this with disposable copies.</p>
 <td>E2</td>
 <td>P0</td>
 <td>QA</td>
-<td>Clean install, upgrade from 0.8.1 and the last public preview, restore and roll back per supported target. Check file associations, user settings, scripts, accented asset names, real browser download and first launch. Test copied Mac app signatures and Gatekeeper separately. Verify Windows publisher identity and download warnings.</td>
+<td>Clean install, upgrade from 0.8.1 and the last public preview, restore and roll back per supported target. Check file associations, user settings, scripts, accented asset names, real browser download and first launch. Test copied Mac app signatures and Gatekeeper separately. Record Windows warnings for the unsigned EXE. Verify the DEB checksum and installed version.</td>
 </tr>
 <tr>
 <td>E3</td>
@@ -713,7 +714,7 @@ record, the recovery action and the result. Run this with disposable copies.</p>
 <li><strong>Freeze.</strong> Review every P0 and P1 row and <a href="#milestone-exit-checks">R1–R7</a>.
    Hold for missing prerequisite evidence. Run R8 on the built candidate. Record owner, impact, workaround and next target for accepted
    limitations. Require explicit agreement before narrowing support.</li>
-<li><strong>Candidate.</strong> Prepare one immutable commit. Run the <a href="https://github.com/luisriverag/amc_python/blob/v0.8.1/docs/ROADMAP.md#release-verification">release checks</a>
+<li><strong>Candidate.</strong> Prepare one immutable commit. Run the <a href="https://github.com/luisriverag/amc_python/blob/v0.8.2/docs/ROADMAP.md#release-verification">release checks</a>
    with all supported jobs green. Keep the 80% CI floor, target at least
    82% aggregate coverage and explain any shortfall. No skipped test may
    stand in for a promised workflow. Only blocker fixes enter the candidate.</li>
@@ -724,9 +725,11 @@ record, the recovery action and the result. Run this with disposable copies.</p>
    E1, E2 and E4 against that final build before tagging.</li>
 <li><strong>Go or hold.</strong> Require zero open supported-path data-loss, access-control,
    upgrade, recovery, launch or essential-task blockers. Require clean
-   redistribution evidence. A failed signing check blocks that platform
-   until resolved or explicitly removed from the proposed support matrix.
-   Ad hoc signing and notarization are separate checks.</li>
+   redistribution evidence. Windows publisher signing, Apple Developer ID
+   and notarization are deferred through 1.0 unless the policy changes.
+   Their absence and the expected trust warnings do not block release.
+   Hold an affected artifact for a checksum mismatch, invalid Mac ad hoc
+   signature, failed launch test or failed container signature verification.</li>
 <li><strong>Publish and verify.</strong> Tag only the tested SHA. Compare asset hashes,
    verify the signed container digest, smoke-test the published downloads
    and check that user-facing links resolve. On a critical regression stop
@@ -797,8 +800,8 @@ record <strong>Pass</strong>, <strong>Blocked</strong> or <strong>Excluded</stro
 </tr>
 <tr>
 <td>Before beta</td>
-<td>Apple and Windows signing access and a named reviewer for the shipping inventory</td>
-<td>Verify unsigned and ad hoc packages, license manifests and rollback behavior.</td>
+<td>A named reviewer for the shipping inventory</td>
+<td>Check published hashes, platform warnings, license manifests and rollback behavior.</td>
 </tr>
 <tr>
 <td>Before freeze</td>
@@ -817,8 +820,8 @@ even when individual providers are unavailable. FreeReport binary designer
 compatibility, direct VCL language resource loading and unrestricted IFPS
 bytecode execution remain outside the proposed stable contract.</p>
 <h2 id="user-acceptance">User acceptance</h2>
-<p>Use these checks alongside the <a href="https://github.com/luisriverag/amc_python/blob/v0.8.1/docs/upstream/interface-checklist.tsv">original interface inventory</a>
-and the <a href="https://github.com/luisriverag/amc_python/blob/v0.8.1/docs/workflows.md">collection workflows</a>. Each row is an <strong>open question
+<p>Use these checks alongside the <a href="https://github.com/luisriverag/amc_python/blob/v0.8.2/docs/upstream/interface-checklist.tsv">original interface inventory</a>
+and the <a href="https://github.com/luisriverag/amc_python/blob/v0.8.2/docs/workflows.md">collection workflows</a>. Each row is an <strong>open question
 to test</strong> under an existing work item. The work item's priority applies to
 its agreed scope. A legacy convenience in a scenario needs a decision, not
 an automatic promise of parity.</p>
@@ -988,7 +991,7 @@ of every user or substitute for an individual task result.</p>
 <td>U01</td>
 <td>E2</td>
 <td>Install or upgrade without losing my setup</td>
-<td>Launch a fresh download on each supported OS, including Intel Mac if supported. Check the installed signature and accented script names. Upgrade with personal settings, templates and edited scripts. Verify what survives and how to roll back.</td>
+<td>Launch a fresh download on each supported OS, including Intel Mac if supported. Check the download hash, expected platform warnings, copied Mac signature and accented script names. Upgrade with personal settings, templates and edited scripts. Verify what survives and how to roll back.</td>
 </tr>
 <tr>
 <td>U02</td>

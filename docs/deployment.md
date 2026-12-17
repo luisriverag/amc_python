@@ -68,19 +68,20 @@ again. Use `docker compose logs amc` if startup fails.
 
 ## Tagged container images
 
-The v0.5 image was published as `ghcr.io/luisriverag/amc_python:v0.5` and
-verified with Cosign in the [tagged workflow run](https://github.com/luisriverag/amc_python/actions/runs/49599170436).
+The [v0.7.1 release](https://github.com/luisriverag/amc_python/releases/tag/v0.7.1)
+is available as `ghcr.io/luisriverag/amc_python:v0.7.1`. The
+[publishing workflow](https://github.com/luisriverag/amc_python/actions/runs/50004948779)
+signed and verified the digest below with Cosign. A separate smoke test
+pulled that digest, mounted a one-movie catalog read-only and ran with
+a read-only root filesystem, no network access and all capabilities
+dropped. The process ran as UID 10001, reported version 0.7.1 and
+returned a movie count of one from `/api/v1/catalog` over loopback.
 
-Pushing a version tag such as `v0.5` on a commit containing the publishing
-workflow builds the image, pushes it to `ghcr.io/luisriverag/amc_python`,
-and signs and verifies the published digest with Cosign. The package's
-visibility in GitHub controls who can pull it.
-
-Verify the v0.5 image by its published digest.
+Verify the image before deploying it by digest.
 
 ```sh
 cosign verify \
-  --certificate-identity https://github.com/luisriverag/amc_python/.github/workflows/publish-container.yml@refs/tags/v0.5 \
+  --certificate-identity https://github.com/luisriverag/amc_python/.github/workflows/publish-container.yml@refs/tags/v0.7.1 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  ghcr.io/luisriverag/amc_python@sha256:e87b50ffc56821645c256e3606b4253fc781b1e5a2a2267a78feb3b60dedb422
+  ghcr.io/luisriverag/amc_python@sha256:a0e3967571d56955b71cd0edbc7f9c24073020789571c7fde76019c10059943c
 ```

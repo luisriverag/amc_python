@@ -763,9 +763,14 @@ def script_sources_window(parent: CatalogWindow) -> None:
 def structure_window(parent: CatalogWindow, editor: tk.Toplevel, field) -> None:
     from .custom_fields import CUSTOM_FIELD_TYPES, _definitions
     from .gui import make_modal
-    from .schema_review import plan_field_change
+    from .schema_review import field_defaults, plan_field_change
 
     source = parent.service.catalog
+    try:
+        initial = field_defaults(source.metadata, field.namespace).get(field.tag, "")
+    except ValueError as exc:
+        messagebox.showerror(local(parent, "Change Field Structure"), str(exc), parent=editor)
+        return
     definitions = _definitions(source.metadata, field.namespace)
     entry = definitions[field.index]
     dialog = tk.Toplevel(editor)
@@ -777,8 +782,16 @@ def structure_window(parent: CatalogWindow, editor: tk.Toplevel, field) -> None:
     position = ttk.Spinbox(dialog, from_=1, to=len(definitions))
     position.set(str(field.index + 1))
     fill = ttk.Entry(dialog)
+    default = ttk.Entry(dialog)
+    default.insert(0, initial)
     for i, (label, control) in enumerate(
-        (("Tag", tag), ("Type", kind), ("Position", position), ("Fill blanks once", fill))
+        (
+            ("Tag", tag),
+            ("Type", kind),
+            ("Position", position),
+            ("Fill blanks once", fill),
+            ("Default for new movies", default),
+        )
     ):
         ttk.Label(dialog, text=local(dialog, label)).grid(
             row=i, column=0, padx=8, pady=4, sticky="w"
@@ -787,7 +800,7 @@ def structure_window(parent: CatalogWindow, editor: tk.Toplevel, field) -> None:
     remove = tk.BooleanVar(dialog)
     ttk.Checkbutton(
         dialog, text=local(dialog, "Delete field and all values"), variable=remove
-    ).grid(row=4, columnspan=2)
+    ).grid(row=5, columnspan=2)
 
     def preview():
         try:
@@ -798,6 +811,7 @@ def structure_window(parent: CatalogWindow, editor: tk.Toplevel, field) -> None:
                 kind=kind.get(),
                 position=int(position.get()),
                 fill=fill.get(),
+                default=default.get(),
                 remove=remove.get(),
             )
             action = (
@@ -805,6 +819,8 @@ def structure_window(parent: CatalogWindow, editor: tk.Toplevel, field) -> None:
                 if remove.get()
                 else f"{field.tag} → {tag.get()} ({kind.get()}, position {position.get()})"
             )
+            if not remove.get():
+                action += f"\nDefault for new movies: {default.get() or '—'}"
             if field.choices and not remove.get() and kind.get() != "ftList":
                 action += f"\nThis removes {len(field.choices)} list choices."
             if not messagebox.askokcancel(
@@ -821,13 +837,13 @@ def structure_window(parent: CatalogWindow, editor: tk.Toplevel, field) -> None:
             messagebox.showerror("Change Field Structure", str(exc), parent=dialog)
             return
         editor.destroy()
-        parent.refresh()
+        parent._toggle_custom_columns()
 
     ttk.Button(dialog, text=local(dialog, "Cancel"), command=dialog.destroy).grid(
-        row=5, column=0, pady=8
+        row=6, column=0, pady=8
     )
     ttk.Button(dialog, text=local(dialog, "Preview…"), command=preview).grid(
-        row=5, column=1, pady=8
+        row=6, column=1, pady=8
     )
     dialog.bind("<Escape>", lambda event: dialog.destroy())
     make_modal(dialog, focus=tag)

@@ -157,6 +157,8 @@ class CatalogService:
 
             self._before_write(
                 bulk=changes >= 2
+                or catalog.metadata.get("amc_python_field_defaults")
+                != self.catalog.metadata.get("amc_python_field_defaults")
                 or any(schema(catalog, n) != schema(self.catalog, n) for n in ("native", "amc_xml"))
                 or (
                     len(catalog) < len(self.catalog)

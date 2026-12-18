@@ -952,6 +952,8 @@ def test_private_background_script_questions_cancel_and_logout(tmp_path):
 
         job = start()
         wait(job, b"name='nonce'")
+        assert field(request("/manage/scripts", cookie=cookie)[2], "job") == job
+        assert job.encode() not in request("/manage/scripts", cookie=other)[2]
         assert (
             request("/manage/scripts/progress", cookie=other, form={"csrf": token, "job": job})[0]
             == 404
@@ -1030,3 +1032,26 @@ def test_layout_safe_html_and_crop_per_movie(tmp_path):
         for movie, size in zip(load(service.path), [(10, 10), (6, 5)], strict=True):
             with Image.open(tmp_path / movie.picture) as picture:
                 assert picture.size == size
+
+
+def test_new_form_prefills_custom_default_and_accepts_override(tmp_path):
+    from amc.schema_review import plan_field_change
+
+    service = CatalogService(tmp_path / "library.json")
+    service.add_custom_field_definition(
+        namespace="native", tag="Shelf", label="Shelf", field_type="ftString"
+    )
+    definition = custom_field_definitions(service.catalog.metadata)[0]
+    plan = plan_field_change(
+        service.catalog, definition, tag="Shelf", kind="ftString", position=1, default="B3"
+    )
+    service.replace_catalog(plan.catalog)
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+        page = request("/edit/new", cookie=cookie)[2]
+        assert b"name='custom_0' type='text' value='B3'" in page
+        status, _, _ = request(
+            "/edit/new", cookie=cookie, form={"csrf": csrf, "title": "Example", "custom_0": "A1"}
+        )
+        assert status == 303
+        assert load(service.path).get(1).extras["Shelf"] == "A1"

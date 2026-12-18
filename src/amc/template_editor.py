@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import base64
+import io
 import tkinter as tk
 import webbrowser
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
+from PIL import Image, UnidentifiedImageError
 from tkinterweb import HtmlFrame
 
 from .catalog import Catalog
@@ -20,6 +23,24 @@ DEFAULT = """<h2>$$ITEM_FORMATTEDTITLE</h2>
 <p><strong>$$ITEM_YEAR</strong> · $$ITEM_DIRECTOR</p>
 <p>$$ITEM_DESCRIPTION</p>"""
 LIMIT = 1024 * 1024
+
+
+def _embedded_thumbnail(movie: Movie) -> str:
+    """Only decode embedded art. Templates cannot select filesystem or network paths."""
+    raw = movie.extras.get("native_picture_base64")
+    if not isinstance(raw, str) or not raw or len(raw) > 16 * 1024 * 1024:
+        return ""
+    try:
+        with Image.open(io.BytesIO(base64.b64decode(raw, validate=True))) as image:
+            if image.width * image.height > 16_000_000:
+                return ""
+            image.thumbnail((240, 320))
+            output = io.BytesIO()
+            image.convert("RGB").save(output, format="JPEG")
+    except (OSError, ValueError, UnidentifiedImageError, Image.DecompressionBombError):
+        return ""
+    encoded = base64.b64encode(output.getvalue()).decode("ascii")
+    return f'<img alt="Poster" src="data:image/jpeg;base64,{encoded}">'
 
 
 def layout_html(
@@ -40,18 +61,32 @@ def layout_html(
     parser.feed(source)
     parser.close()
     markup = "".join(parser.parts)
-    if whole_catalog:
-        pages = []
-        size = 0
-        for record in catalog:
-            page = layout_fragment(markup, catalog, record)
-            size += len(page.encode())
-            if size > 32 * LIMIT:
-                raise ValueError("Printable catalog exceeds 32 MiB. Choose a smaller layout.")
-            pages.append(page)
-        body = '<div style="break-before:page"></div>'.join(pages)
-    else:
-        body = layout_fragment(markup, catalog, movie)
+    before = after = ""
+    loop = "$$ITEM_BEGIN" in markup or "$$ITEM_END" in markup
+    if loop:
+        if (
+            markup.count("$$ITEM_BEGIN") != 1
+            or markup.count("$$ITEM_END") != 1
+            or markup.index("$$ITEM_END") < markup.index("$$ITEM_BEGIN")
+        ):
+            raise ValueError("Use one matching pair of movie loop markers.")
+        before, rest = markup.split("$$ITEM_BEGIN")
+        markup, after = rest.split("$$ITEM_END")
+    pages = []
+    size = 0
+    for index, record in enumerate(catalog if whole_catalog else [movie], 1):
+        poster = _embedded_thumbnail(record) if "$$ITEM_PICTURE" in markup else ""
+        page = layout_fragment(markup, catalog, record, record_number=index, poster=poster)
+        size += len(page.encode())
+        if size > 32 * LIMIT:
+            raise ValueError("Printable catalog exceeds 32 MiB. Choose a smaller layout.")
+        pages.append(page)
+    separator = "" if loop else '<div style="break-before:page"></div>'
+    body = (
+        before.replace("$$TOTALMOVIES", str(len(catalog)))
+        + separator.join(pages)
+        + after.replace("$$TOTALMOVIES", str(len(catalog)))
+    )
     orientation = "landscape" if landscape else "portrait"
     return f"""<!doctype html><meta charset="utf-8"><title>AMC Python</title>
 <style>@page{{size:{paper} {orientation};margin:{margin}mm}}
@@ -81,6 +116,17 @@ def open_editor(
     bar.pack(fill="x")
     fields = [key.replace("$$LABEL_", "$$ITEM_") for key in _LABELS]
     fields += ["$$ITEM_CF_" + item.tag for item in custom_field_definitions(catalog.metadata)]
+    fields += [
+        "$$ITEM_BEGIN",
+        "$$ITEM_END",
+        "$$TOTALMOVIES",
+        "$$ITEM_RECNR",
+        "$$ITEM_PICTURE",
+        "$$ITEM_APPR10",
+        "$$ITEM_EXTRA_BEGIN",
+        "$$ITEM_EXTRA_TITLE",
+        "$$ITEM_EXTRA_END",
+    ]
     picker = ttk.Combobox(bar, values=fields, state="readonly", width=24)
     picker.set("$$ITEM_FORMATTEDTITLE")
     controls = ttk.Frame(dialog, padding=6)

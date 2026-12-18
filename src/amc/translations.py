@@ -1,6 +1,10 @@
 """Desktop command translations. Untranslated labels retain their English wording."""
 
 _COMMANDS = {
+    "Default for new movies": (
+        "Valor para nuevas películas",
+        "Valeur par défaut des nouveaux films",
+    ),
     "Browse a picture for each movie below, then Apply. Movies left unassigned keep their current picture. Crop is optional and only applies to embedded pictures.": (
         "Elige una imagen para cada película y pulsa Aplicar. Las películas sin asignación conservan su imagen. Solo se pueden recortar las imágenes incrustadas.",
         "Choisissez une image par film et cliquez sur Appliquer. Les films sans sélection conservent leur image. Seules les images intégrées peuvent être recadrées.",

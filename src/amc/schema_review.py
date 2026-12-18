@@ -15,8 +15,36 @@ from .custom_fields import (
     _xml_sections,
     add_custom_field_definition,
     custom_field_definitions,
+    editable_custom_fields,
+    with_custom_values,
 )
 from .model import Movie
+
+DEFAULTS = "amc_python_field_defaults"
+
+
+def field_defaults(metadata: dict[str, object], namespace: str) -> dict[str, str]:
+    defaults = metadata.get(DEFAULTS, {})
+    if not isinstance(defaults, dict) or not isinstance(defaults.get(namespace, {}), dict):
+        raise ValueError("Invalid custom field defaults.")
+    entries = defaults.get(namespace, {})
+    if any(not isinstance(value, str) for value in entries.values()):
+        raise ValueError("Invalid custom field default value.")
+    return entries
+
+
+def new_movie(metadata: dict[str, object]) -> Movie:
+    """Prefill the interactive Add form only. Never rewrite imports or copies."""
+    movie = Movie()
+    if DEFAULTS not in metadata:
+        return movie
+    defaults = field_defaults(metadata, _namespace(movie, metadata))
+    changes = {
+        item.tag: defaults[item.tag]
+        for item in editable_custom_fields(movie, metadata)
+        if isinstance(defaults.get(item.tag), str) and defaults[item.tag]
+    }
+    return with_custom_values(movie, metadata, changes)
 
 
 @dataclass(frozen=True)
@@ -34,6 +62,7 @@ def plan_field_change(
     kind: str,
     position: int,
     fill: str = "",
+    default: str | None = None,
     remove: bool = False,
 ) -> FieldPlan:
     """Preserve raw values and unknown properties, or reject an unsafe conversion."""
@@ -68,6 +97,26 @@ def plan_field_change(
         raise ValueError("Reserved field cannot be changed.")
     populated = filled = 0
     validator = CustomField(tag, field.label, kind, "", field.choices or ())
+    defaults = field_defaults(result.metadata, namespace)
+    previous = defaults.pop(old, "")
+    if default is None:
+        default = previous
+    if not remove and default:
+        validator.validate(default)
+        if kind == "ftBoolean" and default not in {"True", "False"}:
+            raise ValueError("Use True or False for the default.")
+        if kind == "ftList" and validator.choices and default not in validator.choices:
+            raise ValueError("The default must be a listed value.")
+        defaults[tag] = default
+    if defaults or previous:
+        stored = result.metadata.setdefault(DEFAULTS, {})
+        assert isinstance(stored, dict)
+        if defaults:
+            stored[namespace] = defaults
+        else:
+            stored.pop(namespace, None)
+        if not stored:
+            result.metadata.pop(DEFAULTS)
     for movie in result:
         if _namespace(movie, result.metadata) != namespace:
             raise ValueError("Mixed field schemas must be separated before changing definitions.")
@@ -113,6 +162,8 @@ def plan_field_change(
                 item = records.pop(field.index)
                 if not remove:
                     records.insert(position - 1, {**item, "tag": tag, "value": new_value})
+            if remove and len(names) == 1:
+                movie.extras.pop("native_custom_values", None)
             if old in movie.extras or new_value:
                 movie.extras.pop(old, None)
                 if not remove:

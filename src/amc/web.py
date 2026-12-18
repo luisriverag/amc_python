@@ -1460,9 +1460,16 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
         def _editor_get(self, path: str, service: CatalogService, csrf: str) -> None:
             parts = path.strip("/").split("/")
             if path == "/edit/new":
+                from .schema_review import new_movie
+
                 self._editor_page(
                     "Add movie",
-                    movie_form(Movie(), service.catalog.metadata, csrf=csrf, adding=True),
+                    movie_form(
+                        new_movie(service.catalog.metadata),
+                        service.catalog.metadata,
+                        csrf=csrf,
+                        adding=True,
+                    ),
                 )
                 return
             if (
@@ -1865,6 +1872,19 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             service.edit_custom_field_definition(definition, label=label, choices=choices)
 
         def _script_manager(self, query: str, csrf: str) -> None:
+            session = self._session()
+            with state._lock:
+                pending = next(
+                    (
+                        (token, job)
+                        for token, job in state.jobs.items()
+                        if job.session == session and not job.cancelled()
+                    ),
+                    None,
+                )
+            if pending:
+                self._job_page(*pending, csrf)
+                return
             scripts = state.scripts()
             params = parse_qs(query, keep_blank_values=True)
             selected = params.get("script", [""])[0]

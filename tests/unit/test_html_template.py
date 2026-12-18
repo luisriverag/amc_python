@@ -433,3 +433,55 @@ def test_print_all_layout_escapes_contents_and_breaks_pages():
     )
     assert page.count("break-before:page") == 1
     assert "<h2>First</h2>" in page and "&lt;unsafe&gt;" in page
+
+
+def test_print_catalog_rows_extra_filters_and_embedded_art():
+    import io
+
+    from PIL import Image
+
+    from amc.template_editor import layout_html
+
+    pic = io.BytesIO()
+    Image.new("RGB", (5, 5)).save(pic, "PNG")
+    first = Movie(
+        number=1,
+        title="First",
+        rating=7,
+        extras={
+            "native_picture_base64": base64.b64encode(pic.getvalue()).decode(),
+            "native_supplementary_records": [
+                {"title": "Skip", "checked": False, "category": "Bonus"},
+                {"title": "Other", "checked": True, "category": "Bonus"},
+                {"title": "<Clip> $$ITEM_TITLE", "checked": True, "category": "Bonus; Music"},
+            ],
+        },
+    )
+    second = Movie(
+        number=2,
+        title="Second",
+        extras={
+            "xml_movie_sections": [
+                '<Extras><Extra ETitle="Café" ECategory="Bonus" EChecked="True"/></Extras>'
+            ]
+        },
+    )
+    catalog = Catalog([first, second])
+    block = (
+        "$$ITEM_EXTRA_BEGIN(Bonus,true,2,2)$$ITEM_EXTRA_RECNR $$ITEM_EXTRA_TITLE$$ITEM_EXTRA_END"
+    )
+    page = layout_html(
+        "<h2>$$TOTALMOVIES</h2>$$ITEM_BEGIN<p>$$ITEM_RECNR $$ITEM_FORMATTEDTITLE $$ITEM_PICTURE $$ITEM_APPR10</p>"
+        + block
+        + "$$ITEM_END",
+        catalog,
+        first,
+        whole_catalog=True,
+    )
+    assert "<h2>2</h2>" in page and "2 Second" in page
+    assert "2 &lt;Clip&gt; &#36;&#36;ITEM_TITLE" in page
+    assert "Other" not in page and "Skip" not in page
+    assert "data:image/jpeg;base64," in page and "★★★★★★★☆☆☆" in page
+    assert render_individual_template(second, catalog, block.replace("2,2", "1,1")) == "1 Café"
+    with pytest.raises(ValueError):
+        layout_html("$$ITEM_BEGIN", catalog, first)

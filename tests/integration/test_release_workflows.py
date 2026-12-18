@@ -177,3 +177,30 @@ def test_original_custom_field_and_extras_after_conversion(tmp_path, ext):
         first = reopened.get(1)
         assert editable_custom_fields(first, reopened.metadata)[0].value == "Café"
         assert supplementary_rows(first) == supplementary_rows(original.get(1))
+
+
+@pytest.mark.parametrize("ext", [".json", ".amc"])
+def test_defaults_only_prefill_new_forms_and_follow_rename(tmp_path, ext):
+    from amc.schema_review import new_movie
+
+    service = CatalogService(tmp_path / ("defaults" + ext))
+    service.add_custom_field_definition(
+        namespace="native", tag="Shelf", label="Shelf", field_type="ftInteger"
+    )
+
+    def update(**kw):
+        src = service.catalog
+        return plan_field_change(
+            src, custom_field_definitions(src.metadata)[0], kind="ftInteger", position=1, **kw
+        )
+
+    with pytest.raises(ValueError):
+        update(tag="Shelf", default="bad")
+    service.replace_catalog(update(tag="Shelf", default="7").catalog)
+    service.add(Movie(title="Imported"))
+    assert not editable_custom_fields(service.catalog.get(1), service.catalog.metadata)[0].value
+    service.replace_catalog(update(tag="Room").catalog)
+    metadata = CatalogService(service.path).catalog.metadata
+    assert editable_custom_fields(new_movie(metadata), metadata)[0].value == "7"
+    service.replace_catalog(update(tag="Room", remove=True).catalog)
+    assert new_movie(service.catalog.metadata) == Movie()

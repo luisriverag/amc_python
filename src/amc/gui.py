@@ -39,6 +39,7 @@ from .custom_fields import (
     custom_field_definitions,
     editable_custom_fields,
     populated_custom_fields,
+    sort_custom_values,
     with_custom_values,
 )
 from .errors import CatalogError
@@ -1498,7 +1499,9 @@ class CatalogWindow(ttk.Frame):
         self._update_movie_sort_headings()
         for d in definitions:
             if self._show_custom.get():
-                self.table.heading("custom_" + d.tag, text=d.label or d.tag)
+                self.table.heading(
+                    "custom_" + d.tag, command=functools.partial(self.sort, "custom_" + d.tag)
+                )
         self._apply_movie_columns()
         self.refresh()
 
@@ -2805,11 +2808,17 @@ class CatalogWindow(ttk.Frame):
             movies = [movie for movie in movies if self._advanced_predicate(movie)]
         if self.sort_field:
             reverse_results = self.search_reverse.get()
-            for field, descending in reversed(self._preferences.movie_secondary_sort):
-                movies = sort_movies(movies, field, reverse=descending != reverse_results)
-            movies = sort_movies(
-                movies, self.sort_field, reverse=self.sort_reverse != reverse_results
-            )
+            keys = ((self.sort_field, self.sort_reverse), *self._preferences.movie_secondary_sort)
+            for field, descending in reversed(keys):
+                if field.startswith("custom_"):
+                    movies = sort_custom_values(
+                        movies,
+                        self.service.catalog.metadata,
+                        field.removeprefix("custom_"),
+                        reverse=descending != reverse_results,
+                    )
+                else:
+                    movies = sort_movies(movies, field, reverse=descending != reverse_results)
         movies = self._filter_movie_group(movies)
         for index, movie in enumerate(movies):
             tags = (
@@ -4314,7 +4323,14 @@ class CatalogWindow(ttk.Frame):
         )
 
     def add(self) -> None:
-        self._dialog(Movie(), is_new=True)
+        from .schema_review import new_movie
+
+        try:
+            movie = new_movie(self.service.catalog.metadata)
+        except ValueError as exc:
+            messagebox.showerror(local(self, "Add movie"), str(exc), parent=self)
+            return
+        self._dialog(movie, is_new=True)
 
     def edit(self) -> None:
         movie = self.selected()
@@ -5865,7 +5881,7 @@ class CatalogWindow(ttk.Frame):
     def sort(self, field: str) -> None:
         reverse = self.sort_field == field and not self.sort_reverse
         try:
-            if self.service.is_writable:
+            if self.service.is_writable and not field.startswith("custom_"):
                 self.service.sort(field, reverse=reverse)
         except _SERVICE_ERRORS as error:
             messagebox.showerror(local(self, "Could not sort movies"), str(error), parent=self)
@@ -5887,6 +5903,14 @@ class CatalogWindow(ttk.Frame):
         for name, label, _ in MOVIE_TABLE_COLUMNS:
             self.table.heading(name, text=label + (marker if name == self.sort_field else ""))
 
+        if getattr(self, "_custom_columns", None):
+            for d in custom_field_definitions(self.service.catalog.metadata):
+                key = "custom_" + d.tag
+                if key in self._custom_columns:
+                    self.table.heading(
+                        key, text=(d.label or d.tag) + (marker if key == self.sort_field else "")
+                    )
+
     def _sort_movies_dialog(self) -> None:
         dialog = tk.Toplevel(self)
         dialog.title("Sort Movies")
@@ -5894,6 +5918,8 @@ class CatalogWindow(ttk.Frame):
         body = ttk.Frame(dialog, padding=12)
         body.pack(fill="both", expand=True)
         fields = {label: name for name, label, _ in MOVIE_TABLE_COLUMNS}
+        for d in custom_field_definitions(self.service.catalog.metadata):
+            fields[f"{d.label} [{d.tag}]"] = "custom_" + d.tag
         labels = {name: label for label, name in fields.items()}
         configured = [
             (self.sort_field or "title", self.sort_reverse),
@@ -5908,7 +5934,7 @@ class CatalogWindow(ttk.Frame):
             field = ttk.Combobox(row, state="readonly", values=choices, width=16)
             field.pack(side="left", padx=4)
             name, reverse = configured[index] if index < len(configured) else ("", False)
-            field.set(labels.get(name, "None"))
+            field.set(labels.get(name, "None" if index else labels["title"]))
             descending = tk.BooleanVar(dialog, value=reverse)
             ttk.Checkbutton(row, text="Descending", variable=descending).pack(side="left")
             controls.append((field, descending))

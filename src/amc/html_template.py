@@ -28,11 +28,9 @@ scope and documented at the point they would apply:
 - Picture tags can optionally copy linked or embedded movie pictures beside
   the export. The `apprN.gif`/`appr10_N.gif` rating icons are still template
   assets and are not copied automatically.
-- `$$ITEM_EXTRA_BEGIN`/`$$ITEM_EXTRA_END` (the supplementary-record loop,
-  with its own category/checked/range filter syntax) is not implemented.
-  Any such block is removed from the output — matching upstream's own
-  behavior for a movie with no supplementary records — rather than left as
-  literal, unrendered template syntax.
+- Extra loops support text fields, category, checked state and inclusive
+  ranges. Extra picture copying and direct lookup by tag remain outside
+  this renderer.
 """
 
 from __future__ import annotations
@@ -41,6 +39,7 @@ import base64
 import html
 import os
 import re
+import xml.etree.ElementTree as ET
 from html import escape
 from html.parser import HTMLParser
 from pathlib import Path, PureWindowsPath
@@ -398,18 +397,106 @@ def _expand_item_loop(
     return page[:start] + rendered + after
 
 
-def _strip_extra_blocks(page: str) -> str:
-    """Remove every `$$ITEM_EXTRA_BEGIN(...)...$$ITEM_EXTRA_END` block.
+def _extra_rows(movie: Movie) -> list[dict[str, str]]:
+    rows = []
+    records = movie.extras.get("native_supplementary_records", [])
+    if isinstance(records, list):
+        for record in records:
+            if isinstance(record, dict):
+                rows.append(
+                    {
+                        k.replace("_", "").upper(): str(v)
+                        for k, v in record.items()
+                        if k
+                        in {
+                            "title",
+                            "category",
+                            "tag",
+                            "description",
+                            "url",
+                            "comments",
+                            "created_by",
+                            "checked",
+                        }
+                    }
+                )
+    fragments = movie.extras.get("xml_movie_sections", [])
+    if isinstance(fragments, list):
+        for fragment in fragments:
+            if not isinstance(fragment, str):
+                continue
+            try:
+                section = ET.fromstring(fragment)
+            except ET.ParseError:
+                continue
+            if section.tag == "Extras":
+                for node in section.findall("Extra"):
+                    rows.append(
+                        {k[1:].upper(): v for k, v in node.attrib.items() if k.startswith("E")}
+                    )
+    return rows
 
-    Matches upstream's own output for a movie with no supplementary
-    records, since the per-extra loop itself is not implemented (see the
-    module docstring).
-    """
-    pattern = re.compile(
-        re.escape(_ITEM_EXTRA_BEGIN) + r"(\([^)]*\))?.*?" + re.escape(_ITEM_EXTRA_END),
-        re.DOTALL,
+
+def expand_extra_blocks(page: str, movie: Movie) -> str:
+    """Filter first, then apply one-based inclusive limits to the matched Extras."""
+    if _ITEM_EXTRA_BEGIN not in page:
+        return page
+    markers = re.findall(r"\$\$ITEM_EXTRA_(BEGIN|END)", page)
+    if len(markers) > 128 or markers != ["BEGIN", "END"] * (len(markers) // 2):
+        raise ValueError("Use up to 64 separate Extra loops with matching end markers.")
+    rows = _extra_rows(movie)
+    remaining = 32 * 1024 * 1024
+
+    def expand(match: re.Match[str]) -> str:
+        nonlocal remaining
+        args = (match[1] or "").split(",")
+        if len(args) > 4:
+            raise ValueError("Expected category, checked, first and last in Extra loop.")
+        category, checked, start, end = [v.strip() for v in args + [""] * (4 - len(args))]
+        first, last = int(start or "1"), int(end or str(len(rows)))
+        index = 0
+        parts = []
+        for number, row in enumerate(rows, 1):
+            if category and category.casefold() not in {
+                v.strip().casefold() for v in re.split("[,;]", row.get("CATEGORY", ""))
+            }:
+                continue
+            flag = row.get("CHECKED", "").lower() in {"true", "1", "yes"}
+            if checked and flag != (checked[0].lower() not in {"0", "f"}):
+                continue
+            index += 1
+            if not first <= index <= last:
+                continue
+            values = {
+                **row,
+                "NUMBER": str(number),
+                "RECNR": str(index),
+                "CHECKED": "x" if flag else "",
+            }
+
+            def substitute(token: re.Match[str], fields=values) -> str:
+                nonlocal remaining
+                value = html.escape(fields.get(token[1], "")).replace("$", "&#36;")
+                remaining -= len(value.encode()) - len(token[0])
+                if remaining < 0:
+                    raise ValueError("Extra loop exceeds 32 MiB.")
+                return value
+
+            remaining -= len(match[2].encode())
+            if remaining < 0:
+                raise ValueError("Extra loop exceeds 32 MiB.")
+            parts.append(re.sub(r"\$\$ITEM_EXTRA_([A-Z_0-9]+)", substitute, match[2]))
+        return "".join(parts)
+
+    output = re.sub(
+        r"\$\$ITEM_EXTRA_BEGIN(?:\(([^)]*)\))?(.*?)\$\$ITEM_EXTRA_END",
+        expand,
+        page,
+        flags=re.DOTALL,
     )
-    return pattern.sub("", page)
+    if _ITEM_EXTRA_BEGIN in output or _ITEM_EXTRA_END in output:
+        raise ValueError("Check that Extra loops have matching begin and end markers.")
+    return output
 
 
 def _replace_movie_tags(
@@ -422,7 +509,7 @@ def _replace_movie_tags(
     picture_directory: str = "",
     picture_filename: str | None = None,
 ) -> str:
-    page = _strip_extra_blocks(page)
+    page = expand_extra_blocks(page, movie)
     replacements = {
         "$$ITEM_RECNR": str(record_number),
         "$$ITEM_NUMBER": str(movie.number),
@@ -466,7 +553,7 @@ def _replace_movie_tags(
         "$$ITEM_LANGUAGES": movie.languages,
         "$$ITEM_SUBTITLES": movie.subtitles,
         "$$ITEM_DISKS": "" if movie.media_count is None else str(movie.media_count),
-        "$$ITEM_NBEXTRAS": "0",
+        "$$ITEM_NBEXTRAS": str(len(_extra_rows(movie))) if "$$ITEM_NBEXTRAS" in page else "0",
         "$$ITEM_FILEINDIV": individual_filename.format(number=movie.number),
     }
     replacements.update(_rating_tags("USERRATING", "USERAPPR", movie.user_rating))
@@ -621,12 +708,41 @@ class _Layout(HTMLParser):
             self.parts.append(html.escape(data))
 
 
-def layout_fragment(markup: str, catalog: Catalog, movie: Movie) -> str:
+def layout_fragment(
+    markup: str, catalog: Catalog, movie: Movie, *, record_number: int = 1, poster: str = ""
+) -> str:
+    markup = expand_extra_blocks(markup, movie)
     custom = {field.tag: field for field in editable_custom_fields(movie, catalog.metadata)}
     sample = Catalog(metadata={k: v for k, v in catalog.metadata.items() if k == "amc_xml"})
 
     def value(match: re.Match[str]) -> str:
         tag = match[0]
+        if tag == "$$ITEM_RECNR":
+            return str(record_number)
+        if tag == "$$ITEM_NBEXTRAS":
+            return str(len(_extra_rows(movie)))
+        if tag == "$$TOTALMOVIES":
+            return str(len(catalog))
+        if tag in {"$$ITEM_PICTURE", "$$ITEM_PICTURE_NP"}:
+            return poster
+        if tag in {
+            "$$ITEM_APPR4",
+            "$$ITEM_APPR10",
+            "$$ITEM_USERAPPR4",
+            "$$ITEM_USERAPPR10",
+            "$$ITEM_APPRECIATION",
+        }:
+            rating = movie.user_rating if "USER" in tag else movie.rating
+            if rating is None:
+                return ""
+            scale = 10 if tag.endswith("10") else 4
+            stars = round(rating) if scale == 10 else _four_scale(round(rating * 10))
+            return (
+                f'<span aria-label="{stars}/{scale}">'
+                + "★" * stars
+                + "☆" * (scale - stars)
+                + "</span>"
+            )
         if tag.startswith(("$$ITEM_CF_", "$$LABEL_CF_")):
             field = custom.get(tag.split("_", 2)[2])
             if not field:
@@ -638,4 +754,14 @@ def layout_fragment(markup: str, catalog: Catalog, movie: Movie) -> str:
             "\n", "<br>"
         )
 
-    return _TAG.sub(value, markup)
+    remaining = 32 * 1024 * 1024 - len(markup.encode())
+
+    def bounded(match: re.Match[str]) -> str:
+        nonlocal remaining
+        result = value(match)
+        remaining -= len(result.encode()) - len(match[0].encode())
+        if remaining < 0:
+            raise ValueError("Printable layout exceeds 32 MiB.")
+        return result
+
+    return _TAG.sub(bounded, markup)

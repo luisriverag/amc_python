@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -170,6 +171,12 @@ def load_preferences(path: str | Path) -> GuiPreferences:
     hidden_columns = document.get("hidden_movie_columns")
     widths = document.get("movie_column_widths")
     order = document.get("movie_column_order")
+
+    def sortable(name: object) -> bool:
+        return isinstance(name, str) and (
+            name in MOVIE_COLUMN_NAMES or bool(re.fullmatch(r"custom_[^\W\d][\w.-]*", name))
+        )
+
     sort_field = document.get("movie_sort_field")
     secondary = document.get("movie_secondary_sort")
     recent = document.get("recent_catalogs")
@@ -270,15 +277,15 @@ def load_preferences(path: str | Path) -> GuiPreferences:
             and len(set(order)) == len(MOVIE_COLUMN_NAMES)
             else defaults.movie_column_order
         ),
-        movie_sort_field=sort_field if sort_field in MOVIE_COLUMN_NAMES else None,
+        movie_sort_field=sort_field if sortable(sort_field) else None,
         movie_sort_reverse=document.get("movie_sort_reverse") is True,
         movie_secondary_sort=(
             tuple(
                 (name, reverse)
                 for name, reverse in secondary.items()
-                if name in MOVIE_COLUMN_NAMES and name != sort_field and isinstance(reverse, bool)
+                if sortable(name) and name != sort_field and isinstance(reverse, bool)
             )[:2]
-            if isinstance(secondary, dict) and sort_field in MOVIE_COLUMN_NAMES
+            if isinstance(secondary, dict) and sortable(sort_field)
             else ()
         ),
         show_file_toolbar=document.get("show_file_toolbar") is not False,

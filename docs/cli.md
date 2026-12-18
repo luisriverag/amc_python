@@ -248,8 +248,9 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
   `--picture-directory` selects their relative output subdirectory (default
   `pictures`), and `--pictures-only-if-missing` preserves existing files.
   Rating-icon images remain template-owned assets and are not copied. The
-  supplementary-record `$$ITEM_EXTRA_*` loop is not implemented and any such
-  block is stripped rather than left as literal template syntax).
+  development build expands [Extra text loops](verification-0.9.2.md#printable-catalog-templates)
+  with optional category, checked-state and range filters. The published
+  0.8.2 build drops these blocks.
 - `export-amc` atomically writes the source-derived AMC 4.2 layout. It preserves
   supported native metadata retained during import, but remains fixture-unverified
   and does not modify the JSON catalog unless explicitly requested.

@@ -329,3 +329,41 @@ def with_custom_values(movie: Movie, metadata: dict[str, object], changes: dict[
             fragments[index] = ET.tostring(section, encoding="unicode")
         extras["xml_movie_sections"] = fragments
     return replace(movie, extras=extras)
+
+
+def sort_custom_values(
+    movies: list[Movie], metadata: dict[str, object], tag: str, *, reverse: bool = False
+) -> list[Movie]:
+    """Sort a view stably, placing malformed and empty values after valid ones."""
+    valid: list[tuple[tuple[int, Decimal | str], Movie]] = []
+    invalid = []
+    empty = []
+    for movie in movies:
+        item = next((f for f in editable_custom_fields(movie, metadata) if f.tag == tag), None)
+        if item is None or not item.value.strip():
+            empty.append(movie)
+            continue
+        text = item.value.strip()
+        key: tuple[int, Decimal | str]
+        if item.kind in {"ftInteger", "ftReal", "ftReal1", "ftReal2"}:
+            try:
+                number = Decimal(text.replace(",", "."))
+                if not number.is_finite() or (
+                    item.kind == "ftInteger" and not re.fullmatch(r"[+-]?[0-9]+", text)
+                ):
+                    raise ValueError
+            except (InvalidOperation, ValueError):
+                invalid.append(movie)
+                continue
+            key = (0, number)
+        elif item.kind == "ftDate":
+            try:
+                key = (1, date.fromisoformat(text).isoformat())
+            except ValueError:
+                invalid.append(movie)
+                continue
+        else:
+            key = (2, text.casefold())
+        valid.append((key, movie))
+    valid.sort(key=lambda pair: pair[0], reverse=reverse)
+    return [m for _, m in valid] + invalid + empty

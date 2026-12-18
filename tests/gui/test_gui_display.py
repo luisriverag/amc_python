@@ -2540,9 +2540,42 @@ def test_structure_preview_cancel_then_apply(real_root, tmp_path):
     inputs[0].delete(0, "end")
     inputs[0].insert(0, "Location")
     inputs[1].insert(0, "A")
+    inputs[2].insert(0, "B")
     before = w.path.read_bytes()
     with patch("amc.review.messagebox.askokcancel", side_effect=[False, True]):
         _buttons(dialog)["Preview…"].invoke()
         assert w.path.read_bytes() == before
         _buttons(dialog)["Preview…"].invoke()
     assert load(w.path).get(1).extras["Location"] == "A"
+    with patch.object(w, "_dialog") as editor_form:
+        w.add()
+    assert editor_form.call_args.args[0].extras["Location"] == "B"
+
+
+def test_custom_column_sorts_numbers_with_missing_last_and_preserves_storage(real_root, tmp_path):
+    from amc.custom_fields import with_custom_values
+
+    window = _open_window(real_root, tmp_path)
+    service = window.service
+    service.add_custom_field_definition(
+        namespace="native", tag="Shelf", label="Shelf", field_type="ftInteger"
+    )
+    for value in ("10", "2", "bad"):
+        service.add(
+            with_custom_values(Movie(title=value), service.catalog.metadata, {"Shelf": value})
+        )
+    before = service.path.read_bytes()
+    window._show_custom.set(True)
+    window._toggle_custom_columns()
+    window.sort("custom_Shelf")
+    assert window.table.get_children() == ("3", "2", "4", "1")
+    window.sort("custom_Shelf")
+    assert window.table.get_children() == ("2", "3", "4", "1")
+    window.view_menu.invoke("Sort Movies...")
+    dialog = _toplevels(real_root)[0]
+    assert _comboboxes(dialog)[0].get() == "Shelf [Shelf]"
+    _buttons(dialog)["Apply"].invoke()
+    window.destroy()
+    reopened = CatalogWindow(real_root, service.path, preferences_path=tmp_path / "prefs.json")
+    assert reopened.table.get_children() == ("2", "3", "4", "1")
+    assert service.path.read_bytes() == before

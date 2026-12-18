@@ -13,6 +13,33 @@ coverage. The repository floor is 80% and the planning target is 82%.
 Builds from this run still identify as 0.8.2. Keep them separate from release
 downloads. CI artifacts require a signed-in GitHub session.
 
+### Additional checks on 9633d0f
+
+[All 13 CI jobs](https://github.com/luisriverag/amc_python/actions/runs/50191009590),
+[archive exchange](https://github.com/luisriverag/amc_python/actions/runs/50191098666)
+and [matched benchmarks](https://github.com/luisriverag/amc_python/actions/runs/50191106921)
+passed. At 100k rows this build opened in 2.63 s and saved in 2.55 s.
+The following checks used actual CI downloads.
+
+- All four Python bundles passed the source archive and wheel notice checks.
+  The Windows executable, extracted DEB and Extras archive contained matching
+  sets of 118 scripts and units with valid per-package hashes. Windows uses
+  CRLF in the actor example and notices. Normalizing line endings yielded
+  matching text. The Mac builders checked mounted and copied app signatures.
+- The package files still use the 0.8.2 version. Do not mix their hashes
+  with the published 0.8.2 checksums.
+
+A local source-level upgrade test created JSON and native catalogs in both
+0.8.1 and 0.8.2 with IDs, a loan and activity. Each previous version reopened
+the updated copy with its ID, loan and edited director. Each restore reproduced
+the starting bytes. Installed upgrades still require separate testing.
+
+Chrome 158 at 390 and 1,280 CSS pixels displayed Table, Posters, Details,
+HTML and two search edge cases without horizontal page overflow. The fixture
+had three records, one long unbroken title and missing artwork. Each tested
+page had labels for its 24 visible or expandable inputs and selects. The first
+Tab reached Statistics. Real assistive technology and touch remain untested.
+
 ## How to test the changes
 
 Work on a copy with a separate backup. Use [the expanded fixture](../tests/fixtures/amc-4.2.3-expanded)
@@ -32,7 +59,9 @@ for a catalog with accents, linked artwork and Extras.
    publisher revision and compare its changes before choosing Install.
 3. In the custom field definitions editor, save any label edits first.
    Choose **Structure…** to change tag, type or position, fill existing blanks
-   once, or delete a field. Check populated counts and lost list choices.
+   once, choose a default for new movies, or delete a field. Defaults prefill
+   the desktop and browser Add forms. Copies and imports retain their own values.
+   Check populated counts and lost list choices.
    Cancel once, then apply on the copy, reopen and try Undo. Check saved
    filters and templates separately after a rename. With rotation off,
    the next bulk operation replaces the recovery copy under
@@ -48,6 +77,9 @@ for a catalog with accents, linked artwork and Extras.
 5. Copy one movie. Select one or more targets and use **Paste Selected
    Fields…**. Include a blank only to clear a target value. Check that loans,
    numbers, pictures, checked flags and Extras have stayed with each target.
+   In Sort Movies choose a custom field by its label and tag. Numeric values
+   sort by magnitude. Invalid and empty values come last in both directions.
+   Using a custom column heading changes the view and leaves storage order intact.
 6. In Advanced Search try `number("10,25") > 9.5`,
    `date([DateAdded]) >= date("2020-01-01")` and
    `if(length([Director]) > 0, concat([Title], [Director]), [Title]) <-- "Scott"`.
@@ -68,7 +100,35 @@ for a catalog with accents, linked artwork and Extras.
    and the final preview. Cancel before applying and try again. A session can
    have one background preview, with four in total and a ten-minute lifetime.
    Only numeric options can be remembered for that session. Sign-out clears
-   its jobs, options and pending changes. Browser provider previews use recordings.
+   its jobs, options and pending changes. Return to Script Manager in the same
+   session to resume an unfinished preview. Browser provider previews use recordings.
+
+## Printable catalog templates
+
+Select **Print entire catalog** in the desktop template editor. A layout
+without movie markers starts a fresh page for each movie. To render a compact
+list, include one pair of movie markers. This example puts the heading
+outside the loop and prints the first three checked Extras in the Bonus category.
+
+```html
+<h2>Collection ($$TOTALMOVIES)</h2>
+$$ITEM_BEGIN
+<h3>$$ITEM_RECNR. $$ITEM_FORMATTEDTITLE</h3>
+<p>$$ITEM_APPR10</p>
+$$ITEM_PICTURE
+<ul>
+$$ITEM_EXTRA_BEGIN(Bonus,true,1,3)
+<li>$$ITEM_EXTRA_TITLE — $$ITEM_EXTRA_DESCRIPTION</li>
+$$ITEM_EXTRA_END
+</ul>
+$$ITEM_END
+```
+
+Omit the parentheses for all Extras. Use one-based inclusive positions
+after filtering. Check the preview for missing artwork. The print layout
+renders rating stars and thumbnails from embedded poster bytes only.
+It skips malformed images and images above its size limits. Keep a separate
+copy of the template and save the rendered document under another name.
 
 ## Evidence by work item
 
@@ -82,7 +142,7 @@ A test in this table establishes only the behavior it exercises.
 | A3 | Two sets of three-run comparisons below | Real desktop refresh, history, thumbnails and backup rotation at scale |
 | A4 | [Tk tests](../tests/gui/test_gui_display.py) include cancel, paste, Undo, filters and menus | Run the ten commands across every requested selection and view in both applications |
 | A5 | [388 static desktop strings](desktop-strings.tsv) with Spanish and French lookup results | Dynamic prompts, errors, accessibility names and review by speakers. An unchanged spelling is marked review even when correct |
-| A6 | [Layout checks](../tests/unit/test_html_template.py) cover custom fields, escaping and catalog page breaks | Full editor loops, artwork, rating icons, named paper settings and printed comparisons |
+| A6 | [Layout checks](../tests/unit/test_html_template.py) cover custom fields, escaping and catalog page breaks | Linked art, Extra pictures, named paper settings and printed comparisons |
 | A7 | [Third-party notices](../THIRD_PARTY_NOTICES.md), [package guide](packages.md) and per-file script inventory | Reconcile installed dependencies, build inputs, exclusions and license texts against final artifacts |
 | B1 | [All 242 original entry points](script-results-0.9.2.tsv), 27 units, [reproduction](baseline-0.7.1.md#original-scripts) | Repeat against the final revision |
 | B2 | [Runtime checks](../tests/compatibility/test_script_runtime.py) include bounded regex iteration, imports and refusal of arbitrary patterns | Original matching examples, remaining parser and host gaps. Direct file operations remain restricted |
@@ -93,14 +153,14 @@ A test in this table establishes only the behavior it exercises.
 | C1 | Genuine expanded AMC and XML files reopened in Python after field changes | Save the outputs in the original Windows application and reopen in Python |
 | C2 | Keep a Python working copy. Interchange exports can lose IDs, locks and activity. Preflight the destination | Check original settings rewrites, aliases and extension data before relaxing this restriction |
 | C3 | [All nine transfers](https://github.com/luisriverag/amc_python/actions/runs/50190048378) and [failure tests](../tests/integration/test_portable_recovery.py) | Test actual external drives, OS case collisions and installed recovery |
-| C4 | [Schema tests](../tests/integration/test_release_workflows.py) cover invalid values, reorder, rename, delete, backup, restore via Undo and original lists | Saved-filter migration, reusable defaults and broader imported schemas |
+| C4 | [Schema tests](../tests/integration/test_release_workflows.py) cover invalid values, reorder, rename, delete, backup, restore via Undo and original lists | Saved-filter migration and broader imported schemas |
 | C5 | ID-only base comparison, both backups verified, staged writes, stale rejection and second-write recovery | Manual pairing and deletion resolution. Protected fields stay outside sync |
 | C6 | [Import scope](workflows.md#import-from-another-application) | Authorized Jellyfin server and authentic external catalog samples |
 | C7 | [Media](../tests/unit/test_media.py) and [picture tests](../tests/integration/test_pictures.py) | Real player, codec, HDR, subtitle, moved-drive and clipboard combinations |
 | D1 | [70 routes to 23 priority commands](upstream/interface-checklist.tsv) have a desktop and web disposition | Original side-by-side verification and remaining review rows. Individual routes still need manual tests |
-| D2 | Multi-value grouping and field paste with [display tests](../tests/gui/test_gui_display.py) | Custom sorts, pane geometry and all alternate layouts against original defaults |
+| D2 | Multi-value grouping and field paste with [display tests](../tests/gui/test_gui_display.py) | Compare custom sorts, pane geometry and alternate layouts with original defaults |
 | D3 | [Bounded expressions](../tests/unit/test_advanced_search.py), shared parser and desktop insertion controls | Locale, repeated navigation and unsupported expression comparisons with AMC |
-| D4 | [Web tests](../tests/integration/test_web_editor.py) exercise two sessions, prompts, cancellation, logout, table layout, template restrictions and atomic crops | Mobile usability, recovery after a lost progress page and extended concurrency testing |
+| D4 | [Web tests](../tests/integration/test_web_editor.py) exercise two sessions, prompts, cancellation, logout, table layout, template restrictions and atomic crops | Mobile usability and extended concurrency testing |
 | D5 | Tk under Xvfb and package smoke checks | Screen readers, Windows scaling, Intel Monterey, Apple Silicon Retina and mobile touch checks |
 | D6 | HTTP, API and [MCP stdio](../tests/integration/test_mcp_server.py) tests | Exhaustive permission and revocation matrix across transports |
 | D7 | Desktop selection and cancellation checks and [previous UI observations](ui-ux-audit.md) | Keyboard-only workflow recordings and updated error-state screenshots |

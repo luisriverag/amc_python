@@ -5,11 +5,11 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ## [Unreleased]
 
-- Preview scoped XML, CSV and AMC exports before writing. Review custom field conversions, deletions, ordering and blank fills with backup and Undo.
+- Preview scoped XML, CSV and AMC exports before writing. Sort by custom values and prefill new movie forms with editable defaults. Review custom field conversions, deletions, ordering and blank fills with backup and Undo.
 - Compare three saved copies using persistent movie IDs, choose conflict winners and verify both backups before syncing. Keep both backups until the two files have been checked.
 - Track accepted script sources with persistent IDs, compare publisher revisions and include unit changes in source digests.
-- Paste selected fields, group several names, insert advanced search functions and print a template for an entire catalog.
-- Run private browser script previews with prompts and cancellation. Adjust table order and widths, crop each upload separately and preview restricted HTML.
+- Paste selected fields, group several names, insert advanced search functions and print catalog templates with Extra loops, embedded posters and rating stars.
+- Run and resume private browser script previews with prompts and cancellation. Adjust table order and widths, crop each upload separately and preview restricted HTML.
 - Verify bundled script checksums and replay a recorded OMDb preview in desktop package tests. See [development verification](docs/verification-0.9.2.md) for remaining release checks.
 
 ## [0.8.2]

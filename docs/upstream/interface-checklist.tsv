@@ -932,22 +932,22 @@ main.dfm	642	ToolbarExtras	TTBXToolbar			Review	-	-	Review	Review	-	-	-	-
 main.dfm	844	ToolbarPicture	TTBXToolbar			Review	-	-	Review	Review	-	-	-	-
 main.dfm	855	MnuPicLoa	TTBXItem	ActionPicSelect		Available	Caption: Select...	-	Available	Review	-	-	-	-
 main.dfm	858	MnuPicSav	TTBXItem	ActionPicSaveAs		Partial	Caption: Save as...	-	Partial	Review	-	-	-	-
-main.dfm	861	MnuPicCpy	TTBXItem	ActionPicCopy		Partial	Copy or paste the picture	Movie > Picture	Partial	Review	0.7.1	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview	Internal clipboard and separate system paste
-main.dfm	864	MnuPicPst	TTBXItem	ActionPicPaste		Partial	Copy or paste the picture	Movie > Picture	Partial	Review	0.7.1	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview | tests/gui/test_gui_display.py::test_picture_file_clipboard_cancel_and_undo	Internal clipboard and separate system paste
+main.dfm	861	MnuPicCpy	TTBXItem	ActionPicCopy		Partial	Copy or paste the picture	Movie > Picture	Partial	Different	0.7.1	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview	Copy from the desktop picture menu. Browsers use their own image commands.
+main.dfm	864	MnuPicPst	TTBXItem	ActionPicPaste		Partial	Copy or paste the picture	Movie > Picture	Partial	Different	0.7.1	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview | tests/gui/test_gui_display.py::test_picture_file_clipboard_cancel_and_undo	Web uploads accept images and crop coordinates. Desktop has system paste.
 main.dfm	867	MnuPicDel	TTBXItem	ActionPicDelete		Available	Caption: Delete	-	Available	Review	-	-	-	-
-main.dfm	870	MnuPicDck	TTBXItem	ActionPicUndock		Partial	Undock the picture	View Picture	Partial	Review	0.7.6	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview	Separate viewer
+main.dfm	870	MnuPicDck	TTBXItem	ActionPicUndock		Partial	Undock the picture	View Picture	Partial	Different	0.7.6	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview	Open a separate desktop viewer or the image URL in a browser tab.
 main.dfm	904	ThumbsSizer	TTrackBar			Review	-	-	Review	Review	-	-	-	-
 main.dfm	926	ThumbsDisplayTitle	TCheckBox	ThumbsDisplayTitleClick		Review	-	-	Review	Review	-	-	-	-
 main.dfm	993	ToolbarMain	TTBXToolbar			Review	-	-	Review	Review	-	-	-	-
-main.dfm	1005	TBItemFileNew	TTBXItem	ActionFileNew		Available	Create a catalog	New Catalog	Available	Review	0.7.1	P0	tests/gui/test_gui_display.py::test_catalog_creation_saved_filter_and_grid	-
+main.dfm	1005	TBItemFileNew	TTBXItem	ActionFileNew		Available	Create a catalog	New Catalog	Available	Desktop only	0.7.1	P0	tests/gui/test_gui_display.py::test_catalog_creation_saved_filter_and_grid	The web server works on one configured catalog.
 main.dfm	1008	TBItemFileOpen	TTBXItem	ActionFileOpen		Available	Caption: Open...	-	Available	Review	-	-	-	-
 main.dfm	1012	TBItemFileOpenMRU	TTBXSubmenuItem	ActionFileOpen		Available	Caption: Open...	-	Available	Review	-	-	-	-
 main.dfm	1015	TBItemFileOpenNone	TTBXItem	ActionFileOpenNoRecent		Available	Show disabled placeholder when history is empty	No recent catalogs	Available	N/A	-	-	tests/gui/test_gui_display.py::test_recent_catalogs_reopen_and_clear	-
 main.dfm	1018	TBMRUListItem2	TTBXMRUListItem			Review	-	-	Review	Review	-	-	-	-
-main.dfm	1022	TBItemFileSave	TTBXItem	ActionFileSave		Different	Save catalog changes	Persistent edits	Different	Review	0.7.1	P0	-	Automatic saving
+main.dfm	1022	TBItemFileSave	TTBXItem	ActionFileSave		Different	Save catalog changes	Persistent edits	Different	Different	0.7.1	P0	-	Edits save automatically. Browser export creates a download.
 main.dfm	1025	TBItemFileSaveAs	TTBXItem	ActionFileSaveAs		Available	Caption: Save as...	-	Available	Review	-	-	-	-
-main.dfm	1029	TBItemFilePrint	TTBXItem	ActionFilePrint		Partial	Print movies	Print Preview and Print reports	Partial	Partial	0.7.2	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview | tests/integration/test_web_editor.py::test_web_report_with_checked_scope	Browser print dialog and three built-in reports
-main.dfm	1032	TBItemFileImport	TTBXItem	ActionFileImport		Partial	Import catalog data	Import preview	Partial	Partial	0.7.8	P0	tests/gui/test_gui_display.py::test_import_preview_cancel_and_confirm | tests/integration/test_web_editor.py::test_import_replace_preview_is_session_bound_and_rejects_stale_catalog	-
+main.dfm	1029	TBItemFilePrint	TTBXItem	ActionFilePrint		Partial	Print movies	Print Preview and Print reports	Partial	Partial	0.7.2	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview | tests/integration/test_web_editor.py::test_web_report_with_checked_scope	Reports and printable layouts use the browser print dialog.
+main.dfm	1032	TBItemFileImport	TTBXItem	ActionFileImport		Partial	Import catalog data	Import preview	Partial	Partial	0.7.8	P0	tests/gui/test_gui_display.py::test_import_preview_cancel_and_confirm | tests/integration/test_web_editor.py::test_import_replace_preview_is_session_bound_and_rejects_stale_catalog	Check the format matrix before merging custom data.
 main.dfm	1036	TBItemFileExport	TTBXItem	ActionFileExport		Available	Caption: Export...	-	Available	Review	-	-	-	-
 main.dfm	1039	TBItemFileProperties	TTBXItem	ActionFileProperties		Available	Caption: Properties...	-	Available	Review	-	-	-	-
 main.dfm	1043	TBSeparatorFile	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
@@ -958,17 +958,17 @@ main.dfm	1055	TBItemMovieFind	TTBXItem	ActionMovieFind		Partial	Caption: Find...
 main.dfm	1058	TBItemRandom	TTBXItem	ActionMovieRandom		Available	Caption: Random	-	Available	Review	-	-	-	-
 main.dfm	1061	TBItemMoviePicture	TTBXItem	ActionMoviePictureShow		Partial	Caption: Display picture	-	Partial	Review	-	-	-	-
 main.dfm	1064	TBItemMoviePictureMenu	TTBXSubmenuItem	ActionMenuPicture		Partial	Caption: Picture	-	Partial	Review	-	-	-	-
-main.dfm	1070	TBItemMovieExtras	TTBXItem	ActionMovieExtrasShow		Partial	Display Extras	Extras editor	Partial	Partial	0.7.7	P0	tests/integration/test_web_editor.py::test_web_extras_crud_checks_revisions_and_reopens_catalog	-
+main.dfm	1070	TBItemMovieExtras	TTBXItem	ActionMovieExtrasShow		Partial	Display Extras	Extras editor	Partial	Partial	0.7.7	P0	tests/integration/test_web_editor.py::test_web_extras_crud_checks_revisions_and_reopens_catalog	Check Extra order and pictures after changing paths.
 main.dfm	1073	TBItemMovieUrl	TTBXSubmenuItem	ActionMovieUrl		Partial	Caption: URL	-	Partial	Review	-	-	-	-
 main.dfm	1079	TBItemMovieFilePath	TTBXSubmenuItem	ActionMovieFilePath		Partial	Caption: File Path	-	Partial	Review	-	-	-	-
 main.dfm	1085	TBSeparatorMovie	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
-main.dfm	1087	TBItemMovieCopy	TTBXItem	ActionMovieCopy		Different	Copy or paste movie data	Movie clipboard	Different	Review	0.7.3	P1	tests/gui/test_gui_display.py::test_movie_clipboard_and_bulk_edit	Pastes create new records
-main.dfm	1090	TBItemMoviePaste	TTBXItem	ActionMoviePaste		Different	Copy or paste movie data	Movie clipboard	Different	Review	0.7.3	P1	tests/gui/test_gui_display.py::test_movie_clipboard_and_bulk_edit	Pastes create new records
-main.dfm	1093	TBItemMovieUndo	TTBXItem	ActionMovieUndo		Available	Undo movie changes	Undo	Available	Review	0.7.3	P1	tests/gui/test_gui_display.py::test_movie_clipboard_and_bulk_edit	-
+main.dfm	1087	TBItemMovieCopy	TTBXItem	ActionMovieCopy		Different	Copy or paste movie data	Movie clipboard	Different	Different	0.7.3	P1	tests/gui/test_gui_display.py::test_movie_clipboard_and_bulk_edit	Desktop clipboard copies whole movies. Web selection offers batch actions.
+main.dfm	1090	TBItemMoviePaste	TTBXItem	ActionMoviePaste		Different	Copy or paste movie data	Movie clipboard	Different	Desktop only	0.9.2	P1	tests/gui/test_gui_display.py::test_movie_clipboard_and_bulk_edit | tests/gui/test_gui_display.py::test_paste_selected_fields_and_script_sources	Paste new movies or select changed fields from one copied movie.
+main.dfm	1093	TBItemMovieUndo	TTBXItem	ActionMovieUndo		Available	Undo movie changes	Undo	Available	Different	0.7.3	P1	tests/gui/test_gui_display.py::test_movie_clipboard_and_bulk_edit	Desktop history belongs to this window. Web Undo belongs to the server catalog.
 main.dfm	1097	TBSeparatorMovieEdit	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
 main.dfm	1099	TBItemGetInfo	TTBXSubmenuItem	ActionMenuGet		Partial	Caption: Get information	-	Partial	Review	-	-	-	-
-main.dfm	1104	TBItemGetInfoFiles	TTBXItem	ActionMovieImportFiles		Partial	Import local files	Import Media	Partial	Partial	0.7.4	P0	tests/gui/test_gui_display.py::test_import_media_dialog_inspects_and_adds_a_real_file | tests/integration/test_web_editor.py::test_catalog_import_media_export_backup_and_restore	-
-main.dfm	1108	TBItemGetInfoScript	TTBXItem	ActionMovieImportScript		Partial	Run scripts	Script Manager and browser previews	Partial	Partial	0.8.0	P0	tests/gui/test_gui_display.py::test_script_manager_previews_batch_and_undoes_it_in_one_step | tests/integration/test_web_editor.py::test_web_batch_scripts_use_configured_sources_and_atomic_apply	Pascal support varies by script
+main.dfm	1104	TBItemGetInfoFiles	TTBXItem	ActionMovieImportFiles		Partial	Import local files	Import Media	Partial	Partial	0.7.4	P0	tests/gui/test_gui_display.py::test_import_media_dialog_inspects_and_adds_a_real_file | tests/integration/test_web_editor.py::test_catalog_import_media_export_backup_and_restore	Browser folder selection stays within the configured media root.
+main.dfm	1108	TBItemGetInfoScript	TTBXItem	ActionMovieImportScript		Partial	Run scripts	Script Manager and browser previews	Partial	Partial	0.8.0	P0	tests/gui/test_gui_display.py::test_script_manager_previews_batch_and_undoes_it_in_one_step | tests/integration/test_web_editor.py::test_web_batch_scripts_use_configured_sources_and_atomic_apply	Browser provider previews require recordings. Verify each script separately.
 main.dfm	1112	TBItemSearch	TTBXSubmenuItem	ActionMovieSearch		Partial	Caption: Search on internet	-	Partial	Review	-	-	-	-
 main.dfm	1118	TBSeparatorGet	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
 main.dfm	1120	TBItemSort	TTBXSubmenuItem	ActionMenuSort		Partial	Caption: Sort by	-	Partial	Review	-	-	-	-
@@ -976,18 +976,18 @@ main.dfm	1125	TBItemGroup	TTBXSubmenuItem	ActionMenuGroup		Partial	Caption: Grou
 main.dfm	1130	TBItemGroupsFormat	TTBXSubmenuItem	ActionMenuGroupsFormat		Partial	Caption: Groups formatting	-	Partial	Review	-	-	-	-
 main.dfm	1136	TBItemStretchList	TTBXItem	ActionStretchList		Partial	Caption: Stretch list	-	Partial	Review	-	-	-	-
 main.dfm	1139	TBItemGridFields	TTBXSubmenuItem	ActionToolsGrid		Partial	Caption: Display as grid	-	Partial	Review	-	-	-	-
-main.dfm	1144	TBItemDisplayThumbnails	TTBXItem	ActionDisplayThumbnails		Available	Show thumbnails	Thumbnails	Available	Review	0.7.4	P0	tests/gui/test_gui_display.py::test_thumbnail_layout_filters_paginates_and_keeps_movie_selection	-
-main.dfm	1147	TBItemSelHTML	TTBXSubmenuItem	ActionDisplayHTML		Partial	Show HTML layout	HTML preview	Partial	Review	0.7.2	P0	tests/gui/test_gui_display.py::test_html_layout_maps_a_real_tkinterweb_widget_and_renders_the_selection	-
+main.dfm	1144	TBItemDisplayThumbnails	TTBXItem	ActionDisplayThumbnails		Available	Show thumbnails	Thumbnails	Available	Available	0.7.4	P0	tests/gui/test_gui_display.py::test_thumbnail_layout_filters_paginates_and_keeps_movie_selection	Web Posters uses pages. Check keyboard focus on page changes.
+main.dfm	1147	TBItemSelHTML	TTBXSubmenuItem	ActionDisplayHTML		Partial	Show HTML layout	HTML preview	Partial	Partial	0.7.2	P0	tests/gui/test_gui_display.py::test_html_layout_maps_a_real_tkinterweb_widget_and_renders_the_selection	Web HTML uses a built-in card. Manage offers a restricted template preview.
 main.dfm	1152	TBSeparatorDisplay	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
-main.dfm	1154	TBItemFieldsManager	TTBXItem	ActionManageFields		Partial	Manage custom fields	Custom field definitions	Partial	Review	0.7.1	P1	tests/gui/test_gui_display.py::test_edit_custom_definition_preserves_tags_and_imported_movie_values	Type conversion and removal remain open
+main.dfm	1154	TBItemFieldsManager	TTBXItem	ActionManageFields		Partial	Manage custom fields	Custom field definitions	Partial	Partial	0.9.2	P1	tests/gui/test_gui_display.py::test_edit_custom_definition_preserves_tags_and_imported_movie_values | tests/gui/test_gui_display.py::test_structure_preview_cancel_then_apply	Preview type, tag, order, fill and deletion on desktop. Check filters manually.
 main.dfm	1157	TBItemPicManager	TTBXItem	ActionManagePictures		Partial	Caption: Manage pictures...	-	Partial	Review	-	-	-	-
-main.dfm	1161	TBItemScripting	TTBXItem	ActionToolsScripting		Partial	Run scripts	Script Manager and browser previews	Partial	Partial	0.8.0	P0	tests/gui/test_gui_display.py::test_script_manager_previews_batch_and_undoes_it_in_one_step | tests/integration/test_web_editor.py::test_web_batch_scripts_use_configured_sources_and_atomic_apply	Pascal support varies by script
+main.dfm	1161	TBItemScripting	TTBXItem	ActionToolsScripting		Partial	Run scripts	Script Manager and browser previews	Partial	Partial	0.9.2	P0	tests/gui/test_gui_display.py::test_script_manager_previews_batch_and_undoes_it_in_one_step | tests/integration/test_web_editor.py::test_web_batch_scripts_use_configured_sources_and_atomic_apply | tests/integration/test_web_editor.py::test_private_background_script_questions_cancel_and_logout	Browser background questions are scoped to one editor session.
 main.dfm	1165	TBItemRenumber	TTBXItem	ActionMovieRenumber		Available	Caption: Renumber...	-	Available	Review	-	-	-	-
-main.dfm	1169	TBItemLoans	TTBXItem	ActionLoan		Partial	Manage loans	Checkout and return	Partial	Partial	0.7.1	P1	tests/gui/test_gui_display.py::test_loan_out_dialog_checks_out_a_real_movie | tests/integration/test_web_editor.py::test_editor_requires_session_and_csrf_and_supports_movie_and_loan_actions | tests/gui/test_gui_display.py::test_group_loan_cancel_apply_undo	Due dates planned separately
+main.dfm	1169	TBItemLoans	TTBXItem	ActionLoan		Partial	Manage loans	Checkout and return	Partial	Partial	0.7.1	P1	tests/gui/test_gui_display.py::test_loan_out_dialog_checks_out_a_real_movie | tests/integration/test_web_editor.py::test_editor_requires_session_and_csrf_and_supports_movie_and_loan_actions | tests/gui/test_gui_display.py::test_group_loan_cancel_apply_undo	Check history and due dates separately from the current borrower.
 main.dfm	1172	TBItemStats	TTBXItem	ActionMovieStats		Available	Caption: Statistics...	-	Available	Review	-	-	-	-
-main.dfm	1175	TBItemHTMLEdit	TTBXItem	ActionHTMLEditor		Missing	Edit HTML templates	HTML Template Editor	Partial	Review	0.7.2	P0	tests/gui/test_gui_display.py::test_html_template_editor_save_reopen_print_preserves_catalog	Single-movie layouts with structural HTML
+main.dfm	1175	TBItemHTMLEdit	TTBXItem	ActionHTMLEditor		Partial	Edit HTML templates	HTML Template Editor	Partial	Partial	0.9.2	P0	tests/gui/test_gui_display.py::test_html_template_editor_save_reopen_print_preserves_catalog | tests/unit/test_html_template.py::test_print_all_layout_escapes_contents_and_breaks_pages	Desktop prints one movie or the catalog. Browser previews one restricted layout.
 main.dfm	1179	TBItemPreferences	TTBXItem	ActionOptions		Partial	Caption: Preferences...	-	Partial	Review	-	-	-	-
-main.dfm	1182	TBItemLanguage	TTBXItem	ActionLanguage		Partial	Select language	Menu language	Partial	Review	0.7.2	P1	-	Partial Spanish and French labels
+main.dfm	1182	TBItemLanguage	TTBXItem	ActionLanguage		Partial	Select language	Menu language	Partial	Desktop only	0.7.2	P1	-	Partial Spanish and French. Browser text is English.
 main.dfm	1186	TBSeparatorMisc	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
 main.dfm	1188	TBItemHelp	TTBXItem	ActionHelpIndex		Partial	Caption: Help index	-	Partial	Review	-	-	-	-
 main.dfm	1191	TBItemAbout	TTBXItem	ActionHelpAbout		Available	Caption: About...	-	Available	Review	-	-	-	-
@@ -995,13 +995,13 @@ main.dfm	1195	TBSeparatorHelp	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-
 main.dfm	1198	TBItemExit	TTBXItem	ActionExit		Available	Caption: Exit	-	Available	Review	-	-	-	-
 main.dfm	1203	ToolbarMenu	TTBXToolbar			Review	-	-	Review	Review	-	-	-	-
 main.dfm	1219	MnuMnuFil	TTBXSubmenuItem	ActionMenuFile		Partial	Caption: File	-	Partial	Review	-	-	-	-
-main.dfm	1221	MnuFilNew	TTBXItem	ActionFileNew		Available	Create a catalog	New Catalog	Available	Review	0.7.1	P0	tests/gui/test_gui_display.py::test_catalog_creation_saved_filter_and_grid	-
+main.dfm	1221	MnuFilNew	TTBXItem	ActionFileNew		Available	Create a catalog	New Catalog	Available	Desktop only	0.7.1	P0	tests/gui/test_gui_display.py::test_catalog_creation_saved_filter_and_grid	The web server works on one configured catalog.
 main.dfm	1224	MnuFilOpn	TTBXItem	ActionFileOpen		Available	Caption: Open...	-	Available	Review	-	-	-	-
-main.dfm	1227	MnuFilSav	TTBXItem	ActionFileSave		Different	Save catalog changes	Persistent edits	Different	Review	0.7.1	P0	-	Automatic saving
+main.dfm	1227	MnuFilSav	TTBXItem	ActionFileSave		Different	Save catalog changes	Persistent edits	Different	Different	0.7.1	P0	-	Edits save automatically. Browser export creates a download.
 main.dfm	1230	MnuFilSaa	TTBXItem	ActionFileSaveAs		Available	Caption: Save as...	-	Available	Review	-	-	-	-
 main.dfm	1233	MnuFil__1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
-main.dfm	1235	MnuFilPrn	TTBXItem	ActionFilePrint		Partial	Print movies	Print Preview and Print reports	Partial	Partial	0.7.2	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview | tests/integration/test_web_editor.py::test_web_report_with_checked_scope	Browser print dialog and three built-in reports
-main.dfm	1238	MnuFilImp	TTBXItem	ActionFileImport		Partial	Import catalog data	Import preview	Partial	Partial	0.7.8	P0	tests/gui/test_gui_display.py::test_import_preview_cancel_and_confirm | tests/integration/test_web_editor.py::test_import_replace_preview_is_session_bound_and_rejects_stale_catalog	-
+main.dfm	1235	MnuFilPrn	TTBXItem	ActionFilePrint		Partial	Print movies	Print Preview and Print reports	Partial	Partial	0.7.2	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview | tests/integration/test_web_editor.py::test_web_report_with_checked_scope	Reports and printable layouts use the browser print dialog.
+main.dfm	1238	MnuFilImp	TTBXItem	ActionFileImport		Partial	Import catalog data	Import preview	Partial	Partial	0.7.8	P0	tests/gui/test_gui_display.py::test_import_preview_cancel_and_confirm | tests/integration/test_web_editor.py::test_import_replace_preview_is_session_bound_and_rejects_stale_catalog	Check the format matrix before merging custom data.
 main.dfm	1241	MnuFilExp	TTBXItem	ActionFileExport		Available	Caption: Export...	-	Available	Review	-	-	-	-
 main.dfm	1244	MnuFilPrp	TTBXItem	ActionFileProperties		Available	Caption: Properties...	-	Available	Review	-	-	-	-
 main.dfm	1247	MnuFil__2	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
@@ -1017,32 +1017,32 @@ main.dfm	1272	MnuMov__1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
 main.dfm	1274	MnuMovNum	TTBXItem	ActionMovieNumber		Partial	Caption: Change number...	-	Partial	Review	-	-	-	-
 main.dfm	1277	MnuMovPic	TTBXSubmenuItem	ActionMenuPicture		Partial	Caption: Picture	-	Partial	Review	-	-	-	-
 main.dfm	1279	MnuMpiDis	TTBXItem	ActionMoviePictureShow		Partial	Caption: Display picture	-	Partial	Review	-	-	-	-
-main.dfm	1282	MnuMpiDck	TTBXItem	ActionPicUndock		Partial	Undock the picture	View Picture	Partial	Review	0.7.6	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview	Separate viewer
+main.dfm	1282	MnuMpiDck	TTBXItem	ActionPicUndock		Partial	Undock the picture	View Picture	Partial	Different	0.7.6	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview	Open a separate desktop viewer or the image URL in a browser tab.
 main.dfm	1285	MnuMpi__1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
 main.dfm	1287	MnuMpiLoa	TTBXItem	ActionPicSelect		Available	Caption: Select...	-	Available	Review	-	-	-	-
 main.dfm	1290	MnuMpiSav	TTBXItem	ActionPicSaveAs		Partial	Caption: Save as...	-	Partial	Review	-	-	-	-
-main.dfm	1293	MnuMpiCpy	TTBXItem	ActionPicCopy		Partial	Copy or paste the picture	Movie > Picture	Partial	Review	0.7.1	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview	Internal clipboard and separate system paste
-main.dfm	1296	MnuMpiPst	TTBXItem	ActionPicPaste		Partial	Copy or paste the picture	Movie > Picture	Partial	Review	0.7.1	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview | tests/gui/test_gui_display.py::test_picture_file_clipboard_cancel_and_undo	Internal clipboard and separate system paste
+main.dfm	1293	MnuMpiCpy	TTBXItem	ActionPicCopy		Partial	Copy or paste the picture	Movie > Picture	Partial	Different	0.7.1	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview	Copy from the desktop picture menu. Browsers use their own image commands.
+main.dfm	1296	MnuMpiPst	TTBXItem	ActionPicPaste		Partial	Copy or paste the picture	Movie > Picture	Partial	Different	0.7.1	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview | tests/gui/test_gui_display.py::test_picture_file_clipboard_cancel_and_undo	Web uploads accept images and crop coordinates. Desktop has system paste.
 main.dfm	1299	MnuMpiDel	TTBXItem	ActionPicDelete		Available	Caption: Delete	-	Available	Review	-	-	-	-
-main.dfm	1303	MnuMovExt	TTBXItem	ActionMovieExtrasShow		Partial	Display Extras	Extras editor	Partial	Partial	0.7.7	P0	tests/integration/test_web_editor.py::test_web_extras_crud_checks_revisions_and_reopens_catalog	-
+main.dfm	1303	MnuMovExt	TTBXItem	ActionMovieExtrasShow		Partial	Display Extras	Extras editor	Partial	Partial	0.7.7	P0	tests/integration/test_web_editor.py::test_web_extras_crud_checks_revisions_and_reopens_catalog	Check Extra order and pictures after changing paths.
 main.dfm	1306	MnuMovUrl	TTBXSubmenuItem	ActionMovieUrl		Partial	Caption: URL	-	Partial	Review	-	-	-	-
 main.dfm	1308	MnuUrlOpen	TTBXItem	ActionURLOpen	16469	Available	Caption: Open URL	-	Available	Review	-	-	-	-
 main.dfm	1312	MnuUrlExp	TTBXItem	ActionURLExplore	24661	Partial	Caption: Open Folder	-	Partial	Review	-	-	-	-
-main.dfm	1316	MnuUrlCopy	TTBXItem	ActionURLCopy		Missing	Copy URL or file path to clipboard	Copy URL and Copy File Path	Available	Review	0.7.1	P1	tests/gui/test_gui_display.py::test_copy_links_tracks_single_selection_in_both_menus	One selected movie with a populated field
+main.dfm	1316	MnuUrlCopy	TTBXItem	ActionURLCopy		Missing	Copy URL or file path to clipboard	Copy URL and Copy File Path	Available	Different	0.7.1	P1	tests/gui/test_gui_display.py::test_copy_links_tracks_single_selection_in_both_menus	Desktop copies one populated URL. Browser users can copy the link.
 main.dfm	1319	MnuUrlBrw	TTBXItem	ActionURLBrowse		Partial	Caption: Browse...	-	Partial	Review	-	-	-	-
 main.dfm	1323	MnuMovFPh	TTBXSubmenuItem	ActionMovieFilePath		Partial	Caption: File Path	-	Partial	Review	-	-	-	-
 main.dfm	1325	MnuFPhOpen	TTBXItem	ActionURLOpen	16461	Available	Caption: Open URL	-	Available	Review	-	-	-	-
 main.dfm	1329	MnuFPhExp	TTBXItem	ActionURLExplore	24653	Partial	Caption: Open Folder	-	Partial	Review	-	-	-	-
-main.dfm	1333	MnuFPhCopy	TTBXItem	ActionURLCopy		Missing	Copy URL or file path to clipboard	Copy URL and Copy File Path	Available	Review	0.7.1	P1	tests/gui/test_gui_display.py::test_copy_links_tracks_single_selection_in_both_menus	One selected movie with a populated field
+main.dfm	1333	MnuFPhCopy	TTBXItem	ActionURLCopy		Missing	Copy URL or file path to clipboard	Copy URL and Copy File Path	Available	Different	0.7.1	P1	tests/gui/test_gui_display.py::test_copy_links_tracks_single_selection_in_both_menus	Desktop copies one populated URL. Browser users can copy the link.
 main.dfm	1336	MnuFPhBrw	TTBXItem	ActionURLBrowse		Partial	Caption: Browse...	-	Partial	Review	-	-	-	-
 main.dfm	1340	MnuMovGet	TTBXSubmenuItem	ActionMenuGet		Partial	Caption: Get information	-	Partial	Review	-	-	-	-
-main.dfm	1342	MnuGetFil	TTBXItem	ActionMovieImportFiles		Partial	Import local files	Import Media	Partial	Partial	0.7.4	P0	tests/gui/test_gui_display.py::test_import_media_dialog_inspects_and_adds_a_real_file | tests/integration/test_web_editor.py::test_catalog_import_media_export_backup_and_restore	-
-main.dfm	1345	MnuGetScr	TTBXItem	ActionMovieImportScript		Partial	Run scripts	Script Manager and browser previews	Partial	Partial	0.8.0	P0	tests/gui/test_gui_display.py::test_script_manager_previews_batch_and_undoes_it_in_one_step | tests/integration/test_web_editor.py::test_web_batch_scripts_use_configured_sources_and_atomic_apply	Pascal support varies by script
+main.dfm	1342	MnuGetFil	TTBXItem	ActionMovieImportFiles		Partial	Import local files	Import Media	Partial	Partial	0.7.4	P0	tests/gui/test_gui_display.py::test_import_media_dialog_inspects_and_adds_a_real_file | tests/integration/test_web_editor.py::test_catalog_import_media_export_backup_and_restore	Browser folder selection stays within the configured media root.
+main.dfm	1345	MnuGetScr	TTBXItem	ActionMovieImportScript		Partial	Run scripts	Script Manager and browser previews	Partial	Partial	0.8.0	P0	tests/gui/test_gui_display.py::test_script_manager_previews_batch_and_undoes_it_in_one_step | tests/integration/test_web_editor.py::test_web_batch_scripts_use_configured_sources_and_atomic_apply	Browser provider previews require recordings. Verify each script separately.
 main.dfm	1349	MnuMovSch	TTBXSubmenuItem	ActionMovieSearch		Partial	Caption: Search on internet	-	Partial	Review	-	-	-	-
 main.dfm	1352	MnuMov__2	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
-main.dfm	1354	MnuMovCpy	TTBXItem	ActionMovieCopy		Different	Copy or paste movie data	Movie clipboard	Different	Review	0.7.3	P1	tests/gui/test_gui_display.py::test_movie_clipboard_and_bulk_edit	Pastes create new records
-main.dfm	1357	MnuMovPst	TTBXItem	ActionMoviePaste		Different	Copy or paste movie data	Movie clipboard	Different	Review	0.7.3	P1	tests/gui/test_gui_display.py::test_movie_clipboard_and_bulk_edit	Pastes create new records
-main.dfm	1360	MnuMovUnd	TTBXItem	ActionMovieUndo		Available	Undo movie changes	Undo	Available	Review	0.7.3	P1	tests/gui/test_gui_display.py::test_movie_clipboard_and_bulk_edit	-
+main.dfm	1354	MnuMovCpy	TTBXItem	ActionMovieCopy		Different	Copy or paste movie data	Movie clipboard	Different	Different	0.7.3	P1	tests/gui/test_gui_display.py::test_movie_clipboard_and_bulk_edit	Desktop clipboard copies whole movies. Web selection offers batch actions.
+main.dfm	1357	MnuMovPst	TTBXItem	ActionMoviePaste		Different	Copy or paste movie data	Movie clipboard	Different	Desktop only	0.9.2	P1	tests/gui/test_gui_display.py::test_movie_clipboard_and_bulk_edit | tests/gui/test_gui_display.py::test_paste_selected_fields_and_script_sources	Paste new movies or select changed fields from one copied movie.
+main.dfm	1360	MnuMovUnd	TTBXItem	ActionMovieUndo		Available	Undo movie changes	Undo	Available	Different	0.7.3	P1	tests/gui/test_gui_display.py::test_movie_clipboard_and_bulk_edit	Desktop history belongs to this window. Web Undo belongs to the server catalog.
 main.dfm	1364	MnuMnuDsp	TTBXSubmenuItem	ActionMenuDisplay		Partial	Caption: Display	-	Partial	Review	-	-	-	-
 main.dfm	1366	MnuTlsSort	TTBXSubmenuItem	ActionMenuSort		Partial	Caption: Sort by	-	Partial	Review	-	-	-	-
 main.dfm	1368	MnuTlsSortAscend	TTBXItem	ActionSortAscend		Available	Caption: Ascending	-	Available	Review	-	-	-	-
@@ -1079,23 +1079,23 @@ main.dfm	1537	MnuTls__1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
 main.dfm	1539	MnuTlsStr	TTBXItem	ActionStretchList		Partial	Caption: Stretch list	-	Partial	Review	-	-	-	-
 main.dfm	1542	MnuTlsGrd	TTBXItem	ActionToolsGrid		Partial	Caption: Display as grid	-	Partial	Review	-	-	-	-
 main.dfm	1545	MnuTlsGrf	TTBXSubmenuItem	ActionMenuGridFields		Partial	Caption: Grid fields	-	Partial	Review	-	-	-	-
-main.dfm	1548	MnuTlsThu	TTBXItem	ActionDisplayThumbnails		Available	Show thumbnails	Thumbnails	Available	Review	0.7.4	P0	tests/gui/test_gui_display.py::test_thumbnail_layout_filters_paginates_and_keeps_movie_selection	-
+main.dfm	1548	MnuTlsThu	TTBXItem	ActionDisplayThumbnails		Available	Show thumbnails	Thumbnails	Available	Available	0.7.4	P0	tests/gui/test_gui_display.py::test_thumbnail_layout_filters_paginates_and_keeps_movie_selection	Web Posters uses pages. Check keyboard focus on page changes.
 main.dfm	1551	MnuTls__3	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
-main.dfm	1553	MnuTlsHTM	TTBXItem	ActionDisplayHTML		Partial	Show HTML layout	HTML preview	Partial	Review	0.7.2	P0	tests/gui/test_gui_display.py::test_html_layout_maps_a_real_tkinterweb_widget_and_renders_the_selection	-
+main.dfm	1553	MnuTlsHTM	TTBXItem	ActionDisplayHTML		Partial	Show HTML layout	HTML preview	Partial	Partial	0.7.2	P0	tests/gui/test_gui_display.py::test_html_layout_maps_a_real_tkinterweb_widget_and_renders_the_selection	Web HTML uses a built-in card. Manage offers a restricted template preview.
 main.dfm	1556	MnuTlsSelHTML	TTBXSubmenuItem	ActionSelectHTML		Partial	Caption: Select HTML	-	Partial	Review	-	-	-	-
 main.dfm	1559	MnuTlsBrowseHTML	TTBXItem	HTMLPopupClickBrowse		Review	-	-	Review	Review	-	-	-	-
 main.dfm	1563	MnuTls__4	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
 main.dfm	1567	MnuMnuTls	TTBXSubmenuItem	ActionMenuTools		Partial	Caption: Tools	-	Partial	Review	-	-	-	-
-main.dfm	1569	MnuTlsMan	TTBXItem	ActionManageFields		Partial	Manage custom fields	Custom field definitions	Partial	Review	0.7.1	P1	tests/gui/test_gui_display.py::test_edit_custom_definition_preserves_tags_and_imported_movie_values	Type conversion and removal remain open
+main.dfm	1569	MnuTlsMan	TTBXItem	ActionManageFields		Partial	Manage custom fields	Custom field definitions	Partial	Partial	0.9.2	P1	tests/gui/test_gui_display.py::test_edit_custom_definition_preserves_tags_and_imported_movie_values | tests/gui/test_gui_display.py::test_structure_preview_cancel_then_apply	Preview type, tag, order, fill and deletion on desktop. Check filters manually.
 main.dfm	1572	MnuTlsPic	TTBXItem	ActionManagePictures		Partial	Caption: Manage pictures...	-	Partial	Review	-	-	-	-
-main.dfm	1575	MnuTlsScr	TTBXItem	ActionToolsScripting		Partial	Run scripts	Script Manager and browser previews	Partial	Partial	0.8.0	P0	tests/gui/test_gui_display.py::test_script_manager_previews_batch_and_undoes_it_in_one_step | tests/integration/test_web_editor.py::test_web_batch_scripts_use_configured_sources_and_atomic_apply	Pascal support varies by script
+main.dfm	1575	MnuTlsScr	TTBXItem	ActionToolsScripting		Partial	Run scripts	Script Manager and browser previews	Partial	Partial	0.9.2	P0	tests/gui/test_gui_display.py::test_script_manager_previews_batch_and_undoes_it_in_one_step | tests/integration/test_web_editor.py::test_web_batch_scripts_use_configured_sources_and_atomic_apply | tests/integration/test_web_editor.py::test_private_background_script_questions_cancel_and_logout	Browser background questions are scoped to one editor session.
 main.dfm	1578	MnuTlsRen	TTBXItem	ActionMovieRenumber		Available	Caption: Renumber...	-	Available	Review	-	-	-	-
-main.dfm	1581	MnuTlsLoa	TTBXItem	ActionLoan		Partial	Manage loans	Checkout and return	Partial	Partial	0.7.1	P1	tests/gui/test_gui_display.py::test_loan_out_dialog_checks_out_a_real_movie | tests/integration/test_web_editor.py::test_editor_requires_session_and_csrf_and_supports_movie_and_loan_actions | tests/gui/test_gui_display.py::test_group_loan_cancel_apply_undo	Due dates planned separately
+main.dfm	1581	MnuTlsLoa	TTBXItem	ActionLoan		Partial	Manage loans	Checkout and return	Partial	Partial	0.7.1	P1	tests/gui/test_gui_display.py::test_loan_out_dialog_checks_out_a_real_movie | tests/integration/test_web_editor.py::test_editor_requires_session_and_csrf_and_supports_movie_and_loan_actions | tests/gui/test_gui_display.py::test_group_loan_cancel_apply_undo	Check history and due dates separately from the current borrower.
 main.dfm	1584	MnuTlsSta	TTBXItem	ActionMovieStats		Available	Caption: Statistics...	-	Available	Review	-	-	-	-
-main.dfm	1587	MnuTlsHed	TTBXItem	ActionHTMLEditor		Missing	Edit HTML templates	HTML Template Editor	Partial	Review	0.7.2	P0	tests/gui/test_gui_display.py::test_html_template_editor_save_reopen_print_preserves_catalog	Single-movie layouts with structural HTML
+main.dfm	1587	MnuTlsHed	TTBXItem	ActionHTMLEditor		Partial	Edit HTML templates	HTML Template Editor	Partial	Partial	0.9.2	P0	tests/gui/test_gui_display.py::test_html_template_editor_save_reopen_print_preserves_catalog | tests/unit/test_html_template.py::test_print_all_layout_escapes_contents_and_breaks_pages	Desktop prints one movie or the catalog. Browser previews one restricted layout.
 main.dfm	1590	MnuTls__2	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
 main.dfm	1592	MnuTlsOpt	TTBXItem	ActionOptions		Partial	Caption: Preferences...	-	Partial	Review	-	-	-	-
-main.dfm	1595	MnuTlsLng	TTBXItem	ActionLanguage		Partial	Select language	Menu language	Partial	Review	0.7.2	P1	-	Partial Spanish and French labels
+main.dfm	1595	MnuTlsLng	TTBXItem	ActionLanguage		Partial	Select language	Menu language	Partial	Desktop only	0.7.2	P1	-	Partial Spanish and French. Browser text is English.
 main.dfm	1599	MnuMnuHlp	TTBXSubmenuItem	ActionMenuHelp		Partial	Caption: Help	-	Partial	Review	-	-	-	-
 main.dfm	1601	MnuHlpIdx	TTBXItem	ActionHelpIndex		Partial	Caption: Help index	-	Partial	Review	-	-	-	-
 main.dfm	1604	MnuHlpAbt	TTBXItem	ActionHelpAbout		Available	Caption: About...	-	Available	Review	-	-	-	-
@@ -1110,58 +1110,58 @@ main.dfm	1723	BtnInsertFieldTag	TTBXButton			Review	-	-	Review	Review	-	-	-	-
 main.dfm	1736	BtnInsertOperator	TTBXButton			Review	-	-	Review	Review	-	-	-	-
 main.dfm	1799	ActionMovieRandom	TAction	ActionMovieRandom	119	Available	Caption: Random	-	Available	Review	-	-	-	-
 main.dfm	1806	ActionOptions	TAction	ActionOptions	121	Partial	Caption: Preferences...	-	Partial	Review	-	-	-	-
-main.dfm	1813	ActionFileNew	TAction	ActionFileNew	16462	Available	Create a catalog	New Catalog	Available	Review	0.7.1	P0	tests/gui/test_gui_display.py::test_catalog_creation_saved_filter_and_grid	-
-main.dfm	1820	ActionLanguage	TAction	ActionLanguage		Partial	Select language	Menu language	Partial	Review	0.7.2	P1	-	Partial Spanish and French labels
+main.dfm	1813	ActionFileNew	TAction	ActionFileNew	16462	Available	Create a catalog	New Catalog	Available	Desktop only	0.7.1	P0	tests/gui/test_gui_display.py::test_catalog_creation_saved_filter_and_grid	The web server works on one configured catalog.
+main.dfm	1820	ActionLanguage	TAction	ActionLanguage		Partial	Select language	Menu language	Partial	Desktop only	0.7.2	P1	-	Partial Spanish and French. Browser text is English.
 main.dfm	1826	ActionFindFindnext	TAction	ActionFindFindnext	114	Available	Caption: Find next	-	Available	Review	-	-	-	-
 main.dfm	1833	ActionHelpVersion	TAction	ActionHelpVersion		Available	Caption: Versions...	-	Available	Review	-	-	-	-
-main.dfm	1839	ActionToolsScripting	TAction	ActionToolsScripting	8309	Partial	Run scripts	Script Manager and browser previews	Partial	Partial	0.8.0	P0	tests/gui/test_gui_display.py::test_script_manager_previews_batch_and_undoes_it_in_one_step | tests/integration/test_web_editor.py::test_web_batch_scripts_use_configured_sources_and_atomic_apply	Pascal support varies by script
+main.dfm	1839	ActionToolsScripting	TAction	ActionToolsScripting	8309	Partial	Run scripts	Script Manager and browser previews	Partial	Partial	0.9.2	P0	tests/gui/test_gui_display.py::test_script_manager_previews_batch_and_undoes_it_in_one_step | tests/integration/test_web_editor.py::test_web_batch_scripts_use_configured_sources_and_atomic_apply | tests/integration/test_web_editor.py::test_private_background_script_questions_cancel_and_logout	Browser background questions are scoped to one editor session.
 main.dfm	1846	ActionToolsGrid	TAction	ActionToolsGrid	8307	Partial	Caption: Display as grid	-	Partial	Review	-	-	-	-
 main.dfm	1855	ActionFindDisplay	TAction	ActionFindDisplay		Partial	Caption: Display results	-	Partial	Review	-	-	-	-
 main.dfm	1862	ActionFileOpen	TAction	ActionFileOpen	16463	Available	Caption: Open...	-	Available	Review	-	-	-	-
-main.dfm	1869	ActionFileSave	TAction	ActionFileSave	16467	Different	Save catalog changes	Persistent edits	Different	Review	0.7.1	P0	-	Automatic saving
+main.dfm	1869	ActionFileSave	TAction	ActionFileSave	16467	Different	Save catalog changes	Persistent edits	Different	Different	0.7.1	P0	-	Edits save automatically. Browser export creates a download.
 main.dfm	1876	ActionFileSaveAs	TAction	ActionFileSaveAs	24659	Available	Caption: Save as...	-	Available	Review	-	-	-	-
-main.dfm	1883	ActionFileImport	TAction	ActionFileImport	16457	Partial	Import catalog data	Import preview	Partial	Partial	0.7.8	P0	tests/gui/test_gui_display.py::test_import_preview_cancel_and_confirm | tests/integration/test_web_editor.py::test_import_replace_preview_is_session_bound_and_rejects_stale_catalog	-
+main.dfm	1883	ActionFileImport	TAction	ActionFileImport	16457	Partial	Import catalog data	Import preview	Partial	Partial	0.7.8	P0	tests/gui/test_gui_display.py::test_import_preview_cancel_and_confirm | tests/integration/test_web_editor.py::test_import_replace_preview_is_session_bound_and_rejects_stale_catalog	Check the format matrix before merging custom data.
 main.dfm	1890	ActionFileExport	TAction	ActionFileExport	16453	Available	Caption: Export...	-	Available	Review	-	-	-	-
 main.dfm	1897	ActionFileProperties	TAction	ActionFileProperties	32781	Available	Caption: Properties...	-	Available	Review	-	-	-	-
 main.dfm	1906	ActionMovieAdd	TAction	ActionMovieAdd	32813	Available	Caption: Add...	-	Available	Review	-	-	-	-
-main.dfm	1913	ActionMovieCopy	TAction	ActionMovieCopy	24643	Different	Copy or paste movie data	Movie clipboard	Different	Review	0.7.3	P1	tests/gui/test_gui_display.py::test_movie_clipboard_and_bulk_edit	Pastes create new records
-main.dfm	1920	ActionMoviePaste	TAction	ActionMoviePaste	24662	Different	Copy or paste movie data	Movie clipboard	Different	Review	0.7.3	P1	tests/gui/test_gui_display.py::test_movie_clipboard_and_bulk_edit	Pastes create new records
-main.dfm	1927	ActionMovieUndo	TAction	ActionMovieUndo	24666	Available	Undo movie changes	Undo	Available	Review	0.7.3	P1	tests/gui/test_gui_display.py::test_movie_clipboard_and_bulk_edit	-
+main.dfm	1913	ActionMovieCopy	TAction	ActionMovieCopy	24643	Different	Copy or paste movie data	Movie clipboard	Different	Different	0.7.3	P1	tests/gui/test_gui_display.py::test_movie_clipboard_and_bulk_edit	Desktop clipboard copies whole movies. Web selection offers batch actions.
+main.dfm	1920	ActionMoviePaste	TAction	ActionMoviePaste	24662	Different	Copy or paste movie data	Movie clipboard	Different	Desktop only	0.9.2	P1	tests/gui/test_gui_display.py::test_movie_clipboard_and_bulk_edit | tests/gui/test_gui_display.py::test_paste_selected_fields_and_script_sources	Paste new movies or select changed fields from one copied movie.
+main.dfm	1927	ActionMovieUndo	TAction	ActionMovieUndo	24666	Available	Undo movie changes	Undo	Available	Different	0.7.3	P1	tests/gui/test_gui_display.py::test_movie_clipboard_and_bulk_edit	Desktop history belongs to this window. Web Undo belongs to the server catalog.
 main.dfm	1934	ActionMovieDelete	TAction	ActionMovieDelete	32814	Available	Caption: Delete	-	Available	Review	-	-	-	-
 main.dfm	1941	ActionMovieFilePath	TAction	ActionMovieFilePath		Partial	Caption: File Path	-	Partial	Review	-	-	-	-
 main.dfm	1947	ActionMovieNumber	TAction	ActionMovieNumber	113	Partial	Caption: Change number...	-	Partial	Review	-	-	-	-
-main.dfm	1954	ActionMovieImportFiles	TAction	ActionMovieImportFiles	118	Partial	Import local files	Import Media	Partial	Partial	0.7.4	P0	tests/gui/test_gui_display.py::test_import_media_dialog_inspects_and_adds_a_real_file | tests/integration/test_web_editor.py::test_catalog_import_media_export_backup_and_restore	-
+main.dfm	1954	ActionMovieImportFiles	TAction	ActionMovieImportFiles	118	Partial	Import local files	Import Media	Partial	Partial	0.7.4	P0	tests/gui/test_gui_display.py::test_import_media_dialog_inspects_and_adds_a_real_file | tests/integration/test_web_editor.py::test_catalog_import_media_export_backup_and_restore	Browser folder selection stays within the configured media root.
 main.dfm	1961	ActionMenuGridFields	TAction	ActionMenuGridFields		Partial	Caption: Grid fields	-	Partial	Review	-	-	-	-
 main.dfm	1967	ActionMovieRenumber	TAction	ActionMovieRenumber		Available	Caption: Renumber...	-	Available	Review	-	-	-	-
-main.dfm	1975	ActionLoan	TAction	ActionLoan	120	Partial	Manage loans	Checkout and return	Partial	Partial	0.7.1	P1	tests/gui/test_gui_display.py::test_loan_out_dialog_checks_out_a_real_movie | tests/integration/test_web_editor.py::test_editor_requires_session_and_csrf_and_supports_movie_and_loan_actions | tests/gui/test_gui_display.py::test_group_loan_cancel_apply_undo	Due dates planned separately
+main.dfm	1975	ActionLoan	TAction	ActionLoan	120	Partial	Manage loans	Checkout and return	Partial	Partial	0.7.1	P1	tests/gui/test_gui_display.py::test_loan_out_dialog_checks_out_a_real_movie | tests/integration/test_web_editor.py::test_editor_requires_session_and_csrf_and_supports_movie_and_loan_actions | tests/gui/test_gui_display.py::test_group_loan_cancel_apply_undo	Check history and due dates separately from the current borrower.
 main.dfm	1982	ActionHelpIndex	TAction	ActionHelpIndex	112	Partial	Caption: Help index	-	Partial	Review	-	-	-	-
 main.dfm	1989	ActionHelpAbout	TAction	ActionHelpAbout		Available	Caption: About...	-	Available	Review	-	-	-	-
 main.dfm	1995	ActionExit	TAction	ActionExit	32883	Available	Caption: Exit	-	Available	Review	-	-	-	-
 main.dfm	2002	ActionPicSelect	TAction	ActionPicSelect	8310	Available	Caption: Select...	-	Available	Review	-	-	-	-
 main.dfm	2011	ActionPicDelete	TAction	ActionPicDelete		Available	Caption: Delete	-	Available	Review	-	-	-	-
-main.dfm	2017	ActionPicUndock	TAction	ActionPicUndock	8314	Partial	Undock the picture	View Picture	Partial	Review	0.7.6	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview	Separate viewer
+main.dfm	2017	ActionPicUndock	TAction	ActionPicUndock	8314	Partial	Undock the picture	View Picture	Partial	Different	0.7.6	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview	Open a separate desktop viewer or the image URL in a browser tab.
 main.dfm	2026	ActionMenuFile	TAction	ActionMenuFile		Partial	Caption: File	-	Partial	Review	-	-	-	-
 main.dfm	2031	ActionMenuMovie	TAction	ActionMenuMovie		Partial	Caption: Movie	-	Partial	Review	-	-	-	-
 main.dfm	2036	ActionMenuTools	TAction	ActionMenuTools		Partial	Caption: Tools	-	Partial	Review	-	-	-	-
 main.dfm	2041	ActionMenuHelp	TAction	ActionMenuHelp		Partial	Caption: Help	-	Partial	Review	-	-	-	-
-main.dfm	2046	ActionMovieImportScript	TAction	ActionMovieImportScript	117	Partial	Run scripts	Script Manager and browser previews	Partial	Partial	0.8.0	P0	tests/gui/test_gui_display.py::test_script_manager_previews_batch_and_undoes_it_in_one_step | tests/integration/test_web_editor.py::test_web_batch_scripts_use_configured_sources_and_atomic_apply	Pascal support varies by script
+main.dfm	2046	ActionMovieImportScript	TAction	ActionMovieImportScript	117	Partial	Run scripts	Script Manager and browser previews	Partial	Partial	0.8.0	P0	tests/gui/test_gui_display.py::test_script_manager_previews_batch_and_undoes_it_in_one_step | tests/integration/test_web_editor.py::test_web_batch_scripts_use_configured_sources_and_atomic_apply	Browser provider previews require recordings. Verify each script separately.
 main.dfm	2055	ActionMovieImportCD	TAction	ActionMovieImportCD	16502	Upstream stub	Empty event handler	Import Media	N/A	N/A	-	-	tests/gui/test_gui_display.py::test_import_media_dialog_inspects_and_adds_a_real_file	Media import is a Python enhancement
 main.dfm	2062	ActionMovieSearch	TAction	ActionMovieSearch		Partial	Caption: Search on internet	-	Partial	Review	-	-	-	-
 main.dfm	2070	ActionMovieFind	TAction	ActionMovieFind	16454	Partial	Caption: Find...	-	Partial	Review	-	-	-	-
 main.dfm	2078	ActionMoviePictureShow	TAction	ActionMoviePictureShow	8315	Partial	Caption: Display picture	-	Partial	Review	-	-	-	-
-main.dfm	2085	ActionMovieExtrasShow	TAction	ActionMovieExtrasShow	24699	Partial	Display Extras	Extras editor	Partial	Partial	0.7.7	P0	tests/integration/test_web_editor.py::test_web_extras_crud_checks_revisions_and_reopens_catalog	-
+main.dfm	2085	ActionMovieExtrasShow	TAction	ActionMovieExtrasShow	24699	Partial	Display Extras	Extras editor	Partial	Partial	0.7.7	P0	tests/integration/test_web_editor.py::test_web_extras_crud_checks_revisions_and_reopens_catalog	Check Extra order and pictures after changing paths.
 main.dfm	2092	ActionMovieCheck	TAction	ActionMovieCheck		Available	Caption: Check	-	Available	Review	-	-	-	-
 main.dfm	2098	ActionMovieUncheck	TAction	ActionMovieUncheck		Available	Caption: Uncheck	-	Available	Review	-	-	-	-
 main.dfm	2104	ActionMovieSelGroup	TAction	ActionMovieSelGroup		Available	Caption: Whole group	-	Available	Review	-	-	-	-
 main.dfm	2110	ActionMovieSelCheck	TAction	ActionMovieSelCheck		Available	Caption: Checked	-	Available	Review	-	-	-	-
 main.dfm	2116	ActionMovieSelUncheck	TAction	ActionMovieSelUncheck		Available	Caption: Unchecked	-	Available	Review	-	-	-	-
 main.dfm	2122	ActionPicSaveAs	TAction	ActionPicSaveAs		Partial	Caption: Save as...	-	Partial	Review	-	-	-	-
-main.dfm	2128	ActionPicCopy	TAction	ActionPicCopy		Partial	Copy or paste the picture	Movie > Picture	Partial	Review	0.7.1	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview	Internal clipboard and separate system paste
+main.dfm	2128	ActionPicCopy	TAction	ActionPicCopy		Partial	Copy or paste the picture	Movie > Picture	Partial	Different	0.7.1	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview	Copy from the desktop picture menu. Browsers use their own image commands.
 main.dfm	2134	ActionMenuPicture	TAction	ActionMenuPicture		Partial	Caption: Picture	-	Partial	Review	-	-	-	-
 main.dfm	2140	ActionMovieStats	TAction	ActionMovieStats		Available	Caption: Statistics...	-	Available	Review	-	-	-	-
 main.dfm	2148	ActionMenuGet	TAction	ActionMenuGet		Partial	Caption: Get information	-	Partial	Review	-	-	-	-
-main.dfm	2154	ActionMovieNext	TAction	ActionMovieNext		Available	Step through movies	Previous and Next	Available	Review	0.7.1	P1	tests/gui/test_gui_display.py::test_previous_next_movie_navigation_steps_the_real_table_selection	-
-main.dfm	2159	ActionMoviePrevious	TAction	ActionMoviePrevious		Available	Step through movies	Previous and Next	Available	Review	0.7.1	P1	tests/gui/test_gui_display.py::test_previous_next_movie_navigation_steps_the_real_table_selection	-
+main.dfm	2154	ActionMovieNext	TAction	ActionMovieNext		Available	Step through movies	Previous and Next	Available	Different	0.7.1	P1	tests/gui/test_gui_display.py::test_previous_next_movie_navigation_steps_the_real_table_selection	Check movement within current results in each view.
+main.dfm	2159	ActionMoviePrevious	TAction	ActionMoviePrevious		Available	Step through movies	Previous and Next	Available	Different	0.7.1	P1	tests/gui/test_gui_display.py::test_previous_next_movie_navigation_steps_the_real_table_selection	Check movement within current results in each view.
 main.dfm	2164	ActionDisplayPictureToolbar	TAction	ActionDisplayPictureToolbar		Available	Caption: Picture Toolbar	-	Available	Review	-	-	-	-
 main.dfm	2172	ActionDisplayMainToolbar	TAction	ActionDisplayMainToolbar		Available	Caption: Main Toolbar	-	Available	Review	-	-	-	-
 main.dfm	2179	ActionFileOpenNoRecent	TAction	ActionFileOpenNoRecent		Available	Show disabled placeholder when history is empty	No recent catalogs	Available	N/A	-	-	tests/gui/test_gui_display.py::test_recent_catalogs_reopen_and_clear	-
@@ -1169,29 +1169,29 @@ main.dfm	2185	ActionMenuGroup	TAction	ActionMenuGroup		Partial	Caption: Group by
 main.dfm	2191	ActionGroupNone	TAction	ActionGroupNone		Available	Caption: < none >	-	Available	Review	-	-	-	-
 main.dfm	2200	ActionRefresh	TAction	ActionRefresh	116	Available	Caption: Refresh	-	Available	Review	-	-	-	-
 main.dfm	2207	ActionGroupsFormatNone	TAction	ActionGroupsFormatNone		Partial	Caption: < none >	-	Partial	Review	-	-	-	-
-main.dfm	2216	ActionFilePrint	TAction	ActionFilePrint	16464	Partial	Print movies	Print Preview and Print reports	Partial	Partial	0.7.2	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview | tests/integration/test_web_editor.py::test_web_report_with_checked_scope	Browser print dialog and three built-in reports
+main.dfm	2216	ActionFilePrint	TAction	ActionFilePrint	16464	Partial	Print movies	Print Preview and Print reports	Partial	Partial	0.7.2	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview | tests/integration/test_web_editor.py::test_web_report_with_checked_scope	Reports and printable layouts use the browser print dialog.
 main.dfm	2225	ActionFindWholefield	TAction	ActionFindWholefield		Available	Caption: Whole field only	-	Available	Review	-	-	-	-
 main.dfm	2234	ActionDisplayExtrasToolbar	TAction	ActionDisplayExtrasToolbar		Available	Caption: Extras Toolbar	-	Available	Review	-	-	-	-
 main.dfm	2241	ActionDisplayStatusBar	TAction	ActionDisplayStatusBar		Available	Caption: Status Bar	-	Available	Review	-	-	-	-
 main.dfm	2248	ActionURLOpen	TAction	ActionURLOpen		Available	Caption: Open URL	-	Available	Review	-	-	-	-
 main.dfm	2254	ActionURLBrowse	TAction	ActionURLBrowse		Partial	Caption: Browse...	-	Partial	Review	-	-	-	-
 main.dfm	2260	ActionStretchList	TAction	ActionStretchList	122	Partial	Caption: Stretch list	-	Partial	Review	-	-	-	-
-main.dfm	2267	ActionDisplayHTML	TAction	ActionDisplayHTML	123	Partial	Show HTML layout	HTML preview	Partial	Review	0.7.2	P0	tests/gui/test_gui_display.py::test_html_layout_maps_a_real_tkinterweb_widget_and_renders_the_selection	-
+main.dfm	2267	ActionDisplayHTML	TAction	ActionDisplayHTML	123	Partial	Show HTML layout	HTML preview	Partial	Partial	0.7.2	P0	tests/gui/test_gui_display.py::test_html_layout_maps_a_real_tkinterweb_widget_and_renders_the_selection	Web HTML uses a built-in card. Manage offers a restricted template preview.
 main.dfm	2276	ActionSelectHTML	TAction	ActionSelectHTML		Partial	Caption: Select HTML	-	Partial	Review	-	-	-	-
-main.dfm	2282	ActionDisplayThumbnails	TAction	ActionDisplayThumbnails	115	Available	Show thumbnails	Thumbnails	Available	Review	0.7.4	P0	tests/gui/test_gui_display.py::test_thumbnail_layout_filters_paginates_and_keeps_movie_selection	-
+main.dfm	2282	ActionDisplayThumbnails	TAction	ActionDisplayThumbnails	115	Available	Show thumbnails	Thumbnails	Available	Available	0.7.4	P0	tests/gui/test_gui_display.py::test_thumbnail_layout_filters_paginates_and_keeps_movie_selection	Web Posters uses pages. Check keyboard focus on page changes.
 main.dfm	2289	ActionMenuSort	TAction	ActionMenuSort		Partial	Caption: Sort by	-	Partial	Review	-	-	-	-
 main.dfm	2295	ActionSortAscend	TAction	ActionSortAscend		Available	Caption: Ascending	-	Available	Review	-	-	-	-
 main.dfm	2301	ActionSortDescend	TAction	ActionSortDescend		Available	Caption: Descending	-	Available	Review	-	-	-	-
 main.dfm	2307	ActionSortAdvanced	TAction	ActionSortAdvanced		Available	Caption: Advanced...	-	Available	Review	-	-	-	-
-main.dfm	2314	ActionURLCopy	TAction	ActionURLCopy		Missing	Copy URL or file path to clipboard	Copy URL and Copy File Path	Available	Review	0.7.1	P1	tests/gui/test_gui_display.py::test_copy_links_tracks_single_selection_in_both_menus	One selected movie with a populated field
-main.dfm	2320	ActionManageFields	TAction	ActionManageFields		Partial	Manage custom fields	Custom field definitions	Partial	Review	0.7.1	P1	tests/gui/test_gui_display.py::test_edit_custom_definition_preserves_tags_and_imported_movie_values	Type conversion and removal remain open
+main.dfm	2314	ActionURLCopy	TAction	ActionURLCopy		Missing	Copy URL or file path to clipboard	Copy URL and Copy File Path	Available	Different	0.7.1	P1	tests/gui/test_gui_display.py::test_copy_links_tracks_single_selection_in_both_menus	Desktop copies one populated URL. Browser users can copy the link.
+main.dfm	2320	ActionManageFields	TAction	ActionManageFields		Partial	Manage custom fields	Custom field definitions	Partial	Partial	0.9.2	P1	tests/gui/test_gui_display.py::test_edit_custom_definition_preserves_tags_and_imported_movie_values | tests/gui/test_gui_display.py::test_structure_preview_cancel_then_apply	Preview type, tag, order, fill and deletion on desktop. Check filters manually.
 main.dfm	2326	ActionURLExplore	TAction	ActionURLExplore		Partial	Caption: Open Folder	-	Partial	Review	-	-	-	-
 main.dfm	2332	ActionMenuDisplay	TAction	ActionMenuDisplay		Partial	Caption: Display	-	Partial	Review	-	-	-	-
 main.dfm	2337	ActionMovieUrl	TAction	ActionMovieUrl		Partial	Caption: URL	-	Partial	Review	-	-	-	-
 main.dfm	2343	ActionManagePictures	TAction	ActionManagePictures		Partial	Caption: Manage pictures...	-	Partial	Review	-	-	-	-
-main.dfm	2349	ActionPicPaste	TAction	ActionPicPaste		Partial	Copy or paste the picture	Movie > Picture	Partial	Review	0.7.1	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview | tests/gui/test_gui_display.py::test_picture_file_clipboard_cancel_and_undo	Internal clipboard and separate system paste
+main.dfm	2349	ActionPicPaste	TAction	ActionPicPaste		Partial	Copy or paste the picture	Movie > Picture	Partial	Different	0.7.1	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview | tests/gui/test_gui_display.py::test_picture_file_clipboard_cancel_and_undo	Web uploads accept images and crop coordinates. Desktop has system paste.
 main.dfm	2355	ActionFindReverse	TAction	ActionFindReverse		Available	Caption: Reverse results	-	Available	Review	-	-	-	-
-main.dfm	2362	ActionHTMLEditor	TAction	ActionHTMLEditor	16507	Missing	Edit HTML templates	HTML Template Editor	Partial	Review	0.7.2	P0	tests/gui/test_gui_display.py::test_html_template_editor_save_reopen_print_preserves_catalog	Single-movie layouts with structural HTML
+main.dfm	2362	ActionHTMLEditor	TAction	ActionHTMLEditor	16507	Partial	Edit HTML templates	HTML Template Editor	Partial	Partial	0.9.2	P0	tests/gui/test_gui_display.py::test_html_template_editor_save_reopen_print_preserves_catalog | tests/unit/test_html_template.py::test_print_all_layout_escapes_contents_and_breaks_pages	Desktop prints one movie or the catalog. Browser previews one restricted layout.
 main.dfm	2369	ActionMenuGroupsFormat	TAction	ActionMenuGroupsFormat		Partial	Caption: Groups formatting	-	Partial	Review	-	-	-	-
 main.dfm	2386	PopupMovieList	TTBXPopupMenu			Review	-	-	Review	Review	-	-	-	-
 main.dfm	2390	MnuMlpAdd	TTBXItem	ActionMovieAdd		Available	Caption: Add...	-	Available	Review	-	-	-	-
@@ -1200,8 +1200,8 @@ main.dfm	2396	MnuMlpNum	TTBXItem	ActionMovieNumber		Partial	Caption: Change numb
 main.dfm	2399	MnuMlpGet	TTBXSubmenuItem	ActionMenuGet		Partial	Caption: Get information	-	Partial	Review	-	-	-	-
 main.dfm	2403	MnuMlpSch	TTBXSubmenuItem	ActionMovieSearch		Partial	Caption: Search on internet	-	Partial	Review	-	-	-	-
 main.dfm	2407	MnuMlp__1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
-main.dfm	2409	MnuMlpCpy	TTBXItem	ActionMovieCopy		Different	Copy or paste movie data	Movie clipboard	Different	Review	0.7.3	P1	tests/gui/test_gui_display.py::test_movie_clipboard_and_bulk_edit	Pastes create new records
-main.dfm	2412	MnuMlpPst	TTBXItem	ActionMoviePaste		Different	Copy or paste movie data	Movie clipboard	Different	Review	0.7.3	P1	tests/gui/test_gui_display.py::test_movie_clipboard_and_bulk_edit	Pastes create new records
+main.dfm	2409	MnuMlpCpy	TTBXItem	ActionMovieCopy		Different	Copy or paste movie data	Movie clipboard	Different	Different	0.7.3	P1	tests/gui/test_gui_display.py::test_movie_clipboard_and_bulk_edit	Desktop clipboard copies whole movies. Web selection offers batch actions.
+main.dfm	2412	MnuMlpPst	TTBXItem	ActionMoviePaste		Different	Copy or paste movie data	Movie clipboard	Different	Desktop only	0.9.2	P1	tests/gui/test_gui_display.py::test_movie_clipboard_and_bulk_edit | tests/gui/test_gui_display.py::test_paste_selected_fields_and_script_sources	Paste new movies or select changed fields from one copied movie.
 main.dfm	2415	MnuMlp__2	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
 main.dfm	2417	MnuSelected	TTBXSubmenuItem			Review	-	-	Review	Review	-	-	-	-
 main.dfm	2419	MnuMlpChk	TTBXItem	ActionMovieCheck		Available	Caption: Check	-	Available	Review	-	-	-	-
@@ -1227,13 +1227,13 @@ main.dfm	2476	MnuTbpStb	TTBXItem	ActionDisplayStatusBar		Available	Caption: Stat
 main.dfm	2624	PopupEURL	TTBXPopupMenu			Review	-	-	Review	Review	-	-	-	-
 main.dfm	2629	MnuPopupUrpOpen	TTBXItem	ActionURLOpen		Available	Caption: Open URL	-	Available	Review	-	-	-	-
 main.dfm	2632	MnuPopupUrlExp	TTBXItem	ActionURLExplore		Partial	Caption: Open Folder	-	Partial	Review	-	-	-	-
-main.dfm	2635	MnuPopupUrlCopy	TTBXItem	ActionURLCopy		Missing	Copy URL or file path to clipboard	Copy URL and Copy File Path	Available	Review	0.7.1	P1	tests/gui/test_gui_display.py::test_copy_links_tracks_single_selection_in_both_menus	One selected movie with a populated field
+main.dfm	2635	MnuPopupUrlCopy	TTBXItem	ActionURLCopy		Missing	Copy URL or file path to clipboard	Copy URL and Copy File Path	Available	Different	0.7.1	P1	tests/gui/test_gui_display.py::test_copy_links_tracks_single_selection_in_both_menus	Desktop copies one populated URL. Browser users can copy the link.
 main.dfm	2638	MnuPopupUrlBrw	TTBXItem	ActionURLBrowse		Partial	Caption: Browse...	-	Partial	Review	-	-	-	-
 main.dfm	2642	PopupImage	TTBXPopupMenu			Review	-	-	Review	Review	-	-	-	-
 main.dfm	2645	TBXMnuPicSelect	TTBXItem	ActionPicSelect		Available	Caption: Select...	-	Available	Review	-	-	-	-
 main.dfm	2648	TBXMnuPicSaveAs	TTBXItem	ActionPicSaveAs		Partial	Caption: Save as...	-	Partial	Review	-	-	-	-
-main.dfm	2651	TBXMnuPicCopy	TTBXItem	ActionPicCopy		Partial	Copy or paste the picture	Movie > Picture	Partial	Review	0.7.1	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview	Internal clipboard and separate system paste
-main.dfm	2654	TBXMnuPicPaste	TTBXItem	ActionPicPaste		Partial	Copy or paste the picture	Movie > Picture	Partial	Review	0.7.1	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview | tests/gui/test_gui_display.py::test_picture_file_clipboard_cancel_and_undo	Internal clipboard and separate system paste
+main.dfm	2651	TBXMnuPicCopy	TTBXItem	ActionPicCopy		Partial	Copy or paste the picture	Movie > Picture	Partial	Different	0.7.1	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview	Copy from the desktop picture menu. Browsers use their own image commands.
+main.dfm	2654	TBXMnuPicPaste	TTBXItem	ActionPicPaste		Partial	Copy or paste the picture	Movie > Picture	Partial	Different	0.7.1	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview | tests/gui/test_gui_display.py::test_picture_file_clipboard_cancel_and_undo	Web uploads accept images and crop coordinates. Desktop has system paste.
 main.dfm	2657	TBXMnuPicDelete	TTBXItem	ActionPicDelete		Available	Caption: Delete	-	Available	Review	-	-	-	-
 main.dfm	2661	PopupHTMLViewer	TTBXPopupMenu			Review	-	-	Review	Review	-	-	-	-
 main.dfm	2664	MnuHtmlCopy	TTBXItem	MnuHtmlCopyClick		Review	-	-	Review	Review	-	-	-	-

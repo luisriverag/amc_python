@@ -1,6 +1,118 @@
 """Desktop command translations. Untranslated labels retain their English wording."""
 
 _COMMANDS = {
+    "Browse a picture for each movie below, then Apply. Movies left unassigned keep their current picture. Crop is optional and only applies to embedded pictures.": (
+        "Elige una imagen para cada película y pulsa Aplicar. Las películas sin asignación conservan su imagen. Solo se pueden recortar las imágenes incrustadas.",
+        "Choisissez une image par film et cliquez sur Appliquer. Les films sans sélection conservent leur image. Seules les images intégrées peuvent être recadrées.",
+    ),
+    "Choose a .json, .xml, .csv, .html, or .amc destination.": (
+        "Elige un destino .json, .xml, .csv, .html o .amc.",
+        "Choisissez une destination .json, .xml, .csv, .html ou .amc.",
+    ),
+    "Choose a picture for at least one movie.": (
+        "Elige una imagen para al menos una película.",
+        "Choisissez une image pour au moins un film.",
+    ),
+    "Choose a picture for this movie before cropping.": (
+        "Antes de recortar, elige una imagen para esta película.",
+        "Choisissez une image pour ce film avant le recadrage.",
+    ),
+    "Choose a poster before cropping.": (
+        "Elige un cartel antes de recortar.",
+        "Choisissez une affiche avant le recadrage.",
+    ),
+    "Choose a template file for individual movie pages.": (
+        "Elige una plantilla para las páginas individuales.",
+        "Choisissez un modèle pour les pages individuelles.",
+    ),
+    "Choose a template file for the full catalog page.": (
+        "Elige una plantilla para el catálogo completo.",
+        "Choisissez un modèle pour le catalogue complet.",
+    ),
+    "Choose at least one of Full catalog page or Individual movie pages.": (
+        "Selecciona la página del catálogo completo, las páginas individuales o ambas.",
+        "Sélectionnez la page du catalogue complet, les pages individuelles ou les deux.",
+    ),
+    "Dates YYYY-MM-DD • Currency EUR, USD, … • Alternate titles en=Title; fr=Titre": (
+        "Fechas AAAA-MM-DD • Moneda EUR, USD, … • Títulos alternativos es=Título; fr=Titre",
+        "Dates AAAA-MM-JJ • Devise EUR, USD, … • Titres alternatifs en=Title; fr=Titre",
+    ),
+    "Deleted and unmatched movies require manual review. Deselect them to continue.": (
+        "Revisa manualmente las películas eliminadas o sin correspondencia. Desmárcalas para continuar.",
+        "Vérifiez manuellement les films supprimés ou sans correspondance. Désélectionnez-les pour continuer.",
+    ),
+    "Embed found poster images in the catalog?\nChoose No to keep links to the image files.": (
+        "¿Incrustar los carteles encontrados en el catálogo? Elige No para conservar los enlaces a los archivos.",
+        "Intégrer les affiches trouvées au catalogue ? Choisissez Non pour conserver les liens vers les fichiers.",
+    ),
+    "Enable persistent movie IDs in this catalog to record future script changes? This saves the catalog.": (
+        "¿Activar identificadores permanentes para registrar los futuros cambios de scripts? Se guardará el catálogo.",
+        "Activer les identifiants permanents pour enregistrer les prochaines modifications des scripts ? Le catalogue sera enregistré.",
+    ),
+    'Example: [Year] >= 2000 and [Director] <-- "Scott"': (
+        'Ejemplo: [Year] >= 2000 and [Director] <-- "Scott"',
+        'Exemple : [Year] >= 2000 and [Director] <-- "Scott"',
+    ),
+    "Extraction mode must be full, defer, or skip.": (
+        "El modo de extracción debe ser full, defer o skip.",
+        "Le mode d’extraction doit être full, defer ou skip.",
+    ),
+    "License: GPL-2.0-or-later": ("Licencia: GPL-2.0-or-later", "Licence : GPL-2.0-or-later"),
+    "List choices\n(one per line)": (
+        "Opciones de la lista (una por línea)",
+        "Choix de la liste (un par ligne)",
+    ),
+    "Maximum depth must be a non-negative integer.": (
+        "La profundidad máxima debe ser un entero no negativo.",
+        "La profondeur maximale doit être un entier positif ou nul.",
+    ),
+    "Merge adjacent CD1/CD2-style files into one movie?": (
+        "¿Combinar archivos consecutivos de tipo CD1/CD2 en una película?",
+        "Regrouper les fichiers consécutifs de type CD1/CD2 en un seul film ?",
+    ),
+    "No .ifs scripts found in this folder.": (
+        "No hay scripts .ifs en esta carpeta.",
+        "Aucun script .ifs dans ce dossier.",
+    ),
+    "No broken picture links.": ("No hay enlaces rotos a imágenes.", "Aucun lien d’image rompu."),
+    "No differences in eligible fields.": (
+        "No hay diferencias en los campos admitidos.",
+        "Aucune différence dans les champs pris en charge.",
+    ),
+    "No duplicate title/year groups found.": (
+        "No se encontraron títulos duplicados del mismo año.",
+        "Aucun doublon de titre pour la même année.",
+    ),
+    "No unique filename matches.": (
+        "No hay coincidencias únicas por nombre de archivo.",
+        "Aucune correspondance unique de nom de fichier.",
+    ),
+    "Preview Export": ("Vista previa de exportación", "Aperçu de l’exportation"),
+    "Review Field Change": ("Revisar cambio de campo", "Vérifier la modification du champ"),
+    "Save or revert the name and list choices first.": (
+        "Primero guarda o revierte el nombre y las opciones de la lista.",
+        "Enregistrez ou rétablissez d’abord le nom et les choix de la liste.",
+    ),
+    "Select Add or Relink rows. Verify Same size matches manually. Ambiguous rows are skipped.": (
+        "Selecciona las filas para añadir o volver a enlazar. Comprueba los archivos del mismo tamaño. Se omiten los casos ambiguos.",
+        "Sélectionnez les lignes à ajouter ou à relier. Vérifiez les fichiers de même taille. Les cas ambigus sont ignorés.",
+    ),
+    "The added movies are outside the current filters.": (
+        "Las películas añadidas quedan fuera de los filtros actuales.",
+        "Les films ajoutés sont exclus par les filtres actuels.",
+    ),
+    "Use Save As to create an editable AMC 4.2 or JSON copy.": (
+        "Usa Guardar como para crear una copia editable en AMC 4.2 o JSON.",
+        "Utilisez Enregistrer sous pour créer une copie modifiable au format AMC 4.2 ou JSON.",
+    ),
+    "Use an Ant Movie Catalog template — a real .html file with $$TAG_NAME placeholders from AMC's own HTML export? Choose No for AMC Python's own default table export.": (
+        "¿Usar una plantilla HTML de Ant Movie Catalog con marcadores $$TAG_NAME? Elige No para exportar la tabla predeterminada de AMC Python.",
+        "Utiliser un modèle HTML Ant Movie Catalog avec des balises $$TAG_NAME ? Choisissez Non pour exporter le tableau par défaut d’AMC Python.",
+    ),
+    "Yes — create a backup from the current catalog.\nNo — restore a trusted archive in a new folder.": (
+        "Elige «Sí» para crear una copia del catálogo actual o «No» para restaurar un archivo de confianza en una carpeta nueva.",
+        "Choisissez « Oui » pour sauvegarder le catalogue actuel ou « Non » pour restaurer une archive fiable dans un nouveau dossier.",
+    ),
     "Print entire catalog": ("Imprimir catálogo completo", "Imprimer tout le catalogue"),
     "Three-Way Sync": ("Sincronización a tres bandas", "Synchronisation à trois versions"),
     "Paste Selected Fields": ("Pegar campos seleccionados", "Coller les champs sélectionnés"),

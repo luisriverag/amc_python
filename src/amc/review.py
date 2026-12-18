@@ -380,7 +380,10 @@ def media_window(parent: CatalogWindow) -> None:
         tree.configure(selectmode="extended")
         ttk.Label(
             dialog,
-            text="Select Add or Relink rows. Verify Same size matches manually. Ambiguous rows are skipped.",
+            text=local(
+                parent,
+                "Select Add or Relink rows. Verify Same size matches manually. Ambiguous rows are skipped.",
+            ),
         ).pack()
 
         def apply():
@@ -679,7 +682,10 @@ def insights_window(parent: CatalogWindow) -> None:
             inputs[key] = entry
         ttk.Label(
             form,
-            text="Dates YYYY-MM-DD • Currency EUR, USD, … • Alternate titles en=Title; fr=Titre",
+            text=local(
+                parent,
+                "Dates YYYY-MM-DD • Currency EUR, USD, … • Alternate titles en=Title; fr=Titre",
+            ),
         ).grid(row=9, columnspan=4)
 
         def save():
@@ -718,7 +724,10 @@ def script_sources_window(parent: CatalogWindow) -> None:
     if KEY not in service.catalog.metadata:
         if not messagebox.askyesno(
             "Script Sources",
-            "Enable persistent movie IDs in this catalog to record future script changes? This saves the catalog.",
+            local(
+                parent,
+                "Enable persistent movie IDs in this catalog to record future script changes? This saves the catalog.",
+            ),
             default="no",
             parent=parent,
         ):
@@ -799,7 +808,7 @@ def structure_window(parent: CatalogWindow, editor: tk.Toplevel, field) -> None:
             if field.choices and not remove.get() and kind.get() != "ftList":
                 action += f"\nThis removes {len(field.choices)} list choices."
             if not messagebox.askokcancel(
-                "Review Field Change",
+                local(parent, "Review Field Change"),
                 f"{action}\nPopulated movies: {plan.populated}\nBlanks filled: {plan.filled}\nSaved filters and templates are not rewritten. Apply?",
                 parent=dialog,
                 default="cancel",
@@ -885,7 +894,9 @@ def sync_window(parent: CatalogWindow) -> None:
         return
     rows = [r for r in plan.rows if r.status != "Identical"]
     if not rows:
-        messagebox.showinfo(title, "No differences in eligible fields.", parent=parent)
+        messagebox.showinfo(
+            title, local(parent, "No differences in eligible fields."), parent=parent
+        )
         return
     dialog, tree = review_table(
         parent,
@@ -922,7 +933,10 @@ def sync_window(parent: CatalogWindow) -> None:
             else:
                 messagebox.showinfo(
                     title,
-                    "Deleted and unmatched movies require manual review. Deselect them to continue.",
+                    local(
+                        parent,
+                        "Deleted and unmatched movies require manual review. Deselect them to continue.",
+                    ),
                     parent=dialog,
                 )
                 return

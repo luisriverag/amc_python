@@ -1,5 +1,7 @@
 # Desktop interface
 
+For features on main since 0.8.2, see [how to test the changes](verification-0.9.2.md#how-to-test-the-changes).
+
 **New to the desktop?** Start with [your first catalog](getting-started.md#first-launch-on-desktop).
 Press Ctrl+Shift+P (Command+Shift+P on macOS) to find a command by name.
 

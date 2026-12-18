@@ -1,0 +1,389 @@
+English literal	Modules	Spanish lookup	French lookup
+(unassigned)	gui	Sin asignar	Non attribué
+A portable Python port of Ant Movie Catalog.	gui	Versión portátil de Ant Movie Catalog en Python.	Version portable d’Ant Movie Catalog en Python.
+AMC Python	gui	review	review
+AMC Script Manager...	gui	Gestor de guiones AMC...	Gestionnaire de scripts AMC...
+About AMC Python	gui	Acerca de AMC Python	À propos d’AMC Python
+About AMC Python...	gui	Acerca de AMC Python...	À propos d’AMC Python...
+Add	gui	Añadir	Ajouter
+Add Custom Field	gui	Añadir campo personalizado	Ajouter un champ personnalisé
+Advanced Search	gui	Búsqueda avanzada	Recherche avancée
+Advanced Search…	gui	Búsqueda avanzada…	Recherche avancée…
+Alternate row colors	gui	Alternar colores de filas	Alterner les couleurs des lignes
+Apply	gui	Aplicar	Appliquer
+Apply Crop	gui	Aplicar recorte	Recadrer
+Apply Selected	review	Aplicar selección	Appliquer la sélection
+Apply selected fields	review	Aplicar campos seleccionados	Appliquer les champs sélectionnés
+Archive created and verified.	portable	Archivo creado y verificado.	Archive créée et vérifiée.
+Arrange Movie Columns...	gui	Organizar columnas...	Réorganiser les colonnes...
+Arrange movie columns	gui	Organizar columnas	Réorganiser les colonnes
+Artwork	gui	Carátula	Jaquette
+Assign consecutive numbers in the current catalog order?	gui	¿Numerar consecutivamente según el orden actual?	Numéroter les films dans l’ordre actuel ?
+Assign pictures	gui	Asignar imágenes	Attribuer les images
+Attach same-name or folder poster images?	gui	¿Adjuntar carteles del mismo nombre o carpeta?	Joindre les affiches du même nom ou dossier ?
+Automatic backups per catalog (0 disables)	gui	Copias por catálogo (0 desactiva)	Sauvegardes par catalogue (0 désactive)
+Back up catalog	gui	Crear copia de seguridad	Sauvegarder le catalogue
+Backup complete	gui	Copia completada	Sauvegarde terminée
+Backup...	gui	Copia de seguridad...	Sauvegarder...
+Borrower	gui	Prestatario	Emprunteur
+Browse	gui	Examinar	Parcourir
+Browse a picture for each movie below, then Apply. Movies left unassigned keep their current picture. Crop is optional and only applies to embedded pictures.	gui	Elige una imagen para cada película y pulsa Aplicar. Las películas sin asignación conservan su imagen. Solo se pueden recortar las imágenes incrustadas.	Choisissez une image par film et cliquez sur Appliquer. Les films sans sélection conservent leur image. Seules les images intégrées peuvent être recadrées.
+Browse...	gui	Examinar...	Parcourir...
+Browse…	gui	Examinar…	Parcourir…
+CSV import	gui	Importar CSV	Importer un CSV
+Cancel	gui, review	Cancelar	Annuler
+Cancel Preview	gui	Cancelar vista previa	Annuler l’aperçu
+Catalog Health...	gui	Estado del catálogo...	État du catalogue...
+Catalog Properties	gui	Propiedades del catálogo	Propriétés du catalogue
+Catalog Properties...	gui	Propiedades del catálogo...	Propriétés du catalogue...
+Catalog opened read-only	gui	Catálogo abierto en modo de solo lectura	Catalogue ouvert en lecture seule
+Catalog script locks	gui	Campos protegidos del catálogo	Champs protégés du catalogue
+Catalog statistics	gui	Estadísticas del catálogo	Statistiques du catalogue
+Change Field Structure	gui, review	Cambiar estructura del campo	Modifier la structure du champ
+Check Out	gui	Prestar	Prêter
+Check for Script Update	gui	Buscar actualizaciones del guion	Rechercher une mise à jour du script
+Check for Updates...	gui	Buscar actualizaciones...	Rechercher des mises à jour...
+Check for Update…	gui	Buscar actualización…	Rechercher une mise à jour…
+Check out movie	gui	Prestar película	Prêter un film
+Checked	gui	Marcada	Coché
+Choose HTML Preview Template...	gui	Elegir plantilla HTML de vista previa...	Choisir le modèle d’aperçu HTML...
+Choose HTML templates or cancel to skip	portable	Elegir plantillas HTML o cancelar para omitir	Choisir les modèles HTML ou annuler pour ignorer
+Choose Player	gui	Elegir reproductor	Choisir un lecteur
+Choose Player...	gui	Elegir reproductor...	Choisir un lecteur...
+Choose a .json, .xml, .csv, .html, or .amc destination.	gui	Elige un destino .json, .xml, .csv, .html o .amc.	Choisissez une destination .json, .xml, .csv, .html ou .amc.
+Choose a folder for individual movie pages	gui	Elegir una carpeta para las fichas individuales	Choisir un dossier pour les fiches individuelles
+Choose a media folder	gui	Elegir carpeta multimedia	Choisir un dossier multimédia
+Choose a picture for at least one movie.	gui	Elige una imagen para al menos una película.	Choisissez une image pour au moins un film.
+Choose a picture for this movie before cropping.	gui	Antes de recortar, elige una imagen para esta película.	Choisissez une image pour ce film avant le recadrage.
+Choose a poster before cropping.	gui	Elige un cartel antes de recortar.	Choisissez une affiche avant le recadrage.
+Choose a separate file for the export.	gui	Elige otro archivo para exportar.	Choisissez un autre fichier pour l’exportation.
+Choose a template file for individual movie pages.	gui	Elige una plantilla para las páginas individuales.	Choisissez un modèle pour les pages individuelles.
+Choose a template file for the full catalog page.	gui	Elige una plantilla para el catálogo completo.	Choisissez un modèle pour le catalogue complet.
+Choose an individual-movie template for the HTML preview	gui	Elegir plantilla individual para la vista HTML	Choisir un modèle individuel pour l’aperçu HTML
+Choose at least one of Full catalog page or Individual movie pages.	gui	Selecciona la página del catálogo completo, las páginas individuales o ambas.	Sélectionnez la page du catalogue complet, les pages individuelles ou les deux.
+Choose each sort field once.	gui	Elige cada campo una sola vez.	Choisissez chaque champ de tri une seule fois.
+Choose media files	gui	Elegir archivos multimedia	Choisir les fichiers multimédias
+Choose parent folder	portable	Elegir carpeta principal	Choisir le dossier parent
+Choose poster	gui	Elegir cartel	Choisir une affiche
+Choose supplementary picture	gui	Elegir imagen adicional	Choisir une image supplémentaire
+Clean Selection	review	Limpiar selección	Nettoyer la sélection
+Clean Selection...	gui	Limpiar selección...	Nettoyer la sélection...
+Cleanup preset	review	Ajuste de limpieza	Préréglage de nettoyage
+Clear	gui	Borrar	Effacer
+Clear History	gui	Borrar historial	Effacer l’historique
+Clear Recent Catalogs	gui	Borrar catálogos recientes	Effacer les catalogues récents
+Clear Saved Filters and History	gui	Borrar filtros guardados e historial	Effacer les filtres enregistrés et l’historique
+Clear Search	gui	Borrar búsqueda	Effacer la recherche
+Clear filters	gui	Borrar filtros	Effacer les filtres
+Clear pictures	gui	Quitar imágenes	Retirer les images
+Clipboard	gui	Portapapeles	Presse-papiers
+Close	gui, review	Cerrar	Fermer
+Collection Insights...	gui	Análisis de la colección...	Analyse de la collection...
+Collection details	review	Detalles de la colección	Détails de la collection
+Color Tag	gui	Etiqueta de color	Étiquette de couleur
+Column separator (comma, semicolon or tab)	gui	Separador de columnas (coma, punto y coma o tabulación)	Séparateur de colonnes (virgule, point-virgule ou tabulation)
+Compare...	review	Comparar...	Comparer...
+Confirm backup	portable	Confirmar copia de seguridad	Confirmer la sauvegarde
+Copy Picture	gui	Copiar imagen	Copier l’image
+Copy pictures	gui	Copiar imágenes	Copier les images
+Could not add custom field	gui	No se pudo añadir el campo	Impossible d’ajouter le champ
+Could not add movies	gui	No se pudieron añadir películas	Impossible d’ajouter les films
+Could not apply IMDb update	gui	Error al actualizar desde IMDb	Échec de la mise à jour IMDb
+Could not assign pictures	gui	Error al asignar imágenes	Échec de l’attribution des images
+Could not back up catalog	gui	Error al crear copia de seguridad	Échec de la sauvegarde
+Could not check in movie	gui	Error al devolver la película	Échec du retour du film
+Could not check out movie	gui	Error al prestar la película	Échec du prêt du film
+Could not clear pictures	gui	Error al quitar imágenes	Impossible de retirer les images
+Could not create catalog	gui	Error al crear el catálogo	Impossible de créer le catalogue
+Could not cut movies	gui	Error al cortar películas	Impossible de couper les films
+Could not export catalog	gui	Error al exportar el catálogo	Échec de l’exportation du catalogue
+Could not export loan history	gui	Error al exportar el historial	Échec de l’exportation des prêts
+Could not fetch IMDb metadata	gui	Error al consultar IMDb	Impossible de consulter IMDb
+Could not import catalog	gui	Error al importar el catálogo	Échec de l’importation du catalogue
+Could not import media	gui	Error al importar archivos	Échec de l’importation des médias
+Could not install script update	gui	Error al actualizar el guion	Échec de la mise à jour du script
+Could not open catalog	gui	Error al abrir el catálogo	Impossible d’ouvrir le catalogue
+Could not open movie URL	gui	Error al abrir la URL	Impossible d’ouvrir l’URL
+Could not read loan history	gui	Error al leer el historial de préstamos	Impossible de lire l’historique des prêts
+Could not redo change	gui	Error al rehacer el cambio	Impossible de rétablir la modification
+Could not reload catalog	gui	Error al recargar el catálogo	Impossible de recharger le catalogue
+Could not remove movie	gui	Error al eliminar la película	Impossible de supprimer le film
+Could not renumber movies	gui	Error al renumerar películas	Impossible de renuméroter les films
+Could not restore catalog	gui	Error al restaurar el catálogo	Échec de la restauration
+Could not save catalog	gui	Error al guardar el catálogo	Impossible d’enregistrer le catalogue
+Could not save catalog properties	gui	Error al guardar las propiedades	Impossible d’enregistrer les propriétés
+Could not save color tags	gui	Error al guardar las etiquetas	Impossible d’enregistrer les étiquettes
+Could not save custom field	gui	Error al guardar el campo	Impossible d’enregistrer le champ
+Could not save movie	gui	Error al guardar la película	Impossible d’enregistrer le film
+Could not save script	gui	Error al guardar el guion	Impossible d’enregistrer le script
+Could not save script changes	gui	Error al guardar los cambios del guion	Échec de l’enregistrement des modifications du script
+Could not save supplementary record	gui	Error al guardar el extra	Impossible d’enregistrer le supplément
+Could not set pictures	gui	Error al definir imágenes	Impossible de définir les images
+Could not sort movies	gui	Error al ordenar películas	Impossible de trier les films
+Could not undo change	gui	Error al deshacer el cambio	Impossible d’annuler la modification
+Could not update checked state	gui	Error al cambiar las marcas	Impossible de modifier les coches
+Could not update selection	gui	Error al actualizar la selección	Impossible de modifier la sélection
+Crop	gui	Recortar	Recadrer
+Crop picture	gui	Recortar imagen	Recadrer l’image
+Current field	gui	Campo actual	Champ actif
+Custom Field Definitions	gui	Definiciones de campos personalizados	Définitions des champs personnalisés
+Custom Fields	gui	Campos personalizados	Champs personnalisés
+Customize Toolbars	gui	Personalizar barras de herramientas	Personnaliser les barres d’outils
+Customize Toolbars...	gui	Personalizar barras de herramientas...	Personnaliser les barres d’outils...
+Customize Workspace...	gui	Personalizar espacio de trabajo...	Personnaliser l’espace de travail...
+Cut Movies	gui	Cortar películas	Couper les films
+Dates YYYY-MM-DD • Currency EUR, USD, … • Alternate titles en=Title; fr=Titre	review	Fechas AAAA-MM-DD • Moneda EUR, USD, … • Títulos alternativos es=Título; fr=Titre	Dates AAAA-MM-JJ • Devise EUR, USD, … • Titres alternatifs en=Title; fr=Titre
+Definition set	gui	Conjunto de definiciones	Jeu de définitions
+Delete field and all values	review	Eliminar el campo y sus valores	Supprimer le champ et ses valeurs
+Deleted and unmatched movies require manual review. Deselect them to continue.	review	Revisa manualmente las películas eliminadas o sin correspondencia. Desmárcalas para continuar.	Vérifiez manuellement les films supprimés ou sans correspondance. Désélectionnez-les pour continuer.
+Descending	gui	Descendente	Décroissant
+Description	gui	Descripción	review
+Discard changes?	gui	¿Descartar cambios?	Abandonner les modifications ?
+Discard unsaved changes to this field?	gui	¿Descartar cambios de este campo?	Abandonner les modifications de ce champ ?
+Display name	gui	Nombre visible	Nom affiché
+Drag a rectangle over the picture, then Apply Crop.	gui	Dibuja un rectángulo y pulsa Aplicar recorte.	Tracez un rectangle puis cliquez sur Recadrer.
+Drag a rectangle to select a crop area.	gui	Dibuja un rectángulo para recortar.	Tracez un rectangle pour recadrer.
+Drag to pan	gui	Arrastrar para desplazar	Faire glisser pour déplacer
+Duplicate movies	gui	Duplicar películas	Dupliquer les films
+Duplicates...	gui	Duplicados...	Doublons...
+Edit	gui	Edición	Édition
+Edit Script…	gui	Editar guion…	Modifier le script…
+Edit Selected Movies	gui	Editar películas seleccionadas	Modifier les films sélectionnés
+Edit selected movie	review	Editar película seleccionada	Modifier le film sélectionné
+Embed	gui	Incrustar	Intégrer
+Embed found poster images in the catalog?\nChoose No to keep links to the image files.	gui	¿Incrustar los carteles encontrados en el catálogo? Elige No para conservar los enlaces a los archivos.	Intégrer les affiches trouvées au catalogue ? Choisissez Non pour conserver les liens vers les fichiers.
+Enable persistent movie IDs in this catalog to record future script changes? This saves the catalog.	review	¿Activar identificadores permanentes para registrar los futuros cambios de scripts? Se guardará el catálogo.	Activer les identifiants permanents pour enregistrer les prochaines modifications des scripts ? Le catalogue sera enregistré.
+Enter 0 or a size between 7 and 32.	gui	Introduce 0 o un tamaño de 7 a 32.	Saisissez 0 ou une taille de 7 à 32.
+"Example: [Year] >= 2000 and [Director] <-- ""Scott"""	gui	"Ejemplo: [Year] >= 2000 and [Director] <-- ""Scott"""	"Exemple : [Year] >= 2000 and [Director] <-- ""Scott"""
+Exit	gui	Salir	Quitter
+Export	gui	Exportar	Exporter
+Export AMC 4.2 catalog?	gui	¿Exportar catálogo de AMC 4.2?	Exporter le catalogue AMC 4.2 ?
+Export Artwork	gui	Exportar carátula	Exporter la jaquette
+Export HTML	gui	Exportar HTML	Exporter en HTML
+Export HTML Template...	gui	Exportar plantilla HTML...	Exporter le modèle HTML...
+Export HTML template	gui	Exportar plantilla HTML	Exporter le modèle HTML
+Export HTML template — choose full catalog page	gui	Exportar HTML — elegir página del catálogo completo	Exporter en HTML — choisir la page du catalogue complet
+Export History	gui	Exportar historial	Exporter l’historique
+Export NFO	gui	Exportar NFO	Exporter en NFO
+Export catalog	gui	Exportar catálogo	Exporter le catalogue
+Export complete	gui	Exportación completada	Exportation terminée
+Export loan history	gui	Exportar historial de préstamos	Exporter l’historique des prêts
+Export options	gui	Opciones de exportación	Options d’exportation
+Export...	gui	Exportar...	Exporter...
+Extraction mode must be full, defer, or skip.	gui	El modo de extracción debe ser full, defer o skip.	Le mode d’extraction doit être full, defer ou skip.
+Extras	gui	review	review
+Extras and Loan	gui	Extras y préstamo	Suppléments et prêt
+Fetch Preview	gui	Obtener vista previa	Charger l’aperçu
+Field	gui	Campo	Champ
+File	gui	Archivo	Fichier
+Filename pattern:	gui	Patrón del nombre de archivo:	Modèle de nom de fichier :
+Find	gui	Buscar	Rechercher
+Find Next	gui	Buscar siguiente	Suivant
+Find Previous	gui	Buscar anterior	Précédent
+Find a Command...	gui	Buscar un comando...	Rechercher une commande...
+Fit Columns to Contents	gui	Ajustar columnas al contenido	Ajuster les colonnes au contenu
+Folder:	gui	Carpeta:	Dossier :
+Font (blank for default)	gui	Fuente (vacío para predeterminada)	Police (vide par défaut)
+Full catalog page	gui	Página del catálogo completo	Page du catalogue complet
+Give Movie List More Space	gui	Ampliar lista de películas	Agrandir la liste des films
+Give Preview More Space	gui	Ampliar vista previa	Agrandir l’aperçu
+Go to Movie Number	gui	Ir al número de película	Aller au numéro du film
+Go to Movie Number...	gui	Ir al número de película...	Aller au numéro du film...
+Go to section	gui	Ir a la sección	Aller à la section
+Grid Settings	gui	Ajustes de tabla	Réglages de la grille
+Grid Settings...	gui	Ajustes de tabla...	Réglages de la grille...
+Group by:	gui	Agrupar por:	Grouper par :
+HTML Template Editor...	gui	Editor de plantillas HTML...	Éditeur de modèles HTML...
+HTTPS address of your trusted server	gui	Dirección HTTPS de tu servidor de confianza	Adresse HTTPS de votre serveur de confiance
+Help	gui	Ayuda	Aide
+Highlight color-tagged movies	gui	Resaltar películas con etiqueta de color	Mettre en évidence les films étiquetés
+IMDb ID (optional)	gui	ID de IMDb (opcional)	ID IMDb (facultatif)
+Import	gui	Importar	Importer
+Import catalog	gui	Importar catálogo	Importer un catalogue
+Import complete	gui	Importación completada	Importation terminée
+Import from a folder (Yes) or choose individual files (No)?	gui	¿Importar una carpeta (Sí) o elegir archivos (No)?	Importer un dossier (Oui) ou choisir des fichiers (Non) ?
+Import media	gui	Importar archivos multimedia	Importer des médias
+Include catalog metadata and linked pictures? Keep the archive private.	portable	¿Incluir metadatos e imágenes vinculadas? Mantén el archivo privado.	Inclure les métadonnées et les images liées ? Gardez l’archive privée.
+Include files in subfolders?	gui	¿Incluir subcarpetas?	Inclure les sous-dossiers ?
+Include movies with the same media label	gui	Incluir películas con la misma etiqueta de soporte	Inclure les films portant la même étiquette de support
+Individual movie pages	gui	Fichas individuales	Fiches individuelles
+Inspect new video tracks with local FFprobe?	review	¿Analizar pistas de vídeo con FFprobe local?	Analyser les pistes vidéo avec FFprobe local ?
+Install Script Revision	gui	Instalar revisión del guion	Installer la révision du script
+Invalid movie	gui	Película no válida	Film incorrect
+Invalid poster	gui	Cartel no válido	Affiche incorrecte
+Layout:	gui	Diseño:	Disposition :
+License: GPL-2.0-or-later	gui	Licencia: GPL-2.0-or-later	Licence : GPL-2.0-or-later
+List choices\n(one per line)	gui	Opciones de la lista (una por línea)	Choix de la liste (un par ligne)
+Live HTTPS	gui	HTTPS en directo	HTTPS en direct
+Live HTTPS…	gui	HTTPS en directo…	HTTPS en direct…
+Load Workspace...	gui	Cargar espacio de trabajo...	Charger l’espace de travail...
+Load preset	review	Cargar ajuste	Charger un préréglage
+Loan History...	gui	Historial de préstamos...	Historique des prêts...
+Loan history	gui	Historial de préstamos	Historique des prêts
+Loan history exported	gui	Historial de préstamos exportado	Historique des prêts exporté
+Lock Fields…	gui	Proteger campos…	Verrouiller les champs…
+Map media root	review	Asignar carpeta raíz multimedia	Associer le dossier multimédia
+Maximum depth must be a non-negative integer.	gui	La profundidad máxima debe ser un entero no negativo.	La profondeur maximale doit être un entier positif ou nul.
+Media	gui	Multimedia	Médias
+Media scan	review	Búsqueda de archivos multimedia	Analyse des médias
+Menu language (restart required)	gui	Idioma del menú (requiere reiniciar)	Langue du menu (redémarrage requis)
+Merge adjacent CD1/CD2-style files into one movie?	gui	¿Combinar archivos consecutivos de tipo CD1/CD2 en una película?	Regrouper les fichiers consécutifs de type CD1/CD2 en un seul film ?
+Merge duplicates	review	Fusionar duplicados	Fusionner les doublons
+Merge...	review	Fusionar...	Fusionner...
+Move down	gui	Bajar	Descendre
+Move up	gui	Subir	Remonter
+Movie	gui	Película	Film
+Movie Columns	gui	Columnas de películas	Colonnes des films
+Movie details	gui	Detalles de la película	Détails du film
+Movies added	gui	Películas añadidas	Films ajoutés
+Movies to include:	gui	Películas para incluir:	Films à inclure :
+Name	gui	Nombre	Nom
+New Catalog	gui	Nuevo catálogo	Nouveau catalogue
+New Catalog...	gui	Nuevo catálogo...	Nouveau catalogue...
+New collection folder name	portable	Nombre de la nueva carpeta	Nom du nouveau dossier
+New folder	portable	Nueva carpeta	Nouveau dossier
+New portable archive	portable	Nuevo archivo portátil	Nouvelle archive portable
+Next Movie	gui	Película siguiente	Film suivant
+Next page	gui	Página siguiente	Page suivante
+No .ifs scripts found in this folder.	gui	No hay scripts .ifs en esta carpeta.	Aucun script .ifs dans ce dossier.
+No broken picture links.	gui	No hay enlaces rotos a imágenes.	Aucun lien d’image rompu.
+No changes.	review	Sin cambios.	Aucune modification.
+No differences in eligible fields.	review	No hay diferencias en los campos admitidos.	Aucune différence dans les champs pris en charge.
+No duplicate groups.	review	Sin grupos duplicados.	Aucun groupe de doublons.
+No duplicate title/year groups found.	gui	No se encontraron títulos duplicados del mismo año.	Aucun doublon de titre pour la même année.
+No loan history has been recorded.	gui	No hay préstamos registrados.	Aucun prêt enregistré.
+No media files were found.	gui	No se encontraron archivos multimedia.	Aucun fichier multimédia trouvé.
+No movies match that scope.	gui	No hay películas en esa selección.	Aucun film dans cette sélection.
+No poster	gui	Sin cartel	Aucune affiche
+No recent catalogs	gui	Sin catálogos recientes	Aucun catalogue récent
+No unique filename matches.	gui	No hay coincidencias únicas por nombre de archivo.	Aucune correspondance unique de nom de fichier.
+OMDb API key	gui	Clave de API de OMDb	Clé API OMDb
+Only if missing	gui	Solo si falta	Seulement si absent
+Open AMC script	gui	Abrir guion AMC	Ouvrir un script AMC
+Open Catalog...	gui	Abrir catálogo...	Ouvrir un catalogue...
+Open Folder…	gui	Abrir carpeta…	Ouvrir le dossier…
+Open Recording…	gui	Abrir grabación…	Ouvrir un enregistrement…
+Open Script…	gui	Abrir guion…	Ouvrir un script…
+Open catalog	gui	Abrir catálogo	Ouvrir le catalogue
+Open response recording	gui	Abrir respuestas grabadas	Ouvrir les réponses enregistrées
+Open scripts folder	gui	Abrir carpeta de guiones	Ouvrir le dossier des scripts
+Open trusted backup	portable	Abrir copia de confianza	Ouvrir une sauvegarde fiable
+Overview	gui	Resumen	Aperçu
+Paste Picture	gui	Pegar imagen	Coller l’image
+Paste Selected Fields	review	Pegar campos seleccionados	Coller les champs sélectionnés
+Pick a random visible movie	review	Elegir una película visible al azar	Choisir un film visible au hasard
+Picture	gui	Imagen	Image
+Picture Links	gui	Enlaces de imágenes	Liens des images
+Picture copied to AMC clipboard	gui	Imagen copiada al portapapeles de AMC	Image copiée dans le presse-papiers AMC
+Picture folder:	gui	Carpeta de imágenes:	Dossier des images :
+Picture path	gui	Ruta de imagen	Chemin de l’image
+Play Media	gui	Reproducir	Lire le média
+Player executable	gui	Ejecutable del reproductor	Exécutable du lecteur
+Portable Collection...	gui	Colección portátil...	Collection portable...
+Portable collection	portable	Colección portátil	Collection portable
+Preferences	gui	Preferencias	Préférences
+Preferences...	gui	Preferencias...	Préférences...
+Preview	gui, review	Vista previa	Aperçu
+Preview Export	gui	Vista previa de exportación	Aperçu de l’exportation
+Preview…	review	Vista previa…	Aperçu…
+Previous Movie	gui	Película anterior	Film précédent
+Previous page	gui	Página anterior	Page précédente
+Print Preview	gui	Vista previa de impresión	Aperçu avant impression
+Print Preview...	gui	Vista previa de impresión...	Aperçu avant impression...
+Publisher’s Scripts	gui	Guiones del editor	Scripts de l’éditeur
+Quick Commands	gui	Comandos rápidos	Commandes rapides
+Random Movie	gui	Película aleatoria	Film au hasard
+Recent Catalogs	gui	Catálogos recientes	Catalogues récents
+Recently Edited...	gui	Ediciones recientes...	Modifications récentes...
+Record	gui	Registro	Fiche
+Recover from Snapshot	gui	Recuperar copia automática	Restaurer un instantané
+Recover from Snapshot...	gui	Recuperar copia automática...	Restaurer un instantané...
+Recovery	gui	Recuperación	Récupération
+Reload	gui	Recargar	Recharger
+Remember options	gui	Recordar opciones	Mémoriser les options
+Remove all saved filters and search history?	gui	¿Borrar todos los filtros guardados y el historial?	Effacer les filtres enregistrés et l’historique ?
+Remove from Recent	gui	Quitar de recientes	Retirer des éléments récents
+Remove movie	gui	Eliminar película	Supprimer le film
+Remove supplementary record	gui	Eliminar registro adicional	Supprimer la fiche supplémentaire
+Renumber movies	gui	Renumerar películas	Renuméroter les films
+Reopen last catalog on startup	gui	Abrir último catálogo al iniciar	Rouvrir le dernier catalogue au démarrage
+Repair Picture Links	gui	Reparar enlaces de imágenes	Réparer les liens des images
+Repair Picture Links...	review	Reparar enlaces de imágenes...	Réparer les liens des images...
+Replace the current catalog with this validated backup?	gui	¿Reemplazar el catálogo con esta copia verificada?	Remplacer le catalogue par cette sauvegarde vérifiée ?
+Report	gui	Informe	Rapport
+Rescan Media...	gui	Volver a buscar archivos multimedia...	Réanalyser les médias...
+Restore catalog	gui	Restaurar catálogo	Restaurer le catalogue
+Restore complete	gui	Restauración completada	Restauration terminée
+Reverse	gui	Invertir	Inverser
+Reverse results	gui	Invertir resultados	Inverser les résultats
+Review Duplicates	review	Revisar duplicados	Examiner les doublons
+Review Duplicates...	gui	Revisar duplicados...	Examiner les doublons...
+Review Field Change	review	Revisar cambio de campo	Vérifier la modification du champ
+Review catalog import	gui	Revisar importación	Vérifier l’importation
+Save	gui, review	Guardar	Enregistrer
+Save As...	gui	Guardar como...	Enregistrer sous...
+Save Current Filter...	gui	Guardar filtro actual...	Enregistrer le filtre actif...
+Save Filter	gui	Guardar filtro	Enregistrer le filtre
+Save User Copy	gui	Guardar copia personal	Enregistrer une copie personnelle
+Save Workspace...	gui	Guardar espacio de trabajo...	Enregistrer l’espace de travail...
+Save and Preview	gui	Guardar y previsualizar	Enregistrer et prévisualiser
+Save catalog as	gui	Guardar catálogo como	Enregistrer le catalogue sous
+Save or revert the name and list choices first.	gui	Primero guarda o revierte el nombre y las opciones de la lista.	Enregistrez ou rétablissez d’abord le nom et les choix de la liste.
+Save preset	review	Guardar ajuste	Enregistrer le préréglage
+Save printable preview	gui	Guardar vista para imprimir	Enregistrer l’aperçu imprimable
+Save recovered catalog as a new file	gui	Guardar el catálogo recuperado en un archivo nuevo	Enregistrer le catalogue restauré dans un nouveau fichier
+Saved Filter	gui	Filtro guardado	Filtre enregistré
+Saved Filters and History	gui	Filtros guardados e historial	Filtres enregistrés et historique
+Scan media folder	review	Buscar en carpeta multimedia	Analyser le dossier multimédia
+Script Sources	review	Origen de los datos de scripts	Sources des scripts
+Script Sources...	gui	Origen de los datos de scripts...	Sources des scripts...
+Search expression	gui	Expresión de búsqueda	Expression de recherche
+Search in field:	gui	Buscar en campo:	Chercher dans :
+Search:	gui	Buscar:	Recherche :
+Select Add or Relink rows. Verify Same size matches manually. Ambiguous rows are skipped.	review	Selecciona las filas para añadir o volver a enlazar. Comprueba los archivos del mismo tamaño. Se omiten los casos ambiguos.	Sélectionnez les lignes à ajouter ou à relier. Vérifiez les fichiers de même taille. Les cas ambigus sont ignorés.
+Select movies in a writable catalog.	review	Selecciona películas en un catálogo editable.	Sélectionnez des films dans un catalogue modifiable.
+Select one or more movies first.	gui	Selecciona una o varias películas.	Sélectionnez un ou plusieurs films.
+Selective Rollback...	gui	Reversión selectiva...	Annulation sélective...
+Set Picture	gui	Elegir imagen	Définir l’image
+Set pictures	gui	Asignar imágenes	Définir les images
+Show Custom Fields	gui	Mostrar campos personalizados	Afficher les champs personnalisés
+Show File Toolbar	gui	Mostrar barra de archivos	Afficher la barre des fichiers
+Show Movie	review	Mostrar película	Afficher le film
+Show movies	review	Mostrar películas	Afficher les films
+Show movies matching	review	Mostrar películas que coincidan	Afficher les films correspondants
+Size (0 for default)	gui	Tamaño (0 para predeterminado)	Taille (0 par défaut)
+Smart Collections	review	Colecciones inteligentes	Collections intelligentes
+Smart Collections...	gui	Colecciones inteligentes...	Collections intelligentes...
+Sort Movies	gui	Ordenar películas	Trier les films
+Sort Movies...	gui	Ordenar películas...	Trier les films...
+Sort by:	gui	Ordenar por:	Trier par :
+Starting…	review	Iniciando…	Démarrage…
+Statistics...	gui	Estadísticas...	Statistiques...
+Structure…	gui	Estructura…	review
+Sync from Catalog...	gui	Sincronizar desde catálogo...	Synchroniser depuis un catalogue...
+Synchronize Selected	review	Sincronizar selección	Synchroniser la sélection
+Template:	gui	Plantilla:	Modèle :
+The added movies are outside the current filters.	gui	Las películas añadidas quedan fuera de los filtros actuales.	Les films ajoutés sont exclus par les filtres actuels.
+The catalog was restored.	gui	Catálogo restaurado.	Catalogue restauré.
+Three-Way Sync	review	Sincronización a tres bandas	Synchronisation à trois versions
+Three-Way Sync...	gui	Sincronización a tres bandas...	Synchronisation à trois versions...
+Title	gui	Título	Titre
+Toolbar	gui	Barra de herramientas	Barre d’outils
+Toolbar Icon Theme	gui	Tema de iconos	Thème des icônes
+Tools	gui	Herramientas	Outils
+Type	gui	Tipo	review
+Undo/redo history limit	gui	Límite del historial	Limite de l’historique
+Update from IMDb	gui	Actualizar desde IMDb	Mettre à jour depuis IMDb
+Use Built-in Movie Card	gui	Usar ficha integrada	Utiliser la fiche intégrée
+Use Save As to create an editable AMC 4.2 or JSON copy.	gui	Usa Guardar como para crear una copia editable en AMC 4.2 o JSON.	Utilisez Enregistrer sous pour créer une copie modifiable au format AMC 4.2 ou JSON.
+Use an Ant Movie Catalog template — a real .html file with $$TAG_NAME placeholders from AMC's own HTML export? Choose No for AMC Python's own default table export.	gui	¿Usar una plantilla HTML de Ant Movie Catalog con marcadores $$TAG_NAME? Elige No para exportar la tabla predeterminada de AMC Python.	Utiliser un modèle HTML Ant Movie Catalog avec des balises $$TAG_NAME ? Choisissez Non pour exporter le tableau par défaut d’AMC Python.
+Use original AMC field tags	gui	Usar etiquetas originales AMC	Utiliser les balises AMC originales
+Use the same Edition for linked copies. Saving enables persistent IDs.	review	Usa la misma edición para vincular copias. Guardar activa los ID permanentes.	Utilisez la même édition pour lier les copies. L’enregistrement active les identifiants persistants.
+Value	gui	Valor	Valeur
+View	gui	Ver	Affichage
+View Picture	gui	Ver imagen	Afficher l’image
+View:	gui	Vista:	Vue :
+Whole field only	gui	Solo campo completo	Champ entier uniquement
+Yes to choose an executable, No to use the system default.	gui	Sí para elegir un ejecutable, No para usar el predeterminado.	Oui pour choisir un exécutable, Non pour utiliser le lecteur par défaut.
+Yes — create a backup from the current catalog.\nNo — restore a trusted archive in a new folder.	portable	Elige «Sí» para crear una copia del catálogo actual o «No» para restaurar un archivo de confianza en una carpeta nueva.	Choisissez « Oui » pour sauvegarder le catalogue actuel ou « Non » pour restaurer une archive fiable dans un nouveau dossier.
+github.com/luisriverag/amc_python	gui	review	review

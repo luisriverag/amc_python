@@ -4,6 +4,8 @@
 
 These files are planning snapshots. Save both in the same folder and open the HTML file locally. The [delivery plan](V1_PLAN.md) is the maintained reference.
 
+[Development checks for 0.9.2](verification-0.9.2.md) cover export preflight, field changes, script sources, three-way sync and browser previews.
+
 ## Find a task in 0.8.2
 
 | I want to… | Start here |

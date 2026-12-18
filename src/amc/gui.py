@@ -984,7 +984,7 @@ class CatalogWindow(ttk.Frame):
         self.extra_picker.bind("<<ComboboxSelected>>", self._update_extra_actions)
         self.details_tabs.add(self.details, text="Overview")
         self.details_tabs.add(self.custom_details, text="Custom Fields")
-        self.details_tabs.add(extra_tab, text="Extras")
+        self.details_tabs.add(extra_tab, text=local(self, "Extras"))
         self.details_tabs.enable_traversal()
         self.html_view = HtmlFrame(details_frame, messages_enabled=False)
         self.status = ttk.Label(self, anchor="w")
@@ -1644,7 +1644,9 @@ class CatalogWindow(ttk.Frame):
             if not editable:
                 entry.configure(state="readonly")
             entries.append(entry)
-        ttk.Label(dialog, text="Description").grid(row=3, column=0, sticky="nw", padx=8, pady=4)
+        ttk.Label(dialog, text=local(self, "Description")).grid(
+            row=3, column=0, sticky="nw", padx=8, pady=4
+        )
         description = tk.Text(dialog, width=48, height=6, wrap="word")
         description.insert("1.0", properties.description)
         description.grid(row=3, column=1, sticky="nsew", padx=8, pady=4)
@@ -1686,7 +1688,9 @@ class CatalogWindow(ttk.Frame):
             ttk.Label(dialog, text=label).grid(row=row, column=0, sticky="w", padx=8, pady=4)
             fields[label] = ttk.Entry(dialog, width=36)
             fields[label].grid(row=row, column=1, sticky="ew", padx=8, pady=4)
-        ttk.Label(dialog, text="Type").grid(row=2, column=0, sticky="w", padx=8, pady=4)
+        ttk.Label(dialog, text=local(self, "Type")).grid(
+            row=2, column=0, sticky="w", padx=8, pady=4
+        )
         kind = ttk.Combobox(dialog, state="readonly", values=tuple(CUSTOM_FIELD_TYPES))
         kind.current(0)
         kind.grid(row=2, column=1, sticky="ew", padx=8, pady=4)
@@ -1756,7 +1760,7 @@ class CatalogWindow(ttk.Frame):
         ttk.Label(dialog, text="Display name").grid(row=1, column=0, sticky="w", padx=8, pady=4)
         name = ttk.Entry(dialog)
         name.grid(row=1, column=1, sticky="ew", padx=8, pady=4)
-        choices_label = ttk.Label(dialog, text="List choices\n(one per line)")
+        choices_label = ttk.Label(dialog, text=local(self, "List choices\n(one per line)"))
         choices_label.grid(row=2, column=0, sticky="nw", padx=8, pady=4)
         choices = tk.Text(dialog, width=44, height=8, wrap="none")
         choices.grid(row=2, column=1, sticky="nsew", padx=8, pady=4)
@@ -1835,7 +1839,7 @@ class CatalogWindow(ttk.Frame):
             ):
                 messagebox.showinfo(
                     "Change Field Structure",
-                    "Save or revert the name and list choices first.",
+                    local(self, "Save or revert the name and list choices first."),
                     parent=dialog,
                 )
                 return
@@ -2623,7 +2627,9 @@ class CatalogWindow(ttk.Frame):
             picker.set(local(dialog, caption))
             picker.bind("<<ComboboxSelected>>", insert)
             picker.pack(side="left", expand=True, fill="x")
-        ttk.Label(body, text='Example: [Year] >= 2000 and [Director] <-- "Scott"').pack(anchor="w")
+        ttk.Label(
+            body, text=local(self, 'Example: [Year] >= 2000 and [Director] <-- "Scott"')
+        ).pack(anchor="w")
         error_text = tk.StringVar(dialog)
         ttk.Label(body, textvariable=error_text, wraplength=320).pack(anchor="w")
 
@@ -2982,7 +2988,7 @@ class CatalogWindow(ttk.Frame):
         else:
             messagebox.showinfo(
                 local(self, "Movies added"),
-                "The added movies are outside the current filters.",
+                local(self, "The added movies are outside the current filters."),
                 parent=self,
             )
 
@@ -3268,7 +3274,9 @@ class CatalogWindow(ttk.Frame):
         entry = ttk.Entry(dialog, width=48)
         entry.insert(0, row.title)
         entry.grid(row=0, column=1, sticky="ew", padx=8, pady=8)
-        ttk.Label(dialog, text="Description").grid(row=1, column=0, sticky="nw", padx=8)
+        ttk.Label(dialog, text=local(self, "Description")).grid(
+            row=1, column=0, sticky="nw", padx=8
+        )
         description = tk.Text(dialog, width=48, height=6, wrap="word")
         description.insert("1.0", row.description)
         description.grid(row=1, column=1, sticky="nsew", padx=8)
@@ -3452,7 +3460,7 @@ class CatalogWindow(ttk.Frame):
         if not self.service.is_writable:
             messagebox.showinfo(
                 local(self, "Catalog opened read-only"),
-                "Use Save As to create an editable AMC 4.2 or JSON copy.",
+                local(self, "Use Save As to create an editable AMC 4.2 or JSON copy."),
                 parent=self,
             )
 
@@ -3693,7 +3701,7 @@ class CatalogWindow(ttk.Frame):
                     except ValueError:
                         messagebox.showerror(
                             local(self, "Could not import media"),
-                            "Maximum depth must be a non-negative integer.",
+                            local(self, "Maximum depth must be a non-negative integer."),
                             parent=self,
                         )
                         return
@@ -3713,7 +3721,7 @@ class CatalogWindow(ttk.Frame):
             title_filter_pattern = title_filter_pattern or None
             merge_parts = messagebox.askyesno(
                 local(self, "Import media"),
-                "Merge adjacent CD1/CD2-style files into one movie?",
+                local(self, "Merge adjacent CD1/CD2-style files into one movie?"),
                 parent=self.winfo_toplevel(),
             )
             import_pictures = messagebox.askyesno(
@@ -3723,8 +3731,10 @@ class CatalogWindow(ttk.Frame):
             )
             embed_pictures = import_pictures and messagebox.askyesno(
                 local(self, "Import media"),
-                "Embed found poster images in the catalog?\n"
-                "Choose No to keep links to the image files.",
+                local(
+                    self,
+                    "Embed found poster images in the catalog?\nChoose No to keep links to the image files.",
+                ),
                 parent=self.winfo_toplevel(),
             )
             extraction = simpledialog.askstring(
@@ -3739,7 +3749,7 @@ class CatalogWindow(ttk.Frame):
             if extraction not in {"full", "defer", "skip"}:
                 messagebox.showerror(
                     local(self, "Could not import media"),
-                    "Extraction mode must be full, defer, or skip.",
+                    local(self, "Extraction mode must be full, defer, or skip."),
                     parent=self,
                 )
                 return
@@ -3890,7 +3900,7 @@ class CatalogWindow(ttk.Frame):
         except KeyError:
             messagebox.showerror(
                 local(self, "Could not export catalog"),
-                "Choose a .json, .xml, .csv, .html, or .amc destination.",
+                local(self, "Choose a .json, .xml, .csv, .html, or .amc destination."),
                 parent=self,
             )
             return
@@ -3904,9 +3914,10 @@ class CatalogWindow(ttk.Frame):
         destination_exists = Path(selected).exists()
         if format_name == "html" and messagebox.askyesno(
             local(self, "Export HTML"),
-            "Use an Ant Movie Catalog template — a real .html file with "
-            "$$TAG_NAME placeholders from AMC's own HTML export? Choose No "
-            "for AMC Python's own default table export.",
+            local(
+                self,
+                "Use an Ant Movie Catalog template — a real .html file with $$TAG_NAME placeholders from AMC's own HTML export? Choose No for AMC Python's own default table export.",
+            ),
             parent=self,
         ):
             self._export_html_template(selected)
@@ -4197,21 +4208,23 @@ class CatalogWindow(ttk.Frame):
             if not full_enabled.get() and not individual_enabled.get():
                 messagebox.showerror(
                     local(dialog, "Export HTML template"),
-                    "Choose at least one of Full catalog page or Individual movie pages.",
+                    local(
+                        self, "Choose at least one of Full catalog page or Individual movie pages."
+                    ),
                     parent=dialog,
                 )
                 return
             if full_enabled.get() and not full_template.get():
                 messagebox.showerror(
                     local(dialog, "Export HTML template"),
-                    "Choose a template file for the full catalog page.",
+                    local(self, "Choose a template file for the full catalog page."),
                     parent=dialog,
                 )
                 return
             if individual_enabled.get() and not individual_template.get():
                 messagebox.showerror(
                     local(dialog, "Export HTML template"),
-                    "Choose a template file for individual movie pages.",
+                    local(self, "Choose a template file for individual movie pages."),
                     parent=dialog,
                 )
                 return
@@ -4554,7 +4567,9 @@ class CatalogWindow(ttk.Frame):
             missing = missing_links(self.service.catalog, self.path)
             if not missing:
                 messagebox.showinfo(
-                    local(self, "Picture Links"), "No broken picture links.", parent=self
+                    local(self, "Picture Links"),
+                    local(self, "No broken picture links."),
+                    parent=self,
                 )
                 return
             directory = filedialog.askdirectory(
@@ -4565,7 +4580,9 @@ class CatalogWindow(ttk.Frame):
             matches = repair_candidates(missing, self.path, Path(directory))
             if not matches:
                 messagebox.showinfo(
-                    local(self, "Picture Links"), "No unique filename matches.", parent=self
+                    local(self, "Picture Links"),
+                    local(self, "No unique filename matches."),
+                    parent=self,
                 )
                 return
             if messagebox.askyesno(
@@ -4789,9 +4806,10 @@ class CatalogWindow(ttk.Frame):
         dialog.transient(self.winfo_toplevel())
         ttk.Label(
             dialog,
-            text="Browse a picture for each movie below, then Apply. Movies "
-            "left unassigned keep their current picture. Crop is optional and "
-            "only applies to embedded pictures.",
+            text=local(
+                self,
+                "Browse a picture for each movie below, then Apply. Movies left unassigned keep their current picture. Crop is optional and only applies to embedded pictures.",
+            ),
             wraplength=520,
             justify="left",
         ).grid(row=0, column=0, sticky="w", padx=8, pady=(8, 4))
@@ -4842,7 +4860,7 @@ class CatalogWindow(ttk.Frame):
                 if number not in assignments:
                     messagebox.showerror(
                         local(dialog, "Crop picture"),
-                        "Choose a picture for this movie before cropping.",
+                        local(self, "Choose a picture for this movie before cropping."),
                         parent=dialog,
                     )
                     return
@@ -4872,7 +4890,7 @@ class CatalogWindow(ttk.Frame):
             if not assignments:
                 messagebox.showerror(
                     local(dialog, "Assign pictures"),
-                    "Choose a picture for at least one movie.",
+                    local(self, "Choose a picture for at least one movie."),
                     parent=dialog,
                 )
                 return
@@ -5187,7 +5205,7 @@ class CatalogWindow(ttk.Frame):
                 candidates = sorted(Path(picked).glob("*.ifs"))
                 if not candidates:
                     messagebox.showinfo(
-                        title, "No .ifs scripts found in this folder.", parent=dialog
+                        title, local(self, "No .ifs scripts found in this folder."), parent=dialog
                     )
                     return
                 add_paths(candidates)
@@ -5718,7 +5736,7 @@ class CatalogWindow(ttk.Frame):
         if not groups:
             messagebox.showinfo(
                 local(self, "Duplicate movies"),
-                "No duplicate title/year groups found.",
+                local(self, "No duplicate title/year groups found."),
                 parent=self,
             )
             return
@@ -5809,7 +5827,7 @@ class CatalogWindow(ttk.Frame):
             text="A portable Python port of Ant Movie Catalog.",
             wraplength=320,
         ).grid(row=2, column=0, sticky="w", padx=12, pady=(4, 0))
-        ttk.Label(dialog, text="License: GPL-2.0-or-later").grid(
+        ttk.Label(dialog, text=local(self, "License: GPL-2.0-or-later")).grid(
             row=3, column=0, sticky="w", padx=12, pady=(8, 0)
         )
         link = ttk.Label(
@@ -6041,7 +6059,7 @@ class CatalogWindow(ttk.Frame):
                             if picture_bytes is None:
                                 messagebox.showerror(
                                     local(dialog, "Crop picture"),
-                                    "Choose a poster before cropping.",
+                                    local(self, "Choose a poster before cropping."),
                                     parent=dialog,
                                 )
                                 return

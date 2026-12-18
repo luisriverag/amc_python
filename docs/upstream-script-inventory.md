@@ -7,6 +7,8 @@ and comparison](verification-0.8.0.md) with the [0.7.1 baseline](script-baseline
 An offline request indicates that execution reached the network boundary.
 It leaves live service availability and returned data unverified.
 
+The [0.9.2 development sweep](script-results-0.9.2.tsv) reached 194 unrecorded requests. See [the package differences](verification-0.9.2.md#reading-the-results) before choosing a script.
+
 ## Script entry points (242)
 
 ~~~text

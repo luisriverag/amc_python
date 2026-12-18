@@ -276,6 +276,8 @@ documented in the [desktop guide](docs/gui.md).
 
 ## Current development priorities
 
+See [development checks for 0.9.2](docs/verification-0.9.2.md) for what has landed on main, how to try it on a copy and which release checks remain open.
+
 The [1.0 delivery plan](docs/V1_PLAN.md) starts from
 [0.8.1](docs/workflows.md). First prove that catalog edits, backups and
 recovery preserve user data. In parallel, reproduce performance and script

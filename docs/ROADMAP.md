@@ -9,6 +9,8 @@ The [0.8.2 maintenance release](data-formats/round-trip-checks.md) delivers
 the first export, sync and recovery safeguards. Remaining 0.8.2 engineering
 tasks carry forward to the next checkpoint.
 
+[Work toward 0.9.2](verification-0.9.2.md) combines the remaining 0.8.2 work and the next four milestones into one planned test release. Keep 0.9.3 through 0.9.6 available for fixes.
+
 ## Release plan
 
 Start with the **[1.0 delivery plan](V1_PLAN.md)**. It contains the

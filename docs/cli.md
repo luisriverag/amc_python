@@ -6,6 +6,8 @@ standard error. `inspect --json`, `validate --json`, `list --json`, `search
 --json`, `stats --json`, and `duplicates --json` each emit one complete JSON value
 followed by a newline.
 
+On the development branch, run `amc -c movies.json export-amc preview.amc --preflight` to report conversion and metadata changes without touching the destination. The same option works for XML and CSV. See [the test conditions](verification-0.9.2.md#reading-the-results).
+
 ## Exit statuses
 
 | Status | Meaning |

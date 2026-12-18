@@ -4,6 +4,8 @@ Based on [0.8.1](../CHANGELOG.md#081), commit `70f67e3`, 17 December 2026.
 This is a proposal for the work through 1.0. Use the [compatibility
 matrix](compatibility.md) for what people can rely on today.
 
+[Development progress through 0.9.2](verification-0.9.2.md) records the current evidence and remaining work for every item. The baseline counts below are historical. The next planned public build is 0.9.2. Reserve 0.9.3 through 0.9.6 for testing and fixes.
+
 ## Release decision
 
 A collector should be able to migrate a supported catalog, maintain it on

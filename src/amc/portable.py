@@ -224,7 +224,10 @@ def migration_wizard(parent) -> None:
 
     answer = messagebox.askyesnocancel(
         local(parent, "Portable collection"),
-        "Yes — create a backup from the current catalog.\nNo — restore a trusted archive in a new folder.",
+        local(
+            parent,
+            "Yes — create a backup from the current catalog.\nNo — restore a trusted archive in a new folder.",
+        ),
         parent=parent,
     )
     if answer is None:

@@ -133,3 +133,47 @@ def test_three_way_sync(tmp_path, monkeypatch, ext):
     assert left.catalog.get(1).year == 2000
     assert CatalogService(b).catalog.get(5).director == "Left"
     assert all(r.status == "Identical" for r in SyncReview(left, b, base.path).rows)
+
+
+def test_duplicate_merge_carries_selected_source(tmp_path):
+    service = CatalogService(tmp_path / "copies.json")
+    service.add_many([Movie(title="Same", year=2000), Movie(title="Same", year=2000)])
+    service.enable_identities()
+    service.apply_script_movies(
+        [replace(service.catalog.get(2), director="Changed")],
+        script_name="sample.ifs",
+        source_hash="c" * 64,
+    )
+    key = service.duplicate_group_key(list(service.catalog))
+    service.review_duplicate_group(key, keep=1, choices={"director": 2})
+    assert (
+        activity(CatalogService(service.path).catalog.metadata, 1)["script_sources"]["director"][
+            "script"
+        ]
+        == "sample.ifs"
+    )
+    service.undo()
+    assert "script_sources" not in activity(service.catalog.metadata, 1)
+
+
+@pytest.mark.parametrize("ext", [".amc", ".xml"])
+def test_original_custom_field_and_extras_after_conversion(tmp_path, ext):
+    from pathlib import Path
+
+    from amc.storage import load, save_working_catalog, save_xml
+    from amc.supplementary import supplementary_rows
+
+    source = Path(__file__).parents[1] / "fixtures" / "amc-4.2.3-expanded" / ("expanded" + ext)
+    original = load(source)
+    field = custom_field_definitions(original.metadata)[0]
+    for kind in ("ftList", "ftString"):
+        plan = plan_field_change(original, field, tag="NewTag", kind=kind, position=1)
+        target = tmp_path / (kind + ext)
+        (save_xml if ext == ".xml" else save_working_catalog)(plan.catalog, target)
+        reopened = load(target)
+        definition = custom_field_definitions(reopened.metadata)[0]
+        assert definition.tag == "NewTag"
+        assert definition.choices == (field.choices if kind == "ftList" else None)
+        first = reopened.get(1)
+        assert editable_custom_fields(first, reopened.metadata)[0].value == "Café"
+        assert supplementary_rows(first) == supplementary_rows(original.get(1))

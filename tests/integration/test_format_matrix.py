@@ -79,3 +79,35 @@ def test_field_directions(tmp_path):
 if __name__ == "__main__":
     with TemporaryDirectory() as root:
         MATRIX.write_text(matrix(Path(root)), encoding="utf-8")
+
+
+def test_preflight_leaves_output_and_personal_data_private(tmp_path, capsys):
+    from amc.cli import main
+
+    service = CatalogService(tmp_path / "source.json")
+    service.add(Movie(title="Private title", borrower="Private person", checked=True))
+    service.enable_identities()
+    source = service.path.read_bytes()
+    for fmt in ("csv", "amc", "xml"):
+        target = tmp_path / ("existing." + fmt)
+        target.write_bytes(b"untouched")
+        assert (
+            main(
+                [
+                    "-c",
+                    str(service.path),
+                    "export-" + fmt,
+                    str(target),
+                    "--scope",
+                    "checked",
+                    "--preflight",
+                ]
+            )
+            == 0
+        )
+        report = capsys.readouterr().out
+        assert "Private" not in report and "amc_python_identity" in report
+        if fmt == "amc":
+            assert "Converted title" in report
+        assert target.read_bytes() == b"untouched"
+        assert service.path.read_bytes() == source

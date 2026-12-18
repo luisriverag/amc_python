@@ -539,6 +539,7 @@ class CatalogService:
             removed = [movie for movie in group if movie.number != keep]
             if any(movie.borrower for movie in removed):
                 raise ValueError("Check in the other copies before merging them.")
+            donors: dict[str, int] = {}
             merged = primary.to_dict()
             for movie in removed:
                 for name, value in movie.to_dict().items():
@@ -550,10 +551,12 @@ class CatalogService:
                         "extras",
                     } and merged[name] in ("", None):
                         merged[name] = value
+                        donors[name] = movie.number
             if choices is not None:
                 from .maintenance import merge_preview
 
                 merged = merge_preview(group, keep, choices).to_dict()
+                donors = choices
             archive = catalog.metadata.get("amc_python_duplicate_archive", [])
             if not isinstance(archive, list):
                 raise ValueError("Invalid duplicate archive metadata.")
@@ -562,6 +565,16 @@ class CatalogService:
                 *(movie.to_dict() for movie in removed),
             ]
             catalog.replace(keep, Movie.from_dict(merged))
+            from .identity import activity
+
+            for field, number in donors.items():
+                if number == keep:
+                    continue
+                source = activity(catalog.metadata, number).get("script_sources", {}).get(field)
+                if source:
+                    activity(catalog.metadata, keep, create=True).setdefault("script_sources", {})[
+                        field
+                    ] = dict(source)
             for movie in removed:
                 catalog.remove(movie.number, merged_into=keep)
 
@@ -1155,6 +1168,83 @@ class CatalogService:
         if sort_by is not None:
             selected = sort_movies(selected, sort_by, reverse=sort_reverse)
         return self.catalog.subset(selected)
+
+    def preview_export(
+        self,
+        *,
+        format: str,
+        movies: list[Movie] | None = None,
+        sort_by: str | None = None,
+        sort_reverse: bool = False,
+        native_encoding: str = "cp1252",
+        native_limits: NativeWriteLimits | None = None,
+        xml_encoding: str = "utf-8",
+        csv_amc_compatible: bool = False,
+    ) -> str:
+        """Exercise the real writer and reader in isolation, reporting counts without field values."""
+        from collections import Counter
+        from tempfile import TemporaryDirectory
+
+        if format not in {"json", "xml", "csv", "amc"}:
+            raise ValueError("Choose JSON, XML, CSV or AMC for a round-trip check.")
+        selected = self._scoped_export_catalog(movies, sort_by, sort_reverse)
+        with TemporaryDirectory() as directory:
+            target = Path(directory) / ("preview." + format)
+            self.export(
+                target,
+                format=format,
+                movies=movies,
+                sort_by=sort_by,
+                sort_reverse=sort_reverse,
+                native_encoding=native_encoding,
+                native_limits=native_limits,
+                xml_encoding=xml_encoding,
+                csv_amc_compatible=csv_amc_compatible,
+            )
+            reopened = load(
+                target,
+                native_encoding=native_encoding,
+                csv_encoding="cp1252" if csv_amc_compatible else "utf-8-sig",
+                csv_delimiter=";" if csv_amc_compatible else ",",
+            )
+        counts: Counter[str] = Counter()
+        by_number = {m.number: m for m in reopened}
+        for movie in selected:
+            other = by_number.pop(movie.number, None)
+            if other is None:
+                counts["Missing movie number"] += 1
+                continue
+            for key, expected in movie.to_dict().items():
+                actual = getattr(other, key)
+                if expected == actual or expected in (None, "", {}):
+                    continue
+                if key == "title" and other.display_title() == expected:
+                    counts["Converted title"] += 1
+                elif actual in (None, "", {}):
+                    counts[f"Omitted {key}"] += 1
+                else:
+                    counts[f"Changed {key}"] += 1
+        if by_number:
+            counts["Unexpected movie number"] = len(by_number)
+        notes = [
+            f"{format.upper()} • {len(selected)} movies selected • {len(reopened)} reopened in AMC Python"
+        ]
+        if len(selected) < len(self.catalog):
+            notes.append(
+                "Partial export. Catalog-wide history and private metadata may be excluded."
+            )
+        notes.extend(f"{label}: {count}" for label, count in sorted(counts.items()))
+        changed = [
+            key for key, value in selected.metadata.items() if reopened.metadata.get(key) != value
+        ]
+        if changed:
+            notes.append("Changed or omitted metadata: " + ", ".join(sorted(changed)))
+        if not counts and not changed:
+            notes.append("No differences detected in populated fields or source metadata.")
+        notes.append(
+            "Review personal fields before sharing. Linked files and other applications were not checked."
+        )
+        return "\n".join(notes)
 
     def export(
         self,

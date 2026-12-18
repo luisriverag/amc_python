@@ -2324,6 +2324,18 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 return None
             if path == "/manage/export":
                 movies = self._export_scope(service, form)
+                if form.get("preflight") == "1":
+                    kind = form.get("format", "")
+                    report = service.preview_export(
+                        format=kind,
+                        movies=movies,
+                        sort_by=form.get("sort", "number"),
+                        sort_reverse=form.get("descending") == "1",
+                        xml_encoding=form.get("encoding", "utf-8") if kind == "xml" else "utf-8",
+                        csv_amc_compatible=kind == "csv" and form.get("csv_dialect") == "AMC",
+                    )
+                    self._editor_page("Preview Export", "<pre>" + html.escape(report) + "</pre>")
+                    return None
                 self._download(
                     *export_bytes(service, form, movies=movies, template=uploads.get("template"))
                 )

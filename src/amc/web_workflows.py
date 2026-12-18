@@ -117,7 +117,8 @@ def export_form(csrf: str, catalog_query: dict[str, str]) -> str:
     return post_form(
         "/manage/export",
         csrf,
-        fields + "<button>Download export</button>",
+        fields
+        + "<button>Download export</button><button name='preflight' value='1'>Preview data changes (except HTML)</button>",
         attributes="enctype='multipart/form-data' class='workflow-form'",
     )
 

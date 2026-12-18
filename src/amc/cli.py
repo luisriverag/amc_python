@@ -394,6 +394,12 @@ def parser() -> argparse.ArgumentParser:
     native_export.add_argument("--max-list-values", type=int)
     native_export.add_argument("--max-extras-per-movie", type=int)
     native_export.add_argument("--max-total-extras", type=int)
+    for target in (export, csv_export, native_export):
+        target.add_argument(
+            "--preflight",
+            action="store_true",
+            help="report round-trip changes without writing the destination",
+        )
     _add_export_scope_arguments(native_export)
     commands.add_parser("renumber", help="assign consecutive movie numbers")
     commands.add_parser("diagnostics", help="print anonymous catalog counts and runtime versions")
@@ -931,57 +937,12 @@ def _run(args: argparse.Namespace) -> int:
         if preview.changes:
             for change in preview.changes:
                 print(f"  {change.field}: {change.before!r} -> {change.after!r}")
-    elif args.command == "export-xml":
-        service.export(
-            args.destination,
-            format="xml",
-            xml_encoding=args.encoding,
-            movies=_export_scope_movies(service.catalog, args.scope),
-            sort_by=args.sort_by,
-            sort_reverse=args.sort_reverse,
-        )
-    elif args.command == "export-csv":
-        service.export(
-            args.destination,
-            format="csv",
-            csv_amc_compatible=args.amc_compatible,
-            movies=_export_scope_movies(service.catalog, args.scope),
-            sort_by=args.sort_by,
-            sort_reverse=args.sort_reverse,
-        )
-    elif args.command == "export-html":
-        service.export(
-            args.destination,
-            format="html",
-            template=args.template,
-            row_template=args.row_template,
-            movies=_export_scope_movies(service.catalog, args.scope),
-            sort_by=args.sort_by,
-            sort_reverse=args.sort_reverse,
-        )
-    elif args.command == "export-html-template":
-        written = service.export_html_template(
-            args.destination,
-            full_template=args.full_template,
-            individual_template=args.individual_template,
-            individual_dir=args.individual_dir,
-            individual_filename=args.individual_filename,
-            line_break=args.line_break,
-            movies=_export_scope_movies(service.catalog, args.scope),
-            sort_by=args.sort_by,
-            sort_reverse=args.sort_reverse,
-            copy_pictures=args.copy_pictures,
-            picture_directory=args.picture_directory,
-            pictures_only_if_missing=args.pictures_only_if_missing,
-        )
-        print(f"Wrote {len(written)} file(s)")
-    elif args.command == "export-amc":
-        write_defaults = NativeWriteLimits()
-        service.export(
-            args.destination,
-            format="amc",
-            native_encoding=args.encoding,
-            native_limits=NativeWriteLimits(
+    elif args.command in {"export-xml", "export-csv", "export-amc"}:
+        kind = args.command.removeprefix("export-")
+        limits = None
+        if kind == "amc":
+            write_defaults = NativeWriteLimits()
+            limits = NativeWriteLimits(
                 max_file_bytes=(
                     write_defaults.max_file_bytes
                     if args.max_output_bytes is None
@@ -1025,16 +986,67 @@ def _run(args: argparse.Namespace) -> int:
                     if args.max_total_extras is None
                     else args.max_total_extras
                 ),
-            ),
-            movies=_export_scope_movies(service.catalog, args.scope),
-            sort_by=args.sort_by,
-            sort_reverse=args.sort_reverse,
-        )
-        if codecs.lookup(args.encoding).name != "cp1252":
+            )
+        export_movies = _export_scope_movies(service.catalog, args.scope)
+        native_encoding = args.encoding if kind == "amc" else "cp1252"
+        xml_encoding = args.encoding if kind == "xml" else "utf-8"
+        compatible = kind == "csv" and args.amc_compatible
+        if args.preflight:
+            print(
+                service.preview_export(
+                    format=kind,
+                    movies=export_movies,
+                    sort_by=args.sort_by,
+                    sort_reverse=args.sort_reverse,
+                    native_limits=limits,
+                    native_encoding=native_encoding,
+                    xml_encoding=xml_encoding,
+                    csv_amc_compatible=compatible,
+                )
+            )
+        else:
+            service.export(
+                args.destination,
+                format=kind,
+                movies=export_movies,
+                sort_by=args.sort_by,
+                sort_reverse=args.sort_reverse,
+                native_limits=limits,
+                native_encoding=native_encoding,
+                xml_encoding=xml_encoding,
+                csv_amc_compatible=compatible,
+            )
+        if kind == "amc" and codecs.lookup(args.encoding).name != "cp1252":
             print(
                 f"Warning: {args.encoding} native exports have not been verified with AMC.",
                 file=sys.stderr,
             )
+    elif args.command == "export-html":
+        service.export(
+            args.destination,
+            format="html",
+            template=args.template,
+            row_template=args.row_template,
+            movies=_export_scope_movies(service.catalog, args.scope),
+            sort_by=args.sort_by,
+            sort_reverse=args.sort_reverse,
+        )
+    elif args.command == "export-html-template":
+        written = service.export_html_template(
+            args.destination,
+            full_template=args.full_template,
+            individual_template=args.individual_template,
+            individual_dir=args.individual_dir,
+            individual_filename=args.individual_filename,
+            line_break=args.line_break,
+            movies=_export_scope_movies(service.catalog, args.scope),
+            sort_by=args.sort_by,
+            sort_reverse=args.sort_reverse,
+            copy_pictures=args.copy_pictures,
+            picture_directory=args.picture_directory,
+            pictures_only_if_missing=args.pictures_only_if_missing,
+        )
+        print(f"Wrote {len(written)} file(s)")
     elif args.command == "renumber":
         service.renumber()
     elif args.command == "stats":

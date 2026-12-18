@@ -4010,6 +4010,20 @@ class CatalogWindow(ttk.Frame):
             )
             next_row += 1
 
+        def preview() -> None:
+            try:
+                report = self.service.preview_export(
+                    format=format_name,
+                    movies=self._movies_by_scope(scope.get()),
+                    sort_by=sort_by.get() or None,
+                    sort_reverse=reverse.get(),
+                    csv_amc_compatible=bool(compatible and compatible.get()),
+                )
+            except _SERVICE_ERRORS as error:
+                messagebox.showerror(local(dialog, "Export options"), str(error), parent=dialog)
+                return
+            messagebox.showinfo(local(dialog, "Preview Export"), report, parent=dialog)
+
         def accept() -> None:
             movies = self._movies_by_scope(scope.get())
             if movies is not None and not movies:
@@ -4044,6 +4058,10 @@ class CatalogWindow(ttk.Frame):
         buttons = ttk.Frame(dialog)
         buttons.grid(row=next_row, column=0, columnspan=3, sticky="e", padx=8, pady=8)
         ttk.Button(buttons, text="Cancel", command=dialog.destroy).pack(side="left", padx=(0, 4))
+        if format_name != "html":
+            ttk.Button(buttons, text=local(dialog, "Preview Export"), command=preview).pack(
+                side="left", padx=4
+            )
         ttk.Button(buttons, text="Export...", command=accept).pack(side="left")
         make_modal(dialog)
 

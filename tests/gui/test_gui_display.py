@@ -1292,6 +1292,8 @@ def test_import_and_export_catalog_dialogs_roundtrip_xml(real_root: tk.Tk, tmp_p
         window.export_catalog()
         dialog = next(item for item in _toplevels(real_root) if item.title() == "Export options")
         assert dialog.grab_current() == dialog
+        _buttons(dialog)["Preview Export"].invoke()
+        assert not destination.exists()
         _buttons(dialog)["Export..."].invoke()
 
     assert not dialog.winfo_exists()

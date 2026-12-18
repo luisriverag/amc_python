@@ -796,6 +796,8 @@ def structure_window(parent: CatalogWindow, editor: tk.Toplevel, field) -> None:
                 if remove.get()
                 else f"{field.tag} → {tag.get()} ({kind.get()}, position {position.get()})"
             )
+            if field.choices and not remove.get() and kind.get() != "ftList":
+                action += f"\nThis removes {len(field.choices)} list choices."
             if not messagebox.askokcancel(
                 "Review Field Change",
                 f"{action}\nPopulated movies: {plan.populated}\nBlanks filled: {plan.filled}\nSaved filters and templates are not rewritten. Apply?",

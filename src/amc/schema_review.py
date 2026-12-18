@@ -134,6 +134,10 @@ def plan_field_change(
     if not remove:
         entry["tag"] = tag
         if kind != previous_kind:
+            if previous_kind == "ftList":
+                entry.pop("list_values", None)
+            if kind == "ftList":
+                entry["list_values"] = []
             entry["field_type"] = kind
             if "type" in entry:
                 entry["type"] = kind

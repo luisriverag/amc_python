@@ -522,6 +522,17 @@ def test_catalog_import_media_export_backup_and_restore(tmp_path):
         )
         assert len(load(service.path)) == 3
 
+        status, headers, report = request(
+            "/manage/export",
+            cookie=cookie,
+            form={"csrf": csrf, "format": "csv", "scope": "Checked", "preflight": "1"},
+        )
+        assert (
+            status == 200
+            and b"1 movies selected" in report
+            and "Content-Disposition" not in headers
+        )
+        assert b"Original" not in report and b"Imported" not in report
         for kind in ("json", "xml", "csv", "html"):
             status, headers, data = request(
                 "/manage/export",

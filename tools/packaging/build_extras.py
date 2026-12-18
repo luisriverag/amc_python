@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import re
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
@@ -37,6 +39,38 @@ def build(output: Path, *, macos_bundle: bool = False) -> None:
                 raise ValueError(f"duplicate script bundle entry: {name}")
             files[target] = upstream.read(name)
     scripts = sorted(Path(name).name for name in files if name.lower().endswith(".ifs"))
+    inventory = {}
+    for member, data in files.items():
+        if not member.startswith("Scripts/"):
+            continue
+        name = Path(member).name
+        header = re.search(rb"^License=([^\r\n]*)", data, re.I | re.M)
+        if not header:
+            raise ValueError(f"Missing license for {name}")
+        notice = header[1].strip()
+        match = re.search(rb"either version ([23])", notice, re.I)
+        if match and b"any later version" in notice.lower():
+            license_id = f"GPL-{match[1].decode()}.0-or-later"
+        elif name == "JsonUtils.pas" and notice == b"GPL":
+            license_id = "GPL (version unspecified)"
+        elif name == "Add Actor Extra.ifs" and notice == b"GPL-2.0-or-later":
+            license_id = notice.decode()
+        else:
+            raise ValueError(f"Check license for {name}")
+        inventory[name] = {
+            "sha256": hashlib.sha256(data).hexdigest(),
+            "license": license_id,
+            "source": {
+                "omdb.ifs": "compatibility revision",
+                "Add Actor Extra.ifs": "AMC Python example",
+            }.get(name, "AMC 4.2.3.3"),
+            "check": {
+                "omdb.ifs": "recorded preview",
+                "SwapFields.ifs": "offline preview",
+                "Add Actor Extra.ifs": "offline preview",
+            }.get(name, "syntax only" if name.endswith(".ifs") else "shared unit"),
+        }
+    files["Scripts/inventory.json"] = json.dumps(inventory, sort_keys=True, indent=2).encode()
     files["Scripts/bundled-scripts.json"] = json.dumps(scripts, indent=2).encode("utf-8")
     output.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(output, "w") as archive:

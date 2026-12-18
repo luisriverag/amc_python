@@ -264,7 +264,23 @@ def test_script_editor_installs_user_copy_and_preserves_backup_on_update(
     assert user_script.read_text(encoding="utf-8") == edited
     assert (bundled / filename).read_bytes() == original
 
+    def review(dialog):
+        diff = next(item for item in dialog.winfo_children() if isinstance(item, tk.Text))
+        assert "-" + edited in diff.get("1.0", "end")
+        assert "+" + updated.decode() in diff.get("1.0", "end")
+        _buttons(dialog)[decision].invoke()
+
+    decision = "Cancel"
     with (
+        patch.object(tk.Toplevel, "wait_window", review),
+        patch("amc.gui.download_script_update", return_value=updated),
+        patch("amc.gui.messagebox.askyesno", return_value=True),
+    ):
+        _buttons(manager)["Check for Update…"].invoke()
+    assert user_script.read_text(encoding="utf-8") == edited
+    decision = "Install Script Revision"
+    with (
+        patch.object(tk.Toplevel, "wait_window", review),
         patch("amc.gui.download_script_update", return_value=updated) as download,
         patch("amc.gui.messagebox.askyesno", return_value=True),
     ):

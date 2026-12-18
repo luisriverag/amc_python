@@ -1,5 +1,6 @@
 """Launcher embedded in native desktop packages."""
 
+import hashlib
 import json
 import ssl
 import sys
@@ -33,8 +34,37 @@ def smoke_test(directory: Path) -> None:
         )
         if scripts != set(expected) or not {"SwapFields.ifs", "Add Actor Extra.ifs"} <= scripts:
             raise RuntimeError(f"unexpected bundled scripts: {sorted(scripts)}")
+        inventory = json.loads((BUNDLED_SCRIPTS / "inventory.json").read_text(encoding="utf-8"))
+        if set(inventory) != scripts | {p.name for p in BUNDLED_SCRIPTS.glob("*.pas")}:
+            raise RuntimeError("Bundled script inventory mismatch")
+        for name, entry in inventory.items():
+            if hashlib.sha256((BUNDLED_SCRIPTS / name).read_bytes()).hexdigest() != entry["sha256"]:
+                raise RuntimeError(f"Bundled script checksum mismatch: {name}")
         for name in scripts:
             validate_catalog_script(BUNDLED_SCRIPTS / name)
+        tape = directory / "omdb-replay.json"
+        tape.write_text(
+            json.dumps(
+                [
+                    {
+                        "method": "GET",
+                        "url": "https://www.omdbapi.com/?apikey=fixture&i=tt1234567&r=xml&plot=full",
+                        "response": '<root response="True"><movie title="Example" year="2004" poster="N/A" imdbID="tt1234567" /></root>',
+                    }
+                ]
+            ),
+            encoding="utf-8",
+        )
+        replay = preview_catalog_script(
+            BUNDLED_SCRIPTS / "omdb.ifs",
+            Movie(),
+            inputs=("tt1234567",),
+            parameters={"ApiKey": "fixture"},
+            options={"FullPlot": 1},
+            responses=tape,
+        )
+        if replay.movie.original_title != "Example" or replay.movie.year != 2004:
+            raise RuntimeError("Bundled OMDb recording failed")
         swapped = preview_catalog_script(
             BUNDLED_SCRIPTS / "SwapFields.ifs",
             Movie(director="Director", producer="Producer"),

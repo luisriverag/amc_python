@@ -5118,8 +5118,16 @@ class CatalogWindow(ttk.Frame):
             details.set(
                 " · ".join(item for item in (info.title, info.version, info.description) if item)
             )
+            evidence = "No provider verification for this copy."
+            if path.parent == BUNDLED_SCRIPTS:
+                evidence = {
+                    "SwapFields.ifs": "Offline field swap tested.",
+                    "Add Actor Extra.ifs": "Offline actor example tested.",
+                    "omdb.ifs": "Compatibility revision tested with a recording. Live provider unverified.",
+                }.get(path.name, "Bundled for discovery. Provider and apply behavior unverified.")
             notes = [
                 "Syntax and shared units loaded.",
+                evidence,
                 *(f"Option {option.name} = {option.value}" for option in info.options),
                 *(f"Parameter {item.name}: {item.description}" for item in info.parameters),
                 *info.metadata_warnings,

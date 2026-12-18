@@ -18,7 +18,7 @@ from dataclasses import asdict, dataclass, fields
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from threading import RLock
+from threading import Event, RLock, Thread
 from typing import cast
 from urllib.parse import parse_qs, urlencode, urlparse
 
@@ -117,6 +117,7 @@ CATALOG_QUERY_KEYS = (
     "sort3",
     "desc3",
     "columns",
+    "widths",
     "preview",
 )
 MOVIE_LIST_FIELDS = tuple(field.name for field in fields(Movie) if field.name != "extras")
@@ -197,6 +198,56 @@ def app_asset(path: str) -> tuple[bytes, str]:
     return data.getvalue(), "image/png"
 
 
+class ScriptJob:
+    """One bounded, cancellable script preview, private to its editor session."""
+
+    def __init__(self, session: str, version: Revision, total: int):
+        self.session = session
+        self.version = version
+        self.total = total
+        self.completed = 0
+        self.expires = time.monotonic() + 600
+        self.stopped = Event()
+        self.ready = Event()
+        self.lock = RLock()
+        self.question = ""
+        self.nonce = ""
+        self.answer = ""
+        self.result: tuple[list[Movie], list[str], dict[str, str]] | None = None
+        self.error = ""
+
+    def cancelled(self) -> bool:
+        return self.stopped.is_set() or time.monotonic() >= self.expires
+
+    def stop(self) -> None:
+        self.stopped.set()
+        self.ready.set()
+
+    def ask(self, title: str, prompt: str, choices: tuple[str, ...] = (), default: str = "") -> str:
+        with self.lock:
+            if self.cancelled():
+                raise ScriptCancelled()
+            self.ready.clear()
+            self.nonce = secrets.token_urlsafe(16)
+            control = text_input("answer", "Answer", default)
+            if choices:
+                control = (
+                    "<select name='answer' aria-label='Answer'>"
+                    + "".join(
+                        f"<option value='{i}'>{html.escape(label)}</option>"
+                        for i, label in enumerate(choices)
+                    )
+                    + "</select>"
+                )
+            self.question = (
+                f"<p>{html.escape(title)} — {html.escape(prompt)}</p><input type='hidden' name='nonce' value='{self.nonce}'>"
+                + control
+            )
+        if not self.ready.wait(max(0, self.expires - time.monotonic())) or self.cancelled():
+            raise ScriptCancelled()
+        return self.answer
+
+
 class CatalogWebState:
     """Reload a changed catalog safely while retaining the last valid snapshot."""
 
@@ -213,6 +264,8 @@ class CatalogWebState:
         self.auth = auth
         self.media_root = media_root or path.parent
         self.scripts_dir = scripts_dir.resolve() if scripts_dir is not None else None
+        self.jobs: dict[str, ScriptJob] = {}
+        self.script_options: dict[tuple[str, str], dict[str, int]] = {}
         self.pending: dict[str, PendingChange] = {}
         self.service = CatalogService(path)
         self._version = self.service.file_revision
@@ -334,6 +387,7 @@ def render_catalog(
     jump: int | None = None,
     scripts_enabled: bool = False,
     columns: tuple[str, ...] = DEFAULT_CATALOG_COLUMNS,
+    widths: str = "",
     preview_number: int | None = None,
 ) -> str:
     """Render the searchable table and selected-movie links as escaped HTML."""
@@ -360,6 +414,17 @@ def render_catalog(
         or any(name not in CATALOG_COLUMNS for name in columns)
     ):
         raise ValueError("unknown or duplicate table column")
+    sizes_by_column = {}
+    for pair in widths.split(",") if widths else ():
+        column, _, pixels = pair.partition(":")
+        if (
+            column not in CATALOG_COLUMNS
+            or column in sizes_by_column
+            or not pixels.isdecimal()
+            or not 48 <= int(pixels) <= 800
+        ):
+            raise ValueError("Enter distinct column widths between 48 and 800 pixels.")
+        sizes_by_column[column] = int(pixels)
     if expression.strip():
         try:
             predicate = compile_search(expression, service.catalog.metadata)
@@ -450,6 +515,7 @@ def render_catalog(
         **({"expression": expression} if expression else {}),
         **({"group": group} if group else {}),
         **({"group_value": group_value} if group_value else {}),
+        **({"widths": widths} if widths else {}),
         **({"columns": ",".join(columns)} if columns != DEFAULT_CATALOG_COLUMNS else {}),
         **({"preview": preview.number} if preview is not None else {}),
     }
@@ -605,6 +671,18 @@ def render_catalog(
         "<th scope='col'>Poster</th>" if name == "poster" else heading(name, CATALOG_COLUMNS[name])
         for name in columns
     )
+    column_sizes = ""
+    if sizes_by_column:
+        column_sizes = (
+            "<colgroup>"
+            + "".join(
+                f"<col style='width:{sizes_by_column[key]}px'>"
+                if key in sizes_by_column
+                else "<col>"
+                for key in columns
+            )
+            + "</colgroup>"
+        )
     column_controls = "".join(
         f"<label><input type='checkbox' name='column' value='{name}'"
         f"{' checked' if name in columns else ''}> {html.escape('Movie number' if name == 'number' else label)}</label>"
@@ -694,7 +772,7 @@ def render_catalog(
         )
     table = (
         "<div class='table-scroll' tabindex='0' role='region' aria-label='Scrollable movie table'>"
-        f"<table><caption class='sr-only'>Movie catalog</caption><thead><tr>{headings}{action_heading}"
+        f"<table><caption class='sr-only'>Movie catalog</caption>{column_sizes}<thead><tr>{headings}{action_heading}"
         f"</tr></thead><tbody>{rows}</tbody></table></div>"
     )
     results = (
@@ -750,7 +828,8 @@ def render_catalog(
 <div>{"".join(sort_controls)}</div><div><label class='catalog-search'>Advanced search
 <input name='expression' maxlength='1024' value='{html.escape(expression, quote=True)}'></label></div>
 <fieldset><legend>Table columns</legend><input type='hidden' name='choose_columns' value='1'>
-{column_controls}</fieldset>
+{column_controls}<label>Order <input name='order' value='{",".join(columns)}'></label>
+<label>Widths in pixels <input name='widths' placeholder='title:300,year:80' value='{html.escape(widths, quote=True)}'></label></fieldset>
 <div><label>Movie number <input type='number' name='jump' min='1'></label>
 <button name='navigation' value='jump'>Go to movie</button>
 <button name='navigation' value='random'>Random movie</button></div></details></form>
@@ -773,7 +852,14 @@ def _catalog_query_values(query_string: str) -> dict[str, str]:
 def _catalog_columns(params: dict[str, list[str]]) -> tuple[str, ...]:
     if params.get("choose_columns") == ["1"]:
         submitted = set(params.get("column", []))
-        return tuple(name for name in CATALOG_COLUMNS if name == "title" or name in submitted)
+        order = [key.strip() for key in params.get("order", [""])[0].split(",") if key.strip()]
+        if any(key not in CATALOG_COLUMNS for key in order) or len(order) != len(set(order)):
+            raise ValueError("Choose distinct column names in the desired order.")
+        return tuple(
+            name
+            for name in dict.fromkeys([*order, *CATALOG_COLUMNS])
+            if name == "title" or name in submitted
+        )
     if "columns" in params:
         return tuple(params["columns"][0].split(","))
     return DEFAULT_CATALOG_COLUMNS
@@ -1526,6 +1612,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         ("import", "Import or merge catalog"),
                         ("media", "Import media folder"),
                         ("export", "Export catalog"),
+                        ("template", "Preview HTML template"),
                         ("backup", "Backups"),
                         ("duplicates", "Review duplicates"),
                         ("pictures", "Clear pictures"),
@@ -1552,6 +1639,16 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 self._editor_page("Import or merge catalog", import_form(csrf))
             elif path == "/manage/media":
                 self._editor_page("Import media folder", media_form(csrf))
+            elif path == "/manage/template":
+                self._editor_page(
+                    "Preview HTML template",
+                    post_form(
+                        path,
+                        csrf,
+                        "<label>Movie number <input type='number' name='number' min='1' required></label>"
+                        "<label>Individual AMC template (basic formatting without attributes)<textarea name='template' rows='8' cols='48' maxlength='16384'>&lt;h2&gt;$$ITEM_FORMATTEDTITLE&lt;/h2&gt;&lt;p&gt;$$ITEM_DIRECTOR&lt;/p&gt;</textarea></label><button>Preview</button>",
+                    ),
+                )
             elif path == "/manage/export":
                 self._editor_page("Export catalog", export_form(csrf, _catalog_query_values(query)))
             elif path == "/manage/backup":
@@ -1619,6 +1716,12 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 f"<input type='hidden' name='revision_{movie.number}' value='{movie_revision(movie)}'>"
                 f"<label>#{movie.number} {html.escape(movie.display_title())} "
                 f"<input type='file' name='picture_{movie.number}' accept='image/*'></label>"
+                + f"<details><summary>Crop #{movie.number} in pixels</summary>"
+                + "".join(
+                    f"<label>{key.title()} <input type='number' min='0' name='{key}_{movie.number}'></label>"
+                    for key in ("left", "top", "width", "height")
+                )
+                + "</details>"
                 for movie in movies
             )
             catalog_query = urlencode(_catalog_query_values(params.get("catalog_query", [""])[0]))
@@ -1653,7 +1756,13 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             if shared is not None and len(uploads) != 1:
                 raise ValueError("Choose either a shared picture or individual pictures.")
             assignments = {}
+            crops = {}
             for number in requested:
+                box = crop_from(
+                    {k: form.get(f"{k}_{number}", "") for k in ("left", "top", "width", "height")}
+                )
+                if box is not None:
+                    crops[number] = box
                 upload = shared or uploads.get(f"picture_{number}")
                 if upload is None:
                     continue
@@ -1666,7 +1775,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             storage = form.get("storage", "Embedded")
             if storage not in {"Embedded", "Linked"}:
                 raise ValueError("Choose embedded or linked picture storage.")
-            service.upload_pictures(assignments, embed=storage == "Embedded")
+            service.upload_pictures(assignments, embed=storage == "Embedded", crops=crops)
             query = urlencode(_catalog_query_values(form.get("catalog_query", "")))
             return f"/?{query}" if query else "/"
 
@@ -1794,10 +1903,12 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 )
                 return
             controls = []
+            saved = state.script_options.get((self._session() or "", selected), {})
             for option in info.options:
+                selected_value = saved.get(option.name, option.value)
                 if option.values:
                     items = "".join(
-                        f"<option value='{value}'{' selected' if value == option.value else ''}>"
+                        f"<option value='{value}'{' selected' if value == selected_value else ''}>"
                         f"{html.escape(label)}</option>"
                         for value, label in option.values
                     )
@@ -1810,7 +1921,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         text_input(
                             f"option_{html.escape(option.name, quote=True)}",
                             option.name,
-                            option.value,
+                            selected_value,
                             kind="number",
                         )
                     )
@@ -1832,6 +1943,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 + text_input("fields", "Picker fields (comma-separated field names)")
                 + "".join(controls)
                 + "<label>Response recording <input type='file' name='responses' accept='.json'></label>"
+                + "<label><input type='checkbox' name='remember' value='1'> Remember numeric options for this session</label>"
+                + "<label><input type='checkbox' name='background' value='1' checked> Run in background with interactive prompts</label>"
                 + "<button>Preview script</button>",
                 attributes="enctype='multipart/form-data'",
             )
@@ -1916,53 +2029,158 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             selected_fields = tuple(
                 value.strip() for value in form.get("fields", "").split(",") if value.strip()
             )
-            replacements = []
-            results = []
-            script_source: dict[str, str] = {}
-            with TemporaryDirectory(prefix="amc-script-preview-") as work:
-                response_file = None
-                if recording := uploads.get("responses"):
-                    response_file = Path(work) / "responses.json"
-                    response_file.write_bytes(recording.data)
-                batch_static: dict[str, str] = {}
-                for index, movie in enumerate(movies):
-                    heading = f"<h2>#{movie.number} {html.escape(movie.display_title())}</h2>"
-                    try:
-                        preview = preview_catalog_script(
-                            path,
-                            movie,
-                            iteration=index,
-                            iteration_count=len(movies),
-                            batch_static=batch_static,
-                            selected_fields=selected_fields,
-                            options=options,
-                            parameters=parameters,
-                            responses=response_file,
-                            metadata=service.catalog.metadata,
+            if form.get("remember") == "1":
+                if len(state.script_options) >= 128:
+                    state.script_options.pop(next(iter(state.script_options)))
+                state.script_options[session, path.name] = options
+            metadata = service.catalog.metadata
+
+            def compute(job):
+                replacements = []
+                results = []
+                script_source: dict[str, str] = {}
+                with TemporaryDirectory(prefix="amc-script-preview-") as work:
+                    response_file = None
+                    if recording := uploads.get("responses"):
+                        response_file = Path(work) / "responses.json"
+                        response_file.write_bytes(recording.data)
+                    batch_static: dict[str, str] = {}
+                    for index, movie in enumerate(movies):
+                        if job:
+                            if job.cancelled():
+                                raise ScriptCancelled()
+                            job.completed = index
+                        heading = f"<h2>#{movie.number} {html.escape(movie.display_title())}</h2>"
+                        try:
+                            preview = preview_catalog_script(
+                                path,
+                                movie,
+                                iteration=index,
+                                iteration_count=len(movies),
+                                batch_static=batch_static,
+                                selected_fields=selected_fields,
+                                options=options,
+                                parameters=parameters,
+                                responses=response_file,
+                                metadata=metadata,
+                                cancelled=job.cancelled if job else None,
+                                prompt_input=(
+                                    lambda title, prompt, default: job.ask(
+                                        title, prompt, default=default
+                                    )
+                                )
+                                if job
+                                else None,
+                                choose_tree=(
+                                    lambda title, prompt, items: int(job.ask(title, prompt, items))
+                                )
+                                if job
+                                else None,
+                                choose_field=(lambda items: int(job.ask("Choose field", "", items)))
+                                if job
+                                else None,
+                                confirm=(
+                                    lambda title, prompt: (
+                                        job.ask(title, prompt, ("No", "Yes")) == "1"
+                                    )
+                                )
+                                if job
+                                else None,
+                            )
+                        except (ScriptCancelled, OSError, TypeError, ValueError) as error:
+                            message = (
+                                str(error)
+                                or "The script was cancelled or requires an interactive prompt."
+                            )
+                            results.append(f"{heading}<p>Failed: {html.escape(message)}</p>")
+                            continue
+                        if not preview.changes:
+                            results.append(f"{heading}<p>No changes</p>")
+                            continue
+                        if script_source and script_source["source_hash"] != preview.source_hash:
+                            raise ValueError("Script changed during preview. Preview again.")
+                        script_source = {
+                            "script_name": preview.script_name,
+                            "source_hash": preview.source_hash,
+                        }
+                        replacements.append(preview.movie)
+                        rows = "".join(
+                            f"<li>{html.escape(change.field)}<br>Before: {html.escape(str(change.before)[:1200])}"
+                            f"<br>After: {html.escape(str(change.after)[:1200])}</li>"
+                            for change in preview.changes
                         )
-                    except (ScriptCancelled, OSError, TypeError, ValueError) as error:
-                        message = (
-                            str(error)
-                            or "The script was cancelled or requires an interactive prompt."
-                        )
-                        results.append(f"{heading}<p>Failed: {html.escape(message)}</p>")
-                        continue
-                    if not preview.changes:
-                        results.append(f"{heading}<p>No changes</p>")
-                        continue
-                    if script_source and script_source["source_hash"] != preview.source_hash:
-                        raise ValueError("Script changed during preview. Preview again.")
-                    script_source = {
-                        "script_name": preview.script_name,
-                        "source_hash": preview.source_hash,
-                    }
-                    replacements.append(preview.movie)
-                    rows = "".join(
-                        f"<li>{html.escape(change.field)}<br>Before: {html.escape(str(change.before)[:1200])}"
-                        f"<br>After: {html.escape(str(change.after)[:1200])}</li>"
-                        for change in preview.changes
-                    )
-                    results.append(f"{heading}<ul>{rows}</ul>")
+                        results.append(f"{heading}<ul>{rows}</ul>")
+                return replacements, results, script_source
+
+            if form.get("background") != "1":
+                self._preview_result(session, csrf, len(movies), compute(None))
+                return
+            state.jobs = {key: j for key, j in state.jobs.items() if not j.cancelled()}
+            if len(state.jobs) >= 4 or any(j.session == session for j in state.jobs.values()):
+                raise ValueError("A preview is already running. Finish or cancel it first.")
+            token = secrets.token_urlsafe(24)
+            job = ScriptJob(session, state._version, len(movies))
+            state.jobs[token] = job
+
+            def worker():
+                try:
+                    job.result = compute(job)
+                except ScriptCancelled:
+                    job.stop()
+                except Exception:
+                    job.error = "Preview failed. Check the script and recording."
+
+            Thread(target=worker, daemon=True).start()
+            self._job_page(token, job, csrf)
+
+        def _job_page(self, token: str, job: ScriptJob, csrf: str) -> None:
+            with job.lock:
+                fields = f"<input type='hidden' name='job' value='{token}'>"
+                controls = (
+                    job.question + "<button>Answer</button>"
+                    if job.question
+                    else "<button>Check progress</button>"
+                )
+                body = f"<p>{job.completed} of {job.total} movies processed.</p>"
+                for buttons in (
+                    controls,
+                    "<input type='hidden' name='cancel' value='1'><button>Cancel preview</button>",
+                ):
+                    body += post_form("/manage/scripts/progress", csrf, fields + buttons)
+            self._editor_page("Script progress", body)
+
+        def _job_post(self, session: str, csrf: str, form: dict[str, str]) -> None:
+            token = form.get("job", "")
+            job = state.jobs.get(token)
+            if job is None or session != job.session:
+                raise KeyError(token)
+            if (
+                form.get("cancel") == "1"
+                or job.cancelled()
+                or state._version != job.version
+                or job.error
+            ):
+                job.stop()
+                del state.jobs[token]
+                if form.get("cancel") == "1":
+                    self._editor_page("Script preview", "Preview cancelled.")
+                    return
+                raise ValueError(job.error or "Preview expired or catalog changed. Preview again.")
+            if job.result is not None:
+                del state.jobs[token]
+                self._preview_result(session, csrf, job.total, job.result)
+                return
+            if "nonce" in form:
+                with job.lock:
+                    if not job.question or form["nonce"] != job.nonce:
+                        raise ValueError("Question has changed. Check progress again.")
+                    job.answer = form.get("answer", "")
+                    job.question = ""
+                    job.ready.set()
+            self._job_page(token, job, csrf)
+
+        def _preview_result(self, session: str, csrf: str, total: int, result) -> None:
+            replacements, results, script_source = result
             apply = ""
             if replacements:
                 token = state.stage(session, "script", Catalog(replacements), script_source)
@@ -1973,7 +2191,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 )
             self._editor_page(
                 "Script preview",
-                f"<p>{len(replacements)} of {len(movies)} movies will change.</p>{''.join(results)}{apply}",
+                f"<p>{len(replacements)} of {total} movies will change.</p>{''.join(results)}{apply}",
             )
 
         def _duplicates_page(self, service: CatalogService, csrf: str) -> None:
@@ -2072,6 +2290,14 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             session: str,
             csrf: str,
         ) -> str | None:
+            if path == "/manage/template":
+                from .web_workflows import preview_template
+
+                body = preview_template(
+                    service.catalog, service.catalog.get(int(form["number"])), form["template"]
+                )
+                self._editor_page("HTML template preview", body)
+                return None
             if path == "/manage/import":
                 if "catalog" not in uploads:
                     raise ValueError("Choose a catalog file.")
@@ -2135,6 +2361,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             if path == "/manage/custom-fields":
                 self._update_custom_fields(service, form)
                 return "/manage/custom-fields"
+            if path == "/manage/scripts/progress":
+                self._job_post(session, csrf, form)
+                return None
             if path == "/manage/scripts/preview" and state.scripts_dir is not None:
                 self._script_preview(service, form, uploads, session, csrf)
                 return None
@@ -2526,7 +2755,22 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 self.send_error(403, "Invalid form token")
                 return
             if path == "/logout" or (path == "/revoke" and auth.editor(session)):
-                auth.revoke(session, everyone=path == "/revoke")
+                with state._lock:
+                    auth.revoke(session, everyone=path == "/revoke")
+                    for token, job in list(state.jobs.items()):
+                        if job.session == session or path == "/revoke":
+                            job.stop()
+                            del state.jobs[token]
+                    state.script_options = {
+                        k: v
+                        for k, v in state.script_options.items()
+                        if path != "/revoke" and k[0] != session
+                    }
+                    state.pending = {
+                        k: v
+                        for k, v in state.pending.items()
+                        if path != "/revoke" and v.session != session
+                    }
                 self._redirect("/", cookie=auth.cookie())
                 return
 
@@ -2806,6 +3050,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                             jump=int(params["jump"][0]) if params.get("jump", [""])[0] else None,
                             scripts_enabled=state.scripts_dir is not None,
                             columns=_catalog_columns(params),
+                            widths=params.get("widths", [""])[0],
                             preview_number=int(params["preview"][0])
                             if params.get("preview", [""])[0]
                             else None,

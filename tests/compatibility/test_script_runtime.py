@@ -831,3 +831,33 @@ def test_settings_omit_sensitive_parameters(tmp_path, monkeypatch):
     monkeypatch.setattr("amc.scripts.importlib.import_module", lambda name: None)
     with pytest.raises(ValueError, match="keyring"):
         keyring_parameter("example")
+
+
+def test_script_review_includes_imported_unit_revisions(tmp_path):
+    from amc.script_runtime import review_script_update
+
+    path = tmp_path / "test.ifs"
+    unit = tmp_path / "helper.pas"
+    path.write_bytes(b"uses Helper; begin SetField(fieldComments, Message); end.")
+    unit.write_bytes(b"unit Helper; const Message='One'; end.")
+    _, first = review_script_update(path, path.read_bytes(), tmp_path)
+    before = preview_catalog_script(path, Movie())
+    unit.write_bytes(b"unit Helper; const Message='Two'; end.")
+    _, second = review_script_update(path, path.read_bytes(), tmp_path)
+    after = preview_catalog_script(path, Movie())
+    assert first != second and after.source_hash != before.source_hash
+    assert before.movie.comments == "One" and after.movie.comments == "Two"
+    with pytest.raises(ValueError):
+        review_script_update(path, b"uses Absent; begin end.", tmp_path)
+    assert path.read_bytes().startswith(b"uses Helper;")
+
+
+def test_bounded_regex_iteration_in_scripts(tmp_path):
+    script = tmp_path / "regex.ifs"
+    script.write_bytes(
+        b"begin RegExprSet('tt[0-9]+'); if RegExprExec('tt11 tt22') then if RegExprExecNext then SetField(fieldComments,RegExprMatch(0)); end."
+    )
+    assert preview_catalog_script(script, Movie()).movie.comments == "tt22"
+    script.write_bytes(b"begin RegExprSet('.*'); end.")
+    with pytest.raises(ValueError, match="regular expression"):
+        preview_catalog_script(script, Movie())

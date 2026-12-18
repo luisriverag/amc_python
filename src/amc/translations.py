@@ -1,6 +1,19 @@
 """Desktop command translations. Untranslated labels retain their English wording."""
 
 _COMMANDS = {
+    "Print entire catalog": ("Imprimir catálogo completo", "Imprimer tout le catalogue"),
+    "Three-Way Sync": ("Sincronización a tres bandas", "Synchronisation à trois versions"),
+    "Paste Selected Fields": ("Pegar campos seleccionados", "Coller les champs sélectionnés"),
+    "Script Sources": ("Origen de los datos de scripts", "Sources des scripts"),
+    "Structure": ("Estructura", "Structure"),
+    "Change Field Structure": ("Cambiar estructura del campo", "Modifier la structure du champ"),
+    "Synchronize Selected": ("Sincronizar selección", "Synchroniser la sélection"),
+    "Insert operator": ("Insertar operador", "Insérer un opérateur"),
+    "Fill blanks once": ("Rellenar espacios vacíos una vez", "Remplir les champs vides une fois"),
+    "Delete field and all values": (
+        "Eliminar el campo y sus valores",
+        "Supprimer le champ et ses valeurs",
+    ),
     "HTML Template Editor": ("Editor de plantillas HTML", "Éditeur de modèles HTML"),
     "HTML Template Editor...": ("Editor de plantillas HTML...", "Éditeur de modèles HTML..."),
     "Landscape": ("Horizontal", "Paysage"),

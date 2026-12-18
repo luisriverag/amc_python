@@ -85,3 +85,51 @@ def test_grouping_separators():
     movie = Movie(number=1, actors="Doe, Jane; Sam; Sam", category="A;B,C;")
     assert group_movies([movie], "Actors") == {"Doe, Jane": [movie], "Sam": [movie]}
     assert list(group_movies([movie], "Category")) == ["A", "B", "C"]
+
+
+@pytest.mark.parametrize("ext", [".amc", ".json"])
+def test_three_way_sync(tmp_path, monkeypatch, ext):
+    from amc import sync
+    from amc.storage import copy_catalog
+    from amc.sync import SyncReview
+
+    base = CatalogService(tmp_path / ("base" + ext))
+    base.add(Movie(title="Original", number=1))
+    base.enable_identities()
+    a, b = (tmp_path / (name + ext) for name in ("left", "right"))
+    for path in (a, b):
+        copy_catalog(base.path, path)
+    left, right = CatalogService(a), CatalogService(b)
+    right.renumber(5)
+    left.replace(
+        1, replace(left.catalog.get(1), director="Left", producer="First", category="Same")
+    )
+    right.replace(5, replace(right.catalog.get(5), year=2000, producer="Second", category="Same"))
+    plan = SyncReview(left, b, base.path)
+    assert {r.status for r in plan.rows} == {"Local", "Incoming", "Conflict", "Identical"}
+    choices = {
+        i: "Incoming" if r.status == "Conflict" else r.status
+        for i, r in enumerate(plan.rows)
+        if r.status != "Identical"
+    }
+    before = a.read_bytes(), b.read_bytes()
+    install = sync.replace_and_sync_directory
+
+    def fail(source, destination):
+        if destination == b:
+            raise OSError("second failed")
+        install(source, destination)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(sync, "replace_and_sync_directory", fail)
+        with pytest.raises(OSError, match="second failed"):
+            plan.apply(choices)
+    assert before == (a.read_bytes(), b.read_bytes())
+    with pytest.raises(ValueError, match="changed"):
+        plan.apply(choices)
+    backups = SyncReview(left, b, base.path).apply(choices)
+    assert tuple(p.read_bytes() for p in backups) == before
+    assert left.catalog.get(1).producer == "Second"
+    assert left.catalog.get(1).year == 2000
+    assert CatalogService(b).catalog.get(5).director == "Left"
+    assert all(r.status == "Identical" for r in SyncReview(left, b, base.path).rows)

@@ -95,9 +95,7 @@ FilmWP (PL).ifs	parsed	request reached	no fixture	untested	not reached	not attem
 FilmZona.hu.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
 Filmposter-archiv (DE).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for POST request
 Filmstarts.de.ifs	parsed	blocked	no fixture	untested	not reached	not attempted	Accept license for Filmstarts.de requires a decision; supply --decision yes or no
-Filmweb (PL).ifs	parsed	blocked	no fixture	untested	not reached	not attempted	"Skrypt jest modyfikacj¹ poprzednich edycji skryptu. 
-U¿ywa dodatkowych pól w których zamieszcza wiele informacji (daty premier, resztê twórców, ciekawostki, nagrody, odcinki seriali, tytu³y AKA i inne) 
-Jeœli chcesz by skrypt utworzy³ plik XML z dodatkowymi polami który mo¿esz zaimportowaæ w progr"
+Filmweb (PL).ifs	parsed	blocked	no fixture	untested	not reached	not attempted	Skrypt jest modyfikacj¹ poprzednich edycji skryptu. U¿ywa dodatkowych pól w których zamieszcza wiele informacji (daty premier, resztê twórców, ciekawostki, nagrody, odcinki seriali, tytu³y AKA i inne) Jeœli chcesz by skrypt utworzy³ plik XML z dodatkowymi polami który mo¿esz zaimportowaæ w progr
 Find Duplicates.ifs	parsed	blocked	no fixture	untested	not reached	not attempted	unsupported AMC script string list operation: savetofile
 Friends-forum.com (RU) (pic).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
 GetEmbeddedTrailerFromYouTube.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
@@ -179,7 +177,7 @@ TodoCine.ifs	parsed	request reached	no fixture	untested	not reached	not attempte
 Todoenvideo.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
 TrovaCinema Repubblica.ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
 Tuspelis (ES).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
-UPDATE_SCRIPTS.ifs	parsed	blocked	no fixture	untested	not reached	not attempted	Accept license for [  UPDATE SCRIPTS  ] requires a decision; supply --decision yes or no
+UPDATE_SCRIPTS.ifs	parsed	blocked	no fixture	untested	not reached	not attempted	Accept license for [ UPDATE SCRIPTS ] requires a decision; supply --decision yes or no
 Update Fields (FR-US).ifs	parsed	blocked	no fixture	untested	not reached	not attempted	script requires another choice; supply --field or --pick-index
 VenAlCine (ES).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for GET request
 Vervideo (Br).ifs	parsed	request reached	no fixture	untested	not reached	not attempted	no recorded script response for POST request

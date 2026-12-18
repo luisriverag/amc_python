@@ -690,7 +690,11 @@ class _ScriptScope:
 
 
 def _load_program(
-    source: str, root: Path, fallback_root: Path | None = None
+    source: str,
+    root: Path,
+    fallback_root: Path | None = None,
+    *,
+    hashes: dict[str, str] | None = None,
 ) -> tuple[_ScriptScope, list[_ScriptScope]]:
     active: set[str] = set()
     loaded: dict[str, _ScriptScope] = {}
@@ -722,7 +726,10 @@ def _load_program(
             if len(matches) != 1 or matches[0].resolve().parent != matches[0].parent:
                 raise ValueError(f"AMC shared unit missing or ambiguous: {name}")
             active.add(name)
-            scope = parse(_read_source(matches[0]), unit=name)
+            unit_source = _read_source(matches[0])
+            if hashes is not None:
+                hashes[name] = hashlib.sha256(unit_source.encode()).hexdigest()
+            scope = parse(unit_source, unit=name)
             active.remove(name)
         loaded[name] = scope
         return scope
@@ -786,7 +793,12 @@ class _Host:
         cancelled: Callable[[], bool] | None,
         fallback_units_dir: Path | None,
     ) -> None:
-        self.scope, self.units = _load_program(source, unit_root, fallback_units_dir)
+        hashes: dict[str, str] = {}
+        self.scope, self.units = _load_program(source, unit_root, fallback_units_dir, hashes=hashes)
+        digest = hashlib.sha256(source.encode())
+        if hashes:
+            digest.update(b"\x00" + json.dumps(hashes, sort_keys=True).encode())
+        self.source_hash = digest.hexdigest()
         locks = metadata.get("script_field_locks", [])
         if not isinstance(locks, list) or not all(isinstance(item, str) for item in locks):
             raise ValueError("Invalid catalog script field locks")
@@ -2030,6 +2042,24 @@ def validate_catalog_script(
         raise ValueError("script nesting limit reached") from error
 
 
+def review_script_update(
+    destination: Path, payload: bytes, fallback: Path
+) -> tuple[str, dict[str, str]]:
+    """Parse downloaded code against installed units without running or replacing it."""
+    from tempfile import TemporaryDirectory
+
+    with TemporaryDirectory() as work:
+        candidate = Path(work) / "candidate.ifs"
+        candidate.write_bytes(payload)
+        source = _read_source(candidate)
+    units: dict[str, str] = {}
+    try:
+        _load_program(source, destination.parent.resolve(), fallback.resolve(), hashes=units)
+    except RecursionError as exc:
+        raise ValueError("Script nesting limit reached.") from exc
+    return source, units
+
+
 def save_catalog_script(
     destination: Path, payload: bytes, *, fallback_units_dir: Path | None = None
 ) -> None:
@@ -2154,6 +2184,4 @@ def preview_catalog_script(
         candidate["extras"][_EXTRA_KEY] = records
         change = ScriptFieldChange(f"extras.{_EXTRA_KEY}", before, records)
         preview = ScriptMergePreview(Movie.from_dict(candidate), (*preview.changes, change))
-    return replace(
-        preview, script_name=path.name, source_hash=hashlib.sha256(source.encode()).hexdigest()
-    )
+    return replace(preview, script_name=path.name, source_hash=host.source_hash)

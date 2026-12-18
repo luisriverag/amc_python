@@ -899,3 +899,123 @@ def test_private_catalog_accounts_and_revocation(tmp_path):
         assert request("/", cookie=reader)[0] == 303
         assert request("/", cookie=editor)[0] == 303
         assert len(load(service.path)) == 1
+
+
+def test_private_background_script_questions_cancel_and_logout(tmp_path):
+    import time
+
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(Movie(title="Original"))
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    (scripts / "ask.ifs").write_text(
+        "var answer: string; begin Input('Title','Value',answer); SetField(fieldComments,answer); end.",
+        encoding="utf-8",
+    )
+    with editor_server(service, scripts_dir=scripts) as request:
+        cookie, csrf = login(request)
+        other, token = login(request)
+
+        def start():
+            status, _, page = request(
+                "/manage/scripts/preview",
+                cookie=cookie,
+                form={"csrf": csrf, "numbers": "1", "script": "ask.ifs", "background": "1"},
+            )
+            assert status == 200
+            return field(page, "job")
+
+        def progress(job, **extra):
+            return request(
+                "/manage/scripts/progress", cookie=cookie, form={"csrf": csrf, "job": job, **extra}
+            )
+
+        def wait(job, needle):
+            for _ in range(60):
+                status, _, body = progress(job)
+                assert status == 200, body[-400:]
+                if needle in body:
+                    return body
+                time.sleep(0.025)
+            pytest.fail(str(body[-400:]))
+
+        job = start()
+        wait(job, b"name='nonce'")
+        assert (
+            request("/manage/scripts/progress", cookie=other, form={"csrf": token, "job": job})[0]
+            == 404
+        )
+        assert b"cancelled" in progress(job, cancel="1")[2]
+        assert progress(job)[0] == 404
+        job = start()
+        page = wait(job, b"name='nonce'")
+        assert progress(job, nonce=field(page, "nonce"), answer="<answer>")[0] == 200
+        page = wait(job, b"name='preview'")
+        assert b"&lt;answer&gt;" in page
+        preview = field(page, "preview")
+        job = start()
+        assert request("/logout", cookie=cookie, form={"csrf": csrf})[0] == 303
+        assert (
+            request("/manage/scripts/progress", cookie=other, form={"csrf": token, "job": job})[0]
+            == 404
+        )
+        assert (
+            request("/manage/apply", cookie=other, form={"csrf": token, "preview": preview})[0]
+            == 422
+        )
+        assert not load(service.path).get(1).comments
+
+
+def test_layout_safe_html_and_crop_per_movie(tmp_path):
+    service = CatalogService(tmp_path / "movies.json")
+    first = service.add(Movie(title="Title <script>"))
+    second = service.add(Movie(title="Other"))
+    with editor_server(service) as request:
+        status, _, page = request(
+            "/?choose_columns=1&column=year&order=year,title&widths=year:100,title:320"
+        )
+        assert status == 200 and b"width:320px" in page
+        assert b"columns=year%2Ctitle" in page
+        assert request("/?widths=year:0")[0] == 400
+        assert request("/manage/template")[0] == 403
+        cookie, csrf = login(request)
+        assert request("/manage/template", cookie=cookie)[0] == 200
+        form = {"csrf": csrf, "number": "1", "template": "<h2>$$ITEM_FORMATTEDTITLE</h2>"}
+        status, _, page = request("/manage/template", cookie=cookie, form=form)
+        assert status == 200 and b"<h2>Title &lt;script&gt;</h2>" in page
+        for bad in (
+            "<script>alert(1)</script>",
+            "<p onclick='x'>text</p>",
+            "<img src='https://invalid.test'>",
+            "<b></p>",
+        ):
+            assert (
+                request("/manage/template", cookie=cookie, form={**form, "template": bad})[0] == 422
+            )
+        image = io.BytesIO()
+        Image.new("RGB", (10, 10), "navy").save(image, format="PNG")
+        form = {
+            "csrf": csrf,
+            "revision_1": movie_revision(first),
+            "revision_2": movie_revision(second),
+            "storage": "Linked",
+            "left_2": "0",
+            "top_2": "1",
+            "width_2": "6",
+            "height_2": "5",
+        }
+        files = {"shared": ("cover.png", image.getvalue())}
+        assert (
+            request(
+                "/manage/assign-pictures",
+                cookie=cookie,
+                form={**form, "width_2": "99"},
+                files=files,
+            )[0]
+            == 422
+        )
+        assert not any(m.picture for m in load(service.path))
+        assert request("/manage/assign-pictures", cookie=cookie, form=form, files=files)[0] == 303
+        for movie, size in zip(load(service.path), [(10, 10), (6, 5)], strict=True):
+            with Image.open(tmp_path / movie.picture) as picture:
+                assert picture.size == size

@@ -850,16 +850,22 @@ class CatalogService:
         *,
         embed: bool,
         crop: tuple[int, int, int, int] | None = None,
+        crops: dict[int, tuple[int, int, int, int]] | None = None,
     ) -> list[Movie]:
         """Validate all uploads before applying them in one undoable save."""
         originals = [self.catalog.get(number) for number in self._movie_numbers(assignments)]
         if not originals:
             return []
-        prepared: dict[bytes, tuple[bytes, str]] = {}
-        for data in dict.fromkeys(assignments.values()):
+        if crops and (crop or set(crops) - assignments.keys()):
+            raise ValueError("Choose one crop mode and supply a picture for each crop.")
+        keys = {n: (data, (crops or {}).get(n, crop)) for n, data in assignments.items()}
+        prepared: dict[tuple[bytes, tuple[int, int, int, int] | None], tuple[bytes, str]] = {}
+        total_bytes = 0
+        for key in dict.fromkeys(keys.values()):
+            data, box = key
             if len(data) > _MAX_PICTURE_BYTES:
                 raise ValueError("uploaded picture exceeds the byte limit")
-            picture = self._prepare_picture(data, max_pixels=_MAX_PICTURE_PIXELS, crop=crop)
+            picture = self._prepare_picture(data, max_pixels=_MAX_PICTURE_PIXELS, crop=box)
             if len(picture) > _MAX_PICTURE_BYTES:
                 raise ValueError("cropped picture exceeds the byte limit")
             with Image.open(io.BytesIO(picture)) as image:
@@ -872,40 +878,40 @@ class CatalogService:
                 }.get(image.format or "")
             if suffix is None:
                 raise ValueError("unsupported uploaded picture format")
-            prepared[data] = (picture, suffix)
-        if (
-            embed
-            and sum(len(prepared[data][0]) for data in assignments.values()) > _MAX_PICTURE_BYTES
-        ):
+            total_bytes += len(picture)
+            if total_bytes > _MAX_PICTURE_BYTES:
+                raise ValueError("the combined pictures exceed the byte limit")
+            prepared[key] = (picture, suffix)
+        if embed and sum(len(prepared[item][0]) for item in keys.values()) > _MAX_PICTURE_BYTES:
             raise ValueError("the combined embedded pictures exceed the byte limit")
 
-        paths: dict[bytes, str] = {}
-        embedded: dict[bytes, str] = {}
+        paths: dict[tuple[bytes, tuple[int, int, int, int] | None], str] = {}
+        embedded: dict[tuple[bytes, tuple[int, int, int, int] | None], str] = {}
         created: list[Path] = []
         try:
             if embed:
-                for data, (picture, suffix) in prepared.items():
-                    paths[data] = f"picture{suffix}"
-                    embedded[data] = base64.b64encode(picture).decode("ascii")
+                for key, (picture, suffix) in prepared.items():
+                    paths[key] = f"picture{suffix}"
+                    embedded[key] = base64.b64encode(picture).decode("ascii")
             else:
                 directory = self.path.parent / f".{self.path.name}-pictures"
                 directory.mkdir(exist_ok=True)
                 if directory.resolve().parent != self.path.parent.resolve():
                     raise ValueError("managed picture directory must be beside the catalog")
-                for data, (picture, suffix) in prepared.items():
+                for key, (picture, suffix) in prepared.items():
                     destination = directory / (secrets.token_hex(16) + suffix)
                     created.append(destination)
-                    paths[data] = destination.relative_to(self.path.parent).as_posix()
+                    paths[key] = destination.relative_to(self.path.parent).as_posix()
                     with _atomic_binary(destination) as stream:
                         stream.write(picture)
             replacements = []
             for movie in originals:
-                data = assignments[movie.number]
+                key = keys[movie.number]
                 values = movie.to_dict()
-                values["picture"] = paths[data]
+                values["picture"] = paths[key]
                 extras = values["extras"]
                 if embed:
-                    extras["native_picture_base64"] = embedded[data]
+                    extras["native_picture_base64"] = embedded[key]
                 else:
                     extras.pop("native_picture_base64", None)
                 replacements.append(Movie.from_dict(values))

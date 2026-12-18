@@ -334,3 +334,36 @@ def backup_form(service: CatalogService, csrf: str) -> str:
             )
         )
     return create + "<h2>Saved backups</h2>" + ("".join(rows) if rows else "<p>No backups yet.</p>")
+
+
+def preview_template(catalog: Catalog, movie: Movie, source: str) -> str:
+    """Emit only balanced, attribute-free formatting tags around escaped AMC text."""
+    from .html_template import layout_fragment
+
+    if not source or len(source) > 16384 or source.count("$$") > 64:
+        raise ValueError("Use 1–16384 characters and up to 64 placeholders.")
+    rendered = source
+    stack: list[str] = []
+    output = []
+    for part in re.split(r"(<[^<>]*>)", rendered):
+        if not part.startswith("<"):
+            output.append(html.escape(html.unescape(part)))
+            continue
+        if part in ("<br>", "<br/>", "<br />"):
+            output.append("<br>")
+            continue
+        match = re.fullmatch(
+            r"<(/?)(h[2-4]|p|strong|em|b|i|ul|ol|li|dl|dt|dd|article|section|div|span|table|thead|tbody|tr|th|td)>",
+            part,
+        )
+        if not match:
+            raise ValueError("Use simple formatting tags without attributes or external resources.")
+        if match[1]:
+            if not stack or stack.pop() != match[2]:
+                raise ValueError("Mismatched closing tag.")
+        else:
+            stack.append(match[2])
+        output.append(part)
+    if stack:
+        raise ValueError("Close all HTML tags before previewing.")
+    return layout_fragment("".join(output), catalog, movie)

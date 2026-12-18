@@ -1841,7 +1841,9 @@ class CatalogWindow(ttk.Frame):
                 return
             structure_window(self, dialog, field)
 
-        ttk.Button(buttons, text="Structure…", command=structure).pack(side="left", padx=4)
+        ttk.Button(buttons, text=local(dialog, "Structure…"), command=structure).pack(
+            side="left", padx=4
+        )
         picker.bind("<<ComboboxSelected>>", show_definition)
         picker.current(0)
         show_definition()
@@ -2302,7 +2304,7 @@ class CatalogWindow(ttk.Frame):
             label="Smart Collections...", command=lambda: collection_window(self)
         )
 
-        from .review import compare_window, script_sources_window
+        from .review import compare_window, script_sources_window, sync_window
 
         tools_menu.add_command(
             label="Script Sources...", command=lambda: script_sources_window(self)
@@ -2314,6 +2316,7 @@ class CatalogWindow(ttk.Frame):
         tools_menu.add_command(
             label="Sync from Catalog...", command=lambda: compare_window(self, False)
         )
+        tools_menu.add_command(label="Three-Way Sync...", command=lambda: sync_window(self))
         tools_menu.add_command(label="Clean Selection...", command=lambda: clean_window(self))
 
         tools_menu.add_command(label="Duplicates...", command=self.show_duplicates)
@@ -2617,7 +2620,7 @@ class CatalogWindow(ttk.Frame):
             ),
         ):
             picker = ttk.Combobox(insertions, values=options, state="readonly")
-            picker.set(caption)
+            picker.set(local(dialog, caption))
             picker.bind("<<ComboboxSelected>>", insert)
             picker.pack(side="left", expand=True, fill="x")
         ttk.Label(body, text='Example: [Year] >= 2000 and [Director] <-- "Scott"').pack(anchor="w")
@@ -5240,19 +5243,60 @@ class CatalogWindow(ttk.Frame):
                 return
             destination = user_scripts / path.name
             try:
+                from difflib import unified_diff
+
+                from .script_runtime import review_script_update
+                from .write_guard import revision, writing
+
+                expected = revision(destination)
                 payload = download_script_update(path.name)
                 comparison = destination if destination.exists() else path
-                with comparison.open("rb") as source:
-                    if source.read(len(payload) + 1) == payload:
-                        show("The publisher's copy matches the local script.")
-                        return
-                if not messagebox.askyesno(
-                    local(dialog, "Install Script Revision"),
-                    f"Install the publisher's copy of {path.name} in your Scripts folder?",
-                    parent=dialog,
-                ):
+                previous = _read_source(comparison)
+                updated, units = review_script_update(destination, payload, BUNDLED_SCRIPTS)
+                if previous == updated:
+                    show("The publisher's copy matches the local script.")
                     return
-                save_script(destination, payload)
+                review = tk.Toplevel(dialog)
+                review.title(local(dialog, "Install Script Revision"))
+                review.transient(dialog)
+                explanation = f"Publisher: update.antp.be • Destination: {destination}\nExisting shared units: {', '.join(sorted(units)) or 'none'}. No units will be replaced.\nInstalling does not run code or grant network access. The previous user copy is saved as .ifs.bak."
+                ttk.Label(review, text=explanation, wraplength=620, padding=6).pack()
+                diff = tk.Text(review, width=84, height=24, wrap="word")
+                diff.pack(fill="both", expand=True)
+                diff.insert(
+                    "1.0",
+                    "\n".join(
+                        unified_diff(
+                            previous.splitlines(),
+                            updated.splitlines(),
+                            fromfile=str(comparison),
+                            tofile=path.name,
+                            lineterm="",
+                        )
+                    ),
+                )
+                diff.configure(state="disabled")
+                confirmed = False
+
+                def accept():
+                    nonlocal confirmed
+                    confirmed = True
+                    review.destroy()
+
+                cancel = ttk.Button(review, text=local(dialog, "Cancel"), command=review.destroy)
+                cancel.pack(side="left")
+                ttk.Button(
+                    review, text=local(dialog, "Install Script Revision"), command=accept
+                ).pack(side="right")
+                review.bind("<Escape>", lambda event: review.destroy())
+                make_modal(review, focus=cancel)
+                review.wait_window()
+                if not confirmed:
+                    return
+                with writing(destination, expected):
+                    if review_script_update(destination, payload, BUNDLED_SCRIPTS)[1] != units:
+                        raise ValueError("Shared units changed. Review the update again.")
+                    save_script(destination, payload)
             except _SERVICE_ERRORS as error:
                 messagebox.showerror(
                     local(dialog, "Could not install script update"), str(error), parent=dialog

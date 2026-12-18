@@ -760,7 +760,7 @@ def structure_window(parent: CatalogWindow, editor: tk.Toplevel, field) -> None:
     definitions = _definitions(source.metadata, field.namespace)
     entry = definitions[field.index]
     dialog = tk.Toplevel(editor)
-    dialog.title("Change Field Structure")
+    dialog.title(local(dialog, "Change Field Structure"))
     tag = ttk.Entry(dialog)
     tag.insert(0, field.tag)
     kind = ttk.Combobox(dialog, values=list(CUSTOM_FIELD_TYPES.values()), state="readonly")
@@ -771,12 +771,14 @@ def structure_window(parent: CatalogWindow, editor: tk.Toplevel, field) -> None:
     for i, (label, control) in enumerate(
         (("Tag", tag), ("Type", kind), ("Position", position), ("Fill blanks once", fill))
     ):
-        ttk.Label(dialog, text=label).grid(row=i, column=0, padx=8, pady=4, sticky="w")
+        ttk.Label(dialog, text=local(dialog, label)).grid(
+            row=i, column=0, padx=8, pady=4, sticky="w"
+        )
         control.grid(row=i, column=1, padx=8, pady=4, sticky="ew")
     remove = tk.BooleanVar(dialog)
-    ttk.Checkbutton(dialog, text="Delete field and all values", variable=remove).grid(
-        row=4, columnspan=2
-    )
+    ttk.Checkbutton(
+        dialog, text=local(dialog, "Delete field and all values"), variable=remove
+    ).grid(row=4, columnspan=2)
 
     def preview():
         try:
@@ -810,8 +812,12 @@ def structure_window(parent: CatalogWindow, editor: tk.Toplevel, field) -> None:
         editor.destroy()
         parent.refresh()
 
-    ttk.Button(dialog, text="Cancel", command=dialog.destroy).grid(row=5, column=0, pady=8)
-    ttk.Button(dialog, text="Preview…", command=preview).grid(row=5, column=1, pady=8)
+    ttk.Button(dialog, text=local(dialog, "Cancel"), command=dialog.destroy).grid(
+        row=5, column=0, pady=8
+    )
+    ttk.Button(dialog, text=local(dialog, "Preview…"), command=preview).grid(
+        row=5, column=1, pady=8
+    )
     dialog.bind("<Escape>", lambda event: dialog.destroy())
     make_modal(dialog, focus=tag)
 
@@ -853,4 +859,85 @@ def paste_fields_window(parent: CatalogWindow) -> None:
         dialog.destroy()
         parent.refresh()
 
-    ttk.Button(dialog, text="Apply Selected", command=apply).pack(pady=6)
+    ttk.Button(dialog, text=local(dialog, "Apply Selected"), command=apply).pack(pady=6)
+
+
+def sync_window(parent: CatalogWindow) -> None:
+    from tkinter import filedialog
+
+    from .sync import SyncReview
+
+    title = local(parent, "Three-Way Sync")
+    paths = []
+    for prompt in ("Choose the other working catalog", "Choose the unchanged common base"):
+        path = filedialog.askopenfilename(
+            parent=parent, title=prompt, filetypes=[("Catalogs", "*.amc *.json")]
+        )
+        if not path:
+            return
+        paths.append(Path(path))
+    try:
+        plan = SyncReview(parent.service, paths[0], paths[1])
+    except (ValueError, TypeError, CatalogError, OSError) as exc:
+        messagebox.showerror(title, str(exc), parent=parent)
+        return
+    rows = [r for r in plan.rows if r.status != "Identical"]
+    if not rows:
+        messagebox.showinfo(title, "No differences in eligible fields.", parent=parent)
+        return
+    dialog, tree = review_table(
+        parent,
+        title,
+        ("Status", "Local #", "Other #", "Field", "Base", "Local", "Incoming"),
+        [
+            (r.status, r.left or "—", r.right or "—", r.field, r.base, r.current, r.incoming)
+            for r in rows
+        ],
+    )
+    tree.configure(selectmode="extended")
+    choices = {
+        i: row.status for i, row in enumerate(plan.rows) if row.status in {"Incoming", "Local"}
+    }
+
+    def apply():
+        selected = {rows[int(i)] for i in tree.selection()}
+        decisions = {}
+        for i, row in enumerate(plan.rows):
+            if row not in selected:
+                continue
+            if row.status == "Conflict":
+                incoming = messagebox.askyesnocancel(
+                    title,
+                    f"Movie {row.left}, {row.field}\nUse incoming value {row.incoming!r}?\nNo keeps {row.current!r} in both files. Cancel stops the batch.",
+                    parent=dialog,
+                    default="cancel",
+                )
+                if incoming is None:
+                    return
+                decisions[i] = "Incoming" if incoming else "Local"
+            elif i in choices:
+                decisions[i] = choices[i]
+            else:
+                messagebox.showinfo(
+                    title,
+                    "Deleted and unmatched movies require manual review. Deselect them to continue.",
+                    parent=dialog,
+                )
+                return
+        if not decisions or not messagebox.askokcancel(
+            title,
+            f"Synchronize {len(decisions)} fields between {plan.left.path} and {plan.right.path}? Both files will be backed up. This clears session Undo.",
+            parent=dialog,
+            default="cancel",
+        ):
+            return
+        try:
+            backups = plan.apply(decisions)
+        except (ValueError, TypeError, CatalogError, OSError) as exc:
+            messagebox.showerror(title, str(exc), parent=dialog)
+            return
+        dialog.destroy()
+        parent.refresh()
+        messagebox.showinfo(title, f"Backups saved to\n{backups[0]}\n{backups[1]}", parent=parent)
+
+    ttk.Button(dialog, text=local(dialog, "Synchronize Selected"), command=apply).pack(pady=5)

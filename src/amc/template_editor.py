@@ -2,19 +2,16 @@
 
 from __future__ import annotations
 
-import html
-import re
 import tkinter as tk
 import webbrowser
-from html.parser import HTMLParser
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from tkinterweb import HtmlFrame
 
 from .catalog import Catalog
-from .custom_fields import custom_field_definitions, editable_custom_fields
-from .html_template import _LABELS, _read_template, render_individual_template
+from .custom_fields import custom_field_definitions
+from .html_template import _LABELS, _Layout, _read_template, layout_fragment
 from .model import Movie
 from .storage import _atomic_text
 from .translations import command_label
@@ -23,36 +20,6 @@ DEFAULT = """<h2>$$ITEM_FORMATTEDTITLE</h2>
 <p><strong>$$ITEM_YEAR</strong> · $$ITEM_DIRECTOR</p>
 <p>$$ITEM_DESCRIPTION</p>"""
 LIMIT = 1024 * 1024
-_TAG = re.compile(r"\$\$(?:ITEM_CF_[\w.-]+|LABEL_CF_[\w.-]+|[A-Z_0-9]+)")
-
-
-class _Layout(HTMLParser):
-    """Keep structural HTML only. No fetching, scripting, forms or raw attributes."""
-
-    allowed = frozenset(
-        "h1 h2 h3 h4 h5 h6 p br hr b i u em strong small div span section article blockquote ul ol li table tr th td thead tbody pre code".split()
-    )
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.parts: list[str] = []
-        self.hidden = False
-
-    def handle_starttag(self, tag, attrs):
-        if tag in ("style", "script"):
-            self.hidden = True
-        elif tag in self.allowed:
-            self.parts.append(f"<{tag}>")
-
-    def handle_endtag(self, tag):
-        if tag in ("style", "script"):
-            self.hidden = False
-        elif tag in self.allowed:
-            self.parts.append(f"</{tag}>")
-
-    def handle_data(self, data):
-        if not self.hidden:
-            self.parts.append(html.escape(data))
 
 
 def layout_html(
@@ -63,6 +30,7 @@ def layout_html(
     paper: str = "A4",
     landscape: bool = False,
     margin: int = 14,
+    whole_catalog: bool = False,
 ) -> str:
     if paper not in ("A4", "Letter", "A5") or not 5 <= margin <= 40:
         raise ValueError("Choose A4, A5 or Letter and margins of 5–40 mm.")
@@ -71,23 +39,19 @@ def layout_html(
     parser = _Layout()
     parser.feed(source)
     parser.close()
-    custom = {field.tag: field for field in editable_custom_fields(movie, catalog.metadata)}
-    sample = Catalog(metadata={k: v for k, v in catalog.metadata.items() if k == "amc_xml"})
-
-    def value(match: re.Match[str]) -> str:
-        tag = match[0]
-        if tag.startswith(("$$ITEM_CF_", "$$LABEL_CF_")):
-            field = custom.get(tag.split("_", 2)[2])
-            if not field:
-                return ""
-            return html.escape(field.label if tag.startswith("$$LABEL") else field.value)
-        if tag not in _LABELS and tag.replace("$$ITEM_", "$$LABEL_") not in _LABELS:
-            return tag
-        return html.escape(render_individual_template(movie, sample, tag, line_break="\n")).replace(
-            "\n", "<br>"
-        )
-
-    body = _TAG.sub(value, "".join(parser.parts))
+    markup = "".join(parser.parts)
+    if whole_catalog:
+        pages = []
+        size = 0
+        for record in catalog:
+            page = layout_fragment(markup, catalog, record)
+            size += len(page.encode())
+            if size > 32 * LIMIT:
+                raise ValueError("Printable catalog exceeds 32 MiB. Choose a smaller layout.")
+            pages.append(page)
+        body = '<div style="break-before:page"></div>'.join(pages)
+    else:
+        body = layout_fragment(markup, catalog, movie)
     orientation = "landscape" if landscape else "portrait"
     return f"""<!doctype html><meta charset="utf-8"><title>AMC Python</title>
 <style>@page{{size:{paper} {orientation};margin:{margin}mm}}
@@ -124,6 +88,8 @@ def open_editor(
     paper = ttk.Combobox(controls, values=("A4", "Letter", "A5"), state="readonly", width=8)
     paper.current(0)
     paper.pack(side="left")
+    whole = tk.BooleanVar(dialog)
+    ttk.Checkbutton(bar, text=tr("Print entire catalog"), variable=whole).pack(side="left", padx=4)
     landscape = tk.BooleanVar(dialog)
     margin = tk.StringVar(dialog, "14")
     ttk.Checkbutton(controls, text=tr("Landscape"), variable=landscape).pack(side="left", padx=6)
@@ -144,7 +110,7 @@ def open_editor(
     def text() -> str:
         return source.get("1.0", "end-1c")
 
-    def render() -> str:
+    def render(printing: bool = False) -> str:
         return layout_html(
             text(),
             catalog,
@@ -152,6 +118,7 @@ def open_editor(
             paper=paper.get(),
             landscape=landscape.get(),
             margin=int(margin.get()),
+            whole_catalog=printing and whole.get(),
         )
 
     def refresh() -> None:
@@ -202,7 +169,7 @@ def open_editor(
     def save(printing: bool = False) -> None:
         nonlocal saved, template_path
         try:
-            content = render() if printing else text()
+            content = render(True) if printing else text()
             if not printing and len(content.encode()) > LIMIT:
                 raise ValueError("Templates are limited to 1 MiB.")
             chosen = filedialog.asksaveasfilename(

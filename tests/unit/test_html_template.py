@@ -422,3 +422,14 @@ def test_print_layout_custom_fields_and_restricted_preview(tmp_path):
     assert "$$" not in layout_html("$$ITEM_YEAR", Catalog(), Movie())
     with pytest.raises(ValueError):
         write_html(tmp_path / "live.html", "x", tmp_path / "live.html")
+
+
+def test_print_all_layout_escapes_contents_and_breaks_pages():
+    from amc.template_editor import layout_html
+
+    catalog = Catalog([Movie(number=1, title="First"), Movie(number=2, title="<unsafe>")])
+    page = layout_html(
+        "<h2>$$ITEM_FORMATTEDTITLE</h2>", catalog, catalog.get(1), whole_catalog=True
+    )
+    assert page.count("break-before:page") == 1
+    assert "<h2>First</h2>" in page and "&lt;unsafe&gt;" in page

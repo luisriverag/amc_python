@@ -38,12 +38,15 @@ scope and documented at the point they would apply:
 from __future__ import annotations
 
 import base64
+import html
 import os
 import re
 from html import escape
+from html.parser import HTMLParser
 from pathlib import Path, PureWindowsPath
 
 from .catalog import Catalog
+from .custom_fields import editable_custom_fields
 from .model import Movie
 from .presentation import poster_source
 from .storage import _atomic_binary, _atomic_text
@@ -584,3 +587,55 @@ def _with_line_breaks(text: str, line_break: str) -> str:
 def _trim_float(value: float) -> str:
     text = f"{value:.3f}".rstrip("0").rstrip(".")
     return text or "0"
+
+
+_TAG = re.compile(r"\$\$(?:ITEM_CF_[\w.-]+|LABEL_CF_[\w.-]+|[A-Z_0-9]+)")
+
+
+class _Layout(HTMLParser):
+    """Keep structural HTML only. No fetching, scripting, forms or raw attributes."""
+
+    allowed = frozenset(
+        "h1 h2 h3 h4 h5 h6 p br hr b i u em strong small div span section article blockquote ul ol li table tr th td thead tbody pre code".split()
+    )
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.parts: list[str] = []
+        self.hidden = False
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("style", "script"):
+            self.hidden = True
+        elif tag in self.allowed:
+            self.parts.append(f"<{tag}>")
+
+    def handle_endtag(self, tag):
+        if tag in ("style", "script"):
+            self.hidden = False
+        elif tag in self.allowed:
+            self.parts.append(f"</{tag}>")
+
+    def handle_data(self, data):
+        if not self.hidden:
+            self.parts.append(html.escape(data))
+
+
+def layout_fragment(markup: str, catalog: Catalog, movie: Movie) -> str:
+    custom = {field.tag: field for field in editable_custom_fields(movie, catalog.metadata)}
+    sample = Catalog(metadata={k: v for k, v in catalog.metadata.items() if k == "amc_xml"})
+
+    def value(match: re.Match[str]) -> str:
+        tag = match[0]
+        if tag.startswith(("$$ITEM_CF_", "$$LABEL_CF_")):
+            field = custom.get(tag.split("_", 2)[2])
+            if not field:
+                return ""
+            return html.escape(field.label if tag.startswith("$$LABEL") else field.value)
+        if tag not in _LABELS and tag.replace("$$ITEM_", "$$LABEL_") not in _LABELS:
+            return tag
+        return html.escape(render_individual_template(movie, sample, tag, line_break="\n")).replace(
+            "\n", "<br>"
+        )
+
+    return _TAG.sub(value, markup)

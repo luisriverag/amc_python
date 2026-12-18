@@ -640,8 +640,10 @@ def test_main_window_has_a_grouped_menu_bar(real_root: tk.Tk, tmp_path: Path):
         "Collection Insights...",
         "Rescan Media...",
         "Smart Collections...",
+        "Script Sources...",
         "Selective Rollback...",
         "Sync from Catalog...",
+        "Three-Way Sync...",
         "Clean Selection...",
         "Duplicates...",
         "Review Duplicates...",
@@ -2477,3 +2479,52 @@ def test_workspace_excludes_private_data_and_sync_preview(real_root, tmp_path, m
     top = next(d for d in _toplevels(real_root) if d.title().startswith("Sync from"))
     top.destroy()
     assert window.service.catalog.get(1).title == "Alien"
+
+
+def test_paste_selected_fields_and_script_sources(real_root, tmp_path):
+    from amc.review import paste_fields_window, script_sources_window
+
+    w = _open_window(real_root, tmp_path)
+    w.table.selection_set("1")
+    w._clipboard = [
+        Movie(number=2, title="Other", director="Changed", borrower="Loan", checked=True)
+    ]
+    paste_fields_window(w)
+    dialog = next(d for d in _toplevels(real_root) if d.title().startswith("Paste Selected"))
+    tree = next(c for c in _descendants(dialog) if isinstance(c, ttk.Treeview))
+    fields = {tree.item(i, "values")[1]: i for i in tree.get_children()}
+    assert "borrower" not in fields and "checked" not in fields
+    tree.selection_set(fields["director"])
+    with patch("amc.review.messagebox.askokcancel", side_effect=[False, True]):
+        _buttons(dialog)["Apply Selected"].invoke()
+        assert w.service.catalog.get(1).director == "Scott"
+        _buttons(dialog)["Apply Selected"].invoke()
+    assert w.service.catalog.get(1).director == "Changed"
+    assert w.service.catalog.get(1).title == "Alien"
+    w.service.undo()
+    assert w.service.catalog.get(1).director == "Scott"
+    with patch("amc.review.messagebox.askyesno", return_value=True):
+        script_sources_window(w)
+    dialog = next(d for d in _toplevels(real_root) if d.title().startswith("Script Sources"))
+    dialog.destroy()
+
+
+def test_structure_preview_cancel_then_apply(real_root, tmp_path):
+    w = _open_window(real_root, tmp_path)
+    w.service.add_custom_field_definition(
+        namespace="native", tag="Shelf", label="Shelf", field_type="ftString"
+    )
+    w.edit_custom_field_definitions()
+    editor = next(d for d in _toplevels(real_root) if "Structure…" in _buttons(d))
+    _buttons(editor)["Structure…"].invoke()
+    dialog = next(d for d in editor.winfo_children() if isinstance(d, tk.Toplevel))
+    inputs = [c for c in dialog.winfo_children() if type(c) is ttk.Entry]
+    inputs[0].delete(0, "end")
+    inputs[0].insert(0, "Location")
+    inputs[1].insert(0, "A")
+    before = w.path.read_bytes()
+    with patch("amc.review.messagebox.askokcancel", side_effect=[False, True]):
+        _buttons(dialog)["Preview…"].invoke()
+        assert w.path.read_bytes() == before
+        _buttons(dialog)["Preview…"].invoke()
+    assert load(w.path).get(1).extras["Location"] == "A"

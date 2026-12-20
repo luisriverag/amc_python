@@ -48,6 +48,7 @@ These files are planning snapshots. Save both in the same folder and open the HT
 
 - [Changelog](../CHANGELOG.md) — notable changes, newest first.
 - [0.7.1 baseline](baseline-0.7.1.md) — performance, original scripts and recovery evidence.
+- [Familiarity for returning AMC collectors](familiarity.md) — first-minute exercise, acceptance checklist, optional presets and proposed improvements.
 - [1.0 delivery plan](V1_PLAN.md) — proposed scope, first work cycle, dependencies, work register and release criteria.
 - [Milestone exit checks](V1_PLAN.md#milestone-exit-checks) — eight demonstrations and the evidence to collect.
 - [Participant sessions](V1_PLAN.md#who-to-involve-and-how-to-test) — accessibility, languages, shared libraries, constrained devices and handover.

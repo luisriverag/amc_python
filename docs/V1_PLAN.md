@@ -17,7 +17,7 @@ check forward explicitly and hold stable publication until it passes.
 
 | Proposed checkpoint | What must pass |
 | --- | --- |
-| 0.9.3 · User experience and accessibility | Run the priority collector tasks on installed desktops and physical phones. Test keyboard navigation, scaling and screen readers. Verify selection, batch scope, print output and access restrictions across web, API and MCP, including revoked sessions. |
+| 0.9.3 · Familiarity and accessibility | Start the [returning collector checks](familiarity.md#ten-acceptance-checks). Run the priority collector tasks on installed desktops and physical phones. Test keyboard navigation, scaling and screen readers. Verify selection, batch scope, print output and access restrictions across web, API and MCP, including revoked sessions. |
 | 0.9.4 · Migration and recovery | Round-trip a backed-up AMC 4.2.3.2 beta collection on Windows-1252 through Python and the original application. Compare IDs, loans, custom fields and artwork. Warn before unsupported conversions. Restore on another machine and demonstrate rollback after an interrupted save. |
 | 0.9.5 · Scripts and metadata | Publish a status for each of the 242 installer scripts. For each supported script, verify preview, permissions, locked fields, apply, reopen and failure recovery. Replay provider responses and check live services where required. Keep audit-only corrections separate. |
 | 0.9.6 · Release readiness | Freeze the supported platform, format and provider list. Close the five original port checks, reconcile redistribution notices with shipped files and repeat install, upgrade and rollback on each supported platform. Publish known limits and benchmark comparisons. |
@@ -40,8 +40,12 @@ desktop or web, enrich it with a supported script, recover it on a second
 machine and upgrade without unexplained loss. A user must be able to tell
 **before writing** which data the destination cannot preserve.
 
-The proposed first stable release has four commitments.
+The proposed first stable release has five commitments.
 
+- **Familiarity.** A returning AMC collector can recognize the workspace,
+  locate familiar commands and complete supported everyday tasks without
+  coaching or switching back to original AMC. Use the
+  [ten acceptance checks](familiarity.md#ten-acceptance-checks) to record evidence.
 - Support the JSON v1 working format and a tested upgrade path from 0.8.1.
   Start native write guarantees at **AMC 4.2.3.2 beta on Windows-1252**.
   List read, write and conversion directions separately. Widen a claim only
@@ -296,7 +300,10 @@ record, the recovery action and the result. Run this with disposable copies.
    Verify the rollback instructions without developer tools. A changed
    binary requires fresh package evidence. If the stable version changes the SHA or package bytes, rerun CI,
    E1, E2 and E4 against that final build before tagging.
-4. **Go or hold.** Require zero open supported-path data-loss, access-control,
+4. **Go or hold.** Review [familiarity results](familiarity.md#ten-acceptance-checks)
+   with the other candidate evidence. Hold stable publication for missing
+   evidence or unresolved failures on essential supported tasks. Track
+   cosmetic preferences separately. Require zero open supported-path data-loss, access-control,
    upgrade, recovery, launch or essential-task blockers. Require clean
    redistribution evidence. Windows publisher signing, Apple Developer ID
    and notarization are deferred through 1.0 unless the policy changes.
@@ -323,6 +330,7 @@ record **Pass**, **Blocked** or **Excluded** with the corresponding decision.
 | Build | SHA, distribution, OS and architecture, Python version, CI link, asset digest |
 | Catalog | Fixture and hash, producing app, code page, direction, expected differences, actual diff, restore result |
 | Interaction | Collector task ID, desktop and web outcomes, workaround or outstanding issue, input method, display scale, screenshots or transcript, result and reviewer |
+| Familiarity | S02 check number, expected AMC behavior, actual outcome, coaching or fallback needed, retest and reviewer |
 | Provider | Script and unit revisions, replay fixture, live status and date, proposed fields, apply/reopen result |
 | Decision | Blocker or exception, owner, evidence link, disposition and next target |
 
@@ -389,7 +397,7 @@ recruitment and test plan. No participant results have been collected here.
 | Session | Context to include | Tasks | What to observe |
 | --- | --- | --- | --- |
 | S01 | First catalog, unfamiliar computer, standard account | U53 U35 U33 U29 | Can someone install, recover from a mistake and find their saved file without coaching? |
-| S02 | Long-time AMC user with personal scripts and layouts | U03 U10 U11 U50 U51 | Which original command, shortcut, default or file still sends them back to AMC? |
+| S02 | [Long-time AMC user with personal scripts and layouts](familiarity.md#first-minute) | U03 U10 U11 U50 U51 | Which original command, shortcut, default or file still sends them back to AMC? |
 | S03 | Screen reader and keyboard on installed desktop and browser | U30 U06 U07 U26 | Can the person identify the exact affected rows before committing, then verify the result? |
 | S04 | Low vision, limited dexterity, touch or speech input | U31 U32 U25 U33 | Can the task be completed at the chosen scale and input method without precise pointing or timed responses? |
 | S05 | Multilingual household or translator | U34 U27 U09 U39 | Which values change during entry, search, sort or interchange? Can a user understand a loss warning in the selected language? |

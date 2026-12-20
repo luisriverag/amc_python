@@ -49,6 +49,28 @@ when an edit or Undo leaves the same movies on the page.
 The [installed desktop checks](#now-keyboard-and-layout-verification), physical
 phone tests, screen-reader speech and wider dialog reviews remain open.
 
+### Familiarity priorities
+
+Keep 0.9.3 focused on familiar daily work. Start with the
+[first-minute exercise and ten acceptance checks](familiarity.md#first-minute)
+on a disposable copy. The following items are open for design and testing.
+
+1. Compare a Classic AMC layout with the original window, menus, shortcuts,
+   checkboxes, color tags, grouping and Extras. Record where returning
+   collectors look first for each command.
+2. Restore the working set per catalog, including panes, filters, selection,
+   active tab and scroll position. Provide a way to reset the layout alone.
+3. Reduce repeated typing with suggestions and defaults. Try moving between
+   movies from the editor without losing drafts or changing the wrong copy.
+4. Make save status, backup location, cancellation, recovery and Undo easy
+   to find. Test a failed write as well as a successful one.
+5. Run the same workflows with returning and new collectors. Record
+   workarounds and any need to switch back to original AMC.
+
+Review [additional proposals and optional presets](familiarity.md#proposed-improvements)
+against participant feedback. Carry migration findings into 0.9.4 and
+script findings into 0.9.5. Repeat the checks at 0.9.6 and on the 1.0 candidate.
+
 ## Release plan
 
 Start with the **[1.0 delivery plan](V1_PLAN.md)**. It contains the
@@ -392,9 +414,9 @@ record the expected behavior, including selection, cancellation, and saves.
 | --- | --- | --- |
 | Catalog lifecycle | Open, persistent recent catalogs, reload, Save As, properties, AMC 4.2 and JSON editing, backup and restore | Compare startup choices, backup options and autosave preferences. Verify native picture links on Save As and close/reopen. |
 | Main window and toolbars | Table, Details, Poster, HTML and Thumbnails layouts, resizable split, independent toolbars and status bar, saved toolbar commands, icon themes, thumbnail sizing, keyboard shortcuts | Stretch-list modes, remembered pane geometry, custom bitmap icon sets, and menu and context-menu parity. |
-| Browse and select | Previous/next, random and direct movie-number navigation, select current results, check or uncheck selection, saved sorting on up to three fields with independent directions, saved visible columns, checked filters | Paste chosen fields onto existing movies, additional sort and list fields, and custom-field ordering. |
+| Browse and select | Previous/next, random and direct movie-number navigation, select current results, check or uncheck selection, saved sorting on up to three fields with independent directions, saved visible columns, checked filters, selected-field paste and title-prefix navigation | Compare additional sort and list fields, custom-field ordering and selection behavior after reordering. |
 | Group and format titles | Category, director, year and borrower groups with counts, empty values, and comma-separated categories | Full grouping field selection, expandable groups, count/alphabetical ordering, empty/error group placement, singleton grouping, configurable multi-value separators, group-format rules, and configurable formatted title order and styles. |
-| Search | Live basic search, field filter, whole-field and inverse results, initial field expression support | Find Next and repeat navigation, original field/operator insertion lists, search options and history. Complete AMC expression parity for regular expressions, arithmetic, concatenation, types and casts, dates and locale formats, conditional expressions, and bounded nested evaluation. |
+| Search | Live basic search, field filter, whole-field and inverse results, field expressions, F3 and Shift+F3, saved filters and search history | Compare field and operator lists, search defaults and history access with original AMC. Complete AMC expression parity for regular expressions, arithmetic, concatenation, types and casts, dates and locale formats, conditional expressions, and bounded nested evaluation. |
 | Edit movies and Extras | Grouped editor, custom values, pictures, one-save movie edits, separate Extras editing and loans | Easier transitions between movie fields, extra records and loans; original information layouts, input defaults and dropdown lists, linked URL/file commands, and custom-field removal, type conversion and defaults. Verify different Extra view, group and sort settings. |
 | Pictures | Linked and embedded posters, choose, crop, clear, assign in batches and export images, clipboard, detached viewer, image drop and link repair | Original picture toolbar and management options, storage and naming policies, and original import rules for resizing, compression, and links. |
 | Loans, media and web links | Checkout and return, loan history, file/folder import, open movie URL, play media and show folder | Match original loan-dialog grouping and borrower choices, optical-disc import and media-label options, metadata extraction preferences, and the original configurable Internet lookup shortcuts and URL copy/browser/file commands. |

@@ -12,7 +12,8 @@ tasks carry forward to the next checkpoint.
 [0.9.2 RC 1](https://github.com/luisriverag/amc_python/releases/tag/v0.9.2-rc.1)
 combines the remaining 0.8.2 work and the next four milestones for public
 testing. See the [verification report](https://github.com/luisriverag/amc_python/releases/download/v0.9.2-rc.1/verification.md).
-Keep 0.9.3 through 0.9.6 available for fixes.
+See the [proposed checkpoints from RC 1 to 1.0](V1_PLAN.md#from-rc-1-to-10)
+for testing priorities and release criteria.
 
 The [0.9.2 RC 1 checklist](rc-0.9.2.md) separates candidate testing from
 the stable release. The five original port checks stay open pending the

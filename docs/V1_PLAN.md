@@ -4,7 +4,29 @@ Based on [0.8.1](../CHANGELOG.md#081), commit `70f67e3`, 17 December 2026.
 This is a proposal for the work through 1.0. Use the [compatibility
 matrix](compatibility.md) for what people can rely on today.
 
-[Development progress through 0.9.2](verification-0.9.2.md) records the current evidence and remaining work for every item. The baseline counts below are historical. The next planned public build is 0.9.2. Reserve 0.9.3 through 0.9.6 for testing and fixes.
+[Development progress through 0.9.2](verification-0.9.2.md) records the current evidence and remaining work for every item. The baseline counts below are historical.
+
+## From RC 1 to 1.0
+
+[0.9.2 RC 1](https://github.com/luisriverag/amc_python/releases/tag/v0.9.2-rc.1)
+is available for testing on copies. [0.8.2 remains stable](https://github.com/luisriverag/amc_python/releases/tag/v0.8.2).
+Use the [RC results](https://github.com/luisriverag/amc_python/releases/download/v0.9.2-rc.1/verification.md)
+as the starting point. The following checkpoints are proposed testing and
+fix priorities. Combine them when the evidence is ready. Carry a failed
+check forward explicitly and hold stable publication until it passes.
+
+| Proposed checkpoint | What must pass |
+| --- | --- |
+| 0.9.3 · Migration and recovery | Round-trip a backed-up AMC 4.2.3.2 beta collection on Windows-1252 through Python and the original application. Compare IDs, loans, custom fields and artwork. Warn before unsupported conversions. Restore on another machine and demonstrate rollback after an interrupted save. |
+| 0.9.4 · Scripts and metadata | Publish a status for each of the 242 installer scripts. For each supported script, verify preview, permissions, locked fields, apply, reopen and failure recovery. Replay provider responses and check live services where required. Keep audit-only corrections separate. |
+| 0.9.5 · Daily use and access | Run the priority collector tasks on installed desktops and physical phones. Test keyboard navigation, scaling and screen readers. Verify selection, batch scope, print output and access restrictions across web, API and MCP, including revoked sessions. |
+| 0.9.6 · Release readiness | Freeze the supported platform, format and provider list. Close the five original port checks, reconcile redistribution notices with shipped files and repeat install, upgrade and rollback on each supported platform. Publish known limits and benchmark comparisons. |
+| 1.0.0 RC | Run [R1–R8](#milestone-exit-checks) on the frozen candidate. Have a collector follow the published instructions on a clean machine with a real backed-up collection. Record failures, fix blockers and repeat affected checks. |
+| 1.0.0 stable | Apply the [release criteria](#candidate-and-stable-release). Require zero unresolved blockers in supported workflows. Recheck changed binaries and verify published downloads, checksums and the signed container. |
+
+Start real collection recruitment, provider access and device testing now.
+Work on these in parallel with fixes so missing samples or hardware surface
+early. Record any proposed support changes for explicit review.
 
 ## Release decision
 

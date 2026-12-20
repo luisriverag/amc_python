@@ -2579,3 +2579,15 @@ def test_custom_column_sorts_numbers_with_missing_last_and_preserves_storage(rea
     reopened = CatalogWindow(real_root, service.path, preferences_path=tmp_path / "prefs.json")
     assert reopened.table.get_children() == ("2", "3", "4", "1")
     assert service.path.read_bytes() == before
+
+
+@pytest.mark.parametrize("error", [ImportError, TypeError])
+def test_photo_preserves_color_and_transparency_without_pillow_bridge(real_root, error):
+    from amc.gui import _tk_photo
+
+    image = Image.new("RGBA", (2, 1))
+    image.putpixel((0, 0), (12, 34, 56, 255))
+    with patch("amc.gui.ImageTk.PhotoImage", side_effect=error):
+        photo = _tk_photo(image, master=real_root)
+    assert photo.get(0, 0) == (12, 34, 56)
+    assert photo.transparency_get(1, 0)

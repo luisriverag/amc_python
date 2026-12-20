@@ -284,3 +284,78 @@ def test_copy_catalog_preserves_destination_when_parent_directory_denies_access(
 
     assert not destination.exists()
     assert not destination.with_name(f".{destination.name}.tmp").exists()
+
+
+def test_concurrent_preference_saves_publish_complete_documents(tmp_path, monkeypatch):
+    from amc.preferences import GuiPreferences, load_preferences, save_preferences
+
+    target = tmp_path / "preferences.json"
+    original_replace = Path.replace
+    ready = Barrier(2)
+
+    def publish(source, destination):
+        ready.wait(timeout=15)
+        return original_replace(source, destination)
+
+    monkeypatch.setattr(Path, "replace", publish)
+    choices = [GuiPreferences(last_catalog=name) for name in ("short", "long" * 100)]
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        saves = [pool.submit(save_preferences, value, target) for value in choices]
+        for future in saves:
+            future.result()
+
+    assert load_preferences(target) in choices
+    assert list(tmp_path.iterdir()) == [target]
+
+
+@pytest.mark.parametrize("filename", ["preferences.json", "template.html", "poster.jpg"])
+@pytest.mark.parametrize("failure", ["file_sync", "replace", "directory_sync"])
+def test_desktop_save_interruption(tmp_path, monkeypatch, filename, failure):
+    from amc.application import CatalogService
+    from amc.preferences import GuiPreferences, save_preferences
+    from amc.template_editor import write_html
+
+    if failure == "directory_sync" and os.name == "nt":
+        pytest.skip("Windows cannot fsync directory handles")
+
+    catalog = tmp_path / "catalog.json"
+    (tmp_path / "cover.jpg").write_bytes(b"new poster")
+    save(Catalog([Movie(number=1, picture="cover.jpg")]), catalog)
+    service = CatalogService(catalog)
+    target = tmp_path / filename
+
+    def publish():
+        if filename == "preferences.json":
+            save_preferences(GuiPreferences(last_catalog="example"), target)
+        elif filename == "template.html":
+            write_html(target, "<p>New template</p>", catalog)
+        else:
+            service.export_picture(1, target)
+
+    publish()
+    complete = target.read_bytes()
+    target.write_bytes(b"previous")
+    before = {p: p.read_bytes() for p in tmp_path.iterdir()}
+
+    def fail_replace(source, destination):
+        raise OSError("injected replacement failure")
+
+    original_sync = os.fsync
+
+    def fail_sync(fd):
+        directory = stat.S_ISDIR(os.fstat(fd).st_mode)
+        if directory == (failure == "directory_sync"):
+            raise OSError("injected sync failure")
+        original_sync(fd)
+
+    if failure == "replace":
+        monkeypatch.setattr(Path, "replace", fail_replace)
+    else:
+        monkeypatch.setattr(os, "fsync", fail_sync)
+
+    with pytest.raises(OSError, match="injected"):
+        publish()
+    # Once the rename succeeds, a directory sync error leaves the new file visible.
+    if failure == "directory_sync":
+        before[target] = complete
+    assert {p: p.read_bytes() for p in tmp_path.iterdir()} == before

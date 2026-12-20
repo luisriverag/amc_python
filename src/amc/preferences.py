@@ -18,8 +18,8 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from .native import replace_and_sync_directory
 from .presentation import VIEW_FILTERS as VALID_VIEW_FILTERS
+from .storage import _atomic_text
 
 _FORMAT = "amc-python-gui-preferences"
 _VERSION = 1
@@ -327,8 +327,6 @@ def load_preferences(path: str | Path) -> GuiPreferences:
 
 def save_preferences(preferences: GuiPreferences, path: str | Path) -> None:
     """Atomically persist preferences, creating parent directories as needed."""
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
     document = {
         "format": _FORMAT,
         "version": _VERSION,
@@ -375,13 +373,6 @@ def save_preferences(preferences: GuiPreferences, path: str | Path) -> None:
         "search_history": preferences.search_history,
         "recent_catalogs": preferences.recent_catalogs,
     }
-    temporary = path.with_name(f".{path.name}.tmp")
-    try:
-        with temporary.open("w", encoding="utf-8") as stream:
-            json.dump(document, stream, ensure_ascii=False, indent=2)
-            stream.write("\n")
-            stream.flush()
-            os.fsync(stream.fileno())
-        replace_and_sync_directory(temporary, path)
-    finally:
-        temporary.unlink(missing_ok=True)
+    with _atomic_text(Path(path)) as stream:
+        json.dump(document, stream, ensure_ascii=False, indent=2)
+        stream.write("\n")

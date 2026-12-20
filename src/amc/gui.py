@@ -434,13 +434,23 @@ def crop_image_bytes(image_bytes: bytes, box: tuple[int, int, int, int]) -> byte
         return output.getvalue()
 
 
+def _tk_photo(image: Image.Image, *, master: tk.Misc) -> ImageTk.PhotoImage | tk.PhotoImage:
+    """Use Tk's PNG decoder when Pillow's native Tk bridge cannot load."""
+    try:
+        return ImageTk.PhotoImage(image, master=master)
+    except (ImportError, TypeError):
+        data = io.BytesIO()
+        image.convert("RGBA").save(data, format="PNG")
+        return tk.PhotoImage(data=data.getvalue(), format="png", master=master)
+
+
 @dataclass
 class _CropSelection:
     """Mutable drag-to-select state for `open_crop_dialog`'s canvas
     callbacks, plus a reference to the displayed `PhotoImage` so it isn't
     garbage-collected while the dialog is still showing it."""
 
-    photo: ImageTk.PhotoImage
+    photo: ImageTk.PhotoImage | tk.PhotoImage
     start: tuple[float, float] = (0.0, 0.0)
     rect: int | None = None
 
@@ -464,7 +474,7 @@ def open_crop_dialog(
         display_size = poster_size(*image_size, maximum=(480, 480))
         preview = source.copy()
         preview.thumbnail(display_size, Image.Resampling.LANCZOS)
-        photo = ImageTk.PhotoImage(preview)
+        photo = _tk_photo(preview, master=parent)
 
     dialog = tk.Toplevel(parent)
     dialog.title("Crop picture")
@@ -672,7 +682,7 @@ class CatalogWindow(ttk.Frame):
         self.pack(fill="both", expand=True)
         self._system_theme = ttk.Style(self).theme_use()
         self._configure_style()
-        self._toolbar_icons: dict[str, ImageTk.PhotoImage] = {}
+        self._toolbar_icons: dict[str, ImageTk.PhotoImage | tk.PhotoImage] = {}
         self._icon_buttons: dict[ttk.Button, str] = {}
         self._toolbar_controls: dict[str, dict[str, ttk.Button]] = {}
         self._toolbar_layouts: dict[str, tuple[list[tk.Widget], Callable[[], None]]] = {}
@@ -929,7 +939,7 @@ class CatalogWindow(ttk.Frame):
         from .rescan import ThumbnailCache
 
         self._thumbnail_cache = ThumbnailCache()
-        self._thumbnail_images: list[ImageTk.PhotoImage] = []
+        self._thumbnail_images: list[ImageTk.PhotoImage | tk.PhotoImage] = []
         self.table.bind("<Double-1>", lambda _event: self.edit())
         self.table.bind("<Return>", lambda _: self.edit() if self.table.selection() else None)
         self.table.bind("<<TreeviewSelect>>", lambda _event: self.selection_changed())
@@ -1108,7 +1118,7 @@ class CatalogWindow(ttk.Frame):
             for stroke in _TOOLBAR_STROKES[name]:
                 draw.line(tuple(value * 3 for value in stroke), fill=ink, width=4, joint="curve")
             size = max(12, round(self.winfo_fpixels("12p")))
-            self._toolbar_icons[name] = ImageTk.PhotoImage(
+            self._toolbar_icons[name] = _tk_photo(
                 glyph.resize((size, size), Image.Resampling.LANCZOS), master=self
             )
         button.configure(image=self._toolbar_icons[name], compound="left")
@@ -1363,7 +1373,7 @@ class CatalogWindow(ttk.Frame):
             has_picture = tile is not None
             if tile is None:
                 tile = Image.new("RGB", (width, height), "#dce6ef")
-            photo = ImageTk.PhotoImage(tile, master=self)
+            photo = _tk_photo(tile, master=self)
             self._thumbnail_images.append(photo)
             label = movie.display_title()
             color = movie.color_tag or 0
@@ -3344,7 +3354,7 @@ class CatalogWindow(ttk.Frame):
                 )
                 with Image.open(raw) as opened:
                     opened.thumbnail((320, 420), Image.Resampling.LANCZOS)
-                    image = ImageTk.PhotoImage(opened.copy())
+                    image = _tk_photo(opened.copy(), master=self)
             except (OSError, ValueError, UnidentifiedImageError, tk.TclError) as error:
                 image = None
                 status = f"Poster could not be displayed: {error}"
@@ -4558,7 +4568,7 @@ class CatalogWindow(ttk.Frame):
                 scale = (scale or fit) * (1.25 if action == "+" else 0.8)
             factor = min(scale or fit, 8, math.sqrt(40000000 / (width * height)))
             size = max(1, int(original.width * factor)), max(1, int(original.height * factor))
-            photo = ImageTk.PhotoImage(
+            photo = _tk_photo(
                 original.resize(size, Image.Resampling.LANCZOS).rotate(-angle, expand=True),
                 master=dialog,
             )

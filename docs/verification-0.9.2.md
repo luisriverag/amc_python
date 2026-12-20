@@ -40,6 +40,67 @@ had three records, one long unbroken title and missing artwork. Each tested
 page had labels for its 24 visible or expandable inputs and selects. The first
 Tab reached Statistics. Real assistive technology and touch remain untested.
 
+### Desktop image checks on 20 December 2026
+
+With the PNG fallback applied to `7fa8793`, all 109 tests in
+`tests/gui/test_gui_display.py` passed on Linux with Python 3.10.12,
+Tk 8.6 and a 1280 × 900 Xvfb display. The fallback tests check RGB values
+and transparent pixels after both import and type errors.
+
+All 245 tests in `tests/gui` passed on Python 3.12.16 with Tk 9.0.5
+and Pillow 13.0.0. In a separate run, five display tests also
+passed with `PIL._imagingtk` disabled before test collection. They exercised
+the linked poster, thumbnail view, crop apply and cancel, and picture viewer
+with print preview.
+
+The local Python 3.12.11 build aborted in XCB when creating a plain Tk entry
+outside AMC. The [standalone Tk check](gui.md#tk-installation) worked with
+the 3.12.16 build. These checks cover source installations on Linux only.
+
+### Local recovery and suite checks on 20 December 2026
+
+Two concurrent saves reproduced a missing temporary preferences file before
+the fix. Each save now stages its own file. The last replacement wins.
+For preferences, HTML templates and exported linked posters, injected file
+sync and replacement failures preserved the previous bytes. After a directory
+sync error the complete replacement was visible. These tests do not establish
+durability after a power loss.
+
+The [linked picture recovery tests](../tests/integration/test_linked_art_recovery.py)
+exercise 30 combinations on JSON and native AMC catalogs. They inject a disk-full
+error, Ctrl+C or a child process exit after each of two picture replacements,
+before backup replacement, and before and after catalog replacement. On reopen,
+both exported pictures must match the saved catalog. The tests also check the
+prior backup, restore the pre-batch catalog when available and save another edit.
+
+After an interruption, reload before editing. A process exit can leave unused
+pictures or temporary files because cleanup cannot run. Keep the picture folder
+alongside the catalog and verify the restored links before removing any files.
+The pre-batch catalog backup stores links, not copies of linked image data.
+
+An earlier Linux Python 3.12.16 coverage run measured 81%
+with 1,016 passes, two Windows-only skips and three failures. The 1,000-movie
+round trip took 45.6 seconds against a 30-second limit. The fixture verifier
+and MCP subprocess tests failed with dependencies supplied via `PYTHONPATH`.
+All three passed under coverage in a separate virtual environment with
+dependencies installed directly. The round trip took 20.97 seconds there.
+
+The subsequent full run on the working tree based on `7fa8793` passed in
+one invocation under Xvfb with Python 3.12.16 and the development dependencies
+installed in a clean virtual environment. Of 1,054 collected tests, **1,052
+passed and two Windows-only replacement tests skipped** in 922.62 seconds.
+Branch-inclusive coverage was **82.26%** with the existing configuration.
+The in-memory SDK tests measured 87.25% coverage of `mcp_server.py` alongside
+the separate stdio test. The native timing limit remained 30 seconds.
+
+```console
+python -m coverage run -m pytest -v --tb=short -rs
+python -m coverage report --precision=2
+```
+
+The source archive and installed wheel checks passed, as did the license
+inventory, seven fixture manifests and 13 native fixture expectations.
+
 ## How to test the changes
 
 Work on a copy with a separate backup. Use [the expanded fixture](../tests/fixtures/amc-4.2.3-expanded)
@@ -138,13 +199,13 @@ A test in this table establishes only the behavior it exercises.
 | Item | Evidence available | Still needed |
 | --- | --- | --- |
 | A1 | [40-field matrix](data-formats/field-matrix.tsv), [export tests](../tests/integration/test_format_matrix.py) and [earlier preservation checks](data-formats/round-trip-checks.md) | Repeated and unknown sections, raw dates and more code pages across genuine catalogs |
-| A2 | [Identity, scope and stale writer](../tests/integration/test_collection_roundtrip.py), [storage failures](../tests/integration/test_storage_failures.py) | Complete interruption matrix for preferences, templates and linked art |
+| A2 | [Identity, scope and stale writer](../tests/integration/test_collection_roundtrip.py), [concurrent preference saves and storage failures](../tests/integration/test_storage_failures.py), [linked picture recovery](../tests/integration/test_linked_art_recovery.py) | Physical power loss and filesystem-specific durability remain unverified |
 | A3 | Two sets of three-run comparisons below | Real desktop refresh, history, thumbnails and backup rotation at scale |
 | A4 | [Tk tests](../tests/gui/test_gui_display.py) include cancel, paste, Undo, filters and menus | Run the ten commands across every requested selection and view in both applications |
 | A5 | [388 static desktop strings](desktop-strings.tsv) with Spanish and French lookup results | Dynamic prompts, errors, accessibility names and review by speakers. An unchanged spelling is marked review even when correct |
 | A6 | [Layout checks](../tests/unit/test_html_template.py) cover custom fields, escaping and catalog page breaks | Linked art, Extra pictures, named paper settings and printed comparisons |
 | A7 | [Third-party notices](../THIRD_PARTY_NOTICES.md), [package guide](packages.md) and per-file script inventory | Reconcile installed dependencies, build inputs, exclusions and license texts against final artifacts |
-| B1 | [All 242 original entry points](script-results-0.9.2.tsv), 27 units, [reproduction](baseline-0.7.1.md#original-scripts) | Repeat against the final revision |
+| B1 | [All 242 original entry points](script-results-0.9.2.tsv), 27 units, [reproduction](baseline-0.7.1.md#original-scripts). Repeated on 20 December with identical outcomes | Repeat if the release candidate changes script behavior |
 | B2 | [Runtime checks](../tests/compatibility/test_script_runtime.py) include bounded regex iteration, imports and refusal of arbitrary patterns | Original matching examples, remaining parser and host gaps. Direct file operations remain restricted |
 | B3 | Recorded OMDb search and direct ID, actor and field swap examples | Dated authorized live runs, failures, multiple results and a verified search importer |
 | B4 | [Per-field history tests](../tests/integration/test_release_workflows.py) cover reopening, renumber, edits, duplicate merge and Undo | Separate provider identifiers, individual custom fields and original AMC rewrite behavior |
@@ -162,7 +223,7 @@ A test in this table establishes only the behavior it exercises.
 | D3 | [Bounded expressions](../tests/unit/test_advanced_search.py), shared parser and desktop insertion controls | Locale, repeated navigation and unsupported expression comparisons with AMC |
 | D4 | [Web tests](../tests/integration/test_web_editor.py) exercise two sessions, prompts, cancellation, logout, table layout, template restrictions and atomic crops | Mobile usability and extended concurrency testing |
 | D5 | Tk under Xvfb and package smoke checks | Screen readers, Windows scaling, Intel Monterey, Apple Silicon Retina and mobile touch checks |
-| D6 | HTTP, API and [MCP stdio](../tests/integration/test_mcp_server.py) tests | Exhaustive permission and revocation matrix across transports |
+| D6 | HTTP, API, [MCP stdio](../tests/integration/test_mcp_server.py) and [in-memory MCP workflows](../tests/integration/test_mcp_workflows.py) covering read-only access, loans, selective previews and paged exports | Exhaustive permission and revocation matrix across transports |
 | D7 | Desktop selection and cancellation checks and [previous UI observations](ui-ux-audit.md) | Keyboard-only workflow recordings and updated error-state screenshots |
 | E1 | Package builds, inventory and container smoke tests | Final hashes, release-specific license reconciliation and sign-off |
 | E2 | CI launch checks | Clean install, upgrade, real browser downloads, rollback and copied Mac app verification |
@@ -177,6 +238,14 @@ the unknown key survived, converted means a different representation, omitted
 means a lost value and rejected means the writer or reader refused the case.
 The portable test also checks linked picture bytes. These small probes cannot
 establish preservation of arbitrary combinations.
+
+On 20 December 2026 the [archive digest](ROADMAP.md#full-script-compatibility)
+and all 269 filenames matched the [inventory](upstream-script-inventory.md).
+Both offline runs of `tools/audit_scripts.py` on Python 3.12.16 produced
+byte-identical JSON for each mode, including the run after the picture cleanup
+fix. Each script's parser status, offline outcome, change count and stopping
+reason agreed with the 0.9.2 table after collapsing whitespace and treating
+an em dash as an empty reason.
 
 The installer sweep parsed 233 scripts. Of all 242, 194 reached an unrecorded
 request, three returned no changes and 45 stopped earlier, including nine

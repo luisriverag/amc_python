@@ -5,6 +5,9 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ## [Unreleased]
 
+- On Ctrl+C during linked picture uploads, remove unused new pictures and retain those referenced by the saved catalog. Reload the catalog after an interrupted save.
+- Give each desktop preferences save its own temporary file so simultaneous saves cannot overwrite each other's pending changes. The last completed replacement determines the saved settings.
+- Display desktop icons and pictures through Tk's PNG decoder when Pillow's Tk bridge fails to load.
 - Preview scoped XML, CSV and AMC exports before writing. Sort by custom values and prefill new movie forms with editable defaults. Review custom field conversions, deletions, ordering and blank fills with backup and Undo.
 - Compare three saved copies using persistent movie IDs, choose conflict winners and verify both backups before syncing. Keep both backups until the two files have been checked.
 - Track accepted script sources with persistent IDs, compare publisher revisions and include unit changes in source digests.

@@ -931,7 +931,7 @@ class CatalogService:
                     extras.pop("native_picture_base64", None)
                 replacements.append(Movie.from_dict(values))
             return self.replace_many(replacements)
-        except Exception:
+        except (Exception, KeyboardInterrupt):
             # Publication may have reached disk before a directory sync failed.
             with suppress(CatalogError, KeyError, OSError, TypeError, ValueError):
                 live = {movie.picture for movie in load(self.path)} if self.path.exists() else set()
@@ -1359,14 +1359,12 @@ class CatalogService:
         self.dirty = True
         try:
             persisted = self._write(candidate)
-        except Exception:
+        finally:
             self.dirty = False
-            raise
         self.catalog = persisted
         self._undo.append(previous)
         del self._undo[: -self.history_limit]
         self._redo.clear()
-        self.dirty = False
         return result
 
     @staticmethod

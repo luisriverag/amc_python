@@ -38,6 +38,18 @@ the CPython Tk extension and native Tk libraries, not a package published for pi
 The packaging check verifies that an isolated wheel installation can import both
 `tkinter` and `amc.gui`, and that it registers the `amc-gui` entry point.
 
+If the desktop crashes at startup, run this check in the same Python environment
+from a graphical session. It opens a window with a text field. Close it to finish.
+
+```console
+python -c "import tkinter as tk; root = tk.Tk(); tk.Entry(root).pack(); root.mainloop()"
+```
+
+If the check crashes, try a different Python build with working Tk support
+and create a fresh virtual environment. The check runs without loading AMC
+or opening a catalog. If only Pillow's Tk bridge fails to load, AMC can still
+display icons and pictures using Tk's built-in PNG decoder.
+
 ## Selection and catalog shortcuts
 
 Focus the movie table or a thumbnail. Ctrl+A selects every filtered match,

@@ -3081,7 +3081,7 @@ class CatalogWindow(ttk.Frame):
             target = "" if clear.get() else text.get()
             try:
                 self.service.replace_many(
-                    replace(movie, **{key: target})
+                    Movie.from_dict({**movie.to_dict(), key: target})
                     for movie in movies
                     if getattr(movie, key) != target
                 )

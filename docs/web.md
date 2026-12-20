@@ -212,6 +212,25 @@ revision for review. **Validate and save** replaces the source and keeps the
 previous copy as `.ifs.bak`. Script source and updates use the same sign-in
 and form-token checks as catalog editing.
 
+## Catalog navigation after RC 1
+
+Use **Skip to results** at the start of the page, or press Down in the
+search box to focus the first displayed movie. **Clear filters** resets
+the search and grouping while retaining the layout, sorting, page size and
+column choices. The selected sort heading exposes its direction to assistive
+technology.
+
+On narrow screens, **Catalog menu** opens account and navigation links.
+Press Escape from a link to close it. **Batch actions** shows the selection
+count even when collapsed. Open **Actions** on a row for check and loan
+controls. These disclosures leave more space for movies.
+
+In the movie editor, select a name under **Find a field** and choose **Go**.
+**Save movie** stays near the top while scrolling on taller screens. When
+you edit from results, saving returns to that filtered page. The movie link
+receives focus if it remains on the page. A direct editor URL without
+catalog settings keeps the editor open after saving.
+
 ## Browser accessibility check
 
 Windows Chrome checks covered sign-in, the catalog table, Add and Edit, and

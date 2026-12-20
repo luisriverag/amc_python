@@ -1081,3 +1081,25 @@ def test_script_form_does_not_render_sensitive_parameter_defaults(tmp_path):
         status, _, page = request("/manage/scripts?script=demo.ifs&numbers=1", cookie=cookie)
         assert status == 200 and b"parameter_Access_Token" in page
         assert b"secret-value" not in page and b"Moon" in page
+
+
+def test_edit_returns_to_filtered_catalog_without_external_redirect(tmp_path):
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(Movie(title="Alien"))
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+        query = "q=Ali&layout=Posters&redirect=https%3A%2F%2Fexample.org"
+        detail = request("/movie/1?" + query, cookie=cookie)[2]
+        assert b"href='/edit/1?q=Ali&amp;layout=Posters'" in detail
+        editor = request("/edit/1?" + query, cookie=cookie)[2]
+        assert b"action='/edit/1?q=Ali&amp;layout=Posters'" in editor
+        assert b"href='/?q=Ali&amp;layout=Posters#movie-1'" in editor
+        assert b"id='field-finder'" in editor and b"id='field-go'" in editor
+        status, headers, _ = request(
+            "/edit/1?" + query,
+            cookie=cookie,
+            form={"revision": field(editor, "revision"), "csrf": csrf, "title": "Aliens"},
+        )
+        assert status == 303
+        assert headers["Location"] == "/?q=Ali&layout=Posters#movie-1"
+        assert load(service.path).get(1).title == "Aliens"

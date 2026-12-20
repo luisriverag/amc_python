@@ -5,6 +5,33 @@ behavior see [desktop selection](gui.md#selection-and-catalog-shortcuts),
 [web editing](web.md#enable-browser-editing) and [workspaces](workflows.md#personalize-the-desktop).
 Record outstanding accessibility checks under [D5](V1_PLAN.md#work-register).
 
+## Development after RC 1
+
+The catalog and movie editor use system fonts, grouped controls and
+visible focus. The light theme uses dark text (#17212b) on pale gray
+(#edf1f5) with blue (#234f78) actions. The desktop keeps native controls
+in System mode. The Dark workspace uses light stripes on a dark background
+and a distinct focus border. Desktop row height follows the selected grid
+font and density. Browser toolbars wrap and links retain their underlines.
+
+- Linux Tk under Xvfb exercised secondary filter visibility and reset,
+  keyboard field search, cancellation with a draft, focus and modal
+  ownership, dark workspace colors, and toolbar fit at simulated 125% and
+  150% scaling.
+- Chrome 158 used private editor and reader sessions at 320, 390 and
+  1280 CSS pixels. Table, Posters, Details, HTML, expanded filters, empty
+  results and Add movie fit the viewport with a long title. The table
+  scrolls inside its own region. Checks included saving and revoking access.
+- axe-core 4.14.1 flagged small desktop selection and edit targets.
+  After enlarging them, the seven states above at 320 and 1280 CSS pixels
+  had no detected violations under the WCAG 2 A/AA, 2.1 A/AA and 2.2 AA
+  rule tags. Keyboard checks also covered the skip link in forced colors
+  and returning from an edit to filtered poster results.
+
+These checks use touch emulation and synthetic catalogs. Physical touch,
+spoken feedback, native display scaling, printer output and manual
+installed-app checks still need review.
+
 ## First pass
 
 Baseline commit `0c99dc2`. Checked in Chrome 159 on Windows at

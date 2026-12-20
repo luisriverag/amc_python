@@ -36,8 +36,18 @@ in 0.9.6. Address data loss and access-control defects as soon as they appear.
 Development after RC 1 includes a live change count, explicit clearing and
 an Undo hint in the desktop batch editor. Refresh retains the focused row
 within a surviving selection. The poster grid keeps its scroll position
-when an edit or Undo leaves the same movies on the page. The wider checks
-below remain open.
+when an edit or Undo leaves the same movies on the page.
+
+### UX implementation after RC 1
+
+- [x] Simplify the main catalog with collapsible secondary filters and batch controls. Add field navigation to both movie editors.
+- [x] Apply saved desktop filters in one refresh and retain web display settings through filter resets and edits.
+- [x] Align the light desktop and browser palettes, improve dark table contrast and size rows using the configured font.
+- [x] Reduce phone navigation clutter and enlarge touch targets. Exercise all four layouts at 320 and 390 CSS pixels.
+- [x] Test keyboard field selection, focus return, skip navigation and automated browser accessibility. See the [UX audit](ui-ux-audit.md#development-after-rc-1).
+
+The [installed desktop checks](#now-keyboard-and-layout-verification), physical
+phone tests, screen-reader speech and wider dialog reviews remain open.
 
 ## Release plan
 

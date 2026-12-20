@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import tkinter as tk
 from functools import partial
-from tkinter import font, messagebox, ttk
+from tkinter import messagebox, ttk
 from typing import TYPE_CHECKING
 
 from .translations import local
@@ -27,12 +27,9 @@ def describe(window: tk.Misc, names: dict) -> str:
 def install(window: CatalogWindow) -> None:
     localize_dialogs(window)
     root = window.winfo_toplevel()
-    style = ttk.Style(root)
-    line = font.nametofont("TkDefaultFont", root=root).metrics("linespace")
-    style.configure("Catalog.Treeview", rowheight=max(line + 6, 20))
     window.table.configure(style="Catalog.Treeview")
-    style.map("Catalog.Treeview", bordercolor=[("focus", "#1671c5")])
-    names = {
+    names: dict[tk.Widget, str] = {
+        **window.search_controls,
         window.search_entry: "Search catalog",
         window.table: "Movies. Enter edits, Space toggles checked, Control+A selects all results.",
         window.thumbnail_canvas: "Poster results",
@@ -40,14 +37,15 @@ def install(window: CatalogWindow) -> None:
     root.bind(
         "<F1>",
         lambda _: messagebox.showinfo(
-            local(root, "Keyboard focus"), describe(root, names), parent=root
+            local(window, "Keyboard focus"), local(window, describe(root, names)), parent=root
         ),
     )
     root.bind(
         "<F6>",
         lambda _: (
             window.focus_search()
-            if root.focus_get() is window.table
+            if root.focus_get()
+            in (window.table, window.thumbnail_canvas, *window._thumbnail_buttons.values())
             else window._focus_catalog_results()
         ),
     )
@@ -71,19 +69,6 @@ def focus_title(window: CatalogWindow, name: str, event: tk.Event) -> None:
 
 
 def palette(window: CatalogWindow) -> None:
-    dialog = tk.Toplevel(window)
-    dialog.title("Find a command")
-    dialog.transient(window.winfo_toplevel())
-    dialog.columnconfigure(0, weight=1)
-    dialog.rowconfigure(2, weight=1)
-    ttk.Label(dialog, text="Search commands • ↑ ↓ to choose • Enter to run").grid(
-        sticky="w", padx=8, pady=6
-    )
-    query = tk.StringVar(dialog)
-    entry = ttk.Entry(dialog, textvariable=query)
-    entry.grid(sticky="ew", padx=8)
-    results = tk.Listbox(dialog, width=48, height=12, exportselection=False, activestyle="dotbox")
-    results.grid(sticky="nsew", padx=8, pady=8)
     commands = []
 
     def collect(menu, prefix):
@@ -101,7 +86,36 @@ def palette(window: CatalogWindow) -> None:
                 commands.append((label, partial(menu.invoke, index)))
 
     collect(window.menubar, "")
+    choose(window, "Find a command", commands)
+
+
+def choose(window, title, commands) -> None:
+    """Search commands or editor fields while preserving the parent modal grab."""
+    previous = window.grab_current()
+    focus = window.focus_get()
+    dialog = tk.Toplevel(window)
+    dialog.title(local(window, title))
+    dialog.transient(window.winfo_toplevel())
+    dialog.columnconfigure(0, weight=1)
+    dialog.rowconfigure(2, weight=1)
+    ttk.Label(dialog, text=local(window, "Type to search · ↑ ↓ to choose · Enter to open")).grid(
+        sticky="w", padx=8, pady=6
+    )
+    query = tk.StringVar(dialog)
+    entry = ttk.Entry(dialog, textvariable=query)
+    entry.grid(sticky="ew", padx=8)
+    results = tk.Listbox(dialog, width=48, height=12, exportselection=False, activestyle="dotbox")
+    results.grid(sticky="nsew", padx=8, pady=8)
+    feedback = ttk.Label(dialog)
+    feedback.grid(sticky="w", padx=8, pady=(0, 6))
     shown: list = []
+
+    def close() -> None:
+        dialog.destroy()
+        if previous is not None and previous.winfo_exists():
+            previous.grab_set()
+        if focus is not None and focus.winfo_exists():
+            focus.focus_set()
 
     def select(index):
         if shown:
@@ -119,12 +133,13 @@ def palette(window: CatalogWindow) -> None:
             if all(word in label.casefold() for word in query.get().casefold().split()):
                 results.insert("end", label)
                 shown.append(action)
+        feedback.configure(text="" if shown else local(window, "No matches"))
         select(0)
 
     def run(event):
         if results.curselection():
             action = shown[results.curselection()[0]]
-            dialog.destroy()
+            close()
             action()
         return "break"
 
@@ -134,9 +149,11 @@ def palette(window: CatalogWindow) -> None:
     entry.bind("<Up>", lambda _: select(results.index("active") - 1))
     dialog.bind("<Return>", run)
     results.bind("<Double-1>", run)
-    dialog.bind("<Escape>", lambda _: dialog.destroy())
-    dialog.grab_set()
-    entry.focus_set()
+    dialog.bind("<Escape>", lambda _: close())
+    dialog.protocol("WM_DELETE_WINDOW", close)
+    from .gui import make_modal
+
+    make_modal(dialog, focus=entry)
 
 
 def localize_dialogs(window: CatalogWindow) -> None:

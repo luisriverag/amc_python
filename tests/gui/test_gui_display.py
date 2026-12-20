@@ -2526,6 +2526,12 @@ def test_workspace_theme_and_shortcuts(real_root, tmp_path, monkeypatch):
     workspace(window, False)
     assert window.layout.get() == "Details"
     assert window._preferences.desktop_theme == "Dark"
+    assert window.extra_details.cget("background") == window.details.cget("background")
+    assert str(window.table.tag_configure("stripe", "background")) == "#20394e"
+    style = ttk.Style(window)
+    assert int(style.lookup("Catalog.Treeview", "rowheight")) >= window._grid_font.metrics(
+        "linespace"
+    )
     assert window.service.recent_edits() == []
 
 
@@ -2668,3 +2674,56 @@ def test_photo_preserves_color_and_transparency_without_pillow_bridge(real_root,
         photo = _tk_photo(image, master=real_root)
     assert photo.get(0, 0) == (12, 34, 56)
     assert photo.transparency_get(1, 0)
+
+
+def test_filter_disclosure_and_single_refresh_reset(real_root, tmp_path):
+    w = _open_window(real_root, tmp_path)
+    assert not w.group_picker.winfo_ismapped()
+    _buttons(w)["More filters"].invoke()
+    real_root.update()
+    assert w.group_picker.winfo_ismapped()
+    w.search_field.set("Title")
+    w.search_whole_field.set(True)
+    _buttons(w)["Fewer filters"].invoke()
+    real_root.update()
+    assert not w.group_picker.winfo_ismapped()
+    assert w.filter_summary.cget("text") == "Active options 2"
+    w.search_text.set("missing")
+    assert w.filter_summary.cget("text") == "No matches"
+    with patch.object(w, "refresh", wraps=w.refresh) as refresh:
+        w.clear_filters()
+        refresh.assert_called_once()
+    assert w.table.get_children() == ("1",)
+    assert w.filter_summary.cget("text") == ""
+
+
+def test_find_movie_field_restores_grab_and_draft(real_root, tmp_path):
+    w = _open_window(real_root, tmp_path)
+    w.table.selection_set("1")
+    w.edit()
+    editor = next(d for d in _toplevels(real_root) if d.title() == "Edit movie")
+    title = _labeled_entry(editor, "Title")
+    title.insert("end", " draft")
+    title.focus_force()
+    real_root.update()
+    title.event_generate("<Control-f>")
+    real_root.update()
+    picker = next(d for d in _toplevels(real_root) if d.title() == "Find a field")
+    query = next(c for c in picker.winfo_children() if isinstance(c, ttk.Entry))
+    query.focus_force()
+    query.insert(0, "watched date")
+    real_root.update()
+    query.event_generate("<Return>")
+    real_root.update()
+    assert not picker.winfo_exists()
+    assert editor.grab_current() is editor
+    assert real_root.focus_get() is _labeled_entry(editor, "Date Watched")
+    assert title.get() == "Alien draft"
+    _buttons(editor)["Find a field"].invoke()
+    picker = next(d for d in _toplevels(real_root) if d.title() == "Find a field")
+    picker.focus_force()
+    real_root.update()
+    picker.event_generate("<Escape>")
+    real_root.update()
+    assert editor.grab_current() is editor and title.get() == "Alien draft"
+    assert load(w.service.path).get(1).title == "Alien"

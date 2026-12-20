@@ -172,7 +172,9 @@ def text_input(name: str, label: str, value: object = "", *, kind: str = "text")
     return f"<label>{html.escape(label)} {control}</label>"
 
 
-def movie_form(movie: Movie, metadata: dict[str, object], *, csrf: str, adding: bool) -> str:
+def movie_form(
+    movie: Movie, metadata: dict[str, object], *, csrf: str, adding: bool, catalog_query: str = ""
+) -> str:
     sections = []
     for label, names in GROUPS.items():
         fields = "".join(
@@ -219,10 +221,16 @@ def movie_form(movie: Movie, metadata: dict[str, object], *, csrf: str, adding: 
         "" if adding else f"<input type='hidden' name='revision' value='{movie_revision(movie)}'>"
     )
     action = "/edit/new" if adding else f"/edit/{movie.number}"
+    if catalog_query:
+        action += "?" + catalog_query
     return post_form(
         action,
         csrf,
-        revision + "".join(sections) + "<button>Save movie</button>",
+        revision
+        + "<div class='editor-actions'><label hidden><span class='sr-only'>Find a field</span>"
+        "<select id='field-finder'><option value=''>Find a field</option></select></label>"
+        "<button type='button' id='field-go' hidden>Go</button>"
+        "<button>Save movie</button></div>" + "".join(sections),
         attributes="class='editor-form'",
     )
 

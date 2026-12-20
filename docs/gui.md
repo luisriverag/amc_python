@@ -209,10 +209,10 @@ catalog. Search and text controls keep their own editing keys.
   through single-line fields; borrower changes remain in the dedicated loan
   controls.
 - Search the visible list; filter all, loaned, available, checked, or unchecked
-  movies; and review displayed/total counts. A second row below the search box —
+  movies and review displayed and total counts. Open **More filters** for
   **Search in field** (a specific field, or All fields), **Whole field only**
   (exact match instead of substring), and **Reverse results** (movies that do
-  *not* match) — matches upstream's own field-scoped search controls
+  *not* match). These match upstream's field-scoped search controls
   (`main.pas`'s `ActionFindFindnextExecute`); this port always live-filters the
   list as those change, rather than upstream's separate jump-to-next-match mode,
   and does not implement its expression-evaluation search mode. The table
@@ -620,10 +620,21 @@ that may discard this extension. Review copies before sharing.
 
 Use Help → Find a Command or Ctrl+Shift+P (Command+Shift+P on a Mac).
 Type words from the menu path, move with arrow keys and press Enter.
-Escape dismisses the command list. F6 moves between the movie table and
-search. Enter edits a selected row. F11 toggles full screen. F1 opens a
+Escape dismisses the command list. F6 moves between results and search,
+including the poster grid. Enter edits a selected row. F11 toggles full screen. F1 opens a
 dialog naming the focused control or movie field. The window title also
 identifies search, table and poster focus.
+
+### Finding fields and filters after RC 1
+
+In the movie editor, select **Find a field** or press Ctrl+F (Command+F on
+macOS). Type part of a field name, select a match with the arrow keys and
+press Enter. The editor scrolls to the field. Escape closes the picker and
+keeps your draft. **Go to section** still jumps to a whole group.
+
+**Fewer filters** hides the additional search options without resetting them.
+The toolbar reports active options, an empty catalog or no matches.
+**Clear filters** resets the search and grouping in one refresh.
 
 ## Portable collections and script protection
 

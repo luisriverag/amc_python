@@ -119,8 +119,36 @@ def test_catalog_page_distinguishes_empty_catalog_from_no_matches(tmp_path: Path
 
     filtered = render_catalog(_service(tmp_path), query="no such title", layout="Posters")
     assert "No movies match these filters." in filtered
-    assert "<a href='/'>Clear filters</a>" in filtered
+    assert "layout=Posters'>Clear filters</a>" in filtered
     assert "<section class='poster-grid'" not in filtered
+
+
+def test_catalog_navigation_and_filter_reset_keep_display_options(tmp_path: Path):
+    page = render_catalog(
+        _service(tmp_path),
+        query="Moon",
+        layout="Details",
+        columns=("title", "year"),
+        page_size=25,
+        widths="title:230",
+        sort="year",
+        descending=True,
+        csrf="sample",
+    )
+    link = page.split("'>Clear filters</a>")[0].rsplit("href='", 1)[1]
+    assert parse_qs(urlsplit(unescape(link)).query) == {
+        "layout": ["Details"],
+        "columns": ["title,year"],
+        "size": ["25"],
+        "widths": ["title:230"],
+        "sort": ["year"],
+        "desc": ["1"],
+    }
+    assert "aria-sort='descending'" in page and "role='search'" in page
+    assert "href='#results'" in page and "id='results' tabindex='-1'" in page
+    assert "aria-controls='catalog-menu'" in page and "id='catalog-menu'" in page
+    assert "class='selection-panel'" in page and "class='row-actions'" in page
+    assert "class='selection-panel'" not in render_catalog(CatalogService(tmp_path / "movies.json"))
 
 
 def test_catalog_page_escapes_untrusted_fields(tmp_path: Path):

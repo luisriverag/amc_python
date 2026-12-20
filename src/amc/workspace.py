@@ -80,11 +80,12 @@ def theme(window: CatalogWindow) -> None:
             style.theme_create(name, parent="clam")
         style.theme_use(name)
         bg, fg, paper = (
-            ("#232b35", "#ecf1f8", "#121b25") if dark else ("#eef2f6", "#202830", "#ffffff")
+            ("#182835", "#ecf1f8", "#121b25") if dark else ("#edf1f5", "#17212b", "#ffffff")
         )
         style.configure(
             ".", background=bg, foreground=fg, fieldbackground=paper, insertcolor=fg, troughcolor=bg
         )
+        accent = "#326597" if dark else "#234f78"
         for key in (
             "Treeview",
             "TEntry",
@@ -97,12 +98,20 @@ def theme(window: CatalogWindow) -> None:
         ):
             style.map(
                 key,
-                background=[("selected", "#326597"), ("active", "#326597")],
+                background=[("selected", accent), ("active", accent)],
                 foreground=[("disabled", "#888888"), ("selected", "white"), ("active", "white")],
             )
         style.map("TCombobox", fieldbackground=[("readonly", paper)])
+    focus = "#98ceff" if dark else "#234f78"
+    style.map("Catalog.Treeview", bordercolor=[("focus", focus)])
+    if hasattr(window, "table"):
+        window.table.tag_configure(
+            "stripe",
+            background="#20394e" if dark else "#e9f1fb",
+            foreground="#ecf1f8" if dark else "#17212b",
+        )
     if hasattr(window, "details"):
-        for control in (window.details, window.custom_details):
+        for control in (window.details, window.custom_details, window.extra_details):
             control.configure(
                 background="#121b25" if dark else "white", foreground="#ecf1f8" if dark else "black"
             )

@@ -726,7 +726,13 @@ class CatalogWindow(ttk.Frame):
         ttk.Label(bar, text="Search:").pack(side="left")
         self.search_entry = ttk.Entry(bar, textvariable=self.search_text)
         self.search_entry.pack(side="left", fill="x", expand=True, padx=6)
-        self.search_text.trace_add("write", lambda *_: self.refresh())
+        self._setting_filters = False
+
+        def search_changed(*_args) -> None:
+            if not self._setting_filters:
+                self.refresh()
+
+        self.search_text.trace_add("write", search_changed)
         ttk.Label(bar, text="View:").pack(side="left")
         view = ttk.Combobox(
             bar,
@@ -750,7 +756,8 @@ class CatalogWindow(ttk.Frame):
 
         search_options = ttk.Frame(self)
         search_options.pack(fill="x", pady=(0, 8))
-        field_group = ttk.Frame(search_options)
+        extra_filters = ttk.Frame(self)
+        field_group = ttk.Frame(extra_filters)
         ttk.Label(field_group, text="Search in field:").pack(side="left", padx=(0, 4))
         self.search_field = tk.StringVar(value=SEARCH_FIELDS[0][0])
         field_combo = ttk.Combobox(
@@ -761,24 +768,24 @@ class CatalogWindow(ttk.Frame):
             width=16,
         )
         field_combo.pack(side="left")
-        self.search_field.trace_add("write", lambda *_: self.refresh())
+        self.search_field.trace_add("write", search_changed)
         self.search_whole_field = tk.BooleanVar(value=False)
         whole_field_check = ttk.Checkbutton(
-            search_options, text="Whole field only", variable=self.search_whole_field
+            extra_filters, text="Whole field only", variable=self.search_whole_field
         )
-        self.search_whole_field.trace_add("write", lambda *_: self.refresh())
+        self.search_whole_field.trace_add("write", search_changed)
         self.search_reverse = tk.BooleanVar(value=False)
         reverse_check = ttk.Checkbutton(
-            search_options, text="Reverse results", variable=self.search_reverse
+            extra_filters, text="Reverse results", variable=self.search_reverse
         )
-        self.search_reverse.trace_add("write", lambda *_: self.refresh())
+        self.search_reverse.trace_add("write", search_changed)
         clear_filters_button = ttk.Button(
             search_options, text="Clear filters", command=self.clear_filters
         )
         advanced_search_button = ttk.Button(
             search_options, text="Advanced Search…", command=self.open_advanced_search
         )
-        grouping_controls = ttk.Frame(search_options)
+        grouping_controls = ttk.Frame(extra_filters)
         ttk.Label(grouping_controls, text="Group by:").pack(side="left", padx=(0, 4))
         self.group_field = tk.StringVar(value="None")
         self.group_field_picker = ttk.Combobox(
@@ -790,22 +797,46 @@ class CatalogWindow(ttk.Frame):
         )
         self.group_field_picker.pack(side="left")
         self.group_field_picker.bind("<<ComboboxSelected>>", self._change_movie_group_field)
-        self.group_picker = ttk.Combobox(search_options, state="disabled", width=22)
+        self.group_picker = ttk.Combobox(extra_filters, state="disabled", width=22)
         self.group_picker.bind("<<ComboboxSelected>>", self._change_movie_group)
         self._active_movie_group: str | None = None
         self._movie_group_keys: list[str] = []
         _wrap_toolbar(
-            search_options,
+            extra_filters,
             [
                 field_group,
                 whole_field_check,
                 reverse_check,
                 grouping_controls,
                 self.group_picker,
-                advanced_search_button,
-                clear_filters_button,
             ],
         )
+
+        def toggle_filters() -> None:
+            if extra_filters.winfo_manager():
+                extra_filters.pack_forget()
+                more.configure(text=local(self, "More filters"))
+                more.focus_set()
+            else:
+                extra_filters.pack(after=search_options, fill="x", pady=(0, 8))
+                more.configure(text=local(self, "Fewer filters"))
+                field_combo.focus_set()
+            arrange_filters()
+
+        more = ttk.Button(search_options, text="More filters", command=toggle_filters)
+        self.filter_summary = ttk.Label(search_options)
+        arrange_filters = _wrap_toolbar(
+            search_options,
+            [more, advanced_search_button, clear_filters_button, self.filter_summary],
+        )
+        self._arrange_filters = arrange_filters
+        self.search_controls: dict[tk.Widget, str] = {
+            field_combo: "Search in field",
+            view: "View",
+            layout: "Layout",
+            self.group_field_picker: "Group by",
+            self.group_picker: "Group",
+        }
 
         # Keep catalog actions on their own row. Putting every action beside the
         # search field clipped the right-most controls on common 760px displays.
@@ -884,7 +915,6 @@ class CatalogWindow(ttk.Frame):
             )
         self._custom_columns: dict[str, str] = {}
         self._drag_column = ""
-        self.table.tag_configure("stripe", background="#e9f1fb", foreground="#17212b")
         self._update_movie_sort_headings()
         self._apply_movie_columns()
         self._resizing_movie_column = False
@@ -2092,16 +2122,20 @@ class CatalogWindow(ttk.Frame):
         except ValueError as error:
             messagebox.showerror(local(self, "Saved Filter"), str(error), parent=self)
             return
-        self._collection_rule = rule
-        self._advanced_search = expression
-        self._advanced_predicate = predicate
-        self.group_field.set(group)
-        self._active_movie_group = active
-        self.view_filter.set(view)
-        self.search_field.set(field)
-        self.search_whole_field.set(whole)
-        self.search_reverse.set(reverse)
-        self.search_text.set(text)
+        self._setting_filters = True
+        try:
+            self._collection_rule = rule
+            self._advanced_search = expression
+            self._advanced_predicate = predicate
+            self.group_field.set(group)
+            self._active_movie_group = active
+            self.view_filter.set(view)
+            self.search_field.set(field)
+            self.search_whole_field.set(whole)
+            self.search_reverse.set(reverse)
+            self.search_text.set(text)
+        finally:
+            self._setting_filters = False
         self.refresh()
 
     def _find_result(self, delta: int) -> None:
@@ -2582,16 +2616,7 @@ class CatalogWindow(ttk.Frame):
             self.table.focus_set()
 
     def clear_filters(self) -> None:
-        self.view_filter.set("All")
-        self._advanced_search = ""
-        self._collection_rule = ""
-        self._advanced_predicate = None
-        self.group_field.set("None")
-        self._active_movie_group = None
-        self.search_text.set("")
-        self.search_field.set(SEARCH_FIELDS[0][0])
-        self.search_whole_field.set(False)
-        self.search_reverse.set(False)
+        self._load_filter("", SEARCH_FIELDS[0][0], "All", False, False, "", "None", None)
         self._save_preferences()
         self._focus_catalog_results()
 
@@ -2861,6 +2886,22 @@ class CatalogWindow(ttk.Frame):
             self.table.yview_moveto(scroll_position)
         if reveal is not None and str(reveal) in retained and not self.table.bbox(str(reveal)):
             self.table.see(str(reveal))
+        active = sum(
+            (
+                self.search_field.get() != SEARCH_FIELDS[0][0],
+                self.search_whole_field.get(),
+                self.search_reverse.get(),
+                self.group_field.get() != "None",
+                bool(self._advanced_search),
+                bool(self._collection_rule),
+            )
+        )
+        summary = local(self, "Active options {count}").format(count=active) if active else ""
+        if not movies:
+            summary = local(self, "No matches" if len(self.service.catalog) else "Empty catalog")
+        if summary != self.filter_summary.cget("text"):
+            self.filter_summary.configure(text=summary)
+            self._arrange_filters()
         self._checked_count = sum(m.checked for m in self.service.catalog)
         self._update_counts()
         if self.layout.get() == "Thumbnails":
@@ -6176,6 +6217,7 @@ class CatalogWindow(ttk.Frame):
                         # width than a portrait window may have.
                         wrapper = ttk.Frame(row_frame)
                         entry = ttk.Entry(wrapper, textvariable=value, width=_EDIT_FIELD_FULL_WIDTH)
+                        poster_entry = entry
                         button_row = ttk.Frame(wrapper)
                         browse_button = ttk.Button(
                             button_row, text="Browse", command=choose_picture
@@ -6401,7 +6443,8 @@ class CatalogWindow(ttk.Frame):
         names = {
             widget: str(field_labels[key].cget("text")) for key, widget in field_widgets.items()
         }
-        names.update({widget: key for key, widget in custom_widgets.items()})
+        names[checked_check] = "Checked"
+        names.update({custom_widgets[field.tag]: field.label for field in custom_fields})
         dialog.bind(
             "<F1>",
             lambda _: messagebox.showinfo(
@@ -6415,14 +6458,36 @@ class CatalogWindow(ttk.Frame):
             canvas.yview_moveto(top / max(1, fields_frame.winfo_height()))
             widget.focus_set()
 
-        navigation = ttk.Menubutton(dialog, text="Go to section")
+        shortcuts = ttk.Frame(dialog)
+        shortcuts.grid(row=0, column=0, columnspan=2, sticky="ew", padx=8, pady=(8, 4))
+        navigation = ttk.Menubutton(shortcuts, text="Go to section")
         section_menu = tk.Menu(navigation, tearoff=False)
         for label, (section, widget) in section_targets.items():
             section_menu.add_command(
                 label=label, command=functools.partial(jump_to_section, section, widget)
             )
         navigation.configure(menu=section_menu)
-        navigation.grid(row=0, column=0, columnspan=2, sticky="w", padx=8, pady=(8, 4))
+        navigation.pack(side="left")
+
+        def find_field(_event=None) -> str:
+            from .accessibility import choose
+
+            targets = [
+                (
+                    local(dialog, label),
+                    poster_entry.focus_set
+                    if widget is field_widgets["picture"]
+                    else widget.focus_set,
+                )
+                for widget, label in names.items()
+            ]
+            choose(dialog, "Find a field", targets)
+            return "break"
+
+        ttk.Button(shortcuts, text="Find a field", command=find_field).pack(side="left", padx=6)
+        dialog.bind("<Control-f>", find_field)
+        if sys.platform == "darwin":
+            dialog.bind("<Command-f>", find_field)
 
         def accept() -> None:
             nonlocal error_label

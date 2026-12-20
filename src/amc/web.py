@@ -543,7 +543,9 @@ def render_catalog(
         }
         params = urlencode({**state, "sort": field, "desc": int(reverse), "page": 1})
         marker = " ▼" if sort == field and descending else " ▲" if sort == field else ""
-        return f"<th scope='col'><a href='/?{html.escape(params, quote=True)}'>{label}{marker}</a></th>"
+        direction = "descending" if descending else "ascending"
+        aria_sort = f" aria-sort='{direction}'" if sort == field else ""
+        return f"<th scope='col'{aria_sort}><a href='/?{html.escape(params, quote=True)}'>{label}{marker}</a></th>"
 
     def row_actions(movie: Movie) -> str:
         if not csrf:
@@ -566,7 +568,12 @@ def render_catalog(
                 + "<label>Borrower <input name='borrower' list='catalog-borrowers' required></label>"
                 "<button>Check out</button>",
             )
-        return f"<td><a href='/edit/{movie.number}'>Edit</a>{checked}{loan}</td>"
+        title = html.escape(movie.display_title(), quote=True)
+        return (
+            f"<td><a href='/edit/{movie.number}?{detail_query}' aria-label='Edit {title}'>Edit</a>"
+            f"<details class='row-actions'><summary>Actions<span class='sr-only'> for {title}</span></summary>"
+            f"{checked}{loan}</details></td>"
+        )
 
     def selection_control(movie: Movie) -> str:
         if not csrf:
@@ -735,6 +742,11 @@ def render_catalog(
         if csrf and movies
         else ""
     )
+    if batch:
+        batch = (
+            "<details class='selection-panel'><summary>Batch actions · "
+            "<span id='batch-count'>0 selected</span></summary>" + batch + "</details>"
+        )
     sort_controls = []
     for index, (current, reverse_key) in enumerate(
         [(sort, descending), *secondary_sort, ("", False), ("", False)][:3]
@@ -762,11 +774,19 @@ def render_catalog(
         or navigation
         or columns != DEFAULT_CATALOG_COLUMNS
     )
+    filtered = query or field or whole_field or reverse or view != "All" or expression or group
+    display_state = {
+        key: value
+        for key, value in catalog_state.items()
+        if key in {"size", "layout", "columns", "widths"} or key.startswith(("sort", "desc"))
+    }
+    reset_url = html.escape(urlencode(display_state), quote=True)
+    clear_filters = f"<a href='/?{reset_url}'>Clear filters</a>" if filtered else ""
     empty = ""
     if not movies:
         empty = (
             "<p class='catalog-empty'>No movies match these filters. "
-            "<a href='/'>Clear filters</a></p>"
+            "Change the search or clear filters to see all movies.</p>"
             if len(service.catalog)
             else "<p class='catalog-empty'>This catalog has no movies yet.</p>"
         )
@@ -808,17 +828,20 @@ def render_catalog(
                 )
                 + "</dl>"
             )
-        edit_link = f" · <a href='/edit/{preview.number}'>Edit movie</a>" if csrf else ""
+        edit_link = (
+            f" · <a href='/edit/{preview.number}?{detail_query}'>Edit movie</a>" if csrf else ""
+        )
         results = (
             f"<div class='catalog-split'>{table}<section id='catalog-preview' class='catalog-preview' tabindex='-1'>"
             f"{content}<p><a href='/movie/{preview.number}?{detail_query}'>"
             f"Open full details</a>{edit_link}</p></section></div>"
         )
     body = f"""
-<header class='catalog-header'><h1><img class='catalog-mark' src='/favicon.png' width='40' height='40' alt=''>AMC Python</h1><p>{html.escape(service.path.name)}</p><nav class='catalog-links' aria-label='Catalog views'><a href='/statistics?{detail_query}'>Statistics</a><a href='/reports'>Print reports</a><a href='/loan-history?{detail_query}'>Loan history</a>{editor_links}</nav></header>
-<main id='catalog-keyboard' tabindex='0' aria-label='Movie catalog'><form class='catalog-filters'><label class='catalog-search'>Search <input name='q' maxlength='{QUERY_LIMIT}' value='{html.escape(query, quote=True)}'></label>
+<a href='#results' class='skip-results'>Skip to results</a>
+<header class='catalog-header'><h1><img class='catalog-mark' src='/favicon.png' width='40' height='40' alt=''>AMC Python</h1><p>{html.escape(service.path.name)}</p><button hidden type='button' id='menu-toggle' aria-controls='catalog-menu' aria-expanded='false'>Catalog menu</button><nav id='catalog-menu' class='catalog-links' aria-label='Catalog views'><a href='/statistics?{detail_query}'>Statistics</a><a href='/reports'>Print reports</a><a href='/loan-history?{detail_query}'>Loan history</a>{editor_links}</nav></header>
+<main id='catalog-keyboard' tabindex='0' aria-label='Movie catalog'><form class='catalog-filters' role='search'><label class='catalog-search'>Search <input name='q' maxlength='{QUERY_LIMIT}' value='{html.escape(query, quote=True)}'></label>
 <label><span id='filter-view'>View</span> <select name='view' aria-labelledby='filter-view'>{options}</select></label><label><span id='filter-layout'>Layout</span> <select name='layout' aria-labelledby='filter-layout'>{layouts}</select></label>
-<button>Apply filters</button>
+<button>Apply filters</button>{clear_filters}
 <details class='catalog-more-filters'{" open" if show_more else ""}><summary>More filters</summary><div>
 <label><span id='filter-field'>Search in</span> <select name='field' aria-labelledby='filter-field'>{field_options}</select></label>
 <label><input type='checkbox' name='whole_field' value='1'{" checked" if whole_field else ""}> Whole field only</label>
@@ -835,7 +858,7 @@ def render_catalog(
 <button name='navigation' value='random'>Random movie</button></div></details></form>
 {query_error}
 {_reload_notice(reload_error)}{borrower_list}
-<p class='catalog-count' role='status'>Showing {start + 1 if total_results else 0}–{start + len(movies)} of {total_results} matching movie(s); {len(service.catalog)} total</p>
+<p class='catalog-count' id='results' tabindex='-1' role='status'>Showing {start + 1 if total_results else 0}–{start + len(movies)} of {total_results} matching movie(s); {len(service.catalog)} total</p>
 {batch}
 {empty or results}<nav aria-label='Catalog pages'>{previous}<span>Page {page} of {total_pages}</span>{following}</nav><p><a href='/shortcuts'>Keyboard shortcuts</a></p></main>"""
     return _page("Catalog", body)
@@ -1255,6 +1278,67 @@ body:has(.catalog-header) nav {{flex-wrap:wrap;gap:.75rem 1.25rem}}
   .details img {{max-height:300px}}
   .catalog-split {{grid-template-columns:minmax(0,1fr)}}
 }}
+
+.skip-results {{position:absolute;left:1rem;top:-10rem;background:white;padding:.75rem;z-index:5}}
+.skip-results:focus {{top:1rem}}
+:focus-visible {{outline:3px solid var(--accent);outline-offset:2px}}
+header :focus-visible {{outline-color:white}}
+header {{background:#182835}}
+header h1 {{overflow-wrap:anywhere}}
+button,summary {{cursor:pointer}}
+button:disabled {{cursor:default}}
+input:not([type=checkbox],[type=radio]),select,textarea {{border:1px solid #687c8d;border-radius:.4rem;background:white;color:#17212b}}
+textarea {{padding:.5rem}}
+input[type=checkbox],input[type=radio] {{accent-color:var(--accent)}}
+.catalog-filters>a,.catalog-links a {{display:inline-flex;align-items:center;min-height:44px}}
+.catalog-filters>a {{color:var(--accent)}}
+.selection-panel,.editor-form fieldset,.editor-actions {{background:var(--paper);border:1px solid var(--line);border-radius:.75rem;padding:.85rem}}
+.selection-panel {{margin-bottom:1rem;padding:.25rem .85rem}}
+.selection-panel summary,.catalog-more-filters summary {{min-height:44px;line-height:2;font-weight:600;padding:.4rem 0;color:var(--accent)}}
+.selection-panel form {{padding-bottom:.75rem;gap:.65rem}}
+.row-actions summary {{position:relative;min-height:44px;padding:.65rem 0;white-space:nowrap;color:var(--accent)}}
+.row-actions[open] {{min-width:12rem}}
+.editor-form {{grid-template-columns:minmax(0,1fr)}}
+.editor-form legend {{font-weight:700;color:var(--accent);padding:0 .4rem}}
+.editor-form label {{min-width:0;overflow-wrap:anywhere}}
+.editor-form :is(input,textarea,select) {{min-width:0;scroll-margin-block:6rem}}
+.editor-actions {{position:sticky;top:0;z-index:1;display:flex;gap:.65rem;align-items:center;justify-content:space-between;padding:.6rem;box-shadow:0 3px 8px #18283512}}
+.editor-actions label {{flex:1;max-width:21rem}}
+.editor-actions button,#menu-toggle {{background:var(--accent);color:white;min-height:44px;border:1px solid currentColor;border-radius:.4rem;white-space:nowrap}}
+#field-go {{background:white;color:var(--accent)}}
+input[form=batch-selection] {{width:24px;height:24px;vertical-align:middle}}
+.table-scroll a {{display:inline-flex;align-items:center;min-height:28px;min-width:28px}}
+.table-scroll td:has(a[id^=movie-]) {{min-width:10rem}}
+.table-scroll tr:focus-within,.card:focus-within {{background:#e8f1fb}}
+.card a {{display:block}}
+@media(max-width:650px) {{
+  header,main {{padding:.75rem}}
+  .catalog-header h1 {{font-size:1.35rem}}
+  .catalog-header p {{margin-bottom:.4rem}}
+  .catalog-links {{margin-top:.6rem}}
+  .catalog-filters {{padding:.75rem;gap:.5rem}}
+  .catalog-filters>label:has(select) {{flex:1 1 7rem}}
+  .catalog-filters>label.catalog-search {{flex:1 1 100%}}
+  .catalog-filters>button {{flex:1 1 8rem}}
+  .catalog-more-filters {{min-width:0}}
+  .catalog-more-filters>div {{align-items:stretch}}
+  .catalog-more-filters fieldset {{display:grid;grid-template-columns:minmax(0,1fr)}}
+  .catalog-more-filters label:has(input[type=checkbox]), label:has(input[form=batch-selection]),
+  .table-scroll a, .details a, header a, nav a, .catalog-preview a {{
+    display:inline-flex;align-items:center;min-width:44px;min-height:44px;gap:.4rem
+  }}
+  .table-scroll label:has(input[form=batch-selection]) {{justify-content:center}}
+  input[type=checkbox],input[type=radio] {{width:1.25rem;height:1.25rem}}
+  .editor-form fieldset {{padding:.75rem}}
+  .editor-actions {{padding:.45rem;gap:.4rem}}
+  .editor-actions button {{flex:none}}
+  .editor-actions {{flex-wrap:wrap}}
+  .editor-actions label {{flex:1 1 8rem}}
+  .poster-grid {{gap:.6rem;grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .card {{padding:.55rem}}
+}}
+@media(max-height:400px) {{.editor-actions {{position:static}}}}
+@media(forced-colors:active) {{:focus-visible {{outline:3px solid Highlight!important}}}}
 </style><script src='/catalog-keys.js' defer></script></head><body>{body}</body></html>"""
 
 
@@ -1263,6 +1347,45 @@ if (window.isSecureContext && "serviceWorker" in navigator) {
   navigator.serviceWorker.register("/worker.js").catch(() => {});
 }
 document.getElementById("print-report")?.addEventListener("click", () => window.print());
+const menuToggle = document.getElementById("menu-toggle");
+if (menuToggle) {
+  const menu = document.getElementById("catalog-menu");
+  const narrow = matchMedia("(max-width: 650px)");
+  function displayMenu(open) {
+    menu.hidden = !open;
+    menuToggle.setAttribute("aria-expanded", String(open));
+  }
+  function resizeMenu() {
+    menuToggle.hidden = !narrow.matches;
+    displayMenu(!narrow.matches || menu.contains(document.activeElement));
+  }
+  menuToggle.onclick = () => displayMenu(menu.hidden);
+  menu.addEventListener("keydown", event => {
+    if (event.key === "Escape" && narrow.matches) {
+      displayMenu(false);
+      menuToggle.focus();
+    }
+  });
+  narrow.addEventListener("change", resizeMenu);
+  resizeMenu();
+}
+const finder = document.getElementById("field-finder");
+if (finder) {
+  const fields = [...finder.form.querySelectorAll("fieldset label")];
+  for (const [index, label] of fields.entries()) {
+    finder.add(new Option(label.firstChild.textContent.trim(), String(index)));
+  }
+  finder.parentElement.hidden = false;
+  const go = document.getElementById("field-go");
+  go.hidden = false;
+  go.addEventListener("click", () => {
+    if (finder.value === "") { finder.focus(); return; }
+    const target = fields[Number(finder.value)].control;
+    finder.value = "";
+    target.focus({preventScroll:true});
+    target.scrollIntoView({block:"center"});
+  });
+}
 const batch = document.getElementById("batch-selection");
 if (batch) {
   const page = [...document.querySelectorAll("input[form='batch-selection']")];
@@ -1281,6 +1404,7 @@ if (batch) {
   }
   function sync() {
     for (const c of page) c.checked = selected.has(c.name);
+    document.getElementById("batch-count").textContent = selected.size + " selected";
     document.getElementById("selection-count").textContent = selected.size + " selected (limit " + max + ")";
     for (const button of batch.querySelectorAll("button[name=action]"))
       button.disabled = !selected.size || (button.value === "script" && selected.size > Number(batch.dataset.scripts));
@@ -1325,6 +1449,13 @@ if (batch) {
 }
 const catalog = document.getElementById("catalog-keyboard");
 if (catalog) {
+  const search = catalog.querySelector("input[name=q]");
+  search.addEventListener("keydown", event => {
+    if (event.key === "ArrowDown" && titles.length) {
+      event.preventDefault();
+      titles[0].focus();
+    }
+  });
   const links = [...catalog.querySelectorAll("a[href^='/movie/'],a[href$='#catalog-preview']")];
   const titles = links.filter((link, i) => links.findIndex(other => other.href === link.href) === i);
   catalog.addEventListener("keydown", event => {
@@ -1451,11 +1582,13 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             self.end_headers()
             self.wfile.write(data)
 
-        def _editor_page(self, title: str, body: str, *, status: int = 200) -> None:
+        def _editor_page(
+            self, title: str, body: str, *, status: int = 200, back: str = "/"
+        ) -> None:
             self._html(
                 _page(
                     title,
-                    f"<header><h1>{html.escape(title)}</h1><a href='/'>Catalog</a></header><main>{body}</main>",
+                    f"<header><h1>{html.escape(title)}</h1><a href='{html.escape(back, quote=True)}'>Catalog</a></header><main>{body}</main>",
                 ),
                 no_store=True,
                 status=status,
@@ -1535,9 +1668,14 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     + text_input("imdb", "IMDb ID or URL", movie.url)
                     + "<button>Preview IMDb update</button>",
                 )
+            query = urlencode(_catalog_query_values(urlparse(self.path).query))
             self._editor_page(
                 "Edit movie",
-                movie_form(movie, service.catalog.metadata, csrf=csrf, adding=False) + actions,
+                movie_form(
+                    movie, service.catalog.metadata, csrf=csrf, adding=False, catalog_query=query
+                )
+                + actions,
+                back=f"/?{query}#movie-{movie.number}" if query else "/",
             )
 
         def _extras_page(self, movie: Movie, csrf: str) -> None:
@@ -2871,7 +3009,10 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 )
             action = parts[2] if len(parts) == 3 else ""
             if action == "":
+                query = urlencode(_catalog_query_values(urlparse(self.path).query))
                 service.replace(number, movie_from_post(movie, service.catalog.metadata, form))
+                if query:
+                    return f"/?{query}#movie-{number}"
             elif action == "checked":
                 service.set_checked(number, not movie.checked)
             elif action == "out":
@@ -3134,8 +3275,10 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         )
                 elif parsed.path.startswith("/movie/"):
                     movie = service.catalog.get(int(parsed.path[7:]))
+                    query = urlencode(_catalog_query_values(parsed.query))
+                    suffix = "?" + html.escape(query, quote=True) if query else ""
                     editor = (
-                        f"<a href='/edit/{movie.number}'>Edit movie</a>"
+                        f"<a href='/edit/{movie.number}{suffix}'>Edit movie</a>"
                         if csrf and service.is_writable
                         else ""
                     )

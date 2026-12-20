@@ -18,7 +18,7 @@ from .custom_fields import with_custom_values
 from .errors import CatalogError
 from .migration import Preview, common_folders, discover, migrate, preview
 from .model import Movie
-from .portable import migration_wizard, pack_archive, restore_archive
+from .portable import migration_wizard, pack_archive, restore_with_prompt
 from .supplementary import new_supplementary_row
 from .translations import local
 
@@ -138,7 +138,9 @@ def restore(window) -> None:
     target = _new_folder(window, "Restored AMC")
     if target:
         try:
-            path = restore_archive(Path(archive), target)
+            path = restore_with_prompt(window, Path(archive), target)
+            if path is None:
+                return
         except (CatalogError, OSError, ValueError, TypeError) as error:
             messagebox.showerror(local(window, "Restore"), str(error), parent=window)
             return

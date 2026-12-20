@@ -187,6 +187,10 @@ _COMMANDS = {
         "Explorar una colección de ejemplo",
         "Explorer une collection de démonstration",
     ),
+    "Extra pictures are missing. Only for a trusted 0.8.1 backup, remove these links from the restored copy and list them in missing-extra-pictures.json?": (
+        "Faltan imágenes de extras. Solo para una copia de confianza de 0.8.1, ¿quitar estos enlaces de la copia restaurada y guardarlos en missing-extra-pictures.json?",
+        "Des images des suppléments manquent. Uniquement pour une sauvegarde 0.8.1 fiable, retirer ces liens de la copie restaurée et les consigner dans missing-extra-pictures.json ?",
+    ),
     "Restore portable backup": ("Restaurar copia portátil", "Restaurer une sauvegarde portable"),
     "Original catalog": ("Catálogo original", "Catalogue d’origine"),
     "Optional AMC data folder for scripts, templates and display settings": (

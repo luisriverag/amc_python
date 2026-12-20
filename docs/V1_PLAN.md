@@ -309,8 +309,8 @@ record, the recovery action and the result. Run this with disposable copies.
    Hold for missing prerequisite evidence. Run R8 on the built candidate. Record owner, impact, workaround and next target for accepted
    limitations. Require explicit agreement before narrowing support.
 2. **Candidate.** Prepare one immutable commit. Run the [release checks](ROADMAP.md#release-verification)
-   with all supported jobs green. Keep the 80% CI floor, target at least
-   82% aggregate coverage and explain any shortfall. No skipped test may
+   with all supported jobs green. Keep the 80% CI floor and require 90% combined,
+   93% statement and 85% branch coverage on Ubuntu Python 3.12. No skipped test may
    stand in for a promised workflow. Only blocker fixes enter the candidate.
 3. **Rehearsal.** Use a clean machine and a real, backed-up collection to
    complete import → edit → script preview → apply → loan → export → restore.

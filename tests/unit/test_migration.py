@@ -114,7 +114,7 @@ def test_invalid_preferences_cannot_be_applied(tmp_path):
         {"xml_movie_sections": ['<Extras><Extra EPicture="pictures/77.png"/></Extras>']},
     ],
 )
-def test_restore_rejects_missing_extra_even_with_valid_catalog_checksum(tmp_path, extra):
+def test_restore_rejects_missing_extra_even_with_valid_catalog_checksum(tmp_path, extra, capsys):
     from zipfile import ZipFile
 
     source = tmp_path / "source.json"
@@ -129,6 +129,28 @@ def test_restore_rejects_missing_extra_even_with_valid_catalog_checksum(tmp_path
     with pytest.raises(ValueError, match="archived picture"):
         restore_archive(archive, tmp_path / "Result")
     assert not (tmp_path / "Result").exists()
+    from amc.portable import pack_archive, restore_with_prompt
+
+    target = tmp_path / "Result"
+    with patch("tkinter.messagebox.askyesno", return_value=False):
+        assert restore_with_prompt(None, archive, target) is None
+        assert not target.exists()
+    with patch("tkinter.messagebox.askyesno", return_value=True):
+        assert restore_with_prompt(None, archive, target) == target / "catalog.json"
+    assert json.loads((target / "missing-extra-pictures.json").read_text()) == [
+        {"movie": 1, "picture": "pictures/77.png"}
+    ]
+    pack_archive(target / "catalog.json", tmp_path / "repacked.zip")
+    from amc.cli import main
+
+    args = ["-c", str(archive), "portable"]
+    assert main([*args, "restore", str(tmp_path / "CLI"), "--recover-legacy-extras"]) == 0
+    assert "missing-extra-pictures.json" in capsys.readouterr().err
+    assert main([*args, "pack", str(tmp_path / "invalid.zip"), "--recover-legacy-extras"]) != 0
+    with ZipFile(archive, "a") as out:
+        out.comment = b"AMC Python: Extra artwork included"
+    with pytest.raises(ValueError, match="archived picture"):
+        restore_archive(archive, tmp_path / "Rejected", recover_legacy_extras=True)
 
 
 @pytest.mark.parametrize("change", ["number", "title"])

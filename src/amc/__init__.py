@@ -32,4 +32,4 @@ __all__ = [
     "read_native_properties",
     "validate_catalog",
 ]
-__version__ = "0.9.2rc1"
+__version__ = "0.9.3rc1"

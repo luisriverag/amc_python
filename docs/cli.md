@@ -356,6 +356,8 @@ that do not implement local file locking semantics.
 ```console
 amc -c movies.amc portable pack collection.zip --template report.html
 amc -c collection.zip portable restore NewCollection
+# Only for trusted 0.8.1 backups with missing Extra artwork
+amc -c legacy.zip portable restore Recovered --recover-legacy-extras
 amc -c movies.amc portable rotate Backups --keep 7
 amc -c movies.amc diagnostics
 ```

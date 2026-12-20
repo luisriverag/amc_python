@@ -37,7 +37,11 @@ def _digest(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _unpack(source: Path, root: Path) -> None:
+class MissingExtraPicture(ValueError):
+    """An older packer may have omitted linked Extra artwork."""
+
+
+def _unpack(source: Path, root: Path, recover_legacy_extras: bool = False) -> None:
     try:
         with zipfile.ZipFile(source) as archive:
             names = archive.namelist()
@@ -73,21 +77,45 @@ def _unpack(source: Path, root: Path) -> None:
                     raise ValueError("Missing or external archived picture")
                 return link
 
+            missing: list[dict[str, int | str]] = []
+
+            def extra_picture(number: int, link: str) -> str:
+                try:
+                    return checked_picture(link)
+                except ValueError as error:
+                    if archive.comment or not isinstance(link, str):
+                        raise
+                    if not recover_legacy_extras:
+                        raise MissingExtraPicture(
+                            "Missing or external archived picture for an Extra. "
+                            "For trusted 0.8.1 backups, try --recover-legacy-extras."
+                        ) from error
+                    missing.append({"movie": number, "picture": link})
+                    return ""
+
             for movie in catalog:
                 if movie.picture:
                     checked_picture(movie.picture)
-                _pack_extra_pictures(movie, checked_picture)
+            for movie in catalog:
+                _pack_extra_pictures(movie, partial(extra_picture, movie.number))
+            if missing:
+                save(catalog, root / "catalog.json")
+                (root / "missing-extra-pictures.json").write_text(
+                    json.dumps(missing, indent=2), encoding="utf-8"
+                )
     except (zipfile.BadZipFile, RuntimeError, EOFError, zlib.error) as error:
         raise ValueError("Unreadable migration archive") from error
 
 
-def restore_archive(source: Path, destination: Path) -> Path:
+def restore_archive(
+    source: Path, destination: Path, *, recover_legacy_extras: bool = False
+) -> Path:
     if destination.exists() or destination.is_symlink():
         raise ValueError("Choose a new destination folder")
     with tempfile.TemporaryDirectory(dir=destination.parent) as temp:
         stage = Path(temp) / "collection"
         stage.mkdir()
-        _unpack(source, stage)
+        _unpack(source, stage, recover_legacy_extras)
         stage.rename(destination)
     return destination / "catalog.json"
 
@@ -179,6 +207,7 @@ def pack_archive(source: Path, destination: Path, templates: tuple[Path, ...] = 
             for name, path in files.items():
                 hashes[name] = _digest(path)
                 archive.write(path, name)
+            archive.comment = b"AMC Python: Extra artwork included"
             archive.writestr("manifest.json", json.dumps(hashes))
         verified = root / "verify"
         verified.mkdir()
@@ -224,6 +253,25 @@ def diagnostics(source: Path) -> dict[str, object]:
         "embedded": sum(bool(m.extras.get("native_picture_base64")) for m in catalog),
         "identities": "amc_python_identity" in catalog.metadata,
     }
+
+
+def restore_with_prompt(parent, source: Path, destination: Path) -> Path | None:
+    from tkinter import messagebox
+
+    try:
+        return restore_archive(source, destination)
+    except MissingExtraPicture:
+        if not messagebox.askyesno(
+            local(parent, "Restore portable backup"),
+            local(
+                parent,
+                "Extra pictures are missing. Only for a trusted 0.8.1 backup, remove these links from the restored copy and list them in missing-extra-pictures.json?",
+            ),
+            parent=parent,
+            default=messagebox.NO,
+        ):
+            return None
+        return restore_archive(source, destination, recover_legacy_extras=True)
 
 
 def migration_wizard(parent) -> None:
@@ -288,6 +336,7 @@ def migration_wizard(parent) -> None:
                 return
             if Path(name).name != name or name in (".", ".."):
                 raise ValueError("Enter a folder name")
-            parent._open_catalog_path(str(restore_archive(Path(archive), Path(folder) / name)))
+            if path := restore_with_prompt(parent, Path(archive), Path(folder) / name):
+                parent._open_catalog_path(str(path))
     except (ValueError, OSError, CatalogError, TypeError) as error:
         messagebox.showerror(local(parent, "Portable collection"), str(error), parent=parent)

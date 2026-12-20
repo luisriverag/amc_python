@@ -5,6 +5,14 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ## [Unreleased]
 
+## [0.9.3rc1] - 2026-12-20
+
+- [Try the candidate on a copy](docs/rc-0.9.3.md). Stable updates stay on 0.8.2.
+- Explore an offline sample, find original commands and migrate a collection with a verification report.
+- Simplify desktop browsing, field navigation and batch previews. Preserve context after browser edits.
+- Check linked Extra pictures on restore and offer explicit recovery for trusted 0.8.1 backups.
+- Expand regression tests and enforce coverage by area.
+
 ## [0.9.2rc1] - 2026-12-20
 
 - [Read the migration and rollback guide](docs/rc-0.9.2.md) before testing a copied collection.

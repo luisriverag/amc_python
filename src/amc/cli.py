@@ -410,6 +410,11 @@ def parser() -> argparse.ArgumentParser:
     portable.add_argument("action", choices=("pack", "restore", "rotate"))
     portable.add_argument("destination", type=Path)
     portable.add_argument("--template", action="append", type=Path, default=[])
+    portable.add_argument(
+        "--recover-legacy-extras",
+        action="store_true",
+        help="restore trusted 0.8.1 backups and report missing Extra links",
+    )
     portable.add_argument("--keep", type=int, default=7)
     backup = commands.add_parser("backup", help="copy the catalog to a validated backup")
     backup.add_argument("destination", type=Path)
@@ -619,10 +624,21 @@ def _run(args: argparse.Namespace) -> int:
     if args.command == "portable":
         from .portable import pack_archive, restore_archive, scheduled_backup
 
+        if args.recover_legacy_extras and args.action != "restore":
+            raise ValueError("--recover-legacy-extras requires portable restore")
         if args.action == "pack":
             pack_archive(Path(args.catalog), args.destination, tuple(args.template))
         elif args.action == "restore":
-            print(restore_archive(Path(args.catalog), args.destination))
+            print(
+                restore_archive(
+                    Path(args.catalog),
+                    args.destination,
+                    recover_legacy_extras=args.recover_legacy_extras,
+                )
+            )
+            report = args.destination / "missing-extra-pictures.json"
+            if report.exists():
+                print(f"Removed missing Extra links. See {report}", file=sys.stderr)
         else:
             print(scheduled_backup(Path(args.catalog), args.destination, args.keep))
         return EXIT_SUCCESS

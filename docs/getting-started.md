@@ -152,6 +152,13 @@ fields and supplementary records.
 
 ## Back up and restore
 
+If a trusted 0.8.1 portable backup lacks Extra pictures, the desktop can
+remove the missing links from a new copy. Cancel if unsure of the version.
+Keep the original ZIP and use the private `missing-extra-pictures.json` report
+to find and relink the originals. Recovery cannot recreate omitted files.
+The CLI offers the same option with `portable restore Folder --recover-legacy-extras`.
+Main posters and checksums must still pass validation.
+
 | Need | Choose | What to keep separately |
 | --- | --- | --- |
 | Undo a recent field edit | [Selective Rollback](workflows.md#restore-a-field-without-discarding-later-work) within the current session | A backup for changes outside undo history |

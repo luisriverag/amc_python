@@ -9,13 +9,13 @@ The [0.8.2 maintenance release](data-formats/round-trip-checks.md) delivers
 the first export, sync and recovery safeguards. Remaining 0.8.2 engineering
 tasks carry forward to the next checkpoint.
 
-[0.9.2 RC 1](https://github.com/luisriverag/amc_python/releases/tag/v0.9.2-rc.1)
-combines the remaining 0.8.2 work and the next four milestones for public
-testing. See the [verification report](https://github.com/luisriverag/amc_python/releases/download/v0.9.2-rc.1/verification.md).
+[0.9.3 RC 1](https://github.com/luisriverag/amc_python/releases/tag/v0.9.3-rc.1)
+adds guided migration, desktop and browser improvements, and recovery for
+older backups. See the [verification report](https://github.com/luisriverag/amc_python/releases/download/v0.9.3-rc.1/verification.md).
 See the [proposed checkpoints from RC 1 to 1.0](V1_PLAN.md#from-rc-1-to-10)
 for testing priorities and release criteria.
 
-The [0.9.2 RC 1 checklist](rc-0.9.2.md) separates candidate testing from
+The [0.9.3 RC 1 checklist](rc-0.9.3.md) separates candidate testing from
 the stable release. The five original port checks stay open pending the
 external evidence listed in the [implementation plan](IMPLEMENTATION_PLAN.md#open-evidence).
 
@@ -388,11 +388,11 @@ smoke tests and [Cosign verification](deployment.md#tagged-container-images)
 in the release checks.
 
 Starting in 0.7.1, attach the results below to each release candidate.
-These are planning targets. The configured coverage floor remains 80%.
+The cross-platform coverage floor is 80%. Ubuntu Python 3.12 has additional checks.
 
 | Check | Evidence expected |
 | --- | --- |
-| Tests and coverage | All supported CI jobs pass. Maintain at least 82% aggregate coverage and aim for 85%. |
+| Tests and coverage | All supported CI jobs pass. On Ubuntu Python 3.12 require 90% combined coverage, 93% statements and 85% branches. |
 | Data integrity | Compare native fixtures before and after round trips, with no unexplained loss. Restore a backup into a clean directory and compare records and pictures. |
 | Performance | Record median open, search, scroll and save times and peak memory over three runs with 10,000, 50,000 and 100,000 movies. Compare the same hardware, fixtures and cache state with 0.7.1. Investigate repeatable regressions over 10% before shipping. |
 | Script compatibility | Run the [offline regression suite](#full-script-compatibility) each release from 0.7.1. Track newly failing scripts against the baseline. Record live provider checks separately. |

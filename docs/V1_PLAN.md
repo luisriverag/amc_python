@@ -24,7 +24,7 @@ check forward explicitly and hold stable publication until it passes.
 | 1.0.0 RC | Run [R1–R8](#milestone-exit-checks) on the frozen candidate. Have a collector follow the published instructions on a clean machine with a real backed-up collection. Record failures, fix blockers and repeat affected checks. |
 | 1.0.0 stable | Apply the [release criteria](#candidate-and-stable-release). Require zero unresolved blockers in supported workflows. Recheck changed binaries and verify published downloads, checksums and the signed container. |
 
-Start with the [0.9.3 usability checks](ROADMAP.md#093--user-experience-first).
+Start with the [0.9.3 usability checks](ROADMAP.md#user-experience-first-in-093).
 Prioritize browsing, bulk edits, keyboard access and small-screen workflows.
 The earlier milestone numbers below group the original work register by
 scope. Use the checkpoints above for scheduling after RC 1.

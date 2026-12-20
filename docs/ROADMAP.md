@@ -19,7 +19,7 @@ The [0.9.2 RC 1 checklist](rc-0.9.2.md) separates candidate testing from
 the stable release. The five original port checks stay open pending the
 external evidence listed in the [implementation plan](IMPLEMENTATION_PLAN.md#open-evidence).
 
-## 0.9.3 — user experience first
+## User experience first in 0.9.3
 
 Start with everyday collection tasks. The next checkpoints are migration
 and recovery in 0.9.4, scripts and metadata in 0.9.5, then release readiness

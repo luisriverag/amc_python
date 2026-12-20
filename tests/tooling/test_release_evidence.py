@@ -86,11 +86,16 @@ def test_display_benchmarks_emit_consistent_results(monkeypatch, capsys):
     assert metrics["movies"] == 100 and metrics["runs"] == 2
     assert set(metrics["medians"]) == {"open_s", "search_s", "save_s", "scroll_s", "populate_s"}
     assert all(value >= 0 for value in metrics["medians"].values())
+    monkeypatch.setattr(sys, "argv", ["ux_check.py"])
     runpy.run_path("tools/ux_check.py", run_name="__main__")
     result = json.loads(capsys.readouterr().out)
     assert result["keyboard_actions"] == len(result["action_ms"]) == 13
     assert result["pointer_actions"] == 0 and result["movies"] == 5
     assert result["recovery_and_view_restore"]
+    monkeypatch.setattr(sys, "argv", ["ux_check.py", "--restore", "100"])
+    runpy.run_path("tools/ux_check.py", run_name="__main__")
+    restored = json.loads(capsys.readouterr().out)
+    assert restored["movies"] == 100 and restored["selected"] == 2
 
 
 def test_coverage_gate_reports_missing_modules_and_changed_lines(tmp_path, monkeypatch):

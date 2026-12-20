@@ -93,8 +93,16 @@ def legacy_reference(window: CatalogWindow) -> None:
     dialog = tk.Toplevel(window)
     dialog.title(local(window, "Where is this feature?"))
     dialog.transient(window.winfo_toplevel())
-    body = ttk.Frame(dialog, padding=12)
-    body.pack(fill="both", expand=True)
+    button = ttk.Button(dialog, text=local(window, "Close"), command=dialog.destroy)
+    button.pack(side="bottom", anchor="e", padx=12, pady=8)
+    canvas = tk.Canvas(dialog, highlightthickness=0, takefocus=True)
+    scroll = ttk.Scrollbar(dialog, orient="vertical", command=canvas.yview)
+    scroll.pack(side="right", fill="y")
+    canvas.configure(yscrollcommand=scroll.set)
+    canvas.pack(fill="both", expand=True)
+    body = ttk.Frame(canvas, padding=12)
+    canvas.create_window(0, 0, anchor="nw", window=body)
+    width = min(960, dialog.winfo_screenwidth() - 96)
     for i, caption in enumerate(("Original AMC", "AMC Python")):
         ttk.Label(body, text=local(window, caption), font="TkHeadingFont").grid(
             row=0, column=i, sticky="w"
@@ -112,10 +120,21 @@ def legacy_reference(window: CatalogWindow) -> None:
         ]
     )
     for index, (old, new) in enumerate(rows, 1):
-        ttk.Label(body, text=old).grid(row=index, column=0, padx=(0, 18), sticky="w", pady=2)
-        ttk.Label(body, text=new).grid(row=index, column=1, sticky="w")
-    button = ttk.Button(body, text=local(window, "Close"), command=dialog.destroy)
-    button.grid(row=len(rows) + 1, column=1, sticky="e", pady=(10, 0))
+        ttk.Label(body, text=old, wraplength=width // 3).grid(
+            row=index, column=0, padx=(0, 18), sticky="nw", pady=2
+        )
+        ttk.Label(body, text=new, wraplength=width * 2 // 3 - 48).grid(
+            row=index, column=1, sticky="nw"
+        )
+    body.update_idletasks()
+    height = min(body.winfo_reqheight(), dialog.winfo_screenheight() - 160)
+    canvas.configure(width=body.winfo_reqwidth(), height=height)
+    body.bind("<Configure>", lambda _: canvas.configure(scrollregion=canvas.bbox("all")))
+    dialog.bind("<Prior>", lambda _: canvas.yview_scroll(-1, "pages"))
+    dialog.bind("<Next>", lambda _: canvas.yview_scroll(1, "pages"))
+    dialog.bind("<MouseWheel>", lambda e: canvas.yview_scroll(-1 if e.delta > 0 else 1, "units"))
+    dialog.bind("<Button-4>", lambda _: canvas.yview_scroll(-1, "units"))
+    dialog.bind("<Button-5>", lambda _: canvas.yview_scroll(1, "units"))
     dialog.bind("<Escape>", lambda _: dialog.destroy())
     make_modal(dialog, focus=button)
 

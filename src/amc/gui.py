@@ -30,7 +30,7 @@ from urllib.parse import urlparse
 from PIL import Image, ImageDraw, ImageGrab, ImageTk, UnidentifiedImageError
 from tkinterweb import HtmlFrame
 
-from . import __version__, updates
+from . import __version__, identity, updates
 from .advanced_search import Predicate, compile_search
 from .application import CatalogService
 from .catalog import SEARCH_FIELDS, Catalog, CatalogProperties, sort_movies
@@ -653,6 +653,8 @@ class CatalogWindow(ttk.Frame):
         )
         self._preferences = load_preferences(self.preferences_path)
         self.service = CatalogService(path, history_limit=self._preferences.history_limit)
+        self._row_ids: dict[str, str] = {}
+        self._row_revision = ""
         self.service.backup_limit = self._preferences.backup_limit
         self._clipboard: list[Movie] = []
         self._clipboard_dir = path.resolve().parent
@@ -1035,6 +1037,7 @@ class CatalogWindow(ttk.Frame):
         self.details_tabs.add(extra_tab, text=local(self, "Extras"))
         self.details_tabs.enable_traversal()
         self.html_view = HtmlFrame(details_frame, messages_enabled=False)
+        self._batch_result = ""
         self.status = ttk.Label(self, anchor="w")
         self._apply_toolbar_visibility()
         self._bind_shortcuts()
@@ -1055,8 +1058,10 @@ class CatalogWindow(ttk.Frame):
             not self._preferences.remember_views
             and str(path.resolve()) == self._preferences.last_catalog
         ):
-            row = str(self._preferences.last_movie)
-            if self.table.exists(row):
+            rows = self._resolve_rows(
+                (str(self._preferences.last_movie),), (self._preferences.last_movie_key,)
+            )
+            if rows and self.table.exists(row := rows[0]):
                 self.table.selection_set(row)
                 self.table.focus(row)
             self.table.yview_moveto(self._preferences.last_scroll / 1000000)
@@ -1679,6 +1684,33 @@ class CatalogWindow(ttk.Frame):
         except OSError:
             pass
 
+    def _row_keys(self, rows: tuple[str, ...]) -> tuple[str, ...]:
+        """Use the displayed catalog, even while the service switches to another file."""
+        if self._row_ids:
+            return tuple(self._row_ids.get(row, "") for row in rows)
+        return (self._row_revision,)
+
+    def _resolve_rows(self, rows: tuple[str, ...], keys: tuple[str, ...]) -> tuple[str, ...]:
+        if not rows or not keys:
+            return ()
+        if not self._row_ids:
+            return rows if self._row_revision and keys == (self._row_revision,) else ()
+        if len(keys) != len(rows):
+            return ()
+        if all(self._row_ids.get(row) == key for row, key in zip(rows, keys, strict=True)):
+            return rows
+        wanted = set(keys)
+        current = {key: row for row, key in self._row_ids.items() if key in wanted}
+        # Never turn a saved batch into a different or partial batch.
+        if not wanted.issubset(current):
+            return ()
+        return tuple(current[key] for key in keys)
+
+    def _discard_untracked_selection(self) -> None:
+        if not getattr(self, "_row_ids", None):
+            self.table.selection_set()
+            self.table.focus("")
+
     def _remember_view(self) -> None:
         if not self._preferences.remember_views:
             return
@@ -1689,17 +1721,22 @@ class CatalogWindow(ttk.Frame):
             divider = round(1000 * panes.sashpos(0) / panes.winfo_height())
         target = self.thumbnail_canvas if self.layout.get() == "Thumbnails" else self.table
         rows = self.table.selection()
-        # Never silently truncate a large batch selection to a smaller batch.
+        if len(rows) > MAX_HISTORY_LIMIT:
+            rows = ()
+        focus = self.table.focus()
+        if focus not in rows:
+            focus = rows[0] if rows else ""
         view = CatalogView(
             path,
             self.layout.get(),
             self._filter_record(""),
-            tuple(map(int, rows)) if len(rows) <= MAX_HISTORY_LIMIT else (),
-            int(self.table.focus() or 0),
+            tuple(map(int, rows)),
+            int(focus or 0),
             round(target.yview()[0] * 1000000),
             self.details_tabs.index("current"),
             divider,
             self._thumbnail_page,
+            self._row_keys(rows),
         )
         older = tuple(v for v in self._preferences.catalog_views if v.path != path)
         self._preferences = replace(
@@ -1731,11 +1768,13 @@ class CatalogWindow(ttk.Frame):
         else:
             self._load_filter("", SEARCH_FIELDS[0][0], "All", False, False, "", "None", None)
         if view:
-            rows = [str(n) for n in view.selection if self.table.exists(str(n))]
+            saved = tuple(map(str, view.selection))
+            rows = self._resolve_rows(saved, view.row_keys)
+            if not all(self.table.exists(row) for row in rows):
+                rows = ()
             self.table.selection_set(rows)
-            self.table.focus(
-                str(view.focus) if self.table.exists(str(view.focus)) else (rows[0] if rows else "")
-            )
+            index = saved.index(str(view.focus)) if str(view.focus) in saved else 0
+            self.table.focus(rows[index] if rows else "")
         self.apply_layout()
         self.update_idletasks()
         if len(self.catalog_panes.panes()) == 2:
@@ -1756,10 +1795,12 @@ class CatalogWindow(ttk.Frame):
             zoom = root.state() == "zoomed" or (
                 sys.platform.startswith("linux") and bool(root.attributes("-zoomed"))
             )
+            last = next(iter(self.table.selection()), "0")
             self._preferences = replace(
                 self._preferences,
                 last_catalog=str(self.path.resolve()),
-                last_movie=int(next(iter(self.table.selection()), "0")),
+                last_movie=int(last),
+                last_movie_key=self._row_keys((last,))[0] if last != "0" else "",
                 last_scroll=round(self.table.yview()[0] * 1000000),
                 maximized=zoom,
                 position=f"+{max(0, root.winfo_x())}+{max(0, root.winfo_y())}",
@@ -2957,8 +2998,20 @@ class CatalogWindow(ttk.Frame):
             menu.entryconfigure(index, state="normal" if enabled else "disabled")
 
     def refresh(self, *, reveal: int | None = None) -> None:
+        self._batch_result = ""
         selection = self.table.selection()
         focused = self.table.focus()
+        metadata = self.service.catalog.metadata
+        ids = identity.identity_maps(metadata)[0] if identity.KEY in metadata else {}
+        if self._row_ids and self._row_ids is not ids and selection:
+            row_keys = self._row_keys(selection)
+            self._row_ids = ids
+            index = selection.index(focused) if focused in selection else 0
+            selection = self._resolve_rows(selection, row_keys)
+            focused = selection[index] if selection else ""
+        self._row_ids = ids
+        revision = self.service.file_revision
+        self._row_revision = repr(revision) if revision else ""
         scroll_position = self.table.yview()[0]
         self.table.delete(*self.table.get_children())
         movies = self.service.catalog.search(
@@ -3044,7 +3097,8 @@ class CatalogWindow(ttk.Frame):
         total = len(self.service.catalog)
         mode = self.view_filter.get().lower()
         self.status.configure(
-            text=f"Showing {len(self.table.get_children())} of {total} movie(s) — {mode} view"
+            text=self._batch_result
+            + f"Showing {len(self.table.get_children())} of {total} movie(s) — {mode} view"
             f" — {len(self.table.selection())} selected · {self._checked_count} checked overall"
             + (f" — {self._collection_rule}" if self._collection_rule else "")
             + (" — advanced search active" if self._advanced_predicate is not None else "")
@@ -3189,6 +3243,17 @@ class CatalogWindow(ttk.Frame):
                 parent=self,
             )
 
+    def _report_batch(self, changed: int, total: int) -> None:
+        self._batch_result = (
+            local(self, "Updated {changed} of {total} selected.").format(
+                changed=changed, total=total
+            )
+            + " "
+        )
+        if self.service.can_undo:
+            self._batch_result += local(self, "Undo reverses the entire batch.") + " "
+        self._update_counts()
+
     def edit_selection(self) -> None:
         movies = self.selected_movies()
         if not movies or not self.service.is_writable:
@@ -3222,7 +3287,13 @@ class CatalogWindow(ttk.Frame):
         clear = tk.BooleanVar(dialog)
         counts = Counter(m.category for m in movies)
 
+        hint = ttk.Label(
+            dialog, text=local(self, "Undo reverses the entire batch."), wraplength=480
+        )
+        hint.grid(row=4, columnspan=2, sticky="w", padx=12, pady=6)
+
         def preview(*_args) -> None:
+            hint.configure(text=local(self, "Undo reverses the entire batch."))
             value.configure(state="disabled" if clear.get() else "normal")
             target = "" if clear.get() else text.get()
             changed = len(movies) - counts[target] if clear.get() or target.strip() else 0
@@ -3253,7 +3324,7 @@ class CatalogWindow(ttk.Frame):
             key = fields[field.current()]
             target = "" if clear.get() else text.get()
             try:
-                self.service.replace_many(
+                changed = self.service.replace_many(
                     Movie.from_dict({**movie.to_dict(), key: target})
                     for movie in movies
                     if getattr(movie, key) != target
@@ -3262,17 +3333,19 @@ class CatalogWindow(ttk.Frame):
                 messagebox.showerror(
                     local(dialog, "Could not update selection"), str(error), parent=dialog
                 )
+                hint.configure(
+                    text=local(self, "Edit not applied. Your draft is here. Retry or cancel.")
+                )
+                (submit if clear.get() else value).focus_set()
                 return
             dialog.destroy()
             self.refresh()
+            self._report_batch(len(changed), len(movies))
             self._focus_catalog_results()
 
         ttk.Checkbutton(
             dialog, text=local(self, "Clear this field"), variable=clear, command=preview
         ).grid(row=3, column=1, sticky="w", padx=10)
-        ttk.Label(dialog, text=local(self, "Undo reverses the entire batch.")).grid(
-            row=4, columnspan=2, sticky="w", padx=12, pady=6
-        )
         ttk.Button(dialog, text=local(self, "Cancel"), command=cancel).grid(
             row=5, column=0, padx=10, pady=8
         )
@@ -3718,6 +3791,7 @@ class CatalogWindow(ttk.Frame):
         except _SERVICE_ERRORS as error:
             messagebox.showerror(local(self, "Could not reload catalog"), str(error), parent=self)
             return
+        self._discard_untracked_selection()
         self.refresh()
 
     def save_as(self) -> None:
@@ -4561,6 +4635,7 @@ class CatalogWindow(ttk.Frame):
         except _SERVICE_ERRORS as error:
             messagebox.showerror(local(self, "Could not restore catalog"), str(error), parent=self)
             return
+        self._discard_untracked_selection()
         self.refresh()
         messagebox.showinfo(
             local(self, "Restore complete"), local(self, "The catalog was restored."), parent=self
@@ -4617,13 +4692,37 @@ class CatalogWindow(ttk.Frame):
         entry.grid(row=0, column=1, padx=8, pady=8)
 
         group = tk.BooleanVar(value=False)
+        summary = ttk.Label(dialog, wraplength=460)
+        summary.grid(row=2, columnspan=2, sticky="w", padx=8, pady=6)
+
+        def preview_group() -> None:
+            total = len(movies)
+            if group.get():
+                total = len(
+                    self.service._expand_loan_groups(
+                        self.service.catalog,
+                        [m.number for m in movies],
+                        include_media_label=True,
+                        include_native_number=False,
+                    )
+                )
+            summary.configure(
+                text=local(self, "Selected {selected} · Loan includes {total}").format(
+                    selected=len(movies), total=total
+                )
+            )
+
         ttk.Checkbutton(
-            dialog, text="Include movies with the same media label", variable=group
+            dialog,
+            text="Include movies with the same media label",
+            variable=group,
+            command=preview_group,
         ).grid(row=1, column=0, columnspan=2, sticky="w", padx=8)
+        preview_group()
 
         def accept() -> None:
             try:
-                self.service.check_out_many(
+                loaned = self.service.check_out_many(
                     (movie.number for movie in movies),
                     borrower.get(),
                     include_media_label=group.get(),
@@ -4635,11 +4734,21 @@ class CatalogWindow(ttk.Frame):
                 return
             dialog.destroy()
             self.refresh()
+            if len(loaned) > 1:
+                self._batch_result = (
+                    local(self, "Selected {selected} · Loan includes {total}").format(
+                        selected=len(movies), total=len(loaned)
+                    )
+                    + " · "
+                    + local(self, "Undo reverses the entire batch.")
+                    + " "
+                )
+                self._update_counts()
 
-        ttk.Button(dialog, text="Cancel", command=dialog.destroy).grid(row=2, column=0, padx=8)
+        ttk.Button(dialog, text="Cancel", command=dialog.destroy).grid(row=3, column=0, padx=8)
         dialog.bind("<Escape>", lambda _event: dialog.destroy())
         ttk.Button(dialog, text="Check Out", command=accept).grid(
-            row=2, column=1, sticky="e", padx=8, pady=(0, 8)
+            row=3, column=1, sticky="e", padx=8, pady=(0, 8)
         )
         dialog.bind("<Return>", lambda _event: accept())
         make_modal(dialog, focus=entry)
@@ -5347,7 +5456,7 @@ class CatalogWindow(ttk.Frame):
         script_choice = ttk.Combobox(dialog, width=52, state="readonly")
         script_choice.grid(row=1, column=0, sticky="ew", padx=12, pady=4)
         sources = ttk.Frame(dialog)
-        sources.grid(row=2, column=0, sticky="w", padx=12, pady=4)
+        sources.grid(row=2, column=0, sticky="ew", padx=12, pady=4)
         details = tk.StringVar()
         ttk.Label(dialog, textvariable=details, wraplength=480, justify="left").grid(
             row=3, column=0, sticky="ew", padx=12, pady=4
@@ -5355,7 +5464,7 @@ class CatalogWindow(ttk.Frame):
         recording_label = tk.StringVar(value="Local execution")
         recording = ttk.Frame(dialog)
         recording.grid(row=4, column=0, sticky="ew", padx=12, pady=4)
-        ttk.Label(recording, textvariable=recording_label).pack(side="left", padx=(0, 8))
+        execution = ttk.Label(recording, textvariable=recording_label, wraplength=220)
         results_panel = ttk.Frame(dialog)
         results_panel.grid(row=5, column=0, sticky="nsew", padx=12, pady=4)
         results_panel.columnconfigure(0, weight=1)
@@ -5733,7 +5842,6 @@ class CatalogWindow(ttk.Frame):
             cancel_requested = False
             controls = (
                 *sources.winfo_children(),
-                *maintenance.winfo_children(),
                 *recording.winfo_children(),
                 preview_button,
             )
@@ -5847,6 +5955,8 @@ class CatalogWindow(ttk.Frame):
                 return
             dialog.destroy()
             self.refresh(reveal=movies[0].number)
+            if len(movies) > 1:
+                self._report_batch(len(current_previews), len(movies))
 
         def lock_fields():
             old = self.service.catalog.metadata.get("script_field_locks", [])
@@ -5866,24 +5976,34 @@ class CatalogWindow(ttk.Frame):
                         local(dialog, "Catalog script locks"), str(error), parent=dialog
                     )
 
-        ttk.Button(sources, text="Lock Fields…", command=lock_fields).pack(side="left")
-        open_button = ttk.Button(sources, text="Open Script…", command=open_script)
-        open_button.pack(side="left")
-        ttk.Button(sources, text="Open Folder…", command=open_folder).pack(side="left", padx=6)
-        maintenance = ttk.Frame(sources)
-        maintenance.pack(side="bottom", anchor="w", fill="x", pady=(4, 0))
-        ttk.Button(maintenance, text="Edit Script…", command=edit_script).pack(side="left")
-        ttk.Button(maintenance, text="Check for Update…", command=get_script_update).pack(
-            side="left", padx=6
+        open_button = ttk.Button(sources, text=local(self, "Open Script…"), command=open_script)
+        arrange_sources = _wrap_toolbar(
+            sources,
+            [
+                ttk.Button(sources, text=local(self, "Lock Fields…"), command=lock_fields),
+                open_button,
+                ttk.Button(sources, text=local(self, "Open Folder…"), command=open_folder),
+                ttk.Button(sources, text=local(self, "Edit Script…"), command=edit_script),
+                ttk.Button(
+                    sources, text=local(self, "Check for Update…"), command=get_script_update
+                ),
+                ttk.Button(
+                    sources,
+                    text=local(self, "Publisher’s Scripts"),
+                    command=lambda: webbrowser.open(SCRIPT_UPDATE_URL),
+                ),
+            ],
         )
-        ttk.Button(
-            maintenance,
-            text="Publisher’s Scripts",
-            command=lambda: webbrowser.open(SCRIPT_UPDATE_URL),
-        ).pack(side="left")
-        ttk.Button(recording, text="Open Recording…", command=open_recording).pack(side="left")
-        ttk.Button(recording, text="Live HTTPS…", command=choose_hosts).pack(side="left", padx=4)
-        ttk.Button(recording, text="Clear", command=clear_recording).pack(side="left", padx=6)
+        arrange_recording = _wrap_toolbar(
+            recording,
+            [
+                execution,
+                ttk.Button(recording, text=local(self, "Open Recording…"), command=open_recording),
+                ttk.Button(recording, text=local(self, "Live HTTPS…"), command=choose_hosts),
+                ttk.Button(recording, text=local(self, "Clear"), command=clear_recording),
+            ],
+        )
+        recording_label.trace_add("write", lambda *_: recording.after_idle(arrange_recording))
         actions = ttk.Frame(dialog)
         actions.grid(row=6, column=0, sticky="e", padx=12, pady=4)
         close_button = ttk.Button(actions, text="Close", command=cancel_or_close)
@@ -5899,7 +6019,12 @@ class CatalogWindow(ttk.Frame):
         add_paths([*sorted(BUNDLED_SCRIPTS.glob("*.ifs")), *sorted(user_scripts.glob("*.ifs"))])
         if not paths:
             select_script()
+        dialog.maxsize(
+            max(480, dialog.winfo_screenwidth() - 48), max(380, dialog.winfo_screenheight() - 80)
+        )
         make_modal(dialog, focus=script_choice if paths else open_button)
+        arrange_sources()
+        arrange_recording()
 
     def show_statistics(self) -> None:
         statistics = self.service.statistics()
@@ -5933,9 +6058,9 @@ class CatalogWindow(ttk.Frame):
         dialog.transient(self.winfo_toplevel())
         dialog.geometry("900x420")
         frame = ttk.Frame(dialog, padding=10)
-        frame.pack(fill="both", expand=True)
         footer = ttk.Frame(dialog, padding=(10, 0, 10, 10))
-        footer.pack(fill="x")
+        footer.pack(side="bottom", fill="x")
+        frame.pack(fill="both", expand=True)
         ttk.Button(footer, text="Export History", command=self.export_loan_history).pack(
             side="left"
         )
@@ -6116,6 +6241,7 @@ class CatalogWindow(ttk.Frame):
         except _SERVICE_ERRORS as error:
             messagebox.showerror(local(self, "Could not renumber movies"), str(error), parent=self)
             return
+        self._discard_untracked_selection()
         self.refresh()
 
     def sort(self, field: str) -> None:

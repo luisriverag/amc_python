@@ -5,6 +5,9 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ## [Unreleased]
 
+- Follow persistent movie IDs after renumbering. Clear ambiguous saved selections when files or records change.
+- Show batch results and retry guidance. Keep script commands, loan history and the original command guide usable at large text sizes.
+
 - Start 0.9.4a0 development. Optionally remember desktop views by catalog and reset the layout independently.
 - Keep migration actions visible at large text sizes. Exercise sample recovery and catalog switching in the keyboard check.
 - Replay recorded script responses offline and build a [Windows acceptance kit](docs/packages.md#windows-acceptance-kit) in CI.

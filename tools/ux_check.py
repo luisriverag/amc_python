@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import platform
 import tempfile
@@ -11,11 +12,12 @@ from pathlib import Path
 from time import perf_counter
 from tkinter import ttk
 
-from amc import __version__
+from amc import Catalog, Movie, __version__
 from amc.getting_started import create_sample
 from amc.gui import CatalogWindow
 from amc.portable import restore_archive
-from amc.storage import load
+from amc.preferences import GuiPreferences, save_preferences
+from amc.storage import load, save
 
 
 def measure() -> dict[str, object]:
@@ -105,5 +107,68 @@ def measure() -> dict[str, object]:
             root.destroy()
 
 
+def measure_restore(size: int) -> dict[str, object]:
+    """Exercise full desktop restoration with an identified, poster-free collection."""
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory) / "Large.json"
+        other = path.with_name("Other.json")
+        prefs = path.with_name("prefs.json")
+        save_preferences(GuiPreferences(remember_views=True), prefs)
+        catalog = Catalog(Movie(number=n, title=f"Film {n}") for n in range(1, size + 1))
+        catalog.enable_identities()
+        start = int(size * 0.79)
+        selection = (str(start + 1), str(start + 2))
+        expected = [catalog.movie_id(int(n)) for n in selection]
+        save(catalog, path)
+        del catalog
+        save(Catalog([Movie(number=1, title="Other")]), other)
+        root = tk.Tk()
+        try:
+            before = perf_counter()
+            window = CatalogWindow(root, path, preferences_path=prefs)
+            root.update()
+            opened = perf_counter()
+            window.table.selection_set(selection)
+            window.table.focus(selection[1])
+            window.details_tabs.select(1)
+            window.table.yview_moveto(0.79)
+            root.update()
+            scroll = window.table.yview()[0]
+            window._open_catalog_path(str(other))
+            root.update()
+            if window.table.selection() or window.path != other:
+                raise RuntimeError("Could not switch to a clean selection")
+            switched = perf_counter()
+            window._open_catalog_path(str(path))
+            root.update()
+            returned = perf_counter()
+            actual = [window.service.catalog.movie_id(int(n)) for n in window.table.selection()]
+            if (
+                actual != expected
+                or window.table.focus() != selection[1]
+                or len(window.table.get_children()) != size
+                or window.details_tabs.index("current") != 1
+                or abs(window.table.yview()[0] - scroll) > 1 / size
+            ):
+                raise RuntimeError("Catalog position or movie identities changed")
+            return {
+                "movies": size,
+                "selected": len(actual),
+                "scroll": scroll,
+                "open_s": round(opened - before, 3),
+                "restore_s": round(returned - switched, 3),
+            }
+        finally:
+            root.destroy()
+
+
 if __name__ == "__main__":
-    print(json.dumps(measure()))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--restore",
+        type=int,
+        choices=(100, 10000, 50000, 100000),
+        help="verify saved views and time a catalog switch",
+    )
+    count = parser.parse_args().restore
+    print(json.dumps(measure_restore(count) if count else measure()))

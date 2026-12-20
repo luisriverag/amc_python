@@ -75,8 +75,11 @@ catalog. Search and text controls keep their own editing keys.
   In development builds after 0.9.2 RC 1, check the selected and affected
   counts, then enter a value and press Enter or choose **Apply**. To remove
   values, select **Clear this field** and choose **Clear**. Escape cancels.
-  Use **Undo** to reverse the entire batch. In RC 1, applying a blank value
-  clears the field.
+  Use **Undo** to reverse the entire batch. The 0.9.4 development build
+  reports the number changed in the status bar after a field edit or
+  multi-movie script. If a field edit fails, the dialog keeps your draft
+  for retry or cancellation. Group checkout shows how many movies the
+  loan will include before you confirm.
 - Type a title prefix in the table or use Home, End, F3 and Shift+F3.
   **Edit → Saved Filters and History** stores up to 20 searches and 20
   named filters in local preferences. Advanced filters require compatible

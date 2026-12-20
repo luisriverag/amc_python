@@ -22,8 +22,10 @@ external evidence listed in the [implementation plan](IMPLEMENTATION_PLAN.md#ope
 ## Testing on the 0.9.4 development branch
 
 The [per-catalog view setting](workflows.md#personalize-the-desktop) is opt-in.
-The keyboard check also restores the offline sample and returns to a saved
-search, selected row and tab. The [Windows kit](packages.md#windows-acceptance-kit)
+The keyboard check restores the offline sample and returns to a saved
+search, selected row and tab. A separate [large-catalog check](familiarity.md#release-regression-checklist)
+exercises 100,000 rows. Desktop regression tests cover reused numbers,
+deleted movies, moved files, replacements and partial batch selections. The [Windows kit](packages.md#windows-acceptance-kit)
 provides separate test profiles for installed-build checks. Verify the
 remaining [collector tasks](familiarity.md#release-regression-checklist)
 with real participants. See the [offline replay instructions](verification-0.9.2.md#additional-offline-replays)
@@ -503,9 +505,10 @@ menu and toolbar item order.
 - [ ] **Preserve browsing context.** Retain search, filters, selected rows,
   and the visible area where practical
   after edits, reordering, and reopening the app. Keep the result count visible.
-- [ ] **Clarify batch actions.** Show selected and changed counts,
-  report validation errors, and surface Undo where supported.
-  Verify cancellation and failure-atomic saves on scratch catalogs.
+- [ ] **Clarify batch actions.** Field edits and scripts now report saved
+  counts and Undo. Group loans preview the expanded count. Automated
+  checks cover cancellation, a failed field write, retry and Undo.
+  Verify the same behavior on installed builds and review picture batches.
 - [ ] **Finish desktop and web visual design.** Define shared typography,
   spacing, focus states, and patterns for tables, filters, buttons, and feedback.
   Prototype catalog and movie-edit screens against the existing audit, then

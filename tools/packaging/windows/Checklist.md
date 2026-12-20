@@ -34,6 +34,15 @@ of this file. No Python installation or personal catalog is required.
   Legacy.amc alongside its PNG, edit a comment in the original app, reopen
   in AMC Python and export to a new AMC file. Verify the title, comment,
   year and picture in both applications. Keep the starting file unchanged.
+- [ ] Select two sample titles, edit a shared field and verify the saved
+  count. Undo and compare both titles. Start a group loan and verify
+  the preview count, then cancel. Confirm no borrower changed.
+- [ ] With two disposable catalogs, close one with a selection. Replace
+  that file with an unrelated copy using the same movie numbers.
+  Reopen it and confirm no row is selected.
+- [ ] In Loan History and the original-command guide, check that Close
+  stays reachable. Use Page Down in the guide. Check all Script Manager
+  actions in English, Spanish and French without contacting a provider.
 - [ ] Repeat at 100%, 150% and 200% Windows scale. Check that Preview,
   Create working copy and Cancel are visible. With Narrator, record the
   control names, focus after saving, and any inaccessible actions.

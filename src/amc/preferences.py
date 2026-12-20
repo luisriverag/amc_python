@@ -82,6 +82,7 @@ class CatalogView:
     tab: int
     divider: int
     page: int
+    row_keys: tuple[str, ...] = ()
 
 
 def _catalog_views(records: object) -> tuple[CatalogView, ...]:
@@ -91,6 +92,13 @@ def _catalog_views(records: object) -> tuple[CatalogView, ...]:
             if not isinstance(item, dict):
                 continue
             rows = item.get("selection")
+            keys = item.get("row_keys", [])
+            if not (
+                isinstance(keys, list)
+                and len(keys) <= MAX_HISTORY_LIMIT + 1
+                and all(isinstance(k, str) and len(k) <= 256 for k in keys)
+            ):
+                keys = []
             if (
                 isinstance(item.get("path"), str)
                 and item.get("layout") in VALID_LAYOUTS
@@ -120,6 +128,7 @@ def _catalog_views(records: object) -> tuple[CatalogView, ...]:
                         item["tab"],
                         item["divider"],
                         item["page"],
+                        tuple(keys),
                     )
                 )
     return tuple(views)
@@ -167,6 +176,7 @@ class GuiPreferences:
     reopen_last: bool = False
     last_catalog: str = ""
     last_movie: int = 0
+    last_movie_key: str = ""
     last_scroll: int = 0
     position: str = ""
     maximized: bool = False
@@ -277,6 +287,7 @@ def load_preferences(path: str | Path) -> GuiPreferences:
         else (),
         reopen_last=document.get("reopen_last") is True,
         last_catalog=string("last_catalog"),
+        last_movie_key=string("last_movie_key"),
         last_movie=integer("last_movie", 0, 2**63, 0),
         last_scroll=integer("last_scroll", 0, 1000000, 0),
         position=string("position"),
@@ -430,6 +441,7 @@ def save_preferences(preferences: GuiPreferences, path: str | Path) -> None:
         "reopen_last": preferences.reopen_last,
         "last_catalog": preferences.last_catalog,
         "last_movie": preferences.last_movie,
+        "last_movie_key": preferences.last_movie_key,
         "last_scroll": preferences.last_scroll,
         "position": preferences.position,
         "maximized": preferences.maximized,

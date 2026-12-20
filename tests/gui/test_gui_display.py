@@ -239,6 +239,7 @@ def test_script_manager_previews_batch_and_undoes_it_in_one_step(
     assert [movie.comments for movie in load(window.path)] == ["", "", ""]
     buttons["Apply"].invoke()
     assert [movie.comments for movie in load(window.path)] == ["Reviewed", "", "Reviewed"]
+    assert "Updated 2 of 2 selected." in window.status.cget("text")
     window.service.undo()
     assert [movie.comments for movie in load(window.path)] == ["", "", ""]
 
@@ -2240,11 +2241,19 @@ def test_batch_preview_clear_retry_and_focus(real_root, tmp_path):
         error.assert_called_once()
     assert w.service.path.read_bytes() == before and dialog.winfo_exists()
     assert w.service.catalog.get(1).director == "Scott"
+    assert any(
+        "Retry or cancel" in str(widget.cget("text"))
+        for widget in _descendants(dialog)
+        if isinstance(widget, ttk.Label)
+    )
     submit.invoke()
     real_root.update()
     assert load(w.service.path).get(1).director == ""
     assert w.table.selection() == ("1", "2") and w.table.focus() == "2"
+    assert "Updated 1 of 2 selected." in w.status.cget("text")
+    assert "Undo reverses" in w.status.cget("text")
     w.undo()
+    assert "Updated 1" not in w.status.cget("text")
     assert load(w.service.path).get(1).director == "Scott"
     assert w.table.focus() == "2"
 
@@ -2371,10 +2380,16 @@ def test_group_loan_cancel_apply_undo(real_root, tmp_path):
         dialog = next(d for d in _toplevels(real_root) if d.title() == "Check out movie")
         _comboboxes(dialog)[0].set("Sam")
         next(c for c in _descendants(dialog) if isinstance(c, ttk.Checkbutton)).invoke()
+        assert any(
+            c.cget("text") == "Selected 1 · Loan includes 2"
+            for c in _descendants(dialog)
+            if isinstance(c, ttk.Label)
+        )
         _buttons(dialog)[action].invoke()
         if action == "Cancel":
             assert not any(m.borrower for m in w.service.catalog)
     assert [m.borrower for m in w.service.catalog] == ["Sam", "Sam"]
+    assert "Loan includes 2" in w.status.cget("text")
     w.undo()
     assert not any(m.borrower for m in w.service.catalog)
 
@@ -3718,3 +3733,129 @@ def test_double_scale_return_opens_selected_movie(real_root, tmp_path):
     real_root.update()
     title = real_root.focus_get()
     assert isinstance(title, ttk.Entry) and title.get() == "Alien"
+
+
+@pytest.mark.parametrize("remember", [False, True])
+@pytest.mark.parametrize("identified", [False, True])
+def test_reopen_after_renumber_never_selects_reused_number(tmp_path, remember, identified):
+    from amc.preferences import GuiPreferences, save_preferences
+
+    try:
+        root = tk.Tk()
+    except tk.TclError as exc:
+        pytest.skip(str(exc))
+    path = tmp_path / "movies.json"
+    pref = tmp_path / "prefs.json"
+    service = CatalogService(path)
+    service.add_many([Movie(title="Moon"), Movie(title="Alien")])
+    if identified:
+        service.enable_identities()
+    save_preferences(GuiPreferences(remember_views=remember), pref)
+    w = CatalogWindow(root, path, preferences_path=pref)
+    root.update()
+    w.table.selection_set("2")
+    w.table.focus("2")
+    w._on_close()
+    service.renumber(2)
+    root = tk.Tk()
+    try:
+        w = CatalogWindow(root, path, preferences_path=pref)
+        root.update()
+        assert w.table.selection() == (("3",) if identified else ())
+        if identified:
+            assert w.selected().title == "Alien" and w.table.focus() == "3"
+        else:
+            assert not w.table.focus()
+    finally:
+        root.destroy()
+
+
+def test_selection_identity_reload_move_replace_and_partial_batch(real_root, tmp_path):
+    from dataclasses import replace
+
+    w = _open_window(real_root, tmp_path)
+    w._preferences = replace(w._preferences, remember_views=True)
+    w.service.add(Movie(title="Moon"))
+    w.service.enable_identities()
+    w.refresh()
+    first = w.path
+    second = tmp_path / "other.json"
+    save(Catalog([Movie(number=1, title="Other")]), second)
+    w.table.selection_set("1", "2")
+    w.table.focus("2")
+    external = CatalogService(first)
+    external.renumber(3)
+    w.reload_catalog()
+    real_root.update()
+    assert w.table.selection() == ("3", "4") and w.table.focus() == "4"
+    with patch("tkinter.messagebox.askyesno", return_value=True):
+        w.renumber()
+    real_root.update()
+    assert w.table.selection() == ("1", "2") and w.table.focus() == "2"
+    w._open_catalog_path(str(second))
+    CatalogService(first).remove(1)
+    w._open_catalog_path(str(first))
+    assert not w.table.selection() and not w.table.focus()
+    w.table.selection_set("2")
+    w.search_text.set("Moon")
+    w._open_catalog_path(str(second))
+    moved = first.with_name("Moved.json")
+    first.rename(moved)
+    with patch("tkinter.messagebox.showerror") as error:
+        w._open_catalog_path(str(first))
+        error.assert_called_once()
+    assert w.path == second
+    w._open_catalog_path(str(moved))
+    assert not w.table.selection() and not w.search_text.get()
+    replacement = CatalogService(first)
+    replacement.add_many([Movie(title="Different"), Movie(title="Moon")])
+    replacement.enable_identities()
+    w._open_catalog_path(str(first))
+    assert not w.table.selection() and not w.table.focus()
+
+
+@pytest.mark.parametrize("language", ["en", "es", "fr"])
+def test_large_dialog_commands_are_reachable(real_root, tmp_path, language):
+    from amc.accessibility import legacy_reference
+    from amc.preferences import GuiPreferences, save_preferences
+
+    real_root.tk.call("tk", "scaling", 2 * 96 / 72)
+    pref = tmp_path / "prefs.json"
+    save_preferences(GuiPreferences(language=language), pref)
+    w = CatalogWindow(real_root, tmp_path / "movies.json", preferences_path=pref)
+    w.service.add(Movie(title="Movie"))
+    w.refresh()
+    w.table.selection_set("1")
+    real_root.update()
+    for open_dialog in (
+        w.show_loan_history,
+        w.run_catalog_script,
+        lambda: legacy_reference(w),
+        w.edit_selection,
+    ):
+        open_dialog()
+        real_root.update()
+        dialog = _toplevels(real_root)[0]
+        dialog.geometry(f"{min(960, dialog.winfo_width())}x{min(680, dialog.winfo_height())}")
+        real_root.update()
+        buttons = _buttons(dialog)
+        assert buttons
+        for button in buttons.values():
+            assert button.winfo_ismapped(), button.cget("text")
+            assert button.winfo_width() >= button.winfo_reqwidth() - 2
+            assert (
+                button.winfo_rootx() + button.winfo_width()
+                <= dialog.winfo_rootx() + dialog.winfo_width()
+            )
+            assert (
+                button.winfo_rooty() + button.winfo_height()
+                <= dialog.winfo_rooty() + dialog.winfo_height()
+            )
+        if canvas := next((x for x in dialog.winfo_children() if isinstance(x, tk.Canvas)), None):
+            dialog.geometry("960x360")
+            dialog.focus_force()
+            real_root.update()
+            dialog.event_generate("<Next>")
+            real_root.update()
+            assert canvas.yview()[0] > 0
+        dialog.destroy()

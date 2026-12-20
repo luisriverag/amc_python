@@ -99,6 +99,14 @@ the saved and restored titles. Timings include event processing and disk
 checks. Compare repeated runs under matching conditions. Collect human
 feedback separately.
 
+For the full desktop catalog switch run
+`xvfb-run -a python tools/ux_check.py --restore 100000` on Linux.
+The check uses synthetic movies with persistent IDs, selects two rows
+79% down the list, switches to a second catalog, then returns. It checks
+selection, keyboard focus, active tab, row count and scroll position.
+The JSON timings include loading the file and rendering the table.
+The regular Ubuntu Python 3.12 CI run logs both desktop checks.
+
 ## Proposed improvements
 
 Use observations from the checks above to prioritize these proposals. The

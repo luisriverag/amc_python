@@ -379,6 +379,18 @@ _COMMANDS = {
         "Selección {total} · Se modificarán {count}",
         "Sélection {total} · Modifications prévues {count}",
     ),
+    "Selected {selected} · Loan includes {total}": (
+        "Selección {selected} · El préstamo incluye {total}",
+        "Sélection {selected} · Le prêt comprend {total}",
+    ),
+    "Updated {changed} of {total} selected.": (
+        "Se actualizaron {changed} de {total} seleccionadas.",
+        "{changed} sur {total} films sélectionnés mis à jour.",
+    ),
+    "Edit not applied. Your draft is here. Retry or cancel.": (
+        "No se aplicó el cambio. El borrador sigue aquí. Reintenta o cancela.",
+        "Modification non appliquée. Votre saisie est conservée. Réessayez ou annulez.",
+    ),
     "Undo reverses the entire batch.": (
         "Deshacer revierte todo el lote.",
         "Annuler rétablit tout le lot.",

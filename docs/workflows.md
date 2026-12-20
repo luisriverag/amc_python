@@ -89,11 +89,18 @@ Choose a matching filename extension. Export NFO writes movie metadata.
 - On the 0.9.4 development build, enable **Preferences → Remember searches,
   selection and layout per catalog** to keep separate views for eight catalog
   paths. On switching or closing, AMC stores the search, filters, selected
-  movie numbers (up to 1,000), details tab, pane split, layout and scroll
+  movies (up to 1,000), details tab, pane split, layout and scroll
   position in your local preferences. A new path starts unfiltered. Keep
   this off on a shared profile if search terms or paths are private.
   Turning it off deletes the saved views. Search history has its own clear
-  command. Check the selection before editing a batch after renumbering.
+  command.
+- With persistent IDs, selection and focus follow the same movies after
+  renumbering. If any selected movie is missing or filtered out when you
+  reopen a view, the whole saved selection clears. Without IDs, AMC uses
+  file revision information to restore a selection only on an unchanged
+  file. Older preferences without this information reopen unselected.
+  Moving a file to a new path starts a separate view. Before editing a
+  batch, check the selected rows and the preview count.
 - **View → Reset catalog layout** returns to Details, the first tab and
   an even split. It leaves the search, selected rows, column settings and
   catalog contents alone.

@@ -74,6 +74,26 @@ Container images retain Cosign signing independently of the
 [desktop signing policy](decisions.md#adr-0011-defer-desktop-publisher-signing).
 To build locally instead, follow [Compose](#docker-compose).
 
+### Verified 0.9.2 RC 1 image
+
+The [v0.9.2-rc.1 prerelease](https://github.com/luisriverag/amc_python/releases/tag/v0.9.2-rc.1)
+is available as `ghcr.io/luisriverag/amc_python:v0.9.2-rc.1`. The
+[publishing workflow](https://github.com/luisriverag/amc_python/actions/runs/50601217300)
+signed and verified the digest below with Cosign. The same job
+pulled that digest, mounted a one-movie catalog read-only and ran with
+a read-only root filesystem, no network access and all capabilities
+dropped. The process ran as UID 10001, reported version 0.9.2rc1 and
+returned a movie count of one from `/api/v1/catalog` over loopback.
+
+Verify the image before deploying it by digest.
+
+```sh
+cosign verify \
+  --certificate-identity https://github.com/luisriverag/amc_python/.github/workflows/publish-container.yml@refs/tags/v0.9.2-rc.1 \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  ghcr.io/luisriverag/amc_python@sha256:522fdf6afc01470b1ea9cc7e7b7a6e335cd23bca82f8a15795cef80e4f98195e
+```
+
 ### Verified 0.8.2 image
 
 The [v0.8.2 release](https://github.com/luisriverag/amc_python/releases/tag/v0.8.2)

@@ -9,7 +9,10 @@ The [0.8.2 maintenance release](data-formats/round-trip-checks.md) delivers
 the first export, sync and recovery safeguards. Remaining 0.8.2 engineering
 tasks carry forward to the next checkpoint.
 
-[Work toward 0.9.2](verification-0.9.2.md) combines the remaining 0.8.2 work and the next four milestones into one planned test release. Keep 0.9.3 through 0.9.6 available for fixes.
+[0.9.2 RC 1](https://github.com/luisriverag/amc_python/releases/tag/v0.9.2-rc.1)
+combines the remaining 0.8.2 work and the next four milestones for public
+testing. See the [verification report](https://github.com/luisriverag/amc_python/releases/download/v0.9.2-rc.1/verification.md).
+Keep 0.9.3 through 0.9.6 available for fixes.
 
 The [0.9.2 RC 1 checklist](rc-0.9.2.md) separates candidate testing from
 the stable release. The five original port checks stay open pending the
@@ -335,16 +338,13 @@ These are planning targets. The configured coverage floor remains 80%.
   executable, spot-check the macOS and Ubuntu packages, and confirm the CI
   artifacts include the licenses and installation instructions. State the
   publisher-signing and notarization status in the release notes.
-- [ ] **Publish a remote version tag.** Select the SHA after verification.
-  Check where any existing local tag points before publishing it. Use a
-  commit that contains the version-tag container workflow. Verify the
-  published GHCR image by digest with Cosign and smoke-test its catalog
-  endpoint. Link the built packages and record the verification in the
-  [deployment guide](deployment.md).
-- [ ] **Set the migration scope in the release notes.** State the verified
-  native export combination of AMC 4.2.3.2 beta and Windows-1252. Link the
-  [migration and recovery guide](getting-started.md#import-an-existing-collection)
-  and describe how to back up the source catalog and linked images.
+- [x] **Publish the candidate tag.** The [RC 1 downloads](https://github.com/luisriverag/amc_python/releases/tag/v0.9.2-rc.1)
+  use commit `15c3f59`. The [deployment guide](deployment.md#verified-092-rc-1-image)
+  records the signed digest and catalog smoke test.
+- [x] **Set the migration scope in the RC 1 notes.** The notes limit native
+  export verification to AMC 4.2.3.2 beta on Windows-1252 and link the
+  [migration and recovery guide](getting-started.md#import-an-existing-collection).
+  Repeat these checks on the final build before stable publication.
 
 ## Original AMC 4.2 interface parity
 

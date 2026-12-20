@@ -494,7 +494,7 @@ def collection_window(parent: CatalogWindow) -> None:
         rows = parent.table.get_children()
         if rows:
             dialog.destroy()
-            parent.refresh(reveal=int(choice(rows)))
+            parent._reveal_movie_row(choice(rows))
 
     actions = ttk.Frame(body)
     actions.pack(fill="x")

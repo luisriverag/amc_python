@@ -187,3 +187,33 @@ def test_every_collector_task_has_a_participant_session():
             covered.update(checks.split())
 
     assert sessions and covered == tasks
+
+
+def test_interface_triage_owners_and_priority_test_links():
+    import ast
+    from collections import Counter
+
+    def rows(name):
+        with (ROOT / "docs/upstream" / name).open(encoding="utf-8", newline="") as stream:
+            return list(csv.DictReader(stream, delimiter="\t"))
+
+    inventory = rows("interface-checklist.tsv")
+    owners = rows("interface-triage.tsv")
+    assert Counter(row["Form"] for row in owners) == Counter({row["Form"]: 1 for row in inventory})
+    plan = (ROOT / "docs/V1_PLAN.md").read_text(encoding="utf-8")
+    ids = set(re.findall(r"^\| ([A-E]\d+) \| P[01] \|", plan, re.MULTILINE))
+    for owner in owners:
+        assert owner["Follow-up"] and {owner["Desktop lead ID"], owner["Web lead ID"]} <= ids
+    totals = [sum(row[k] == "Review" for row in inventory) for k in ("Desktop", "Web")]
+    assert f"{totals[0]:,} desktop and {totals[1]:,} web" in plan
+    tests = {}
+    for row in inventory:
+        if row["Priority"] not in ("P0", "P1"):
+            continue
+        assert "Review" not in (row["Desktop"], row["Web"])
+        for selector in row["Automated test"].split(" | "):
+            path, func = selector.split("::")
+            if path not in tests:
+                tree = ast.parse((ROOT / path).read_text(encoding="utf-8"))
+                tests[path] = {node.name for node in tree.body if isinstance(node, ast.FunctionDef)}
+            assert func in tests[path], selector

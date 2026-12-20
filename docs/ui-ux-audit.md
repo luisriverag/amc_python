@@ -184,6 +184,6 @@ reported zero installability errors. A first run caught a blocked manifest.
 The server now permits same-origin manifests and an HTTP regression test
 checks both the page policy and manifest route.
 
-The upstream checklist still contains 1,519 desktop and 1,736 web entries
+The upstream checklist still contains 1,401 desktop and 1,569 web entries
 marked Review across 1,760 rows. Multiple entries can describe one command.
 These counts measure remaining review work. They do not measure feature parity.

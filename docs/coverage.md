@@ -1,0 +1,64 @@
+# Coverage and reliability checks
+
+The reference run uses Ubuntu, Python 3.12 and a virtual display. Run
+`python tools/check.py` from a development install with Xvfb available,
+then run `python -m coverage json` and `python tools/coverage_report.py`.
+Use a fresh coverage file for each build. The report reads `coverage.json`
+from the repository root.
+
+## Reading the results
+
+The reference job publishes the percentages in the GitHub Actions summary
+and saves a JSON report named for the commit. Compare reports from the
+same job across builds. Combined coverage divides executed statements and
+taken branches by all statements and branches. The calculation uses the
+counts before rounding. Each file belongs to one area. Individual module
+rows are included in their area totals.
+
+| Scope | Minimum combined | Minimum branches |
+| --- | ---: | ---: |
+| Entire reference run | 90% | 85% |
+| Desktop controls and dialogs | 87% | 78% |
+| Browser and web API | 87% | 81% |
+| Other package modules, including CLI and scripts | 92% | 87% |
+| Repository tools | 88% | 80% |
+| Migration | 95% | 85% |
+| Portable backup and restore | 88% | 78% |
+| Review dialogs | 83% | 70% |
+| Get started | 85% | 70% |
+
+The reference job also requires 93% statement coverage overall. On pull
+requests it checks that tests execute at least 90% of added or modified
+executable lines in measured Python files. To reproduce this locally,
+set `COVERAGE_BASE` to the base commit and run the report against a
+clean, committed checkout. The cross-platform test matrix retains the
+existing 80% combined floor. A headless run without a display skips real
+Tk tests and cannot substitute for the reference run.
+
+## What to verify
+
+- **Recovery.** Reject missing linked artwork on posters and Extras,
+  detect changes after migration preview, simulate interrupted writes
+  and check the original bytes. Compare restored field values and pictures.
+- **Editing.** Check selective rollback, three-way conflicts and cancellation,
+  invalid field conversions, stale browser selections and saved results.
+  Try the [sample catalog](getting-started.md#try-the-desktop-changes-after-rc-1).
+- **Desktop.** Test keyboard and mouse selection, focus return, scaling,
+  action placement, poster pixels and dimensions, preview cancellation and
+  disk state after Undo. The image checks inspect the displayed Tk photo.
+  Installed appearance, native dialogs, assistive technology and translated
+  text still need [collector checks](familiarity.md#release-regression-checklist).
+- **Scripts and imports.** Use offline responses for failed requests and
+  provider results. Confirm rejected input leaves the working copy intact.
+  Live services and original AMC interoperability need separate evidence.
+- **Performance.** The Catalog benchmark workflow compares three runs per
+  size on one runner. It flags median time or peak memory increases above
+  10% against 0.8.1. Repeat a warning before deciding whether it represents
+  a regression. The small test fixture checks the measurement code only.
+
+Use the [interface checklist](upstream/interface-checklist.tsv) to track
+original AMC behavior independently of Python test coverage. Each of the
+70 priority entries links to workflow evidence. The 54 forms have
+[follow-up assignments](upstream/interface-triage.tsv) keyed to the
+[work register](V1_PLAN.md#work-register). Test the individual routes and
+record observed differences before closing a review.

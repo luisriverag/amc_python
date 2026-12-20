@@ -61,3 +61,169 @@ def test_audit_revisions_are_isolated_and_hash_bound(tmp_path, monkeypatch, caps
     original.write_bytes(raw + b" ")
     with pytest.raises(ValueError, match="differs"):
         audit_scripts.main()
+
+
+def test_portable_exchange_cli_roundtrip(tmp_path, monkeypatch):
+    import runpy
+
+    archive = tmp_path / "exchange.zip"
+    for action in ("produce", "verify"):
+        monkeypatch.setattr(sys, "argv", ["check_transfer.py", action, str(archive)])
+        runpy.run_path("tools/check_transfer.py", run_name="__main__")
+    assert archive.is_file()
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux virtual display benchmarks")
+def test_display_benchmarks_emit_consistent_results(monkeypatch, capsys):
+    import os
+    import runpy
+
+    if not os.environ.get("DISPLAY"):
+        pytest.skip("requires a display")
+    monkeypatch.setattr(sys, "argv", ["benchmark_catalog.py", "100", "--runs", "2"])
+    runpy.run_path("tools/benchmark_catalog.py", run_name="__main__")
+    metrics = json.loads(capsys.readouterr().out)
+    assert metrics["movies"] == 100 and metrics["runs"] == 2
+    assert set(metrics["medians"]) == {"open_s", "search_s", "save_s", "scroll_s", "populate_s"}
+    assert all(value >= 0 for value in metrics["medians"].values())
+    runpy.run_path("tools/ux_check.py", run_name="__main__")
+    result = json.loads(capsys.readouterr().out)
+    assert result["keyboard_actions"] == len(result["action_ms"]) == 13
+    assert result["pointer_actions"] == 0 and result["movies"] == 5
+
+
+def test_coverage_gate_reports_missing_modules_and_changed_lines(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(Path("tools").resolve()))
+    import coverage_report as gate
+
+    data = {"files": {}}
+    for path in [
+        "tools/check.py",
+        "src/amc/web.py",
+        "src/amc/gui.py",
+        *(f"src/amc/{name}" for name in gate.FLOORS if name.endswith(".py")),
+    ]:
+        data["files"][path] = {
+            "summary": {
+                "num_statements": 100,
+                "num_branches": 10,
+                "covered_lines": 99,
+                "covered_branches": 10,
+            },
+            "missing_lines": [10],
+            "executed_lines": list(range(1, 10)),
+        }
+    diff = "+++ b/src/amc/gui.py\n@@ -1 +1,10 @@\n@@ -11 +11,0 @@"
+    summary, errors = gate.report(data, diff)
+    assert not errors and "9/10" in summary
+    _, errors = gate.report(data, "+++ b/src/amc/gui.py\n@@ -9 +10 @@")
+    assert len(errors) == 1 and "90%" in errors[0]
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "report.md"))
+    monkeypatch.delenv("COVERAGE_BASE", raising=False)
+    report = tmp_path / "coverage.json"
+    report.write_text(json.dumps(data))
+    assert gate.main() == 0
+    data["files"]["src/amc/migration.py"]["summary"]["covered_branches"] = 3
+    del data["files"]["src/amc/portable.py"]
+    report.write_text(json.dumps(data))
+    assert gate.main() == 1
+    text = (tmp_path / "report.md").read_text()
+    assert "migration.py branch coverage" in text and "Missing measurements for portable.py" in text
+
+
+def test_fixture_manifest_rejects_unverifiable_evidence(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(Path("tools").resolve()))
+    import validate_fixtures as manifests
+
+    root = shutil.copytree("tests/fixtures/amc-4.2.3-expanded", tmp_path / "copy")
+    path = root / "manifest.json"
+    original = json.loads(path.read_text(encoding="utf-8"))
+    example = original["files"][0]
+    check = original["verification"][0]
+    path.write_text("{", encoding="utf-8")
+    with pytest.raises(manifests.ManifestError):
+        manifests.validate_manifest(path)
+    invalid = [
+        [],
+        {**original, "origin": "invalid"},
+        {**original, "redistribution": "other"},
+        {**original, "origin": "upstream-generated", "redistribution": "unknown"},
+    ]
+    for files in [
+        [],
+        [None],
+        [example, example],
+        [dict(example, path="")],
+        [dict(example, path="missing")],
+        [dict(example, sha256="wrong")],
+    ]:
+        invalid.append(dict(original, files=files))
+    for verification in [
+        {},
+        [None],
+        *[
+            [dict(check, **change)]
+            for change in (
+                {"path": "missing"},
+                {"format": "other"},
+                {"header": "bad"},
+                {"movies": True},
+                {"version": ""},
+                {"metadata": {"owner": []}},
+                {"movie_fields": [{"title": []}]},
+                {"movies": 0, "movie_fields": [{}]},
+            )
+        ],
+    ]:
+        invalid.append(dict(original, verification=verification))
+    for item in invalid:
+        path.write_text(json.dumps(item), encoding="utf-8")
+        with pytest.raises(manifests.ManifestError):
+            manifests.validate_manifest(path)
+
+
+def test_script_audit_distinguishes_recordings_from_failures(tmp_path, monkeypatch, capsys):
+    import runpy
+
+    monkeypatch.setattr(sys, "argv", ["audit_scripts.py", str(tmp_path)])
+    with pytest.raises(SystemExit) as exc:
+        runpy.run_path("tools/audit_scripts.py", run_name="__main__")
+    assert exc.value.code == 2
+    for name, value in [
+        ("local", "'test'"),
+        ("recorded", "GetPage('https://example.org')"),
+        ("unsupported", "Unsupported()"),
+    ]:
+        (tmp_path / (name + ".ifs")).write_text("begin SetField(fieldComments," + value + "); end.")
+    runpy.run_path("tools/audit_scripts.py", run_name="__main__")
+    output = capsys.readouterr().out
+    assert (
+        "1 blocked" in output and "1 request reached" in output and "1 preview returned" in output
+    )
+
+
+def test_matched_benchmarks_flag_only_increases_above_ten_percent(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(Path("tools").resolve()))
+    from benchmark_catalog import regressions
+
+    baseline = tmp_path / "baseline.jsonl"
+    candidate = tmp_path / "candidate.jsonl"
+    sample = {
+        "movies": 10000,
+        "runs": 3,
+        "python": "3.12",
+        "platform": "Linux",
+        "peak_mib": 100,
+        "medians": dict.fromkeys(("open_s", "search_s", "populate_s", "save_s", "scroll_s"), 1),
+    }
+    baseline.write_text(json.dumps(sample))
+    sample["peak_mib"] = 110
+    sample["medians"]["open_s"] = 1.11
+    candidate.write_text(json.dumps(sample))
+    (warning,) = regressions(baseline, candidate)
+    assert "open_s" in warning
+    for invalid in ["", json.dumps(dict(sample, runs=2)), "\n".join([json.dumps(sample)] * 2)]:
+        candidate.write_text(invalid)
+        with pytest.raises(ValueError):
+            regressions(baseline, candidate)

@@ -485,3 +485,47 @@ def test_print_catalog_rows_extra_filters_and_embedded_art():
     assert render_individual_template(second, catalog, block.replace("2,2", "1,1")) == "1 Café"
     with pytest.raises(ValueError):
         layout_html("$$ITEM_BEGIN", catalog, first)
+
+
+def test_portable_report_shared_images_and_unnamed_posters(tmp_path):
+    from amc.html_template import layout_fragment
+
+    image = tmp_path / "shared.png"
+    image.write_bytes(b"shared")
+    movies = [Movie(number=i, title=str(i), picture=image.name) for i in (1, 2)]
+    for i, payload in enumerate([b"\xff\xd8\xff", b"GIF89a", b"other"], 3):
+        movies.append(
+            Movie(
+                number=i,
+                title=str(i),
+                extras={"native_picture_base64": base64.b64encode(payload).decode()},
+            )
+        )
+    catalog = Catalog(movies)
+    template = tmp_path / "template.html"
+    template.write_text("$$ITEM_BEGIN$$ITEM_PICTURE$$ITEM_END")
+    target = tmp_path / "index.html"
+    with pytest.raises(ValueError, match="catalog_path"):
+        export_html_template(catalog, target, full_template=template, copy_pictures=True)
+    export_html_template(
+        catalog,
+        target,
+        full_template=template,
+        copy_pictures=True,
+        catalog_path=tmp_path / "movies.json",
+    )
+    assert {p.name for p in (tmp_path / "pictures").iterdir()} == {
+        "shared.png",
+        "movie-3.jpg",
+        "movie-4.gif",
+        "movie-5.img",
+    }
+    assert target.read_text().count("shared.png") == 2
+    assert (
+        layout_fragment("$$ITEM_NBEXTRAS/$$TOTALMOVIES/$$ITEM_CF_NONE", catalog, movies[0])
+        == "0/5/"
+    )
+    with pytest.raises(ValueError, match="collision"):
+        export_html_template(
+            catalog, tmp_path / "1.html", full_template=template, individual_template=template
+        )

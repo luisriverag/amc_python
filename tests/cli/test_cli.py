@@ -1054,3 +1054,72 @@ def test_cli_import_xml_rejects_oversized_source(tmp_path: Path):
     result = main(["-c", str(dest), "import-xml", str(source), "--max-input-bytes", "1"])
     assert result == 2
     assert not dest.exists()
+
+
+def test_cli_portable_handoff_and_text_reports(tmp_path, capsys):
+    from unittest.mock import patch
+
+    source = tmp_path / "source.json"
+    save(Catalog([Movie(number=i, title="Movie", year=2020) for i in [3, 4]]), source)
+
+    def run(*args):
+        assert main(["-c", str(source), *args]) == 0
+        return capsys.readouterr().out
+
+    assert "Movie" in run("duplicates")
+    assert "2" in run("stats")
+    run("renumber")
+    run("loan-out", "1", "Reader")
+    assert "Reader" in run("borrowers")
+    assert "Reader" in run("loan-history")
+    assert json.loads(run("diagnostics"))["movies"] == 2
+    archive = tmp_path / "backup.zip"
+    run("portable", "pack", str(archive))
+    run("portable", "rotate", str(tmp_path / "snapshots"))
+    restored = tmp_path / "restored"
+    assert main(["-c", str(archive), "portable", "restore", str(restored)]) == 0
+    assert load(restored / "catalog.json").get(1).borrower == "Reader"
+    with patch("amc.gui.run") as gui:
+        run("gui")
+        gui.assert_called_once()
+    run("remove", "2")
+    assert len(load(source)) == 1 and len(load(restored / "catalog.json")) == 2
+
+
+def test_cli_cached_provider_poster_download(tmp_path, monkeypatch, capsys):
+    import io
+
+    from PIL import Image
+
+    target = tmp_path / "catalog.json"
+    save(Catalog([Movie(number=1, title="Alien")]), target)
+    record = dict(_OMDB_RECORD, Poster="N/A")
+    monkeypatch.setattr("amc.cli.fetch_omdb_record", lambda **kwargs: record)
+    stream = io.BytesIO()
+    Image.new("RGB", (5, 5), "red").save(stream, "PNG")
+    monkeypatch.setattr("amc.cli.fetch_poster", lambda *a, **kw: stream.getvalue())
+    args = ["-c", str(target), "imdb-lookup", "1", "--api-key", "example", "--download-poster"]
+    assert main(args) == 0
+    assert "skipping" in capsys.readouterr().out
+    record["Poster"] = "https://example.org/poster.png"
+    assert main(args) == 0
+    assert load(target).get(1).extras["native_picture_base64"]
+
+
+def test_cli_rejects_bad_batch_values_before_edit(tmp_path):
+    from amc.cli import _assignments, _parse_picture_assignments, _parse_picture_crops
+
+    target = tmp_path / "source.json"
+    save(Catalog([Movie(number=1, title="Example")]), target)
+    before = target.read_bytes()
+    for item in ["title", "year=broken"]:
+        assert main(["-c", str(target), "edit", "1", "--set", item]) != 0
+    for args in [["bad"], ["=test"], ["x=1", "x=2"]]:
+        with pytest.raises(ValueError):
+            _assignments(args, "option")
+    for args in [["a=1,2,3,4"], ["1=0,0,1,1"] * 2, ["1=0,x,1,1"]]:
+        with pytest.raises(ValueError):
+            _parse_picture_crops(args)
+    with pytest.raises(ValueError):
+        _parse_picture_assignments(["1=poster.jpg"] * 2)
+    assert target.read_bytes() == before

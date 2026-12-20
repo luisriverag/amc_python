@@ -1252,3 +1252,80 @@ def test_cli_import_media_supports_default_extensions_and_title_cleanup(tmp_path
         == 0
     )
     assert [movie.title for movie in load(catalog)] == ["Movie"]
+
+
+@pytest.mark.parametrize("extension", ["m4a", "mp4"])
+def test_container_extended_headers_and_invalid_sizes(tmp_path, extension):
+    path = tmp_path / f"file.{extension}"
+    header = _mvhd_box(timescale=1000, duration=7000, version=1)
+    payload = _mp4_box(b"free", b"") + header
+    for length in (bytes(4), (1).to_bytes(4, "big")):
+        extra = (len(payload) + 16).to_bytes(8, "big") if length[-1] else b""
+        path.write_bytes(length + b"moov" + extra + payload)
+        assert inspect_media(path).length_seconds == 7
+    path.write_bytes(_mp4_box(b"moov", _mvhd_box(timescale=0, duration=0)))
+    assert inspect_media(path).length_seconds is None
+    for data in [
+        b"",
+        b"\x00\x00\x00\x01moov",
+        b"\x00\x00\x00\x07moov",
+        b"\x7f\xff\xff\xffmoov",
+        b"\x00\x00\x00\x10moov",
+        _mp4_box(b"moov", bytes(8)),
+        _mp4_box(b"moov", b""),
+    ]:
+        path.write_bytes(data)
+        with pytest.raises(ValueError, match="invalid MP4"):
+            inspect_media(path)
+    for version in (0, 1):
+        path.write_bytes(_mp4_box(b"moov", _mp4_box(b"mvhd", bytes([version]) + bytes(4))))
+        if extension == "m4a":
+            with pytest.raises(ValueError, match="truncated"):
+                inspect_media(path)
+        else:
+            assert inspect_media(path).length_seconds is None
+
+
+def test_container_track_variants_and_incomplete_timing_table(tmp_path):
+    path = tmp_path / "test.mp4"
+    header = _mvhd_box(timescale=600, duration=3000)
+    handler = _mp4_box(b"hdlr", bytes(8) + b"vide")
+    timing = _mp4_box(
+        b"mdhd", b"\x01" + bytes(19) + (1000).to_bytes(4, "big") + (5000).to_bytes(8, "big")
+    )
+    samples = _mp4_box(
+        b"stts", bytes(4) + (2).to_bytes(4, "big") + (120).to_bytes(4, "big") + bytes(4)
+    )
+    info = _mp4_box(b"minf", _mp4_box(b"stbl", samples))
+    dimensions = (
+        b"\x01" + bytes(87) + (640 << 16).to_bytes(4, "big") + (360 << 16).to_bytes(4, "big")
+    )
+    for data, expected in [(dimensions, "640x360"), (b"\x01", "")]:
+        track = _mp4_box(b"tkhd", data) + _mp4_box(b"mdia", handler + timing + info)
+        path.write_bytes(
+            _mp4_box(b"moov", header + _mp4_box(b"trak", b"") + _mp4_box(b"trak", track))
+        )
+        assert inspect_media(path).resolution == expected
+    path.write_bytes(_mp4_box(b"moov", header + bytes(8)))
+    assert inspect_media(path).length_seconds == 5
+
+
+def test_media_import_invalid_configuration_and_broken_image(tmp_path):
+    for options in [dict(folder_picture_name=None), dict(max_bytes=-1), dict(max_pixels=0)]:
+        with pytest.raises((TypeError, ValueError)):
+            attach_media_pictures([], **options)
+    with pytest.raises(TypeError):
+        merge_media_parts([], disk_tag_pattern=42)
+    with pytest.raises(TypeError):
+        movie_from_media(tmp_path, title_filter_pattern=42)
+    with pytest.raises(ValueError):
+        movie_from_media(tmp_path, extraction="skip")
+    path = tmp_path / "first.mp4"
+    other = tmp_path / "second.mp4"
+    path.touch()
+    other.touch()
+    with pytest.raises(ValueError, match="file-count"):
+        discover_media([path, other], max_files=1)
+    path.with_suffix(".png").write_bytes(b"bad")
+    with pytest.raises(ValueError, match="invalid media picture"):
+        attach_media_pictures([(path, Movie(title="First"))], embed=True)

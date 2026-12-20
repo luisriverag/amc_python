@@ -36,7 +36,18 @@ jobs:
               xvfb-run -a python tools/benchmark_catalog.py "$count" --runs 3 | tee -a "$ref.jsonl"
             done
           done
+      - name: Flag increases above ten percent against 0.8.1 on the same runner
+        run: |
+          python - <<'PYTHON'
+          import os
+          from pathlib import Path
+          from tools.benchmark_catalog import regressions
+          base = Path("70f67e34817e600c659fe05da1ec431730417cfa.jsonl")
+          for warning in regressions(base, Path(os.environ["GITHUB_SHA"] + ".jsonl")):
+              print("::warning::" + warning)
+          PYTHON
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: matched-benchmarks
           path: '*.jsonl'

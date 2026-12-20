@@ -94,3 +94,53 @@ def test_local_probe_and_nfo(tmp_path, monkeypatch):
     root = ElementTree.parse(target)
     assert root.findtext("originaltitle") == "A & B"
     assert root.findtext("runtime") == "10"
+
+
+def test_scan_progress_cancel_and_limits(tmp_path, monkeypatch):
+    from amc import rescan
+
+    root = tmp_path / "library"
+    root.mkdir()
+    for i in range(100):
+        (root / f"{i}.mkv").touch()
+    path = tmp_path / "movies.json"
+    progress = []
+    rows = media_scan(Catalog(), path, root, "", Event(), progress.append)
+    assert len(rows) == 100 and progress == [100, 50, 100, 100]
+    stop = Event()
+    assert media_scan(Catalog(), path, root, "", stop, lambda n: stop.set()) == []
+    stop.clear()
+    assert (
+        media_scan(
+            Catalog([Movie(number=1, title="Existing")]), path, root, "", stop, lambda n: stop.set()
+        )
+        == []
+    )
+    monkeypatch.setattr(rescan, "MAX_MEDIA_FILES", 1)
+    with pytest.raises(ValueError, match="Too many"):
+        media_scan(Catalog(), path, root, "", Event(), progress.append)
+
+
+def test_failed_track_probe_and_bad_cache_entry_leave_catalog_unchanged(tmp_path):
+    from unittest.mock import patch
+
+    from amc.rescan import write_nfo
+
+    movie = Movie(number=1, title="Example", category="Drama, Comedy", picture="image.png")
+    path = tmp_path / "movies.json"
+    catalog = Catalog([movie])
+    (tmp_path / "video.mkv").touch()
+    (tmp_path / "image.png").write_bytes(b"bad")
+    cache = ThumbnailCache()
+    assert cache.get(movie, path, 16, 16) is None and not cache.tiles
+    with (
+        patch("subprocess.run", side_effect=OSError("probe unavailable")),
+        pytest.raises(ValueError, match="disable FFprobe"),
+    ):
+        media_scan(catalog, path, tmp_path, "", Event(), lambda n: None, "ffprobe")
+    assert len(catalog) == 1 and not movie.file_path
+    with pytest.raises(ValueError):
+        write_nfo(movie, path)
+    target = tmp_path / "export.nfo"
+    write_nfo(movie, target)
+    assert target.read_text().count("<genre>") == 2

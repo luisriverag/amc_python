@@ -63,11 +63,20 @@ def _unpack(source: Path, root: Path) -> None:
                 if _digest(path) != expected:
                     raise ValueError("Archive checksum mismatch")
             catalog = load(root / "catalog.json")
-            for movie in catalog:
-                if movie.picture and (
-                    not movie.picture.startswith("pictures/") or movie.picture not in manifest
+
+            def checked_picture(link: str) -> str:
+                if (
+                    not isinstance(link, str)
+                    or not link.startswith("pictures/")
+                    or link not in manifest
                 ):
                     raise ValueError("Missing or external archived picture")
+                return link
+
+            for movie in catalog:
+                if movie.picture:
+                    checked_picture(movie.picture)
+                _pack_extra_pictures(movie, checked_picture)
     except (zipfile.BadZipFile, RuntimeError, EOFError, zlib.error) as error:
         raise ValueError("Unreadable migration archive") from error
 

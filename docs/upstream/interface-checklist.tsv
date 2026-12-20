@@ -8,7 +8,7 @@ FrameHtmlTemplateEdit.dfm	72	BtnNoRecentTemplate	TTBXItem	ActionHTMLNoRecent		Re
 FrameHtmlTemplateEdit.dfm	75	TBMRUListItem1	TTBXMRUListItem			Review	-	-	Review	Review	-	-	-	-
 FrameHtmlTemplateEdit.dfm	79	BtnSaveTemplate	TTBXItem	ActionHTMLSave		Review	Caption: Save	-	Review	Review	-	-	-	-
 FrameHtmlTemplateEdit.dfm	82	BtnSaveAsTemplate	TTBXItem	ActionHTMLSaveAs		Review	Caption: Save as...	-	Review	Review	-	-	-	-
-FrameHtmlTemplateEdit.dfm	85	btnSeparator1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+FrameHtmlTemplateEdit.dfm	85	btnSeparator1	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 FrameHtmlTemplateEdit.dfm	87	BtnInsertTag	TTBXSubmenuItem	ActionInsertTag		Review	Caption: Insert Tag	-	Review	Review	-	-	-	-
 FrameHtmlTemplateEdit.dfm	90	MnuGen	TTBXSubmenuItem			Review	-	-	Review	Review	-	-	-	-
 FrameHtmlTemplateEdit.dfm	92	MnuGenDte	TTBXItem	MnuGenDteClick		Review	-	-	Review	Review	-	-	-	-
@@ -18,12 +18,12 @@ FrameHtmlTemplateEdit.dfm	103	MnuCatNme	TTBXItem	MnuCatNmeClick		Review	-	-	Revi
 FrameHtmlTemplateEdit.dfm	107	MnuCatPth	TTBXItem	MnuCatPthClick		Review	-	-	Review	Review	-	-	-	-
 FrameHtmlTemplateEdit.dfm	111	MnuCatNbr	TTBXItem	MnuCatNbrClick		Review	-	-	Review	Review	-	-	-	-
 FrameHtmlTemplateEdit.dfm	115	MnuCatDsk	TTBXItem	MnuCatDskClick		Review	-	-	Review	Review	-	-	-	-
-FrameHtmlTemplateEdit.dfm	119	MnuCat__1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+FrameHtmlTemplateEdit.dfm	119	MnuCat__1	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 FrameHtmlTemplateEdit.dfm	121	MnuOwnNam	TTBXItem	MnuOwnNamClick		Review	-	-	Review	Review	-	-	-	-
 FrameHtmlTemplateEdit.dfm	125	MnuOwnEml	TTBXItem	MnuOwnEmlClick		Review	-	-	Review	Review	-	-	-	-
 FrameHtmlTemplateEdit.dfm	129	MnuOwnWeb	TTBXItem	MnuOwnWebClick		Review	-	-	Review	Review	-	-	-	-
 FrameHtmlTemplateEdit.dfm	133	MnuCatDsc	TTBXItem	MnuCatDscClick		Review	-	-	Review	Review	-	-	-	-
-FrameHtmlTemplateEdit.dfm	137	MnuCat__2	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+FrameHtmlTemplateEdit.dfm	137	MnuCat__2	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 FrameHtmlTemplateEdit.dfm	140	MnuMovBeg	TTBXItem	MnuMovBegClick		Review	-	-	Review	Review	-	-	-	-
 FrameHtmlTemplateEdit.dfm	145	MnuMovEnd	TTBXItem	MnuMovEndClick		Review	-	-	Review	Review	-	-	-	-
 FrameHtmlTemplateEdit.dfm	150	MnuMovRec	TTBXItem	MnuMovRecClick		Review	-	-	Review	Review	-	-	-	-
@@ -162,12 +162,12 @@ FrameHtmlTemplateEdit.dfm	796	MnuMovEPic	TTBXItem	MnuMovEPicClick		Review	-	-	Re
 FrameHtmlTemplateEdit.dfm	801	MnuMovEPicNP	TTBXItem	MnuMovEPicNPClick		Review	-	-	Review	Review	-	-	-	-
 FrameHtmlTemplateEdit.dfm	806	MnuMovEPfn	TTBXItem	MnuMovEPfnClick		Review	-	-	Review	Review	-	-	-	-
 FrameHtmlTemplateEdit.dfm	811	MnuMovEPfnNP	TTBXItem	MnuMovEPfnNPClick		Review	-	-	Review	Review	-	-	-	-
-FrameHtmlTemplateEdit.dfm	818	btnSeparator2	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+FrameHtmlTemplateEdit.dfm	818	btnSeparator2	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 FrameHtmlTemplateEdit.dfm	820	LHTMLTemplateFileName	TTBXLabelItem			Review	-	-	Review	Review	-	-	-	-
 FrameHtmlTemplateEdit.dfm	826	TBToolbar1	TTBXToolbar			Review	-	-	Review	Review	-	-	-	-
 FrameHtmlTemplateEdit.dfm	837	btnDisplayFull	TTBXItem	ActionDisplayFull		Review	Caption: Full	-	Review	Review	-	-	-	-
 FrameHtmlTemplateEdit.dfm	843	btnDisplayIndividual	TTBXItem	ActionDisplayIndividual		Review	Caption: Individual	-	Review	Review	-	-	-	-
-FrameHtmlTemplateEdit.dfm	848	TBSeparatorItem4	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+FrameHtmlTemplateEdit.dfm	848	TBSeparatorItem4	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 FrameHtmlTemplateEdit.dfm	850	btnHTMLExport	TTBXSubmenuItem	ActionExportBoth		Review	Caption: Export both	-	Review	Review	-	-	-	-
 FrameHtmlTemplateEdit.dfm	853	btnHTMLExportBoth	TTBXItem	ActionExportBoth		Review	Caption: Export both	-	Review	Review	-	-	-	-
 FrameHtmlTemplateEdit.dfm	856	btnHTMLExportSelected	TTBXItem	ActionExportSelected		Review	Caption: Export selected	-	Review	Review	-	-	-	-
@@ -189,13 +189,13 @@ FrameHtmlTemplateEdit.dfm	955	ActionExportBoth	TAction	ActionExportBoth		Review	
 FrameHtmlTemplateEdit.dfm	961	ActionExportSelected	TAction	ActionExportSelected		Review	Caption: Export selected	-	Review	Review	-	-	-	-
 FrameHtmlTemplateEdit.dfm	1001	PopupHTML	TTBXPopupMenu			Review	-	-	Review	Review	-	-	-	-
 FrameHtmlTemplateEdit.dfm	1004	TBSubmenuItem1	TTBXSubmenuItem	ActionInsertTag		Review	Caption: Insert Tag	-	Review	Review	-	-	-	-
-FrameHtmlTemplateEdit.dfm	1008	TBSeparatorItem3	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+FrameHtmlTemplateEdit.dfm	1008	TBSeparatorItem3	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 FrameHtmlTemplateEdit.dfm	1010	HtmEdtUnd	TTBXItem	ActionEditUndo		Review	Caption: Undo	-	Review	Review	-	-	-	-
-FrameHtmlTemplateEdit.dfm	1013	TBSeparatorItem1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+FrameHtmlTemplateEdit.dfm	1013	TBSeparatorItem1	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 FrameHtmlTemplateEdit.dfm	1015	HtmEdtCut	TTBXItem	ActionEditCut		Review	Caption: Cut	-	Review	Review	-	-	-	-
 FrameHtmlTemplateEdit.dfm	1018	HtmEdtCpy	TTBXItem	ActionEditCopy		Review	Caption: Copy	-	Review	Review	-	-	-	-
 FrameHtmlTemplateEdit.dfm	1021	HtmEdtPst	TTBXItem	ActionEditPaste		Review	Caption: Paste	-	Review	Review	-	-	-	-
-FrameHtmlTemplateEdit.dfm	1024	TBSeparatorItem2	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+FrameHtmlTemplateEdit.dfm	1024	TBSeparatorItem2	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 FrameHtmlTemplateEdit.dfm	1026	HtmEdtSel	TTBXItem	ActionEditSelectAll		Review	Caption: Select All	-	Review	Review	-	-	-	-
 FramePictureOperation.dfm	1	PictureOperationFrame	TPictureOperationFrame			Review	-	-	Review	Review	-	-	-	-
 FramePictureOperation.dfm	48	rbtStore	TRadioButton	rbtClick		Review	-	-	Review	Review	-	-	-	-
@@ -526,10 +526,10 @@ framemoviecustom.dfm	50	PopupCustomField	TTBPopupMenu			Review	-	-	Review	Review
 framemoviecustom.dfm	53	TBAddCustomField	TTBXItem	ActionAddCustomField		Review	Caption: Add a custom field	-	Review	Review	-	-	-	-
 framemoviecustom.dfm	56	TBModifyCustomField	TTBXItem	ActionModifyCustomField		Review	Caption: Modify custom field	-	Review	Review	-	-	-	-
 framemoviecustom.dfm	59	TBDeleteCustomField	TTBXItem	ActionDeleteCustomField		Review	Caption: Delete custom field	-	Review	Review	-	-	-	-
-framemoviecustom.dfm	62	TBSep1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+framemoviecustom.dfm	62	TBSep1	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 framemoviecustom.dfm	64	TBAutoStretchWidth	TTBXItem	ActionAutoStretchWidth		Review	Caption: Auto stretch width	-	Review	Review	-	-	-	-
 framemoviecustom.dfm	67	TBAutoStretchHeight	TTBXItem	ActionAutoStretchHeight		Review	Caption: Auto stretch height	-	Review	Review	-	-	-	-
-framemoviecustom.dfm	70	TBSep2	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+framemoviecustom.dfm	70	TBSep2	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 framemoviecustom.dfm	72	TBMoveResizeCustomField	TTBXItem	ActionMoveResizeCustomFields		Review	Caption: Move custom fields	-	Review	Review	-	-	-	-
 framemoviecustom.dfm	75	TBDefaultPositioning	TTBXItem	ActionDefaultPositioning		Review	Caption: Default positioning	-	Review	Review	-	-	-	-
 framemovieextras.dfm	1	MovieFrameExtras	TMovieFrameExtras			Review	-	-	Review	Review	-	-	-	-
@@ -541,17 +541,17 @@ framemovieextras.dfm	181	TBItemExtrasImportFiles	TTBXItem	ActionExtrasImportFile
 framemovieextras.dfm	184	TBItemExtrasAdd	TTBXItem	ActionExtrasAdd		Review	Caption: Add...	-	Review	Review	-	-	-	-
 framemovieextras.dfm	187	TBItemExtrasEdit	TTBXItem	ActionExtrasEdit		Review	Caption: Edit...	-	Review	Review	-	-	-	-
 framemovieextras.dfm	190	TBItemExtrasDelete	TTBXItem	ActionExtrasDelete		Review	Caption: Delete	-	Review	Review	-	-	-	-
-framemovieextras.dfm	193	TBSeparatorExtra	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+framemovieextras.dfm	193	TBSeparatorExtra	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 framemovieextras.dfm	195	TBItemExtraShowPic	TTBXItem	ActionExtraShowPic		Review	Caption: Show picture	-	Review	Review	-	-	-	-
 framemovieextras.dfm	198	TBItemExtraURL	TTBXSubmenuItem	ActionExtraURL		Review	Caption: URL	-	Review	Review	-	-	-	-
 framemovieextras.dfm	201	TBItemURLOpen	TTBXItem	ActionURLOpen		Review	Caption: Open URL	-	Review	Review	-	-	-	-
 framemovieextras.dfm	204	TBItemURLExplore	TTBXItem	ActionURLExplore		Review	Caption: Explore URL	-	Review	Review	-	-	-	-
 framemovieextras.dfm	207	TBItemURLCopy	TTBXItem	ActionURLCopy		Review	Caption: Copy URL	-	Review	Review	-	-	-	-
 framemovieextras.dfm	210	TBItemURLBrowse	TTBXItem	ActionURLBrowse		Review	Caption: Browse...	-	Review	Review	-	-	-	-
-framemovieextras.dfm	214	TBSeparatorCopy	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+framemovieextras.dfm	214	TBSeparatorCopy	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 framemovieextras.dfm	216	TBItemExtraCopy	TTBXItem	ActionExtrasCopy		Review	Caption: Copy	-	Review	Review	-	-	-	-
 framemovieextras.dfm	219	TBItemExtraPaste	TTBXItem	ActionExtrasPaste		Review	Caption: Paste	-	Review	Review	-	-	-	-
-framemovieextras.dfm	222	TBSeparatorTools	TTBSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+framemovieextras.dfm	222	TBSeparatorTools	TTBSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 framemovieextras.dfm	224	TBItemExtrasRenumber	TTBXItem	ActionExtrasRenumber		Review	Caption: Renumber...	-	Review	Review	-	-	-	-
 framemovieextras.dfm	262	ActionExtrasImportFiles	TAction	ActionExtrasImportFiles	24694	Review	Caption: Import...	-	Review	Review	-	-	-	-
 framemovieextras.dfm	269	ActionExtrasAdd	TAction	ActionExtrasAdd		Review	Caption: Add...	-	Review	Review	-	-	-	-
@@ -582,31 +582,31 @@ framemovieextras.dfm	414	MnuMepImportFiles	TTBXItem	ActionExtrasImportFiles		Rev
 framemovieextras.dfm	417	MnuMepAdd	TTBXItem	ActionExtrasAdd		Review	Caption: Add...	-	Review	Review	-	-	-	-
 framemovieextras.dfm	420	MnuMepEdit	TTBXItem	ActionExtrasEdit		Review	Caption: Edit...	-	Review	Review	-	-	-	-
 framemovieextras.dfm	423	MnuMepDel	TTBXItem	ActionExtrasDelete		Review	Caption: Delete	-	Review	Review	-	-	-	-
-framemovieextras.dfm	426	MnuMep__1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+framemovieextras.dfm	426	MnuMep__1	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 framemovieextras.dfm	428	MnuMepShowPic	TTBXItem	ActionExtraShowPic		Review	Caption: Show picture	-	Review	Review	-	-	-	-
 framemovieextras.dfm	431	MnuMepURL	TTBXSubmenuItem	ActionExtraURL		Review	Caption: URL	-	Review	Review	-	-	-	-
-framemovieextras.dfm	435	MnuMep__2	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+framemovieextras.dfm	435	MnuMep__2	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 framemovieextras.dfm	437	MnuMepCopy	TTBXItem	ActionExtrasCopy		Review	Caption: Copy	-	Review	Review	-	-	-	-
 framemovieextras.dfm	440	MnuMepPaste	TTBXItem	ActionExtrasPaste		Review	Caption: Paste	-	Review	Review	-	-	-	-
-framemovieextras.dfm	443	MnuMep_3	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+framemovieextras.dfm	443	MnuMep_3	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 framemovieextras.dfm	445	MnuSelected	TTBXSubmenuItem			Review	-	-	Review	Review	-	-	-	-
 framemovieextras.dfm	447	MnuMepCheck	TTBXItem	ActionExtrasCheck		Review	Caption: Check	-	Review	Review	-	-	-	-
 framemovieextras.dfm	450	MnuMepUncheck	TTBXItem	ActionExtrasUncheck		Review	Caption: Uncheck	-	Review	Review	-	-	-	-
 framemovieextras.dfm	454	MnuSelect	TTBXSubmenuItem			Review	-	-	Review	Review	-	-	-	-
 framemovieextras.dfm	456	MnuMepSelGroup	TTBXItem	ActionExtrasSelGroup		Review	Caption: Whole group	-	Review	Review	-	-	-	-
-framemovieextras.dfm	459	MnuMep__5	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+framemovieextras.dfm	459	MnuMep__5	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 framemovieextras.dfm	461	MnuMepSelChecked	TTBXItem	ActionExtrasSelCheck		Review	Caption: Checked	-	Review	Review	-	-	-	-
 framemovieextras.dfm	464	MnuMepSelUnchecked	TTBXItem	ActionExtrasSelUncheck		Review	Caption: Unchecked	-	Review	Review	-	-	-	-
-framemovieextras.dfm	468	Mnu_Mep_4	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+framemovieextras.dfm	468	Mnu_Mep_4	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 framemovieextras.dfm	470	MnuMepSort	TTBXSubmenuItem	ActionExtrasSort		Review	Caption: Sort by	-	Review	Review	-	-	-	-
 framemovieextras.dfm	472	MnuMepSortAscend	TTBXItem	ActionExtrasSortAscend		Review	Caption: Ascending	-	Review	Review	-	-	-	-
 framemovieextras.dfm	477	MnuMepSortDescend	TTBXItem	ActionExtrasSortDescend		Review	Caption: Descending	-	Review	Review	-	-	-	-
-framemovieextras.dfm	482	MnuMepSort__1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+framemovieextras.dfm	482	MnuMepSort__1	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 framemovieextras.dfm	485	MnuMepSortAdvanced	TTBXItem	ActionExtrasSortAdvanced		Review	Caption: Advanced...	-	Review	Review	-	-	-	-
 framemovieextras.dfm	491	MnuMepGrp	TTBXSubmenuItem	ActionExtrasGroup		Review	Caption: Group by	-	Review	Review	-	-	-	-
 framemovieextras.dfm	493	MnuMepGrpNone	TTBXItem	ActionExtrasGroupNone		Review	Caption: < none >	-	Review	Review	-	-	-	-
-framemovieextras.dfm	498	MnuMepGrp__1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
-framemovieextras.dfm	502	MnuMep_5	TTBSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+framemovieextras.dfm	498	MnuMepGrp__1	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
+framemovieextras.dfm	502	MnuMep_5	TTBSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 framemovieextras.dfm	504	MnuMepRenumber	TTBXItem	ActionExtrasRenumber		Review	Caption: Renumber...	-	Review	Review	-	-	-	-
 framesortby.dfm	1	SortByFrame	TSortByFrame			Review	-	-	Review	Review	-	-	-	-
 framesortby.dfm	18	EOrderBy	TComboBox			Review	-	-	Review	Review	-	-	-	-
@@ -638,23 +638,23 @@ getscript.dfm	588	btn4	TCorelButton			Review	-	-	Review	Review	-	-	-	-
 getscript.dfm	599	ToolbarEditor	TTBXToolbar			Review	-	-	Review	Review	-	-	-	-
 getscript.dfm	608	MnuEdtRun	TTBXItem	ActionDebugRun		Review	Caption: Run	-	Review	Review	-	-	-	-
 getscript.dfm	612	MnuEdtStp	TTBXItem	ActionDebugStop		Review	Caption: Stop	-	Review	Review	-	-	-	-
-getscript.dfm	616	MnuEdt__1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+getscript.dfm	616	MnuEdt__1	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 getscript.dfm	618	MnuEdtBrk	TTBXItem	ActionDebugBreakpoint		Review	Caption: Breakpoint	-	Review	Review	-	-	-	-
 getscript.dfm	621	MnuEdtBrc	TTBXItem	ActionDebugBreakpointClear		Review	Caption: Clear breakpoints	-	Review	Review	-	-	-	-
 getscript.dfm	624	MnuEdtSte	TTBXItem	ActionDebugStep		Review	Caption: Step over	-	Review	Review	-	-	-	-
 getscript.dfm	627	MnuEdtRtc	TTBXItem	ActionDebugRunToCursor		Review	Caption: Run to cursor	-	Review	Review	-	-	-	-
 getscript.dfm	630	MnuEdtEvl	TTBXItem	ActionDebugEval		Review	Caption: Evaluate...	-	Review	Review	-	-	-	-
 getscript.dfm	633	MnuEdtWch	TTBXItem	ActionDebugWatchAdd		Review	Caption: Add watch	-	Review	Review	-	-	-	-
-getscript.dfm	636	MnuEdt__2	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+getscript.dfm	636	MnuEdt__2	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 getscript.dfm	638	MnuEdtNew	TTBXItem	ActionFileNew		Review	Caption: New	-	Review	Review	-	-	-	-
 getscript.dfm	641	MnuEdtOpn	TTBXSubmenuItem	ActionFileOpen		Review	Caption: Open...	-	Review	Review	-	-	-	-
 getscript.dfm	644	MnuEdtRec	TTBXItem	ActionFileNoRecent		Review	Caption: No recent file	-	Review	Review	-	-	-	-
 getscript.dfm	647	TBMRUListItem1	TTBXMRUListItem			Review	-	-	Review	Review	-	-	-	-
 getscript.dfm	651	MnuEdtSav	TTBXItem	ActionFileSave		Review	Caption: Save	-	Review	Review	-	-	-	-
 getscript.dfm	654	MnuEdtSaa	TTBXItem	ActionFileSaveAs		Review	Caption: Save as...	-	Review	Review	-	-	-	-
-getscript.dfm	657	MnuEdt__3	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+getscript.dfm	657	MnuEdt__3	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 getscript.dfm	659	MnuEdtPro	TTBXItem	ActionFileProperties		Review	Caption: Properties...	-	Review	Review	-	-	-	-
-getscript.dfm	663	MnuEdt__4	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+getscript.dfm	663	MnuEdt__4	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 getscript.dfm	665	MnuEdtFnd	TTBXItem	ActionEditFind		Review	Caption: Find...	-	Review	Review	-	-	-	-
 getscript.dfm	668	MnuEdtFnx	TTBXItem	ActionEditFindNext		Review	Caption: Find next	-	Review	Review	-	-	-	-
 getscript.dfm	672	ToolbarTabs	TTBXToolbar			Review	-	-	Review	Review	-	-	-	-
@@ -663,12 +663,12 @@ getscript.dfm	686	MnuTabEdt	TTBXItem	ActionDisplayEditor		Review	Caption: Editor
 getscript.dfm	692	ToolbarScript	TTBXToolbar			Review	-	-	Review	Review	-	-	-	-
 getscript.dfm	700	MnuScrRun	TTBXItem	ActionDebugRun		Review	Caption: Run	-	Review	Review	-	-	-	-
 getscript.dfm	704	MnuScrStp	TTBXItem	ActionDebugStop		Review	Caption: Stop	-	Review	Review	-	-	-	-
-getscript.dfm	708	TbsRun	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+getscript.dfm	708	TbsRun	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 getscript.dfm	710	MnuScrFlt	TTBXSubmenuItem	ActionViewFilter		Review	Caption: Language filter	-	Review	Review	-	-	-	-
 getscript.dfm	714	MnuFltAll	TTBXItem	ActionListAll		Review	Caption: Check all	-	Review	Review	-	-	-	-
 getscript.dfm	717	MnuFltNon	TTBXItem	ActionListNone		Review	Caption: Check none	-	Review	Review	-	-	-	-
-getscript.dfm	720	MnuFlt__1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
-getscript.dfm	723	TBXSeparatorItem1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+getscript.dfm	720	MnuFlt__1	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
+getscript.dfm	723	TBXSeparatorItem1	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 getscript.dfm	725	MnuScrLst	TTBXItem	ActionViewList		Review	Caption: List	-	Review	Review	-	-	-	-
 getscript.dfm	728	MnuScrDet	TTBXItem	ActionViewDetailed		Review	Caption: Detailed	-	Review	Review	-	-	-	-
 getscript.dfm	737	ActionOptionsEdit	TAction	ActionOptionsEdit		Review	Caption: Change...	-	Review	Review	-	-	-	-
@@ -713,33 +713,33 @@ getscript.dfm	987	ActionParametersEdit	TAction	ActionParametersEdit		Review	Capt
 getscript.dfm	993	ActionParametersDefault	TAction	ActionParametersDefault		Review	Caption: Default values	-	Review	Review	-	-	-	-
 getscript.dfm	1057	MenuPopupEdit	TTBXPopupMenu			Review	-	-	Review	Review	-	-	-	-
 getscript.dfm	1060	MnuEdpUnd	TTBXItem	ActionEditUndo		Review	Caption: Undo	-	Review	Review	-	-	-	-
-getscript.dfm	1063	MnuEdp__1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+getscript.dfm	1063	MnuEdp__1	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 getscript.dfm	1065	MnuEdpCut	TTBXItem	ActionEditCut		Review	Caption: Cut	-	Review	Review	-	-	-	-
 getscript.dfm	1068	MnuEdpCpy	TTBXItem	ActionEditCopy		Review	Caption: Copy	-	Review	Review	-	-	-	-
 getscript.dfm	1071	MnuEdpPst	TTBXItem	ActionEditPaste		Review	Caption: Paste	-	Review	Review	-	-	-	-
 getscript.dfm	1074	MnuEdpDel	TTBXItem	ActionEditDelete		Review	Caption: Delete	-	Review	Review	-	-	-	-
-getscript.dfm	1077	MnuEdp__2	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+getscript.dfm	1077	MnuEdp__2	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 getscript.dfm	1079	MnuEdpAll	TTBXItem	ActionEditSelectAll		Review	Caption: Select All	-	Review	Review	-	-	-	-
 getscript.dfm	1083	MenuPopupOptions	TTBXPopupMenu			Review	-	-	Review	Review	-	-	-	-
 getscript.dfm	1086	MnuOppEdt	TTBXItem	ActionOptionsEdit		Review	Caption: Change...	-	Review	Review	-	-	-	-
-getscript.dfm	1089	MnuOpp__1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+getscript.dfm	1089	MnuOpp__1	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 getscript.dfm	1091	MnuOppDef	TTBXItem	ActionOptionsDefault		Review	Caption: Default values	-	Review	Review	-	-	-	-
 getscript.dfm	1826	MenuPopupDebug	TTBXPopupMenu			Review	-	-	Review	Review	-	-	-	-
 getscript.dfm	1829	MnuDbpEvl	TTBXItem	ActionDebugEval		Review	Caption: Evaluate...	-	Review	Review	-	-	-	-
 getscript.dfm	1832	MnuDbpWch	TTBXItem	ActionDebugWatchAdd		Review	Caption: Add watch	-	Review	Review	-	-	-	-
-getscript.dfm	1835	MnuDbp__1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+getscript.dfm	1835	MnuDbp__1	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 getscript.dfm	1837	MnuDbpSte	TTBXItem	ActionDebugStep		Review	Caption: Step over	-	Review	Review	-	-	-	-
 getscript.dfm	1840	MnuDbpRtc	TTBXItem	ActionDebugRunToCursor		Review	Caption: Run to cursor	-	Review	Review	-	-	-	-
-getscript.dfm	1843	MnuDbp__2	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+getscript.dfm	1843	MnuDbp__2	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 getscript.dfm	1845	MnuDbpBrk	TTBXItem	ActionDebugBreakpoint		Review	Caption: Breakpoint	-	Review	Review	-	-	-	-
 getscript.dfm	1849	MenuPopupParameters	TTBXPopupMenu			Review	-	-	Review	Review	-	-	-	-
 getscript.dfm	1852	MnuParEdt	TTBXItem	ActionParametersEdit		Review	Caption: Change...	-	Review	Review	-	-	-	-
-getscript.dfm	1855	MnuPar__1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+getscript.dfm	1855	MnuPar__1	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 getscript.dfm	1857	MnuParDef	TTBXItem	ActionParametersDefault		Review	Caption: Default values	-	Review	Review	-	-	-	-
 getscript.dfm	1861	MenuPopupList	TTBXPopupMenu			Review	-	-	Review	Review	-	-	-	-
 getscript.dfm	1864	MnuLspChk	TTBXItem	ActionListCheck		Review	Caption: Check selected	-	Review	Review	-	-	-	-
 getscript.dfm	1867	MnuLspUnc	TTBXItem	ActionListUncheck		Review	Caption: Uncheck selected	-	Review	Review	-	-	-	-
-getscript.dfm	1870	MnuLsp__1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+getscript.dfm	1870	MnuLsp__1	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 getscript.dfm	1872	MnuLspAll	TTBXItem	ActionListAll		Review	Caption: Check all	-	Review	Review	-	-	-	-
 getscript.dfm	1875	MnuLspNone	TTBXItem	ActionListNone		Review	Caption: Check none	-	Review	Review	-	-	-	-
 getscript_extrasresults.dfm	1	ScriptExtrasResultsWin	TScriptExtrasResultsWin			Review	-	-	Review	Review	-	-	-	-
@@ -754,7 +754,7 @@ getscript_extrasresults.dfm	211	ActionListNone	TAction	ActionListNone		Review	Ca
 getscript_extrasresults.dfm	218	MenuPopupList	TTBXPopupMenu			Review	-	-	Review	Review	-	-	-	-
 getscript_extrasresults.dfm	221	MnuLspChk	TTBXItem	ActionListCheck		Review	Caption: Check selected	-	Review	Review	-	-	-	-
 getscript_extrasresults.dfm	224	MnuLspUnc	TTBXItem	ActionListUncheck		Review	Caption: Uncheck selected	-	Review	Review	-	-	-	-
-getscript_extrasresults.dfm	227	MnuLsp__1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+getscript_extrasresults.dfm	227	MnuLsp__1	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 getscript_extrasresults.dfm	229	MnuLspAll	TTBXItem	ActionListAll		Review	Caption: Check all	-	Review	Review	-	-	-	-
 getscript_extrasresults.dfm	232	MnuLspNon	TTBXItem	ActionListNone		Review	Caption: Check none	-	Review	Review	-	-	-	-
 getscript_picklist.dfm	1	PickListWin	TPickListWin			Review	-	-	Review	Review	-	-	-	-
@@ -801,7 +801,7 @@ getscript_results.dfm	165	ActionListNone	TAction	ActionListNone		Review	Caption:
 getscript_results.dfm	172	MenuPopupList	TTBXPopupMenu			Review	-	-	Review	Review	-	-	-	-
 getscript_results.dfm	175	MnuLspChk	TTBXItem	ActionListCheck		Review	Caption: Check selected	-	Review	Review	-	-	-	-
 getscript_results.dfm	178	MnuLspUnc	TTBXItem	ActionListUncheck		Review	Caption: Uncheck selected	-	Review	Review	-	-	-	-
-getscript_results.dfm	181	MnuLsp__1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+getscript_results.dfm	181	MnuLsp__1	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 getscript_results.dfm	183	MnuLspAll	TTBXItem	ActionListAll		Review	Caption: Check all	-	Review	Review	-	-	-	-
 getscript_results.dfm	186	MnuLspNon	TTBXItem	ActionListNone		Review	Caption: Check none	-	Review	Review	-	-	-	-
 import2.dfm	1	ImportWin2	TImportWin2			Review	-	-	Review	Review	-	-	-	-
@@ -835,10 +835,10 @@ import2_frame.dfm	371	ActionSortDescend	TAction	ActionSortDescend		Review	Captio
 import2_frame.dfm	377	MenuPopupList	TTBXPopupMenu			Review	-	-	Review	Review	-	-	-	-
 import2_frame.dfm	380	MnuLspChk	TTBXItem	ActionListCheck		Review	Caption: Check selected	-	Review	Review	-	-	-	-
 import2_frame.dfm	383	MnuLspUnc	TTBXItem	ActionListUncheck		Review	Caption: Uncheck selected	-	Review	Review	-	-	-	-
-import2_frame.dfm	386	MnuLsp__1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+import2_frame.dfm	386	MnuLsp__1	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 import2_frame.dfm	388	MnuLstChkExits	TTBXItem	ActionListCheckExists		Review	Caption: Check existing movies	-	Review	Review	-	-	-	-
 import2_frame.dfm	391	MnuLstUncExits	TTBXItem	ActionListUncheckExists		Review	Caption: Uncheck existing movies	-	Review	Review	-	-	-	-
-import2_frame.dfm	394	MnuLsp__2	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+import2_frame.dfm	394	MnuLsp__2	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 import2_frame.dfm	396	MnuLspAll	TTBXItem	ActionListAll		Review	Caption: Check all	-	Review	Review	-	-	-	-
 import2_frame.dfm	399	MnuLspNon	TTBXItem	ActionListNone		Review	Caption: Check none	-	Review	Review	-	-	-	-
 import2_frame.dfm	403	MenuPopupHeader	TTBXPopupMenu			Review	-	-	Review	Review	-	-	-	-
@@ -847,7 +847,7 @@ import2_frame.dfm	411	MnuMov	TTBXSubmenuItem			Review	-	-	Review	Review	-	-	-	-
 import2_frame.dfm	414	MnuMovCF	TTBXSubmenuItem			Review	-	-	Review	Review	-	-	-	-
 import2_frame.dfm	417	MnuMovExtras	TTBXSubmenuItem			Review	-	-	Review	Review	-	-	-	-
 import2_frame.dfm	420	MnuDefKeyField	TTBXItem	ActionDefineKeyField		Review	Caption: Define as key field	-	Review	Review	-	-	-	-
-import2_frame.dfm	423	MnuHdr__1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+import2_frame.dfm	423	MnuHdr__1	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 import2_frame.dfm	425	MnuSortAscend	TTBXItem	ActionSortAscend		Review	Caption: Sort ascending	-	Review	Review	-	-	-	-
 import2_frame.dfm	428	MnuSortDescend	TTBXItem	ActionSortDescend		Review	Caption: Sort descending	-	Review	Review	-	-	-	-
 import2_frameCsv.dfm	1	ImportFrameCSV	TImportFrameCSV			Review	-	-	Review	Review	-	-	-	-
@@ -897,13 +897,13 @@ loan.dfm	50	btn4	TCorelButton			Review	-	-	Review	Review	-	-	-	-
 loan.dfm	280	ToolbarLoans	TTBXToolbar			Review	-	-	Review	Review	-	-	-	-
 loan.dfm	289	TBItem2	TTBXItem	ActionBorrowerAdd		Review	Caption: Add...	-	Review	Review	-	-	-	-
 loan.dfm	292	TBItem1	TTBXItem	ActionBorrowerDel		Review	Caption: Delete	-	Review	Review	-	-	-	-
-loan.dfm	295	TBSeparatorItem1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+loan.dfm	295	TBSeparatorItem1	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 loan.dfm	297	TBXItem6	TTBXItem	ActionCheckIn		Review	Caption: Check in	-	Review	Review	-	-	-	-
 loan.dfm	301	TBXItem5	TTBXItem	ActionCheckOut		Review	Caption: Check out	-	Review	Review	-	-	-	-
 loan.dfm	305	TBXSubmenuItem1	TTBXSubmenuItem	ActionOptions		Review	Caption: Options	-	Review	Review	-	-	-	-
 loan.dfm	309	TBXItem2	TTBXItem	ActionOptionsIncNum		Review	Caption: Include movies with same number	-	Review	Review	-	-	-	-
 loan.dfm	312	TBXItem1	TTBXItem	ActionOptionsIncLab		Review	Caption: Include movies with same label	-	Review	Review	-	-	-	-
-loan.dfm	316	TBSeparatorItem2	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+loan.dfm	316	TBSeparatorItem2	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 loan.dfm	318	TBControlItem1	TTBControlItem			Review	-	-	Review	Review	-	-	-	-
 loan.dfm	321	TBItem5	TTBXItem	ActionMovieFindNext		Review	Caption: Find next	-	Review	Review	-	-	-	-
 loan.dfm	324	TBItem7	TTBXItem	ActionMovieGetBorrower		Review	Caption: Get borrower	-	Review	Review	-	-	-	-
@@ -920,7 +920,7 @@ loan.dfm	407	ActionOptionsIncNum	TAction	ActionOptionsIncNum		Review	Caption: In
 loan.dfm	416	ActionOptionsIncLab	TAction	ActionOptionsIncLab		Review	Caption: Include movies with same label	-	Review	Review	-	-	-	-
 loan.dfm	427	TBPopupMenu1	TTBXPopupMenu			Review	-	-	Review	Review	-	-	-	-
 loan.dfm	430	Findborrower1	TTBXItem	ActionMovieGetBorrower		Review	Caption: Get borrower	-	Review	Review	-	-	-	-
-loan.dfm	433	N1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+loan.dfm	433	N1	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 loan.dfm	435	Checkout1	TTBXItem	ActionCheckOut		Review	Caption: Check out	-	Review	Review	-	-	-	-
 loan.dfm	439	TBPopupMenu2	TTBXPopupMenu			Review	-	-	Review	Review	-	-	-	-
 loan.dfm	442	Addborrower1	TTBXItem	ActionBorrowerAdd		Review	Caption: Add...	-	Review	Review	-	-	-	-
@@ -944,13 +944,13 @@ main.dfm	1008	TBItemFileOpen	TTBXItem	ActionFileOpen		Available	Caption: Open...
 main.dfm	1012	TBItemFileOpenMRU	TTBXSubmenuItem	ActionFileOpen		Available	Caption: Open...	-	Available	Review	-	-	-	-
 main.dfm	1015	TBItemFileOpenNone	TTBXItem	ActionFileOpenNoRecent		Available	Show disabled placeholder when history is empty	No recent catalogs	Available	N/A	-	-	tests/gui/test_gui_display.py::test_recent_catalogs_reopen_and_clear	-
 main.dfm	1018	TBMRUListItem2	TTBXMRUListItem			Review	-	-	Review	Review	-	-	-	-
-main.dfm	1022	TBItemFileSave	TTBXItem	ActionFileSave		Different	Save catalog changes	Persistent edits	Different	Different	0.7.1	P0	-	Edits save automatically. Browser export creates a download.
+main.dfm	1022	TBItemFileSave	TTBXItem	ActionFileSave		Different	Save catalog changes	Persistent edits	Different	Different	0.7.1	P0	tests/gui/test_gui_display.py::test_saving_an_edit_preserves_the_visible_row_and_scroll | tests/integration/test_application.py::test_service_does_not_publish_failed_persistence | tests/integration/test_web_editor.py::test_edit_returns_to_filtered_catalog_without_external_redirect	Edits save automatically. Browser export creates a download.
 main.dfm	1025	TBItemFileSaveAs	TTBXItem	ActionFileSaveAs		Available	Caption: Save as...	-	Available	Review	-	-	-	-
 main.dfm	1029	TBItemFilePrint	TTBXItem	ActionFilePrint		Partial	Print movies	Print Preview and Print reports	Partial	Partial	0.7.2	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview | tests/integration/test_web_editor.py::test_web_report_with_checked_scope	Reports and printable layouts use the browser print dialog.
 main.dfm	1032	TBItemFileImport	TTBXItem	ActionFileImport		Partial	Import catalog data	Import preview	Partial	Partial	0.7.8	P0	tests/gui/test_gui_display.py::test_import_preview_cancel_and_confirm | tests/integration/test_web_editor.py::test_import_replace_preview_is_session_bound_and_rejects_stale_catalog	Check the format matrix before merging custom data.
 main.dfm	1036	TBItemFileExport	TTBXItem	ActionFileExport		Available	Caption: Export...	-	Available	Review	-	-	-	-
 main.dfm	1039	TBItemFileProperties	TTBXItem	ActionFileProperties		Available	Caption: Properties...	-	Available	Review	-	-	-	-
-main.dfm	1043	TBSeparatorFile	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+main.dfm	1043	TBSeparatorFile	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 main.dfm	1045	TBItemMovieAdd	TTBXItem	ActionMovieAdd		Available	Caption: Add...	-	Available	Review	-	-	-	-
 main.dfm	1048	TBItemMovieNumber	TTBXItem	ActionMovieNumber		Partial	Caption: Change number...	-	Partial	Review	-	-	-	-
 main.dfm	1052	TBItemMovieDelete	TTBXItem	ActionMovieDelete		Available	Caption: Delete	-	Available	Review	-	-	-	-
@@ -958,19 +958,19 @@ main.dfm	1055	TBItemMovieFind	TTBXItem	ActionMovieFind		Partial	Caption: Find...
 main.dfm	1058	TBItemRandom	TTBXItem	ActionMovieRandom		Available	Caption: Random	-	Available	Review	-	-	-	-
 main.dfm	1061	TBItemMoviePicture	TTBXItem	ActionMoviePictureShow		Partial	Caption: Display picture	-	Partial	Review	-	-	-	-
 main.dfm	1064	TBItemMoviePictureMenu	TTBXSubmenuItem	ActionMenuPicture		Partial	Caption: Picture	-	Partial	Review	-	-	-	-
-main.dfm	1070	TBItemMovieExtras	TTBXItem	ActionMovieExtrasShow		Partial	Display Extras	Extras editor	Partial	Partial	0.7.7	P0	tests/integration/test_web_editor.py::test_web_extras_crud_checks_revisions_and_reopens_catalog	Check Extra order and pictures after changing paths.
+main.dfm	1070	TBItemMovieExtras	TTBXItem	ActionMovieExtrasShow		Partial	Display Extras	Extras editor	Partial	Partial	0.7.7	P0	tests/gui/test_gui_display.py::test_edit_extra_preserves_picture_and_record_order | tests/integration/test_web_editor.py::test_web_extras_crud_checks_revisions_and_reopens_catalog	Check Extra order and pictures after changing paths.
 main.dfm	1073	TBItemMovieUrl	TTBXSubmenuItem	ActionMovieUrl		Partial	Caption: URL	-	Partial	Review	-	-	-	-
 main.dfm	1079	TBItemMovieFilePath	TTBXSubmenuItem	ActionMovieFilePath		Partial	Caption: File Path	-	Partial	Review	-	-	-	-
-main.dfm	1085	TBSeparatorMovie	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+main.dfm	1085	TBSeparatorMovie	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 main.dfm	1087	TBItemMovieCopy	TTBXItem	ActionMovieCopy		Different	Copy or paste movie data	Movie clipboard	Different	Different	0.7.3	P1	tests/gui/test_gui_display.py::test_movie_clipboard_and_bulk_edit	Desktop clipboard copies whole movies. Web selection offers batch actions.
 main.dfm	1090	TBItemMoviePaste	TTBXItem	ActionMoviePaste		Different	Copy or paste movie data	Movie clipboard	Different	Desktop only	0.9.2	P1	tests/gui/test_gui_display.py::test_movie_clipboard_and_bulk_edit | tests/gui/test_gui_display.py::test_paste_selected_fields_and_script_sources	Paste new movies or select changed fields from one copied movie.
 main.dfm	1093	TBItemMovieUndo	TTBXItem	ActionMovieUndo		Available	Undo movie changes	Undo	Available	Different	0.7.3	P1	tests/gui/test_gui_display.py::test_movie_clipboard_and_bulk_edit	Desktop history belongs to this window. Web Undo belongs to the server catalog.
-main.dfm	1097	TBSeparatorMovieEdit	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+main.dfm	1097	TBSeparatorMovieEdit	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 main.dfm	1099	TBItemGetInfo	TTBXSubmenuItem	ActionMenuGet		Partial	Caption: Get information	-	Partial	Review	-	-	-	-
 main.dfm	1104	TBItemGetInfoFiles	TTBXItem	ActionMovieImportFiles		Partial	Import local files	Import Media	Partial	Partial	0.7.4	P0	tests/gui/test_gui_display.py::test_import_media_dialog_inspects_and_adds_a_real_file | tests/integration/test_web_editor.py::test_catalog_import_media_export_backup_and_restore	Browser folder selection stays within the configured media root.
 main.dfm	1108	TBItemGetInfoScript	TTBXItem	ActionMovieImportScript		Partial	Run scripts	Script Manager and browser previews	Partial	Partial	0.8.0	P0	tests/gui/test_gui_display.py::test_script_manager_previews_batch_and_undoes_it_in_one_step | tests/integration/test_web_editor.py::test_web_batch_scripts_use_configured_sources_and_atomic_apply	Browser provider previews require recordings. Verify each script separately.
 main.dfm	1112	TBItemSearch	TTBXSubmenuItem	ActionMovieSearch		Partial	Caption: Search on internet	-	Partial	Review	-	-	-	-
-main.dfm	1118	TBSeparatorGet	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+main.dfm	1118	TBSeparatorGet	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 main.dfm	1120	TBItemSort	TTBXSubmenuItem	ActionMenuSort		Partial	Caption: Sort by	-	Partial	Review	-	-	-	-
 main.dfm	1125	TBItemGroup	TTBXSubmenuItem	ActionMenuGroup		Partial	Caption: Group by	-	Partial	Review	-	-	-	-
 main.dfm	1130	TBItemGroupsFormat	TTBXSubmenuItem	ActionMenuGroupsFormat		Partial	Caption: Groups formatting	-	Partial	Review	-	-	-	-
@@ -978,7 +978,7 @@ main.dfm	1136	TBItemStretchList	TTBXItem	ActionStretchList		Partial	Caption: Str
 main.dfm	1139	TBItemGridFields	TTBXSubmenuItem	ActionToolsGrid		Partial	Caption: Display as grid	-	Partial	Review	-	-	-	-
 main.dfm	1144	TBItemDisplayThumbnails	TTBXItem	ActionDisplayThumbnails		Available	Show thumbnails	Thumbnails	Available	Available	0.7.4	P0	tests/gui/test_gui_display.py::test_thumbnail_layout_filters_paginates_and_keeps_movie_selection	Web Posters uses pages. Check keyboard focus on page changes.
 main.dfm	1147	TBItemSelHTML	TTBXSubmenuItem	ActionDisplayHTML		Partial	Show HTML layout	HTML preview	Partial	Partial	0.7.2	P0	tests/gui/test_gui_display.py::test_html_layout_maps_a_real_tkinterweb_widget_and_renders_the_selection	Web HTML uses a built-in card. Manage offers a restricted template preview.
-main.dfm	1152	TBSeparatorDisplay	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+main.dfm	1152	TBSeparatorDisplay	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 main.dfm	1154	TBItemFieldsManager	TTBXItem	ActionManageFields		Partial	Manage custom fields	Custom field definitions	Partial	Partial	0.9.2	P1	tests/gui/test_gui_display.py::test_edit_custom_definition_preserves_tags_and_imported_movie_values | tests/gui/test_gui_display.py::test_structure_preview_cancel_then_apply	Preview type, tag, order, fill and deletion on desktop. Check filters manually.
 main.dfm	1157	TBItemPicManager	TTBXItem	ActionManagePictures		Partial	Caption: Manage pictures...	-	Partial	Review	-	-	-	-
 main.dfm	1161	TBItemScripting	TTBXItem	ActionToolsScripting		Partial	Run scripts	Script Manager and browser previews	Partial	Partial	0.9.2	P0	tests/gui/test_gui_display.py::test_script_manager_previews_batch_and_undoes_it_in_one_step | tests/integration/test_web_editor.py::test_web_batch_scripts_use_configured_sources_and_atomic_apply | tests/integration/test_web_editor.py::test_private_background_script_questions_cancel_and_logout	Browser background questions are scoped to one editor session.
@@ -987,44 +987,44 @@ main.dfm	1169	TBItemLoans	TTBXItem	ActionLoan		Partial	Manage loans	Checkout and
 main.dfm	1172	TBItemStats	TTBXItem	ActionMovieStats		Available	Caption: Statistics...	-	Available	Review	-	-	-	-
 main.dfm	1175	TBItemHTMLEdit	TTBXItem	ActionHTMLEditor		Partial	Edit HTML templates	HTML Template Editor	Partial	Partial	0.9.2	P0	tests/gui/test_gui_display.py::test_html_template_editor_save_reopen_print_preserves_catalog | tests/unit/test_html_template.py::test_print_all_layout_escapes_contents_and_breaks_pages	Desktop prints one movie or the catalog. Browser previews one restricted layout.
 main.dfm	1179	TBItemPreferences	TTBXItem	ActionOptions		Partial	Caption: Preferences...	-	Partial	Review	-	-	-	-
-main.dfm	1182	TBItemLanguage	TTBXItem	ActionLanguage		Partial	Select language	Menu language	Partial	Desktop only	0.7.2	P1	-	Partial Spanish and French. Browser text is English.
-main.dfm	1186	TBSeparatorMisc	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+main.dfm	1182	TBItemLanguage	TTBXItem	ActionLanguage		Partial	Select language	Menu language	Partial	Desktop only	0.7.2	P1	tests/gui/test_gui_display.py::test_localized_workspace	Partial Spanish and French. Browser text is English.
+main.dfm	1186	TBSeparatorMisc	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 main.dfm	1188	TBItemHelp	TTBXItem	ActionHelpIndex		Partial	Caption: Help index	-	Partial	Review	-	-	-	-
 main.dfm	1191	TBItemAbout	TTBXItem	ActionHelpAbout		Available	Caption: About...	-	Available	Review	-	-	-	-
-main.dfm	1195	TBSeparatorHelp	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+main.dfm	1195	TBSeparatorHelp	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 main.dfm	1198	TBItemExit	TTBXItem	ActionExit		Available	Caption: Exit	-	Available	Review	-	-	-	-
 main.dfm	1203	ToolbarMenu	TTBXToolbar			Review	-	-	Review	Review	-	-	-	-
 main.dfm	1219	MnuMnuFil	TTBXSubmenuItem	ActionMenuFile		Partial	Caption: File	-	Partial	Review	-	-	-	-
 main.dfm	1221	MnuFilNew	TTBXItem	ActionFileNew		Available	Create a catalog	New Catalog	Available	Desktop only	0.7.1	P0	tests/gui/test_gui_display.py::test_catalog_creation_saved_filter_and_grid	The web server works on one configured catalog.
 main.dfm	1224	MnuFilOpn	TTBXItem	ActionFileOpen		Available	Caption: Open...	-	Available	Review	-	-	-	-
-main.dfm	1227	MnuFilSav	TTBXItem	ActionFileSave		Different	Save catalog changes	Persistent edits	Different	Different	0.7.1	P0	-	Edits save automatically. Browser export creates a download.
+main.dfm	1227	MnuFilSav	TTBXItem	ActionFileSave		Different	Save catalog changes	Persistent edits	Different	Different	0.7.1	P0	tests/gui/test_gui_display.py::test_saving_an_edit_preserves_the_visible_row_and_scroll | tests/integration/test_application.py::test_service_does_not_publish_failed_persistence | tests/integration/test_web_editor.py::test_edit_returns_to_filtered_catalog_without_external_redirect	Edits save automatically. Browser export creates a download.
 main.dfm	1230	MnuFilSaa	TTBXItem	ActionFileSaveAs		Available	Caption: Save as...	-	Available	Review	-	-	-	-
-main.dfm	1233	MnuFil__1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+main.dfm	1233	MnuFil__1	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 main.dfm	1235	MnuFilPrn	TTBXItem	ActionFilePrint		Partial	Print movies	Print Preview and Print reports	Partial	Partial	0.7.2	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview | tests/integration/test_web_editor.py::test_web_report_with_checked_scope	Reports and printable layouts use the browser print dialog.
 main.dfm	1238	MnuFilImp	TTBXItem	ActionFileImport		Partial	Import catalog data	Import preview	Partial	Partial	0.7.8	P0	tests/gui/test_gui_display.py::test_import_preview_cancel_and_confirm | tests/integration/test_web_editor.py::test_import_replace_preview_is_session_bound_and_rejects_stale_catalog	Check the format matrix before merging custom data.
 main.dfm	1241	MnuFilExp	TTBXItem	ActionFileExport		Available	Caption: Export...	-	Available	Review	-	-	-	-
 main.dfm	1244	MnuFilPrp	TTBXItem	ActionFileProperties		Available	Caption: Properties...	-	Available	Review	-	-	-	-
-main.dfm	1247	MnuFil__2	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+main.dfm	1247	MnuFil__2	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 main.dfm	1249	TBMRUListItem1	TTBXMRUListItem			Review	-	-	Review	Review	-	-	-	-
-main.dfm	1252	MnuFil__3	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+main.dfm	1252	MnuFil__3	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 main.dfm	1254	MnuFilXit	TTBXItem	ActionExit		Available	Caption: Exit	-	Available	Review	-	-	-	-
 main.dfm	1258	MnuMnuMov	TTBXSubmenuItem	ActionMenuMovie		Partial	Caption: Movie	-	Partial	Review	-	-	-	-
 main.dfm	1260	MnuMovAdd	TTBXItem	ActionMovieAdd		Available	Caption: Add...	-	Available	Review	-	-	-	-
 main.dfm	1263	MnuMovDel	TTBXItem	ActionMovieDelete		Available	Caption: Delete	-	Available	Review	-	-	-	-
 main.dfm	1266	MnuMovFnd	TTBXItem	ActionMovieFind		Partial	Caption: Find...	-	Partial	Review	-	-	-	-
 main.dfm	1269	MnuMovRan	TTBXItem	ActionMovieRandom		Available	Caption: Random	-	Available	Review	-	-	-	-
-main.dfm	1272	MnuMov__1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+main.dfm	1272	MnuMov__1	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 main.dfm	1274	MnuMovNum	TTBXItem	ActionMovieNumber		Partial	Caption: Change number...	-	Partial	Review	-	-	-	-
 main.dfm	1277	MnuMovPic	TTBXSubmenuItem	ActionMenuPicture		Partial	Caption: Picture	-	Partial	Review	-	-	-	-
 main.dfm	1279	MnuMpiDis	TTBXItem	ActionMoviePictureShow		Partial	Caption: Display picture	-	Partial	Review	-	-	-	-
 main.dfm	1282	MnuMpiDck	TTBXItem	ActionPicUndock		Partial	Undock the picture	View Picture	Partial	Different	0.7.6	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview	Open a separate desktop viewer or the image URL in a browser tab.
-main.dfm	1285	MnuMpi__1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+main.dfm	1285	MnuMpi__1	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 main.dfm	1287	MnuMpiLoa	TTBXItem	ActionPicSelect		Available	Caption: Select...	-	Available	Review	-	-	-	-
 main.dfm	1290	MnuMpiSav	TTBXItem	ActionPicSaveAs		Partial	Caption: Save as...	-	Partial	Review	-	-	-	-
 main.dfm	1293	MnuMpiCpy	TTBXItem	ActionPicCopy		Partial	Copy or paste the picture	Movie > Picture	Partial	Different	0.7.1	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview	Copy from the desktop picture menu. Browsers use their own image commands.
 main.dfm	1296	MnuMpiPst	TTBXItem	ActionPicPaste		Partial	Copy or paste the picture	Movie > Picture	Partial	Different	0.7.1	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview | tests/gui/test_gui_display.py::test_picture_file_clipboard_cancel_and_undo	Web uploads accept images and crop coordinates. Desktop has system paste.
 main.dfm	1299	MnuMpiDel	TTBXItem	ActionPicDelete		Available	Caption: Delete	-	Available	Review	-	-	-	-
-main.dfm	1303	MnuMovExt	TTBXItem	ActionMovieExtrasShow		Partial	Display Extras	Extras editor	Partial	Partial	0.7.7	P0	tests/integration/test_web_editor.py::test_web_extras_crud_checks_revisions_and_reopens_catalog	Check Extra order and pictures after changing paths.
+main.dfm	1303	MnuMovExt	TTBXItem	ActionMovieExtrasShow		Partial	Display Extras	Extras editor	Partial	Partial	0.7.7	P0	tests/gui/test_gui_display.py::test_edit_extra_preserves_picture_and_record_order | tests/integration/test_web_editor.py::test_web_extras_crud_checks_revisions_and_reopens_catalog	Check Extra order and pictures after changing paths.
 main.dfm	1306	MnuMovUrl	TTBXSubmenuItem	ActionMovieUrl		Partial	Caption: URL	-	Partial	Review	-	-	-	-
 main.dfm	1308	MnuUrlOpen	TTBXItem	ActionURLOpen	16469	Available	Caption: Open URL	-	Available	Review	-	-	-	-
 main.dfm	1312	MnuUrlExp	TTBXItem	ActionURLExplore	24661	Partial	Caption: Open Folder	-	Partial	Review	-	-	-	-
@@ -1039,7 +1039,7 @@ main.dfm	1340	MnuMovGet	TTBXSubmenuItem	ActionMenuGet		Partial	Caption: Get info
 main.dfm	1342	MnuGetFil	TTBXItem	ActionMovieImportFiles		Partial	Import local files	Import Media	Partial	Partial	0.7.4	P0	tests/gui/test_gui_display.py::test_import_media_dialog_inspects_and_adds_a_real_file | tests/integration/test_web_editor.py::test_catalog_import_media_export_backup_and_restore	Browser folder selection stays within the configured media root.
 main.dfm	1345	MnuGetScr	TTBXItem	ActionMovieImportScript		Partial	Run scripts	Script Manager and browser previews	Partial	Partial	0.8.0	P0	tests/gui/test_gui_display.py::test_script_manager_previews_batch_and_undoes_it_in_one_step | tests/integration/test_web_editor.py::test_web_batch_scripts_use_configured_sources_and_atomic_apply	Browser provider previews require recordings. Verify each script separately.
 main.dfm	1349	MnuMovSch	TTBXSubmenuItem	ActionMovieSearch		Partial	Caption: Search on internet	-	Partial	Review	-	-	-	-
-main.dfm	1352	MnuMov__2	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+main.dfm	1352	MnuMov__2	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 main.dfm	1354	MnuMovCpy	TTBXItem	ActionMovieCopy		Different	Copy or paste movie data	Movie clipboard	Different	Different	0.7.3	P1	tests/gui/test_gui_display.py::test_movie_clipboard_and_bulk_edit	Desktop clipboard copies whole movies. Web selection offers batch actions.
 main.dfm	1357	MnuMovPst	TTBXItem	ActionMoviePaste		Different	Copy or paste movie data	Movie clipboard	Different	Desktop only	0.9.2	P1	tests/gui/test_gui_display.py::test_movie_clipboard_and_bulk_edit | tests/gui/test_gui_display.py::test_paste_selected_fields_and_script_sources	Paste new movies or select changed fields from one copied movie.
 main.dfm	1360	MnuMovUnd	TTBXItem	ActionMovieUndo		Available	Undo movie changes	Undo	Available	Different	0.7.3	P1	tests/gui/test_gui_display.py::test_movie_clipboard_and_bulk_edit	Desktop history belongs to this window. Web Undo belongs to the server catalog.
@@ -1047,23 +1047,23 @@ main.dfm	1364	MnuMnuDsp	TTBXSubmenuItem	ActionMenuDisplay		Partial	Caption: Disp
 main.dfm	1366	MnuTlsSort	TTBXSubmenuItem	ActionMenuSort		Partial	Caption: Sort by	-	Partial	Review	-	-	-	-
 main.dfm	1368	MnuTlsSortAscend	TTBXItem	ActionSortAscend		Available	Caption: Ascending	-	Available	Review	-	-	-	-
 main.dfm	1373	MnuTlsSortDescend	TTBXItem	ActionSortDescend		Available	Caption: Descending	-	Available	Review	-	-	-	-
-main.dfm	1378	MnuTlsSort__1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+main.dfm	1378	MnuTlsSort__1	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 main.dfm	1381	MnuTlsSortAdvanced	TTBXItem	ActionSortAdvanced		Available	Caption: Advanced...	-	Available	Review	-	-	-	-
 main.dfm	1387	MnuTlsGrp	TTBXSubmenuItem	ActionMenuGroup		Partial	Caption: Group by	-	Partial	Review	-	-	-	-
 main.dfm	1389	MnuTlsGrpNon	TTBXItem	ActionGroupNone		Available	Caption: < none >	-	Available	Review	-	-	-	-
-main.dfm	1394	MnuTlsGrp__1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+main.dfm	1394	MnuTlsGrp__1	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 main.dfm	1398	MnuTlsGpf	TTBXSubmenuItem	ActionMenuGroupsFormat		Partial	Caption: Groups formatting	-	Partial	Review	-	-	-	-
 main.dfm	1400	MnuGpfNone	TTBXItem	ActionGroupsFormatNone		Partial	Caption: < none >	-	Partial	Review	-	-	-	-
-main.dfm	1405	MnuGpf__1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+main.dfm	1405	MnuGpf__1	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 main.dfm	1408	MnuGpf1L	TTBXItem	ActionGroupsFormatExecute		Review	-	-	Review	Review	-	-	-	-
 main.dfm	1415	MnuGpf2L	TTBXItem	ActionGroupsFormatExecute		Review	-	-	Review	Review	-	-	-	-
 main.dfm	1422	MnuGpf3L	TTBXItem	ActionGroupsFormatExecute		Review	-	-	Review	Review	-	-	-	-
 main.dfm	1429	MnuGpf4L	TTBXItem	ActionGroupsFormatExecute		Review	-	-	Review	Review	-	-	-	-
 main.dfm	1436	MnuGpf5L	TTBXItem	ActionGroupsFormatExecute		Review	-	-	Review	Review	-	-	-	-
-main.dfm	1443	MnuGpf__2	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+main.dfm	1443	MnuGpf__2	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 main.dfm	1446	MnuGpfDateY	TTBXItem	ActionGroupsFormatExecute		Review	-	-	Review	Review	-	-	-	-
 main.dfm	1453	MnuGpfDateYM	TTBXItem	ActionGroupsFormatExecute		Review	-	-	Review	Review	-	-	-	-
-main.dfm	1460	MnuGpf__3	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+main.dfm	1460	MnuGpf__3	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 main.dfm	1463	MnuGpfRound0001	TTBXItem	ActionGroupsFormatExecute		Review	-	-	Review	Review	-	-	-	-
 main.dfm	1470	MnuGpfRound001	TTBXItem	ActionGroupsFormatExecute		Review	-	-	Review	Review	-	-	-	-
 main.dfm	1477	MnuGpfRound01	TTBXItem	ActionGroupsFormatExecute		Review	-	-	Review	Review	-	-	-	-
@@ -1075,16 +1075,16 @@ main.dfm	1512	MnuGpfRoundType	TTBXSubmenuItem			Review	-	-	Review	Review	-	-	-	-
 main.dfm	1514	MnuGpfRoundDown	TTBXItem	MnuGrpsFormatRTClick		Review	-	-	Review	Review	-	-	-	-
 main.dfm	1520	MnuGpfRoundNearest	TTBXItem	MnuGrpsFormatRTClick		Review	-	-	Review	Review	-	-	-	-
 main.dfm	1528	MnuGpfRoundUp	TTBXItem	MnuGrpsFormatRTClick		Review	-	-	Review	Review	-	-	-	-
-main.dfm	1537	MnuTls__1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+main.dfm	1537	MnuTls__1	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 main.dfm	1539	MnuTlsStr	TTBXItem	ActionStretchList		Partial	Caption: Stretch list	-	Partial	Review	-	-	-	-
 main.dfm	1542	MnuTlsGrd	TTBXItem	ActionToolsGrid		Partial	Caption: Display as grid	-	Partial	Review	-	-	-	-
 main.dfm	1545	MnuTlsGrf	TTBXSubmenuItem	ActionMenuGridFields		Partial	Caption: Grid fields	-	Partial	Review	-	-	-	-
 main.dfm	1548	MnuTlsThu	TTBXItem	ActionDisplayThumbnails		Available	Show thumbnails	Thumbnails	Available	Available	0.7.4	P0	tests/gui/test_gui_display.py::test_thumbnail_layout_filters_paginates_and_keeps_movie_selection	Web Posters uses pages. Check keyboard focus on page changes.
-main.dfm	1551	MnuTls__3	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+main.dfm	1551	MnuTls__3	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 main.dfm	1553	MnuTlsHTM	TTBXItem	ActionDisplayHTML		Partial	Show HTML layout	HTML preview	Partial	Partial	0.7.2	P0	tests/gui/test_gui_display.py::test_html_layout_maps_a_real_tkinterweb_widget_and_renders_the_selection	Web HTML uses a built-in card. Manage offers a restricted template preview.
 main.dfm	1556	MnuTlsSelHTML	TTBXSubmenuItem	ActionSelectHTML		Partial	Caption: Select HTML	-	Partial	Review	-	-	-	-
 main.dfm	1559	MnuTlsBrowseHTML	TTBXItem	HTMLPopupClickBrowse		Review	-	-	Review	Review	-	-	-	-
-main.dfm	1563	MnuTls__4	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+main.dfm	1563	MnuTls__4	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 main.dfm	1567	MnuMnuTls	TTBXSubmenuItem	ActionMenuTools		Partial	Caption: Tools	-	Partial	Review	-	-	-	-
 main.dfm	1569	MnuTlsMan	TTBXItem	ActionManageFields		Partial	Manage custom fields	Custom field definitions	Partial	Partial	0.9.2	P1	tests/gui/test_gui_display.py::test_edit_custom_definition_preserves_tags_and_imported_movie_values | tests/gui/test_gui_display.py::test_structure_preview_cancel_then_apply	Preview type, tag, order, fill and deletion on desktop. Check filters manually.
 main.dfm	1572	MnuTlsPic	TTBXItem	ActionManagePictures		Partial	Caption: Manage pictures...	-	Partial	Review	-	-	-	-
@@ -1093,9 +1093,9 @@ main.dfm	1578	MnuTlsRen	TTBXItem	ActionMovieRenumber		Available	Caption: Renumbe
 main.dfm	1581	MnuTlsLoa	TTBXItem	ActionLoan		Partial	Manage loans	Checkout and return	Partial	Partial	0.7.1	P1	tests/gui/test_gui_display.py::test_loan_out_dialog_checks_out_a_real_movie | tests/integration/test_web_editor.py::test_editor_requires_session_and_csrf_and_supports_movie_and_loan_actions | tests/gui/test_gui_display.py::test_group_loan_cancel_apply_undo	Check history and due dates separately from the current borrower.
 main.dfm	1584	MnuTlsSta	TTBXItem	ActionMovieStats		Available	Caption: Statistics...	-	Available	Review	-	-	-	-
 main.dfm	1587	MnuTlsHed	TTBXItem	ActionHTMLEditor		Partial	Edit HTML templates	HTML Template Editor	Partial	Partial	0.9.2	P0	tests/gui/test_gui_display.py::test_html_template_editor_save_reopen_print_preserves_catalog | tests/unit/test_html_template.py::test_print_all_layout_escapes_contents_and_breaks_pages	Desktop prints one movie or the catalog. Browser previews one restricted layout.
-main.dfm	1590	MnuTls__2	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+main.dfm	1590	MnuTls__2	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 main.dfm	1592	MnuTlsOpt	TTBXItem	ActionOptions		Partial	Caption: Preferences...	-	Partial	Review	-	-	-	-
-main.dfm	1595	MnuTlsLng	TTBXItem	ActionLanguage		Partial	Select language	Menu language	Partial	Desktop only	0.7.2	P1	-	Partial Spanish and French. Browser text is English.
+main.dfm	1595	MnuTlsLng	TTBXItem	ActionLanguage		Partial	Select language	Menu language	Partial	Desktop only	0.7.2	P1	tests/gui/test_gui_display.py::test_localized_workspace	Partial Spanish and French. Browser text is English.
 main.dfm	1599	MnuMnuHlp	TTBXSubmenuItem	ActionMenuHelp		Partial	Caption: Help	-	Partial	Review	-	-	-	-
 main.dfm	1601	MnuHlpIdx	TTBXItem	ActionHelpIndex		Partial	Caption: Help index	-	Partial	Review	-	-	-	-
 main.dfm	1604	MnuHlpAbt	TTBXItem	ActionHelpAbout		Available	Caption: About...	-	Available	Review	-	-	-	-
@@ -1111,14 +1111,14 @@ main.dfm	1736	BtnInsertOperator	TTBXButton			Review	-	-	Review	Review	-	-	-	-
 main.dfm	1799	ActionMovieRandom	TAction	ActionMovieRandom	119	Available	Caption: Random	-	Available	Review	-	-	-	-
 main.dfm	1806	ActionOptions	TAction	ActionOptions	121	Partial	Caption: Preferences...	-	Partial	Review	-	-	-	-
 main.dfm	1813	ActionFileNew	TAction	ActionFileNew	16462	Available	Create a catalog	New Catalog	Available	Desktop only	0.7.1	P0	tests/gui/test_gui_display.py::test_catalog_creation_saved_filter_and_grid	The web server works on one configured catalog.
-main.dfm	1820	ActionLanguage	TAction	ActionLanguage		Partial	Select language	Menu language	Partial	Desktop only	0.7.2	P1	-	Partial Spanish and French. Browser text is English.
+main.dfm	1820	ActionLanguage	TAction	ActionLanguage		Partial	Select language	Menu language	Partial	Desktop only	0.7.2	P1	tests/gui/test_gui_display.py::test_localized_workspace	Partial Spanish and French. Browser text is English.
 main.dfm	1826	ActionFindFindnext	TAction	ActionFindFindnext	114	Available	Caption: Find next	-	Available	Review	-	-	-	-
 main.dfm	1833	ActionHelpVersion	TAction	ActionHelpVersion		Available	Caption: Versions...	-	Available	Review	-	-	-	-
 main.dfm	1839	ActionToolsScripting	TAction	ActionToolsScripting	8309	Partial	Run scripts	Script Manager and browser previews	Partial	Partial	0.9.2	P0	tests/gui/test_gui_display.py::test_script_manager_previews_batch_and_undoes_it_in_one_step | tests/integration/test_web_editor.py::test_web_batch_scripts_use_configured_sources_and_atomic_apply | tests/integration/test_web_editor.py::test_private_background_script_questions_cancel_and_logout	Browser background questions are scoped to one editor session.
 main.dfm	1846	ActionToolsGrid	TAction	ActionToolsGrid	8307	Partial	Caption: Display as grid	-	Partial	Review	-	-	-	-
 main.dfm	1855	ActionFindDisplay	TAction	ActionFindDisplay		Partial	Caption: Display results	-	Partial	Review	-	-	-	-
 main.dfm	1862	ActionFileOpen	TAction	ActionFileOpen	16463	Available	Caption: Open...	-	Available	Review	-	-	-	-
-main.dfm	1869	ActionFileSave	TAction	ActionFileSave	16467	Different	Save catalog changes	Persistent edits	Different	Different	0.7.1	P0	-	Edits save automatically. Browser export creates a download.
+main.dfm	1869	ActionFileSave	TAction	ActionFileSave	16467	Different	Save catalog changes	Persistent edits	Different	Different	0.7.1	P0	tests/gui/test_gui_display.py::test_saving_an_edit_preserves_the_visible_row_and_scroll | tests/integration/test_application.py::test_service_does_not_publish_failed_persistence | tests/integration/test_web_editor.py::test_edit_returns_to_filtered_catalog_without_external_redirect	Edits save automatically. Browser export creates a download.
 main.dfm	1876	ActionFileSaveAs	TAction	ActionFileSaveAs	24659	Available	Caption: Save as...	-	Available	Review	-	-	-	-
 main.dfm	1883	ActionFileImport	TAction	ActionFileImport	16457	Partial	Import catalog data	Import preview	Partial	Partial	0.7.8	P0	tests/gui/test_gui_display.py::test_import_preview_cancel_and_confirm | tests/integration/test_web_editor.py::test_import_replace_preview_is_session_bound_and_rejects_stale_catalog	Check the format matrix before merging custom data.
 main.dfm	1890	ActionFileExport	TAction	ActionFileExport	16453	Available	Caption: Export...	-	Available	Review	-	-	-	-
@@ -1149,7 +1149,7 @@ main.dfm	2055	ActionMovieImportCD	TAction	ActionMovieImportCD	16502	Upstream stu
 main.dfm	2062	ActionMovieSearch	TAction	ActionMovieSearch		Partial	Caption: Search on internet	-	Partial	Review	-	-	-	-
 main.dfm	2070	ActionMovieFind	TAction	ActionMovieFind	16454	Partial	Caption: Find...	-	Partial	Review	-	-	-	-
 main.dfm	2078	ActionMoviePictureShow	TAction	ActionMoviePictureShow	8315	Partial	Caption: Display picture	-	Partial	Review	-	-	-	-
-main.dfm	2085	ActionMovieExtrasShow	TAction	ActionMovieExtrasShow	24699	Partial	Display Extras	Extras editor	Partial	Partial	0.7.7	P0	tests/integration/test_web_editor.py::test_web_extras_crud_checks_revisions_and_reopens_catalog	Check Extra order and pictures after changing paths.
+main.dfm	2085	ActionMovieExtrasShow	TAction	ActionMovieExtrasShow	24699	Partial	Display Extras	Extras editor	Partial	Partial	0.7.7	P0	tests/gui/test_gui_display.py::test_edit_extra_preserves_picture_and_record_order | tests/integration/test_web_editor.py::test_web_extras_crud_checks_revisions_and_reopens_catalog	Check Extra order and pictures after changing paths.
 main.dfm	2092	ActionMovieCheck	TAction	ActionMovieCheck		Available	Caption: Check	-	Available	Review	-	-	-	-
 main.dfm	2098	ActionMovieUncheck	TAction	ActionMovieUncheck		Available	Caption: Uncheck	-	Available	Review	-	-	-	-
 main.dfm	2104	ActionMovieSelGroup	TAction	ActionMovieSelGroup		Available	Caption: Whole group	-	Available	Review	-	-	-	-
@@ -1199,27 +1199,27 @@ main.dfm	2393	MnuMlpDel	TTBXItem	ActionMovieDelete		Available	Caption: Delete	-	
 main.dfm	2396	MnuMlpNum	TTBXItem	ActionMovieNumber		Partial	Caption: Change number...	-	Partial	Review	-	-	-	-
 main.dfm	2399	MnuMlpGet	TTBXSubmenuItem	ActionMenuGet		Partial	Caption: Get information	-	Partial	Review	-	-	-	-
 main.dfm	2403	MnuMlpSch	TTBXSubmenuItem	ActionMovieSearch		Partial	Caption: Search on internet	-	Partial	Review	-	-	-	-
-main.dfm	2407	MnuMlp__1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+main.dfm	2407	MnuMlp__1	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 main.dfm	2409	MnuMlpCpy	TTBXItem	ActionMovieCopy		Different	Copy or paste movie data	Movie clipboard	Different	Different	0.7.3	P1	tests/gui/test_gui_display.py::test_movie_clipboard_and_bulk_edit	Desktop clipboard copies whole movies. Web selection offers batch actions.
 main.dfm	2412	MnuMlpPst	TTBXItem	ActionMoviePaste		Different	Copy or paste movie data	Movie clipboard	Different	Desktop only	0.9.2	P1	tests/gui/test_gui_display.py::test_movie_clipboard_and_bulk_edit | tests/gui/test_gui_display.py::test_paste_selected_fields_and_script_sources	Paste new movies or select changed fields from one copied movie.
-main.dfm	2415	MnuMlp__2	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+main.dfm	2415	MnuMlp__2	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 main.dfm	2417	MnuSelected	TTBXSubmenuItem			Review	-	-	Review	Review	-	-	-	-
 main.dfm	2419	MnuMlpChk	TTBXItem	ActionMovieCheck		Available	Caption: Check	-	Available	Review	-	-	-	-
 main.dfm	2422	MnuMlpUch	TTBXItem	ActionMovieUncheck		Available	Caption: Uncheck	-	Available	Review	-	-	-	-
-main.dfm	2425	MnuMlp__6	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+main.dfm	2425	MnuMlp__6	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 main.dfm	2428	MnuSelect	TTBXSubmenuItem			Review	-	-	Review	Review	-	-	-	-
 main.dfm	2430	MnuMlpSlg	TTBXItem	ActionMovieSelGroup		Available	Caption: Whole group	-	Available	Review	-	-	-	-
-main.dfm	2433	MnuMlp__4	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+main.dfm	2433	MnuMlp__4	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 main.dfm	2435	MnuMlpSlc	TTBXItem	ActionMovieSelCheck		Available	Caption: Checked	-	Available	Review	-	-	-	-
 main.dfm	2438	MnuMlpSlu	TTBXItem	ActionMovieSelUncheck		Available	Caption: Unchecked	-	Available	Review	-	-	-	-
-main.dfm	2441	MnuMlp__5	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
-main.dfm	2444	MnuMlp__3	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+main.dfm	2441	MnuMlp__5	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
+main.dfm	2444	MnuMlp__3	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 main.dfm	2446	MnuMlpSort	TTBXSubmenuItem	ActionMenuSort		Partial	Caption: Sort by	-	Partial	Review	-	-	-	-
 main.dfm	2450	MnuMlpGrp	TTBXSubmenuItem	ActionMenuGroup		Partial	Caption: Group by	-	Partial	Review	-	-	-	-
 main.dfm	2454	MnuMlpGpf	TTBXSubmenuItem	ActionMenuGroupsFormat		Partial	Caption: Groups formatting	-	Partial	Review	-	-	-	-
 main.dfm	2459	PopupToolbar	TTBXPopupMenu			Review	-	-	Review	Review	-	-	-	-
 main.dfm	2462	MnuTbpOpt	TTBXItem	ActionOptions		Partial	Caption: Preferences...	-	Partial	Review	-	-	-	-
-main.dfm	2465	MnuTbp__1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+main.dfm	2465	MnuTbp__1	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 main.dfm	2467	MnuTbpMtb	TTBXItem	ActionDisplayMainToolbar		Available	Caption: Main Toolbar	-	Available	Review	-	-	-	-
 main.dfm	2470	MnuTbpPtb	TTBXItem	ActionDisplayPictureToolbar		Available	Caption: Picture Toolbar	-	Available	Review	-	-	-	-
 main.dfm	2473	MnuTbpExt	TTBXItem	ActionDisplayExtrasToolbar		Available	Caption: Extras Toolbar	-	Available	Review	-	-	-	-
@@ -1237,7 +1237,7 @@ main.dfm	2654	TBXMnuPicPaste	TTBXItem	ActionPicPaste		Partial	Copy or paste the 
 main.dfm	2657	TBXMnuPicDelete	TTBXItem	ActionPicDelete		Available	Caption: Delete	-	Available	Review	-	-	-	-
 main.dfm	2661	PopupHTMLViewer	TTBXPopupMenu			Review	-	-	Review	Review	-	-	-	-
 main.dfm	2664	MnuHtmlCopy	TTBXItem	MnuHtmlCopyClick		Review	-	-	Review	Review	-	-	-	-
-main.dfm	2669	MnuHtml__1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+main.dfm	2669	MnuHtml__1	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 main.dfm	2671	MnuHtmlEdit	TTBXItem	MnuHtmlEditClick		Review	-	-	Review	Review	-	-	-	-
 main.dfm	2755	PopupFields	TTBXPopupMenu			Review	-	-	Review	Review	-	-	-	-
 main.dfm	2760	PopupOperators	TTBXPopupMenu			Review	-	-	Review	Review	-	-	-	-
@@ -1251,7 +1251,7 @@ number.dfm	70	ENumber	TAntJvSpinEdit			Review	-	-	Review	Review	-	-	-	-
 number.dfm	82	grpNotUnique	TRadioGroup	grpNotUniqueClick		Review	-	-	Review	Review	-	-	-	-
 number.dfm	96	btnFindNum	TTBXButton	btnFindNumClick		Review	-	-	Review	Review	-	-	-	-
 options.dfm	1	OptionsWin	TOptionsWin			Review	-	-	Review	Review	-	-	-	-
-options.dfm	18	Bevel1	TBevel			Review	-	-	Review	Review	-	-	-	-
+options.dfm	18	Bevel1	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options.dfm	22	AntAutoHintLabel1	TAntAutoHintLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	26	btn1	TCorelButton	btn1Click		Review	-	-	Review	Review	-	-	-	-
 options.dfm	34	btn2	TCorelButton			Review	-	-	Review	Review	-	-	-	-
@@ -1260,11 +1260,11 @@ options.dfm	51	btn4	TCorelButton			Review	-	-	Review	Review	-	-	-	-
 options.dfm	56	LvCat	TTreeView			Review	-	-	Review	Review	-	-	-	-
 options.dfm	91	PageControl1	TPageControl			Review	-	-	Review	Review	-	-	-	-
 options.dfm	103	TabSheetDisplay	TTabSheet			Review	-	-	Review	Review	-	-	-	-
-options.dfm	109	Bevel5	TBevel			Review	-	-	Review	Review	-	-	-	-
+options.dfm	109	Bevel5	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options.dfm	117	LHToolbar	TLabel			Review	-	-	Review	Review	-	-	-	-
-options.dfm	126	Bevel6	TBevel			Review	-	-	Review	Review	-	-	-	-
+options.dfm	126	Bevel6	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options.dfm	134	LHStartup	TLabel			Review	-	-	Review	Review	-	-	-	-
-options.dfm	143	Bevel16	TBevel			Review	-	-	Review	Review	-	-	-	-
+options.dfm	143	Bevel16	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options.dfm	151	LHMainWindow	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	160	LIconSet	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	168	LColorType	TLabel			Review	-	-	Review	Review	-	-	-	-
@@ -1279,17 +1279,17 @@ options.dfm	257	CBAutoFocus	TCheckBox			Review	-	-	Review	Review	-	-	-	-
 options.dfm	267	CBForceRefresh	TCheckBox			Review	-	-	Review	Review	-	-	-	-
 options.dfm	279	CBScrollUnderPointer	TCheckBox			Review	-	-	Review	Review	-	-	-	-
 options.dfm	291	TabSheetToolbar	TTabSheet			Review	-	-	Review	Review	-	-	-	-
-options.dfm	297	Bevel21	TBevel			Review	-	-	Review	Review	-	-	-	-
+options.dfm	297	Bevel21	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options.dfm	305	LHCustomizeToolbar	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	315	LvCustomizeToolbar	TListView			Review	-	-	Review	Review	-	-	-	-
 options.dfm	333	TabSheetFiles	TTabSheet			Review	-	-	Review	Review	-	-	-	-
-options.dfm	339	Bevel19	TBevel			Review	-	-	Review	Review	-	-	-	-
-options.dfm	347	Bevel7	TBevel			Review	-	-	Review	Review	-	-	-	-
+options.dfm	339	Bevel19	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
+options.dfm	347	Bevel7	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options.dfm	355	LHSaving	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	364	LRepairAssociations	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	373	LRecentFiles	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	381	LHHistory	TLabel			Review	-	-	Review	Review	-	-	-	-
-options.dfm	390	Bevel32	TBevel			Review	-	-	Review	Review	-	-	-	-
+options.dfm	390	Bevel32	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options.dfm	398	LHHTMLTemplate	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	407	CBBackup	TCheckBox			Review	-	-	Review	Review	-	-	-	-
 options.dfm	416	BtnRepairAssoc	TCorelButton	BtnRepairAssocClick		Review	-	-	Review	Review	-	-	-	-
@@ -1303,11 +1303,11 @@ options.dfm	492	EHTMLTemplate	TAntJvComboEditXP			Review	-	-	Review	Review	-	-	-
 options.dfm	504	EAutoLoadCF	TAntJvComboEditXP			Review	-	-	Review	Review	-	-	-	-
 options.dfm	516	CBAutoloadCF	TCheckBox	CBAutoLoadCFClick		Review	-	-	Review	Review	-	-	-	-
 options.dfm	529	TabSheetMoviesList	TTabSheet			Review	-	-	Review	Review	-	-	-	-
-options.dfm	534	Bevel3	TBevel			Review	-	-	Review	Review	-	-	-	-
-options.dfm	542	Bevel2	TBevel			Review	-	-	Review	Review	-	-	-	-
+options.dfm	534	Bevel3	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
+options.dfm	542	Bevel2	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options.dfm	550	LHDisplay	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	559	LHOperations	TLabel			Review	-	-	Review	Review	-	-	-	-
-options.dfm	568	Bevel17	TBevel			Review	-	-	Review	Review	-	-	-	-
+options.dfm	568	Bevel17	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options.dfm	576	LHShortcut	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	585	LShortcutPrev	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	593	LShortcutNext	TLabel			Review	-	-	Review	Review	-	-	-	-
@@ -1327,7 +1327,7 @@ options.dfm	715	CBAutoStretchListGrid	TCheckBox			Review	-	-	Review	Review	-	-	-
 options.dfm	724	CBAutoStretchListThumbs	TCheckBox			Review	-	-	Review	Review	-	-	-	-
 options.dfm	733	CBCheckboxesInThumbs	TCheckBox	CBCheckboxesInThumbsClick		Review	-	-	Review	Review	-	-	-	-
 options.dfm	744	TabSheetTitleFormatting	TTabSheet			Review	-	-	Review	Review	-	-	-	-
-options.dfm	750	Bevel22	TBevel			Review	-	-	Review	Review	-	-	-	-
+options.dfm	750	Bevel22	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options.dfm	758	LTitleColumn	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	766	LHFormatting	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	775	LPrefixes2	TLabel			Review	-	-	Review	Review	-	-	-	-
@@ -1339,9 +1339,9 @@ options.dfm	837	EPrefixes	TMemo			Review	-	-	Review	Review	-	-	-	-
 options.dfm	846	ETitleTemplate	TEdit			Review	-	-	Review	Review	-	-	-	-
 options.dfm	854	BtnInsertFieldTag	TTBXButton			Review	-	-	Review	Review	-	-	-	-
 options.dfm	868	TabSheetGroupinh	TTabSheet			Review	-	-	Review	Review	-	-	-	-
-options.dfm	874	Bevel9	TBevel			Review	-	-	Review	Review	-	-	-	-
+options.dfm	874	Bevel9	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options.dfm	882	LHGrouping	TLabel			Review	-	-	Review	Review	-	-	-	-
-options.dfm	891	Bevel30	TBevel			Review	-	-	Review	Review	-	-	-	-
+options.dfm	891	Bevel30	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options.dfm	899	LHCommonGroups	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	908	lblGroupLocation	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	915	CBGroupUnique	TCheckBox			Review	-	-	Review	Review	-	-	-	-
@@ -1355,14 +1355,14 @@ options.dfm	985	EGroupMultiSep	TComboBox			Review	-	-	Review	Review	-	-	-	-
 options.dfm	1002	CBGroupMultiAddPatch	TCheckBox			Review	-	-	Review	Review	-	-	-	-
 options.dfm	1013	CBSortGroupsByCount	TCheckBox	CBGroupMultiClick		Review	-	-	Review	Review	-	-	-	-
 options.dfm	1024	TabSheet1	TTabSheet			Review	-	-	Review	Review	-	-	-	-
-options.dfm	1030	Bevel34	TBevel			Review	-	-	Review	Review	-	-	-	-
-options.dfm	1038	Bevel35	TBevel			Review	-	-	Review	Review	-	-	-	-
+options.dfm	1030	Bevel34	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
+options.dfm	1038	Bevel35	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options.dfm	1046	LHExtraDisplay	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	1055	Label2	TLabel			Review	-	-	Review	Review	-	-	-	-
-options.dfm	1064	Bevel36	TBevel			Review	-	-	Review	Review	-	-	-	-
+options.dfm	1064	Bevel36	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options.dfm	1072	lblExtraGroupLocation	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	1079	LHExtraGrouping	TLabel			Review	-	-	Review	Review	-	-	-	-
-options.dfm	1088	Bevel37	TBevel			Review	-	-	Review	Review	-	-	-	-
+options.dfm	1088	Bevel37	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options.dfm	1096	LHExtraCommonGroups	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	1105	CBExtraCheckboxes	TCheckBox	CBCheckboxesClick		Review	-	-	Review	Review	-	-	-	-
 options.dfm	1115	CBExtraNumWithTitle	TCheckBox			Review	-	-	Review	Review	-	-	-	-
@@ -1378,19 +1378,19 @@ options.dfm	1207	RBExtraGroupsBelow	TRadioButton			Review	-	-	Review	Review	-	-	
 options.dfm	1216	CBExtraInfoWhenNoPic	TCheckBox			Review	-	-	Review	Review	-	-	-	-
 options.dfm	1225	CBExtraCellBorders	TCheckBox			Review	-	-	Review	Review	-	-	-	-
 options.dfm	1235	TabSheetMovieInformation	TTabSheet			Review	-	-	Review	Review	-	-	-	-
-options.dfm	1241	Bevel11	TBevel			Review	-	-	Review	Review	-	-	-	-
-options.dfm	1249	Bevel13	TBevel			Review	-	-	Review	Review	-	-	-	-
+options.dfm	1241	Bevel11	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
+options.dfm	1249	Bevel13	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options.dfm	1257	LHPictureWindow	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	1266	LPictureBackground	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	1274	LHAddMovie	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	1283	LDefaultValues	TLabel			Review	-	-	Review	Review	-	-	-	-
-options.dfm	1292	Bevel27	TBevel			Review	-	-	Review	Review	-	-	-	-
+options.dfm	1292	Bevel27	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options.dfm	1300	LHRating	TLabel			Review	-	-	Review	Review	-	-	-	-
-options.dfm	1309	Bevel31	TBevel			Review	-	-	Review	Review	-	-	-	-
+options.dfm	1309	Bevel31	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options.dfm	1317	LHMovieFrame	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	1326	LMovieFrameBackground	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	1334	LColorTag	TLabel			Review	-	-	Review	Review	-	-	-	-
-options.dfm	1343	Bevel33	TBevel			Review	-	-	Review	Review	-	-	-	-
+options.dfm	1343	Bevel33	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options.dfm	1351	LHAddExtra	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	1360	LExtraDefaultPicture	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	1368	LDefaultPicture	TLabel			Review	-	-	Review	Review	-	-	-	-
@@ -1412,7 +1412,7 @@ options.dfm	1518	CBExtraChecked	TCheckBox			Review	-	-	Review	Review	-	-	-	-
 options.dfm	1526	EDefaultPicture	TAntJvComboEditXP			Review	-	-	Review	Review	-	-	-	-
 options.dfm	1538	EExtraDefaultPicture	TAntJvComboEditXP			Review	-	-	Review	Review	-	-	-	-
 options.dfm	1551	TabSheetComboBox	TTabSheet			Review	-	-	Review	Review	-	-	-	-
-options.dfm	1557	Bevel4	TBevel			Review	-	-	Review	Review	-	-	-	-
+options.dfm	1557	Bevel4	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options.dfm	1565	LHComboBoxItems	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	1574	LListEdit	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	1581	LListOptions	TGroupBox			Review	-	-	Review	Review	-	-	-	-
@@ -1424,12 +1424,12 @@ options.dfm	1627	CBComboCatalogValues	TCheckBox	CBComboCatalogValuesClick		Revie
 options.dfm	1637	CBComboSameForAll	TCheckBox			Review	-	-	Review	Review	-	-	-	-
 options.dfm	1645	cbxComboSelect	TComboBox			Review	-	-	Review	Review	-	-	-	-
 options.dfm	1674	TabSheetGetInfo	TTabSheet			Review	-	-	Review	Review	-	-	-	-
-options.dfm	1680	Bevel28	TBevel			Review	-	-	Review	Review	-	-	-	-
-options.dfm	1688	Bevel14	TBevel			Review	-	-	Review	Review	-	-	-	-
+options.dfm	1680	Bevel28	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
+options.dfm	1688	Bevel14	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options.dfm	1696	LHVideoDragDrop	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	1705	LDNDSizeUnit	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	1713	LHGetInfoVideo	TLabel			Review	-	-	Review	Review	-	-	-	-
-options.dfm	1722	Bevel29	TBevel			Review	-	-	Review	Review	-	-	-	-
+options.dfm	1722	Bevel29	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options.dfm	1730	LHGetInfoAudio	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	1739	LExtVideo	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	1746	CBDNDAudioChannels	TCheckBox			Review	-	-	Review	Review	-	-	-	-
@@ -1457,7 +1457,7 @@ options.dfm	1938	CBDNDAllowClear	TCheckBox			Review	-	-	Review	Review	-	-	-	-
 options.dfm	1947	CBDNDFileNameFilePath	TCheckBox			Review	-	-	Review	Review	-	-	-	-
 options.dfm	1956	CBDNDPicture	TCheckBox			Review	-	-	Review	Review	-	-	-	-
 options.dfm	1966	TabSheetPictureImport	TTabSheet			Review	-	-	Review	Review	-	-	-	-
-options.dfm	1972	Bevel24	TBevel			Review	-	-	Review	Review	-	-	-	-
+options.dfm	1972	Bevel24	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options.dfm	1980	LHImportPic	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	1989	LPicNamingNote	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	2003	LPicCopyNote	TLabel			Review	-	-	Review	Review	-	-	-	-
@@ -1509,7 +1509,7 @@ options.dfm	2316	RBExtraPicImport	TRadioButton	RBPicImportClick		Review	-	-	Revi
 options.dfm	2325	PicNamingFrame	TFileNamingFrame			Review	-	-	Review	Review	-	-	-	-
 options.dfm	2332	grp	TGroupBox			Review	-	-	Review	Review	-	-	-	-
 options.dfm	2338	TabSheetSearch	TTabSheet			Review	-	-	Review	Review	-	-	-	-
-options.dfm	2344	Bevel18	TBevel			Review	-	-	Review	Review	-	-	-	-
+options.dfm	2344	Bevel18	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options.dfm	2352	LHSearch	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	2361	LSearchEdit	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	2369	LSearchNotes	TLabel			Review	-	-	Review	Review	-	-	-	-
@@ -1525,8 +1525,8 @@ options.dfm	2466	btnSearchDel	TTBXButton	btnSearchDelClick		Review	-	-	Review	Re
 options.dfm	2478	btnSearchAdd	TTBXButton	btnSearchAddClick		Review	-	-	Review	Review	-	-	-	-
 options.dfm	2490	btnInsertFieldTagURL	TTBXButton			Review	-	-	Review	Review	-	-	-	-
 options.dfm	2504	TabSheetScripting	TTabSheet			Review	-	-	Review	Review	-	-	-	-
-options.dfm	2510	Bevel10	TBevel			Review	-	-	Review	Review	-	-	-	-
-options.dfm	2518	Bevel20	TBevel			Review	-	-	Review	Review	-	-	-	-
+options.dfm	2510	Bevel10	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
+options.dfm	2518	Bevel20	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options.dfm	2526	LHScript	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	2535	LProxyServer	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	2543	LProxyUsername	TLabel			Review	-	-	Review	Review	-	-	-	-
@@ -1543,11 +1543,11 @@ options.dfm	2645	CBKeepConnection	TCheckBox	CBProxyClick		Review	-	-	Review	Revi
 options.dfm	2655	EProxyPort	TAntJvSpinEdit			Review	-	-	Review	Review	-	-	-	-
 options.dfm	2666	CBHTTP10	TCheckBox	CBProxyClick		Review	-	-	Review	Review	-	-	-	-
 options.dfm	2677	TabSheetExport	TTabSheet			Review	-	-	Review	Review	-	-	-	-
-options.dfm	2683	Bevel26	TBevel			Review	-	-	Review	Review	-	-	-	-
-options.dfm	2691	Bevel23	TBevel			Review	-	-	Review	Review	-	-	-	-
-options.dfm	2699	Bevel8	TBevel			Review	-	-	Review	Review	-	-	-	-
+options.dfm	2683	Bevel26	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
+options.dfm	2691	Bevel23	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
+options.dfm	2699	Bevel8	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options.dfm	2707	LHHTML	TLabel			Review	-	-	Review	Review	-	-	-	-
-options.dfm	2716	Bevel15	TBevel			Review	-	-	Review	Review	-	-	-	-
+options.dfm	2716	Bevel15	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options.dfm	2724	LHPictures	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	2733	LLineBreaks	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	2741	LHExportFileNames	TLabel			Review	-	-	Review	Review	-	-	-	-
@@ -1577,7 +1577,7 @@ options.dfm	2958	EExpFileExt	TComboBox			Review	-	-	Review	Review	-	-	-	-
 options.dfm	2975	EForceExtraPicSizeW	TEdit			Review	-	-	Review	Review	-	-	-	-
 options.dfm	2983	EForceExtraPicSizeH	TEdit			Review	-	-	Review	Review	-	-	-	-
 options.dfm	2992	TabSheetFolders	TTabSheet			Review	-	-	Review	Review	-	-	-	-
-options.dfm	2998	Bevel12	TBevel			Review	-	-	Review	Review	-	-	-	-
+options.dfm	2998	Bevel12	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options.dfm	3006	LHFoldersDialogs	TLabel			Review	-	-	Review	Review	-	-	-	-
 options.dfm	3015	LFolderToUse	TGroupBox			Review	-	-	Review	Review	-	-	-	-
 options.dfm	3024	RBFolderDefault	TRadioButton	RBFolderDefaultClick		Review	-	-	Review	Review	-	-	-	-
@@ -1588,7 +1588,7 @@ options.dfm	3077	CBSameForAll	TCheckBox	CBSameForAllClick		Review	-	-	Review	Rev
 options.dfm	3087	EFolderSpecified	TAntJvComboEditXP			Review	-	-	Review	Review	-	-	-	-
 options.dfm	3101	PopupFields	TTBXPopupMenu			Review	-	-	Review	Review	-	-	-	-
 options_defaultvalues.dfm	1	DefaultValuesWin	TDefaultValuesWin			Review	-	-	Review	Review	-	-	-	-
-options_defaultvalues.dfm	12	Bevel1	TBevel			Review	-	-	Review	Review	-	-	-	-
+options_defaultvalues.dfm	12	Bevel1	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options_defaultvalues.dfm	16	AntAutoHintLabel1	TAntAutoHintLabel			Review	-	-	Review	Review	-	-	-	-
 options_defaultvalues.dfm	20	btn1	TCorelButton			Review	-	-	Review	Review	-	-	-	-
 options_defaultvalues.dfm	29	btn2	TCorelButton	btn2Click		Review	-	-	Review	Review	-	-	-	-
@@ -1604,7 +1604,7 @@ options_defaultvalues.dfm	82	ImgExpand2	TImage			Review	-	-	Review	Review	-	-	-	
 options_defaultvalues.dfm	85	EComments	TMemo			Review	-	-	Review	Review	-	-	-	-
 options_defaultvalues.dfm	89	PanelVideo	TPanel			Review	-	-	Review	Review	-	-	-	-
 options_extradefaultvalues.dfm	1	ExtraDefaultValuesWin	TExtraDefaultValuesWin			Review	-	-	Review	Review	-	-	-	-
-options_extradefaultvalues.dfm	11	Bevel1	TBevel			Review	-	-	Review	Review	-	-	-	-
+options_extradefaultvalues.dfm	11	Bevel1	TBevel			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options_extradefaultvalues.dfm	15	AntAutoHintLabel1	TAntAutoHintLabel			Review	-	-	Review	Review	-	-	-	-
 options_extradefaultvalues.dfm	19	btn1	TCorelButton			Review	-	-	Review	Review	-	-	-	-
 options_extradefaultvalues.dfm	28	btn2	TCorelButton	btn2Click		Review	-	-	Review	Review	-	-	-	-
@@ -1632,18 +1632,18 @@ printform.dfm	75	ToolbarPreview	TTBXToolbar			Review	-	-	Review	Review	-	-	-	-
 printform.dfm	84	TBItem2	TTBXItem	ActionPreviewRefresh		Review	Caption: Refresh	-	Review	Review	-	-	-	-
 printform.dfm	88	TBItem10	TTBXItem	ActionFileLoad		Review	Caption: Load template...	-	Review	Review	-	-	-	-
 printform.dfm	91	TBItem30	TTBXItem	ActionFileDesigner		Review	Caption: Designer...	-	Review	Review	-	-	-	-
-printform.dfm	95	TBSeparatorItem7	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+printform.dfm	95	TBSeparatorItem7	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 printform.dfm	97	TBItem29	TTBXItem	ActionPrint		Review	Caption: Print...	-	Review	Review	-	-	-	-
-printform.dfm	101	TBSeparatorItem1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+printform.dfm	101	TBSeparatorItem1	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 printform.dfm	103	TBItem6	TTBXItem	ActionPreviewPageFirst		Review	Caption: First page	-	Review	Review	-	-	-	-
 printform.dfm	106	TBItem5	TTBXItem	ActionPreviewPagePrevious		Review	Caption: Previous page	-	Review	Review	-	-	-	-
 printform.dfm	109	TBItem4	TTBXItem	ActionPreviewPageNext		Review	Caption: Next page	-	Review	Review	-	-	-	-
 printform.dfm	112	TBItem3	TTBXItem	ActionPreviewPageLast		Review	Caption: Last page	-	Review	Review	-	-	-	-
-printform.dfm	115	TBSeparatorItem2	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+printform.dfm	115	TBSeparatorItem2	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 printform.dfm	117	TBItem7	TTBXItem	ActionPreviewPageFull		Review	Caption: Full page	-	Review	Review	-	-	-	-
 printform.dfm	120	TBItem9	TTBXItem	ActionPreviewPageTwo		Review	Caption: Two pages	-	Review	Review	-	-	-	-
 printform.dfm	123	TBItem8	TTBXItem	ActionPreviewPageWidth		Review	Caption: Page width	-	Review	Review	-	-	-	-
-printform.dfm	127	TBSeparatorItem3	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+printform.dfm	127	TBSeparatorItem3	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 printform.dfm	129	TBItem14	TTBXItem	ActionPreviewZoomOut		Review	Caption: Zoom out	-	Review	Review	-	-	-	-
 printform.dfm	132	EZoom	TTBXEditItem			Review	-	-	Review	Review	-	-	-	-
 printform.dfm	137	TBItem16	TTBXItem	ActionPreviewZoomIn		Review	Caption: Zoom in	-	Review	Review	-	-	-	-
@@ -1674,13 +1674,13 @@ printform.dfm	384	TBItem13	TTBXItem	ActionPreviewRefresh		Review	Caption: Refres
 printform.dfm	387	TBItem12	TTBXItem	ActionFileLoad		Review	Caption: Load template...	-	Review	Review	-	-	-	-
 printform.dfm	391	popupPreview	TTBXPopupMenu			Review	-	-	Review	Review	-	-	-	-
 printform.dfm	394	TBItem24	TTBXItem	ActionPreviewRefresh		Review	Caption: Refresh	-	Review	Review	-	-	-	-
-printform.dfm	397	TBSeparatorItem6	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+printform.dfm	397	TBSeparatorItem6	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 printform.dfm	399	TBItem25	TTBXItem	ActionPreviewPageFull		Review	Caption: Full page	-	Review	Review	-	-	-	-
 printform.dfm	402	TBItem22	TTBXItem	ActionPreviewPageTwo		Review	Caption: Two pages	-	Review	Review	-	-	-	-
 printform.dfm	405	TBItem21	TTBXItem	ActionPreviewPageWidth		Review	Caption: Page width	-	Review	Review	-	-	-	-
 printform.dfm	408	TBItem28	TTBXItem	ActionPreviewZoomIn		Review	Caption: Zoom in	-	Review	Review	-	-	-	-
 printform.dfm	411	TBItem23	TTBXItem	ActionPreviewZoomOut		Review	Caption: Zoom out	-	Review	Review	-	-	-	-
-printform.dfm	414	TBSeparatorItem4	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+printform.dfm	414	TBSeparatorItem4	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 printform.dfm	416	TBItem27	TTBXItem	ActionPreviewPageFirst		Review	Caption: First page	-	Review	Review	-	-	-	-
 printform.dfm	419	TBItem26	TTBXItem	ActionPreviewPageLast		Review	Caption: Last page	-	Review	Review	-	-	-	-
 progress.dfm	1	ProgressWin	TProgressWin			Review	-	-	Review	Review	-	-	-	-
@@ -1723,7 +1723,7 @@ stats.dfm	142	tbbSaveAs	TTBXItem	ActionSaveAs		Review	Caption: Save as...	-	Revi
 stats.dfm	145	tbbCopy	TTBXSubmenuItem	ActionCopy		Review	Caption: Copy	-	Review	Review	-	-	-	-
 stats.dfm	148	tbbCopyMetafile	TTBXItem	ActionCopyWMF		Review	Caption: As Metafile	-	Review	Review	-	-	-	-
 stats.dfm	151	tbbCopyBitmap	TTBXItem	ActionCopyBMP		Review	Caption: As Bitmap	-	Review	Review	-	-	-	-
-stats.dfm	155	tbs1	TTBXSeparatorItem			Review	-	-	Review	Review	-	-	-	-
+stats.dfm	155	tbs1	TTBXSeparatorItem			Review	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 stats.dfm	157	tbbOptions	TTBXSubmenuItem	ActionOptions		Review	Caption: Options	-	Review	Review	-	-	-	-
 stats.dfm	161	tbbOptionsLegend	TTBXItem	ActionOptionsLegend		Review	Caption: Legend	-	Review	Review	-	-	-	-
 stats.dfm	164	tbbOptionsLabel	TTBXItem	ActionOptionsLabels		Review	Caption: Labels	-	Review	Review	-	-	-	-

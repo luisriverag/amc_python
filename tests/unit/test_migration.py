@@ -105,3 +105,68 @@ def test_invalid_preferences_cannot_be_applied(tmp_path):
         path.write_text(text)
         with pytest.raises(ValueError):
             display_preferences(path)
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"native_supplementary_records": [{"picture_path": "pictures/77.png"}]},
+        {"xml_movie_sections": ['<Extras><Extra EPicture="pictures/77.png"/></Extras>']},
+    ],
+)
+def test_restore_rejects_missing_extra_even_with_valid_catalog_checksum(tmp_path, extra):
+    from zipfile import ZipFile
+
+    source = tmp_path / "source.json"
+    save(Catalog([Movie(number=1, title="Missing", extras=extra)]), source)
+    archive = tmp_path / "test.zip"
+    with ZipFile(archive, "w") as out:
+        out.write(source, "catalog.json")
+        out.writestr(
+            "manifest.json",
+            json.dumps({"catalog.json": hashlib.sha256(source.read_bytes()).hexdigest()}),
+        )
+    with pytest.raises(ValueError, match="archived picture"):
+        restore_archive(archive, tmp_path / "Result")
+    assert not (tmp_path / "Result").exists()
+
+
+@pytest.mark.parametrize("change", ["number", "title"])
+def test_migration_aborts_when_staged_data_differs(tmp_path, change):
+    source = create_sample(tmp_path / "Source")
+    original = source.read_bytes()
+
+    def alter(archive, folder):
+        path = restore_archive(archive, folder)
+        catalog = load(path)
+        setattr(catalog.get(1), change, 17 if change == "number" else "Different")
+        save(catalog, path)
+        return path
+
+    with (
+        patch("amc.migration.restore_archive", side_effect=alter),
+        pytest.raises(ValueError, match="numbers changed|differ"),
+    ):
+        migrate(preview(source), tmp_path / "Result")
+    assert source.read_bytes() == original and not (tmp_path / "Result").exists()
+
+
+def test_windows_discovery_unsupported_art_and_unreadable_data(tmp_path, monkeypatch):
+    from amc.migration import common_folders
+
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    monkeypatch.setenv("PROGRAMDATA", str(tmp_path))
+    folder = tmp_path / "Ant Movie Catalog"
+    folder.mkdir()
+    (folder / "MovieCatalog.exe").touch()
+    (folder / "movies.amc").touch()
+    assert common_folders().count(folder) == 1
+    assert discover((folder,)) == ([folder / "movies.amc"], [folder])
+    source = tmp_path / "test.json"
+    (tmp_path / "poster.xyz").touch()
+    save(Catalog([Movie(number=1, title="Test", picture="poster.xyz")]), source)
+    assert "Unsupported picture" in preview(source).problems[0]
+    with pytest.raises(ValueError, match="data folder"):
+        preview(source, source)
+    with pytest.raises(ValueError, match="catalog"):
+        preview(folder)

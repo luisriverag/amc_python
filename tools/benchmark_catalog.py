@@ -70,6 +70,35 @@ def measure(size: int, repeats: int) -> dict[str, object]:
     return result
 
 
+def regressions(baseline: Path, candidate: Path) -> list[str]:
+    """Compare corresponding runs on the same runner using the A3 review threshold."""
+
+    def read(path: Path) -> dict[int, dict]:
+        samples: dict[int, dict] = {}
+        for line in path.read_text(encoding="utf-8").splitlines():
+            item = json.loads(line)
+            if item["movies"] in samples:
+                raise ValueError("Duplicate benchmark size")
+            samples[item["movies"]] = item
+        return samples
+
+    old, new = read(baseline), read(candidate)
+    if not old or old.keys() != new.keys():
+        raise ValueError("Benchmark sizes differ or are missing")
+    warnings = []
+    for size, before in old.items():
+        after = new[size]
+        if any(before[k] != after[k] for k in ("runs", "python", "platform")):
+            raise ValueError("Benchmark conditions differ")
+        for key in ("open_s", "search_s", "save_s", "populate_s", "scroll_s", "peak_mib"):
+            a, b = (s[key] if key == "peak_mib" else s["medians"][key] for s in (before, after))
+            if b > a * 1.10:
+                warnings.append(
+                    f"{size} movies, {key} increased from {a} to {b}. Repeat to confirm."
+                )
+    return warnings
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("size", type=int)

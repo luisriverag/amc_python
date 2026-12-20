@@ -312,7 +312,7 @@ def recent(window: CatalogWindow) -> None:
             number = movies[int(tree.selection()[0])].number
             dialog.destroy()
             window.clear_filters()
-            window.refresh(reveal=number)
+            window._reveal_movie_row(str(number))
 
     tree.bind("<Double-1>", jump)
     tree.bind("<Return>", jump)

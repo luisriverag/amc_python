@@ -2805,3 +2805,795 @@ def test_migration_assistant_invalidates_preview_and_opens_verified_copy(real_ro
     assert window.path == tmp_path / "AMC Migration" / "Collection" / "catalog.json"
     assert window.service.catalog.get(1).title == "Alien"
     assert source.read_bytes() == original
+
+
+def test_snapshot_and_portable_recovery(real_root, tmp_path):
+    from amc.portable import migration_wizard
+
+    w = _open_window(real_root, tmp_path)
+    source = w.path
+    original = source.read_bytes()
+    archive = tmp_path / "backup.zip"
+    with (
+        patch("tkinter.messagebox.askyesnocancel", side_effect=[None, True, True, False, False]),
+        patch("tkinter.messagebox.askokcancel", side_effect=[False, True]),
+        patch("tkinter.messagebox.showinfo") as info,
+        patch("tkinter.messagebox.showerror") as error,
+        patch("tkinter.filedialog.askopenfilenames", return_value=()),
+        patch("tkinter.filedialog.asksaveasfilename", return_value=str(archive)),
+        patch("tkinter.filedialog.askopenfilename", return_value=str(archive)),
+        patch("tkinter.filedialog.askdirectory", return_value=str(tmp_path)),
+        patch("tkinter.simpledialog.askstring", side_effect=["..", "Restored"]),
+    ):
+        migration_wizard(w)
+        migration_wizard(w)
+        assert not archive.exists()
+        migration_wizard(w)
+        info.assert_called_once()
+        migration_wizard(w)
+        error.assert_called_once()
+        assert w.path == source
+        migration_wizard(w)
+    assert w.path == tmp_path / "Restored" / "catalog.json"
+    assert load(w.path).get(1).title == "Alien"
+    recovered = tmp_path / "Recovered.json"
+    with (
+        patch(
+            "tkinter.filedialog.askopenfilename",
+            side_effect=["", str(tmp_path / "gone.json"), *[str(source)] * 3],
+        ),
+        patch(
+            "tkinter.filedialog.asksaveasfilename", side_effect=["", str(source), str(recovered)]
+        ),
+        patch("tkinter.messagebox.showerror") as error,
+    ):
+        for _ in range(4):
+            w.recover_snapshot()
+        assert error.call_count == 2 and not recovered.exists()
+        w.recover_snapshot()
+    assert w.path == recovered and load(recovered).get(1).title == "Alien"
+    assert source.read_bytes() == original
+
+
+def test_sample_restore_and_more_tools(real_root, tmp_path):
+    from amc.getting_started import restore, welcome
+
+    w = _open_window(real_root, tmp_path)
+    original = w.path
+    welcome(w)
+    dialog = _toplevels(real_root)[0]
+    more = next(c for c in _descendants(dialog) if isinstance(c, ttk.Checkbutton))
+    for visible in (True, False):
+        more.invoke()
+        real_root.update()
+        assert bool(_buttons(dialog)["Load Workspace"].winfo_ismapped()) is visible
+    with patch("tkinter.filedialog.askdirectory", return_value=str(tmp_path)):
+        (tmp_path / "AMC Sample").mkdir()
+        _buttons(dialog)["Explore a sample collection"].invoke()
+        assert w.path == tmp_path / "AMC Sample 2" / "Sample.json"
+        archive = w.path.parent / "Reset.zip"
+        with (
+            patch(
+                "tkinter.filedialog.askopenfilename", side_effect=["", str(original), str(archive)]
+            ),
+            patch("tkinter.messagebox.showerror") as error,
+        ):
+            restore(w)
+            restore(w)
+            error.assert_called_once()
+            assert w.path.name == "Sample.json"
+            restore(w)
+    assert w.path == tmp_path / "Restored AMC" / "catalog.json" and len(load(w.path)) == 5
+    assert load(original).get(1).title == "Alien"
+
+
+def test_sync_conflict_cancellation_confirmation_and_reopen(real_root, tmp_path):
+    from dataclasses import replace
+
+    from amc.review import sync_window
+
+    w = _open_window(real_root, tmp_path)
+    w.service.enable_identities()
+    base = tmp_path / "base.json"
+    other = tmp_path / "other.json"
+    for path in [base, other]:
+        path.write_bytes(w.path.read_bytes())
+    right = CatalogService(other)
+    right.replace(1, replace(right.catalog.get(1), title="New", year=1980))
+    w.service.replace(1, replace(w.service.catalog.get(1), title="Local", producer="Test"))
+    original = (w.path.read_bytes(), other.read_bytes())
+    with (
+        patch("tkinter.filedialog.askopenfilename", side_effect=["", str(other), str(base)]),
+        patch("tkinter.messagebox.askyesnocancel", side_effect=[None, False, True]),
+        patch("tkinter.messagebox.askokcancel", side_effect=[False, True]),
+        patch("tkinter.messagebox.showinfo") as info,
+        patch("tkinter.messagebox.showerror") as error,
+    ):
+        sync_window(w)
+        assert not _toplevels(real_root)
+        sync_window(w)
+        dialog = _toplevels(real_root)[0]
+        tree = next(c for c in _descendants(dialog) if isinstance(c, ttk.Treeview))
+        tree.selection_set(*tree.get_children())
+        apply = _buttons(dialog)["Synchronize Selected"]
+        for _ in range(2):
+            apply.invoke()
+            assert (w.path.read_bytes(), other.read_bytes()) == original
+        apply.invoke()
+        error.assert_not_called()
+        info.assert_called_once()
+    for path in (w.path, other):
+        movie = load(path).get(1)
+        assert (movie.title, movie.year, movie.producer) == ("New", 1980, "Test")
+    assert load(base).get(1).title == "Alien"
+
+
+def test_collection_activity_insights_and_filters(real_root, tmp_path):
+    from amc.identity import activity
+    from amc.review import collection_window, insights_window
+
+    w = _open_window(real_root, tmp_path)
+
+    def open_collection():
+        w.table.selection_set("1")
+        collection_window(w)
+        return _buttons(_toplevels(real_root)[0])
+
+    buttons = open_collection()
+    with (
+        patch("tkinter.simpledialog.askstring", side_effect=[None, "invalid", "2025-01-02"]),
+        patch("tkinter.messagebox.showerror") as error,
+    ):
+        for _ in range(3):
+            buttons["Log viewing"].invoke()
+        error.assert_called_once()
+    assert activity(load(w.path).metadata, 1)["views"] == ["2025-01-02"]
+    open_collection()["Toggle favorite"].invoke()
+    open_collection()["Favorites"].invoke()
+    assert w._collection_rule == "favorite" and w.table.get_children() == ("1",)
+    w.table.selection_remove("1")
+    collection_window(w)
+    _buttons(_toplevels(real_root)[0])["Pick a random visible movie"].invoke()
+    assert w.table.selection() == ("1",) and w.table.focus() == "1"
+    insights_window(w)
+    dialog = _toplevels(real_root)[0]
+    _buttons(dialog)["Edit selected movie"].invoke()
+    form = _toplevels(dialog)[0]
+    _labeled_entry(form, "Shelf").insert(0, "South")
+    price = _labeled_entry(form, "Price")
+    price.insert(0, "oops")
+    with patch("tkinter.messagebox.showerror") as error:
+        _buttons(form)["Save"].invoke()
+        error.assert_called_once()
+    price.delete(0, "end")
+    _buttons(form)["Save"].invoke()
+    assert activity(load(w.path).metadata, 1)["profile"]["Shelf"] == "South"
+    tree = next(c for c in _descendants(dialog) if isinstance(c, ttk.Treeview))
+    tree.selection_set(tree.get_children()[0])
+    _buttons(dialog)["Show movies"].invoke()
+    assert w.table.get_children() == ("1",) and not dialog.winfo_exists()
+
+
+def test_cleanup_preset_rejects_invalid_input_without_overwriting_catalog(real_root, tmp_path):
+    from amc.review import clean_window
+
+    w = _open_window(real_root, tmp_path)
+    w.table.selection_set("1")
+    original = w.path.read_bytes()
+    clean_window(w)
+    dialog = _toplevels(real_root)[0]
+    buttons = _buttons(dialog)
+    fields = next(c for c in _descendants(dialog) if isinstance(c, tk.Listbox))
+    fields.selection_set(0)
+    mode = _comboboxes(dialog)[0]
+    mode.set("Replace")
+    entries = [c for c in _descendants(dialog) if isinstance(c, ttk.Entry) and c is not mode]
+    entries[0].insert(0, "Alien")
+    preset = tmp_path / "example.cleanup"
+    with (
+        patch("tkinter.filedialog.asksaveasfilename", side_effect=["", str(w.path), str(preset)]),
+        patch("tkinter.filedialog.askopenfilename", return_value=str(preset)),
+        patch("tkinter.messagebox.showerror") as error,
+    ):
+        for _ in range(3):
+            buttons["Save preset"].invoke()
+        error.assert_called_once()
+        fields.selection_clear(0, "end")
+        mode.current(0)
+        entries[0].delete(0, "end")
+        buttons["Load preset"].invoke()
+        assert (
+            fields.curselection() == (0,)
+            and mode.get() == "Replace"
+            and entries[0].get() == "Alien"
+        )
+        preset.write_text('[["oops"],"Replace","",""]')
+        buttons["Load preset"].invoke()
+        assert error.call_count == 2
+    assert w.path.read_bytes() == original
+
+
+def test_repair_ambiguous_links_drop_and_export(real_root, tmp_path):
+    from dataclasses import replace
+    from types import SimpleNamespace
+
+    w = _open_window(real_root, tmp_path)
+    w.table.selection_set("1")
+    poster = tmp_path / "poster.png"
+    poster.write_bytes(_png_bytes())
+    original = w.path.read_bytes()
+    with (
+        patch(
+            "tkinter.filedialog.askdirectory",
+            side_effect=["", str(tmp_path), str(tmp_path), str(tmp_path)],
+        ),
+        patch("tkinter.messagebox.askyesno", side_effect=[False, True, False, True]),
+        patch("tkinter.messagebox.showinfo") as info,
+        patch("tkinter.messagebox.showerror") as error,
+    ):
+        w.repair_links()
+        w.service.replace(1, replace(w.service.catalog.get(1), picture="gone/poster.png"))
+        duplicate = tmp_path / "sub" / poster.name
+        duplicate.parent.mkdir()
+        duplicate.write_bytes(poster.read_bytes())
+        w.repair_links()
+        w.repair_links()
+        assert info.call_count == 2
+        duplicate.unlink()
+        w.repair_links()
+        assert load(w.path).get(1).picture == "gone/poster.png"
+        w.repair_links()
+        assert (tmp_path / load(w.path).get(1).picture).resolve() == poster
+        event = SimpleNamespace(widget=w, data=())
+        assert w._drop_picture(event) == "refuse_drop"
+        event.data = (str(w.path),)
+        assert w._drop_picture(event) == "refuse_drop"
+        event.data = (str(poster),)
+        assert w._drop_picture(event) == "refuse_drop"
+        assert w._drop_picture(event) == "copy"
+        assert load(w.path).get(1).extras["native_picture_base64"]
+        export = tmp_path / "export.png"
+        nfo = tmp_path / "movie.nfo"
+        with patch(
+            "tkinter.filedialog.asksaveasfilename",
+            side_effect=["", str(w.path), str(export), "", str(w.path), str(nfo)],
+        ):
+            for _ in range(3):
+                w.export_artwork()
+            for _ in range(3):
+                w.export_nfo()
+        assert error.call_count == 3
+        assert export.read_bytes() == poster.read_bytes()
+        assert "Alien" in nfo.read_text(encoding="utf-8")
+        assert w.path.read_bytes() != original and load(w.path).get(1).title == "Alien"
+
+
+def test_media_player_confirmation_and_failure(real_root, tmp_path):
+    from dataclasses import replace
+
+    w = _open_window(real_root, tmp_path)
+    w.table.selection_set("1")
+    video = tmp_path / "movie file.mp4"
+    video.touch()
+    player = tmp_path / "Example Player"
+    with (
+        patch("tkinter.messagebox.askyesnocancel", side_effect=[None, True, True, False]),
+        patch("tkinter.filedialog.askopenfilename", side_effect=["", str(player)]),
+        patch("tkinter.messagebox.askyesno", side_effect=[False, True, True]),
+        patch("tkinter.messagebox.showerror") as error,
+        patch("subprocess.Popen") as launch,
+    ):
+        w.open_media(False)
+        for _ in range(3):
+            w.choose_player()
+        w.service.replace(1, replace(w.service.catalog.get(1), file_path=video.name))
+        w.open_media(False)
+        w.open_media(False)
+        launch.assert_not_called()
+        assert error.call_count == 2
+        player.touch()
+        w.open_media(False)
+        launch.assert_called_once_with([str(player), str(video.resolve())])
+        w.choose_player()
+        assert not w._preferences.player
+
+
+def test_csv_import_cancel_invalid_settings_and_cut_failure(real_root, tmp_path):
+    w = _open_window(real_root, tmp_path)
+    original = w.path.read_bytes()
+    csv = tmp_path / "films.csv"
+    csv.write_bytes("Number;Title\n2;Café\n".encode("cp1252"))
+    with (
+        patch("tkinter.filedialog.askopenfilename", return_value=str(csv)),
+        patch(
+            "tkinter.simpledialog.askstring",
+            side_effect=[None, "pipe", "comma", None, "tab", "invalid", "semicolon", "cp1252"],
+        ),
+        patch("tkinter.messagebox.showerror") as error,
+        patch.object(w, "_show_import_preview") as preview,
+    ):
+        for _ in range(5):
+            w.import_catalog()
+        assert error.call_count == 2
+        preview.assert_called_once()
+        assert w._preferences.csv_encoding == "cp1252" and w.path.read_bytes() == original
+    w.table.selection_set("1")
+    with (
+        patch("tkinter.messagebox.askyesno", side_effect=[False, True, True]),
+        patch("tkinter.messagebox.showerror") as error,
+    ):
+        w.cut_movies()
+        with patch.object(w.service, "remove_many", side_effect=OSError("disk full")):
+            w.cut_movies()
+        error.assert_called_once()
+        assert w.path.read_bytes() == original and not w._clipboard
+        w.cut_movies()
+    assert not len(load(w.path))
+    w.paste_movies()
+    assert next(iter(load(w.path))).title == "Alien"
+
+
+def test_workspace_drag_recent_and_damaged_file(real_root, tmp_path):
+    from amc.workspace import customize, recent, workspace
+
+    w = _open_window(real_root, tmp_path)
+    customize(w)
+    real_root.update()
+    dialog = _toplevels(real_root)[0]
+    fields = next(c for c in _descendants(dialog) if isinstance(c, tk.Listbox))
+    first = fields.get(0)
+
+    def drag(a, b):
+        fields.event_generate("<Button-1>", x=5, y=fields.bbox(a)[1] + 2)
+        fields.event_generate("<ButtonRelease-1>", x=5, y=fields.bbox(b)[1] + 2)
+
+    fields.selection_clear(0, "end")
+    drag(0, 0)
+    drag(0, 0)
+    with patch("tkinter.messagebox.showwarning") as warn:
+        _buttons(dialog)["Apply"].invoke()
+        warn.assert_called_once()
+    drag(0, 1)
+    _buttons(dialog)["Apply"].invoke()
+    assert w._preferences.detail_fields == (first,)
+    bad = tmp_path / "bad.workspace"
+    bad.write_text("{}")
+    with (
+        patch("tkinter.filedialog.askopenfilename", side_effect=["", str(w.path), str(bad)]),
+        patch("tkinter.messagebox.showerror") as error,
+    ):
+        for _ in range(3):
+            workspace(w, False)
+        assert error.call_count == 2 and w._preferences.detail_fields == (first,)
+    w.service.add(Movie(title="Second"))
+    w.search_text.set("Alien")
+    w.refresh()
+    assert not w.table.exists("2")
+    recent(w)
+    dialog = _toplevels(real_root)[0]
+    tree = next(c for c in _descendants(dialog) if isinstance(c, ttk.Treeview))
+    tree.selection_set("0")
+    _buttons(dialog)["Show movie"].invoke()
+    assert w.table.selection() == ("2",)
+
+
+def test_poster_visual_regression_linked_embedded_and_missing(real_root, tmp_path):
+    """Compare actual Tk pixel colors and aspect ratio across storage modes."""
+    from dataclasses import replace
+
+    w = _open_window(real_root, tmp_path)
+    poster = tmp_path / "two-tone.png"
+    image = Image.new("RGB", (640, 360), "#335577")
+    image.paste("#ccaa44", (320, 0, 640, 360))
+    image.save(poster)
+    for embed in (False, True):
+        w.service.set_picture(1, poster, embed=embed)
+        w._show_poster(w.service.catalog.get(1))
+        real_root.update()
+        photo = w.poster_image
+        assert (photo.width(), photo.height()) == (320, 180)
+        assert tuple(real_root.tk.call(str(photo), "get", 50, 90)) == (51, 85, 119)
+        assert tuple(real_root.tk.call(str(photo), "get", 270, 90)) == (204, 170, 68)
+    w._show_poster(replace(w.service.catalog.get(1), extras={}, picture="gone.png"))
+    assert w.poster_image is None and "gone.png" in w.poster.cget("text")
+
+
+@pytest.mark.parametrize("scale", [1.0, 1.5])
+def test_welcome_actions_fit_without_overlap(real_root, tmp_path, scale):
+    from amc.getting_started import welcome
+
+    real_root.tk.call("tk", "scaling", scale * 96 / 72)
+    w = _open_window(real_root, tmp_path)
+    welcome(w)
+    dialog = _toplevels(real_root)[0]
+    more = next(c for c in _descendants(dialog) if isinstance(c, ttk.Checkbutton))
+    more.invoke()
+    real_root.update()
+    controls = sorted([more, *_buttons(dialog).values()], key=lambda c: c.winfo_rooty())
+    bottom = dialog.winfo_rooty()
+    for control in controls:
+        assert control.winfo_ismapped()
+        assert control.winfo_width() >= control.winfo_reqwidth()
+        assert control.winfo_rooty() >= bottom, control.cget("text")
+        bottom = control.winfo_rooty() + control.winfo_height()
+    assert bottom <= dialog.winfo_rooty() + dialog.winfo_height()
+
+
+def test_offline_update_messages_and_browser_fallback(real_root, tmp_path):
+    from amc import updates
+
+    w = _open_window(real_root, tmp_path)
+    release = updates.AvailableUpdate("v2", "https://example.org/release", None)
+    package = updates.AvailableUpdate(
+        "v2", "https://example.org/release", "https://example.org/download"
+    )
+    with (
+        patch(
+            "amc.gui.updates.check_for_update",
+            side_effect=[None, updates.UpdateCheckError("offline"), release, package, release],
+        ) as check,
+        patch("amc.gui.Thread") as thread,
+        patch.object(w, "after") as schedule,
+        patch("tkinter.messagebox.askyesno", side_effect=[False, True, True, True]),
+        patch("tkinter.messagebox.showinfo") as info,
+        patch("tkinter.messagebox.showwarning") as warn,
+        patch("amc.gui.webbrowser.open", side_effect=[OSError("browser"), True, False]) as browser,
+    ):
+        for _ in range(5):
+            w.check_for_updates()
+            w.check_for_updates()
+            finish = schedule.call_args.args[1]
+            finish()
+            assert w._checking_updates
+            thread.call_args.kwargs["target"]()
+            finish()
+            assert not w._checking_updates
+        assert check.call_count == thread.call_count == 5
+        info.assert_called_once()
+        assert warn.call_count == 2
+        assert [c.args[0] for c in browser.call_args_list] == [
+            release.release_url,
+            package.download_url,
+            release.release_url,
+        ]
+
+
+def test_title_jump_check_and_column_drag_preserve_selected_row(real_root, tmp_path):
+    from types import SimpleNamespace
+
+    w = _open_window(real_root, tmp_path)
+    w.service.add(Movie(title="Avatar"))
+    w.refresh()
+    assert w._type_title(SimpleNamespace(state=4, char="A")) is None
+    with patch("amc.gui.time.monotonic", side_effect=[10, 10.3, 12, 15]):
+        for key, number in [("A", "1"), ("v", "2"), ("z", "2"), ("a", "1")]:
+            w._type_title(SimpleNamespace(state=0, char=key))
+            assert w.table.selection() == (number,)
+    w._check_results(True)
+    w._check_results(True)
+    assert all(m.checked for m in load(w.path))
+    event = SimpleNamespace(x=1, y=5)
+    with (
+        patch.object(w.table, "identify_region", return_value="cell"),
+        patch.object(w.table, "identify_row", return_value="2"),
+        patch.object(w, "_column_at", return_value="checked"),
+    ):
+        assert w._start_movie_column_resize(event) == "break"
+    assert not load(w.path).get(2).checked
+    initial = w._preferences.movie_column_order
+    with (
+        patch.object(w.table, "identify_region", return_value="heading"),
+        patch.object(w, "_column_at", side_effect=initial[:2]),
+    ):
+        w._start_movie_column_resize(event)
+        w._finish_movie_column_resize(event)
+    assert w._preferences.movie_column_order[:2] == initial[:2][::-1]
+    w.table.selection_set("1")
+    w.set_selection_color_tag(2)
+    w.set_selection_color_tag(2)
+    assert load(w.path).get(1).color_tag == 2
+
+
+def test_system_image_variants_and_saved_search_history(real_root, tmp_path):
+    w = _open_window(real_root, tmp_path)
+    w.table.selection_set("1")
+    original = w.path.read_bytes()
+    with (
+        patch(
+            "amc.gui.ImageGrab.grabclipboard",
+            side_effect=[None, [str(w.path)], Image.new("RGB", (4, 3), "red")],
+        ),
+        patch("tkinter.messagebox.showerror") as error,
+    ):
+        w.paste_picture()
+        w.paste_picture(system=True)
+        w.paste_picture(system=True)
+        assert error.call_count == 3 and w.path.read_bytes() == original
+        w.paste_picture(system=True)
+        assert load(w.path).get(1).extras["native_picture_base64"]
+    w.search_text.set("Alien")
+    w._remember_search()
+    w._remember_search()
+    with patch("tkinter.simpledialog.askstring", side_effect=[" ", "Science fiction"]):
+        w._save_filter()
+        w._save_filter()
+    w._list_filters()
+    assert "Science fiction" in _menu_labels(w._search_menu)
+    with patch("tkinter.messagebox.askyesno", side_effect=[False, True]):
+        w._clear_history()
+        assert w._preferences.search_history == ("Alien",)
+        w._clear_history()
+    assert not w._preferences.search_history and not w._preferences.saved_filters
+
+
+def test_migration_browse_invalid_source_and_cancel(real_root, tmp_path):
+    from time import monotonic, sleep
+
+    from amc.getting_started import assistant
+
+    w = _open_window(real_root, tmp_path)
+    with patch("amc.getting_started.common_folders", return_value=()):
+        assistant(w)
+    dialog = _toplevels(real_root)[0]
+    buttons = _buttons(dialog)
+    pick = [
+        c for c in _descendants(dialog) if isinstance(c, ttk.Button) and c.cget("text") == "Browse"
+    ]
+    with (
+        patch("tkinter.filedialog.askopenfilename", return_value=str(tmp_path)),
+        patch("tkinter.filedialog.askdirectory", return_value=str(tmp_path)),
+    ):
+        for button in pick:
+            button.invoke()
+    assert [box.get() for box in _comboboxes(dialog)] == [str(tmp_path)] * 2
+    buttons["Preview"].invoke()
+    deadline = monotonic() + 15
+    while buttons["Preview"].instate(["disabled"]):
+        assert monotonic() < deadline
+        real_root.update()
+        sleep(0.01)
+    text = next(c for c in _descendants(dialog) if isinstance(c, tk.Text))
+    assert "Choose an AMC" in text.get("1.0", "end")
+    assert buttons["Create working copy"].instate(["disabled"])
+    buttons["Cancel"].invoke()
+    assert not dialog.winfo_exists() and w.path == tmp_path / "catalog.json"
+
+
+def test_script_folder_options_lock_and_offline_preview(real_root, tmp_path, monkeypatch):
+    folder = tmp_path / "Legacy"
+    folder.mkdir()
+    monkeypatch.setattr("amc.gui.BUNDLED_SCRIPTS", folder)
+    w = _open_window(real_root, tmp_path)
+    w.table.selection_set("1")
+    w.run_catalog_script()
+    dialog = _toplevels(real_root)[0]
+    buttons = _buttons(dialog)
+    result = next(c for c in _descendants(dialog) if isinstance(c, tk.Text))
+    with (
+        patch("tkinter.filedialog.askdirectory", side_effect=["", str(folder), str(folder)]),
+        patch("tkinter.messagebox.showinfo") as info,
+    ):
+        buttons["Open Folder…"].invoke()
+        buttons["Open Folder…"].invoke()
+        info.assert_called_once()
+        script = folder / "Example.ifs"
+        script.write_text("""(*
+[Infos]
+Title=Example
+[Options]
+Count=1|1|1=One|2=Two
+[Parameters]
+Actor=Default name|Default name|Sample
+*)
+begin SetField(fieldComments, GetParam('Actor') + IntToStr(GetOption('Count'))); end.""")
+        buttons["Open Folder…"].invoke()
+    with (
+        patch("tkinter.simpledialog.askstring", side_effect=["wrong", "director"]),
+        patch("tkinter.messagebox.showerror") as error,
+    ):
+        buttons["Lock Fields…"].invoke()
+        error.assert_called_once()
+        buttons["Lock Fields…"].invoke()
+        assert load(w.path).metadata["script_field_locks"] == ["director"]
+    remember = next(
+        c
+        for c in _descendants(dialog)
+        if isinstance(c, ttk.Checkbutton) and c.cget("text") == "Remember options"
+    )
+    remember.invoke()
+    with (
+        patch("tkinter.simpledialog.askinteger", side_effect=[None, 2, 2]),
+        patch("tkinter.simpledialog.askstring", side_effect=[None, "Example"]),
+    ):
+        for _ in range(3):
+            buttons["Preview"].invoke()
+        assert "Example2" in result.get("1.0", "end")
+    assert not load(w.path).get(1).comments
+    tape = tmp_path / "recorded.json"
+    tape.write_text("[]")
+    with (
+        patch("tkinter.filedialog.askopenfilename", side_effect=[str(script), str(tape)]),
+        patch("tkinter.simpledialog.askstring", return_value="example.org"),
+        patch("tkinter.messagebox.askyesno", return_value=False) as confirm,
+        patch("socket.socket.connect", side_effect=AssertionError("unexpected network")) as execute,
+    ):
+        buttons["Open Script…"].invoke()
+        buttons["Open Recording…"].invoke()
+        buttons["Live HTTPS…"].invoke()
+        buttons["Preview"].invoke()
+        assert "Clear the recording" in result.get("1.0", "end")
+        buttons["Clear"].invoke()
+        buttons["Preview"].invoke()
+        confirm.assert_called_once()
+        execute.assert_not_called()
+
+
+def test_selective_history_rollback_persists_only_selected_change(real_root, tmp_path):
+    from dataclasses import replace
+
+    from amc.review import compare_window
+
+    w = _open_window(real_root, tmp_path)
+    with patch("tkinter.messagebox.showinfo") as info:
+        compare_window(w, True)
+        info.assert_called_once()
+    w.service.enable_identities()
+    w.service.replace(1, replace(w.service.catalog.get(1), title="Revised", year=1981))
+    with patch("tkinter.simpledialog.askinteger", side_effect=[None, 1]):
+        compare_window(w, True)
+        assert not _toplevels(real_root)
+        compare_window(w, True)
+    dialog = _toplevels(real_root)[0]
+    tree = _treeviews(dialog)[0]
+    tree.selection_set(next(i for i in tree.get_children() if tree.set(i, "Field") == "year"))
+    with patch("tkinter.messagebox.askyesno", side_effect=[False, True]):
+        apply = _buttons(dialog)["Apply selected fields"]
+        apply.invoke()
+        assert load(w.path).get(1).year == 1981
+        apply.invoke()
+    result = load(w.path).get(1)
+    assert (result.title, result.year) == ("Revised", 1979)
+
+
+def test_template_editor_cancel_and_print_collision_preserve_draft(real_root, tmp_path):
+    w = _open_window(real_root, tmp_path)
+    w.edit_html_template()
+    dialog = _toplevels(real_root)[0]
+    editor = next(c for c in _descendants(dialog) if type(c) is tk.Text)
+    buttons = _buttons(dialog)
+    template = tmp_path / "print.html"
+    template.write_text("Original")
+    editor.insert("end", "Draft")
+    with (
+        patch("tkinter.messagebox.askyesno", side_effect=[False, True, True, True]),
+        patch("tkinter.messagebox.showerror") as error,
+        patch(
+            "tkinter.filedialog.askopenfilename",
+            side_effect=["", str(tmp_path / "missing.html"), str(template)],
+        ),
+        patch("tkinter.filedialog.asksaveasfilename", side_effect=["", str(template)]),
+        patch("amc.template_editor.webbrowser.open") as browser,
+    ):
+        for _ in range(3):
+            buttons["Open..."].invoke()
+            assert editor.get("1.0", "end-1c").endswith("Draft")
+        buttons["Open..."].invoke()
+        assert editor.get("1.0", "end-1c") == "Original"
+        buttons["Save As..."].invoke()
+        buttons["Save and Preview"].invoke()
+        assert error.call_count == 2
+        browser.assert_not_called()
+    assert template.read_text() == "Original"
+    buttons["Close"].invoke()
+
+
+def test_cancelled_and_failed_scans_never_publish(real_root, tmp_path):
+    from threading import Event
+    from time import monotonic, sleep
+
+    from amc.review import run_scan
+
+    w = _open_window(real_root, tmp_path)
+    original = w.path.read_bytes()
+    cancelled = Event()
+    published = []
+
+    def pause(cancel, progress):
+        if cancel.wait(10):
+            cancelled.set()
+        return "late"
+
+    def fail(cancel, progress):
+        progress(5)
+        raise OSError("read failed")
+
+    run_scan(w, "Scan", pause, published.append)
+    _buttons(_toplevels(real_root)[0])["Cancel"].invoke()
+    assert cancelled.wait(5)
+    with patch("tkinter.messagebox.showerror") as error:
+        run_scan(w, "Scan", fail, published.append)
+        deadline = monotonic() + 15
+        while not error.called:
+            assert monotonic() < deadline
+            real_root.update()
+            sleep(0.02)
+        assert "read failed" in error.call_args.args
+    assert published == [] and w.path.read_bytes() == original
+
+
+def test_editor_picture_draft_and_crop_cancel_preserve_original(real_root, tmp_path):
+    w = _open_window(real_root, tmp_path)
+    w.table.selection_set("1")
+    original = w.path.read_bytes()
+    w.edit()
+    dialog = _toplevels(real_root)[0]
+    buttons = _buttons(dialog)
+    poster = tmp_path / "test.png"
+    poster.write_bytes(_png_bytes())
+    with (
+        patch("tkinter.filedialog.askopenfilename", side_effect=["", str(w.path), str(poster)]),
+        patch("tkinter.messagebox.showerror") as error,
+        patch("amc.gui.open_crop_dialog") as crop,
+    ):
+        buttons["Clear"].invoke()
+        buttons["Crop"].invoke()
+        for _ in range(3):
+            buttons["Browse"].invoke()
+        assert error.call_count == 2
+        buttons["Crop"].invoke()
+        crop.call_args.kwargs["on_apply"]((0, 0, 10, 10))
+        buttons["Crop"].invoke()
+        with Image.open(io.BytesIO(crop.call_args.args[1])) as image:
+            assert image.size == (10, 10)
+        buttons["Clear"].invoke()
+    with patch("tkinter.messagebox.askyesno", return_value=True):
+        buttons["Cancel"].invoke()
+    assert w.path.read_bytes() == original
+
+
+def test_grid_settings_validation_and_focus_help(real_root, tmp_path):
+    from amc.accessibility import describe
+
+    w = _open_window(real_root, tmp_path)
+    with patch.object(real_root, "focus_get", side_effect=[w.table, _buttons(w)["Open"], w]):
+        assert describe(real_root, {w.table: "Movies"}) == "Movies"
+        assert describe(real_root, {}) == "Open"
+        assert "Shift+Tab" in describe(real_root, {})
+    w._grid_settings_dialog()
+    dialog = _toplevels(real_root)[0]
+    size = next(c for c in _descendants(dialog) if isinstance(c, ttk.Spinbox))
+    with patch("tkinter.messagebox.showerror") as error:
+        size.set("5")
+        _buttons(dialog)["Apply"].invoke()
+        error.assert_called_once()
+        size.set("14")
+        _buttons(dialog)["Apply"].invoke()
+    assert w._preferences.grid_font_size == 14
+
+
+def test_three_way_sync_no_changes_and_unmatched_movie(real_root, tmp_path):
+    from amc.review import sync_window
+
+    w = _open_window(real_root, tmp_path)
+    base = tmp_path / "base.json"
+    right = tmp_path / "right.json"
+    with (
+        patch("tkinter.filedialog.askopenfilename", side_effect=[str(right), str(base)] * 3),
+        patch("tkinter.messagebox.showinfo") as info,
+        patch("tkinter.messagebox.showerror") as error,
+    ):
+        sync_window(w)
+        error.assert_called_once()
+        w.service.enable_identities()
+        for path in (base, right):
+            path.write_bytes(w.path.read_bytes())
+        sync_window(w)
+        info.assert_called_once()
+        CatalogService(right).add(Movie(title="Other"))
+        sync_window(w)
+        dialog = _toplevels(real_root)[0]
+        tree = _treeviews(dialog)[0]
+        tree.selection_set("0")
+        _buttons(dialog)["Synchronize Selected"].invoke()
+        assert "unmatched" in info.call_args.args[1]
+        assert len(load(w.path)) == 1 and len(load(right)) == 2

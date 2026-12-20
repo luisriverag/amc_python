@@ -312,6 +312,12 @@ refer to planned work or retesting, even when a command is already available.
 **Automated test** lists pytest selectors separated by a vertical bar.
 A linked test covers part of a workflow and may leave other behavior open.
 
+Use the [form assignments](upstream/interface-triage.tsv) to route open
+desktop and web comparisons to the leads in the [work register](V1_PLAN.md#work-register).
+All 54 forms have an assignment. The checklist excludes 118 separators and
+bevels without commands from individual workflow review. Check their visual
+spacing with the surrounding controls.
+
 Group repeated entries by form and command when reporting progress.
 Review unnamed handlers individually. Report verified workflows and
 outstanding differences separately for desktop and web. Keep unreviewed
@@ -369,6 +375,10 @@ All eight workspace workflows shipped in v0.6.5.
   skipped duplicates visible before applying changes.
 
 ## Release verification
+
+Run the [coverage and reliability checks](coverage.md) on each candidate.
+Keep evidence from the original application, installed packages and
+collector sessions alongside the automated results.
 
 [Desktop publisher signing is deferred](decisions.md#adr-0011-defer-desktop-publisher-signing).
 The current release path through 1.0 accepts an unsigned Windows EXE,

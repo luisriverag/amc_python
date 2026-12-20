@@ -861,3 +861,160 @@ def test_bounded_regex_iteration_in_scripts(tmp_path):
     script.write_bytes(b"begin RegExprSet('.*'); end.")
     with pytest.raises(ValueError, match="regular expression"):
         preview_catalog_script(script, Movie())
+
+
+@pytest.mark.parametrize(
+    ("program", "expected"),
+    [
+        (
+            "var s: string; begin s := 'ABC'; s[2] := Chr(120); if (s[2] = 'x') and (2 * 3 >= 6) then SetField(fieldComments,s + IntToStr(Ord(True))); end.",
+            "AxC1",
+        ),
+        (
+            "var a: array[1..3] of integer; begin SetField(fieldComments,IntToStr(Length(a)) + IntToStr(StrToInt('bad',7))); end.",
+            "37",
+        ),
+        (
+            "var lines: TStringList; begin lines := TStringList.Create; lines.Add('a=1'); lines.Add('B'); if (lines.IndexOfName('A') = 0) and (lines.IndexOf('b') = 1) then lines.Delete(0); SetField(fieldComments,lines.Text); lines.Free; end.",
+            "B\r\n",
+        ),
+        (
+            "begin if not CanSetField(0) then SetField(fieldComments,GetField(0)+GetField(1)+GetField(39)+GetFieldTag(-1)); end.",
+            "3True0",
+        ),
+        (
+            "begin if CanSetCustomField('a') and CustomFieldExists('A') then SetField(fieldComments,GetCustomFieldTag(0)+GetCustomFieldType('a')+IntToStr(GetCustomFieldCount)+GetCustomFieldName('a')); end.",
+            "AftString1A",
+        ),
+        (
+            "begin RegExprSet('tt[0-9]+'); SetField(fieldComments,RegExprReplace('a tt12 b','',False)); end.",
+            "a  b",
+        ),
+        (
+            "var i: integer; begin i:=AddExtra; if IsExtraSelected(i) and CanSetExtraField(eTitle) then DeleteExtra(i); if not ExtraPictureExists(9) then SetField(fieldComments,IntToStr(GetExtraCount)+GetExtraField(12,eTitle)); end.",
+            "0",
+        ),
+        (
+            "var item:string; begin PickListAdd('First'); PickListAdd('Last'); if PickListExec('Choose',item) then SetField(fieldComments,item+IntToStr(PickListCount)); end.",
+            "Last2",
+        ),
+    ],
+)
+def test_legacy_script_operations_preserve_input(tmp_path, program, expected):
+    script = tmp_path / "test.ifs"
+    script.write_text(program, encoding="utf-8")
+    movie = Movie(number=3, checked=True, title="Test")
+    metadata = {"amc_xml": {"custom_fields": [{"tag": "A", "type": "ftString"}]}}
+    result = preview_catalog_script(
+        script, movie, metadata=metadata, choose_field=lambda options: len(options) - 1
+    )
+    assert result.movie.comments == expected
+    assert not movie.comments and not movie.extras
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "s := 'abc'; s[2] := 'abc'",
+        "s := 'abc'; s[0] := 'd'",
+        "s := 'abc'; s := s[8]",
+        "s := Chr(55296)",
+        "s := IntToStr(Ord('abc'))",
+        "s := IntToStr(2147483647 * 2)",
+        "RegExprSet('tt[0-9]+'); s := RegExprReplace('tt9','X',False)",
+        "SetCustomField('A',1)",
+    ],
+)
+def test_invalid_legacy_values_do_not_apply_partial_edit(tmp_path, statement):
+    path = tmp_path / "test.ifs"
+    path.write_text("var s:string; begin SetField(fieldComments,'draft'); " + statement + "; end.")
+    movie = Movie(title="Original")
+    with pytest.raises(ValueError):
+        preview_catalog_script(
+            path, movie, metadata={"amc_xml": {"custom_fields": [{"tag": "A", "type": "ftString"}]}}
+        )
+    assert not movie.comments
+
+
+def test_replay_rejects_malformed_or_duplicate_recordings(tmp_path, monkeypatch):
+    import json
+
+    from amc import script_runtime
+
+    script = tmp_path / "test.ifs"
+    script.write_text("begin SetField(fieldComments,'draft'); end.")
+    recording = tmp_path / "replay.json"
+    valid = {"url": "https://example.org", "method": "GET", "response": "OK"}
+    for rows in [{}, [None], [{}], [dict(valid, response=42)], [valid, valid]]:
+        recording.write_text(json.dumps(rows))
+        with pytest.raises(ValueError, match="script response"):
+            preview_catalog_script(script, Movie(), responses=recording)
+    monkeypatch.setattr(script_runtime, "_MAX_RECORDING", 1)
+    with pytest.raises(ValueError, match="size limit"):
+        preview_catalog_script(script, Movie(), responses=recording)
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "var x: array[2..1] of integer; begin end.",
+        "var x: array[1..3] of unknown; begin end.",
+        "var x: array[one..3] of integer; begin end.",
+        "var x: unknown; begin end.",
+        "var x,x: integer; begin end.",
+        "const x=1; x=2; begin end.",
+        "const x=unknown; begin end.",
+        "const x=Chr(55296); begin end.",
+        "begin end. begin end.",
+        "var i: integer; begin for i:=1 until 3 do i:=i+1; end.",
+        "begin @ end.",
+        "var 17: integer; begin end.",
+        "procedure Example; begin end; procedure Example; begin end; begin end.",
+    ],
+)
+def test_invalid_legacy_declarations_fail_validation(tmp_path, source):
+    script = tmp_path / "bad.ifs"
+    script.write_text(source)
+    with pytest.raises(ValueError):
+        validate_catalog_script(script)
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "UnknownVariable := 2",
+        "SetField(fieldComments,UnknownVariable)",
+        "SetField(fieldComments,Chr(-1))",
+        "SetField(fieldComments,1 div 0)",
+        "SetField(fieldComments,'A' / 'B')",
+        "SetField(fieldComments,1 mod 0)",
+        "SetField(fieldComments,GetField(10000))",
+        "SetField(fieldComments,IntToStr(1 shl 32))",
+        "SetField(fieldComments,GetPage('https://example.org'))",
+        "SetField(fieldComments,IntToStr(4 div 'x'))",
+    ],
+)
+def test_script_failure_keeps_original_movie(tmp_path, statement):
+    path = tmp_path / "example.ifs"
+    path.write_text("begin SetField(fieldComments,'pending'); " + statement + "; end.")
+    movie = Movie(number=1, title="Example")
+    with pytest.raises(ValueError):
+        preview_catalog_script(path, movie)
+    assert movie.comments == ""
+
+
+def test_script_confirmation_and_list_cancellation(tmp_path):
+    from amc.script_runtime import ScriptCancelled
+
+    script = tmp_path / "choices.ifs"
+    script.write_text(
+        "var item:string; begin PickListAdd('one'); PickListAdd('two'); if PickListExec('pick',item) then SetField(fieldComments,item); end."
+    )
+    with pytest.raises(ScriptCancelled):
+        preview_catalog_script(script, Movie(), choose_field=lambda options: None)
+    script.write_text("begin if ShowWarning('Continue?') then SetField(fieldComments,'yes'); end.")
+    assert (
+        preview_catalog_script(script, Movie(), confirm=lambda *args: True).movie.comments == "yes"
+    )
+    with pytest.raises(ScriptCancelled):
+        preview_catalog_script(script, Movie(), confirm=lambda *args: None)

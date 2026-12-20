@@ -1,0 +1,55 @@
+Form	Desktop lead ID	Web lead ID	Follow-up
+FrameHtmlTemplateEdit.dfm	A6	D4	Preview and print with accented values and missing fields
+FramePictureOperation.dfm	C7	D4	Check linked and embedded artwork, cancellation and exports
+FramePictureOperationExport.dfm	C7	D4	Check linked and embedded artwork, cancellation and exports
+FramePictureSelectionOptions.dfm	C7	D4	Check linked and embedded artwork, cancellation and exports
+HTMLEditor.dfm	A6	D4	Preview and print with accented values and missing fields
+PictureDragDrop.dfm	C7	D4	Check linked and embedded artwork, cancellation and exports
+about.dfm	D7	D4	Verify feedback, dismissal and focus return
+customfieldsmanager.dfm	C4	D4	Check field order, types, defaults and retained values
+export.dfm	A1	D4	Reopen scoped exports and compare names, selection and pictures
+extrasedit.dfm	D2	D4	Edit and reorder Extras without changing unrelated records
+extrasrenumber.dfm	D2	D4	Edit and reorder Extras without changing unrelated records
+filter.dfm	D3	D4	Match filter results, sort order and saved criteria
+filterfiename.dfm	D3	D4	Match filter results, sort order and saved criteria
+filterfilename.dfm	D3	D4	Match filter results, sort order and saved criteria
+filtername.dfm	D3	D4	Match filter results, sort order and saved criteria
+frameextra.dfm	D2	D4	Edit and reorder Extras without changing unrelated records
+framefields.dfm	C4	D4	Check field order, types, defaults and retained values
+framefilenaming.dfm	A1	D4	Reopen scoped exports and compare names, selection and pictures
+frameincludemov.dfm	A1	D4	Reopen scoped exports and compare names, selection and pictures
+frameincludepic.dfm	A1	D4	Reopen scoped exports and compare names, selection and pictures
+framemovie.dfm	A4	D4	Exercise toolbar, keyboard and context actions against the focused movie
+framemoviecustom.dfm	C4	D4	Check field order, types, defaults and retained values
+framemovieextras.dfm	D2	D4	Edit and reorder Extras without changing unrelated records
+framesortby.dfm	D3	D4	Match filter results, sort order and saved criteria
+framesortbyextras.dfm	D2	D4	Edit and reorder Extras without changing unrelated records
+getscript.dfm	B5	D4	Reopen saved sources, settings and updates
+getscript_extrasresults.dfm	B2	D4	Review script choices, cancellation and applied fields
+getscript_picklist.dfm	B2	D4	Review script choices, cancellation and applied fields
+getscript_picktree.dfm	B2	D4	Review script choices, cancellation and applied fields
+getscript_properties.dfm	B5	D4	Reopen saved sources, settings and updates
+getscript_results.dfm	B2	D4	Review script choices, cancellation and applied fields
+import2.dfm	C6	D4	Preview file and folder imports and resolve collisions
+import2_frame.dfm	C6	D4	Preview file and folder imports and resolve collisions
+import2_frameCsv.dfm	C6	D4	Preview file and folder imports and resolve collisions
+import2_frameDir.dfm	C6	D4	Preview file and folder imports and resolve collisions
+import2_frameQuery.dfm	C6	D4	Preview file and folder imports and resolve collisions
+importmethod.dfm	C6	D4	Preview file and folder imports and resolve collisions
+languageselect.dfm	A5	D4	Compare translated controls and persisted locale
+loan.dfm	C2	D4	Reopen history and verify identities after renumbering
+main.dfm	A4	D4	Exercise toolbar, keyboard and context actions against the focused movie
+number.dfm	C2	D4	Reopen history and verify identities after renumbering
+options.dfm	D1	D4	Check preference scope and defaults across catalogs
+options_defaultvalues.dfm	D1	D4	Check preference scope and defaults across catalogs
+options_extradefaultvalues.dfm	D1	D4	Check preference scope and defaults across catalogs
+pictureform.dfm	C7	D4	Check linked and embedded artwork, cancellation and exports
+picturesmanager.dfm	C7	D4	Check linked and embedded artwork, cancellation and exports
+printform.dfm	A6	D4	Preview and print with accented values and missing fields
+progress.dfm	D7	D4	Verify feedback, dismissal and focus return
+properties.dfm	C2	D4	Reopen history and verify identities after renumbering
+renumber.dfm	C2	D4	Reopen history and verify identities after renumbering
+sort.dfm	D3	D4	Match filter results, sort order and saved criteria
+splash.dfm	D7	D4	Verify feedback, dismissal and focus return
+stats.dfm	A6	D4	Preview and print with accented values and missing fields
+stringfilter.dfm	D3	D4	Match filter results, sort order and saved criteria

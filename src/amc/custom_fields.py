@@ -151,6 +151,7 @@ def add_custom_field_definition(
         raise ValueError(f"A field with tag {tag!r} already exists.")
 
     tags = [item["tag"] for item in existing]
+    aligned: list[Movie] = []
     for movie in catalog:
         if any(key.casefold() == normalized for key in movie.extras) or any(
             key.casefold() == normalized
@@ -168,7 +169,12 @@ def add_custom_field_definition(
                 != tags
             ):
                 raise ValueError(f"Movie {movie.number} has misaligned native custom values.")
-            movie.extras["native_custom_values"] = [*entries, {"tag": tag, "value": ""}]
+            aligned.append(movie)
+
+    # Extend positional records only after every row has passed validation.
+    for movie in aligned:
+        entries = movie.extras["native_custom_values"]
+        movie.extras["native_custom_values"] = [*entries, {"tag": tag, "value": ""}]
 
     catalog.metadata[namespace] = {
         **properties,

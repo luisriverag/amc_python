@@ -82,7 +82,7 @@ The proposed first stable release has five commitments.
 | Evidence at the baseline | What it means for planning |
 | --- | --- |
 | [43 of 48 original port items](IMPLEMENTATION_PLAN.md) checked | Five open items span licensing, packaged notices, fields, accessible workflows and core scripts. Each maps to work below. This count cannot forecast effort. |
-| [1,760 interface rows](upstream/interface-checklist.tsv) | 1,519 desktop and 1,736 web rows still say Review. Start with the 30 P0 entries for ten commands and 40 P1 entries for 13 commands. Group duplicate handlers and separately test each route into a command. |
+| [1,760 interface rows](upstream/interface-checklist.tsv) | 1,401 desktop and 1,569 web rows still say Review. All 30 P0 and 40 P1 entries link to tests for 23 workflows. See the [form assignments](upstream/interface-triage.tsv) and [coverage checks](coverage.md). Group duplicate handlers and separately test each route into a command. |
 | [242 original scripts](script-results-0.8.0.tsv) | Nine fail parsing. Of 233 parsed scripts, 37 stop earlier than a request or preview, 193 reach a request and three return no changes. The sweep verified no live providers. |
 | [0.8.1 changes](workflows.md) | One-way field sync, selective rollback, reports, presets, workspaces, QR sharing and file import exist. Remaining work includes conflict handling, complete translation, installed-app checks and genuine external samples. |
 | [CI for the release commit](https://github.com/luisriverag/amc_python/actions/runs/50021694589) | All 13 jobs passed. Ubuntu 3.11 reported 956 tests passed, two skipped and 81% coverage. The configured floor is 80%, below the 82% planning target. |

@@ -1103,3 +1103,129 @@ def test_edit_returns_to_filtered_catalog_without_external_redirect(tmp_path):
         assert status == 303
         assert headers["Location"] == "/?q=Ali&layout=Posters#movie-1"
         assert load(service.path).get(1).title == "Aliens"
+
+
+def test_management_navigation_is_read_only_and_preserves_filters(tmp_path):
+    service = CatalogService(tmp_path / "local.json")
+    service.add(Movie(title="Example"))
+    initial = service.path.read_bytes()
+    with editor_server(service, media_root=tmp_path, scripts_dir=tmp_path) as request:
+        cookie, csrf = login(request)
+        for route in [
+            "",
+            "/import",
+            "/media",
+            "/template",
+            "/export?q=Example",
+            "/backup",
+            "/pictures",
+            "/duplicates",
+            "/custom-fields",
+            "/scripts",
+        ]:
+            status, _, page = request("/manage" + route, cookie=cookie)
+            assert status == 200, route
+            if route in ["/media", "/import", "/pictures", "/backup", "/template"]:
+                assert csrf.encode() in page
+            if route.startswith("/export"):
+                assert b"Example" in page
+    assert service.path.read_bytes() == initial
+
+
+def test_picture_assignment_rejections_preserve_original_catalog(tmp_path):
+    service = CatalogService(tmp_path / "local.json")
+    service.add(Movie(title="Example"))
+    before = service.path.read_bytes()
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+        revision = movie_revision(load(service.path).get(1))
+        picture = ("example.png", b"example")
+        for extra, files in [
+            ({}, {}),
+            ({"revision_1": revision}, {}),
+            ({"revision_1": "outdated"}, {"shared": picture}),
+            ({"revision_1": revision}, {"picture_2": picture}),
+            ({"revision_1": revision}, {"shared": picture, "picture_1": picture}),
+            ({"revision_1": revision, "storage": "unknown"}, {"shared": picture}),
+            ({"revision_1": revision, "left_1": "2"}, {"shared": picture}),
+        ]:
+            status, _, _ = request(
+                "/manage/assign-pictures", cookie=cookie, form={"csrf": csrf, **extra}, files=files
+            )
+            assert status == 422
+            assert service.path.read_bytes() == before
+
+
+def test_extras_navigation_and_loan_actions_after_reopen(tmp_path):
+    service = CatalogService(tmp_path / "local.json")
+    service.add(Movie(title="Movie"))
+    service.check_out(1, "Reader")
+    path = "/edit/1/extras"
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+        assert b"Check in" in request("/edit/1", cookie=cookie)[2]
+        for invalid in ["/edit/1/unknown", "/edit/no", "/edit/1/extras/1"]:
+            assert request(invalid, cookie=cookie)[0] == 404
+        for title in ("First & second", "Other"):
+            movie = load(service.path).get(1)
+            assert (
+                request(
+                    path,
+                    cookie=cookie,
+                    form={
+                        "csrf": csrf,
+                        "action": "add",
+                        "title": title,
+                        "revision": movie_revision(movie),
+                    },
+                )[0]
+                == 303
+            )
+        status, _, page = request(path, cookie=cookie)
+        assert (
+            status == 200
+            and b"First &amp; second" in page
+            and b"Move up" in page
+            and b"Move down" in page
+        )
+        before = service.path.read_bytes()
+        for index in ("0", "5"):
+            movie = load(service.path).get(1)
+            assert (
+                request(
+                    path,
+                    cookie=cookie,
+                    form={
+                        "csrf": csrf,
+                        "action": "up",
+                        "index": index,
+                        "revision": movie_revision(movie),
+                    },
+                )[0]
+                == 422
+            )
+        assert service.path.read_bytes() == before
+
+
+def test_web_entry_points_validate_configuration_and_bind_local_editor(tmp_path, monkeypatch):
+    from unittest.mock import patch
+
+    from amc import web
+
+    path = tmp_path / "local.json"
+    monkeypatch.delenv("AMC_WEB_EDITOR_SECRET", raising=False)
+    monkeypatch.delenv("AMC_WEB_READERS", raising=False)
+    with patch("amc.web.ThreadingHTTPServer") as server:
+        web.main([str(path)])
+        web.main([str(path), "--share-origin", "https://example.org"])
+        with pytest.raises(SystemExit):
+            web.main([str(path), "--private"])
+        monkeypatch.setenv("AMC_WEB_READERS", "[]")
+        with pytest.raises(SystemExit):
+            web.main([str(path)])
+        monkeypatch.setenv("AMC_WEB_READERS", '{"reader":"fictional"}')
+        monkeypatch.setenv("AMC_WEB_EDITOR_SECRET", "example")
+        web.main([str(path), "--host", "127.0.0.1", "--private", "--secure-cookies"])
+        with pytest.raises(ValueError):
+            web.run(path, auth=EditorAuth("example"), host="0.0.0.0")
+        assert server.return_value.serve_forever.call_count == 3

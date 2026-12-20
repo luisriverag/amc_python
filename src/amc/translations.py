@@ -329,6 +329,18 @@ _COMMANDS = {
     "Drag to pan": ("Arrastrar para desplazar", "Faire glisser pour déplacer"),
     "Duplicate movies": ("Duplicar películas", "Dupliquer les films"),
     "Edit Script": ("Editar guion", "Modifier le script"),
+    "Producer": ("Productor", "Production"),
+    "Media type": ("Tipo de soporte", "Type de support"),
+    "Certification": ("Clasificación por edad", "Classification"),
+    "Clear this field": ("Borrar este campo", "Effacer ce champ"),
+    "Selected {total} · Will change {count}": (
+        "Selección {total} · Se modificarán {count}",
+        "Sélection {total} · Modifications prévues {count}",
+    ),
+    "Undo reverses the entire batch.": (
+        "Deshacer revierte todo el lote.",
+        "Annuler rétablit tout le lot.",
+    ),
     "Edit Selected Movies": ("Editar películas seleccionadas", "Modifier les films sélectionnés"),
     "Edit selected movie": ("Editar película seleccionada", "Modifier le film sélectionné"),
     "Embed": ("Incrustar", "Intégrer"),

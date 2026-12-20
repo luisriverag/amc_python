@@ -19,6 +19,26 @@ The [0.9.2 RC 1 checklist](rc-0.9.2.md) separates candidate testing from
 the stable release. The five original port checks stay open pending the
 external evidence listed in the [implementation plan](IMPLEMENTATION_PLAN.md#open-evidence).
 
+## 0.9.3 — user experience first
+
+Start with everyday collection tasks. The next checkpoints are migration
+and recovery in 0.9.4, scripts and metadata in 0.9.5, then release readiness
+in 0.9.6. Address data loss and access-control defects as soon as they appear.
+
+| Priority | Workflow | Acceptance check |
+| --- | --- | --- |
+| 1 | Browse and edit | Search, filter and select several rows. Edit and undo without losing the focused movie, scroll position or selection when those rows remain visible. Repeat after sorting and reopening. |
+| 2 | Change several movies | Show the selection and affected count before applying. Make clearing deliberate, preserve input on failure and let the user undo the batch once. Check edits, loans, scripts and pictures. |
+| 3 | Use the keyboard | Complete search, movie and Extra edits, save, cancel and undo without a mouse. Check focus, screen readers and scaling on installed desktops. |
+| 4 | Use the web catalog on a phone | Find a movie, edit, return to results and revoke access on a physical phone. Check touch targets, focus and narrow layouts in reader and editor sessions. |
+| 5 | Review visual consistency | Compare desktop and web empty, busy, error and selected states. Check translated labels, legibility, contrast and print output. |
+
+Development after RC 1 includes a live change count, explicit clearing and
+an Undo hint in the desktop batch editor. Refresh retains the focused row
+within a surviving selection. The poster grid keeps its scroll position
+when an edit or Undo leaves the same movies on the page. The wider checks
+below remain open.
+
 ## Release plan
 
 Start with the **[1.0 delivery plan](V1_PLAN.md)**. It contains the
@@ -403,7 +423,7 @@ menu and toolbar item order.
 - [ ] Verify which original display preferences need a modern equivalent,
   including pane borders, startup logo, menu appearance, and scrollbars.
 
-## Then — reduce friction in everyday workflows
+## Everyday workflows
 
 - [x] **Add a single-movie desktop AMC Script Manager.** Browse bundled and
   user-added scripts, check syntax and shared units, configure options and

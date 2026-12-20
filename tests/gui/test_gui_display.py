@@ -854,7 +854,19 @@ def test_thumbnail_layout_filters_paginates_and_keeps_movie_selection(
     assert window._thumbnail_buttons["1"].cget("text") == "Alien"
     assert window._thumbnail_buttons["2"].cget("text") == "Movie 02"
     assert "No poster" in window._thumbnail_buttons["3"].cget("text")
+    window.thumbnail_canvas.yview_moveto(0.5)
+    real_root.update()
+    offset = window.thumbnail_canvas.yview()[0]
+    assert offset > 0
+    window._thumbnail_buttons["13"].invoke()
+    window.set_selection_checked(True)
+    real_root.update()
+    assert window.thumbnail_canvas.yview()[0] == pytest.approx(offset, abs=0.01)
+    window.undo()
+    real_root.update()
+    assert window.thumbnail_canvas.yview()[0] == pytest.approx(offset, abs=0.01)
     window.thumbnail_next.invoke()
+    assert window.thumbnail_canvas.yview()[0] == 0
     assert list(window._thumbnail_buttons) == ["25", "26"]
     window._thumbnail_buttons["26"].invoke()
     assert window.selected().number == 26
@@ -2184,6 +2196,71 @@ def test_movie_clipboard_and_bulk_edit(real_root, tmp_path):
     assert not any(m.category for m in w.service.catalog)
     w.undo()
     assert len(w.service.catalog) == 2
+
+
+def test_batch_preview_clear_retry_and_focus(real_root, tmp_path):
+    w = _open_window(real_root, tmp_path)
+    w.service.add(Movie(title="Moon", category="Drama"))
+    w.refresh()
+    w.select_current_results()
+    w.table.focus("2")
+    before = w.service.path.read_bytes()
+    w.edit_selection()
+    dialog = next(d for d in _toplevels(real_root) if d.title() == "Edit Selected Movies")
+    entry = _labeled_entry(dialog, "Value")
+    submit = _buttons(dialog)["Apply"]
+    assert submit.instate(["disabled"])
+    entry.insert(0, "Drama")
+    assert any(
+        isinstance(c, ttk.Label) and c.cget("text") == "Selected 2 · Will change 1"
+        for c in _descendants(dialog)
+    )
+    clear = next(c for c in _descendants(dialog) if isinstance(c, ttk.Checkbutton))
+    clear.invoke()
+    assert entry.instate(["disabled"]) and submit.cget("text") == "Clear"
+    field = _labeled_widget(dialog, "Field")
+    field.set("Director")
+    field.event_generate("<<ComboboxSelected>>")
+    real_root.update()
+    assert entry.instate(["!disabled"]) and submit.cget("text") == "Apply"
+    entry.delete(0, "end")
+    assert submit.instate(["disabled"])
+    clear.invoke()
+    with (
+        patch.object(CatalogService, "_write", side_effect=OSError("disk full")),
+        patch("amc.gui.messagebox.showerror") as error,
+    ):
+        submit.invoke()
+        error.assert_called_once()
+    assert w.service.path.read_bytes() == before and dialog.winfo_exists()
+    assert w.service.catalog.get(1).director == "Scott"
+    submit.invoke()
+    real_root.update()
+    assert load(w.service.path).get(1).director == ""
+    assert w.table.selection() == ("1", "2") and w.table.focus() == "2"
+    w.undo()
+    assert load(w.service.path).get(1).director == "Scott"
+    assert w.table.focus() == "2"
+
+
+def test_batch_no_change_and_cancel(real_root, tmp_path):
+    w = _open_window(real_root, tmp_path)
+    w.select_current_results()
+    w.edit_selection()
+    dialog = next(d for d in _toplevels(real_root) if d.title() == "Edit Selected Movies")
+    entry = _labeled_entry(dialog, "Value")
+    entry.insert(0, "   ")
+    assert _buttons(dialog)["Apply"].instate(["disabled"])
+    field = _labeled_widget(dialog, "Field")
+    field.set("Director")
+    field.event_generate("<<ComboboxSelected>>")
+    entry.delete(0, "end")
+    entry.insert(0, "Scott")
+    assert _buttons(dialog)["Apply"].instate(["disabled"])
+    entry.insert("end", "x")
+    assert _buttons(dialog)["Apply"].instate(["!disabled"])
+    _buttons(dialog)["Cancel"].invoke()
+    assert not w.service.can_undo and load(w.service.path).get(1).director == "Scott"
 
 
 def test_catalog_creation_saved_filter_and_grid(real_root, tmp_path):

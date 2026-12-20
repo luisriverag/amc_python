@@ -66,7 +66,11 @@ catalog. Search and text controls keep their own editing keys.
   closing the window. Copying movies does not transfer catalog-level field
   definitions, file contents of linked posters or loan history.
 - **Edit Selected Movies** replaces one shared field on the selected rows.
-  A blank value clears that field. Use Undo to reverse the entire batch.
+  In development builds after 0.9.2 RC 1, check the selected and affected
+  counts, then enter a value and press Enter or choose **Apply**. To remove
+  values, select **Clear this field** and choose **Clear**. Escape cancels.
+  Use **Undo** to reverse the entire batch. In RC 1, applying a blank value
+  clears the field.
 - Type a title prefix in the table or use Home, End, F3 and Shift+F3.
   **Edit → Saved Filters and History** stores up to 20 searches and 20
   named filters in local preferences. Advanced filters require compatible

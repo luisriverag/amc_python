@@ -1361,14 +1361,17 @@ class CatalogWindow(ttk.Frame):
         self.thumbnail_next.configure(
             state="normal" if self._thumbnail_page + 1 < pages else "disabled"
         )
+        first = self._thumbnail_page * _THUMBNAIL_PAGE_SIZE
+        page_rows = rows[first : first + _THUMBNAIL_PAGE_SIZE]
+        same_page = tuple(self._thumbnail_buttons) == page_rows
+        scroll = self.thumbnail_canvas.yview()[0] if same_page else 0
         for button in self._thumbnail_buttons.values():
             button.destroy()
         self._thumbnail_buttons.clear()
         self._thumbnail_images.clear()
-        first = self._thumbnail_page * _THUMBNAIL_PAGE_SIZE
         width = _THUMBNAIL_WIDTHS[self._preferences.thumbnail_size]
         height = width * 3 // 2
-        for item in rows[first : first + _THUMBNAIL_PAGE_SIZE]:
+        for item in page_rows:
             movie = self.service.catalog.get(int(item))
             tile = self._thumbnail_cache.get(movie, self.service.path, width, height)
             has_picture = tile is not None
@@ -1401,7 +1404,7 @@ class CatalogWindow(ttk.Frame):
             button.bind("<MouseWheel>", self._scroll_thumbnails)
             self._thumbnail_buttons[item] = button
         self._reflow_thumbnails()
-        self.thumbnail_canvas.yview_moveto(0)
+        self.thumbnail_canvas.yview_moveto(scroll)
 
     def _sync_thumbnail_selection(self) -> None:
         selected = self.table.selection()
@@ -2798,6 +2801,7 @@ class CatalogWindow(ttk.Frame):
 
     def refresh(self, *, reveal: int | None = None) -> None:
         selection = self.table.selection()
+        focused = self.table.focus()
         scroll_position = self.table.yview()[0]
         self.table.delete(*self.table.get_children())
         movies = self.service.catalog.search(
@@ -2852,7 +2856,7 @@ class CatalogWindow(ttk.Frame):
         retained = [item for item in selection if item in visible]
         if retained:
             self.table.selection_set(retained)
-            self.table.focus(retained[0])
+            self.table.focus(focused if focused in retained else retained[0])
         if retained or reveal is not None:
             self.table.yview_moveto(scroll_position)
         if reveal is not None and str(reveal) in retained and not self.table.bbox(str(reveal)):
@@ -3017,7 +3021,9 @@ class CatalogWindow(ttk.Frame):
         if not movies or not self.service.is_writable:
             return
         dialog = tk.Toplevel(self)
-        dialog.title("Edit Selected Movies")
+        dialog.title(local(self, "Edit Selected Movies"))
+        dialog.transient(self.winfo_toplevel())
+        dialog.columnconfigure(1, weight=1)
         fields = (
             "category",
             "country",
@@ -3029,21 +3035,55 @@ class CatalogWindow(ttk.Frame):
             "certification",
             "comments",
         )
-        ttk.Label(
-            dialog, text=f"Replace one field on {len(movies)} movies. A blank value clears it."
-        ).grid(row=0, columnspan=2, padx=12, pady=10)
-        ttk.Label(dialog, text="Field").grid(row=1, column=0)
-        field = ttk.Combobox(dialog, state="readonly", values=fields)
+        labels = [local(self, key.replace("_", " ").capitalize()) for key in fields]
+        summary = ttk.Label(dialog)
+        summary.grid(row=0, columnspan=2, sticky="w", padx=12, pady=10)
+        ttk.Label(dialog, text=local(self, "Field")).grid(row=1, column=0, padx=10, sticky="w")
+        field = ttk.Combobox(dialog, state="readonly", values=labels)
         field.current(0)
         field.grid(row=1, column=1, sticky="ew", padx=10)
-        ttk.Label(dialog, text="Value").grid(row=2, column=0)
-        value = ttk.Entry(dialog)
+        ttk.Label(dialog, text=local(self, "Value")).grid(row=2, column=0, padx=10, sticky="w")
+        text = tk.StringVar(dialog)
+        value = ttk.Entry(dialog, textvariable=text, width=32)
         value.grid(row=2, column=1, sticky="ew", padx=10, pady=6)
+        clear = tk.BooleanVar(dialog)
+        counts = Counter(m.category for m in movies)
+
+        def preview(*_args) -> None:
+            value.configure(state="disabled" if clear.get() else "normal")
+            target = "" if clear.get() else text.get()
+            changed = len(movies) - counts[target] if clear.get() or target.strip() else 0
+            summary.configure(
+                text=local(self, "Selected {total} · Will change {count}").format(
+                    total=len(movies), count=changed
+                )
+            )
+            submit.configure(
+                text=local(self, "Clear" if clear.get() else "Apply"),
+                state="normal" if changed else "disabled",
+            )
+
+        def change_field(_event) -> None:
+            nonlocal counts
+            key = fields[field.current()]
+            counts = Counter(getattr(movie, key) for movie in movies)
+            clear.set(False)
+            preview()
+
+        def cancel(_event=None) -> None:
+            dialog.destroy()
+            self._focus_catalog_results()
 
         def apply() -> None:
+            if submit.instate(["disabled"]):
+                return
+            key = fields[field.current()]
+            target = "" if clear.get() else text.get()
             try:
                 self.service.replace_many(
-                    [Movie.from_dict({**m.to_dict(), field.get(): value.get()}) for m in movies]
+                    replace(movie, **{key: target})
+                    for movie in movies
+                    if getattr(movie, key) != target
                 )
             except _SERVICE_ERRORS as error:
                 messagebox.showerror(
@@ -3052,9 +3092,25 @@ class CatalogWindow(ttk.Frame):
                 return
             dialog.destroy()
             self.refresh()
+            self._focus_catalog_results()
 
-        ttk.Button(dialog, text="Cancel", command=dialog.destroy).grid(row=3, column=0, pady=8)
-        ttk.Button(dialog, text="Apply", command=apply).grid(row=3, column=1, pady=8)
+        ttk.Checkbutton(
+            dialog, text=local(self, "Clear this field"), variable=clear, command=preview
+        ).grid(row=3, column=1, sticky="w", padx=10)
+        ttk.Label(dialog, text=local(self, "Undo reverses the entire batch.")).grid(
+            row=4, columnspan=2, sticky="w", padx=12, pady=6
+        )
+        ttk.Button(dialog, text=local(self, "Cancel"), command=cancel).grid(
+            row=5, column=0, padx=10, pady=8
+        )
+        submit = ttk.Button(dialog, command=apply)
+        submit.grid(row=5, column=1, sticky="e", padx=10, pady=8)
+        text.trace_add("write", preview)
+        field.bind("<<ComboboxSelected>>", change_field)
+        value.bind("<Return>", lambda _event: submit.invoke())
+        dialog.bind("<Escape>", cancel)
+        dialog.protocol("WM_DELETE_WINDOW", cancel)
+        preview()
         make_modal(dialog, focus=value)
 
     def _reveal_movie_row(self, target: str) -> None:

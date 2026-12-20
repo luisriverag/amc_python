@@ -17,12 +17,17 @@ check forward explicitly and hold stable publication until it passes.
 
 | Proposed checkpoint | What must pass |
 | --- | --- |
-| 0.9.3 · Migration and recovery | Round-trip a backed-up AMC 4.2.3.2 beta collection on Windows-1252 through Python and the original application. Compare IDs, loans, custom fields and artwork. Warn before unsupported conversions. Restore on another machine and demonstrate rollback after an interrupted save. |
-| 0.9.4 · Scripts and metadata | Publish a status for each of the 242 installer scripts. For each supported script, verify preview, permissions, locked fields, apply, reopen and failure recovery. Replay provider responses and check live services where required. Keep audit-only corrections separate. |
-| 0.9.5 · Daily use and access | Run the priority collector tasks on installed desktops and physical phones. Test keyboard navigation, scaling and screen readers. Verify selection, batch scope, print output and access restrictions across web, API and MCP, including revoked sessions. |
+| 0.9.3 · User experience and accessibility | Run the priority collector tasks on installed desktops and physical phones. Test keyboard navigation, scaling and screen readers. Verify selection, batch scope, print output and access restrictions across web, API and MCP, including revoked sessions. |
+| 0.9.4 · Migration and recovery | Round-trip a backed-up AMC 4.2.3.2 beta collection on Windows-1252 through Python and the original application. Compare IDs, loans, custom fields and artwork. Warn before unsupported conversions. Restore on another machine and demonstrate rollback after an interrupted save. |
+| 0.9.5 · Scripts and metadata | Publish a status for each of the 242 installer scripts. For each supported script, verify preview, permissions, locked fields, apply, reopen and failure recovery. Replay provider responses and check live services where required. Keep audit-only corrections separate. |
 | 0.9.6 · Release readiness | Freeze the supported platform, format and provider list. Close the five original port checks, reconcile redistribution notices with shipped files and repeat install, upgrade and rollback on each supported platform. Publish known limits and benchmark comparisons. |
 | 1.0.0 RC | Run [R1–R8](#milestone-exit-checks) on the frozen candidate. Have a collector follow the published instructions on a clean machine with a real backed-up collection. Record failures, fix blockers and repeat affected checks. |
 | 1.0.0 stable | Apply the [release criteria](#candidate-and-stable-release). Require zero unresolved blockers in supported workflows. Recheck changed binaries and verify published downloads, checksums and the signed container. |
+
+Start with the [0.9.3 usability checks](ROADMAP.md#093--user-experience-first).
+Prioritize browsing, bulk edits, keyboard access and small-screen workflows.
+The earlier milestone numbers below group the original work register by
+scope. Use the checkpoints above for scheduling after RC 1.
 
 Start real collection recruitment, provider access and device testing now.
 Work on these in parallel with fixes so missing samples or hardware surface

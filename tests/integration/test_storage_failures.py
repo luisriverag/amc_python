@@ -287,17 +287,19 @@ def test_copy_catalog_preserves_destination_when_parent_directory_denies_access(
 
 
 def test_concurrent_preference_saves_publish_complete_documents(tmp_path, monkeypatch):
+    from amc import storage
     from amc.preferences import GuiPreferences, load_preferences, save_preferences
 
     target = tmp_path / "preferences.json"
-    original_replace = Path.replace
+    # Synchronize once per save. Windows can retry the underlying rename.
+    original_replace = storage.replace_and_sync_directory
     ready = Barrier(2)
 
     def publish(source, destination):
         ready.wait(timeout=15)
         return original_replace(source, destination)
 
-    monkeypatch.setattr(Path, "replace", publish)
+    monkeypatch.setattr(storage, "replace_and_sync_directory", publish)
     choices = [GuiPreferences(last_catalog=name) for name in ("short", "long" * 100)]
     with ThreadPoolExecutor(max_workers=2) as pool:
         saves = [pool.submit(save_preferences, value, target) for value in choices]

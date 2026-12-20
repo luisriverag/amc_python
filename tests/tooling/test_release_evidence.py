@@ -231,6 +231,7 @@ def test_matched_benchmarks_flag_only_increases_above_ten_percent(tmp_path, monk
 
 
 def test_windows_acceptance_kit(tmp_path, monkeypatch):
+    import runpy
     from zipfile import ZipFile
 
     from amc.storage import load
@@ -241,7 +242,9 @@ def test_windows_acceptance_kit(tmp_path, monkeypatch):
     exe = tmp_path / "test.exe"
     exe.write_bytes(b"placeholder")
     output = tmp_path / "kit.zip"
-    build(exe, output)
+    builder = "tools/packaging/windows_acceptance.py"
+    monkeypatch.setattr(sys, "argv", [builder, str(exe), str(output)])
+    runpy.run_path(builder, run_name="__main__")
     with ZipFile(output) as kit:
         assert kit.read("AMC Python.exe") == exe.read_bytes()
         assert "Check-AMC.ps1" in kit.namelist()

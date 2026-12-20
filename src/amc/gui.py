@@ -935,6 +935,8 @@ class CatalogWindow(ttk.Frame):
         vertical_scroll.grid(row=0, column=1, sticky="ns")
         horizontal_scroll.grid(row=1, column=0, sticky="ew")
         self._table_widgets = (self.table, vertical_scroll, horizontal_scroll)
+        self.catalog_panes.bind("<Configure>", self._keep_results_visible)
+        self.catalog_panes.bind("<ButtonRelease-1>", self._keep_results_visible)
         self.thumbnail_view = ttk.Frame(table_frame)
         self.thumbnail_view.columnconfigure(0, weight=1)
         self.thumbnail_view.rowconfigure(0, weight=1)
@@ -1483,6 +1485,7 @@ class CatalogWindow(ttk.Frame):
             else:
                 self.poster.pack(side="left", fill="y", padx=(0, 8))
                 self.details_tabs.pack(side="left", fill="both", expand=True)
+        self._keep_results_visible()
         self.show_selected()
         resize_state = "disabled" if mode in {"Table", "Thumbnails"} else "normal"
         for index in self._resize_menu_indices:
@@ -1493,6 +1496,18 @@ class CatalogWindow(ttk.Frame):
         self.refresh()
         self._save_preferences()
 
+    def _keep_results_visible(self, _event=None) -> None:
+        """Reserve room for headings, a movie row and scrolling at large text sizes."""
+        panes = self.catalog_panes
+        if not panes.winfo_ismapped() or len(panes.panes()) < 2:
+            return
+        minimum = min(
+            panes.winfo_height() * 2 // 3,
+            self._grid_font.metrics("linespace") * 3 + self._table_widgets[2].winfo_reqheight(),
+        )
+        if panes.sashpos(0) < minimum:
+            panes.sashpos(0, minimum)
+
     def _resize_catalog_list(self, direction: int) -> None:
         if len(self.catalog_panes.panes()) < 2:
             return
@@ -1501,6 +1516,7 @@ class CatalogWindow(ttk.Frame):
         self.catalog_panes.sashpos(
             0, max(step, min(position, self.catalog_panes.winfo_height() - step))
         )
+        self._keep_results_visible()
 
     def _layout_changed(self) -> None:
         self.apply_layout()
@@ -1696,6 +1712,7 @@ class CatalogWindow(ttk.Frame):
         self.apply_layout()
         self.update_idletasks()
         self.catalog_panes.sashpos(0, self.catalog_panes.winfo_height() // 2)
+        self._keep_results_visible()
         self._save_preferences()
 
     def _restore_view(self) -> bool:
@@ -1726,6 +1743,7 @@ class CatalogWindow(ttk.Frame):
             self.catalog_panes.sashpos(
                 0, round(self.catalog_panes.winfo_height() * max(100, min(900, ratio)) / 1000)
             )
+            self._keep_results_visible()
             self.update_idletasks()
         target = self.thumbnail_canvas if self.layout.get() == "Thumbnails" else self.table
         target.yview_moveto(view.scroll / 1000000 if view else 0)

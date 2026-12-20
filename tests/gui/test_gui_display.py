@@ -49,7 +49,9 @@ def real_root():
     except tk.TclError as error:
         pytest.skip(f"no Tk display available: {error}")
     root.geometry("900x600")
+    initial_scale = root.tk.call("tk", "scaling")
     yield root
+    root.tk.call("tk", "scaling", initial_scale)
     root.destroy()
 
 
@@ -3699,3 +3701,20 @@ def test_migration_large_text_keeps_footer_visible(real_root, tmp_path, language
     dialog.event_generate("<Escape>")
     real_root.update()
     assert not dialog.winfo_exists()
+
+
+def test_double_scale_return_opens_selected_movie(real_root, tmp_path):
+    real_root.tk.call("tk", "scaling", 2 * 96 / 72)
+    w = _open_window(real_root, tmp_path)
+    w.search_entry.focus_force()
+    w.search_text.set("Alien")
+    real_root.update()
+    w.search_entry.event_generate("<Return>")
+    real_root.update()
+    assert w.table.winfo_ismapped()
+    assert w.table.bbox("1")
+    assert real_root.focus_get() is w.table
+    w.table.event_generate("<Return>")
+    real_root.update()
+    title = real_root.focus_get()
+    assert isinstance(title, ttk.Entry) and title.get() == "Alien"

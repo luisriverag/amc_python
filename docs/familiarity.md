@@ -69,6 +69,36 @@ AMC using the [desktop guide](gui.md) and [browser guide](web.md).
 - Confirm that saving an edit writes to the working file immediately.
   Verify that a read-only import and a failed write are easy to recognize.
 
+## Release regression checklist
+
+Repeat on every candidate. Record the build and previous comparison build,
+OS, Tk version, display scale, language, input method, catalog size and
+tester. Use disposable data on the same machine. For each task record
+clicks, keyboard actions, elapsed time, longest visible stall, focus after
+completion and any workaround. Count a shortcut chord as one action.
+
+- [ ] Run the first-minute exercise and record outcomes for all ten checks.
+- [ ] Try [Get started](getting-started.md#try-the-desktop-changes-after-rc-1)
+  twice with a fresh profile. Verify the second launch skips the dialog.
+- [ ] Find an old command by name and repeat with the mouse. Check Tab,
+  Escape, Enter, focus, large text and the collector's preferred layout.
+- [ ] With networking off, edit the sample, undo, close and reopen. Restore
+  its archive elsewhere. Compare linked and embedded artwork and loan data.
+- [ ] Preview a migration, cancel, then complete it. Test a missing picture
+  and a write failure. Check the original files and practice recovery.
+- [ ] Compare the keyboard run below and a manual mouse run with the previous
+  build. Investigate extra actions, unexpected focus changes and slowdowns.
+  Record an issue, owner, priority and retest result for each regression.
+  Document any deferral in the [release decision](V1_PLAN.md#release-decision).
+
+Run `python tools/ux_check.py` from a development install with a display,
+or `xvfb-run -a python tools/ux_check.py` on headless Linux. The Linux
+Python 3.12 CI job logs JSON for search, edit, save and Undo. The initial
+route takes 13 keyboard actions and zero clicks. It checks focus and reloads
+the saved and restored titles. Timings include event processing and disk
+checks. Compare repeated runs under matching conditions. Collect human
+feedback separately.
+
 ## Proposed improvements
 
 Use observations from the checks above to prioritize these proposals. The

@@ -51,6 +51,12 @@ phone tests, screen-reader speech and wider dialog reviews remain open.
 
 ### Familiarity priorities
 
+After RC 1, the development branch includes [guided migration, a sample
+collection and offline recovery](getting-started.md#try-the-desktop-changes-after-rc-1)
+and original command lookup. Apply the [scope freeze](V1_PLAN.md#scope-freeze-through-10)
+and run the [regression checklist](familiarity.md#release-regression-checklist)
+for each candidate. Collector acceptance remains open.
+
 Keep 0.9.3 focused on familiar daily work. Start with the
 [first-minute exercise and ten acceptance checks](familiarity.md#first-minute)
 on a disposable copy. The following items are open for design and testing.

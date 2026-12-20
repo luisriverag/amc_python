@@ -6,6 +6,23 @@ matrix](compatibility.md) for what people can rely on today.
 
 [Development progress through 0.9.2](verification-0.9.2.md) records the current evidence and remaining work for every item. The baseline counts below are historical.
 
+## Scope freeze through 1.0
+
+Keep the accepted milestones and existing release gates. Triage new findings
+from the [release regression checklist](familiarity.md#release-regression-checklist)
+using the following priorities.
+
+- **P0** blocks release when a supported essential task fails, data or
+  recovery is at risk, or an access or familiarity barrier prevents
+  independent completion. Require a fix and passing retest.
+- **P1** targets 1.0 for material everyday friction. Record the workflow,
+  evidence and retest. Document the decision and new target if deferred.
+- **P2** covers optional personalization and convenience. Schedule for 1.1
+  or later.
+
+Review any proposed scope addition against these criteria and record its
+impact on accepted work before scheduling it.
+
 ## From RC 1 to 1.0
 
 [0.9.2 RC 1](https://github.com/luisriverag/amc_python/releases/tag/v0.9.2-rc.1)

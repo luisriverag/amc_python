@@ -5,6 +5,12 @@ For features on main since 0.8.2, see [how to test the changes](verification-0.9
 **New to the desktop?** Start with [your first catalog](getting-started.md#first-launch-on-desktop).
 Press Ctrl+Shift+P (Command+Shift+P on macOS) to find a command by name.
 
+On the development branch after RC 1, **Help → Where is this feature?**
+maps original English AMC captions to current controls. Try **Grid fields**,
+**From script** or **Manage fields** in the command finder. Only available
+commands appear. For example, **Display picture** needs a selected movie
+with a picture. See [migration and sample data](getting-started.md#try-the-desktop-changes-after-rc-1).
+
 | Task | Where to go |
 | --- | --- |
 | Select all filtered movies or change checked flags | [Selection and shortcuts](#selection-and-catalog-shortcuts) |

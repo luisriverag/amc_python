@@ -2203,7 +2203,10 @@ class CatalogWindow(ttk.Frame):
 
         menubar = tk.Menu(master, tearoff=False)
 
+        from .getting_started import assistant, welcome
+
         file_menu = tk.Menu(menubar, tearoff=False)
+        file_menu.add_command(label="Get started...", command=lambda: welcome(self))
         file_menu.add_command(label="New Catalog...", command=self.new_catalog)
         file_menu.add_command(
             label="Open Catalog...", command=self.open_catalog, accelerator="Ctrl+O"
@@ -2224,6 +2227,7 @@ class CatalogWindow(ttk.Frame):
             file_menu, "Add Custom Field...", "Add Custom Field", self.add_custom_field_definition
         )
         file_menu.add_separator()
+        file_menu.add_command(label="Migrate an AMC collection...", command=lambda: assistant(self))
         add_tracked(file_menu, "Import Catalog...", "Import", self.import_catalog)
         add_tracked(
             file_menu, "Import DVD Profiler, GCstar or NFO...", "Import", self.import_external
@@ -2453,10 +2457,13 @@ class CatalogWindow(ttk.Frame):
         menubar.add_cascade(label="View", menu=view_menu)
 
         help_menu = tk.Menu(menubar, tearoff=False)
-        from .accessibility import palette
+        from .accessibility import legacy_reference, palette
 
         help_menu.add_command(
             label="Find a Command...", accelerator="Ctrl+Shift+P", command=lambda: palette(self)
+        )
+        help_menu.add_command(
+            label="Where is this feature?", command=lambda: legacy_reference(self)
         )
         help_menu.add_command(label="Check for Updates...", command=self.check_for_updates)
         help_menu.add_command(label="About AMC Python...", command=self.show_about)
@@ -6584,7 +6591,15 @@ def run(path: Path) -> None:
     set_app_icon(root)
     root.title(f"AMC Python — {path.name}")
     root.minsize(760, 480)
-    CatalogWindow(root, path)
+    window = CatalogWindow(root, path)
+    if (
+        path in (default_catalog_path(), default_catalog_path(default_preferences_path().parent))
+        and not path.exists()
+        and not window.preferences_path.exists()
+    ):
+        from .getting_started import welcome
+
+        root.after_idle(lambda: welcome(window))
     root.mainloop()
 
 

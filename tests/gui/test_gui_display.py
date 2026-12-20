@@ -2731,3 +2731,77 @@ def test_find_movie_field_restores_grab_and_draft(real_root, tmp_path):
     real_root.update()
     assert editor.grab_current() is editor and title.get() == "Alien draft"
     assert load(w.service.path).get(1).title == "Alien"
+
+
+def test_legacy_terms_and_first_steps(real_root, tmp_path):
+    from amc.accessibility import palette
+
+    window = _open_window(real_root, tmp_path)
+    file_menu = real_root.nametowidget(window.menubar.entrycget("File", "menu"))
+    file_menu.invoke("Get started...")
+    dialog = _toplevels(real_root)[0]
+    original = window.path.read_bytes()
+    with patch("amc.getting_started.filedialog.askdirectory", return_value=""):
+        _buttons(dialog)["Explore a sample collection"].invoke()
+    assert window.path.read_bytes() == original
+    window.table.selection_set("1")
+    real_root.update()
+    palette(window)
+    dialog = _toplevels(real_root)[0]
+    entry = next(w for w in dialog.winfo_children() if isinstance(w, ttk.Entry))
+    results = next(w for w in dialog.winfo_children() if isinstance(w, tk.Listbox))
+    for query, target in [
+        ("from script", "AMC Script Manager"),
+        ("manage fields", "Add Custom Field"),
+        ("grid fields", "Arrange Movie Columns"),
+        ("stretch list", "Give Movie List More Space"),
+    ]:
+        entry.delete(0, tk.END)
+        entry.insert(0, query)
+        assert any(target in row for row in results.get(0, "end"))
+    dialog.destroy()
+    help_menu = real_root.nametowidget(window.menubar.entrycget("Help", "menu"))
+    help_menu.invoke("Where is this feature?")
+    _buttons(_toplevels(real_root)[0])["Close"].invoke()
+
+
+def test_migration_assistant_invalidates_preview_and_opens_verified_copy(real_root, tmp_path):
+    from time import monotonic, sleep
+
+    from amc.getting_started import assistant
+
+    window = _open_window(real_root, tmp_path)
+    source = window.path
+    original = source.read_bytes()
+    with patch("amc.getting_started.common_folders", return_value=(tmp_path,)):
+        assistant(window)
+    dialog = _toplevels(real_root)[0]
+    buttons = _buttons(dialog)
+    copy = buttons["Create working copy"]
+    assert copy.instate(["disabled"])
+
+    def wait_for(condition):
+        deadline = monotonic() + 15
+        while not condition():
+            assert monotonic() < deadline
+            real_root.update()
+            sleep(0.01)
+
+    buttons["Preview"].invoke()
+    wait_for(lambda: copy.instate(["!disabled"]))
+    _comboboxes(dialog)[0].set("")
+    assert copy.instate(["disabled"])
+    _comboboxes(dialog)[0].set(str(source))
+    buttons["Preview"].invoke()
+    wait_for(lambda: copy.instate(["!disabled"]))
+    with (
+        patch("amc.getting_started.filedialog.askdirectory", return_value=str(tmp_path)),
+        patch("amc.getting_started.messagebox.askokcancel", return_value=True),
+        patch("amc.getting_started.messagebox.showinfo") as info,
+    ):
+        copy.invoke()
+        wait_for(lambda: not dialog.winfo_exists())
+        info.assert_called_once()
+    assert window.path == tmp_path / "AMC Migration" / "Collection" / "catalog.json"
+    assert window.service.catalog.get(1).title == "Alien"
+    assert source.read_bytes() == original

@@ -68,6 +68,58 @@ def focus_title(window: CatalogWindow, name: str, event: tk.Event) -> None:
     window.winfo_toplevel().title(f"AMC Python — {window.path.name}{suffix}")
 
 
+# Original captions from Movie Catalog/help/toolbar_en.html. Only direct
+# equivalents are executable. Keep approximate matches in the reference.
+LEGACY = (
+    ("Get information → From script", "Movie", "AMC Script Manager"),
+    ("Get information → From files", "File", "Import Media"),
+    ("Scripting", "Movie", "AMC Script Manager"),
+    ("Manage fields", "File", "Custom Field Definitions"),
+    ("Manage fields", "File", "Add Custom Field"),
+    ("Grid fields", "View", "Arrange Movie Columns"),
+    ("Select HTML", "Tools", "Choose HTML Preview Template"),
+    ("Sort movies", "View", "Sort Movies"),
+    ("Loans", "Movie", "Loan History"),
+    ("Display picture", "Movie → Picture", "View Picture"),
+    ("Stretch list", "View", "Give Movie List More Space"),
+    ("File information", "File", "Catalog Properties"),
+    ("Options", "File", "Preferences"),
+)
+
+
+def legacy_reference(window: CatalogWindow) -> None:
+    from .gui import make_modal
+
+    dialog = tk.Toplevel(window)
+    dialog.title(local(window, "Where is this feature?"))
+    dialog.transient(window.winfo_toplevel())
+    body = ttk.Frame(dialog, padding=12)
+    body.pack(fill="both", expand=True)
+    for i, caption in enumerate(("Original AMC", "AMC Python")):
+        ttk.Label(body, text=local(window, caption), font="TkHeadingFont").grid(
+            row=0, column=i, sticky="w"
+        )
+    rows = [
+        (old, " → ".join(local(window, part) for part in (*menu.split(" → "), label)))
+        for old, menu, label in LEGACY
+    ]
+    rows.extend(
+        [
+            ("Display as thumbnails", "Layout → Thumbnails"),
+            ("Display as a grid", "Layout → Table"),
+            ("Display HTML", "Layout → HTML"),
+            ("Group movies", "More filters → Group by"),
+        ]
+    )
+    for index, (old, new) in enumerate(rows, 1):
+        ttk.Label(body, text=old).grid(row=index, column=0, padx=(0, 18), sticky="w", pady=2)
+        ttk.Label(body, text=new).grid(row=index, column=1, sticky="w")
+    button = ttk.Button(body, text=local(window, "Close"), command=dialog.destroy)
+    button.grid(row=len(rows) + 1, column=1, sticky="e", pady=(10, 0))
+    dialog.bind("<Escape>", lambda _: dialog.destroy())
+    make_modal(dialog, focus=button)
+
+
 def palette(window: CatalogWindow) -> None:
     commands = []
 
@@ -86,11 +138,24 @@ def palette(window: CatalogWindow) -> None:
                 commands.append((label, partial(menu.invoke, index)))
 
     collect(window.menubar, "")
+
+    def layout(mode):
+        window.layout.set(mode)
+        window._layout_changed()
+
+    for old, mode in (
+        ("Display as thumbnails", "Thumbnails"),
+        ("Display as a grid", "Table"),
+        ("Display HTML", "HTML"),
+    ):
+        commands.append((f"{old} → {mode}", partial(layout, mode)))
     choose(window, "Find a command", commands)
 
 
 def choose(window, title, commands) -> None:
     """Search commands or editor fields while preserving the parent modal grab."""
+    from .gui import CatalogWindow, make_modal
+
     previous = window.grab_current()
     focus = window.focus_get()
     dialog = tk.Toplevel(window)
@@ -126,11 +191,26 @@ def choose(window, title, commands) -> None:
             results.see(index)
         return "break"
 
+    aliases: dict[str, str] = {}
+    if isinstance(window, CatalogWindow):
+        for old, _, current in LEGACY:
+            key = local(window, current).rstrip(".…")
+            aliases[key] = aliases.get(key, "") + " " + old + " " + current
+    indexed = [
+        (
+            (label + aliases.get(label.rsplit(" → ", 1)[-1].rstrip(".…"), "")).casefold(),
+            label,
+            action,
+        )
+        for label, action in commands
+    ]
+
     def search(*args):
         shown.clear()
         results.delete(0, "end")
-        for label, action in commands:
-            if all(word in label.casefold() for word in query.get().casefold().split()):
+        words = query.get().casefold().split()
+        for terms, label, action in indexed:
+            if all(word in terms for word in words):
                 results.insert("end", label)
                 shown.append(action)
         feedback.configure(text="" if shown else local(window, "No matches"))
@@ -151,8 +231,6 @@ def choose(window, title, commands) -> None:
     results.bind("<Double-1>", run)
     dialog.bind("<Escape>", lambda _: close())
     dialog.protocol("WM_DELETE_WINDOW", close)
-    from .gui import make_modal
-
     make_modal(dialog, focus=entry)
 
 

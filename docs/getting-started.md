@@ -4,6 +4,53 @@ Use the desktop package for an interactive catalog or install from source
 for the CLI and web server. Work on a copy when migrating. AMC Python
 saves confirmed edits immediately.
 
+## Try the desktop changes after RC 1
+
+On the development branch, a fresh profile opening a missing default catalog
+shows **Get started** once. Reopen it from **File → Get started**. Choose
+**Explore a sample collection** and select a parent folder. AMC creates a
+new **AMC Sample** folder. Try searching for Glass, editing its title and
+pressing Undo. Explore the fictional editions, posters, loan, Shelf field
+and Extra. Edits save to the sample. Choose **Restore portable backup**
+and select its `Reset.zip` to start again in another folder.
+
+**Show more tools** reveals workspace, backup and command help. **Continue**
+appears when the last catalog is available and differs from the open file.
+
+### Migrate a working copy
+
+1. Keep a separate backup of your original files. Choose **File → Migrate
+   an AMC collection**. Check the suggested paths or browse to a trusted
+   local AMC, XML, JSON or CSV file. Discovery checks common folders only.
+2. Optionally select your AMC data folder. Choose **Preview**. Check the
+   counts and paths. Resolve missing or unsupported linked pictures before
+   continuing. Leave the data folder blank if its settings cannot be read.
+3. Choose **Create working copy**, pick a parent folder and confirm the new
+   path. AMC checks the restored movie numbers, metadata and picture content
+   against what it read in the preview. It opens `Collection/catalog.json`.
+   Inspect accented text, loan details and Extras alongside the original.
+   Native AMC input uses Windows-1252. [Format limits](compatibility.md)
+   still apply. Linked pictures get new names. Video files stay in place.
+4. Read `migration.json` for hashes and recovery steps. The optional
+   `AMC.workspace` maps supported display settings from `prefs.xml`. Save
+   your current workspace before trying it via **View → Load Workspace**.
+   Files directly inside Scripts (.ifs, .pas) and Templates (.htm, .html,
+   .tpl) go into `Review` for manual inspection. AMC leaves them inactive.
+5. To return to the original, close the copy and reopen the source in its
+   original application. To reset the converted collection, restore
+   `original-copy.zip` through **Get started**. This archive contains the
+   initial JSON conversion and pictures. Keep the original file, workspace,
+   media and review folders separately.
+
+### Take your collection with you
+
+You can open, edit and back up a local catalog offline without an account.
+Use **File → Save As** to keep a readable JSON copy. Use **Portable
+Collection** to carry the catalog and its pictures together and **View →
+Save Workspace** for a separate settings file. Restore into a new folder
+and check pictures and movie counts before retiring the old copy. Keep
+your own media backups. Online lookups and update checks need connectivity.
+
 ## First launch on desktop
 
 1. Install the [package for your platform](packages.md#native-desktop-packages).

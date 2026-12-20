@@ -223,7 +223,7 @@ def assistant(window) -> None:
     body.rowconfigure(5, weight=1)
     catalogs, installations = discover(common_folders())
     ttk.Label(body, text=local(window, "Original catalog")).grid(row=0, column=0, sticky="w")
-    source = ttk.Combobox(body, width=54, values=[str(p) for p in catalogs])
+    source = ttk.Combobox(body, width=36, values=[str(p) for p in catalogs])
     source.grid(row=1, column=0, sticky="ew", pady=4)
     if window.path.is_file():
         source.set(str(window.path.resolve()))
@@ -232,7 +232,8 @@ def assistant(window) -> None:
     ttk.Label(
         body,
         text=local(window, "Optional AMC data folder for scripts, templates and display settings"),
-    ).grid(row=2, column=0, sticky="w")
+        wraplength=min(580, dialog.winfo_screenwidth() - 96),
+    ).grid(row=2, column=0, columnspan=2, sticky="w")
     data = ttk.Combobox(body, values=["", *(str(p) for p in installations)])
     data.grid(row=3, column=0, sticky="ew", pady=4)
 
@@ -258,7 +259,7 @@ def assistant(window) -> None:
         text=local(window, "Use trusted local files. The original stays unchanged."),
         wraplength=480,
     ).grid(row=4, columnspan=2, sticky="w", pady=6)
-    output = tk.Text(body, height=12, width=60, wrap="word", state="disabled")
+    output = tk.Text(body, height=10, width=48, wrap="word", state="disabled")
     output.grid(row=5, column=0, columnspan=2, sticky="nsew")
     scroll = ttk.Scrollbar(body, orient="vertical", command=output.yview)
     scroll.grid(row=5, column=2, sticky="ns")
@@ -366,4 +367,9 @@ def assistant(window) -> None:
         var.trace_add("write", invalidate)
     dialog.protocol("WM_DELETE_WINDOW", close)
     dialog.bind("<Escape>", close)
+    # Leave space for window decorations and keep the footer reachable at high DPI.
+    dialog.update_idletasks()
+    width = min(dialog.winfo_reqwidth(), dialog.winfo_screenwidth() - 64)
+    height = min(dialog.winfo_reqheight(), dialog.winfo_screenheight() - 96)
+    dialog.geometry(f"{width}x{height}")
     make_modal(dialog, focus=source)

@@ -19,6 +19,16 @@ The [0.9.3 RC 1 checklist](rc-0.9.3.md) separates candidate testing from
 the stable release. The five original port checks stay open pending the
 external evidence listed in the [implementation plan](IMPLEMENTATION_PLAN.md#open-evidence).
 
+## Testing on the 0.9.4 development branch
+
+The [per-catalog view setting](workflows.md#personalize-the-desktop) is opt-in.
+The keyboard check also restores the offline sample and returns to a saved
+search, selected row and tab. The [Windows kit](packages.md#windows-acceptance-kit)
+provides separate test profiles for installed-build checks. Verify the
+remaining [collector tasks](familiarity.md#release-regression-checklist)
+with real participants. See the [offline replay instructions](verification-0.9.2.md#additional-offline-replays)
+for the script sample.
+
 ## User experience first in 0.9.3
 
 Start with everyday collection tasks. The next checkpoints are migration
@@ -64,8 +74,8 @@ on a disposable copy. The following items are open for design and testing.
 1. Compare a Classic AMC layout with the original window, menus, shortcuts,
    checkboxes, color tags, grouping and Extras. Record where returning
    collectors look first for each command.
-2. Restore the working set per catalog, including panes, filters, selection,
-   active tab and scroll position. Provide a way to reset the layout alone.
+2. Verify per-catalog restoration and layout reset on installed builds,
+   including large catalogs, deleted movies and changed display scaling.
 3. Reduce repeated typing with suggestions and defaults. Try moving between
    movies from the editor without losing drafts or changing the wrong copy.
 4. Make save status, backup location, cancellation, recovery and Undo easy

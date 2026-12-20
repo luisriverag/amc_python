@@ -15,7 +15,7 @@ import json
 import os
 import re
 import sys
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from .presentation import VIEW_FILTERS as VALID_VIEW_FILTERS
@@ -72,6 +72,60 @@ RECENT_CATALOG_LIMIT = 8
 
 
 @dataclass(frozen=True, slots=True)
+class CatalogView:
+    path: str
+    layout: str
+    filters: str
+    selection: tuple[int, ...]
+    focus: int
+    scroll: int
+    tab: int
+    divider: int
+    page: int
+
+
+def _catalog_views(records: object) -> tuple[CatalogView, ...]:
+    views = []
+    if isinstance(records, list):
+        for item in records[:RECENT_CATALOG_LIMIT]:
+            if not isinstance(item, dict):
+                continue
+            rows = item.get("selection")
+            if (
+                isinstance(item.get("path"), str)
+                and item.get("layout") in VALID_LAYOUTS
+                and isinstance(item.get("filters"), str)
+                and isinstance(rows, list)
+                and len(rows) <= MAX_HISTORY_LIMIT
+                and all(type(n) is int and 0 < n <= 2**63 for n in rows)
+                and all(
+                    type(item.get(k)) is int and 0 <= item[k] <= limit
+                    for k, limit in (
+                        ("focus", 2**63),
+                        ("scroll", 1000000),
+                        ("tab", 10),
+                        ("divider", 1000),
+                        ("page", 1000000),
+                    )
+                )
+            ):
+                views.append(
+                    CatalogView(
+                        item["path"],
+                        item["layout"],
+                        item["filters"],
+                        tuple(rows),
+                        item["focus"],
+                        item["scroll"],
+                        item["tab"],
+                        item["divider"],
+                        item["page"],
+                    )
+                )
+    return tuple(views)
+
+
+@dataclass(frozen=True, slots=True)
 class GuiPreferences:
     """Last-used desktop GUI state, independent of any specific catalog."""
 
@@ -108,6 +162,8 @@ class GuiPreferences:
     grid_font_size: int = 0
     grid_font: str = ""
     stripes: bool = False
+    remember_views: bool = False
+    catalog_views: tuple[CatalogView, ...] = ()
     reopen_last: bool = False
     last_catalog: str = ""
     last_movie: int = 0
@@ -215,6 +271,10 @@ def load_preferences(path: str | Path) -> GuiPreferences:
         grid_font_size=integer("grid_font_size", 0, 32, 0),
         grid_font=string("grid_font"),
         stripes=document.get("stripes") is True,
+        remember_views=document.get("remember_views") is True,
+        catalog_views=_catalog_views(document.get("catalog_views"))
+        if document.get("remember_views") is True
+        else (),
         reopen_last=document.get("reopen_last") is True,
         last_catalog=string("last_catalog"),
         last_movie=integer("last_movie", 0, 2**63, 0),
@@ -363,6 +423,10 @@ def save_preferences(preferences: GuiPreferences, path: str | Path) -> None:
         "grid_font_size": preferences.grid_font_size,
         "grid_font": preferences.grid_font,
         "stripes": preferences.stripes,
+        "remember_views": preferences.remember_views,
+        "catalog_views": [asdict(v) for v in preferences.catalog_views]
+        if preferences.remember_views
+        else [],
         "reopen_last": preferences.reopen_last,
         "last_catalog": preferences.last_catalog,
         "last_movie": preferences.last_movie,

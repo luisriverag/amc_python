@@ -90,6 +90,7 @@ def test_display_benchmarks_emit_consistent_results(monkeypatch, capsys):
     result = json.loads(capsys.readouterr().out)
     assert result["keyboard_actions"] == len(result["action_ms"]) == 13
     assert result["pointer_actions"] == 0 and result["movies"] == 5
+    assert result["recovery_and_view_restore"]
 
 
 def test_coverage_gate_reports_missing_modules_and_changed_lines(tmp_path, monkeypatch):
@@ -227,3 +228,66 @@ def test_matched_benchmarks_flag_only_increases_above_ten_percent(tmp_path, monk
         candidate.write_text(invalid)
         with pytest.raises(ValueError):
             regressions(baseline, candidate)
+
+
+def test_windows_acceptance_kit(tmp_path, monkeypatch):
+    from zipfile import ZipFile
+
+    from amc.storage import load
+
+    monkeypatch.syspath_prepend(str(Path("tools/packaging").resolve()))
+    from windows_acceptance import build
+
+    exe = tmp_path / "test.exe"
+    exe.write_bytes(b"placeholder")
+    output = tmp_path / "kit.zip"
+    build(exe, output)
+    with ZipFile(output) as kit:
+        assert kit.read("AMC Python.exe") == exe.read_bytes()
+        assert "Check-AMC.ps1" in kit.namelist()
+        assert all(
+            ".amc-lock" not in name and ".amc-backups" not in name for name in kit.namelist()
+        )
+        for line in kit.read("SHA256SUMS").decode().splitlines():
+            digest, name = line.split("  ", 1)
+            assert hashlib.sha256(kit.read(name)).hexdigest() == digest
+        kit.extractall(tmp_path / "out")
+    fixtures = tmp_path / "out" / "Fixtures"
+    movie = load(fixtures / "Legacy.amc").get(1)
+    assert (movie.display_title(), movie.year) == ("Café", 2004)
+    assert (fixtures / movie.picture).is_file()
+    sample = fixtures / "Sample"
+    assert (sample / load(sample / "Sample.json").get(2).picture).is_file()
+    with pytest.raises(FileExistsError):
+        build(exe, output)
+
+
+def test_offline_audit_replays_matching_tapes(tmp_path, monkeypatch, capsys):
+    import runpy
+    from unittest.mock import patch
+
+    script = tmp_path / "site.ifs"
+    script.write_text("begin SetField(fieldComments, GetPage('https://example.org')); end.")
+    args = [
+        "audit_scripts.py",
+        str(tmp_path),
+        "--json",
+        "--recordings",
+        str(tmp_path),
+        "--pick-first",
+    ]
+    monkeypatch.setattr(sys, "argv", args)
+    with pytest.raises(SystemExit):
+        runpy.run_path("tools/audit_scripts.py", run_name="__main__")
+    (tmp_path / "site.ifs.json").write_text(
+        json.dumps([{"method": "GET", "url": "https://example.org", "response": "fixture"}])
+    )
+    with patch("socket.socket.connect", side_effect=AssertionError):
+        runpy.run_path("tools/audit_scripts.py", run_name="__main__")
+    report = json.loads(capsys.readouterr().out)
+    assert report["recordings"] == 1 and report["pick_first"]
+    assert report["scripts"][0]["changes"] == 1
+    assert report["counts"] == {"preview returned": 1}
+    monkeypatch.setattr(sys, "argv", [*args, "--parse-only"])
+    with pytest.raises(SystemExit):
+        runpy.run_path("tools/audit_scripts.py", run_name="__main__")

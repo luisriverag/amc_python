@@ -36,7 +36,7 @@ def install(package: Path, work: Path) -> Path:
         version = subprocess.check_output(
             ["dpkg-query", "-W", "-f=${Version}", "amc-python"], text=True
         )
-        if version.replace("~rc", "rc") not in package.name:
+        if version.replace("~", "") not in package.name:
             raise ValueError("Installed version mismatch")
         return Path("/usr/bin/amc-python")
     mount = work / "mounted"

@@ -303,3 +303,23 @@ measured 3.7 and 3.8 ms respectively on 0.8.1 and eae7419. The increase
 did not repeat at larger sizes. Recheck on release hardware. At 100k,
 122c18c opened and saved faster than both comparison builds on that runner.
 Compare within a run because runner speed varies.
+
+## Additional offline replays
+
+On the 0.9.4 development branch, run the following against a local installer
+Scripts directory. Keep the original sweep as a separate baseline.
+
+```sh
+python tools/audit_scripts.py /path/to/Scripts --revisions --pick-first --recordings tests/fixtures/script-replays --json
+```
+
+The optional directory contains synthetic CLI response recordings named
+`SCRIPT.ifs.json`. The 35mm.it example supplies search, film and picture
+responses. It proposed six changes including the year 2004 and country
+Italia. No request goes to the provider. The optional first-choice mode
+selects a list or tree result. Confirmations and licenses still require
+a decision. Review output locally before sharing it.
+
+Of 242 temporarily revised scripts, six previews returned, 205 needed an
+unrecorded request and 31 were blocked. These results use different inputs
+from the baseline and do not establish live provider compatibility.

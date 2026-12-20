@@ -80,6 +80,7 @@ from .preferences import (
     THUMBNAIL_SIZES,
     VALID_LAYOUTS,
     VALID_VIEW_FILTERS,
+    CatalogView,
     default_preferences_path,
     load_preferences,
     save_preferences,
@@ -1045,9 +1046,13 @@ class CatalogWindow(ttk.Frame):
 
         theme(self)
         bind_keys(self)
-        self.refresh()
-        self.apply_layout()
-        if str(path.resolve()) == self._preferences.last_catalog:
+        if not self._restore_view():
+            self.refresh()
+            self.apply_layout()
+        if (
+            not self._preferences.remember_views
+            and str(path.resolve()) == self._preferences.last_catalog
+        ):
             row = str(self._preferences.last_movie)
             if self.table.exists(row):
                 self.table.selection_set(row)
@@ -1658,8 +1663,77 @@ class CatalogWindow(ttk.Frame):
         except OSError:
             pass
 
+    def _remember_view(self) -> None:
+        if not self._preferences.remember_views:
+            return
+        path = str(self.path.resolve())
+        panes = self.catalog_panes
+        divider = 0
+        if len(panes.panes()) == 2 and panes.winfo_height() > 1:
+            divider = round(1000 * panes.sashpos(0) / panes.winfo_height())
+        target = self.thumbnail_canvas if self.layout.get() == "Thumbnails" else self.table
+        rows = self.table.selection()
+        # Never silently truncate a large batch selection to a smaller batch.
+        view = CatalogView(
+            path,
+            self.layout.get(),
+            self._filter_record(""),
+            tuple(map(int, rows)) if len(rows) <= MAX_HISTORY_LIMIT else (),
+            int(self.table.focus() or 0),
+            round(target.yview()[0] * 1000000),
+            self.details_tabs.index("current"),
+            divider,
+            self._thumbnail_page,
+        )
+        older = tuple(v for v in self._preferences.catalog_views if v.path != path)
+        self._preferences = replace(
+            self._preferences, catalog_views=(view, *older)[:RECENT_CATALOG_LIMIT]
+        )
+
+    def _reset_catalog_layout(self) -> None:
+        self.layout.set("Details")
+        self.details_tabs.select(0)
+        self.apply_layout()
+        self.update_idletasks()
+        self.catalog_panes.sashpos(0, self.catalog_panes.winfo_height() // 2)
+        self._save_preferences()
+
+    def _restore_view(self) -> bool:
+        if not self._preferences.remember_views:
+            return False
+        path = str(self.path.resolve())
+        view = next((v for v in self._preferences.catalog_views if v.path == path), None)
+        data = self._parse_filter(view.filters) if view else None
+        self.layout.set(view.layout if view else "Details")
+        self._thumbnail_page = view.page if view else 0
+        self.details_tabs.select(
+            view.tab if view and view.tab < len(self.details_tabs.tabs()) else 0
+        )
+        if data:
+            self._load_filter(*data[1:], restoring=True)
+        else:
+            self._load_filter("", SEARCH_FIELDS[0][0], "All", False, False, "", "None", None)
+        if view:
+            rows = [str(n) for n in view.selection if self.table.exists(str(n))]
+            self.table.selection_set(rows)
+            self.table.focus(
+                str(view.focus) if self.table.exists(str(view.focus)) else (rows[0] if rows else "")
+            )
+        self.apply_layout()
+        self.update_idletasks()
+        if len(self.catalog_panes.panes()) == 2:
+            ratio = view.divider if view and view.divider else 500
+            self.catalog_panes.sashpos(
+                0, round(self.catalog_panes.winfo_height() * max(100, min(900, ratio)) / 1000)
+            )
+            self.update_idletasks()
+        target = self.thumbnail_canvas if self.layout.get() == "Thumbnails" else self.table
+        target.yview_moveto(view.scroll / 1000000 if view else 0)
+        return True
+
     def _on_close(self) -> None:
         if hasattr(self, "table"):
+            self._remember_view()
             root = self.winfo_toplevel()
             zoom = root.state() == "zoomed" or (
                 sys.platform.startswith("linux") and bool(root.attributes("-zoomed"))
@@ -1937,6 +2011,13 @@ class CatalogWindow(ttk.Frame):
             row=2, columnspan=2, pady=8, sticky="w"
         )
 
+        remember = tk.BooleanVar(dialog, value=self._preferences.remember_views)
+        ttk.Checkbutton(
+            dialog,
+            text=local(self, "Remember searches, selection and layout per catalog"),
+            variable=remember,
+        ).grid(row=4, columnspan=2, sticky="w", pady=6)
+
         def accept() -> None:
             try:
                 value = parse_history_limit(limit.get())
@@ -1952,13 +2033,15 @@ class CatalogWindow(ttk.Frame):
                 self._preferences,
                 language=language.get(),
                 reopen_last=reopen.get(),
+                remember_views=remember.get(),
+                catalog_views=self._preferences.catalog_views if remember.get() else (),
                 backup_limit=count,
             )
             self._save_preferences()
             dialog.destroy()
 
         buttons = ttk.Frame(dialog)
-        buttons.grid(row=4, column=0, columnspan=2, sticky="e", padx=8, pady=(0, 8))
+        buttons.grid(row=5, column=0, columnspan=2, sticky="e", padx=8, pady=(0, 8))
         ttk.Button(buttons, text="Cancel", command=dialog.destroy).pack(side="left", padx=(0, 4))
         ttk.Button(buttons, text="Save", command=accept).pack(side="left")
         dialog.bind("<Return>", lambda _event: accept())
@@ -2045,13 +2128,10 @@ class CatalogWindow(ttk.Frame):
                 search_history=tuple(dict.fromkeys((text, *self._preferences.search_history)))[:20],
             )
 
-    def _save_filter(self) -> None:
-        name = simpledialog.askstring(local(self, "Save Filter"), local(self, "Name"), parent=self)
-        if not name or not name.strip():
-            return
-        record = json.dumps(
+    def _filter_record(self, name: str) -> str:
+        return json.dumps(
             [
-                name.strip(),
+                name,
                 self.search_text.get(),
                 self.search_field.get(),
                 self.view_filter.get(),
@@ -2063,6 +2143,31 @@ class CatalogWindow(ttk.Frame):
                 self._collection_rule,
             ]
         )
+
+    @staticmethod
+    def _parse_filter(record: str) -> list | None:
+        try:
+            data = json.loads(record)
+        except (ValueError, RecursionError):
+            return None
+        if (
+            isinstance(data, list)
+            and (len(data) == 9 or (len(data) == 10 and isinstance(data[9], str)))
+            and all(isinstance(data[i], str) for i in (0, 1, 2, 3, 6, 7))
+            and data[2] in _SEARCH_FIELD_BY_LABEL
+            and data[3] in VALID_VIEW_FILTERS
+            and data[7] in ("None", *MOVIE_GROUP_FIELDS)
+            and (data[8] is None or isinstance(data[8], str))
+            and all(isinstance(data[i], bool) for i in (4, 5))
+        ):
+            return data
+        return None
+
+    def _save_filter(self) -> None:
+        name = simpledialog.askstring(local(self, "Save Filter"), local(self, "Name"), parent=self)
+        if not name or not name.strip():
+            return
+        record = self._filter_record(name.strip())
         saved = [record]
         for old in self._preferences.saved_filters:
             if not old.startswith("[" + json.dumps(name.strip()) + ","):
@@ -2075,20 +2180,8 @@ class CatalogWindow(ttk.Frame):
         menu.delete(0, "end")
         menu.add_command(label="Save Current Filter...", command=self._save_filter)
         for record in self._preferences.saved_filters:
-            try:
-                data = json.loads(record)
-            except ValueError:
-                continue
-            if (
-                isinstance(data, list)
-                and (len(data) == 9 or (len(data) == 10 and isinstance(data[9], str)))
-                and all(isinstance(data[i], str) for i in (0, 1, 2, 3, 6, 7))
-                and data[2] in _SEARCH_FIELD_BY_LABEL
-                and data[3] in VALID_VIEW_FILTERS
-                and data[7] in ("None", *MOVIE_GROUP_FIELDS)
-                and (data[8] is None or isinstance(data[8], str))
-                and all(isinstance(data[i], bool) for i in (4, 5))
-            ):
+            data = self._parse_filter(record)
+            if data:
                 menu.add_command(
                     label=data[0], command=functools.partial(self._load_filter, *data[1:])
                 )
@@ -2103,8 +2196,13 @@ class CatalogWindow(ttk.Frame):
             local(self, "Remove all saved filters and search history?"),
             parent=self,
         ):
-            self._preferences = replace(self._preferences, saved_filters=(), search_history=())
-            self._save_preferences()
+            self._preferences = replace(
+                self._preferences, saved_filters=(), search_history=(), catalog_views=()
+            )
+            if self._preferences.remember_views:
+                self.clear_filters()
+            else:
+                self._save_preferences()
 
     def _load_filter(
         self,
@@ -2117,12 +2215,17 @@ class CatalogWindow(ttk.Frame):
         group: str,
         active: str | None,
         rule: str = "",
+        *,
+        restoring: bool = False,
     ) -> None:
         try:
             predicate = (
                 compile_search(expression, self.service.catalog.metadata) if expression else None
             )
-        except ValueError as error:
+        except (ValueError, RecursionError) as error:
+            if restoring:
+                self._load_filter("", SEARCH_FIELDS[0][0], "All", False, False, "", "None", None)
+                return
             messagebox.showerror(local(self, "Saved Filter"), str(error), parent=self)
             return
         self._setting_filters = True
@@ -2446,6 +2549,7 @@ class CatalogWindow(ttk.Frame):
         view_menu.add_command(label="Customize Workspace...", command=lambda: customize(self))
         view_menu.add_command(label="Save Workspace...", command=lambda: workspace(self, True))
         view_menu.add_command(label="Load Workspace...", command=lambda: workspace(self, False))
+        view_menu.add_command(label="Reset catalog layout", command=self._reset_catalog_layout)
         view_menu.add_command(label="Recently Edited...", command=lambda: recent(self))
         self.quick_menu = tk.Menu(view_menu, tearoff=False)
         view_menu.add_cascade(label="Quick Commands", menu=self.quick_menu)
@@ -3535,6 +3639,7 @@ class CatalogWindow(ttk.Frame):
         self._preferences = replace(
             self._preferences,
             recent_catalogs=tuple(p for p in self._preferences.recent_catalogs if p != path),
+            catalog_views=tuple(v for v in self._preferences.catalog_views if v.path != path),
         )
         self._refresh_recent_catalogs()
         self._save_preferences()
@@ -3561,7 +3666,8 @@ class CatalogWindow(ttk.Frame):
             messagebox.showerror(local(self, "Could not create catalog"), str(error), parent=self)
             return
         self.service = service
-        self.clear_filters()
+        if not self._preferences.remember_views:
+            self.clear_filters()
         self._path_changed()
 
     def open_catalog(self) -> None:
@@ -3580,9 +3686,6 @@ class CatalogWindow(ttk.Frame):
         except _SERVICE_ERRORS as error:
             messagebox.showerror(local(self, "Could not open catalog"), str(error), parent=self)
             return
-        self._advanced_search = ""
-        self._collection_rule = ""
-        self._advanced_predicate = None
         self._path_changed()
         if not self.service.is_writable:
             messagebox.showinfo(
@@ -3620,6 +3723,10 @@ class CatalogWindow(ttk.Frame):
         self._path_changed()
 
     def _path_changed(self) -> None:
+        self._remember_view()
+        self._advanced_search = ""
+        self._collection_rule = ""
+        self._advanced_predicate = None
         self.path = self.service.path
         self.table.selection_set()
         path = str(self.path.resolve())
@@ -3628,12 +3735,13 @@ class CatalogWindow(ttk.Frame):
             self._preferences, recent_catalogs=(path, *recent)[:RECENT_CATALOG_LIMIT]
         )
         self._refresh_recent_catalogs()
-        self._save_preferences()
         if self._show_custom.get():
             self._toggle_custom_columns()
         self.location_label.configure(text=str(self.path))
         self.winfo_toplevel().title(f"AMC Python — {self.path.name}")
-        self.refresh()
+        if not self._restore_view():
+            self.refresh()
+        self._save_preferences()
 
     def _refresh_recent_catalogs(self) -> None:
         menu = self.recent_catalog_menu
@@ -3651,7 +3759,7 @@ class CatalogWindow(ttk.Frame):
             menu.add_command(label="No recent catalogs", state="disabled")
 
     def _clear_recent_catalogs(self) -> None:
-        self._preferences = replace(self._preferences, recent_catalogs=())
+        self._preferences = replace(self._preferences, recent_catalogs=(), catalog_views=())
         self._refresh_recent_catalogs()
         self._save_preferences()
 

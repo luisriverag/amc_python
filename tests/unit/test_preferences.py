@@ -210,3 +210,28 @@ def test_default_preferences_path_is_stable_and_under_amc_python(monkeypatch):
     assert path.name == "gui-preferences.json"
     assert path.parent.name == "amc-python"
     assert default_preferences_path() == path
+
+
+def test_private_catalog_views_are_bounded_and_opt_in(tmp_path):
+    from dataclasses import replace
+
+    from amc.preferences import RECENT_CATALOG_LIMIT, CatalogView
+
+    path = tmp_path / "profile.json"
+    view = CatalogView("catalog.json", "Details", "sensitive", (1, 2), 1, 100, 0, 500, 0)
+    prefs = GuiPreferences(catalog_views=(view,))
+    save_preferences(prefs, path)
+    assert "sensitive" not in path.read_text()
+    prefs = replace(prefs, remember_views=True)
+    save_preferences(prefs, path)
+    assert load_preferences(path) == prefs
+    data = json.loads(path.read_text())
+    row = data["catalog_views"][0]
+    data["catalog_views"] = [
+        None,
+        dict(row, selection=[True]),
+        dict(row, scroll=-1),
+        dict(row, layout="invalid"),
+    ] + [row] * 20
+    path.write_text(json.dumps(data))
+    assert load_preferences(path).catalog_views == (view,) * (RECENT_CATALOG_LIMIT - 4)

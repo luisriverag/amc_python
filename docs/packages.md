@@ -179,3 +179,19 @@ the project license and notices alongside their packages.
 Use the [migration and recovery guide](getting-started.md#import-an-existing-collection)
 to preserve your original catalog and pictures, make a validated backup,
 and restore it if a migration needs to be reversed.
+
+## Windows acceptance kit
+
+For development builds starting with 0.9.4a0, download the
+`windows-acceptance-<commit>` artifact from the successful Windows package
+job. Extract both ZIP layers. The inner archive contains the exact unsigned
+executable from that job, checksums, synthetic native and JSON catalogs,
+artwork, a backup and the [manual checklist](../tools/packaging/windows/Checklist.md).
+Use a writable directory and keep Windows protections enabled.
+
+In PowerShell, run `./Check-AMC.ps1` from the extracted kit. It checks the
+executable against the enclosed digest, runs a packaged smoke check, and
+opens two sessions with an isolated profile. Each invocation gets a new
+folder. Use `-SmokeOnly` for the automated portion. CI exercises that portion.
+Compare the downloaded artifact digest with GitHub independently. The
+enclosed checksum alone cannot authenticate a download.

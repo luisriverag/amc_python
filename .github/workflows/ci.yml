@@ -86,6 +86,21 @@ jobs:
           name: amc-python-desktop-${{ matrix.platform }}
           path: native-package/
           if-no-files-found: error
+      - name: Test the Windows acceptance kit
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem native-package -Filter *.exe)
+          if ($files.Count -ne 1) { throw 'Expected one Windows executable' }
+          python tools/packaging/windows_acceptance.py $files[0].FullName windows-acceptance.zip
+          Expand-Archive -LiteralPath windows-acceptance.zip -DestinationPath 'Windows acceptance'
+          & './Windows acceptance/Check-AMC.ps1' -SmokeOnly
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: windows-acceptance-${{ github.sha }}
+          path: windows-acceptance.zip
+          if-no-files-found: error
       - name: Build the AMC Extras archive
         if: matrix.platform == 'linux-x64'
         run: python tools/packaging/build_extras.py --output package-extras/amc-python-amc-extras.zip

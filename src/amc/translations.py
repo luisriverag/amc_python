@@ -427,6 +427,14 @@ _COMMANDS = {
     "Invalid poster": ("Cartel no válido", "Affiche incorrecte"),
     "Keyboard focus": ("Foco del teclado", "Focus clavier"),
     "Live HTTPS": ("HTTPS en directo", "HTTPS en direct"),
+    "Reset catalog layout": (
+        "Restablecer diseño del catálogo",
+        "Réinitialiser la disposition du catalogue",
+    ),
+    "Remember searches, selection and layout per catalog": (
+        "Recordar búsquedas, selección y diseño por catálogo",
+        "Mémoriser les recherches, la sélection et la disposition par catalogue",
+    ),
     "Load Workspace": ("Cargar espacio de trabajo", "Charger l’espace de travail"),
     "Load preset": ("Cargar ajuste", "Charger un préréglage"),
     "Loan History": ("Historial de préstamos", "Historique des prêts"),

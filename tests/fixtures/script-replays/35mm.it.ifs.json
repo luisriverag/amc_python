@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.35mm.it/search/?string=Example&where=1",
+    "response": "<a class=\"title\" href=\"http://www.35mm.it/film/example\" title=\"Example\">Example</a>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.35mm.it/film/example",
+    "response": "<div id=\"cover\"><a href=\"/fixture.png\" rel=\"image\">Example</a></div><li><span>Titolo originale:</span>Example</li><li><span>Nazione:</span>Italia</li><li><span>Durata:</span>90 min</li><li><span>Anno di produzione:</span>2004</li>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.35mm.it/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

@@ -3597,3 +3597,105 @@ def test_three_way_sync_no_changes_and_unmatched_movie(real_root, tmp_path):
         _buttons(dialog)["Synchronize Selected"].invoke()
         assert "unmatched" in info.call_args.args[1]
         assert len(load(w.path)) == 1 and len(load(right)) == 2
+
+
+def test_catalog_views_survive_switch_and_restart(real_root, tmp_path):
+    from dataclasses import replace
+
+    from amc.preferences import load_preferences
+
+    window = _open_window(real_root, tmp_path)
+    first, second = window.path, tmp_path / "Second.json"
+    window.service.add_many([Movie(title=f"Alien {i}") for i in range(80)])
+    window.refresh()
+    save(Catalog([Movie(number=1, title="Other")]), second)
+    window._preferences = replace(window._preferences, remember_views=True)
+    window._load_filter("Alien", "Title", "All", False, False, '[Title] <-- "Alien"', "None", None)
+    window.details_tabs.select(1)
+    window.catalog_panes.sashpos(0, 170)
+    real_root.update()
+    window.table.selection_set("41", "42")
+    window.table.focus("42")
+    window.table.yview_moveto(0.45)
+    real_root.update()
+    scroll = window.table.yview()[0]
+    divider = window.catalog_panes.sashpos(0) / window.catalog_panes.winfo_height()
+    window._open_catalog_path(str(second))
+    real_root.update()
+    assert window.search_text.get() == "" and not window.table.selection()
+    assert window.table.get_children() == ("1",)
+    window.layout.set("Table")
+    window.apply_layout()
+    window.search_text.set("Other")
+    window._open_catalog_path(str(first))
+    real_root.update()
+    assert window.table.selection() == ("41", "42")
+    assert window.table.focus() == "42"
+    assert window.details_tabs.index("current") == 1
+    assert window._advanced_search == '[Title] <-- "Alien"'
+    assert window.search_text.get() == "Alien"
+    assert window.catalog_panes.sashpos(0) / window.catalog_panes.winfo_height() == pytest.approx(
+        divider, abs=0.02
+    )
+    assert window.table.yview()[0] == pytest.approx(scroll, abs=0.02)
+    prefs = window.preferences_path
+    assert len(load_preferences(prefs).catalog_views) == 2
+    window.destroy()
+    reopened = CatalogWindow(real_root, second, preferences_path=prefs)
+    real_root.update()
+    assert reopened.layout.get() == "Table"
+    assert reopened.search_text.get() == "Other"
+    reopened._reset_catalog_layout()
+    assert reopened.layout.get() == "Details"
+    assert reopened.search_text.get() == "Other"
+    reopened._forget_recent(str(first.resolve()))
+    assert [v.path for v in load_preferences(prefs).catalog_views] == [str(second.resolve())]
+    reopened._clear_recent_catalogs()
+    assert not load_preferences(prefs).catalog_views
+
+
+def test_catalog_view_bad_filter_and_removed_selection(real_root, tmp_path):
+    from dataclasses import replace
+
+    from amc.preferences import CatalogView
+
+    w = _open_window(real_root, tmp_path)
+    for record in ("{", '["","Alien","All fields","All",false,false,"(","None",null]'):
+        v = CatalogView(str(w.path.resolve()), "Thumbnails", record, (999,), 999, 0, 9, 0, 9)
+        w._preferences = replace(w._preferences, remember_views=True, catalog_views=(v,))
+        assert w._restore_view()
+        assert not w.table.selection() and w.table.get_children() == ("1",)
+        assert w._thumbnail_page == 0
+    w._remember_view()
+    assert len(w._preferences.catalog_views) == 1
+    with patch("tkinter.messagebox.askyesno", return_value=True):
+        w._clear_history()
+    assert not w._preferences.catalog_views
+
+
+@pytest.mark.parametrize("language", ["en", "es", "fr"])
+def test_migration_large_text_keeps_footer_visible(real_root, tmp_path, language):
+    from dataclasses import replace
+
+    from amc.getting_started import assistant
+
+    real_root.tk.call("tk", "scaling", 2 * 96 / 72)
+    w = _open_window(real_root, tmp_path)
+    w._preferences = replace(w._preferences, language=language)
+    with patch("amc.getting_started.common_folders", return_value=()):
+        assistant(w)
+    dialog = _toplevels(real_root)[0]
+    real_root.update()
+    assert dialog.winfo_width() <= real_root.winfo_screenwidth() - 64
+    assert dialog.winfo_height() <= real_root.winfo_screenheight() - 96
+    actions = [x for x in _descendants(dialog) if isinstance(x, ttk.Button)]
+    assert len(actions) == 5
+    for b in actions:
+        assert b.winfo_ismapped() and b.winfo_width() >= b.winfo_reqwidth()
+        assert b.winfo_rootx() + b.winfo_width() <= dialog.winfo_rootx() + dialog.winfo_width()
+        assert b.winfo_rooty() + b.winfo_height() <= dialog.winfo_rooty() + dialog.winfo_height()
+    dialog.focus_force()
+    real_root.update()
+    dialog.event_generate("<Escape>")
+    real_root.update()
+    assert not dialog.winfo_exists()

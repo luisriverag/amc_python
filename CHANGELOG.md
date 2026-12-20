@@ -5,6 +5,10 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ## [Unreleased]
 
+- Start 0.9.4a0 development. Optionally remember desktop views by catalog and reset the layout independently.
+- Keep migration actions visible at large text sizes. Exercise sample recovery and catalog switching in the keyboard check.
+- Replay recorded script responses offline and build a [Windows acceptance kit](docs/packages.md#windows-acceptance-kit) in CI.
+
 ## [0.9.3rc1] - 2026-12-20
 
 - [Try the candidate on a copy](docs/rc-0.9.3.md). Stable updates stay on 0.8.2.

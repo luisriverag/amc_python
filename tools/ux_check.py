@@ -6,6 +6,7 @@ import json
 import platform
 import tempfile
 import tkinter as tk
+from dataclasses import replace
 from pathlib import Path
 from time import perf_counter
 from tkinter import ttk
@@ -13,6 +14,7 @@ from tkinter import ttk
 from amc import __version__
 from amc.getting_started import create_sample
 from amc.gui import CatalogWindow
+from amc.portable import restore_archive
 from amc.storage import load
 
 
@@ -58,7 +60,36 @@ def measure() -> dict[str, object]:
             press("Control-z")
             if load(path).get(5).title != "Glass Archipelago":
                 raise RuntimeError("Undo did not restore the title")
+            elapsed = perf_counter() - start
+            # Keep the original timing comparable and exercise recovery separately.
+            window._preferences = replace(window._preferences, remember_views=True)
+            window.search_text.set("glass")
+            window.table.selection_set("5")
+            window.details_tabs.select(1)
+            restored = restore_archive(path.parent / "Reset.zip", Path(directory) / "Restored")
+            window._open_catalog_path(str(restored))
+            root.update()
+            if window.search_text.get() or len(window.table.get_children()) != 5:
+                raise RuntimeError("The restored catalog inherited a search")
+            for before in load(path):
+                after = window.service.catalog.get(before.number)
+                if replace(after, picture=before.picture) != before:
+                    raise RuntimeError("Restored sample metadata or embedded artwork differs")
+                if before.picture and not before.extras.get("native_picture_base64"):
+                    if (path.parent / before.picture).read_bytes() != (
+                        restored.parent / after.picture
+                    ).read_bytes():
+                        raise RuntimeError("Restored linked artwork differs")
+            window._open_catalog_path(str(path))
+            root.update()
+            if (
+                window.search_text.get(),
+                window.table.selection(),
+                window.details_tabs.index("current"),
+            ) != ("glass", ("5",), 1):
+                raise RuntimeError("Failed to return to the previous catalog view")
             return {
+                "recovery_and_view_restore": True,
                 "version": __version__,
                 "platform": platform.system(),
                 "tk": str(root.tk.call("info", "patchlevel")),
@@ -68,7 +99,7 @@ def measure() -> dict[str, object]:
                 "pointer_actions": 0,
                 "open_ms": round(1000 * (opened - start), 2),
                 "action_ms": timings,
-                "total_ms": round(1000 * (perf_counter() - start), 2),
+                "total_ms": round(1000 * elapsed, 2),
             }
         finally:
             root.destroy()

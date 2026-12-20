@@ -39,11 +39,30 @@ def main() -> None:
         action="store_true",
         help="audit nine compatibility revisions in a temporary copy of the installer set",
     )
+    parser.add_argument(
+        "--recordings",
+        type=Path,
+        help="directory of per-script response tapes named SCRIPT.ifs.json",
+    )
+    parser.add_argument(
+        "--pick-first",
+        action="store_true",
+        help="choose the first list or tree result in disposable previews",
+    )
     args = parser.parse_args()
+    if args.parse_only and (args.recordings or args.pick_first):
+        parser.error("recordings and choices require preview mode")
+    if args.recordings and not args.recordings.is_dir():
+        parser.error("recordings must be a directory")
     paths = sorted(path for path in args.scripts.iterdir() if path.suffix.casefold() == ".ifs")
     if not paths:
         parser.error("no .ifs files found in the supplied directory")
 
+    if args.recordings:
+        available = {p.name + ".json" for p in paths}
+        supplied = {p.name for p in args.recordings.glob("*.ifs.json")}
+        if not available.intersection(supplied):
+            parser.error("no matching SCRIPT.ifs.json recordings")
     if args.revisions:
         recipes = json.loads(
             Path(__file__).with_name("script-revisions.json").read_text(encoding="utf-8")
@@ -69,6 +88,9 @@ def audit(paths: list[Path], args: argparse.Namespace) -> None:
     for path in paths:
         reason = ""
         changes = 0
+        tape = args.recordings / (path.name + ".json") if args.recordings else None
+        if tape and not tape.is_file():
+            tape = None
         try:
             if args.parse_only:
                 validate_catalog_script(path)
@@ -76,10 +98,14 @@ def audit(paths: list[Path], args: argparse.Namespace) -> None:
                 preview = preview_catalog_script(
                     path,
                     Movie(number=1, title="Example", original_title="Example"),
+                    responses=tape,
+                    choose_field=(lambda choices: 0 if choices else None)
+                    if args.pick_first
+                    else None,
                     prompt_input=lambda _title, _message, default: default or "Example",
                 )
                 changes = len(preview.changes)
-        except (ValueError, TypeError) as error:
+        except (ValueError, TypeError, OSError) as error:
             reason = str(error)
             status = (
                 "request reached"
@@ -91,12 +117,17 @@ def audit(paths: list[Path], args: argparse.Namespace) -> None:
         else:
             status = "parsed" if args.parse_only else "preview returned"
         counts[status] += 1
-        results.append(
-            {"script": path.name, "status": status, "reason": reason, "changes": changes}
-        )
+        row = {"script": path.name, "status": status, "reason": reason, "changes": changes}
+        if tape:
+            row["recording"] = tape.name
+        results.append(row)
 
     if args.json:
         report = {"total": len(paths), "counts": counts, "scripts": results}
+        if args.pick_first:
+            report["pick_first"] = True
+        if args.recordings:
+            report["recordings"] = sum("recording" in row for row in results)
         if args.revisions:
             report["revisions"] = True
         print(json.dumps(report, indent=2))

@@ -53,7 +53,7 @@ def make_deb(frozen: Path, workspace: Path, output: Path) -> None:
     control.mkdir()
     (control / "control").write_text(
         "Package: amc-python\n"
-        f"Version: {__version__.replace('rc', '~rc')}\n"
+        f"Version: {__version__.replace('rc', '~rc').replace('a', '~a').replace('b', '~b')}\n"
         "Architecture: amd64\n"
         "Maintainer: AMC Python maintainers <register@luisriverag.com>\n"
         "Depends: libc6 (>= 2.39), libx11-6, libxext6, libxrender1, libxft2\n"

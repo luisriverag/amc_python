@@ -86,6 +86,17 @@ Choose a matching filename extension. Export NFO writes movie metadata.
   them into the order you want.
 - Drag movie table headings to reorder columns. Use Grid Settings for poster
   size. Table and Thumbnails hide the details pane. Details restores it.
+- On the 0.9.4 development build, enable **Preferences → Remember searches,
+  selection and layout per catalog** to keep separate views for eight catalog
+  paths. On switching or closing, AMC stores the search, filters, selected
+  movie numbers (up to 1,000), details tab, pane split, layout and scroll
+  position in your local preferences. A new path starts unfiltered. Keep
+  this off on a shared profile if search terms or paths are private.
+  Turning it off deletes the saved views. Search history has its own clear
+  command. Check the selection before editing a batch after renumbering.
+- **View → Reset catalog layout** returns to Details, the first tab and
+  an even split. It leaves the search, selected rows, column settings and
+  catalog contents alone.
 - Save and load named `.workspace` files for layouts and CSV presets. After
   a successful CSV preview the separator and encoding become defaults.
   Workspaces omit player paths, catalog names and search history.

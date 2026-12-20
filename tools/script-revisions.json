@@ -1,0 +1,54 @@
+{
+  "Cine5x (ES).ifs": {
+    "sha256": "4193336d67a74369ac83db56f19d646ec3eeb236444663a75675f785c5ae06fa",
+    "lines": {
+      "77": "          Str1 := StringReplace(Str1, '''', '');"
+    }
+  },
+  "Cinefantastico (ES).ifs": {
+    "sha256": "6f1396e0b1fe9c347d033d690c2d1513d82f8d4a4a269aae242e957d701948c6",
+    "lines": {
+      "77": "          Str1 := StringReplace(Str1, '''', '');"
+    }
+  },
+  "Cinemapassion.com (FR).ifs": {
+    "sha256": "6f28e67e4eddaa8d58810504e64c670f9b98692718c2bf3e310eae4e369e6a39",
+    "lines": {
+      "254": "  end;",
+      "318": "  "
+    }
+  },
+  "HKcinemagic.ifs": {
+    "sha256": "21384ed3d1987042515ca28c4f7819fa30a01f78e36ba78dc0fa4fb9ca4c2a82",
+    "lines": {
+      "213": "      Setfield(fieldOriginalTitle,StringReplace(Line,'('+t1+')',''));"
+    }
+  },
+  "IAFD.ifs": {
+    "sha256": "a7580dd893138b5efdabd2f17bc4171450d6eafb79071690eda2e007fb5dd303",
+    "lines": {
+      "630": "             MovieName := Trim(StringReplace (MovieName, 'The ' , ''));"
+    }
+  },
+  "Nautiljon.ifs": {
+    "sha256": "2d612a0af0c361a38cea2b3dc16e10a89c0abc59f23bacd839b948813436f8a7",
+    "lines": {
+      "1187": "    if (lValue<>'') then SetField(fieldProducer, Trim(lValue));"
+    }
+  },
+  "Terra cine.ifs": {
+    "sha256": "3b0bc5f6d686f906b4612808bb042e9c952e7108e6587c99ea9b685fd92a28d1",
+    "lines": {
+      "22": " program TerraCine;"
+    }
+  },
+  "Zinema.ifs": {
+    "sha256": "2c2147e70552132bbf8289a0240698839359ad9e7476fdf4ef35be0df3f7c3ac",
+    "lines": {
+      "292": "    Item  := StringReplace(Item ,#13#10,'');"
+    }
+  },
+  "omdb.ifs": {
+    "sha256": "299484f442b4f076619738502ac1f3c2333c865204b517d204e81db7798741a3"
+  }
+}

@@ -11,6 +11,10 @@ tasks carry forward to the next checkpoint.
 
 [Work toward 0.9.2](verification-0.9.2.md) combines the remaining 0.8.2 work and the next four milestones into one planned test release. Keep 0.9.3 through 0.9.6 available for fixes.
 
+The [0.9.2 RC 1 checklist](rc-0.9.2.md) separates candidate testing from
+the stable release. The five original port checks stay open pending the
+external evidence listed in the [implementation plan](IMPLEMENTATION_PLAN.md#open-evidence).
+
 ## Release plan
 
 Start with the **[1.0 delivery plan](V1_PLAN.md)**. It contains the
@@ -440,17 +444,18 @@ menu and toolbar item order.
   visibility, jump and random navigation, and batch check/uncheck.
 - [x] Add authenticated browser script selection, recorded preview, atomic
   apply and Undo, editing, and review of publisher revisions.
-- [ ] Add background browser script jobs with progress and cancellation,
-  interactive script pickers and prompts, and per-script saved settings.
+- [x] Add background browser script jobs with progress and cancellation,
+  interactive script pickers and prompts, and per-script options for the current session.
+- [ ] Verify which public script preferences should persist across sessions. Keep secrets out of saved settings.
 - [x] Add, edit, reorder, and remove Extras in the browser. Add custom fields
   and edit their display names and list choices without changing stored values.
 - [x] Assign a shared picture or individual uploads to selected browser
   movies in one undoable save.
 - [x] Keep the movie table visible with in-place Details and built-in HTML
   preview layouts.
-- [ ] Add configurable browser column order and widths, per-picture crop
-  in batch assignment, and custom templates in the HTML preview. Verify
-  navigation and accessibility at narrow widths.
+- [x] Add configurable browser column order and widths, per-picture crop
+  in batch assignment, and restricted custom templates in the HTML preview.
+- [ ] Verify navigation and accessibility on physical narrow touch devices and screen readers.
 
 ## Full script compatibility
 
@@ -539,6 +544,9 @@ installer scripts and representative revisions as runtime regression tests.
   replay. The [corrected OMDb revision](../tests/fixtures/script-runtime/omdb.ifs)
   passes simulated IMDb ID and title-search imports and brings the parse
   count to 234 when substituted. Both providers still need live verification.
+  The [separate compatibility sweep](verification-0.9.2.md#temporary-script-revisions)
+  now parses 242 copies. Keep the original errors below visible pending
+  provider and semantic checks.
 
   | Script | Observed source error or pending check |
   | --- | --- |

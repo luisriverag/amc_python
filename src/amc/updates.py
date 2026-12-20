@@ -32,8 +32,12 @@ class AvailableUpdate:
 
 
 def _version_key(version: str) -> tuple[int, ...]:
-    parts = tuple(map(int, version.removeprefix("v").split(".")))
-    return parts + (0,) * (3 - len(parts))
+    match = re.fullmatch(rf"v?({_VERSION})(?:-?(a|b|rc)\.?([0-9]{{1,6}}))?", version)
+    if not match:
+        raise UpdateCheckError("Unsupported installed version.")
+    parts = tuple(map(int, match[1].split(".")))
+    stage = {"a": 0, "b": 1, "rc": 2, None: 3}[match[2]]
+    return parts + (0,) * (3 - len(parts)) + (stage, int(match[3] or 0))
 
 
 def _installer_suffix(system: str, machine: str) -> str | None:
@@ -112,12 +116,16 @@ def check_for_update(
     download = None
     if suffix and isinstance(assets, list):
         prefix = "amc-python_" if suffix.endswith(".deb") else "amc-python-"
-        pattern = rf"{re.escape(prefix)}{_VERSION}{re.escape(suffix)}"
+        pattern = rf"{re.escape(prefix)}({_VERSION}){re.escape(suffix)}"
         for asset in assets:
             if not isinstance(asset, dict) or asset.get("state") != "uploaded":
                 continue
             name = asset.get("name")
-            if isinstance(name, str) and re.fullmatch(pattern, name):
+            if (
+                isinstance(name, str)
+                and (match := re.fullmatch(pattern, name))
+                and _version_key(match[1]) == _version_key(tag)
+            ):
                 url = f"{RELEASES_URL}/download/{tag}/{name}"
                 if asset.get("browser_download_url") == url:
                     download = url

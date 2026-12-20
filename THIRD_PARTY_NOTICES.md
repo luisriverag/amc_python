@@ -37,6 +37,18 @@ AMC Python uses certifi's Mozilla CA bundle under MPL-2.0 as a verified
 HTTPS fallback for update checks. Native packages include certifi's license
 metadata. [Certifi source and license](https://github.com/certifi/python-certifi)
 
+## Desktop and browser dependencies
+
+For the 0.9.2 candidate, desktop packaging copies distribution metadata
+and the supplied notice files for Pillow, certifi, regex, qrcode, defusedxml,
+tkinterweb, tkinterweb-tkhtml and tkinterdnd2. Keep these files with the
+executable. Pillow supplies its MIT-CMU text and notices for included image
+codecs. The TkinterWeb packages supply MIT notices for the Python wrapper
+and Tkhtml distribution. The Python bundles retain each upstream wheel.
+The web image uses Pillow, qrcode, regex, defusedxml and certifi without
+the desktop packages. Optional MCP and credential dependencies are installed
+separately. The package inventory documents the tested versions.
+
 ## Build-time components named but not included
 
 The upstream readme also names Toolbar 2000/TBX, SynEdit 2, PNGImage, Indy 10,

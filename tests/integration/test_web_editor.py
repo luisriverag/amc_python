@@ -1055,3 +1055,29 @@ def test_new_form_prefills_custom_default_and_accepts_override(tmp_path):
         )
         assert status == 303
         assert load(service.path).get(1).extras["Shelf"] == "A1"
+
+
+def test_access_logs_omit_search_terms_and_private_paths(tmp_path, capsys):
+    service = CatalogService(tmp_path / "private.json")
+    service.add(Movie(title="Example"))
+    with editor_server(service) as request:
+        assert request("/?q=private-query")[0] == 200
+        assert request("/unknown-private-path")[0] == 404
+    log = capsys.readouterr().err
+    assert "HTTP 200" in log
+    assert "private-query" not in log and "unknown-private-path" not in log
+
+
+def test_script_form_does_not_render_sensitive_parameter_defaults(tmp_path):
+    service = CatalogService(tmp_path / "private.json")
+    service.add(Movie(title="Movie"))
+    scripts = tmp_path / "Scripts"
+    scripts.mkdir()
+    (scripts / "demo.ifs").write_text(
+        "(*\n[Parameters]\nAccess_Token=secret-value|secret-value|Credential\nQuery=Moon|Moon|Title\n*)\nbegin end."
+    )
+    with editor_server(service, scripts_dir=scripts) as request:
+        cookie, _ = login(request)
+        status, _, page = request("/manage/scripts?script=demo.ifs&numbers=1", cookie=cookie)
+        assert status == 200 and b"parameter_Access_Token" in page
+        assert b"secret-value" not in page and b"Moon" in page

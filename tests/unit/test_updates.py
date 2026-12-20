@@ -114,3 +114,24 @@ def test_connection_timeout_has_an_actionable_message(monkeypatch):
     monkeypatch.setattr(updates, "urlopen", fetch)
     with pytest.raises(updates.UpdateCheckError, match="timed out"):
         updates.check_for_update("0.6.0")
+
+
+@pytest.mark.parametrize("version", ["0.9.2rc1", "v0.9.2-rc.1", "0.9.2b3"])
+def test_candidate_waits_for_matching_stable_release(release, version):
+    assert updates.check_for_update(version) is None
+    release["tag_name"] = "v0.9.2"
+    assert updates.check_for_update(version).tag == "v0.9.2"
+    assert updates.check_for_update("0.9.3rc1") is None
+
+
+def test_mismatched_asset_version_falls_back_to_release_page(release):
+    name = "amc-python_0.5.0_amd64.deb"
+    release["assets"] = [
+        dict(name=name, state="uploaded", browser_download_url=f"{ROOT}/download/v0.6/{name}")
+    ]
+    result = updates.check_for_update(
+        "0.5.0", system="linux", machine="x86_64", native_package=True
+    )
+    assert result is not None and result.download_url is None
+    with pytest.raises(updates.UpdateCheckError):
+        updates.check_for_update("malformed")

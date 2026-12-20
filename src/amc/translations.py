@@ -1,6 +1,31 @@
 """Desktop command translations. Untranslated labels retain their English wording."""
 
 _COMMANDS = {
+    "Delete {tag} and its values": (
+        "Eliminar {tag} y sus valores",
+        "Supprimer {tag} et ses valeurs",
+    ),
+    "{old} → {new} ({kind}, position {position})": (
+        "{old} → {new} ({kind}, posición {position})",
+        "{old} → {new} ({kind}, position {position})",
+    ),
+    "List choices removed: {count}": (
+        "Opciones eliminadas de la lista: {count}",
+        "Choix supprimés de la liste : {count}",
+    ),
+    "Populated movies: {count}": ("Películas con datos: {count}", "Films renseignés : {count}"),
+    "Blanks filled: {count}": (
+        "Campos vacíos rellenados: {count}",
+        "Champs vides remplis : {count}",
+    ),
+    "Saved filters and templates are not rewritten. Apply?": (
+        "Los filtros guardados y las plantillas no se actualizarán. ¿Aplicar?",
+        "Les filtres enregistrés et les modèles ne seront pas modifiés. Appliquer ?",
+    ),
+    "Catalog changed. Reopen this dialog.": (
+        "El catálogo ha cambiado. Vuelve a abrir este diálogo.",
+        "Le catalogue a changé. Rouvrez cette fenêtre.",
+    ),
     "Default for new movies": (
         "Valor para nuevas películas",
         "Valeur par défaut des nouveaux films",

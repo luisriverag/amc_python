@@ -53,7 +53,7 @@ def make_deb(frozen: Path, workspace: Path, output: Path) -> None:
     control.mkdir()
     (control / "control").write_text(
         "Package: amc-python\n"
-        f"Version: {__version__}\n"
+        f"Version: {__version__.replace('rc', '~rc')}\n"
         "Architecture: amd64\n"
         "Maintainer: AMC Python maintainers <register@luisriverag.com>\n"
         "Depends: libc6 (>= 2.39), libx11-6, libxext6, libxrender1, libxft2\n"
@@ -148,6 +148,7 @@ def make_dmg(app: Path, workspace: Path, output: Path) -> None:
         installed.parent.mkdir()
         run("ditto", mounted_app, installed)
         run("codesign", "--verify", "--deep", "--strict", "--verbose=2", installed)
+        smoke_test(installed / "Contents/MacOS/AMC Python", workspace)
         smoke_test(mounted_app / "Contents/MacOS/AMC Python", workspace)
     finally:
         for attempt in range(4):
@@ -226,8 +227,19 @@ def build(output: Path) -> None:
             "PIL._tkinter_finder",
             "--collect-data",
             "certifi",
-            "--copy-metadata",
-            "certifi",
+            *[
+                arg
+                for package in (
+                    "certifi",
+                    "Pillow",
+                    "regex",
+                    "qrcode",
+                    "defusedxml",
+                    "tkinterweb",
+                    "tkinterweb-tkhtml",
+                )
+                for arg in ("--copy-metadata", package)
+            ],
             "--add-data",
             f"{ROOT / 'LICENSE'}:.",
             "--add-data",

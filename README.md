@@ -11,6 +11,8 @@ or automate catalog work with the CLI, REST API or optional MCP server.
 
 ## Download packages
 
+For testing on copies, see the [0.9.2 RC 1 migration and rollback guide](docs/rc-0.9.2.md).
+
 Download the desktop installers from the [v0.8.2 release](https://github.com/luisriverag/amc_python/releases/tag/v0.8.2).
 
 | Platform | Download |

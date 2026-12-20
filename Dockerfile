@@ -8,7 +8,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     AMC_PORT=6910
 
 WORKDIR /app
-RUN python -m pip install --no-cache-dir 'Pillow>=10' 'qrcode>=7.4' && mkdir /data
+RUN python -m pip install --no-cache-dir 'Pillow>=10' 'qrcode>=7.4' 'regex>=2024.5' 'defusedxml>=0.7' certifi && mkdir /data
 COPY LICENSE THIRD_PARTY_NOTICES.md ./
 COPY src/amc/ src/amc/
 

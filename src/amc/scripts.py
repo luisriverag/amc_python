@@ -4,14 +4,13 @@ from __future__ import annotations
 
 import importlib
 import json
-import os
 from dataclasses import asdict, dataclass, replace
 from dataclasses import fields as dataclass_fields
 from pathlib import Path
 from typing import Callable, Iterable, TypeVar
 
 from .model import Movie
-from .native import replace_and_sync_directory
+from .storage import _atomic_text
 
 MAX_SCRIPT_HEADER_BYTES = 1024 * 1024
 T = TypeVar("T")
@@ -362,9 +361,6 @@ def sensitive_parameter(name: str) -> bool:
 
 def save_script_configuration(script: ScriptInfo, path: str | Path) -> None:
     """Atomically persist public option/parameter values without static state."""
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f".{path.name}.tmp")
     document = {
         "format": "amc-python-script-settings",
         "version": 1,
@@ -376,15 +372,9 @@ def save_script_configuration(script: ScriptInfo, path: str | Path) -> None:
             if not sensitive_parameter(item.name)
         },
     }
-    try:
-        with temporary.open("w", encoding="utf-8") as stream:
-            json.dump(document, stream, ensure_ascii=False, indent=2)
-            stream.write("\n")
-            stream.flush()
-            os.fsync(stream.fileno())
-        replace_and_sync_directory(temporary, path)
-    finally:
-        temporary.unlink(missing_ok=True)
+    with _atomic_text(Path(path)) as stream:
+        json.dump(document, stream, ensure_ascii=False, indent=2)
+        stream.write("\n")
 
 
 def load_script_configuration(script: ScriptInfo, path: str | Path) -> ScriptInfo:

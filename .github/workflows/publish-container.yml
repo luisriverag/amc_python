@@ -47,3 +47,24 @@ jobs:
             --certificate-identity "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/.github/workflows/publish-container.yml@$GITHUB_REF" \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com \
             "$IMAGE"
+      - name: Smoke-test the signed digest
+        env:
+          IMAGE: ${{ steps.image.outputs.reference }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/catalog"
+          printf '%s\n' '{"format":"amc-python","version":1,"movies":[{"number":1,"title":"Test"}]}' > "$RUNNER_TEMP/catalog/catalog.json"
+          docker pull "$IMAGE"
+          cid=$(docker run -d --read-only --network none --cap-drop ALL \
+            -v "$RUNNER_TEMP/catalog:/data:ro" "$IMAGE")
+          trap 'docker rm -f "$cid"' EXIT
+          for i in {1..30}; do
+            if [ "$(docker inspect --format '{{.State.Health.Status}}' "$cid")" = healthy ]; then break; fi
+            sleep 2
+          done
+          docker exec "$cid" python -c '
+          import json, os, urllib.request
+          import amc, amc.connectors, amc.portable, regex
+          assert os.getuid() == 10001
+          with urllib.request.urlopen("http://127.0.0.1:6910/api/v1/catalog", timeout=5) as response:
+              assert json.load(response)["movie_count"] == 1
+          print("Verified container", amc.__version__)'

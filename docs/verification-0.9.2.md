@@ -1,6 +1,6 @@
 # Work toward AMC Python 0.9.2
 
-**18 December 2026 · Development build · Release on hold**
+**20 December 2026 · [Release candidate 1](rc-0.9.2.md) · Stable promotion on hold**
 
 [0.8.2](../CHANGELOG.md#082) remains the public release. The intervening
 milestones share a development branch. The goal is one 0.9.2 test release
@@ -255,6 +255,28 @@ revised OMDb script and an actor example. Its `Scripts/inventory.json` lists
 the source, declared license, SHA-256 and smoke-test scope for each file.
 The original OMDb entry in the sweep and the revised packaged one have
 different outcomes. The macOS asset name is `Cinestore.ifs`.
+
+## Temporary script revisions
+
+Use the verified AMC 4.2.3.3 Scripts folder and the source checkout. The
+default sweep still reads the untouched installer. The optional mode checks
+the original SHA-256 of each affected script and uses a temporary directory.
+It substitutes the OMDb replay fixture and applies eight sets of line edits
+from [the audit recipe](../tools/script-revisions.json). No installer file
+or bundled script is rewritten.
+
+```console
+python tools/audit_scripts.py PATH_TO_SCRIPTS --revisions --parse-only --json
+python tools/audit_scripts.py PATH_TO_SCRIPTS --revisions --json
+```
+
+All 242 copies parsed. Of those, 200 reached a missing recording, 39 stopped
+earlier and three returned no changes. The Cine5x and Cinefantastico edits
+escape an apostrophe. Cinemapassion moves a block terminator out of the
+repeat loop's closing sequence. HKcinemagic and IAFD correct parentheses,
+Nautiljon supplies a missing then, Terra cine joins the program name and
+Zinema removes a dangling character marker. These are proposed syntax
+repairs only. No live provider or semantic equivalence follows from them.
 
 ## Matched benchmarks
 

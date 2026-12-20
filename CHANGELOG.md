@@ -5,6 +5,14 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ## [Unreleased]
 
+## [0.9.2rc1] - 2026-12-20
+
+- [Read the migration and rollback guide](docs/rc-0.9.2.md) before testing a copied collection.
+- Fix candidate version comparisons and verify that update asset names match their tags.
+- Omit request URLs from access logs, mask sensitive script parameters and redact lookup errors.
+- Include import and cleanup dependencies in the container and dependency metadata in desktop packages.
+- Translate custom-field change summaries into Spanish and French. Add a separate, hash-checked script revision audit.
+
 - On Ctrl+C during linked picture uploads, remove unused new pictures and retain those referenced by the saved catalog. Reload the catalog after an interrupted save.
 - Give each desktop preferences save its own temporary file so simultaneous saves cannot overwrite each other's pending changes. The last completed replacement determines the saved settings.
 - Display desktop icons and pictures through Tk's PNG decoder when Pillow's Tk bridge fails to load.

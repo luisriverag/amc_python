@@ -92,6 +92,7 @@ from .scripts import (
     inspect_script,
     load_script_configuration,
     save_script_configuration,
+    sensitive_parameter,
 )
 from .storage import _atomic_text, default_catalog_path
 from .supplementary import SupplementaryRow, new_supplementary_row, supplementary_rows
@@ -5479,13 +5480,9 @@ class CatalogWindow(ttk.Frame):
                     parameter_value = simpledialog.askstring(
                         title,
                         parameter.description or parameter.name,
-                        initialvalue=parameter.value,
+                        initialvalue="" if sensitive_parameter(parameter.name) else parameter.value,
                         parent=dialog,
-                        **(
-                            {"show": "*"}
-                            if parameter.name.casefold().replace("_", "") == "apikey"
-                            else {}
-                        ),
+                        **({"show": "*"} if sensitive_parameter(parameter.name) else {}),
                     )
                     if parameter_value is None:
                         return

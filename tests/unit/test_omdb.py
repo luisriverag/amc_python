@@ -205,3 +205,13 @@ def test_fetch_poster_wraps_network_errors():
 
     with pytest.raises(OSError, match="poster download failed"):
         fetch_poster("https://example.com/p.jpg", opener=failing_opener)
+
+
+def test_lookup_diagnostics_do_not_repeat_credentials():
+    def offline(url, timeout):
+        raise OSError(url)
+
+    for opener in (offline, _opener(b'{"Response":"False","Error":"refused fixture-secret"}')):
+        with pytest.raises((OSError, OmdbLookupError)) as caught:
+            fetch_omdb_record(api_key="fixture-secret", title="Example", opener=opener)
+        assert "fixture-secret" not in str(caught.value)

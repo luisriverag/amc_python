@@ -53,7 +53,7 @@ from .script_runtime import (
     validate_catalog_script,
 )
 from .script_web import download_script_update
-from .scripts import inspect_script
+from .scripts import inspect_script, sensitive_parameter
 from .storage import default_catalog_path
 from .supplementary import new_supplementary_row, supplementary_rows
 from .web_api import MAX_BATCH_MOVIES, MOVIE_PATH, decode_json, movie_input
@@ -1407,6 +1407,10 @@ for (const form of document.querySelectorAll("[data-picture-form]")) {
 
 def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
+        def log_request(self, code="-", size="-"):
+            # URLs can contain catalog searches, movie names and preview tokens.
+            self.log_message("HTTP %s %s", code, size)
+
         def _session(self) -> str | None:
             return state.auth.session(self.headers.get("Cookie", "")) if state.auth else None
 
@@ -1946,7 +1950,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         )
                     )
             for parameter in info.parameters:
-                secret = parameter.name.casefold().replace("_", "") == "apikey"
+                secret = sensitive_parameter(parameter.name)
                 controls.append(
                     text_input(
                         f"parameter_{html.escape(parameter.name, quote=True)}",

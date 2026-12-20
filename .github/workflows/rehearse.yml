@@ -1,0 +1,53 @@
+name: Rehearse Linux and Mac upgrades
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful CI run ID for this exact revision
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  upgrade:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux-x64
+          - os: macos-15
+            platform: macos-arm64
+          - os: macos-15-intel
+            platform: macos-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Require CI for this commit and download packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          test "$(gh run view "$RUN_ID" --json headSha,conclusion,workflowName,event --jq '[.headSha,.conclusion,.workflowName,.event] | join(" ")')" = "$GITHUB_SHA success CI push"
+          gh run download "$RUN_ID" -n "amc-python-desktop-$PLATFORM" -D candidate
+          case "$PLATFORM" in
+            linux-x64) pattern='*_amd64.deb' ;;
+            *) pattern="*-$PLATFORM.dmg" ;;
+          esac
+          for tag in v0.8.1 v0.8.2; do
+            gh release download "$tag" -p "$pattern" -D previous
+          done
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb xauth
+      - run: python -m pip install .
+      - run: python tools/packaging/rehearse.py
+        env:
+          AMC_RUNNER: ${{ runner.environment }}

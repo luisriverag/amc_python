@@ -25,7 +25,6 @@ from __future__ import annotations
 
 import json
 import re
-import urllib.error
 import urllib.request
 from collections.abc import Callable
 from urllib.parse import urlencode
@@ -90,8 +89,9 @@ def fetch_omdb_record(
     fetch = opener or _default_opener
     try:
         body = fetch(url, timeout)
-    except (urllib.error.URLError, TimeoutError, OSError) as error:
-        raise OSError(f"OMDb request failed: {error}") from error
+    except OSError:
+        # Transport exceptions may contain the full request URL and API key.
+        raise OSError("OMDb request failed") from None
     try:
         data = json.loads(body)
     except json.JSONDecodeError as error:
@@ -99,7 +99,8 @@ def fetch_omdb_record(
     if not isinstance(data, dict):
         raise OmdbLookupError("OMDb response was not a JSON object")
     if data.get("Response") != "True":
-        raise OmdbLookupError(str(data.get("Error", "OMDb lookup failed")))
+        message = str(data.get("Error", "OMDb lookup failed"))
+        raise OmdbLookupError(message.replace(api_key, "[redacted]"))
     return data
 
 
@@ -190,8 +191,8 @@ def fetch_poster(
     fetch = opener or _default_opener
     try:
         data = fetch(url, timeout)
-    except (urllib.error.URLError, TimeoutError, OSError) as error:
-        raise OSError(f"poster download failed: {error}") from error
+    except OSError:
+        raise OSError("poster download failed") from None
     if len(data) > max_bytes:
         raise ValueError(f"poster response too large: {len(data)} > {max_bytes}")
     return data

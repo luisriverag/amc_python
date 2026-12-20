@@ -814,18 +814,35 @@ def structure_window(parent: CatalogWindow, editor: tk.Toplevel, field) -> None:
                 default=default.get(),
                 remove=remove.get(),
             )
-            action = (
-                f"Delete {field.tag} and its values"
-                if remove.get()
-                else f"{field.tag} → {tag.get()} ({kind.get()}, position {position.get()})"
+
+            def tr(message, **values):
+                return local(dialog, message).format(**values)
+
+            if remove.get():
+                lines = [tr("Delete {tag} and its values", tag=field.tag)]
+            else:
+                lines = [
+                    tr(
+                        "{old} → {new} ({kind}, position {position})",
+                        old=field.tag,
+                        new=tag.get(),
+                        kind=kind.get(),
+                        position=position.get(),
+                    ),
+                    f"{tr('Default for new movies')}: {default.get() or '—'}",
+                ]
+                if field.choices and kind.get() != "ftList":
+                    lines.append(tr("List choices removed: {count}", count=len(field.choices)))
+            lines.extend(
+                (
+                    tr("Populated movies: {count}", count=plan.populated),
+                    tr("Blanks filled: {count}", count=plan.filled),
+                    tr("Saved filters and templates are not rewritten. Apply?"),
+                )
             )
-            if not remove.get():
-                action += f"\nDefault for new movies: {default.get() or '—'}"
-            if field.choices and not remove.get() and kind.get() != "ftList":
-                action += f"\nThis removes {len(field.choices)} list choices."
             if not messagebox.askokcancel(
                 local(parent, "Review Field Change"),
-                f"{action}\nPopulated movies: {plan.populated}\nBlanks filled: {plan.filled}\nSaved filters and templates are not rewritten. Apply?",
+                "\n".join(lines),
                 parent=dialog,
                 default="cancel",
             ):
@@ -834,7 +851,9 @@ def structure_window(parent: CatalogWindow, editor: tk.Toplevel, field) -> None:
                 raise ValueError("Catalog changed. Reopen this dialog.")
             parent.service.replace_catalog(plan.catalog)
         except (CatalogError, ValueError, OSError) as exc:
-            messagebox.showerror("Change Field Structure", str(exc), parent=dialog)
+            messagebox.showerror(
+                local(dialog, "Change Field Structure"), local(dialog, str(exc)), parent=dialog
+            )
             return
         editor.destroy()
         parent._toggle_custom_columns()

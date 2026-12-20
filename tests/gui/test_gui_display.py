@@ -2045,7 +2045,7 @@ def test_movie_editor_section_jump_keeps_unsaved_fields(real_root: tk.Tk, tmp_pa
     title = _labeled_entry(dialog, "Title")
     title.insert(0, "New ")
     navigation = next(
-        widget for widget in dialog.winfo_children() if isinstance(widget, ttk.Menubutton)
+        widget for widget in _descendants(dialog) if isinstance(widget, ttk.Menubutton)
     )
     menu = dialog.nametowidget(navigation.cget("menu"))
     canvas = next(widget for widget in dialog.winfo_children() if isinstance(widget, tk.Canvas))

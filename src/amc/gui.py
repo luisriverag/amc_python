@@ -900,11 +900,14 @@ class CatalogWindow(ttk.Frame):
             selectmode="extended",
         )
         saved_widths = dict(self._preferences.movie_column_widths)
+        heading_font = tkfont.nametofont("TkHeadingFont", root=self)
         for key, label, width in MOVIE_TABLE_COLUMNS:
             self.table.heading(key, text=label, command=functools.partial(self.sort, key))
             self.table.column(
                 key,
-                width=saved_widths.get(key, width),
+                width=saved_widths.get(
+                    key, max(width, heading_font.measure(local(self, label) + " ▼") + 16)
+                ),
                 stretch=key == "title",
                 minwidth=20,
                 anchor="e" if key in {"number", "year"} else "w",
@@ -6005,7 +6008,9 @@ class CatalogWindow(ttk.Frame):
     def _update_movie_sort_headings(self) -> None:
         marker = " ▼" if self.sort_reverse else " ▲"
         for name, label, _ in MOVIE_TABLE_COLUMNS:
-            self.table.heading(name, text=label + (marker if name == self.sort_field else ""))
+            self.table.heading(
+                name, text=local(self, label) + (marker if name == self.sort_field else "")
+            )
 
         if getattr(self, "_custom_columns", None):
             for d in custom_field_definitions(self.service.catalog.metadata):

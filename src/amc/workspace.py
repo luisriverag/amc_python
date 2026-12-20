@@ -86,10 +86,23 @@ def theme(window: CatalogWindow) -> None:
             ".", background=bg, foreground=fg, fieldbackground=paper, insertcolor=fg, troughcolor=bg
         )
         accent = "#326597" if dark else "#234f78"
+        edge = "#536a7c" if dark else "#b1bfcb"
+        for key in ("TButton", "TMenubutton"):
+            style.configure(
+                key,
+                padding=(6, 4),
+                background=paper,
+                borderwidth=1,
+                bordercolor=edge,
+                lightcolor=paper,
+                darkcolor=paper,
+                relief="raised",
+            )
+        style.configure("Treeview.Heading", padding=(4, 5), background=bg, bordercolor=edge)
+        style.configure("TNotebook.Tab", padding=(6, 4))
         for key in (
             "Treeview",
-            "TEntry",
-            "TCombobox",
+            "TMenubutton",
             "TNotebook.Tab",
             "TButton",
             "TCheckbutton",
@@ -101,7 +114,7 @@ def theme(window: CatalogWindow) -> None:
                 background=[("selected", accent), ("active", accent)],
                 foreground=[("disabled", "#888888"), ("selected", "white"), ("active", "white")],
             )
-        style.map("TCombobox", fieldbackground=[("readonly", paper)])
+        style.map("TCombobox", fieldbackground=[("readonly", paper)], foreground=[("readonly", fg)])
     focus = "#98ceff" if dark else "#234f78"
     style.map("Catalog.Treeview", bordercolor=[("focus", focus)])
     if hasattr(window, "table"):

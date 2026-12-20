@@ -86,6 +86,10 @@ def test_toolbar_controls_fit_a_narrow_scaled_window(
     real_root.geometry("760x650")
     real_root.update()
 
+    from tkinter import font
+
+    heading_font = font.nametofont("TkHeadingFont", root=real_root)
+    assert window.table.column("number", "width") >= heading_font.measure("Movie number ▼")
     buttons = _buttons(window)
     for label in ("Open", "Restore", "Preferences", "Clear filters", "Add", "Redo"):
         button = buttons[label]

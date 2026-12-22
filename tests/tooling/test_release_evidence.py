@@ -244,7 +244,10 @@ def test_script_audit_distinguishes_recordings_from_failures(tmp_path, monkeypat
     )
 
 
-def test_matched_benchmarks_flag_only_increases_above_ten_percent(tmp_path, monkeypatch):
+@pytest.mark.parametrize("with_memory", [True, False])
+def test_matched_benchmarks_flag_only_increases_above_ten_percent(
+    tmp_path, monkeypatch, with_memory
+):
     monkeypatch.syspath_prepend(str(Path("tools").resolve()))
     from benchmark_catalog import regressions
 
@@ -254,12 +257,14 @@ def test_matched_benchmarks_flag_only_increases_above_ten_percent(tmp_path, monk
         "movies": 10000,
         "runs": 3,
         "python": "3.12",
-        "platform": "Linux",
-        "peak_mib": 100,
+        "platform": "Linux" if with_memory else "Windows",
         "medians": dict.fromkeys(("open_s", "search_s", "populate_s", "save_s", "scroll_s"), 1),
     }
+    if with_memory:
+        sample["peak_mib"] = 100
     baseline.write_text(json.dumps(sample))
-    sample["peak_mib"] = 110
+    if with_memory:
+        sample["peak_mib"] = 110
     sample["medians"]["open_s"] = 1.11
     candidate.write_text(json.dumps(sample))
     (warning,) = regressions(baseline, candidate)

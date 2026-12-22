@@ -69,6 +69,41 @@ MIN_WINDOW_SIZE = (760, 480)
 MIN_HISTORY_LIMIT = 1
 MAX_HISTORY_LIMIT = 1000
 RECENT_CATALOG_LIMIT = 8
+PRINT_PAPERS = ("A4", "Letter", "A5")
+PRINT_MARGINS = (14, 5, 10, 20, 25)
+PRINT_PRESET_LIMIT = 24
+PRINT_PRESET_NAME_LIMIT = 60
+
+
+@dataclass(frozen=True, slots=True)
+class PrintPreset:
+    name: str
+    paper: str
+    landscape: bool
+    margin: int
+
+
+def _print_presets(records: object) -> tuple[PrintPreset, ...]:
+    presets: dict[str, PrintPreset] = {}
+    if isinstance(records, list):
+        for record in records[:PRINT_PRESET_LIMIT]:
+            if not isinstance(record, dict):
+                continue
+            name, paper, landscape, margin = (
+                record.get(key) for key in ("name", "paper", "landscape", "margin")
+            )
+            if (
+                isinstance(name, str)
+                and 0 < len(name.strip()) <= PRINT_PRESET_NAME_LIMIT
+                and paper in PRINT_PAPERS
+                and type(landscape) is bool
+                and type(margin) is int
+                and margin in PRINT_MARGINS
+            ):
+                presets.setdefault(
+                    name.strip().casefold(), PrintPreset(name.strip(), paper, landscape, margin)
+                )
+    return tuple(presets.values())
 
 
 @dataclass(frozen=True, slots=True)
@@ -183,6 +218,7 @@ class GuiPreferences:
     saved_filters: tuple[str, ...] = ()
     search_history: tuple[str, ...] = ()
     recent_catalogs: tuple[str, ...] = ()
+    print_presets: tuple[PrintPreset, ...] = ()
 
 
 def default_preferences_path() -> Path:
@@ -268,6 +304,7 @@ def load_preferences(path: str | Path) -> GuiPreferences:
         )
 
     return GuiPreferences(
+        print_presets=_print_presets(document.get("print_presets")),
         player=string("player"),
         csv_delimiter=string("csv_delimiter") or ",",
         csv_encoding=string("csv_encoding") or "utf-8-sig",
@@ -401,6 +438,7 @@ def save_preferences(preferences: GuiPreferences, path: str | Path) -> None:
     document = {
         "format": _FORMAT,
         "version": _VERSION,
+        "print_presets": [asdict(preset) for preset in preferences.print_presets],
         "view_filter": preferences.view_filter,
         "layout": preferences.layout,
         "desktop_theme": preferences.desktop_theme,

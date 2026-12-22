@@ -11,6 +11,7 @@ import html
 import io
 import json
 import os
+import re
 import secrets
 import time
 from collections import Counter
@@ -33,7 +34,7 @@ from .custom_fields import (
     custom_field_definitions,
     editable_custom_fields,
 )
-from .errors import CatalogError
+from .errors import CatalogError, ConflictError
 from .html_template import render_movie_card
 from .library_tools import render_report
 from .model import Movie
@@ -56,8 +57,17 @@ from .script_web import download_script_update
 from .scripts import inspect_script, sensitive_parameter
 from .storage import default_catalog_path
 from .supplementary import new_supplementary_row, supplementary_rows
+from .translations import command_label
 from .web_api import MAX_BATCH_MOVIES, MOVIE_PATH, decode_json, movie_input
-from .web_edit import EditorAuth, movie_form, movie_from_post, movie_revision, post_form, text_input
+from .web_edit import (
+    EditorAuth,
+    editor_language,
+    movie_form,
+    movie_from_post,
+    movie_revision,
+    post_form,
+    text_input,
+)
 from .web_schema import openapi_document
 from .web_workflows import (
     FORM_LIMIT,
@@ -1222,8 +1232,8 @@ def _movie_detail(movie: Movie) -> dict[str, object]:
     return data
 
 
-def _page(title: str, body: str) -> str:
-    return f"""<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width'><link rel='manifest' href='/manifest.webmanifest'><link rel='icon' type='image/png' href='/favicon.png'><title>{html.escape(title)} — AMC Python</title><style>
+def _page(title: str, body: str, *, lang: str = "en") -> str:
+    return f"""<!doctype html><html lang='{html.escape(lang, quote=True)}'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width'><link rel='manifest' href='/manifest.webmanifest'><link rel='icon' type='image/png' href='/favicon.png'><title>{html.escape(title)} — AMC Python</title><style>
 :root{{--accent:#234f78;--line:#c8d2dc;--paper:#fff;--bg:#edf1f5}}*{{box-sizing:border-box}}body{{margin:0;background:var(--bg);font:16px system-ui;color:#17212b}}header,main{{max-width:1100px;margin:auto;padding:1rem}}header{{background:var(--accent);color:white}}header a{{color:white}}form{{display:flex;gap:1rem;align-items:end;flex-wrap:wrap}}input,select,button{{font:inherit;padding:.5rem}}.warning{{padding:.75rem;border-left:5px solid #a33;background:#fff0f0}}.table-scroll{{overflow-x:auto}}table{{width:100%;border-collapse:collapse;background:var(--paper)}}th,td{{padding:.65rem;border:1px solid var(--line);text-align:left}}th{{background:#dce6ef}}th a{{color:#17212b}}tbody tr:hover{{background:#f4f8fb}}.poster-cell{{width:76px;text-align:center;padding:.3rem}}.poster-thumb{{display:block;width:56px;height:78px;object-fit:cover;margin:auto;background:#dce6ef}}.poster-placeholder{{display:grid;place-items:center;width:56px;height:78px;margin:auto;background:#e7edf2;color:#48586a}}nav{{display:flex;justify-content:center;align-items:center;gap:1.5rem;padding:1rem}}.poster-grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:1rem}}.card{{background:white;border:1px solid var(--line);padding:.75rem}}.card a{{color:inherit;text-decoration:none}}.card h2{{font-size:1.05rem;margin:.65rem 0}}.card p{{margin:.35rem 0;color:#45515d}}.cover{{height:250px;display:grid;place-items:center;background:#dce6ef;color:#48586a}}.cover img{{width:100%;height:100%;object-fit:contain}}.details{{display:grid;grid-template-columns:minmax(220px,320px) 1fr;gap:2rem;background:white}}.details img{{max-width:100%;max-height:420px}}dt{{font-weight:700;margin-top:.8rem}}dd{{margin:.2rem 0;overflow-wrap:anywhere;white-space:pre-wrap}}.sr-only{{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}}a:focus-visible,input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-visible,main:focus-visible{{outline:3px solid #234f78;outline-offset:2px}}header a:focus-visible,header button:focus-visible{{outline-color:white}}@media(max-width:650px){{.details{{grid-template-columns:1fr}}table{{font-size:.85rem}}}}
 .catalog-links{{justify-content:flex-start;flex-wrap:wrap;padding:0}}.stat-summary,.stat-tables{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:1rem}}.stat-summary{{margin:0 0 1rem}}.stat-summary div,.stat-tables section{{background:var(--paper);border:1px solid var(--line);padding:1rem}}.stat-summary dt,.stat-tables h2{{margin:0 0 .5rem}}.stat-summary dd{{font-size:1.75rem;font-weight:650}}
 .editor-form{{display:grid;align-items:start}}.editor-form fieldset{{min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:.75rem}}.editor-form label{{display:grid;gap:.2rem}}.editor-form textarea{{font:inherit;width:100%}}.editor-form button{{justify-self:start}}.workflow-form{{align-items:start}}.workflow-form fieldset{{max-width:100%;min-width:0}}input,select{{max-width:100%}}
@@ -1304,7 +1314,8 @@ input[type=checkbox],input[type=radio] {{accent-color:var(--accent)}}
 .editor-form :is(input,textarea,select) {{min-width:0;scroll-margin-block:6rem}}
 .editor-actions {{position:sticky;top:0;z-index:1;display:flex;gap:.65rem;align-items:center;justify-content:space-between;padding:.6rem;box-shadow:0 3px 8px #18283512}}
 .editor-actions label {{flex:1;max-width:21rem}}
-.editor-actions button,#menu-toggle {{background:var(--accent);color:white;min-height:44px;border:1px solid currentColor;border-radius:.4rem;white-space:nowrap}}
+.editor-actions button,.editor-footer button,#menu-toggle {{background:var(--accent);color:white;min-height:44px;border:1px solid currentColor;border-radius:.4rem;white-space:nowrap}}
+.editor-footer {{display:none}}
 #field-go {{background:white;color:var(--accent)}}
 input[form=batch-selection] {{width:24px;height:24px;vertical-align:middle}}
 .table-scroll a {{display:inline-flex;align-items:center;min-height:28px;min-width:28px}}
@@ -1334,6 +1345,9 @@ input[form=batch-selection] {{width:24px;height:24px;vertical-align:middle}}
   .editor-actions button {{flex:none}}
   .editor-actions {{flex-wrap:wrap}}
   .editor-actions label {{flex:1 1 8rem}}
+  .editor-form:has(fieldset :is(input,textarea):focus) .editor-actions {{position:static}}
+  .editor-footer {{display:grid}}
+  .editor-footer button {{justify-self:stretch}}
   .poster-grid {{gap:.6rem;grid-template-columns:repeat(2,minmax(0,1fr))}}
   .card {{padding:.55rem}}
 }}
@@ -1371,6 +1385,28 @@ if (menuToggle) {
 }
 const finder = document.getElementById("field-finder");
 if (finder) {
+  const form = finder.form;
+  const snapshot = () => new URLSearchParams(new FormData(form)).toString();
+  const initialDraft = snapshot();
+  let dirty = false;
+  function warnBeforeLeaving(event) {
+    event.preventDefault();
+    event.returnValue = true;
+  }
+  function updateDraftWarning() {
+    const changed = form.hasAttribute("data-unsaved-draft") || snapshot() !== initialDraft;
+    if (changed === dirty) return;
+    dirty = changed;
+    if (dirty) window.addEventListener("beforeunload", warnBeforeLeaving);
+    else window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }
+  form.addEventListener("input", updateDraftWarning);
+  form.addEventListener("change", updateDraftWarning);
+  form.addEventListener("submit", () => {
+    window.removeEventListener("beforeunload", warnBeforeLeaving);
+    dirty = false;
+  });
+  window.addEventListener("pageshow", updateDraftWarning);
   const fields = [...finder.form.querySelectorAll("fieldset label")];
   for (const [index, label] of fields.entries()) {
     finder.add(new Option(label.firstChild.textContent.trim(), String(index)));
@@ -1450,6 +1486,12 @@ if (batch) {
 const catalog = document.getElementById("catalog-keyboard");
 if (catalog) {
   const search = catalog.querySelector("input[name=q]");
+  const fragment = window.location.hash;
+  if (/^#movie-[0-9]+$/.test(fragment)) {
+    const movie = document.getElementById(fragment.slice(1));
+    if (movie) movie.focus();
+    else search.focus({preventScroll:true});
+  }
   search.addEventListener("keydown", event => {
     if (event.key === "ArrowDown" && titles.length) {
       event.preventDefault();
@@ -1583,18 +1625,22 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             self.wfile.write(data)
 
         def _editor_page(
-            self, title: str, body: str, *, status: int = 200, back: str = "/"
+            self, title: str, body: str, *, status: int = 200, back: str = "/", lang: str = "en"
         ) -> None:
+            title = command_label(lang, title)
+            catalog = html.escape(command_label(lang, "Catalog"))
             self._html(
                 _page(
                     title,
-                    f"<header><h1>{html.escape(title)}</h1><a href='{html.escape(back, quote=True)}'>Catalog</a></header><main>{body}</main>",
+                    f"<header><h1>{html.escape(title)}</h1><a href='{html.escape(back, quote=True)}'>{catalog}</a></header><main>{body}</main>",
+                    lang=lang,
                 ),
                 no_store=True,
                 status=status,
             )
 
         def _editor_get(self, path: str, service: CatalogService, csrf: str) -> None:
+            lang = editor_language(self.headers.get("Accept-Language", ""))
             parts = path.strip("/").split("/")
             if path == "/edit/new":
                 from .schema_review import new_movie
@@ -1606,7 +1652,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         service.catalog.metadata,
                         csrf=csrf,
                         adding=True,
+                        lang=lang,
                     ),
+                    lang=lang,
                 )
                 return
             if (
@@ -1672,10 +1720,16 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             self._editor_page(
                 "Edit movie",
                 movie_form(
-                    movie, service.catalog.metadata, csrf=csrf, adding=False, catalog_query=query
+                    movie,
+                    service.catalog.metadata,
+                    csrf=csrf,
+                    adding=False,
+                    catalog_query=query,
+                    lang=lang,
                 )
-                + actions,
-                back=f"/?{query}#movie-{movie.number}" if query else "/",
+                + (actions if lang == "en" else f"<div lang='en'>{actions}</div>"),
+                back=f"/?{query}#movie-{movie.number}" if query else f"/#movie-{movie.number}",
+                lang=lang,
             )
 
         def _extras_page(self, movie: Movie, csrf: str) -> None:
@@ -2901,10 +2955,14 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 self.send_error(405)
                 return
             session = self._session()
-            if self.headers.get("Sec-Fetch-Site") == "cross-site":
+            fetch_site = self.headers.get("Sec-Fetch-Site")
+            if fetch_site == "cross-site":
                 self.send_error(403)
                 return
-            if path != "/login" and session is None:
+            same_origin_movie_form = fetch_site == "same-origin" and bool(
+                re.fullmatch(r"/edit/(?:new|[0-9]+)", path)
+            )
+            if path != "/login" and session is None and not same_origin_movie_form:
                 self.send_error(403)
                 return
             try:
@@ -2923,10 +2981,30 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 else:
                     self._redirect("/", cookie=auth.cookie(token))
                 return
-            assert session is not None
             submitted = form.get("csrf", "")
-            if not submitted.isascii() or not hmac.compare_digest(auth.csrf(session), submitted):
-                self.send_error(403, "Invalid form token")
+            if (
+                session is None
+                or not submitted.isascii()
+                or not hmac.compare_digest(auth.csrf(session), submitted)
+            ):
+                if same_origin_movie_form and re.fullmatch(r"[a-f0-9]{64}", submitted):
+                    lang = editor_language(self.headers.get("Accept-Language", ""))
+                    message = command_label(
+                        lang,
+                        "Your editor session ended or changed. Copy your edits, then sign in again to continue.",
+                    )
+                    sign_in = command_label(lang, "Sign in in a new tab")
+                    self._editor_page(
+                        "Editor session ended",
+                        f"<p role='alert'>{html.escape(message)}</p>"
+                        f"<p><a href='/login' target='_blank' rel='noopener'>{html.escape(sign_in)}</a></p>"
+                        + self._submitted_movie_draft(form, lang),
+                        status=403,
+                        back="/",
+                        lang=lang,
+                    )
+                else:
+                    self.send_error(403, "Invalid form token")
                 return
             if path == "/logout" or (path == "/revoke" and auth.editor(session)):
                 with state._lock:
@@ -2954,7 +3032,23 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     return
                 service = state.current()
                 if not service.is_writable or state.reload_error:
-                    self.send_error(409, "Catalog is unavailable for editing")
+                    if re.fullmatch(r"/edit/(?:new|[0-9]+)", path):
+                        query = urlencode(_catalog_query_values(urlparse(self.path).query))
+                        lang = editor_language(self.headers.get("Accept-Language", ""))
+                        message = command_label(
+                            lang,
+                            "The catalog is unavailable for editing. Copy your edits and try again when the catalog is available.",
+                        )
+                        self._editor_page(
+                            "Catalog unavailable",
+                            f"<p role='alert'>{html.escape(message)}</p>"
+                            + self._submitted_movie_draft(form, lang),
+                            status=409,
+                            back=f"/?{query}" if query else "/",
+                            lang=lang,
+                        )
+                    else:
+                        self.send_error(409, "Catalog is unavailable for editing")
                     return
                 try:
                     if path.startswith("/manage/"):
@@ -2983,16 +3077,105 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             if location is not None:
                 self._redirect(location)
 
+        def _movie_form_post(
+            self, movie: Movie, service: CatalogService, form: dict[str, str], *, adding: bool
+        ) -> str | None:
+            metadata = service.catalog.metadata
+            query = urlencode(_catalog_query_values(urlparse(self.path).query))
+            back = f"/?{query}" if query else "/"
+            lang = editor_language(self.headers.get("Accept-Language", ""))
+            try:
+                replacement = movie_from_post(movie, metadata, form, lang=lang)
+            except (TypeError, ValueError) as error:
+                status = 422
+                message = str(error)
+            else:
+                try:
+                    if adding:
+                        created = service.add(replacement)
+                        return f"/edit/{created.number}"
+                    service.replace(movie.number, replacement)
+                except ConflictError:
+                    if not adding:
+                        self._stale_movie_draft(movie.number, form, query)
+                        return None
+                    status = 409
+                    message = (
+                        "The catalog changed during the save. Review your draft and try again."
+                    )
+                except OSError:
+                    status = 500
+                    message = (
+                        "The catalog could not be written. Your draft is still here. Try again."
+                    )
+                else:
+                    if query:
+                        return f"/?{query}#movie-{movie.number}"
+                    return f"/edit/{movie.number}"
+
+            self._editor_page(
+                "Add movie" if adding else "Edit movie",
+                f"<p role='alert'>{html.escape(command_label(lang, 'Could not save movie'))}. "
+                f"{html.escape(command_label(lang, message))}</p>"
+                + movie_form(
+                    movie,
+                    metadata,
+                    csrf=form["csrf"],
+                    adding=adding,
+                    catalog_query=query,
+                    draft=form,
+                    lang=lang,
+                ),
+                status=status,
+                back=back if adding else f"{back}#movie-{movie.number}",
+                lang=lang,
+            )
+            return None
+
+        @staticmethod
+        def _submitted_movie_draft(form: dict[str, str], lang: str) -> str:
+            draft = "\n\n".join(
+                f"{command_label(lang, name.replace('_', ' ').capitalize())}\n{value}"
+                for name, value in form.items()
+                if name not in {"csrf", "revision"}
+            )
+            return (
+                f"<label>{html.escape(command_label(lang, 'Submitted draft'))} "
+                f"<textarea rows='12' readonly>\n{html.escape(draft)}</textarea></label>"
+            )
+
+        def _stale_movie_draft(
+            self, number: int, form: dict[str, str], query: str, *, missing: bool = False
+        ) -> None:
+            current = f"/edit/{number}" + (f"?{query}" if query else "")
+            back = f"/?{query}" if query else "/"
+            lang = editor_language(self.headers.get("Accept-Language", ""))
+            message = (
+                "This movie is no longer in the catalog. You can copy your edits from the submitted draft."
+                if missing
+                else "This movie changed after the form was opened. Copy the edits you want to keep, then apply them to the current movie."
+            )
+            guidance = f"<p role='alert'>{html.escape(command_label(lang, message))}</p>"
+            if not missing:
+                link = html.escape(command_label(lang, "Open current movie in a new tab"))
+                guidance += f"<p><a href='{html.escape(current, quote=True)}' target='_blank' rel='noopener'>{link}</a></p>"
+            self._editor_page(
+                "Movie unavailable" if missing else "Movie changed",
+                guidance + self._submitted_movie_draft(form, lang),
+                status=404 if missing else 422,
+                back=back if missing else f"{back}#movie-{number}",
+                lang=lang,
+            )
+
         def _mutate(
             self,
             path: str,
             form: dict[str, str],
             service: CatalogService,
             uploads: dict[str, Upload],
-        ) -> str:
+        ) -> str | None:
             if path == "/edit/new":
-                created = service.add(movie_from_post(Movie(), service.catalog.metadata, form))
-                return f"/edit/{created.number}"
+                return self._movie_form_post(Movie(), service, form, adding=True)
             parts = path.strip("/").split("/")
             if (
                 len(parts) not in {2, 3}
@@ -3002,17 +3185,26 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             ):
                 raise KeyError(path)
             number = int(parts[1])
-            movie = service.catalog.get(number)
-            if form.get("revision") != movie_revision(movie):
+            action = parts[2] if len(parts) == 3 else ""
+            submitted_revision = form.get("revision", "")
+            try:
+                movie = service.catalog.get(number)
+            except KeyError:
+                if action or not re.fullmatch(r"[a-f0-9]{64}", submitted_revision):
+                    raise
+                query = urlencode(_catalog_query_values(urlparse(self.path).query))
+                self._stale_movie_draft(number, form, query, missing=True)
+                return None
+            if submitted_revision != movie_revision(movie):
+                if not action:
+                    query = urlencode(_catalog_query_values(urlparse(self.path).query))
+                    self._stale_movie_draft(number, form, query)
+                    return None
                 raise ValueError(
                     "This movie changed after the form was opened. Reload it and try again."
                 )
-            action = parts[2] if len(parts) == 3 else ""
             if action == "":
-                query = urlencode(_catalog_query_values(urlparse(self.path).query))
-                service.replace(number, movie_from_post(movie, service.catalog.metadata, form))
-                if query:
-                    return f"/?{query}#movie-{number}"
+                return self._movie_form_post(movie, service, form, adding=False)
             elif action == "checked":
                 service.set_checked(number, not movie.checked)
             elif action == "out":

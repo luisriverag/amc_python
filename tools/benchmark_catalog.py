@@ -90,7 +90,12 @@ def regressions(baseline: Path, candidate: Path) -> list[str]:
         after = new[size]
         if any(before[k] != after[k] for k in ("runs", "python", "platform")):
             raise ValueError("Benchmark conditions differ")
-        for key in ("open_s", "search_s", "save_s", "populate_s", "scroll_s", "peak_mib"):
+        if ("peak_mib" in before) != ("peak_mib" in after):
+            raise ValueError("Benchmark memory measurements differ")
+        metrics: tuple[str, ...] = ("open_s", "search_s", "save_s", "populate_s", "scroll_s")
+        if "peak_mib" in before:
+            metrics += ("peak_mib",)
+        for key in metrics:
             a, b = (s[key] if key == "peak_mib" else s["medians"][key] for s in (before, after))
             if b > a * 1.10:
                 warnings.append(

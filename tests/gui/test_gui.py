@@ -1154,6 +1154,7 @@ def test_window_does_not_renumber_after_rejection():
 def test_window_backs_up_selected_destination():
     window = _window()
     window.path = Path("movies.json")
+    window._update_counts = Mock()
     with (
         patch("amc.gui.filedialog.asksaveasfilename", return_value="safe.json"),
         patch("amc.gui.messagebox.showinfo") as showinfo,
@@ -1161,11 +1162,13 @@ def test_window_backs_up_selected_destination():
         window.backup_catalog()
 
     window.service.backup.assert_called_once_with("safe.json")
+    assert "safe.json" in window._action_result
     showinfo.assert_called_once()
 
 
 def test_window_restores_confirmed_backup_and_refreshes():
     window = _window()
+    window._update_counts = Mock()
     with (
         patch("amc.gui.filedialog.askopenfilename", return_value="safe.json"),
         patch("amc.gui.messagebox.askyesno", return_value=True),
@@ -1175,6 +1178,7 @@ def test_window_restores_confirmed_backup_and_refreshes():
 
     window.service.restore.assert_called_once_with("safe.json")
     window.refresh.assert_called_once_with()
+    assert "safe.json" in window._action_result
 
 
 def test_window_does_not_restore_without_confirmation():
@@ -1754,9 +1758,12 @@ def test_window_checked_failure_does_not_refresh():
 
 def test_window_undo_and_redo_delegate_and_refresh():
     window = _window()
+    window._update_counts = Mock()
 
     window.undo()
+    assert "undone" in window._action_result
     window.redo()
+    assert "reapplied" in window._action_result
 
     window.service.undo.assert_called_once_with()
     window.service.redo.assert_called_once_with()

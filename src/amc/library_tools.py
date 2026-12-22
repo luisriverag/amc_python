@@ -13,6 +13,7 @@ from PIL import Image, ImageOps
 from .media import DEFAULT_MEDIA_EXTENSIONS, MAX_MEDIA_PICTURE_BYTES, MEDIA_PICTURE_EXTENSIONS
 from .model import Movie
 from .presentation import poster_source
+from .supplementary import supplementary_rows
 
 REPORTS = ("Catalog", "Loans", "Details")
 LABELS = {
@@ -64,6 +65,7 @@ def render_report(
     online: bool = False,
     paper: str = "",
     margin: int = 14,
+    catalog_path: Path | None = None,
 ) -> str:
     """Standalone, escaped, offline report. No catalog markup or linked media runs."""
     if template not in REPORTS or lang not in LABELS:
@@ -81,6 +83,7 @@ def render_report(
     heads = "".join(f"<th scope='col'>{titles[k]}</th>" for k in fields)
     rows = []
     count = 0
+    artwork_size = 0
     for m in movies:
         if template == "Loans" and not m.borrower:
             continue
@@ -89,12 +92,27 @@ def render_report(
             f"<td>{html.escape(str(m.display_title() if k == 'title' else getattr(m, k) or ''))}</td>"
             for k in fields
         )
-        description = (
-            f"<tr><td class='description' colspan='{1 + len(fields)}'>{html.escape(m.description)}</td></tr>"
-            if template == "Details" and m.description
+        details = ""
+        if template == "Details":
+            details = html.escape(m.description)
+            if catalog_path is not None and not online:
+                artwork = []
+                for frame in _report_artwork(m, catalog_path):
+                    artwork_size += len(frame)
+                    if artwork_size > 16 * 1024 * 1024:
+                        raise ValueError(
+                            "Too much report artwork. Select fewer movies or omit pictures."
+                        )
+                    if frame:
+                        artwork.append(frame)
+                if artwork:
+                    details += "<div class='artwork'>" + "".join(artwork) + "</div>"
+        detail_row = (
+            f"<tr><td class='description' colspan='{1 + len(fields)}'>{details}</td></tr>"
+            if details
             else ""
         )
-        rows.append(f"<tbody><tr><th scope='row'>{m.number}</th>{cells}</tr>{description}</tbody>")
+        rows.append(f"<tbody><tr><th scope='row'>{m.number}</th>{cells}</tr>{detail_row}</tbody>")
     printing = (
         """<script src="/catalog-keys.js" defer></script><button id="print-report">"""
         if online
@@ -107,6 +125,8 @@ def render_report(
 h1{{font:700 24pt Georgia}}table{{width:100%;border-collapse:collapse;text-align:left}}thead{{display:table-header-group}}
 td,th{{padding:7px;vertical-align:top;overflow-wrap:anywhere;border-bottom:1px solid #ccc}}
 thead th{{border-bottom:2px solid #176a6a}}.description{{white-space:pre-wrap}}tbody{{break-inside:avoid}}
+.artwork{{display:flex;flex-wrap:wrap;gap:.75rem;white-space:normal}}.artwork figure{{margin:.5rem 0;max-width:160px}}
+.artwork img{{display:block;max-width:100%;height:auto}}
 button{{float:right;background:#176a6a;color:white;font:inherit;padding:.6em 1em;border:0;border-radius:4px}}
 @media print{{button{{display:none}}body{{margin:0}}}}</style></head>
 <body>{printing}{labels[9]}</button><h1>{heading}</h1>
@@ -131,6 +151,29 @@ def picture_image(movie: Movie, path: Path) -> Image.Image:
         if opened.width * opened.height > 40_000_000:
             raise ValueError("Picture exceeds 40 megapixels")
         return ImageOps.exif_transpose(opened).convert("RGBA")
+
+
+def _report_artwork(movie: Movie, catalog_path: Path) -> Iterable[str]:
+    def figure(picture: Movie, caption: str = "") -> str:
+        try:
+            image = picture_image(picture, catalog_path)
+            image.thumbnail((160, 160))
+            output = io.BytesIO()
+            image.save(output, format="PNG")
+        except (OSError, ValueError, Image.DecompressionBombError):
+            return ""
+        data = base64.b64encode(output.getvalue()).decode("ascii")
+        label = f"<figcaption>{html.escape(caption)}</figcaption>" if caption else ""
+        return f"<figure><img alt='' src='data:image/png;base64,{data}'>{label}</figure>"
+
+    yield figure(movie)
+    native_records = movie.extras.get("native_supplementary_records", [])
+    for row in supplementary_rows(movie):
+        embedded = (
+            "" if row.fragment is not None else native_records[row.index].get("picture_base64")
+        )
+        picture = Movie(picture=row.picture, extras={"native_picture_base64": embedded})
+        yield figure(picture, row.title)
 
 
 def missing_links(movies: Iterable[Movie], catalog: Path) -> list[Movie]:

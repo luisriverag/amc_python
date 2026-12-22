@@ -155,6 +155,28 @@ def test_script_web_offline_responses_and_limits():
         op.assert_called_once()
 
 
+def test_publisher_unit_index_uses_case_and_ignores_outside_links():
+    from amc.script_web import PublisherUnits
+
+    listing = (
+        '<a href="Helper.pas">Helper</a><a href="archive/Other.pas">Archive</a>'
+        '<a href="https://elsewhere.test/Other.pas">Outside</a>'
+        '<a href="Both.pas">First</a><a href="both.pas">Second</a>'
+    )
+    units = PublisherUnits()
+    with (
+        patch.object(units.client, "request", return_value=listing) as index,
+        patch.object(units.client, "_fetch", return_value=(b"unit", "utf-8")) as fetch,
+    ):
+        assert units.download("helper") == b"unit"
+        assert fetch.call_args.args[1] == "https://update.antp.be/amc/scripts/Helper.pas"
+        for name in ("other", "both"):
+            with pytest.raises(ValueError, match="missing or ambiguous"):
+                units.download(name)
+        index.assert_called_once()
+        fetch.assert_called_once()
+
+
 def test_script_exchange_failure_and_mismatched_selection(tmp_path):
     service = CatalogService(tmp_path / "one.json")
     service.add(Movie(title="Original"))

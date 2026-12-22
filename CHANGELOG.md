@@ -5,6 +5,13 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ## [Unreleased]
 
+- Navigate the current desktop results from the movie editor without losing drafts.
+- Keep web edits recoverable after validation errors, write failures, stale submissions, temporary catalog failures, and expired editor sessions, and improve editing on narrow screens.
+- Localize desktop movie editing and save and recovery feedback in Spanish and French.
+- Localize the primary browser movie form and draft recovery pages in Spanish and French.
+- Save named paper settings and optionally embed linked posters and Extra artwork in desktop Details print previews.
+- Three-Way Sync can propagate a confirmed deletion when the surviving record is unchanged, after verifying backups for both copies.
+- Pair known records with different IDs explicitly during a three-way comparison, without changing their saved IDs.
 - Support the original AMC StringUtils1 `TextBefore` limits and state in the fallback runtime. Replay an original AnimeNfo search and verify apply, reopen and Undo in JSON and AMC.
 - Replay the original BDFCI XML search and verify cancellation, result selection, apply, reopen and Undo in AMC.
 - Replay the original 365dni.cz HTML importer through apply and AMC reopen, including embedded artwork.

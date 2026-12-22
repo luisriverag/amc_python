@@ -31,6 +31,29 @@ remaining [collector tasks](familiarity.md#release-regression-checklist)
 with real participants. See the [offline replay instructions](verification-0.9.2.md#additional-offline-replays)
 for the script sample.
 
+## Work that can proceed unattended
+
+The [1.0 work register](V1_PLAN.md#work-register) tracks the full acceptance plan.
+Use these smaller deliverables for implementation and repeatable local or CI checks.
+
+| Area | Pending work that can proceed with synthetic fixtures or available runners | Completion check |
+| --- | --- | --- |
+| Script compatibility | Add recorded no-match, multiple-result, detail, and artwork responses for priority bundled importers. Fix the Pascal and host operations these expose. Exercise cancellation, locked fields, preview, apply, reopen, and Undo. Keep per-script status and original bytes visible. | Run without provider access and report the 242-script sweep with the exact recordings and source revisions. |
+| Script management | Extend desktop companion-unit updates to the browser. Review publisher revisions that require replacing an existing shared unit. Expand browser visibility of supported scripts and unsupported operations. | An interrupted update leaves the earlier runnable revision in place. |
+| Native catalog and recovery | Expand genuine fixture checks for raw dates, encodings, unknown sections, Extras, and artwork. Exercise long paths, case and normalization clashes, damaged archives, backup retention, and supported conversion warnings. | Compare reopened values and picture bytes and show the original survives each failure. |
+| Catalog sync | Add a review path for deletion versus edit. Exercise explicit one-to-one pairing with broader schemas and catalogs containing retired IDs. | A confirmed mapping changes only selected fields. Retry after a stale comparison or a failed second write leaves both catalogs recoverable. |
+| Desktop polish | Exercise browsing, editor shortcuts, filtered selection and Undo at large fonts and narrow sizes. Extend Spanish and French dynamic prompts, error text, menu commands, and focus labels. | Verify keyboard paths and layout with real Tk widgets at several scales and with both languages. |
+| Web and mobile | Cover all layouts, phone keyboard space, filtered return, paging, batch actions and media workflows in browser emulation. Add Spanish and French for the highest-use workflows. | Test the same actions at desktop and narrow widths, including repeat submission, session expiry and lost selection. |
+| Reports and templates | Add print fixtures for long titles, missing artwork, custom tags, page breaks and old template inputs. Render in grayscale and compare the selected movie IDs, page settings and content. | Preview is read-only and the offline output contains the intended scope. |
+| External imports and media | Expand synthetic regression cases for DVD Profiler, GCstar, Kodi, CSV, and Jellyfin paging and duplicates. Exercise moved drives, multi-disc editions and ambiguous matches with disposable media trees. | Rerunning the import avoids duplicates and ambiguous relinks require a review. |
+| Web access and integrations | Expand role, permission and revocation tests across web, API and MCP. Exercise CLI exit codes, pagination, repeat writes, and safe failure on unreadable input. | Responses and saved state agree across supported entry points and rejected actions leave the catalog unchanged. |
+| Performance | Repeat matched benchmarks with desktop refresh, poster browsing, filtered batches and backup rotation. Compare with the accepted baseline at 10k, 50k, and 100k movies. | Record machine, dataset, method, and three-run medians. Investigate repeatable increases above 10%. |
+| Packaging | Verify the wheel, source archive, Windows acceptance kit, and native matrix on the exact candidate. Reconcile shipped dependencies, script inventory, and notices with the artifacts. Run hosted install and rollback when the matching CI artifacts and dispatch access are available. | Identify the tested revision, assets, checksums, and platform-specific results. |
+
+Original AMC save and reopen, live provider and authorized Jellyfin checks,
+physical phone and screen-reader acceptance, and first launch of a
+browser-downloaded macOS package remain separate acceptance checks.
+
 ## User experience first in 0.9.3
 
 Start with everyday collection tasks. The next checkpoints are migration

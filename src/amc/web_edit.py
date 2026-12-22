@@ -14,6 +14,7 @@ from threading import Lock
 
 from .custom_fields import editable_custom_fields, with_custom_values
 from .model import Movie
+from .translations import command_label
 
 COOKIE = "amc_editor"
 SESSION_SECONDS = 8 * 60 * 60
@@ -54,6 +55,16 @@ GROUPS = {
         "file_size",
     ),
 }
+INTEGER_FIELDS = (
+    "year",
+    "length",
+    "media_count",
+    "video_bitrate",
+    "audio_bitrate",
+    "file_size",
+    "color_tag",
+)
+DECIMAL_FIELDS = ("rating", "user_rating", "framerate")
 
 
 class EditorAuth:
@@ -163,75 +174,125 @@ def post_form(action: str, csrf: str, body: str, *, attributes: str = "") -> str
     )
 
 
-def text_input(name: str, label: str, value: object = "", *, kind: str = "text") -> str:
+def text_input(
+    name: str, label: str, value: object = "", *, kind: str = "text", inputmode: str = ""
+) -> str:
     text = "" if value is None else html.escape(str(value), quote=True)
     if kind == "textarea":
         control = f"<textarea name='{name}' rows='4'>\n{text}</textarea>"
     else:
-        control = f"<input name='{name}' type='{kind}' value='{text}'>"
+        mode = f" inputmode='{inputmode}'" if inputmode else ""
+        control = f"<input name='{name}' type='{kind}' value='{text}'{mode}>"
     return f"<label>{html.escape(label)} {control}</label>"
 
 
+def editor_language(header: str) -> str:
+    """Choose the highest-ranked supported browser language."""
+    best = 0.0
+    language = "en"
+    for item in header.split(","):
+        tag, _, weight = item.strip().partition(";")
+        code = tag.lower().split("-", 1)[0]
+        if code not in {"en", "es", "fr", "*"}:
+            continue
+        parameter, _, value = weight.strip().partition("=")
+        try:
+            quality = float(value) if parameter.lower() == "q" else float(not weight)
+        except ValueError:
+            continue
+        if best < quality <= 1:
+            language = "en" if code == "*" else code
+            best = quality
+    return language
+
+
 def movie_form(
-    movie: Movie, metadata: dict[str, object], *, csrf: str, adding: bool, catalog_query: str = ""
+    movie: Movie,
+    metadata: dict[str, object],
+    *,
+    csrf: str,
+    adding: bool,
+    catalog_query: str = "",
+    draft: dict[str, str] | None = None,
+    lang: str = "en",
 ) -> str:
+    def caption(label: str) -> str:
+        return html.escape(command_label(lang, label))
+
+    values = draft if draft is not None else {}
+    keyboard = {
+        **dict.fromkeys(INTEGER_FIELDS, "numeric"),
+        **dict.fromkeys(DECIMAL_FIELDS, "decimal"),
+        "url": "url",
+    }
     sections = []
     for label, names in GROUPS.items():
         fields = "".join(
             text_input(
                 name,
-                name.replace("_", " ").capitalize(),
-                getattr(movie, name),
+                command_label(lang, name.replace("_", " ").capitalize()),
+                values.get(name, getattr(movie, name)),
                 kind="textarea" if name in {"description", "comments"} else "text",
+                inputmode=keyboard.get(name, ""),
             )
             for name in names
         )
-        sections.append(f"<fieldset><legend>{label}</legend>{fields}</fieldset>")
+        sections.append(f"<fieldset><legend>{caption(label)}</legend>{fields}</fieldset>")
     custom = []
     for index, field in enumerate(editable_custom_fields(movie, metadata)):
+        name = f"custom_{index}"
+        value = values.get(name, field.value)
         if field.choices or field.kind == "ftBoolean":
-            values = tuple(
+            choices = tuple(
                 dict.fromkeys(
                     (
                         "",
                         *(("True", "False") if field.kind == "ftBoolean" else field.choices),
                         field.value,
+                        value,
                     )
                 )
             )
             options = "".join(
-                f"<option value='{html.escape(value, quote=True)}'{' selected' if value == field.value else ''}>{html.escape(value)}</option>"
-                for value in values
+                f"<option value='{html.escape(choice, quote=True)}'{' selected' if choice == value else ''}>{html.escape(choice)}</option>"
+                for choice in choices
             )
             custom.append(
-                f"<label>{html.escape(field.label)} <select name='custom_{index}'>{options}</select></label>"
+                f"<label>{html.escape(field.label)} <select name='{name}'>{options}</select></label>"
             )
         else:
             custom.append(
                 text_input(
-                    f"custom_{index}",
+                    name,
                     field.label,
-                    field.value,
+                    value,
                     kind="textarea" if field.kind == "ftText" else "text",
                 )
             )
     if custom:
-        sections.append(f"<fieldset><legend>Custom fields</legend>{''.join(custom)}</fieldset>")
+        sections.append(
+            f"<fieldset><legend>{caption('Custom fields')}</legend>{''.join(custom)}</fieldset>"
+        )
     revision = (
         "" if adding else f"<input type='hidden' name='revision' value='{movie_revision(movie)}'>"
     )
     action = "/edit/new" if adding else f"/edit/{movie.number}"
     if catalog_query:
         action += "?" + catalog_query
+    find = caption("Find a field")
+    save = caption("Save movie")
     return post_form(
         action,
         csrf,
-        revision
-        + "<div class='editor-actions'><label hidden><span class='sr-only'>Find a field</span>"
-        "<select id='field-finder'><option value=''>Find a field</option></select></label>"
-        "<button type='button' id='field-go' hidden>Go</button>"
-        "<button>Save movie</button></div>" + "".join(sections),
-        attributes="class='editor-form'",
+        revision + f"<div class='editor-actions'><label hidden><span class='sr-only'>{find}</span>"
+        f"<select id='field-finder'><option value=''>{find}</option></select></label>"
+        f"<button type='button' id='field-go' hidden>{caption('Go')}</button>"
+        f"<button>{save}</button></div>"
+        + "".join(sections)
+        + f"<div class='editor-footer'><button>{save}</button></div>",
+        attributes="class='editor-form' data-unsaved-draft"
+        if draft is not None
+        else "class='editor-form'",
     )
 
 
@@ -241,7 +302,9 @@ def _form_text(raw: str, previous: str) -> str:
     return previous if normalized == earlier else normalized
 
 
-def movie_from_post(movie: Movie, metadata: dict[str, object], values: dict[str, str]) -> Movie:
+def movie_from_post(
+    movie: Movie, metadata: dict[str, object], values: dict[str, str], *, lang: str = "en"
+) -> Movie:
     data = movie.to_dict()
     for names in GROUPS.values():
         for name in names:
@@ -249,18 +312,18 @@ def movie_from_post(movie: Movie, metadata: dict[str, object], values: dict[str,
                 continue
             raw = values[name]
             previous = getattr(movie, name)
-            if name in {
-                "year",
-                "length",
-                "media_count",
-                "video_bitrate",
-                "audio_bitrate",
-                "file_size",
-                "color_tag",
-            }:
-                data[name] = int(raw) if raw.strip() else None
-            elif name in {"rating", "user_rating", "framerate"}:
-                data[name] = float(raw) if raw.strip() else None
+            if name in INTEGER_FIELDS or name in DECIMAL_FIELDS:
+                integer = name in INTEGER_FIELDS
+                try:
+                    data[name] = (int(raw) if integer else float(raw)) if raw.strip() else None
+                except ValueError as error:
+                    field_label = command_label(lang, name.replace("_", " ").capitalize())
+                    template = (
+                        "{field} must be an integer" if integer else "{field} must be a number"
+                    )
+                    raise ValueError(
+                        command_label(lang, template).format(field=field_label)
+                    ) from error
             elif name in {"description", "comments"}:
                 data[name] = _form_text(raw, previous)
             else:

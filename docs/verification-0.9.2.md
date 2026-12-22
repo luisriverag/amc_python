@@ -135,6 +135,15 @@ for a catalog with accents, linked artwork and Extras.
    and reopen both files. Sync clears session Undo. Keep the two backups
    until both copies have been checked. A power loss between file replacements
    requires manual recovery. No filesystem transaction spans both paths.
+   If a record was deleted in one copy and stayed unchanged in the other,
+   select its deletion to propagate it. The review asks for confirmation
+   for each movie and backs up both files before removing anything.
+   Unmatched, loaned, and changed records require manual review.
+   If three known copies of a movie have different IDs, choose **Pair
+   Movies**, enter the record number from the base, local, and incoming
+   catalogs, and verify the titles and years in the confirmation. The
+   association lasts for the current review. It changes no IDs and cannot
+   override an existing ID match.
 5. Copy one movie. Select one or more targets and use **Paste Selected
    Fields…**. Include a blank only to clear a target value. Check that loans,
    numbers, pictures, checked flags and Extras have stayed with each target.
@@ -203,19 +212,19 @@ A test in this table establishes only the behavior it exercises.
 | A3 | Two sets of three-run comparisons below | Real desktop refresh, history, thumbnails and backup rotation at scale |
 | A4 | [Tk tests](../tests/gui/test_gui_display.py) include cancel, paste, Undo, filters and menus | Run the ten commands across every requested selection and view in both applications |
 | A5 | [388 static desktop strings](desktop-strings.tsv) with Spanish and French lookup results | Dynamic prompts, errors, accessibility names and review by speakers. An unchanged spelling is marked review even when correct |
-| A6 | [Layout checks](../tests/unit/test_html_template.py) cover custom fields, escaping and catalog page breaks | Linked art, Extra pictures, named paper settings and printed comparisons |
+| A6 | [Layout checks](../tests/unit/test_html_template.py) cover custom fields, escaping and catalog page breaks. Desktop Details reports embed linked and Extra artwork and support named paper settings. | Physical print comparisons and broader template fixtures |
 | A7 | [Third-party notices](../THIRD_PARTY_NOTICES.md), [package guide](packages.md) and per-file script inventory | Reconcile installed dependencies, build inputs, exclusions and license texts against final artifacts |
 | B1 | [All 242 original entry points](script-results-0.9.2.tsv), 27 units, [reproduction](baseline-0.7.1.md#original-scripts). Repeated on 20 December with identical outcomes | Repeat if the release candidate changes script behavior |
 | B2 | [Runtime checks](../tests/compatibility/test_script_runtime.py) include bounded regex iteration, imports and refusal of arbitrary patterns | Original matching examples, remaining parser and host gaps. Direct file operations remain restricted |
 | B3 | Recorded OMDb search and direct ID, actor and field swap examples | Dated authorized live runs, failures, multiple results and a verified search importer |
 | B4 | [Per-field history tests](../tests/integration/test_release_workflows.py) cover reopening, renumber, edits, duplicate merge and Undo | Separate provider identifiers, individual custom fields and original AMC rewrite behavior |
-| B5 | Publisher comparison, dependency validation, revision checks, Cancel and retained user backup | Coordinated companion updates, rollback after interruption and proxy tests |
+| B5 | Publisher comparison, dependency validation, revision checks, Cancel and retained user backup. Desktop companion downloads are scoped to a script revision, with interruption and rollback tests. | Browser companion updates, publisher revisions that need a newer installed unit and proxy tests |
 | B6 | [Bundle inventory and checks](../tools/packaging/build_extras.py) and [desktop smoke tests](../tools/packaging/desktop.py) | Actual provider behavior and final package review |
 | C1 | Genuine expanded AMC and XML files reopened in Python after field changes | Save the outputs in the original Windows application and reopen in Python |
 | C2 | Keep a Python working copy. Interchange exports can lose IDs, locks and activity. Preflight the destination | Check original settings rewrites, aliases and extension data before relaxing this restriction |
 | C3 | [All nine transfers](https://github.com/luisriverag/amc_python/actions/runs/50190048378) and [failure tests](../tests/integration/test_portable_recovery.py) | Test actual external drives, OS case collisions and installed recovery |
 | C4 | [Schema tests](../tests/integration/test_release_workflows.py) cover invalid values, reorder, rename, delete, backup, restore via Undo and original lists | Saved-filter migration and broader imported schemas |
-| C5 | ID-only base comparison, both backups verified, staged writes, stale rejection and second-write recovery | Manual pairing and deletion resolution. Protected fields stay outside sync |
+| C5 | ID-based and explicitly paired base comparison, both backups verified, staged writes, stale rejection and second-write recovery. Explicit one-sided deletions of unchanged records | Conflicts between deletion and edits. Protected fields stay outside field sync |
 | C6 | [Import scope](workflows.md#import-from-another-application) | Authorized Jellyfin server and authentic external catalog samples |
 | C7 | [Media](../tests/unit/test_media.py) and [picture tests](../tests/integration/test_pictures.py) | Real player, codec, HDR, subtitle, moved-drive and clipboard combinations |
 | D1 | [70 routes to 23 priority commands](upstream/interface-checklist.tsv) have a desktop and web disposition | Original side-by-side verification and remaining review rows. Individual routes still need manual tests |
@@ -327,3 +336,47 @@ from the baseline and do not establish live provider compatibility.
 An unattended Windows rerun on December 22 reproduced all three counts
 with the same single response recording. The native fixture verifier
 also passed all 13 recorded expectations.
+
+The development branch also records a two-result AnimeNfo search against
+the installer script. The integration test chooses the second result,
+embeds its picture, preserves a locked year, saves and reopens both JSON
+and AMC working copies, then undoes the import. With both synthetic
+recordings, the Windows sweep returned seven previews, reached an
+unrecorded request for 204 scripts and blocked 31.
+
+Adding the BDFCI XML search and details recording raised the same offline
+sweep to eight previews, 203 unrecorded requests and 31 blockers. The BDFCI
+integration test also cancels the choice, then separately selects the second
+result, applies it, reopens the AMC file and undoes the import.
+
+The 365dni.cz HTML recording covers the direct-details branch, artwork,
+and AMC apply and reopen. The four-recording run returned nine previews,
+reached 202 unrecorded requests and recorded 31 blockers.
+`ExportPictures.ifs` and `ExportToTxt.ifs` now stage the expected picture
+and text with explicitly approved output names. The original
+`XMLImport.ifs` also reads an explicitly selected catalog and previews a
+chosen result. The ordinary sweep supplies no local file allowances.
+With the file host APIs present, the same four-recording run returned
+11 previews, reached 202 unrecorded requests and recorded 29 blockers.
+The `ExportPictures.ifs` sweep preview had no picture and produced no file.
+Use the [CLI file workflow](cli.md#script-file-inputs-and-exports) to
+exercise actual reads and exports.
+
+A matched Windows run compared 0.8.1 (`70f67e3`) with the development
+working tree on Python 3.12.14. Each cell below shows the median of three
+poster-free runs in seconds.
+
+| Movies | Open 0.8.1 → development | Save 0.8.1 → development |
+| ---: | ---: | ---: |
+| 10,000 | 1.098 → 1.010 | 1.500 → 1.402 |
+| 50,000 | 5.368 → 5.297 | 7.226 → 7.026 |
+| 100,000 | 10.880 → 10.750 | 14.671 → 14.312 |
+
+No measured operation crossed the 10% regression threshold. This tool
+records peak memory on Linux. Thumbnails and backup rotation remain
+outside this benchmark.
+
+The desktop print preview now saves named paper, orientation and margin
+presets. The display test reloads the preferences, applies the preset, and
+verifies that canceling a replacement or failing to write a removal leaves
+the saved preset intact.

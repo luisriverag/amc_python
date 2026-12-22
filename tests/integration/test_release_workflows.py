@@ -297,6 +297,96 @@ def test_three_way_sync(tmp_path, monkeypatch, ext):
     assert all(r.status == "Identical" for r in SyncReview(left, b, base.path).rows)
 
 
+@pytest.mark.parametrize("ext", [".amc", ".json"])
+def test_three_way_sync_propagates_only_explicit_unchanged_deletions(tmp_path, monkeypatch, ext):
+    from amc import sync
+    from amc.storage import copy_catalog
+    from amc.sync import SyncReview
+
+    base = CatalogService(tmp_path / ("base" + ext))
+    for title in ("Anchor", "Local deletion", "Incoming deletion", "Changed", "Deleted twice"):
+        base.add(Movie(title=title))
+    base.enable_identities()
+    a, b = (tmp_path / (name + ext) for name in ("left", "right"))
+    for path in (a, b):
+        copy_catalog(base.path, path)
+    left, right = CatalogService(a), CatalogService(b)
+    left.remove(2)
+    right.remove(3)
+    right.remove(4)
+    left.replace(4, replace(left.catalog.get(4), borrower="Sam"))
+    left.remove(5)
+    right.remove(5)
+    before = (a.read_bytes(), b.read_bytes(), base.path.read_bytes())
+    plan = SyncReview(left, b, base.path)
+    indices = {row.status: index for index, row in enumerate(plan.rows)}
+    assert set(indices) == {"Deleted locally", "Deleted in incoming", "Deletion conflict"}
+    with pytest.raises(ValueError, match="cannot override"):
+        plan.pair_movies(1, 3, 2)
+    with pytest.raises(ValueError, match="eligible field"):
+        plan.apply({indices["Deletion conflict"]: "Incoming"})
+    with pytest.raises(ValueError, match="existing synchronization row"):
+        plan.apply({-1: "Incoming"})
+    assert (a.read_bytes(), b.read_bytes(), base.path.read_bytes()) == before
+    choices = {indices["Deleted locally"]: "Local", indices["Deleted in incoming"]: "Incoming"}
+    install = sync.replace_and_sync_directory
+
+    def fail(source, destination):
+        if destination == b:
+            raise OSError("second failed")
+        install(source, destination)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(sync, "replace_and_sync_directory", fail)
+        with pytest.raises(OSError, match="second failed"):
+            plan.apply(choices)
+    assert (a.read_bytes(), b.read_bytes(), base.path.read_bytes()) == before
+    backups = SyncReview(left, b, base.path).apply(choices)
+    assert tuple(path.read_bytes() for path in backups) == before[:2]
+    assert [movie.number for movie in left.catalog] == [1, 4]
+    assert [movie.number for movie in CatalogService(b).catalog] == [1]
+    assert left.catalog.get(4).borrower == "Sam"
+    assert base.path.read_bytes() == before[2]
+    assert [row.status for row in SyncReview(left, b, base.path).rows] == ["Deletion conflict"]
+
+
+@pytest.mark.parametrize("ext", [".amc", ".json"])
+def test_three_way_manual_pair_is_review_only_and_preserves_ids(tmp_path, ext):
+    from amc.sync import SyncReview
+
+    left, right, base = (
+        CatalogService(tmp_path / (name + ext)) for name in ("left", "right", "base")
+    )
+    left.add(Movie(title="Example", year=1990, checked=True))
+    right.add(Movie(title="Example", year=2000, director="Incoming"))
+    base.add(Movie(number=1, title="Example", year=1990))
+    left.renumber(3)
+    right.renumber(8)
+    for service in (left, right, base):
+        service.enable_identities()
+    before = tuple(s.path.read_bytes() for s in (left, right, base))
+    ids = tuple(s.catalog.movie_id(n) for s, n in ((left, 3), (right, 8), (base, 1)))
+    plan = SyncReview(left, right.path, base.path, allow_manual=True)
+    assert plan.can_pair and all(row.status == "Unmatched" for row in plan.rows)
+    plan.pair_movies(1, 3, 8)
+    assert not plan.can_pair
+    with pytest.raises(ValueError, match="already in a manual pair"):
+        plan.pair_movies(1, 3, 8)
+    assert tuple(s.path.read_bytes() for s in (left, right, base)) == before
+    director = next(i for i, row in enumerate(plan.rows) if row.field == "director")
+    plan.apply({director: "Incoming"})
+    assert left.catalog.get(3).director == "Incoming"
+    assert left.catalog.get(3).year == 1990 and left.catalog.get(3).checked
+    assert right.path.read_bytes() == before[1] and base.path.read_bytes() == before[2]
+    assert (
+        tuple(
+            CatalogService(s.path).catalog.movie_id(n)
+            for s, n in ((left, 3), (right, 8), (base, 1))
+        )
+        == ids
+    )
+
+
 def test_duplicate_merge_carries_selected_source(tmp_path):
     service = CatalogService(tmp_path / "copies.json")
     service.add_many([Movie(title="Same", year=2000), Movie(title="Same", year=2000)])

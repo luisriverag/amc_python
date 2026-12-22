@@ -1,3 +1,4 @@
+import base64
 from pathlib import Path
 
 import pytest
@@ -42,6 +43,35 @@ def test_picture_repair_requires_unique_images(tmp_path: Path):
     assert repair_candidates(movies, catalog, root) == {}
     with pytest.raises(ValueError):
         picture_image(movies[1], catalog)
+
+
+def test_desktop_details_report_embeds_linked_and_extra_artwork(tmp_path):
+    art = tmp_path / "Artwork"
+    art.mkdir()
+    poster = art / "poster.png"
+    Image.new("RGB", (240, 160), "red").save(poster)
+    original = poster.read_bytes()
+    item = Movie(
+        title="Example",
+        picture=r"Artwork\poster.png",
+        extras={
+            "native_supplementary_records": [
+                {"title": "Cast <photo>", "picture_base64": base64.b64encode(original).decode()},
+                {"title": "Missing", "picture_path": "missing.png"},
+            ],
+            "xml_movie_sections": [
+                "<Extras><Extra ETitle='XML picture' EPicture='Artwork/poster.png'/></Extras>"
+            ],
+        },
+    )
+    report = render_report([item], "Details", catalog_path=tmp_path / "catalog.amc")
+    assert report.count("data:image/png;base64,") == 3
+    assert "Cast &lt;photo&gt;" in report and "XML picture" in report
+    assert "Artwork" not in report and "missing.png" not in report
+    assert poster.read_bytes() == original
+    assert "data:image/" not in render_report(
+        [item], "Details", catalog_path=tmp_path / "catalog.amc", online=True
+    )
 
 
 def test_open_media_restricts_targets(tmp_path):

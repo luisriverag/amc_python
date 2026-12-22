@@ -76,11 +76,16 @@ from .preferences import (
     MAX_HISTORY_LIMIT,
     MIN_HISTORY_LIMIT,
     MOVIE_TABLE_COLUMNS,
+    PRINT_MARGINS,
+    PRINT_PAPERS,
+    PRINT_PRESET_LIMIT,
+    PRINT_PRESET_NAME_LIMIT,
     RECENT_CATALOG_LIMIT,
     THUMBNAIL_SIZES,
     VALID_LAYOUTS,
     VALID_VIEW_FILTERS,
     CatalogView,
+    PrintPreset,
     default_preferences_path,
     load_preferences,
     save_preferences,
@@ -269,8 +274,9 @@ class MovieFormError(ValueError):
     """Validation failure that belongs to a specific movie form field."""
 
     def __init__(self, field: str, message: str) -> None:
-        super().__init__(message)
+        super().__init__(message.format(field=field.replace("_", " ")))
         self.field = field
+        self.message = message
 
 
 def movie_from_form(movie: Movie, values: dict[str, str], *, checked: bool) -> Movie:
@@ -295,19 +301,18 @@ def movie_from_form(movie: Movie, values: dict[str, str], *, checked: bool) -> M
         try:
             data[name] = int(raw) if raw else None
         except ValueError as error:
-            raise MovieFormError(name, f"{name.replace('_', ' ')} must be an integer") from error
+            raise MovieFormError(name, "{field} must be an integer") from error
     for name in _EDIT_FLOAT_FIELDS:
         raw = values[name].strip()
-        label = name.replace("_", " ")
         try:
             number = float(raw) if raw else None
         except ValueError as error:
-            raise MovieFormError(name, f"{label} must be a number") from error
+            raise MovieFormError(name, "{field} must be a number") from error
         if number is not None:
             if not math.isfinite(number):
-                raise MovieFormError(name, f"{label} must be a finite number")
+                raise MovieFormError(name, "{field} must be a finite number")
             if name in {"rating", "user_rating"} and not 0 <= number <= 10:
-                raise MovieFormError(name, f"{label} must be between 0 and 10")
+                raise MovieFormError(name, "{field} must be between 0 and 10")
         data[name] = number
     data["checked"] = checked
     return Movie.from_dict(data)
@@ -1037,7 +1042,7 @@ class CatalogWindow(ttk.Frame):
         self.details_tabs.add(extra_tab, text=local(self, "Extras"))
         self.details_tabs.enable_traversal()
         self.html_view = HtmlFrame(details_frame, messages_enabled=False)
-        self._batch_result = ""
+        self._action_result = ""
         self.status = ttk.Label(self, anchor="w")
         self._apply_toolbar_visibility()
         self._bind_shortcuts()
@@ -2998,7 +3003,7 @@ class CatalogWindow(ttk.Frame):
             menu.entryconfigure(index, state="normal" if enabled else "disabled")
 
     def refresh(self, *, reveal: int | None = None) -> None:
-        self._batch_result = ""
+        self._action_result = ""
         selection = self.table.selection()
         focused = self.table.focus()
         metadata = self.service.catalog.metadata
@@ -3094,15 +3099,33 @@ class CatalogWindow(ttk.Frame):
         self.update_action_states()
 
     def _update_counts(self) -> None:
-        total = len(self.service.catalog)
-        mode = self.view_filter.get().lower()
+        mode = self.view_filter.get()
+        language = self._preferences.language
+        summary = local(
+            self,
+            "Showing {visible} of {total} movie(s) — {mode} view"
+            " — {selected} selected · {checked} checked overall",
+        ).format(
+            visible=len(self.table.get_children()),
+            total=len(self.service.catalog),
+            mode=local(self, mode) if language in {"es", "fr"} else mode.lower(),
+            selected=len(self.table.selection()),
+            checked=self._checked_count,
+        )
         self.status.configure(
-            text=self._batch_result
-            + f"Showing {len(self.table.get_children())} of {total} movie(s) — {mode} view"
-            f" — {len(self.table.selection())} selected · {self._checked_count} checked overall"
+            text=self._action_result
+            + summary
             + (f" — {self._collection_rule}" if self._collection_rule else "")
-            + (" — advanced search active" if self._advanced_predicate is not None else "")
-            + (" — read-only; use Save As to edit" if not self.service.is_writable else "")
+            + (
+                f" — {local(self, 'advanced search active')}"
+                if self._advanced_predicate is not None
+                else ""
+            )
+            + (
+                f" — {local(self, 'read-only; use Save As to edit')}"
+                if not self.service.is_writable
+                else ""
+            )
         )
 
     def selected(self) -> Movie | None:
@@ -3244,14 +3267,18 @@ class CatalogWindow(ttk.Frame):
             )
 
     def _report_batch(self, changed: int, total: int) -> None:
-        self._batch_result = (
+        self._action_result = (
             local(self, "Updated {changed} of {total} selected.").format(
                 changed=changed, total=total
             )
             + " "
         )
         if self.service.can_undo:
-            self._batch_result += local(self, "Undo reverses the entire batch.") + " "
+            self._action_result += local(self, "Undo reverses the entire batch.") + " "
+        self._update_counts()
+
+    def _report_catalog_action(self, caption: str, **details: str) -> None:
+        self._action_result = local(self, caption).format(**details) + " "
         self._update_counts()
 
     def edit_selection(self) -> None:
@@ -4600,9 +4627,9 @@ class CatalogWindow(ttk.Frame):
         selected = filedialog.asksaveasfilename(
             parent=self.winfo_toplevel(),
             title=local(self, "Back up catalog"),
-            defaultextension=".json",
+            defaultextension=self.path.suffix or ".json",
             initialfile=f"{self.path.stem}.backup{self.path.suffix or '.json'}",
-            filetypes=(("Catalog backup", "*.*"),),
+            filetypes=((local(self, "Catalog backup"), "*.*"),),
         )
         if not selected:
             return
@@ -4612,15 +4639,21 @@ class CatalogWindow(ttk.Frame):
         except _SERVICE_ERRORS as error:
             messagebox.showerror(local(self, "Could not back up catalog"), str(error), parent=self)
             return
+        self._report_catalog_action("Backed up to {path}.", path=selected)
         messagebox.showinfo(
-            local(self, "Backup complete"), f"Backed up to {selected}.", parent=self
+            local(self, "Backup complete"),
+            local(self, "Backed up to {path}.").format(path=selected),
+            parent=self,
         )
 
     def restore_catalog(self) -> None:
         selected = filedialog.askopenfilename(
             parent=self.winfo_toplevel(),
             title=local(self, "Restore catalog"),
-            filetypes=(("Catalogs", "*.json *.xml *.csv *.amc"), ("All files", "*")),
+            filetypes=(
+                (local(self, "Catalogs"), "*.json *.xml *.csv *.amc"),
+                (local(self, "All files"), "*"),
+            ),
         )
         if not selected:
             return
@@ -4637,8 +4670,11 @@ class CatalogWindow(ttk.Frame):
             return
         self._discard_untracked_selection()
         self.refresh()
+        self._report_catalog_action("Restored from {path}.", path=selected)
         messagebox.showinfo(
-            local(self, "Restore complete"), local(self, "The catalog was restored."), parent=self
+            local(self, "Restore complete"),
+            local(self, "Restored from {path}.").format(path=selected),
+            parent=self,
         )
 
     def add(self) -> None:
@@ -4735,7 +4771,7 @@ class CatalogWindow(ttk.Frame):
             dialog.destroy()
             self.refresh()
             if len(loaned) > 1:
-                self._batch_result = (
+                self._action_result = (
                     local(self, "Selected {selected} · Loan includes {total}").format(
                         selected=len(movies), total=len(loaned)
                     )
@@ -5075,11 +5111,13 @@ class CatalogWindow(ttk.Frame):
 
     def print_preview(self) -> None:
         dialog = tk.Toplevel(self)
-        dialog.title("Print Preview")
+        dialog.title(local(dialog, "Print Preview"))
         scope, sort, reverse, row = self._build_export_scope_controls(dialog, 0)
 
         def picker(name: str, choices: tuple[str, ...], index: int) -> ttk.Combobox:
-            ttk.Label(dialog, text=name).grid(row=index, column=0, sticky="w", padx=8)
+            ttk.Label(dialog, text=local(dialog, name)).grid(
+                row=index, column=0, sticky="w", padx=8
+            )
             box = ttk.Combobox(dialog, values=choices, state="readonly")
             box.current(0)
             box.grid(row=index, column=1, pady=4)
@@ -5088,9 +5126,97 @@ class CatalogWindow(ttk.Frame):
         template = picker("Template", REPORTS, row)
         language = picker("Language", tuple(LABELS), row + 1)
         language.set(self._preferences.language)
-        orientation = picker("Orientation", ("Portrait", "Landscape"), row + 2)
-        paper = picker("Paper", ("A4", "Letter", "A5"), row + 3)
-        margin = picker("Margin (mm)", ("14", "5", "10", "20", "25"), row + 4)
+        orientation = picker(
+            "Orientation",
+            tuple(local(dialog, value) for value in ("Portrait", "Landscape")),
+            row + 2,
+        )
+        paper = picker("Paper", PRINT_PAPERS, row + 3)
+        margin = picker("Margin (mm)", tuple(map(str, PRINT_MARGINS)), row + 4)
+        artwork = tk.BooleanVar(dialog, value=False)
+        ttk.Checkbutton(
+            dialog,
+            text=local(dialog, "Include artwork in Details reports"),
+            variable=artwork,
+        ).grid(row=row + 5, column=0, columnspan=2, sticky="w", padx=8)
+
+        presets = {item.name.casefold(): item for item in self._preferences.print_presets}
+        ttk.Label(dialog, text=local(dialog, "Print preset")).grid(
+            row=row + 6, column=0, sticky="w", padx=8
+        )
+        preset_box = ttk.Combobox(
+            dialog, state="readonly", values=tuple(item.name for item in presets.values())
+        )
+        preset_box.grid(row=row + 6, column=1, pady=4)
+
+        def apply_preset(_event: tk.Event) -> None:
+            preset = presets.get(preset_box.get().casefold())
+            if preset is not None:
+                orientation.current(int(preset.landscape))
+                paper.set(preset.paper)
+                margin.set(str(preset.margin))
+
+        preset_box.bind("<<ComboboxSelected>>", apply_preset)
+
+        def write_presets(updated: dict[str, PrintPreset], selected: str) -> None:
+            preferences = replace(self._preferences, print_presets=tuple(updated.values()))
+            try:
+                save_preferences(preferences, self.preferences_path)
+            except OSError as error:
+                messagebox.showerror(
+                    local(dialog, "Could not save print presets"), str(error), parent=dialog
+                )
+                return
+            self._preferences = preferences
+            presets.clear()
+            presets.update(updated)
+            preset_box.configure(values=tuple(item.name for item in presets.values()))
+            preset_box.set(selected)
+
+        def save_preset() -> None:
+            caption = local(dialog, "Save Print Preset")
+            name = simpledialog.askstring(
+                caption, local(dialog, "Name"), initialvalue=preset_box.get(), parent=dialog
+            )
+            if name is None or not name.strip():
+                return
+            name = name.strip()
+            key = name.casefold()
+            if len(name) > PRINT_PRESET_NAME_LIMIT or (
+                key not in presets and len(presets) >= PRINT_PRESET_LIMIT
+            ):
+                messagebox.showerror(
+                    caption,
+                    local(
+                        dialog,
+                        "Use a name of at most {length} characters and keep at most {count} print presets.",
+                    ).format(length=PRINT_PRESET_NAME_LIMIT, count=PRINT_PRESET_LIMIT),
+                    parent=dialog,
+                )
+                return
+            if key in presets and not messagebox.askyesno(
+                caption, local(dialog, "Replace this print preset?"), parent=dialog
+            ):
+                return
+            item = PrintPreset(name, paper.get(), orientation.current() == 1, int(margin.get()))
+            write_presets({**presets, key: item}, name)
+
+        def remove_preset() -> None:
+            key = preset_box.get().casefold()
+            caption = local(dialog, "Remove Print Preset")
+            if key in presets and messagebox.askyesno(
+                caption, local(dialog, "Remove this print preset?"), parent=dialog
+            ):
+                write_presets({name: item for name, item in presets.items() if name != key}, "")
+
+        preset_actions = ttk.Frame(dialog)
+        preset_actions.grid(row=row + 7, columnspan=2, sticky="e", padx=8)
+        ttk.Button(
+            preset_actions, text=local(dialog, "Save Print Preset"), command=save_preset
+        ).pack(side="left", padx=(0, 4))
+        ttk.Button(
+            preset_actions, text=local(dialog, "Remove Print Preset"), command=remove_preset
+        ).pack(side="left")
 
         def render() -> None:
             try:
@@ -5106,6 +5232,7 @@ class CatalogWindow(ttk.Frame):
                     landscape=orientation.current() == 1,
                     paper=paper.get(),
                     margin=int(margin.get()),
+                    catalog_path=self.path if artwork.get() else None,
                 )
                 target = filedialog.asksaveasfilename(
                     title=local(dialog, "Save printable preview"),
@@ -5128,8 +5255,8 @@ class CatalogWindow(ttk.Frame):
             except _SERVICE_ERRORS as error:
                 messagebox.showerror(local(dialog, "Report"), str(error), parent=dialog)
 
-        ttk.Button(dialog, text="Save and Preview", command=render).grid(
-            row=row + 5, column=1, pady=8
+        ttk.Button(dialog, text=local(dialog, "Save and Preview"), command=render).grid(
+            row=row + 8, column=1, pady=8
         )
         make_modal(dialog)
 
@@ -5404,6 +5531,7 @@ class CatalogWindow(ttk.Frame):
             messagebox.showerror(local(self, "Could not undo change"), str(error), parent=self)
             return
         self.refresh()
+        self._report_catalog_action("Last change undone.")
 
     def redo(self) -> None:
         try:
@@ -5412,6 +5540,7 @@ class CatalogWindow(ttk.Frame):
             messagebox.showerror(local(self, "Could not redo change"), str(error), parent=self)
             return
         self.refresh()
+        self._report_catalog_action("Last change reapplied.")
 
     def open_url(self) -> None:
         movie = self.selected()
@@ -6368,7 +6497,7 @@ class CatalogWindow(ttk.Frame):
 
     def _dialog(self, movie: Movie, *, is_new: bool) -> None:
         dialog = tk.Toplevel(self)
-        dialog.title("Add movie" if is_new else "Edit movie")
+        dialog.title(local(self, "Add movie" if is_new else "Edit movie"))
         dialog.transient(self.winfo_toplevel())
         field_names = _EDIT_TEXT_FIELDS + _EDIT_INTEGER_FIELDS + _EDIT_FLOAT_FIELDS
         values = {
@@ -6418,7 +6547,7 @@ class CatalogWindow(ttk.Frame):
         rows: list[tuple[ttk.Frame, tuple[str, ...]]] = []
 
         for group_title, group_rows in _EDIT_FIELD_GROUPS:
-            group = ttk.LabelFrame(fields_frame, text=group_title)
+            group = ttk.LabelFrame(fields_frame, text=local(dialog, group_title))
             group.pack(fill="x", padx=8, pady=(4, 8))
             if group_title == _EDIT_CHECKED_GROUP_TITLE:
                 checked_group = group
@@ -6430,7 +6559,9 @@ class CatalogWindow(ttk.Frame):
                 for name in row_fields:
                     value = values[name]
                     field_labels[name] = ttk.Label(
-                        row_frame, text=name.replace("_", " ").title(), width=_EDIT_LABEL_WIDTH
+                        row_frame,
+                        text=local(dialog, name.replace("_", " ").title()),
+                        width=_EDIT_LABEL_WIDTH,
                     )
                     if name in _EDIT_MULTILINE_FIELDS:
                         text = tk.Text(
@@ -6511,12 +6642,16 @@ class CatalogWindow(ttk.Frame):
                         poster_entry = entry
                         button_row = ttk.Frame(wrapper)
                         browse_button = ttk.Button(
-                            button_row, text="Browse", command=choose_picture
+                            button_row, text=local(dialog, "Browse"), command=choose_picture
                         )
-                        crop_button = ttk.Button(button_row, text="Crop", command=crop_picture)
-                        clear_button = ttk.Button(button_row, text="Clear", command=clear_picture)
+                        crop_button = ttk.Button(
+                            button_row, text=local(dialog, "Crop"), command=crop_picture
+                        )
+                        clear_button = ttk.Button(
+                            button_row, text=local(dialog, "Clear"), command=clear_picture
+                        )
                         embed_check = ttk.Checkbutton(
-                            button_row, text="Embed", variable=embed_picture
+                            button_row, text=local(dialog, "Embed"), variable=embed_picture
                         )
 
                         def layout_picture(
@@ -6572,7 +6707,9 @@ class CatalogWindow(ttk.Frame):
             section_targets.setdefault(group_title, (group, field_widgets[group_rows[0][0]]))
 
         assert checked_group is not None
-        checked_check = ttk.Checkbutton(checked_group, text="Checked", variable=checked)
+        checked_check = ttk.Checkbutton(
+            checked_group, text=local(dialog, "Checked"), variable=checked
+        )
         checked_check.pack(anchor="w", padx=8, pady=4)
 
         metadata = self.service.catalog.metadata
@@ -6580,7 +6717,7 @@ class CatalogWindow(ttk.Frame):
         custom_readers: dict[str, Callable[[], str]] = {}
         custom_widgets: dict[str, tk.Widget] = {}
         if custom_fields:
-            custom_group = ttk.LabelFrame(fields_frame, text="Custom Fields")
+            custom_group = ttk.LabelFrame(fields_frame, text=local(dialog, "Custom Fields"))
             custom_group.pack(fill="x", padx=8, pady=(4, 8))
             for field in custom_fields:
                 custom_row = ttk.Frame(custom_group)
@@ -6734,12 +6871,14 @@ class CatalogWindow(ttk.Frame):
         names = {
             widget: str(field_labels[key].cget("text")) for key, widget in field_widgets.items()
         }
-        names[checked_check] = "Checked"
+        names[checked_check] = local(dialog, "Checked")
         names.update({custom_widgets[field.tag]: field.label for field in custom_fields})
         dialog.bind(
             "<F1>",
             lambda _: messagebox.showinfo(
-                local(dialog, "Current field"), describe(dialog, names), parent=dialog
+                local(dialog, "Current field"),
+                local(dialog, describe(dialog, names)),
+                parent=dialog,
             ),
         )
         dialog.bind("<FocusIn>", on_field_focus)
@@ -6751,11 +6890,12 @@ class CatalogWindow(ttk.Frame):
 
         shortcuts = ttk.Frame(dialog)
         shortcuts.grid(row=0, column=0, columnspan=2, sticky="ew", padx=8, pady=(8, 4))
-        navigation = ttk.Menubutton(shortcuts, text="Go to section")
+        navigation = ttk.Menubutton(shortcuts, text=local(dialog, "Go to section"))
         section_menu = tk.Menu(navigation, tearoff=False)
         for label, (section, widget) in section_targets.items():
             section_menu.add_command(
-                label=label, command=functools.partial(jump_to_section, section, widget)
+                label=local(dialog, label),
+                command=functools.partial(jump_to_section, section, widget),
             )
         navigation.configure(menu=section_menu)
         navigation.pack(side="left")
@@ -6765,7 +6905,7 @@ class CatalogWindow(ttk.Frame):
 
             targets = [
                 (
-                    local(dialog, label),
+                    label,
                     poster_entry.focus_set
                     if widget is field_widgets["picture"]
                     else widget.focus_set,
@@ -6775,12 +6915,14 @@ class CatalogWindow(ttk.Frame):
             choose(dialog, "Find a field", targets)
             return "break"
 
-        ttk.Button(shortcuts, text="Find a field", command=find_field).pack(side="left", padx=6)
+        ttk.Button(shortcuts, text=local(dialog, "Find a field"), command=find_field).pack(
+            side="left", padx=6
+        )
         dialog.bind("<Control-f>", find_field)
         if sys.platform == "darwin":
             dialog.bind("<Command-f>", find_field)
 
-        def accept() -> None:
+        def persist() -> bool:
             nonlocal error_label
             if error_label is not None:
                 error_label.destroy()
@@ -6791,8 +6933,8 @@ class CatalogWindow(ttk.Frame):
                 values[name].get().strip()
                 for name in ("title", "translated_title", "original_title")
             ):
-                show_field_error(field_widgets["title"], "A title is required.")
-                return
+                show_field_error(field_widgets["title"], local(dialog, "A title is required."))
+                return False
             try:
                 replacement = movie_from_form(
                     movie,
@@ -6800,18 +6942,24 @@ class CatalogWindow(ttk.Frame):
                     checked=checked.get(),
                 )
                 if embed_picture.get() and picture_bytes is None:
-                    raise ValueError("choose a poster before enabling Embed")
+                    raise ValueError(local(dialog, "Choose a poster before enabling Embed."))
                 replacement = movie_with_picture(
                     replacement,
                     values["picture"].get(),
                     embedded=picture_bytes if embed_picture.get() else None,
                 )
             except MovieFormError as error:
-                show_field_error(field_widgets[error.field], str(error))
-                return
+                template = local(dialog, error.message)
+                show_field_error(
+                    field_widgets[error.field],
+                    str(error)
+                    if template == error.message
+                    else template.format(field=field_labels[error.field].cget("text")),
+                )
+                return False
             except (TypeError, ValueError) as error:
                 messagebox.showerror(local(dialog, "Invalid movie"), str(error), parent=dialog)
-                return
+                return False
             changes = {}
             for field in custom_fields:
                 value = custom_readers[field.tag]()
@@ -6820,12 +6968,12 @@ class CatalogWindow(ttk.Frame):
                         changes[field.tag] = field.validate(value)
                     except ValueError as error:
                         show_field_error(custom_widgets[field.tag], str(error))
-                        return
+                        return False
             try:
                 replacement = with_custom_values(replacement, metadata, changes)
             except (TypeError, ValueError) as error:
                 messagebox.showerror(local(dialog, "Invalid movie"), str(error), parent=dialog)
-                return
+                return False
             try:
                 if is_new:
                     self.service.add(replacement)
@@ -6833,17 +6981,89 @@ class CatalogWindow(ttk.Frame):
                     self.service.replace(movie.number, replacement)
             except _SERVICE_ERRORS as error:
                 messagebox.showerror(
-                    local(dialog, "Could not save movie"), str(error), parent=dialog
+                    local(dialog, "Could not save movie"),
+                    local(dialog, "Your edits are still in the editor.") + "\n\n" + str(error),
+                    parent=dialog,
                 )
-                return
+                return False
             self.refresh(reveal=None if is_new else movie.number)
+            self._report_catalog_action("Movie saved. Undo reverses this change.")
+            return True
+
+        def accept() -> None:
+            if persist():
+                dialog.destroy()
+
+        def draft_state() -> tuple[
+            dict[str, str], dict[str, str], dict[str, str], bool, bool, bytes | None
+        ]:
+            return (
+                {
+                    name: value.get()
+                    for name, value in values.items()
+                    if name not in multiline_widgets
+                },
+                {name: widget.get("1.0", "end-1c") for name, widget in multiline_widgets.items()},
+                {tag: read() for tag, read in custom_readers.items()},
+                checked.get(),
+                embed_picture.get(),
+                picture_bytes,
+            )
+
+        initial = draft_state()
+
+        def cancel(_event=None) -> str:
+            if draft_state() == initial or messagebox.askyesno(
+                local(dialog, "Discard changes?"),
+                local(dialog, "Close this editor and discard your unsaved changes?"),
+                default="no",
+                parent=dialog,
+            ):
+                dialog.destroy()
+            return "break"
+
+        def save_shortcut(_event: tk.Event) -> str:
+            accept()
+            return "break"
+
+        def move(target: str) -> None:
+            if draft_state() != initial:
+                decision = messagebox.askyesnocancel(
+                    local(dialog, "Save movie changes?"),
+                    local(dialog, "Save your edits before opening another movie?"),
+                    default="cancel",
+                    parent=dialog,
+                )
+                if decision is None or (decision and not persist()):
+                    return
             dialog.destroy()
+            if self.table.exists(target):
+                self._reveal_movie_row(target)
+                self._dialog(self.service.catalog.get(int(target)), is_new=False)
 
         buttons = ttk.Frame(dialog)
         buttons.grid(row=2, column=0, columnspan=2, sticky="e", padx=8, pady=10)
-        ttk.Button(buttons, text="Cancel", command=dialog.destroy).pack(side="left", padx=(0, 4))
-        ttk.Button(buttons, text="Save", command=accept).pack(side="left")
-        dialog.bind("<Escape>", lambda _event: dialog.destroy())
+        visible_rows = self.table.get_children()
+        current = str(movie.number)
+        if not is_new and current in visible_rows:
+            index = visible_rows.index(current)
+            for offset, label in ((-1, "Previous"), (1, "Next")):
+                target_index = index + offset
+                button = ttk.Button(buttons, text=local(dialog, label))
+                if 0 <= target_index < len(visible_rows):
+                    button.configure(command=functools.partial(move, visible_rows[target_index]))
+                else:
+                    button.state(["disabled"])
+                button.pack(side="left", padx=(0, 4))
+        ttk.Button(buttons, text=local(dialog, "Cancel"), command=cancel).pack(
+            side="left", padx=(0, 4)
+        )
+        ttk.Button(buttons, text=local(dialog, "Save"), command=accept).pack(side="left")
+        dialog.protocol("WM_DELETE_WINDOW", cancel)
+        dialog.bind("<Escape>", cancel)
+        dialog.bind("<Control-s>", save_shortcut)
+        if sys.platform == "darwin":
+            dialog.bind("<Command-s>", save_shortcut)
         dialog.bind("<Return>", lambda _event: accept())
         make_modal(dialog, focus=title_entry)
 

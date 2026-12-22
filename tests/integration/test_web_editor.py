@@ -42,9 +42,22 @@ def editor_server(service, *, media_root=None, scripts_dir=None, secure=False, p
         connection = HTTPConnection("127.0.0.1", server.server_port, timeout=5)
 
         def request(
-            path, *, form=None, files=None, cookie="", method=None, token="", json_body=None
+            path,
+            *,
+            form=None,
+            files=None,
+            cookie="",
+            method=None,
+            token="",
+            json_body=None,
+            fetch_site="",
+            language="",
         ):
             headers = {"Cookie": cookie} if cookie else {}
+            if fetch_site:
+                headers["Sec-Fetch-Site"] = fetch_site
+            if language:
+                headers["Accept-Language"] = language
             if token:
                 headers["Authorization"] = f"Bearer {token}"
             body = None
@@ -97,6 +110,199 @@ def login(request):
     status, _, page = request("/edit/new", cookie=cookie)
     assert status == 200
     return cookie, field(page, "csrf")
+
+
+@pytest.mark.parametrize("adding", [False, True])
+def test_movie_validation_keeps_the_draft_for_correction(tmp_path, adding):
+    service = CatalogService(tmp_path / "movies.json")
+    movie = service.add(Movie(title="Original"))
+    path = "/edit/new" if adding else "/edit/1?q=Original"
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+        form = {
+            "csrf": csrf,
+            "title": "Draft <title>",
+            "year": "mistyped year",
+            "comments": "First line\nSecond line",
+        }
+        if not adding:
+            form["revision"] = movie_revision(movie)
+        status, _, page = request(path, cookie=cookie, form=form)
+        assert status == 422
+        assert b"role='alert'>Could not save movie." in page
+        assert b"name='title' type='text' value='Draft &lt;title&gt;'" in page
+        assert b"name='year' type='text' value='mistyped year' inputmode='numeric'" in page
+        assert b"First line\nSecond line</textarea>" in page
+        assert [item.title for item in load(service.path)] == ["Original"]
+        if not adding:
+            assert field(page, "revision") == form["revision"]
+        status, _, _ = request(path, cookie=cookie, form={**form, "year": "2024"})
+        assert status == 303
+    saved = load(service.path).get(2 if adding else 1)
+    assert (saved.title, saved.year, saved.comments) == ("Draft <title>", 2024, form["comments"])
+
+
+def test_movie_write_failure_keeps_draft_for_retry(tmp_path, monkeypatch):
+    service = CatalogService(tmp_path / "movies.json")
+    movie = service.add(Movie(title="Original"))
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+        form = {"csrf": csrf, "title": "Retry draft", "revision": movie_revision(movie)}
+
+        def fail_write(*_args):
+            raise OSError("private filesystem path")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(CatalogService, "_write", fail_write)
+            status, _, page = request("/edit/1", cookie=cookie, form=form)
+        assert status == 500
+        assert b"value='Retry draft'" in page and b"private filesystem path" not in page
+        assert field(page, "revision") == form["revision"]
+        assert load(service.path).get(1).title == "Original"
+        assert request("/edit/1", cookie=cookie, form=form)[0] == 303
+    assert load(service.path).get(1).title == "Retry draft"
+
+
+def test_deleted_movie_keeps_submitted_draft_without_recreating_record(tmp_path):
+    service = CatalogService(tmp_path / "movies.json")
+    movie = service.add(Movie(title="Original"))
+    path = "/edit/1?q=Original&layout=Posters"
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+        assert request(path, cookie=cookie)[0] == 200
+        service.remove(movie.number)
+        form = {
+            "csrf": csrf,
+            "revision": movie_revision(movie),
+            "title": "Keep <this> title",
+            "comments": "First line\nSecond line",
+        }
+        status, headers, page = request(path, cookie=cookie, form=form)
+        assert status == 404 and headers["Cache-Control"] == "no-store"
+        assert b"This movie is no longer in the catalog" in page
+        assert b"Keep &lt;this&gt; title" in page and b"First line\nSecond line" in page
+        assert b"href='/?q=Original&amp;layout=Posters'" in page
+        assert b"Open current movie" not in page
+        assert csrf.encode() not in page and form["revision"].encode() not in page
+        assert len(load(service.path)) == 0
+
+
+@pytest.mark.parametrize("adding", [False, True])
+def test_unavailable_catalog_keeps_movie_draft_and_rejects_writes(tmp_path, adding):
+    service = CatalogService(tmp_path / "movies.json")
+    movie = service.add(Movie(title="Original"))
+    valid_catalog = service.path.read_bytes()
+    path = "/edit/new" if adding else "/edit/1?q=Original&layout=Posters"
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+        assert request(path, cookie=cookie)[0] == 200
+        form = {"csrf": csrf, "title": "Keep <draft>"}
+        if not adding:
+            form["revision"] = movie_revision(movie)
+        broken_catalog = b"unreadable catalog"
+        service.path.write_bytes(broken_catalog)
+        status, headers, page = request(path, cookie=cookie, form=form)
+        assert status == 409 and headers["Cache-Control"] == "no-store"
+        assert b"Keep &lt;draft&gt;" in page and b"readonly" in page
+        assert b"unreadable catalog" not in page and csrf.encode() not in page
+        assert service.path.read_bytes() == broken_catalog
+        service.path.write_bytes(valid_catalog)
+        assert request(path, cookie=cookie, form=form)[0] == 303
+    assert load(service.path).get(2 if adding else 1).title == "Keep <draft>"
+
+
+@pytest.mark.parametrize("changed_session", [False, True])
+def test_ended_editor_session_returns_only_submitted_movie_draft(tmp_path, changed_session):
+    service = CatalogService(tmp_path / "movies.json")
+    movie = service.add(Movie(title="Original", comments="Private stored notes"))
+    before = service.path.read_bytes()
+    with editor_server(service, private=True) as request:
+        cookie, csrf = login(request)
+        assert request("/logout", cookie=cookie, form={"csrf": csrf})[0] == 303
+        fresh_cookie, fresh_csrf = login(request) if changed_session else ("", "")
+        form = {
+            "csrf": csrf,
+            "revision": movie_revision(movie),
+            "title": "Unsaved <draft>",
+        }
+        status, headers, page = request(
+            "/edit/1", cookie=fresh_cookie, form=form, fetch_site="same-origin"
+        )
+        assert status == 403 and headers["Cache-Control"] == "no-store"
+        assert b"Unsaved &lt;draft&gt;" in page and b"readonly" in page
+        assert b"Private stored notes" not in page
+        assert csrf.encode() not in page and form["revision"].encode() not in page
+        for fetch_site in ("", "cross-site"):
+            status, _, denied = request(
+                "/edit/1", cookie=fresh_cookie, form=form, fetch_site=fetch_site
+            )
+            assert status == 403 and b"Submitted draft" not in denied
+        assert service.path.read_bytes() == before
+        if not changed_session:
+            fresh_cookie, fresh_csrf = login(request)
+        assert (
+            request(
+                "/edit/1",
+                cookie=fresh_cookie,
+                form={**form, "csrf": fresh_csrf},
+                fetch_site="same-origin",
+            )[0]
+            == 303
+        )
+    assert load(service.path).get(1).title == "Unsaved <draft>"
+
+
+@pytest.mark.parametrize(
+    ("header", "language", "title", "save", "draft", "bad_year"),
+    [
+        (
+            "en;q=0.4, es-MX;q=0.9",
+            "es",
+            "Editar película",
+            "Guardar película",
+            "Borrador enviado",
+            "Año debe contener un número entero",
+        ),
+        (
+            "fr-CA, en;q=0.2",
+            "fr",
+            "Modifier le film",
+            "Enregistrer le film",
+            "Brouillon envoyé",
+            "Année doit contenir un nombre entier",
+        ),
+        (
+            "es;q=0, fr;q=invalid, de",
+            "en",
+            "Edit movie",
+            "Save movie",
+            "Submitted draft",
+            "Year must be an integer",
+        ),
+    ],
+)
+def test_movie_editor_localizes_labels_validation_and_recovery(
+    tmp_path, header, language, title, save, draft, bad_year
+):
+    service = CatalogService(tmp_path / "movies.json")
+    movie = service.add(Movie(title="Original"))
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+        status, _, page = request("/edit/1", cookie=cookie, language=header)
+        editor = page.decode()
+        assert status == 200 and f"<html lang='{language}'>" in editor
+        assert f"<h1>{title}</h1>" in editor and f"<button>{save}</button>" in editor
+        form = {
+            "csrf": csrf,
+            "revision": movie_revision(movie),
+            "title": "Keep <draft>",
+            "year": "mistyped",
+        }
+        status, _, page = request("/edit/1", cookie=cookie, language=header, form=form)
+        assert status == 422 and bad_year in page.decode()
+        status, _, page = request("/edit/1", language=header, form=form, fetch_site="same-origin")
+        assert status == 403 and draft in page.decode() and b"Keep &lt;draft&gt;" in page
+        assert load(service.path).get(1).title == "Original"
 
 
 def test_web_batch_scripts_use_configured_sources_and_atomic_apply(tmp_path):
@@ -335,14 +541,16 @@ def test_editor_requires_session_and_csrf_and_supports_movie_and_loan_actions(tm
             )[0]
             == 303
         )
-        assert (
-            request(
-                "/edit/1",
-                cookie=cookie,
-                form={"title": "Stale", "revision": revision, "csrf": csrf},
-            )[0]
-            == 422
+        status, _, recovery = request(
+            "/edit/1",
+            cookie=cookie,
+            form={"title": "Stale <draft>", "revision": revision, "csrf": csrf},
         )
+        assert status == 422
+        assert b"Title\nStale &lt;draft&gt;" in recovery
+        assert b"Open current movie in a new tab" in recovery
+        assert revision.encode() not in recovery and csrf.encode() not in recovery
+        assert load(service.path).get(1).title == "Renamed"
         for action, changes in (("checked", {}), ("out", {"borrower": "Sam"}), ("in", {})):
             revision = movie_revision(load(service.path).get(1))
             assert (
@@ -1097,6 +1305,8 @@ def test_edit_returns_to_filtered_catalog_without_external_redirect(tmp_path):
         assert b"action='/edit/1?q=Ali&amp;layout=Posters'" in editor
         assert b"href='/?q=Ali&amp;layout=Posters#movie-1'" in editor
         assert b"id='field-finder'" in editor and b"id='field-go'" in editor
+        assert b"<div class='editor-footer'><button>Save movie</button></div>" in editor
+        assert b"name='rating' type='text' value='' inputmode='decimal'" in editor
         status, headers, _ = request(
             "/edit/1?" + query,
             cookie=cookie,

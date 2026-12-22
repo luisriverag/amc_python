@@ -557,6 +557,13 @@ CSV export can use original AMC tags. JSON export is also available.
 In **File → Print Preview**, choose the scope, sort order, report, language
 and page orientation. Save and Preview writes an HTML file. Use the
 browser print dialog for a printer or PDF. The file contains catalog data.
+Use **Save Print Preset** to name the current paper size, orientation, and
+margin. Select its name to reuse those settings or use **Remove Print
+Preset** to delete it. Presets are stored in desktop preferences and apply
+across catalogs.
+For a **Details** report, select **Include artwork in Details reports** to
+embed thumbnails of linked and embedded posters and Extra pictures. Missing
+or unreadable images are omitted. The resulting HTML can be opened offline.
 
 Choose English, Spanish or French in Preferences and restart. Translation
 coverage includes menus, the editor and some dialogs. Some messages remain
@@ -644,6 +651,16 @@ In the movie editor, select **Find a field** or press Ctrl+F (Command+F on
 macOS). Type part of a field name, select a match with the arrow keys and
 press Enter. The editor scrolls to the field. Escape closes the picker and
 keeps your draft. **Go to section** still jumps to a whole group.
+
+Press Ctrl+S (Command+S on macOS) to save the movie. Cancel, Escape, and the
+window close button ask before discarding unsaved edits.
+In an existing movie, **Previous** and **Next** follow the current filtered
+and sorted results. If you have edits, you can save, discard them, or stay
+on the current movie. A failed save keeps the editor on that movie.
+After a save, the status bar confirms the change and points to Undo. If a
+save fails, the editor stays open with your changes. Backup and restore
+confirm the file path used. These messages and the movie editor’s field
+labels and numeric validation prompts are available in Spanish and French.
 
 **Fewer filters** hides the additional search options without resetting them.
 The toolbar reports active options, an empty catalog or no matches.

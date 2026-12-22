@@ -144,6 +144,54 @@ _COMMANDS = {
     ),
     "Print entire catalog": ("Imprimir catálogo completo", "Imprimer tout le catalogue"),
     "Three-Way Sync": ("Sincronización a tres bandas", "Synchronisation à trois versions"),
+    "Pair Movies": ("Emparejar películas", "Associer les films"),
+    "Movie number in the common base": (
+        "Número de película en la base común",
+        "Numéro du film dans la base commune",
+    ),
+    "Movie number in the local catalog": (
+        "Número de película en el catálogo local",
+        "Numéro du film dans le catalogue local",
+    ),
+    "Movie number in the incoming catalog": (
+        "Número de película en el otro catálogo",
+        "Numéro du film dans l’autre catalogue",
+    ),
+    "Pair these records for this comparison?": (
+        "¿Emparejar estos registros para esta comparación?",
+        "Associer ces fiches pour cette comparaison ?",
+    ),
+    "Choose the other working catalog": (
+        "Elige el otro catálogo de trabajo",
+        "Choisissez l’autre catalogue de travail",
+    ),
+    "Choose the unchanged common base": (
+        "Elige la base común sin cambios",
+        "Choisissez la base commune inchangée",
+    ),
+    "Deleted locally": ("Eliminada en el catálogo local", "Supprimé du catalogue local"),
+    "Deleted in incoming": ("Eliminada en el otro catálogo", "Supprimé de l’autre catalogue"),
+    "Deletion conflict": ("Conflicto de eliminación", "Conflit de suppression"),
+    "Unmatched": ("Sin coincidencia", "Sans correspondance"),
+    "Remove movie {number}, {movie}, from {path}? Choose No to skip this deletion.": (
+        "¿Eliminar la película {number}, {movie}, de {path}? Elige No para omitir esta eliminación.",
+        "Supprimer le film {number}, {movie}, de {path} ? Choisissez Non pour ignorer cette suppression.",
+    ),
+    "Deletion conflicts and unmatched movies require manual review. Deselect them to continue.": (
+        "Revisa manualmente las películas sin coincidencia y los conflictos de eliminación. Desmárcalos para continuar.",
+        "Vérifiez manuellement les films sans correspondance et les conflits de suppression. Désélectionnez-les pour continuer.",
+    ),
+    "Synchronize\n{left}\nand\n{right}?\nField changes {fields} · Deletions {deletions}\n"
+    "Both files will be backed up. This clears session Undo.": (
+        "¿Sincronizar\n{left}\ny\n{right}?\nCambios de campos {fields} · Eliminaciones {deletions}\n"
+        "Se guardará una copia de ambos archivos y se borrará el historial de Deshacer.",
+        "Synchroniser\n{left}\net\n{right} ?\nModifications de champs {fields} · Suppressions {deletions}\n"
+        "Les deux fichiers seront sauvegardés et l’historique d’annulation sera effacé.",
+    ),
+    "Backups saved to\n{left}\n{right}": (
+        "Copias guardadas en\n{left}\n{right}",
+        "Sauvegardes enregistrées dans\n{left}\n{right}",
+    ),
     "Paste Selected Fields": ("Pegar campos seleccionados", "Coller les champs sélectionnés"),
     "Script Sources": ("Origen de los datos de scripts", "Sources des scripts"),
     "Structure": ("Estructura", "Structure"),
@@ -210,6 +258,52 @@ _COMMANDS = {
     "No matches": ("Sin resultados", "Aucun résultat"),
     "Empty catalog": ("Catálogo vacío", "Catalogue vide"),
     "Find a field": ("Buscar un campo", "Trouver un champ"),
+    "Catalog": ("Catálogo", "Catalogue"),
+    "Identification": ("Identificación", "Identification"),
+    "Cast and crew": ("Reparto y equipo", "Distribution et équipe"),
+    "Go": ("Ir", "Aller"),
+    "Save movie": ("Guardar película", "Enregistrer le film"),
+    "Submitted draft": ("Borrador enviado", "Brouillon envoyé"),
+    "Editor session ended": ("Sesión de edición finalizada", "Session de modification terminée"),
+    "Catalog unavailable": ("Catálogo no disponible", "Catalogue indisponible"),
+    "Movie unavailable": ("Película no disponible", "Film indisponible"),
+    "Movie changed": ("La película ha cambiado", "Le film a été modifié"),
+    "Sign in in a new tab": (
+        "Iniciar sesión en otra pestaña",
+        "Se connecter dans un nouvel onglet",
+    ),
+    "Open current movie in a new tab": (
+        "Abrir la película actual en otra pestaña",
+        "Ouvrir la fiche actuelle dans un nouvel onglet",
+    ),
+    "Your editor session ended or changed. Copy your edits, then sign in again to continue.": (
+        "Tu sesión de edición terminó o cambió. Copia tus cambios y vuelve a iniciar sesión para continuar.",
+        "Votre session de modification a expiré ou changé. Copiez vos modifications et reconnectez-vous pour continuer.",
+    ),
+    "The catalog is unavailable for editing. Copy your edits and try again when the catalog is available.": (
+        "El catálogo no se puede editar en este momento. Copia tus cambios y vuelve a intentarlo cuando esté disponible.",
+        "Le catalogue est indisponible pour la modification. Copiez vos modifications et réessayez quand il sera disponible.",
+    ),
+    "The catalog changed during the save. Review your draft and try again.": (
+        "El catálogo cambió durante el guardado. Revisa el borrador y vuelve a intentarlo.",
+        "Le catalogue a changé pendant l’enregistrement. Vérifiez le brouillon et réessayez.",
+    ),
+    "The catalog could not be written. Your draft is still here. Try again.": (
+        "No se pudo escribir el catálogo. Tu borrador sigue aquí. Vuelve a intentarlo.",
+        "Impossible d’écrire le catalogue. Votre brouillon est toujours disponible. Réessayez.",
+    ),
+    "This movie is no longer in the catalog. You can copy your edits from the submitted draft.": (
+        "La película ya no está en el catálogo. Puedes copiar tus cambios desde el borrador enviado.",
+        "Le film ne figure plus dans le catalogue. Vous pouvez copier vos modifications depuis le brouillon envoyé.",
+    ),
+    "This movie changed after the form was opened. Copy the edits you want to keep, then apply them to the current movie.": (
+        "La película cambió después de abrir el formulario. Copia los cambios que quieras conservar y aplícalos a la ficha actual.",
+        "Le film a été modifié depuis l’ouverture du formulaire. Copiez les modifications à conserver et appliquez-les à la fiche actuelle.",
+    ),
+    "Date watched must use YYYY-MM-DD or be left blank.": (
+        "La fecha de visionado debe tener el formato AAAA-MM-DD o dejarse en blanco.",
+        "La date de visionnage doit être au format AAAA-MM-JJ ou être laissée vide.",
+    ),
     "Type to search · ↑ ↓ to choose · Enter to open": (
         "Buscar · ↑ ↓ elegir · Intro abrir",
         "Rechercher · ↑ ↓ choisir · Entrée ouvrir",
@@ -303,6 +397,107 @@ _COMMANDS = {
     ),
     "Back up catalog": ("Crear copia de seguridad", "Sauvegarder le catalogue"),
     "Backup complete": ("Copia completada", "Sauvegarde terminée"),
+    "Backed up to {path}.": ("Copia guardada en {path}.", "Sauvegarde enregistrée dans {path}."),
+    "Restored from {path}.": (
+        "Catálogo restaurado desde {path}.",
+        "Catalogue restauré depuis {path}.",
+    ),
+    "Catalog backup": ("Copia del catálogo", "Sauvegarde du catalogue"),
+    "Catalogs": ("Catálogos", "Catalogues"),
+    "All files": ("Todos los archivos", "Tous les fichiers"),
+    "Movie saved. Undo reverses this change.": (
+        "Película guardada. Puedes revertir el cambio con Deshacer.",
+        "Film enregistré. Vous pouvez revenir en arrière avec Annuler.",
+    ),
+    "Previous": ("Anterior", "Précédent"),
+    "Include artwork in Details reports": (
+        "Incluir imágenes en los informes de detalles",
+        "Inclure les images dans les rapports détaillés",
+    ),
+    "Next": ("Siguiente", "Suivant"),
+    "Save movie changes?": ("¿Guardar los cambios?", "Enregistrer les modifications ?"),
+    "Save your edits before opening another movie?": (
+        "¿Guardar los cambios antes de abrir otra película?",
+        "Enregistrer les modifications avant d’ouvrir un autre film ?",
+    ),
+    "Last change undone.": ("Último cambio deshecho.", "Dernière modification annulée."),
+    "Last change reapplied.": ("Último cambio rehecho.", "Dernière modification rétablie."),
+    "Showing {visible} of {total} movie(s) — {mode} view"
+    " — {selected} selected · {checked} checked overall": (
+        "{visible} de {total} películas visibles — Vista {mode}"
+        " — {selected} seleccionadas · {checked} marcadas en total",
+        "{visible} films affichés sur {total} — Vue {mode}"
+        " — {selected} sélectionnés · {checked} cochés au total",
+    ),
+    "All": ("Todas", "Tous"),
+    "Unchecked": ("Sin marcar", "Non cochés"),
+    "advanced search active": ("búsqueda avanzada activa", "recherche avancée active"),
+    "read-only; use Save As to edit": (
+        "solo lectura; usa Guardar como para editar",
+        "lecture seule ; utilisez Enregistrer sous pour modifier",
+    ),
+    "Your edits are still in the editor.": (
+        "Tus cambios siguen en el editor.",
+        "Vos modifications sont toujours dans l’éditeur.",
+    ),
+    "Close this editor and discard your unsaved changes?": (
+        "¿Cerrar el editor y descartar los cambios sin guardar?",
+        "Fermer l’éditeur et abandonner les modifications non enregistrées ?",
+    ),
+    "A title is required.": ("Se requiere un título.", "Un titre est obligatoire."),
+    "Choose a poster before enabling Embed.": (
+        "Elige un cartel antes de activar Incrustar.",
+        "Choisissez une affiche avant d’activer Intégrer.",
+    ),
+    "Date watched must use YYYY-MM-DD": (
+        "La fecha de visionado debe tener el formato AAAA-MM-DD",
+        "La date de visionnage doit être au format AAAA-MM-JJ",
+    ),
+    "Leave Date Watched blank to clear it. AMC reserves 1899-12-30.": (
+        "Deja la fecha de visionado en blanco para borrarla. AMC reserva 1899-12-30.",
+        "Laissez la date de visionnage vide pour l’effacer. AMC réserve le 1899-12-30.",
+    ),
+    "{field} must be an integer": (
+        "El campo {field} debe contener un número entero",
+        "Le champ {field} doit contenir un nombre entier",
+    ),
+    "{field} must be a number": (
+        "El campo {field} debe contener un número",
+        "Le champ {field} doit contenir un nombre",
+    ),
+    "{field} must be a finite number": (
+        "El campo {field} debe contener un número finito",
+        "Le champ {field} doit contenir un nombre fini",
+    ),
+    "{field} must be between 0 and 10": (
+        "El campo {field} debe estar entre 0 y 10",
+        "Le champ {field} doit être compris entre 0 et 10",
+    ),
+    "Use Tab or Shift+Tab to move between controls.": (
+        "Usa Tab o Mayús+Tab para desplazarte entre los controles.",
+        "Utilisez Tab ou Maj+Tab pour passer d’un contrôle à l’autre.",
+    ),
+    "User Rating": ("Valoración personal", "Note personnelle"),
+    "Date Watched": ("Fecha de visionado", "Date de visionnage"),
+    "Classification": ("Clasificación", "Classification"),
+    "Length": ("Duración", "Durée"),
+    "Date": ("Fecha", "Date"),
+    "Pictures": ("Imágenes", "Images"),
+    "Media Label": ("Etiqueta del soporte", "Étiquette du support"),
+    "Cast & Crew": ("Reparto y equipo", "Distribution et équipe"),
+    "Writer": ("Guionista", "Scénariste"),
+    "Composer": ("Compositor", "Compositeur"),
+    "URL": ("URL", "URL"),
+    "Technical Details": ("Datos técnicos", "Détails techniques"),
+    "Video Format": ("Formato de vídeo", "Format vidéo"),
+    "Video Bitrate": ("Tasa de bits de vídeo", "Débit vidéo"),
+    "Resolution": ("Resolución", "Résolution"),
+    "Audio Format": ("Formato de audio", "Format audio"),
+    "Audio Bitrate": ("Tasa de bits de audio", "Débit audio"),
+    "Framerate": ("Fotogramas por segundo", "Images par seconde"),
+    "Subtitles": ("Subtítulos", "Sous-titres"),
+    "Media Count": ("Número de soportes", "Nombre de supports"),
+    "File Size": ("Tamaño del archivo", "Taille du fichier"),
     "CSV import": ("Importar CSV", "Importer un CSV"),
     "Cancel Preview": ("Cancelar vista previa", "Annuler l’aperçu"),
     "Catalog Health": ("Estado del catálogo", "État du catalogue"),
@@ -501,6 +696,28 @@ _COMMANDS = {
     "Previous Movie": ("Película anterior", "Film précédent"),
     "Previous page": ("Página anterior", "Page précédente"),
     "Print Preview": ("Vista previa de impresión", "Aperçu avant impression"),
+    "Print preset": ("Ajuste de impresión", "Préréglage d’impression"),
+    "Save Print Preset": ("Guardar ajuste de impresión", "Enregistrer le préréglage"),
+    "Remove Print Preset": ("Eliminar ajuste de impresión", "Supprimer le préréglage"),
+    "Could not save print presets": (
+        "No se pudieron guardar los ajustes de impresión",
+        "Impossible d’enregistrer les préréglages d’impression",
+    ),
+    "Replace this print preset?": (
+        "¿Reemplazar este ajuste de impresión?",
+        "Remplacer ce préréglage d’impression ?",
+    ),
+    "Remove this print preset?": (
+        "¿Eliminar este ajuste de impresión?",
+        "Supprimer ce préréglage d’impression ?",
+    ),
+    "Use a name of at most {length} characters and keep at most {count} print presets.": (
+        "Usa un nombre de hasta {length} caracteres y guarda como máximo {count} ajustes de impresión.",
+        "Utilisez un nom de {length} caractères maximum et conservez au plus {count} préréglages.",
+    ),
+    "Paper": ("Papel", "Papier"),
+    "Orientation": ("Orientación", "Orientation"),
+    "Portrait": ("Vertical", "Portrait"),
     "Publisher’s Scripts": ("Guiones del editor", "Scripts de l’éditeur"),
     "Quick Commands": ("Comandos rápidos", "Commandes rapides"),
     "Random Movie": ("Película aleatoria", "Film au hasard"),

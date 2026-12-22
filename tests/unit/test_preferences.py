@@ -7,6 +7,7 @@ import pytest
 
 from amc.preferences import (
     GuiPreferences,
+    PrintPreset,
     default_preferences_path,
     load_preferences,
     save_preferences,
@@ -38,6 +39,24 @@ def test_save_preferences_creates_parent_directories(tmp_path: Path):
     save_preferences(GuiPreferences(), path)
 
     assert path.exists()
+
+
+def test_invalid_and_duplicate_print_presets_are_ignored(tmp_path):
+    path = tmp_path / "prefs.json"
+    expected = PrintPreset("Booklet", "A5", True, 10)
+    save_preferences(GuiPreferences(print_presets=(expected,)), path)
+    document = json.loads(path.read_text(encoding="utf-8"))
+    valid = document["print_presets"][0]
+    document["print_presets"].extend(
+        [
+            {**valid, "name": " booklet ", "paper": "Letter"},
+            {**valid, "name": "Unknown Paper", "paper": "A3"},
+            {**valid, "name": "Bad Margin", "margin": 90},
+            {**valid, "name": "Bad Orientation", "landscape": 1},
+        ]
+    )
+    path.write_text(json.dumps(document), encoding="utf-8")
+    assert load_preferences(path).print_presets == (expected,)
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Windows cannot fsync directory handles")

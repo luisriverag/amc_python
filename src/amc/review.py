@@ -909,7 +909,7 @@ def paste_fields_window(parent: CatalogWindow) -> None:
 
 
 def sync_window(parent: CatalogWindow) -> None:
-    from tkinter import filedialog
+    from tkinter import filedialog, simpledialog
 
     from .sync import SyncReview
 
@@ -917,13 +917,15 @@ def sync_window(parent: CatalogWindow) -> None:
     paths = []
     for prompt in ("Choose the other working catalog", "Choose the unchanged common base"):
         path = filedialog.askopenfilename(
-            parent=parent, title=prompt, filetypes=[("Catalogs", "*.amc *.json")]
+            parent=parent,
+            title=local(parent, prompt),
+            filetypes=[(local(parent, "Catalogs"), "*.amc *.json")],
         )
         if not path:
             return
         paths.append(Path(path))
     try:
-        plan = SyncReview(parent.service, paths[0], paths[1])
+        plan = SyncReview(parent.service, paths[0], paths[1], allow_manual=True)
     except (ValueError, TypeError, CatalogError, OSError) as exc:
         messagebox.showerror(title, str(exc), parent=parent)
         return
@@ -933,23 +935,76 @@ def sync_window(parent: CatalogWindow) -> None:
             title, local(parent, "No differences in eligible fields."), parent=parent
         )
         return
+
+    def row_values(row):
+        return (
+            local(parent, row.status),
+            row.left or "—",
+            row.right or "—",
+            row.field,
+            row.base,
+            row.current,
+            row.incoming,
+        )
+
     dialog, tree = review_table(
         parent,
         title,
         ("Status", "Local #", "Other #", "Field", "Base", "Local", "Incoming"),
-        [
-            (r.status, r.left or "—", r.right or "—", r.field, r.base, r.current, r.incoming)
-            for r in rows
-        ],
+        [row_values(row) for row in rows],
     )
     tree.configure(selectmode="extended")
-    choices = {
-        i: row.status for i, row in enumerate(plan.rows) if row.status in {"Incoming", "Local"}
-    }
+
+    def pair_movies() -> None:
+        caption = local(dialog, "Pair Movies")
+        numbers = []
+        records = []
+        try:
+            for prompt, service in (
+                ("Movie number in the common base", plan.base),
+                ("Movie number in the local catalog", plan.left),
+                ("Movie number in the incoming catalog", plan.right),
+            ):
+                number = simpledialog.askinteger(
+                    caption, f"{local(dialog, prompt)}\n{service.path}", minvalue=1, parent=dialog
+                )
+                if number is None:
+                    return
+                movie = service.catalog.get(number)
+                numbers.append(number)
+                year = f" ({movie.year})" if movie.year else ""
+                records.append(f"{service.path.name} · #{number} · {movie.display_title()}{year}")
+            if not messagebox.askokcancel(
+                caption,
+                local(dialog, "Pair these records for this comparison?")
+                + "\n\n"
+                + "\n".join(records),
+                parent=dialog,
+                default="cancel",
+            ):
+                return
+            plan.pair_movies(numbers[0], numbers[1], numbers[2])
+        except (ValueError, KeyError, CatalogError, OSError) as exc:
+            messagebox.showerror(caption, str(exc), parent=dialog)
+            return
+        rows[:] = [row for row in plan.rows if row.status != "Identical"]
+        tree.delete(*tree.get_children())
+        for index, row in enumerate(rows):
+            tree.insert(
+                "",
+                "end",
+                iid=str(index),
+                values=row_values(row),
+            )
+        if not rows:
+            messagebox.showinfo(
+                title, local(dialog, "No differences in eligible fields."), parent=dialog
+            )
 
     def apply():
         selected = {rows[int(i)] for i in tree.selection()}
         decisions = {}
+        deletions = 0
         for i, row in enumerate(plan.rows):
             if row not in selected:
                 continue
@@ -963,21 +1018,50 @@ def sync_window(parent: CatalogWindow) -> None:
                 if incoming is None:
                     return
                 decisions[i] = "Incoming" if incoming else "Local"
-            elif i in choices:
-                decisions[i] = choices[i]
+            elif row.status in {"Incoming", "Local"}:
+                decisions[i] = row.status
+            elif row.status in {"Deleted locally", "Deleted in incoming"}:
+                local_deleted = row.status == "Deleted locally"
+                keep_going = messagebox.askyesnocancel(
+                    title,
+                    local(
+                        dialog,
+                        "Remove movie {number}, {movie}, from {path}? Choose No to skip this deletion.",
+                    ).format(
+                        movie=row.base,
+                        number=row.right if local_deleted else row.left,
+                        path=plan.right.path if local_deleted else plan.left.path,
+                    ),
+                    parent=dialog,
+                    default="cancel",
+                )
+                if keep_going is None:
+                    return
+                if keep_going:
+                    decisions[i] = "Local" if local_deleted else "Incoming"
+                    deletions += 1
             else:
                 messagebox.showinfo(
                     title,
                     local(
                         parent,
-                        "Deleted and unmatched movies require manual review. Deselect them to continue.",
+                        "Deletion conflicts and unmatched movies require manual review. Deselect them to continue.",
                     ),
                     parent=dialog,
                 )
                 return
         if not decisions or not messagebox.askokcancel(
             title,
-            f"Synchronize {len(decisions)} fields between {plan.left.path} and {plan.right.path}? Both files will be backed up. This clears session Undo.",
+            local(
+                dialog,
+                "Synchronize\n{left}\nand\n{right}?\nField changes {fields} · Deletions {deletions}\n"
+                "Both files will be backed up. This clears session Undo.",
+            ).format(
+                fields=len(decisions) - deletions,
+                deletions=deletions,
+                left=plan.left.path,
+                right=plan.right.path,
+            ),
             parent=dialog,
             default="cancel",
         ):
@@ -989,6 +1073,18 @@ def sync_window(parent: CatalogWindow) -> None:
             return
         dialog.destroy()
         parent.refresh()
-        messagebox.showinfo(title, f"Backups saved to\n{backups[0]}\n{backups[1]}", parent=parent)
+        messagebox.showinfo(
+            title,
+            local(parent, "Backups saved to\n{left}\n{right}").format(
+                left=backups[0], right=backups[1]
+            ),
+            parent=parent,
+        )
 
-    ttk.Button(dialog, text=local(dialog, "Synchronize Selected"), command=apply).pack(pady=5)
+    actions = ttk.Frame(dialog)
+    actions.pack(pady=5)
+    if plan.can_pair:
+        ttk.Button(actions, text=local(dialog, "Pair Movies"), command=pair_movies).pack(
+            side="left", padx=(0, 6)
+        )
+    ttk.Button(actions, text=local(dialog, "Synchronize Selected"), command=apply).pack(side="left")

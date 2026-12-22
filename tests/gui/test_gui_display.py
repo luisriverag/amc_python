@@ -1288,7 +1288,12 @@ def test_clear_filters_and_cancel_edit(real_root: tk.Tk, tmp_path: Path):
     window.edit()
     dialog = next(item for item in _toplevels(real_root) if item.title() == "Edit movie")
     _labeled_entry(dialog, "Title").insert(0, "Changed ")
-    _buttons(dialog)["Cancel"].invoke()
+    with patch("amc.gui.messagebox.askyesno", side_effect=[False, True]) as confirm:
+        _buttons(dialog)["Cancel"].invoke()
+        assert dialog.winfo_exists()
+        assert _labeled_entry(dialog, "Title").get() == "Changed Alien"
+        _buttons(dialog)["Cancel"].invoke()
+    assert confirm.call_count == 2
     assert not dialog.winfo_exists()
     assert window.service.path.read_bytes() == original
 
@@ -2067,8 +2072,42 @@ def test_movie_editor_section_jump_keeps_unsaved_fields(real_root: tk.Tk, tmp_pa
     menu.invoke("Movie")
     real_root.update()
     assert title.get() == "New Alien"
-    _buttons(dialog)["Cancel"].invoke()
+    with patch("amc.gui.messagebox.askyesno", return_value=True):
+        _buttons(dialog)["Cancel"].invoke()
     assert window.service.catalog.get(1).title == "Alien"
+
+
+def test_movie_editor_navigation_uses_results_and_protects_unsaved_edits(real_root, tmp_path):
+    window = _open_window(real_root, tmp_path)
+    window.service.add_many([Movie(title="Alien Z"), Movie(title="Moon"), Movie(title="Alien B")])
+    window.sort_field = "title"
+    window.sort_reverse = True
+    window.search_text.set("Alien")
+    window.refresh()
+    assert window.table.get_children() == ("2", "4", "1")
+    window.table.selection_set("2")
+    window.edit()
+    dialog = _toplevels(real_root)[0]
+    buttons = _buttons(dialog)
+    assert buttons["Previous"].instate(["disabled"])
+    title = _labeled_entry(dialog, "Title")
+    title.delete(0, "end")
+    with patch("amc.gui.messagebox.askyesnocancel", side_effect=[None, True, True, False]):
+        buttons["Next"].invoke()
+        assert dialog.winfo_exists()
+        buttons["Next"].invoke()
+        assert dialog.winfo_exists()
+        title.insert(0, "Renamed")
+        buttons["Next"].invoke()
+        assert not dialog.winfo_exists()
+        middle = _toplevels(real_root)[0]
+        assert _labeled_entry(middle, "Title").get() == "Alien B"
+        _labeled_entry(middle, "Title").insert(0, "Discard ")
+        _buttons(middle)["Next"].invoke()
+    assert _labeled_entry(_toplevels(real_root)[0], "Title").get() == "Alien"
+    assert window.table.focus() == "1"
+    assert load(window.path).get(2).title == "Renamed"
+    assert load(window.path).get(4).title == "Alien B"
 
 
 def test_advanced_search_combines_with_basic_search_and_can_be_cleared(
@@ -2333,6 +2372,49 @@ def test_picture_clipboard_viewer_and_print_preview(real_root, tmp_path):
         _buttons(dialog)["Save and Preview"].invoke()
     browser.assert_called_once_with(target.resolve().as_uri())
     assert "Arrival" in target.read_text(encoding="utf-8")
+
+
+def test_print_presets_save_reopen_apply_and_remove(real_root, tmp_path):
+    from amc.preferences import PrintPreset, load_preferences
+
+    window = _open_window(real_root, tmp_path)
+    window.print_preview()
+    dialog = _toplevels(real_root)[0]
+    for label, value in (("Paper", "Letter"), ("Orientation", "Landscape"), ("Margin (mm)", "20")):
+        _labeled_widget(dialog, label).set(value)
+    with patch("amc.gui.simpledialog.askstring", return_value="Booklet"):
+        _buttons(dialog)["Save Print Preset"].invoke()
+    saved = (PrintPreset("Booklet", "Letter", True, 20),)
+    assert load_preferences(window.preferences_path).print_presets == saved
+    dialog.destroy()
+    window._preferences = load_preferences(window.preferences_path)
+    window.print_preview()
+    dialog = _toplevels(real_root)[0]
+    picker = _labeled_widget(dialog, "Print preset")
+    picker.set("Booklet")
+    picker.event_generate("<<ComboboxSelected>>")
+    assert _labeled_widget(dialog, "Paper").get() == "Letter"
+    assert _labeled_widget(dialog, "Orientation").get() == "Landscape"
+    assert _labeled_widget(dialog, "Margin (mm)").get() == "20"
+    with (
+        patch("amc.gui.simpledialog.askstring", return_value="booklet"),
+        patch("amc.gui.messagebox.askyesno", return_value=False),
+    ):
+        _buttons(dialog)["Save Print Preset"].invoke()
+    assert load_preferences(window.preferences_path).print_presets == saved
+    with (
+        patch("amc.gui.messagebox.askyesno", return_value=True),
+        patch("amc.gui.save_preferences", side_effect=OSError("read-only")),
+        patch("amc.gui.messagebox.showerror") as error,
+    ):
+        _buttons(dialog)["Remove Print Preset"].invoke()
+    error.assert_called_once()
+    assert picker.get() == "Booklet"
+    assert window._preferences.print_presets == saved
+    with patch("amc.gui.messagebox.askyesno", return_value=True):
+        _buttons(dialog)["Remove Print Preset"].invoke()
+    assert not load_preferences(window.preferences_path).print_presets
+    assert not picker.get()
 
 
 def test_copy_links_tracks_single_selection_in_both_menus(real_root, tmp_path):
@@ -2952,6 +3034,74 @@ def test_sync_conflict_cancellation_confirmation_and_reopen(real_root, tmp_path)
         movie = load(path).get(1)
         assert (movie.title, movie.year, movie.producer) == ("New", 1980, "Test")
     assert load(base).get(1).title == "Alien"
+
+
+def test_three_way_sync_confirms_deletion_before_writing(real_root, tmp_path):
+    from amc.review import sync_window
+
+    window = _open_window(real_root, tmp_path)
+    window.service.add(Movie(title="Remove example"))
+    window.service.enable_identities()
+    base = tmp_path / "base.json"
+    other = tmp_path / "other.json"
+    for path in (base, other):
+        path.write_bytes(window.path.read_bytes())
+    CatalogService(other).remove(2)
+    original = window.path.read_bytes()
+    with (
+        patch("tkinter.filedialog.askopenfilename", side_effect=[str(other), str(base)]),
+        patch(
+            "tkinter.messagebox.askyesnocancel", side_effect=[None, False, True, True]
+        ) as confirm,
+        patch("tkinter.messagebox.askokcancel", side_effect=[False, True]) as summary,
+        patch("tkinter.messagebox.showinfo"),
+    ):
+        sync_window(window)
+        dialog = _toplevels(real_root)[0]
+        tree = next(widget for widget in _descendants(dialog) if isinstance(widget, ttk.Treeview))
+        tree.selection_set(*tree.get_children())
+        apply = _buttons(dialog)["Synchronize Selected"]
+        for _ in range(3):
+            apply.invoke()
+            assert window.path.read_bytes() == original
+        apply.invoke()
+    assert "Remove movie 2" in confirm.call_args.args[1]
+    assert "Deletions 1" in summary.call_args.args[1]
+    assert len(load(window.path)) == 1
+    assert len(load(base)) == 2
+
+
+def test_three_way_sync_manually_pairs_and_reviews_fields(real_root, tmp_path):
+    from amc.review import sync_window
+
+    window = _open_window(real_root, tmp_path)
+    window.service.enable_identities()
+    base = CatalogService(tmp_path / "base.json")
+    other = CatalogService(tmp_path / "other.json")
+    base.add(Movie(title="Alien", year=1979, director="Scott"))
+    other.add(Movie(title="Alien", year=1980, director="Scott"))
+    base.enable_identities()
+    other.enable_identities()
+    original = window.path.read_bytes()
+    with (
+        patch("tkinter.filedialog.askopenfilename", side_effect=[str(other.path), str(base.path)]),
+        patch("tkinter.simpledialog.askinteger", side_effect=[1, 1, 1, 1, 1, 1]),
+        patch("tkinter.messagebox.askokcancel", side_effect=[False, True, True]),
+        patch("tkinter.messagebox.showinfo"),
+    ):
+        sync_window(window)
+        dialog = _toplevels(real_root)[0]
+        tree = next(widget for widget in _descendants(dialog) if isinstance(widget, ttk.Treeview))
+        buttons = _buttons(dialog)
+        buttons["Pair Movies"].invoke()
+        assert all(tree.item(row, "values")[0] == "Unmatched" for row in tree.get_children())
+        buttons["Pair Movies"].invoke()
+        (row,) = tree.get_children()
+        assert tree.item(row, "values")[3] == "year"
+        assert window.path.read_bytes() == original
+        tree.selection_set(row)
+        buttons["Synchronize Selected"].invoke()
+    assert load(window.path).get(1).year == 1980
 
 
 def test_collection_activity_insights_and_filters(real_root, tmp_path):
@@ -3868,6 +4018,51 @@ def test_large_dialog_commands_are_reachable(real_root, tmp_path, language):
             real_root.update()
             assert canvas.yview()[0] > 0
         dialog.destroy()
+
+
+@pytest.mark.parametrize(
+    ("language", "title", "year", "save_label", "invalid", "saved"),
+    [
+        ("es", "Título", "Año", "Guardar", "El campo Año", "Película guardada."),
+        ("fr", "Titre", "Année", "Enregistrer", "Le champ Année", "Film enregistré."),
+    ],
+)
+def test_movie_save_feedback_and_validation_are_localized(
+    real_root, tmp_path, language, title, year, save_label, invalid, saved
+):
+    from dataclasses import replace
+
+    window = _open_window(real_root, tmp_path)
+    window._preferences = replace(window._preferences, language=language)
+    window._dialog(window.service.catalog.get(1), is_new=False)
+    dialog = _toplevels(real_root)[0]
+    _labeled_entry(dialog, title).insert(0, "New ")
+    entry = _labeled_entry(dialog, year)
+    entry.delete(0, "end")
+    entry.insert(0, "bad year")
+    _buttons(dialog)[save_label].invoke()
+    assert any(
+        str(label.cget("text")).startswith(invalid)
+        for label in _descendants(dialog)
+        if isinstance(label, ttk.Label)
+    )
+    assert _labeled_entry(dialog, title).get() == "New Alien"
+    entry.delete(0, "end")
+    entry.insert(0, "1980")
+    _buttons(dialog)[save_label].invoke()
+    assert saved in window.status.cget("text")
+    assert load(window.path).get(1).title == "New Alien"
+    window.undo()
+    assert load(window.path).get(1).title == "Alien"
+
+    backup = tmp_path / "verified-backup.json"
+    with (
+        patch("amc.gui.filedialog.asksaveasfilename", return_value=str(backup)),
+        patch("amc.gui.messagebox.showinfo") as info,
+    ):
+        window.backup_catalog()
+    assert str(backup) in info.call_args.args[1] and str(backup) in window.status.cget("text")
+    assert backup.read_bytes() == window.path.read_bytes()
 
 
 @pytest.mark.parametrize(

@@ -211,6 +211,9 @@ dialogs. Approved changes save together and can be undone together.
 revision for review. **Validate and save** replaces the source and keeps the
 previous copy as `.ifs.bak`. Script source and updates use the same sign-in
 and form-token checks as catalog editing.
+Install missing publisher units with the [desktop Script Manager](gui.md#amc-script-manager).
+Use the [CLI](cli.md#script-file-inputs-and-exports) for runs that read
+selected local files or stage file exports.
 
 ## Catalog navigation after RC 1
 
@@ -226,10 +229,33 @@ count even when collapsed. Open **Actions** on a row for check and loan
 controls. These disclosures leave more space for movies.
 
 In the movie editor, select a name under **Find a field** and choose **Go**.
+The movie form and its draft recovery pages use English, Spanish, or French
+according to the browser’s preferred languages. Catalog browsing and
+secondary management actions are still in English.
 **Save movie** stays near the top while scrolling on taller screens. When
 you edit from results, saving returns to that filtered page. The movie link
 receives focus if it remains on the page. A direct editor URL without
 catalog settings keeps the editor open after saving.
+
+On a phone, the editor also has **Save movie** below the last field. The
+top controls stop sticking while you type, leaving more room when the
+keyboard is open. Numeric fields request a number keypad.
+
+If a value fails validation, the editor shows the error and keeps the
+submitted fields in place so you can correct them and save again.
+If the catalog cannot be written, the same draft is available for retry.
+If the movie has changed since you opened it, copy the edits you want to
+keep from **Submitted draft**, then open the current movie in a new tab to
+review and apply them.
+If the movie has been deleted, the submitted draft is still available to
+copy and the catalog stays as it is. The same copyable draft appears when
+the catalog is temporarily unavailable for editing.
+If the editor session ends before saving, browsers that identify the
+submission as same-origin show the submitted draft and a sign-in link.
+Copy the edits before signing back in, then review the current movie
+before applying them.
+When the browser supports unsaved-change warnings, it asks before leaving
+an edited movie form. Saving submits the form without that warning.
 
 ## Browser accessibility check
 

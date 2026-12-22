@@ -5,6 +5,7 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ## [Unreleased]
 
+- Stage verified batch backups only once to avoid nested temporary paths during Windows saves.
 - Follow persistent movie IDs after renumbering. Clear ambiguous saved selections when files or records change.
 - Show batch results and retry guidance. Keep script commands, loan history and the original command guide usable at large text sizes.
 

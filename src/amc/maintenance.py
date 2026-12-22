@@ -23,17 +23,11 @@ def fingerprint(path: Path) -> bytes:
 
 def verified_backup(source: Path, target: Path) -> None:
     """Install only a backup that can be parsed and whose content matches."""
-    from .native import replace_and_sync_directory, unique_temporary_path
-
-    target.parent.mkdir(parents=True, exist_ok=True)
-    temporary = unique_temporary_path(target)
-    try:
-        copy_catalog(source, temporary)
+    def verify(temporary: Path) -> None:
         if fingerprint(temporary) != fingerprint(source):
             raise ValueError("Backup integrity check failed. Catalog unchanged.")
-        replace_and_sync_directory(temporary, target)
-    finally:
-        temporary.unlink(missing_ok=True)
+
+    copy_catalog(source, target, verify=verify)
 
 
 def scan_health(

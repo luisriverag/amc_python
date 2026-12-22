@@ -323,3 +323,7 @@ a decision. Review output locally before sharing it.
 Of 242 temporarily revised scripts, six previews returned, 205 needed an
 unrecorded request and 31 were blocked. These results use different inputs
 from the baseline and do not establish live provider compatibility.
+
+An unattended Windows rerun on December 22 reproduced all three counts
+with the same single response recording. The native fixture verifier
+also passed all 13 recorded expectations.

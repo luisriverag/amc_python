@@ -13,7 +13,7 @@ import re
 import shutil
 import xml.etree.ElementTree as ET
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict, fields, replace
 from pathlib import Path
@@ -486,7 +486,9 @@ def _xml_true(value: str) -> bool:
     return value.casefold() in {"true", "yes", "1"}
 
 
-def copy_catalog(source: str | Path, destination: str | Path) -> None:
+def copy_catalog(
+    source: str | Path, destination: str | Path, *, verify: Callable[[Path], None] | None = None
+) -> None:
     """Validate and atomically copy a catalog without reserializing its contents."""
     source = Path(source)
     destination = Path(destination)
@@ -504,6 +506,8 @@ def copy_catalog(source: str | Path, destination: str | Path) -> None:
         # Validate the bytes that will actually be installed, rather than opening
         # the source a second time and permitting a check/use race.
         load(temporary)
+        if verify is not None:
+            verify(temporary)
         replace_and_sync_directory(temporary, destination)
     finally:
         if created:

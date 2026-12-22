@@ -3,10 +3,34 @@
 import hashlib
 import json
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+
+
+@pytest.mark.skipif(sys.platform != "win32" or not shutil.which("pwsh"), reason="Windows PowerShell 7 required")
+def test_windows_acceptance_rejects_modified_fixture_before_launch(tmp_path):
+    checker = Path("tools/packaging/windows/Check-AMC.ps1")
+    shutil.copyfile(checker, tmp_path / checker.name)
+    files = {"AMC Python.exe": b"unused", "Checklist.md": b"checklist", "Fixtures/Legacy.amc": b"fixture"}
+    for name, content in files.items():
+        target = tmp_path / name
+        target.parent.mkdir(exist_ok=True)
+        target.write_bytes(content)
+    (tmp_path / "SHA256SUMS").write_text(
+        "".join(f"{hashlib.sha256(content).hexdigest()}  {name}\n" for name, content in files.items()),
+        encoding="ascii",
+    )
+    (tmp_path / "Fixtures/Legacy.amc").write_bytes(b"modified")
+    result = subprocess.run(
+        ["pwsh", "-NoProfile", "-File", str(tmp_path / checker.name), "-SmokeOnly"],
+        capture_output=True, text=True, timeout=30, check=False,
+    )
+    assert result.returncode != 0
+    assert "Kit file hash mismatch: Fixtures/Legacy.amc" in result.stderr
+    assert not list(tmp_path.glob("Run *"))
 
 
 def test_verify_native_fixtures_and_report_metadata_drift(tmp_path, monkeypatch, capsys):

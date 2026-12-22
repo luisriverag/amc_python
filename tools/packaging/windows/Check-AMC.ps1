@@ -3,9 +3,26 @@ param([switch]$SmokeOnly)
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $exe = Join-Path $root 'AMC Python.exe'
-$expected = (Get-Content -LiteralPath (Join-Path $root 'SHA256SUMS') -First 1).Split(' ')[0]
-$actual = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash
-if ($actual -ne $expected) { throw 'Application hash mismatch. Download a fresh kit.' }
+$hashes = @{}
+foreach ($line in Get-Content -LiteralPath (Join-Path $root 'SHA256SUMS')) {
+    if ($line -notmatch '^([0-9a-f]{64})  (.+)$') { throw 'Invalid checksum manifest.' }
+    $expected = $Matches[1]
+    $name = $Matches[2]
+    $parts = $name.Split('/')
+    if ($name -match '[\\:]' -or ($parts | Where-Object { $_ -in '', '.', '..' }) -or
+        $hashes.ContainsKey($name)) {
+        throw "Invalid checksum entry: $name"
+    }
+    $path = Join-Path $root $name
+    if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing kit file: $name" }
+    $actual = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
+    if ($actual -ne $expected) { throw "Kit file hash mismatch: $name" }
+    $hashes[$name] = $actual
+}
+foreach ($name in @('AMC Python.exe', 'Checklist.md', 'Fixtures/Legacy.amc')) {
+    if (!$hashes.ContainsKey($name)) { throw "Missing checksum entry: $name" }
+}
+$actual = $hashes['AMC Python.exe']
 
 $folder = Join-Path $root ("Run " + [guid]::NewGuid().ToString('N'))
 $smoke = Join-Path $folder 'Smoke'

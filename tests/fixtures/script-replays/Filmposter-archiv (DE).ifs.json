@@ -1,0 +1,13 @@
+[
+  {
+    "method": "POST",
+    "url": "http://www.filmposter-archiv.de/html/suche.php3",
+    "body": "sent=1&language=german&productsearch=productsearch&filmtitel=Example",
+    "response": "<IMG SRC=\"../filmplakat/fixture.png\">"
+  },
+  {
+    "method": "GET",
+    "url": "../filmplakat/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

@@ -95,6 +95,24 @@ def test_port_audit_current_counts_match_repository():
     assert f"{len(tools)} repository tools" in audit
 
 
+def test_v1_script_ledger_covers_the_installer_inventory():
+    docs = ROOT / "docs"
+    inventory = set(
+        re.findall(
+            r"^.+\.ifs$", (docs / "upstream-script-inventory.md").read_text(encoding="utf-8"), re.M
+        )
+    )
+    with (docs / "script-results-v1.tsv").open(encoding="utf-8", newline="") as stream:
+        rows = list(csv.DictReader(stream, delimiter="\t"))
+    assert len(rows) == len(inventory) == 242
+    assert {row["Installer script"] for row in rows} == inventory
+    assert all(re.fullmatch(r"[a-f0-9]{64}", row["Installer SHA-256"]) for row in rows)
+    supported = {
+        row["Installer script"] for row in rows if row["v1 support"] == "verified local workflow"
+    }
+    assert supported == {"SwapFields.ifs", "XMLImport.ifs"}
+
+
 def test_readme_port_progress_matches_implementation_plan():
     plan = (ROOT / "docs" / "IMPLEMENTATION_PLAN.md").read_text(encoding="utf-8")
     readme = (ROOT / "README.md").read_text(encoding="utf-8")

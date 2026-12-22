@@ -67,11 +67,14 @@ references.
   Choose JSON for text outside Windows-1252. Keep a working copy when testing
   interchange. [Native fixture results](tests/fixtures/README.md#amc-4232-fixture-capture-and-reopen-test)
   cover specific files, encodings and versions.
-- The [0.8.0 offline script sweep](docs/verification-0.8.0.md) parsed 233 of
-  242 installer scripts with their units. In a separate preview test, 193
-  reached an unrecorded request and three returned previews. Live provider
-  results still need verification. See the [script inventory](docs/upstream-script-inventory.md)
-  and [distribution notices](THIRD_PARTY_NOTICES.md).
+- The [installer script sweep](docs/v1-native-and-scripts.md#installer-script-audit)
+  covered all 242 scripts. Eighty-two returned previews, 132 reached unrecorded
+  requests, and 28 stopped elsewhere. Focused offline tests exercised 150
+  original scripts, including 105 successful local workflows or recorded lookups.
+  The [per-script ledger](docs/script-results-v1.tsv) records
+  the tested workflows, no-match cases, and dated live results.
+  See the [verified v1 script set](docs/v1-native-and-scripts.md#verified-v1-script-set)
+  and [distribution notices](THIRD_PARTY_NOTICES.md) for support and redistribution.
 - See the [compatibility matrix](docs/compatibility.md) for tested features
   and the [1.0 delivery plan](docs/V1_PLAN.md) for proposed work.
 
@@ -229,8 +232,12 @@ by supported Pascal scripts before applying them. AMC Python interprets
 new scripts and updated versions without rebuilding AMC Python. A script can
 run when its Pascal syntax, AMC host calls, and provider workflow are supported.
 The installer scripts are the compatibility test baseline. The runner can replay
-recorded web responses or use opt-in HTTPS access to explicitly allowed hosts. The installers
-include the maintenance scripts verified for packaging. Support for the remaining
+recorded web responses or use opt-in HTTPS access to explicitly allowed hosts.
+The development CLI supports [selected file inputs and ZIP exports](docs/cli.md#script-file-inputs-and-exports)
+for supported XML, text and artwork workflows. Desktop publisher updates can
+install [missing companion units](docs/gui.md#amc-script-manager)
+privately for the reviewed revision. The installers include the maintenance
+scripts verified for packaging. Support for the remaining
 installer scripts and provider workflows is tracked in the
 [roadmap](docs/ROADMAP.md#full-script-compatibility). For AMC's original reference
 and local validation commands, see [Writing and testing scripts](docs/cli.md#writing-and-testing-scripts).

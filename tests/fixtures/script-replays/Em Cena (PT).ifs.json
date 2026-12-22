@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.emcena.com/getPesquisaFilmes.asp?pesquisa=Example&offset=0&_=",
+    "response": "<table><tr><td><a href='filme.asp?id_filme=5' class='F13'>Example Film</a></td></tr></table>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.emcena.com/filme.asp?id_filme=5",
+    "response": "<font>Titulo Original:</font>Example Film\n<td class=F18B>\nFilme Exemplo\n<font class=F13B>Realização: </font>Sample Director\n<font class=F13B>Ano:<br>2004\n<font class=F13B>País:<br>Portugal\n<font class=F13B>Duração:<br></font>92 min\n<p class=F12 align=justify>Sinopse fictícia.</font>\n<img src='http://www.emcena.com/fotos/fixture.png'>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.emcena.com/fotos/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

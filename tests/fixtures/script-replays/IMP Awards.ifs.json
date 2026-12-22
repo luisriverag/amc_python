@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "http://impawards.com/search.php?search_data=Example",
+    "response": "<div class = row align = center><div class = col-sm-12><h3>Example Film</h3><a href = 2004/example.html><img src = posters/example.jpg><div class =\"col-sm-4\">"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.impawards.com/2004/example.html",
+    "response": "<p><h4 align = center>Example Film(<a href=\"alpha1.html\">2004</a>)</h4></p>\n<div class=\"fb-comments\" data-href=\"http://www.impawards.com/2004/example.html\" data-width=\"600\" data-num-posts=\"2\">\n<p class=\"small\" align = center><img src=\"posters/example.jpg\" class=\"img-responsive\" alt = \"Example\" border=\"0\" />\n"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.impawards.com/2004/posters/example.jpg",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "https://www.dvdempire.com/allsearch/search?exactMatch=example&q=example&sort=score&pageSize=50&view=list",
+    "response": "<span class=\"matches-found\"><strong>1</strong> Matches Found<h3><small><a href=\"/12/example.html\" title=\"Example Film\">Example</a>&nbsp;<small>(2004)</small><ul class=\"item-details spacing-bottom-alt\">"
+  },
+  {
+    "method": "GET",
+    "url": "https://www.dvdempire.com/12/example.html",
+    "response": "<!-- START Title --><h1>Example Film</h1>\n<div id=\"Boxcover\"><a href=\"https://example.test/fixture.png\" id=\"front-cover\">\n<time datetime=\"PT92M\">92 min</time>\n<li><strong>Production Year</strong>2004</li>\n<h2>Director</h2><ul><li><a href=\"/director\">Sample Director</a></li></ul>"
+  },
+  {
+    "method": "GET",
+    "url": "https://example.test/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.basecine.net/bilatu_peli1.php?titulo=Example&titulo_orig=&anho=&nacionalidad=&personai=&personad=&personag=",
+    "response": "resultados de búsqueda</b></font></td></tr>\n<a href=peli.php?id=12><font class=noticia>Example Film</font></a>\n</body>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.basecine.net/peli.php?id=12",
+    "response": "<title>Película ejemplo, BaseCine</title>\n<b>T&iacute;tulo original:</b> Example Film<br>\n<b>A&ntilde;o:</b> 2004<br>\n<img src=\"http://www.basecine.net/caratulas/12.jpg\">"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.basecine.net/caratulas/12.jpg",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

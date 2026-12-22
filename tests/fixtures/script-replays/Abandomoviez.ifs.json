@@ -1,0 +1,12 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.google.es/search?num=100&hl=es&as_qdr=all&q=allinanchor%3AExample+site%3Awww.abandomoviez.net%2Fdb%2F&btnG=B%C3%BAsqueda&meta=",
+    "response": " en el dominio <b>www.abandomoviez.net</b> <a href=\"http://www.abandomoviez.net/db/pelicula.php?film=5\" class=\"hit\" title=\"(5)\">Pelicula: Example Film (2004)</a></body>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.abandomoviez.net/db/pelicula.php?film=5",
+    "response": "<title>Película: Película Ejemplo (Example Film)</title>\n<td>GENERO</td><td bgcolor=\"#666666\">Drama</td>\n<td>PAIS</td><td bgcolor=\"#666666\">España</td>\n<td>A&Ntilde;O</td><td bgcolor=\"#666666\">2004</td>"
+  }
+]

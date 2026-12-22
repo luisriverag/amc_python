@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.lovefilm.se/search.do?method=search&query=Example",
+    "response": "<div id=\"searchResult\">\n<h1 class=\"searchTitle\">Example</h1>\n<div class=\"movieBox\"><a href=\"/browse.do?show=movie&id=12\" title=\"Läs mer: Example Film\">Example Film</a></div>\n</div>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.lovefilm.se/browse.do?show=movie&id=12",
+    "response": "<div id=\"movieMatches\"><img src=\"/img/cover/movie/huge/12.jpg\"></div>\n<div id=\"browseMovieInfo\"><h1>Exempelfilm</h1> (2004)\n<tr><th>Originaltitel:</th><td>Example Film</td></tr>\n<tr><th>Speltid:</th><td>1 tim 32 min</td></tr>\n<tr><th>Regissör:</th><td>Sample Director, </td></tr>\n</div>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.lovefilm.se/img/cover/movie/huge/12.jpg",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

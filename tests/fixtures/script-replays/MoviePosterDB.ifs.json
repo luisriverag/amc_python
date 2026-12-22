@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "http://update.antp.be/amc/scripts/services/movieposterdb.php?id=1234567",
+    "response": "fixture-only"
+  },
+  {
+    "method": "GET",
+    "url": "http://api.movieposterdb.com/json?imdb_code=1234567&api_key=antmovcat&secret=fixture-only&width=300&callback=process",
+    "response": "{\"image_location\":\"https://example.test/fixture.png\"}"
+  },
+  {
+    "method": "GET",
+    "url": "https://example.test/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

@@ -9,6 +9,10 @@ It leaves live service availability and returned data unverified.
 
 The [0.9.2 development sweep](script-results-0.9.2.tsv) reached 194 unrecorded requests. See [the package differences](verification-0.9.2.md#reading-the-results) before choosing a script.
 
+The [v1 status ledger](script-results-v1.tsv) lists all 242 installer entries,
+the source hash and audit outcome for each, and its status in the
+[verified v1 set](v1-native-and-scripts.md#verified-v1-script-set).
+
 ## Script entry points (242)
 
 ~~~text

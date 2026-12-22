@@ -1,0 +1,12 @@
+[
+  {
+    "method": "GET",
+    "url": "http://fdb.pl/film/12-example",
+    "response": "<h1 id=\"movie-title\"><a href=\"/film/12-example\">Film Przyklad</a> (<a href=\"/rok/2004\">2004</a>)</h1>\n<h2 class=\"after-title\">\r\n            Example Film\r\n        </h2>\n<big>7.5</big>/10\n<dt>Rezyseria:</dt><dd><a href=\"/osoba/1\">Sample Director</a></dd>"
+  },
+  {
+    "method": "GET",
+    "url": "http://fdb.pl/film/12-example/obsada",
+    "response": "<html>Fixture credits</html>"
+  }
+]

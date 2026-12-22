@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.afdigitale.it/edisport/afdigitale/dvd.nsf/DVDS?SearchView&Query=Example",
+    "response": "<div>1 elemento trovato</div><a href=\"/detail\"><div>Film Esempio</div></a>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.afdigitale.it/detail",
+    "response": "<td rowspan=\"2\"><img src=\"/fixture.png\" width=\"160\">\n<font color=\"#000080\" face=\"Verdana\">Film Esempio</font>\n<font face=\"Verdana\">Example Film</font>\n</b><b><font size=\"1\" color=\"#000080\" face=\"Verdana\">Dramma</font></b>\n<b><font size=\"1\" color=\"#000080\" face=\"Verdana\">Sample Director</font></b>\n<b><font size=\"1\" color=\"#000080\" face=\"Verdana\">Sample Actor</font></b>\n<b><font size=\"1\" color=\"#000080\" face=\"Verdana\">2004</font></b>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.afdigitale.it/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

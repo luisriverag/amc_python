@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.dvdexpress.cz/express/search.asp?type=title&keyword=Example&view=3&Page=1&submit=go",
+    "response": "Seznam titulů obsahujících v názvu\n<p>\n<p>\n<p>\n<p>\n<p>\n<p>\n<p>\n<p>\n<p>\n<p>\n<p>\n<p>\n<p>\n<p>\n<p>\n<p>\n<p>\n<A HREF='http://www.dvdexpress.cz/detail.asp?id=5' class='s'>Example Film</A></TD>\n</TABLE>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.dvdexpress.cz/detail.asp?id=5",
+    "response": "<TD class=\"product_title\"><SPAN style=\"font-weight:bold\">Film Example</SPAN><SPAN style=\"font-style:italic\">Example Film)</SPAN>\nRežie\nSample Director\ndetail_propertylist_title\n<IMG SRC=\"http://www.dvdexpress.cz/express/images/catalog/fixture.png\" WIDTH=\"100\">"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.dvdexpress.cz/express/images/catalog/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

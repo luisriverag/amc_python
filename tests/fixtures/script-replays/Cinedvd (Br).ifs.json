@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.cinedvd.com.br/ProdutoLista.asp?sAcao=CONSULTA&sBusca=Example",
+    "response": "encontrou o produto que procurava\n<a href=\"javascript:funShowProduto(5,'')\">Example Film</a><BR>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.cinedvd.com.br/Filme.asp?sAcao=CONSULTA&nIdFilme=5",
+    "response": "<td width=\"11\">&nbsp;&nbsp;&nbsp;</td>\n<td>\nFilm Example</td>\n<td class=\"cabAzul\" colspan=\"5\">Example Film</td>\n<img src=\"fixture.png\" vspace=\"10\" hspace=\"0\">"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.cinedvd.com.br/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

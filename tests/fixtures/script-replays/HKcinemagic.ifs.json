@@ -1,0 +1,22 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.hkcinemagic.com/fr/main.asp",
+    "response": "<html><title>Welcome</title></html>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.hkcinemagic.com/fr/movie.asp?id=5",
+    "response": "<td rowspan=\"3\" class=\"titre_orange_straight_dark\" valign=\"top\" NOWRAP>Example Film(2004)</td>\n<img src=\"images/movie/header/fixture.png\" border=\"0\" width=\"150\">"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.hkcinemagic.com/fr/images/movie/header/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  },
+  {
+    "method": "GET",
+    "url": "http://www.hkcinemagic.com/fr/search.asp?searchstr=Example&searchtype=1&gosearch=go",
+    "response": "<td rowspan=\"3\" class=\"titre_orange_straight_dark\" valign=\"top\" NOWRAP>Example Film(2004)</td>\n<img src=\"images/movie/header/fixture.png\" border=\"0\" width=\"150\">"
+  }
+]

@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "http://filmpub.atlas.cz/hledej.aspx?findString=Example",
+    "response": "<a href=\"film.aspx?id=5\">Example Film</a>"
+  },
+  {
+    "method": "GET",
+    "url": "http://filmpub.atlas.cz/film.aspx?id=5",
+    "response": "Detail filmu<h1>Film Esempio<span>Example Film</span></h1><a href=\"clanek.aspx?articleId=5\">Article</a>"
+  },
+  {
+    "method": "GET",
+    "url": "http://filmpub.atlas.cz/clanek.aspx?articleId=5",
+    "response": "<p class=\"prolog\">Synthetic description.</p><div>Extra notes.</div>"
+  }
+]

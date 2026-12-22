@@ -1,0 +1,7 @@
+[
+  {
+    "method": "GET",
+    "url": "https://www.youtube.com/results?search_query=Example%20Trailer",
+    "response": "<a href=\"/watch?v=fixture1234\">Example Trailer</a>"
+  }
+]

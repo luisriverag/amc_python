@@ -1,0 +1,12 @@
+[
+  {
+    "method": "GET",
+    "url": "http://trovacinema.repubblica.it/cerca/archivio/?dove=film&cosa=Example",
+    "response": "<script type=\"application/ld+json\">\n{\"name\": \"Film Esempio\", \"url\": \"http://trovacinema.repubblica.it/film/esempio\", \"director\": {\"name\": \"Sample Director\"}, \"image\": {\"url\": \"http://trovacinema.repubblica.it/fixture.png\"}}\n</script>\n<li><span class=\"mm-weight-500\">Anno</span>: <b>2004</b></li>\n<li><span class=\"mm-weight-500\">Nazione</span>: Italia</li>\n<li><span class=\"mm-weight-500\">Titolo originale</span>: Example Film</li>\n<li><span class=\"mm-weight-500\">Durata</span>: 92 minuti</li>"
+  },
+  {
+    "method": "GET",
+    "url": "http://trovacinema.repubblica.it/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

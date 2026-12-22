@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.kinokolo.ua/cyclopedia/index.php/ukr/0/32",
+    "response": "<hr noshade size=\"1\"><br><p><a href=\"/cyclopedia/film.php/12\">Example</a>,&nbsp;2004</p></div>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.kinokolo.ua/cyclopedia/film.php/12",
+    "response": "<h1>Example Film / Pryklad</h1>\n<b>\u00d0\u00b3\u00ea:</b>2004<br>\n<b>\u00d0\u00e5\u00e6\u00e8\u00f1\u00e5\u00f0:</b>Sample Director<br>\n<a href=\"javascript: window.open('photo')\"><img src='http://www.kinokolo.ua/fixture.png'></a>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.kinokolo.ua/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

@@ -1,0 +1,7 @@
+[
+  {
+    "method": "GET",
+    "url": "http://piwnicapodbaranami.stereo.pl/most.php?szuk=Example",
+    "response": "<p class=tytul><i>Film Przyklad (Example Film)</i></p>\nRok premiery: 2004<BR></td>"
+  }
+]

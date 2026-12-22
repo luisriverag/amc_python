@@ -1,0 +1,18 @@
+[
+  {
+    "method": "POST",
+    "url": "http://www.vervideo.com.br/website_vervideo/acoes.php?pag=acervo_geral_filme_locacao_lst",
+    "body": "texto_busca=Example",
+    "response": "<a title=\"Example Film\" href=\"?filme_id=12&next=1\">Example Film</a>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.vervideo.com.br/website_vervideo/acoes.php?hash=&chave=&pag=filme_item_det&filme_id=12&last_page=acervo_geral_filme_locacao_lst",
+    "response": "<label id=\"titulo_filme\" >Filme Exemplo</label>\nTítulo Original:\n<!-- row -->\n<!-- cell -->\n<b>Example Film</b>\n<span class='titulo' >2004</span>\n<b>País:</b>\n<!-- row -->\n<!-- cell -->\nBrasil\n<label name='genero'>Drama</label>\n<b>Direção:</b>\n<!-- row -->\n<!-- cell -->\nSample Director\n<b>Elenco:</b><br>\n<!-- row -->\n<!-- cell -->\nSample Actor\n<b>Sinopse:</b>Uma sinopse fictícia.</label>\n<b>Duração:</b>\n<!-- row -->\n<!-- cell -->\n92 minutos\n<b>Distribuidora:</b>\n<!-- row -->\n<!-- cell -->\nSample Studio\n<img src=\"../files/images/item/fixture.png\">"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.vervideo.com.br/files/images/item/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

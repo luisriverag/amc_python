@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "http://dvdworld.com.br/dvdworld.hts?+search+Example+titulo",
+    "response": "títulos que contém a palavra chave\n<A HREF=\"http://dvdworld.com.br/dvdworld.hts?+1234567+acha\">Example Film</A>\nDVD &nbsp;&nbsp;"
+  },
+  {
+    "method": "GET",
+    "url": "http://dvdworld.com.br/dvdworld.hts?+1234567+acha",
+    "response": "<b>Título Original: </b>Example Film</p>\n<font face=\"Arial, Helvetica, sans-serif\" size=\"4\" color=\"#000066\">Filme Exemplo</font>\n<b>Diretor:</b>Sample Director</font>\n<b>Atores: </b>Sample Actor</font>\nDURA&Ccedil;&Atilde;O 92 minutos"
+  },
+  {
+    "method": "GET",
+    "url": "http://images.dvdworld.com.br/images/1234567.jpg",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

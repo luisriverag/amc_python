@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.cineteka.com/index.php?op=MovieSearch&s=Example",
+    "response": "<html>\n<a class=\"txt9\" href=\"index.php?op=Movie&id=5\">Example</a>\n</html>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.cineteka.com/index.php?op=Movie&id=5",
+    "response": "<td class=\"txt12\"><b>Filme Exemplo</b>\n<span class=\"txt11\">(Example Film)</span>\n<div class=\"txt-normal\" style=\"margin-top: 10px;\">Exemplo fictício.</td></tr></table>\n<b>Elenco:</b>\nSample Actor\n</td>\n<b>Realização:</b>\nSample Director\n<b>País:</b><br><span>Portugal</span></div>\n<b>Gênero:</b><br><span>Drama</span></div>\n<div><b>Ano:</b>2004</div>\n<b>Duração:</b> 92 min\n<img class=\"pic_tn\" src=fixture.png width=\"160\">"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.cineteka.com/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

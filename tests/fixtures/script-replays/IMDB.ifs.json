@@ -1,0 +1,7 @@
+[
+  {
+    "method": "GET",
+    "url": "https://www.imdb.com/title/tt1234567/",
+    "response": "<link rel=\"canonical\" href=\"https://www.imdb.com/title/tt1234567/reference\" /><script type=\"application/json\">\n{\"meta\":{\"canonicalId\":\"tt1234567\",\"publicationStatus\":\"PUBLISHED\"},\n\"originalTitleText\":{\"text\":\"Example Film\"},\"releaseYear\":{\"year\":2004,\"endYear\":null},\"runtime\":{\"seconds\":5520,\"displayableProperty\":null}}\n</script>"
+  }
+]

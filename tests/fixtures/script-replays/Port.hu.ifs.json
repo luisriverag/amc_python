@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "https://port.hu/kereso?type=movie&q=Example",
+    "response": "<a class=\"title\" href=\"/adatlap/film/tv/example/movie-5\">\n                                       Example Film </a>"
+  },
+  {
+    "method": "GET",
+    "url": "https://port.hu/adatlap/film/tv/example/movie-5",
+    "response": "<h1>\nFilm Pelda</h1>\n<small>\nExample Film</small>\n<span>amerikai, drama, 92 perc, 2004</span>\n<meta property=\"og:image\" content=\"https://port.hu/fixture.png\">"
+  },
+  {
+    "method": "GET",
+    "url": "https://port.hu/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

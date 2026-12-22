@@ -1,0 +1,27 @@
+[
+  {
+    "method": "GET",
+    "url": "http://fdb.cz/vyhledavani.html?hledat=Example",
+    "response": "<a  href=\"./filmy/12-film.html\" class=\"std\">Example Film</a> <span>"
+  },
+  {
+    "method": "GET",
+    "url": "http://fdb.cz/filmy/12-film.html",
+    "response": "<h2>Title</h2><strong>8.5</strong>\n<h1 style=\"font-size:20px;\">Ukazkovy film(2004)</h1>\n<img src=\"http://img.fdb.cz/obrazky/fixture.png\" />\n<h3 style=\"font-size: 100%;\"> Example Film</h3>"
+  },
+  {
+    "method": "GET",
+    "url": "http://img.fdb.cz/obrazky/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  },
+  {
+    "method": "GET",
+    "url": "http://fdb.cz/filmy-obsazeni/12-film.html",
+    "response": "<html>Fixture credits</html>"
+  },
+  {
+    "method": "GET",
+    "url": "http://fdb.cz/filmy-popis-obsah/12-film.html",
+    "response": "Popis / Obsah / Info:</strong><br> A fictional synopsis.<br><br><strong>"
+  }
+]

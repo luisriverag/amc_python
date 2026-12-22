@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "https://www.animenewsnetwork.com/encyclopedia/search.php?searchbox=Example",
+    "response": "<h2>Search results</h2><a href=\"/encyclopedia/anime.php?id=204\">Example series</a><a href=\"/encyclopedia/anime.php?id=205\">Another example</a><br>"
+  },
+  {
+    "method": "GET",
+    "url": "https://cdn.animenewsnetwork.com/encyclopedia/api.xml?anime=204",
+    "response": "<ann><anime id=\"204\"><info type=\"Main title\" lang=\"EN\">Example Series</info><info type=\"Alternative title\" lang=\"FR\">Série exemple</info><info type=\"Vintage\">2004-01-12</info><info type=\"Genres\">Adventure</info><info type=\"Plot Summary\">A synthetic episode description.</info><info type=\"Running time\">24</info><info type=\"Number of episodes\">12</info><ratings weighted_score=\"8.2\"/></anime></ann>"
+  },
+  {
+    "method": "GET",
+    "url": "https://cdn.animenewsnetwork.com/encyclopedia/api.xml?anime=205",
+    "response": "<ann><anime id=\"205\"><info type=\"Main title\" lang=\"EN\">Another Example</info><info type=\"Vintage\">2006-01-12</info><info type=\"Genres\">Drama</info></anime></ann>"
+  }
+]

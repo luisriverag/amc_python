@@ -1,0 +1,12 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.animator.ru/db/index.phtml?cPage=&p=search&SearchMask=1&text=Example",
+    "response": "\u00ee\u00c1\u00ca\u00c4\u00c5\u00ce\u00cf 1<a href=\"index.phtml?p=show_film&fid=12\">Example Film</a></td>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.animator.ru/db/index.phtml?p=show_film&fid=12",
+    "response": "<h2 class=\"FilmName\">Example Film</h2>\n<table><td>Spacer 1</td><td>Spacer 2</td><td>Short, 12 min.</td>\n<td><span>Sample Studio</span>, 2004<br>\n</td></table>"
+  }
+]

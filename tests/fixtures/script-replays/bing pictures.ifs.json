@@ -1,0 +1,12 @@
+[
+  {
+    "method": "GET",
+    "url": "https://www.bing.com/images/search?q=COVER%20Example&qft=+filterui:imagesize-large+filterui:aspect-tall&FORM=R5IR28",
+    "response": "<a class=\"thumb\" href=\"https://www.bing.com/fixture.png\"><div class=\"des\">Example cover</div><div class=\"fileInfo\">"
+  },
+  {
+    "method": "GET",
+    "url": "https://www.bing.com/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

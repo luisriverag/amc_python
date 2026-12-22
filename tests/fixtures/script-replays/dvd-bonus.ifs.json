@@ -1,0 +1,13 @@
+[
+  {
+    "method": "POST",
+    "url": "http://www.dvd-bonus.com/moteur/recherche.php",
+    "body": "mot=Example&operateur=et",
+    "response": "<a href=\"../resultat_fiche.php?ID=5&type=Bonus cachés\">Example Film</a>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.dvd-bonus.com/resultat_fiche.php?ID=5&type=Bonus%20cach%C3%A9s",
+    "response": "<strong><span class=\"paragraphenoir\">Comment faire ?</span></strong><br> <span>Open the extras menu.</span>"
+  }
+]

@@ -1,3 +1,5 @@
+from email.message import Message
+from io import BytesIO
 from urllib.error import HTTPError
 
 import pytest
@@ -42,3 +44,23 @@ def test_script_web_bounds_requests_and_reports_redirects(monkeypatch):
     web.requests = 12
     with pytest.raises(ValueError, match="request limit"):
         web.request("GET", "https://example.com/", "", "")
+
+
+@pytest.mark.parametrize(
+    ("content_type", "payload", "expected"),
+    [
+        ("text/plain", b"Caf\xc3\xa9", "Café"),
+        ("text/plain", b"Caf\xe9 \x93film\x94", "Café “film”"),
+        ("text/plain; charset=iso-8859-15", b"\xa4", "€"),
+    ],
+)
+def test_script_web_decodes_declared_charset_and_legacy_untagged_text(
+    content_type, payload, expected, monkeypatch
+):
+    web = ScriptWeb(("example.com",))
+    headers = Message()
+    headers["Content-Type"] = content_type
+    response = BytesIO(payload)
+    response.headers = headers
+    monkeypatch.setattr(web.opener, "open", lambda *args, **kwargs: response)
+    assert web.request("GET", "https://example.com/", "", "") == expected

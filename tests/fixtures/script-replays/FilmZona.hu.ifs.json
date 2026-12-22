@@ -1,0 +1,7 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.filmzona.hu/index.php?stext=Example&PHPSESSID=&a=keres&stype=2",
+    "response": "<div class=\"film_title\">Film Pelda</div><div class=\"sub\">Eredeti cím: Example Film (USA - 2004)<br>"
+  }
+]

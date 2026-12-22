@@ -1,0 +1,7 @@
+[
+  {
+    "method": "GET",
+    "url": "https://www.filmscoop.it/film_al_cinema/esempio.asp",
+    "response": "<h1 class=\"TitoloFilmUpper\"><a>Film Esempio</a></h1>\n<h2><strong>Titolo Originale</strong>: Example Film</h2>\n<strong>Nazionalit&agrave;</strong>: Italia 2004<br /><strong>Genere</strong>: <a>Dramma</a>\n<div class=\"BoxLeft\">"
+  }
+]

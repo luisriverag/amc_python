@@ -1,0 +1,7 @@
+[
+  {
+    "method": "GET",
+    "url": "https://www.comingsoon.it/film/esempio/5/scheda/",
+    "response": "<h1 class=\"titolo h1\">Film Esempio</h1><div class=\"sottotitolo h3\">( Example Film )</div>\n<div><b>Genere:</b>Dramma</div><div><b>Regia:</b>Sample Director</div>\n<div><b>Anno:</b>2004</div><div><b>Paese:</b>Italia</div>"
+  }
+]

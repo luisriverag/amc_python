@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.dvdnet.ru/index.php?p=9&searching=y&checkform=y&search=Example",
+    "response": "<p>\u00cf\u00ee \u00e2\u00e0\u00f8\u00e5\u00ec\u00f3 \u00e7\u00e0\u00ef\u00f0\u00ee\u00f1\u00f3 \u00e2 \u00e1\u00e0\u00e7\u00e5 \u00ed\u00e0\u00e9\u00e4\u00e5\u00ed\u00ee:</p>\n<b>\u00d4\u00c8\u00cb\u00dc\u00cc\u00db (\u00e6\u00e0\u00ed\u00f0 \u00e8 \u00e0\u00ea\u00f2\u00b8\u00f0\u00fb, \u00e8\u00e3\u00f0\u00e0\u00fe\u00f9\u00e8\u00e5 \u00e3\u00eb\u00e0\u00e2\u00ed\u00fb\u00e5 \u00f0\u00ee\u00eb\u00e8):</b><br>\n<a href=\"index.php?p=12\"><i>Example Film</i> </a><br><span>\n</table>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.dvdnet.ru/index.php?p=12",
+    "response": "<script>window.open(\"pict/fixture.png\")</script>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.dvdnet.ru/pict/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

@@ -2,13 +2,216 @@ from pathlib import Path
 
 import pytest
 
-from amc.cli import main
+from amc.cli import EXIT_ERROR, main
 from amc.custom_fields import editable_custom_fields
 from amc.model import Movie
 from amc.script_runtime import preview_catalog_script, validate_catalog_script
 from amc.storage import load
 
 SWAP_FIELDS = Path(__file__).parents[1] / "fixtures" / "script-runtime" / "SwapFields.ifs"
+
+
+def test_publisher_companions_publish_with_the_reviewed_script_and_keep_rollback(
+    tmp_path, monkeypatch
+):
+    from amc import storage
+    from amc.script_runtime import review_script_update, save_catalog_script
+
+    script = tmp_path / "import.ifs"
+    original = b"begin SetField(fieldComments, 'Local edit'); end."
+    script.write_bytes(original)
+    updated = b"uses Helper; begin SetField(fieldComments, Message); end."
+    units = {
+        "helper": "unit Helper; uses Details; const Message=ResultText; end.",
+        "details": "unit Details; const ResultText='From companion'; end.",
+    }
+
+    def interrupted(name):
+        if name == "details":
+            raise OSError("download interrupted")
+        return units[name]
+
+    with pytest.raises(OSError, match="download interrupted"):
+        review_script_update(script, updated, tmp_path, fetch_unit=interrupted)
+    assert script.read_bytes() == original and not (tmp_path / ".amc-script-units").exists()
+    _, hashes = review_script_update(script, updated, tmp_path, fetch_unit=units.__getitem__)
+    assert set(hashes) == units.keys()
+    assert script.read_bytes() == original
+    publish = storage.replace_and_sync_directory
+
+    def fail_script(source, destination):
+        if destination == script:
+            raise OSError("script publication failed")
+        publish(source, destination)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(storage, "replace_and_sync_directory", fail_script)
+        with pytest.raises(OSError, match="publication failed"):
+            save_catalog_script(script, updated, pinned_units=units)
+    assert preview_catalog_script(script, Movie()).movie.comments == "Local edit"
+    save_catalog_script(script, updated, pinned_units=units)
+    assert script.with_suffix(".ifs.bak").read_bytes() == original
+    assert preview_catalog_script(script, Movie()).movie.comments == "From companion"
+    assert not list(tmp_path.glob("*.pas"))
+    save_catalog_script(script, original)
+    assert preview_catalog_script(script, Movie()).movie.comments == "Local edit"
+    assert (
+        preview_catalog_script(script.with_suffix(".ifs.bak"), Movie()).movie.comments
+        == "From companion"
+    )
+
+
+def test_script_picture_properties_use_embedded_data_and_never_open_links(tmp_path, monkeypatch):
+    import base64
+    import io
+
+    from PIL import Image
+
+    buffer = io.BytesIO()
+    Image.new("RGB", (4, 3)).save(buffer, "PNG")
+    picture = base64.b64encode(buffer.getvalue()).decode()
+    script = tmp_path / "dimensions.ifs"
+    script.write_text(
+        "begin SetField(fieldComments, PictureExt + ':' + IntToStr(PictureWidth) + ':' +"
+        " IntToStr(PictureHeight) + ':' + GetExtraPictureExt(0) + ':' +"
+        " IntToStr(GetExtraPictureWidth(0)) + ':' + IntToStr(GetExtraPictureHeight(0)) + ':' +"
+        " GetExtraPictureExt(1) + ':' + IntToStr(GetExtraPictureWidth(1))); end.",
+        encoding="utf-8",
+    )
+    movie = Movie(
+        picture=r"C:\Pictures\wrong.jpg",
+        extras={
+            "native_picture_base64": picture,
+            "native_supplementary_records": [
+                {"picture_base64": picture},
+                {"picture_path": r"photos\linked.gif"},
+            ],
+        },
+    )
+    open_image = Image.open
+
+    def embedded_only(stream, *args, **kwargs):
+        assert isinstance(stream, io.BytesIO)
+        return open_image(stream, *args, **kwargs)
+
+    monkeypatch.setattr(Image, "open", embedded_only)
+    assert preview_catalog_script(script, movie).movie.comments == ".png:4:3:.png:4:3:.gif:0"
+
+
+def test_original_xml_import_uses_only_the_selected_file(tmp_path: Path):
+    from zipfile import ZipFile
+
+    script = tmp_path / "XMLImport.ifs"
+    root = Path(__file__).resolve().parents[2]
+    with ZipFile(root / "tools/packaging/extras/amc-4.2.3.3-scripts.zip") as archive:
+        script.write_bytes(archive.read(script.name))
+    payload = (
+        b"<AntMovieCatalog><Catalog><Contents>"
+        b'<Movie OriginalTitle="Example One" TranslatedTitle="Example One" Year="2001"/>'
+        b'<Movie OriginalTitle="Example Two" TranslatedTitle="Example Two" Year="2002"/>'
+        b"</Contents></Catalog></AntMovieCatalog>"
+    )
+    arguments = dict(inputs=(r"C:\Virtual\source.xml", "Example"), pick_indices=(1,))
+    with pytest.raises(ValueError, match="input was not selected"):
+        preview_catalog_script(script, Movie(title="Original"), **arguments)
+    preview = preview_catalog_script(
+        script, Movie(title="Original"), file_inputs={"c:/virtual/SOURCE.XML": payload}, **arguments
+    )
+    assert (preview.movie.original_title, preview.movie.year) == ("Example Two", 2002)
+
+
+def test_script_file_export_previews_before_writing_and_leaves_catalog_unchanged(tmp_path, capsys):
+    import json
+    from zipfile import ZipFile
+
+    from amc.application import CatalogService
+
+    catalog = tmp_path / "catalog.json"
+    CatalogService(catalog).add(Movie(title="Original"))
+    original = catalog.read_bytes()
+    text = tmp_path / "selected.txt"
+    text.write_bytes(b"Title\r\n")
+    script = tmp_path / "export.ifs"
+    script.write_text(
+        "var lines: TStringList; begin lines := TStringList.Create; "
+        "if FileExists('C:/Virtual/READ.txt') then lines.LoadFromFile('C:/Virtual/READ.txt'); "
+        "lines.Insert(0, ExtractFilePath('C:\\Virtual\\movie.avi') + "
+        "ChangeFileExt(ExtractFileName('C:\\Virtual\\movie.avi'), '.mkv')); "
+        "lines.Sort; "
+        "lines.SaveToFile('C:\\Reports\\view.txt'); end.",
+        encoding="utf-8",
+    )
+    args = [
+        "--catalog",
+        str(catalog),
+        "run-script",
+        str(script),
+        "1",
+        "--input-file",
+        rf"c:\virtual\read.txt={text}",
+    ]
+    assert main(args) == EXIT_ERROR
+    assert "output was not approved" in capsys.readouterr().err
+    args.extend(("--output-file", "c:/reports/view.txt"))
+    assert main(args) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["exports"][0]["name"] == "c:/reports/view.txt"
+    assert not list(tmp_path.glob("*.zip"))
+    destination = tmp_path / "results.zip"
+    assert main([*args, "--export-zip", str(destination)]) == 0
+    with ZipFile(destination) as exported:
+        assert exported.namelist() == ["view.txt"]
+        assert exported.read("view.txt") == b"C:\\Virtual\\movie.mkv\r\nTitle\r\n"
+    before_zip = destination.read_bytes()
+    assert main([*args, "--export-zip", str(destination)]) == EXIT_ERROR
+    assert main([*args, "--apply"]) == EXIT_ERROR
+    assert destination.read_bytes() == before_zip and catalog.read_bytes() == original
+
+
+def test_script_xml_file_disallows_a_utf16_document_type(tmp_path):
+    script = tmp_path / "parse.ifs"
+    script.write_text(
+        "var doc: TJvSimpleXml; begin doc := TJvSimpleXml.Create(nil); "
+        "doc.LoadFromFile('source.xml'); end.",
+        encoding="utf-8",
+    )
+    data = '<?xml version="1.0" encoding="UTF-16"?><!DOCTYPE movie><movie/>'.encode("utf-16")
+    with pytest.raises(ValueError, match="contains a document type"):
+        preview_catalog_script(script, Movie(), file_inputs={"source.xml": data})
+
+
+def test_script_stages_xml_and_embedded_movie_and_extra_pictures(tmp_path):
+    import base64
+    import io
+
+    from PIL import Image
+
+    script = tmp_path / "export.ifs"
+    script.write_text(
+        "var doc: TJvSimpleXml; begin doc := TJvSimpleXml.Create(nil); "
+        "doc.LoadFromFile('source.xml'); doc.SaveToFile('report.xml'); "
+        "ExportPicture('poster.png'); ExportExtraPicture(0, 'extra.png'); end.",
+        encoding="utf-8",
+    )
+    image = io.BytesIO()
+    Image.new("RGB", (4, 3)).save(image, "PNG")
+    picture = base64.b64encode(image.getvalue()).decode()
+    movie = Movie(
+        extras={
+            "native_picture_base64": picture,
+            "native_supplementary_records": [{"picture_base64": picture}],
+        }
+    )
+    preview = preview_catalog_script(
+        script,
+        movie,
+        file_inputs={"source.xml": b"<movie />"},
+        file_outputs=("report.xml", "poster.png", "extra.png"),
+    )
+    contents = dict(preview.exports)
+    assert contents["report.xml"].startswith(b"<?xml")
+    assert contents["extra.png"] == contents["poster.png"] == image.getvalue()
+    assert preview.movie == movie and list(tmp_path.iterdir()) == [script]
 
 
 def test_pick_tree_can_replay_pagination_and_return_a_duplicate_address_index(tmp_path: Path):
@@ -357,6 +560,29 @@ def test_legacy_picker_preserves_duplicate_labels_and_zero_based_index(tmp_path:
     )
     result = preview_catalog_script(script, Movie(), pick_indices=(1,))
     assert result.movie.comments == "Same:1:A%20B&C=%23:++"
+
+
+def test_string_utils_last_pos_consumes_non_overlapping_matches(tmp_path: Path):
+    script = tmp_path / "last_pos.ifs"
+    script.write_text(
+        "uses StringUtils1; begin "
+        "SetField(fieldComments, IntToStr(LastPos('aa', 'aaaaa')) + ':' + "
+        "IntToStr(LastPos('Z', 'aaaaa')) + ':' + IntToStr(LastPos('', 'aaaaa'))); end.",
+        encoding="utf-8",
+    )
+    assert preview_catalog_script(script, Movie()).movie.comments == "3:0:0"
+
+
+def test_decode_date_writes_pascal_output_variables(tmp_path: Path):
+    script = tmp_path / "date.ifs"
+    script.write_text(
+        "var year, month, day: Integer; begin "
+        "DecodeDate(2.5, year, month, day); "
+        "SetField(fieldComments, IntToStr(year) + ':' + IntToStr(month) + ':' + "
+        "IntToStr(day) + ':' + DateToStr(2.5)); end.",
+        encoding="utf-8",
+    )
+    assert preview_catalog_script(script, Movie()).movie.comments == "1900:1:1:1900-01-01"
 
 
 def test_recorded_html_import_sets_typed_fields_and_cleans_description(tmp_path: Path):
@@ -871,6 +1097,11 @@ def test_bounded_regex_iteration_in_scripts(tmp_path):
             "AxC1",
         ),
         (
+            "var s: string; begin s := 'C:\\Media'; StrSet('E', 1, s); "
+            "StrSet('X', 99, s); SetField(fieldComments, s + StringOfChar('*', 3)); end.",
+            r"E:\Media***",
+        ),
+        (
             "var a: array[1..3] of integer; begin SetField(fieldComments,IntToStr(Length(a)) + IntToStr(StrToInt('bad',7))); end.",
             "37",
         ),
@@ -1018,3 +1249,99 @@ def test_script_confirmation_and_list_cancellation(tmp_path):
     )
     with pytest.raises(ScriptCancelled):
         preview_catalog_script(script, Movie(), confirm=lambda *args: None)
+
+
+def test_string_list_comma_text_parses_delphi_quoting_and_empty_items(tmp_path):
+    script = tmp_path / "CommaText.ifs"
+    script.write_text(
+        '''program CommaText;
+var items: TStringList;
+begin
+  items := TStringList.Create;
+  items.CommaText := ' one two,,"name=three, ""quoted""", ';
+  SetField(fieldComments, IntToStr(items.Count) + ':' + items.GetString(0) + ':' +
+    items.GetString(1) + ':' + items.GetString(2) + ':' + items.GetName(3) + ':' +
+    items.GetString(3) + ':' + items.GetString(4));
+  items.Free;
+end.
+''',
+        encoding="utf-8",
+    )
+    result = preview_catalog_script(script, Movie(number=1, original_title="Example"))
+    assert result.movie.comments == '5:one:two::name:name=three, "quoted":'
+
+
+def test_sorted_tree_preserves_inserted_identifier_and_heading_groups(tmp_path):
+    script = tmp_path / "SortedTree.ifs"
+    script.write_text(
+        """program SortedTree;
+var selected: string;
+    identifier: integer;
+begin
+  PickTreeAdd('Zulu heading', '');
+  PickTreeAdd('Aardvark option', 'https://example.test/first');
+  PickTreeAdd('Alpha heading', '');
+  PickTreeAdd('Zebra option', 'https://example.test/second');
+  PickTreeAdd('Beta option', 'https://example.test/third');
+  PickTreeSort;
+  if PickTreeExec2(selected, identifier) then
+    SetField(fieldComments, IntToStr(identifier) + ':' + selected);
+end.
+""",
+        encoding="utf-8",
+    )
+
+    def choose(_title, _message, labels):
+        assert labels == ("Beta option", "Zebra option", "Aardvark option")
+        return 0
+
+    result = preview_catalog_script(
+        script, Movie(number=1, original_title="Example"), choose_tree=choose
+    )
+    assert result.movie.comments == "2:https://example.test/third"
+
+
+def test_virtual_delete_cannot_remove_read_only_input(tmp_path):
+    script = tmp_path / "Discard.ifs"
+    input_file = tmp_path / "input.txt"
+    input_file.write_text("Preserved", encoding="utf-8")
+    script.write_text(
+        """program Discard;
+var lines: TStringList;
+begin
+  if DeleteFile('input.txt') then Error;
+  lines := TStringList.Create;
+  lines.LoadFromFile('input.txt');
+  lines.SaveToFile('staged.txt');
+  if not DeleteFile('staged.txt') then Error;
+  if FileExists('staged.txt') then Error;
+  SetField(fieldComments, lines.GetString(0));
+end.
+""",
+        encoding="utf-8",
+    )
+    result = preview_catalog_script(
+        script,
+        Movie(number=1, original_title="Example"),
+        file_inputs={"input.txt": input_file.read_bytes()},
+        file_outputs=("staged.txt",),
+    )
+    assert result.movie.comments == "Preserved" and not result.exports
+    assert input_file.read_text(encoding="utf-8") == "Preserved"
+
+
+def test_reverse_ansi_search_preserves_offsets_and_end_position(tmp_path):
+    script = tmp_path / "ReverseFind.ifs"
+    script.write_text(
+        """program ReverseFind;
+begin
+  SetField(fieldComments,
+    IntToStr(AnsiLastPosEx('cafe', 'Café Café', True, True)) + ':' +
+    IntToStr(AnsiLastPosEx2('cafe', 'Café Café', True, True, 6)) + ':' +
+    IntToStr(AnsiLastPosEx('cafe', 'Café Café', True, False)));
+end.
+""",
+        encoding="utf-8",
+    )
+    result = preview_catalog_script(script, Movie(number=1, original_title="Example"))
+    assert result.movie.comments == "6:1:0"

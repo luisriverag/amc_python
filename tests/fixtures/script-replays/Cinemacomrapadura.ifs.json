@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "http://cinemacomrapadura.com.br/?s=Example",
+    "response": "<h4 class=\"block_title filmes_title\">Filmes</h4><a href=\"http://cinemacomrapadura.com.br/filmes/example\" rel=\"item\"><em>(Example Film)</em></a>"
+  },
+  {
+    "method": "GET",
+    "url": "http://cinemacomrapadura.com.br/filmes/example",
+    "response": "<title>Filme »  Filme Exemplo</title><meta name=\"description\" content=\"Example Film, 2004\" />\n<dt>Origem:</dt><dd>Brasil</dd>\n<dt>Gênero: </dt><dd>Drama</dd>\n<dt>Duração: </dt><dd>92 min</dd>\n<div class=\"sinopse\">Sinopse fictícia.</div>\n<img src=\"http://cinemacomrapadura.com.br/filmes/poster/fixture.jpg\">"
+  },
+  {
+    "method": "GET",
+    "url": "http://cinemacomrapadura.com.br/filmes/poster/fixture.jpg",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

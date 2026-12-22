@@ -1,0 +1,12 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.google.es/search?num=100&hl=es&as_qdr=all&q=Example+site%3Awww.cine5x.com&btnG=B%C3%BAsqueda&meta=",
+    "response": "en el dominio <b>www.cine5x.com</b><a href=\"http://www.cine5x.com/pelicula/example.html\" class=\"hit\" title=\"(5)\">Cine5X: Example Film</a></h2></body>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.cine5x.com/pelicula/example.html",
+    "response": "<title>Cine5X: Película Ejemplo (Example Film)</title>\nTitulo Original <b>Example Film</b>"
+  }
+]

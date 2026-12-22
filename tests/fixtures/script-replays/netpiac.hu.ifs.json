@@ -1,0 +1,8 @@
+[
+  {
+    "method": "POST",
+    "url": "http://www.netpiac.hu/display/index.phtml?limit=50&style=1&do=talalatok&do2=gyors&ujkereses=1&hol=3&szoveg=Example",
+    "body": "",
+    "response": "<div class=\"txt\">\n<span class=\"ib2\">Film Pelda</span><span class=\"ib3\">(Example Film)<br>Drama, 2004 - USA film</span>\nHossza:\n<td class=\"txt\">92 perc</td>\n"
+  }
+]

@@ -1,0 +1,7 @@
+[
+  {
+    "method": "GET",
+    "url": "http://kino.gbg.bg/index.php?p=srch&keyw=Example&where=movies",
+    "response": "<td class=\"black10\"><b>Primeren film <span class=\"black11\">Example Film)</span></td>\n<b>\u00c3\u00ee\u00e4\u00e8\u00ed\u00e0:</b> 2004<br>\n<b>\u00cf\u00f0\u00ee\u00e8\u00e7\u00e2\u00ee\u00e4\u00f1\u00f2\u00e2\u00ee:</b> Bulgaria<br>"
+  }
+]

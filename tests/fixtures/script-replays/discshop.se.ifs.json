@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.discshop.se/advanced_search.php?title=Example&person_1=&condition_person=AND&person_2=&director=&year1=1900&year2=2011&country=&keyword_1=&condition_key=AND&keyword_2=&price_1=0&price_2=5000&subtitles=&soundsystem_1=&soundsystem_2=&media_type=&distributor=&origin=&package=&action=search&type=movies&view=1&page_size=200",
+    "response": "Visar 1-1 av 1<h3><a href=\"http://www.discshop.se/film/12\">Example Film</a></h3><div class=\"head\">"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.discshop.se/film/12",
+    "response": "Lokal titel</b><br/>Exempelfilm</p>\nOriginaltitel</b><br/>Example Film</p>\nPremiärår</b><br/>2004</p>\nSpeltid</b><br/>92 min</p>\nRegi</b><br/>Sample Director</p>\n<meta property=\"og:image\" content=\"http://www.discshop.se/front_normal/fixture.png\">"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.discshop.se/front_large/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

@@ -1,0 +1,7 @@
+[
+  {
+    "method": "GET",
+    "url": "https://www.kultvideo.com/article.aspx?film=5&adtst=1",
+    "response": "<td align=\"left\" valign=\"top\" class=\"article_sheet_filmtitle\">Film Esempio</td>\n<span class=\"article_sheet_filmsubtitle\">Example Film</span>\n<td>Francia (2004) - Colore</td>"
+  }
+]

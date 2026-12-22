@@ -1,0 +1,7 @@
+[
+  {
+    "method": "GET",
+    "url": "http://imdb.com/title/tt1234567",
+    "response": "<title>Example Film (2004)</title>\n<input type=\"hidden\" name=\"auto\" value=\"legacy/title/tt1234567/\"><input type=\"hidden\">"
+  }
+]

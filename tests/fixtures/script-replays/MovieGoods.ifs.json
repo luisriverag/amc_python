@@ -1,0 +1,12 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.moviegoods.com/search/search.asp?keywords=Example",
+    "response": "<div class=\"more_posters_option\"><a><img src=\"/Assets/product_images/1010/fixture.png\" alt=\"Example\"><br />Example Poster</a></div>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.moviegoods.com/Assets/product_images/1020/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

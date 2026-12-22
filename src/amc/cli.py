@@ -462,9 +462,7 @@ def parser() -> argparse.ArgumentParser:
     configure.add_argument("--parameter", action="append", default=[], metavar="NAME=VALUE")
     configure.add_argument("--load", type=Path, metavar="SETTINGS")
     configure.add_argument("--save", type=Path, metavar="SETTINGS")
-    run_script = commands.add_parser(
-        "run-script", help="preview or apply a supported catalog-only AMC script"
-    )
+    run_script = commands.add_parser("run-script", help="preview or apply a supported AMC script")
     run_script.add_argument("path", type=Path)
     run_script.add_argument("number", type=int)
     run_script.add_argument(
@@ -494,6 +492,26 @@ def parser() -> argparse.ArgumentParser:
     run_script.add_argument("--responses", type=Path, metavar="RECORDING")
     run_script.add_argument("--units-dir", type=Path, metavar="DIRECTORY")
     run_script.add_argument("--allow-host", action="append", default=[], metavar="HOST")
+    run_script.add_argument(
+        "--input-file",
+        action="append",
+        default=[],
+        metavar="NAME=FILE",
+        help="allow the script to read one selected file under a virtual name",
+    )
+    run_script.add_argument(
+        "--output-file",
+        action="append",
+        default=[],
+        metavar="NAME",
+        help="allow the script to stage one output under a virtual name",
+    )
+    run_script.add_argument(
+        "--export-zip",
+        type=Path,
+        metavar="NEW_ZIP",
+        help="write the staged outputs to a new ZIP archive",
+    )
     run_script.add_argument("--apply", action="store_true", help="save the validated changes")
     script_workspace = commands.add_parser(
         "prepare-script-run", help="make an isolated AMC catalog for an original AMC script run"
@@ -654,9 +672,14 @@ def _run(args: argparse.Namespace) -> int:
     service = CatalogService(args.catalog)
     catalog = service.catalog
     if args.command == "run-script":
+        from .script_files import load_script_inputs, write_script_export
         from .script_runtime import preview_catalog_script
         from .scripts import keyring_parameter
 
+        if args.apply and (args.output_file or args.export_zip):
+            raise ValueError("Apply catalog changes and export script files in separate runs.")
+        if args.export_zip and not args.output_file:
+            raise ValueError("Choose at least one approved --output-file for --export-zip.")
         parameters = dict(_assignments(args.parameter, "script parameter"))
         for parameter, account in _assignments(args.keyring, "keyring parameter"):
             parameters[parameter] = keyring_parameter(account)
@@ -677,12 +700,27 @@ def _run(args: argparse.Namespace) -> int:
             pick_indices=tuple(args.pick_index),
             decisions=tuple(value == "yes" for value in args.decision),
             notify=lambda message: print(message, file=sys.stderr),
+            file_inputs=load_script_inputs(_assignments(args.input_file, "script input file")),
+            file_outputs=tuple(args.output_file),
         )
         if args.apply and preview.changes:
             service.apply_script_movies(
                 [preview.movie], script_name=preview.script_name, source_hash=preview.source_hash
             )
-        print(json.dumps([asdict(change) for change in preview.changes], ensure_ascii=False))
+        if args.export_zip:
+            write_script_export(args.export_zip, preview.exports)
+        changes = [asdict(change) for change in preview.changes]
+        script_output = (
+            {
+                "changes": changes,
+                "exports": [
+                    {"name": name, "bytes": len(payload)} for name, payload in preview.exports
+                ],
+            }
+            if args.output_file
+            else changes
+        )
+        print(json.dumps(script_output, ensure_ascii=False))
         return EXIT_SUCCESS
     if args.command == "prepare-script-run":
         from .script_exchange import prepare_script_workspace

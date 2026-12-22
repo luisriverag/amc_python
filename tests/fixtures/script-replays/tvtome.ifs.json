@@ -1,0 +1,12 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.tvtome.com/StargateSG1/eplist.html",
+    "response": "<table>\n<tr><td colspan=\"6\"><b>Season One</b></td></tr>\n<td>x</td><td nowrap class=\"small\"> 1-2<small><a href=\"/episode12.html\">Example Episode</a>\n</table>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.tvtome.com/episode12.html",
+    "response": "<table width=777><tr><td align=center>\n<h1>Example Episode</h1>\n<td>First Aired</td><td class=\"row2\">June 2, 2004</td></tr>\n<td nowrap>Avg. Rating:</td><td>8.5</td></tr>\n<td nowrap>Votes Cast:</td><td>20</td></tr>\n<td>Writer</td><nobr>Sample Writer</nobr><br></td></tr>\n<td>Director</td><nobr>Sample Director</nobr><br></td></tr>\n<b>Guest Stars:</b>\n<a href=\"actor\">Sample Actor</nobr></td></tr>\n<a name=\"synopsis\">\n<tr><td>\nA fictional episode.</td></tr>\n<a name=\"notes\">\n<tr><td>\nA fictional production note.</td></tr>"
+  }
+]

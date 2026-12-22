@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.cineplayers.com/busca.php?busca=Example",
+    "response": "<html>\n<a href=\"filme-example\">Example</a>\n</html>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.cineplayers.com/filme-example",
+    "response": "<div>&nbsp;Gênero: Drama</div>\n<span class=\"tit\">Example Brazilian</span>\n<span class=\"txt_italico\">(Example Film, 2001)</span>\nDireção:</span> Example Director<br>\nOrigem:</span> Brasil<br>\nDuração:</span> 96 minutos<br>\n<img height=\"182\" src=\"fixture.png\">"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.cineplayers.com/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

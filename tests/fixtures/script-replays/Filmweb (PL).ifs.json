@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "https://www.filmweb.pl/film/Example-2004-12",
+    "response": "<meta property=\"og:url\" content=\"https://www.filmweb.pl/film/Example-2004-12\">\n<header class=\"filmCoverSection fixture\"><h1 itemprop=\"name\">Film Przyklad</h1>\n<span class=\"filmCoverSection__originalTitle\">Example Film</span>\n<span class=\"filmCoverSection__year\">2004</span></header>\n<div class=\"filmRating filmRating--filmRate filmRating--hasPanel\"><span class=\"filmRating__rateValue\">7,5</span><div class=\"filmRatingHeader\">\n<div class=\"filmPosterSection__poster\"><img data-image=\"https://example.test/fixture.1.jpg\"></div>\n<span data-duration=\"92\"></span><a href=\"https://www.filmweb.pl/film/Example-2004-12/descs\">Descriptions</a>"
+  },
+  {
+    "method": "GET",
+    "url": "https://www.filmweb.pl/film/Example-2004-12/descs",
+    "response": "<section><ul class=\"descriptionSection__list\"></ul></section>"
+  },
+  {
+    "method": "GET",
+    "url": "https://example.test/fixture.3.jpg",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "http://world-art.ru/search.php?name=Example&sector=animation",
+    "response": "<meta http-equiv=\"Refresh\" content=\"0;url=/animation/animation.php?id=12\">"
+  },
+  {
+    "method": "GET",
+    "url": "http://world-art.ru/animation/animation.php?id=12",
+    "response": "<img src=img/back.gif border=0></a>&nbsp;&nbsp;Primer [</font>\n<a href=\"year\"><font size=3 color=#990000> 2004</font></a><font size=3>]\n<table><tr><td Valign=top align=right><img src=\"fixture.jpg\">"
+  },
+  {
+    "method": "GET",
+    "url": "http://world-art.ru/animation/fixture.jpg",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

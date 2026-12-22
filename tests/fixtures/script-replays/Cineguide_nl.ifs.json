@@ -1,0 +1,12 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.cinebel.be/nl/srch.asp?mot=Example",
+    "response": "<span class=\"title01\"><u>Example Film</u></span>\n<img\tsrc=\"/portal/resources/movie/fixture.jpg\">\n<table width=\"120\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\"><tr>\n<td class=\"classique\">Belgium</td>\n<td class=\"classique\">2004</td>\n<td class=\"classique\">Drama</td>\n<td class=\"classique\">1u32 min</td></tr></table>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.cinebel.be/portal/resources/movie/fixture.jpg",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

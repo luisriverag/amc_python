@@ -5,6 +5,12 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ## [Unreleased]
 
+- Support the original AMC StringUtils1 `TextBefore` limits and state in the fallback runtime. Replay an original AnimeNfo search and verify apply, reopen and Undo in JSON and AMC.
+- Replay the original BDFCI XML search and verify cancellation, result selection, apply, reopen and Undo in AMC.
+- Replay the original 365dni.cz HTML importer through apply and AMC reopen, including embedded artwork.
+- Desktop script updates can review and install missing publisher companion units without replacing shared local units. Scripts can read embedded picture dimensions and format.
+- Run original XML imports and stage text, XML, and picture exports using explicitly selected CLI file aliases. Add Windows-style path helpers and string-list sorting and insertion.
+- Expand installer-script verification with local maintenance, approved file import and export, recorded provider results, and safe no-match paths. Document the live Moviecovers metadata checks and add a legacy response charset fallback.
 - Stage verified batch backups only once to avoid nested temporary paths during Windows saves.
 - Follow persistent movie IDs after renumbering. Clear ambiguous saved selections when files or records change.
 - Show batch results and retry guidance. Keep script commands, loan history and the original command guide usable at large text sizes.

@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "https://www.amazon.fr/s?i=dvd&k=Example",
+    "response": "<a class=\"a-link-normal s-no-outline\" href=\"/dp/FIXTURE\">Example</a>"
+  },
+  {
+    "method": "GET",
+    "url": "https://www.amazon.fr/dp/FIXTURE",
+    "response": "<div id=\"imgTagWrapperId\"><img src=\"https://www.amazon.fr/fixture.png\"></div><span class=\"product-title-word-break\">Example Edition</span><div>Acteurs<span>Sample Actor</span></div><div>Date de sortie<span>Le 12 mai 2005</span></div><div>Studio<span>Sample Studio</span></div><div id=\"productDescription\"><p>A synthetic edition description.</p></div><div>Réalisateur<span>Sample Director</span></div><div>Sous-titre<span>French</span></div>"
+  },
+  {
+    "method": "GET",
+    "url": "https://www.amazon.fr/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

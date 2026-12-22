@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import re
+from html.parser import HTMLParser
 from http.client import HTTPException
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 _HOST = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*")
@@ -26,6 +27,39 @@ def download_script_update(filename: str) -> bytes:
         "GET", SCRIPT_UPDATE_URL + quote(filename, safe=""), "", "", _MAX_REPLY
     )
     return payload
+
+
+class _PublisherUnitIndex(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.names: dict[str, set[str]] = {}
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        href = dict(attrs).get("href")
+        filename = unquote(href) if tag == "a" and href else ""
+        if re.fullmatch(r"[a-zA-Z_][a-zA-Z_0-9]*\.[pP][aA][sS]", filename):
+            self.names.setdefault(filename[:-4].lower(), set()).add(filename)
+
+
+class PublisherUnits:
+    """Resolve missing companions only from the publisher's bounded HTTPS index."""
+
+    def __init__(self) -> None:
+        self.client = ScriptWeb(("update.antp.be",))
+        self.index: _PublisherUnitIndex | None = None
+
+    def download(self, name: str) -> bytes:
+        if self.index is None:
+            parser = _PublisherUnitIndex()
+            parser.feed(self.client.request("GET", SCRIPT_UPDATE_URL, "", ""))
+            self.index = parser
+        names = self.index.names.get(name, set())
+        if len(names) != 1:
+            raise ValueError(f"AMC publisher unit missing or ambiguous: {name}")
+        filename = next(iter(names))
+        return self.client._fetch(
+            "GET", SCRIPT_UPDATE_URL + quote(filename, safe=""), "", "", _MAX_REPLY
+        )[0]
 
 
 class ScriptConnectionError(ValueError):
@@ -51,6 +85,12 @@ class ScriptWeb:
     def request(self, method: str, url: str, body: str, content_type: str) -> str:
         payload, encoding = self._fetch(method, url, body, content_type, _MAX_REPLY)
         try:
+            if encoding is None:
+                try:
+                    return payload.decode("utf-8-sig")
+                except UnicodeDecodeError:
+                    # Older AMC providers may omit the charset on Windows text.
+                    encoding = "cp1252"
             return payload.decode(encoding, errors="replace")
         except LookupError as error:
             raise ValueError("unsupported script web response encoding") from error
@@ -60,7 +100,7 @@ class ScriptWeb:
 
     def _fetch(
         self, method: str, url: str, body: str, content_type: str, limit: int
-    ) -> tuple[bytes, str]:
+    ) -> tuple[bytes, str | None]:
         parsed = urlsplit(url)
         if (
             parsed.scheme != "https"
@@ -84,7 +124,7 @@ class ScriptWeb:
         try:
             with self.opener.open(request, timeout=8) as response:
                 payload = response.read(limit + 1)
-                encoding = response.headers.get_content_charset() or "utf-8"
+                encoding = response.headers.get_content_charset()
         except HTTPError as error:
             raise ScriptConnectionError(f"script web request returned HTTP {error.code}") from error
         except (URLError, OSError, HTTPException) as error:

@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "https://www.allmovie.com/movie/example",
+    "response": "<h2 class=\"movie-title\">Example Film</h2>\n<span class=\"release-year\">(2004)</span>\nRun Time - <span>92 min</span>\nCountries - <span>France</span>\n<div class=\"allmovie-rating\">8.4</div>\nDirected by <a href=\"/person/example\">Sample Director</a></span>\n<section class=\"review read-more description\"><h4 class=\"review-author headline\">Synopsis by Sample Reviewer</h4><div class=\"text\">A fictional film.</div></section>\n<div class=\"poster\"><img src=\"http://www.allmovie.com/fixture.png\"></div>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.allmovie.com/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  },
+  {
+    "method": "GET",
+    "url": "https://www.allmovie.com/movie/example/cast-crew",
+    "response": "<html><title>Credits</title></html>"
+  }
+]

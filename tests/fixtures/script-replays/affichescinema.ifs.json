@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.affichescinema.com/page.php?lettre=e",
+    "response": "<a href=\"example.html\">example</a>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.affichescinema.com/example.html",
+    "response": "<td><img border=\"0\" src=\"http://www.affichescinema.com/fixture.png\"></td>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.affichescinema.com/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

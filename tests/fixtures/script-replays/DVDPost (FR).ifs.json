@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.dvdpost.be/advanced_search_result2.php?keywords=Example",
+    "response": "<b>DVD</b><a href=\"film.php?id=5\"><u>Example Film</u></a><b>Acteurs</b><a href=\"actors.php\">Actor</a>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.dvdpost.be/film.php?id=5",
+    "response": "<TD style=\"color:#75757A;font-weight:bold\">Film Exemple ( 2004 )</TD>\n<TD style=\"color:gray\">Dramatique</TD>\n<B>Durée:92</TD>\n<B>Réalisateur:Sample Director</td>\n<td class=\"boxText\" align=\"left\">Résumé fictif.</TR>\n<img src=\"http://images.dvdpost.be//dvd/fixture.png\">"
+  },
+  {
+    "method": "GET",
+    "url": "http://images.dvdpost.be//dvd/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

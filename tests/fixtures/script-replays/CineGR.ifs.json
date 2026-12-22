@@ -1,0 +1,12 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.cine.gr/results.asp?term=Example&type=film",
+    "response": "<h4>- \u00cc\u00e5\u00f4\u00e1\u00f6\u00f1\u00e1\u00f3\u00ec\u00dd\u00ed\u00ef\u00f2 \u00d4\u00df\u00f4\u00eb\u00ef\u00f2:</h4><div class=\"bold\">Sample adaptation</div>\n<img src=\"http://www.cine.gr/FilmImages/fixture.png\">"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.cine.gr/FilmImages/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

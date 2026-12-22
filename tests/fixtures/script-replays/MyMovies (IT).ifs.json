@@ -1,0 +1,7 @@
+[
+  {
+    "method": "GET",
+    "url": "https://www.mymovies.it/film/2004/example/",
+    "response": "<meta property=\"og:title\" content=\"Example Film (2004)\">\n<h1 style=\"margin-bottom:3px;\">Film Esempio</h1>\nTitolo originale <em>Example Film</em>\n"
+  }
+]

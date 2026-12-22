@@ -1,4 +1,6 @@
 from dataclasses import replace
+from pathlib import Path
+from zipfile import ZipFile
 
 import pytest
 
@@ -8,6 +10,7 @@ from amc.identity import activity
 from amc.model import Movie
 from amc.presentation import group_movies
 from amc.schema_review import plan_field_change
+from amc.script_runtime import ScriptCancelled, preview_catalog_script
 
 
 @pytest.mark.parametrize(
@@ -81,10 +84,169 @@ def test_script_source_history(tmp_path, extension):
     assert "edited" not in sources(5)["director"]
 
 
+@pytest.mark.parametrize("extension", [".json", ".amc"])
+def test_original_anime_import_search_apply_reopen_and_undo(tmp_path, extension):
+    root = Path(__file__).resolve().parents[2]
+    script = tmp_path / "AnimeNfo.ifs"
+    with ZipFile(root / "tools/packaging/extras/amc-4.2.3.3-scripts.zip") as archive:
+        script.write_bytes(archive.read(script.name))
+    tape = root / "tests/fixtures/script-replays" / (script.name + ".json")
+    service = CatalogService(tmp_path / ("movies" + extension))
+    added = service.add(Movie(title="Example", year=1999))
+    service.set_script_locks(["year"])
+    movie = service.catalog.get(added.number)
+    baseline = service.path.read_bytes()
+
+    def choose(_title, _more, entries):
+        assert entries == ("First result", "Second result")
+        return 1
+
+    preview = preview_catalog_script(
+        script,
+        movie,
+        metadata=service.catalog.metadata,
+        inputs=("Example",),
+        choose_tree=choose,
+        responses=tape,
+    )
+    assert service.path.read_bytes() == baseline
+    assert preview.movie.original_title == "Second result"
+    assert (preview.movie.year, preview.movie.country) == (1999, "Japan")
+    assert preview.movie.extras["native_picture_base64"]
+    service.apply_script_movies([preview.movie], script_name=script.name)
+    persisted = CatalogService(service.path).catalog.get(movie.number)
+    assert (persisted.original_title, persisted.year) == ("Second result", 1999)
+    assert (
+        persisted.extras["native_picture_base64"] == preview.movie.extras["native_picture_base64"]
+    )
+    service.undo()
+    assert CatalogService(service.path).catalog.get(movie.number).to_dict() == movie.to_dict()
+
+
+def test_original_365dni_html_details_and_artwork_reopen(tmp_path):
+    root = Path(__file__).resolve().parents[2]
+    script = tmp_path / "365dni.cz.ifs"
+    with ZipFile(root / "tools/packaging/extras/amc-4.2.3.3-scripts.zip") as archive:
+        script.write_bytes(archive.read(script.name))
+    tape = root / "tests/fixtures/script-replays" / (script.name + ".json")
+    service = CatalogService(tmp_path / "movies.amc")
+    added = service.add(Movie(title="Example"))
+    movie = service.catalog.get(added.number)
+    preview = preview_catalog_script(script, movie, inputs=("Example",), responses=tape)
+    assert preview.movie.comments == "Synthetic test."
+    assert preview.movie.extras["native_picture_base64"]
+    service.apply_script_movies([preview.movie], script_name=script.name)
+    saved = CatalogService(service.path).catalog.get(movie.number)
+    assert (saved.original_title, saved.translated_title, saved.year) == (
+        "Example",
+        "Priklad",
+        2007,
+    )
+    assert (saved.category, saved.country, saved.length) == ("Drama", "Czechia", 91)
+    assert saved.extras["native_picture_base64"] == preview.movie.extras["native_picture_base64"]
+
+
 def test_grouping_separators():
     movie = Movie(number=1, actors="Doe, Jane; Sam; Sam", category="A;B,C;")
     assert group_movies([movie], "Actors") == {"Doe, Jane": [movie], "Sam": [movie]}
     assert list(group_movies([movie], "Category")) == ["A", "B", "C"]
+
+
+@pytest.mark.parametrize("ext", [".amc", ".json"])
+@pytest.mark.parametrize("filename", ["SwapFields.ifs", "XMLImport.ifs", "Add Actor Extra.ifs"])
+def test_v1_local_script_workflow_and_failed_write_recovery(tmp_path, monkeypatch, ext, filename):
+    root = Path(__file__).resolve().parents[2] / "tools/packaging/extras"
+    script = tmp_path / filename
+    if filename == "Add Actor Extra.ifs":
+        script.write_bytes((root / filename).read_bytes())
+    else:
+        with ZipFile(root / "amc-4.2.3.3-scripts.zip") as archive:
+            script.write_bytes(archive.read(filename))
+    service = CatalogService(tmp_path / ("catalog" + ext))
+    initial = service.add(
+        Movie(title="Example", year=1998, director="Director", producer="Producer")
+    )
+    movie = service.catalog.get(initial.number)
+    before = service.path.read_bytes()
+    options = {
+        "SwapFields.ifs": {"selected_fields": ("director", "producer")},
+        "XMLImport.ifs": {
+            "inputs": ("source.xml", "Example"),
+            "pick_indices": (0,),
+            "file_inputs": {
+                "source.xml": (
+                    b'<AntMovieCatalog><Catalog><Contents><Movie OriginalTitle="Example" '
+                    b'TranslatedTitle="Example" Year="2001"/></Contents></Catalog></AntMovieCatalog>'
+                )
+            },
+        },
+        "Add Actor Extra.ifs": {"parameters": {"Actor": "Example Actor", "Role": "Example Role"}},
+    }
+    proposal = preview_catalog_script(script, movie, **options[filename])
+    assert proposal.changes and service.path.read_bytes() == before
+
+    def fail(_catalog):
+        raise OSError("test interrupted save")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(service, "_write", fail)
+        with pytest.raises(OSError, match="interrupted save"):
+            service.apply_script_movies([proposal.movie], script_name=filename)
+    assert service.path.read_bytes() == before and not service.can_redo
+    service.apply_script_movies([proposal.movie], script_name=filename)
+    reopened = CatalogService(service.path).catalog.get(movie.number)
+    if filename == "SwapFields.ifs":
+        assert (reopened.director, reopened.producer) == ("Producer", "Director")
+    elif filename == "XMLImport.ifs":
+        assert reopened.year == 2001
+    else:
+        (extra,) = reopened.extras["native_supplementary_records"]
+        assert (extra["title"], extra["description"]) == ("Example Actor", "Example Role")
+    service.undo()
+    assert CatalogService(service.path).catalog.get(movie.number) == movie
+
+
+def test_original_bdfci_xml_search_choice_cancellation_and_apply(tmp_path):
+    root = Path(__file__).resolve().parents[2]
+    script = tmp_path / "BDFCI (FR).ifs"
+    with ZipFile(root / "tools/packaging/extras/amc-4.2.3.3-scripts.zip") as archive:
+        script.write_bytes(archive.read(script.name))
+    tape = root / "tests/fixtures/script-replays" / (script.name + ".json")
+    service = CatalogService(tmp_path / "movies.amc")
+    added = service.add(Movie(title="Example"))
+    movie = service.catalog.get(added.number)
+    before = service.path.read_bytes()
+
+    def preview(choose_tree):
+        return preview_catalog_script(
+            script, movie, inputs=("Example",), choose_tree=choose_tree, responses=tape
+        )
+
+    with pytest.raises(ScriptCancelled):
+        preview(lambda *_: None)
+    assert service.path.read_bytes() == before
+
+    def choose(_title, _more, entries):
+        assert entries == ("Premier exemple (First Example)", "Deuxième exemple (Second Example)")
+        return 1
+
+    proposal = preview(choose)
+    assert service.path.read_bytes() == before
+    service.apply_script_movies([proposal.movie], script_name=script.name)
+    saved = CatalogService(service.path).catalog.get(movie.number)
+    assert (saved.original_title, saved.translated_title, saved.year) == (
+        "Second Example",
+        "Deuxième exemple",
+        2008,
+    )
+    assert (saved.actors, saved.director, saved.country, saved.category) == (
+        "Camille",
+        "Claude",
+        "France, Belgique",
+        "Drame, Comédie",
+    )
+    service.undo()
+    assert CatalogService(service.path).catalog.get(movie.number) == movie
 
 
 @pytest.mark.parametrize("ext", [".amc", ".json"])

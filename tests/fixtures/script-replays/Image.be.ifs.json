@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.image.be/résultats.asp?recherche=Example&Type=Film",
+    "response": "<u>Objet de votre recherche</u><table><a href='FicheFilmSY.asp?id=5' class='item'>Example<br><table width=\"92%\">"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.image.be/FicheFilmSY.asp?id=5",
+    "response": "<table cellspacing=\"6\" cellpadding=\"0\" border=\"0\">\n<font size=4>Example Film</font><i>(2004)</i>\n<img src=\"Movies/fixture.png\" border=\"0\">\n<table border=\"0\" cellspacing=\"0\" cellpadding=\"0\" width=\"90%\">"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.image.be/Movies/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

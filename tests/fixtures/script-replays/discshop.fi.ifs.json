@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.discshop.fi/shop/search_result.php?ref=&subsite=start&lang=fi&x=0&y=0&sok_typ=titel&cont=start&soktext=Example",
+    "response": "<TITLE>Discshop.fi</TITLE>\n<td><b>Järjestä:&nbsp;</b></td><tr height=\"70\" valign=\"top\"><a CLASS=\"PRODUCTLINK\" href=\"ds.php?red=ds_produkt.php&&arg=id@@@12,,,@@@movies,,,\" TITLE=\"\"><b>Example Film</b><tr bgcolor=\"#DDDDDD\" height=\"1\"><!-- END: Innehåll... //-->"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.discshop.fi/shop/ds_produkt.php?subsite=movies&id=12",
+    "response": "<TITLE>Discshop.fi - Esimerkkielokuva</TITLE>\n<a href=\"ds.php?red=ds_produkt.php&&arg=id@@@12,,,\">\nAlkuperäinen nimi:<TD>Example Film</TD></TR>\nEnsiesitys vuosi:<TD>2004</TD></TR>\nOhjaus:<TD>Sample Director</TD></TR>\n<IMG SRC=\"http://www.discshop.fi/shop/img/omslag/front_normal/fixture.png\">"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.discshop.fi/shop/img/omslag/front_normal/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

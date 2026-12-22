@@ -1,0 +1,23 @@
+[
+  {
+    "method": "GET",
+    "url": "https://moviecovers.com/multicrit.html?titre=Example&slow=1&listes=1",
+    "response": "<FONT size=\"+1\" color=\"#000000\"><B>Example</B></FONT> <table border=0 cellspacing=0 cellpadding=6 align=\"center\" width=\"100%\">\n<section>\n1 résultat\n<LI><a href=\"/film/titre_example.html\">Example</a>\n</section>\n <table border=0 cellspacing=0 cellpadding=6 align=\"center\" width=\"100%\">"
+  },
+  {
+    "method": "POST",
+    "url": "https://moviecovers.com/getfilm.html",
+    "body": "idmc=example",
+    "response": "Film Exemple\nRémy Daniel\n2005\nFrance\nMystère\n1H32\nSample Actor;Sample Actor Two\nRésumé fictif.\nStudio Exemple\nExample Film"
+  },
+  {
+    "method": "GET",
+    "url": "https://moviecovers.com/getjpg.html/example",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  },
+  {
+    "method": "GET",
+    "url": "https://moviecovers.com/DATA/thumbs/films-e/example.jpg",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.cduniverse.com/sresult.asp?cart=123456789&style=movie&HT_Search_Info=Example",
+    "response": "<b>Click price</b><a href=\"/productinfo.asp?pid=5&cart=0\"><b>Example Film</b></a></table>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.cduniverse.com/productinfo.asp?pid=5&cart=0&style=movie",
+    "response": "<img src=\"http://cover.example.test/fixture.png\" border=\"0\">"
+  },
+  {
+    "method": "GET",
+    "url": "http://cover.example.test/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

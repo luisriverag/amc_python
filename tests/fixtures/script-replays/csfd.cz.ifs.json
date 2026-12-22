@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.csfd.cz/hledat/?q=Example",
+    "response": "<p class=\"search-query\">Hledaný výraz: <strong>Example</strong></p><div id=\"search-films\"><li><h3><a href=\"/film/204-example/\">Example</a></h3></li><li><h3><a href=\"/film/205-other/\">Other</a></h3></li></div><div id=\"search-creators\"></div>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.csfd.cz/film/204-example/",
+    "response": "<div id=\"pg-film\"><h1>Ukazka</h1><ul class=\"names\"><li><h3>Example Film</h3></li></ul><div id=\"poster\" class=\"image\"><img src=\"//www.csfd.cz/fixture.png\" alt=\"poster\"></div><p class=\"genre\">Drama / Mystery</p><p class=\"origin\">France, 2004, 97 min</p><div id=\"rating\">82%</div></div>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.csfd.cz/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

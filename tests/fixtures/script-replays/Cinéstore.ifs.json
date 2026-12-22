@@ -1,0 +1,12 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.cinestore.com/recherche/?motcle=Example&rub=1",
+    "response": "<h1 style=\"color: #D20000\"><b>Example Film</b></h1>\n<a href=\"?idproduit=5&amp;x=1\">Info</a><h4><b>Réalisé par : </b>Sample Director</h4>\n<h4><b>Avec : </b>Sample Actor</h4>\n<h2>Synopsis</h2><h4>Résumé fictif.</h4>\n<td bgcolor=\"#FFFFFF\"><img src=\"http://www.cinestore.com/fixture.png\"></td>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.cinestore.com/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

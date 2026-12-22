@@ -1,0 +1,12 @@
+[
+  {
+    "method": "GET",
+    "url": "http://myanimelist.net/anime.php?q=Example",
+    "response": "<title>Example Anime - MyAnimeList.net</title>\n<link href=\"http://myanimelist.net/anime/201/Example_Anime\">\n<img src=\"http://cdn.myanimelist.net/images/anime/fixture.png\" alt=\"Example\">\n<div>Alternative Titles</div><div>English: Example Series</div>\n<div>Type: TV</div>\n<div>Episodes: 12</div>\n<div>Aired: Jan 1, 2004</div>\n<div>Producers: Example Studio</div>\n<div>Genres: Science Fiction</div>\n<h2>Synopsis</h2>Fictional synopsis.</td>\nThere have been no reviews submitted for this anime yet."
+  },
+  {
+    "method": "GET",
+    "url": "http://cdn.myanimelist.net/images/anime/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

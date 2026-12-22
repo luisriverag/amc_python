@@ -1,0 +1,13 @@
+[
+  {
+    "method": "POST",
+    "url": "http://www.dvd.it/risultati-di-ricerca/ricerca/rpag-1-rmax-50-rcat--categoria-/",
+    "body": "testo_ricerca=%20Example",
+    "response": "<div class=\"dett_scheda\">\n<table><tr><td colspan=\"2\">\n<b>Genere:</b>Dramma<br/>\n</div>\n<table class=\"dett_titolo\">\n<tr>\n<td>Film Esempio</td>\n<td class=\"locandina\">\n<a href=\"/fixture.png\">Cover</a>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.dvd.it/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

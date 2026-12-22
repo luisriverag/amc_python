@@ -1,4 +1,4 @@
-"""Bounded Pascal Script host for catalog-only AMC maintenance scripts."""
+"""Bounded Pascal Script host for AMC catalog and exchange workflows."""
 
 from __future__ import annotations
 
@@ -7,23 +7,30 @@ import hashlib
 import html
 import io
 import json
+import locale
 import math
+import ntpath
 import re
 import shutil
 import time
 import xml.etree.ElementTree as ET
 from collections import deque
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, replace
-from pathlib import Path
+from datetime import date
+from pathlib import Path, PureWindowsPath
 from typing import Any
+from unicodedata import combining, normalize
 from urllib.parse import quote, unquote
 
+from defusedxml.common import DefusedXmlException
+from defusedxml.ElementTree import fromstring as safe_xml
 from PIL import Image
 
 from .application import CatalogService
 from .custom_fields import CustomField, editable_custom_fields, with_custom_values
 from .model import Movie
+from .script_files import MAX_FILE_BYTES, ScriptFiles
 from .script_web import ScriptConnectionError, ScriptWeb
 from .scripts import (
     ScriptFieldChange,
@@ -36,16 +43,20 @@ from .scripts import (
 )
 from .storage import _atomic_binary
 
+_DATE_EPOCH = date(1899, 12, 30)
 _MAX_SOURCE = 128 * 1024
 _MAX_VALUE = 256 * 1024
 _MAX_RECORDING = 2 * 1024 * 1024
 _MAX_UNITS = 16
+_MAX_UNIT_BUNDLE = 8 * 1024 * 1024
 _MAX_LIST_ITEMS = 10_000
 _FORM = "application/x-www-form-urlencoded"
 _TREE_ARITIES = {"picktreeexec": 1, "picktreeexec2": 2, "picktreeexec3": 2, "picktreeexec4": 3}
 _GET_ARITIES = {"getpage": 1, "getpage2": 2, "getpage3": 3, "getpage4": 4, "getpage5": 5}
 _EXTRA_KEY = "native_supplementary_records"
 _PICTURE_KEY = "native_picture_base64"
+_PICTURE_PROPERTIES = {"width", "height", "ext"}
+_PICTURE_EXTENSIONS = {"JPEG": ".jpg", "PNG": ".png", "GIF": ".gif", "BMP": ".bmp", "WEBP": ".webp"}
 _XML_TYPES = {
     "tjvsimplexml",
     "tjvsimplexmlelem",
@@ -57,6 +68,15 @@ _XML_TYPES = {
 # separators and encodes spaces as %20.
 _URL_PARAM_SAFE = "".join(
     chr(value) for value in range(33, 127) if chr(value) not in '*<>#%"{}|\\^[]`'
+)
+# Single-byte comparison tables retain the original one-based search offsets.
+_ANSI_CHARS = bytes(range(256)).decode("cp1252", errors="ignore")
+_ANSI_LOWER = str.maketrans({char: char.lower() for char in _ANSI_CHARS})
+_ANSI_UNACCENTED = str.maketrans(
+    {
+        char: "".join(part for part in normalize("NFD", char) if not combining(part))
+        for char in _ANSI_CHARS
+    }
 )
 _TOKEN = re.compile(
     r"(?P<skip>\s+|\(\*[\s\S]*?\*\)|\{[^}]*\}|//[^\r\n]*)"
@@ -254,6 +274,18 @@ class _XmlItems:
     items: tuple[ET.Element | _XmlProperty, ...]
 
 
+# Delphi treats unquoted spaces and control characters as separators.
+_COMMA_TEXT_TOKEN = re.compile(r'"(?:""|[^"])*"|,|[\x00-\x20]+|[^,\x00-\x20]+')
+
+
+@dataclass(frozen=True)
+class _TreeChoice:
+    label: str
+    address: str
+    identifier: int
+    heading: int
+
+
 @dataclass(eq=False)
 class _StringList:
     items: list[str]
@@ -264,6 +296,34 @@ class _StringList:
             raise ValueError("script list text size limit reached")
         lines = value.replace("\r\n", "\n").replace("\r", "\n").removesuffix("\n")
         items = lines.split("\n") if value else []
+        if len(items) > _MAX_LIST_ITEMS:
+            raise ValueError("script list item limit reached")
+        self.items = items
+
+    def set_comma_text(self, value: str) -> None:
+        if len(value) > _MAX_VALUE:
+            raise ValueError("script list text size limit reached")
+        items = []
+        needs_item = True
+        trailing_comma = False
+        for match in _COMMA_TEXT_TOKEN.finditer(value):
+            token = match.group()
+            if token[0] <= " ":
+                continue
+            trailing_comma = token == ","
+            if trailing_comma:
+                if needs_item:
+                    items.append("")
+                needs_item = True
+            else:
+                if len(token) >= 2 and token.startswith('"') and token.endswith('"'):
+                    token = token[1:-1].replace('""', '"')
+                items.append(token)
+                needs_item = False
+            if len(items) > _MAX_LIST_ITEMS:
+                raise ValueError("script list item limit reached")
+        if trailing_comma:
+            items.append("")
         if len(items) > _MAX_LIST_ITEMS:
             raise ValueError("script list item limit reached")
         self.items = items
@@ -681,6 +741,20 @@ class _LoopControl(Exception):
     """Stop or continue a Pascal loop."""
 
 
+def _picture_property(key: str, embedded: object, linked: object) -> int | str:
+    if isinstance(embedded, str) and 0 < len(embedded) <= (_MAX_RECORDING * 4 // 3 + 4):
+        try:
+            with Image.open(io.BytesIO(base64.b64decode(embedded, validate=True))) as image:
+                if key == "ext":
+                    return _PICTURE_EXTENSIONS.get(image.format or "", "")
+                return image.width if key == "width" else image.height
+        except (ValueError, OSError, Image.DecompressionBombError):
+            pass
+    if key == "ext":
+        return PureWindowsPath(linked).suffix if isinstance(linked, str) and linked else ""
+    return 0
+
+
 @dataclass
 class _ScriptScope:
     variables: dict[str, Any]
@@ -695,6 +769,8 @@ def _load_program(
     fallback_root: Path | None = None,
     *,
     hashes: dict[str, str] | None = None,
+    pinned_units: dict[str, str] | None = None,
+    fetch_unit: Callable[[str], str] | None = None,
 ) -> tuple[_ScriptScope, list[_ScriptScope]]:
     active: set[str] = set()
     loaded: dict[str, _ScriptScope] = {}
@@ -720,13 +796,19 @@ def _load_program(
                 for unit, paths in directory_units.items():
                     available.setdefault(unit, paths)
         matches = available.get(name, [])
-        if name == "stringutils1" and not matches:
+        pinned = (pinned_units or {}).get(name)
+        if name == "stringutils1" and pinned is None and not matches:
             scope = _ScriptScope({"remainingtext": ""}, {}, {}, [])
         else:
-            if len(matches) != 1 or matches[0].resolve().parent != matches[0].parent:
+            if pinned is not None:
+                unit_source = pinned
+            elif not matches and fetch_unit is not None:
+                unit_source = fetch_unit(name)
+            elif len(matches) == 1 and matches[0].resolve().parent == matches[0].parent:
+                unit_source = _read_source(matches[0])
+            else:
                 raise ValueError(f"AMC shared unit missing or ambiguous: {name}")
             active.add(name)
-            unit_source = _read_source(matches[0])
             if hashes is not None:
                 hashes[name] = hashlib.sha256(unit_source.encode()).hexdigest()
             scope = parse(unit_source, unit=name)
@@ -792,9 +874,13 @@ class _Host:
         notify: Callable[[str], object] | None,
         cancelled: Callable[[], bool] | None,
         fallback_units_dir: Path | None,
+        pinned_units: dict[str, str],
+        files: ScriptFiles,
     ) -> None:
         hashes: dict[str, str] = {}
-        self.scope, self.units = _load_program(source, unit_root, fallback_units_dir, hashes=hashes)
+        self.scope, self.units = _load_program(
+            source, unit_root, fallback_units_dir, hashes=hashes, pinned_units=pinned_units
+        )
         digest = hashlib.sha256(source.encode())
         if hashes:
             digest.update(b"\x00" + json.dumps(hashes, sort_keys=True).encode())
@@ -805,6 +891,7 @@ class _Host:
         self.locks = {_normalized(item) for item in locks}
         self.movie = movie
         self.script = script
+        self.files = files
         self.fields: dict[str, object] = {}
         self.picture_data: str | None = None
         self.custom_fields: dict[str, CustomField] = {}
@@ -843,8 +930,8 @@ class _Host:
         self.choose_tree = choose_tree
         self.tree_title = "Select a result"
         self.tree_more = ""
-        self.tree_headings = 0
-        self.choices: list[tuple[str, str]] = []
+        self.tree_headings: list[str] = []
+        self.choices: list[_TreeChoice] = []
         self.steps = 0
         self.list_characters = 0
         self.array_slots = 0
@@ -1123,6 +1210,31 @@ class _Host:
         )
 
     def extra_call(self, name: str, values: list[Any]) -> Any:
+        if name == "exportextrapicture" and len(values) == 2 and isinstance(values[1], str):
+            index = values[0]
+            if type(index) is not int or not 0 <= index < len(self.extras):
+                return False
+            picture_record = self.extras[index].values
+            return self.export_picture(
+                values[1], picture_record.get("picture_base64"), picture_record.get("picture_path")
+            )
+        property_name = name.removeprefix("getextrapicture")
+        if (
+            name.startswith("getextrapicture")
+            and property_name in _PICTURE_PROPERTIES
+            and len(values) == 1
+        ):
+            index = values[0]
+            picture_record = (
+                self.extras[index].values
+                if type(index) is int and 0 <= index < len(self.extras)
+                else {}
+            )
+            return _picture_property(
+                property_name,
+                picture_record.get("picture_base64"),
+                picture_record.get("picture_path"),
+            )
         if name == "getextracount" and not values:
             return len(self.extras)
         if name == "canaddextras" and not values:
@@ -1184,6 +1296,29 @@ class _Host:
                     )
                 return None
         raise ValueError(f"unsupported AMC script operation: {name}")
+
+    def export_picture(self, name: str, embedded: object, linked: object) -> bool:
+        if isinstance(embedded, str) and embedded:
+            if len(embedded) > MAX_FILE_BYTES * 4 // 3 + 4:
+                raise ValueError("Script picture exceeds the file size limit.")
+            data = base64.b64decode(embedded, validate=True)
+        elif isinstance(linked, str) and linked:
+            data = self.files.read(linked)
+        else:
+            return False
+        self.files.write(
+            name, CatalogService._prepare_picture(data, max_pixels=8_000_000, crop=None)
+        )
+        return True
+
+    def set_picture_bytes(self, picture: bytes) -> bool:
+        with Image.open(io.BytesIO(picture)) as image:
+            extension = (image.format or "").lower()
+        if extension not in {"jpeg", "png", "gif", "bmp", "webp"}:
+            raise ValueError("unsupported script movie picture format")
+        self.fields["picture"] = f"picture.{extension}"
+        self.picture_data = base64.b64encode(picture).decode("ascii")
+        return True
 
     def store_extra_picture(self, record: _Extra, url: str) -> bool:
         picture = self.download_picture(url)
@@ -1278,15 +1413,35 @@ class _Host:
                 return len(items)
             if member == "text":
                 return "".join(line + "\r\n" for line in items)
+            if member == "sort":
+                items.sort(key=str.casefold)
+                return None
             if member in {"free", "clear"}:
                 items.clear()
                 instance.freed = member == "free"
                 return None
         if len(values) == 1 and isinstance(values[0], str):
             text = values[0]
+            if member == "loadfromfile":
+                raw = self.files.read(text)
+                try:
+                    text = raw.decode("utf-8-sig")
+                except UnicodeDecodeError:
+                    text = raw.decode("cp1252", errors="replace")
+                self.charge_list_text(text)
+                instance.set_text(text)
+                return None
+            if member == "savetofile":
+                payload = "".join(line + "\r\n" for line in items).encode("utf-8")
+                self.files.write(text, payload)
+                return None
             if member == "set_text":
                 self.charge_list_text(text)
                 instance.set_text(text)
+                return None
+            if member == "set_commatext":
+                self.charge_list_text(text)
+                instance.set_comma_text(text)
                 return None
             if member in {"add", "append"}:
                 if len(items) >= _MAX_LIST_ITEMS:
@@ -1311,6 +1466,8 @@ class _Host:
         if values and type(values[0]) is int:
             index = values[0]
             valid = 0 <= index < len(items)
+            if len(values) == 1 and member == "getname":
+                return items[index].split("=", 1)[0] if valid and "=" in items[index] else ""
             if len(values) == 1 and member == "getstring":
                 return items[index] if valid else ""
             if len(values) == 2 and member == "setstring" and isinstance(values[1], str):
@@ -1318,6 +1475,15 @@ class _Host:
                     instance.check_size(values[1], replacing=items[index])
                     self.charge_list_text(values[1])
                     items[index] = values[1]
+                return None
+            if len(values) == 2 and member == "insert" and isinstance(values[1], str):
+                if not 0 <= index <= len(items):
+                    raise ValueError("Script list index out of range.")
+                if len(items) >= _MAX_LIST_ITEMS:
+                    raise ValueError("script list item limit reached")
+                instance.check_size(values[1])
+                self.charge_list_text(values[1])
+                items.insert(index, values[1])
                 return None
             if len(values) == 1 and member == "delete" and valid:
                 del items[index]
@@ -1347,13 +1513,27 @@ class _Host:
                 instance.root = None
                 instance.freed = True
                 return None
-            if member == "loadfromstring" and len(values) == 1 and isinstance(values[0], str):
-                text = values[0]
-                if len(text) > _MAX_VALUE or re.search(r"<!\s*(?:DOCTYPE|ENTITY)\b", text, re.I):
+            if member == "savetofile" and len(values) == 1 and isinstance(values[0], str):
+                if instance.root is None:
+                    raise ValueError("Script XML has no document to save.")
+                document = ET.tostring(instance.root, encoding="utf-8", xml_declaration=True)
+                self.files.write(values[0], document)
+                return None
+            if (
+                member in {"loadfromstring", "loadfromfile"}
+                and len(values) == 1
+                and isinstance(values[0], str)
+            ):
+                text = self.files.read(values[0]) if member == "loadfromfile" else values[0]
+                if len(text) > _MAX_VALUE:
                     raise ValueError("script XML exceeds limits or contains a document type")
-                self.charge_list_text(text)
+                self.charge_list_text(text if isinstance(text, str) else text.decode("latin-1"))
                 try:
-                    instance.root = ET.fromstring(text)
+                    instance.root = safe_xml(text, forbid_dtd=True)
+                except DefusedXmlException as error:
+                    raise ValueError(
+                        "script XML exceeds limits or contains a document type"
+                    ) from error
                 except ET.ParseError as error:
                     instance.root = None
                     return str(error)
@@ -1423,14 +1603,14 @@ class _Host:
             if self.selection:
                 value = self.selection.popleft()
                 index = next(
-                    (i for i, (_, candidate) in enumerate(self.choices) if value == candidate), -1
+                    (i for i, item in enumerate(self.choices) if value == item.address), -1
                 )
                 if index == -1:
                     raise ValueError("script field choice is not offered by this picker")
             elif self.pick_indices:
                 index = self.pick_indices.popleft()
             elif self.choose_tree is not None or self.choose_field is not None:
-                labels = tuple(label for label, _ in self.choices)
+                labels = tuple(item.label for item in self.choices)
                 if self.tree_more:
                     labels += ("More results…",)
                 if self.choose_tree is not None:
@@ -1446,7 +1626,9 @@ class _Host:
             if index == -2 and self.tree_more:
                 selected = self.tree_more
             elif 0 <= index < len(self.choices):
-                selected = self.choices[index][1]
+                item = self.choices[index]
+                selected = item.address
+                index = item.identifier
             else:
                 raise ValueError("invalid script tree choice index")
         address.scope[address.name] = selected
@@ -1490,6 +1672,27 @@ class _Host:
             if position > 0 and count > 0:
                 start = position - 1
                 target.scope[target.name] = value[:start] + value[start + count :]
+            return None
+        if name == "strset" and len(arguments) == 3:
+            char = self.evaluate(arguments[0], local)
+            index = self.evaluate(arguments[1], local)
+            target = self.reference(arguments[2], local)
+            value = target.scope[target.name]
+            if (
+                not isinstance(char, str)
+                or len(char) != 1
+                or type(index) is not int
+                or not isinstance(value, str)
+            ):
+                raise ValueError("StrSet requires a character, index and string variable")
+            if 1 <= index <= len(value):
+                target.scope[target.name] = value[: index - 1] + char + value[index:]
+            return None
+        if name == "decodedate" and len(arguments) == 4:
+            decoded = _decode_date(self.evaluate(arguments[0], local))
+            targets = [self.reference(argument, local) for argument in arguments[1:]]
+            for target, component in zip(targets, (decoded.year, decoded.month, decoded.day)):
+                target.scope[target.name] = component
             return None
         if (name, len(arguments)) in {("picklistexec", 2), ("picklistexec2", 3)}:
             if not isinstance(self.evaluate(arguments[0], local), str):
@@ -1596,24 +1799,63 @@ class _Host:
             return path if path.endswith(("/", "\\")) else path + "\\"
         if name == "cansetpicture" and not values:
             return self.script.picture and "picture" not in self.locks
-        if name == "getpicture" and len(values) == 1:
+        if (name, len(values)) in {("getpicture", 1), ("getpicture2", 2), ("getpicture3", 3)}:
             if "picture" in self.locks:
                 return False
             if not self.script.picture:
                 return False
+            if not all(isinstance(value, str) for value in values):
+                raise ValueError("script GetPicture arguments must be strings")
+            referer = values[1] if len(values) > 1 else ""
+            content = values[2] if len(values) > 2 else "*/*"
+            if self.web is not None and (referer or content not in {"", "*/*"}):
+                raise ValueError("script picture request metadata requires a response recording")
             picture = self.download_picture(values[0])
-            if picture is None:
+            return picture is not None and self.set_picture_bytes(picture)
+        if name == "importpicture" and len(values) == 1 and isinstance(values[0], str):
+            if "picture" in self.locks or not self.script.picture:
                 return False
-            with Image.open(io.BytesIO(picture)) as image:
-                extension = (image.format or "").lower()
-            if extension not in {"jpeg", "png", "gif", "bmp", "webp"}:
-                raise ValueError("unsupported script movie picture format")
-            self.fields["picture"] = f"picture.{extension}"
-            self.picture_data = base64.b64encode(picture).decode("ascii")
-            return True
+            data = self.files.read(values[0])
+            return self.set_picture_bytes(
+                CatalogService._prepare_picture(data, max_pixels=8_000_000, crop=None)
+            )
+        if name in {"picturepath", "getpicturepath"} and not values:
+            if self.picture_data or self.movie.extras.get(_PICTURE_KEY):
+                return ""
+            return self.movie.picture
         if name == "pictureexists" and not values:
             return bool(
                 self.picture_data or self.movie.picture or self.movie.extras.get(_PICTURE_KEY)
+            )
+        if name == "exportpicture" and len(values) == 1 and isinstance(values[0], str):
+            return self.export_picture(
+                values[0],
+                self.picture_data or self.movie.extras.get(_PICTURE_KEY),
+                self.fields.get("picture", self.movie.picture),
+            )
+        if len(values) == 1 and isinstance(values[0], str):
+            if name == "deletefile":
+                return self.files.discard_staged(values[0])
+            if name == "fileexists":
+                return self.files.exists(values[0])
+            if name == "extractfilename":
+                return ntpath.basename(values[0])
+            if name == "extractfilepath":
+                return values[0][: len(values[0]) - len(ntpath.basename(values[0]))]
+            if name == "extractfileext":
+                return ntpath.splitext(values[0])[1]
+        if (
+            name == "changefileext"
+            and len(values) == 2
+            and all(isinstance(value, str) for value in values)
+        ):
+            return ntpath.splitext(values[0])[0] + values[1]
+        picture_property = name.removeprefix("picture")
+        if name.startswith("picture") and picture_property in _PICTURE_PROPERTIES and not values:
+            return _picture_property(
+                picture_property,
+                self.picture_data or self.movie.extras.get(_PICTURE_KEY),
+                self.fields.get("picture", self.movie.picture),
             )
         if name == "urlencode" and len(values) == 1 and isinstance(values[0], str):
             return quote(values[0], safe=_URL_PARAM_SAFE)
@@ -1721,8 +1963,40 @@ class _Host:
             if isinstance(values[0], str) and len(values[0]) == 1:
                 return ord(values[0])
             raise ValueError("Ord expects a single character or ordinal")
+        if name in {"findline", "findfullline"} and len(values) == 3:
+            pattern, strings, start = values
+            if (
+                not isinstance(pattern, str)
+                or not isinstance(strings, _StringList)
+                or strings.freed
+                or type(start) is not int
+            ):
+                raise ValueError(
+                    "script line search expects a pattern, active list and start index"
+                )
+            for index in range(max(start, 0), len(strings.items)):
+                self.tick()
+                line = strings.items[index]
+                if line == pattern if name == "findfullline" else bool(pattern) and pattern in line:
+                    return index
+            return -1
+        if name == "strtofloat" and len(values) == 1 and isinstance(values[0], str):
+            text = values[0].strip()
+            if not re.fullmatch(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", text):
+                return 0.0
+            value = float(text)
+            return value if math.isfinite(value) else 0.0
+        if name == "round" and len(values) == 1:
+            number = values[0]
+            if type(number) not in {int, float} or not -(2**63) <= number < 2**63:
+                raise ValueError("script Round expects a number within the integer range")
+            return round(number)
         if name == "floattostr" and len(values) == 1:
             return format(float(values[0]), ".15g")
+        if name == "date" and not values:
+            return (date.today() - _DATE_EPOCH).days
+        if name == "datetostr" and len(values) == 1:
+            return _decode_date(values[0]).isoformat()
         if name in {"utf8encode", "utf8decode"} and len(values) == 1:
             return values[0]  # The host already decodes request bodies to Unicode.
         if name == "acceptlicense" and len(values) == 1 and type(values[0]) is int:
@@ -1803,6 +2077,17 @@ class _Host:
         if name == "getfield" and len(values) == 1:
             if values[0] == 1:
                 return "True" if self.movie.checked else "False"
+            if values[0] == 38:
+                picture_path = self.fields.get("picture", self.movie.picture)
+                if self.picture_data or self.movie.extras.get(_PICTURE_KEY):
+                    return "1 - Picture stored in catalog"
+                if not isinstance(picture_path, str) or not picture_path:
+                    return "6 - No picture"
+                if ntpath.basename(picture_path) == picture_path:
+                    return "2 - Picture copied in catalog folder"
+                if ntpath.isabs(picture_path):
+                    return "5 - External picture with absolute link"
+                return "4 - External picture with relative link"
             if values[0] == 39:
                 return str(len(self.extras))
             if values[0] == 0:
@@ -1849,7 +2134,7 @@ class _Host:
             return _normalized(field) not in self.locks and field.replace("_", "") not in excluded
         if name == "picktreeclear" and not values:
             self.choices.clear()
-            self.tree_headings = 0
+            self.tree_headings.clear()
             self.tree_more = ""
             return None
         if (
@@ -1861,12 +2146,24 @@ class _Host:
             self.charge_list_text(label)
             self.charge_list_text(address)
             if address:
-                self.choices.append((label, address))
+                self.choices.append(
+                    _TreeChoice(label, address, len(self.choices), len(self.tree_headings) - 1)
+                )
             else:
-                self.tree_headings += 1
+                self.tree_headings.append(label)
+            return None
+        if name == "picktreesort" and not values:
+
+            def alphabetic(item: _TreeChoice) -> tuple[str, int, str]:
+                label = item.label.casefold()
+                if item.heading < 0:
+                    return label, item.heading, label
+                return self.tree_headings[item.heading].casefold(), item.heading, label
+
+            self.choices.sort(key=alphabetic)
             return None
         if name == "picktreecount" and not values:
-            return len(self.choices) + self.tree_headings
+            return len(self.choices) + len(self.tree_headings)
         if name == "picktreecountaddresses" and not values:
             return len(self.choices)
         if (
@@ -1905,9 +2202,43 @@ class _Host:
             return array.kind.low if name == "low" else array.kind.low + len(array.items) - 1
         if name == "pos" and len(values) == 2:
             return values[1].find(values[0]) + 1 if values[0] else 0
+        if name == "lastpos" and len(values) == 2:
+            pattern, text = values
+            if not isinstance(pattern, str) or not isinstance(text, str):
+                raise ValueError("script last position search expects strings")
+            position = 0
+            if pattern:
+                # StringUtils1 consumes each match before seeking the next.
+                for match in re.finditer(re.escape(pattern), text):
+                    position = match.start() + 1
+            return position
+        if (name, len(values)) in {("ansilastposex", 4), ("ansilastposex2", 5)}:
+            pattern, text, ignore_case, ignore_accents = values[:4]
+            if not isinstance(pattern, str) or not isinstance(text, str):
+                raise ValueError("script reverse text search expects strings")
+            end = values[4] if len(values) == 5 else len(text)
+            if type(end) is not int:
+                raise ValueError("script reverse text search expects an integer position")
+            if not pattern or end < 1:
+                return 0
+            if ignore_accents:
+                pattern, text = (
+                    pattern.translate(_ANSI_UNACCENTED),
+                    text.translate(_ANSI_UNACCENTED),
+                )
+            if ignore_case:
+                pattern, text = pattern.translate(_ANSI_LOWER), text.translate(_ANSI_LOWER)
+            return text.rfind(pattern, 0, end) + 1
         if name == "strget" and len(values) == 2:
             text, position = values
             return text[position - 1 : position] if position > 0 else ""
+        if name == "stringofchar" and len(values) == 2:
+            char, count = values
+            if not isinstance(char, str) or len(char) != 1 or type(count) is not int:
+                raise ValueError("StringOfChar requires one character and an integer count")
+            if count > _MAX_VALUE:
+                raise ValueError("script string size limit reached")
+            return char * max(0, count)
         if name == "copy" and len(values) == 3:
             text, position, count = values
             start = max(position - 1, 0)
@@ -1938,9 +2269,19 @@ class _Host:
                 raise ValueError("script string size limit reached")
             return text.replace(old, new)
         if "remainingtext" in self.scope.variables:
-            if name == "textbefore" and len(values) == 3 and not values[2]:
-                text, marker, _ = values
-                return text.split(marker, 1)[0] if marker and marker in text else ""
+            if name == "textbefore" and len(values) == 3:
+                text, marker, limit = values
+                self.assign({}, "remainingtext", text)
+                if not marker:
+                    return ""
+                prefix, match, tail = text.partition(marker)
+                if not match:
+                    return ""
+                self.assign({}, "remainingtext", tail)
+                if not limit:
+                    return prefix
+                _, found, value = prefix.rpartition(limit)
+                return value if found else ""
             if name == "textafter" and len(values) == 2:
                 text, marker = values
                 return text.partition(marker)[2] if marker else ""
@@ -1956,6 +2297,14 @@ class _Host:
                 return ""
         if name == "checkversion" and len(values) == 3:
             return tuple(values) <= (4, 2, 3)
+        if (
+            name == "ansicomparestr"
+            and len(values) == 2
+            and all(isinstance(value, str) for value in values)
+        ):
+            return locale.strcoll(values[0], values[1])
+        if name == "fulltrim" and len(values) == 1 and isinstance(values[0], str):
+            return values[0].strip(" \t\n\r")
         if name == "trim" and len(values) == 1:
             return str.strip(values[0])
         if name in {"uppercase", "ansiuppercase"} and len(values) == 1:
@@ -2020,6 +2369,23 @@ def _load_responses(path: Path | None) -> dict[tuple[str, str, str], str | bytes
 def _read_source(path: Path) -> str:
     with path.open("rb") as stream:
         raw = stream.read(_MAX_SOURCE + 1)
+    return decode_script_source(raw)
+
+
+def _decode_date(serial: object) -> date:
+    if (
+        isinstance(serial, bool)
+        or not isinstance(serial, (int, float))
+        or not -4_000_000 < serial < 4_000_000
+    ):
+        raise ValueError("script date operation expects a valid date serial")
+    try:
+        return date.fromordinal(_DATE_EPOCH.toordinal() + int(serial))
+    except ValueError as error:
+        raise ValueError("script date out of range") from error
+
+
+def decode_script_source(raw: bytes) -> str:
     if len(raw) > _MAX_SOURCE:
         raise ValueError("script source exceeds size limit")
     try:
@@ -2031,49 +2397,115 @@ def _read_source(path: Path) -> str:
         return re.sub(r"[\udc80-\udcff]", lambda match: chr(ord(match[0]) - 0xDC00), text)
 
 
+def _unit_bundle(path: Path, source: str) -> Path:
+    name = path.name.removesuffix(".bak") if path.suffix.casefold() == ".bak" else path.name
+    key = hashlib.sha256((name.casefold() + "\0" + source).encode()).hexdigest()
+    return path.parent / ".amc-script-units" / f"{key[:24]}.json"
+
+
+def _pinned_units(path: Path, source: str) -> dict[str, str]:
+    try:
+        with _unit_bundle(path, source).open("rb") as stream:
+            raw = stream.read(_MAX_UNIT_BUNDLE + 1)
+    except FileNotFoundError:
+        return {}
+    if len(raw) > _MAX_UNIT_BUNDLE:
+        raise ValueError("Script unit bundle exceeds size limit.")
+    units = json.loads(raw)
+    if (
+        not isinstance(units, dict)
+        or len(units) > _MAX_UNITS
+        or any(
+            not re.fullmatch(r"[a-z_][a-z0-9_]*", key)
+            or not isinstance(value, str)
+            or len(value) > _MAX_SOURCE
+            for key, value in units.items()
+        )
+    ):
+        raise ValueError("Invalid script unit bundle.")
+    return units
+
+
 def validate_catalog_script(
     path: Path, *, units_dir: Path | None = None, fallback_units_dir: Path | None = None
 ) -> None:
     """Parse a legacy script and its local dependencies without executing either."""
     try:
         fallback = fallback_units_dir.resolve() if fallback_units_dir is not None else None
-        _load_program(_read_source(path), (units_dir or path.parent).resolve(), fallback)
+        source = _read_source(path)
+        _load_program(
+            source,
+            (units_dir or path.parent).resolve(),
+            fallback,
+            pinned_units=_pinned_units(path, source),
+        )
     except RecursionError as error:
         raise ValueError("script nesting limit reached") from error
 
 
 def review_script_update(
-    destination: Path, payload: bytes, fallback: Path
+    destination: Path,
+    payload: bytes,
+    fallback: Path,
+    *,
+    pinned_units: dict[str, str] | None = None,
+    fetch_unit: Callable[[str], str] | None = None,
 ) -> tuple[str, dict[str, str]]:
     """Parse downloaded code against installed units without running or replacing it."""
-    from tempfile import TemporaryDirectory
-
-    with TemporaryDirectory() as work:
-        candidate = Path(work) / "candidate.ifs"
-        candidate.write_bytes(payload)
-        source = _read_source(candidate)
+    source = decode_script_source(payload)
     units: dict[str, str] = {}
     try:
-        _load_program(source, destination.parent.resolve(), fallback.resolve(), hashes=units)
+        _load_program(
+            source,
+            destination.parent.resolve(),
+            fallback.resolve(),
+            hashes=units,
+            pinned_units=pinned_units
+            if pinned_units is not None
+            else _pinned_units(destination, source),
+            fetch_unit=fetch_unit,
+        )
     except RecursionError as exc:
         raise ValueError("Script nesting limit reached.") from exc
     return source, units
 
 
 def save_catalog_script(
-    destination: Path, payload: bytes, *, fallback_units_dir: Path | None = None
+    destination: Path,
+    payload: bytes,
+    *,
+    fallback_units_dir: Path | None = None,
+    pinned_units: dict[str, str] | None = None,
 ) -> None:
     """Validate a revision before atomically saving it and keeping its previous bytes."""
+    source = decode_script_source(payload)
+    existing = _pinned_units(destination, source)
+    if existing and pinned_units is not None and pinned_units != existing:
+        raise ValueError("This script revision already has a different companion bundle.")
+    units = pinned_units if pinned_units is not None else existing
+    try:
+        _load_program(
+            source,
+            destination.parent.resolve(),
+            fallback_units_dir.resolve() if fallback_units_dir is not None else None,
+            pinned_units=units,
+        )
+    except RecursionError as error:
+        raise ValueError("script nesting limit reached") from error
+    if units and not existing:
+        packed = json.dumps(units, ensure_ascii=False).encode("utf-8")
+        if len(packed) > _MAX_UNIT_BUNDLE:
+            raise ValueError("Script unit bundle exceeds size limit.")
+        with _atomic_binary(_unit_bundle(destination, source)) as sidecar:
+            sidecar.write(packed)
     with _atomic_binary(destination) as stream:
         stream.write(payload)
-        stream.flush()
-        validate_catalog_script(Path(stream.name), fallback_units_dir=fallback_units_dir)
         if destination.exists():
             with (
-                destination.open("rb") as source,
+                destination.open("rb") as previous,
                 _atomic_binary(destination.with_suffix(".ifs.bak")) as backup,
             ):
-                shutil.copyfileobj(source, backup)
+                shutil.copyfileobj(previous, backup)
 
 
 def preview_catalog_script(
@@ -2101,6 +2533,8 @@ def preview_catalog_script(
     iteration: int = 0,
     iteration_count: int = 1,
     batch_static: dict[str, str] | None = None,
+    file_inputs: Mapping[str, bytes] | None = None,
+    file_outputs: tuple[str, ...] = (),
 ) -> ScriptMergePreview:
     if cancelled is not None and cancelled():
         raise ScriptCancelled()
@@ -2138,6 +2572,8 @@ def preview_catalog_script(
             notify,
             cancelled,
             fallback_units_dir.resolve() if fallback_units_dir is not None else None,
+            _pinned_units(path, source),
+            ScriptFiles(file_inputs or {}, file_outputs),
         )
         if not 0 <= iteration < iteration_count:
             raise ValueError("invalid script iteration")
@@ -2184,4 +2620,6 @@ def preview_catalog_script(
         candidate["extras"][_EXTRA_KEY] = records
         change = ScriptFieldChange(f"extras.{_EXTRA_KEY}", before, records)
         preview = ScriptMergePreview(Movie.from_dict(candidate), (*preview.changes, change))
-    return replace(preview, script_name=path.name, source_hash=host.source_hash)
+    return replace(
+        preview, script_name=path.name, source_hash=host.source_hash, exports=host.files.exports()
+    )

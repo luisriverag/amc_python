@@ -1,0 +1,7 @@
+[
+  {
+    "method": "GET",
+    "url": "https://www.movieplayer.it/film/esempio_5/",
+    "response": "<dt>Titolo originale</dt><dd>Example Film</dd><dt>Paese</dt><dd>Italia</dd>\n<script type=\"application/ld+json\">\n{\"name\": \"Film Esempio\", \"description\": \"Trama di esempio.\", \"startDate\": \"2004-01-01\",\n\"director\": [{\"name\": \"Sample Director\"}], \"duration\": \"PT92M\", \"genre\": \"Dramma\" }\n</script>"
+  }
+]

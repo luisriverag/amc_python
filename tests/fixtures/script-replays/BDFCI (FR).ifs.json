@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.bdfci.info/apis/ext/antp/search.php?title=Example",
+    "response": "<dvds><dvd><id>11</id><titres><fr>Premier exemple</fr><vo>First Example</vo></titres><stars/><edition/><editeur/></dvd><dvd><id>22</id><titres><fr>Deuxième exemple</fr><vo>Second Example</vo></titres><stars/><edition/><editeur/></dvd></dvds>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.bdfci.info/apis/ext/antp/dvd.php5?id=22",
+    "response": "<dvd><url>http://www.bdfci.info/film/22</url><titres><fr>Deuxième exemple</fr><vo>Second Example</vo></titres><listePays><pays>France</pays><pays>Belgique</pays></listePays><annee>2008</annee><synopsis>Un exemple &amp; une suite.</synopsis><stars><star type='Acteur'>Camille</star><star type='Réalisateur'>Claude</star></stars><categories><categorie>Drame</categorie><categorie>Comédie</categorie></categories></dvd>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.bdfci.info/apis/ext/antp/dvd.php5?id=11",
+    "response": "<dvd><url>http://www.bdfci.info/film/11</url><titres><fr>Premier exemple</fr><vo>First Example</vo></titres><listePays><pays>France</pays></listePays><annee>1999</annee><synopsis>Une première réponse.</synopsis><stars/><categories><categorie>Drame</categorie></categories></dvd>"
+  }
+]

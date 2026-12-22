@@ -1,0 +1,18 @@
+[
+  {
+    "method": "POST",
+    "url": "https://www.interfilmes.com/busca.html",
+    "body": "search=Example",
+    "response": "<html>\n<div class=\"nomedofilme\"><a href=\"filme_5\" title=\"Example\">Example Film</a></div>"
+  },
+  {
+    "method": "GET",
+    "url": "https://www.interfilmes.com/filme_v1_5.html#Elenco",
+    "response": "<span itemprop=\"description\">Sinopse fictícia.</span>\n<tr><td>Título no Brasil</td><td class=\"td2\">Filme Exemplo</td></tr>\n<tr><td>Título Original</td><td itemprop=\"alternateName\">Example Film</td></tr>\n<tr><td>Gênero</td><td itemprop=\"genre\">Drama</td></tr>\n<tr><td><a itemprop=\"datePublished\">2004</a></td></tr>\n<tr><td><span itemprop=\"director\"><b itemprop=\"name\">Sample Director</b></td></tr>\n<div class=\"poster\"><img src=\"fixture.png\" width=\"100\"/><div class=\"tail\"></div>\n<span itemprop=\"ratingValue\">4.2</span>"
+  },
+  {
+    "method": "GET",
+    "url": "https://www.interfilmes.com/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

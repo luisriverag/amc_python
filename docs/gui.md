@@ -437,6 +437,10 @@ filename and asks before installing a different revision in your Scripts
 folder. Both actions validate syntax and shared units before saving and
 keep a `.ifs.bak` copy when replacing a file. Place any additional `.pas`
 dependencies beside the user script. Bundled units are also available.
+When the publisher has a missing companion unit, the desktop updater
+validates it during review and keeps it with that revision under
+`.amc-script-units`. It does not replace existing shared units. Keep this
+directory beside your scripts when moving or restoring your script folder.
 
 Use **Open Recording…** to preview a website script offline. The
 [CLI guide](cli.md#safety-sensitive-commands) covers live HTTPS requests and

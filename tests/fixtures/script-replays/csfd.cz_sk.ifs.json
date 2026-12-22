@@ -1,0 +1,12 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.csfd.cz/search.php?search=Example",
+    "response": "<span class=\"style4\">\nSK:Example Film\n<b>Slovensko, 2004, 92 min</b>\n<img src=\"posters/fixture.png\" border=\"0\">\n<B>Obsah/Info:</B>\n<p>\nFiktivný opis.</p>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.csfd.cz/posters/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

@@ -1,0 +1,7 @@
+[
+  {
+    "method": "GET",
+    "url": "https://www.film.tv.it/film/5/esempio/",
+    "response": "<div class=\"wrap-head\"><h1>Film Esempio</h1><div class=\"clear\"></div>\n<ul class=\"info cf\"><li><h2>Example Film</h2></li>\n<li>Italia, <time>2004</time></li><li><span>Genere:</span>Dramma</li><li><span>durata</span>92'</li></ul>\n<h2>Trama</h2><p>Trama di esempio.</p><figure class=\"locandina\"><img src=\"https://www.film.tv.it/no_locandina.jpg\"></figure>"
+  }
+]

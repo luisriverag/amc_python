@@ -1,0 +1,12 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.sms.cz/index.php?P_pouzesoubor=&P_id_kategorie=8750&P_soubor=televize%2Fkina_vyhledat.php&P__kategorie=8750&P__soubor=televize%2Fkina_vyhledat.php&P_navigace=&typ=&hledat_text=example&hledat_kde=nazev&hledat_typ%5B%5D=6&hledat_typ%5B%5D=I&hledat_typ%5B%5D=9&hledat_typ%5B%5D=K&hledat_typ%5B%5D=4&hledat_typ%5B%5D=7&hledat_typ%5B%5D=B&hledat_typ%5B%5D=5&hledat_typ%5B%5D=F&hledat_typ%5B%5D=3&hledat_typ%5B%5D=H&hledat_typ%5B%5D=S&hledat_typ%5B%5D=G&hledat_typ%5B%5D=Q&hledat_typ%5B%5D=M&hledat_typ%5B%5D=8&hledat_typ%5B%5D=R&hledat_typ%5B%5D=D&hledat_typ%5B%5D=O&hledat_typ%5B%5D=L&hledat_typ%5B%5D=C&hledat_typ%5B%5D=E&hledat_typ%5B%5D=A&hledat_typ%5B%5D=2&hledat_typ%5B%5D=P&hledat_typ%5B%5D=J&hledat_typ%5B%5D=1&hledat_typ%5B%5D=N&hledat_rok_od=&hledat_rok_do=&hledat_hodnoceni_od=&hledat_hodnoceni_do=&hledat_zeme=",
+    "response": "<title>Film: Priklad / Example (2007)</title>\n<h1 class=\"P_nadpis\"><a>[Fotky]</a><IMG SRC=\"http://www.sms.cz/fixture.png\"></h1>\n <strong>Motto</strong><br />Synthetic test.<br /><br />Hlasuj!</a></div></div><div class=\"alljustify\">Drama, Czechia, 2007, 91 min\n</body>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.sms.cz/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

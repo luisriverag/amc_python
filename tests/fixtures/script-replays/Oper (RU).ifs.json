@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.oper.ru/trans/?d=1",
+    "response": "\n\n\n\n\n\n\n\n\n\n\n\u00f3\u00d0\u00c9\u00d3\u00cf\u00cb \u00d0\u00c5\u00d2\u00c5\u00d7\u00cf\u00c4\u00cf\u00d7:\n<a href=/film/12>Example Film</a><br>Fixture<hr width=100>\n<b>\u00ee\u00cf\u00d7\u00c9\u00ce\u00cb\u00c9:</b><br><br>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.oper.ru/trans/?d=2",
+    "response": ""
+  },
+  {
+    "method": "GET",
+    "url": "http://www.oper.ru/film/12",
+    "response": "<font size=2 class=verdana color=white><h1>Primer</h1><h1>Example Film</h1>\n\n</table>"
+  }
+]

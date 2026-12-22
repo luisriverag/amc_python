@@ -1,0 +1,27 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.cinefacts.de/suche/suche.php?type=d&name=Example&go.x=0&go.y=0",
+    "response": "<li>Anzahl Ergebnisse: 1</li><tr><td><a href=\"filmdetails.php?id=5\">Example Film</a></td></tr>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.cinefacts.de/kino/db/filmdetails.php?id=5",
+    "response": "<li class=\"c5b\"><h1>Film Esempio<br>\n<dt>Originaltitel:</dt><dd class=\"first\">Example Film</dd>\n<a href=\"/dvdlandliste\">Italien 2004</a></dd>\n<img src=\"/image/scripts/cover.php?id=5\" width=\"100\"><a href=\"/dvd/db/coveranzeigen.php?id=5\" class=\"photo\">Cover</a>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.cinefacts.de/image/scripts/cover.php?id=5",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  },
+  {
+    "method": "GET",
+    "url": "http://www.cinefacts.de/dvd/db/coveranzeigen.php?id=5",
+    "response": "<img src=\"/kino/cover/fixture.png\" width=\"100\">"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.cinefacts.de/kino/cover/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

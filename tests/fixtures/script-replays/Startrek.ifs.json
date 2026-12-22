@@ -1,0 +1,12 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.startrek.com/startrek/view/series/TOS/episodes/index.html?season=1&category=production",
+    "response": "<html>\n<td width=\"230\" valign=\"top\"><img src=\"images/spacer.gif\" width=\"230\" height=\"2\"><br><a href=\"/episode/example.html\"  alt=\"Example\" class=\"periwinkle\">Example Episode</a></td>\n<td><br>01</td>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.startrek.com/episode/example.html",
+    "response": "<html>\n<span class=\"episodetitle\">Example Episode</span>\n<span class=\"mainwhite\">Air Date:</span>Jun 02 2004\n</html>"
+  }
+]

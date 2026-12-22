@@ -1,0 +1,7 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.oceandvd.pl/search.php?searchtype=1&cmd=find&phrase=Example",
+    "response": "<div class=\"tytuly\"><b>Film Przyklad (Example Film)</b></div>\nprodukcja:\n<!-- year -->\n<b>2004</b>"
+  }
+]

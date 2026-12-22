@@ -73,6 +73,8 @@ The proposed first stable release has five commitments.
 - Account for all 242 installer scripts. Publish an explicit supported set,
   plus the status of each remaining script. A provider outage can narrow
   the advertised set. It cannot turn an untested script into a pass.
+  See the [v1 native and script evidence](v1-native-and-scripts.md) for the
+  tested local workflows and the per-script ledger.
 - Keep extension data, linked artwork and the original source recoverable.
   No unresolved silent data loss, unauthorized writes, leaked secrets or
   unrecoverable upgrade failures in a supported path.

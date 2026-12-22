@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "https://www.dvdfr.com/api/search.php?title=Example",
+    "response": "<dvds><dvd><id>5</id><titres><fr>Film Exemple</fr><vo>Example Film</vo></titres><stars/><edition/><editeur/><media>DVD</media></dvd></dvds>"
+  },
+  {
+    "method": "GET",
+    "url": "https://www.dvdfr.com/api/dvd.php?id=5",
+    "response": "<dvd><url>https://www.dvdfr.com/dvd/dvd.php?id=5</url><titres><fr>Film Exemple</fr><vo>Example Film</vo></titres>\n<listePays><pays>France</pays></listePays><annee>2004</annee><synopsis>Résumé fictif.</synopsis><duree>92</duree>\n<media>DVD</media><disques nbdiscs=\"1\"><disque>DVD</disque></disques><image/><rating/><zones><zone>2</zone></zones>\n<stars><star type=\"Acteur\">Sample Actor</star><star type=\"Réalisateur\">Sample Director</star></stars>\n<categories><categorie>Drame</categorie></categories><critiques/><audiotracks/>\n<soustitrage/><listeBonus/><contenu/><studio>Studio Exemple</studio><reference/><cover>https://www.dvdfr.com/fixture.png</cover></dvd>"
+  },
+  {
+    "method": "GET",
+    "url": "https://www.dvdfr.com/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

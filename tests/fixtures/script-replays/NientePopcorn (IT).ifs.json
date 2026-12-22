@@ -1,0 +1,7 @@
+[
+  {
+    "method": "GET",
+    "url": "https://www.nientepopcorn.it/film/esempio/",
+    "response": "<strong>Titolo Originale</strong>: Example Film<br><span class=\"scheda-film_titolo\">Film Esempio</span>\n<span  class=\"film_anno\">/ 2004</span><strong>Regia</strong>: Sample Director<br>\n<strong>Genere</strong>: Dramma<br><strong>Produzione</strong>: Italia<br><p class=\"trama\">Trama di esempio.</p>"
+  }
+]

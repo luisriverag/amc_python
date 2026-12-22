@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.sosatko.cz/dvd_obaly/search/strana_1.htm?search=Example",
+    "response": "<tr><td valign=\"top\" width=\"100%\"><a href=\"/dvd_obaly/example.html\" class=\"href\">Example</a> </td>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.sosatko.cz/dvd_obaly/example.html",
+    "response": "<html>\n</b></td></tr><tr><td><img src=\"/dvdcovers/fixture.png\" width=\"200\">"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.sosatko.cz//dvdcovers/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

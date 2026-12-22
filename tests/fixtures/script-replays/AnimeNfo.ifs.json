@@ -1,0 +1,22 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.animenfo.com/search.php?query=Example&action=Go&queryin=anime_titles&option=keywords",
+    "response": "<font color='#FFFFFF'><b>&nbsp;Search Result<a href='animetitle,1,one,first.html'>First result</a><a href='animetitle,2,two,second.html'>Second result</a>End Contents"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.animenfo.com/animetitle,1,one,first.html",
+    "response": "<title>AnimeNfo.Com : Anime : First result</title><a href='/anime/episode/display.php?id=1&n=one&t=first'>Episodes</a><a href='animebyyear.php?year=2004'>2004</a>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.animenfo.com/animetitle,2,two,second.html",
+    "response": "<title>AnimeNfo.Com : Anime : Second result</title><a href='/anime/episode/display.php?id=2&n=two&t=second'>Episodes</a><a href='animebyyear.php?year=2006'>2006</a><img border='0' Src='http://www.animenfo.com/fixture.png' width='2'><font class='DefaultFont'>Title"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.animenfo.com/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

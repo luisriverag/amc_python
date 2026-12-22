@@ -31,6 +31,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from tkinter import ttk
 from unittest.mock import patch
+from zipfile import ZipFile
 
 import pytest
 from PIL import Image
@@ -252,7 +253,8 @@ def test_script_editor_installs_user_copy_and_preserves_backup_on_update(
     monkeypatch.setattr("amc.gui.BUNDLED_SCRIPTS", bundled)
     original = b"begin SetField(fieldComments, 'Bundled'); end."
     edited = "begin SetField(fieldComments, 'Edited'); end."
-    updated = b"begin SetField(fieldComments, 'Updated'); end."
+    updated = b"uses Helper; begin SetField(fieldComments, RevisionText); end."
+    companion = b"unit Helper; const RevisionText='Updated'; end."
     filename = "sample.ifs"
     (bundled / filename).write_bytes(original)
     window = _open_window(real_root, tmp_path)
@@ -281,19 +283,26 @@ def test_script_editor_installs_user_copy_and_preserves_backup_on_update(
     with (
         patch.object(tk.Toplevel, "wait_window", review),
         patch("amc.gui.download_script_update", return_value=updated),
+        patch("amc.gui.PublisherUnits.download", return_value=companion),
         patch("amc.gui.messagebox.askyesno", return_value=True),
     ):
         _buttons(manager)["Check for Update…"].invoke()
     assert user_script.read_text(encoding="utf-8") == edited
+    assert not (user_script.parent / ".amc-script-units").exists()
     decision = "Install Script Revision"
     with (
         patch.object(tk.Toplevel, "wait_window", review),
         patch("amc.gui.download_script_update", return_value=updated) as download,
+        patch("amc.gui.PublisherUnits.download", return_value=companion) as unit_download,
         patch("amc.gui.messagebox.askyesno", return_value=True),
     ):
         _buttons(manager)["Check for Update…"].invoke()
     download.assert_called_once_with(filename)
+    unit_download.assert_called_once_with("helper")
     assert user_script.read_bytes() == updated
+    from amc.script_runtime import preview_catalog_script
+
+    assert preview_catalog_script(user_script, Movie()).movie.comments == "Updated"
     assert user_script.with_suffix(".ifs.bak").read_text(encoding="utf-8") == edited
     with (
         patch("amc.gui.download_script_update", return_value=b"begin broken("),
@@ -3859,3 +3868,64 @@ def test_large_dialog_commands_are_reachable(real_root, tmp_path, language):
             real_root.update()
             assert canvas.yview()[0] > 0
         dialog.destroy()
+
+
+@pytest.mark.parametrize(
+    ("script_name", "recording_name", "field", "expected"),
+    [
+        ("ClearField.ifs", None, "director", ""),
+        ("Cinéstore.ifs", "Cinéstore.ifs.json", "director", "Sample Director"),
+        ("discshop.se.ifs", "discshop.se.ifs.json", "translated_title", "Exempelfilm"),
+    ],
+)
+def test_desktop_manager_previews_and_applies_original_bundled_script(
+    real_root, tmp_path, monkeypatch, script_name, recording_name, field, expected
+):
+    repository = Path(__file__).resolve().parents[2]
+    scripts = tmp_path / "bundled"
+    scripts.mkdir()
+    with ZipFile(repository / "tools/packaging/extras/amc-4.2.3.3-scripts.zip") as archive:
+        (scripts / script_name).write_bytes(archive.read(script_name))
+    monkeypatch.setattr("amc.gui.BUNDLED_SCRIPTS", scripts)
+    path = tmp_path / "catalog.amc"
+    CatalogService(path).add(Movie(original_title="Example", director="Original Director"))
+    window = CatalogWindow(real_root, path, preferences_path=tmp_path / "prefs.json")
+    window.table.selection_set("1")
+    window.run_catalog_script()
+    manager = next(
+        dialog for dialog in _toplevels(real_root) if dialog.title() == "AMC Script Manager"
+    )
+    buttons = _buttons(manager)
+    assert _comboboxes(manager)[0].get() == f"{script_name} — Bundled"
+
+    if recording_name:
+        recording = repository / "tests/fixtures/script-replays" / recording_name
+        with patch("tkinter.filedialog.askopenfilename", return_value=str(recording)):
+            buttons["Open Recording…"].invoke()
+
+    def choose(_title, message, **kwargs):
+        for line in message.splitlines():
+            if "/Director" in line:
+                return int(line.split(".", 1)[0])
+        return kwargs["initialvalue"]
+
+    with (
+        patch("tkinter.simpledialog.askinteger", side_effect=choose),
+        patch("tkinter.simpledialog.askstring", side_effect=lambda *a, **k: k.get("initialvalue")),
+    ):
+        before = path.read_bytes()
+        buttons["Preview"].invoke()
+    assert path.read_bytes() == before and not buttons["Apply"].instate(("disabled",))
+    with (
+        patch.object(window.service, "_write", side_effect=OSError("test injected save failure")),
+        patch("tkinter.messagebox.showerror") as show_error,
+    ):
+        buttons["Apply"].invoke()
+    show_error.assert_called_once()
+    assert path.read_bytes() == before and not buttons["Apply"].instate(("disabled",))
+    buttons["Apply"].invoke()
+    assert getattr(load(path).get(1), field) == expected
+    window.service.undo()
+    assert load(path).get(1).director == "Original Director"
+    assert load(path).get(1).original_title == "Example"
+    assert load(path).get(1).translated_title == ""

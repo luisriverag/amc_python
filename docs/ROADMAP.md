@@ -574,13 +574,14 @@ installer scripts and representative revisions as runtime regression tests.
   decisions. License acceptance lasts for the current script run.
 - [ ] **Verify scripts that prompt for license acceptance or confirmation.**
   Test both branches against original AMC and record the next blockers.
-  An offline sweep declined seven installer license prompts and returned
-  previews with zero catalog changes for all seven.
+  Ten installer scripts have reproducible decline checks with no catalog or
+  export changes. See the [focused verification results](v1-native-and-scripts.md#installer-script-audit).
 - [x] **Support titled and paginated tree pickers.** The desktop shows
   script-provided titles and messages. All four `PickTreeExec` variants
   work, including pagination and duplicate addresses in recorded tests.
 - [ ] **Finish tree picker presentation.** Verify heading display and
-  group sorting against original AMC.
+  group sorting against original AMC. Offline tests cover alphabetic sorting
+  with headings and preservation of the original result IDs.
 - [ ] **Verify text and numeric helpers.** Compare `UTF8Encode`, `Ord`,
   `FloatToStr` and `StringReplace2` in 0.7.0 with original AMC. Add bounded
   regex search, captures and replacement, and compare the results.
@@ -593,8 +594,11 @@ installer scripts and representative revisions as runtime regression tests.
   Verify recording fidelity and retain explicit destination approval and
   request limits for live HTTPS.
 - [ ] **Cover remaining picture and file operations.** Prioritize picture
-  status, dimensions, and format. Design explicit file inputs and output
-  destinations for XML and string-list I/O and picture export. Evaluate
+  status, dimensions, and format. The runtime can report dimensions and
+  format for embedded movie and Extra pictures. The CLI accepts explicit
+  files for XML and string-list input and stages XML, text, and picture
+  outputs for ZIP export. Add a desktop and browser review for these
+  file allowances and test remaining original file APIs. Evaluate
   external program launching separately from catalog operations.
 
 ### Compatibility work
@@ -661,11 +665,13 @@ Provider execution requires script-by-script verification.
   image. Verify live requests, other image settings, replacement of existing
   Extras, and equivalent results in original AMC.
 
-- [ ] **Extend to the core website pack.** Resolve the shared units and host calls
-  for the other retained IMDb, Allociné, Amazon France, ČSFD, Filmweb, OFDb,
-  MyMovies, and ItalianMultisite importers. Verify each with recorded responses
-  and a live lookup. Add a script to the installers only after its preview,
-  apply, and failure cases pass.
+- [ ] **Extend verified provider coverage.** Use the [per-script ledger](script-results-v1.tsv)
+  to track recorded and live workflows for the retained importers. Close the
+  Filmweb description formatter gap and verify its cast and photo modes. Verify
+  DVD Empire and Cineguide with the packaged units, then record live metadata
+  and artwork where the provider allows requests. For each additional provider
+  entering the support set, verify preview, apply, reopen, Undo and recovery
+  from a failed save.
 
 ## Before expanding compatibility claims
 

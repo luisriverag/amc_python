@@ -1,0 +1,12 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.adictosalcine.com/buscar.phtml?letra=&year=&texto=Example&tip=1&lan=&cat=&orden=4",
+    "response": "Resultados de la búsqueda\n<a href=\"movie.php?id=5&titulo=Example\" class=\"menu\" target=\"_top\">Example Film</a></td>\n<p>\n<p>\n<p>\n<strong>2004</strong>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.adictosalcine.com/movie.php?id=5&titulo=Example",
+    "response": "<td width=\"100%\" align=\"center\" valign=\"top\" bgcolor=\"#617D99\"><font size=\"4\" color=\"#FFFFFF\"><strong>Película Ejemplo</strong></font>\n<strong>TÍTULO ORIGINAL</strong></td>\n<td width=\"100%\" bgcolor=\"#EEEEEE\">Example Film</td>\n<strong>GÉNERO</strong>\n<a class=\"azul\">Drama</a>\n<strong>Sinopsis\n<p><font style=\"font-size: 12px;\">Descripción ficticia.</font></p>"
+  }
+]

@@ -7,7 +7,9 @@ import threading
 from contextlib import contextmanager
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import urlencode
+from zipfile import ZipFile
 
 import pytest
 from PIL import Image
@@ -1229,3 +1231,62 @@ def test_web_entry_points_validate_configuration_and_bind_local_editor(tmp_path,
         with pytest.raises(ValueError):
             web.run(path, auth=EditorAuth("example"), host="0.0.0.0")
         assert server.return_value.serve_forever.call_count == 3
+
+
+@pytest.mark.parametrize("with_recording", [False, True])
+def test_web_editor_applies_and_undoes_original_bundled_script(
+    tmp_path, monkeypatch, with_recording
+):
+    repository = Path(__file__).resolve().parents[2]
+    scripts = tmp_path / "Scripts"
+    scripts.mkdir()
+    service = CatalogService(tmp_path / "catalog.amc")
+    script = "IMDB (Actor images).ifs" if with_recording else "ClearField.ifs"
+    with ZipFile(repository / "tools/packaging/extras/amc-4.2.3.3-scripts.zip") as archive:
+        (scripts / script).write_bytes(archive.read(script))
+
+    service.add(
+        Movie(
+            original_title="Example",
+            director="Original Director",
+            url="https://www.imdb.com/title/tt1234567/" if with_recording else "",
+        )
+    )
+    files = None
+    options = {"fields": "director"}
+    if with_recording:
+        recording = repository / "tests/fixtures/script-replays" / f"{script}.json"
+        files = {"responses": (recording.name, recording.read_bytes())}
+        options = {"option_BatchMode": "2", "option_NumberOfActors": "1", "option_ImageLayout": "1"}
+
+    original = load(service.path).get(1)
+    before = service.path.read_bytes()
+    with editor_server(service, scripts_dir=scripts) as request:
+        cookie, csrf = login(request)
+        status, _, page = request(
+            "/manage/scripts/preview",
+            cookie=cookie,
+            form={"csrf": csrf, "script": script, "numbers": "1", **options},
+            files=files,
+        )
+        assert status == 200 and b"1 of 1 movies will change." in page
+        assert service.path.read_bytes() == before
+        preview = field(page, "preview")
+        apply = {"csrf": csrf, "preview": preview}
+
+        def fail_write(_service, _catalog):
+            raise OSError("test injected save failure")
+
+        with monkeypatch.context() as failed_save:
+            failed_save.setattr(CatalogService, "_write", fail_write)
+            assert request("/manage/apply", cookie=cookie, form=apply)[0] == 500
+        assert service.path.read_bytes() == before and load(service.path).get(1) == original
+        assert request("/manage/apply", cookie=cookie, form=apply)[0] == 303
+        saved = load(service.path).get(1)
+        if with_recording:
+            (actor,) = saved.extras["native_supplementary_records"]
+            assert actor["title"] == "Sample Actor" and actor["picture_base64"]
+        else:
+            assert saved.director == ""
+        assert request("/manage/undo", cookie=cookie, form={"csrf": csrf})[0] == 303
+        assert load(service.path).get(1) == original

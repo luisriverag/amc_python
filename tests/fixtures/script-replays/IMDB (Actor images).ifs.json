@@ -1,0 +1,12 @@
+[
+  {
+    "method": "GET",
+    "url": "https://www.imdb.com/title/tt1234567/",
+    "response": "<meta property=\"og:url\" content=\"https://www.imdb.com/title/tt1234567/\">\n<div class=\"ipc-media--avatar\" style=\"width:100%\">\n<a href=\"/name/nm1234567/\" aria-label=\"Sample Actor\"><span>Example Role</span>\n<img srcset=\"https://example.test/thumb.png 140w, https://example.test/actor.png 210w,\">\n</a></div>\n<div class=\"ipc-metadata-list\"></div>"
+  },
+  {
+    "method": "GET",
+    "url": "https://example.test/actor.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

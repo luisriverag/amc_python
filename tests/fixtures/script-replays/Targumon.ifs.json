@@ -1,0 +1,7 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.targumon.co.il/titlelist.asp?kw=Example",
+    "response": "<tr><td colspan=\"2\" align=\"center\"><h2>Example Film</h2></td></tr>\n<tr><td colspan=\"2\" align=\"center\"><h2>Seret Dugma</h2></td></tr>"
+  }
+]

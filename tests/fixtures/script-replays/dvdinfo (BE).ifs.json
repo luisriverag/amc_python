@@ -1,0 +1,23 @@
+[
+  {
+    "method": "GET",
+    "url": "http://dvdinfo.be/index-02.php?cat=14",
+    "response": "<tr><td class=\"spacer-tekst\"></td><td class=\"content-tekst\" height=\"25\"><a href=\"review.php?id=12\">Example Film</a></td></tr>"
+  },
+  {
+    "method": "POST",
+    "url": "http://dvdinfo.be/index-02.php?cat=21&kerword=Example&full=Review",
+    "body": "keyword=Example",
+    "response": "<tr><td class=\"spacer-tekst\"></td><td class=\"content-tekst\" height=\"25\"><a href=\"review.php?id=12\">Example Film</a></td></tr>"
+  },
+  {
+    "method": "GET",
+    "url": "http://dvdinfo.be/review.php?id=12",
+    "response": "<td class=\"content-header\" colspan=\"3\">BESPREKING: Example Film (2004)</td>\n<td class=\"content-specs\">2</td><td class=\"content-specs\">Drama</td>\n<td class=\"content-specs\">Original</td><td class=\"content-specs\">2004</td>\n<td class=\"content-specs\">12</td><td class=\"content-specs\">92 min.</td>\n<td class=\"content-specs\">Nederlands</td><td class=\"content-specs\">DVD</td>\n<td class=\"content-tekst\"><center><img src=\"images/reviews/fixture.jpg\"></center></td>\n<b>Regisseur: </b>Sample Director<br><b>Met: </b>Sample Actor<br><b>Film: </b>8/10<br>"
+  },
+  {
+    "method": "GET",
+    "url": "http://dvdinfo.be/images/reviews/fixture.jpg",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

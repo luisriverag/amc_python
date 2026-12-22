@@ -1,0 +1,47 @@
+[
+  {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/authentication/guest_session/new",
+    "response": "{\"success\":true,\"guest_session_id\":\"synthetic-session\"}"
+  },
+  {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/search/movie?query=Example&include_adult=true&language=fr-FR&region=FR&page=1",
+    "response": "{\"results\":[{\"adult\":false,\"id\":5,\"original_language\":\"en\",\"original_title\":\"Example Film\",\"overview\":\"A fictional film.\",\"release_date\":\"2004-01-02\",\"title\":\"Film Exemple\",\"video\":false}],\"total_results\":1}"
+  },
+  {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/movie/5?language=fr-FR",
+    "response": "{\"belongs_to_collection\":null,\"genres\":[{\"id\":18,\"name\":\"Drame\"}],\"homepage\":\"\",\"original_title\":\"Example Film\",\"overview\":\"Résumé fictif.\",\"popularity\":1,\"production_countries\":[{\"name\":\"France\"}],\"release_date\":\"2004-01-02\",\"revenue\":0,\"runtime\":92,\"spoken_languages\":[],\"title\":\"Film Exemple\",\"video\":false,\"vote_average\":8.4,\"vote_count\":12}"
+  },
+  {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/movie/5/credits?language=fr-FR",
+    "response": "{\"cast\":[{\"adult\":false,\"known_for_department\":\"Acting\",\"name\":\"Sample Actor\",\"character\":\"Example Role\"}],\"crew\":[{\"adult\":false,\"job\":\"Director\",\"name\":\"Sample Director\"}]}"
+  },
+  {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/movie/5/images?language=fr",
+    "response": "{\"posters\":[{\"aspect_ratio\":0.7,\"file_path\":\"/fixture.png\"},{\"aspect_ratio\":0.7,\"file_path\":\"/alternate.png\"}]}"
+  },
+  {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/movie/5/images",
+    "response": "{\"backdrops\":[{\"aspect_ratio\":1.8,\"file_path\":\"/backdrop.png\"}]}"
+  },
+  {
+    "method": "GET",
+    "url": "https://image.tmdb.org/t/p/original/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  },
+  {
+    "method": "GET",
+    "url": "https://image.tmdb.org/t/p/original/alternate.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  },
+  {
+    "method": "GET",
+    "url": "https://image.tmdb.org/t/p/original/backdrop.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

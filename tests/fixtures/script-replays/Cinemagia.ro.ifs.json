@@ -1,0 +1,12 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.cinemagia.ro/search.php?q=Example&hist=0",
+    "response": "<html>\n<div>\n<section>\n<h1 class=\"movie\"><a href=\"/film/example\" style=\"color:black\"><b>Film Exemplu</b><i>(2004)</i></a></h1>\n<i>Example Film</i>\n<img src=\"http://www.cinemagia.ro/getimg.php?id=5&size=s\">"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.cinemagia.ro/getimg.php?id=5&size=m",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

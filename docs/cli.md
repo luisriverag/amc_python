@@ -158,7 +158,7 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
   list; `borrowers [--json]` combines that list with names on active loans without
   case-insensitive duplicates. An active borrower cannot be removed, avoiding the
   upstream dialog's implicit clearing of every associated loan.
-- `run-script SCRIPT NUMBER` runs the supported catalog-only Pascal Script
+- `run-script SCRIPT NUMBER` runs the supported Pascal Script
   subset and prints a JSON change preview. Use repeated `--field NAME` options
   for picker selections and repeated `--input TEXT` options for text prompts.
   Use `--pick-index INDEX` for a zero-based result from an AMC list or tree
@@ -169,7 +169,7 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
   or warning prompt. License acceptance lasts for the current run.
   Supply each kind of answer in the order the script requests it. Pass
   `--apply` to save a successful preview
-  to a writable JSON catalog. For example, with the original `SwapFields.ifs`:
+  to a writable AMC or JSON catalog. For example, with the original `SwapFields.ifs`:
 
   ```console
   amc -c movies.json run-script SwapFields.ifs 1 --field director --field producer
@@ -187,6 +187,9 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
   `--units-dir DIRECTORY`. The loader resolves nested units before execution.
   Legacy XML scripts can read elements and attributes from bounded response
   strings using the `TJvSimpleXml` API subset.
+
+  Use [script file inputs and exports](#script-file-inputs-and-exports)
+  when the script reads or produces local files.
   For live `GetPage` and supported `PostPage` calls, pass one
   `--allow-host HOST` per HTTPS host you intend to contact. Requests have size
   and count limits and redirects are blocked. Only use live web access for
@@ -385,6 +388,33 @@ previous backups when packing fails.
 **For 0.8.1 and older archives**, keep the original linked Extra pictures
 separately. Restoring an old ZIP cannot recover files it never included.
 See the [restore checks](data-formats/round-trip-checks.md#extra-artwork-and-backup-failures).
+
+## Script file inputs and exports
+
+Use `--input-file NAME=FILE` for each file a script may read. Pass the
+same virtual name to its filename prompt with `--input`. For example:
+
+```console
+amc -c movies.amc run-script XMLImport.ifs 1 --input source.xml --input Example --input-file source.xml=other-catalog.xml --pick-index 0
+```
+
+Approve each expected output with `--output-file NAME`. A run lists the
+staged filenames and byte counts in JSON. Add `--export-zip NEW_ZIP` to
+publish them in a new ZIP using their basenames. For example, for a movie
+whose expected export name is `[0001] Example 2001.txt`:
+
+```console
+amc -c movies.amc run-script ExportToTxt.ifs 1 --input C:/Reports --output-file 'C:/Reports/[0001] Example 2001.txt' --export-zip report.zip
+```
+
+File names are case-insensitive virtual aliases. A path in a script never
+grants access to a folder. Text exports use UTF-8 and CRLF line endings.
+XML documents and movie or Extra images can also be exported. For linked
+artwork, select the image explicitly using its link as the virtual name.
+`ImportPicture` embeds bytes from a selected input or an export staged during
+the same run. `DeleteFile` can discard staged output from that run.
+Run catalog `--apply` separately from file export. The desktop and web
+script managers still run without file allowances.
 
 ## Script credentials
 

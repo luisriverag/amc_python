@@ -1,0 +1,12 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.xpress.hu/dvd/keres.asp?keres=Example&VID=12219327439007175&GOMB=1&MAXDB=100",
+    "response": "<a href=\"../shop/rendel.asp?FILMID=12&amp;next=1\">Order</a>\n<img src=\"cover/nagy/fixture.png\", data-fixture=\"yes\">"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.xpress.hu/dvd/cover/nagy/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.mediadis.com/products/search.asp?t=1&kw=Example&kwt=t&pl=all",
+    "response": "<!-- /BREADCRUMBS -->\n<td align=\"left\" valign=\"top\" class=\"search-list\"><a href=\"http://www.mediadis.com/products/fixture.asp\" class=\"a-blue\" title=\"Fixture : Mediadis\">Example Film</a>\nline 1\nline 2\nDVD\nline 4\nline 5\nline 6\nline 7\nline 8\n2004\n12 Eur</span><br>\nS BE PARTNERS -->"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.mediadis.com/products/fixture.asp",
+    "response": "<!-- /BREADCRUMBS -->\n<span class=\"detail-title\">Example Film</span>\n<img src=\"http://www.mediadis.com/pictures/big/fixture.png\">\n<p>A fictional synopsis.\r\n<td height=\"120\" width=\"50%\" class=\"dvd-detail-border-c\" valign=\"top\" align=\"left\">\n<strong>Director(s)</strong>&nbsp;:&nbsp;<a href=\"director\">Sample Director</a><br />\n<strong>Actors</strong>&nbsp;:&nbsp;<a href=\"actor\">Sample Actor</a><br />\n<strong>Release date</strong>2004<br />\n<strong>Duration</strong>:&nbsp;92&nbsp;min<br />\n</table>\n<!-- VIDEO PROMOTIONS -->"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.mediadis.com/pictures/big/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

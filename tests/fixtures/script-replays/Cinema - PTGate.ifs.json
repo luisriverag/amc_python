@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.cinema.ptgate.pt/pesquisa/?q=Example",
+    "response": "<a href=\"/filmes/example\">Example Film</a>"
+  },
+  {
+    "method": "GET",
+    "url": "http://www.cinema.ptgate.pt/filmes/example",
+    "response": "<div class=\"ctrdiv\">\n<div>\n<div>\n<div>\n<div>\n<div>\n<div>\nFilme Exemplo\n<div>\n<div>\n<img src=\"/fixture.png\">\nExample Film\n<b>ano</b>: 2004<b>país</b>: Portugal<b>género</b>: Drama<\n<b>realização</b><br />\nSample Director\n<b>intérpretes</b><br />Sample Actor\n<b>sinopse</b><br />\nSinopse fictícia."
+  },
+  {
+    "method": "GET",
+    "url": "http://cinema.ptgate.pt/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

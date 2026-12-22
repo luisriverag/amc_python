@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "http://filmow.com/buscar/filmes/?q=Example",
+    "response": "<html>\n<a href=\"/example/\" title=\"Example Film\" class=\"item\">Example</a>"
+  },
+  {
+    "method": "GET",
+    "url": "http://filmow.com//example/",
+    "response": "<meta property=\"og:description\" content=\"Sinopse fictícia.\">\n<meta property=\"og:site_name\" content=\"Filmow\">\n<title>Filme Exemplo | Filmow</title>\n<small class=\"release\">2004</small>\n<h2 class=\"movie-original-title\">Example Film</h2>\n<a itemprop=\"genre\" class=\"btn-tag\">Drama</a><meta itemprop=\"duration\">\n<meta property=\"og:image\" content=\"http://filmow.com/fixture.png\">\n<span class=\"running_time\">92 minutos</span>"
+  },
+  {
+    "method": "GET",
+    "url": "http://filmow.com/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

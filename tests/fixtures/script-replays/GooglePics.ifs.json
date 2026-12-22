@@ -1,0 +1,12 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.google.com/search?safe=off&tbo=d&source=lnms&tbm=isch&sa=X&q=Example",
+    "response": "<a href=\"?imgrefurl=https://example.test/filminfo&imgurl=https://example.test/fixture.png&end=1\">Example</a>"
+  },
+  {
+    "method": "GET",
+    "url": "https://example.test/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

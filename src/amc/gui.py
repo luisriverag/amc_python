@@ -86,7 +86,7 @@ from .preferences import (
     save_preferences,
 )
 from .presentation import MOVIE_GROUP_FIELDS, filter_movies, group_movies, poster_source
-from .script_web import SCRIPT_UPDATE_URL, download_script_update
+from .script_web import SCRIPT_UPDATE_URL, PublisherUnits, download_script_update
 from .scripts import (
     ScriptMergePreview,
     configure_script,
@@ -5658,21 +5658,38 @@ class CatalogWindow(ttk.Frame):
             try:
                 from difflib import unified_diff
 
-                from .script_runtime import review_script_update
+                from .script_runtime import decode_script_source, review_script_update
                 from .write_guard import revision, writing
 
                 expected = revision(destination)
                 payload = download_script_update(path.name)
                 comparison = destination if destination.exists() else path
                 previous = _read_source(comparison)
-                updated, units = review_script_update(destination, payload, BUNDLED_SCRIPTS)
-                if previous == updated:
+                downloaded: dict[str, str] = {}
+                publisher = PublisherUnits()
+
+                def fetch_unit(name: str) -> str:
+                    source = decode_script_source(publisher.download(name))
+                    downloaded[name] = source
+                    return source
+
+                updated, units = review_script_update(
+                    destination, payload, BUNDLED_SCRIPTS, fetch_unit=fetch_unit
+                )
+                if previous == updated and not downloaded:
                     show("The publisher's copy matches the local script.")
                     return
                 review = tk.Toplevel(dialog)
                 review.title(local(dialog, "Install Script Revision"))
                 review.transient(dialog)
-                explanation = f"Publisher: update.antp.be • Destination: {destination}\nExisting shared units: {', '.join(sorted(units)) or 'none'}. No units will be replaced.\nInstalling does not run code or grant network access. The previous user copy is saved as .ifs.bak."
+                local_units = ", ".join(sorted(units.keys() - downloaded.keys())) or "none"
+                bundled_units = ", ".join(sorted(downloaded)) or "none"
+                explanation = (
+                    f"Publisher: update.antp.be • Destination: {destination}\n"
+                    f"Existing units: {local_units}\nPrivate companions for this revision: {bundled_units}\n"
+                    "Installing does not run code or grant network access. "
+                    "The previous user copy is saved as .ifs.bak."
+                )
                 ttk.Label(review, text=explanation, wraplength=620, padding=6).pack()
                 diff = tk.Text(review, width=84, height=24, wrap="word")
                 diff.pack(fill="both", expand=True)
@@ -5707,9 +5724,19 @@ class CatalogWindow(ttk.Frame):
                 if not confirmed:
                     return
                 with writing(destination, expected):
-                    if review_script_update(destination, payload, BUNDLED_SCRIPTS)[1] != units:
+                    if (
+                        review_script_update(
+                            destination, payload, BUNDLED_SCRIPTS, pinned_units=downloaded or None
+                        )[1]
+                        != units
+                    ):
                         raise ValueError("Shared units changed. Review the update again.")
-                    save_script(destination, payload)
+                    save_catalog_script(
+                        destination,
+                        payload,
+                        fallback_units_dir=BUNDLED_SCRIPTS,
+                        pinned_units=downloaded or None,
+                    )
             except _SERVICE_ERRORS as error:
                 messagebox.showerror(
                     local(dialog, "Could not install script update"), str(error), parent=dialog

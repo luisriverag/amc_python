@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "http://anonymouse.org/cgi-bin/anon-www.cgi/http://www.7arte.net/cgi-bin/arq_search_orig.pl?letra=&proc=Example",
+    "response": "Resultados Encontrados\n<a onclick=\"do(/cgi-bin/filme.pl?codigo=5 )\">Example</A><BR>"
+  },
+  {
+    "method": "GET",
+    "url": "http://anonymouse.org/cgi-bin/anon-www.cgi/http://www.7arte.net/cgi-bin/arq_search.pl?proc=Example",
+    "response": "<html>"
+  },
+  {
+    "method": "GET",
+    "url": "http://anonymouse.org/cgi-bin/anon-www.cgi/http://www.7arte.net/cgi-bin/filme.pl?codigo=5",
+    "response": "<FONT FACE=\"Arial,Helvetica\"><FONT SIZE=+1>Filme Exemplo</FONT></FONT>\nExample Film\n<FONT SIZE=-1 FACE=\"Arial,Helvetica\"><B>8</B>\n<B>Realizador:</B> Example Director\n<B>Actores:</B><BR><FONT Size=-1>\n- Example Actor\n</FONT></TD>\n<P><B>Ano:</B> 2004\n<B>Duração:</B> <FONT SIze=-1>92 minutos\n<B>Gênero:</B> <FONT SIze=-1>Drama\n<B>País de Origem:</B> <FONT SIze=-1>Portugal"
+  }
+]

@@ -1,0 +1,7 @@
+[
+  {
+    "method": "GET",
+    "url": "http://www.videoguide.ru/find.asp?Search=Simple&types=film&titles=Example",
+    "response": "<TITLE>\u00c2\u00e8\u00e4\u00e5\u00ee\u00c3\u00e8\u00e4(R) - Primer&nbsp;/Example film/&nbsp;(2004)</TITLE>\n<strong>\u00d0\u00e5\u00e6\u00e8\u00f1\u00f1\u00e5\u00f0:</strong> Sample Director<br>"
+  }
+]

@@ -1,0 +1,12 @@
+[
+  {
+    "method": "GET",
+    "url": "https://ssl.ofdb.de/view.php?page=suchergebnis&Kat=Titel&SText=Example",
+    "response": "<title>OFDb - Example</title>\n<img src=\"images/film/fixture.png\" alt=\"Cover\">\n<font face=\"sans-serif\" size=\"3\"><b>Filmbeispiel</b></font>\nOriginaltitel:\n<!-- cell -->\n<b>Example Film</b>\nErscheinungsjahr:\n<!-- cell -->\n<b><a href=\"year\">2004</a></b>"
+  },
+  {
+    "method": "GET",
+    "url": "https://ssl.ofdb.de/images/film/fixture.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

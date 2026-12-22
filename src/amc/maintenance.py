@@ -23,6 +23,7 @@ def fingerprint(path: Path) -> bytes:
 
 def verified_backup(source: Path, target: Path) -> None:
     """Install only a backup that can be parsed and whose content matches."""
+
     def verify(temporary: Path) -> None:
         if fingerprint(temporary) != fingerprint(source):
             raise ValueError("Backup integrity check failed. Catalog unchanged.")

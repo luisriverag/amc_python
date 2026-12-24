@@ -5070,6 +5070,8 @@ def test_template_editor_keys_and_errors(real_root, tmp_path):
     window = _open_window(real_root, tmp_path)
     dialog, source, _menu = _template_editor(window, real_root)
     target = tmp_path / "layout.html"
+    # Windows gives no focus to a window that is not shown yet.
+    real_root.update()
     source.focus_force()
     real_root.update()
     before = source.get("1.0", "end-1c")
@@ -5314,6 +5316,7 @@ def test_script_editor_finds_text(real_root, tmp_path, monkeypatch):
     def selected():
         return str(code.tag_ranges("sel")[0])
 
+    real_root.update()
     code.focus_force()
     real_root.update()
     code.event_generate("<Control-f>")

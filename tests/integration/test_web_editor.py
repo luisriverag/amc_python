@@ -26,7 +26,9 @@ from amc.web_edit import EditorAuth, movie_revision
 
 
 @contextmanager
-def editor_server(service, *, media_root=None, scripts_dir=None, secure=False, private=False):
+def editor_server(
+    service, *, media_root=None, scripts_dir=None, secure=False, private=False, lists=None
+):
     state = CatalogWebState(
         service.path,
         auth=EditorAuth(
@@ -37,6 +39,7 @@ def editor_server(service, *, media_root=None, scripts_dir=None, secure=False, p
         ),
         media_root=media_root,
         scripts_dir=scripts_dir,
+        lists=lists,
     )
     with ThreadingHTTPServer(("127.0.0.1", 0), handler_for(state)) as server:
         thread = threading.Thread(target=server.serve_forever)

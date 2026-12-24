@@ -29,7 +29,7 @@ from .extras_view import SortKeys, SortResult
 from .extras_view import sort_movies as sort_movie_extras
 from .html_template import export_html_template
 from .import_pictures import ImportPictures, move_links, place_pictures
-from .import_plan import ImportPlan, apply_plan, picture_rows
+from .import_plan import ImportPlan, apply_plan, picture_rows, without_known_extras
 from .loans import (
     LoanEvent,
     add_borrower,
@@ -498,6 +498,7 @@ class CatalogService:
             nonlocal count
             count = self.apply_import(ready, plan, metadata=metadata)
 
+        incoming = without_known_extras(self.catalog, incoming, plan)
         rows = picture_rows(self.catalog, incoming, plan)
         result = place_pictures(self.path, incoming, pictures, *rows, save)
         return count, result
@@ -621,6 +622,9 @@ class CatalogService:
         """
 
         keys = parse_sort(order)
+        known = sort_choices(self.catalog.metadata)
+        if gone := [name for name, _ in keys if name.startswith("custom") and name not in known]:
+            raise ValueError(f"This catalog has no such field: {gone[0]}")
 
         def update(catalog: Catalog) -> None:
             if keys:

@@ -8,7 +8,14 @@ from typing import Any
 
 from .catalog import Catalog
 from .model import Movie
-from .supplementary import copy_extras, paste_extras, remove_extras, supplementary_rows
+from .supplementary import (
+    EXTRA_DETAILS,
+    SupplementaryRow,
+    copy_extras,
+    paste_extras,
+    remove_extras,
+    supplementary_rows,
+)
 
 MATCH_KEYS = {
     "number": "Movie number",
@@ -122,10 +129,38 @@ def _updated_extras(movie: Movie, incoming: Movie, action: str) -> Movie:
     if action == "replace":
         movie = remove_extras(movie, existing)
     else:
-        # A second import of the same file must not double the Extras.
-        known = copy_extras(movie, existing)
-        records = [record for record in records if record not in known]
+        wanted = new_extras(movie, incoming)
+        records = [records[index] for index in wanted]
     return paste_extras(movie, records, xml=any(row.fragment is not None for row in old))
+
+
+def new_extras(movie: Movie, incoming: Movie) -> list[int]:
+    """Return the Extras of *incoming* that *movie* does not have.
+
+    A second import of the same file must not double them. Pictures do not count, because an
+    import can store them in another place.
+    """
+    known = {_extra_key(row) for row in supplementary_rows(movie)}
+    rows = supplementary_rows(incoming)
+    return [index for index, row in enumerate(rows) if _extra_key(row) not in known]
+
+
+def _extra_key(row: SupplementaryRow) -> tuple[str, ...]:
+    return (row.title, row.description, *(getattr(row, key) for key in EXTRA_DETAILS))
+
+
+def without_known_extras(current: Catalog, incoming: Catalog, plan: ImportPlan) -> Catalog:
+    """Drop Extras that an update will not add, so that their pictures are not copied."""
+    if plan.extras_existing != "add" or not plan.mode.startswith("update"):
+        return incoming
+    movies = []
+    for movie, number in zip(incoming, find_matches(current, incoming, plan.match), strict=True):
+        if number:
+            wanted = set(new_extras(current.get(number), movie))
+            count = len(supplementary_rows(movie))
+            movie = remove_extras(movie, [i for i in range(count) if i not in wanted])
+        movies.append(movie)
+    return Catalog(movies, metadata=incoming.metadata)
 
 
 def picture_rows(

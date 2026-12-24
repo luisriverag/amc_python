@@ -79,6 +79,25 @@ these areas in order. Update the matching checklist rows and add tests with each
 Compare the riskiest rows with the original program on Windows. The review read
 source code only.
 
+### Work batches after 0.9.3
+
+Each batch has three parts that can be built at the same time. A batch starts
+when the one before it is merged and tested. Reports of data loss or access
+problems come first.
+
+| Batch | Work |
+| --- | --- |
+| 1 | Statistics charts. Script tools. Templates and printing. |
+| 2 | Search and grouping. Extras. Saved import and export settings. |
+| 3 | Custom field options. Movie entry and media import choices. Preferences. |
+| 4 | Check every checklist row against the program. Speed, keyboard and phone layouts. Review the changes since 0.9.3. |
+| 5 | Script compatibility with recorded responses. Script choice windows and updates. More import test cases. |
+| 6 | Backup and recovery. Catalog sync. Access rights on the web, API and MCP. |
+| 7 | Spanish and French text. Original search expressions. Display options. |
+
+Batches 1 to 4 lead to 0.9.5. Comparing with the original on Windows, installed
+apps, physical phones, screen readers and live services still need people.
+
 ## User experience first in 0.9.3
 
 Start with everyday collection tasks. The next checkpoints are migration

@@ -22,6 +22,8 @@
 | `html_template.py` | Renders upstream's own `$$TAG_NAME` HTML export template syntax against `Movie`/`Catalog` | Reading/writing files (done via `storage._atomic_text`) |
 | `scripts.py` | Bounded legacy script metadata inspection | Script execution or network access |
 | `script_runtime.py` | Interpret AMC Pascal source and local units into a movie change preview | Catalog persistence or arbitrary file access |
+| `script_properties.py` | Script languages, defaults and safe header edits | The program after the header |
+| `script_choices.py` | Keep chosen changes of a script preview | Catalog persistence |
 | `script_web.py` | Bounded HTTPS for explicitly allowed script hosts | Offline fixture replay or catalog changes |
 | `omdb.py` | First-party OMDb/IMDb metadata provider with preview-then-apply contract | Persistent state or catalog format rules |
 | `loans.py` | Atomic loan-history transitions, managed borrowers, and TSV export | UI behavior or format-specific rules |
@@ -39,11 +41,12 @@
 | `gui.py` | Main window, startup, refresh and movie details | Format-specific rules |
 | `gui_menus.py`, `gui_layout.py`, `gui_search.py` | Menus, toolbars, columns, thumbnails, search and filters of the main window | Catalog changes outside `CatalogService` |
 | `gui_editor.py`, `gui_extras.py`, `gui_fields.py`, `gui_loans.py`, `gui_pictures.py` | Dialogs for movies, Extras, custom fields, loans and pictures | Persistence |
-| `gui_transfer.py`, `gui_print.py`, `gui_scripts.py` | Import, export, backup, printing and scripts | Format-specific rules |
+| `gui_transfer.py`, `gui_print.py`, `gui_scripts.py`, `gui_script_windows.py` | Import, export, backup, printing and scripts | Format-specific rules |
 | `gui_common.py` | Helpers the desktop modules share. It imports none of them | Window state |
 | `web.py` | HTTP routing, HTML rendering, editor sessions, and security headers | Persistence or Tk widgets |
 | `web_schema.py` | OpenAPI contract for REST API v1 | Request handling or storage access |
 | `web_api.py` | HTTP API mutation dispatch and input validation | Catalog persistence |
+| `web_scripts.py` | Browser Script Manager pages and form checks | Running scripts |
 | `web_edit.py` and `web_workflows.py` | Browser editor forms and shared catalog import/export handling | Tk widgets or storage internals |
 | `mcp_server.py` | Typed catalog tools, resources, and transport setup | Catalog persistence |
 | `custom_fields.py` | Editable view of retained AMC custom-field definitions and values | Catalog persistence or widget layout |

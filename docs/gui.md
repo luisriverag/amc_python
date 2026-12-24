@@ -416,7 +416,8 @@ remembers the template choice.
 Select one or more movies, then choose **Movie → AMC Script Manager…**. The manager
 lists bundled scripts and scripts in the `Scripts` folder next to your
 desktop preferences. Use **Open Script…** or **Open Folder…** to add files
-from elsewhere for the current session.
+from elsewhere for the current session. **Language** limits the list to scripts
+for one site language. The program remembers it.
 
 Select a script to check its syntax and shared units. **Preview** collects
 options, parameters, picker choices, and confirmations, then displays the
@@ -425,6 +426,15 @@ changes in one undoable operation. Movies that failed or had no changes
 stay as they were. Cancelling a script prompt discards the preview.
 Each run reads the script and shared files again. Script variables, lists and
 options carry over from one movie to the next within that run.
+
+The preview lists each movie and its changes with check boxes. Click a box, or
+select rows and press Space, to leave out a movie or a single change. **Check all**
+and **Check none** set every box. Select a row to see its full values below the
+list. What you leave out stays as it was. All Extras of a movie count as one change.
+A picture and its file name also count as one change.
+
+**Default Values** sets the options and parameters back to the defaults in the
+script. It also replaces the values saved by **Remember options**.
 
 A script can propose a new movie number. The preview shows it, and **Apply**
 renumbers all affected movies together. A number must be unused, unless its
@@ -443,11 +453,22 @@ Use **Cancel Preview** or Escape to stop a running preview. Cancellation is
 checked between movies and during Pascal execution, and discards all pending
 changes.
 
-**Edit Script…** opens the selected source. Save a bundled script as a user
+**Edit Script…** opens the selected source. Press Ctrl+F (or Command+F on macOS)
+to search it. F3 finds the next match and Shift+F3 the previous one. The search
+continues at the other end of the text. Tick **Match case** to tell capital and small letters apart.
+
+**Properties…** opens a form for the script header: authors, title, description,
+site, language, version, required AMC version, comments, license, options and
+parameters. Give an option its values as one `number=description` per line. Saving
+changes only the edited header lines. The program below the header, the text
+encoding and header lines that AMC Python does not know stay the same. A script in
+the Windows-1252 encoding cannot hold other letters, such as `Ł`.
+
+Save a bundled script as a user
 copy, or save an editable script in place. **Check for Update…** checks the
 [AMC publisher's feed](https://update.antp.be/amc/scripts/) for the selected
 filename and asks before installing a different revision in your Scripts
-folder. Both actions validate syntax and shared units before saving and
+folder. All three validate syntax and shared units before saving and
 keep a `.ifs.bak` copy when replacing a file. Place any additional `.pas`
 dependencies beside the user script. Bundled units are also available.
 When the publisher has a missing companion unit, the desktop updater

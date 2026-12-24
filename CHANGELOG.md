@@ -34,6 +34,12 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 - Keep a replaced movie in its place in the catalog order when importing.
 - Move between Extras in the editor. Closing it asks before discarding changes.
 - Keep Extras with a stored picture when an XML catalog is exported to AMC.
+- Leave out movies or single changes in a script preview before applying it, on the desktop and web.
+- Show only scripts for one site language, on the desktop and web. The desktop remembers the choice.
+- Search the script source in the desktop editor with Ctrl+F, F3 and Shift+F3.
+- Edit script properties, options and parameters in a form, on the desktop and web. Only the changed header lines are rewritten.
+- Restore the default options and parameters of a script, on the desktop and web.
+- Show every button of the desktop Script Manager. Some were cut off, and **Remember options** was hidden behind another button.
 
 ## [0.9.3] - 2026-12-24
 

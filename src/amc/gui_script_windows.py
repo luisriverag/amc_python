@@ -1,0 +1,588 @@
+"""Windows and lists that the AMC Script Manager opens."""
+
+from __future__ import annotations
+
+import sys
+import tkinter as tk
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from tkinter import messagebox, ttk
+from typing import TYPE_CHECKING
+
+from .gui_common import _SERVICE_ERRORS, make_modal, suggestion_box
+from .script_choices import script_choices
+from .script_properties import (
+    FLAG_PROPERTIES,
+    MULTILINE_PROPERTIES,
+    TEXT_PROPERTIES,
+    choices_text,
+    edit_properties,
+    make_option,
+    make_parameter,
+    read_script,
+    rewrite_script_header,
+    show_text,
+)
+from .script_runtime import _pinned_units, _read_source, decode_script_source
+from .scripts import (
+    ScriptInfo,
+    ScriptMergePreview,
+    ScriptOption,
+    ScriptParameter,
+    script_metadata,
+    sensitive_parameter,
+)
+from .translations import local
+
+if TYPE_CHECKING:
+    from .gui_scripts import ScriptManager
+
+_CELL = 160
+
+
+class ScriptChoiceList:
+    """The changes of a script preview, with a check box for each movie and change."""
+
+    def __init__(
+        self, parent: tk.Misc, changed: Callable[[], None], shown: Callable[[int, str], None]
+    ) -> None:
+        self.changed = changed
+        self.shown = shown
+        self.checked: dict[int, set[int]] = {}
+        self.labels: dict[int, list[str]] = {}
+        self.frame = ttk.Frame(parent)
+        self.frame.columnconfigure(0, weight=1)
+        self.frame.rowconfigure(0, weight=1)
+        self.table = ttk.Treeview(
+            self.frame,
+            columns=("use", "before", "after"),
+            height=7,
+            selectmode="extended",
+            style="Catalog.Treeview",
+        )
+        for key, label, width in (
+            ("#0", "Movie and change", 210),
+            ("use", "☑", 34),
+            ("before", "Before", 150),
+            ("after", "After", 150),
+        ):
+            self.table.heading(key, text=local(parent, label), anchor="w")
+            self.table.column(key, width=width, stretch=key != "use")
+        self.table.grid(row=0, column=0, sticky="nsew")
+        scroll = ttk.Scrollbar(self.frame, command=self.table.yview)
+        scroll.grid(row=0, column=1, sticky="ns")
+        self.table.configure(yscrollcommand=scroll.set)
+        self.table.bind("<space>", self.toggle_rows)
+        self.table.bind("<ButtonRelease-1>", self.click_row)
+        self.table.bind("<<TreeviewSelect>>", self.show_row)
+        actions = ttk.Frame(self.frame)
+        actions.grid(row=1, column=0, columnspan=2, sticky="ew", pady=4)
+        ttk.Button(
+            actions, text=local(parent, "Check all"), command=lambda: self.check_all(True)
+        ).pack(side="left")
+        ttk.Button(
+            actions, text=local(parent, "Check none"), command=lambda: self.check_all(False)
+        ).pack(side="left", padx=4)
+        self.counts = ttk.Label(actions)
+        self.counts.pack(side="left", padx=6)
+
+    def load(self, previews: Iterable[ScriptMergePreview], titles: dict[int, str]) -> None:
+        """Show the changes of the previews. Every change starts checked."""
+        self.checked.clear()
+        self.labels.clear()
+        self.table.delete(*self.table.get_children())
+        for preview in previews:
+            number = preview.movie.number
+            choices = script_choices(preview)
+            self.table.insert(
+                "", "end", iid=str(number), text=f"#{number} {titles[number]}", open=True
+            )
+            for index, choice in enumerate(choices):
+                cells = (" ".join(text.split())[:_CELL] for text in (choice.before, choice.after))
+                self.table.insert(
+                    str(number),
+                    "end",
+                    iid=f"{number}:{index}",
+                    text=choice.label,
+                    values=("☑", *cells),
+                )
+            self.labels[number] = [choice.label for choice in choices]
+            self.checked[number] = set(range(len(choices)))
+        self.update_marks()
+
+    def update_marks(self) -> None:
+        for number, labels in self.labels.items():
+            chosen = self.checked[number]
+            whole = "☑" if len(chosen) == len(labels) else "–" if chosen else "☐"
+            self.table.set(str(number), "use", whole)
+            for index in range(len(labels)):
+                self.table.set(f"{number}:{index}", "use", "☑" if index in chosen else "☐")
+        total = sum(map(len, self.labels.values()))
+        count = sum(map(len, self.checked.values()))
+        movies = sum(1 for chosen in self.checked.values() if chosen)
+        self.counts.configure(text=f"{count} of {total} changes · {movies} movies")
+        self.changed()
+
+    def set_rows(self, rows: Iterable[str], wanted: bool) -> None:
+        for row in rows:
+            number, _, index = row.partition(":")
+            every = range(len(self.labels[int(number)]))
+            changes = {int(index)} if index else set(every)
+            if wanted:
+                self.checked[int(number)] |= changes
+            else:
+                self.checked[int(number)] -= changes
+        self.update_marks()
+
+    def is_checked(self, row: str) -> bool:
+        number, _, index = row.partition(":")
+        chosen = self.checked[int(number)]
+        return int(index) in chosen if index else len(chosen) == len(self.labels[int(number)])
+
+    def check_all(self, wanted: bool) -> None:
+        self.set_rows([str(number) for number in self.labels], wanted)
+
+    def toggle_rows(self, _event: tk.Event | None = None) -> str:
+        rows = self.table.selection()
+        if rows:
+            self.set_rows(rows, not all(map(self.is_checked, rows)))
+        return "break"
+
+    def click_row(self, event: tk.Event) -> None:
+        row = self.table.identify_row(event.y)
+        if row and self.table.identify_column(event.x) == "#1":
+            self.set_rows([row], not self.is_checked(row))
+
+    def show_row(self, _event: tk.Event) -> None:
+        if rows := self.table.selection():
+            number, _, index = rows[0].partition(":")
+            self.shown(int(number), self.labels[int(number)][int(index)] if index else "")
+
+
+class ScriptEditor:
+    """Edit the source of a script, with a search bar."""
+
+    def __init__(self, manager: ScriptManager, path: Path) -> None:
+        self.manager = manager
+        self.window = manager.window
+        self.path = path
+        source = _read_source(path)
+        # An edited revision keeps the private companions of the one it started from.
+        self.units = _pinned_units(path, source)
+        self.dialog = tk.Toplevel(manager.dialog)
+        self.dialog.title(f"Edit Script — {path.name}")
+        self.dialog.transient(manager.dialog)
+        self.dialog.rowconfigure(1, weight=1)
+        self.dialog.columnconfigure(0, weight=1)
+        self.code = tk.Text(self.dialog, width=78, height=22, wrap="none", undo=True)
+        self.code.configure(inactiveselectbackground=self.code.cget("selectbackground"))
+        self.code.grid(row=1, column=0, sticky="nsew")
+        self.code.insert("1.0", source)
+        self.code.edit_reset()
+        self.code.mark_set("insert", "1.0")
+        scroll = ttk.Scrollbar(self.dialog, command=self.code.yview)
+        scroll.grid(row=1, column=1, sticky="ns")
+        horizontal = ttk.Scrollbar(self.dialog, orient="horizontal", command=self.code.xview)
+        horizontal.grid(row=2, column=0, sticky="ew")
+        self.code.configure(yscrollcommand=scroll.set, xscrollcommand=horizontal.set)
+        self._build_search()
+        self._build_actions()
+        make_modal(self.dialog, focus=self.code)
+
+    def _build_search(self) -> None:
+        bar = ttk.Frame(self.dialog, padding=(8, 6))
+        bar.grid(row=0, column=0, columnspan=2, sticky="ew")
+        self.wanted = tk.StringVar(self.dialog)
+        self.match_case = tk.BooleanVar(self.dialog, value=False)
+        self.found = tk.StringVar(self.dialog)
+        ttk.Label(bar, text=local(self.window, "Find")).pack(side="left")
+        # Selecting text here must not clear the match in the source.
+        self.search_box = ttk.Entry(bar, textvariable=self.wanted, width=28, exportselection=False)
+        self.search_box.pack(side="left", padx=6)
+        for label, backwards in (("Find Next", False), ("Find Previous", True)):
+            ttk.Button(
+                bar,
+                text=local(self.window, label),
+                command=lambda backwards=backwards: self.find(backwards),  # type: ignore[misc]
+            ).pack(side="left", padx=(0, 4))
+        ttk.Checkbutton(bar, text=local(self.window, "Match case"), variable=self.match_case).pack(
+            side="left", padx=4
+        )
+        ttk.Label(bar, textvariable=self.found).pack(side="left", padx=4)
+        # The text and the search box have their own meaning for some of these keys.
+        for widget in (self.dialog, self.code, self.search_box):
+            widget.bind("<Control-f>", self.start_search)
+            if sys.platform == "darwin":
+                widget.bind("<Command-f>", self.start_search)
+            widget.bind("<F3>", lambda _event: self.find(False))
+            widget.bind("<Shift-F3>", lambda _event: self.find(True))
+        self.search_box.bind("<Return>", lambda _event: self.find(False))
+        self.search_box.bind("<Shift-Return>", lambda _event: self.find(True))
+        self.search_box.bind("<Escape>", self.leave_search)
+
+    def _build_actions(self) -> None:
+        actions = ttk.Frame(self.dialog, padding=8)
+        actions.grid(row=3, column=0, columnspan=2, sticky="ew")
+        ttk.Button(actions, text="Cancel", command=self.close).pack(side="right")
+        ttk.Button(
+            actions,
+            text="Save User Copy" if self.manager.is_bundled(self.path) else "Save Script",
+            command=self.save,
+        ).pack(side="right", padx=4)
+        self.dialog.protocol("WM_DELETE_WINDOW", self.close)
+        self.dialog.bind("<Escape>", lambda _event: self.close())
+
+    def start_search(self, _event: tk.Event | None = None) -> str:
+        """Move to the search box. Selected text on one line becomes the search text."""
+        if selection := self.code.tag_ranges("sel"):
+            text = self.code.get(*selection)
+            if text and "\n" not in text:
+                self.wanted.set(text)
+        self.search_box.focus_set()
+        self.search_box.selection_range(0, "end")
+        return "break"
+
+    def leave_search(self, _event: tk.Event | None = None) -> str:
+        self.code.focus_set()
+        return "break"
+
+    def find(self, backwards: bool) -> str:
+        """Select the next match, and continue at the other end of the text."""
+        wanted = self.wanted.get()
+        if not wanted:
+            return self.start_search()
+        selection = self.code.tag_ranges("sel")
+        if selection:
+            start = str(selection[0]) if backwards else f"{selection[0]}+1c"
+        else:
+            start = "insert"
+        length = tk.IntVar(self.dialog)
+        place = self.code.search(
+            wanted,
+            start,
+            backwards=backwards,
+            exact=True,
+            nocase=not self.match_case.get(),
+            count=length,
+        )
+        if not place:
+            self.found.set(local(self.window, "No matches"))
+            return "break"
+        wrapped = self.code.compare(place, ">=" if backwards else "<", start)
+        self.found.set(local(self.window, "Continued from the other end.") if wrapped else "")
+        self.code.tag_remove("sel", "1.0", "end")
+        self.code.tag_add("sel", place, f"{place}+{length.get()}c")
+        self.code.mark_set("insert", place)
+        self.code.see(f"{place}+{length.get()}c")
+        self.code.see(place)
+        return "break"
+
+    def close(self) -> None:
+        self.dialog.destroy()
+        self.manager.dialog.grab_set()
+
+    def save(self) -> None:
+        payload = self.code.get("1.0", "end-1c").encode("utf-8")
+        if self.manager.save_copy(self.path, payload, self.units, self.dialog):
+            self.close()
+            self.manager.add_paths([self.manager.copy_path(self.path)])
+
+
+@dataclass(slots=True)
+class _Item:
+    """One option or parameter of the form, and the one it started from."""
+
+    value: ScriptOption | ScriptParameter
+    source: ScriptOption | ScriptParameter | None
+
+
+class _ItemList:
+    """A list of options or parameters that can be added, changed, removed and moved."""
+
+    def __init__(
+        self,
+        form: ScriptPropertiesForm,
+        parent: ttk.Notebook,
+        kind: str,
+        items: Sequence[ScriptOption | ScriptParameter],
+    ) -> None:
+        self.form = form
+        self.kind = kind
+        self.items = [_Item(item, item) for item in items]
+        self.last = "Values" if kind == "option" else "Description"
+        frame = ttk.Frame(parent, padding=8)
+        parent.add(frame, text=local(form.window, f"{kind.capitalize()}s"))
+        frame.columnconfigure(0, weight=1)
+        frame.rowconfigure(0, weight=1)
+        self.table = ttk.Treeview(
+            frame,
+            columns=("name", "default", "last"),
+            show="headings",
+            selectmode="browse",
+            style="Catalog.Treeview",
+        )
+        for key, label, width in (
+            ("name", "Name", 160),
+            ("default", "Default value", 120),
+            ("last", self.last, 320),
+        ):
+            self.table.heading(key, text=local(form.window, label), anchor="w")
+            self.table.column(key, width=width, stretch=key == "last")
+        self.table.grid(row=0, column=0, sticky="nsew")
+        scroll = ttk.Scrollbar(frame, command=self.table.yview)
+        scroll.grid(row=0, column=1, sticky="ns")
+        self.table.configure(yscrollcommand=scroll.set)
+        actions = ttk.Frame(frame)
+        actions.grid(row=1, column=0, columnspan=2, sticky="w", pady=(6, 0))
+        for label, command in (
+            ("Add…", lambda: self.edit(None)),
+            ("Edit…", self.edit_selected),
+            ("Remove", self.remove),
+            ("Move Up", lambda: self.move(-1)),
+            ("Move Down", lambda: self.move(1)),
+        ):
+            ttk.Button(actions, text=local(form.window, label), command=command).pack(
+                side="left", padx=(0, 4)
+            )
+        self.table.bind("<Double-1>", self.open_row)
+        self.table.bind("<Return>", lambda _event: self.edit_selected())
+        self.table.bind("<Delete>", lambda _event: self.remove())
+        self.fill()
+
+    def fill(self, select: int | None = None) -> None:
+        self.table.delete(*self.table.get_children())
+        for index, item in enumerate(self.items):
+            value = item.value
+            if isinstance(value, ScriptOption):
+                cells = (str(value.default), " · ".join(choices_text(value).splitlines()))
+            else:
+                hidden = sensitive_parameter(value.name) and value.default
+                cells = ("••••" if hidden else value.default, value.description)
+            self.table.insert("", "end", iid=str(index), values=(value.name, *cells))
+        if select is not None and 0 <= select < len(self.items):
+            self.table.selection_set(str(select))
+            self.table.focus(str(select))
+            self.table.see(str(select))
+
+    def selected(self) -> int | None:
+        rows = self.table.selection()
+        return int(rows[0]) if rows else None
+
+    def open_row(self, event: tk.Event) -> None:
+        if self.table.identify_row(event.y):
+            self.edit_selected()
+
+    def edit_selected(self) -> None:
+        if (index := self.selected()) is not None:
+            self.edit(index)
+
+    def remove(self) -> None:
+        if (index := self.selected()) is not None:
+            del self.items[index]
+            self.fill(min(index, len(self.items) - 1))
+
+    def move(self, step: int) -> None:
+        index = self.selected()
+        if index is not None and 0 <= index + step < len(self.items):
+            self.items.insert(index + step, self.items.pop(index))
+            self.fill(index + step)
+
+    def edit(self, index: int | None) -> None:
+        """Ask for one option or parameter. None adds a new one after the selection."""
+        owner = self.form.window
+        item = self.items[index] if index is not None else None
+        dialog = tk.Toplevel(self.form.dialog)
+        dialog.title(local(owner, f"Script {self.kind.capitalize()}"))
+        dialog.transient(self.form.dialog)
+        dialog.columnconfigure(1, weight=1)
+        dialog.rowconfigure(2, weight=1)
+        value = item.value if item is not None else None
+        name = tk.StringVar(dialog, value=value.name if value else "")
+        initial = str(value.default) if value else "0" if self.kind == "option" else ""
+        default = tk.StringVar(dialog, value=initial)
+        hidden = isinstance(value, ScriptParameter) and sensitive_parameter(value.name)
+        name_box = ttk.Entry(dialog, textvariable=name, width=44)
+        default_box = ttk.Entry(dialog, textvariable=default, show="*" if hidden else "")
+        description = tk.StringVar(dialog)
+        choices = tk.Text(dialog, width=44, height=7, wrap="none")
+        last: tk.Widget = choices
+        if self.kind == "option":
+            choices.insert("1.0", choices_text(value) if isinstance(value, ScriptOption) else "")
+        else:
+            description.set(value.description if isinstance(value, ScriptParameter) else "")
+            last = ttk.Entry(dialog, textvariable=description, width=44)
+        for row, (label, box) in enumerate(
+            (("Name", name_box), ("Default value", default_box), (self.last, last))
+        ):
+            ttk.Label(dialog, text=local(owner, label)).grid(
+                row=row, column=0, sticky="nw", padx=(12, 6), pady=4
+            )
+            box.grid(row=row, column=1, sticky="nsew", padx=(0, 12), pady=4)
+        if self.kind == "option":
+            ttk.Label(
+                dialog,
+                text=local(owner, "Write one number=description per line, such as 1=Small."),
+            ).grid(row=3, column=1, sticky="w", padx=(0, 12))
+
+        def accept() -> None:
+            source = item.source if item is not None else None
+            result: ScriptOption | ScriptParameter
+            try:
+                if self.kind == "option":
+                    result = make_option(
+                        name.get(),
+                        default.get(),
+                        choices.get("1.0", "end-1c"),
+                        source if isinstance(source, ScriptOption) else None,
+                    )
+                else:
+                    result = make_parameter(
+                        name.get(),
+                        default.get(),
+                        description.get(),
+                        source if isinstance(source, ScriptParameter) else None,
+                    )
+                others = [i.value.name.casefold() for i in self.items if i is not item]
+                if result.name.casefold() in others:
+                    raise ValueError(f"Another {self.kind} is already named {result.name}.")
+            except ValueError as error:
+                messagebox.showerror(local(owner, "Script Properties"), str(error), parent=dialog)
+                return
+            if item is not None and index is not None:
+                item.value = result
+                place = index
+            else:
+                chosen = self.selected()
+                place = len(self.items) if chosen is None else chosen + 1
+                self.items.insert(place, _Item(result, None))
+            close()
+            self.fill(place)
+
+        def close() -> None:
+            dialog.destroy()
+            self.form.dialog.grab_set()
+
+        actions = ttk.Frame(dialog)
+        actions.grid(row=4, column=0, columnspan=2, sticky="e", padx=12, pady=8)
+        ttk.Button(actions, text=local(owner, "Cancel"), command=close).pack(side="left")
+        ttk.Button(actions, text=local(owner, "OK"), command=accept).pack(side="left", padx=(6, 0))
+        dialog.protocol("WM_DELETE_WINDOW", close)
+        dialog.bind("<Escape>", lambda _event: close())
+        make_modal(dialog, focus=name_box)
+
+
+class ScriptPropertiesForm:
+    """Edit the header of a script. The program after the header is never changed."""
+
+    def __init__(self, manager: ScriptManager, path: Path, languages: Sequence[str]) -> None:
+        self.manager = manager
+        self.window = manager.window
+        self.path = path
+        self.raw = read_script(path)
+        self.info = script_metadata(self.raw, path)
+        self.texts: dict[str, tk.StringVar | tk.Text] = {}
+        self.flags: dict[str, tk.BooleanVar] = {}
+        self.dialog = tk.Toplevel(manager.dialog)
+        self.dialog.title(f"{local(self.window, 'Script Properties')} — {path.name}")
+        self.dialog.transient(manager.dialog)
+        self.dialog.columnconfigure(0, weight=1)
+        self.dialog.rowconfigure(0, weight=1)
+        self.tabs = ttk.Notebook(self.dialog)
+        self.tabs.grid(row=0, column=0, sticky="nsew", padx=8, pady=8)
+        first = self._build_texts(languages)
+        self.options = _ItemList(self, self.tabs, "option", self.info.options)
+        self.parameters = _ItemList(self, self.tabs, "parameter", self.info.parameters)
+        actions = ttk.Frame(self.dialog)
+        actions.grid(row=1, column=0, sticky="e", padx=8, pady=(0, 8))
+        ttk.Button(actions, text=local(self.window, "Cancel"), command=self.cancel).pack(
+            side="left"
+        )
+        ttk.Button(
+            actions,
+            text="Save User Copy" if manager.is_bundled(path) else "Save Script",
+            command=self.save,
+        ).pack(side="left", padx=(6, 0))
+        self.dialog.protocol("WM_DELETE_WINDOW", self.cancel)
+        self.dialog.bind("<Escape>", lambda _event: self.cancel())
+        make_modal(self.dialog, focus=first)
+
+    def _build_texts(self, languages: Sequence[str]) -> tk.Widget:
+        frame = ttk.Frame(self.tabs, padding=8)
+        self.tabs.add(frame, text=local(self.window, "Script"))
+        frame.columnconfigure(1, weight=1)
+        first: tk.Widget | None = None
+        for row, (name, (_key, label)) in enumerate(TEXT_PROPERTIES.items()):
+            ttk.Label(frame, text=local(self.window, label)).grid(
+                row=row, column=0, sticky="nw", padx=(0, 8), pady=2
+            )
+            box: tk.Widget
+            if name in MULTILINE_PROPERTIES:
+                box = text = tk.Text(frame, width=60, height=4, wrap="word")
+                text.insert("1.0", show_text(self.info, name))
+                self.texts[name] = text
+                frame.rowconfigure(row, weight=1)
+            else:
+                value = tk.StringVar(self.dialog, value=show_text(self.info, name))
+                self.texts[name] = value
+                if name == "language":
+                    box = suggestion_box(frame, lambda: languages, textvariable=value)
+                else:
+                    box = ttk.Entry(frame, textvariable=value, width=60)
+            box.grid(row=row, column=1, sticky="nsew", pady=2)
+            first = first or box
+        for name, (_key, label) in FLAG_PROPERTIES.items():
+            self.flags[name] = tk.BooleanVar(self.dialog, value=getattr(self.info, name))
+            ttk.Checkbutton(frame, text=local(self.window, label), variable=self.flags[name]).grid(
+                row=frame.grid_size()[1], column=1, sticky="w"
+            )
+        assert first is not None
+        return first
+
+    def wanted(self) -> ScriptInfo:
+        """Return the properties in the form, checked."""
+        return edit_properties(
+            self.info,
+            {
+                name: box.get("1.0", "end-1c") if isinstance(box, tk.Text) else box.get()
+                for name, box in self.texts.items()
+            },
+            {name: value.get() for name, value in self.flags.items()},
+            [i.value for i in self.options.items if isinstance(i.value, ScriptOption)],
+            [i.value for i in self.parameters.items if isinstance(i.value, ScriptParameter)],
+        )
+
+    def cancel(self) -> None:
+        try:
+            changed = self.wanted() != self.info
+        except ValueError:
+            changed = True
+        if changed and not messagebox.askyesno(
+            local(self.window, "Script Properties"),
+            local(self.window, "Discard changes?"),
+            parent=self.dialog,
+        ):
+            return
+        self.close()
+
+    def close(self) -> None:
+        self.dialog.destroy()
+        self.manager.dialog.grab_set()
+
+    def save(self) -> None:
+        try:
+            wanted = self.wanted()
+            if read_script(self.path) != self.raw:
+                raise ValueError("The script changed on disk. Reopen it before saving.")
+            payload = rewrite_script_header(self.raw, wanted)
+            units = _pinned_units(self.path, decode_script_source(self.raw))
+        except _SERVICE_ERRORS as error:
+            messagebox.showerror(
+                local(self.window, "Could not save script"), str(error), parent=self.dialog
+            )
+            return
+        if payload == self.raw:
+            self.close()
+        elif self.manager.save_copy(self.path, payload, units, self.dialog):
+            self.close()
+            self.manager.add_paths([self.manager.copy_path(self.path)])

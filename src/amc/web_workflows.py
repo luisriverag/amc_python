@@ -20,9 +20,9 @@ from .import_plan import MATCH_KEYS, UPDATE_FIELDS, ImportPlan, apply_plan
 from .media import DEFAULT_MEDIA_EXTENSIONS, discover_media, merge_media_parts, movie_from_media
 from .model import Movie
 from .picture_tools import ACTIONS as PICTURE_ACTIONS
+from .picture_tools import EXPORT_ACTIONS, PictureJob
 from .picture_tools import INCLUDE as PICTURE_INCLUDE
 from .picture_tools import SOURCES as PICTURE_SOURCES
-from .picture_tools import PictureJob
 from .sql_export import SqlLayout, sql_layout_from_text
 from .storage import load
 from .web_edit import post_form, text_input
@@ -124,6 +124,28 @@ def media_form(csrf: str) -> str:
     )
 
 
+EXPORT_PICTURES = {
+    "Keep pictures as they are": "",
+    **{PICTURE_ACTIONS[key]: key for key in EXPORT_ACTIONS if key != "remove"},
+    "Leave pictures out": "remove",
+}
+
+
+def export_pictures(form: dict[str, str]) -> PictureJob | None:
+    """Read the picture choice. Linked files are used only from the catalog folder."""
+    choice = EXPORT_PICTURES.get(form.get("pictures", "Keep pictures as they are"))
+    if choice is None:
+        raise ValueError("Choose a picture action for the export.")
+    if not choice or form.get("format") == "html":
+        return None
+    includes = {label: key for key, label in PICTURE_INCLUDE.items()}
+    include = includes.get(form.get("include", PICTURE_INCLUDE["all"]), "")
+    sources = {label: key for key, label in PICTURE_SOURCES.items()}
+    source = form.get("picture_source", "Any")
+    chosen = frozenset(PICTURE_SOURCES) if source == "Any" else frozenset({sources.get(source, "")})
+    return PictureJob(choice, chosen, include, inside_only=True)
+
+
 SQL_DATABASES = ("MySQL or MariaDB", "SQLite or PostgreSQL")
 SQL_ACTIONS = (
     "Create tables and add rows",
@@ -181,6 +203,11 @@ def export_form(csrf: str, catalog_query: dict[str, str]) -> str:
         + _select("sql_extras", "Include Extras", ("Yes", "No"))
         + _select("sql_action", "Commands", SQL_ACTIONS)
         + text_input("sql_line_break", "Replace line breaks with (blank to keep them)")
+        + "</fieldset>"
+        + "<fieldset><legend>Pictures (except HTML)</legend>"
+        + _select("pictures", "Pictures", tuple(EXPORT_PICTURES))
+        + _select("include", "Which pictures", tuple(PICTURE_INCLUDE.values()))
+        + _select("picture_source", "Now stored as", ("Any", *PICTURE_SOURCES.values()))
         + "</fieldset>"
         + _file("template", "Optional AMC HTML template", ".html,.htm")
     )
@@ -466,7 +493,7 @@ def export_bytes(
             )
             source.unlink()
         else:
-            service.export(
+            pictures = service.export(
                 target,
                 format=kind,
                 movies=movies,
@@ -476,7 +503,11 @@ def export_bytes(
                 csv_amc_compatible=kind == "csv" and form.get("csv_dialect") == "AMC",
                 csv_layout=csv_layout(form),
                 sql_layout=sql_layout(form),
+                pictures=export_pictures(form),
             )
+            if pictures is not None and pictures.problems:
+                report = "\n".join(pictures.problems) + "\n"
+                (root / "picture-problems.txt").write_text(report, encoding="utf-8")
         files = sorted(path for path in root.rglob("*") if path.is_file())
         if len(files) == 1 and files[0] == target:
             return target.name, formats[kind], target.read_bytes()

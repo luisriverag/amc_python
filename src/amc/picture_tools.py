@@ -37,6 +37,7 @@ ACTIONS = {
     "absolute": "Make links absolute",
     "remove": "Remove pictures from movies",
 }
+EXPORT_ACTIONS = ("store", "catalog_folder", "pictures_folder", "remove")
 SOURCES = {
     "stored": "Stored in the catalog",
     "copied": "In the catalog or pictures folder",
@@ -121,10 +122,12 @@ def _items(movie: Movie, stem: str, job: PictureJob) -> Iterator[_Item]:
             yield _Item(movie.number, holder, index, status)
 
 
-def _wanted(item: _Item, job: PictureJob) -> bool:
+def _wanted(item: _Item, job: PictureJob, exporting: bool = False) -> bool:
     """Return whether the action would do something, apart from checking a size."""
     if _SOURCE_BY_STATUS[item.status] not in job.sources:
         return False
+    if exporting and job.action in {"catalog_folder", "pictures_folder"}:
+        return True
     return {
         "store": item.status != 1,
         "catalog_folder": item.status != 2,
@@ -135,47 +138,56 @@ def _wanted(item: _Item, job: PictureJob) -> bool:
 
 
 class _Files:
-    """Find linked pictures and write new ones beside the catalog."""
+    """Find linked pictures and write new ones beside the catalog, or beside an export."""
 
-    def __init__(self, catalog: Path, job: PictureJob) -> None:
-        self.catalog = catalog
-        self.root = catalog.resolve().parent
+    def __init__(self, catalog: Path, job: PictureJob, export: Path | None = None) -> None:
+        self.source = catalog
+        self.exporting = export is not None
+        self.catalog = export or catalog
+        self.root = self.catalog.resolve().parent
         self.job = job
         self.created: list[Path] = []
+        # Stays set when a write fails, which stops the whole job.
+        self.writing = False
         self._found: dict[str, Path | None] = {}
         self._names: dict[Path, set[str]] = {}
 
     def find(self, link: str) -> Path:
         if link not in self._found:
-            self._found[link] = linked_picture_path(link, self.catalog)
+            self._found[link] = linked_picture_path(link, self.source)
         path = self._found[link]
         if path is None:
             raise ValueError("The picture file was not found.")
-        if self.job.inside_only and not path.resolve().is_relative_to(self.root):
+        if self.job.inside_only and not path.resolve().is_relative_to(self.source.resolve().parent):
             raise ValueError("The picture is outside the catalog folder.")
         return path
 
     def folder(self, pictures: bool) -> Path:
         if not pictures:
+            self.root.mkdir(parents=True, exist_ok=True)
             return self.root
         folder = self.root / f"{self.catalog.stem}_pics"
-        folder.mkdir(exist_ok=True)
+        folder.mkdir(parents=True, exist_ok=True)
         if folder.resolve().parent != self.root:
             raise ValueError("The pictures folder must be beside the catalog.")
         return folder
 
     def write(self, name: str, suffix: str, data: bytes, *, pictures: bool) -> str:
+        self.writing = True
         folder = self.folder(pictures)
         if folder not in self._names:
             self._names[folder] = {child.name.casefold() for child in folder.iterdir()}
         used, stem = self._names[folder], _safe_stem(name)
         target, count = f"{stem}{suffix}", 2
-        while target.casefold() in used:
+        # An identical file can be shared, so repeated exports do not pile up copies.
+        while target.casefold() in used and not _same_file(folder / target, data):
             target, count = f"{stem}_{count}{suffix}", count + 1
-        used.add(target.casefold())
-        self.created.append(folder / target)
-        with _atomic_binary(folder / target) as stream:
-            stream.write(data)
+        if target.casefold() not in used:
+            used.add(target.casefold())
+            self.created.append(folder / target)
+            with _atomic_binary(folder / target) as stream:
+                stream.write(data)
+        self.writing = False
         # AMC recognizes its pictures folder only with a backslash.
         separator = "\\" if self.catalog.suffix.casefold() == ".amc" else "/"
         return f"{folder.name}{separator}{target}" if pictures else target
@@ -183,7 +195,7 @@ class _Files:
     def discard(self) -> None:
         """Remove new files, except any that a partly finished save already uses."""
         live: set[str] = set()
-        if self.created and self.catalog.exists():
+        if self.created and not self.exporting and self.catalog.exists():
             try:
                 saved = load(self.catalog)
             except (CatalogError, OSError, TypeError, ValueError):
@@ -199,6 +211,13 @@ class _Files:
         with suppress(OSError):
             if any(path.parent != self.root for path in self.created):
                 (self.root / f"{self.catalog.stem}_pics").rmdir()
+
+
+def _same_file(path: Path, data: bytes) -> bool:
+    try:
+        return path.stat().st_size == len(data) and path.read_bytes() == data
+    except OSError:
+        return False
 
 
 def _safe_stem(name: str) -> str:
@@ -303,7 +322,12 @@ def _stores_xml_extra(movie: Movie, item: _Item, job: PictureJob) -> bool:
 
 
 def preview_pictures(
-    catalog: Catalog, path: Path, numbers: Iterable[int], job: PictureJob
+    catalog: Catalog,
+    path: Path,
+    numbers: Iterable[int],
+    job: PictureJob,
+    *,
+    exporting: bool = False,
 ) -> PictureResult:
     """Count what would change. Sizes are checked only when the work runs."""
     job.check()
@@ -311,7 +335,7 @@ def preview_pictures(
     for number in numbers:
         movie = catalog.get(number)
         for item in _items(movie, path.stem, job):
-            if not _wanted(item, job):
+            if not _wanted(item, job, exporting):
                 result.unchanged += 1
                 continue
             try:
@@ -339,8 +363,42 @@ def convert_pictures(
     *progress* gets the finished and total movie counts, and returns False to
     stop. New files are removed again unless *save* succeeds.
     """
+    return _run(catalog, _Files(path, job), numbers, job, save, progress)
+
+
+def export_with_pictures(
+    catalog: Catalog,
+    path: Path,
+    destination: Path,
+    job: PictureJob,
+    write: Callable[[Catalog], object],
+) -> PictureResult:
+    """Call *write* with a copy of *catalog* whose pictures suit *destination*.
+
+    Pictures that cannot be read keep their link and are reported.
+    """
+    if job.action not in EXPORT_ACTIONS:
+        raise ValueError("Choose a picture action for the export.")
+
+    def save(changed: list[Movie]) -> None:
+        by_number = {movie.number: movie for movie in changed}
+        movies = [by_number.get(movie.number, movie) for movie in catalog]
+        write(Catalog(movies, metadata=catalog.metadata))
+
+    numbers = [movie.number for movie in catalog]
+    return _run(catalog, _Files(path, job, destination), numbers, job, save, None)
+
+
+def _run(
+    catalog: Catalog,
+    files: _Files,
+    numbers: Iterable[int],
+    job: PictureJob,
+    save: Callable[[list[Movie]], object],
+    progress: Callable[[int, int], bool] | None,
+) -> PictureResult:
     job.check()
-    result, files = PictureResult(), _Files(path, job)
+    result, stem = PictureResult(), files.source.stem
     changed: list[Movie] = []
     # Movies that share a linked file keep sharing the new one.
     shared: dict[str, tuple[str, str | None] | None] = {}
@@ -350,8 +408,8 @@ def convert_pictures(
             if progress is not None and not progress(done, len(wanted)):
                 raise PictureWorkCancelled
             original = movie = catalog.get(number)
-            for item in _items(original, path.stem, job):
-                if not _wanted(item, job):
+            for item in _items(original, stem, job):
+                if not _wanted(item, job, files.exporting):
                     result.unchanged += 1
                     continue
                 try:
@@ -368,7 +426,7 @@ def convert_pictures(
                     result.problems.append(f"{item.label}: The picture is not a supported image.")
                     continue
                 except (OSError, SyntaxError, ValueError) as error:
-                    if files.created and not files.created[-1].exists():
+                    if files.writing:
                         raise
                     result.problems.append(f"{item.label}: {error}")
                     continue
@@ -379,7 +437,7 @@ def convert_pictures(
                     result.changed += 1
             if movie is not original:
                 changed.append(movie)
-        if changed:
+        if changed or files.exporting:
             save(changed)
     except BaseException:
         files.discard()

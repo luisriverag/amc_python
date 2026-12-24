@@ -51,6 +51,7 @@ from .custom_fields import editable_custom_fields
 from .model import Movie
 from .presentation import COLOR_TAGS, PICTURE_STATUS, picture_status, poster_source
 from .storage import _atomic_binary, _atomic_text
+from .supplementary import extra_picture, supplementary_rows
 
 _ITEM_BEGIN = "$$ITEM_BEGIN"
 _ITEM_END = "$$ITEM_END"
@@ -136,8 +137,6 @@ _EXTRA_LABELS = {
     "$$LABEL_EXTRA_PICTURE": "Picture",
 }
 _UNIT_LABELS = {"$$LABEL_AUDIOKBPS", "$$LABEL_VIDEOKBPS", "$$LABEL_UNIT", "$$LABEL_FPS"}
-# Extra pictures are not exported, so these have no field of their own to insert.
-_NO_EXTRA = {"$$LABEL_EXTRA_PICTURE", "$$LABEL_EXTRA_PICSTATUS"}
 # Tags that a print layout can render as text besides those that have a label.
 _LAYOUT_TEXT_TAGS = {
     "$$ITEM_FORMATTEDTITLE1",
@@ -163,6 +162,7 @@ def render_full_template(
     individual_filename: str = "{number}.html",
     picture_directory: str = "",
     picture_filenames: dict[int, str] | None = None,
+    extra_filenames: dict[int, dict[int, str]] | None = None,
 ) -> str:
     """Render the "full catalog" document: one page listing every movie.
 
@@ -180,6 +180,7 @@ def render_full_template(
         picture_directory,
         picture_filenames,
         source_name,
+        extra_filenames,
     )
 
 
@@ -194,6 +195,7 @@ def render_individual_template(
     individual_filename: str = "{number}.html",
     picture_directory: str = "",
     picture_filename: str | None = None,
+    extra_filenames: dict[int, str] | None = None,
 ) -> str:
     """Render one movie's own page from the "individual" template."""
     page = _replace_general_tags(template, catalog, source_name, line_break)
@@ -206,6 +208,7 @@ def render_individual_template(
         picture_directory=picture_directory,
         picture_filename=picture_filename,
         source_name=source_name,
+        extra_filenames=extra_filenames,
     )
 
 
@@ -223,6 +226,7 @@ def export_html_template(
     copy_pictures: bool = False,
     picture_directory: str = "pictures",
     pictures_only_if_missing: bool = False,
+    extra_pictures: bool = False,
     catalog_path: str | Path | None = None,
 ) -> list[Path]:
     """Render a full-catalog page and/or one page per movie, atomically.
@@ -239,32 +243,51 @@ def export_html_template(
     destination = Path(destination)
     picture_writes: list[tuple[Path, bytes]] = []
     picture_targets: dict[int, Path] = {}
+    extra_targets: dict[int, dict[int, Path]] = {}
+    if extra_pictures and not copy_pictures:
+        raise ValueError("Extra pictures are only copied together with movie pictures.")
     if copy_pictures:
-        picture_subdirectory = _picture_subdirectory(picture_directory)
+        folder = destination.parent / _picture_subdirectory(picture_directory)
         if catalog_path is None:
             raise ValueError("catalog_path is required when copying pictures")
         seen: dict[str, tuple[Path, bytes]] = {}
-        for movie in catalog:
-            poster = poster_source(movie, Path(catalog_path))
+
+        def add(holder: Movie, fallback: str, *, extra: bool) -> Path | None:
+            poster = poster_source(holder, Path(catalog_path))
             if poster is None:
-                continue
+                return None
             data = (
                 base64.b64decode(poster[1]) if poster[0] == "data" else Path(poster[1]).read_bytes()
             )
-            name = Path(movie.picture.replace("\\", "/")).name
-            if not name:
-                name = f"movie-{movie.number}{_picture_suffix(data)}"
-            target = destination.parent / picture_subdirectory / name
-            target_key = _portable_path_key(target)
-            previous = seen.get(target_key)
+            name = Path(holder.picture.replace("\\", "/")).name
+            if not name or (extra and name.startswith(".")):
+                name = f"{fallback}{_picture_suffix(data)}"
+            previous = seen.get(_portable_path_key(folder / name))
+            if extra and previous is not None and previous[1] != data:
+                # Extras often share a file name, such as cover.jpg.
+                name = f"{fallback}-{name}"
+                previous = seen.get(_portable_path_key(folder / name))
             if previous is not None and previous[1] != data:
                 raise ValueError(f"picture filename collision: {name}")
-            if previous is not None:
-                target = previous[0]
-            else:
-                seen[target_key] = (target, data)
-            picture_targets[movie.number] = target
+            if previous is None:
+                previous = seen[_portable_path_key(folder / name)] = (folder / name, data)
+            return previous[0]
+
+        for movie in catalog:
+            if target := add(movie, f"movie-{movie.number}", extra=False):
+                picture_targets[movie.number] = target
+        for movie in catalog if extra_pictures else ():
+            for index, row in enumerate(supplementary_rows(movie)):
+                fallback = f"movie-{movie.number}-extra-{index + 1}"
+                if target := add(extra_picture(movie, row), fallback, extra=True):
+                    extra_targets.setdefault(movie.number, {})[index] = target
         picture_writes = list(seen.values())
+
+    def extra_names(number: int, folder: Path) -> dict[int, str]:
+        return {
+            index: Path(os.path.relpath(target, folder)).as_posix()
+            for index, target in extra_targets.get(number, {}).items()
+        }
 
     writes: list[tuple[Path, str]] = []
     if full_template is not None:
@@ -286,6 +309,9 @@ def export_html_template(
                     # picture to a destination at which nothing was copied.
                     picture_directory="",
                     picture_filenames=full_picture_names,
+                    extra_filenames={
+                        number: extra_names(number, destination.parent) for number in extra_targets
+                    },
                 ),
             )
         )
@@ -312,6 +338,7 @@ def export_html_template(
                         record_number=number,
                         individual_filename=individual_filename,
                         picture_filename=picture_reference,
+                        extra_filenames=extra_names(movie.number, output_path.parent),
                     ),
                 )
             )
@@ -422,6 +449,7 @@ def _expand_item_loop(
     picture_directory: str,
     picture_filenames: dict[int, str] | None = None,
     source_name: str = "",
+    extra_filenames: dict[int, dict[int, str]] | None = None,
 ) -> str:
     start = page.find(_ITEM_BEGIN)
     if start == -1:
@@ -441,6 +469,7 @@ def _expand_item_loop(
             picture_directory=picture_directory,
             picture_filename=(picture_filenames or {}).get(movie.number),
             source_name=source_name,
+            extra_filenames=(extra_filenames or {}).get(movie.number),
         )
         for index, movie in enumerate(catalog, start=1)
     )
@@ -487,7 +516,40 @@ def _extra_rows(movie: Movie) -> list[dict[str, str]]:
     return rows
 
 
-def expand_extra_blocks(page: str, movie: Movie) -> str:
+def _extra_picture_values(
+    movie: Movie, filenames: dict[int, str] | None, source_name: str
+) -> list[dict[str, str]]:
+    """Describe the picture of each Extra. Embedded pictures need a copied file."""
+    result = []
+    for index, row in enumerate(supplementary_rows(movie)):
+        name = Path(row.picture.replace("\\", "/")).name
+        reference = (filenames or {}).get(index) or ("" if name.startswith(".") else name)
+        embedded = extra_picture(movie, row).extras.get("native_picture_base64")
+        status = picture_status(embedded, row.picture, Path(source_name).stem)
+        image = (
+            f'<img src="{escape(reference, quote=True)}" '
+            f'alt="pic_extra_{movie.number}_{index + 1}" />'
+            if reference
+            else ""
+        )
+        result.append(
+            {
+                "PICFILENAME": reference,
+                "PICFILENAME_NP": reference,
+                "PICSTATUS": PICTURE_STATUS[status],
+                "PICTURE": image,
+                "PICTURE_NP": image,
+            }
+        )
+    return result
+
+
+def expand_extra_blocks(
+    page: str,
+    movie: Movie,
+    picture_filenames: dict[int, str] | None = None,
+    source_name: str = "",
+) -> str:
     """Filter first, then apply one-based inclusive limits to the matched Extras."""
     if _ITEM_EXTRA_BEGIN not in page:
         return page
@@ -495,6 +557,9 @@ def expand_extra_blocks(page: str, movie: Movie) -> str:
     if len(markers) > 128 or markers != ["BEGIN", "END"] * (len(markers) // 2):
         raise ValueError("Use up to 64 separate Extra loops with matching end markers.")
     rows = _extra_rows(movie)
+    if "$$ITEM_EXTRA_PIC" in page:
+        pictures = _extra_picture_values(movie, picture_filenames, source_name)
+        rows = [{**row, **values} for row, values in zip(rows, pictures, strict=True)]
     remaining = 32 * 1024 * 1024
 
     def expand(match: re.Match[str]) -> str:
@@ -526,7 +591,10 @@ def expand_extra_blocks(page: str, movie: Movie) -> str:
 
             def substitute(token: re.Match[str], fields=values) -> str:
                 nonlocal remaining
-                value = html.escape(fields.get(token[1], "")).replace("$", "&#36;")
+                value = fields.get(token[1], "")
+                if token[1] not in {"PICTURE", "PICTURE_NP"}:
+                    value = html.escape(value)
+                value = value.replace("$", "&#36;")
                 remaining -= len(value.encode()) - len(token[0])
                 if remaining < 0:
                     raise ValueError("Extra loop exceeds 32 MiB.")
@@ -564,8 +632,9 @@ def _replace_movie_tags(
     picture_directory: str = "",
     picture_filename: str | None = None,
     source_name: str = "",
+    extra_filenames: dict[int, str] | None = None,
 ) -> str:
-    page = expand_extra_blocks(page, movie)
+    page = expand_extra_blocks(page, movie, extra_filenames, source_name)
     replacements = {
         "$$ITEM_RECNR": str(record_number),
         "$$ITEM_NUMBER": str(movie.number),
@@ -770,7 +839,7 @@ def template_tags(custom_tags: Iterable[str] = ()) -> list[str]:
     """List the tags a template can use, in the order of AMC's Insert Tag menu."""
     general = [tag for tag in _general_values(Catalog(), "", "\n") if "$$LABEL_" not in tag]
     movie = [tag.replace("$$LABEL_", "$$ITEM_") for tag in _LABELS if tag not in _UNIT_LABELS]
-    extra = [tag.replace("$$LABEL_", "$$ITEM_") for tag in _EXTRA_LABELS if tag not in _NO_EXTRA]
+    extra = [tag.replace("$$LABEL_", "$$ITEM_") for tag in _EXTRA_LABELS]
     custom = list(custom_tags)
     return [
         *general,
@@ -790,6 +859,9 @@ def template_tags(custom_tags: Iterable[str] = ()) -> list[str]:
         "$$ITEM_EXTRA_END",
         "$$ITEM_EXTRA_RECNR",
         *extra,
+        "$$ITEM_EXTRA_PICTURE_NP",
+        "$$ITEM_EXTRA_PICFILENAME",
+        "$$ITEM_EXTRA_PICFILENAME_NP",
         *_LABELS,
         *(f"$$LABEL_CF_{tag}" for tag in custom),
         *_EXTRA_LABELS,

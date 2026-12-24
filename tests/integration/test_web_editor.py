@@ -4,6 +4,7 @@ import io
 import json
 import re
 import threading
+import zipfile
 from contextlib import contextmanager
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
@@ -17,6 +18,7 @@ from PIL import Image
 from amc.application import CatalogService
 from amc.custom_fields import custom_field_definitions, editable_custom_fields
 from amc.model import Movie
+from amc.picture_tools import SOURCES as PICTURE_SOURCES
 from amc.storage import load
 from amc.supplementary import paste_extras, supplementary_rows
 from amc.web import CatalogWebState, handler_for
@@ -1868,3 +1870,37 @@ def test_web_picture_manager_stays_inside_the_catalog_folder(tmp_path):
         saved = load(service.path)
         assert saved.get(1).extras["native_picture_base64"]
         assert saved.get(2).picture == str(tmp_path / "out.png")
+
+
+def test_web_export_adds_pictures_to_the_download(tmp_path):
+    home = tmp_path / "home"
+    home.mkdir()
+    for path in (home / "in.png", tmp_path / "out.png"):
+        Image.new("RGB", (4, 6), "red").save(path)
+    service = CatalogService(home / "movies.json")
+    service.add(Movie(title="One", picture="in.png"))
+    service.add(Movie(title="Two", picture=str(tmp_path / "out.png")))
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+
+        def export(**values):
+            form = {"csrf": csrf, "format": "amc", "scope": "All", **values}
+            return request("/manage/export", cookie=cookie, form=form)
+
+        choice = "Copy pictures to the pictures folder"
+        status, _, body = export(pictures=choice)
+        assert status == 200
+        with zipfile.ZipFile(io.BytesIO(body)) as archive:
+            assert set(archive.namelist()) == {
+                "catalog.amc",
+                "catalog_pics/in.png",
+                "picture-problems.txt",
+            }
+            assert b"outside the catalog folder" in archive.read("picture-problems.txt")
+        assert b"Pictures: To change: 1" in export(pictures=choice, preflight="1")[2]
+        assert export(pictures="x")[0] == 422
+        assert export(pictures=choice, picture_source="x")[0] == 422
+        source = PICTURE_SOURCES["stored"]
+        report = export(pictures=choice, picture_source=source, preflight="1")[2]
+        assert b"Pictures: To change: 0" in report
+        assert export(format="xml", pictures="Store pictures in the catalog")[0] == 422

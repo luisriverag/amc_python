@@ -39,7 +39,13 @@ from .loans import (
 from .model import Movie
 from .native import NativeReadLimits, NativeWriteLimits
 from .new_records import defaults_from_form, store_defaults
-from .picture_tools import PictureJob, PictureResult, convert_pictures, preview_pictures
+from .picture_tools import (
+    PictureJob,
+    PictureResult,
+    convert_pictures,
+    export_with_pictures,
+    preview_pictures,
+)
 from .presentation import linked_picture_path
 from .rescan import Link, apply_links
 from .sql_export import SqlLayout, write_sql
@@ -1239,6 +1245,7 @@ class CatalogService:
         xml_encoding: str = "utf-8",
         csv_amc_compatible: bool = False,
         csv_layout: CsvLayout | None = None,
+        pictures: PictureJob | None = None,
     ) -> str:
         """Exercise the real writer and reader in isolation, reporting counts without field values."""
         from collections import Counter
@@ -1305,6 +1312,12 @@ class CatalogService:
             notes.append("Changed or omitted metadata: " + ", ".join(sorted(changed)))
         if not counts and not changed:
             notes.append("No differences detected in populated fields or source metadata.")
+        if pictures is not None:
+            checked = preview_pictures(
+                selected, self.path, [m.number for m in selected], pictures, exporting=True
+            )
+            notes.append("Pictures: " + checked.summary())
+            notes.extend(checked.problems[:20])
         notes.append(
             "Review personal fields before sharing. Linked files and other applications were not checked."
         )
@@ -1326,15 +1339,70 @@ class CatalogService:
         movies: list[Movie] | None = None,
         sort_by: str | None = None,
         sort_reverse: bool = False,
-    ) -> None:
+        pictures: PictureJob | None = None,
+    ) -> PictureResult | None:
         """Export a catalog through an explicitly selected adapter.
 
         *movies*, when given, scopes the export to exactly those movies
         instead of the whole catalog (upstream's "Movies to include");
         *sort_by*/*sort_reverse* apply an export-time order independent of
-        the catalog's current order, without changing it.
+        the catalog's current order, without changing it. *pictures* copies,
+        stores or leaves out the pictures of the export, and the result then
+        reports any that could not be read.
         """
         export_catalog = self._scoped_export_catalog(movies, sort_by, sort_reverse)
+        if pictures is not None:
+            if pictures.action == "store" and format not in {"json", "amc"}:
+                raise ValueError("Only JSON and AMC exports can store pictures.")
+            return export_with_pictures(
+                export_catalog,
+                self.path,
+                Path(destination),
+                pictures,
+                lambda catalog: self._write_export(
+                    catalog,
+                    destination,
+                    format=format,
+                    template=template,
+                    row_template=row_template,
+                    native_encoding=native_encoding,
+                    native_limits=native_limits,
+                    xml_encoding=xml_encoding,
+                    csv_amc_compatible=csv_amc_compatible,
+                    csv_layout=csv_layout,
+                    sql_layout=sql_layout,
+                ),
+            )
+        self._write_export(
+            export_catalog,
+            destination,
+            format=format,
+            template=template,
+            row_template=row_template,
+            native_encoding=native_encoding,
+            native_limits=native_limits,
+            xml_encoding=xml_encoding,
+            csv_amc_compatible=csv_amc_compatible,
+            csv_layout=csv_layout,
+            sql_layout=sql_layout,
+        )
+        return None
+
+    @staticmethod
+    def _write_export(
+        export_catalog: Catalog,
+        destination: str | Path,
+        *,
+        format: str,
+        template: str | Path | None,
+        row_template: str | Path | None,
+        native_encoding: str,
+        native_limits: NativeWriteLimits | None,
+        xml_encoding: str,
+        csv_amc_compatible: bool,
+        csv_layout: CsvLayout | None,
+        sql_layout: SqlLayout | None,
+    ) -> None:
         if format != "xml" and xml_encoding != "utf-8":
             raise ValueError("XML encoding is only supported for XML export")
         if format != "csv" and csv_amc_compatible:
@@ -1397,6 +1465,7 @@ class CatalogService:
         copy_pictures: bool = False,
         picture_directory: str = "pictures",
         pictures_only_if_missing: bool = False,
+        extra_pictures: bool = False,
     ) -> list[Path]:
         """Render Ant Movie Catalog's own `$$TAG_NAME` HTML templates.
 
@@ -1420,6 +1489,7 @@ class CatalogService:
             copy_pictures=copy_pictures,
             picture_directory=picture_directory,
             pictures_only_if_missing=pictures_only_if_missing,
+            extra_pictures=extra_pictures,
             catalog_path=self.path,
         )
 

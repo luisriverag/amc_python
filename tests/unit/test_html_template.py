@@ -1,7 +1,9 @@
 import base64
+import io
 from pathlib import Path
 
 import pytest
+from PIL import Image
 
 from amc.catalog import Catalog
 from amc.cli import main
@@ -563,3 +565,50 @@ def test_tags_that_begin_with_another_tag_keep_their_own_value():
 def test_owner_tags_use_properties_of_native_catalogs():
     catalog = Catalog(metadata={"native": {"owner": "Ripley", "mail": "r@example.test"}})
     assert render_full_template(catalog, "$$OWNER_NAME $$OWNER_MAIL") == "Ripley r@example.test"
+
+
+def test_extra_pictures_are_copied_and_named(tmp_path):
+    def image(color: str) -> bytes:
+        output = io.BytesIO()
+        Image.new("RGB", (4, 4), color).save(output, format="PNG")
+        return output.getvalue()
+
+    for folder, color in (("a", "red"), ("b", "blue")):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / "cover.png").write_bytes(image(color))
+    stored = base64.b64encode(image("green")).decode()
+    records = [
+        {"title": "A", "picture_path": "a\\cover.png"},
+        {"title": "B", "picture_path": "b\\cover.png"},
+        {"title": "C", "picture_path": ".png", "picture_base64": stored},
+        {"title": "D"},
+    ]
+    catalog = Catalog([Movie(7, title="One", extras={"native_supplementary_records": records})])
+    template = tmp_path / "t.html"
+    template.write_text(
+        "$$ITEM_BEGIN$$ITEM_EXTRA_BEGIN$$ITEM_EXTRA_PICFILENAME|$$ITEM_EXTRA_PICTURE|"
+        "$$ITEM_EXTRA_PICSTATUS\n$$ITEM_EXTRA_END$$ITEM_END"
+    )
+    out = tmp_path / "site" / "index.html"
+    options = {"full_template": template, "catalog_path": tmp_path / "m.json"}
+    export_html_template(catalog, out, copy_pictures=True, extra_pictures=True, **options)
+    lines = out.read_text().splitlines()
+    assert lines[0] == (
+        'pictures/cover.png|<img src="pictures/cover.png" alt="pic_extra_7_1" />|'
+        "4 - External picture with relative link"
+    )
+    assert lines[1].startswith("pictures/movie-7-extra-2-cover.png|")
+    assert lines[2].startswith("pictures/movie-7-extra-3.png|") and "1 - Picture stored" in lines[2]
+    assert lines[3] == "||6 - No picture"
+    names = {path.name for path in (out.parent / "pictures").iterdir()}
+    assert names == {"cover.png", "movie-7-extra-2-cover.png", "movie-7-extra-3.png"}
+    with pytest.raises(ValueError):
+        export_html_template(catalog, out, extra_pictures=True, **options)
+
+
+def test_extra_picture_names_are_escaped():
+    records = [{"title": "A", "picture_path": '"><script>$$ITEM_TITLE.png'}]
+    movie = Movie(1, title="One", extras={"native_supplementary_records": records})
+    body = "$$ITEM_EXTRA_BEGIN$$ITEM_EXTRA_PICTURE$$ITEM_EXTRA_PICFILENAME$$ITEM_EXTRA_END"
+    page = render_individual_template(movie, Catalog([movie]), body)
+    assert "<script>" not in page and "$$" not in page

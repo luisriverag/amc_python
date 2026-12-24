@@ -231,6 +231,8 @@ def _export_scope_dialog_patches(scope: str = "all", sort_by: str = "", reverse:
         patch("amc.gui.ttk.Frame"),
         patch("amc.gui.ttk.Button") as button,
         patch("amc.gui.make_modal"),
+        # The picture choices have their own test with real widgets.
+        patch("amc.gui_transfer._build_picture_controls", return_value=lambda: None),
     ):
         yield button
 
@@ -848,6 +850,7 @@ def _template_dialog_vars(
         Mock(get=Mock(return_value=individual_enabled)),
         Mock(get=Mock(return_value=copy_pictures)),
         Mock(get=Mock(return_value=pictures_only_if_missing)),
+        Mock(get=Mock(return_value=copy_pictures)),
         Mock(get=Mock(return_value=reverse)),
     ]
     strings = [
@@ -912,6 +915,7 @@ def test_window_html_export_with_ant_template_renders_full_and_individual():
         copy_pictures=True,
         picture_directory="images",
         pictures_only_if_missing=True,
+        extra_pictures=True,
     )
     showinfo.assert_called_once()
 

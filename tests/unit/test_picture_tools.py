@@ -223,3 +223,67 @@ def test_details_and_command_line(service, capsys):
     assert "Changed: 1" in capsys.readouterr().out
     assert load(service.path).get(2).extras["native_picture_base64"]
     assert main(["-c", str(service.path), "convert-pictures", "resize", "--keep-format"]) != 0
+
+
+def test_exports_copy_store_or_leave_out_pictures(service, tmp_path):
+    before, saved = _files(service), service.path.read_bytes()
+    out = tmp_path / "out"
+    target = out / "films.amc"
+    job = PictureJob("pictures_folder")
+    result = service.export(target, format="amc", pictures=job)
+    assert result.changed == 4 and result.problems[0].startswith("#4 Four")
+    exported = load(target)
+    assert exported.get(2).picture == exported.get(3).picture == "films_pics\\poster.png"
+    assert exported.get(4).picture == "gone/missing.png"
+    names = {path.name for path in (out / "films_pics").iterdir()}
+    assert names == {"A_ _One_.png", "poster.png", "extra.png"}
+    # A second export shares the identical files.
+    service.export(target, format="amc", pictures=job)
+    assert {path.name for path in (out / "films_pics").iterdir()} == names
+
+    service.export(out / "stored.json", format="json", pictures=PictureJob("store"))
+    stored = load(out / "stored.json").get(2)
+    assert stored.extras["native_picture_base64"]
+    assert stored.extras["native_supplementary_records"][0]["picture_base64"]
+    service.export(out / "a.xml", format="xml", pictures=PictureJob("catalog_folder"))
+    assert (out / load(out / "a.xml").get(1).picture).is_file()
+    only_stored = PictureJob("remove", frozenset({"stored"}), "movies")
+    service.export(
+        out / "b.csv", format="csv", pictures=only_stored, movies=[service.catalog.get(1)]
+    )
+    assert load(out / "b.csv").get(1).picture == ""
+    assert _files(service) == before and service.path.read_bytes() == saved
+    assert not service.can_undo
+
+    report = service.preview_export(format="amc", pictures=job)
+    assert "Pictures: To change: 4" in report and "#4 Four" in report
+    for kind, bad in (("xml", PictureJob("store")), ("amc", PictureJob("resize"))):
+        with pytest.raises(ValueError):
+            service.export(out / "no", format=kind, pictures=bad)
+
+
+def test_failed_export_removes_its_new_pictures(service, tmp_path):
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "films.csv").mkdir()
+    with pytest.raises(OSError):
+        service.export(out / "films.csv", format="csv", pictures=PictureJob("pictures_folder"))
+    assert [path.name for path in out.iterdir()] == ["films.csv"]
+
+
+def test_command_line_export_copies_pictures(service, tmp_path, capsys):
+    target = tmp_path / "out" / "films.sql"
+    command = ["-c", str(service.path), "export-sql", str(target), "--pictures", "catalog-folder"]
+    assert main([*command, "--picture-include", "movies"]) == 0
+    captured = capsys.readouterr()
+    assert "Changed: 3" in captured.out and "#4 Four" in captured.err
+    assert "'poster.png'" in target.read_text() and (target.parent / "poster.png").is_file()
+
+
+def test_a_folder_that_cannot_be_written_stops_the_export(service, tmp_path):
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "films_pics").write_text("a file, not a folder")
+    with pytest.raises(OSError):
+        service.export(out / "films.amc", format="amc", pictures=PictureJob("pictures_folder"))
+    assert not (out / "films.amc").exists()

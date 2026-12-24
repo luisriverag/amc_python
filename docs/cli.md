@@ -58,6 +58,12 @@ To update movies you already have, run
 `amc -c movies.json export-csv movies.csv --fields number,title,custom:Shelf`.
 `--separator`, `--no-titles`, `--quote-all` and `--line-break` set the layout. Python's CSV export
 writes its common metadata fields as comma-separated UTF-8.
+To take pictures along, run `amc -c movies.json export-amc out/movies.amc --pictures pictures-folder`.
+Use `catalog-folder` to copy them beside the export, `store` to put them in an AMC catalog, or `remove`
+to leave them out. `--picture-source {stored,copied,linked}` and `--picture-include {all,movies,extras}`
+limit the choice. This works for XML, CSV, SQL and AMC. Pictures that cannot be read keep their link and
+are listed. HTML template exports copy Extra pictures with `--copy-pictures --extra-pictures`.
+
 To import a Python export into AMC 4.2.3.2 on Windows ANSI code page 1252,
 run `amc -c movies.json export-csv movies.csv --amc-compatible`. In AMC,
 choose **File → Import → CSV Text / Excel**, set the field delimiter to

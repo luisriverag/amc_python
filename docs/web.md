@@ -197,6 +197,10 @@ requires selecting a named backup and confirming replacement. Duplicate
 merges fill blank scalar fields in the selected record and preserve removed
 records under `amc_python_duplicate_archive` in JSON metadata.
 
+**Pictures** on the export page copies, stores or leaves out artwork. Copied
+pictures arrive with the catalog in a ZIP. Only linked files inside the catalog
+folder are used. `picture-problems.txt` in the ZIP lists any that were skipped.
+
 Choose **Assign pictures** after selecting movies, or enter their numbers
 from **Manage catalog → Assign pictures**. Upload one picture for all selected
 movies or choose separate files. Movies without an upload keep their

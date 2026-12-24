@@ -25,6 +25,14 @@ from .media import (
 from .model import Movie
 from .omdb import DEFAULT_TIMEOUT as DEFAULT_OMDB_TIMEOUT
 from .omdb import fetch_omdb_record, imdb_id_from_url, preview_omdb_update
+from .picture_tools import (
+    ACTIONS,
+    EXPORT_ACTIONS,
+    INCLUDE,
+    SOURCES,
+    PictureJob,
+    PictureResult,
+)
 from .scripts import ScriptMergePreview
 from .sql_export import SqlLayout
 from .storage import csv_headers
@@ -692,6 +700,50 @@ def _build_sql_controls(
     return read
 
 
+def _build_picture_controls(
+    self: CatalogWindow, dialog: tk.Toplevel, row: int, format_name: str
+) -> Callable[[], PictureJob | None]:
+    """Add the picture choices to the export dialog. Returns a reader for them."""
+    frame = ttk.LabelFrame(dialog, text=local(self, "Pictures"))
+    frame.grid(row=row, column=0, columnspan=3, sticky="ew", padx=8, pady=8)
+    actions = {local(self, "Keep pictures as they are"): ""}
+    for key in EXPORT_ACTIONS:
+        if key != "store" or format_name in {"json", "amc"}:
+            label = "Leave pictures out" if key == "remove" else ACTIONS[key]
+            actions[local(self, label)] = key
+    includes = {local(self, label): key for key, label in INCLUDE.items()}
+    boxes = []
+    for choices in (actions, includes):
+        box = ttk.Combobox(frame, values=tuple(choices), state="readonly", width=38)
+        box.current(0)
+        box.pack(anchor="w", padx=6, pady=2)
+        boxes.append(box)
+    sources = {}
+    checks = []
+    for key, label in SOURCES.items():
+        sources[key] = tk.BooleanVar(dialog, value=True)
+        check = ttk.Checkbutton(frame, text=local(self, label), variable=sources[key])
+        check.pack(anchor="w", padx=6)
+        checks.append(check)
+
+    def changed(_event: tk.Event | None = None) -> None:
+        state = "!disabled" if actions[boxes[0].get()] else "disabled"
+        for control in (boxes[1], *checks):
+            control.state([state])
+
+    boxes[0].bind("<<ComboboxSelected>>", changed)
+    changed()
+
+    def read() -> PictureJob | None:
+        action = actions[boxes[0].get()]
+        if not action:
+            return None
+        chosen = frozenset(key for key, value in sources.items() if value.get())
+        return PictureJob(action, chosen, includes[boxes[1].get()])
+
+    return read
+
+
 def _export_with_scope(
     self: CatalogWindow, destination: str, format_name: str, *, destination_exists: bool
 ) -> None:
@@ -721,6 +773,11 @@ def _export_with_scope(
         read_sql = _build_sql_controls(self, dialog, next_row, layout)
         next_row += 1
 
+    read_pictures = None
+    if format_name != "html":
+        read_pictures = _build_picture_controls(self, dialog, next_row, format_name)
+        next_row += 1
+
     def preview() -> None:
         try:
             report = self.service.preview_export(
@@ -730,6 +787,7 @@ def _export_with_scope(
                 sort_reverse=reverse.get(),
                 csv_amc_compatible=bool(compatible and compatible.get()),
                 csv_layout=layout[0] if layout else None,
+                pictures=read_pictures() if read_pictures else None,
             )
         except _SERVICE_ERRORS as error:
             messagebox.showerror(local(dialog, "Export options"), str(error), parent=dialog)
@@ -753,7 +811,9 @@ def _export_with_scope(
                 export = functools.partial(export, sql_layout=read_sql())
             elif layout:
                 export = functools.partial(export, csv_layout=layout[0])
-            export(
+            if read_pictures is not None and (job := read_pictures()) is not None:
+                export = functools.partial(export, pictures=job)
+            pictures = export(
                 destination,
                 format=format_name,
                 movies=movies,
@@ -769,6 +829,11 @@ def _export_with_scope(
         completion = f"Exported to {destination}."
         if format_name == "amc" and destination_exists:
             completion += f"\nPrevious file: {Path(destination).with_suffix('.bak')}"
+        if isinstance(pictures, PictureResult):
+            lines = [pictures.summary(done=True), *pictures.problems[:5]]
+            if len(pictures.problems) > 5:
+                lines.append(f"… {len(pictures.problems) - 5} more")
+            completion += "\n\n" + "\n".join(lines)
         messagebox.showinfo(local(self, "Export complete"), completion, parent=self)
 
     buttons = ttk.Frame(dialog)
@@ -808,6 +873,7 @@ def _export_html_template(self: CatalogWindow, destination: str) -> None:
     copy_pictures = tk.BooleanVar(value=False)
     picture_directory = tk.StringVar(value="pictures")
     pictures_only_if_missing = tk.BooleanVar(value=False)
+    extra_pictures = tk.BooleanVar(value=False)
 
     def browse_template(target: tk.StringVar, title: str) -> None:
         chosen = filedialog.askopenfilename(
@@ -894,13 +960,17 @@ def _export_html_template(self: CatalogWindow, destination: str) -> None:
         variable=pictures_only_if_missing,
     )
     missing_check.grid(row=7, column=2, sticky="w", padx=8, pady=(4, 8))
-    picture_widgets = [picture_dir_entry, missing_check]
+    extra_check = ttk.Checkbutton(
+        dialog, text=local(self, "Include Extra pictures"), variable=extra_pictures
+    )
+    extra_check.grid(row=8, column=0, columnspan=3, sticky="w", padx=(24, 8))
+    picture_widgets = [picture_dir_entry, missing_check, extra_check]
     set_row_state(picture_widgets, copy_pictures.get())
     copy_pictures.trace_add(
         "write", lambda *_args: set_row_state(picture_widgets, copy_pictures.get())
     )
 
-    scope, sort_by, reverse, next_row = self._build_export_scope_controls(dialog, 8)
+    scope, sort_by, reverse, next_row = self._build_export_scope_controls(dialog, 9)
 
     def accept() -> None:
         if not full_enabled.get() and not individual_enabled.get():
@@ -947,6 +1017,7 @@ def _export_html_template(self: CatalogWindow, destination: str) -> None:
                 copy_pictures=copy_pictures.get(),
                 picture_directory=picture_directory.get() or "pictures",
                 pictures_only_if_missing=pictures_only_if_missing.get(),
+                extra_pictures=copy_pictures.get() and extra_pictures.get(),
             )
         except _SERVICE_ERRORS as error:
             messagebox.showerror(

@@ -36,7 +36,7 @@ from .omdb import (
     preview_omdb_update,
 )
 from .omdb import DEFAULT_TIMEOUT as DEFAULT_OMDB_TIMEOUT
-from .picture_tools import ACTIONS, INCLUDE, SOURCES, PictureJob
+from .picture_tools import ACTIONS, EXPORT_ACTIONS, INCLUDE, SOURCES, PictureJob, PictureResult
 from .scripts import (
     ScriptMergePreview,
     configure_script,
@@ -122,6 +122,20 @@ def _add_export_scope_arguments(export_parser: argparse.ArgumentParser) -> None:
     export_parser.add_argument(
         "--sort-reverse", action="store_true", help="reverse the export sort order"
     )
+
+
+def _export_picture_job(args: argparse.Namespace) -> PictureJob | None:
+    if args.pictures == "keep":
+        return None
+    sources = frozenset(args.picture_source or SOURCES)
+    return PictureJob(args.pictures.replace("-", "_"), sources, args.picture_include)
+
+
+def _report_pictures(result: PictureResult | None) -> None:
+    if result is not None:
+        print("Pictures: " + result.summary(done=True))
+        for problem in result.problems:
+            print(problem, file=sys.stderr)
 
 
 def _export_scope_movies(catalog: Catalog, scope: str) -> list[Movie] | None:
@@ -422,6 +436,9 @@ def parser() -> argparse.ArgumentParser:
     ant_html_export.add_argument("--copy-pictures", action="store_true")
     ant_html_export.add_argument("--picture-directory", default="pictures")
     ant_html_export.add_argument("--pictures-only-if-missing", action="store_true")
+    ant_html_export.add_argument(
+        "--extra-pictures", action="store_true", help="also copy Extra pictures"
+    )
     _add_export_scope_arguments(ant_html_export)
     native_export = commands.add_parser(
         "export-amc",
@@ -446,6 +463,15 @@ def parser() -> argparse.ArgumentParser:
     native_export.add_argument("--max-list-values", type=int)
     native_export.add_argument("--max-extras-per-movie", type=int)
     native_export.add_argument("--max-total-extras", type=int)
+    for target in (export, csv_export, native_export, sql_export):
+        target.add_argument(
+            "--pictures",
+            choices=("keep", *(name.replace("_", "-") for name in EXPORT_ACTIONS)),
+            default="keep",
+            help="copy, store or leave out pictures (default: keep the links)",
+        )
+        target.add_argument("--picture-source", choices=tuple(SOURCES), action="append")
+        target.add_argument("--picture-include", choices=tuple(INCLUDE), default="all")
     for target in (export, csv_export, native_export):
         target.add_argument(
             "--preflight",
@@ -1190,10 +1216,11 @@ def _run(args: argparse.Namespace) -> int:
                     xml_encoding=xml_encoding,
                     csv_amc_compatible=compatible,
                     csv_layout=layout,
+                    pictures=_export_picture_job(args),
                 )
             )
         else:
-            service.export(
+            pictures = service.export(
                 args.destination,
                 format=kind,
                 movies=export_movies,
@@ -1204,14 +1231,16 @@ def _run(args: argparse.Namespace) -> int:
                 xml_encoding=xml_encoding,
                 csv_amc_compatible=compatible,
                 csv_layout=layout,
+                pictures=_export_picture_job(args),
             )
+            _report_pictures(pictures)
         if kind == "amc" and codecs.lookup(args.encoding).name != "cp1252":
             print(
                 f"Warning: {args.encoding} native exports have not been verified with AMC.",
                 file=sys.stderr,
             )
     elif args.command == "export-sql":
-        service.export(
+        pictures = service.export(
             args.destination,
             format="sql",
             movies=_export_scope_movies(service.catalog, args.scope),
@@ -1228,7 +1257,9 @@ def _run(args: argparse.Namespace) -> int:
                 line_break=args.line_break,
                 escape_backslashes=args.database == "mysql",
             ),
+            pictures=_export_picture_job(args),
         )
+        _report_pictures(pictures)
     elif args.command == "export-html":
         service.export(
             args.destination,
@@ -1253,6 +1284,7 @@ def _run(args: argparse.Namespace) -> int:
             copy_pictures=args.copy_pictures,
             picture_directory=args.picture_directory,
             pictures_only_if_missing=args.pictures_only_if_missing,
+            extra_pictures=args.extra_pictures,
         )
         print(f"Wrote {len(written)} file(s)")
     elif args.command == "convert-pictures":

@@ -605,6 +605,15 @@ one Undo step. Existing picture files stay where they are, so delete old
 copies yourself when you no longer need them. Extras from XML catalogs can link to
 pictures but cannot store them.
 
+**Pictures** in the export options decides what happens to artwork. Keep the links
+as they are, copy the files beside the export or into its `NAME_pics` folder, or
+leave pictures out. AMC and JSON exports can also store pictures inside the file.
+Limit the choice to movies or Extras, or to stored, copied or linked pictures.
+**Preview Export** counts the changes and lists missing files. A picture that cannot
+be read keeps its link, and the export reports it. Your catalog does not change, and
+existing files are never replaced. In the HTML template export, **Include Extra
+pictures** copies those as well.
+
 SQL export writes commands that create and fill a movies table and an Extras
 table. Choose the database type, because MySQL and MariaDB treat backslashes
 differently. **Delete existing tables first** removes those tables from the

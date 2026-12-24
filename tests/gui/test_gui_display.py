@@ -4640,3 +4640,27 @@ def test_picture_manager_previews_stops_and_applies(real_root, tmp_path):
         for w in _descendants(viewer)
         if isinstance(w, ttk.Label)
     )
+
+
+def test_export_copies_pictures_beside_the_export(real_root, tmp_path):
+    home, target = tmp_path / "home", tmp_path / "out" / "films.xml"
+    home.mkdir()
+    Image.new("RGB", (4, 6), "red").save(home / "poster.png")
+    movies = [Movie(1, title="One", picture="poster.png"), Movie(2, title="Two", picture="no.png")]
+    save(Catalog(movies), home / "movies.json")
+    window = CatalogWindow(real_root, home / "movies.json", preferences_path=tmp_path / "p.json")
+    window._export_with_scope(str(target), "xml", destination_exists=False)
+    dialog = next(item for item in _toplevels(real_root) if item.title() == "Export options")
+    boxes = [w for w in _descendants(dialog) if isinstance(w, ttk.Combobox)]
+    action = next(box for box in boxes if box.get() == "Keep pictures as they are")
+    assert "Store pictures in the catalog" not in action.cget("values")
+    action.set("Copy pictures to the pictures folder")
+    action.event_generate("<<ComboboxSelected>>")
+    real_root.update()
+    with patch("amc.gui.messagebox.showinfo") as shown:
+        _buttons(dialog)["Preview Export"].invoke()
+        assert "Pictures: To change: 1" in shown.call_args.args[1]
+        _buttons(dialog)["Export..."].invoke()
+    assert "#2 Two: The picture file was not found." in shown.call_args.args[1]
+    assert (target.parent / "films_pics" / "poster.png").is_file()
+    assert load(target).get(1).picture == "films_pics/poster.png"

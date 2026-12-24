@@ -226,6 +226,8 @@ class GuiPreferences:
     recent_catalogs: tuple[str, ...] = ()
     recent_templates: tuple[str, ...] = ()
     print_presets: tuple[PrintPreset, ...] = ()
+    # The site language that the Script Manager list is limited to. Empty shows every script.
+    script_language: str = ""
 
 
 def default_preferences_path() -> Path:
@@ -313,6 +315,7 @@ def load_preferences(path: str | Path) -> GuiPreferences:
     return GuiPreferences(
         print_presets=_print_presets(document.get("print_presets")),
         player=string("player"),
+        script_language=string("script_language"),
         csv_delimiter=string("csv_delimiter") or ",",
         csv_encoding=string("csv_encoding") or "utf-8-sig",
         desktop_theme=string("desktop_theme")
@@ -455,6 +458,7 @@ def save_preferences(preferences: GuiPreferences, path: str | Path) -> None:
         "layout": preferences.layout,
         "desktop_theme": preferences.desktop_theme,
         "player": preferences.player,
+        "script_language": preferences.script_language,
         "csv_delimiter": preferences.csv_delimiter,
         "csv_encoding": preferences.csv_encoding,
         "detail_fields": preferences.detail_fields,

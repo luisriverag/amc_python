@@ -210,6 +210,12 @@ def inspect_script(path: str | Path) -> ScriptInfo:
     path = Path(path)
     with path.open("rb") as stream:
         header = stream.read(MAX_SCRIPT_HEADER_BYTES + 1)
+    return script_metadata(header, path)
+
+
+def script_metadata(header: bytes, path: str | Path) -> ScriptInfo:
+    """Read the metadata comment from the bytes of a script."""
+    path = Path(path)
     if len(header) > MAX_SCRIPT_HEADER_BYTES:
         raise ValueError("script metadata header exceeds size limit")
     try:

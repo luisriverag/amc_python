@@ -248,6 +248,9 @@ Start the authenticated editor with `--scripts-dir PATH` to make scripts
 installed by the server operator available under **Manage catalog → Script
 Manager**. Put any companion Pascal units beside the scripts.
 
+Choose a **Script language** and **Show scripts** to list only scripts for that site
+language.
+
 Open a script and enter movie numbers, or choose **Run script on selection**
 from the catalog. Review the proposed changes before applying them. A preview
 covers up to 25 movies. Website scripts can replay an uploaded recording.
@@ -256,9 +259,21 @@ dialogs. Approved changes save together and can be undone together.
 Script variables carry across the movies in one preview, and a script can
 propose new movie numbers. Messages from the script appear in the results.
 
+Clear a check box in the preview to leave out a movie or a single change, then
+choose **Apply changes**. What you leave out stays as it was. All Extras of a
+movie count as one change. This works without JavaScript.
+
+**Restore default values** sets the options and parameters back to the defaults in
+the script, and forgets the options remembered for this session.
+
 Open **Files for the script** to upload up to four files that the script may read
 and list the files it may create. **Download script files** returns created files
 as a ZIP for up to ten minutes. The script never writes to the server.
+
+**Script properties** changes the script header in a form, including its options and
+parameters. Clear a name to remove an entry, and use the order numbers to move it.
+The program below the header stays the same. The previous copy is kept as
+`.ifs.bak`. Saved passwords and keys are not shown.
 
 **Edit script** opens the server copy. Checking the publisher loads its
 revision for review. **Validate and save** replaces the source and keeps the

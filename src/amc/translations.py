@@ -1,6 +1,52 @@
 """Desktop command translations. Untranslated labels retain their English wording."""
 
 _COMMANDS = {
+    "Language": ("Idioma", "Langue"),
+    "All languages": ("Todos los idiomas", "Toutes les langues"),
+    "Not stated": ("Sin indicar", "Non précisée"),
+    "Properties": ("Propiedades", "Propriétés"),
+    "Default Values": ("Valores predeterminados", "Valeurs par défaut"),
+    "Default values restored.": (
+        "Valores predeterminados restaurados.",
+        "Valeurs par défaut rétablies.",
+    ),
+    "Movie and change": ("Película y cambio", "Film et modification"),
+    "Before": ("Antes", "Avant"),
+    "After": ("Después", "Après"),
+    "Check all": ("Marcar todo", "Tout cocher"),
+    "Check none": ("Desmarcar todo", "Tout décocher"),
+    "Match case": ("Distinguir mayúsculas", "Respecter la casse"),
+    "Continued from the other end.": (
+        "Continúa desde el otro extremo.",
+        "Reprise à l’autre extrémité.",
+    ),
+    "Script Properties": ("Propiedades del guion", "Propriétés du script"),
+    "Script": ("Guion", "Script"),
+    "Options": ("Opciones", "Options"),
+    "Parameters": ("Parámetros", "Paramètres"),
+    "Script Option": ("Opción del guion", "Option du script"),
+    "Script Parameter": ("Parámetro del guion", "Paramètre du script"),
+    "Default value": ("Valor predeterminado", "Valeur par défaut"),
+    "Values": ("Valores", "Valeurs"),
+    "Authors": ("Autores", "Auteurs"),
+    "Site address": ("Dirección del sitio", "Adresse du site"),
+    "Site language": ("Idioma del sitio", "Langue du site"),
+    "Version": ("Versión", "Version"),
+    "Requires AMC version": ("Requiere la versión de AMC", "Version d’AMC requise"),
+    "License": ("Licencia", "Licence"),
+    "Gets information about a movie": (
+        "Obtiene información sobre una película",
+        "Obtient des informations sur un film",
+    ),
+    "Needs movies in the catalog": (
+        "Necesita películas en el catálogo",
+        "Nécessite des films dans le catalogue",
+    ),
+    "Write one number=description per line, such as 1=Small.": (
+        "Escribe un número=descripción por línea, como 1=Pequeño.",
+        "Écrivez un nombre=description par ligne, par exemple 1=Petit.",
+    ),
+    "OK": ("Aceptar", "OK"),
     "Delete {tag} and its values": (
         "Eliminar {tag} y sus valores",
         "Supprimer {tag} et ses valeurs",

@@ -5129,3 +5129,323 @@ def test_html_template_export_offers_recent_templates_and_sizes(real_root, tmp_p
         assert copy.size == (20, 10)
     with Image.open(tmp_path / "cover.png") as original:
         assert original.size == (200, 100)
+
+
+def _script_manager(real_root, tmp_path, monkeypatch, sources, movies=()):
+    """Open the Script Manager with user scripts, and select every movie."""
+    bundled = tmp_path / "bundled"
+    bundled.mkdir()
+    monkeypatch.setattr("amc.gui_scripts.BUNDLED_SCRIPTS", bundled)
+    folder = tmp_path / "Scripts"
+    folder.mkdir()
+    for name, source in sources.items():
+        (folder / name).write_bytes(source)
+    window = _open_window(real_root, tmp_path)
+    for movie in movies:
+        window.service.add(movie)
+    window.refresh()
+    window.table.selection_set(window.table.get_children())
+    window.run_catalog_script()
+    return window, _toplevels(real_root)[0]
+
+
+def test_script_preview_leaves_out_movies_and_changes(real_root, tmp_path, monkeypatch):
+    script = (
+        b"begin SetField(fieldDirector, 'After'); SetField(fieldYear, '2001'); "
+        b"SetField(fieldComments, 'Note'); end."
+    )
+    movies = [Movie(title="Arrival"), Movie(title="Moon")]
+    window, dialog = _script_manager(
+        real_root, tmp_path, monkeypatch, {"fields.ifs": script}, movies
+    )
+    assert not _treeviews(dialog)
+    _buttons(dialog)["Preview"].invoke()
+    real_root.update()
+    buttons = _buttons(dialog)
+    (table,) = _treeviews(dialog)
+    assert table.winfo_ismapped() and table.get_children() == ("1", "2", "3")
+    rows = {table.item(row, "text"): row for row in table.get_children("1")}
+    assert set(rows) == {"Director", "Year", "Comments"}
+    assert table.set(rows["Director"], "before") == "Scott"
+
+    # A click in the first column clears one change.
+    table.see(rows["Year"])
+    real_root.update()
+    x, y, width, height = table.bbox(rows["Year"], "use")
+    table.event_generate("<ButtonRelease-1>", x=x + width // 2, y=y + height // 2)
+    real_root.update()
+    assert table.set(rows["Year"], "use") == "☐" and table.set("1", "use") == "–"
+    # Space on a movie leaves the whole movie out.
+    table.selection_set("2")
+    table.focus_force()
+    table.focus("2")
+    real_root.update()
+    table.event_generate("<space>")
+    real_root.update()
+    assert table.set("2", "use") == "☐"
+    assert all(table.set(row, "use") == "☐" for row in table.get_children("2"))
+
+    buttons["Check none"].invoke()
+    assert buttons["Apply"].instate(("disabled",))
+    buttons["Check all"].invoke()
+    assert not buttons["Apply"].instate(("disabled",))
+    table.selection_set(rows["Year"], "2")
+    table.event_generate("<space>")
+    real_root.update()
+    buttons["Apply"].invoke()
+    assert [(m.year, m.director, m.comments) for m in load(window.path)] == [
+        (1979, "After", "Note"),
+        (None, "", ""),
+        (2001, "After", "Note"),
+    ]
+    assert "Updated 2 of 3 selected." in window.status.cget("text")
+    window.service.undo()
+    assert [(m.year, m.director, m.comments) for m in load(window.path)] == [
+        (1979, "Scott", ""),
+        (None, "", ""),
+        (None, "", ""),
+    ]
+
+
+def test_script_preview_choices_fit_a_small_scaled_window(real_root, tmp_path, monkeypatch):
+    real_root.tk.call("tk", "scaling", 2 * 96 / 72)
+    script = b"begin SetField(fieldDirector, 'After'); end."
+    window, dialog = _script_manager(real_root, tmp_path, monkeypatch, {"a.ifs": script})
+    _buttons(dialog)["Preview"].invoke()
+    dialog.geometry(f"{min(960, dialog.winfo_width())}x680")
+    real_root.update()
+    for label, button in _buttons(dialog).items():
+        assert button.winfo_ismapped(), label
+        bottom = button.winfo_rooty() + button.winfo_height()
+        assert bottom <= dialog.winfo_rooty() + dialog.winfo_height(), label
+        assert bottom <= button.master.winfo_rooty() + button.master.winfo_height(), label
+    # A new preview or script replaces the earlier choices.
+    _buttons(dialog)["Preview"].invoke()
+    assert len(_treeviews(dialog)) == 1
+    _comboboxes(dialog)[0].event_generate("<<ComboboxSelected>>")
+    real_root.update()
+    assert not _treeviews(dialog) and _buttons(dialog)["Apply"].instate(("disabled",))
+    assert load(window.path).get(1).director == "Scott"
+
+
+def test_script_language_filter_is_remembered(real_root, tmp_path, monkeypatch):
+    from amc.preferences import load_preferences
+
+    header = "(*\n[Infos]\nLanguage={}\n*)\nbegin end."
+    sources = {
+        "a.ifs": header.format("EN,FR").encode(),
+        "b.ifs": header.format("CZ").encode(),
+        "c.ifs": b"begin end.",
+    }
+    window, dialog = _script_manager(real_root, tmp_path, monkeypatch, sources)
+    scripts, languages = _comboboxes(dialog)[:2]
+    assert languages.cget("values") == ("All languages", "CZ", "EN", "FR", "Not stated")
+    scripts.current(1)
+    scripts.event_generate("<<ComboboxSelected>>")
+    languages.set("CZ")
+    languages.event_generate("<<ComboboxSelected>>")
+    real_root.update()
+    assert scripts.cget("values") == ("b.ifs — Scripts",)
+    languages.set("Not stated")
+    languages.event_generate("<<ComboboxSelected>>")
+    real_root.update()
+    assert scripts.get() == "c.ifs — Scripts"
+    languages.set("FR")
+    languages.event_generate("<<ComboboxSelected>>")
+    real_root.update()
+    assert load_preferences(tmp_path / "prefs.json").script_language == "FR"
+    dialog.destroy()
+
+    window.run_catalog_script()
+    dialog = _toplevels(real_root)[0]
+    scripts, languages = _comboboxes(dialog)[:2]
+    assert languages.get() == "FR" and scripts.cget("values") == ("a.ifs — Scripts",)
+    # A script that was just opened is shown even when the filter would hide it.
+    with patch("tkinter.filedialog.askopenfilename", return_value=str(tmp_path / "Scripts/b.ifs")):
+        _buttons(dialog)["Open Script…"].invoke()
+    assert languages.get() == "All languages" and scripts.get() == "b.ifs — Scripts"
+
+
+def test_script_editor_finds_text(real_root, tmp_path, monkeypatch):
+    source = b"begin\n  alpha := 1;\n  Beta := 2;\n  ALPHA := 3;\nend."
+    _window, dialog = _script_manager(real_root, tmp_path, monkeypatch, {"a.ifs": source})
+    _buttons(dialog)["Edit Script…"].invoke()
+    editor = next(d for d in _toplevels(real_root) if d.title().startswith("Edit Script"))
+    code = next(c for c in _descendants(editor) if isinstance(c, tk.Text))
+    box = next(c for c in _descendants(editor) if type(c) is ttk.Entry)
+    status = [c for c in _descendants(editor) if isinstance(c, ttk.Label)][-1]
+
+    def selected():
+        return str(code.tag_ranges("sel")[0])
+
+    code.focus_force()
+    real_root.update()
+    code.event_generate("<Control-f>")
+    real_root.update()
+    assert real_root.focus_get() is box
+    box.insert(0, "alpha")
+    box.event_generate("<Return>")
+    assert selected() == "2.2"
+    box.event_generate("<F3>")
+    assert selected() == "4.2"
+    box.event_generate("<F3>")
+    assert selected() == "2.2" and "Continued" in str(status.cget("text"))
+    code.event_generate("<Shift-F3>")
+    assert selected() == "4.2"
+    match_case = next(c for c in _descendants(editor) if isinstance(c, ttk.Checkbutton))
+    match_case.invoke()
+    _buttons(editor)["Find Next"].invoke()
+    assert selected() == "2.2"
+    _buttons(editor)["Find Next"].invoke()
+    assert selected() == "2.2"
+    code.tag_remove("sel", "1.0", "end")
+    code.tag_add("sel", "3.2", "3.6")
+    code.event_generate("<Control-f>")
+    assert box.get() == "Beta"
+    box.delete(0, "end")
+    box.insert(0, "nowhere")
+    box.event_generate("<Return>")
+    assert str(status.cget("text")) == "No matches" and selected() == "3.2"
+    # Escape in the search box returns to the text and keeps the editor open.
+    box.focus_force()
+    real_root.update()
+    box.event_generate("<Escape>")
+    real_root.update()
+    assert editor.winfo_exists() and real_root.focus_get() is code
+    assert code.get("1.0", "end-1c").encode() == source
+
+
+def test_script_properties_form_changes_only_the_header(real_root, tmp_path, monkeypatch):
+    source = (
+        b"(*\r\n[Infos]\r\nTitle=Caf\xe9\r\nLanguage=FR\r\nX-Note=keep\r\nComments=a|b\r\n"
+        b"[Options]\r\nMode=1|1|1=One|2=Two\r\nDeep=0|0|0=No|1=Yes\r\n*)\r\nbegin { \x81 }\nend."
+    )
+    _window, manager = _script_manager(real_root, tmp_path, monkeypatch, {"a.ifs": source})
+    path = tmp_path / "Scripts" / "a.ifs"
+
+    def open_form():
+        _buttons(manager)["Properties…"].invoke()
+        return next(d for d in _toplevels(manager) if d.title().startswith("Script Properties"))
+
+    form = open_form()
+    _buttons(form)["Save Script"].invoke()
+    assert not form.winfo_exists() and path.read_bytes() == source
+    assert not path.with_suffix(".ifs.bak").exists()
+
+    form = open_form()
+    title = _labeled_entry(form, "Title")
+    comments = _labeled_widget(form, "Comments")
+    assert isinstance(comments, tk.Text) and comments.get("1.0", "end-1c") == "a\nb"
+    title.delete(0, "end")
+    title.insert(0, "End *) here")
+    with patch("tkinter.messagebox.showerror") as error:
+        _buttons(form)["Save Script"].invoke()
+    assert "cannot contain *)" in error.call_args.args[1] and form.winfo_exists()
+    with patch("tkinter.messagebox.askyesno", return_value=False) as ask:
+        _buttons(form)["Cancel"].invoke()
+    ask.assert_called_once()
+    title.delete(0, "end")
+    title.insert(0, "Outil")
+    comments.insert("end", "\nc")
+
+    options = _treeviews(form)[0]
+    tab = options.master
+    options.selection_set("1")
+    _buttons(tab)["Move Up"].invoke()
+    assert options.set("0", "name") == "Deep" and options.selection() == ("0",)
+    _buttons(tab)["Add…"].invoke()
+    entry = next(d for d in _toplevels(form) if d.title() == "Script Option")
+    _labeled_entry(entry, "Name").insert(0, "mode")
+    values = _labeled_widget(entry, "Values")
+    assert isinstance(values, tk.Text)
+    values.insert("1.0", "0=Off\n5=On")
+    with patch("tkinter.messagebox.showerror") as error:
+        _buttons(entry)["OK"].invoke()
+    assert "already named" in error.call_args.args[1]
+    name = _labeled_entry(entry, "Name")
+    name.delete(0, "end")
+    name.insert(0, "Extra")
+    _buttons(entry)["OK"].invoke()
+    assert [options.set(row, "name") for row in options.get_children()] == ["Deep", "Extra", "Mode"]
+    options.selection_set("2")
+    _buttons(tab)["Remove"].invoke()
+    parameters = _treeviews(form)[1]
+    _buttons(parameters.master)["Add…"].invoke()
+    entry = next(d for d in _toplevels(form) if d.title() == "Script Parameter")
+    _labeled_entry(entry, "Name").insert(0, "Token")
+    _labeled_entry(entry, "Default value").insert(0, "secret")
+    _buttons(entry)["OK"].invoke()
+    assert parameters.set("0", "default") == "••••"
+    _buttons(form)["Save Script"].invoke()
+    assert not form.winfo_exists()
+    assert path.read_bytes() == source.replace(b"Title=Caf\xe9", b"Title=Outil").replace(
+        b"Comments=a|b", b"Comments=a|b|c"
+    ).replace(
+        b"Mode=1|1|1=One|2=Two\r\nDeep=0|0|0=No|1=Yes\r\n*)",
+        b"Deep=0|0|0=No|1=Yes\r\nExtra=0|0|0=Off|5=On\r\n"
+        b"[Parameters]\r\nToken=secret|secret|\r\n\r\n*)",
+    )
+    assert path.with_suffix(".ifs.bak").read_bytes() == source
+
+
+def test_script_default_values_replace_file_and_remembered_values(real_root, tmp_path, monkeypatch):
+    source = (
+        b"(*\n[Options]\nMode=2|1|1=One|2=Two|3=Three\n[Parameters]\nWho=now|before|\n*)\n"
+        b"begin SetField(fieldComments, GetParam('Who') + IntToStr(GetOption('Mode'))); end."
+    )
+    _window, manager = _script_manager(real_root, tmp_path, monkeypatch, {"a.ifs": source})
+    buttons = _buttons(manager)
+    result = next(c for c in _descendants(manager) if isinstance(c, tk.Text))
+    remember = next(
+        c
+        for c in _descendants(manager)
+        if isinstance(c, ttk.Checkbutton) and c.cget("text") == "Remember options"
+    )
+    remember.invoke()
+
+    def preview(answer=None):
+        def option(*_args, **kwargs):
+            shown.append(kwargs["initialvalue"])
+            return answer or kwargs["initialvalue"]
+
+        shown = []
+        with (
+            patch("tkinter.simpledialog.askinteger", side_effect=option),
+            patch("tkinter.simpledialog.askstring", side_effect=lambda *a, **k: k["initialvalue"]),
+        ):
+            buttons["Preview"].invoke()
+        return shown, result.get("1.0", "end")
+
+    shown, text = preview(3)
+    assert shown == [2] and "After: now3" in text
+    assert preview()[0] == [3]
+    buttons["Default Values"].invoke()
+    assert "Default values restored." in result.get("1.0", "end")
+    assert "Option Mode = 1" in result.get("1.0", "end")
+    shown, text = preview()
+    assert shown == [1] and "After: before1" in text
+    assert (tmp_path / "Scripts" / "a.ifs").read_bytes() == source
+
+
+def test_script_editor_asks_before_discarding_edits(real_root, tmp_path, monkeypatch):
+    _window, dialog = _script_manager(real_root, tmp_path, monkeypatch, {"a.ifs": b"begin end."})
+
+    def open_editor():
+        _buttons(dialog)["Edit Script…"].invoke()
+        return next(d for d in _toplevels(real_root) if d.title().startswith("Edit Script"))
+
+    with patch(
+        "amc.gui_script_windows.messagebox.askyesno", side_effect=[False, False, True]
+    ) as ask:
+        editor = open_editor()
+        _buttons(editor)["Cancel"].invoke()
+        assert not editor.winfo_exists()
+        ask.assert_not_called()  # Nothing was changed.
+
+        editor = open_editor()
+        next(c for c in _descendants(editor) if isinstance(c, tk.Text)).insert("1.0", "// x\n")
+        _buttons(editor)["Cancel"].invoke()
+        real_root.tk.call(*real_root.tk.splitlist(editor.protocol("WM_DELETE_WINDOW")))
+        assert editor.winfo_exists() and ask.call_count == 2
+        _buttons(editor)["Cancel"].invoke()
+        assert not editor.winfo_exists()

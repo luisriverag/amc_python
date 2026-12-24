@@ -2360,3 +2360,209 @@ def test_web_html_export_resizes_pictures(tmp_path):
             assert export(html_max_width=bad)[0] == 422
         assert export(html_max_width="80", html_pictures="No")[0] == 422
     assert (tmp_path / "cover.png").read_bytes() == image.getvalue()
+
+
+def test_web_script_preview_leaves_out_movies_and_changes(tmp_path):
+    service = CatalogService(tmp_path / "movies.json")
+    for title in ("One", "<Two>", "Three"):
+        service.add(Movie(title=title, director="Before"))
+    scripts = tmp_path / "Scripts"
+    scripts.mkdir()
+    (scripts / "fields.ifs").write_text(
+        "begin SetField(fieldDirector, '<b>After'); SetField(fieldYear, '1999'); end.",
+        encoding="utf-8",
+    )
+    before = service.path.read_bytes()
+    with editor_server(service, scripts_dir=scripts) as request:
+        cookie, csrf = login(request)
+
+        def preview(numbers="1,2,3"):
+            status, _, page = request(
+                "/manage/scripts/preview",
+                cookie=cookie,
+                form={"csrf": csrf, "script": "fields.ifs", "numbers": numbers},
+            )
+            assert status == 200
+            return page
+
+        page = preview()
+        assert b"&lt;b&gt;After" in page and b"<b>After" not in page and b"<Two>" not in page
+        assert page.count(b"type='checkbox' name='movie_") == 3
+        assert page.count(b"type='checkbox' name='change_") == 6
+        changes = re.findall(rb"name='change_1_(\d)' value='1' checked> ([^<]+)<", page)
+        index = {label.decode(): number.decode() for number, label in changes}
+        assert set(index) == {"Director", "Year"}
+        base = {"csrf": csrf, "preview": field(page, "preview"), "choose": "1"}
+
+        def apply(form):
+            return request("/manage/apply", cookie=cookie, form=form)[0]
+
+        year, director = index["Year"], index["Director"]
+        for bad in (
+            {},
+            {"movie_1": "1"},
+            {f"change_1_{year}": "1"},
+            {"movie_1": "1", "change_1_2": "1"},
+            {"movie_4": "1", "change_4_0": "1"},
+            {"movie_1": "yes", f"change_1_{year}": "1"},
+            {"movie_1": "1", f"change_1_{year}": "1", "title": "Injected"},
+            {"movie_1": "1", "change_1_-1": "1"},
+        ):
+            assert apply({**base, **bad}) == 422, bad
+        assert service.path.read_bytes() == before
+        chosen = {
+            "movie_1": "1",
+            f"change_1_{year}": "1",
+            # The movie's own box is clear, so its changes do not count.
+            f"change_2_{year}": "1",
+            "movie_3": "1",
+            f"change_3_{director}": "1",
+        }
+        assert apply({**base, **chosen}) == 303
+        assert [(m.title, m.year, m.director) for m in load(service.path)] == [
+            ("One", 1999, "Before"),
+            ("<Two>", None, "Before"),
+            ("Three", None, "<b>After"),
+        ]
+        assert apply({**base, **chosen}) == 422
+        assert request("/manage/undo", cookie=cookie, form={"csrf": csrf})[0] == 303
+        assert all((m.year, m.director) == (None, "Before") for m in load(service.path))
+
+        page = preview("1")
+        base["preview"] = field(page, "preview")
+        CatalogService(service.path).set_script_locks(["director"])
+        assert apply({**base, "movie_1": "1", f"change_1_{year}": "1"}) == 422
+        assert b"Director" not in preview("1")
+        # Another session cannot use the preview.
+        other, other_csrf = login(request)
+        form = {**base, "csrf": other_csrf, "preview": field(preview("1"), "preview")}
+        assert request("/manage/apply", cookie=other, form=form)[0] == 422
+
+
+def test_web_script_language_filter_and_default_values(tmp_path):
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(Movie(title="One"))
+    scripts = tmp_path / "Scripts"
+    scripts.mkdir()
+    header = "(*\n[Infos]\nLanguage={}\n[Options]\nMode=2|1|1=One|2=Two|3=Three\n*)\nbegin end."
+    (scripts / "both.ifs").write_text(header.format("EN,FR"), encoding="utf-8")
+    (scripts / "czech.ifs").write_text(header.format("<CZ>"), encoding="utf-8")
+    (scripts / "none.ifs").write_text("begin end.", encoding="utf-8")
+    with editor_server(service, scripts_dir=scripts) as request:
+        cookie, csrf = login(request)
+
+        def listed(query):
+            page = request("/manage/scripts" + query, cookie=cookie)[2]
+            assert b"<CZ>" not in page
+            return re.findall(r"<option value='([^']+)\.ifs'", page.decode()), page
+
+        assert listed("")[0] == ["both", "czech", "none"]
+        assert listed("?language=fr")[0] == ["both"]
+        assert listed("?language=%3F")[0] == ["none"]
+        assert listed("?language=%27%3E%3Cscript%3E")[0] == ["both", "czech", "none"]
+        # An open script stays in the list.
+        assert listed("?language=EN&script=czech.ifs")[0] == ["both", "czech"]
+
+        def mode(query="?script=both.ifs&numbers=1"):
+            page = listed(query)[1]
+            return re.search(rb"<option value='(\d)' selected>(?:One|Two|Three)", page)[1]
+
+        assert mode() == b"2"
+        form = {"csrf": csrf, "script": "both.ifs", "numbers": "1", "language": "FR"}
+        assert (
+            request(
+                "/manage/scripts/preview",
+                cookie=cookie,
+                form={**form, "option_Mode": "3", "remember": "1"},
+            )[0]
+            == 200
+        )
+        assert mode() == b"3"
+        status, headers, _ = request("/manage/scripts/defaults", cookie=cookie, form=form)
+        assert status == 303
+        location = headers["Location"]
+        assert location == "/manage/scripts?script=both.ifs&numbers=1&language=FR&defaults=1"
+        assert mode(location.removeprefix("/manage/scripts")) == b"1"
+        assert mode() == b"2"
+        assert request("/manage/scripts/defaults", form=form)[0] == 403
+        assert (
+            request(
+                "/manage/scripts/defaults", cookie=cookie, form={**form, "script": "../both.ifs"}
+            )[0]
+            == 404
+        )
+
+
+def test_web_script_properties_rewrite_only_the_header(tmp_path):
+    service = CatalogService(tmp_path / "movies.json")
+    scripts = tmp_path / "Scripts"
+    scripts.mkdir()
+    script = scripts / "tool.ifs"
+    original = (
+        b"(*\r\n[Infos]\r\nTitle=Caf\xe9 </textarea>\r\nX-Note=keep\r\nComments=a|b\r\n"
+        b"[Options]\r\nMode=1|1|1=One|2=Two\r\nDeep=0|0|0=No|1=Yes\r\n"
+        b"[Parameters]\r\nApiKey=hidden-value|hidden-value|Key\r\n*)\r\nbegin { \x81 }\nend."
+    )
+    script.write_bytes(original)
+    path = "/manage/scripts/properties"
+    with editor_server(service, scripts_dir=scripts) as request:
+        assert request(f"{path}?script=tool.ifs")[0] == 403
+        cookie, csrf = login(request)
+        assert request(f"{path}?script=../tool.ifs", cookie=cookie)[0] == 404
+        status, _, page = request(f"{path}?script=tool.ifs", cookie=cookie)
+        assert status == 200 and b"hidden-value" not in page
+        assert "Café &lt;/textarea&gt;" in page.decode() and b"\na\nb</textarea>" in page
+        form = {
+            "csrf": csrf,
+            "script": "tool.ifs",
+            "revision": field(page, "revision"),
+            "title": "Café </textarea>",
+            "comments": "a\r\nb",
+            "get_info": "1",
+            "requires_movies": "1",
+            "option_0_name": "Mode",
+            "option_0_default": "1",
+            "option_0_choices": "1=One\r\n2=Two",
+            "option_1_name": "Deep",
+            "option_1_default": "0",
+            "option_1_choices": "0=No\r\n1=Yes",
+            "option_2_name": "",
+            "option_2_default": "0",
+            "parameter_0_name": "ApiKey",
+            "parameter_0_default": "",
+            "parameter_0_description": "Key",
+        }
+        assert request(path, cookie=cookie, form=form)[0] == 303
+        assert script.read_bytes() == original and not script.with_suffix(".ifs.bak").exists()
+        for bad in (
+            {"title": "*) begin end."},
+            {"title": "Łódź"},
+            {"option_0_default": "9"},
+            {"option_0_choices": "One"},
+            {"option_0_order": "first"},
+            {"option_2_choices": "1=One"},
+            {"option_1_name": "mode"},
+            {"revision": "0" * 64},
+        ):
+            assert request(path, cookie=cookie, form={**form, **bad})[0] == 422, bad
+        incomplete = {k: v for k, v in form.items() if k != "option_1_name"}
+        assert request(path, cookie=cookie, form=incomplete)[0] == 422
+        assert request(path, cookie=cookie, form={**form, "csrf": "bad"})[0] == 403
+        assert script.read_bytes() == original
+        changed = {
+            **form,
+            "title": "Outil",
+            "option_1_order": "0",
+            "option_2_name": "New",
+            "option_2_default": "5",
+        }
+        status, headers, _ = request(path, cookie=cookie, form=changed)
+        assert status == 303 and headers["Location"] == "/manage/scripts?script=tool.ifs"
+        assert script.read_bytes() == original.replace(
+            b"Title=Caf\xe9 </textarea>", b"Title=Outil"
+        ).replace(
+            b"Mode=1|1|1=One|2=Two\r\nDeep=0|0|0=No|1=Yes",
+            b"Deep=0|0|0=No|1=Yes\r\nMode=1|1|1=One|2=Two\r\nNew=5|5",
+        )
+        assert script.with_suffix(".ifs.bak").read_bytes() == original
+        assert request(path, cookie=cookie, form=changed)[0] == 422

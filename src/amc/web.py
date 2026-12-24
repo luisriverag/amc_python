@@ -50,6 +50,12 @@ from .presentation import (
 )
 from .schema_review import plan_field_change
 from .script_files import ScriptFiles, pack_script_export
+from .script_properties import (
+    language_names,
+    languages_of,
+    read_script,
+    with_default_values,
+)
 from .script_runtime import (
     ScriptCancelled,
     ScriptSession,
@@ -62,7 +68,12 @@ from .script_runtime import (
     validate_catalog_script,
 )
 from .script_web import PublisherUnits, download_script_update
-from .scripts import inspect_script, sensitive_parameter
+from .scripts import (
+    ScriptMergePreview,
+    inspect_script,
+    script_metadata,
+    sensitive_parameter,
+)
 from .storage import default_catalog_path
 from .suggestions import SUGGESTED_EXTRA_FIELDS, extra_suggestions
 from .supplementary import (
@@ -96,6 +107,16 @@ from .web_edit import (
 )
 from .web_loans import change_loans, loans_page
 from .web_schema import openapi_document
+from .web_scripts import (
+    apply_choices,
+    browse_forms,
+    movie_result,
+    properties_page,
+    result_form,
+    save_properties,
+    script_page,
+    script_revision,
+)
 from .web_statistics import (
     DOWNLOADS,
     extra_figures,
@@ -1444,6 +1465,10 @@ def _page(title: str, body: str, *, lang: str = "en") -> str:
 .picture-assignments {{display:grid;gap:.65rem;overflow-wrap:anywhere;flex-basis:100%}}
 .picture-assignments label {{display:grid;gap:.25rem}}
 .catalog-more-filters input[type=number] {{width:10ch}}
+.script-browse {{margin-bottom:.75rem}}.script-properties fieldset {{align-items:start}}
+.script-preview {{display:block}}.script-preview>button {{margin-top:1rem}}
+.script-changes {{list-style:none;padding:0}}.script-changes li {{margin:.6rem 0}}
+.script-values {{margin-left:1.6rem;white-space:pre-line;overflow-wrap:anywhere}}
 .script-source {{display:block;width:min(78vw,62rem);max-width:100%;font-family:monospace}}
 .catalog-filters button {{background:var(--accent);border:1px solid var(--accent);border-radius:.4rem;color:white;cursor:pointer}}
 .catalog-count {{color:#45515d}}
@@ -2218,6 +2243,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 self._editor_page("Renumber movies", renumber_form(csrf, len(service.catalog)))
             elif path == "/manage/scripts" and state.scripts_dir is not None:
                 self._script_manager(query, csrf)
+            elif path == "/manage/scripts/properties" and state.scripts_dir is not None:
+                self._script_properties(parse_qs(query).get("script", [""])[0], csrf)
             elif path == "/manage/scripts/edit" and state.scripts_dir is not None:
                 selected = parse_qs(query).get("script", [""])[0]
                 scripts = state.scripts()
@@ -2497,24 +2524,16 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     "Script Manager", "<p>No scripts are installed on this server.</p>"
                 )
                 return
-            choices = "".join(
-                f"<option value='{html.escape(name, quote=True)}'"
-                f"{' selected' if name == selected else ''}>{html.escape(name)}</option>"
-                for name in scripts
-            )
-            browse = (
-                "<form method='get' action='/manage/scripts'>"
-                f"<label>Script <select name='script'>{choices}</select></label>"
-                f"<input type='hidden' name='numbers' value='{html.escape(numbers, quote=True)}'>"
-                "<button>Open script</button></form>"
-            )
+            language = params.get("language", [""])[0]
+            browse = browse_forms(scripts, selected, numbers, language)
             if selected not in scripts:
                 self._editor_page("Script Manager", browse)
                 return
             path = scripts[selected]
+            target = html.escape(urlencode({"script": selected}), quote=True)
             edit_link = (
-                f"<p><a href='/manage/scripts/edit?{html.escape(urlencode({'script': selected}), quote=True)}'>"
-                "Edit script</a></p>"
+                f"<p><a href='/manage/scripts/properties?{target}'>Script properties</a> · "
+                f"<a href='/manage/scripts/edit?{target}'>Edit script</a></p>"
             )
             try:
                 info = inspect_script(path)
@@ -2525,7 +2544,10 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     f"{browse}<p role='alert'>{html.escape(str(error))}</p>{edit_link}",
                 )
                 return
-            controls = []
+            defaults = params.get("defaults") == ["1"]
+            if defaults:
+                info = with_default_values(info)
+            controls = ["<p role='status'>Default values restored.</p>"] if defaults else []
             saved = state.script_options.get((self._session() or "", selected), {})
             for option in info.options:
                 selected_value = saved.get(option.name, option.value)
@@ -2580,7 +2602,14 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 "<textarea name='output_files' rows='3'></textarea></label></details>"
                 + "<label><input type='checkbox' name='remember' value='1'> Remember numeric options for this session</label>"
                 + "<label><input type='checkbox' name='background' value='1' checked> Run in background with interactive prompts</label>"
-                + "<button>Preview script</button>",
+                + f"<input type='hidden' name='language' value='{html.escape(language, quote=True)}'>"
+                + "<button>Preview script</button>"
+                + (
+                    "<button formaction='/manage/scripts/defaults' formnovalidate>"
+                    "Restore default values</button>"
+                    if info.options or info.parameters
+                    else ""
+                ),
                 attributes="enctype='multipart/form-data'",
             )
             self._editor_page(
@@ -2588,6 +2617,45 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 f"{browse}<h2>{html.escape(info.title)}</h2><p>{html.escape(info.description)}</p>"
                 f"<p>Preview up to {SCRIPT_BATCH_LIMIT} movies. Website scripts use a response recording.</p>"
                 f"{preview}{edit_link}",
+            )
+
+        def _script_properties(self, name: str, csrf: str) -> None:
+            scripts = state.scripts()
+            if name not in scripts:
+                self.send_error(404)
+                return
+            try:
+                raw = read_script(scripts[name])
+                body = properties_page(
+                    name,
+                    script_metadata(raw, scripts[name]),
+                    script_revision(raw),
+                    csrf,
+                    language_names(languages_of(scripts.values()).values()),
+                )
+            except (OSError, ValueError) as error:
+                self._editor_page(
+                    "Script properties",
+                    f"<p role='alert'>{html.escape(str(error))}</p>",
+                    status=422,
+                )
+                return
+            self._editor_page("Script properties", body)
+
+        def _script_settings_post(self, path: str, form: dict[str, str], session: str) -> str:
+            """Save script properties, or forget the option values of this session."""
+            name = form.get("script", "")
+            destination = state.scripts()[name]
+            if path.endswith("/properties"):
+                if save_properties(destination, form):
+                    state.script_options.pop((session, name), None)
+                return script_page(name)
+            state.script_options.pop((session, name), None)
+            return script_page(
+                name,
+                numbers=form.get("numbers", "")[:1000],
+                language=form.get("language", "")[:100],
+                defaults="1",
             )
 
         def _script_editor(
@@ -2731,10 +2799,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             ScriptFiles(file_inputs, file_outputs)  # Report a bad allowance once, before any movie.
 
             def compute(job):
-                replacements = []
+                previews: list[ScriptMergePreview] = []
                 results = []
-                script_source: dict[str, Any] = {}
-                numbers: dict[int, int] = {}
                 with TemporaryDirectory(prefix="amc-script-preview-") as work:
                     response_file = None
                     if recording := uploads.get("responses"):
@@ -2802,29 +2868,12 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         if not preview.changes:
                             results.append(f"{heading}<p>No changes</p>")
                             continue
-                        if script_source and script_source["source_hash"] != preview.source_hash:
+                        if previews and previews[0].source_hash != preview.source_hash:
                             raise ValueError("Script changed during preview. Preview again.")
-                        script_source = {
-                            "script_name": preview.script_name,
-                            "source_hash": preview.source_hash,
-                        }
-                        replacements.append(preview.movie)
-                        numbers.update(ScriptSession.new_numbers((preview,)))
-                        rows = "".join(
-                            f"<li>{html.escape(change.field)}<br>Before: {html.escape(str(change.before)[:1200])}"
-                            f"<br>After: {html.escape(str(change.after)[:1200])}</li>"
-                            for change in preview.changes
-                        )
-                        results.append(f"{heading}<ul>{rows}</ul>")
-                if numbers:
-                    script_source["numbers"] = numbers
+                        previews.append(preview)
+                        results.append(movie_result(heading, preview))
                 exports = script_session.exports
-                return (
-                    replacements,
-                    results,
-                    script_source,
-                    pack_script_export(exports) if exports else b"",
-                )
+                return previews, results, pack_script_export(exports) if exports else b""
 
             if form.get("background") != "1":
                 self._preview_result(session, csrf, len(movies), compute(None))
@@ -2894,15 +2943,11 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             self._job_page(token, job, csrf)
 
         def _preview_result(self, session: str, csrf: str, total: int, result) -> None:
-            replacements, results, script_source, archive = result
-            apply = ""
-            if replacements:
-                token = state.stage(session, "script", Catalog(replacements), script_source)
-                apply = post_form(
-                    "/manage/apply",
-                    csrf,
-                    f"<input type='hidden' name='preview' value='{token}'><button>Apply changes</button>",
-                )
+            previews, results, archive = result
+            apply = "".join(results)
+            if previews:
+                token = state.stage(session, "script", Catalog(), {"previews": previews})
+                apply = result_form(token, csrf, results)
             if archive:
                 token = state.stage(session, "script-files", Catalog(), {"archive": archive})
                 apply += post_form(
@@ -2913,7 +2958,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 )
             self._editor_page(
                 "Script preview",
-                f"<p>{len(replacements)} of {total} movies will change.</p>{''.join(results)}{apply}",
+                f"<p>{len(previews)} of {total} movies will change.</p>{apply}",
             )
 
         def _duplicates_page(self, service: CatalogService, csrf: str) -> None:
@@ -3151,6 +3196,11 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 and state.scripts_dir is not None
             ):
                 return self._script_source_post(path, form, session, csrf)
+            if (
+                path in {"/manage/scripts/properties", "/manage/scripts/defaults"}
+                and state.scripts_dir is not None
+            ):
+                return self._script_settings_post(path, form, session)
             if path == "/manage/selection":
                 action = form.get("action")
                 if action not in {
@@ -3227,7 +3277,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 elif change.action == "media":
                     service.add_many(change.incoming)
                 elif change.action == "script":
-                    service.apply_script_movies(change.incoming, **change.policy)
+                    apply_choices(service, change.policy["previews"], form)
                 elif change.action == "imdb":
                     number = int(change.policy["number"])
                     before = service.catalog.get(number)

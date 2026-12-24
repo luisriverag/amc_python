@@ -12,12 +12,20 @@ from typing import TYPE_CHECKING
 
 from .gui_common import _SERVICE_ERRORS, BUNDLED_SCRIPTS, make_modal
 from .gui_layout import _wrap_toolbar
+from .gui_script_windows import ScriptChoiceList, ScriptEditor, ScriptPropertiesForm
 from .model import Movie
+from .script_choices import keep_previews, script_choices
 from .script_files import ScriptFiles, load_script_inputs, write_script_export
+from .script_properties import (
+    NO_LANGUAGE,
+    language_names,
+    languages_of,
+    speaks,
+    with_default_values,
+)
 from .script_runtime import (
     ScriptCancelled,
     ScriptSession,
-    _pinned_units,
     _read_source,
     decode_script_source,
     preview_catalog_script,
@@ -61,6 +69,12 @@ class ScriptManager:
         self.window = window
         self.movies = movies
         self.paths: list[Path] = []
+        # The scripts in the list, after the language filter.
+        self.listed: list[Path] = []
+        self.languages: dict[Path, tuple[str, ...]] = {}
+        self.language_names: tuple[str, ...] = ()
+        # Scripts that start from their declared defaults instead of the values in the file.
+        self.restored: set[Path] = set()
         self.user_scripts = self.window.preferences_path.parent / "Scripts"
         self.response_file: Path | None = None
         self.current_previews: list[ScriptMergePreview] = []
@@ -84,8 +98,14 @@ class ScriptManager:
         )
         ttk.Label(self.dialog, text=scope).grid(row=0, column=0, sticky="w", padx=12, pady=4)
 
-        self.script_choice = ttk.Combobox(self.dialog, width=52, state="readonly")
-        self.script_choice.grid(row=1, column=0, sticky="ew", padx=12, pady=4)
+        chooser = ttk.Frame(self.dialog)
+        chooser.grid(row=1, column=0, sticky="ew", padx=12, pady=4)
+        chooser.columnconfigure(0, weight=1)
+        self.script_choice = ttk.Combobox(chooser, width=44, state="readonly")
+        self.script_choice.grid(row=0, column=0, sticky="ew")
+        ttk.Label(chooser, text=local(self.window, "Language")).grid(row=0, column=1, padx=6)
+        self.language_choice = ttk.Combobox(chooser, width=14, state="readonly")
+        self.language_choice.grid(row=0, column=2)
         self.sources = ttk.Frame(self.dialog)
         self.sources.grid(row=2, column=0, sticky="ew", padx=12, pady=4)
         self.details = tk.StringVar()
@@ -104,26 +124,30 @@ class ScriptManager:
         self.execution = ttk.Label(
             self.recording, textvariable=self.recording_label, wraplength=220
         )
-        results_panel = ttk.Frame(self.dialog)
+        # The check boxes for a preview. They exist only while there is one to apply.
+        self.choices: ScriptChoiceList | None = None
+        self.results_panel = results_panel = ttk.Frame(self.dialog)
         results_panel.grid(row=5, column=0, sticky="nsew", padx=12, pady=4)
         results_panel.columnconfigure(0, weight=1)
-        results_panel.rowconfigure(0, weight=1)
+        results_panel.rowconfigure(1, weight=1)
         self.results = tk.Text(results_panel, width=55, height=10, state="disabled", wrap="word")
-        self.results.grid(row=0, column=0, sticky="nsew")
+        self.results.grid(row=1, column=0, sticky="nsew")
         scrollbar = ttk.Scrollbar(results_panel, orient="vertical", command=self.results.yview)
-        scrollbar.grid(row=0, column=1, sticky="ns")
+        scrollbar.grid(row=1, column=1, sticky="ns")
         self.results.configure(yscrollcommand=scrollbar.set)
 
     def _build_toolbars(self) -> None:
-        ttk.Checkbutton(self.sources, text="Remember options", variable=self.remember_options).pack(
-            side="left"
-        )
         self.open_button = ttk.Button(
             self.sources, text=local(self.window, "Open Script…"), command=self.open_script
         )
         self.arrange_sources = _wrap_toolbar(
             self.sources,
             [
+                ttk.Checkbutton(
+                    self.sources,
+                    text=local(self.window, "Remember options"),
+                    variable=self.remember_options,
+                ),
                 ttk.Button(
                     self.sources, text=local(self.window, "Lock Fields…"), command=self.lock_fields
                 ),
@@ -133,6 +157,16 @@ class ScriptManager:
                 ),
                 ttk.Button(
                     self.sources, text=local(self.window, "Edit Script…"), command=self.edit_script
+                ),
+                ttk.Button(
+                    self.sources,
+                    text=local(self.window, "Properties…"),
+                    command=self.edit_properties,
+                ),
+                ttk.Button(
+                    self.sources,
+                    text=local(self.window, "Default Values"),
+                    command=self.restore_defaults,
                 ),
                 ttk.Button(
                     self.sources,
@@ -191,6 +225,7 @@ class ScriptManager:
         )
         self.save_files_button.pack(side="left", padx=6)
         self.script_choice.bind("<<ComboboxSelected>>", self.select_script)
+        self.language_choice.bind("<<ComboboxSelected>>", self.choose_language)
         self.dialog.bind("<Escape>", lambda _event: self.cancel_or_close())
         self.dialog.protocol("WM_DELETE_WINDOW", self.cancel_or_close)
 
@@ -227,12 +262,20 @@ class ScriptManager:
     def clear_preview(self) -> None:
         self.current_previews.clear()
         self.script_exports = ()
+        if self.choices is not None:
+            self.choices.frame.destroy()
+            self.choices = None
+            self.results_panel.rowconfigure(0, weight=0)
         self.apply_button.configure(state="disabled")
         self.save_files_button.configure(state="disabled")
 
     def selected_path(self) -> Path | None:
         index = self.script_choice.current()
-        return self.paths[index] if index >= 0 else None
+        return self.listed[index] if index >= 0 else None
+
+    def script_info(self, path: Path) -> ScriptInfo:
+        info = inspect_script(path)
+        return with_default_values(info) if path in self.restored else info
 
     def select_script(self, _event: tk.Event | None = None) -> None:
         self.clear_preview()
@@ -243,7 +286,7 @@ class ScriptManager:
             self.show("")
             return
         try:
-            info = inspect_script(path)
+            info = self.script_info(path)
             validate_catalog_script(path, fallback_units_dir=BUNDLED_SCRIPTS)
         except _SERVICE_ERRORS as error:
             self.details.set(path.name)
@@ -275,14 +318,73 @@ class ScriptManager:
         for path in new_paths:
             if path not in self.paths:
                 self.paths.append(path)
+        self.languages.update(languages_of(new_paths))
+        self.language_names = language_names(self.languages.values())
+        self.language_choice.configure(
+            values=[
+                local(self.window, "All languages"),
+                *(
+                    local(self.window, "Not stated") if name == NO_LANGUAGE else name
+                    for name in self.language_names
+                ),
+            ]
+        )
+        wanted = self.window._preferences.script_language
+        self.list_scripts(new_paths, wanted)
+
+    def list_scripts(self, preferred: list[Path], wanted: str) -> None:
+        """Fill the list for a language and select the first preferred script in it."""
+        folded = [name.casefold() for name in self.language_names]
+        index = folded.index(wanted.casefold()) + 1 if wanted.casefold() in folded else 0
+        listed = [path for path in self.paths if not index or speaks(self.languages[path], wanted)]
+        chosen = next((path for path in preferred if path in listed), None)
+        if chosen is None and preferred:
+            # A script that was just opened or saved must not be hidden by the filter.
+            index, listed, chosen = 0, self.paths, preferred[0]
+        self.listed = list(listed)
+        self.language_choice.current(index)
         self.script_choice.configure(
             values=[
                 f"{path.name} — {'Bundled' if path.parent == BUNDLED_SCRIPTS else path.parent.name}"
-                for path in self.paths
+                for path in self.listed
             ]
         )
-        self.script_choice.current(self.paths.index(new_paths[0]))
+        self.script_choice.current(self.listed.index(chosen) if chosen else 0)
         self.select_script()
+
+    def choose_language(self, _event: tk.Event | None = None) -> None:
+        """Limit the list to one site language, and remember the choice."""
+        index = self.language_choice.current()
+        wanted = self.language_names[index - 1] if index > 0 else ""
+        current = self.selected_path()
+        keep = current is not None and speaks(self.languages[current], wanted)
+        self.list_scripts([current] if keep and current is not None else [], wanted)
+        self.window._preferences = replace(self.window._preferences, script_language=wanted)
+        self.window._save_preferences()
+
+    def restore_defaults(self) -> None:
+        """Set options and parameters back to the defaults that the script declares."""
+        path = self.selected_path()
+        if path is None:
+            return
+        try:
+            info = with_default_values(inspect_script(path))
+            settings = self.settings_path(path)
+            if settings.is_file():
+                save_script_configuration(replace(info, parameters=()), settings)
+        except _SERVICE_ERRORS as error:
+            messagebox.showerror(_TITLE, str(error), parent=self.dialog)
+            return
+        self.restored.add(path)
+        self.select_script()
+        self.show(
+            local(self.window, "Default values restored.")
+            + "\n"
+            + self.results.get("1.0", "end-1c")
+        )
+
+    def settings_path(self, path: Path) -> Path:
+        return self.window.preferences_path.parent / "script-options" / (path.name + ".json")
 
     def open_script(self) -> None:
         picked = filedialog.askopenfilename(
@@ -320,67 +422,53 @@ class ScriptManager:
             pinned_units=units or None,
         )
 
+    def is_bundled(self, path: Path) -> bool:
+        return path.parent.resolve() == BUNDLED_SCRIPTS.resolve()
+
+    def copy_path(self, path: Path) -> Path:
+        """Return where edits of a script are saved. Bundled scripts stay unchanged."""
+        return self.user_scripts / path.name if self.is_bundled(path) else path
+
+    def save_copy(
+        self, path: Path, payload: bytes, units: dict[str, str], parent: tk.Toplevel
+    ) -> bool:
+        """Save an edited script. Return False when the person or a check stopped it."""
+        destination = self.copy_path(path)
+        if (
+            self.is_bundled(path)
+            and destination.exists()
+            and not messagebox.askyesno(
+                local(parent, "Save User Copy"),
+                f"Replace the existing user copy of {path.name}?",
+                parent=parent,
+            )
+        ):
+            return False
+        try:
+            self.save_script(destination, payload, units)
+        except _SERVICE_ERRORS as error:
+            messagebox.showerror(local(parent, "Could not save script"), str(error), parent=parent)
+            return False
+        return True
+
     def edit_script(self) -> None:
         path = self.selected_path()
         if path is None:
             return
         try:
-            source = _read_source(path)
-            # An edited revision keeps the private companions of the one it started from.
-            units = _pinned_units(path, source)
+            ScriptEditor(self, path)
         except _SERVICE_ERRORS as error:
             messagebox.showerror(_TITLE, str(error), parent=self.dialog)
+
+    def edit_properties(self) -> None:
+        path = self.selected_path()
+        if path is None:
             return
-        bundled = path.parent.resolve() == BUNDLED_SCRIPTS.resolve()
-        destination = self.user_scripts / path.name if bundled else path
-        editor = tk.Toplevel(self.dialog)
-        editor.title(f"Edit Script — {path.name}")
-        editor.transient(self.dialog)
-        editor.rowconfigure(0, weight=1)
-        editor.columnconfigure(0, weight=1)
-        code = tk.Text(editor, width=78, height=22, wrap="none", undo=True)
-        code.grid(row=0, column=0, sticky="nsew")
-        code.insert("1.0", source)
-        scroll = ttk.Scrollbar(editor, command=code.yview)
-        scroll.grid(row=0, column=1, sticky="ns")
-        horizontal = ttk.Scrollbar(editor, orient="horizontal", command=code.xview)
-        horizontal.grid(row=1, column=0, sticky="ew")
-        code.configure(yscrollcommand=scroll.set, xscrollcommand=horizontal.set)
-        actions = ttk.Frame(editor, padding=8)
-        actions.grid(row=2, column=0, columnspan=2, sticky="ew")
-
-        def close_editor() -> None:
-            editor.destroy()
-            self.dialog.grab_set()
-
-        def save_source() -> None:
-            if (
-                bundled
-                and destination.exists()
-                and not messagebox.askyesno(
-                    local(editor, "Save User Copy"),
-                    f"Replace the existing user copy of {path.name}?",
-                    parent=editor,
-                )
-            ):
-                return
-            try:
-                self.save_script(destination, code.get("1.0", "end-1c").encode("utf-8"), units)
-            except _SERVICE_ERRORS as error:
-                messagebox.showerror(
-                    local(editor, "Could not save script"), str(error), parent=editor
-                )
-                return
-            close_editor()
-            self.add_paths([destination])
-
-        ttk.Button(actions, text="Cancel", command=close_editor).pack(side="right")
-        ttk.Button(
-            actions, text="Save User Copy" if bundled else "Save Script", command=save_source
-        ).pack(side="right", padx=4)
-        editor.protocol("WM_DELETE_WINDOW", close_editor)
-        editor.bind("<Escape>", lambda _event: close_editor())
-        make_modal(editor, focus=code)
+        names = [name for name in self.language_names if name != NO_LANGUAGE]
+        try:
+            ScriptPropertiesForm(self, path, names)
+        except _SERVICE_ERRORS as error:
+            messagebox.showerror(_TITLE, str(error), parent=self.dialog)
 
     def confirm_update(self, explanation: str, difference: str) -> bool:
         """Show the changes in a downloaded script. Return whether to install it."""
@@ -684,6 +772,7 @@ class ScriptManager:
             if isinstance(control, ttk.Button):
                 control.state([state])
         self.script_choice.state([state])
+        self.language_choice.state([state])
         self.close_button.configure(text="Cancel Preview" if running else "Close")
 
     def preview_script(self) -> None:
@@ -692,7 +781,7 @@ class ScriptManager:
         if path is None:
             return
         try:
-            info = inspect_script(path)
+            info = self.script_info(path)
             if self.approved_hosts and (
                 self.response_file
                 or not messagebox.askyesno(
@@ -704,9 +793,7 @@ class ScriptManager:
                 if self.response_file:
                     self.show("Clear the recording before using live HTTPS.")
                 return
-            settings = (
-                self.window.preferences_path.parent / "script-options" / (path.name + ".json")
-            )
+            settings = self.settings_path(path)
             if self.remember_options.get() and settings.is_file():
                 info = load_script_configuration(info, settings)
             options = self.ask_options(info)
@@ -809,9 +896,8 @@ class ScriptManager:
             if preview.changes:
                 self.current_previews.append(preview)
                 changes = "\n\n".join(
-                    f"{item.field.replace('_', ' ').title()}\n"
-                    f"Before: {str(item.before)[:1200]}\nAfter: {str(item.after)[:1200]}"
-                    for item in preview.changes
+                    f"{item.label}\nBefore: {item.before[:1200]}\nAfter: {item.after[:1200]}"
+                    for item in script_choices(preview)
                 )
                 outcomes.append(f"{heading}\n{changes}")
             else:
@@ -834,10 +920,31 @@ class ScriptManager:
             )
         self.show("\n\n".join(outcomes))
         if self.current_previews and self.window.service.is_writable:
-            self.apply_button.configure(state="normal")
+            self.show_choices()
+
+    def show_choices(self) -> None:
+        """List the changes of the preview with check boxes, above the full text."""
+        self.choices = ScriptChoiceList(self.results_panel, self.choices_changed, self.show_change)
+        self.choices.load(
+            self.current_previews, {movie.number: movie.display_title() for movie in self.movies}
+        )
+        self.results_panel.rowconfigure(0, weight=1)
+        self.choices.frame.grid(row=0, column=0, columnspan=2, sticky="nsew", pady=(0, 6))
+
+    def choices_changed(self) -> None:
+        chosen = self.choices is not None and any(self.choices.checked.values())
+        self.apply_button.configure(state="normal" if chosen else "disabled")
+
+    def show_change(self, number: int, label: str) -> None:
+        """Scroll the full preview text to a movie or to one of its changes."""
+        if place := self.results.search(f"#{number} ", "1.0", stopindex="end"):
+            if label:
+                place = self.results.search(f"\n{label}\n", place, stopindex="end") or place
+            self.results.see("end")
+            self.results.see(place)
 
     def apply(self) -> None:
-        if not self.current_previews:
+        if not self.current_previews or self.choices is None:
             return
         try:
             if any(self.window.service.catalog.get(movie.number) != movie for movie in self.movies):
@@ -847,9 +954,15 @@ class ScriptManager:
             first = self.current_previews[0]
             if any(p.source_hash != first.source_hash for p in self.current_previews):
                 raise ValueError("Script changed during preview. Preview again.")
-            numbers = ScriptSession.new_numbers(self.current_previews)
+            kept = keep_previews(
+                self.window.service.catalog.get,
+                self.current_previews,
+                self.choices.checked,
+                self.window.service.catalog.metadata,
+            )
+            numbers = ScriptSession.new_numbers(kept)
             self.window.service.apply_script_movies(
-                (preview.movie for preview in self.current_previews),
+                (preview.movie for preview in kept),
                 script_name=first.script_name,
                 source_hash=first.source_hash,
                 numbers=numbers,
@@ -870,7 +983,7 @@ class ScriptManager:
                 self.window.table.focus(rows[0])
                 self.window.table.see(rows[0])
         if len(self.movies) > 1:
-            self.window._report_batch(len(self.current_previews), len(self.movies))
+            self.window._report_batch(len(kept), len(self.movies))
 
     def lock_fields(self) -> None:
         old = self.window.service.catalog.metadata.get("script_field_locks", [])

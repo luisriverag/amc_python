@@ -1800,3 +1800,8 @@ def test_web_import_updates_matching_movies_only(tmp_path):
         assert request("/manage/apply", cookie=cookie, form=form)[0] == 303
         (movie,) = load(service.path)
         assert (movie.title, movie.director, movie.country) == ("ONE", "Someone", "Spain")
+
+        for bad in ("Title", "Title=nope", "=title"):
+            assert preview(csv_columns=bad)[0] == 422, bad
+        page = preview(collision="renumber", csv_columns="Title=\nDirector=Title")[2]
+        assert b"<td>Someone</td>" in page and b"<td>ONE</td>" not in page

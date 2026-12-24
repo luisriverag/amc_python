@@ -313,6 +313,7 @@ def openapi_document(
                             "update_fields": string,
                             "clear_blank": {**string, "enum": ["1"]},
                             "csv_encoding": string,
+                            "csv_columns": string,
                             "native_encoding": string,
                         },
                     },

@@ -90,6 +90,11 @@ def import_form(csrf: str) -> str:
         + _select("metadata", "Metadata conflicts", ("error", "keep", "replace", "namespace"))
         + _select("delimiter", "CSV separator", ("Comma", "Semicolon", "Tab"))
         + text_input("csv_encoding", "CSV encoding", "utf-8-sig")
+        + text_input(
+            "csv_columns",
+            "CSV columns, one per line, such as Film name=title (blank field leaves it out)",
+            kind="textarea",
+        )
         + text_input("native_encoding", "Native AMC encoding", "cp1252")
     )
     return post_form(
@@ -188,6 +193,19 @@ def crop_from(values: dict[str, str]) -> tuple[int, int, int, int] | None:
     return int(left), int(top), int(width), int(height)
 
 
+def parse_columns(text: str) -> dict[str, str] | None:
+    """Read ``Header=field`` lines. Blank text keeps the automatic columns."""
+    columns = {}
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        header, separator, target = line.rpartition("=")
+        if not separator or not header.strip():
+            raise ValueError("Enter CSV columns as Header=field, one per line.")
+        columns[header.strip()] = target.strip().lower().replace(" ", "_")
+    return columns or None
+
+
 def read_catalog(upload: Upload, options: dict[str, str]) -> Catalog:
     suffix = Path(upload.name).suffix.casefold()
     if suffix not in {".amc", ".xml", ".csv", ".json"}:
@@ -205,6 +223,7 @@ def read_catalog(upload: Upload, options: dict[str, str]) -> Catalog:
             native_encoding=options.get("native_encoding", "cp1252"),
             csv_encoding=options.get("csv_encoding", "utf-8-sig"),
             csv_delimiter=delimiters[delimiter],
+            csv_columns=parse_columns(options.get("csv_columns", "")),
         )
 
 

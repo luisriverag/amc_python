@@ -16,6 +16,9 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 - Manage the pictures a catalog already has: store them, copy them out, resize or convert them to JPEG, change link types, or remove them. Works on a selection or the whole catalog, with a preview and Undo, on the desktop, web and command line. Existing picture files are never changed or deleted.
 - Choose what an export does with pictures: keep the links, copy the files beside the export or into its pictures folder, store them in AMC and JSON files, or leave them out. Limit this to movies, Extras, or stored, copied or linked pictures. Available on the desktop, web and command line.
 - Copy Extra pictures with HTML template exports, and fill the Extra picture and picture status tags.
+- Choose how a new picture is kept: stored in the catalog, copied to the catalog or pictures folder, or linked with a full or relative path. Works when setting, assigning, dropping or pasting an image file, and in the movie and Extra editors. The desktop remembers the last choice. The web and command line can copy too.
+- Export the pictures of several movies to a folder, or as a ZIP on the web. Build the file names from movie numbers, titles, media labels, custom fields and Extra details. Files already in the folder are never replaced.
+- Give copied pictures new names. The old files stay, so Undo works.
 - Show picture size, format and location in the picture viewer.
 - Export SQL commands for MySQL, MariaDB, SQLite or PostgreSQL. Choose the columns and table names, and add or update rows. Available on the desktop, web and command line.
 - Review imports row by row. Match movies by number, title and year, or web address. Update only existing movies or chosen fields. Blank values no longer clear existing ones unless you ask.

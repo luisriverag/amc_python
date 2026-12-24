@@ -32,6 +32,7 @@ from . import (
     gui_layout,
     gui_loans,
     gui_menus,
+    gui_picture_files,
     gui_pictures,
     gui_print,
     gui_scripts,
@@ -244,6 +245,7 @@ class CatalogWindow(ttk.Frame):
     repair_links = gui_pictures.repair_links
     manage_pictures = gui_pictures.manage_pictures
     export_artwork = gui_pictures.export_artwork
+    export_pictures = gui_picture_files.export_pictures
     set_pictures = gui_pictures.set_pictures
     assign_pictures = gui_pictures.assign_pictures
     clear_pictures = gui_pictures.clear_pictures
@@ -908,6 +910,12 @@ class CatalogWindow(ttk.Frame):
             text=local(self, "Remember searches, selection and layout per catalog"),
             variable=remember,
         ).grid(row=4, columnspan=2, sticky="w", pady=6)
+        ask_storage = tk.BooleanVar(dialog, value=self._preferences.ask_picture_storage)
+        ttk.Checkbutton(
+            dialog,
+            text=local(self, "Ask how to keep dropped pictures"),
+            variable=ask_storage,
+        ).grid(row=5, columnspan=2, sticky="w", pady=6)
 
         def accept() -> None:
             try:
@@ -925,6 +933,7 @@ class CatalogWindow(ttk.Frame):
                 language=language.get(),
                 reopen_last=reopen.get(),
                 remember_views=remember.get(),
+                ask_picture_storage=ask_storage.get(),
                 catalog_views=self._preferences.catalog_views if remember.get() else (),
                 backup_limit=count,
             )
@@ -932,7 +941,7 @@ class CatalogWindow(ttk.Frame):
             dialog.destroy()
 
         buttons = ttk.Frame(dialog)
-        buttons.grid(row=5, column=0, columnspan=2, sticky="e", padx=8, pady=(0, 8))
+        buttons.grid(row=6, column=0, columnspan=2, sticky="e", padx=8, pady=(0, 8))
         ttk.Button(buttons, text="Cancel", command=dialog.destroy).pack(side="left", padx=(0, 4))
         ttk.Button(buttons, text="Save", command=accept).pack(side="left")
         dialog.bind("<Return>", lambda _event: accept())

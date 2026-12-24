@@ -1904,3 +1904,42 @@ def test_web_export_adds_pictures_to_the_download(tmp_path):
         report = export(pictures=choice, picture_source=source, preflight="1")[2]
         assert b"Pictures: To change: 0" in report
         assert export(format="xml", pictures="Store pictures in the catalog")[0] == 422
+
+
+def test_web_picture_names_copies_and_pictures_export(tmp_path):
+    Image.new("RGB", (4, 6), "red").save(tmp_path / "in.png")
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(Movie(title="One", picture="in.png"))
+    service.add(Movie(title="Two", picture="gone.png"))
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+        page = request("/manage/export", cookie=cookie)[2]
+        assert b"File names for a pictures export" in page
+        form = {"csrf": csrf, "format": "pictures", "scope": "All", "name_movie": "title"}
+        status, _, body = request("/manage/export", cookie=cookie, form=form)
+        assert status == 200
+        with zipfile.ZipFile(io.BytesIO(body)) as archive:
+            assert archive.namelist() == ["One.png", "picture-problems.txt"]
+        bad = request("/manage/export", cookie=cookie, form={**form, "name_movie": "x"})
+        assert bad[0] == 422
+
+        form = {
+            "csrf": csrf,
+            "action": "Give copied pictures new names",
+            "include": "Movies only",
+            "source_copied": "1",
+            "name_movie": "title",
+            "name_prefix": "catalog",
+        }
+        assert b"Changed: 1" in request("/manage/convert-pictures", cookie=cookie, form=form)[2]
+        assert load(service.path).get(1).picture == "movies_One.png"
+
+        upload = {"picture": ("photo.png", (tmp_path / "in.png").read_bytes())}
+        form = {
+            "csrf": csrf,
+            "revision": movie_revision(load(service.path).get(2)),
+            "storage": "Copy to the pictures folder",
+        }
+        assert request("/edit/2/picture", cookie=cookie, form=form, files=upload)[0] == 303
+        assert load(service.path).get(2).picture == "movies_pics/Two.png"
+        assert (tmp_path / "movies_pics" / "Two.png").is_file()

@@ -96,6 +96,7 @@ from .web_schema import openapi_document
 from .web_workflows import (
     FORM_LIMIT,
     UPLOAD_LIMIT,
+    UPLOAD_STORAGE,
     Upload,
     backup_form,
     backup_names,
@@ -113,6 +114,7 @@ from .web_workflows import (
     picture_form,
     picture_job,
     preview_catalog_import,
+    upload_storage,
 )
 from .write_guard import Revision
 from .write_guard import revision as disk_revision
@@ -2075,7 +2077,10 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     ),
                 )
             elif path == "/manage/export":
-                self._editor_page("Export catalog", export_form(csrf, _catalog_query_values(query)))
+                self._editor_page(
+                    "Export catalog",
+                    export_form(csrf, _catalog_query_values(query), service.catalog.metadata),
+                )
             elif path == "/manage/backup":
                 self._editor_page("Backups", backup_form(service, csrf))
             elif path == "/manage/pictures":
@@ -2089,7 +2094,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     ),
                 )
             elif path == "/manage/convert-pictures":
-                self._editor_page("Manage pictures", convert_pictures_form(csrf))
+                self._editor_page(
+                    "Manage pictures", convert_pictures_form(csrf, service.catalog.metadata)
+                )
             elif path == "/manage/assign-pictures":
                 self._assign_pictures_page(query, service, csrf)
             elif path == "/manage/duplicates":
@@ -2162,7 +2169,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 csrf,
                 f"<input type='hidden' name='catalog_query' value='{html.escape(catalog_query, quote=True)}'>"
                 "<label>Picture for all selected movies <input type='file' name='shared' accept='image/*'></label>"
-                "<label>Picture storage <select name='storage'><option>Embedded</option><option>Linked</option></select></label>"
+                "<label>Picture storage <select name='storage'>"
+                + "".join(f"<option>{label}</option>" for label in UPLOAD_STORAGE)
+                + "</select></label>"
                 f"<fieldset class='picture-assignments'><legend>Or choose individual pictures</legend>{rows}</fieldset>"
                 "<button>Save pictures</button>",
                 attributes="enctype='multipart/form-data' class='workflow-form'",
@@ -2222,9 +2231,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             if not assignments:
                 raise ValueError("Choose at least one picture.")
             storage = form.get("storage", "Embedded")
-            if storage not in {"Embedded", "Linked"}:
-                raise ValueError("Choose embedded or linked picture storage.")
-            service.upload_pictures(assignments, embed=storage == "Embedded", crops=crops)
+            service.upload_pictures(
+                assignments, **upload_storage(UPLOAD_STORAGE.get(storage, "")), crops=crops
+            )
             query = urlencode(_catalog_query_values(form.get("catalog_query", "")))
             return f"/?{query}" if query else "/"
 
@@ -3291,12 +3300,10 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     if "picture" not in uploads:
                         raise ValueError("choose a picture file")
                     storage = form.get("storage", "embedded")
-                    if storage not in {"embedded", "linked"}:
-                        raise ValueError("picture storage must be embedded or linked")
                     picture = service.upload_picture(
                         number,
                         uploads["picture"].data,
-                        embed=storage == "embedded",
+                        **upload_storage(storage),
                         crop=crop_from(form),
                     )
                     return _movie_detail(picture), 200, None
@@ -3597,7 +3604,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 service.upload_picture(
                     number,
                     uploads["picture"].data,
-                    embed=form.get("storage") != "Linked",
+                    **upload_storage(UPLOAD_STORAGE.get(form.get("storage", "Embedded"), "")),
                     crop=crop_from(form),
                 )
             elif action == "clear-picture":

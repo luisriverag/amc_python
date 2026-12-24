@@ -261,6 +261,7 @@ def _movie_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
         ("Paste System Image", lambda: self.paste_picture(system=True)),
         ("Repair Missing Links...", self.repair_links),
         ("Manage Pictures...", self.manage_pictures),
+        ("Export Pictures...", self.export_pictures),
     ):
         self._add_tracked_menu_command(pictures, label, label, callback)
     movie_menu.add_separator()

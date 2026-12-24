@@ -18,9 +18,11 @@ from typing import TYPE_CHECKING
 from PIL import Image
 
 from .gui_common import _IMAGE_FILETYPES, _SERVICE_ERRORS, make_modal, movie_web_url, suggestion_box
+from .gui_picture_files import ask_storage
 from .library_tools import picture_image
 from .model import Movie
 from .new_records import apply_extra_defaults
+from .picture_tools import PictureCopies, picture_suffix, relative_link
 from .suggestions import SUGGESTED_EXTRA_FIELDS, extra_suggestions
 from .supplementary import (
     EXTRA_DETAILS,
@@ -675,14 +677,29 @@ class ExtraEditor:
             title=local(self.dialog, "Choose supplementary picture"),
             filetypes=_IMAGE_FILETYPES,
         )
-        if selected:
-            self.set_picture(selected)
+        if not selected:
+            return
+        storage = ask_storage(
+            self.window, f"Use {Path(selected).name} for the Extra?", parent=self.dialog
+        )
+        if storage is None:
+            return
+        try:
+            if storage == "relative":
+                selected = relative_link(Path(selected), self.window.service.path)
+        except ValueError as error:
+            messagebox.showerror(local(self.window, "Set Picture"), str(error), parent=self.dialog)
+            return
+        self.set_picture(selected)
+        self.chosen = (selected, storage) if storage not in {"link", "relative"} else None
 
     def clear_picture(self) -> None:
         self.set_picture("")
         self.cleared = True
 
     cleared = False
+    # A picture to store or copy on Save, unless its path is edited first.
+    chosen: tuple[str, str] | None = None
 
     def save(self) -> bool:
         values = self.values()
@@ -699,9 +716,37 @@ class ExtraEditor:
             self.indexes = [position]
         else:
             movie = self.movie
-        return self.window._save_extras(
-            update_extras(movie, self.indexes, values), self.indexes, parent=self.dialog
-        )
+        copies = None
+        try:
+            chosen = (
+                self.chosen if self.chosen and values.get("picture") == self.chosen[0] else None
+            )
+            if chosen is None:
+                updated = update_extras(movie, self.indexes, values)
+            else:
+                file, storage = Path(chosen[0]), chosen[1]
+                data = file.read_bytes()
+                if storage != "store":
+                    copies = PictureCopies(self.window.service.path, storage)
+                    values["picture"] = copies.add(file.stem, data)
+                    updated = update_extras(movie, self.indexes, values)
+                else:
+                    suffix = picture_suffix(data)
+                    del values["picture"]
+                    updated = update_extras(movie, self.indexes, values)
+                    encoded = base64.b64encode(data).decode("ascii")
+                    for index in self.indexes:
+                        row = supplementary_rows(updated)[index]
+                        updated = store_extra_picture(updated, row, encoded, suffix=suffix)
+        except _SERVICE_ERRORS as error:
+            if copies is not None:
+                copies.discard()
+            messagebox.showerror(local(self.window, "Set Picture"), str(error), parent=self.dialog)
+            return False
+        saved = self.window._save_extras(updated, self.indexes, parent=self.dialog)
+        if not saved and copies is not None:
+            copies.discard()
+        return saved
 
     def accept(self) -> None:
         if self.save():

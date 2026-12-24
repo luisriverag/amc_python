@@ -46,7 +46,13 @@ preserves custom and supplementary CSV columns as flat extra values. CSV
 does not reconstruct custom-field definitions, ordered supplementary
 records, or picture links from picture-status labels. To move or resize pictures, run `amc -c movies.json convert-pictures store --preview`, then repeat it
 without `--preview`. Other actions are `catalog-folder`, `pictures-folder`, `resize`, `relative`,
-`absolute` and `remove`. Existing picture files are never changed or deleted.
+`absolute`, `rename` and `remove`. Existing picture files are never changed or deleted.
+
+To copy pictures to a folder, run `amc -c movies.json export-pictures FOLDER --movie-name title`.
+`--movie-name` takes `number`, `original`, `title`, `original_title`, `translated_title`,
+`media_label`, `custom:TAG` or `none`. `--extra-name`, `--name-prefix`, `--prefix-separator`,
+`--extra-separator` and `--leading-zeros` complete the name. `convert-pictures rename` and its copy
+actions take the same options.
 
 To fill a database, run `amc -c movies.json export-sql movies.sql`. Add `--database standard` for
 SQLite or PostgreSQL. `--fields`, `--table`, `--extras-table`, `--no-extras`, `--drop`,
@@ -314,7 +320,9 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
   `picture-set NUMBER SOURCE --embed [--max-bytes N] [--max-pixels N]` verifies a
   Pillow-supported image, bounds encoded bytes and decoded pixels, then base64-retains
   the bytes for native/JSON round trips. `--crop X,Y,WIDTH,HEIGHT` optionally stores a
-  validated in-bounds crop using the source image format. Cropping requires `--embed`.
+  validated in-bounds crop using the source image format. Cropping requires `--embed` or a copy.
+  `--storage catalog-folder` or `pictures-folder` copies the file beside the catalog, and `relative`
+  makes a relative link.
   `picture-set-many --assign NUMBER=PATH [--assign NUMBER=PATH ...] [--embed] [--crop
   X,Y,WIDTH,HEIGHT] [--crop-for NUMBER=X,Y,WIDTH,HEIGHT ...]` applies the same
   embed/size settings to a distinct picture source per movie number in one atomic

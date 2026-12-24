@@ -270,7 +270,7 @@ def openapi_document(
                     "picture": {"type": "string", "format": "binary"},
                     "storage": {
                         "type": "string",
-                        "enum": ["embedded", "linked"],
+                        "enum": ["embedded", "linked", "catalog_folder", "pictures_folder"],
                         "default": "embedded",
                     },
                     **{name: {"type": "integer"} for name in ("left", "top", "width", "height")},

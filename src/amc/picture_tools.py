@@ -19,6 +19,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from .catalog import Catalog
 from .errors import CatalogError
 from .model import Movie
+from .picture_names import PictureNaming
 from .presentation import linked_picture_path, picture_status
 from .storage import _atomic_binary, load
 from .supplementary import (
@@ -35,6 +36,7 @@ ACTIONS = {
     "resize": "Resize or convert pictures",
     "relative": "Make links relative",
     "absolute": "Make links absolute",
+    "rename": "Give copied pictures new names",
     "remove": "Remove pictures from movies",
 }
 EXPORT_ACTIONS = ("store", "catalog_folder", "pictures_folder", "remove")
@@ -42,6 +44,13 @@ SOURCES = {
     "stored": "Stored in the catalog",
     "copied": "In the catalog or pictures folder",
     "linked": "Linked from another folder",
+}
+STORAGE = {
+    "store": "Store in the catalog",
+    "catalog_folder": "Copy to the catalog folder",
+    "pictures_folder": "Copy to the pictures folder",
+    "link": "Link to the file",
+    "relative": "Link with a relative path",
 }
 INCLUDE = {"all": "Movies and Extras", "movies": "Movies only", "extras": "Extras only"}
 _SOURCE_BY_STATUS = {1: "stored", 2: "copied", 3: "copied", 4: "linked", 5: "linked"}
@@ -66,6 +75,8 @@ class PictureJob:
     jpeg: bool = True
     # Read linked files only from the catalog folder. The web server sets this.
     inside_only: bool = False
+    # Names for copied files. None keeps the current names.
+    naming: PictureNaming | None = None
 
     def check(self) -> None:
         if self.action not in ACTIONS:
@@ -101,6 +112,7 @@ class _Item:
     holder: Movie
     row: int | None
     status: int
+    movie: Movie
 
     @property
     def label(self) -> str:
@@ -119,7 +131,7 @@ def _items(movie: Movie, stem: str, job: PictureJob) -> Iterator[_Item]:
         embedded = holder.extras.get("native_picture_base64")
         status = picture_status(embedded, holder.picture, stem)
         if status != 6:
-            yield _Item(movie.number, holder, index, status)
+            yield _Item(movie.number, holder, index, status, movie)
 
 
 def _wanted(item: _Item, job: PictureJob, exporting: bool = False) -> bool:
@@ -132,6 +144,7 @@ def _wanted(item: _Item, job: PictureJob, exporting: bool = False) -> bool:
         "store": item.status != 1,
         "catalog_folder": item.status != 2,
         "pictures_folder": item.status != 3,
+        "rename": item.status in {2, 3},
         "relative": item.status == 5,
         "absolute": item.status in {2, 3, 4},
     }.get(job.action, True)
@@ -146,6 +159,8 @@ class _Files:
         self.catalog = export or catalog
         self.root = self.catalog.resolve().parent
         self.job = job
+        self.last_movie = 0
+        self.metadata: dict[str, object] = {}
         self.created: list[Path] = []
         # Stays set when a write fails, which stops the whole job.
         self.writing = False
@@ -232,16 +247,24 @@ def _read(item: _Item, files: _Files) -> tuple[bytes, str]:
     else:
         with files.find(item.holder.picture).open("rb") as stream:
             data = stream.read(_MAX_BYTES + 1)
+    return data, picture_suffix(data)
+
+
+def picture_suffix(data: bytes) -> str:
+    """Check a picture, and return the file suffix of its format."""
     if len(data) > _MAX_BYTES:
         raise ValueError("The picture is too large.")
-    with Image.open(io.BytesIO(data)) as image:
-        if image.width * image.height > _MAX_PIXELS:
-            raise ValueError("The picture exceeds 40 megapixels.")
-        suffix = _SUFFIXES.get(image.format or "")
-        if suffix is None:
-            raise ValueError("The picture format is not supported.")
-        image.verify()
-    return data, suffix
+    try:
+        with Image.open(io.BytesIO(data)) as image:
+            if image.width * image.height > _MAX_PIXELS:
+                raise ValueError("The picture exceeds 40 megapixels.")
+            suffix = _SUFFIXES.get(image.format or "")
+            if suffix is None:
+                raise ValueError("The picture format is not supported.")
+            image.verify()
+    except (UnidentifiedImageError, Image.DecompressionBombError, SyntaxError) as error:
+        raise ValueError("The picture is not a supported image.") from error
+    return suffix
 
 
 def _resize(data: bytes, suffix: str, job: PictureJob) -> tuple[bytes, str] | None:
@@ -279,13 +302,7 @@ def _convert(item: _Item, files: _Files, job: PictureJob) -> tuple[str, str | No
         return str(files.find(link).resolve()), None
     if job.action == "relative":
         found = files.find(link).resolve()
-        try:
-            relative = os.path.relpath(found, files.root)
-        except ValueError as error:
-            raise ValueError("The picture is on another drive.") from error
-        return (
-            relative if files.catalog.suffix.casefold() == ".amc" else Path(relative).as_posix()
-        ), None
+        return relative_link(found, files.catalog), None
     data, suffix = _read(item, files)
     if job.action == "resize":
         resized = _resize(data, suffix, job)
@@ -297,8 +314,55 @@ def _convert(item: _Item, files: _Files, job: PictureJob) -> tuple[str, str | No
     name = item.holder.display_title()
     if item.status != 1:
         name = files.find(link).stem
-    pictures = job.action == "pictures_folder" or (job.action == "resize" and item.status != 2)
-    return files.write(name, suffix, data, pictures=pictures), None
+    naming = job.naming
+    if job.action == "rename":
+        naming = naming or PictureNaming()
+        suffix = Path(link).suffix.lower() or suffix
+    if naming is not None:
+        rows = supplementary_rows(item.movie)
+        name = naming.stem(
+            item.movie,
+            None if item.row is None else rows[item.row],
+            0 if item.row is None else item.row + 1,
+            original=name,
+            catalog=files.source.stem,
+            export=files.catalog.stem,
+            last_movie=files.last_movie,
+            last_extra=len(rows),
+            metadata=files.metadata,
+        )
+    pictures = job.action == "pictures_folder" or (
+        job.action in {"resize", "rename"} and item.status != 2
+    )
+    target = files.write(name, suffix, data, pictures=pictures)
+    if job.action == "rename" and target.replace("\\", "/") == link.replace("\\", "/"):
+        return None
+    return target, None
+
+
+def relative_link(picture: Path, catalog: Path) -> str:
+    try:
+        relative = os.path.relpath(picture.resolve(), catalog.resolve().parent)
+    except ValueError as error:
+        raise ValueError("The picture is on another drive.") from error
+    return relative if catalog.suffix.casefold() == ".amc" else Path(relative).as_posix()
+
+
+class PictureCopies:
+    """Copy new pictures beside a catalog. Call *discard* if the catalog is not saved."""
+
+    def __init__(self, catalog: Path, storage: str) -> None:
+        if storage not in {"catalog_folder", "pictures_folder"}:
+            raise ValueError("Choose where to copy the picture.")
+        self._files = _Files(catalog, PictureJob(storage))
+        self._pictures = storage == "pictures_folder"
+
+    def add(self, name: str, data: bytes) -> str:
+        """Write one picture and return its link."""
+        return self._files.write(name, picture_suffix(data), data, pictures=self._pictures)
+
+    def discard(self) -> None:
+        self._files.discard()
 
 
 def _set_picture(movie: Movie, item: _Item, link: str, stored: str | None) -> Movie:
@@ -389,6 +453,20 @@ def export_with_pictures(
     return _run(catalog, _Files(path, job, destination), numbers, job, save, None)
 
 
+def export_pictures(
+    catalog: Catalog,
+    path: Path,
+    folder: Path,
+    numbers: Iterable[int],
+    job: PictureJob,
+    progress: Callable[[int, int], bool] | None = None,
+) -> PictureResult:
+    """Copy pictures into *folder*. Files already there are never replaced."""
+    folder = folder.resolve()
+    files = _Files(path, job, folder / f"{folder.name}.pictures")
+    return _run(catalog, files, numbers, job, lambda _changed: None, progress)
+
+
 def _run(
     catalog: Catalog,
     files: _Files,
@@ -399,6 +477,8 @@ def _run(
 ) -> PictureResult:
     job.check()
     result, stem = PictureResult(), files.source.stem
+    files.last_movie = max((movie.number for movie in catalog), default=0)
+    files.metadata = catalog.metadata
     changed: list[Movie] = []
     # Movies that share a linked file keep sharing the new one.
     shared: dict[str, tuple[str, str | None] | None] = {}
@@ -416,7 +496,8 @@ def _run(
                     if _stores_xml_extra(movie, item, job):
                         raise ValueError("XML Extras can only link to pictures.")
                     key = item.holder.picture
-                    if item.status == 1 or job.action == "remove":
+                    own_name = job.naming is not None and job.action != "rename"
+                    if item.status == 1 or job.action == "remove" or own_name:
                         outcome = _convert(item, files, job)
                     else:
                         if key not in shared:
@@ -449,7 +530,7 @@ def picture_details(movie: Movie, path: Path) -> str:
     """Describe a picture's size, format and place in one line."""
     files = _Files(path, PictureJob("store"))
     status = picture_status(movie.extras.get("native_picture_base64"), movie.picture, path.stem)
-    data, _suffix = _read(_Item(movie.number, movie, None, status), files)
+    data, _suffix = _read(_Item(movie.number, movie, None, status, movie), files)
     with Image.open(io.BytesIO(data)) as image:
         size = f"{image.width} × {image.height}  ·  {image.format}"
     place = "Stored in the catalog" if status == 1 else str(files.find(movie.picture))

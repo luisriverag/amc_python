@@ -16,6 +16,14 @@ from typing import TYPE_CHECKING
 from PIL import Image, ImageGrab, ImageTk, UnidentifiedImageError
 
 from .gui_common import _IMAGE_FILETYPES, _SERVICE_ERRORS, _tk_photo, make_modal, poster_size
+from .gui_picture_files import (
+    NamingFields,
+    ask_storage,
+    movie_scopes,
+    result_text,
+    scope_numbers,
+    storage_box,
+)
 from .library_tools import missing_links, picture_image, repair_candidates
 from .picture_tools import (
     ACTIONS,
@@ -194,12 +202,9 @@ def _drop_picture(self: CatalogWindow, event) -> str:
             else ""
         )
         movie = self.service.catalog.get(int(row)) if row else self._single_movie()
-        if messagebox.askyesno(
-            local(self, "Set Picture"),
-            f"Embed {path.name} for {movie.display_title()}?",
-            parent=self,
-        ):
-            self.service.set_picture(movie.number, path, embed=True)
+        question = f"Use {path.name} for {movie.display_title()}?"
+        if storage := ask_storage(self, question, dropped=True):
+            self.service.set_picture(movie.number, path, storage=storage)
             self.refresh(reveal=movie.number)
             return "copy"
     except _SERVICE_ERRORS as error:
@@ -236,11 +241,11 @@ def paste_picture(self: CatalogWindow, *, system: bool = False) -> None:
                     ".bmp",
                 }:
                     raise ValueError("Copy one supported image file.")
-                if not messagebox.askyesno(
-                    local(self, "Paste Picture"), f"Embed {file.name}?", parent=self
-                ):
+                question = f"Use {file.name} for {movie.display_title()}?"
+                storage = ask_storage(self, question)
+                if storage is None:
                     return
-                self.service.set_picture(movie.number, file, embed=True)
+                self.service.set_picture(movie.number, file, storage=storage)
                 self.refresh(reveal=movie.number)
                 return
             if not isinstance(image, Image.Image):
@@ -389,14 +394,13 @@ def set_pictures(self: CatalogWindow) -> None:
     description = (
         movies[0].display_title() if len(movies) == 1 else f"these {len(movies)} selected movies"
     )
-    embed = messagebox.askyesno(
-        local(self, "Set pictures"),
-        f"Embed this picture in the catalog for {description}? Choose "
-        "No to store a linked path instead.",
-        parent=self,
-    )
+    storage = ask_storage(self, f"Use {Path(selected).name} for {description}?")
+    if storage is None:
+        return
     try:
-        self.service.set_picture_many([(movie.number, selected) for movie in movies], embed=embed)
+        self.service.set_picture_many(
+            [(movie.number, selected) for movie in movies], storage=storage
+        )
     except _SERVICE_ERRORS as error:
         messagebox.showerror(local(self, "Could not set pictures"), str(error), parent=self)
         return
@@ -415,7 +419,7 @@ def assign_pictures(self: CatalogWindow) -> None:
         dialog,
         text=local(
             self,
-            "Browse a picture for each movie below, then Apply. Movies left unassigned keep their current picture. Crop is optional and only applies to embedded pictures.",
+            "Browse a picture for each movie below, then Apply. Movies left unassigned keep their current picture. Crop is optional and only applies to stored or copied pictures.",
         ),
         wraplength=520,
         justify="left",
@@ -488,10 +492,11 @@ def assign_pictures(self: CatalogWindow) -> None:
             first_browse_button = browse_button
         ttk.Button(rows_frame, text="Crop", command=crop).grid(row=row, column=3, padx=(0, 8))
 
-    embed = tk.BooleanVar(value=False)
-    ttk.Checkbutton(dialog, text="Embed", variable=embed).grid(
-        row=2, column=0, sticky="w", padx=8, pady=(4, 0)
-    )
+    keep = ttk.Frame(dialog)
+    keep.grid(row=2, column=0, sticky="w", padx=8, pady=(4, 0))
+    ttk.Label(keep, text=local(self, "Keep pictures")).pack(side="left", padx=(0, 4))
+    box, read_storage = storage_box(keep, self, start="link")
+    box.pack(side="left")
 
     def accept() -> None:
         if not assignments:
@@ -502,7 +507,7 @@ def assign_pictures(self: CatalogWindow) -> None:
             )
             return
         try:
-            self.service.set_picture_many(assignments.items(), embed=embed.get(), crops=crops)
+            self.service.set_picture_many(assignments.items(), storage=read_storage(), crops=crops)
         except _SERVICE_ERRORS as error:
             messagebox.showerror(
                 local(dialog, "Could not assign pictures"), str(error), parent=dialog
@@ -552,20 +557,12 @@ class PictureManager:
         self.dialog.title(local(window, "Manage Pictures"))
         self.dialog.transient(window.winfo_toplevel())
         self.dialog.columnconfigure(1, weight=1)
-        counts = {
-            "All": len(window.service.catalog),
-            "Selected": len(window.selected_movies()),
-            "Checked": sum(movie.checked for movie in window.service.catalog),
-            "Visible": len(window.table.get_children()),
-        }
-        self.scopes = {
-            f"{local(window, name)} ({count})": name.lower() for name, count in counts.items()
-        }
+        self.scopes = movie_scopes(window)
         self.actions = {local(window, label): key for key, label in ACTIONS.items()}
         self.includes = {local(window, label): key for key, label in INCLUDE.items()}
         self.action = self._choice(0, "Action", self.actions)
         self.scope = self._choice(1, "Movies", self.scopes)
-        if counts["Selected"] > 1:
+        if len(window.selected_movies()) > 1:
             self.scope.current(1)
         self.include = self._choice(2, "Pictures", self.includes)
         self.sources = {}
@@ -577,15 +574,16 @@ class PictureManager:
                 frame, text=local(window, label), variable=self.sources[key], command=self.clear
             ).pack(anchor="w", padx=6)
         self._build_size()
+        self._build_names()
         self.status = ttk.Label(self.dialog, wraplength=460, justify="left")
-        self.status.grid(row=5, column=0, columnspan=2, sticky="w", padx=8, pady=4)
+        self.status.grid(row=6, column=0, columnspan=2, sticky="w", padx=8, pady=4)
         ttk.Label(
             self.dialog,
             text=local(window, "Existing picture files are never changed or deleted."),
             wraplength=460,
-        ).grid(row=6, column=0, columnspan=2, sticky="w", padx=8)
+        ).grid(row=7, column=0, columnspan=2, sticky="w", padx=8)
         buttons = ttk.Frame(self.dialog)
-        buttons.grid(row=7, column=0, columnspan=2, sticky="e", padx=8, pady=8)
+        buttons.grid(row=8, column=0, columnspan=2, sticky="e", padx=8, pady=8)
         self.preview_button = ttk.Button(
             buttons, text=local(window, "Preview"), command=self.preview
         )
@@ -626,7 +624,28 @@ class PictureManager:
         )
         self.jpeg_box.grid(row=1, column=0, columnspan=4, sticky="w", padx=6)
 
+    def _build_names(self) -> None:
+        window = self.window
+        frame = ttk.LabelFrame(self.dialog, text=local(window, "File names"))
+        frame.grid(row=5, column=0, columnspan=2, sticky="ew", padx=8, pady=4)
+        self.rename = tk.BooleanVar(self.dialog, value=False)
+        self.rename_box = ttk.Checkbutton(
+            frame,
+            text=local(window, "Choose new file names"),
+            variable=self.rename,
+            command=self.action_changed,
+        )
+        self.rename_box.grid(row=0, column=0, sticky="w", padx=6)
+        names = ttk.Frame(frame)
+        names.grid(row=1, column=0, sticky="w", padx=12)
+        self.names = NamingFields(names, window, folder=False)
+
     def action_changed(self, _event: tk.Event | None = None) -> None:
+        action = self.actions[self.action.get()]
+        copying = action in {"catalog_folder", "pictures_folder"}
+        self.rename_box.state(["!disabled" if copying else "disabled"])
+        self.naming = action == "rename" or (copying and self.rename.get())
+        self.names.enable(self.naming)
         state = "!disabled" if self.actions[self.action.get()] == "resize" else "disabled"
         for control in (self.width, self.height, self.jpeg_box):
             control.state([state])
@@ -636,12 +655,7 @@ class PictureManager:
         self.status.configure(text="")
 
     def job(self) -> tuple[list[int], PictureJob]:
-        movies = self.window._movies_by_scope(self.scopes[self.scope.get()])
-        numbers = [movie.number for movie in movies or ()]
-        if movies is None:
-            numbers = [movie.number for movie in self.window.service.catalog]
-        if not numbers:
-            raise ValueError("No movies match that scope.")
+        numbers = scope_numbers(self.window, self.scopes[self.scope.get()])
         sides: list[int | None] = []
         for entry in (self.width, self.height):
             text = entry.get().strip()
@@ -658,13 +672,11 @@ class PictureManager:
             max_width=sides[0],
             max_height=sides[1],
             jpeg=self.jpeg.get(),
+            naming=self.names.read() if self.naming else None,
         )
 
     def show(self, result: PictureResult, *, done: bool = False) -> None:
-        lines = [result.summary(done=done), *result.problems[:5]]
-        if len(result.problems) > 5:
-            lines.append(f"… {len(result.problems) - 5} more")
-        self.status.configure(text="\n".join(lines))
+        self.status.configure(text=result_text(result, done=done))
 
     def preview(self) -> PictureResult | None:
         try:

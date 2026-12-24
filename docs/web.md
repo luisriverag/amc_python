@@ -109,7 +109,7 @@ The API uses the bearer header independently of browser cookies.
 | `PATCH /api/v1/movies/{number}` | Update supplied fields. Supplied `extras` keys merge into the existing extras. |
 | `DELETE /api/v1/movies/{number}` | Remove a movie. Returns 204 on success and 404 for an unknown number. |
 | `POST /api/v1/movies/bulk` | Send a `movies` array with 1–250 entries and `mode` set to `add` or `replace`. Replacements require existing movie numbers. The batch saves atomically. |
-| `POST /api/v1/movies/{number}/picture` | Upload a multipart `picture` file with `storage` set to `embedded` or `linked`. Supply `left`, `top`, `width` and `height` together for cropping. |
+| `POST /api/v1/movies/{number}/picture` | Upload a multipart `picture` file with `storage` set to `embedded`, `linked`, `catalog_folder` or `pictures_folder`. Supply `left`, `top`, `width` and `height` together for cropping. |
 | `DELETE /api/v1/movies/{number}/picture` | Clear the linked or embedded picture and return 204. |
 
 Movie write errors return JSON. Missing or invalid credentials return 401.
@@ -182,7 +182,8 @@ to apply.
 **Catalog properties** for the owner and description.
 
 **Manage pictures** stores, copies, resizes, relinks or removes the pictures of many movies.
-It reads linked pictures only from inside the catalog folder.
+It reads linked pictures only from inside the catalog folder. It can also give copied pictures new
+names. The **pictures** export format downloads a ZIP of pictures under names you choose.
 
 Use **Manage catalog** for imports, exports, backups, batch picture assignment and clearing,
 duplicate review, and undo/redo for recent editor changes. Media imports use

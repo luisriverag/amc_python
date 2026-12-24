@@ -194,7 +194,7 @@ catalog. Search and text controls keep their own editing keys.
   remove one movie or an extended table selection in a single atomic operation,
   sort, and renumber movies. The Picture row includes Browse, Crop, and Clear
   controls. Browse validates the selected image, stores a catalog-relative link
-  when possible, and can retain the image bytes in the catalog when **Embed** is
+  when possible, and can retain the image bytes in the catalog when **Store in the catalog** is
   selected. **Crop** opens a modal preview of the chosen picture; dragging a
   rectangle over it and choosing **Apply Crop** replaces the in-memory picture
   bytes with the cropped, re-encoded image (same source format) before the
@@ -204,13 +204,13 @@ catalog. Search and text controls keep their own editing keys.
   Pictures**, and **Clear
   Pictures** actions apply to one movie or an extended table selection in a
   single atomic write, mirroring the batch Remove, Loan, and Toggle Checked
-  actions: **Set Pictures** prompts for one image file and an Embed/Link choice,
+  actions: **Set Pictures** prompts for one image file and how to keep it,
   then applies that same picture to every selected movie (for a shared cover
   across a boxed set or series); **Assign Pictures** opens a scrollable per-movie
   list with its own Browse and Crop buttons for each selected movie, so every
-  movie can receive its own picture file — and, when Embed is checked, its own
-  interactively selected crop rectangle — in one atomic write, applying a shared
-  Embed/Link choice to whichever movies were assigned a file (movies left
+  movie can receive its own picture file — and, unless it is only linked, its own
+  interactively selected crop rectangle — in one atomic write, applying one shared
+  storage choice to whichever movies were assigned a file (movies left
   unassigned keep their current picture); **Clear Pictures** removes linked and
   embedded picture
   state from the selection. Description and comments use multiline editors so
@@ -567,7 +567,7 @@ opening the link or changing a relative path. Empty fields and multi-row
 selections disable the corresponding commands.
 
 **Paste System Image** also accepts one copied image file when the
-platform clipboard exposes a file list. Confirm to embed it. In Loan Out,
+platform clipboard exposes a file list. Choose how to keep it. In Loan Out,
 select **Include movies with the same media label** to check out a group
 together. A conflict cancels the group. Undo reverses the checkout.
 Custom Field Definitions shows the number of movies with a populated
@@ -579,7 +579,7 @@ Double-click the poster or use **Movie → Picture → View Picture** to zoom,
 pan or rotate the view. Rotation leaves the stored image unchanged. Copy
 Picture and Paste Picture share an image within AMC. Paste System Image
 uses the operating system clipboard where supported. With TkDND available,
-drop an image file on the poster or a movie row and confirm embedding.
+drop an image file on the poster or a movie row and choose how to keep it.
 
 Use **Repair Missing Links** to search a folder for unique filename
 matches. Review the count before applying. **Movie → Play Media** asks
@@ -604,6 +604,17 @@ pictures from movies. Use **Preview** to count the changes first. The work is
 one Undo step. Existing picture files stay where they are, so delete old
 copies yourself when you no longer need them. Extras from XML catalogs can link to
 pictures but cannot store them.
+
+New pictures can be stored in the catalog, copied to the catalog folder or its
+`NAME_pics` folder, or linked with a full or relative path. The last choice is
+offered first. Dropped pictures can skip the question. Turn it on again with **Ask
+how to keep dropped pictures** in Preferences.
+
+**File names** in Manage Pictures builds new names for copied pictures from the
+movie number, title, media label or a custom field, plus an Extra number, tag or
+title. **Give copied pictures new names** keeps the old files so that Undo works.
+**Movie → Picture → Export Pictures** copies pictures to a folder under such names.
+A file already in the folder is never replaced: the new one gets a number.
 
 **Pictures** in the export options decides what happens to artwork. Keep the links
 as they are, copy the files beside the export or into its `NAME_pics` folder, or

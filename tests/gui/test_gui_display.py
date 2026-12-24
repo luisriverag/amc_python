@@ -30,6 +30,7 @@ import xml.etree.ElementTree as ET
 from collections.abc import Iterator
 from pathlib import Path
 from tkinter import ttk
+from types import SimpleNamespace
 from unittest.mock import patch
 from zipfile import ZipFile
 
@@ -42,7 +43,9 @@ from amc.gui import CatalogWindow
 from amc.gui_editor import _EDIT_FIELD_GROUPS
 from amc.gui_pictures import open_crop_dialog
 from amc.model import Movie
+from amc.preferences import load_preferences
 from amc.storage import load, save, save_native, save_xml
+from amc.supplementary import extra_picture, supplementary_rows
 
 
 @pytest.fixture
@@ -1692,7 +1695,7 @@ def test_set_pictures_embeds_a_real_image_for_selected_movies(real_root: tk.Tk, 
 
     with (
         patch("amc.gui.filedialog.askopenfilename", return_value=str(picture)),
-        patch("amc.gui.messagebox.askyesno", return_value=True),
+        patch("amc.gui_pictures.ask_storage", return_value="store"),
     ):
         window.set_pictures()
     real_root.update_idletasks()
@@ -2485,7 +2488,7 @@ def test_picture_file_clipboard_cancel_and_undo(real_root, tmp_path):
     w.table.selection_set("1")
     with (
         patch("amc.gui_pictures.ImageGrab.grabclipboard", return_value=[str(image)]),
-        patch("amc.gui.messagebox.askyesno", side_effect=[False, True]),
+        patch("amc.gui_pictures.ask_storage", side_effect=[None, "store"]),
     ):
         w.paste_picture(system=True)
         assert not w.service.catalog.get(1).extras
@@ -3238,7 +3241,8 @@ def test_repair_ambiguous_links_drop_and_export(real_root, tmp_path):
             "tkinter.filedialog.askdirectory",
             side_effect=["", str(tmp_path), str(tmp_path), str(tmp_path)],
         ),
-        patch("tkinter.messagebox.askyesno", side_effect=[False, True, False, True]),
+        patch("tkinter.messagebox.askyesno", side_effect=[False, True]),
+        patch("amc.gui_pictures.ask_storage", side_effect=[None, "store"]),
         patch("tkinter.messagebox.showinfo") as info,
         patch("tkinter.messagebox.showerror") as error,
     ):
@@ -4664,3 +4668,110 @@ def test_export_copies_pictures_beside_the_export(real_root, tmp_path):
     assert "#2 Two: The picture file was not found." in shown.call_args.args[1]
     assert (target.parent / "films_pics" / "poster.png").is_file()
     assert load(target).get(1).picture == "films_pics/poster.png"
+
+
+def test_new_pictures_can_be_copied_and_the_choice_is_remembered(real_root, tmp_path):
+    w = _open_window(real_root, tmp_path)
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / "cover.png").write_bytes(_png_bytes())
+    w.table.selection_set("1")
+
+    def answer(*buttons: str, choose: str = "") -> None:
+        dialog = next(item for item in _toplevels(real_root) if item.title() == "Set Picture")
+        if choose:
+            radios = [x for x in _descendants(dialog) if isinstance(x, ttk.Radiobutton)]
+            next(x for x in radios if x.cget("text") == choose).invoke()
+        for name in buttons:
+            _buttons(dialog)[name].invoke()
+
+    event = SimpleNamespace(widget=w, data=(str(other / "cover.png"),))
+    real_root.after(50, lambda: answer("Cancel"))
+    assert w._drop_picture(event) == "refuse_drop" and not w.service.catalog.get(1).picture
+
+    def copy_without_asking_again() -> None:
+        dialog = next(item for item in _toplevels(real_root) if item.title() == "Set Picture")
+        checks = [x for x in _descendants(dialog) if isinstance(x, ttk.Checkbutton)]
+        checks[0].invoke()
+        answer("Set Picture", choose="Copy to the pictures folder")
+
+    real_root.after(50, copy_without_asking_again)
+    assert w._drop_picture(event) == "copy"
+    link = w.service.catalog.get(1).picture
+    assert link.endswith("_pics/cover.png") and (tmp_path / link).is_file()
+    # The next drop uses the same choice without a question.
+    assert w._drop_picture(event) == "copy"
+    assert w.service.catalog.get(1).picture == link
+    assert not w._preferences.ask_picture_storage
+    assert load_preferences(w.preferences_path).picture_storage == "pictures_folder"
+
+
+def test_movie_and_extra_editors_copy_or_store_pictures(real_root, tmp_path):
+    w = _open_window(real_root, tmp_path)
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / "cover.png").write_bytes(_png_bytes())
+    chosen = patch("tkinter.filedialog.askopenfilename", return_value=str(other / "cover.png"))
+    w.table.selection_set("1")
+    w.selection_changed()
+    w.edit()
+    dialog = _toplevels(real_root)[-1]
+    boxes = [x for x in _descendants(dialog) if isinstance(x, ttk.Combobox)]
+    storage = next(x for x in boxes if x.get() == "Link to the file")
+    with chosen:
+        _buttons(dialog)["Browse"].invoke()
+    storage.set("Copy to the catalog folder")
+    with (
+        patch.object(w.service, "replace", side_effect=OSError("disk full")),
+        patch("tkinter.messagebox.showerror"),
+    ):
+        _buttons(dialog)["Save"].invoke()
+    assert not (tmp_path / "cover.png").exists()
+    _buttons(dialog)["Save"].invoke()
+    assert w.service.catalog.get(1).picture == "cover.png" and (tmp_path / "cover.png").is_file()
+
+    for kind, expected in (("store", ".png"), ("pictures_folder", "_pics/cover.png")):
+        w.table.selection_set("1")
+        w.selection_changed()
+        w.add_extra()
+        dialog = _toplevels(real_root)[-1]
+        with chosen, patch("amc.gui_extras.ask_storage", return_value=kind):
+            _buttons(dialog)["Browse…"].invoke()
+        _buttons(dialog)["Save"].invoke()
+        movie = w.service.catalog.get(1)
+        row = supplementary_rows(movie)[-1]
+        assert row.picture.endswith(expected)
+        assert bool(extra_picture(movie, row).extras) == (kind == "store")
+
+
+def test_rename_and_export_pictures_from_the_desktop(real_root, tmp_path):
+    w = _open_window(real_root, tmp_path)
+    (tmp_path / "poster.png").write_bytes(_png_bytes())
+    w.service.set_picture(1, "poster.png")
+    w.manage_pictures()
+    dialog = _toplevels(real_root)[-1]
+    boxes = [x for x in _descendants(dialog) if isinstance(x, ttk.Combobox)]
+    title = next(x for x in boxes if x.get() == "Movie number")
+    assert title.instate(["disabled"])
+    boxes[0].set("Give copied pictures new names")
+    boxes[0].event_generate("<<ComboboxSelected>>")
+    real_root.update()
+    assert title.instate(["!disabled"])
+    title.set("Title")
+    with patch("tkinter.messagebox.askyesno", return_value=True):
+        _buttons(dialog)["Apply"].invoke()
+    name = w.service.catalog.get(1).display_title() + ".png"
+    assert w.service.catalog.get(1).picture == name and (tmp_path / name).is_file()
+    _buttons(dialog)["Close"].invoke()
+
+    w.export_pictures()
+    dialog = _toplevels(real_root)[-1]
+    out = tmp_path / "art"
+    out.mkdir()
+    boxes = [x for x in _descendants(dialog) if isinstance(x, ttk.Combobox)]
+    next(x for x in boxes if "Folder name" in x.cget("values")).set("Folder name")
+    with patch("tkinter.filedialog.askdirectory", side_effect=["", str(out)]):
+        _buttons(dialog)["Export..."].invoke()
+        _buttons(dialog)["Export..."].invoke()
+    assert [path.name for path in out.iterdir()] == ["art_1.png"]
+    _buttons(dialog)["Close"].invoke()

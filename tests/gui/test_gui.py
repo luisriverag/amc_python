@@ -367,14 +367,14 @@ def test_window_sets_the_same_picture_for_all_selected_movies_atomically():
     window.selected_movies = Mock(return_value=movies)
     with (
         patch("amc.gui.filedialog.askopenfilename", return_value="cover.jpg"),
-        patch("amc.gui.messagebox.askyesno", return_value=True) as confirm,
+        patch("amc.gui_pictures.ask_storage", return_value="store") as ask,
     ):
         window.set_pictures()
 
     window.service.set_picture_many.assert_called_once_with(
-        [(2, "cover.jpg"), (4, "cover.jpg")], embed=True
+        [(2, "cover.jpg"), (4, "cover.jpg")], storage="store"
     )
-    assert "2 selected movies" in confirm.call_args.args[1]
+    assert "2 selected movies" in ask.call_args.args[1]
     window.refresh.assert_called_once_with()
 
 
@@ -390,16 +390,18 @@ def test_window_set_pictures_ignores_missing_selection_and_cancelled_dialog():
     window.service.set_picture_many.assert_not_called()
 
 
-def test_window_set_pictures_links_instead_of_embedding_when_declined():
+def test_window_set_pictures_uses_the_chosen_storage_or_stops():
     window = _window()
     window.selected_movies = Mock(return_value=[Movie(number=2, title="Two")])
     with (
         patch("amc.gui.filedialog.askopenfilename", return_value="cover.jpg"),
-        patch("amc.gui.messagebox.askyesno", return_value=False),
+        patch("amc.gui_pictures.ask_storage", side_effect=[None, "link"]),
     ):
         window.set_pictures()
+        window.service.set_picture_many.assert_not_called()
+        window.set_pictures()
 
-    window.service.set_picture_many.assert_called_once_with([(2, "cover.jpg")], embed=False)
+    window.service.set_picture_many.assert_called_once_with([(2, "cover.jpg")], storage="link")
 
 
 def test_window_assign_pictures_ignores_missing_selection():

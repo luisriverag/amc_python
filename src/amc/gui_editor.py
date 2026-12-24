@@ -19,8 +19,10 @@ from PIL import Image, UnidentifiedImageError
 from .accessibility import choose, describe
 from .custom_fields import CustomField, editable_custom_fields, with_custom_values
 from .gui_common import _IMAGE_FILETYPES, _SERVICE_ERRORS, make_modal, suggestion_box
+from .gui_picture_files import storage_box
 from .gui_pictures import crop_image_bytes, open_crop_dialog
 from .model import Movie
+from .picture_tools import STORAGE, PictureCopies, relative_link
 from .suggestions import SUGGESTED_FIELDS, field_suggestions
 from .supplementary import supplementary_rows
 from .translations import local
@@ -386,7 +388,9 @@ class MovieEditor:
             )
         except ValueError:
             self.picture_bytes = None
-        self.embed_picture = tk.BooleanVar(value=self.picture_bytes is not None)
+        # The file chosen in this editor, which a copy is named after.
+        self.picture_file: Path | None = None
+        self.storage_start = "store" if self.picture_bytes is not None else "link"
         self._build_canvas()
         self._build_fields()
         self._build_custom_fields()
@@ -589,6 +593,7 @@ class MovieEditor:
             with Image.open(selected) as image:
                 image.verify()
             self.picture_bytes = Path(selected).read_bytes()
+            self.picture_file = Path(selected)
         except (OSError, UnidentifiedImageError) as error:
             messagebox.showerror(
                 local(self.dialog, "Invalid poster"), str(error), parent=self.dialog
@@ -605,7 +610,8 @@ class MovieEditor:
 
     def clear_picture(self) -> None:
         self.picture_bytes = None
-        self.embed_picture.set(False)
+        self.picture_file = None
+        self.storage.current(tuple(STORAGE).index("link"))
         self.values["picture"].set("")
 
     def crop_picture(self) -> None:
@@ -632,10 +638,8 @@ class MovieEditor:
         # controls frame: pack, not grid, sizes it from its
         # own content only, so it cannot distort any other
         # row's column widths. Its own internal packing also
-        # reflows (see layout_picture): trailing the
-        # entry in wide mode, wrapped onto their own line
-        # in narrow mode, since the buttons alone need more
-        # width than a portrait window may have.
+        # reflows (see layout_picture): the buttons sit under the
+        # entry, on one line in wide mode and two in narrow mode.
         wrapper = ttk.Frame(row_frame)
         self.poster_entry = ttk.Entry(
             wrapper, textvariable=self.values["picture"], width=_EDIT_FIELD_FULL_WIDTH
@@ -650,14 +654,14 @@ class MovieEditor:
         clear_button = ttk.Button(
             self.picture_buttons, text=local(self.dialog, "Clear"), command=self.clear_picture
         )
-        embed_check = ttk.Checkbutton(
-            self.picture_buttons, text=local(self.dialog, "Embed"), variable=self.embed_picture
+        self.storage, self.read_storage = storage_box(
+            self.picture_buttons, self.window, start=self.storage_start
         )
-        self.picture_controls = (browse_button, crop_button, clear_button, embed_check)
+        self.picture_controls = (browse_button, crop_button, clear_button, self.storage)
         return wrapper
 
     def layout_picture(self, wide: bool) -> None:
-        browse_button, crop_button, clear_button, embed_check = self.picture_controls
+        browse_button, crop_button, clear_button, keep_box = self.picture_controls
         self.poster_entry.pack_forget()
         self.picture_buttons.pack_forget()
         for button in self.picture_controls:
@@ -668,16 +672,10 @@ class MovieEditor:
             browse_button.grid(row=0, column=0)
             crop_button.grid(row=0, column=1, padx=4)
             clear_button.grid(row=0, column=2)
-            embed_check.grid(row=0, column=3, padx=(4, 0))
-            # self.picture_buttons (fixed size) must be packed
-            # before entry (fill="x", expand=True): pack
-            # allocates cavity space in call order, so
-            # packing the expanding widget first can
-            # claim space a later fixed-size sibling
-            # needs, silently unmapping it instead of
-            # just shrinking the expanding one.
-            self.picture_buttons.pack(side="right", padx=(4, 0))
-            self.poster_entry.pack(side="left", fill="x", expand=True)
+            keep_box.grid(row=0, column=3, padx=(4, 0))
+            # The buttons need most of the row, so the path gets a line of its own.
+            self.poster_entry.pack(side="top", fill="x")
+            self.picture_buttons.pack(side="top", anchor="w", pady=(4, 0))
         else:
             # A 2x2 grid, not one row of four: a narrow
             # window's own width is not known in
@@ -686,7 +684,7 @@ class MovieEditor:
             browse_button.grid(row=0, column=0)
             crop_button.grid(row=0, column=1, padx=4)
             clear_button.grid(row=1, column=0, pady=(4, 0))
-            embed_check.grid(row=1, column=1, padx=4, pady=(4, 0))
+            keep_box.grid(row=1, column=1, padx=4, pady=(4, 0))
             self.poster_entry.pack(side="top", fill="x")
             self.picture_buttons.pack(side="top", anchor="w", pady=(4, 0))
 
@@ -838,12 +836,14 @@ class MovieEditor:
                 {name: value.get() for name, value in self.values.items()},
                 checked=self.checked.get(),
             )
-            if self.embed_picture.get() and self.picture_bytes is None:
-                raise ValueError(local(self.dialog, "Choose a poster before enabling Embed."))
+            storage = self.read_storage()
+            if storage in {"store", "catalog_folder", "pictures_folder"} and not self.picture_bytes:
+                raise ValueError(local(self.dialog, "Browse for a picture before storing it."))
+            link = self.values["picture"].get()
+            if storage == "relative" and self.picture_file is not None:
+                link = relative_link(self.picture_file, self.window.service.path)
             replacement = movie_with_picture(
-                replacement,
-                self.values["picture"].get(),
-                embedded=self.picture_bytes if self.embed_picture.get() else None,
+                replacement, link, embedded=self.picture_bytes if storage == "store" else None
             )
         except MovieFormError as error:
             template = local(self.dialog, error.message)
@@ -894,12 +894,22 @@ class MovieEditor:
         replacement = self.read_form()
         if replacement is None:
             return False
+        copies = None
         try:
+            if self.read_storage() in {"catalog_folder", "pictures_folder"}:
+                copies = PictureCopies(self.window.service.path, self.read_storage())
+                name = replacement.display_title()
+                if self.picture_file is not None:
+                    name = self.picture_file.stem
+                link = copies.add(name, self.picture_bytes or b"")
+                replacement = movie_with_picture(replacement, link, embedded=None)
             if self.is_new:
                 self.window.service.add(replacement)
             else:
                 self.window.service.replace(self.movie.number, replacement)
         except _SERVICE_ERRORS as error:
+            if copies is not None:
+                copies.discard()
             messagebox.showerror(
                 local(self.dialog, "Could not save movie"),
                 local(self.dialog, "Your edits are still in the editor.") + "\n\n" + str(error),
@@ -916,7 +926,7 @@ class MovieEditor:
 
     def draft_state(
         self,
-    ) -> tuple[dict[str, str], dict[str, str], dict[str, str], bool, bool, bytes | None]:
+    ) -> tuple[dict[str, str], dict[str, str], dict[str, str], bool, str, bytes | None]:
         return (
             {
                 name: value.get()
@@ -926,7 +936,7 @@ class MovieEditor:
             {name: widget.get("1.0", "end-1c") for name, widget in self.multiline_widgets.items()},
             {tag: read() for tag, read in self.custom_readers.items()},
             self.checked.get(),
-            self.embed_picture.get(),
+            self.read_storage(),
             self.picture_bytes,
         )
 

@@ -36,7 +36,16 @@ from .omdb import (
     preview_omdb_update,
 )
 from .omdb import DEFAULT_TIMEOUT as DEFAULT_OMDB_TIMEOUT
-from .picture_tools import ACTIONS, EXPORT_ACTIONS, INCLUDE, SOURCES, PictureJob, PictureResult
+from .picture_names import EXTRA_PARTS, MOVIE_PARTS, PREFIXES, PictureNaming
+from .picture_tools import (
+    ACTIONS,
+    EXPORT_ACTIONS,
+    INCLUDE,
+    SOURCES,
+    STORAGE,
+    PictureJob,
+    PictureResult,
+)
 from .scripts import (
     ScriptMergePreview,
     configure_script,
@@ -124,6 +133,40 @@ def _add_export_scope_arguments(export_parser: argparse.ArgumentParser) -> None:
     )
 
 
+def _add_naming_arguments(parser: argparse.ArgumentParser) -> None:
+    names = parser.add_argument_group("file names")
+    names.add_argument(
+        "--movie-name",
+        metavar="FIELD",
+        help=f"movie part: {', '.join(key or 'none' for key in MOVIE_PARTS)} or custom:TAG",
+    )
+    names.add_argument("--extra-name", choices=[key or "none" for key in EXTRA_PARTS])
+    names.add_argument("--name-prefix", choices=[key or "none" for key in PREFIXES])
+    names.add_argument("--prefix-separator", metavar="TEXT")
+    names.add_argument("--extra-separator", metavar="TEXT")
+    names.add_argument("--leading-zeros", action="store_true", help="pad movie and Extra numbers")
+
+
+def _picture_naming(args: argparse.Namespace) -> PictureNaming | None:
+    """Return the chosen names, or None when no naming option was given."""
+
+    def part(value: str | None, default: str) -> str:
+        return default if value is None else "" if value == "none" else value
+
+    given = (args.movie_name, args.extra_name, args.name_prefix)
+    separators = (args.prefix_separator, args.extra_separator)
+    if all(value is None for value in (*given, *separators)) and not args.leading_zeros:
+        return None
+    return PictureNaming(
+        part(args.name_prefix, ""),
+        part(args.movie_name, "number"),
+        part(args.extra_name, "number"),
+        "_" if args.prefix_separator is None else args.prefix_separator,
+        "_" if args.extra_separator is None else args.extra_separator,
+        args.leading_zeros,
+    )
+
+
 def _export_picture_job(args: argparse.Namespace) -> PictureJob | None:
     if args.pictures == "keep":
         return None
@@ -198,7 +241,13 @@ def parser() -> argparse.ArgumentParser:
     picture_set = commands.add_parser("picture-set", help="link or embed a movie picture")
     picture_set.add_argument("number", type=int)
     picture_set.add_argument("source", type=Path)
-    picture_set.add_argument("--embed", action="store_true")
+    picture_set_storage = picture_set.add_mutually_exclusive_group()
+    picture_set_storage.add_argument("--embed", action="store_true")
+    picture_set_storage.add_argument(
+        "--storage",
+        choices=[name.replace("_", "-") for name in STORAGE],
+        help="store or copy the picture, or link to it (default: link)",
+    )
     picture_set.add_argument("--max-bytes", type=int, default=64 * 1024 * 1024)
     picture_set.add_argument("--max-pixels", type=int, default=40_000_000)
     picture_set.add_argument(
@@ -218,7 +267,13 @@ def parser() -> argparse.ArgumentParser:
         metavar="NUMBER=PATH",
         help="assign a picture source to a movie number; may be repeated",
     )
-    picture_set_many.add_argument("--embed", action="store_true")
+    picture_set_many_storage = picture_set_many.add_mutually_exclusive_group()
+    picture_set_many_storage.add_argument("--embed", action="store_true")
+    picture_set_many_storage.add_argument(
+        "--storage",
+        choices=[name.replace("_", "-") for name in STORAGE],
+        help="store or copy the picture, or link to it (default: link)",
+    )
     picture_set_many.add_argument("--max-bytes", type=int, default=64 * 1024 * 1024)
     picture_set_many.add_argument("--max-pixels", type=int, default=40_000_000)
     picture_set_many.add_argument(
@@ -237,6 +292,13 @@ def parser() -> argparse.ArgumentParser:
     )
     picture_clear = commands.add_parser("picture-clear", help="remove one or more movie pictures")
     picture_clear.add_argument("numbers", type=int, nargs="+")
+    pictures_export = commands.add_parser(
+        "export-pictures", help="copy the pictures of several movies into a folder"
+    )
+    pictures_export.add_argument("folder", type=Path)
+    pictures_export.add_argument("--number", type=int, action="append", help="movie number")
+    pictures_export.add_argument("--include", choices=tuple(INCLUDE), default="all")
+    _add_naming_arguments(pictures_export)
     picture_export = commands.add_parser("picture-export", help="export a movie picture")
     picture_export.add_argument("number", type=int)
     picture_export.add_argument("destination", type=Path)
@@ -495,6 +557,7 @@ def parser() -> argparse.ArgumentParser:
     convert.add_argument(
         "--keep-format", action="store_true", help="resize without converting to JPEG"
     )
+    _add_naming_arguments(convert)
     convert.add_argument("--preview", action="store_true", help="count changes without saving")
     commands.add_parser("diagnostics", help="print anonymous catalog counts and runtime versions")
     portable = commands.add_parser(
@@ -1042,6 +1105,7 @@ def _run(args: argparse.Namespace) -> int:
             args.number,
             args.source,
             embed=args.embed,
+            storage=args.storage and args.storage.replace("-", "_"),
             max_bytes=args.max_bytes,
             max_pixels=args.max_pixels,
             crop=_parse_crop(args.crop),
@@ -1051,6 +1115,7 @@ def _run(args: argparse.Namespace) -> int:
         movies = service.set_picture_many(
             _parse_picture_assignments(args.assign),
             embed=args.embed,
+            storage=args.storage and args.storage.replace("-", "_"),
             max_bytes=args.max_bytes,
             max_pixels=args.max_pixels,
             crop=_parse_crop(args.crop),
@@ -1287,6 +1352,16 @@ def _run(args: argparse.Namespace) -> int:
             extra_pictures=args.extra_pictures,
         )
         print(f"Wrote {len(written)} file(s)")
+    elif args.command == "export-pictures":
+        exported = service.export_pictures(
+            args.folder,
+            args.number or [movie.number for movie in catalog],
+            naming=_picture_naming(args),
+            include=args.include,
+        )
+        print(f"Exported: {exported.changed}  ·  Problems: {len(exported.problems)}")
+        for problem in exported.problems:
+            print(problem, file=sys.stderr)
     elif args.command == "convert-pictures":
         job = PictureJob(
             args.action.replace("-", "_"),
@@ -1295,6 +1370,7 @@ def _run(args: argparse.Namespace) -> int:
             args.max_width,
             args.max_height,
             not args.keep_format,
+            naming=_picture_naming(args),
         )
         numbers = args.number or [movie.number for movie in catalog]
         work = service.preview_pictures if args.preview else service.convert_pictures

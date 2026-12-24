@@ -19,6 +19,7 @@ from .csv_export import SEPARATORS, CsvLayout, layout_from_text
 from .import_plan import MATCH_KEYS, UPDATE_FIELDS, ImportPlan, apply_plan
 from .media import DEFAULT_MEDIA_EXTENSIONS, discover_media, merge_media_parts, movie_from_media
 from .model import Movie
+from .picture_names import EXTRA_PARTS, PREFIXES, PictureNaming, movie_parts
 from .picture_tools import ACTIONS as PICTURE_ACTIONS
 from .picture_tools import EXPORT_ACTIONS, PictureJob
 from .picture_tools import INCLUDE as PICTURE_INCLUDE
@@ -124,6 +125,55 @@ def media_form(csrf: str) -> str:
     )
 
 
+UPLOAD_STORAGE = {
+    "Embedded": "embedded",
+    "Linked": "linked",
+    "Copy to the catalog folder": "catalog_folder",
+    "Copy to the pictures folder": "pictures_folder",
+}
+
+
+def upload_storage(name: str) -> dict[str, Any]:
+    """Return the storage arguments for an upload."""
+    if name not in UPLOAD_STORAGE.values():
+        raise ValueError("Choose how to store the picture.")
+    folder = name if name in {"catalog_folder", "pictures_folder"} else None
+    return {"embed": name == "embedded", "storage": folder}
+
+
+def naming_fields(metadata: dict[str, object], legend: str, *, folder: bool = False) -> str:
+    def choose(name: str, label: str, choices: dict[str, str], start: str) -> str:
+        options = "".join(
+            f"<option value='{html.escape(key, quote=True)}'{' selected' if key == start else ''}>"
+            f"{html.escape(text)}</option>"
+            for key, text in choices.items()
+        )
+        return f"<label>{label} <select name='{name}'>{options}</select></label>"
+
+    prefixes = {key: text for key, text in PREFIXES.items() if folder or key != "export"}
+    return (
+        f"<fieldset><legend>{legend}</legend>"
+        + choose("name_prefix", "Start with", prefixes, "")
+        + text_input("prefix_separator", "Separator after the start", "_")
+        + choose("name_movie", "Movie part", movie_parts(metadata), "number")
+        + choose("name_extra", "Extra part", EXTRA_PARTS, "number")
+        + text_input("extra_separator", "Separator before the Extra part", "_")
+        + "<label><input type='checkbox' name='leading_zeros' value='1'> "
+        "Add leading zeros to numbers</label></fieldset>"
+    )
+
+
+def picture_naming(form: dict[str, str]) -> PictureNaming:
+    return PictureNaming(
+        form.get("name_prefix", ""),
+        form.get("name_movie", "number"),
+        form.get("name_extra", "number"),
+        form.get("prefix_separator", "_"),
+        form.get("extra_separator", "_"),
+        form.get("leading_zeros") == "1",
+    )
+
+
 EXPORT_PICTURES = {
     "Keep pictures as they are": "",
     **{PICTURE_ACTIONS[key]: key for key in EXPORT_ACTIONS if key != "remove"},
@@ -175,14 +225,16 @@ def sql_layout(form: dict[str, str]) -> SqlLayout | None:
     )
 
 
-def export_form(csrf: str, catalog_query: dict[str, str]) -> str:
+def export_form(
+    csrf: str, catalog_query: dict[str, str], metadata: dict[str, object] | None = None
+) -> str:
     hidden = "".join(
         f"<input type='hidden' name='query_{key}' value='{html.escape(value, quote=True)}'>"
         for key, value in catalog_query.items()
     )
     fields = (
         hidden
-        + _select("format", "Format", ("json", "xml", "csv", "html", "sql", "amc"))
+        + _select("format", "Format", ("json", "xml", "csv", "html", "sql", "amc", "pictures"))
         + _select("scope", "Movies", ("All", "Checked", "Filtered"))
         + _select("sort", "Sort by", ("number", "title", "year", "director", "checked", "borrower"))
         + "<label><input type='checkbox' name='descending' value='1'> Descending order</label>"
@@ -204,23 +256,24 @@ def export_form(csrf: str, catalog_query: dict[str, str]) -> str:
         + _select("sql_action", "Commands", SQL_ACTIONS)
         + text_input("sql_line_break", "Replace line breaks with (blank to keep them)")
         + "</fieldset>"
-        + "<fieldset><legend>Pictures (except HTML)</legend>"
+        + "<fieldset><legend>Pictures inside a catalog export (except HTML)</legend>"
         + _select("pictures", "Pictures", tuple(EXPORT_PICTURES))
         + _select("include", "Which pictures", tuple(PICTURE_INCLUDE.values()))
         + _select("picture_source", "Now stored as", ("Any", *PICTURE_SOURCES.values()))
         + "</fieldset>"
+        + naming_fields(metadata or {}, "File names for a pictures export", folder=True)
         + _file("template", "Optional AMC HTML template", ".html,.htm")
     )
     return post_form(
         "/manage/export",
         csrf,
         fields
-        + "<button>Download export</button><button name='preflight' value='1'>Preview data changes (except HTML and SQL)</button>",
+        + "<button>Download export</button><button name='preflight' value='1'>Preview data changes (except HTML, SQL and pictures)</button>",
         attributes="enctype='multipart/form-data' class='workflow-form'",
     )
 
 
-def convert_pictures_form(csrf: str) -> str:
+def convert_pictures_form(csrf: str, metadata: dict[str, object]) -> str:
     return post_form(
         "/manage/convert-pictures",
         csrf,
@@ -236,7 +289,11 @@ def convert_pictures_form(csrf: str) -> str:
         + text_input("max_width", "Maximum width in pixels", kind="number")
         + text_input("max_height", "Maximum height in pixels", kind="number")
         + _select("jpeg", "Convert to JPEG", ("Yes", "No"))
-        + "</fieldset><p>Existing picture files are never changed or deleted.</p>"
+        + "</fieldset>"
+        + naming_fields(metadata, "File names, for new names and copies")
+        + "<label><input type='checkbox' name='rename' value='1'> "
+        "Use these names for copies too</label>"
+        + "<p>Existing picture files are never changed or deleted.</p>"
         + "<button name='preflight' value='1'>Preview</button><button>Change pictures</button>",
         attributes="class='workflow-form'",
     )
@@ -249,14 +306,17 @@ def picture_job(form: dict[str, str]) -> PictureJob:
     sides = [form.get(name, "").strip() for name in ("max_width", "max_height")]
     if any(side and not (side.isdecimal() and len(side) < 9) for side in sides):
         raise ValueError("Enter picture sizes as whole numbers.")
+    action = actions.get(form.get("action", ""), "")
+    copies = action in {"catalog_folder", "pictures_folder"} and form.get("rename") == "1"
     return PictureJob(
-        actions.get(form.get("action", ""), ""),
+        action,
         frozenset(key for key in PICTURE_SOURCES if form.get(f"source_{key}") == "1"),
         includes.get(form.get("include", ""), ""),
         max_width=int(sides[0]) if sides[0] else None,
         max_height=int(sides[1]) if sides[1] else None,
         jpeg=form.get("jpeg", "Yes") != "No",
         inside_only=True,
+        naming=picture_naming(form) if action == "rename" or copies else None,
     )
 
 
@@ -266,7 +326,7 @@ def picture_form(number: int, csrf: str, revision: str) -> str:
         csrf,
         revision
         + _file("picture", "Picture file", "image/*", required=True)
-        + _select("storage", "Picture storage", ("Embedded", "Linked"))
+        + _select("storage", "Picture storage", tuple(UPLOAD_STORAGE))
         + "<fieldset><legend>Crop rectangle (optional, in pixels)</legend>"
         + "".join(
             text_input(key, label, kind="number")
@@ -458,6 +518,29 @@ def csv_layout(form: dict[str, str]) -> CsvLayout | None:
     )
 
 
+def _pictures_zip(
+    service: CatalogService, form: dict[str, str], movies: list[Movie] | None
+) -> tuple[str, str, bytes]:
+    includes = {label: key for key, label in PICTURE_INCLUDE.items()}
+    with tempfile.TemporaryDirectory(prefix="amc-web-pictures-") as directory:
+        folder = Path(directory) / service.path.stem
+        folder.mkdir()
+        result = service.export_pictures(
+            folder,
+            [movie.number for movie in (service.catalog if movies is None else movies)],
+            naming=picture_naming(form),
+            include=includes.get(form.get("include", PICTURE_INCLUDE["all"]), ""),
+            inside_only=True,
+        )
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w") as zipped:
+            for path in sorted(folder.iterdir()):
+                zipped.write(path, path.name)
+            if result.problems:
+                zipped.writestr("picture-problems.txt", "\n".join(result.problems) + "\n")
+        return "pictures.zip", "application/zip", archive.getvalue()
+
+
 def export_bytes(
     service: CatalogService,
     form: dict[str, str],
@@ -466,6 +549,8 @@ def export_bytes(
     template: Upload | None,
 ) -> tuple[str, str, bytes]:
     kind = form.get("format", "")
+    if kind == "pictures":
+        return _pictures_zip(service, form, movies)
     formats = {
         "json": "application/json",
         "xml": "application/xml",
@@ -475,7 +560,7 @@ def export_bytes(
         "amc": "application/octet-stream",
     }
     if kind not in formats:
-        raise ValueError("Choose JSON, XML, CSV, HTML, SQL, or AMC.")
+        raise ValueError("Choose JSON, XML, CSV, HTML, SQL, AMC, or pictures.")
     with tempfile.TemporaryDirectory(prefix="amc-web-export-") as directory:
         root = Path(directory)
         target = root / f"catalog.{kind}"

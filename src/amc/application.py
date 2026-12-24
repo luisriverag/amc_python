@@ -39,12 +39,17 @@ from .loans import (
 from .model import Movie
 from .native import NativeReadLimits, NativeWriteLimits
 from .new_records import defaults_from_form, store_defaults
+from .picture_names import PictureNaming
 from .picture_tools import (
+    STORAGE,
+    PictureCopies,
     PictureJob,
     PictureResult,
     convert_pictures,
+    export_pictures,
     export_with_pictures,
     preview_pictures,
+    relative_link,
 )
 from .presentation import linked_picture_path
 from .rescan import Link, apply_links
@@ -803,6 +808,7 @@ class CatalogService:
         source: str | Path,
         *,
         embed: bool = False,
+        storage: str | None = None,
         max_bytes: int = _MAX_PICTURE_BYTES,
         max_pixels: int = _MAX_PICTURE_PIXELS,
         crop: tuple[int, int, int, int] | None = None,
@@ -811,6 +817,7 @@ class CatalogService:
         updated = self.set_picture_many(
             {number: source},
             embed=embed,
+            storage=storage,
             max_bytes=max_bytes,
             max_pixels=max_pixels,
             crop=crop,
@@ -822,6 +829,7 @@ class CatalogService:
         assignments: dict[int, str | Path] | Iterable[tuple[int, str | Path]],
         *,
         embed: bool = False,
+        storage: str | None = None,
         max_bytes: int = _MAX_PICTURE_BYTES,
         max_pixels: int = _MAX_PICTURE_PIXELS,
         crop: tuple[int, int, int, int] | None = None,
@@ -833,7 +841,14 @@ class CatalogService:
         settings; each movie number has its own picture source. *crop* is
         applied to every embedded picture unless a movie number has its own
         entry in *crops*, which takes precedence for that movie only.
+        *storage* is a key of ``picture_tools.STORAGE`` and replaces *embed*.
+        It can also copy the files beside the catalog or make relative links.
         """
+        storage = storage or ("store" if embed else "link")
+        if storage not in STORAGE:
+            raise ValueError("Choose how to keep the picture.")
+        copying = storage in {"catalog_folder", "pictures_folder"}
+        reading = copying or storage == "store"
         pairs = list(assignments.items() if isinstance(assignments, dict) else assignments)
         requested = self._movie_numbers(number for number, _ in pairs)
         if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes < 0:
@@ -846,16 +861,19 @@ class CatalogService:
             raise ValueError(
                 f"crops references movie numbers not in assignments: {unknown_crop_numbers}"
             )
-        if not embed and (crop is not None or crops):
-            raise ValueError("crop is only supported for embedded pictures")
+        if not reading and (crop is not None or crops):
+            raise ValueError("crop is only supported for embedded or copied pictures")
         if not requested:
             return []
 
-        prepared: dict[int, tuple[Path, str]] = {}
+        if copying:
+            self._require_working_format(self.path)
+            self._require_editable_version()
+        prepared: dict[int, tuple[Path, bytes]] = {}
         for number, source in pairs:
             source_path = Path(source)
-            encoded = ""
-            if embed:
+            data = b""
+            if reading:
                 movie_crop = crops.get(number, crop)
                 size = source_path.stat().st_size
                 if size > max_bytes:
@@ -873,26 +891,40 @@ class CatalogService:
                         f"cropped picture exceeds size limit for movie {number}: "
                         f"{len(data)} > {max_bytes}"
                     )
-                encoded = base64.b64encode(data).decode("ascii")
-            prepared[number] = (source_path, encoded)
+            prepared[number] = (source_path, data)
+
+        copies = PictureCopies(self.path, storage) if copying else None
 
         def update_all(catalog: Catalog) -> list[Movie]:
             updated = []
             for number in requested:
-                source_path, encoded = prepared[number]
+                source_path, data = prepared[number]
                 movie = catalog.get(number)
                 values = movie.to_dict()
-                values["picture"] = source_path.name if embed else str(source_path)
+                if copies is not None:
+                    link = copies.add(source_path.stem, data)
+                elif storage == "store":
+                    link = source_path.name
+                elif storage == "relative":
+                    link = relative_link(source_path, self.path)
+                else:
+                    link = str(source_path)
+                values["picture"] = link
                 extras = dict(values["extras"])
-                if embed:
-                    extras["native_picture_base64"] = encoded
+                if storage == "store":
+                    extras["native_picture_base64"] = base64.b64encode(data).decode("ascii")
                 else:
                     extras.pop("native_picture_base64", None)
                 values["extras"] = extras
                 updated.append(catalog.replace(number, Movie.from_dict(values)))
             return updated
 
-        return self._persist(update_all)
+        try:
+            return self._persist(update_all)
+        except BaseException:
+            if copies is not None:
+                copies.discard()
+            raise
 
     def upload_picture(
         self,
@@ -900,20 +932,29 @@ class CatalogService:
         data: bytes,
         *,
         embed: bool,
+        storage: str | None = None,
         crop: tuple[int, int, int, int] | None = None,
     ) -> Movie:
         """Validate uploaded bytes and publish an embedded or managed linked picture."""
-        return self.upload_pictures({number: data}, embed=embed, crop=crop)[0]
+        return self.upload_pictures({number: data}, embed=embed, storage=storage, crop=crop)[0]
 
     def upload_pictures(
         self,
         assignments: dict[int, bytes],
         *,
         embed: bool,
+        storage: str | None = None,
         crop: tuple[int, int, int, int] | None = None,
         crops: dict[int, tuple[int, int, int, int]] | None = None,
     ) -> list[Movie]:
-        """Validate all uploads before applying them in one undoable save."""
+        """Validate all uploads before applying them in one undoable save.
+
+        *storage* ``catalog_folder`` or ``pictures_folder`` names the files after
+        the movie, in place of the managed folder for linked uploads.
+        """
+        if storage not in {None, "catalog_folder", "pictures_folder"}:
+            raise ValueError("Choose how to keep the picture.")
+        embed = embed and storage is None
         originals = [self.catalog.get(number) for number in self._movie_numbers(assignments)]
         if not originals:
             return []
@@ -949,8 +990,17 @@ class CatalogService:
         paths: dict[tuple[bytes, tuple[int, int, int, int] | None], str] = {}
         embedded: dict[tuple[bytes, tuple[int, int, int, int] | None], str] = {}
         created: list[Path] = []
+        copies = None
         try:
-            if embed:
+            if storage is not None:
+                self._require_working_format(self.path)
+                self._require_editable_version()
+                copies = PictureCopies(self.path, storage)
+                for movie in originals:
+                    key = keys[movie.number]
+                    if key not in paths:
+                        paths[key] = copies.add(movie.display_title(), prepared[key][0])
+            elif embed:
                 for key, (picture, suffix) in prepared.items():
                     paths[key] = f"picture{suffix}"
                     embedded[key] = base64.b64encode(picture).decode("ascii")
@@ -978,6 +1028,8 @@ class CatalogService:
                 replacements.append(Movie.from_dict(values))
             return self.replace_many(replacements)
         except (Exception, KeyboardInterrupt):
+            if copies is not None:
+                copies.discard()
             # Publication may have reached disk before a directory sync failed.
             with suppress(CatalogError, KeyError, OSError, TypeError, ValueError):
                 live = {movie.picture for movie in load(self.path)} if self.path.exists() else set()
@@ -1026,6 +1078,27 @@ class CatalogService:
         self._require_editable_version()
         return convert_pictures(
             self.catalog, self.path, self._movie_numbers(numbers), job, self.replace_many, progress
+        )
+
+    def export_pictures(
+        self,
+        folder: str | Path,
+        numbers: Iterable[int],
+        *,
+        naming: PictureNaming | None = None,
+        include: str = "all",
+        inside_only: bool = False,
+        progress: Callable[[int, int], bool] | None = None,
+    ) -> PictureResult:
+        """Copy the pictures of several movies into *folder* under chosen names."""
+        job = PictureJob(
+            "catalog_folder",
+            include=include,
+            inside_only=inside_only,
+            naming=naming or PictureNaming(),
+        )
+        return export_pictures(
+            self.catalog, self.path, Path(folder), self._movie_numbers(numbers), job, progress
         )
 
     def export_picture(self, number: int, destination: str | Path) -> None:

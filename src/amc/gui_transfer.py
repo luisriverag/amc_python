@@ -15,6 +15,7 @@ from .application import CatalogService
 from .catalog import Catalog
 from .csv_export import MOVIE_FIELDS, SEPARATORS, CsvLayout, csv_columns
 from .gui_common import _SERVICE_ERRORS, make_modal
+from .gui_picture_files import result_text
 from .media import (
     DEFAULT_MEDIA_EXTENSIONS,
     attach_media_pictures,
@@ -830,10 +831,7 @@ def _export_with_scope(
         if format_name == "amc" and destination_exists:
             completion += f"\nPrevious file: {Path(destination).with_suffix('.bak')}"
         if isinstance(pictures, PictureResult):
-            lines = [pictures.summary(done=True), *pictures.problems[:5]]
-            if len(pictures.problems) > 5:
-                lines.append(f"… {len(pictures.problems) - 5} more")
-            completion += "\n\n" + "\n".join(lines)
+            completion += "\n\n" + result_text(pictures, done=True)
         messagebox.showinfo(local(self, "Export complete"), completion, parent=self)
 
     buttons = ttk.Frame(dialog)

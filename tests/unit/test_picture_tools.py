@@ -1,7 +1,9 @@
 import base64
 import io
 import os
+from dataclasses import replace
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from PIL import Image
@@ -10,6 +12,7 @@ from amc.application import CatalogService
 from amc.catalog import Catalog
 from amc.cli import main
 from amc.model import Movie
+from amc.picture_names import PictureNaming
 from amc.picture_tools import PictureJob, PictureWorkCancelled, picture_details
 from amc.storage import load, save
 from amc.supplementary import supplementary_rows
@@ -287,3 +290,111 @@ def test_a_folder_that_cannot_be_written_stops_the_export(service, tmp_path):
     with pytest.raises(OSError):
         service.export(out / "films.amc", format="amc", pictures=PictureJob("pictures_folder"))
     assert not (out / "films.amc").exists()
+
+
+def test_picture_names_follow_the_original_rules():
+    names = {"original": "scan", "catalog": "films", "export": "out", "metadata": {}}
+    movie = Movie(7, title="One", media_label="DVD 3")
+    row = supplementary_rows(
+        replace(movie, extras={"native_supplementary_records": [{"title": "Still", "tag": "s"}]})
+    )[0]
+
+    def name(naming: PictureNaming, extra=None) -> str:
+        return naming.stem(movie, extra, 2, last_movie=120, last_extra=10, **names)
+
+    assert name(PictureNaming()) == "7"
+    assert name(PictureNaming(leading_zeros=True), row) == "007_02"
+    assert name(PictureNaming("catalog", "title", "title", "-", " "), row) == "films-One Still"
+    assert name(PictureNaming("export", "media_label")) == "out_DVD 3"
+    # Extra parts do not apply to current names, and a prefix is not repeated.
+    assert name(PictureNaming(movie="original"), row) == "scan"
+    assert name(PictureNaming("export", "", "")) == "out_untitled"
+    assert name(PictureNaming(movie="custom:shelf")) == "untitled"
+    with pytest.raises(ValueError):
+        PictureNaming(movie="director")
+
+
+def test_copied_pictures_get_new_names_and_undo_restores_them(service):
+    service.convert_pictures([2, 3], PictureJob("catalog_folder", include="movies"))
+    before, link = _files(service), service.catalog.get(2).picture
+    job = PictureJob("rename", naming=PictureNaming("catalog"))
+    assert service.preview_pictures([1, 2, 3, 4], job).changed == 3
+    assert service.convert_pictures([1, 2, 3, 4], job).changed == 3
+    # Two movies share the picture, and keep sharing it.
+    assert service.catalog.get(2).picture == service.catalog.get(3).picture
+    assert service.catalog.get(2).picture.endswith("_2.png")
+    assert before.items() <= _files(service).items()
+    again = service.convert_pictures([2], job)
+    assert again.changed == 0 and again.unchanged == 2
+    service.undo()
+    assert service.catalog.get(2).picture == link
+
+
+def test_export_pictures_names_each_file_and_replaces_nothing(service, tmp_path):
+    out, saved = tmp_path / "art", service.path.read_bytes()
+    out.mkdir()
+    (out / "art_1.png").write_bytes(b"mine")
+    naming = PictureNaming("export")
+    result = service.export_pictures(out, [1, 2, 3, 4], naming=naming)
+    assert result.changed == 4 and len(result.problems) == 1
+    names = {path.name for path in out.iterdir()}
+    assert {"art_1.png", "art_1_2.png", "art_2.png", "art_3.png"} <= names and len(names) == 5
+    assert (out / "art_1.png").read_bytes() == b"mine"
+    assert service.path.read_bytes() == saved and not service.can_undo
+    service.export_pictures(out, [1, 2, 3, 4], naming=naming)
+    assert {path.name for path in out.iterdir()} == names
+
+    empty = tmp_path / "none"
+    with pytest.raises(PictureWorkCancelled):
+        service.export_pictures(empty, [1, 2], progress=lambda done, _total: done < 1)
+    assert not list(empty.iterdir())
+
+
+@pytest.mark.parametrize("storage", ["store", "catalog_folder", "pictures_folder", "relative"])
+def test_set_picture_storage(service, tmp_path, storage):
+    other = tmp_path / "elsewhere"
+    other.mkdir()
+    Image.new("RGB", (6, 6), "blue").save(other / "new.png")
+    crop = None if storage == "relative" else (0, 0, 2, 2)
+    movie = service.set_picture(1, other / "new.png", storage=storage, crop=crop)
+    expected = {
+        "store": "new.png",
+        "catalog_folder": "new.png",
+        "pictures_folder": f"{service.path.stem}_pics/new.png",
+        "relative": Path(os.path.relpath(other / "new.png", service.path.parent)).as_posix(),
+    }
+    assert movie.picture == expected[storage]
+    assert ("native_picture_base64" in movie.extras) == (storage == "store")
+    if storage != "store":
+        with Image.open(service.path.parent / movie.picture) as image:
+            assert image.size == ((6, 6) if crop is None else (2, 2))
+
+
+def test_failed_save_removes_a_copied_picture(service, tmp_path):
+    Image.new("RGB", (6, 6), "blue").save(tmp_path / "fresh.png")
+    before = _files(service)
+    with patch.object(service, "_persist", side_effect=OSError("disk full")):
+        for storage in ("catalog_folder", "pictures_folder"):
+            with pytest.raises(OSError):
+                service.set_picture(1, tmp_path / "fresh.png", storage=storage)
+    with pytest.raises(ValueError):
+        service.set_picture(1, tmp_path / "fresh.png", storage="elsewhere")
+    with pytest.raises(ValueError):
+        service.set_picture(1, service.path, storage="catalog_folder")
+    assert _files(service) == before
+
+
+def test_command_line_names_and_storage(service, tmp_path, capsys):
+    catalog = ["-c", str(service.path)]
+    out = tmp_path / "art"
+    options = ["--include", "movies", "--movie-name", "title", "--name-prefix", "catalog"]
+    assert main([*catalog, "export-pictures", str(out), "--number", "2", *options]) == 0
+    assert "Exported: 1" in capsys.readouterr().out
+    title = service.catalog.get(2).display_title()
+    assert [path.name for path in out.iterdir()] == [f"{service.path.stem}_{title}.png"]
+    Image.new("RGB", (6, 6), "blue").save(tmp_path / "fresh.png")
+    source = str(tmp_path / "fresh.png")
+    assert main([*catalog, "picture-set", "1", source, "--storage", "pictures-folder"]) == 0
+    assert load(service.path).get(1).picture.endswith("_pics/fresh.png")
+    assert main([*catalog, "convert-pictures", "rename", "--number", "1"]) == 0
+    assert load(service.path).get(1).picture.endswith("_pics/1.png")

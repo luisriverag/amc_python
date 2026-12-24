@@ -206,6 +206,9 @@ class GuiPreferences:
     grid_font_size: int = 0
     grid_font: str = ""
     stripes: bool = False
+    # How the last added picture was kept, and whether dropped pictures ask again.
+    picture_storage: str = "store"
+    ask_picture_storage: bool = True
     remember_views: bool = False
     catalog_views: tuple[CatalogView, ...] = ()
     reopen_last: bool = False
@@ -318,6 +321,8 @@ def load_preferences(path: str | Path) -> GuiPreferences:
         grid_font_size=integer("grid_font_size", 0, 32, 0),
         grid_font=string("grid_font"),
         stripes=document.get("stripes") is True,
+        picture_storage=str(document.get("picture_storage", "store")),
+        ask_picture_storage=document.get("ask_picture_storage") is not False,
         remember_views=document.get("remember_views") is True,
         catalog_views=_catalog_views(document.get("catalog_views"))
         if document.get("remember_views") is True
@@ -472,6 +477,8 @@ def save_preferences(preferences: GuiPreferences, path: str | Path) -> None:
         "grid_font_size": preferences.grid_font_size,
         "grid_font": preferences.grid_font,
         "stripes": preferences.stripes,
+        "picture_storage": preferences.picture_storage,
+        "ask_picture_storage": preferences.ask_picture_storage,
         "remember_views": preferences.remember_views,
         "catalog_views": [asdict(v) for v in preferences.catalog_views]
         if preferences.remember_views

@@ -34,6 +34,7 @@ from .supplementary import (
     supplementary_rows,
     update_extras,
 )
+from .title_display import shown_title
 from .web_edit import movie_revision, post_form, suggestion_lists, text_input
 from .web_tools import SCOPES, UPLOAD_STORAGE, _box, _choice
 from .web_workflows import Upload, _file, upload_storage
@@ -300,7 +301,7 @@ def extras_page(movie: Movie, service: CatalogService, csrf: str, query: str) ->
     )
     return (
         f"<p><a href='/edit/{movie.number}'>Back to movie editor</a></p>"
-        f"<h2>{html.escape(movie.display_title())}</h2>"
+        f"<h2>{html.escape(shown_title(movie))}</h2>"
         + (_view_links(path, field, groups) if rows else "<p>No extras.</p>")
         + sections
         + (_selection_form(path, csrf, hidden) if rows else "")
@@ -356,7 +357,7 @@ def extra_page(movie: Movie, index: int, service: CatalogService, csrf: str) -> 
         attributes="class='editor-form'",
     )
     return (
-        f"<p><a href='{path}'>All Extras</a> · {html.escape(movie.display_title())} · "
+        f"<p><a href='{path}'>All Extras</a> · {html.escape(shown_title(movie))} · "
         f"{index + 1} of {len(rows)}</p>"
         f"<nav aria-label='Extras' class='catalog-links'>{neighbors}</nav>"
         f"<h2>{html.escape(name)}</h2><section class='catalog-preview'><h3>Picture</h3>"

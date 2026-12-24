@@ -29,6 +29,7 @@ from .model import Movie
 from .storage import _atomic_text
 from .supplementary import SupplementaryRow, extra_picture, supplementary_rows
 from .template_files import clear_templates, recent_templates, remember_templates
+from .title_display import shown_title
 from .translations import local
 
 if TYPE_CHECKING:
@@ -253,7 +254,7 @@ class TemplateEditor:
 
     def refresh(self) -> None:
         self.pending = None
-        parts = [self.movie.display_title(), self._tr("Preview")]
+        parts = [shown_title(self.movie), self._tr("Preview")]
         if self.template_path:
             parts.append(str(self.template_path))
         if self.text() != self.saved:

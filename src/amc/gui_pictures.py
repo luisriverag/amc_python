@@ -34,6 +34,7 @@ from .picture_tools import (
     PictureWorkCancelled,
     picture_details,
 )
+from .title_display import shown_title
 from .translations import local
 
 if TYPE_CHECKING:
@@ -202,7 +203,7 @@ def _drop_picture(self: CatalogWindow, event) -> str:
             else ""
         )
         movie = self.service.catalog.get(int(row)) if row else self._single_movie()
-        question = f"Use {path.name} for {movie.display_title()}?"
+        question = f"Use {path.name} for {shown_title(movie)}?"
         if storage := ask_storage(self, question, dropped=True):
             self.service.set_picture(movie.number, path, storage=storage)
             self.refresh(reveal=movie.number)
@@ -241,7 +242,7 @@ def paste_picture(self: CatalogWindow, *, system: bool = False) -> None:
                     ".bmp",
                 }:
                     raise ValueError("Copy one supported image file.")
-                question = f"Use {file.name} for {movie.display_title()}?"
+                question = f"Use {file.name} for {shown_title(movie)}?"
                 storage = ask_storage(self, question)
                 if storage is None:
                     return
@@ -276,7 +277,7 @@ def view_picture(self: CatalogWindow) -> None:
     except (*_SERVICE_ERRORS, Image.DecompressionBombError) as error:
         messagebox.showerror(local(self, "View Picture"), str(error), parent=self)
         return
-    self.show_picture(movie.display_title(), original, details)
+    self.show_picture(shown_title(movie), original, details)
 
 
 def show_picture(self: CatalogWindow, title: str, original: Image.Image, details: str = "") -> None:
@@ -392,7 +393,7 @@ def set_pictures(self: CatalogWindow) -> None:
     if not selected:
         return
     description = (
-        movies[0].display_title() if len(movies) == 1 else f"these {len(movies)} selected movies"
+        shown_title(movies[0]) if len(movies) == 1 else f"these {len(movies)} selected movies"
     )
     storage = ask_storage(self, f"Use {Path(selected).name} for {description}?")
     if storage is None:
@@ -445,7 +446,7 @@ def assign_pictures(self: CatalogWindow) -> None:
     crops: dict[int, tuple[int, int, int, int]] = {}
     first_browse_button: ttk.Button | None = None
     for row, movie in enumerate(movies):
-        ttk.Label(rows_frame, text=movie.display_title(), width=30, anchor="w").grid(
+        ttk.Label(rows_frame, text=shown_title(movie), width=30, anchor="w").grid(
             row=row, column=0, sticky="w", pady=2
         )
         status = ttk.Label(rows_frame, text="(unassigned)", width=24, anchor="w")
@@ -529,7 +530,7 @@ def clear_pictures(self: CatalogWindow) -> None:
     if not movies:
         return
     description = (
-        movies[0].display_title() if len(movies) == 1 else f"these {len(movies)} selected movies"
+        shown_title(movies[0]) if len(movies) == 1 else f"these {len(movies)} selected movies"
     )
     if not messagebox.askyesno("Clear pictures", f"Remove the picture for {description}?"):
         return

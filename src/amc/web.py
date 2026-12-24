@@ -79,6 +79,7 @@ from .supplementary import (
     EXTRA_DETAILS,
     supplementary_rows,
 )
+from .title_display import shown_title, sort_title
 from .translations import command_label
 from .web_api import MAX_BATCH_MOVIES, MOVIE_PATH, decode_json, movie_input
 from .web_edit import (
@@ -457,7 +458,7 @@ def _ordered_movies(
     if sort == "title":
 
         def key(movie: Movie) -> str | int | bool:
-            return movie.display_title().casefold()
+            return (sort_title(movie) or "(untitled)").casefold()
     else:
 
         def key(movie: Movie) -> str | int | bool:
@@ -691,7 +692,7 @@ def render_catalog(
                 + "<label>Borrower <input name='borrower' list='catalog-borrowers' required></label>"
                 "<button>Check out</button>",
             )
-        title = html.escape(movie.display_title(), quote=True)
+        title = html.escape(shown_title(movie), quote=True)
         return (
             f"<td><a href='/edit/{movie.number}?{detail_query}' aria-label='Edit {title}'>Edit</a>"
             f"<details class='row-actions'><summary>Actions<span class='sr-only'> for {title}</span></summary>"
@@ -703,20 +704,20 @@ def render_catalog(
             return ""
         return (
             f"<label><input type='checkbox' name='select_{movie.number}' value='{movie_revision(movie)}' "
-            f"form='batch-selection'> <span class='sr-only'>Select {html.escape(movie.display_title())}</span></label>"
+            f"form='batch-selection'> <span class='sr-only'>Select {html.escape(shown_title(movie))}</span></label>"
         )
 
     def drop_target(movie: Movie) -> str:
         if not csrf:
             return ""
-        title = html.escape(f"#{movie.number} {movie.display_title()}", quote=True)
+        title = html.escape(f"#{movie.number} {shown_title(movie)}", quote=True)
         return (
             f" data-drop-number='{movie.number}' data-drop-revision='{movie_revision(movie)}'"
             f" data-drop-title='{title}'"
         )
 
     def row(movie: Movie) -> str:
-        title = html.escape(movie.display_title())
+        title = html.escape(shown_title(movie))
         first = movie.number not in shown_numbers
         anchor = f"id='movie-{movie.number}' " if first else ""
         focus = " autofocus" if first and movie.number == target_number else ""
@@ -766,7 +767,7 @@ def render_catalog(
         return (
             f"<article class='card'{drop_target(movie)}>{selection}"
             f"<a {anchor}href='/movie/{movie.number}?{detail_query}'{focus}>"
-            f"<div class='cover'>{poster}</div><h2>{html.escape(movie.display_title())}</h2></a>"
+            f"<div class='cover'>{poster}</div><h2>{html.escape(shown_title(movie))}</h2></a>"
             f"<p>{movie.year or ''}{separator}{html.escape(movie.director)}</p>"
             f"<p>{status}</p></article>"
         )
@@ -949,12 +950,12 @@ def render_catalog(
         else f"<section class='poster-grid' aria-label='Movie posters'>{cards}</section>"
     )
     if preview is not None:
-        name = html.escape(preview.display_title())
+        name = html.escape(shown_title(preview))
         if layout == "HTML":
             content = render_movie_card(preview)
         else:
             poster = (
-                f"<img src='/poster/{preview.number}' alt='Poster for {html.escape(preview.display_title(), quote=True)}'>"
+                f"<img src='/poster/{preview.number}' alt='Poster for {html.escape(shown_title(preview), quote=True)}'>"
                 if poster_source(preview, service.path)
                 else ""
             )
@@ -1115,7 +1116,7 @@ def render_movie(
     view_link = f"<p><a href='/movie/{movie.number}?{view_url}'>{switch_label}</a></p>"
     poster = poster_source(movie, service.path)
     image = (
-        f"<img src='/poster/{movie.number}' alt='Poster for {html.escape(movie.display_title(), quote=True)}'>"
+        f"<img src='/poster/{movie.number}' alt='Poster for {html.escape(shown_title(movie), quote=True)}'>"
         if poster
         else "<p>No poster assigned</p>"
     )
@@ -1125,8 +1126,8 @@ def render_movie(
         safe_url = html.escape(movie.url.strip(), quote=True)
         link = f"<p><a href='{safe_url}' rel='noopener noreferrer'>Open movie URL</a></p>"
     return _page(
-        movie.display_title(),
-        f"<header><a href='{back}'>← Catalog</a> {editor}<h1>{html.escape(movie.display_title())}</h1></header><main class='details'>{image}<section>{view_link}{details}{link}{search_list(search_sites, movie, service.catalog.metadata)}</section></main>",
+        shown_title(movie),
+        f"<header><a href='{back}'>← Catalog</a> {editor}<h1>{html.escape(shown_title(movie))}</h1></header><main class='details'>{image}<section>{view_link}{details}{link}{search_list(search_sites, movie, service.catalog.metadata)}</section></main>",
     )
 
 
@@ -2165,7 +2166,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 return
             rows = "".join(
                 f"<input type='hidden' name='revision_{movie.number}' value='{movie_revision(movie)}'>"
-                f"<label>#{movie.number} {html.escape(movie.display_title())} "
+                f"<label>#{movie.number} {html.escape(shown_title(movie))} "
                 f"<input type='file' name='picture_{movie.number}' accept='image/*'></label>"
                 + f"<details><summary>Crop #{movie.number} in pixels</summary>"
                 + "".join(
@@ -2689,7 +2690,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                             if job.cancelled():
                                 raise ScriptCancelled()
                             job.completed = index
-                        heading = f"<h2>#{movie.number} {html.escape(movie.display_title())}</h2>"
+                        heading = f"<h2>#{movie.number} {html.escape(shown_title(movie))}</h2>"
                         notices: list[str] = []
                         try:
                             preview = preview_catalog_script(
@@ -2842,10 +2843,10 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             groups = service.duplicate_review_groups()
             sections = []
             for group in groups:
-                title = html.escape(group[0].display_title())
+                title = html.escape(shown_title(group[0]))
                 options = "".join(
                     f"<option value='{movie.number}'>#{movie.number} "
-                    f"{html.escape(movie.original_title or movie.display_title())}</option>"
+                    f"{html.escape(movie.original_title or shown_title(movie))}</option>"
                     for movie in group
                 )
                 key = service.duplicate_group_key(group)
@@ -2883,7 +2884,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             cookie: str | None = None,
         ) -> None:
             rows = "".join(
-                f"<tr><td>{html.escape(movie.display_title())}</td><td>{movie.year or ''}</td>"
+                f"<tr><td>{html.escape(shown_title(movie))}</td><td>{movie.year or ''}</td>"
                 f"<td>{html.escape(movie.file_path)}</td></tr>"
                 for movie in list(incoming)[:50]
             )

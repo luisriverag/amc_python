@@ -14,6 +14,7 @@ from .media import DEFAULT_MEDIA_EXTENSIONS, MAX_MEDIA_PICTURE_BYTES, MEDIA_PICT
 from .model import Movie
 from .presentation import poster_source
 from .supplementary import extra_picture, supplementary_rows
+from .title_display import shown_title
 
 REPORTS = ("Catalog", "Loans", "Details")
 LABELS = {
@@ -89,7 +90,7 @@ def render_report(
             continue
         count += 1
         cells = "".join(
-            f"<td>{html.escape(str(m.display_title() if k == 'title' else getattr(m, k) or ''))}</td>"
+            f"<td>{html.escape(str(shown_title(m) if k == 'title' else getattr(m, k) or ''))}</td>"
             for k in fields
         )
         details = ""

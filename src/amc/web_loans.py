@@ -8,6 +8,7 @@ from urllib.parse import urlencode
 
 from .application import CatalogService
 from .model import Movie
+from .title_display import shown_title
 from .web_edit import post_form, text_input
 from .web_tools import _box, movie_numbers
 
@@ -16,7 +17,7 @@ _CURRENT = " aria-current='true'"
 
 
 def _title(movie: Movie) -> str:
-    return html.escape(movie.display_title())
+    return html.escape(shown_title(movie))
 
 
 def _group_boxes() -> str:

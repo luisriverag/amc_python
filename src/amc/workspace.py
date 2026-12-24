@@ -11,6 +11,7 @@ from tkinter import filedialog, messagebox, ttk
 from typing import TYPE_CHECKING
 
 from .preferences import GuiPreferences, load_preferences, save_preferences
+from .title_display import shown_title
 from .translations import local
 
 if TYPE_CHECKING:
@@ -309,7 +310,7 @@ def recent(window: CatalogWindow) -> None:
         window,
         "Recently edited",
         ("Number", "Title"),
-        [(m.number, m.display_title()) for m in movies],
+        [(m.number, shown_title(m)) for m in movies],
     )
 
     def jump(event=None):

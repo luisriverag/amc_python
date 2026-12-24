@@ -25,6 +25,7 @@ from .model import Movie
 from .picture_tools import STORAGE, PictureCopies, relative_link
 from .suggestions import SUGGESTED_FIELDS, field_suggestions
 from .supplementary import supplementary_rows
+from .title_display import shown_title
 from .translations import local
 
 if TYPE_CHECKING:
@@ -898,7 +899,7 @@ class MovieEditor:
         try:
             if self.read_storage() in {"catalog_folder", "pictures_folder"}:
                 copies = PictureCopies(self.window.service.path, self.read_storage())
-                name = replacement.display_title()
+                name = shown_title(replacement)
                 if self.picture_file is not None:
                     name = self.picture_file.stem
                 link = copies.add(name, self.picture_bytes or b"")

@@ -1,7 +1,7 @@
 """Export choices and CSV column maps that the desktop remembers.
 
 Settings never hold a destination, a page folder or a catalog, so they cannot send an
-export to another file. The reader drops anything it does not know.
+export to another file. Import settings can hold the last source folder. The reader drops anything it does not know.
 """
 
 from __future__ import annotations
@@ -16,6 +16,8 @@ from .csv_format import (
     parse_quote,
     parse_separator,
 )
+from .import_pictures import IMPORT_PICTURES
+from .media_import import MEDIA_CHECKS
 from .model import Movie
 from .picture_tools import EXPORT_ACTIONS, INCLUDE, SOURCES
 from .sorting import parse_sort
@@ -124,7 +126,10 @@ KINDS: dict[str, dict[str, _Check]] = {
         **dict.fromkeys(("prefix_separator", "extra_separator"), _text),
         "zeros": _FLAG,
     },
-    "csv_import": _CSV_FORMAT,
+    "csv_import": {**_CSV_FORMAT, "headings": _FLAG},
+    "media_import": MEDIA_CHECKS,
+    "catalog_import": dict.fromkeys(("pictures", "extra_pictures"), _one_of(*IMPORT_PICTURES)),
+    "renumber": {"sort": parse_sort},
 }
 
 

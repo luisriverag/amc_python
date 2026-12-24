@@ -69,6 +69,7 @@ from .search_sites import DEFAULT_SITES, read_sites, search_links
 from .sorting import SortKey, parse_sort
 from .sql_export import sql_layout_from_text
 from .storage import _atomic_binary, default_catalog_path
+from .title_display import shown_title
 
 EXIT_SUCCESS = 0
 EXIT_INVALID_CATALOG = 1
@@ -278,7 +279,7 @@ def _print_groups(args: argparse.Namespace, catalog: Catalog) -> int:
     for group in found:
         print(group.text(options))
         for movie in group.movies:
-            print(f"{movie.number:>5}  {movie.display_title()}")
+            print(f"{movie.number:>5}  {shown_title(movie)}")
     return EXIT_SUCCESS
 
 
@@ -1277,10 +1278,10 @@ def _run(args: argparse.Namespace) -> int:
             print(f"Imported {len(movies)} media file(s)")
     elif args.command == "add":
         movie = service.add(Movie(title=args.title, year=args.year, director=args.director))
-        print(f"Added #{movie.number}: {movie.display_title()}")
+        print(f"Added #{movie.number}: {shown_title(movie)}")
     elif args.command == "remove":
         movie = service.remove(args.number)
-        print(f"Removed #{movie.number}: {movie.display_title()}")
+        print(f"Removed #{movie.number}: {shown_title(movie)}")
     elif args.command == "loan-out":
         movie = service.check_out(
             args.number,
@@ -1295,7 +1296,7 @@ def _run(args: argparse.Namespace) -> int:
             include_media_label=args.include_media_label,
             include_native_number=args.include_native_number,
         )
-        print(f"Checked in #{movie.number}: {movie.display_title()}")
+        print(f"Checked in #{movie.number}: {shown_title(movie)}")
     elif args.command == "loan-history":
         events = service.loan_history()
         if args.as_json:
@@ -1370,7 +1371,7 @@ def _run(args: argparse.Namespace) -> int:
                     f"invalid JSON value for movie field {field}: {error.msg}"
                 ) from error
         replacement = service.replace(args.number, Movie.from_dict(values))
-        print(f"Updated #{replacement.number}: {replacement.display_title()}")
+        print(f"Updated #{replacement.number}: {shown_title(replacement)}")
     elif args.command == "imdb-lookup":
         movie = catalog.get(args.number)
         api_key = args.api_key or os.environ.get("OMDB_API_KEY", "")
@@ -1385,13 +1386,13 @@ def _run(args: argparse.Namespace) -> int:
         preview = preview_omdb_update(movie, record)
         apply = args.apply or args.download_poster
         if not preview.changes and not args.download_poster:
-            print(f"No changes for #{movie.number}: {movie.display_title()}")
+            print(f"No changes for #{movie.number}: {shown_title(movie)}")
         elif apply:
             if preview.changes:
                 replacement = service.replace(args.number, preview.movie)
-                print(f"Updated #{replacement.number}: {replacement.display_title()}")
+                print(f"Updated #{replacement.number}: {shown_title(replacement)}")
             else:
-                print(f"No field changes for #{movie.number}: {movie.display_title()}")
+                print(f"No field changes for #{movie.number}: {shown_title(movie)}")
             if args.download_poster:
                 poster_url = poster_url_from_omdb(record)
                 if poster_url:
@@ -1417,7 +1418,7 @@ def _run(args: argparse.Namespace) -> int:
                 else:
                     print("No poster URL in OMDb response; skipping poster download.")
         else:
-            print(f"Preview for #{movie.number}: {movie.display_title()} (use --apply to save)")
+            print(f"Preview for #{movie.number}: {shown_title(movie)} (use --apply to save)")
         if preview.changes:
             for change in preview.changes:
                 print(f"  {change.field}: {change.before!r} -> {change.after!r}")
@@ -1653,7 +1654,7 @@ def _run(args: argparse.Namespace) -> int:
             )
         else:
             for group in groups:
-                print(", ".join(f"#{movie.number} {movie.display_title()}" for movie in group))
+                print(", ".join(f"#{movie.number} {shown_title(movie)}" for movie in group))
     else:
         if args.command == "search":
             movies = catalog.search(
@@ -1666,7 +1667,7 @@ def _run(args: argparse.Namespace) -> int:
         else:
             for movie in movies:
                 year = f" ({movie.year})" if movie.year else ""
-                print(f"{movie.number:>5}  {movie.display_title()}{year}")
+                print(f"{movie.number:>5}  {shown_title(movie)}{year}")
     return EXIT_SUCCESS
 
 

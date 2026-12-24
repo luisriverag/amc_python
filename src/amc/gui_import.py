@@ -25,6 +25,7 @@ from .export_settings import find_setting, make_setting, matching_map, with_sett
 from .gui_common import _SERVICE_ERRORS, make_modal
 from .gui_saved_choices import ColumnMapBar, remember_map, saved_map_name
 from .import_plan import MATCH_KEYS, MODES, UPDATE_FIELDS, ImportPlan, find_matches, plan_import
+from .title_display import shown_title
 from .translations import local
 
 if TYPE_CHECKING:
@@ -338,7 +339,7 @@ class ImportReview:
         self.checked = set(range(len(self.incoming)))
         self.table.delete(*self.table.get_children())
         for index, movie in enumerate(self.incoming):
-            values = ("☑", movie.number or "", movie.display_title(), movie.year or "", "")
+            values = ("☑", movie.number or "", shown_title(movie), movie.year or "", "")
             self.table.insert("", "end", iid=str(index), values=values)
         self.show_matches()
 

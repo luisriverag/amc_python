@@ -11,6 +11,7 @@ from datetime import date
 
 from .custom_fields import CustomField, custom_field_definitions, editable_custom_fields
 from .model import Movie
+from .title_display import search_title
 
 _TOKEN = re.compile(
     r'\s*(\[[^\[\]\r\n]+\]|"(?:[^"\\]|\\.)*"|<--|<>|>=|<=|[=()<>,]'
@@ -157,7 +158,7 @@ def compile_search(expression: str, metadata: dict[str, object]) -> Predicate:
     fields.update(
         {
             "dateadded": "date",
-            "formattedtitle": "title",
+            "formattedtitle": "shown_title",
             "size": "file_size",
             "disks": "media_count",
         }
@@ -209,6 +210,8 @@ def compile_search(expression: str, metadata: dict[str, object]) -> Predicate:
         if token.startswith("["):
             key = token[1:-1].strip().casefold()
             name = fields.get(key.replace("_", "").replace(" ", ""))
+            if name == "shown_title":
+                return search_title
             if name == "title":
                 return lambda movie: movie.title or movie.translated_title or movie.original_title
             if name is not None:

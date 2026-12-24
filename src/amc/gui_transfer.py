@@ -98,6 +98,7 @@ def import_catalog(self: CatalogWindow) -> None:
                 encoding=chosen.encoding,
                 delimiter=chosen.separator,
                 quote=chosen.format.quote,
+                headings=chosen.format.headings,
             )
             reload = functools.partial(_reload_csv, self.service, selected, chosen)
         else:

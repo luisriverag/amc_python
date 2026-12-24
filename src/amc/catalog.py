@@ -8,6 +8,7 @@ from dataclasses import asdict, dataclass
 
 from . import identity
 from .model import Movie
+from .title_display import current_style, shown_title, sort_title
 
 SEARCH_FIELDS: tuple[tuple[str, str | None], ...] = (
     ("All fields", None),
@@ -225,14 +226,26 @@ class Catalog:
             return [] if reverse else list(self)
         fields = (field,) if field is not None else DEFAULT_SEARCH_FIELDS
 
+        # People can also search for the title as it is shown, such as "Matrix, The".
+        shown = "title" in fields and not current_style().standard
+
         def matches(movie: Movie) -> bool:
-            values = (str(getattr(movie, key)).casefold() for key in fields)
+            values = [str(getattr(movie, key)).casefold() for key in fields]
+            if shown:
+                values.append(shown_title(movie).casefold())
             return any((needle == value) if whole_field else (needle in value) for value in values)
 
         return [movie for movie in self if matches(movie) != reverse]
 
     def sort(self, field: str = "title", *, reverse: bool = False) -> None:
         self._movies = sort_movies(self._movies, field, reverse=reverse)
+
+    def reorder(self, movies: Iterable[Movie]) -> None:
+        """Put the movies in another order. The same movies must come back."""
+        ordered = list(movies)
+        if sorted(map(id, ordered)) != sorted(map(id, self._movies)):
+            raise ValueError("The new order must hold every movie once.")
+        self._movies = ordered
 
     def change_numbers(self, numbers: Mapping[int, int]) -> None:
         """Give movies new numbers in one step, so that two of them can swap."""
@@ -375,11 +388,7 @@ def sort_movies(
         raise ValueError(f"unknown movie field: {field}")
 
     def key(item: Movie):
-        value = (
-            (item.title or item.translated_title or item.original_title)
-            if field == "title"
-            else getattr(item, field)
-        )
+        value = sort_title(item) if field == "title" else getattr(item, field)
         return value.casefold() if isinstance(value, str) else value
 
     movies = list(movies)

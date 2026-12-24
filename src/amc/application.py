@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import io
+import itertools
 import json
 import os
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -27,7 +28,8 @@ from .errors import CatalogError
 from .extras_view import SortKeys, SortResult
 from .extras_view import sort_movies as sort_movie_extras
 from .html_template import export_html_template
-from .import_plan import ImportPlan, apply_plan
+from .import_pictures import ImportPictures, move_links, place_pictures
+from .import_plan import ImportPlan, apply_plan, picture_rows
 from .loans import (
     LoanEvent,
     add_borrower,
@@ -59,7 +61,7 @@ from .picture_tools import (
 )
 from .presentation import linked_picture_path
 from .rescan import Link, apply_links
-from .sorting import SortKey, check_sort, sort_by_keys, sort_choices
+from .sorting import SortKey, check_sort, parse_sort, sort_by_keys, sort_choices
 from .sql_export import SqlLayout, write_sql
 from .storage import (
     _atomic_binary,
@@ -346,12 +348,21 @@ class CatalogService:
 
         return self._persist(remove_all)
 
-    def add_many(self, movies: Iterable[Movie]) -> list[Movie]:
-        """Add a batch in one failure-atomic persistence operation."""
+    def add_many(self, movies: Iterable[Movie], *, fill_gaps: bool = False) -> list[Movie]:
+        """Add a batch in one failure-atomic persistence operation.
+
+        With *fill_gaps*, new movies get the lowest free numbers.
+        """
         isolated = [Movie.from_dict(movie.to_dict()) for movie in movies]
 
         def add_all(catalog: Catalog) -> list[Movie]:
-            return [catalog.add(movie) for movie in isolated]
+            if not fill_gaps:
+                return [catalog.add(movie) for movie in isolated]
+            used = {movie.number for movie in catalog}
+            free = (number for number in itertools.count(1) if number not in used)
+            for movie, number in zip(isolated, free):
+                movie.number = number
+            return [catalog.add(movie, renumber=False) for movie in isolated]
 
         return self._persist(add_all)
 
@@ -469,9 +480,41 @@ class CatalogService:
         """Import the chosen movies and fields as one undoable change."""
         return self._persist(lambda catalog: apply_plan(catalog, incoming, plan, metadata=metadata))
 
-    def replace_catalog(self, incoming: Catalog) -> None:
+    def import_with_pictures(
+        self,
+        incoming: Catalog,
+        plan: ImportPlan,
+        pictures: ImportPictures,
+        *,
+        metadata: str = "error",
+    ) -> tuple[int, PictureResult]:
+        """Import, and store, copy or link the pictures of the movies that are used."""
+        self._require_working_format(self.path)
+        self._require_editable_version()
+        count = 0
+
+        def save(ready: Catalog) -> None:
+            nonlocal count
+            count = self.apply_import(ready, plan, metadata=metadata)
+
+        rows = picture_rows(self.catalog, incoming, plan)
+        result = place_pictures(self.path, incoming, pictures, *rows, save)
+        return count, result
+
+    def replace_catalog(
+        self, incoming: Catalog, pictures: ImportPictures | None = None
+    ) -> PictureResult:
         """Replace a catalog in one persisted, undoable operation."""
-        self._persist(lambda catalog: catalog.replace_contents(incoming))
+
+        def save(ready: Catalog) -> None:
+            self._persist(lambda catalog: catalog.replace_contents(ready))
+
+        if not pictures:
+            save(incoming)
+            return PictureResult()
+        self._require_working_format(self.path)
+        rows = range(len(incoming))
+        return place_pictures(self.path, incoming, pictures, rows, rows, save)
 
     def import_from(
         self,
@@ -522,10 +565,8 @@ class CatalogService:
         )
         destination = self.path.resolve().parent
         picture_links: dict[str, str] = {}
-        for movie in incoming:
-            if not movie.picture or movie.extras.get("native_picture_base64"):
-                continue
-            picture = movie.picture
+
+        def relink(picture: str) -> str:
             if picture not in picture_links:
                 # Relative links from AMC are based on the source catalog.
                 # Resolve them before merging into a catalog in another folder.
@@ -539,15 +580,29 @@ class CatalogService:
                     except ValueError:
                         normalized = resolved.resolve().as_posix()
                 picture_links[picture] = normalized
-            movie.picture = picture_links[picture]
+            return picture_links[picture]
+
+        moved = {}
+        for movie in incoming:
+            if movie.picture and not movie.extras.get("native_picture_base64"):
+                movie.picture = relink(movie.picture)
+            if (changed := move_links(movie, relink)) is not movie:
+                moved[movie.number] = changed
+        if moved:
+            incoming.replace_each(moved)
         return incoming
 
     def renumber(self, start: int = 1, *, order: str = "", reverse: bool = False) -> None:
-        """Renumber all movies as one change, after sorting them by *order* if it is given."""
+        """Renumber all movies as one change, after sorting them by *order* if it is given.
+
+        *order* names up to three fields, such as ``year:desc,title``.
+        """
+
+        keys = parse_sort(order)
 
         def update(catalog: Catalog) -> None:
-            if order:
-                catalog.sort(order, reverse=reverse)
+            if keys:
+                catalog.reorder(sort_by_keys(catalog, catalog.metadata, keys, reverse=reverse))
             elif reverse:
                 raise ValueError("Choose a field for descending order.")
             catalog.renumber(start)

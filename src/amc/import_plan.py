@@ -8,6 +8,7 @@ from typing import Any
 
 from .catalog import Catalog
 from .model import Movie
+from .supplementary import copy_extras, paste_extras, remove_extras, supplementary_rows
 
 MATCH_KEYS = {
     "number": "Movie number",
@@ -20,6 +21,11 @@ MODES = {
     "replace": "Replace existing movies",
     "update": "Update existing movies only",
     "update_add": "Update existing and add new",
+}
+EXTRAS_EXISTING = {
+    "": "Leave them as they are",
+    "add": "Add the new ones",
+    "replace": "Replace them with the new ones",
 }
 # Loans have their own history, so an import must not change the borrower.
 UPDATE_FIELDS = tuple(
@@ -38,8 +44,13 @@ class ImportPlan:
     fields: tuple[str, ...] = UPDATE_FIELDS
     # Blank incoming values leave the existing value alone.
     keep_blank: bool = True
+    # Whether new movies bring their Extras, and what an update does with Extras.
+    extras_new: bool = True
+    extras_existing: str = ""
 
     def __post_init__(self) -> None:
+        if self.extras_existing not in EXTRAS_EXISTING:
+            raise ValueError("Choose what to do with the Extras of existing movies.")
         if self.mode not in MODES:
             raise ValueError("Choose what to do with matching movies.")
         if self.match not in MATCH_KEYS:
@@ -98,7 +109,63 @@ def _updated(existing: Movie, incoming: Movie, plan: ImportPlan) -> Movie:
         elif value in (None, "") and plan.keep_blank:
             continue
         data[name] = value
-    return Movie.from_dict(data)
+    return _updated_extras(Movie.from_dict(data), incoming, plan.extras_existing)
+
+
+def _updated_extras(movie: Movie, incoming: Movie, action: str) -> Movie:
+    rows = supplementary_rows(incoming)
+    if not action or not rows:
+        return movie
+    records = copy_extras(incoming, range(len(rows)))
+    old = supplementary_rows(movie)
+    existing = range(len(old))
+    if action == "replace":
+        movie = remove_extras(movie, existing)
+    else:
+        # A second import of the same file must not double the Extras.
+        known = copy_extras(movie, existing)
+        records = [record for record in records if record not in known]
+    return paste_extras(movie, records, xml=any(row.fragment is not None for row in old))
+
+
+def picture_rows(
+    current: Catalog, incoming: Catalog, plan: ImportPlan
+) -> tuple[set[int], set[int]]:
+    """Return the rows whose movie pictures, and whose Extra pictures, an import will use."""
+    movies: set[int] = set()
+    extras: set[int] = set()
+    # The last row wins when several rows change the same movie.
+    last: dict[int, int] = {}
+    updating = plan.mode.startswith("update")
+    for index, (movie, number) in enumerate(
+        zip(incoming, find_matches(current, incoming, plan.match), strict=True)
+    ):
+        if plan.rows is not None and index not in plan.rows:
+            continue
+        if not number or plan.mode == "renumber":
+            if plan.mode != "update":
+                movies.add(index)
+                if plan.extras_new:
+                    extras.add(index)
+        elif plan.mode == "replace":
+            last[number] = index
+        elif updating:
+            if "picture" in plan.fields and (movie.picture or movie.extras.get(_STORED_PICTURE)):
+                last[number] = index
+            if plan.extras_existing:
+                extras.add(index)
+    movies |= set(last.values())
+    if plan.mode == "replace":
+        extras |= set(last.values())
+    return movies, extras
+
+
+def reject_collisions(current: Iterable[Movie], incoming: Iterable[Movie]) -> None:
+    """Raise a ValueError when a movie in the file has a number that is in use."""
+    used = {movie.number for movie in current}
+    for movie in incoming:
+        if movie.number in used:
+            raise ValueError(f"duplicate movie number: {movie.number}")
 
 
 def plan_import(current: Catalog, incoming: Iterable[Movie], plan: ImportPlan) -> PlannedImport:
@@ -115,7 +182,10 @@ def plan_import(current: Catalog, incoming: Iterable[Movie], plan: ImportPlan) -
             if plan.mode == "update":
                 skipped += 1
                 continue
-            added.append(Movie.from_dict(movie.to_dict()))
+            new = Movie.from_dict(movie.to_dict())
+            if not plan.extras_new:
+                new = remove_extras(new, range(len(supplementary_rows(new))))
+            added.append(new)
             continue
         if plan.mode == "skip":
             skipped += 1

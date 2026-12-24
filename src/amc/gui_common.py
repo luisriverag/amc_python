@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import io
 import tkinter as tk
+from collections.abc import Callable, Sequence
 from pathlib import Path
+from tkinter import ttk
+from typing import Any
 from urllib.parse import urlparse
 
 from PIL import Image, ImageTk
@@ -77,6 +80,18 @@ def parse_history_limit(value: int) -> int:
             f"history limit must be between {MIN_HISTORY_LIMIT} and {MAX_HISTORY_LIMIT}"
         )
     return value
+
+
+def suggestion_box(
+    parent: tk.Misc, suggest: Callable[[], Sequence[str]], **options: Any
+) -> ttk.Combobox:
+    """Return a text field whose list is filled when it opens. Any other text is allowed."""
+    box = ttk.Combobox(parent, **options)
+    box.configure(postcommand=lambda: box.configure(values=list(suggest())))
+    # Scrolling a form must not change the value under the pointer.
+    for event in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+        box.bind(event, lambda _event: "break")
+    return box
 
 
 def make_modal(dialog: tk.Toplevel, *, focus: tk.Widget | None = None) -> None:

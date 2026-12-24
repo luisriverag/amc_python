@@ -8,12 +8,14 @@ import html
 import json
 import secrets
 import time
+from collections.abc import Iterable
 from datetime import date
 from http.cookies import CookieError, SimpleCookie
 from threading import Lock
 
 from .custom_fields import editable_custom_fields, with_custom_values
 from .model import Movie
+from .suggestions import SUGGESTED_FIELDS, field_suggestions
 from .translations import command_label
 
 COOKIE = "amc_editor"
@@ -175,15 +177,33 @@ def post_form(action: str, csrf: str, body: str, *, attributes: str = "") -> str
 
 
 def text_input(
-    name: str, label: str, value: object = "", *, kind: str = "text", inputmode: str = ""
+    name: str,
+    label: str,
+    value: object = "",
+    *,
+    kind: str = "text",
+    inputmode: str = "",
+    suggestions: str = "",
 ) -> str:
+    """Return a labeled field. *suggestions* names a list from suggestion_lists."""
     text = "" if value is None else html.escape(str(value), quote=True)
     if kind == "textarea":
         control = f"<textarea name='{name}' rows='4'>\n{text}</textarea>"
     else:
         mode = f" inputmode='{inputmode}'" if inputmode else ""
-        control = f"<input name='{name}' type='{kind}' value='{text}'{mode}>"
+        listed = f" list='{suggestions}'" if suggestions else ""
+        control = f"<input name='{name}' type='{kind}' value='{text}'{mode}{listed}>"
     return f"<label>{html.escape(label)} {control}</label>"
+
+
+def suggestion_lists(values: dict[str, list[str]]) -> str:
+    """Return the lists that text_input refers to by name."""
+    return "".join(
+        f"<datalist id='{name}'>"
+        + "".join(f"<option value='{html.escape(item, quote=True)}'></option>" for item in items)
+        + "</datalist>"
+        for name, items in values.items()
+    )
 
 
 def editor_language(header: str) -> str:
@@ -215,6 +235,7 @@ def movie_form(
     catalog_query: str = "",
     draft: dict[str, str] | None = None,
     lang: str = "en",
+    catalog: Iterable[Movie] = (),
 ) -> str:
     def caption(label: str) -> str:
         return html.escape(command_label(lang, label))
@@ -234,6 +255,7 @@ def movie_form(
                 values.get(name, getattr(movie, name)),
                 kind="textarea" if name in {"description", "comments"} else "text",
                 inputmode=keyboard.get(name, ""),
+                suggestions=f"suggest-{name}" if name in SUGGESTED_FIELDS else "",
             )
             for name in names
         )
@@ -273,6 +295,12 @@ def movie_form(
         sections.append(
             f"<fieldset><legend>{caption('Custom fields')}</legend>{''.join(custom)}</fieldset>"
         )
+    movies = list(catalog)
+    sections.append(
+        suggestion_lists(
+            {f"suggest-{name}": field_suggestions(movies, name) for name in SUGGESTED_FIELDS}
+        )
+    )
     revision = (
         "" if adding else f"<input type='hidden' name='revision' value='{movie_revision(movie)}'>"
     )

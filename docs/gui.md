@@ -492,6 +492,9 @@ discards unsaved edits.
 description stored in an AMC catalog. Edit them in a writable JSON catalog.
 Changes can be undone and carry through native AMC and XML export.
 
+Fields such as **Category**, **Country** and **Media Type** list the values other
+movies already use. You can still type anything else.
+
 The movie form scrolls to the focused control during keyboard navigation.
 If a title, number, watched date, or custom field fails validation, the
 message appears beside that field and the editor returns focus to it.

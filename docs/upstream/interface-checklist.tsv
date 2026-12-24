@@ -445,12 +445,12 @@ filtername.dfm	118	btnSearchDown	TTBXButton			Missing	-	-	Missing	Missing	-	-	-	
 frameextra.dfm	1	ExtraFrame	TExtraFrame			Available	-	Extras editor	Available	Available	-	-	tests/gui/test_gui_display.py::test_edit_extra_preserves_picture_and_record_order | tests/integration/test_web_editor.py::test_web_extras_crud_checks_revisions_and_reopens_catalog	-
 frameextra.dfm	83	chkCategory	TCheckBox			Available	-	Field boxes in the editor for several Extras	Available	Partial	-	-	tests/gui/test_gui_display.py::test_extras_list_edits_sorts_copies_and_removes_a_selection | tests/integration/test_web_editor.py::test_web_extras_selection_sort_copy_links_and_pictures	The web changes one field at a time.
 frameextra.dfm	108	ETitle	TEdit			Available	-	Extras editor	Available	Available	-	-	tests/gui/test_gui_display.py::test_edit_extra_preserves_picture_and_record_order | tests/integration/test_web_editor.py::test_web_extras_crud_checks_revisions_and_reopens_catalog	-
-frameextra.dfm	121	ETag	TComboBox			Partial	-	Extras editor	Partial	Partial	-	-	tests/gui/test_gui_display.py::test_edit_extra_preserves_picture_and_record_order | tests/integration/test_web_editor.py::test_web_extras_crud_checks_revisions_and_reopens_catalog	Text entry without suggested values.
+frameextra.dfm	121	ETag	TComboBox			Available	-	Extras editor	Available	Available	-	-	tests/gui/test_gui_display.py::test_movie_form_suggests_values_and_ignores_the_wheel | tests/integration/test_web_editor.py::test_web_movie_and_extra_forms_suggest_catalog_values	Suggests values found in the catalog. The list cannot be edited.
 frameextra.dfm	137	ENumber	TAntJvSpinEdit			Partial	-	Extras editor	Partial	Partial	-	-	-	The number is the position in the list.
 frameextra.dfm	155	EDescription	TMemo			Available	-	Extras editor	Available	Available	-	-	tests/gui/test_gui_display.py::test_edit_extra_preserves_picture_and_record_order | tests/integration/test_web_editor.py::test_web_extras_crud_checks_revisions_and_reopens_catalog	-
-frameextra.dfm	169	ECreatedBy	TComboBox			Partial	-	Extras editor	Partial	Partial	-	-	tests/gui/test_gui_display.py::test_edit_extra_preserves_picture_and_record_order | tests/integration/test_web_editor.py::test_web_extras_crud_checks_revisions_and_reopens_catalog	Text entry without suggested values.
+frameextra.dfm	169	ECreatedBy	TComboBox			Available	-	Extras editor	Available	Available	-	-	tests/gui/test_gui_display.py::test_movie_form_suggests_values_and_ignores_the_wheel | tests/integration/test_web_editor.py::test_web_movie_and_extra_forms_suggest_catalog_values	Suggests values found in the catalog. The list cannot be edited.
 frameextra.dfm	183	EComments	TMemo			Available	-	Extras editor	Available	Available	-	-	tests/gui/test_gui_display.py::test_edit_extra_preserves_picture_and_record_order | tests/integration/test_web_editor.py::test_web_extras_crud_checks_revisions_and_reopens_catalog	-
-frameextra.dfm	197	ECategory	TComboBox			Partial	-	Extras editor	Partial	Partial	-	-	tests/gui/test_gui_display.py::test_edit_extra_preserves_picture_and_record_order | tests/integration/test_web_editor.py::test_web_extras_crud_checks_revisions_and_reopens_catalog	Text entry without suggested values.
+frameextra.dfm	197	ECategory	TComboBox			Available	-	Extras editor	Available	Available	-	-	tests/gui/test_gui_display.py::test_movie_form_suggests_values_and_ignores_the_wheel | tests/integration/test_web_editor.py::test_web_movie_and_extra_forms_suggest_catalog_values	Suggests values found in the catalog. The list cannot be edited.
 frameextra.dfm	214	chkURL	TCheckBox			Available	-	Field boxes in the editor for several Extras	Available	Partial	-	-	tests/gui/test_gui_display.py::test_extras_list_edits_sorts_copies_and_removes_a_selection | tests/integration/test_web_editor.py::test_web_extras_selection_sort_copy_links_and_pictures	The web changes one field at a time.
 frameextra.dfm	223	chkTitle	TCheckBox			Available	-	Field boxes in the editor for several Extras	Available	Partial	-	-	tests/gui/test_gui_display.py::test_extras_list_edits_sorts_copies_and_removes_a_selection | tests/integration/test_web_editor.py::test_web_extras_selection_sort_copy_links_and_pictures	The web changes one field at a time.
 frameextra.dfm	232	chkTag	TCheckBox			Available	-	Field boxes in the editor for several Extras	Available	Partial	-	-	tests/gui/test_gui_display.py::test_extras_list_edits_sorts_copies_and_removes_a_selection | tests/integration/test_web_editor.py::test_web_extras_selection_sort_copy_links_and_pictures	The web changes one field at a time.
@@ -483,14 +483,14 @@ frameincludepic.dfm	1	IncludepicFrame	TIncludepicFrame			Missing	-	-	Missing	Mis
 frameincludepic.dfm	18	rbtAll	TRadioButton			Missing	-	-	Missing	Missing	-	-	-	No choice between movie and Extra pictures.
 frameincludepic.dfm	27	rbtMovie	TRadioButton			Missing	-	-	Missing	Missing	-	-	-	No choice between movie and Extra pictures.
 frameincludepic.dfm	36	rbtExtras	TRadioButton			Missing	-	-	Missing	Missing	-	-	-	No choice between movie and Extra pictures.
-framemovie.dfm	1	MovieFrame	TMovieFrame			Partial	-	Movie editor	Partial	Partial	-	-	-	Editing opens a separate form with Save and Cancel. No lists of suggested values.
+framemovie.dfm	1	MovieFrame	TMovieFrame			Partial	-	Movie editor	Partial	Partial	-	-	-	Editing opens a separate form with Save and Cancel.
 framemovie.dfm	295	EDirector	TEdit			Available	-	Movie editor	Available	Available	-	-	-	-
 framemovie.dfm	306	EDescription	TMemo			Available	-	Movie editor	Available	Available	-	-	-	-
-framemovie.dfm	319	ECountry	TComboBox			Partial	-	Movie editor	Partial	Partial	-	-	-	Text entry without the list of suggested values.
+framemovie.dfm	319	ECountry	TComboBox			Available	-	Movie editor	Available	Available	-	-	tests/gui/test_gui_display.py::test_movie_form_suggests_values_and_ignores_the_wheel | tests/integration/test_web_editor.py::test_web_movie_and_extra_forms_suggest_catalog_values	Suggests values found in the catalog. The list cannot be edited.
 framemovie.dfm	335	EComposer	TEdit			Available	-	Movie editor	Available	Available	-	-	-	-
 framemovie.dfm	346	EComments	TMemo			Available	-	Movie editor	Available	Available	-	-	-	-
-framemovie.dfm	359	ECertification	TComboBox			Partial	-	Movie editor	Partial	Partial	-	-	-	Text entry without the list of suggested values.
-framemovie.dfm	374	ECategory	TComboBox			Partial	-	Movie editor	Partial	Partial	-	-	-	Text entry without the list of suggested values.
+framemovie.dfm	359	ECertification	TComboBox			Available	-	Movie editor	Available	Available	-	-	tests/gui/test_gui_display.py::test_movie_form_suggests_values_and_ignores_the_wheel | tests/integration/test_web_editor.py::test_web_movie_and_extra_forms_suggest_catalog_values	Suggests values found in the catalog. The list cannot be edited.
+framemovie.dfm	374	ECategory	TComboBox			Available	-	Movie editor	Available	Available	-	-	tests/gui/test_gui_display.py::test_movie_form_suggests_values_and_ignores_the_wheel | tests/integration/test_web_editor.py::test_web_movie_and_extra_forms_suggest_catalog_values	Suggests values found in the catalog. The list cannot be edited.
 framemovie.dfm	389	EActors	TMemo			Available	-	Movie editor	Available	Available	-	-	-	-
 framemovie.dfm	402	EYear	TAntJvSpinEdit			Available	-	Movie editor	Available	Available	-	-	-	-
 framemovie.dfm	419	EUserRating	TAntJvSpinEdit			Available	-	Movie editor	Available	Available	-	-	-	-
@@ -501,18 +501,18 @@ framemovie.dfm	478	ELength	TAntJvSpinEdit			Available	-	Movie editor	Available	A
 framemovie.dfm	495	EWriter	TEdit			Available	-	Movie editor	Available	Available	-	-	-	-
 framemovie.dfm	506	ETranslatedTitle	TEdit			Available	-	Movie editor	Available	Available	-	-	-	-
 framemovie.dfm	677	EBorrower	TComboBox			Partial	-	Check Out	Partial	Partial	-	-	-	Change the borrower by checking out or returning the movie.
-framemovie.dfm	722	ESource	TComboBox			Partial	-	Movie editor	Partial	Partial	-	-	-	Text entry without the list of suggested values.
-framemovie.dfm	737	EMediaType	TComboBox			Partial	-	Movie editor	Partial	Partial	-	-	-	Text entry without the list of suggested values.
+framemovie.dfm	722	ESource	TComboBox			Available	-	Movie editor	Available	Available	-	-	tests/gui/test_gui_display.py::test_movie_form_suggests_values_and_ignores_the_wheel | tests/integration/test_web_editor.py::test_web_movie_and_extra_forms_suggest_catalog_values	Suggests values found in the catalog. The list cannot be edited.
+framemovie.dfm	737	EMediaType	TComboBox			Available	-	Movie editor	Available	Available	-	-	tests/gui/test_gui_display.py::test_movie_form_suggests_values_and_ignores_the_wheel | tests/integration/test_web_editor.py::test_web_movie_and_extra_forms_suggest_catalog_values	Suggests values found in the catalog. The list cannot be edited.
 framemovie.dfm	753	EMedia	TEdit			Available	-	Movie editor	Available	Available	-	-	-	-
-framemovie.dfm	978	EVideoFormat	TComboBox			Partial	-	Movie editor	Partial	Partial	-	-	-	Text entry without the list of suggested values.
+framemovie.dfm	978	EVideoFormat	TComboBox			Available	-	Movie editor	Available	Available	-	-	tests/gui/test_gui_display.py::test_movie_form_suggests_values_and_ignores_the_wheel | tests/integration/test_web_editor.py::test_web_movie_and_extra_forms_suggest_catalog_values	Suggests values found in the catalog. The list cannot be edited.
 framemovie.dfm	994	EVideoBitrate	TAntJvSpinEdit			Available	-	Movie editor	Available	Available	-	-	-	-
-framemovie.dfm	1011	ESubtitles	TComboBox			Partial	-	Movie editor	Partial	Partial	-	-	-	Text entry without the list of suggested values.
+framemovie.dfm	1011	ESubtitles	TComboBox			Available	-	Movie editor	Available	Available	-	-	tests/gui/test_gui_display.py::test_movie_form_suggests_values_and_ignores_the_wheel | tests/integration/test_web_editor.py::test_web_movie_and_extra_forms_suggest_catalog_values	Suggests values found in the catalog. The list cannot be edited.
 framemovie.dfm	1027	ESize	TEdit			Available	-	Movie editor	Available	Available	-	-	-	-
 framemovie.dfm	1039	EResolution	TEdit			Available	-	Movie editor	Available	Available	-	-	-	-
-framemovie.dfm	1051	EFramerate	TComboBox			Partial	-	Movie editor	Partial	Partial	-	-	-	Text entry without the list of suggested values.
-framemovie.dfm	1067	ELanguages	TComboBox			Partial	-	Movie editor	Partial	Partial	-	-	-	Text entry without the list of suggested values.
+framemovie.dfm	1051	EFramerate	TComboBox			Available	-	Movie editor	Available	Available	-	-	tests/gui/test_gui_display.py::test_movie_form_suggests_values_and_ignores_the_wheel | tests/integration/test_web_editor.py::test_web_movie_and_extra_forms_suggest_catalog_values	Suggests values found in the catalog. The list cannot be edited.
+framemovie.dfm	1067	ELanguages	TComboBox			Available	-	Movie editor	Available	Available	-	-	tests/gui/test_gui_display.py::test_movie_form_suggests_values_and_ignores_the_wheel | tests/integration/test_web_editor.py::test_web_movie_and_extra_forms_suggest_catalog_values	Suggests values found in the catalog. The list cannot be edited.
 framemovie.dfm	1098	EDisks	TAntJvSpinEdit			Available	-	Movie editor	Available	Available	-	-	-	-
-framemovie.dfm	1115	EAudioFormat	TComboBox			Partial	-	Movie editor	Partial	Partial	-	-	-	Text entry without the list of suggested values.
+framemovie.dfm	1115	EAudioFormat	TComboBox			Available	-	Movie editor	Available	Available	-	-	tests/gui/test_gui_display.py::test_movie_form_suggests_values_and_ignores_the_wheel | tests/integration/test_web_editor.py::test_web_movie_and_extra_forms_suggest_catalog_values	Suggests values found in the catalog. The list cannot be edited.
 framemovie.dfm	1131	EAudioBitrate	TAntJvSpinEdit			Available	-	Movie editor	Available	Available	-	-	-	-
 framemoviecustom.dfm	1	MovieFrameCustom	TMovieFrameCustom			Partial	-	Custom Field Definitions	Partial	Partial	-	-	-	Values and definitions can be edited. The layout is automatic.
 framemoviecustom.dfm	14	ActionAddCustomField	TAction	ActionAddCustomField		Available	Caption: Add a custom field	Add Custom Field	Available	Available	-	-	tests/gui/test_gui_display.py::test_add_custom_field_preserves_existing_values_and_exports	-
@@ -1420,7 +1420,7 @@ options.dfm	1590	CBComboAutoAdd	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	No
 options.dfm	1599	CBComboSort	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	No editable lists of suggested values for the standard fields.
 options.dfm	1608	EComboEdit	TMemo			Missing	-	-	Missing	Missing	-	-	-	No editable lists of suggested values for the standard fields.
 options.dfm	1618	CBComboAutoComplete	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	No editable lists of suggested values for the standard fields.
-options.dfm	1627	CBComboCatalogValues	TCheckBox	CBComboCatalogValuesClick		Missing	-	-	Missing	Missing	-	-	-	No editable lists of suggested values for the standard fields.
+options.dfm	1627	CBComboCatalogValues	TCheckBox	CBComboCatalogValuesClick		Different	-	-	Different	Different	-	-	tests/gui/test_gui_display.py::test_movie_form_suggests_values_and_ignores_the_wheel | tests/integration/test_web_editor.py::test_web_movie_and_extra_forms_suggest_catalog_values	Always on. Suggestions come from the catalog.
 options.dfm	1637	CBComboSameForAll	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	No editable lists of suggested values for the standard fields.
 options.dfm	1645	cbxComboSelect	TComboBox			Missing	-	-	Missing	Missing	-	-	-	No editable lists of suggested values for the standard fields.
 options.dfm	1674	TabSheetGetInfo	TTabSheet			N/A	-	-	N/A	N/A	-	-	-	Container. Its items are listed separately.

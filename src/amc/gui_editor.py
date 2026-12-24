@@ -18,9 +18,10 @@ from PIL import Image, UnidentifiedImageError
 
 from .accessibility import choose, describe
 from .custom_fields import CustomField, editable_custom_fields, with_custom_values
-from .gui_common import _IMAGE_FILETYPES, _SERVICE_ERRORS, make_modal
+from .gui_common import _IMAGE_FILETYPES, _SERVICE_ERRORS, make_modal, suggestion_box
 from .gui_pictures import crop_image_bytes, open_crop_dialog
 from .model import Movie
+from .suggestions import SUGGESTED_FIELDS, field_suggestions
 from .supplementary import supplementary_rows
 from .translations import local
 
@@ -268,7 +269,16 @@ def edit_selection(self: CatalogWindow) -> None:
     field.grid(row=1, column=1, sticky="ew", padx=10)
     ttk.Label(dialog, text=local(self, "Value")).grid(row=2, column=0, padx=10, sticky="w")
     text = tk.StringVar(dialog)
-    value = ttk.Entry(dialog, textvariable=text, width=32)
+    value = suggestion_box(
+        dialog,
+        lambda: (
+            field_suggestions(self.service.catalog, fields[field.current()])
+            if fields[field.current()] in SUGGESTED_FIELDS
+            else []
+        ),
+        textvariable=text,
+        width=32,
+    )
     value.grid(row=2, column=1, sticky="ew", padx=10, pady=6)
     clear = tk.BooleanVar(dialog)
     counts = Counter(m.category for m in movies)
@@ -554,6 +564,14 @@ class MovieEditor:
                 continue
             if name == "picture":
                 self.field_widgets[name] = self.build_picture(row_frame)
+                continue
+            if name in SUGGESTED_FIELDS:
+                self.field_widgets[name] = suggestion_box(
+                    row_frame,
+                    functools.partial(field_suggestions, self.window.service.catalog, name),
+                    textvariable=value,
+                    width=_EDIT_FIELD_FULL_WIDTH,
+                )
                 continue
             entry = ttk.Entry(row_frame, textvariable=value, width=_EDIT_FIELD_FULL_WIDTH)
             self.field_widgets[name] = entry

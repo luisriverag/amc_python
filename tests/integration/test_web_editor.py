@@ -1685,3 +1685,17 @@ def test_web_extras_selection_sort_copy_links_and_pictures(tmp_path, extension):
         assert [row.title for row in rows(2)] == ["Beta", "Alpha"]
         assert action("remove-selected", extra_0="1", extra_2="1", confirm="yes") == 303
         assert [row.title for row in rows()] == ["Beta"]
+
+
+def test_web_movie_and_extra_forms_suggest_catalog_values(tmp_path):
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(paste_extras(Movie(country="<Spain>"), [{"category": "Clip"}], xml=False))
+    service.add(Movie(title="Two"))
+    with editor_server(service) as request:
+        cookie, _csrf = login(request)
+        for path in ("/edit/2", "/edit/new"):
+            page = request(path, cookie=cookie)[2]
+            assert b"list='suggest-country'" in page
+            assert b"<datalist id='suggest-country'><option value='&lt;Spain&gt;'>" in page
+        page = request("/edit/2/extras", cookie=cookie)[2]
+        assert b"<datalist id='suggest-category'><option value='Clip'>" in page

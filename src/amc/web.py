@@ -61,6 +61,7 @@ from .script_runtime import (
 from .script_web import PublisherUnits, download_script_update
 from .scripts import inspect_script, sensitive_parameter
 from .storage import default_catalog_path
+from .suggestions import SUGGESTED_EXTRA_FIELDS, extra_suggestions
 from .supplementary import (
     EXTRA_DETAILS,
     EXTRA_SORT_FIELDS,
@@ -84,6 +85,7 @@ from .web_edit import (
     movie_from_post,
     movie_revision,
     post_form,
+    suggestion_lists,
     text_input,
 )
 from .web_schema import openapi_document
@@ -234,6 +236,7 @@ def _extra_inputs(row: SupplementaryRow | None = None) -> str:
             label,
             getattr(row, key) if row else "",
             kind="textarea" if key == "comments" else "text",
+            suggestions=f"suggest-{key}" if key in SUGGESTED_EXTRA_FIELDS else "",
         )
         for key, (_, label) in EXTRA_DETAILS.items()
     )
@@ -1785,6 +1788,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         csrf=csrf,
                         adding=True,
                         lang=lang,
+                        catalog=service.catalog,
                     ),
                     lang=lang,
                 )
@@ -1799,7 +1803,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 return
             movie = service.catalog.get(int(parts[1]))
             if len(parts) == 3:
-                self._extras_page(movie, csrf)
+                self._extras_page(movie, service, csrf)
                 return
             revision = f"<input type='hidden' name='revision' value='{movie_revision(movie)}'>"
             actions = f"<p><a href='/edit/{movie.number}/extras'>Manage Extras</a></p>" + post_form(
@@ -1858,13 +1862,14 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     adding=False,
                     catalog_query=query,
                     lang=lang,
+                    catalog=service.catalog,
                 )
                 + (actions if lang == "en" else f"<div lang='en'>{actions}</div>"),
                 back=f"/?{query}#movie-{movie.number}" if query else f"/#movie-{movie.number}",
                 lang=lang,
             )
 
-        def _extras_page(self, movie: Movie, csrf: str) -> None:
+        def _extras_page(self, movie: Movie, service: CatalogService, csrf: str) -> None:
             path = f"/edit/{movie.number}/extras"
             revision = f"<input type='hidden' name='revision' value='{movie_revision(movie)}'>"
             rows = supplementary_rows(movie)
@@ -1907,11 +1912,17 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 + "<button name='action' value='add'>Add extra</button>",
             )
             selection = _extras_selection_form(path, csrf, revision) if rows else ""
+            lists = suggestion_lists(
+                {
+                    f"suggest-{field}": extra_suggestions(service.catalog, field)
+                    for field in SUGGESTED_EXTRA_FIELDS
+                }
+            )
             self._editor_page(
                 "Manage Extras",
                 f"<p><a href='/edit/{movie.number}'>Back to movie editor</a></p>"
                 f"<h2>{html.escape(movie.display_title())}</h2>"
-                f"{''.join(sections) or '<p>No extras.</p>'}{selection}<h2>Add extra</h2>{add}",
+                f"{''.join(sections) or '<p>No extras.</p>'}{selection}<h2>Add extra</h2>{add}{lists}",
             )
 
         def _chosen_extras(self, rows: list[SupplementaryRow], form: dict[str, str]) -> list[int]:
@@ -3421,6 +3432,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     catalog_query=query,
                     draft=form,
                     lang=lang,
+                    catalog=service.catalog,
                 ),
                 status=status,
                 back=back if adding else f"{back}#movie-{movie.number}",

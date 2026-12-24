@@ -17,9 +17,10 @@ from typing import TYPE_CHECKING
 
 from PIL import Image
 
-from .gui_common import _IMAGE_FILETYPES, _SERVICE_ERRORS, make_modal, movie_web_url
+from .gui_common import _IMAGE_FILETYPES, _SERVICE_ERRORS, make_modal, movie_web_url, suggestion_box
 from .library_tools import picture_image
 from .model import Movie
+from .suggestions import SUGGESTED_EXTRA_FIELDS, extra_suggestions
 from .supplementary import (
     EXTRA_DETAILS,
     EXTRA_SORT_FIELDS,
@@ -572,12 +573,21 @@ class ExtraEditor:
             field.insert("1.0", value)
             self.dialog.rowconfigure(line, weight=1)
         else:
-            field = ttk.Entry(self.dialog, width=48)
+            field = (
+                suggestion_box(
+                    self.dialog,
+                    functools.partial(extra_suggestions, self.window.service.catalog, key),
+                    width=46,
+                )
+                if key in SUGGESTED_EXTRA_FIELDS
+                else ttk.Entry(self.dialog, width=48)
+            )
             field.insert(0, value)
         field.grid(row=line, column=1, sticky="nsew", padx=8, pady=4)
         self.fields[key] = field
         if self.several:
             field.bind("<KeyRelease>", functools.partial(self._typed, key))
+            field.bind("<<ComboboxSelected>>", functools.partial(self._typed, key))
         if key == "picture":
             buttons = ttk.Frame(self.dialog)
             buttons.grid(row=line, column=2, sticky="w", padx=(0, 8))

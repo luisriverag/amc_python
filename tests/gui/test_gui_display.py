@@ -4385,3 +4385,24 @@ def test_extra_editor_moves_between_records_and_protects_drafts(real_root, tmp_p
         _buttons(dialog)["Cancel"].invoke()
     assert not dialog.winfo_exists()
     assert _saved_extras(window)[1] == "Alpha"
+
+
+def test_movie_form_suggests_values_and_ignores_the_wheel(real_root, tmp_path):
+    path = tmp_path / "movies.json"
+    save(Catalog([Movie(1, title="One", country="Spain"), Movie(2, title="Two")]), path)
+    window = CatalogWindow(real_root, path, preferences_path=tmp_path / "prefs.json")
+    window.table.selection_set("2")
+    real_root.update()
+    window.edit()
+    real_root.update()
+    dialog = next(item for item in _toplevels(real_root) if item.title() == "Edit movie")
+    country = _labeled_entry(dialog, "Country")
+    assert isinstance(country, ttk.Combobox)
+    country.tk.call(*country.tk.splitlist(country["postcommand"]))
+    assert country["values"] == ("Spain",)
+    country.event_generate("<Button-5>")
+    real_root.update()
+    assert country.get() == ""
+    country.insert(0, "New Zealand")
+    _buttons(dialog)["Save"].invoke()
+    assert load(path).get(2).country == "New Zealand"

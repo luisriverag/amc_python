@@ -21,7 +21,8 @@ from .extras_view import (
 from .model import Movie
 from .new_records import apply_extra_defaults
 from .presentation import poster_source
-from .suggestions import SUGGESTED_EXTRA_FIELDS, extra_suggestions
+from .suggestion_lists import NO_LISTS, SuggestionLists, suggested_values
+from .suggestions import SUGGESTED_EXTRA_FIELDS
 from .supplementary import (
     EXTRA_DETAILS,
     SupplementaryRow,
@@ -228,10 +229,10 @@ def _moves(rows: Sequence[SupplementaryRow], index: int) -> str:
     )
 
 
-def _suggestions(service: CatalogService) -> str:
+def _suggestions(service: CatalogService, lists: SuggestionLists) -> str:
     return suggestion_lists(
         {
-            f"suggest-{field}": extra_suggestions(service.catalog, field)
+            f"suggest-{field}": suggested_values(lists, service.catalog, f"extra:{field}")
             for field in SUGGESTED_EXTRA_FIELDS
         }
     )
@@ -241,7 +242,9 @@ def _revision(movie: Movie) -> str:
     return f"<input type='hidden' name='revision' value='{movie_revision(movie)}'>"
 
 
-def extras_page(movie: Movie, service: CatalogService, csrf: str, query: str) -> str:
+def extras_page(
+    movie: Movie, service: CatalogService, csrf: str, query: str, lists: SuggestionLists = NO_LISTS
+) -> str:
     """Return the list of a movie's Extras with its forms."""
     path = f"/edit/{movie.number}/extras"
     revision = _revision(movie)
@@ -306,11 +309,13 @@ def extras_page(movie: Movie, service: CatalogService, csrf: str, query: str) ->
         + sections
         + (_selection_form(path, csrf, hidden) if rows else "")
         + f"<h2>Add extra</h2>{add}<h2>Create Extras from pictures</h2>{upload}"
-        + _suggestions(service)
+        + _suggestions(service, lists)
     )
 
 
-def extra_page(movie: Movie, index: int, service: CatalogService, csrf: str) -> str:
+def extra_page(
+    movie: Movie, index: int, service: CatalogService, csrf: str, lists: SuggestionLists = NO_LISTS
+) -> str:
     """Return the page for one Extra: its picture, fields and neighbors."""
     rows = supplementary_rows(movie)
     row, path = rows[index], f"/edit/{movie.number}/extras"
@@ -361,7 +366,7 @@ def extra_page(movie: Movie, index: int, service: CatalogService, csrf: str) -> 
         f"{index + 1} of {len(rows)}</p>"
         f"<nav aria-label='Extras' class='catalog-links'>{neighbors}</nav>"
         f"<h2>{html.escape(name)}</h2><section class='catalog-preview'><h3>Picture</h3>"
-        f"{picture or '<p>No picture.</p>'}{upload}</section>{edit}{_suggestions(service)}"
+        f"{picture or '<p>No picture.</p>'}{upload}</section>{edit}{_suggestions(service, lists)}"
     )
 
 

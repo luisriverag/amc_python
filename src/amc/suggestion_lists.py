@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, fields, replace
-from pathlib import Path
 
 from .model import Movie
 from .suggestions import (
@@ -22,7 +20,6 @@ LIST_NAMES = {
 }
 VALUE_LIMIT = 500
 VALUE_LENGTH = 200
-_FILE_LIMIT = 8 * 1024 * 1024
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,6 +62,9 @@ class SuggestionLists:
         for name in LIST_NAMES:
             result = result.with_list(name, replace(options, values=self.get(name).values))
         return result
+
+
+NO_LISTS = SuggestionLists()
 
 
 def clean_values(values: Iterable[str]) -> tuple[str, ...]:
@@ -134,29 +134,3 @@ def lists_record(lists: SuggestionLists) -> dict[str, dict[str, object]]:
         name: {"values": list(item.values), **{key: getattr(item, key) for key in OPTIONS}}
         for name, item in lists.lists.items()
     }
-
-
-def read_lists(path: Path) -> SuggestionLists:
-    """Read lists from their own JSON file or from a desktop preferences file."""
-    document = _document(path)
-    return lists_from_record(document.get("suggestion_lists"))
-
-
-def write_lists(path: Path, lists: SuggestionLists) -> None:
-    """Save lists. Everything else in the file stays."""
-    from .storage import _atomic_text
-
-    document = _document(path) if path.exists() else {}
-    document["suggestion_lists"] = lists_record(lists)
-    with _atomic_text(path) as stream:
-        json.dump(document, stream, ensure_ascii=False, indent=2)
-        stream.write("\n")
-
-
-def _document(path: Path) -> dict[str, object]:
-    if path.stat().st_size > _FILE_LIMIT:
-        raise ValueError("The file with suggestion lists is too large.")
-    document = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(document, dict):
-        raise ValueError("The file has no suggestion lists.")
-    return document

@@ -112,7 +112,7 @@ def _disk_tag(text: str) -> str:
     return text
 
 
-def _fields(text: str) -> tuple[str, ...]:
+def parse_fields(text: str) -> tuple[str, ...]:
     names = tuple(dict.fromkeys(name.strip() for name in text.split(",") if name.strip()))
     if unknown := [name for name in names if name not in MEDIA_FIELDS]:
         raise ValueError(f"A media import cannot fill this field: {unknown[0]}")
@@ -147,7 +147,7 @@ MEDIA_CHECKS: dict[str, Callable[[str], object]] = {
     "disk_tag": _disk_tag,
     "pictures": _choice(MEDIA_PICTURES),
     "extraction": _choice(EXTRACTION),
-    "fields": _fields,
+    "fields": parse_fields,
     "size_unit": _choice(SIZE_UNITS),
     "numbering": _choice(NUMBERING),
     "duplicates": _choice(DUPLICATES),
@@ -170,7 +170,7 @@ def choices_from_text(values: Mapping[str, str]) -> MediaChoices:
         disk_tag=text["disk_tag"],
         pictures=text["pictures"],
         extraction=text["extraction"],
-        fields=_fields(text["fields"]),
+        fields=parse_fields(text["fields"]),
         size_unit=text["size_unit"],
         numbering=text["numbering"],
         duplicates=text["duplicates"],
@@ -213,7 +213,8 @@ def _in_unit(size: int, unit: str) -> int:
     return max(round(size / divisor), int(size > 0))
 
 
-def _chosen_fields(movie: Movie, choices: MediaChoices) -> Movie:
+def chosen_fields(movie: Movie, choices: MediaChoices) -> Movie:
+    """Keep the chosen fields, and give the file size in the chosen unit."""
     path = str(movie.extras.get("media_path", ""))
     values: dict[str, object] = {}
     for name in MEDIA_FIELDS:
@@ -300,4 +301,4 @@ def finished_movies(
         if tag != DEFAULT_DISK_TAG_PATTERN and not tag.startswith("(?"):
             tag = f"(?i){tag}"
         result = merge_media_parts(entries, disk_tag_pattern=tag)
-    return [_chosen_fields(movie, choices) for movie in result]
+    return [chosen_fields(movie, choices) for movie in result]

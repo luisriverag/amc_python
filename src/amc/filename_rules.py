@@ -88,11 +88,13 @@ def parse_rules(text: str) -> tuple[FilenameRule, ...]:
 def format_rules(rules: Iterable[FilenameRule]) -> str:
     lines = []
     for rule in rules:
-        if "=" in rule.find:
+        # Read the line back at its first equals sign.
+        find = rule.find.replace("=", r"\x3d") if rule.pattern else rule.find
+        if "=" in find:
             raise ValueError(f"The file format cannot hold = in the text to find: {rule.find}")
         mark = _MARK if rule.pattern else ""
         group = _MARK if rule.pattern and "$" in rule.replace else ""
-        lines.append(f"{mark}{rule.find}={group}{rule.replace}")
+        lines.append(f"{mark}{find}={group}{rule.replace}")
     return "\n".join(lines) + ("\n" if lines else "")
 
 

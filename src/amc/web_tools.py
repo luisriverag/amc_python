@@ -25,6 +25,7 @@ from .schema_review import FieldPlan, field_defaults
 from .search_sites import SearchSite, search_links
 from .sorting import SortKey, check_sort, sort_choices
 from .web_edit import post_form, text_input
+from .web_entry import TITLE_KEYS, title_fields, title_values
 from .web_grouping import (
     GROUP_KEYS,
     field_picker,
@@ -33,6 +34,7 @@ from .web_grouping import (
     read_group_options,
     stored_group,
 )
+from .web_remember import remember_box
 
 PAGE_SIZES = {25, 50, 100, 250}
 CATALOG_COLUMNS = {
@@ -77,17 +79,6 @@ PREFERENCES_COOKIE = "amc_preferences"
 _DISPLAY_KEYS = {"sort", "size", "layout", "columns", "choose_columns", "widths"}
 _COOKIE_LIMIT = 3000
 _PROJECT = "https://github.com/luisriverag/amc_python"
-_RENUMBER_ORDERS = {
-    "": "The current catalog order",
-    "number": "Current number",
-    "title": "Title",
-    "original_title": "Original title",
-    "year": "Year",
-    "director": "Director",
-    "category": "Category",
-    "date": "Date added",
-    "media_label": "Media label",
-}
 
 
 def _options(choices: Mapping[str, str] | Iterable[str], chosen: str) -> str:
@@ -238,6 +229,7 @@ def preferences_from(params: dict[str, list[str]]) -> dict[str, str]:
         "lang": lang,
         "drop": drop,
         **stored_group(first_values(params)),
+        **title_values({key: first(key, "") for key in TITLE_KEYS if key in params}),
     }
     if len(urlencode(values)) > _COOKIE_LIMIT:
         raise ValueError("These preferences are too long to store.")
@@ -276,7 +268,7 @@ def with_preferences(
         key: [value]
         for key, value in preferences.items()
         if value
-        and key not in {"lang", "drop"}
+        and key not in {"lang", "drop", *TITLE_KEYS}
         # An address that chooses its groups brings all of their options.
         and not (key in GROUP_KEYS and params.keys() & set(GROUP_KEYS))
     }
@@ -297,7 +289,9 @@ def preferences_page(preferences: Mapping[str, str], metadata: dict[str, object]
         + _choice("size", "Rows", sizes, preferences.get("size", "100"))
         + _choice("sort", "Sort by", SORT_LABELS, preferences.get("sort", "number"))
         + _box("desc", "Descending", preferences.get("desc") == "1")
-        + "</fieldset><fieldset><legend>Groups</legend>"
+        + "</fieldset>"
+        + title_fields(preferences)
+        + "<fieldset><legend>Groups</legend>"
         + field_picker(metadata, preferences.get("group", ""))
         + option_controls(read_group_options(preferences))
         + "</fieldset><fieldset><legend>Table columns</legend>"
@@ -402,16 +396,18 @@ def update_notice() -> str:
     )
 
 
-def renumber_form(csrf: str, count: int) -> str:
+def renumber_form(
+    csrf: str, count: int, metadata: dict[str, object], chosen: Mapping[str, str] | None = None
+) -> str:
     return post_form(
         "/manage/renumber",
         csrf,
         f"<p>Give all {count} movies new, consecutive numbers. "
         "You can undo this on the Manage catalog page.</p>"
-        + _choice("order", "Order", _RENUMBER_ORDERS)
-        + _box("descending", "Descending order")
+        + sort_fields(metadata, chosen)
         + "<label>First number <input type='number' name='start' min='1' value='1' required></label>"
-        "<button>Renumber movies</button>",
+        + remember_box()
+        + "<button>Renumber movies</button>",
         attributes="class='workflow-form'",
     )
 

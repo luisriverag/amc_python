@@ -35,10 +35,12 @@ from .custom_fields import (
     custom_field_definitions,
     editable_custom_fields,
 )
+from .entry_file import EntryFile
 from .errors import CatalogError, ConflictError
 from .grouping import GroupOptions, MovieGroup
 from .html_template import render_movie_card
 from .library_tools import render_report
+from .media_import import new_movies
 from .model import Movie
 from .omdb import fetch_omdb_record, imdb_id_from_url, preview_omdb_update
 from .presentation import (
@@ -73,13 +75,14 @@ from .scripts import (
     sensitive_parameter,
 )
 from .search_sites import DEFAULT_SITES, SearchSite, read_sites
-from .sorting import sort_by_keys
+from .sorting import format_sort, sort_by_keys
 from .storage import default_catalog_path
+from .suggestions import SUGGESTED_EXTRA_FIELDS, SUGGESTED_FIELDS
 from .supplementary import (
     EXTRA_DETAILS,
     supplementary_rows,
 )
-from .title_display import shown_title, sort_title
+from .title_display import STANDARD, shown_title, sort_title, use_request_style
 from .translations import command_label
 from .web_api import MAX_BATCH_MOVIES, MOVIE_PATH, decode_json, movie_input
 from .web_edit import (
@@ -94,6 +97,7 @@ from .web_edit import (
     properties_form,
     text_input,
 )
+from .web_entry import lists_page, rules_page, save_list, save_rules, title_style_from
 from .web_extras import (
     change_extras,
     extra_image,
@@ -169,6 +173,7 @@ from .web_workflows import (
     UPLOAD_LIMIT,
     UPLOAD_STORAGE,
     Upload,
+    apply_catalog_import,
     backup_form,
     backup_names,
     backup_path,
@@ -181,6 +186,7 @@ from .web_workflows import (
     export_order,
     export_pictures,
     import_form,
+    media_choices,
     media_form,
     parse_upload,
     picture_form,
@@ -366,8 +372,10 @@ class CatalogWebState:
         scripts_dir: Path | None = None,
         share_origin: str = "",
         search_sites: tuple[SearchSite, ...] = DEFAULT_SITES,
+        lists: Path | None = None,
     ) -> None:
         self.search_sites = search_sites
+        self.entry = EntryFile(lists)
         self.qr = share_qr(share_origin) if share_origin else None
         self.auth = auth
         self.media_root = media_root or path.parent
@@ -1835,6 +1843,12 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             # URLs can contain catalog searches, movie names and preview tokens.
             self.log_message("HTTP %s %s", code, size)
 
+        def parse_request(self) -> bool:
+            valid = super().parse_request()
+            # Each visitor chooses the title that pages show.
+            use_request_style(title_style_from(self._preferences()) if valid else STANDARD)
+            return valid
+
         def _session(self) -> str | None:
             return state.auth.session(self.headers.get("Cookie", "")) if state.auth else None
 
@@ -1931,6 +1945,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         adding=True,
                         lang=lang,
                         catalog=service.catalog,
+                        lists=state.entry.lists(),
                     ),
                     lang=lang,
                 )
@@ -1946,11 +1961,15 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             movie = service.catalog.get(int(parts[1]))
             if len(parts) == 3:
                 query = urlparse(self.path).query
-                self._editor_page("Manage Extras", extras_page(movie, service, csrf, query))
+                self._editor_page(
+                    "Manage Extras", extras_page(movie, service, csrf, query, state.entry.lists())
+                )
                 return
             if len(parts) == 4:
                 position = extra_position(parts[3], movie)
-                self._editor_page("Edit Extra", extra_page(movie, position, service, csrf))
+                self._editor_page(
+                    "Edit Extra", extra_page(movie, position, service, csrf, state.entry.lists())
+                )
                 return
             revision = f"<input type='hidden' name='revision' value='{movie_revision(movie)}'>"
             actions = f"<p><a href='/edit/{movie.number}/extras'>Manage Extras</a></p>" + post_form(
@@ -2018,6 +2037,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     catalog_query=query,
                     lang=lang,
                     catalog=service.catalog,
+                    lists=state.entry.lists(),
                 )
                 + (actions if lang == "en" else f"<div lang='en'>{actions}</div>"),
                 back=f"/?{query}#movie-{movie.number}" if query else f"/#movie-{movie.number}",
@@ -2040,6 +2060,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         ("convert-pictures", "Manage pictures"),
                         ("custom-fields", "Custom Field Definitions"),
                         ("defaults", "Default values"),
+                        ("lists", "Suggestion lists"),
+                        ("name-rules", "File name replacements"),
                         ("properties", "Catalog properties"),
                         ("renumber", "Renumber movies"),
                         ("sort-extras", "Sort Extras"),
@@ -2065,7 +2087,10 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     "Import or merge catalog", import_form(csrf, self._choices("import"))
                 )
             elif path == "/manage/media":
-                self._editor_page("Import media folder", media_form(csrf))
+                self._editor_page(
+                    "Import media folder",
+                    media_form(csrf, self._choices("media"), state.media_root),
+                )
             elif path == "/manage/template":
                 self._editor_page(
                     "Preview HTML template",
@@ -2112,11 +2137,28 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             elif path == "/manage/custom-fields":
                 self._custom_fields_page(service, csrf)
             elif path == "/manage/defaults":
-                self._editor_page("Default values", defaults_form(service.catalog, csrf))
+                self._editor_page(
+                    "Default values", defaults_form(service.catalog, csrf, state.entry.lists())
+                )
+            elif path == "/manage/lists":
+                name = parse_qs(query).get("list", [""])[0]
+                self._editor_page(
+                    "Suggestion lists", lists_page(state.entry, service.catalog, csrf, name)
+                )
+            elif path == "/manage/name-rules":
+                self._editor_page("File name replacements", rules_page(state.entry, csrf))
             elif path == "/manage/properties":
                 self._editor_page("Catalog properties", properties_form(service.catalog, csrf))
             elif path == "/manage/renumber":
-                self._editor_page("Renumber movies", renumber_form(csrf, len(service.catalog)))
+                self._editor_page(
+                    "Renumber movies",
+                    renumber_form(
+                        csrf,
+                        len(service.catalog),
+                        service.catalog.metadata,
+                        self._choices("renumber"),
+                    ),
+                )
             elif path == "/manage/sort-extras":
                 self._editor_page("Sort Extras", sort_form(csrf, _catalog_query_values(query)))
             elif path == "/manage/scripts" and state.scripts_dir is not None:
@@ -2989,14 +3031,22 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 self._preview_catalog(token, incoming, csrf, summary, cookie=cookie)
                 return None
             if path == "/manage/media":
-                media_movies = discover_movies(state.media_root, form)
-                if not media_movies:
+                found = discover_movies(state.media_root, form, state.entry.rules())
+                if not found:
                     raise ValueError("No matching media files were found.")
-                incoming = Catalog(media_movies)
-                token = state.stage(session, "media", incoming, {})
-                self._preview_catalog(
-                    token, incoming, csrf, f"Add {len(incoming)} movies from media."
+                choices = media_choices(form)
+                kept, left_out = new_movies(
+                    service.catalog, service.path, found, choices.duplicates
                 )
+                if not kept:
+                    raise ValueError("The catalog already has every movie in this folder.")
+                incoming = Catalog(kept)
+                token = state.stage(session, "media", incoming, {"choices": choices})
+                summary = f"Add {len(incoming)} movies from media."
+                if left_out:
+                    summary += f" Leave out {left_out} duplicates."
+                cookie = self._choices_cookie("media", form)
+                self._preview_catalog(token, incoming, csrf, summary, cookie=cookie)
                 return None
             if path == "/manage/export":
                 movies = self._export_scope(service, form)
@@ -3051,6 +3101,14 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             if path == "/manage/defaults":
                 service.set_new_record_defaults(form)
                 return path
+            if path == "/manage/lists":
+                return save_list(state.entry, service.catalog, form)
+            if path == "/manage/name-rules":
+                if form.get("action") == "test":
+                    self._editor_page("File name replacements", rules_page(state.entry, csrf, form))
+                    return None
+                save_rules(state.entry, form)
+                return path
             if path == "/manage/properties":
                 values = {name: form.get(name, "") for name in PROPERTY_LABELS}
                 if any(len(value) > 20_000 for value in values.values()):
@@ -3069,8 +3127,11 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 start = form.get("start", "1")
                 if not start.isascii() or not start.isdecimal():
                     raise ValueError("The first number must be a whole number.")
+                keys = sort_keys(form, service.catalog.metadata)
                 service.renumber(
-                    int(start), order=form.get("order", ""), reverse=form.get("descending") == "1"
+                    int(start),
+                    order=format_sort(keys),
+                    reverse=not keys and form.get("descending") == "1",
                 )
                 return "/"
             if path == "/manage/sort-extras":
@@ -3165,18 +3226,17 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             if path == "/manage/apply":
                 token = form.get("preview", "")
                 change = state.pending_change(session, token)
-                if change.action == "merge":
-                    service.merge(change.incoming, **change.policy)
-                elif change.action == "import":
-                    service.apply_import(change.incoming, **change.policy)
-                elif change.action == "replace":
-                    service.replace_catalog(change.incoming)
+                pictures = None
+                if change.action in {"merge", "import", "replace"}:
+                    _, pictures = apply_catalog_import(
+                        service, change.action, change.incoming, change.policy
+                    )
                 elif change.action == "fields":
                     service.replace_catalog(change.incoming)
                     del state.pending[token]
                     return "/manage/custom-fields"
                 elif change.action == "media":
-                    service.add_many(change.incoming)
+                    _, _, pictures = service.import_media(change.incoming, change.policy["choices"])
                 elif change.action == "script":
                     apply_choices(service, change.policy["previews"], form)
                 elif change.action == "imdb":
@@ -3195,6 +3255,16 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 else:
                     raise ValueError("Unknown preview operation.")
                 del state.pending[token]
+                if pictures is not None and pictures.problems:
+                    lines = "".join(
+                        f"<li>{html.escape(problem)}</li>" for problem in pictures.problems[:100]
+                    )
+                    self._editor_page(
+                        "Import complete",
+                        "<p role='status'>The movies are in the catalog. These pictures kept their"
+                        f" link:</p><ul>{lines}</ul>",
+                    )
+                    return None
                 return "/"
             raise KeyError(path)
 
@@ -3343,17 +3413,19 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 if not isinstance(supplied_token, str):
                     raise ValueError("provide a preview token")
                 change = state.pending_change("api", supplied_token)
-                if change.action == "merge":
-                    processed = service.merge(change.incoming, **change.policy)
-                elif change.action == "import":
-                    processed = service.apply_import(change.incoming, **change.policy)
-                elif change.action == "replace":
-                    service.replace_catalog(change.incoming)
-                    processed = len(change.incoming)
-                else:
+                if change.action not in {"merge", "import", "replace"}:
                     raise ValueError("invalid import preview")
+                processed, pictures = apply_catalog_import(
+                    service, change.action, change.incoming, change.policy
+                )
                 del state.pending[supplied_token]
-                return {"processed": processed, "total": len(service.catalog)}, 200, None
+                applied: dict[str, object] = {
+                    "processed": processed,
+                    "total": len(service.catalog),
+                }
+                if pictures.problems:
+                    applied["picture_problems"] = pictures.problems[:100]
+                return applied, 200, None
             if path == "/api/v1/backup":
                 name = self._api_body().get("name")
                 if not isinstance(name, str):
@@ -3614,6 +3686,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     cookie = preferences_cookie(
                         with_drop_choice(self._preferences(), storage), secure=auth.secure
                     )
+                if path == "/manage/renumber":
+                    cookie = self._choices_cookie("renumber", form)
                 self._redirect(location, cookie=cookie)
 
         def _movie_form_post(
@@ -3631,9 +3705,14 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             else:
                 try:
                     if adding:
-                        created = service.add(replacement)
-                        return f"/edit/{created.number}"
-                    service.replace(movie.number, replacement)
+                        number = service.add(replacement).number
+                    else:
+                        service.replace(movie.number, replacement)
+                    state.entry.note_used(
+                        {name: [str(getattr(replacement, name) or "")] for name in SUGGESTED_FIELDS}
+                    )
+                    if adding:
+                        return f"/edit/{number}"
                 except ConflictError:
                     if not adding:
                         self._stale_movie_draft(movie.number, form, query)
@@ -3665,6 +3744,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     draft=form,
                     lang=lang,
                     catalog=service.catalog,
+                    lists=state.entry.lists(),
                 ),
                 status=status,
                 back=back if adding else f"{back}#movie-{movie.number}",
@@ -3774,7 +3854,12 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 service.clear_picture(number)
             elif action == "extras":
                 position = extra_position(parts[3], movie) if len(parts) == 4 else None
-                return change_extras(service, movie, form, uploads, position)
+                back = change_extras(service, movie, form, uploads, position)
+                if form.get("action") in {"add", "edit"}:
+                    state.entry.note_used(
+                        {f"extra:{name}": [form.get(name, "")] for name in SUGGESTED_EXTRA_FIELDS}
+                    )
+                return back
             elif action == "remove":
                 if form.get("confirm") != "yes":
                     raise ValueError("Confirm removal before continuing.")
@@ -4232,6 +4317,7 @@ def run(
     scripts_dir: Path | None = None,
     share_origin: str = "",
     search_sites: tuple[SearchSite, ...] = DEFAULT_SITES,
+    lists: Path | None = None,
 ) -> None:
     if auth is not None and host not in {"127.0.0.1", "localhost"}:
         raise ValueError(
@@ -4244,6 +4330,7 @@ def run(
         scripts_dir=scripts_dir,
         share_origin=share_origin,
         search_sites=search_sites,
+        lists=lists,
     )
     server = ThreadingHTTPServer((host, port), handler_for(state))
     print(f"AMC Python web catalog: http://{host}:{port}/")
@@ -4276,7 +4363,19 @@ def main(argv: list[str] | None = None) -> None:
         metavar="FILE",
         help="JSON list of web search addresses, or a desktop preferences file that has one",
     )
+    parser.add_argument(
+        "--lists",
+        type=Path,
+        metavar="FILE",
+        help="JSON file that keeps suggestion lists and file name replacements for web editors, "
+        "or a desktop preferences file",
+    )
     args = parser.parse_args(argv)
+    if args.lists:
+        try:
+            EntryFile(args.lists).check()
+        except (OSError, ValueError) as error:
+            parser.error(f"--lists: {error}")
     try:
         sites = read_sites(args.search_sites) if args.search_sites else DEFAULT_SITES
     except (OSError, ValueError) as error:
@@ -4301,6 +4400,7 @@ def main(argv: list[str] | None = None) -> None:
             scripts_dir=args.scripts_dir,
             share_origin=args.share_origin,
             search_sites=sites,
+            **({"lists": args.lists} if args.lists else {}),
         )
     elif args.share_origin or args.search_sites:
         run(

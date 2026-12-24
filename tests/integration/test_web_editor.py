@@ -1961,9 +1961,9 @@ def test_web_renumbers_after_sorting(tmp_path):
         assert b"all 3 movies" in request("/manage/renumber", cookie=cookie)[2]
         assert send(start="10") == 303
         assert titles() == {10: "B", 11: "A", 12: "C"}
-        assert send(start="1", order="title", descending="1") == 303
+        assert send(start="1", sort="title", descending="1") == 303
         assert titles() == {1: "C", 2: "B", 3: "A"}
-        for bad in ({"start": "0"}, {"start": "x"}, {"order": "nope"}, {"descending": "1"}):
+        for bad in ({"start": "0"}, {"start": "x"}, {"sort": "nope"}, {"descending": "1"}):
             assert send(**bad) == 422
         assert titles() == {1: "C", 2: "B", 3: "A"}
         assert request("/manage/undo", cookie=cookie, form={"csrf": csrf})[0] == 303

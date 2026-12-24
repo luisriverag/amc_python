@@ -7,8 +7,7 @@ the stored title.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Iterator, Mapping
-from contextlib import contextmanager
+from collections.abc import Iterable, Mapping
 from contextvars import ContextVar
 from dataclasses import asdict, dataclass, fields
 
@@ -126,14 +125,9 @@ def use_title_style(style: TitleStyle) -> None:
     _default = style
 
 
-@contextmanager
-def title_style(style: TitleStyle) -> Iterator[None]:
+def use_request_style(style: TitleStyle) -> None:
     """Use a style in this thread only. The web server does this for each request."""
-    token = _request.set(style)
-    try:
-        yield
-    finally:
-        _request.reset(token)
+    _request.set(style)
 
 
 def current_style() -> TitleStyle:

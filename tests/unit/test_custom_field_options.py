@@ -292,3 +292,34 @@ def test_virtual_field_shows_a_template_and_loses_stored_values():
     plan = plan_field_change(catalog, field, tag="Own", kind="ftVirtual", position=1)
     assert plan.lost == plan.populated == 1
     assert catalog.get(1).extras["Own"] == "shelf 3"
+
+
+@pytest.mark.parametrize("excluded", [False, True])
+def test_scripts_cannot_change_an_excluded_custom_field(tmp_path, excluded):
+    from amc.script_runtime import preview_catalog_script
+
+    catalog = catalog_with(kind="ftString", values=["a"], excluded_in_scripts=excluded)
+    script = tmp_path / "own.ifs"
+    script.write_text("begin SetCustomField('Own', 'b'); end.", encoding="utf-8")
+    proposal = preview_catalog_script(script, catalog.get(1), metadata=catalog.metadata)
+    assert [change.field for change in proposal.changes] == (
+        [] if excluded else ["custom_fields.Own"]
+    )
+    path = tmp_path / "work.json"
+    save(catalog, path)
+    service = CatalogService(path)
+    movie = with_custom_values(service.catalog.get(1), service.catalog.metadata, {"Own": "b"})
+    if excluded:
+        with pytest.raises(ValueError, match="locked"):
+            service.apply_script_movies([movie])
+    else:
+        service.apply_script_movies([movie])
+
+
+def test_custom_columns_in_saved_maps():
+    from amc.export_settings import make_map
+
+    assert make_map("a", {"Place": "custom:Shelf"}).columns == (("Place", "custom:Shelf"),)
+    for target in ("custom:", "custom:a b", "nothing"):
+        with pytest.raises(ValueError):
+            make_map("a", {"Place": target})

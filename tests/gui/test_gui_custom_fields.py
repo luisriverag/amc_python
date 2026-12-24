@@ -263,3 +263,45 @@ def test_unchanged_custom_values_keep_their_text(real_root, tmp_path, value):
     dialog.accept()
     assert written == [value]
     export_definitions(window.service.catalog, tmp_path / "x.xml")
+
+
+def test_import_review_maps_columns_to_custom_fields(real_root, tmp_path):
+    import functools
+
+    from amc.csv_format import STANDARD_CSV
+    from amc.export_settings import make_map
+    from amc.gui_import import ColumnMapDialog, CsvReading, ImportReview, fitted_columns
+    from amc.gui_transfer import _reload_csv
+    from amc.storage import csv_headers
+
+    window = _open_window(real_root, tmp_path)
+    _add_field(window, kind="ftString")
+    source = tmp_path / "in.csv"
+    source.write_text("number,title,Shelf,Place\n1,Alien,A1,B2\n", encoding="utf-8")
+    reading = CsvReading(",", "utf-8", STANDARD_CSV)
+    metadata = window.service.catalog.metadata
+    headers = csv_headers(source, encoding="utf-8", delimiter=",", metadata=metadata)
+    assert headers["Shelf"] == "custom:Shelf" and headers["Place"] == "extras"
+    reload = functools.partial(_reload_csv, window.service, str(source), reading)
+    review = ImportReview(window, reload(headers), headers, reload)
+    assert "Shelf [Shelf]" in review.fields.get(0, "end")
+
+    def choose(dialog, focus=None):
+        boxes = [item for item in _descendants(dialog) if isinstance(item, ttk.Combobox)]
+        assert any("Shelf [Shelf]" in box.cget("values") for box in boxes)
+
+    with (
+        patch("amc.gui_import.make_modal", side_effect=choose),
+        patch.object(review.dialog, "wait_window"),
+    ):
+        columns = ColumnMapDialog(review)
+    columns.boxes["Shelf"].set("Do not import")
+    columns.boxes["Place"].set("Shelf [Shelf]")
+    columns.accept()
+    review.policy.set("Update existing movies only")
+    with patch("amc.gui_import.messagebox.showinfo"):
+        review.apply()
+    assert _values(window) == {"Shelf": "B2"}
+    # A saved map can name a field that another catalog does not have.
+    saved = make_map("", {"Place": "custom:Gone"})
+    assert fitted_columns(saved.columns, {"Place": "title"}, metadata) == {"Place": "extras"}

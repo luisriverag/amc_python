@@ -186,3 +186,51 @@ def test_visitors_cannot_use_custom_field_definitions(service):
         for action in ("export", "clear", "import"):
             assert request(PATH, form={"action": action})[0] != 200
         assert service.path.read_bytes() == before
+
+
+@pytest.mark.parametrize("mode", ["merge", "replace"])
+def test_web_csv_import_fills_custom_fields(service, mode):
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+        form = {
+            "csrf": csrf,
+            "mode": mode,
+            "csv_columns": "Place=custom:Shelf",
+            "csv_encoding": "utf-8",
+        }
+        files = {"catalog": ("in.csv", b"title,Place\nRan,C3\n")}
+        bad = {**form, "csv_columns": "Place=custom:Other"}
+        assert request("/manage/import", cookie=cookie, form=bad, files=files)[0] == 422
+        status, _, page = request("/manage/import", cookie=cookie, form=form, files=files)
+        assert status == 200
+        form = {"csrf": csrf, "preview": field(page, "preview")}
+        assert request("/manage/apply", cookie=cookie, form=form)[0] == 303
+    number = 3 if mode == "merge" else 1
+    assert _values(service, number) == {"Shelf": "C3"}
+    assert [f.tag for f in custom_field_definitions(load(service.path).metadata)] == [
+        "Shelf",
+        "Both",
+    ]
+
+
+def test_web_media_import_fills_custom_fields(service, tmp_path):
+    root = tmp_path / "media"
+    root.mkdir()
+    (root / "Heat.mkv").write_bytes(b"0" * 64)
+    shelf = custom_field_definitions(service.catalog.metadata)[0]
+    service.edit_custom_field_definition(
+        shelf,
+        label="Shelf",
+        choices=shelf.choices,
+        options=replace(shelf.options, media_info="NameExt"),
+    )
+    with editor_server(service, media_root=root) as request:
+        cookie, csrf = login(request)
+        page = request(
+            "/manage/media",
+            cookie=cookie,
+            form={"csrf": csrf, "folder": ".", "depth": "0", "extraction": "defer"},
+        )[2]
+        form = {"csrf": csrf, "preview": field(page, "preview")}
+        assert request("/manage/apply", cookie=cookie, form=form)[0] == 303
+    assert _values(service, 3) == {"Shelf": "Heat.mkv"}

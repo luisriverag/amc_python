@@ -14,6 +14,7 @@ from typing import overload
 from .application import CatalogService
 from .catalog import Catalog
 from .charts import CHARTS, export_bytes
+from .cli_fields import add_fields_command, run_fields_command
 from .collection_stats import count_by, find_field, rows_text, table_rows
 from .csv_export import layout_from_text
 from .csv_format import EXTRA_SEPARATOR, csv_format_from_text, parse_separator
@@ -771,6 +772,7 @@ def parser() -> argparse.ArgumentParser:
     stats.add_argument(
         "--hide-empty-months", action="store_true", help="leave out months without movies"
     )
+    add_fields_command(commands)
     groups = commands.add_parser("groups", help="group movies by a field")
     groups.add_argument("field", help='field name, such as Year, "Media type" or custom:Shelf')
     groups.add_argument(
@@ -1645,6 +1647,8 @@ def _run(args: argparse.Namespace) -> int:
                     f"{stat_label.replace('_', ' ').title()}: "
                     f"{stat_value if stat_value is not None else '-'}"
                 )
+    elif args.command == "custom-fields":
+        return run_fields_command(args, service)
     elif args.command == "groups":
         return _print_groups(args, catalog)
     elif args.command == "search-links":

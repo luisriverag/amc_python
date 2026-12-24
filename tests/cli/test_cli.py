@@ -1068,6 +1068,8 @@ def test_cli_portable_handoff_and_text_reports(tmp_path, capsys):
 
     assert "Movie" in run("duplicates")
     assert "2" in run("stats")
+    run("renumber", "--start", "7", "--order", "number", "--descending")
+    assert [movie.number for movie in load(source)] == [7, 8]
     run("renumber")
     run("loan-out", "1", "Reader")
     assert "Reader" in run("borrowers")

@@ -145,6 +145,7 @@ amc -c movies.json stats
 amc -c movies.json stats --json
 amc -c movies.json duplicates --json
 amc -c movies.json renumber
+amc -c movies.json renumber --order title --start 1
 amc -c movies.json backup movies.backup.json
 amc -c movies.json restore movies.backup.json
 amc -c movies.json loan-out 12 "Sam Bell"

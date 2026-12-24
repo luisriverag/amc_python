@@ -527,9 +527,17 @@ class CatalogService:
             movie.picture = picture_links[picture]
         return incoming
 
-    def renumber(self, start: int = 1) -> None:
-        """Renumber all movies and persist the complete result."""
-        self._persist(lambda catalog: catalog.renumber(start))
+    def renumber(self, start: int = 1, *, order: str = "", reverse: bool = False) -> None:
+        """Renumber all movies as one change, after sorting them by *order* if it is given."""
+
+        def update(catalog: Catalog) -> None:
+            if order:
+                catalog.sort(order, reverse=reverse)
+            elif reverse:
+                raise ValueError("Choose a field for descending order.")
+            catalog.renumber(start)
+
+        self._persist(update)
 
     def change_number(self, number: int, new_number: int, *, swap: bool = False) -> None:
         """Give one movie another number. With *swap*, trade it with the movie that has it."""

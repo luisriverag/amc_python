@@ -357,7 +357,13 @@ def openapi_document(
         {
             "name": "scope",
             "in": "query",
-            "schema": {**string, "enum": ["All", "Checked", "Filtered"]},
+            "schema": {**string, "enum": ["All", "Selected", "Checked", "Filtered"]},
+        },
+        {
+            "name": "numbers",
+            "in": "query",
+            "description": "Movie numbers separated by commas, for the Selected scope.",
+            "schema": string,
         },
         {"name": "encoding", "in": "query", "schema": string},
         {

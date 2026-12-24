@@ -541,7 +541,12 @@ def parser() -> argparse.ArgumentParser:
             help="report round-trip changes without writing the destination",
         )
     _add_export_scope_arguments(native_export)
-    commands.add_parser("renumber", help="assign consecutive movie numbers")
+    renumber = commands.add_parser("renumber", help="assign consecutive movie numbers")
+    renumber.add_argument("--start", type=int, default=1, help="first number (default: 1)")
+    renumber.add_argument(
+        "--order", default="", metavar="FIELD", help="sort by this movie field first"
+    )
+    renumber.add_argument("--descending", action="store_true", help="reverse the --order sort")
     convert = commands.add_parser("convert-pictures", help="move, resize or relink pictures")
     convert.add_argument("action", choices=[name.replace("_", "-") for name in ACTIONS])
     convert.add_argument("--number", type=int, action="append", help="movie number (default: all)")
@@ -1379,7 +1384,7 @@ def _run(args: argparse.Namespace) -> int:
         for problem in outcome.problems:
             print(problem, file=sys.stderr)
     elif args.command == "renumber":
-        service.renumber()
+        service.renumber(args.start, order=args.order, reverse=args.descending)
     elif args.command == "stats":
         statistics = catalog.statistics()
         if args.as_json:

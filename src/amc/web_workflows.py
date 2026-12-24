@@ -27,6 +27,7 @@ from .picture_tools import SOURCES as PICTURE_SOURCES
 from .sql_export import SqlLayout, sql_layout_from_text
 from .storage import load
 from .web_edit import post_form, text_input
+from .web_tools import SCOPES
 
 UPLOAD_LIMIT = 32 * 1024 * 1024
 FORM_LIMIT = 512 * 1024
@@ -67,8 +68,11 @@ def parse_upload(content_type: str, data: bytes) -> tuple[dict[str, str], dict[s
     return fields, files
 
 
-def _select(name: str, label: str, choices: tuple[str, ...]) -> str:
-    options = "".join(f"<option>{html.escape(value)}</option>" for value in choices)
+def _select(name: str, label: str, choices: tuple[str, ...], chosen: str = "") -> str:
+    options = "".join(
+        f"<option{' selected' if value == chosen else ''}>{html.escape(value)}</option>"
+        for value in choices
+    )
     return f"<label>{label} <select name='{name}'>{options}</select></label>"
 
 
@@ -226,7 +230,11 @@ def sql_layout(form: dict[str, str]) -> SqlLayout | None:
 
 
 def export_form(
-    csrf: str, catalog_query: dict[str, str], metadata: dict[str, object] | None = None
+    csrf: str,
+    catalog_query: dict[str, str],
+    metadata: dict[str, object] | None = None,
+    *,
+    numbers: str = "",
 ) -> str:
     hidden = "".join(
         f"<input type='hidden' name='query_{key}' value='{html.escape(value, quote=True)}'>"
@@ -235,7 +243,8 @@ def export_form(
     fields = (
         hidden
         + _select("format", "Format", ("json", "xml", "csv", "html", "sql", "amc", "pictures"))
-        + _select("scope", "Movies", ("All", "Checked", "Filtered"))
+        + _select("scope", "Movies", SCOPES, "Selected" if numbers else "All")
+        + text_input("numbers", "Selected movie numbers, such as 1, 4, 7", numbers)
         + _select("sort", "Sort by", ("number", "title", "year", "director", "checked", "borrower"))
         + "<label><input type='checkbox' name='descending' value='1'> Descending order</label>"
         + text_input("encoding", "XML encoding", "utf-8")

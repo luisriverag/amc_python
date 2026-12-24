@@ -1943,3 +1943,161 @@ def test_web_picture_names_copies_and_pictures_export(tmp_path):
         assert request("/edit/2/picture", cookie=cookie, form=form, files=upload)[0] == 303
         assert load(service.path).get(2).picture == "movies_pics/Two.png"
         assert (tmp_path / "movies_pics" / "Two.png").is_file()
+
+
+def test_web_renumbers_after_sorting(tmp_path):
+    service = CatalogService(tmp_path / "movies.json")
+    service.add_many([Movie(title="B"), Movie(title="A"), Movie(title="C")])
+    with editor_server(service) as request:
+        assert request("/manage/renumber")[0] == 403
+        cookie, csrf = login(request)
+
+        def send(**values):
+            return request("/manage/renumber", cookie=cookie, form={"csrf": csrf, **values})[0]
+
+        def titles():
+            return {movie.number: movie.title for movie in load(service.path)}
+
+        assert b"all 3 movies" in request("/manage/renumber", cookie=cookie)[2]
+        assert send(start="10") == 303
+        assert titles() == {10: "B", 11: "A", 12: "C"}
+        assert send(start="1", order="title", descending="1") == 303
+        assert titles() == {1: "C", 2: "B", 3: "A"}
+        for bad in ({"start": "0"}, {"start": "x"}, {"order": "nope"}, {"descending": "1"}):
+            assert send(**bad) == 422
+        assert titles() == {1: "C", 2: "B", 3: "A"}
+        assert request("/manage/undo", cookie=cookie, form={"csrf": csrf})[0] == 303
+        assert titles() == {10: "B", 11: "A", 12: "C"}
+
+
+def test_web_preferences_apply_to_a_plain_catalog_page(tmp_path):
+    service = CatalogService(tmp_path / "movies.json")
+    service.add_many([Movie(title="Alpha", borrower="Pat"), Movie(title="Beta")])
+    with editor_server(service, secure=True) as request:
+        assert b"Save preferences" in request("/preferences")[2]
+        query = (
+            "/preferences?save=1&layout=Table&size=25&sort=title&desc=1&choose_columns=1"
+            "&column=borrower&order=title,borrower&widths=title:300&lang=es"
+        )
+        assert request(query, fetch_site="cross-site")[0] == 403
+        status, headers, _ = request(query)
+        assert status == 303 and "Secure" in headers["Set-Cookie"]
+        cookie = headers["Set-Cookie"].split(";", 1)[0]
+        page = request("/", cookie=cookie)[2]
+        assert page.index(b"Beta") < page.index(b"Alpha")
+        assert b"width:300px" in page and b"<option selected>25</option>" in page
+        assert b"sort=director&amp;" not in page and b"sort=borrower&amp;" in page
+        # An address with its own display settings wins.
+        page = request("/?sort=title&desc=0", cookie=cookie)[2]
+        assert page.index(b"Alpha") < page.index(b"Beta") and b"width:300px" not in page
+        assert b"value='es' selected" in request("/reports", cookie=cookie)[2]
+        editor, _ = login(request)
+        assert b"<html lang='es'>" in request("/edit/new", cookie=f"{editor}; {cookie}")[2]
+        # A damaged cookie changes nothing and keeps the session.
+        assert request("/", cookie="amc_preferences=size=7&layout=x")[0] == 200
+        assert request("/manage", cookie=f"amc_preferences=size=7; {editor}")[0] == 200
+        for bad in ("size=7", "sort=nope", "widths=title:1", "lang=xx", "columns=title,title"):
+            assert request(f"/preferences?save=1&{bad}")[0] == 422
+        assert "Max-Age=0" in request("/preferences?save=reset")[1]["Set-Cookie"]
+
+
+def test_web_help_about_and_update_check(tmp_path, monkeypatch):
+    from amc import updates
+
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(Movie(title="Alpha"))
+    found = [None, updates.AvailableUpdate("v9.9.9", "https://example.org/r", None)]
+
+    def check(version):
+        if not found:
+            raise updates.UpdateCheckError("GitHub returned HTTP 500.")
+        return found.pop(0)
+
+    monkeypatch.setattr(updates, "check_for_update", check)
+    with editor_server(service) as request:
+        assert b"href='/login'" in request("/help")[2]
+        assert b"Check for updates" not in request("/about")[2]
+        assert request("/about", form={"csrf": "x"})[0] == 403
+        cookie, csrf = login(request)
+        assert b"href='/manage'" in request("/help", cookie=cookie)[2]
+        assert b"Version " in request("/about", cookie=cookie)[2]
+        for expected in (b"No newer stable", b"v9.9.9", b"HTTP 500"):
+            status, _, page = request("/about", cookie=cookie, form={"csrf": csrf})
+            assert status == 200 and expected in page
+
+
+@pytest.mark.parametrize(("extension", "namespace"), [("json", "native"), ("json", "amc_xml")])
+def test_web_changes_and_deletes_custom_fields_after_a_preview(tmp_path, extension, namespace):
+    from amc.custom_fields import custom_field_definitions, editable_custom_fields
+
+    service = CatalogService(tmp_path / f"movies.{extension}")
+    service.add(Movie(title="Alien"))
+    service.add_custom_field_definition(
+        namespace=namespace, tag="Shelf", label="Shelf", field_type="ftString"
+    )
+    path = "/manage/custom-fields"
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+
+        def preview(**values):
+            revision = field(request(path, cookie=cookie)[2], "definition")
+            form = {"csrf": csrf, "action": "structure", "definition": revision, "position": "1"}
+            return request(path, cookie=cookie, form={**form, **values})
+
+        def apply(page):
+            form = {"csrf": csrf, "preview": field(page, "preview")}
+            return request("/manage/apply", cookie=cookie, form=form)
+
+        before = service.path.read_bytes()
+        status, _, page = preview(tag="Row", field_type="ftInteger", fill="4", default="7")
+        assert status == 200 and "Shelf → Row".encode() in page and b"Blanks filled: 1" in page
+        assert service.path.read_bytes() == before
+        status, headers, _ = apply(page)
+        assert status == 303 and headers["Location"] == path
+        saved = load(service.path)
+        values = editable_custom_fields(saved.get(1), saved.metadata)
+        assert [(item.tag, item.kind, item.value) for item in values] == [("Row", "ftInteger", "4")]
+        assert b"name='default' type='text' value='7'" in request(path, cookie=cookie)[2]
+
+        assert preview(tag="Row", field_type="ftInteger", default="word")[0] == 422
+        assert preview(tag="Row", field_type="ftInteger", position="9")[0] == 422
+        page = preview(tag="Row", field_type="ftInteger", remove="1")[2]
+        assert b"Delete Row" in page and apply(page)[0] == 303
+        assert not custom_field_definitions(load(service.path).metadata)
+
+
+def test_web_exports_and_prints_a_selection(tmp_path):
+    service = CatalogService(tmp_path / "movies.json")
+    service.add_many([Movie(title="Alpha"), Movie(title="Beta"), Movie(title="Gamma")])
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+        chosen = {
+            f"select_{number}": movie_revision(service.catalog.get(number)) for number in (1, 3)
+        }
+        for action, target in (("export", "/manage/export"), ("report", "/reports")):
+            form = {"csrf": csrf, "action": action, "catalog_query": "q=a", **chosen}
+            status, headers, _ = request("/manage/selection", cookie=cookie, form=form)
+            location = headers["Location"]
+            assert status == 303 and location == f"{target}?q=a&numbers=1%2C3"
+            page = request(location, cookie=cookie)[2]
+            assert b"value='1,3'" in page and b"selected>Selected" in page
+
+        def export(**values):
+            form = {"csrf": csrf, "format": "csv", "scope": "Selected", **values}
+            status, _, body = request("/manage/export", cookie=cookie, form=form)
+            return status, body
+
+        status, body = export(numbers="3, 1")
+        assert status == 200 and b"Alpha" in body and b"Gamma" in body and b"Beta" not in body
+        for bad in ("", "x", "1,9"):
+            assert export(numbers=bad)[0] == 422
+            assert request(f"/print?scope=Selected&numbers={bad}")[0] == 422
+        report = request("/print?scope=Selected&numbers=1,3&sort=title&descending=1")[2]
+        assert report.index(b"Gamma") < report.index(b"Alpha") and b"Beta" not in report
+        report = request("/print?scope=Filtered&query_q=beta")[2]
+        assert b"Beta" in report and b"Alpha" not in report
+        assert request("/print?sort=nope")[0] == 422
+        status, _, body = request(
+            "/api/v1/export/csv?scope=Selected&numbers=2", token="test-editor-secret"
+        )
+        assert status == 200 and b"Beta" in body and b"Alpha" not in body

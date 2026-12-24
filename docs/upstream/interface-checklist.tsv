@@ -245,12 +245,12 @@ PictureDragDrop.dfm	45	btn4	TCorelButton			N/A	-	-	N/A	N/A	-	-	-	Hidden button i
 PictureDragDrop.dfm	64	rbtStorePic	TRadioButton			Available	-	Drop one image on a movie	Available	Missing	-	-	tests/gui/test_gui_display.py::test_repair_ambiguous_links_drop_and_export	Web does not accept dropped files.
 PictureDragDrop.dfm	67	rbtCopyPicInCatDir	TRadioButton			Available	-	Drop one image on a movie	Available	Missing	-	-	tests/gui/test_gui_display.py::test_new_pictures_can_be_copied_and_the_choice_is_remembered	Web does not accept dropped files.
 PictureDragDrop.dfm	72	CBDoNotAsk	TCheckBox			Available	-	Drop one image on a movie	Available	Missing	-	-	tests/gui/test_gui_display.py::test_new_pictures_can_be_copied_and_the_choice_is_remembered	Turn the question on again in Preferences.
-about.dfm	1	AboutWin	TAboutWin			Available	-	About AMC Python	Available	Missing	-	-	tests/gui/test_gui_display.py::test_about_dialog_opens_over_a_real_window	Web has no About page.
+about.dfm	1	AboutWin	TAboutWin			Available	-	About AMC Python	Available	Available	-	-	tests/gui/test_gui_display.py::test_about_dialog_opens_over_a_real_window | tests/integration/test_web_editor.py::test_web_help_about_and_update_check	-
 about.dfm	86	btn1	TCorelButton	btn1Click		Missing	-	-	Missing	Missing	-	-	-	No credits page.
-about.dfm	94	btn2	TCorelButton	btn2Click		Partial	-	About AMC Python	Partial	Missing	-	-	-	Shows the program version, not the versions of components.
-about.dfm	102	btn3	TCorelButton			Available	-	About AMC Python	Available	Missing	-	-	-	No matching web page.
+about.dfm	94	btn2	TCorelButton	btn2Click		Partial	-	About AMC Python	Partial	Partial	-	-	tests/integration/test_web_editor.py::test_web_help_about_and_update_check	Shows the program version, not the versions of components.
+about.dfm	102	btn3	TCorelButton			Available	-	About AMC Python	Available	Different	-	-	-	Leave the page on the web.
 about.dfm	112	btn4	TCorelButton			N/A	-	-	N/A	N/A	-	-	-	Hidden button inherited from the base dialog.
-customfieldsmanager.dfm	1	CustomFieldsManagerWin	TCustomFieldsManagerWin			Partial	-	Custom Field Definitions	Partial	Partial	-	-	-	Edits name, tag, type and choices. Desktop also sets defaults and order. Grouping, list behaviour and media mapping have no editor.
+customfieldsmanager.dfm	1	CustomFieldsManagerWin	TCustomFieldsManagerWin			Partial	-	Custom Field Definitions	Partial	Partial	-	-	tests/integration/test_web_editor.py::test_web_changes_and_deletes_custom_fields_after_a_preview	Edits name, tag, type and choices. Sets defaults and order. Grouping, list behaviour and media mapping have no editor.
 customfieldsmanager.dfm	157	btnInsertFieldTag	TTBXButton			Missing	-	-	Missing	Missing	-	-	-	No editor for this field property.
 customfieldsmanager.dfm	171	ETemplate	TEdit			Missing	-	-	Missing	Missing	-	-	-	No editor for this field property.
 customfieldsmanager.dfm	182	btn1	TCorelButton			Available	-	Cancel	Available	Different	-	-	-	Leave the page on the web.
@@ -260,9 +260,9 @@ customfieldsmanager.dfm	205	btn4	TCorelButton			N/A	-	-	N/A	N/A	-	-	-	Hidden but
 customfieldsmanager.dfm	210	EName	TEdit			Available	-	Display name	Available	Available	-	-	tests/gui/test_gui_display.py::test_edit_custom_definition_preserves_tags_and_imported_movie_values	-
 customfieldsmanager.dfm	220	EListValues	TMemo			Available	-	List choices	Available	Available	-	-	tests/gui/test_gui_display.py::test_edit_custom_definition_preserves_tags_and_imported_movie_values	-
 customfieldsmanager.dfm	231	EField	TComboBox			Available	-	Field	Available	Available	-	-	-	-
-customfieldsmanager.dfm	243	EType	TComboBox			Available	-	Custom Field Definitions	Available	Partial	-	-	tests/gui/test_gui_display.py::test_add_custom_field_preserves_existing_values_and_exports	Web sets this only when it adds a field.
+customfieldsmanager.dfm	243	EType	TComboBox			Available	-	Custom Field Definitions	Available	Available	-	-	tests/gui/test_gui_display.py::test_add_custom_field_preserves_existing_values_and_exports | tests/integration/test_web_editor.py::test_web_changes_and_deletes_custom_fields_after_a_preview	-
 customfieldsmanager.dfm	258	EMultiValues	TCheckBox	EMultiValuesClick		Missing	-	-	Missing	Missing	-	-	-	No editor for this field property.
-customfieldsmanager.dfm	268	ETag	TEdit			Available	-	Custom Field Definitions	Available	Partial	-	-	tests/gui/test_gui_display.py::test_add_custom_field_preserves_existing_values_and_exports	Web sets this only when it adds a field.
+customfieldsmanager.dfm	268	ETag	TEdit			Available	-	Custom Field Definitions	Available	Available	-	-	tests/gui/test_gui_display.py::test_add_custom_field_preserves_existing_values_and_exports | tests/integration/test_web_editor.py::test_web_changes_and_deletes_custom_fields_after_a_preview	-
 customfieldsmanager.dfm	277	EExt	TEdit			Missing	-	-	Missing	Missing	-	-	-	No editor for this field property.
 customfieldsmanager.dfm	287	EMediaInfo	TComboBox			Missing	-	-	Missing	Missing	-	-	-	No editor for this field property.
 customfieldsmanager.dfm	302	EMultiValuesSep	TComboBox			Missing	-	-	Missing	Missing	-	-	-	No editor for this field property.
@@ -272,12 +272,12 @@ customfieldsmanager.dfm	340	btnImport	TTBXButton	btnImportClick		Missing	-	-	Mis
 customfieldsmanager.dfm	352	btnExport	TTBXButton	btnExportClick		Missing	-	-	Missing	Missing	-	-	-	No separate file for definitions.
 customfieldsmanager.dfm	364	btnClearAll	TTBXButton	btnClearAllClick		Missing	-	-	Missing	Missing	-	-	-	No command removes every definition at once.
 customfieldsmanager.dfm	376	btnApply	TTBXButton	btnApplyClick		Available	-	Save	Available	Available	-	-	-	Changes save to the catalog at once.
-customfieldsmanager.dfm	388	btnDel	TTBXButton	btnDelClick		Available	-	Structure	Available	Missing	-	-	tests/gui/test_gui_display.py::test_structure_preview_cancel_then_apply	Web cannot delete a definition.
+customfieldsmanager.dfm	388	btnDel	TTBXButton	btnDelClick		Available	-	Structure	Available	Available	-	-	tests/gui/test_gui_display.py::test_structure_preview_cancel_then_apply | tests/integration/test_web_editor.py::test_web_changes_and_deletes_custom_fields_after_a_preview	-
 customfieldsmanager.dfm	401	EListCatalogValues	TCheckBox	EListCatalogValuesClick		Missing	-	-	Missing	Missing	-	-	-	No editor for this field property.
 customfieldsmanager.dfm	412	EListSort	TCheckBox	EListSortClick		Missing	-	-	Missing	Missing	-	-	-	No editor for this field property.
 customfieldsmanager.dfm	423	EListAutoAdd	TCheckBox	EListAutoAddClick		Missing	-	-	Missing	Missing	-	-	-	No editor for this field property.
 customfieldsmanager.dfm	434	EListAutoComplete	TCheckBox	EListAutoCompleteClick		Missing	-	-	Missing	Missing	-	-	-	No editor for this field property.
-customfieldsmanager.dfm	445	EDefaultValue	TComboBox			Available	-	Structure	Available	Missing	-	-	-	Sets the default for new movies. Web cannot change it.
+customfieldsmanager.dfm	445	EDefaultValue	TComboBox			Available	-	Structure	Available	Available	-	-	tests/integration/test_web_editor.py::test_web_changes_and_deletes_custom_fields_after_a_preview	Sets the default for new movies.
 customfieldsmanager.dfm	479	PopupFields	TTBXPopupMenu			N/A	-	-	N/A	N/A	-	-	-	Container. Its items are listed separately.
 export.dfm	1	ExportWin	TExportWin			Partial	-	Export	Partial	Partial	-	-	tests/gui/test_gui_display.py::test_import_and_export_catalog_dialogs_roundtrip_xml	Fields can be chosen for CSV and SQL only.
 export.dfm	31	btn1	TCorelButton	btn1Click		Missing	-	-	Missing	Missing	-	-	-	No help for this window. The Help menu searches commands.
@@ -360,7 +360,7 @@ export.dfm	742	EOrderBy	TComboBox			Available	-	Sort by	Available	Available	-	-	
 export.dfm	747	BtnAdvSort	TCorelButton			Missing	-	-	Missing	Missing	-	-	-	One sort field for each export.
 export.dfm	752	BtnSortDescend	TTBXButton			Available	-	Sort by	Available	Available	-	-	tests/gui/test_gui.py::test_export_with_scope_uses_the_chosen_scope_and_sort	-
 export.dfm	768	rbtAll	TRadioButton	IncludemovClick		Available	-	Movies to include	Available	Available	-	-	tests/gui/test_gui.py::test_export_with_scope_uses_the_chosen_scope_and_sort	-
-export.dfm	772	rbtSelected	TRadioButton	IncludemovClick		Available	-	Movies to include	Available	Missing	-	-	tests/gui/test_gui.py::test_export_with_scope_uses_the_chosen_scope_and_sort	Web offers all, checked or filtered movies.
+export.dfm	772	rbtSelected	TRadioButton	IncludemovClick		Available	-	Movies to include	Available	Available	-	-	tests/gui/test_gui.py::test_export_with_scope_uses_the_chosen_scope_and_sort | tests/integration/test_web_editor.py::test_web_exports_and_prints_a_selection	-
 export.dfm	776	rbtChecked	TRadioButton	IncludemovClick		Available	-	Movies to include	Available	Available	-	-	tests/gui/test_gui.py::test_export_with_scope_uses_the_chosen_scope_and_sort	-
 export.dfm	780	rbtVisible	TRadioButton	IncludemovClick		Available	-	Movies to include	Available	Available	-	-	tests/gui/test_gui.py::test_export_with_scope_uses_the_chosen_scope_and_sort	-
 export.dfm	797	CBCopyPictures	TCheckBox	CBCopyPicturesClick		Available	-	Export HTML Template	Available	Missing	-	-	tests/gui/test_gui.py::test_window_html_export_with_ant_template_renders_full_and_individual	Web exports the page without pictures.
@@ -474,9 +474,9 @@ framefilenaming.dfm	101	EMovieInfo	TComboBox	EMovieInfoClick		Available	-	File n
 framefilenaming.dfm	116	EExtraInfo	TComboBox	EExtraInfoClick		Available	-	File names in Export Pictures and Manage Pictures	Available	Available	-	-	tests/unit/test_picture_tools.py::test_picture_names_follow_the_original_rules	-
 framefilenaming.dfm	130	CBMovieNumberAddZeroes	TCheckBox			Available	-	Add leading zeros to numbers	Available	Available	-	-	tests/unit/test_picture_tools.py::test_picture_names_follow_the_original_rules	One check box covers movie and Extra numbers.
 framefilenaming.dfm	138	CBExtraNumberAddZeroes	TCheckBox			Available	-	Add leading zeros to numbers	Available	Available	-	-	tests/unit/test_picture_tools.py::test_picture_names_follow_the_original_rules	One check box covers movie and Extra numbers.
-frameincludemov.dfm	1	IncludemovFrame	TIncludemovFrame			Available	-	Movies to include	Available	Partial	-	-	tests/gui/test_gui.py::test_export_with_scope_uses_the_chosen_scope_and_sort	Web has no Selected choice.
+frameincludemov.dfm	1	IncludemovFrame	TIncludemovFrame			Available	-	Movies to include	Available	Available	-	-	tests/gui/test_gui.py::test_export_with_scope_uses_the_chosen_scope_and_sort | tests/integration/test_web_editor.py::test_web_exports_and_prints_a_selection	-
 frameincludemov.dfm	18	rbtAll	TRadioButton			Available	-	Movies to include	Available	Available	-	-	tests/gui/test_gui.py::test_export_with_scope_uses_the_chosen_scope_and_sort	-
-frameincludemov.dfm	27	rbtSelected	TRadioButton			Available	-	Movies to include	Available	Missing	-	-	tests/gui/test_gui.py::test_export_with_scope_uses_the_chosen_scope_and_sort	Web offers all, checked or filtered movies.
+frameincludemov.dfm	27	rbtSelected	TRadioButton			Available	-	Movies to include	Available	Available	-	-	tests/gui/test_gui.py::test_export_with_scope_uses_the_chosen_scope_and_sort | tests/integration/test_web_editor.py::test_web_exports_and_prints_a_selection	-
 frameincludemov.dfm	36	rbtChecked	TRadioButton			Available	-	Movies to include	Available	Available	-	-	tests/gui/test_gui.py::test_export_with_scope_uses_the_chosen_scope_and_sort	-
 frameincludemov.dfm	45	rbtVisible	TRadioButton			Available	-	Movies to include	Available	Available	-	-	tests/gui/test_gui.py::test_export_with_scope_uses_the_chosen_scope_and_sort	-
 frameincludepic.dfm	1	IncludepicFrame	TIncludepicFrame			Available	-	Manage Pictures → Pictures, and the export options	Available	Available	-	-	tests/gui/test_gui_display.py::test_picture_manager_previews_stops_and_applies | tests/integration/test_web_editor.py::test_web_picture_manager_stays_inside_the_catalog_folder	-
@@ -516,16 +516,16 @@ framemovie.dfm	1115	EAudioFormat	TComboBox			Available	-	Movie editor	Available	
 framemovie.dfm	1131	EAudioBitrate	TAntJvSpinEdit			Available	-	Movie editor	Available	Available	-	-	-	-
 framemoviecustom.dfm	1	MovieFrameCustom	TMovieFrameCustom			Partial	-	Custom Field Definitions	Partial	Partial	-	-	-	Values and definitions can be edited. The layout is automatic.
 framemoviecustom.dfm	14	ActionAddCustomField	TAction	ActionAddCustomField		Available	Caption: Add a custom field	Add Custom Field	Available	Available	-	-	tests/gui/test_gui_display.py::test_add_custom_field_preserves_existing_values_and_exports	-
-framemoviecustom.dfm	19	ActionDeleteCustomField	TAction	ActionDeleteCustomField		Available	Caption: Delete custom field	Structure	Available	Missing	-	-	tests/gui/test_gui_display.py::test_structure_preview_cancel_then_apply	Web cannot delete a definition.
+framemoviecustom.dfm	19	ActionDeleteCustomField	TAction	ActionDeleteCustomField		Available	Caption: Delete custom field	Structure	Available	Available	-	-	tests/gui/test_gui_display.py::test_structure_preview_cancel_then_apply | tests/integration/test_web_editor.py::test_web_changes_and_deletes_custom_fields_after_a_preview	-
 framemoviecustom.dfm	24	ActionMoveResizeCustomFields	TAction	ActionMoveResizeCustomFields		Missing	Caption: Move custom fields	-	Missing	Missing	-	-	-	Fields use an automatic layout.
-framemoviecustom.dfm	29	ActionModifyCustomField	TAction	ActionModifyCustomField		Available	Caption: Modify custom field	Custom Field Definitions	Available	Partial	-	-	tests/gui/test_gui_display.py::test_edit_custom_definition_preserves_tags_and_imported_movie_values	Web changes the name and choices.
+framemoviecustom.dfm	29	ActionModifyCustomField	TAction	ActionModifyCustomField		Available	Caption: Modify custom field	Custom Field Definitions	Available	Available	-	-	tests/gui/test_gui_display.py::test_edit_custom_definition_preserves_tags_and_imported_movie_values | tests/integration/test_web_editor.py::test_web_changes_and_deletes_custom_fields_after_a_preview	-
 framemoviecustom.dfm	34	ActionDefaultPositioning	TAction	ActionDefaultPositioning		Missing	Caption: Default positioning	-	Missing	Missing	-	-	-	Fields use an automatic layout.
 framemoviecustom.dfm	39	ActionAutoStretchWidth	TAction	ActionAutoStretchWidth		Missing	Caption: Auto stretch width	-	Missing	Missing	-	-	-	Fields use an automatic layout.
 framemoviecustom.dfm	44	ActionAutoStretchHeight	TAction	ActionAutoStretchHeight		Missing	Caption: Auto stretch height	-	Missing	Missing	-	-	-	Fields use an automatic layout.
 framemoviecustom.dfm	50	PopupCustomField	TTBPopupMenu			N/A	-	-	N/A	N/A	-	-	-	Container. Its items are listed separately.
 framemoviecustom.dfm	53	TBAddCustomField	TTBXItem	ActionAddCustomField		Available	Caption: Add a custom field	Add Custom Field	Available	Available	-	-	tests/gui/test_gui_display.py::test_add_custom_field_preserves_existing_values_and_exports	-
-framemoviecustom.dfm	56	TBModifyCustomField	TTBXItem	ActionModifyCustomField		Available	Caption: Modify custom field	Custom Field Definitions	Available	Partial	-	-	tests/gui/test_gui_display.py::test_edit_custom_definition_preserves_tags_and_imported_movie_values	Web changes the name and choices.
-framemoviecustom.dfm	59	TBDeleteCustomField	TTBXItem	ActionDeleteCustomField		Available	Caption: Delete custom field	Structure	Available	Missing	-	-	tests/gui/test_gui_display.py::test_structure_preview_cancel_then_apply	Web cannot delete a definition.
+framemoviecustom.dfm	56	TBModifyCustomField	TTBXItem	ActionModifyCustomField		Available	Caption: Modify custom field	Custom Field Definitions	Available	Available	-	-	tests/gui/test_gui_display.py::test_edit_custom_definition_preserves_tags_and_imported_movie_values | tests/integration/test_web_editor.py::test_web_changes_and_deletes_custom_fields_after_a_preview	-
+framemoviecustom.dfm	59	TBDeleteCustomField	TTBXItem	ActionDeleteCustomField		Available	Caption: Delete custom field	Structure	Available	Available	-	-	tests/gui/test_gui_display.py::test_structure_preview_cancel_then_apply | tests/integration/test_web_editor.py::test_web_changes_and_deletes_custom_fields_after_a_preview	-
 framemoviecustom.dfm	62	TBSep1	TTBXSeparatorItem			N/A	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 framemoviecustom.dfm	64	TBAutoStretchWidth	TTBXItem	ActionAutoStretchWidth		Missing	Caption: Auto stretch width	-	Missing	Missing	-	-	-	Fields use an automatic layout.
 framemoviecustom.dfm	67	TBAutoStretchHeight	TTBXItem	ActionAutoStretchHeight		Missing	Caption: Auto stretch height	-	Missing	Missing	-	-	-	Fields use an automatic layout.
@@ -884,9 +884,9 @@ importmethod.dfm	79	grpImportMethod	TRadioGroup	grpImportMethodClick		Available	
 importmethod.dfm	94	chkImportExtrasNew	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	Extras follow their movie. No separate choice.
 importmethod.dfm	105	chkDeleteExtras	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	Extras follow their movie. No separate choice.
 importmethod.dfm	114	chkImportExtras	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	Extras follow their movie. No separate choice.
-languageselect.dfm	1	LanguageWin	TLanguageWin			Partial	-	Preferences	Partial	Missing	-	-	tests/gui/test_gui_display.py::test_preferences_dialog_opens_over_a_real_window	Spanish and French are partial. Restart to apply. Web management text is English.
-languageselect.dfm	20	btn1	TCorelButton			Available	-	Menu language	Available	Missing	-	-	-	No matching web page.
-languageselect.dfm	29	btn2	TCorelButton			Available	-	Menu language	Available	Missing	-	-	-	No matching web page.
+languageselect.dfm	1	LanguageWin	TLanguageWin			Partial	-	Preferences	Partial	Partial	-	-	tests/gui/test_gui_display.py::test_preferences_dialog_opens_over_a_real_window | tests/integration/test_web_editor.py::test_web_preferences_apply_to_a_plain_catalog_page	Spanish and French are partial. Restart to apply. Web management text is English.
+languageselect.dfm	20	btn1	TCorelButton			Available	-	Menu language	Available	Available	-	-	tests/integration/test_web_editor.py::test_web_preferences_apply_to_a_plain_catalog_page	-
+languageselect.dfm	29	btn2	TCorelButton			Available	-	Menu language	Available	Different	-	-	-	Leave the page on the web.
 languageselect.dfm	38	btn3	TCorelButton			N/A	-	-	N/A	N/A	-	-	-	Hidden button inherited from the base dialog.
 languageselect.dfm	43	btn4	TCorelButton			N/A	-	-	N/A	N/A	-	-	-	Hidden button inherited from the base dialog.
 loan.dfm	1	LoanWin	TLoanWin			Partial	-	Loans	Partial	Partial	-	-	tests/gui/test_gui_display.py::test_loan_out_dialog_checks_out_a_real_movie	Loans are made from the movie list. No separate loan window.
@@ -982,15 +982,15 @@ main.dfm	1152	TBSeparatorDisplay	TTBXSeparatorItem			N/A	-	-	N/A	N/A	-	-	-	Visua
 main.dfm	1154	TBItemFieldsManager	TTBXItem	ActionManageFields		Partial	Manage custom fields	Custom field definitions	Partial	Partial	0.9.2	P1	tests/gui/test_gui_display.py::test_edit_custom_definition_preserves_tags_and_imported_movie_values | tests/gui/test_gui_display.py::test_structure_preview_cancel_then_apply	Preview type, tag, order, fill and deletion on desktop. Check filters manually.
 main.dfm	1157	TBItemPicManager	TTBXItem	ActionManagePictures		Partial	Caption: Manage pictures...	Web: Assign and clear pictures	Partial	Partial	-	-	-	Web: Cannot convert the pictures of a whole catalog.
 main.dfm	1161	TBItemScripting	TTBXItem	ActionToolsScripting		Partial	Run scripts	Script Manager and browser previews	Partial	Partial	0.9.2	P0	tests/gui/test_gui_display.py::test_script_manager_previews_batch_and_undoes_it_in_one_step | tests/integration/test_web_editor.py::test_web_batch_scripts_use_configured_sources_and_atomic_apply | tests/integration/test_web_editor.py::test_private_background_script_questions_cancel_and_logout	Browser background questions are scoped to one editor session.
-main.dfm	1165	TBItemRenumber	TTBXItem	ActionMovieRenumber		Available	Caption: Renumber...	-	Available	Missing	-	-	-	Web: Web cannot renumber movies.
+main.dfm	1165	TBItemRenumber	TTBXItem	ActionMovieRenumber		Available	Caption: Renumber...	-	Available	Available	-	-	tests/integration/test_web_editor.py::test_web_renumbers_after_sorting	-
 main.dfm	1169	TBItemLoans	TTBXItem	ActionLoan		Partial	Manage loans	Checkout and return	Partial	Partial	0.7.1	P1	tests/gui/test_gui_display.py::test_loan_out_dialog_checks_out_a_real_movie | tests/integration/test_web_editor.py::test_editor_requires_session_and_csrf_and_supports_movie_and_loan_actions | tests/gui/test_gui_display.py::test_group_loan_cancel_apply_undo	Check history and due dates separately from the current borrower.
 main.dfm	1172	TBItemStats	TTBXItem	ActionMovieStats		Available	Caption: Statistics...	Web: Statistics	Available	Partial	-	-	-	Web: Totals and top values. No charts.
 main.dfm	1175	TBItemHTMLEdit	TTBXItem	ActionHTMLEditor		Partial	Edit HTML templates	HTML Template Editor	Partial	Partial	0.9.2	P0	tests/gui/test_gui_display.py::test_html_template_editor_save_reopen_print_preserves_catalog | tests/unit/test_html_template.py::test_print_all_layout_escapes_contents_and_breaks_pages	Desktop prints one movie or the catalog. Browser previews one restricted layout.
-main.dfm	1179	TBItemPreferences	TTBXItem	ActionOptions		Partial	Caption: Preferences...	-	Partial	Missing	-	-	-	Web: Web has no preferences page.
+main.dfm	1179	TBItemPreferences	TTBXItem	ActionOptions		Partial	Caption: Preferences...	-	Partial	Partial	-	-	tests/integration/test_web_editor.py::test_web_preferences_apply_to_a_plain_catalog_page	Web: Display settings and language only.
 main.dfm	1182	TBItemLanguage	TTBXItem	ActionLanguage		Partial	Select language	Menu language	Partial	Desktop only	0.7.2	P1	tests/gui/test_gui_display.py::test_localized_workspace	Partial Spanish and French. Browser text is English.
 main.dfm	1186	TBSeparatorMisc	TTBXSeparatorItem			N/A	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
-main.dfm	1188	TBItemHelp	TTBXItem	ActionHelpIndex		Partial	Caption: Help index	-	Partial	Missing	-	-	-	Web: Read the documentation separately.
-main.dfm	1191	TBItemAbout	TTBXItem	ActionHelpAbout		Available	Caption: About...	-	Available	Missing	-	-	-	Web: Web has no About page.
+main.dfm	1188	TBItemHelp	TTBXItem	ActionHelpIndex		Partial	Caption: Help index	-	Partial	Partial	-	-	tests/integration/test_web_editor.py::test_web_help_about_and_update_check	Web: The Help page links the guides on GitHub.
+main.dfm	1191	TBItemAbout	TTBXItem	ActionHelpAbout		Available	Caption: About...	-	Available	Available	-	-	tests/integration/test_web_editor.py::test_web_help_about_and_update_check	-
 main.dfm	1195	TBSeparatorHelp	TTBXSeparatorItem			N/A	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 main.dfm	1198	TBItemExit	TTBXItem	ActionExit		Available	Caption: Exit	Web: Sign out	Available	Different	-	-	-	Web: Closing the page leaves the server running.
 main.dfm	1203	ToolbarMenu	TTBXToolbar			N/A	-	-	N/A	N/A	-	-	-	Container. Its items are listed separately.
@@ -1089,17 +1089,17 @@ main.dfm	1567	MnuMnuTls	TTBXSubmenuItem	ActionMenuTools		Partial	Caption: Tools	
 main.dfm	1569	MnuTlsMan	TTBXItem	ActionManageFields		Partial	Manage custom fields	Custom field definitions	Partial	Partial	0.9.2	P1	tests/gui/test_gui_display.py::test_edit_custom_definition_preserves_tags_and_imported_movie_values | tests/gui/test_gui_display.py::test_structure_preview_cancel_then_apply	Preview type, tag, order, fill and deletion on desktop. Check filters manually.
 main.dfm	1572	MnuTlsPic	TTBXItem	ActionManagePictures		Partial	Caption: Manage pictures...	Web: Assign and clear pictures	Partial	Partial	-	-	-	Web: Cannot convert the pictures of a whole catalog.
 main.dfm	1575	MnuTlsScr	TTBXItem	ActionToolsScripting		Partial	Run scripts	Script Manager and browser previews	Partial	Partial	0.9.2	P0	tests/gui/test_gui_display.py::test_script_manager_previews_batch_and_undoes_it_in_one_step | tests/integration/test_web_editor.py::test_web_batch_scripts_use_configured_sources_and_atomic_apply | tests/integration/test_web_editor.py::test_private_background_script_questions_cancel_and_logout	Browser background questions are scoped to one editor session.
-main.dfm	1578	MnuTlsRen	TTBXItem	ActionMovieRenumber		Available	Caption: Renumber...	-	Available	Missing	-	-	-	Web: Web cannot renumber movies.
+main.dfm	1578	MnuTlsRen	TTBXItem	ActionMovieRenumber		Available	Caption: Renumber...	-	Available	Available	-	-	tests/integration/test_web_editor.py::test_web_renumbers_after_sorting	-
 main.dfm	1581	MnuTlsLoa	TTBXItem	ActionLoan		Partial	Manage loans	Checkout and return	Partial	Partial	0.7.1	P1	tests/gui/test_gui_display.py::test_loan_out_dialog_checks_out_a_real_movie | tests/integration/test_web_editor.py::test_editor_requires_session_and_csrf_and_supports_movie_and_loan_actions | tests/gui/test_gui_display.py::test_group_loan_cancel_apply_undo	Check history and due dates separately from the current borrower.
 main.dfm	1584	MnuTlsSta	TTBXItem	ActionMovieStats		Available	Caption: Statistics...	Web: Statistics	Available	Partial	-	-	-	Web: Totals and top values. No charts.
 main.dfm	1587	MnuTlsHed	TTBXItem	ActionHTMLEditor		Partial	Edit HTML templates	HTML Template Editor	Partial	Partial	0.9.2	P0	tests/gui/test_gui_display.py::test_html_template_editor_save_reopen_print_preserves_catalog | tests/unit/test_html_template.py::test_print_all_layout_escapes_contents_and_breaks_pages	Desktop prints one movie or the catalog. Browser previews one restricted layout.
 main.dfm	1590	MnuTls__2	TTBXSeparatorItem			N/A	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
-main.dfm	1592	MnuTlsOpt	TTBXItem	ActionOptions		Partial	Caption: Preferences...	-	Partial	Missing	-	-	-	Web: Web has no preferences page.
+main.dfm	1592	MnuTlsOpt	TTBXItem	ActionOptions		Partial	Caption: Preferences...	-	Partial	Partial	-	-	tests/integration/test_web_editor.py::test_web_preferences_apply_to_a_plain_catalog_page	Web: Display settings and language only.
 main.dfm	1595	MnuTlsLng	TTBXItem	ActionLanguage		Partial	Select language	Menu language	Partial	Desktop only	0.7.2	P1	tests/gui/test_gui_display.py::test_localized_workspace	Partial Spanish and French. Browser text is English.
-main.dfm	1599	MnuMnuHlp	TTBXSubmenuItem	ActionMenuHelp		Partial	Caption: Help	-	Partial	Missing	-	-	-	Web: Web has no Help menu.
-main.dfm	1601	MnuHlpIdx	TTBXItem	ActionHelpIndex		Partial	Caption: Help index	-	Partial	Missing	-	-	-	Web: Read the documentation separately.
-main.dfm	1604	MnuHlpAbt	TTBXItem	ActionHelpAbout		Available	Caption: About...	-	Available	Missing	-	-	-	Web: Web has no About page.
-main.dfm	1607	MnuHlpVer	TTBXItem	ActionHelpVersion		Available	Caption: Versions...	-	Available	Missing	-	-	-	Web: Web has no update check.
+main.dfm	1599	MnuMnuHlp	TTBXSubmenuItem	ActionMenuHelp		Partial	Caption: Help	-	Partial	Partial	-	-	tests/integration/test_web_editor.py::test_web_help_about_and_update_check	Web: One Help page.
+main.dfm	1601	MnuHlpIdx	TTBXItem	ActionHelpIndex		Partial	Caption: Help index	-	Partial	Partial	-	-	tests/integration/test_web_editor.py::test_web_help_about_and_update_check	Web: The Help page links the guides on GitHub.
+main.dfm	1604	MnuHlpAbt	TTBXItem	ActionHelpAbout		Available	Caption: About...	-	Available	Available	-	-	tests/integration/test_web_editor.py::test_web_help_about_and_update_check	-
+main.dfm	1607	MnuHlpVer	TTBXItem	ActionHelpVersion		Available	Caption: Versions...	-	Available	Available	-	-	tests/integration/test_web_editor.py::test_web_help_about_and_update_check	Web: Editors check from the About page.
 main.dfm	1668	cbxField	TComboBox	cbxFieldClick		Available	-	Search in field	Available	Available	-	-	tests/gui/test_gui_display.py::test_search_bar_field_scope_whole_field_and_reverse_filter_the_real_table	-
 main.dfm	1681	EValue	TEdit			Available	-	Search	Available	Available	-	-	tests/gui/test_gui_display.py::test_search_bar_field_scope_whole_field_and_reverse_filter_the_real_table	-
 main.dfm	1691	CBWholefield	TCheckBox	ActionFindWholefield		Available	Caption: Whole field only	Web: Whole field only	Available	Available	-	-	-	-
@@ -1109,11 +1109,11 @@ main.dfm	1715	CBReverseResults	TCheckBox	ActionFindReverse		Available	Caption: R
 main.dfm	1723	BtnInsertFieldTag	TTBXButton			Missing	-	-	Missing	Missing	-	-	-	Type the field names and operators in Advanced Search.
 main.dfm	1736	BtnInsertOperator	TTBXButton			Missing	-	-	Missing	Missing	-	-	-	Type the field names and operators in Advanced Search.
 main.dfm	1799	ActionMovieRandom	TAction	ActionMovieRandom	119	Available	Caption: Random	Web: Random movie	Available	Available	-	-	-	-
-main.dfm	1806	ActionOptions	TAction	ActionOptions	121	Partial	Caption: Preferences...	-	Partial	Missing	-	-	-	Web: Web has no preferences page.
+main.dfm	1806	ActionOptions	TAction	ActionOptions	121	Partial	Caption: Preferences...	-	Partial	Partial	-	-	tests/integration/test_web_editor.py::test_web_preferences_apply_to_a_plain_catalog_page	Web: Display settings and language only.
 main.dfm	1813	ActionFileNew	TAction	ActionFileNew	16462	Available	Create a catalog	New Catalog	Available	Desktop only	0.7.1	P0	tests/gui/test_gui_display.py::test_catalog_creation_saved_filter_and_grid	The web server works on one configured catalog.
 main.dfm	1820	ActionLanguage	TAction	ActionLanguage		Partial	Select language	Menu language	Partial	Desktop only	0.7.2	P1	tests/gui/test_gui_display.py::test_localized_workspace	Partial Spanish and French. Browser text is English.
 main.dfm	1826	ActionFindFindnext	TAction	ActionFindFindnext	114	Available	Caption: Find next	Web: Search results	Available	Different	-	-	-	Web: Search filters the list instead of moving between matches.
-main.dfm	1833	ActionHelpVersion	TAction	ActionHelpVersion		Available	Caption: Versions...	-	Available	Missing	-	-	-	Web: Web has no update check.
+main.dfm	1833	ActionHelpVersion	TAction	ActionHelpVersion		Available	Caption: Versions...	-	Available	Available	-	-	tests/integration/test_web_editor.py::test_web_help_about_and_update_check	Web: Editors check from the About page.
 main.dfm	1839	ActionToolsScripting	TAction	ActionToolsScripting	8309	Partial	Run scripts	Script Manager and browser previews	Partial	Partial	0.9.2	P0	tests/gui/test_gui_display.py::test_script_manager_previews_batch_and_undoes_it_in_one_step | tests/integration/test_web_editor.py::test_web_batch_scripts_use_configured_sources_and_atomic_apply | tests/integration/test_web_editor.py::test_private_background_script_questions_cancel_and_logout	Browser background questions are scoped to one editor session.
 main.dfm	1846	ActionToolsGrid	TAction	ActionToolsGrid	8307	Partial	Caption: Display as grid	Web: Table columns	Partial	Partial	-	-	-	Web: Choose the columns. No fonts or colours.
 main.dfm	1855	ActionFindDisplay	TAction	ActionFindDisplay		Partial	Caption: Display results	Web: Search	Partial	Different	-	-	-	Web: Search is always visible.
@@ -1132,10 +1132,10 @@ main.dfm	1941	ActionMovieFilePath	TAction	ActionMovieFilePath		Partial	Caption: 
 main.dfm	1947	ActionMovieNumber	TAction	ActionMovieNumber	113	Available	Caption: Change number...	Movie → Change Number, Change number on the web	Available	Available	-	-	tests/gui/test_gui_display.py::test_change_number_moves_swaps_and_undoes | tests/integration/test_web_editor.py::test_web_changes_or_swaps_a_movie_number	A number that is in use can be swapped.
 main.dfm	1954	ActionMovieImportFiles	TAction	ActionMovieImportFiles	118	Partial	Import local files	Import Media	Partial	Partial	0.7.4	P0	tests/gui/test_gui_display.py::test_import_media_dialog_inspects_and_adds_a_real_file | tests/integration/test_web_editor.py::test_catalog_import_media_export_backup_and_restore	Browser folder selection stays within the configured media root.
 main.dfm	1961	ActionMenuGridFields	TAction	ActionMenuGridFields		Partial	Caption: Grid fields	Web: Table columns	Partial	Available	-	-	-	-
-main.dfm	1967	ActionMovieRenumber	TAction	ActionMovieRenumber		Available	Caption: Renumber...	-	Available	Missing	-	-	-	Web: Web cannot renumber movies.
+main.dfm	1967	ActionMovieRenumber	TAction	ActionMovieRenumber		Available	Caption: Renumber...	-	Available	Available	-	-	tests/integration/test_web_editor.py::test_web_renumbers_after_sorting	-
 main.dfm	1975	ActionLoan	TAction	ActionLoan	120	Partial	Manage loans	Checkout and return	Partial	Partial	0.7.1	P1	tests/gui/test_gui_display.py::test_loan_out_dialog_checks_out_a_real_movie | tests/integration/test_web_editor.py::test_editor_requires_session_and_csrf_and_supports_movie_and_loan_actions | tests/gui/test_gui_display.py::test_group_loan_cancel_apply_undo	Check history and due dates separately from the current borrower.
-main.dfm	1982	ActionHelpIndex	TAction	ActionHelpIndex	112	Partial	Caption: Help index	-	Partial	Missing	-	-	-	Web: Read the documentation separately.
-main.dfm	1989	ActionHelpAbout	TAction	ActionHelpAbout		Available	Caption: About...	-	Available	Missing	-	-	-	Web: Web has no About page.
+main.dfm	1982	ActionHelpIndex	TAction	ActionHelpIndex	112	Partial	Caption: Help index	-	Partial	Partial	-	-	tests/integration/test_web_editor.py::test_web_help_about_and_update_check	Web: The Help page links the guides on GitHub.
+main.dfm	1989	ActionHelpAbout	TAction	ActionHelpAbout		Available	Caption: About...	-	Available	Available	-	-	tests/integration/test_web_editor.py::test_web_help_about_and_update_check	-
 main.dfm	1995	ActionExit	TAction	ActionExit	32883	Available	Caption: Exit	Web: Sign out	Available	Different	-	-	-	Web: Closing the page leaves the server running.
 main.dfm	2002	ActionPicSelect	TAction	ActionPicSelect	8310	Available	Caption: Select...	Web: Picture upload	Available	Available	-	-	-	Web: Upload an image, link or embed it, and crop it.
 main.dfm	2011	ActionPicDelete	TAction	ActionPicDelete		Available	Caption: Delete	Web: Clear picture	Available	Available	-	-	-	-
@@ -1143,7 +1143,7 @@ main.dfm	2017	ActionPicUndock	TAction	ActionPicUndock	8314	Partial	Undock the pi
 main.dfm	2026	ActionMenuFile	TAction	ActionMenuFile		Partial	Caption: File	Web: Catalog menu	Partial	Partial	-	-	-	Web: Commands are links and buttons.
 main.dfm	2031	ActionMenuMovie	TAction	ActionMenuMovie		Partial	Caption: Movie	Web: Movie page	Partial	Partial	-	-	-	Web: Commands are links and buttons.
 main.dfm	2036	ActionMenuTools	TAction	ActionMenuTools		Partial	Caption: Tools	Web: Manage catalog	Partial	Partial	-	-	-	Web: Commands are links and buttons.
-main.dfm	2041	ActionMenuHelp	TAction	ActionMenuHelp		Partial	Caption: Help	-	Partial	Missing	-	-	-	Web: Web has no Help menu.
+main.dfm	2041	ActionMenuHelp	TAction	ActionMenuHelp		Partial	Caption: Help	-	Partial	Partial	-	-	tests/integration/test_web_editor.py::test_web_help_about_and_update_check	Web: One Help page.
 main.dfm	2046	ActionMovieImportScript	TAction	ActionMovieImportScript	117	Partial	Run scripts	Script Manager and browser previews	Partial	Partial	0.8.0	P0	tests/gui/test_gui_display.py::test_script_manager_previews_batch_and_undoes_it_in_one_step | tests/integration/test_web_editor.py::test_web_batch_scripts_use_configured_sources_and_atomic_apply	Browser provider previews require recordings. Verify each script separately.
 main.dfm	2055	ActionMovieImportCD	TAction	ActionMovieImportCD	16502	Upstream stub	Empty event handler	Import Media	N/A	N/A	-	-	tests/gui/test_gui_display.py::test_import_media_dialog_inspects_and_adds_a_real_file	Media import is a Python enhancement
 main.dfm	2062	ActionMovieSearch	TAction	ActionMovieSearch		Partial	Caption: Search on internet	-	Partial	Missing	-	-	-	Web: No web search command.
@@ -1218,7 +1218,7 @@ main.dfm	2446	MnuMlpSort	TTBXSubmenuItem	ActionMenuSort		Partial	Caption: Sort b
 main.dfm	2450	MnuMlpGrp	TTBXSubmenuItem	ActionMenuGroup		Partial	Caption: Group by	Web: Group	Partial	Partial	-	-	-	Web: Fewer group fields than the original.
 main.dfm	2454	MnuMlpGpf	TTBXSubmenuItem	ActionMenuGroupsFormat		Partial	Caption: Groups formatting	-	Partial	Missing	-	-	-	Web: Groups use whole values.
 main.dfm	2459	PopupToolbar	TTBXPopupMenu			N/A	-	-	N/A	N/A	-	-	-	Container. Its items are listed separately.
-main.dfm	2462	MnuTbpOpt	TTBXItem	ActionOptions		Partial	Caption: Preferences...	-	Partial	Missing	-	-	-	Web: Web has no preferences page.
+main.dfm	2462	MnuTbpOpt	TTBXItem	ActionOptions		Partial	Caption: Preferences...	-	Partial	Partial	-	-	tests/integration/test_web_editor.py::test_web_preferences_apply_to_a_plain_catalog_page	Web: Display settings and language only.
 main.dfm	2465	MnuTbp__1	TTBXSeparatorItem			N/A	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 main.dfm	2467	MnuTbpMtb	TTBXItem	ActionDisplayMainToolbar		Available	Caption: Main Toolbar	-	Available	N/A	-	-	-	Web: Web has no toolbars.
 main.dfm	2470	MnuTbpPtb	TTBXItem	ActionDisplayPictureToolbar		Available	Caption: Picture Toolbar	-	Available	N/A	-	-	-	Web: Web has no toolbars.
@@ -1250,7 +1250,7 @@ number.dfm	61	CBDoNotAsk	TCheckBox			Different	-	-	Different	Different	-	-	-	New
 number.dfm	70	ENumber	TAntJvSpinEdit			Available	-	Movie → Change Number, Change number on the web	Available	Available	-	-	tests/gui/test_gui_display.py::test_change_number_moves_swaps_and_undoes | tests/integration/test_web_editor.py::test_web_changes_or_swaps_a_movie_number	A number that is in use can be swapped.
 number.dfm	82	grpNotUnique	TRadioGroup	grpNotUniqueClick		Different	-	Movie → Change Number, Change number on the web	Different	Different	-	-	tests/gui/test_gui_display.py::test_change_number_moves_swaps_and_undoes | tests/integration/test_web_editor.py::test_web_changes_or_swaps_a_movie_number	A number that is in use can be swapped.
 number.dfm	96	btnFindNum	TTBXButton	btnFindNumClick		Different	-	Movie → Change Number, Change number on the web	Different	Different	-	-	tests/gui/test_gui_display.py::test_change_number_moves_swaps_and_undoes | tests/integration/test_web_editor.py::test_web_changes_or_swaps_a_movie_number	A number that is in use can be swapped.
-options.dfm	1	OptionsWin	TOptionsWin			Partial	-	Preferences	Partial	Missing	-	-	tests/gui/test_gui_display.py::test_preferences_dialog_opens_over_a_real_window	Few of the original settings exist. Web has no preferences page.
+options.dfm	1	OptionsWin	TOptionsWin			Partial	-	Preferences	Partial	Partial	-	-	tests/gui/test_gui_display.py::test_preferences_dialog_opens_over_a_real_window | tests/integration/test_web_editor.py::test_web_preferences_apply_to_a_plain_catalog_page	Few of the original settings exist. Web has display settings and language only.
 options.dfm	18	Bevel1	TBevel			N/A	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options.dfm	22	AntAutoHintLabel1	TAntAutoHintLabel			N/A	-	-	N/A	N/A	-	-	-	Container. Its items are listed separately.
 options.dfm	26	btn1	TCorelButton	btn1Click		Missing	-	-	Missing	Missing	-	-	-	No help for this window. The Help menu searches commands.
@@ -1647,13 +1647,13 @@ printform.dfm	127	TBSeparatorItem3	TTBXSeparatorItem			N/A	-	-	N/A	N/A	-	-	-	Vis
 printform.dfm	129	TBItem14	TTBXItem	ActionPreviewZoomOut		Different	Caption: Zoom out	Browser print dialog	Different	Different	-	-	-	The browser previews and turns the pages.
 printform.dfm	132	EZoom	TTBXEditItem			Different	-	Browser print dialog	Different	Different	-	-	-	The browser previews and turns the pages.
 printform.dfm	137	TBItem16	TTBXItem	ActionPreviewZoomIn		Different	Caption: Zoom in	Browser print dialog	Different	Different	-	-	-	The browser previews and turns the pages.
-printform.dfm	195	EOrderBy	TComboBox			Available	-	Sort by	Available	Missing	-	-	-	Web reports use the catalog order.
+printform.dfm	195	EOrderBy	TComboBox			Available	-	Sort by	Available	Available	-	-	tests/integration/test_web_editor.py::test_web_exports_and_prints_a_selection	-
 printform.dfm	199	BtnAdvSort	TCorelButton	SortByBtnAdvSortClick		Missing	-	-	Missing	Missing	-	-	-	One sort field for each report.
-printform.dfm	206	BtnSortDescend	TTBXButton	IncludeMovClick		Available	-	Sort by	Available	Missing	-	-	-	Web reports use the catalog order.
+printform.dfm	206	BtnSortDescend	TTBXButton	IncludeMovClick		Available	-	Sort by	Available	Available	-	-	tests/integration/test_web_editor.py::test_web_exports_and_prints_a_selection	-
 printform.dfm	223	rbtAll	TRadioButton	IncludeMovClick		Available	-	Movies to include	Available	Available	-	-	-	-
-printform.dfm	227	rbtSelected	TRadioButton	IncludeMovClick		Available	-	Movies to include	Available	Missing	-	-	-	Web reports list all or checked movies.
+printform.dfm	227	rbtSelected	TRadioButton	IncludeMovClick		Available	-	Movies to include	Available	Available	-	-	tests/integration/test_web_editor.py::test_web_exports_and_prints_a_selection	-
 printform.dfm	231	rbtChecked	TRadioButton	IncludeMovClick		Available	-	Movies to include	Available	Available	-	-	-	-
-printform.dfm	235	rbtVisible	TRadioButton	IncludeMovClick		Available	-	Movies to include	Available	Missing	-	-	-	Web reports list all or checked movies.
+printform.dfm	235	rbtVisible	TRadioButton	IncludeMovClick		Available	-	Movies to include	Available	Available	-	-	tests/integration/test_web_editor.py::test_web_exports_and_prints_a_selection	-
 printform.dfm	246	ActionFileLoad	TAction	ActionFileLoad	16463	Partial	Caption: Load template...	HTML Template Editor	Partial	Partial	-	-	-	Uses HTML templates. FreeReport files are not supported.
 printform.dfm	253	ActionFileDesigner	TAction	ActionFileDesigner	115	Partial	Caption: Designer...	HTML Template Editor	Partial	Partial	-	-	-	Edits HTML, not a visual FreeReport layout. Web only previews.
 printform.dfm	260	ActionPrint	TAction	ActionPrint	16464	Available	Caption: Print...	Browser print dialog	Available	Available	-	-	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview	-
@@ -1685,25 +1685,25 @@ printform.dfm	416	TBItem27	TTBXItem	ActionPreviewPageFirst		Different	Caption: F
 printform.dfm	419	TBItem26	TTBXItem	ActionPreviewPageLast		Different	Caption: Last page	Browser print dialog	Different	Different	-	-	-	The browser previews and turns the pages.
 progress.dfm	1	ProgressWin	TProgressWin			Partial	-	Import and script progress	Partial	Partial	-	-	tests/gui/test_gui.py::test_window_import_media_can_be_cancelled_mid_scan	Media import and script previews can be cancelled. Other tasks show no progress.
 progress.dfm	59	btnCancel	TCorelButton	btnCancelClick		Partial	-	Import and script progress	Partial	Partial	-	-	tests/gui/test_gui.py::test_window_import_media_can_be_cancelled_mid_scan	Media import and script previews can be cancelled. Other tasks show no progress.
-properties.dfm	1	PropertiesWin	TPropertiesWin			Partial	-	Catalog Properties	Partial	Missing	-	-	tests/gui/test_gui_display.py::test_edit_catalog_properties_preserves_imported_metadata	Shows owner details and description. Web has no properties page.
-properties.dfm	133	btn1	TCorelButton			Available	-	Catalog Properties	Available	Missing	-	-	-	No matching web page.
-properties.dfm	142	btn2	TCorelButton			Available	-	Catalog Properties	Available	Missing	-	-	-	No matching web page.
+properties.dfm	1	PropertiesWin	TPropertiesWin			Partial	-	Catalog Properties	Partial	Partial	-	-	tests/gui/test_gui_display.py::test_edit_catalog_properties_preserves_imported_metadata	Shows owner details and description.
+properties.dfm	133	btn1	TCorelButton			Available	-	Catalog Properties	Available	Different	-	-	-	Leave the page on the web.
+properties.dfm	142	btn2	TCorelButton			Available	-	Catalog Properties	Available	Different	-	-	-	Leave the page on the web.
 properties.dfm	151	btn3	TCorelButton			N/A	-	-	N/A	N/A	-	-	-	Hidden button inherited from the base dialog.
 properties.dfm	156	btn4	TCorelButton			N/A	-	-	N/A	N/A	-	-	-	Hidden button inherited from the base dialog.
 properties.dfm	161	EFileName	TEdit			Missing	-	-	Missing	Missing	-	-	-	The dialog shows owner details only.
 properties.dfm	174	EFileSize	TEdit			Missing	-	-	Missing	Missing	-	-	-	The dialog shows owner details only.
 properties.dfm	187	EFileVersion	TEdit			Missing	-	-	Missing	Missing	-	-	-	The dialog shows owner details only.
-properties.dfm	200	EOwnerName	TEdit			Available	-	Catalog Properties	Available	Missing	-	-	tests/gui/test_gui_display.py::test_edit_catalog_properties_preserves_imported_metadata	Web has no properties page.
-properties.dfm	208	EDescription	TMemo			Available	-	Catalog Properties	Available	Missing	-	-	tests/gui/test_gui_display.py::test_edit_catalog_properties_preserves_imported_metadata	Web has no properties page.
+properties.dfm	200	EOwnerName	TEdit			Available	-	Catalog Properties	Available	Available	-	-	tests/gui/test_gui_display.py::test_edit_catalog_properties_preserves_imported_metadata	-
+properties.dfm	208	EDescription	TMemo			Available	-	Catalog Properties	Available	Available	-	-	tests/gui/test_gui_display.py::test_edit_catalog_properties_preserves_imported_metadata	-
 properties.dfm	217	EEncoding	TComboBox			Missing	-	-	Missing	Partial	-	-	-	Web asks for the XML encoding on export.
-renumber.dfm	1	RenumberWin	TRenumberWin			Partial	-	Renumber	Partial	Missing	-	-	tests/gui/test_gui.py::test_window_renumbers_after_confirmation	Uses the stored order after one confirmation. Web cannot renumber movies.
-renumber.dfm	20	btn1	TCorelButton			Available	-	Renumber	Available	Missing	-	-	tests/gui/test_gui.py::test_window_renumbers_after_confirmation	Web cannot renumber movies.
-renumber.dfm	29	btn2	TCorelButton	btn2Click		Available	-	Renumber	Available	Missing	-	-	tests/gui/test_gui.py::test_window_renumbers_after_confirmation	Web cannot renumber movies.
+renumber.dfm	1	RenumberWin	TRenumberWin			Partial	-	Renumber	Partial	Available	-	-	tests/gui/test_gui.py::test_window_renumbers_after_confirmation | tests/integration/test_web_editor.py::test_web_renumbers_after_sorting	Desktop uses the stored order after one confirmation.
+renumber.dfm	20	btn1	TCorelButton			Available	-	Renumber	Available	Available	-	-	tests/gui/test_gui.py::test_window_renumbers_after_confirmation | tests/integration/test_web_editor.py::test_web_renumbers_after_sorting	-
+renumber.dfm	29	btn2	TCorelButton	btn2Click		Available	-	Renumber	Available	Available	-	-	tests/gui/test_gui.py::test_window_renumbers_after_confirmation | tests/integration/test_web_editor.py::test_web_renumbers_after_sorting	-
 renumber.dfm	38	btn3	TCorelButton			N/A	-	-	N/A	N/A	-	-	-	Hidden button inherited from the base dialog.
 renumber.dfm	43	btn4	TCorelButton			N/A	-	-	N/A	N/A	-	-	-	Hidden button inherited from the base dialog.
-renumber.dfm	59	EOrderBy	TComboBox			Missing	-	-	Missing	Missing	-	-	-	Renumbering uses the stored catalog order.
-renumber.dfm	62	BtnAdvSort	TCorelButton			Missing	-	-	Missing	Missing	-	-	-	Renumbering uses the stored catalog order.
-renumber.dfm	65	BtnSortDescend	TTBXButton			Missing	-	-	Missing	Missing	-	-	-	Renumbering uses the stored catalog order.
+renumber.dfm	59	EOrderBy	TComboBox			Missing	-	-	Missing	Available	-	-	tests/integration/test_web_editor.py::test_web_renumbers_after_sorting	Desktop renumbering uses the stored catalog order.
+renumber.dfm	62	BtnAdvSort	TCorelButton			Missing	-	-	Missing	Partial	-	-	tests/integration/test_web_editor.py::test_web_renumbers_after_sorting	Web sorts by one field. Desktop renumbering uses the stored catalog order.
+renumber.dfm	65	BtnSortDescend	TTBXButton			Missing	-	-	Missing	Available	-	-	tests/integration/test_web_editor.py::test_web_renumbers_after_sorting	Desktop renumbering uses the stored catalog order.
 sort.dfm	1	SortWin	TSortWin			Partial	-	Sort Movies	Partial	Partial	-	-	tests/gui/test_gui_display.py::test_multi_field_sort_persists_without_reordering_the_catalog	At most three sort fields. Web sorts by six fields.
 sort.dfm	43	LbSelected	TListBox			Different	-	Sort Movies	Different	Different	-	-	tests/gui/test_gui_display.py::test_multi_field_sort_persists_without_reordering_the_catalog	Three sort lists replace the two field lists.
 sort.dfm	50	LbAvailable	TListBox			Different	-	Sort Movies	Different	Different	-	-	tests/gui/test_gui_display.py::test_multi_field_sort_persists_without_reordering_the_catalog	Three sort lists replace the two field lists.

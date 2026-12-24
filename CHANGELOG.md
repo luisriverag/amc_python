@@ -12,6 +12,11 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 - Change one movie's number, or swap it with another movie, on the desktop and web.
 - Set default values for new movies and Extras, on the desktop and web.
 - Edit catalog properties on the web.
+- Renumber movies on the web. The web and command line can sort them first and start from any number.
+- Choose the layout, rows, sorting, table columns and language each browser starts with, on a web Preferences page. It needs no account.
+- Add Help and About pages to the web. Editors can check for updates there.
+- Rename, convert, move, fill and delete custom fields on the web, with a preview and Undo. Set the default for new movies.
+- Export or print selected movies from the web. Reports can also use the current filter and a sort order.
 - Choose and order CSV export columns, including custom fields. Set the separator, title row, quotes and line breaks. Available on the desktop, web and command line.
 - Manage the pictures a catalog already has: store them, copy them out, resize or convert them to JPEG, change link types, or remove them. Works on a selection or the whole catalog, with a preview and Undo, on the desktop, web and command line. Existing picture files are never changed or deleted.
 - Choose what an export does with pictures: keep the links, copy the files beside the export or into its pictures folder, store them in AMC and JSON files, or leave them out. Limit this to movies, Extras, or stored, copied or linked pictures. Available on the desktop, web and command line.

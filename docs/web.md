@@ -124,7 +124,7 @@ These endpoints use the same editor bearer header.
 | --- | --- |
 | `POST /api/v1/import` | Send a multipart `catalog` upload with `mode` set to `merge` or `replace`. Optional `collision`, `metadata`, `delimiter`, `csv_encoding`, and `native_encoding` match browser import. Returns a diff and a preview token. |
 | `POST /api/v1/import/apply` | Send the token as `{"preview":"..."}`. The token is single-use, expires after ten minutes, and becomes invalid if the catalog changes. |
-| `GET /api/v1/export/{format}` | Download JSON, XML, CSV, HTML, SQL, or native AMC. Use `scope=All`, `Checked`, or `Filtered`, plus `sort` and `desc`. Filtered downloads accept the movie-list search and view options. |
+| `GET /api/v1/export/{format}` | Download JSON, XML, CSV, HTML, SQL, or native AMC. Use `scope=All`, `Checked`, `Filtered`, or `Selected` with `numbers=1,4`, plus `sort` and `desc`. Filtered downloads accept the movie-list search and view options. |
 | `POST /api/v1/backup` | Send `{"name":"before-import"}` to create a named backup. Existing names return 409. |
 | `GET /api/v1/backups` | List named backups. |
 | `POST /api/v1/restore/{name}` | Replace the working catalog with the named backup. No request body is required. |
@@ -173,13 +173,16 @@ pages of the same search. Invert page affects just this page. Select none
 clears the entire selection. Select all matches is available for up to 250
 matches. Script previews accept 25 movies. Duplicate selection assigns new
 numbers. Edit selection replaces one shared field with a nonempty value.
+Export selection and Print selection open the export and report pages with
+the chosen movie numbers filled in.
 The server checks each source revision before writing. Without JavaScript,
 use individual checkboxes on the current page.
 Setting `OMDB_API_KEY` adds an IMDb preview with checkboxes for which fields
 to apply.
 
 **Manage catalog** also has **Default values** for new movies and Extras, and
-**Catalog properties** for the owner and description.
+**Catalog properties** for the owner and description. **Renumber movies** gives
+every movie a new number, from any first number. It can sort the catalog first.
 
 **Manage pictures** stores, copies, resizes, relinks or removes the pictures of many movies.
 It reads linked pictures only from inside the catalog folder. It can also give copied pictures new
@@ -210,7 +213,9 @@ assignments together. **Undo last change** reverses the batch.
 
 **Manage catalog → Custom Field Definitions** adds fields and edits their
 display names and list choices. Existing tags and movie values stay intact
-when the display name or choices change.
+when the display name or choices change. **Change structure or delete** changes
+the tag, type, position and default, fills blanks, or deletes the field with its
+values. Review the preview, then choose **Apply changes**. Undo reverses it.
 
 ### Browser Script Manager
 
@@ -255,7 +260,8 @@ controls. These disclosures leave more space for movies.
 
 In the movie editor, select a name under **Find a field** and choose **Go**.
 The movie form and its draft recovery pages use English, Spanish, or French
-according to the browser’s preferred languages. Catalog browsing and
+according to the browser’s preferred languages, or the language chosen in
+[Preferences](#preferences-help-and-updates). Catalog browsing and
 secondary management actions are still in English.
 **Save movie** stays near the top while scrolling on taller screens. When
 you edit from results, saving returns to that filtered page. The movie link
@@ -297,12 +303,23 @@ background. The checks cover these workflows and criteria.
 Use Tab to focus the catalog region and press **/** for Search, **S** for
 Statistics, **L** for Loan history, or **N** to add a movie when signed in.
 
+## Preferences, Help and updates
+
+**Preferences** sets the layout, rows, sorting, table columns and widths that the
+catalog page starts with, and the language of the movie editor and reports. The
+settings stay in a cookie in this browser for a year and need no account. Display
+choices made on the catalog page take priority.
+
+**Help** lists where the common tasks are and links the full guides. **About**
+shows the version. Signed-in editors can choose **Check for updates** there, which
+asks GitHub for the newest release. Update on the computer that runs the server.
+
 ## Printable reports
 
 Open **Print reports** from the catalog. Choose Catalog, Loans or Details,
-then English, Spanish or French. The report starts with the whole catalog
-regardless of the current search. Choose **Checked only** to restrict it
-to checked movies. Landscape changes the print orientation. Use the
+then English, Spanish or French. The report starts with the whole catalog.
+Under **Movies**, choose checked movies, the filter you came from, or movies by
+number. Choose a sort order if needed. Landscape changes the print orientation. Use the
 preview's print button to print or save a PDF through the browser.
 
 ## Private catalogs and reader accounts

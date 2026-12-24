@@ -5,7 +5,6 @@ from __future__ import annotations
 import base64
 import functools
 import io
-import os
 import subprocess
 import sys
 import tkinter as tk
@@ -17,7 +16,14 @@ from typing import TYPE_CHECKING
 
 from PIL import Image
 
-from .gui_common import _IMAGE_FILETYPES, _SERVICE_ERRORS, make_modal, movie_web_url, suggestion_box
+from .gui_common import (
+    _IMAGE_FILETYPES,
+    _SERVICE_ERRORS,
+    make_modal,
+    movie_web_url,
+    open_with_default,
+    suggestion_box,
+)
 from .gui_extra_sort import sort_extras_dialog
 from .gui_extra_view import (
     ExtraTiles,
@@ -28,6 +34,7 @@ from .gui_extra_view import (
     select_extra_group,
     update_view_menus,
 )
+from .gui_folders import pick
 from .gui_picture_files import ask_storage
 from .library_tools import picture_image
 from .model import Movie
@@ -407,7 +414,7 @@ def remove_extra(self: CatalogWindow) -> None:
     if movie is None or not chosen:
         return
     title = supplementary_rows(movie)[chosen[0]].title or "this supplementary record"
-    if messagebox.askyesno(
+    if not self._preferences.options.confirm_remove or messagebox.askyesno(
         local(self, "Remove supplementary record"),
         f"Remove {title}?" if len(chosen) == 1 else f"Remove {len(chosen)} Extras?",
         parent=self,
@@ -476,7 +483,13 @@ def import_extra_files(self: CatalogWindow) -> None:
     movie = _editable_movie(self)
     if movie is None:
         return
-    picked = filedialog.askopenfilenames(parent=self, title=local(self, "Import files as Extras"))
+    picked = pick(
+        self,
+        "import",
+        filedialog.askopenfilenames,
+        parent=self,
+        title=local(self, "Import files as Extras"),
+    )
     if picked:
         _append_extras(self, movie, extras_from_files(map(Path, picked), self.path))
 
@@ -512,13 +525,6 @@ def _linked_file(self: CatalogWindow, link: str) -> Path:
     return path
 
 
-def _open_path(path: Path) -> None:
-    if sys.platform == "win32":
-        os.startfile(str(path))
-    else:
-        subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(path)])
-
-
 def open_extra_link(self: CatalogWindow) -> None:
     """Open a web link in the browser, or a file link after confirmation."""
     try:
@@ -532,7 +538,7 @@ def open_extra_link(self: CatalogWindow) -> None:
         if messagebox.askyesno(
             local(self, "Open Link"), f"Open {path} with its default program?", parent=self
         ):
-            _open_path(path)
+            open_with_default(path)
     except _SERVICE_ERRORS as error:
         messagebox.showerror(local(self, "Open Link"), str(error), parent=self)
 
@@ -545,7 +551,7 @@ def _open_link_folder(self: CatalogWindow, link: str, parent: tk.Misc) -> None:
             # Opening a folder could start a program there, such as Example.app.
             subprocess.Popen(["open", "-R", str(path)])
         else:
-            _open_path(path.resolve().parent)
+            open_with_default(path.resolve().parent)
     except _SERVICE_ERRORS as error:
         messagebox.showerror(local(self, "Open Folder"), str(error), parent=parent)
 
@@ -632,7 +638,10 @@ def paste_extra_picture(self: CatalogWindow) -> None:
 def save_extra_picture(self: CatalogWindow) -> None:
     try:
         _picture, image = _extra_image(self)
-        picked = filedialog.asksaveasfilename(
+        picked = pick(
+            self,
+            "export",
+            filedialog.asksaveasfilename,
             parent=self,
             title=local(self, "Save Picture As…"),
             defaultextension=".png",
@@ -800,7 +809,10 @@ class ExtraEditor:
         _open_link_folder(self.window, self.read("url"), self.dialog)
 
     def browse(self) -> None:
-        selected = filedialog.askopenfilename(
+        selected = pick(
+            self.window,
+            "pictures",
+            filedialog.askopenfilename,
             parent=self.dialog,
             title=local(self.dialog, "Choose supplementary picture"),
             filetypes=_IMAGE_FILETYPES,
@@ -853,7 +865,7 @@ class ExtraEditor:
                 updated = update_extras(movie, self.indexes, values)
             else:
                 file, storage = Path(chosen[0]), chosen[1]
-                data = file.read_bytes()
+                data = self.window.service.fitted_picture(file.read_bytes())
                 if storage != "store":
                     copies = PictureCopies(self.window.service.path, storage)
                     values["picture"] = copies.add(file.stem, data)

@@ -19,6 +19,7 @@ from .collection_stats import (
     table_rows,
 )
 from .gui_common import _SERVICE_ERRORS, _tk_photo, make_modal
+from .gui_folders import pick
 from .gui_picture_files import movie_scopes
 from .model import Movie
 from .storage import _atomic_binary
@@ -79,14 +80,17 @@ class StatisticsWindow:
         self.charts = {self.say(label): key for key, label in CHARTS.items()}
         self.scope = self._choice(options, "Movies", tuple(self.scopes))
         self.chart = self._choice(options, "Chart", tuple(self.charts))
-        self.group = tk.BooleanVar(self.dialog, value=True)
-        self.months = tk.BooleanVar(self.dialog, value=True)
+        last = self.window._preferences.options
+        if last.chart_kind in CHARTS:
+            self.chart.current(list(CHARTS).index(last.chart_kind))
+        self.group = tk.BooleanVar(self.dialog, value=last.chart_group)
+        self.months = tk.BooleanVar(self.dialog, value=last.chart_empty_months)
         self.group_box = ttk.Checkbutton(
-            options, text=self.say("Group values"), variable=self.group, command=self.show
+            options, text=self.say("Group values"), variable=self.group, command=self.changed
         )
         self.group_box.pack(anchor="w", pady=(6, 0))
         self.months_box = ttk.Checkbutton(
-            options, text=self.say("Show empty months"), variable=self.months, command=self.show
+            options, text=self.say("Show empty months"), variable=self.months, command=self.changed
         )
         self.months_box.pack(anchor="w")
         ttk.Label(side, text=self.say("Count by")).pack(anchor="w")
@@ -97,15 +101,20 @@ class StatisticsWindow:
         self.field_list.pack(side="left", fill="both", expand=True)
         names = [self.say("General information"), *(item.name(self.say) for item in self.fields)]
         self.field_list.insert("end", *names)
-        self.field_list.selection_set(0)
-        self.field_list.bind("<<ListboxSelect>>", lambda _event: self.show())
+        last = self.window._preferences.options
+        keys = ["", *(item.key for item in self.fields)]
+        chosen = keys.index(last.chart_field) if last.chart_field in keys else 0
+        self.field_list.selection_set(chosen)
+        self.field_list.activate(chosen)
+        self.field_list.see(chosen)
+        self.field_list.bind("<<ListboxSelect>>", lambda _event: self.changed())
 
     def _choice(self, parent: ttk.Frame, label: str, values: tuple[str, ...]) -> ttk.Combobox:
         ttk.Label(parent, text=self.say(label)).pack(anchor="w", pady=(6, 0))
         box = ttk.Combobox(parent, values=values, state="readonly")
         box.current(0)
         box.pack(fill="x")
-        box.bind("<<ComboboxSelected>>", lambda _event: self.show())
+        box.bind("<<ComboboxSelected>>", lambda _event: self.changed())
         return box
 
     def _build_results(self) -> None:
@@ -171,6 +180,18 @@ class StatisticsWindow:
         self.status.configure(text="")
         self._fill_table()
 
+    def changed(self) -> None:
+        """Show another choice, and remember it for the next time."""
+        self.show()
+        selection = self.field_list.curselection()
+        field = self.fields[selection[0] - 1] if selection and selection[0] else None
+        self.window._set_options(
+            chart_field="" if field is None else field.key,
+            chart_kind=self.charts[self.chart.get()],
+            chart_group=self.group.get(),
+            chart_empty_months=self.months.get(),
+        )
+
     def draw(self) -> None:
         """Draw the chart as wide as its pane."""
         self.redraw = None
@@ -227,7 +248,10 @@ class StatisticsWindow:
         types = [("CSV", "*.csv")]
         if self.breakdown is not None:
             types = [("PNG", "*.png"), ("SVG", "*.svg"), *types]
-        name = filedialog.asksaveasfilename(
+        name = pick(
+            self.window,
+            "export",
+            filedialog.asksaveasfilename,
             parent=self.dialog,
             title=self.say("Save As"),
             defaultextension=types[0][1][1:],

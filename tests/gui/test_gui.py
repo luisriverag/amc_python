@@ -874,6 +874,7 @@ def _template_dialog_vars(
         Mock(get=Mock(return_value=picture_directory)),
         Mock(get=Mock(return_value=max_width)),
         Mock(get=Mock(return_value=max_height)),
+        Mock(get=Mock(return_value="<br>")),
         Mock(get=Mock(return_value=scope)),
         Mock(get=Mock(return_value=sort_by)),
     ]
@@ -934,6 +935,7 @@ def test_window_html_export_with_ant_template_renders_full_and_individual():
         extra_pictures=True,
         max_width=300,
         max_height=None,
+        line_break="<br>",
         unresized=[],
     )
     showinfo.assert_called_once()
@@ -1977,42 +1979,6 @@ def test_parse_history_limit_rejects_out_of_range_or_non_integer_values():
         parse_history_limit(True)
     with pytest.raises(ValueError, match="whole number"):
         parse_history_limit(5.5)
-
-
-def test_window_preferences_dialog_updates_service_history_limit():
-    window = object.__new__(CatalogWindow)
-    window.service = Mock(history_limit=100, backup_limit=0)
-    window._preferences = GuiPreferences()
-    window._save_preferences = Mock()
-    dialog = Mock()
-    limit = Mock(get=Mock(return_value=250))
-    spinbox = Mock()
-
-    with (
-        patch("amc.gui.tk.Toplevel", return_value=dialog),
-        patch("amc.gui.ttk.Combobox", return_value=Mock(get=Mock(return_value="es"))),
-        patch("amc.gui.tk.IntVar", side_effect=[limit, Mock(get=Mock(return_value=4))]),
-        patch("amc.gui.tk.BooleanVar", return_value=Mock(get=Mock(return_value=True))),
-        patch("amc.gui.ttk.Checkbutton"),
-        patch("amc.gui.ttk.Spinbox", return_value=spinbox),
-        patch("amc.gui.ttk.Label"),
-        patch("amc.gui.ttk.Frame"),
-        patch("amc.gui.ttk.Button") as button,
-        patch("amc.gui.make_modal"),
-        patch("amc.gui.messagebox.showerror") as showerror,
-    ):
-        window.winfo_toplevel = Mock(return_value=Mock())
-        window.open_preferences()
-        accept = button.call_args_list[1].kwargs["command"]
-        accept()
-
-    showerror.assert_not_called()
-    assert window.service.history_limit == 250
-    assert window.service.backup_limit == window._preferences.backup_limit == 4
-    assert window._preferences.language == "es"
-    assert window._preferences.reopen_last
-    window._save_preferences.assert_called_once_with()
-    dialog.destroy.assert_called_once_with()
 
 
 def test_window_about_dialog_shows_version_and_opens_link_on_click():

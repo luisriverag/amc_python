@@ -115,7 +115,8 @@ KINDS: dict[str, dict[str, _Check]] = {
             _FLAG,
         ),
         **dict.fromkeys(
-            ("individual_filename", "picture_directory", "max_width", "max_height"), _text
+            ("individual_filename", "picture_directory", "max_width", "max_height", "line_break"),
+            _text,
         ),
     },
     "pictures": {

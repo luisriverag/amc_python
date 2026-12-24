@@ -171,7 +171,7 @@ class ScriptEditor:
         # An edited revision keeps the private companions of the one it started from.
         self.units = _pinned_units(path, source)
         self.dialog: tk.Toplevel = tk.Toplevel(manager.dialog)
-        self.dialog.title(f"Edit Script — {path.name}")
+        self.dialog.title(f"{local(self.window, 'Edit Script')} — {path.name}")
         self.dialog.transient(manager.dialog)
         self.dialog.rowconfigure(1, weight=1)
         self.dialog.columnconfigure(0, weight=1)
@@ -225,10 +225,13 @@ class ScriptEditor:
     def _build_actions(self) -> None:
         actions = ttk.Frame(self.dialog, padding=8)
         actions.grid(row=3, column=0, columnspan=2, sticky="ew")
-        ttk.Button(actions, text="Cancel", command=self.cancel).pack(side="right")
+        ttk.Button(actions, text=local(self.window, "Cancel"), command=self.cancel).pack(
+            side="right"
+        )
+        label = "Save User Copy" if self.manager.is_bundled(self.path) else "Save Script"
         ttk.Button(
             actions,
-            text="Save User Copy" if self.manager.is_bundled(self.path) else "Save Script",
+            text=local(self.window, label),
             command=self.save,
         ).pack(side="right", padx=4)
         self.dialog.protocol("WM_DELETE_WINDOW", self.cancel)

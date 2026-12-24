@@ -37,10 +37,12 @@ from . import (
     gui_menus,
     gui_picture_files,
     gui_pictures,
+    gui_preferences,
     gui_print,
     gui_scripts,
     gui_search,
     gui_search_sites,
+    gui_shortcuts,
     gui_statistics,
     gui_transfer,
     identity,
@@ -60,9 +62,9 @@ from .gui_common import (
     movie_row,
     movie_web_url,
     open_with_default,
-    parse_history_limit,
 )
 from .gui_extra_view import ExtraTiles
+from .gui_folders import pick
 from .gui_layout import _wrap_toolbar
 from .gui_movie_table import Heading, MovieTable
 from .html_template import _read_template, render_individual_template, render_movie_card
@@ -70,10 +72,10 @@ from .library_tools import (
     media_file,
 )
 from .model import Movie
+from .new_catalogs import startup_path, with_fields_of
 from .preferences import (
     DEFAULT_TOOLBAR_COMMANDS,
     MAX_HISTORY_LIMIT,
-    MIN_HISTORY_LIMIT,
     MOVIE_TABLE_COLUMNS,
     RECENT_CATALOG_LIMIT,
     VALID_LAYOUTS,
@@ -94,6 +96,8 @@ class CatalogWindow(ttk.Frame):
     """Browse and edit a catalog without third-party GUI dependencies."""
 
     # These are set while the menus and the layout are built.
+    _key_entries: dict[str, list[tuple[tk.Menu, int]]]
+    _focus_names: dict[tk.Widget, str]
     _menu_entries: dict[str, list[tuple[tk.Menu, int]]]
     _resize_menu_indices: tuple[int | None, int | None]
     _show_custom: tk.BooleanVar
@@ -284,6 +288,13 @@ class CatalogWindow(ttk.Frame):
 
     show_statistics = gui_statistics.show_statistics
 
+    open_preferences = gui_preferences.open_preferences
+    _set_options = gui_preferences._set_options
+    _use_preferences = gui_preferences._use_preferences
+    _refresh_recent_catalogs = gui_preferences._refresh_recent_catalogs
+    _clear_recent_catalogs = gui_preferences._clear_recent_catalogs
+    _forget_recent = gui_preferences._forget_recent
+
     def __init__(self, master: tk.Tk, path: Path, *, preferences_path: Path | None = None) -> None:
         super().__init__(master, padding=10)
         self.path = path
@@ -295,6 +306,9 @@ class CatalogWindow(ttk.Frame):
         self._row_ids: dict[str, str] = {}
         self._row_revision = ""
         self.service.backup_limit = self._preferences.backup_limit
+        # The place and the event name of every key that preferences can change.
+        self._bound_keys: list[tuple[str, str]] = []
+        self._use_preferences()
         self._clipboard: list[Movie] = []
         self._clipboard_dir = path.resolve().parent
         self._typed = ""
@@ -320,6 +334,7 @@ class CatalogWindow(ttk.Frame):
         self._bind_shortcuts()
         self._build_menu_bar(master)
         self._build_context_menu()
+        gui_shortcuts.collect_commands(self)
         self._localize_menus()
         from .accessibility import install
 
@@ -619,7 +634,7 @@ class CatalogWindow(ttk.Frame):
         self._build_thumbnails(table_frame)
         self.table.bind(
             "<Double-1>",
-            lambda event: "break" if self.table.heading_at(event.y) else self.edit(),
+            lambda event: "break" if self.table.heading_at(event.y) else self._double_click(),
         )
         self.table.bind("<Return>", lambda _: self.edit() if self.table.selection() else None)
         self.table.bind("<<TreeviewSelect>>", lambda _event: self.selection_changed())
@@ -909,82 +924,6 @@ class CatalogWindow(ttk.Frame):
             )
         self._save_preferences()
         self.winfo_toplevel().destroy()
-
-    def open_preferences(self) -> None:
-        """Edit Python-owned desktop preferences."""
-        dialog = tk.Toplevel(self)
-        dialog.title("Preferences")
-        dialog.transient(self.winfo_toplevel())
-        ttk.Label(dialog, text="Undo/redo history limit").grid(
-            row=0, column=0, sticky="w", padx=8, pady=8
-        )
-        limit = tk.IntVar(value=self.service.history_limit)
-        spinbox = ttk.Spinbox(
-            dialog,
-            from_=MIN_HISTORY_LIMIT,
-            to=MAX_HISTORY_LIMIT,
-            textvariable=limit,
-            width=8,
-        )
-        spinbox.grid(row=0, column=1, padx=8, pady=8)
-        ttk.Label(dialog, text="Menu language (restart required)").grid(row=3, column=0, padx=8)
-        language = ttk.Combobox(dialog, values=("en", "es", "fr"), state="readonly", width=8)
-        language.set(self._preferences.language)
-        language.grid(row=3, column=1, padx=8)
-        backups = tk.IntVar(dialog, value=self.service.backup_limit)
-        reopen = tk.BooleanVar(dialog, value=self._preferences.reopen_last)
-        ttk.Label(dialog, text="Automatic backups per catalog (0 disables)").grid(
-            row=1, column=0, padx=8
-        )
-        ttk.Spinbox(dialog, from_=0, to=100, textvariable=backups, width=8).grid(
-            row=1, column=1, padx=8
-        )
-        ttk.Checkbutton(dialog, text="Reopen last catalog on startup", variable=reopen).grid(
-            row=2, columnspan=2, pady=8, sticky="w"
-        )
-
-        remember = tk.BooleanVar(dialog, value=self._preferences.remember_views)
-        ttk.Checkbutton(
-            dialog,
-            text=local(self, "Remember searches, selection and layout per catalog"),
-            variable=remember,
-        ).grid(row=4, columnspan=2, sticky="w", pady=6)
-        ask_storage = tk.BooleanVar(dialog, value=self._preferences.ask_picture_storage)
-        ttk.Checkbutton(
-            dialog,
-            text=local(self, "Ask how to keep dropped pictures"),
-            variable=ask_storage,
-        ).grid(row=5, columnspan=2, sticky="w", pady=6)
-
-        def accept() -> None:
-            try:
-                value = parse_history_limit(limit.get())
-                count = backups.get()
-                if not 0 <= count <= 100:
-                    raise ValueError("Choose 0 to 100 backups.")
-            except (ValueError, tk.TclError) as error:
-                messagebox.showerror(local(dialog, "Preferences"), str(error), parent=dialog)
-                return
-            self.service.history_limit = value
-            self.service.backup_limit = count
-            self._preferences = replace(
-                self._preferences,
-                language=language.get(),
-                reopen_last=reopen.get(),
-                remember_views=remember.get(),
-                ask_picture_storage=ask_storage.get(),
-                catalog_views=self._preferences.catalog_views if remember.get() else (),
-                backup_limit=count,
-            )
-            self._save_preferences()
-            dialog.destroy()
-
-        buttons = ttk.Frame(dialog)
-        buttons.grid(row=6, column=0, columnspan=2, sticky="e", padx=8, pady=(0, 8))
-        ttk.Button(buttons, text="Cancel", command=dialog.destroy).pack(side="left", padx=(0, 4))
-        ttk.Button(buttons, text="Save", command=accept).pack(side="left")
-        dialog.bind("<Return>", lambda _event: accept())
-        make_modal(dialog, focus=spinbox)
 
     def copy_link(self, file_path: bool) -> None:
         movies = self.selected_movies()
@@ -1318,7 +1257,7 @@ class CatalogWindow(ttk.Frame):
                 {
                     "Year": movie.year,
                     "Country": movie.country,
-                    "Rating": movie.rating,
+                    "Rating": self._shown_rating(movie),
                     "Languages": movie.languages,
                     "Source": movie.source,
                     "File path": movie.file_path,
@@ -1340,6 +1279,12 @@ class CatalogWindow(ttk.Frame):
         self._show_poster(movie)
         if self.layout.get() == "HTML":
             self._show_html_preview(movie)
+
+    def _shown_rating(self, movie: Movie) -> float | int | None:
+        prefs = getattr(self, "_preferences", None)
+        if movie.rating is None or prefs is None or not prefs.options.whole_ratings:
+            return movie.rating
+        return int(movie.rating)
 
     def _show_retained_details(self, movie: Movie | None) -> None:
         custom = (
@@ -1426,7 +1371,10 @@ class CatalogWindow(ttk.Frame):
 
     def choose_html_preview_template(self) -> None:
         """Pick the Individual-template file the HTML layout renders live."""
-        chosen = filedialog.askopenfilename(
+        chosen = pick(
+            self,
+            "templates",
+            filedialog.askopenfilename,
             parent=self.winfo_toplevel(),
             title=local(self, "Choose an individual-movie template for the HTML preview"),
             filetypes=(("HTML template", "*.html *.htm"), ("All files", "*")),
@@ -1438,17 +1386,11 @@ class CatalogWindow(ttk.Frame):
         if self.layout.get() == "HTML":
             self.show_selected()
 
-    def _forget_recent(self, path: str) -> None:
-        self._preferences = replace(
-            self._preferences,
-            recent_catalogs=tuple(p for p in self._preferences.recent_catalogs if p != path),
-            catalog_views=tuple(v for v in self._preferences.catalog_views if v.path != path),
-        )
-        self._refresh_recent_catalogs()
-        self._save_preferences()
-
     def new_catalog(self) -> None:
-        selected = filedialog.asksaveasfilename(
+        selected = pick(
+            self,
+            "catalogs",
+            filedialog.asksaveasfilename,
             title=local(self, "New Catalog"),
             defaultextension=".amc",
             filetypes=(("AMC 4.2", "*.amc"), ("JSON", "*.json")),
@@ -1464,17 +1406,23 @@ class CatalogWindow(ttk.Frame):
                 )
             service = CatalogService(target, history_limit=self.service.history_limit)
             service.backup_limit = self.service.backup_limit
+            if source := self._preferences.options.field_catalog:
+                service.catalog = with_fields_of(Path(source), target)
             service.save()
         except _SERVICE_ERRORS as error:
             messagebox.showerror(local(self, "Could not create catalog"), str(error), parent=self)
             return
         self.service = service
+        self._use_preferences()
         if not self._preferences.remember_views:
             self.clear_filters()
         self._path_changed()
 
     def open_catalog(self) -> None:
-        selected = filedialog.askopenfilename(
+        selected = pick(
+            self,
+            "catalogs",
+            filedialog.askopenfilename,
             parent=self.winfo_toplevel(),
             title=local(self, "Open catalog"),
             filetypes=(("Catalogs", "*.json *.xml *.csv *.amc"), ("All files", "*")),
@@ -1507,7 +1455,10 @@ class CatalogWindow(ttk.Frame):
         self.refresh()
 
     def save_as(self) -> None:
-        selected = filedialog.asksaveasfilename(
+        selected = pick(
+            self,
+            "catalogs",
+            filedialog.asksaveasfilename,
             parent=self.winfo_toplevel(),
             title=local(self, "Save catalog as"),
             defaultextension=".amc",
@@ -1536,7 +1487,8 @@ class CatalogWindow(ttk.Frame):
         path = str(self.path.resolve())
         recent = tuple(item for item in self._preferences.recent_catalogs if item != path)
         self._preferences = replace(
-            self._preferences, recent_catalogs=(path, *recent)[:RECENT_CATALOG_LIMIT]
+            self._preferences,
+            recent_catalogs=(path, *recent)[: self._preferences.options.recent_catalogs],
         )
         self._refresh_recent_catalogs()
         if self._show_custom.get():
@@ -1547,26 +1499,6 @@ class CatalogWindow(ttk.Frame):
             self.refresh()
         self._save_preferences()
 
-    def _refresh_recent_catalogs(self) -> None:
-        menu = self.recent_catalog_menu
-        menu.delete(0, "end")
-        for path in self._preferences.recent_catalogs:
-            menu.add_command(label=path, command=functools.partial(self._open_catalog_path, path))
-        if self._preferences.recent_catalogs:
-            menu.add_separator()
-            remove = tk.Menu(menu, tearoff=False)
-            for item in self._preferences.recent_catalogs:
-                remove.add_command(label=item, command=functools.partial(self._forget_recent, item))
-            menu.add_cascade(label="Remove from Recent", menu=remove)
-            menu.add_command(label="Clear Recent Catalogs", command=self._clear_recent_catalogs)
-        else:
-            menu.add_command(label="No recent catalogs", state="disabled")
-
-    def _clear_recent_catalogs(self) -> None:
-        self._preferences = replace(self._preferences, recent_catalogs=(), catalog_views=())
-        self._refresh_recent_catalogs()
-        self._save_preferences()
-
     def add(self) -> None:
         from .schema_review import new_movie
 
@@ -1575,7 +1507,46 @@ class CatalogWindow(ttk.Frame):
         except ValueError as exc:
             messagebox.showerror(local(self, "Add movie"), str(exc), parent=self)
             return
-        self._dialog(movie, is_new=True)
+        number = self._number_for_new_movie()
+        if number is not None:
+            self._dialog(replace(movie, number=number), is_new=True)
+
+    def _number_for_new_movie(self) -> int | None:
+        """Return the number for a new movie, 0 for the next one, or None when cancelled."""
+        options = self._preferences.options
+        if not options.ask_number and not options.first_free_number:
+            return 0
+        used = {movie.number for movie in self.service.catalog}
+        number = max(used, default=0) + 1
+        if options.first_free_number:
+            number = next(n for n in range(1, len(used) + 2) if n not in used)
+        if not options.ask_number:
+            return number
+        title = local(self, "Add movie")
+        while True:
+            answer = simpledialog.askinteger(
+                title, local(self, "New number"), parent=self, initialvalue=number, minvalue=1
+            )
+            if answer not in used:
+                return answer
+            messagebox.showerror(title, local(self, "Another movie has this number."), parent=self)
+
+    def _movie_added(self, number: int) -> None:
+        """Continue with the Script Manager after a new movie, when that is chosen."""
+        if self._preferences.options.script_after_add and self.table.exists(str(number)):
+            self._reveal_movie_row(str(number))
+            self.run_catalog_script()
+
+    def _double_click(self) -> None:
+        """Do what Preferences sets for a double-click on a movie."""
+        if self.table.selection():
+            action = self._preferences.options.double_click
+            if action == "media":
+                self.open_media(False)
+            elif action == "url":
+                self.invoke_action("Open URL")
+            elif action != "none":
+                (self.view_picture if action == "picture" else self.edit)()
 
     def edit(self) -> None:
         movie = self.selected()
@@ -1591,7 +1562,9 @@ class CatalogWindow(ttk.Frame):
             if len(movies) == 1
             else f"these {len(movies)} selected movies"
         )
-        if messagebox.askyesno("Remove movie", f"Remove {description}?"):
+        if not self._preferences.options.confirm_remove or messagebox.askyesno(
+            "Remove movie", f"Remove {description}?"
+        ):
             try:
                 self.service.remove_many(movie.number for movie in movies)
             except _SERVICE_ERRORS as error:
@@ -1667,6 +1640,10 @@ class CatalogWindow(ttk.Frame):
             messagebox.showerror(local(self, "Media"), str(error), parent=self)
 
     def undo(self) -> None:
+        if self._preferences.options.confirm_undo and not messagebox.askyesno(
+            local(self, "Undo"), local(self, "Undo the last change?"), parent=self
+        ):
+            return
         try:
             self.service.undo()
         except _SERVICE_ERRORS as error:
@@ -1718,7 +1695,7 @@ class CatalogWindow(ttk.Frame):
 
     def check_for_updates(self) -> None:
         """Check release metadata off the Tk thread and offer a browser download."""
-        if self._checking_updates:
+        if self._checking_updates or not gui_preferences.proxy_ready(self):
             return
         self._checking_updates = True
         parent = self.winfo_toplevel()
@@ -1913,10 +1890,7 @@ def run(path: Path) -> None:
 
 
 def startup_catalog(default: Path) -> Path:
-    prefs = load_preferences(default_preferences_path())
-    if prefs.reopen_last and prefs.last_catalog and Path(prefs.last_catalog).is_file():
-        return Path(prefs.last_catalog)
-    return default
+    return startup_path(load_preferences(default_preferences_path()), default)
 
 
 def main(argv: list[str] | None = None) -> None:

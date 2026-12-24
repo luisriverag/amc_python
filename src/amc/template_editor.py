@@ -18,6 +18,7 @@ from tkinterweb import HtmlFrame
 
 from .catalog import Catalog
 from .custom_fields import custom_field_definitions
+from .gui_folders import pick
 from .html_template import (
     _Layout,
     _read_template,
@@ -298,8 +299,12 @@ class TemplateEditor:
     def open(self) -> None:
         if not self.discard():
             return
-        chosen = filedialog.askopenfilename(
-            parent=self.dialog, filetypes=[("HTML", "*.htm *.html")]
+        chosen = pick(
+            self.window,
+            "templates",
+            filedialog.askopenfilename,
+            parent=self.dialog,
+            filetypes=[("HTML", "*.htm *.html")],
         )
         if chosen:
             self._load(chosen)
@@ -341,7 +346,10 @@ class TemplateEditor:
         return target is not None and self._store(target)
 
     def _ask_target(self, title: str) -> Path | None:
-        chosen = filedialog.asksaveasfilename(
+        chosen = pick(
+            self.window,
+            "templates",
+            filedialog.asksaveasfilename,
             parent=self.dialog,
             defaultextension=".html",
             filetypes=[("HTML", "*.html *.htm")],

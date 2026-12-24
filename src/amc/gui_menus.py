@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import functools
-import sys
 import time
 import tkinter as tk
 from collections.abc import Callable
@@ -11,6 +10,7 @@ from typing import TYPE_CHECKING
 
 from .custom_fields import custom_field_definitions
 from .gui_common import movie_web_url
+from .gui_shortcuts import use_list_keys
 from .preferences import ICON_THEMES, MOVIE_TABLE_COLUMNS
 from .presentation import COLOR_TAGS as _COLOR_TAGS
 
@@ -19,61 +19,24 @@ if TYPE_CHECKING:
 
 
 def _bind_shortcuts(self: CatalogWindow) -> None:
-    root = self.winfo_toplevel()
-    root.bind("<Control-o>", lambda _event: self.open_catalog())
-    root.bind("<Control-Shift-S>", lambda _event: self.save_as())
-    root.bind("<Control-f>", lambda _event: self.focus_search())
-    root.bind("<Escape>", lambda _event: self.clear_search())
-    root.bind("<Control-n>", lambda _event: self.invoke_action("Add"))
-    root.bind("<Control-m>", lambda _event: self.import_media_button.invoke())
-    root.bind("<F5>", lambda _event: self.reload_catalog())
-    root.bind("<F3>", lambda _: self._find_result(1))
-    root.bind("<Shift-F3>", lambda _: self._find_result(-1))
+    """Bind the keys that nobody can change. gui_shortcuts binds the others."""
     self.search_entry.bind("<FocusOut>", lambda _: self._remember_search())
     self.search_entry.bind("<Return>", lambda _: self._find_result(1))
-    if sys.platform == "darwin":
-        for key, action in (
-            ("o", self.open_catalog),
-            ("f", self.focus_search),
-            ("n", lambda: self.invoke_action("Add")),
-            ("g", lambda: self._find_result(1)),
-            ("comma", self.open_preferences),
-        ):
-            root.bind(f"<Command-{key}>", lambda _, fn=action: fn())
-        root.bind("<Command-Shift-S>", lambda _: self.save_as())
     self._bind_results(self.table)
     self._bind_results(self.thumbnail_canvas)
     self.table.bind("<KeyPress>", self._type_title)
 
 
 def _bind_results(self: CatalogWindow, widget: tk.Widget) -> None:
-    def shortcut(sequence: str, command: Callable[[], object]) -> None:
-        def invoke(_event: tk.Event) -> str:
-            command()
-            return "break"
+    """Add the keys of the movie list to a widget that shows movies."""
+    use_list_keys(self, widget)
+    for sequence, index in (("<Home>", 0), ("<End>", -1)):
+        widget.bind(sequence, functools.partial(_go_to_edge, self, index))
 
-        widget.bind(sequence, invoke)
 
-    shortcut("<Delete>", lambda: self.invoke_action("Remove"))
-    shortcut("<space>", lambda: self.invoke_action("Toggle Checked"))
-    shortcut("<Home>", lambda: self._edge(0))
-    shortcut("<End>", lambda: self._edge(-1))
-    for modifier in ("Control", "Command") if sys.platform == "darwin" else ("Control",):
-        for key, command in (
-            ("a", self.select_current_results),
-            ("c", self.copy_movies),
-            ("v", self.paste_movies),
-            ("x", self.cut_movies),
-            ("d", self.duplicate_movies),
-            ("z", lambda: self.invoke_action("Undo")),
-            ("y", lambda: self.invoke_action("Redo")),
-            ("u", lambda: self.invoke_action("Open URL")),
-            ("Prior", self.select_previous),
-            ("Next", self.select_next),
-        ):
-            shortcut(f"<{modifier}-{key}>", command)
-    if sys.platform == "darwin":
-        shortcut("<Command-Shift-Z>", lambda: self.invoke_action("Redo"))
+def _go_to_edge(self: CatalogWindow, index: int, _event: tk.Event) -> str:
+    self._edge(index)
+    return "break"
 
 
 def _edge(self: CatalogWindow, index: int) -> None:
@@ -96,7 +59,6 @@ def _type_title(self: CatalogWindow, event: tk.Event) -> str | None:
 
 
 def _selection_menu(self: CatalogWindow, menu: tk.Menu) -> None:
-    modifier = "Cmd+" if sys.platform == "darwin" else "Ctrl+"
     for label, mode in (
         ("Select All", "all"),
         ("Select None", "none"),
@@ -107,7 +69,6 @@ def _selection_menu(self: CatalogWindow, menu: tk.Menu) -> None:
         menu.add_command(
             label=label,
             command=functools.partial(self.select_results, mode),
-            accelerator=modifier + "A" if mode == "all" else "",
         )
     for label, value in (("Check All Results", True), ("Uncheck All Results", False)):
         self._add_tracked_menu_command(
@@ -116,15 +77,15 @@ def _selection_menu(self: CatalogWindow, menu: tk.Menu) -> None:
     menu.add_separator()
     from .review import paste_fields_window
 
-    for label, key, fn in (
-        ("Copy Movies", "C", self.copy_movies),
-        ("Cut Movies", "X", self.cut_movies),
-        ("Paste Movies", "V", self.paste_movies),
-        ("Paste Selected Fields...", "", lambda: paste_fields_window(self)),
-        ("Duplicate Movies", "D", self.duplicate_movies),
-        ("Edit Selected Movies...", "", self.edit_selection),
+    for label, fn in (
+        ("Copy Movies", self.copy_movies),
+        ("Cut Movies", self.cut_movies),
+        ("Paste Movies", self.paste_movies),
+        ("Paste Selected Fields...", lambda: paste_fields_window(self)),
+        ("Duplicate Movies", self.duplicate_movies),
+        ("Edit Selected Movies...", self.edit_selection),
     ):
-        self._add_tracked_menu_command(menu, label, label, fn, modifier + key if key else "")
+        self._add_tracked_menu_command(menu, label, label, fn)
 
 
 def _file_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
@@ -134,12 +95,12 @@ def _file_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
     file_menu = tk.Menu(menubar, tearoff=False)
     file_menu.add_command(label="Get started...", command=lambda: welcome(self))
     file_menu.add_command(label="New Catalog...", command=self.new_catalog)
-    file_menu.add_command(label="Open Catalog...", command=self.open_catalog, accelerator="Ctrl+O")
+    file_menu.add_command(label="Open Catalog...", command=self.open_catalog)
     self.recent_catalog_menu = tk.Menu(file_menu, tearoff=False)
     file_menu.add_cascade(label="Recent Catalogs", menu=self.recent_catalog_menu)
     self._refresh_recent_catalogs()
-    file_menu.add_command(label="Reload", command=self.reload_catalog, accelerator="F5")
-    file_menu.add_command(label="Save As...", command=self.save_as, accelerator="Ctrl+Shift+S")
+    file_menu.add_command(label="Reload", command=self.reload_catalog)
+    file_menu.add_command(label="Save As...", command=self.save_as)
     file_menu.add_command(label="Catalog Properties...", command=self.edit_catalog_properties)
     add_tracked(file_menu, "Default Values", "Default Values...", self.edit_new_record_defaults)
     add_tracked(
@@ -156,7 +117,7 @@ def _file_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
     add_tracked(file_menu, "Import Catalog...", "Import", self.import_catalog)
     add_tracked(file_menu, "Import DVD Profiler, GCstar or NFO...", "Import", self.import_external)
     add_tracked(file_menu, "Import Jellyfin...", "Import", self.import_jellyfin)
-    add_tracked(file_menu, "Import Media...", "Import Media", self.import_media, "Ctrl+M")
+    add_tracked(file_menu, "Import Media...", "Import Media", self.import_media)
     file_menu.add_separator()
     file_menu.add_command(label="HTML Template Editor...", command=self.edit_html_template)
     file_menu.add_command(label="Print Preview...", command=self.print_preview)
@@ -180,14 +141,14 @@ def _edit_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
     add_action = self._add_menu_action
     add_tracked = self._add_tracked_menu_command
     edit_menu = tk.Menu(menubar, tearoff=False)
-    add_action(edit_menu, "Add Movie", "Add", "Ctrl+N")
+    add_action(edit_menu, "Add Movie", "Add")
     add_action(edit_menu, "Edit Movie", "Edit")
-    add_action(edit_menu, "Remove Movie", "Remove", "Delete")
+    add_action(edit_menu, "Remove Movie", "Remove")
     edit_menu.add_separator()
-    add_action(edit_menu, "Undo", "Undo", "Ctrl+Z")
-    add_action(edit_menu, "Redo", "Redo", "Ctrl+Y")
+    add_action(edit_menu, "Undo", "Undo")
+    add_action(edit_menu, "Redo", "Redo")
     edit_menu.add_separator()
-    add_action(edit_menu, "Toggle Checked", "Toggle Checked", "Space")
+    add_action(edit_menu, "Toggle Checked", "Toggle Checked")
     add_tracked(
         edit_menu,
         "Check Selection",
@@ -201,13 +162,11 @@ def _edit_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
         functools.partial(self.set_selection_checked, False),
     )
     self._selection_menu(edit_menu)
-    edit_menu.add_command(label="Find Next", command=lambda: self._find_result(1), accelerator="F3")
-    edit_menu.add_command(
-        label="Find Previous", command=lambda: self._find_result(-1), accelerator="Shift+F3"
-    )
+    edit_menu.add_command(label="Find Next", command=lambda: self._find_result(1))
+    edit_menu.add_command(label="Find Previous", command=lambda: self._find_result(-1))
     edit_menu.add_separator()
-    edit_menu.add_command(label="Find", command=self.focus_search, accelerator="Ctrl+F")
-    edit_menu.add_command(label="Clear Search", command=self.clear_search, accelerator="Esc")
+    edit_menu.add_command(label="Find", command=self.focus_search)
+    edit_menu.add_command(label="Clear Search", command=self.clear_search)
     self._search_menu = tk.Menu(edit_menu, tearoff=False, postcommand=self._list_filters)
     edit_menu.add_cascade(label="Saved Filters and History", menu=self._search_menu)
     return edit_menu
@@ -216,12 +175,8 @@ def _edit_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
 def _movie_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
     add_action = self._add_menu_action
     movie_menu = tk.Menu(menubar, tearoff=False)
-    movie_menu.add_command(
-        label="Previous Movie", command=self.select_previous, accelerator="Ctrl+PageUp"
-    )
-    movie_menu.add_command(
-        label="Next Movie", command=self.select_next, accelerator="Ctrl+PageDown"
-    )
+    movie_menu.add_command(label="Previous Movie", command=self.select_previous)
+    movie_menu.add_command(label="Next Movie", command=self.select_next)
     movie_menu.add_command(label="Go to Movie Number...", command=self.go_to_movie_number)
     movie_menu.add_command(label="Random Movie", command=self.select_random_movie)
     color_menu = tk.Menu(movie_menu, tearoff=False)
@@ -240,7 +195,7 @@ def _movie_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
     add_action(movie_menu, "Assign Pictures...", "Assign Pictures")
     add_action(movie_menu, "Clear Pictures", "Clear Pictures")
     movie_menu.add_separator()
-    add_action(movie_menu, "Open URL", "Open URL", "Ctrl+U")
+    add_action(movie_menu, "Open URL", "Open URL")
     self._add_site_menu(movie_menu)
     self._link_commands(movie_menu)
     self._add_tracked_menu_command(
@@ -396,9 +351,7 @@ def _help_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
     help_menu = tk.Menu(menubar, tearoff=False)
     from .accessibility import legacy_reference, palette
 
-    help_menu.add_command(
-        label="Find a Command...", accelerator="Ctrl+Shift+P", command=lambda: palette(self)
-    )
+    help_menu.add_command(label="Find a Command...", command=lambda: palette(self))
     help_menu.add_command(label="Where is this feature?", command=lambda: legacy_reference(self))
     help_menu.add_command(label="Check for Updates...", command=self.check_for_updates)
     help_menu.add_command(label="About AMC Python...", command=self.show_about)
@@ -432,25 +385,16 @@ def _build_menu_bar(self: CatalogWindow, master: tk.Tk) -> None:
     ):
         menu = build(self, menubar)
         menubar.add_cascade(label=label, menu=menu)
-        if sys.platform == "darwin" and label in ("File", "Edit", "Movie"):
-            for i in range((menu.index("end") or 0) + 1):
-                if menu.type(i) == "command":
-                    key = menu.entrycget(i, "accelerator")
-                    if key.startswith("Ctrl+") and key != "Ctrl+M":
-                        menu.entryconfigure(i, accelerator=key.replace("Ctrl+", "Cmd+"))
     master.config(menu=menubar)
     self.menubar = menubar
 
 
-def _add_menu_action(
-    self: CatalogWindow, menu: tk.Menu, label: str, name: str, accelerator: str = ""
-) -> None:
+def _add_menu_action(self: CatalogWindow, menu: tk.Menu, label: str, name: str) -> None:
     """Add a menu entry that invokes an `action_buttons` action, tracked
     for `update_action_states` under `name` alongside any other menu
     (menu bar, context menu) that already tracks the same name."""
     menu.add_command(
         label=label,
-        accelerator=accelerator,
         command=lambda: self.invoke_action(name),
     )
     end_index = menu.index("end")
@@ -464,11 +408,10 @@ def _add_tracked_menu_command(
     label: str,
     name: str,
     command: Callable[[], None],
-    accelerator: str = "",
 ) -> None:
     """Like `_add_menu_action`, but for a command not in `action_buttons`
     (e.g. Import/Import Media/Restore, which have no toolbar button)."""
-    menu.add_command(label=label, accelerator=accelerator, command=command)
+    menu.add_command(label=label, command=command)
     end_index = menu.index("end")
     assert end_index is not None  # add_command above always adds an entry
     self._menu_entries.setdefault(name, []).append((menu, end_index))

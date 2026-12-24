@@ -53,6 +53,7 @@ from .picture_tools import (
     convert_pictures,
     export_pictures,
     export_with_pictures,
+    fit_picture,
     picture_suffix,
     preview_pictures,
     relative_link,
@@ -104,6 +105,8 @@ class CatalogService:
         self._undo: list[Catalog] = []
         self._redo: list[Catalog] = []
         self.backup_limit = 0
+        # New pictures that are stored or copied follow this job. None keeps them as they are.
+        self.picture_job: PictureJob | None = None
 
     @property
     def file_revision(self) -> Revision:
@@ -321,9 +324,17 @@ class CatalogService:
             )
         )
 
-    def add(self, movie: Movie) -> Movie:
+    def add(self, movie: Movie, *, number: int | None = None) -> Movie:
+        """Add a movie with the next free number, or with *number* when nobody has it."""
         isolated = Movie.from_dict(movie.to_dict())
-        return self._persist(lambda catalog: catalog.add(isolated))
+        if number is None:
+            return self._persist(lambda catalog: catalog.add(isolated))
+        if type(number) is not int or number < 1:
+            raise ValueError("Choose a movie number of 1 or more.")
+        if any(item.number == number for item in self.catalog):
+            raise ValueError("Another movie has this number.")
+        isolated = Movie.from_dict({**isolated.to_dict(), "number": number})
+        return self._persist(lambda catalog: catalog.add(isolated, renumber=False))
 
     def replace(self, number: int, movie: Movie) -> Movie:
         return self._persist(lambda catalog: catalog.replace(number, movie))
@@ -867,6 +878,10 @@ class CatalogService:
 
         return self._persist(update_all)
 
+    def fitted_picture(self, data: bytes) -> bytes:
+        """Return a new picture within the limits of *picture_job*, or as it is."""
+        return data if self.picture_job is None else fit_picture(data, self.picture_job)
+
     def set_picture(
         self,
         number: int,
@@ -951,6 +966,7 @@ class CatalogService:
                         f"picture exceeds size limit for movie {number}: {len(data)} > {max_bytes}"
                     )
                 data = self._prepare_picture(data, max_pixels=max_pixels, crop=movie_crop)
+                data = self.fitted_picture(data)
                 if len(data) > max_bytes:
                     raise ValueError(
                         f"cropped picture exceeds size limit for movie {number}: "
@@ -1082,6 +1098,7 @@ class CatalogService:
         if len(data) > _MAX_PICTURE_BYTES:
             raise ValueError("uploaded picture exceeds the byte limit")
         picture = self._prepare_picture(data, max_pixels=_MAX_PICTURE_PIXELS, crop=crop)
+        picture = self.fitted_picture(picture)
         if len(picture) > _MAX_PICTURE_BYTES:
             raise ValueError("cropped picture exceeds the byte limit")
         try:

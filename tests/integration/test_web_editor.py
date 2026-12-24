@@ -432,6 +432,24 @@ def test_web_extras_crud_checks_revisions_and_reopens_catalog(tmp_path, extensio
         )
         assert action("add", title="Trailer") == 303
         assert action("edit", index="1", title="Trailer", picture="covers/trailer.jpg") == 303
+        details = {
+            "category": "Video",
+            "url": "https://example.test/<clip>",
+            "comments": "First\r\nSecond",
+            "tag": "clip",
+            "created_by": "Me",
+        }
+        shown = {"title": "Trailer", "picture": "covers/trailer.jpg", "checked_shown": "1"}
+        assert action("edit", index="1", **shown, **details, checked="1") == 303
+        trailer = supplementary_rows(load(service.path).get(1))[1]
+        assert trailer.checked and all(getattr(trailer, k) == v for k, v in details.items())
+        page = request(path, cookie=cookie)[2]
+        assert b"value='https://example.test/&lt;clip&gt;'" in page and b"value='1' checked" in page
+        assert action("edit", index="1", title="Trailer", picture="covers/trailer.jpg") == 303
+        assert supplementary_rows(load(service.path).get(1))[1] == trailer
+        assert action("edit", index="1", **shown, category="") == 303
+        trailer = supplementary_rows(load(service.path).get(1))[1]
+        assert not trailer.checked and trailer.category == "" and trailer.tag == "clip"
         assert action("up", index="1") == 303
         assert [row.title for row in supplementary_rows(load(service.path).get(1))] == [
             "Trailer",

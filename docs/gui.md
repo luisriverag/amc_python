@@ -462,10 +462,10 @@ the original AMC workflow for scripts with unsupported operations.
 ## Imported custom fields
 
 Select **Details** in the layout menu to browse **Overview**, **Custom Fields**,
-and **Extras** tabs for the selected movie. Extras lists supplementary titles,
-descriptions, and linked picture paths when present. In a writable JSON catalog,
-use **Add extra…** to create a record or **Edit extra…** to change its title,
-description, or linked picture. Enter a picture path, choose a file with
+and **Extras** tabs for the selected movie. Extras lists each record's title,
+description, linked picture, category, URL, comments, tag and creator when present.
+In a writable catalog, use **Add extra…** to create a record or **Edit extra…**
+to change these values and its checked state. Enter a picture path, choose a file with
 **Browse…**, or use **Clear** to remove the picture from the record. Use
 **Move up**, **Move down**, and **Remove…** on the selected record. **Clear filters** restores
 the All view and clears search options. In the movie form, **Cancel** or Escape

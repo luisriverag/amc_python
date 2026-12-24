@@ -37,7 +37,7 @@ check forward explicitly and hold stable publication until it passes.
 | 0.9.3 · Familiarity and accessibility | Start the [returning collector checks](familiarity.md#ten-acceptance-checks). Run the priority collector tasks on installed desktops and physical phones. Test keyboard navigation, scaling and screen readers. Verify selection, batch scope, print output and access restrictions across web, API and MCP, including revoked sessions. |
 | 0.9.4 · Migration and recovery | Round-trip a backed-up AMC 4.2.3.2 beta collection on Windows-1252 through Python and the original application. Compare IDs, loans, custom fields and artwork. Warn before unsupported conversions. Restore on another machine and demonstrate rollback after an interrupted save. |
 | 0.9.5 · Scripts and metadata | Publish a status for each of the 242 installer scripts. For each supported script, verify preview, permissions, locked fields, apply, reopen and failure recovery. Replay provider responses and check live services where required. Keep audit-only corrections separate. |
-| 0.9.6 · Release readiness | Freeze the supported platform, format and provider list. Close the five original port checks, reconcile redistribution notices with shipped files and repeat install, upgrade and rollback on each supported platform. Publish known limits and benchmark comparisons. |
+| 0.9.6 · Release readiness | Freeze the supported platform, format and provider list. Close the four original port checks, reconcile redistribution notices with shipped files and repeat install, upgrade and rollback on each supported platform. Publish known limits and benchmark comparisons. |
 | 1.0.0 RC | Run [R1–R8](#milestone-exit-checks) on the frozen candidate. Have a collector follow the published instructions on a clean machine with a real backed-up collection. Record failures, fix blockers and repeat affected checks. |
 | 1.0.0 stable | Apply the [release criteria](#candidate-and-stable-release). Require zero unresolved blockers in supported workflows. Recheck changed binaries and verify published downloads, checksums and the signed container. |
 
@@ -83,7 +83,7 @@ The proposed first stable release has five commitments.
 
 | Evidence at the baseline | What it means for planning |
 | --- | --- |
-| [43 of 48 original port items](IMPLEMENTATION_PLAN.md) checked | Five open items span licensing, packaged notices, fields, accessible workflows and core scripts. Each maps to work below. This count cannot forecast effort. |
+| [44 of 48 original port items](IMPLEMENTATION_PLAN.md) checked | Four open items span licensing, packaged notices, accessible workflows and core scripts. Each maps to work below. This count cannot forecast effort. |
 | [1,760 interface rows](upstream/interface-checklist.tsv) | 1,401 desktop and 1,569 web rows still say Review. All 30 P0 and 40 P1 entries link to tests for 23 workflows. See the [form assignments](upstream/interface-triage.tsv) and [coverage checks](coverage.md). Group duplicate handlers and separately test each route into a command. |
 | [242 original scripts](script-results-0.8.0.tsv) | Nine fail parsing. Of 233 parsed scripts, 37 stop earlier than a request or preview, 193 reach a request and three return no changes. The sweep verified no live providers. |
 | [0.8.1 changes](workflows.md) | One-way field sync, selective rollback, reports, presets, workspaces, QR sharing and file import exist. Remaining work includes conflict handling, complete translation, installed-app checks and genuine external samples. |

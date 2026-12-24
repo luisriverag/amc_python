@@ -102,7 +102,12 @@ from .scripts import (
     sensitive_parameter,
 )
 from .storage import _atomic_text, default_catalog_path
-from .supplementary import SupplementaryRow, new_supplementary_row, supplementary_rows
+from .supplementary import (
+    EXTRA_DETAILS,
+    SupplementaryRow,
+    new_supplementary_row,
+    supplementary_rows,
+)
 from .translations import local
 
 _EDIT_TEXT_FIELDS = (
@@ -3505,7 +3510,16 @@ class CatalogWindow(ttk.Frame):
         summaries = [
             "\n".join(
                 item
-                for item in (row.title or f"Extra {index}", row.description, row.picture)
+                for item in (
+                    f"{'☑ ' if row.checked else ''}{row.title or f'Extra {index}'}",
+                    row.description,
+                    row.picture,
+                    *(
+                        f"{local(self, label)}: {getattr(row, key)}"
+                        for key, (_, label) in EXTRA_DETAILS.items()
+                        if getattr(row, key)
+                    ),
+                )
                 if item
             )
             for index, row in enumerate(extras, 1)
@@ -3654,6 +3668,26 @@ class CatalogWindow(ttk.Frame):
         ttk.Button(picture_buttons, text="Browse…", command=browse).pack(side="left")
         ttk.Button(picture_buttons, text="Clear", command=clear).pack(side="left")
 
+        details: dict[str, ttk.Entry | tk.Text] = {}
+        for line, (key, (_, label)) in enumerate(EXTRA_DETAILS.items(), 3):
+            ttk.Label(dialog, text=local(self, label)).grid(
+                row=line, column=0, sticky="nw", padx=8, pady=4
+            )
+            field: ttk.Entry | tk.Text
+            if key == "comments":
+                field = tk.Text(dialog, width=48, height=3, wrap="word")
+                field.insert("1.0", row.comments)
+            else:
+                field = ttk.Entry(dialog)
+                field.insert(0, getattr(row, key))
+            field.grid(row=line, column=1, sticky="ew", padx=8, pady=4)
+            details[key] = field
+        checked = tk.BooleanVar(dialog, value=row.checked)
+        last = 3 + len(details)
+        ttk.Checkbutton(dialog, text=local(self, "Checked"), variable=checked).grid(
+            row=last, column=1, sticky="w", padx=8
+        )
+
         def save_edit() -> None:
             path = picture.get()
             replacement = row.update(
@@ -3661,12 +3695,17 @@ class CatalogWindow(ttk.Frame):
                 entry.get(),
                 description.get("1.0", "end-1c"),
                 path if clear_picture or path != row.picture else None,
+                checked=checked.get(),
+                details={
+                    key: field.get("1.0", "end-1c") if isinstance(field, tk.Text) else field.get()
+                    for key, field in details.items()
+                },
             )
             if self._save_extra(replacement, index, parent=dialog):
                 dialog.destroy()
 
         buttons = ttk.Frame(dialog)
-        buttons.grid(row=3, column=1, columnspan=2, sticky="e", padx=8, pady=8)
+        buttons.grid(row=last + 1, column=1, columnspan=2, sticky="e", padx=8, pady=8)
         ttk.Button(buttons, text="Cancel", command=dialog.destroy).pack(side="left", padx=(0, 4))
         ttk.Button(buttons, text="Save", command=save_edit).pack(side="left")
         dialog.bind("<Escape>", lambda _event: dialog.destroy())

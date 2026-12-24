@@ -61,7 +61,12 @@ from .script_runtime import (
 from .script_web import PublisherUnits, download_script_update
 from .scripts import inspect_script, sensitive_parameter
 from .storage import default_catalog_path
-from .supplementary import new_supplementary_row, supplementary_rows
+from .supplementary import (
+    EXTRA_DETAILS,
+    SupplementaryRow,
+    new_supplementary_row,
+    supplementary_rows,
+)
 from .translations import command_label
 from .web_api import MAX_BATCH_MOVIES, MOVIE_PATH, decode_json, movie_input
 from .web_edit import (
@@ -212,6 +217,24 @@ def app_asset(path: str) -> tuple[bytes, str]:
     with Image.open(icon) as image:
         image.resize((size, size)).save(data, format="PNG")
     return data.getvalue(), "image/png"
+
+
+def _extra_inputs(row: SupplementaryRow | None = None) -> str:
+    fields = "".join(
+        text_input(
+            key,
+            label,
+            getattr(row, key) if row else "",
+            kind="textarea" if key == "comments" else "text",
+        )
+        for key, (_, label) in EXTRA_DETAILS.items()
+    )
+    checked = " checked" if row and row.checked else ""
+    # The marker tells an unchecked box from a form that has no checkbox.
+    return (
+        f"{fields}<input type='hidden' name='checked_shown' value='1'>"
+        f"<label><input type='checkbox' name='checked' value='1'{checked}> Checked</label>"
+    )
 
 
 def _script_notices(messages: list[str]) -> str:
@@ -989,6 +1012,12 @@ def render_movie(
                 f"<dt>{html.escape(row.title or f'Extra {index}')}</dt>"
                 f"<dd>{html.escape(row.description)}</dd>"
                 + (f"<dd>Picture: {html.escape(row.picture)}</dd>" if row.picture else "")
+                + "".join(
+                    f"<dd>{label}: {html.escape(value)}</dd>"
+                    for key, (_, label) in EXTRA_DETAILS.items()
+                    if (value := getattr(row, key))
+                )
+                + ("<dd>Checked</dd>" if row.checked else "")
                 for index, row in enumerate(extras, 1)
             )
             details += f"<h2>Extras</h2><dl>{records}</dl>"
@@ -1775,6 +1804,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     + text_input("title", "Title", row.title)
                     + text_input("description", "Description", row.description, kind="textarea")
                     + text_input("picture", "Picture path", row.picture)
+                    + _extra_inputs(row)
                     + "<button name='action' value='edit'>Save extra</button>"
                     + moves
                     + "<label><input type='checkbox' name='confirm' value='yes'> Confirm removal</label>"
@@ -1791,6 +1821,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 + text_input("title", "Title")
                 + text_input("description", "Description", kind="textarea")
                 + text_input("picture", "Picture path")
+                + _extra_inputs()
                 + "<button name='action' value='add'>Add extra</button>",
             )
             self._editor_page(
@@ -1808,18 +1839,31 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             title = form.get("title", "").strip()
             description = form.get("description", "")
             picture = form.get("picture", "").strip()
+            details = {
+                key: form[key] if key == "comments" else form[key].strip()
+                for key in EXTRA_DETAILS
+                if key in form
+            }
+            checked = form.get("checked") == "1" if "checked_shown" in form else None
             if action == "add":
                 metadata = service.catalog.metadata
                 xml = "amc_xml" in metadata and "native" not in metadata
                 row = new_supplementary_row(movie, xml=xml)
-                return row.update(movie, title, description, picture or None)
+                return row.update(
+                    movie, title, description, picture or None, checked=checked, details=details
+                )
             index = int(form.get("index", "-1"))
             if not 0 <= index < len(rows):
                 raise ValueError("Choose an existing extra.")
             row = rows[index]
             if action == "edit":
                 return row.update(
-                    movie, title, description, None if picture == row.picture else picture
+                    movie,
+                    title,
+                    description,
+                    None if picture == row.picture else picture,
+                    checked=checked,
+                    details=details,
                 )
             if action == "remove":
                 if form.get("confirm") != "yes":

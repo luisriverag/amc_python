@@ -3,9 +3,19 @@
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
 from .model import Movie
+
+# Text values that AMC stores for each Extra besides its title, description and picture.
+EXTRA_DETAILS = {
+    "category": ("ECategory", "Category"),
+    "url": ("EURL", "URL"),
+    "comments": ("EComments", "Comments"),
+    "tag": ("ETag", "Tag"),
+    "created_by": ("ECreatedBy", "Created by"),
+}
 
 
 @dataclass(frozen=True)
@@ -15,17 +25,43 @@ class SupplementaryRow:
     picture: str
     index: int
     fragment: int | None = None
+    checked: bool = False
+    category: str = ""
+    url: str = ""
+    comments: str = ""
+    tag: str = ""
+    created_by: str = ""
 
     def can_swap_with(self, neighbor: SupplementaryRow) -> bool:
         return (self.fragment is None) == (neighbor.fragment is None)
 
-    def update(self, movie: Movie, title: str, description: str, picture: str | None) -> Movie:
+    def update(
+        self,
+        movie: Movie,
+        title: str,
+        description: str,
+        picture: str | None,
+        *,
+        checked: bool | None = None,
+        details: Mapping[str, str] | None = None,
+    ) -> Movie:
+        """Replace this Extra's values. Values left as None keep their stored form."""
+        details = details or {}
+        if unknown := details.keys() - EXTRA_DETAILS.keys():
+            raise ValueError(f"Unknown Extra fields: {', '.join(sorted(unknown))}")
         extras = dict(movie.extras)
         if self.fragment is None:
             records = list(extras.get("native_supplementary_records", []))
             if self.index == len(records):
                 records.append({})
-            record = {**records[self.index], "title": title, "description": description}
+            record = {
+                **records[self.index],
+                "title": title,
+                "description": description,
+                **details,
+            }
+            if checked is not None:
+                record["checked"] = checked
             if picture is not None:
                 record["picture_path"] = picture
                 record.pop("picture_base64", None)
@@ -42,6 +78,8 @@ class SupplementaryRow:
                 ("ETitle", title),
                 ("EDescription", description),
                 ("EPicture", picture),
+                ("EChecked", None if checked is None else "True" if checked else ""),
+                *((EXTRA_DETAILS[key][0], value) for key, value in details.items()),
             ):
                 if value is None:
                     continue
@@ -98,7 +136,17 @@ def supplementary_rows(movie: Movie) -> list[SupplementaryRow]:
             title, description, picture = (
                 str(record.get(key) or "") for key in ("title", "description", "picture_path")
             )
-            rows.append(SupplementaryRow(title, description, picture, index))
+            rows.append(
+                SupplementaryRow(
+                    title,
+                    description,
+                    picture,
+                    index,
+                    fragment=None,
+                    checked=bool(record.get("checked")),
+                    **{key: str(record.get(key) or "") for key in EXTRA_DETAILS},
+                )
+            )
     fragments = movie.extras.get("xml_movie_sections", [])
     for fragment, text in enumerate(fragments if isinstance(fragments, list) else ()):
         try:
@@ -112,7 +160,9 @@ def supplementary_rows(movie: Movie) -> list[SupplementaryRow]:
                     node.get("EDescription", ""),
                     node.get("EPicture", ""),
                     index,
-                    fragment,
+                    fragment=fragment,
+                    checked=node.get("EChecked", "").casefold() in {"true", "yes", "1"},
+                    **{key: node.get(name, "") for key, (name, _) in EXTRA_DETAILS.items()},
                 )
                 for index, node in enumerate(section.findall("Extra"))
             )

@@ -161,8 +161,8 @@ The editor uses the same service as the desktop. Tables expose check state
 and loan controls with borrower suggestions. Open **Edit** for movie fields,
 custom values, picture upload, a keyboard-operable crop preview, and removal.
 **Manage Extras** in the movie editor adds, edits, reorders, and removes
-supplementary records. The movie detail page displays their titles and
-descriptions, picture paths, and current custom-field values.
+supplementary records, including their category, URL, comments, tag, creator and
+checked state. The movie detail page displays these values and current custom-field values.
 Check or uncheck a selection in one undoable save. **Select page** selects the
 displayed page. With JavaScript, the current tab remembers selection across
 pages of the same search. Invert page affects just this page. Select none

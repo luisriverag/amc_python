@@ -1166,6 +1166,17 @@ def test_edit_extra_preserves_picture_and_record_order(
     assert isinstance(description, tk.Text)
     description.delete("1.0", tk.END)
     description.insert("1.0", "First line\nSecond line")
+    details = {"category": "Video", "url": "https://example.test/", "tag": "clip"}
+    for label, value in zip(("Category", "URL", "Tag"), details.values(), strict=True):
+        entry = _labeled_entry(dialog, label)
+        entry.delete(0, tk.END)
+        entry.insert(0, value)
+    comments = _labeled_widget(dialog, "Comments")
+    assert isinstance(comments, tk.Text)
+    comments.delete("1.0", tk.END)
+    comments.insert("1.0", "Reviewed")
+    toggle = next(w for w in _descendants(dialog) if isinstance(w, ttk.Checkbutton))
+    toggle.invoke()
     _buttons(dialog)["Save"].invoke()
     real_root.update()
 
@@ -1174,7 +1185,14 @@ def test_edit_extra_preserves_picture_and_record_order(
     after = load(exported).get(1).extras["native_supplementary_records"]
     assert after == [
         before[0],
-        {**before[1], "title": "Renamed bonus", "description": "First line\nSecond line"},
+        {
+            **before[1],
+            **details,
+            "title": "Renamed bonus",
+            "description": "First line\nSecond line",
+            "comments": "Reviewed",
+            "checked": not before[1]["checked"],
+        },
     ]
 
 

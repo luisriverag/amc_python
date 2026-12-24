@@ -159,13 +159,14 @@ all omitted or opaque data is reported.
 
 - [x] Replace synthetic XML/CSV assumptions with upstream-generated fixtures.
   The expanded AMC 4.2.3.2 beta set includes native, XML and Windows-1252 CSV.
-- [ ] Model all known catalog and movie fields (AMC 4.2 writer, composer,
+- [x] Model all known catalog and movie fields (AMC 4.2 writer, composer,
   certification, file path, user rating, color tag, and date watched are typed
   across native/JSON/XML/CSV and desktop editing. Catalog owner, email, website
   and description now have a typed editor and persist through native and XML.
   Imported custom-field definitions retain their tags and values when display
-  names or List choices change or a typed definition is appended. Remaining
-  upstream fields still need typed coverage).
+  names or List choices change or a typed definition is appended. Every stored
+  field in the original `TMovie` and `TMovieExtra` classes is modeled, and Extras
+  can be edited in full on the desktop and in the browser).
 - [x] Preserve duplicate custom fields, ordering, types, and attributes where
   the target format can represent them. Native and JSON preserve ordered
   definitions and values, including duplicate tags. XML/JSON retains custom

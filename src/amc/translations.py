@@ -706,6 +706,8 @@ _COMMANDS = {
     ),
     "Picture Links": ("Enlaces de imágenes", "Liens des images"),
     "Picture folder:": ("Carpeta de imágenes:", "Dossier des images :"),
+    "Created by": ("Creado por", "Créé par"),
+    "Tag": ("Etiqueta", "Étiquette"),
     "Picture path": ("Ruta de imagen", "Chemin de l’image"),
     "Play Media": ("Reproducir", "Lire le média"),
     "Player executable": ("Ejecutable del reproductor", "Exécutable du lecteur"),

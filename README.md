@@ -85,9 +85,9 @@ archive digests and all 847 retained source files. See the
 
 ## Port progress
 
-**90% — 43 of 48 implementation-plan checklist items complete**
+**92% — 44 of 48 implementation-plan checklist items complete**
 
-`███████████████████████████████████████████░░░░░` **43 / 48**
+`████████████████████████████████████████████░░░░` **44 / 48**
 
 This measures the original port checklist only. The [collector tasks](docs/V1_PLAN.md#collector-tasks) track readiness for 1.0 separately.
 The bar counts checked items in the [implementation plan](docs/IMPLEMENTATION_PLAN.md).

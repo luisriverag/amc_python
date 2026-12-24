@@ -16,9 +16,10 @@ from typing import Any
 
 from .application import CatalogService
 from .catalog import Catalog
+from .csv_custom import PREFIX, filled_columns
 from .csv_export import CsvLayout, layout_from_text
 from .csv_format import EXTRA_SEPARATOR, SEPARATORS, csv_format_from_text, parse_separator
-from .import_plan import MATCH_KEYS, UPDATE_FIELDS, ImportPlan, apply_plan
+from .import_plan import MATCH_KEYS, UPDATE_FIELDS, ImportPlan, apply_plan, update_fields
 from .media import DEFAULT_MEDIA_EXTENSIONS, discover_media, merge_media_parts, movie_from_media
 from .model import Movie
 from .picture_names import EXTRA_PARTS, PREFIXES, PictureNaming, movie_parts
@@ -118,7 +119,7 @@ def import_form(csrf: str, chosen: Mapping[str, str] | None = None) -> str:
         + text_input("rows", "Rows to import, such as 1-20, 25 (blank for all)")
         + text_input(
             "update_fields",
-            "Fields to update, such as director, country (blank for all)",
+            "Fields to update, such as director, custom:Shelf (blank for all)",
             chosen.get("update_fields", ""),
         )
         + _tick("clear_blank", "Let blank values clear existing ones", chosen)
@@ -155,7 +156,8 @@ def import_form(csrf: str, chosen: Mapping[str, str] | None = None) -> str:
         + text_input("csv_encoding", "Encoding", chosen.get("csv_encoding", "utf-8-sig"))
         + text_input(
             "csv_columns",
-            "Columns, one per line, such as Film name=title (blank field leaves it out)",
+            "Columns, one per line, such as Film name=title or Place=custom:Shelf "
+            "(blank field leaves it out)",
             chosen.get("csv_columns", ""),
             kind="textarea",
         )
@@ -473,6 +475,14 @@ def crop_from(values: dict[str, str]) -> tuple[int, int, int, int] | None:
     return int(left), int(top), int(width), int(height)
 
 
+def _field_name(text: str) -> str:
+    """Read a movie field name. The tag of a custom field keeps its case."""
+    text = text.strip()
+    if text.casefold().startswith(PREFIX):
+        return PREFIX + text[len(PREFIX) :].strip()
+    return text.lower().replace(" ", "_")
+
+
 def parse_columns(text: str) -> dict[str, str] | None:
     """Read ``Header=field`` lines. Blank text keeps the automatic columns."""
     columns = {}
@@ -482,11 +492,14 @@ def parse_columns(text: str) -> dict[str, str] | None:
         header, separator, target = line.rpartition("=")
         if not separator or not header.strip():
             raise ValueError("Enter CSV columns as Header=field, one per line.")
-        columns[header.strip()] = target.strip().lower().replace(" ", "_")
+        columns[header.strip()] = _field_name(target)
     return columns or None
 
 
-def read_catalog(upload: Upload, options: dict[str, str]) -> Catalog:
+def read_catalog(
+    upload: Upload, options: dict[str, str], metadata: dict[str, object] | None = None
+) -> Catalog:
+    """Read an uploaded catalog. *metadata* has the custom fields that CSV columns can fill."""
     suffix = Path(upload.name).suffix.casefold()
     if suffix not in {".amc", ".xml", ".csv", ".json"}:
         raise ValueError("Choose an AMC, XML, CSV, or JSON catalog.")
@@ -507,6 +520,7 @@ def read_catalog(upload: Upload, options: dict[str, str]) -> Catalog:
             csv_delimiter=delimiter,
             csv_format=csv_format,
             csv_columns=parse_columns(options.get("csv_columns", "")),
+            csv_metadata=metadata,
         )
 
 
@@ -526,7 +540,9 @@ def parse_rows(text: str, total: int) -> frozenset[int] | None:
     return frozenset(rows)
 
 
-def import_plan(options: dict[str, str], total: int) -> ImportPlan | None:
+def import_plan(
+    options: dict[str, str], total: int, fields: tuple[str, ...] = UPDATE_FIELDS
+) -> ImportPlan | None:
     """Return the chosen plan, or None when a plain merge does the same."""
     mode = options.get("collision", "renumber")
     match = options.get("match", "number")
@@ -539,17 +555,15 @@ def import_plan(options: dict[str, str], total: int) -> ImportPlan | None:
         if mode == "error":
             raise ValueError("Choose what to do with matching movies.")
     names = tuple(
-        name.strip().lower().replace(" ", "_")
-        for name in options.get("update_fields", "").split(",")
-        if name.strip()
+        _field_name(name) for name in options.get("update_fields", "").split(",") if name.strip()
     )
-    return ImportPlan(mode, match, rows, names or UPDATE_FIELDS, options.get("clear_blank") != "1")
+    return ImportPlan(mode, match, rows, names or fields, options.get("clear_blank") != "1")
 
 
 def preview_catalog_import(
     current: Catalog, upload: Upload, options: dict[str, str]
 ) -> tuple[Catalog, str, dict[str, Any], dict[str, int]]:
-    incoming = read_catalog(upload, options)
+    incoming = read_catalog(upload, options, current.metadata)
     mode = options.get("mode", "merge")
     policies: dict[str, Any] = {
         "collision": options.get("collision", "renumber"),
@@ -559,7 +573,7 @@ def preview_catalog_import(
         candidate = Catalog(
             (Movie.from_dict(movie.to_dict()) for movie in current), metadata=current.metadata
         )
-        plan = import_plan(options, len(incoming))
+        plan = import_plan(options, len(incoming), update_fields(current, incoming))
         if plan is None:
             processed = candidate.merge(incoming, **policies)
         else:
@@ -567,6 +581,16 @@ def preview_catalog_import(
             policies = {"plan": plan, "metadata": policies["metadata"]}
             processed = apply_plan(candidate, incoming, **policies)
     elif mode == "replace":
+        if (
+            filled_columns(incoming, current.metadata)
+            and Path(upload.name).suffix.lower() == ".csv"
+        ):
+            # A CSV file has values for custom fields, but not their definitions.
+            incoming.metadata.update(
+                (key, current.metadata[key])
+                for key in ("native", "amc_xml")
+                if key in current.metadata
+            )
         candidate = incoming
         processed = len(incoming)
     else:

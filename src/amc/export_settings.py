@@ -10,6 +10,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from typing import TypeVar
 
+from .csv_custom import is_custom
 from .csv_format import (
     EXTRA_COLUMNS,
     parse_extra_separator,
@@ -186,7 +187,8 @@ def make_map(name: str, columns: Mapping[str, str]) -> ColumnMap:
         raise ValueError(
             f"A column map holds up to {_COLUMN_LIMIT} headings of {_HEADING_LIMIT} characters."
         )
-    if unknown := set(columns.values()) - _targets():
+    unknown = {name for name in columns.values() if not is_custom(name)} - _targets()
+    if unknown:
         raise ValueError(f"unknown movie field: {min(unknown)}")
     return ColumnMap(name, tuple(columns.items()))
 

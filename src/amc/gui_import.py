@@ -9,6 +9,7 @@ from tkinter import messagebox, ttk
 from typing import TYPE_CHECKING
 
 from .catalog import Catalog
+from .csv_custom import CustomColumns, is_custom
 from .csv_format import (
     EXTRA_COLUMNS,
     EXTRA_SEPARATOR,
@@ -24,7 +25,15 @@ from .csv_format import (
 from .export_settings import find_setting, make_setting, matching_map, with_setting
 from .gui_common import _SERVICE_ERRORS, make_modal
 from .gui_saved_choices import ColumnMapBar, remember_map, saved_map_name
-from .import_plan import MATCH_KEYS, MODES, UPDATE_FIELDS, ImportPlan, find_matches, plan_import
+from .import_plan import (
+    MATCH_KEYS,
+    MODES,
+    UPDATE_FIELDS,
+    ImportPlan,
+    find_matches,
+    plan_import,
+    update_fields,
+)
 from .translations import local
 
 if TYPE_CHECKING:
@@ -128,10 +137,20 @@ def ask_csv_reading(window: CatalogWindow, name: str) -> CsvReading | None:
 
 
 def fitted_columns(
-    columns: Iterable[tuple[str, str]], headers: Mapping[str, str]
+    columns: Iterable[tuple[str, str]],
+    headers: Mapping[str, str],
+    metadata: Mapping[str, object] | None = None,
 ) -> dict[str, str]:
-    """Apply a map to the headings of a file. Other headings keep their field."""
-    targets = {heading.casefold(): target for heading, target in columns}
+    """Apply a map to the headings of a file. Other headings keep their field.
+
+    A custom field that the catalog does not have becomes an extra value.
+    """
+    custom = CustomColumns(metadata)
+    targets = {heading.casefold(): custom.target(target) for heading, target in columns}
+    targets = {
+        heading: "extras" if is_custom(target) and target not in custom.fields else target
+        for heading, target in targets.items()
+    }
     return {heading: targets.get(heading.casefold(), old) for heading, old in headers.items()}
 
 
@@ -147,6 +166,8 @@ class ColumnMapDialog:
         names = ("number", *UPDATE_FIELDS)
         self.labels = {name: name.replace("_", " ").capitalize() for name in names}
         self.labels |= {name: extra_label(name) for name in EXTRA_COLUMNS}
+        custom = CustomColumns(window.service.catalog.metadata).fields
+        self.labels |= {name: f"{item.label} [{item.tag}]" for name, item in custom.items()}
         self.targets = {label: name for name, label in self.labels.items()}
         self.targets |= {_IGNORE: "", _KEEP: "extras"}
         self.boxes: dict[str, ttk.Combobox] = {}
@@ -189,7 +210,8 @@ class ColumnMapDialog:
         return {header: self.targets[box.get()] for header, box in self.boxes.items()}
 
     def set_columns(self, columns: Mapping[str, str]) -> None:
-        for header, target in fitted_columns(columns.items(), self.columns()).items():
+        metadata = self.review.window.service.catalog.metadata
+        for header, target in fitted_columns(columns.items(), self.columns(), metadata).items():
             self.boxes[header].set(self.label(target))
 
     def accept(self) -> None:
@@ -299,9 +321,7 @@ class ImportReview:
         self.fields = tk.Listbox(
             self.fields_group, selectmode="multiple", exportselection=False, width=22
         )
-        for name in UPDATE_FIELDS:
-            self.fields.insert("end", local(self.window, name.replace("_", " ").capitalize()))
-        self.fields.selection_set(0, "end")
+        self.fill_fields()
         scroll = ttk.Scrollbar(self.fields_group, command=self.fields.yview)
         self.fields.configure(yscrollcommand=scroll.set)
         self.blank_check = ttk.Checkbutton(
@@ -314,6 +334,21 @@ class ImportReview:
         scroll.pack(side="right", fill="y")
         self.fields.pack(side="left", fill="both", expand=True)
         self.fields.bind("<<ListboxSelect>>", lambda _event: self.update_counts())
+
+    def fill_fields(self) -> None:
+        """List the movie fields, and the custom fields that the file has values for."""
+        self.names = update_fields(self.window.service.catalog, self.incoming)
+        custom = CustomColumns(self.window.service.catalog.metadata).fields
+        self.fields.configure(state="normal")
+        self.fields.delete(0, "end")
+        for name in self.names:
+            label = (
+                f"{custom[name].label} [{custom[name].tag}]"
+                if name in custom
+                else local(self.window, name.replace("_", " ").capitalize())
+            )
+            self.fields.insert("end", label)
+        self.fields.selection_set(0, "end")
 
     def _build_buttons(self) -> None:
         actions = ttk.Frame(self.body)
@@ -356,12 +391,12 @@ class ImportReview:
 
     def plan(self) -> ImportPlan:
         mode = self.mode()
-        chosen = tuple(UPDATE_FIELDS[index] for index in self.fields.curselection())
+        chosen = tuple(self.names[index] for index in self.fields.curselection())
         return ImportPlan(
             mode,
             self.match_key(),
             None if len(self.checked) == len(self.incoming) else frozenset(self.checked),
-            chosen if mode.startswith("update") else UPDATE_FIELDS,
+            chosen if mode.startswith("update") else self.names,
             self.keep_blank.get(),
         )
 
@@ -428,6 +463,7 @@ class ImportReview:
             )
             return False
         self.headers, self.incoming = headers, incoming
+        self.fill_fields()
         self.fill_rows()
         return True
 
@@ -436,7 +472,8 @@ class ImportReview:
         found = matching_map(self.window._preferences.column_maps, self.headers)
         if self.reload is None or found is None:
             return
-        columns = fitted_columns(found.columns, self.headers)
+        metadata = self.window.service.catalog.metadata
+        columns = fitted_columns(found.columns, self.headers, metadata)
         if columns == self.headers:
             return
         row = ttk.Frame(self.body)

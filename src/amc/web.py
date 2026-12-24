@@ -39,6 +39,7 @@ from .field_definitions import DefinitionsPlan, plan_clear
 from .grouping import GroupOptions, MovieGroup
 from .html_template import render_movie_card
 from .library_tools import render_report
+from .media_fields import fill_media_fields
 from .model import Movie
 from .omdb import fetch_omdb_record, imdb_id_from_url, preview_omdb_update
 from .presentation import (
@@ -2969,7 +2970,10 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 media_movies = discover_movies(state.media_root, form)
                 if not media_movies:
                     raise ValueError("No matching media files were found.")
-                incoming = Catalog(media_movies)
+                incoming = Catalog(
+                    fill_media_fields(media_movies, service.catalog.metadata),
+                    metadata=service.catalog.metadata,
+                )
                 token = state.stage(session, "media", incoming, {})
                 self._preview_catalog(
                     token, incoming, csrf, f"Add {len(incoming)} movies from media."

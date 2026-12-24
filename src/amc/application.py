@@ -551,6 +551,7 @@ class CatalogService:
             csv_delimiter=csv_delimiter,
             csv_columns=csv_columns,
             csv_format=csv_format,
+            csv_metadata=self.catalog.metadata,
             max_bytes=max_bytes,
         )
         destination = self.path.resolve().parent

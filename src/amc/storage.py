@@ -151,6 +151,7 @@ def load(
     csv_delimiter: str = ",",
     csv_columns: Mapping[str, str] | None = None,
     csv_format: CsvFormat = STANDARD_CSV,
+    csv_metadata: Mapping[str, object] | None = None,
     max_bytes: int | None = None,
 ) -> Catalog:
     path = Path(path)
@@ -172,6 +173,7 @@ def load(
             max_bytes=max_bytes,
             columns=csv_columns,
             layout=csv_format,
+            metadata=csv_metadata,
         )
     with path.open(encoding="utf-8-sig") as stream:
         document = json.load(
@@ -632,18 +634,29 @@ def _csv_quoting(delimiter: str, quote: str) -> dict[str, Any]:
 
 
 def csv_headers(
-    path: str | Path, *, encoding: str, delimiter: str, quote: str = '"'
+    path: str | Path,
+    *,
+    encoding: str,
+    delimiter: str,
+    quote: str = '"',
+    metadata: Mapping[str, object] | None = None,
 ) -> dict[str, str]:
-    """Return each CSV header with the movie field it fills, or ``extras``."""
+    """Return each CSV header with the movie field it fills, or ``extras``.
+
+    *metadata* has the custom fields that columns can fill.
+    """
+    from .csv_custom import CustomColumns
+
     with Path(path).open(encoding=encoding, newline="") as stream:
         headers = next(csv.reader(stream, **_csv_quoting(delimiter, quote)), [])
     aliases = _csv_aliases()
     known = _csv_targets()
+    custom = CustomColumns(metadata).headings
     result = {}
     for header in map(str.strip, headers):
         field = aliases.get(header.casefold(), header.casefold().replace(" ", "_"))
         if header:
-            result[header] = field if field in known else "extras"
+            result[header] = field if field in known else custom.get(header.casefold(), "extras")
     return result
 
 
@@ -662,12 +675,16 @@ def load_csv(
     max_bytes: int | None = None,
     columns: Mapping[str, str] | None = None,
     layout: CsvFormat = STANDARD_CSV,
+    metadata: Mapping[str, object] | None = None,
 ) -> Catalog:
     """Load a CSV file whose headers use Python or AMC field names.
 
     *columns* gives the movie field for a header. ``extras`` keeps the column as an
-    extra value, and an empty field leaves it out.
+    extra value, and an empty field leaves it out. *metadata* has the custom fields
+    that columns can fill. A target such as ``custom:Shelf`` names one.
     """
+    from .csv_custom import CustomColumns
+
     path = Path(path)
     if max_bytes is not None:
         size = path.stat().st_size
@@ -675,8 +692,14 @@ def load_csv(
             raise ValueError(f"CSV file exceeds size limit: {size} > {max_bytes}")
     aliases = _csv_aliases()
     known = _csv_targets()
+    custom = CustomColumns(metadata)
+    for heading, target in custom.headings.items():
+        if heading not in aliases and heading.replace(" ", "_") not in known:
+            aliases[heading] = target
+    known |= custom.fields.keys()
     ignored = set()
     for name, target in (columns or {}).items():
+        target = custom.target(target)
         if target and target not in known:
             raise ValueError(f"unknown movie field: {target}")
         aliases[name.strip().casefold()] = target
@@ -696,6 +719,7 @@ def load_csv(
             values: dict[str, object] = {}
             extras: dict[str, Any] = {}
             cells: dict[str, str] = {}
+            own: dict[str, str] = {}
             for header, text in row.items():
                 if header is None or header.strip().casefold() in ignored:
                     continue
@@ -711,6 +735,10 @@ def load_csv(
                     values[field] = text.casefold() in {"true", "yes", "1", "x"}
                 elif field in EXTRA_COLUMNS:
                     cells[field] = text
+                elif field in custom.fields:
+                    if layout.line_break and custom.fields[field].kind == "ftText":
+                        text = text.replace(layout.line_break, "\n")
+                    own[field] = text
                 elif field in known and field != "extras":
                     if layout.line_break and field in MULTILINE:
                         text = text.replace(layout.line_break, "\n")
@@ -723,7 +751,7 @@ def load_csv(
                 extras["native_supplementary_records"] = records
             values["extras"] = extras
             try:
-                catalog.add(Movie.from_dict(values), renumber=False)
+                catalog.add(custom.filled(Movie.from_dict(values), own), renumber=False)
             except (TypeError, ValueError) as error:
                 raise ValueError(f"invalid CSV row {row_number}: {error}") from error
     return catalog

@@ -287,6 +287,13 @@ display names and list choices. Existing tags and movie values stay intact
 when the display name or choices change. **Change structure or delete** changes
 the tag, type, position and default, fills blanks, or deletes the field with its
 values. Review the preview, then choose **Apply changes**. Undo reverses it.
+Each field also has the [desktop's options](gui.md#imported-custom-fields), such as several
+values, list behaviour and the media property. **Definition files** exports the
+definitions, imports them from an XML, AMC or JSON file, or deletes all custom fields.
+Imports and deletions show a preview first. Tick **Delete these values** if it asks.
+
+The movie form suggests values for List fields. A field with several values has a box
+to add one more. In a CSV import, enter `Place=custom:Shelf` to fill a custom field.
 
 ### Browser Script Manager
 

@@ -584,17 +584,42 @@ Clear the field to remove the date. The Details overview shows it when set.
 
 When a catalog has imported AMC custom-field definitions, **Add Movie** and
 **Edit Movie** show a **Custom Fields** section. Boolean and defined List
-choices appear in drop-downs, Text fields accept multiple lines, and the
+choices appear in drop-downs. A List field also takes any other text. Text fields accept multiple lines, and the
 editor validates dates, numbers and URLs on save. An empty value clears the
 field. Changes keep the native field order or the retained XML sections.
-Use **File → Custom Field Definitions** in a writable catalog to change an
-existing definition's display name or enter its List choices in order, one
-per line. Saved movie values remain available even if a choice is removed
-from the definition. Use **File → Add Custom Field** to append a typed
+Use **File → Custom Field Definitions** in a writable catalog to change a
+field. Saved movie values stay when you change these options:
+
+- **Text after the value** shows a unit, such as `cm`, beside the field.
+- **Default for new movies** fills the field in **Add Movie**. A date can be `Today`.
+- **Fill from media file** fills the field during a media import, such as with the
+  folder name or the frame rate. Volume labels and audio channels stay blank.
+  Text that does not fit the field's type is left out.
+- **Several values** splits the field at one separator for groups and statistics.
+  Separators inside parentheses do not count. **Remove text in parentheses** drops notes such as
+  `(voice)`. **Ignore an unclosed number** treats `(II` as normal text.
+  The movie form then has **Values…**, with one value on each line.
+- **List choices** are the values that a List field suggests, one per line. You can use
+  the values in the catalog instead, sort them, add new values when you save a
+  movie, and complete them while you type.
+- **Keep scripts from changing this field** protects the field from every script.
+- **Template** is for the Virtual type. It fills the field from other fields, such as
+  `[OriginalTitle] ([Year])`. **Insert field** lists the names. A virtual field stores no value.
+
+**Export…** writes the definitions to an XML file that the original program reads too.
+**Import…** reads definitions from an XML, AMC or JSON file. A field with the same tag is
+replaced, new fields are added, and other fields stay. **Delete all…** removes every
+field and its values. Both show each field first. If values would be deleted, tick
+**Delete these values** to go on. One Undo reverses the change.
+**Structure…** renames, moves, converts, fills or deletes one field.
+
+A CSV import fills a custom field when a heading has its tag, its name or
+`custom:TAG`. Use **Columns…** in the import review to choose another column.
+
+Use **File → Add Custom Field** to append a typed
 definition with a unique tag. Its values start blank and become editable
-in the movie form. For a List field, enter its choices in **Custom Field
-Definitions**. Removing definitions, changing types, and editing ambiguous
-duplicate values remain open.
+in the movie form. Editing ambiguous duplicate values remains open. Fields in
+the movie form cannot be dragged or resized.
 
 ## Known limitations
 

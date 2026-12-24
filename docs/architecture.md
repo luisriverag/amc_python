@@ -57,7 +57,10 @@
 | `web_edit.py` and `web_workflows.py` | Browser editor forms and shared catalog import/export handling | Tk widgets or storage internals |
 | `web_remember.py` | Cookies with the last export and import choices | Trust in stored values |
 | `mcp_server.py` | Typed catalog tools, resources, and transport setup | Catalog persistence |
-| `custom_fields.py` | Editable view of retained AMC custom-field definitions and values | Catalog persistence or widget layout |
+| `custom_fields.py`, `field_options.py` | Editable view of retained AMC custom-field definitions, options and values | Catalog persistence or widget layout |
+| `field_definitions.py` | Plans to import or clear custom-field definitions, and definition files | Saving the plan |
+| `csv_custom.py`, `media_fields.py` | Custom fields as CSV columns and from media files | Reading files |
+| `gui_field_options.py`, `gui_custom_values.py`, `web_fields.py`, `cli_fields.py` | Custom field windows, web pages and command | Conversion rules |
 
 `CatalogWindow` stays the only desktop window class. Its commands are functions
 in the `gui_*.py` modules, and the class body binds them as methods. Add a

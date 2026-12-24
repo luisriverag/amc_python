@@ -21,6 +21,13 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 - Sort Extras by up to three fields in one movie or many, with one Undo. Available on the desktop, web and command line (`sort-extras`).
 - Upload pictures for Extras on the web, or create an Extra from each picture file. Open the previous or next Extra.
 - Choose a file for an Extra's link in the desktop, and open the folder of a linked file.
+- Edit every option of a custom field on the desktop and web: several values and their separator, list behaviour, text after the value, media property and script protection. The files keep the original's format.
+- Suggest list values for custom fields in the movie form. Add or remove one value at a time in fields with several values. New values can join the list, with one Undo.
+- Add virtual custom fields. A template such as `[OriginalTitle] ([Year])` fills them.
+- Export, import and delete all custom field definitions, on the desktop, web and command line (`custom-fields`). A preview shows what changes and which values are lost.
+- Fill custom fields from CSV columns and from media files. Updates from a file can change custom fields too.
+- **Changed:** A list custom field accepts any text in the movie form, as in the original. Grouping by a custom field that removes parentheses now also removes numerals such as `(II)`.
+- **Fixed:** Native `.amc` files list custom fields in the order the original program expects. Before, the original could show values under the wrong field.
 - Suggest values already used in the catalog for category, country, media type and similar fields, on the desktop and web.
 - Change one movie's number, or swap it with another movie, on the desktop and web.
 - Set default values for new movies and Extras, on the desktop and web.

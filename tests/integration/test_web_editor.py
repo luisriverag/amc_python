@@ -1833,3 +1833,38 @@ def test_web_sql_export_uses_the_chosen_layout(tmp_path):
             assert export(**bad)[0] == 422, bad
         assert export(preflight="1")[0] == 422
         assert b"CREATE TABLE movies" in export()[2]
+
+
+def test_web_picture_manager_stays_inside_the_catalog_folder(tmp_path):
+    home = tmp_path / "home"
+    home.mkdir()
+    for path in (home / "in.png", tmp_path / "out.png"):
+        Image.new("RGB", (40, 60), "red").save(path)
+    service = CatalogService(home / "movies.json")
+    service.add(Movie(title="One", picture="in.png"))
+    service.add(Movie(title="Two", picture=str(tmp_path / "out.png")))
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+        assert b"Manage pictures" in request("/manage/convert-pictures", cookie=cookie)[2]
+
+        def send(**values):
+            form = {
+                "csrf": csrf,
+                "action": "Store pictures in the catalog",
+                "include": "Movies and Extras",
+                "source_copied": "1",
+                "source_linked": "1",
+                **values,
+            }
+            return request("/manage/convert-pictures", cookie=cookie, form=form)
+
+        status, _, page = send(preflight="1")
+        assert status == 200 and b"To change: 1" in page
+        assert b"outside the catalog folder" in page
+        assert load(service.path).get(1).picture == "in.png"
+        for bad in ({"action": "x"}, {"numbers": "9"}, {"max_width": "-1"}):
+            assert send(**bad)[0] in {404, 422}, bad
+        assert b"Changed: 1" in send(numbers="1, 2")[2]
+        saved = load(service.path)
+        assert saved.get(1).extras["native_picture_base64"]
+        assert saved.get(2).picture == str(tmp_path / "out.png")

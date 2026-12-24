@@ -36,6 +36,7 @@ from .omdb import (
     preview_omdb_update,
 )
 from .omdb import DEFAULT_TIMEOUT as DEFAULT_OMDB_TIMEOUT
+from .picture_tools import ACTIONS, INCLUDE, SOURCES, PictureJob
 from .scripts import (
     ScriptMergePreview,
     configure_script,
@@ -453,6 +454,22 @@ def parser() -> argparse.ArgumentParser:
         )
     _add_export_scope_arguments(native_export)
     commands.add_parser("renumber", help="assign consecutive movie numbers")
+    convert = commands.add_parser("convert-pictures", help="move, resize or relink pictures")
+    convert.add_argument("action", choices=[name.replace("_", "-") for name in ACTIONS])
+    convert.add_argument("--number", type=int, action="append", help="movie number (default: all)")
+    convert.add_argument(
+        "--source",
+        choices=tuple(SOURCES),
+        action="append",
+        help="pictures to change (default: all)",
+    )
+    convert.add_argument("--include", choices=tuple(INCLUDE), default="all")
+    convert.add_argument("--max-width", type=int, help="largest width in pixels, for resize")
+    convert.add_argument("--max-height", type=int, help="largest height in pixels, for resize")
+    convert.add_argument(
+        "--keep-format", action="store_true", help="resize without converting to JPEG"
+    )
+    convert.add_argument("--preview", action="store_true", help="count changes without saving")
     commands.add_parser("diagnostics", help="print anonymous catalog counts and runtime versions")
     portable = commands.add_parser(
         "portable",
@@ -1238,6 +1255,21 @@ def _run(args: argparse.Namespace) -> int:
             pictures_only_if_missing=args.pictures_only_if_missing,
         )
         print(f"Wrote {len(written)} file(s)")
+    elif args.command == "convert-pictures":
+        job = PictureJob(
+            args.action.replace("-", "_"),
+            frozenset(args.source or SOURCES),
+            args.include,
+            args.max_width,
+            args.max_height,
+            not args.keep_format,
+        )
+        numbers = args.number or [movie.number for movie in catalog]
+        work = service.preview_pictures if args.preview else service.convert_pictures
+        outcome = work(numbers, job)
+        print(outcome.summary(done=not args.preview))
+        for problem in outcome.problems:
+            print(problem, file=sys.stderr)
     elif args.command == "renumber":
         service.renumber()
     elif args.command == "stats":

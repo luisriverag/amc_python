@@ -597,6 +597,14 @@ and year, or the web address. If several existing movies share a title and year,
 none of them matches. Matching movies can be kept, skipped, replaced or updated.
 An update changes only the selected fields, and ignores blank values unless you
 turn that off. It never changes custom fields, Extras or the borrower.
+**Movie → Picture → Manage Pictures** changes how many movies keep their
+pictures. It can store linked pictures in the catalog, copy pictures to the
+catalog or pictures folder, resize or convert them, change link types, and remove
+pictures from movies. Use **Preview** to count the changes first. The work is
+one Undo step. Existing picture files stay where they are, so delete old
+copies yourself when you no longer need them. Extras from XML catalogs can link to
+pictures but cannot store them.
+
 SQL export writes commands that create and fill a movies table and an Extras
 table. Choose the database type, because MySQL and MariaDB treat backslashes
 differently. **Delete existing tables first** removes those tables from the

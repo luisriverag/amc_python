@@ -1,0 +1,225 @@
+import base64
+import io
+import os
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+from amc.application import CatalogService
+from amc.catalog import Catalog
+from amc.cli import main
+from amc.model import Movie
+from amc.picture_tools import PictureJob, PictureWorkCancelled, picture_details
+from amc.storage import load, save
+from amc.supplementary import supplementary_rows
+
+
+def _image(size=(40, 60), kind="PNG", mode="RGB") -> bytes:
+    output = io.BytesIO()
+    Image.new(mode, size, "red").save(output, format=kind)
+    return output.getvalue()
+
+
+def _size(data: bytes):
+    with Image.open(io.BytesIO(data)) as image:
+        return image.format, image.size
+
+
+@pytest.fixture
+def service(tmp_path):
+    """Movie 1 stores its picture, 2 and 3 share a link, 4 is broken, 5 has none."""
+    home, elsewhere = tmp_path / "home", tmp_path / "else"
+    home.mkdir()
+    elsewhere.mkdir()
+    (elsewhere / "poster.png").write_bytes(_image())
+    (home / "extra.png").write_bytes(_image())
+    link = str(elsewhere / "poster.png")
+    records = [{"title": "Back", "picture_path": "extra.png"}]
+    stored = {"native_picture_base64": base64.b64encode(_image()).decode()}
+    movies = [
+        Movie(1, title='A: "One"?', picture=".png", extras=stored),
+        Movie(2, title="Two", picture=link, extras={"native_supplementary_records": records}),
+        Movie(3, title="Three", picture=link),
+        Movie(4, title="Four", picture="gone/missing.png"),
+        Movie(5, title="Five"),
+    ]
+    save(Catalog(movies), home / "movies.json")
+    return CatalogService(home / "movies.json")
+
+
+def _files(service):
+    return {
+        str(path.relative_to(service.path.parent)): path.read_bytes()
+        for path in service.path.parent.rglob("*")
+        if path.is_file() and path.suffix in {".png", ".jpg"}
+    }
+
+
+def test_store_then_extract_keeps_files_and_undoes(service):
+    everything, before = range(1, 6), _files(service)
+    job = PictureJob("store")
+    preview = service.preview_pictures(everything, job)
+    result = service.convert_pictures(everything, job)
+    assert (preview.changed, preview.unchanged) == (result.changed, result.unchanged) == (3, 1)
+    assert preview.problems == result.problems
+    assert result.problems == ["#4 Four: The picture file was not found."]
+    movie = service.catalog.get(2)
+    assert movie.picture == ".png" and movie.extras["native_picture_base64"]
+    assert movie.extras["native_supplementary_records"][0]["picture_base64"]
+    assert _files(service) == before
+
+    result = service.convert_pictures(everything, PictureJob("pictures_folder"))
+    assert result.changed == 4
+    names = set(_files(service)) - set(before)
+    folder = "movies_pics"
+    assert names == {
+        os.path.join(folder, n) for n in ("A_ _One_.png", "Two.png", "Three.png", "Back.png")
+    }
+    assert service.catalog.get(1).picture == "movies_pics/A_ _One_.png"
+    assert "native_picture_base64" not in service.catalog.get(1).extras
+    service.undo()
+    service.undo()
+    assert service.catalog.get(2).picture.endswith("poster.png")
+    assert load(service.path).get(1).extras["native_picture_base64"]
+
+
+def test_shared_link_makes_one_copy_with_a_free_name(service):
+    (service.path.parent / "POSTER.png").write_bytes(b"mine")
+    result = service.convert_pictures([2, 3], PictureJob("catalog_folder", include="movies"))
+    assert result.changed == 2
+    assert service.catalog.get(2).picture == service.catalog.get(3).picture == "poster_2.png"
+    assert (service.path.parent / "POSTER.png").read_bytes() == b"mine"
+
+
+def test_sources_and_include_limit_the_work(service):
+    job = PictureJob("store", frozenset({"copied"}))
+    assert service.convert_pictures([1, 2, 3, 4, 5], job).changed == 1
+    assert "native_picture_base64" not in service.catalog.get(2).extras
+    job = PictureJob("remove", include="extras")
+    assert service.convert_pictures([2], job).changed == 1
+    assert supplementary_rows(service.catalog.get(2))[0].picture == ""
+    assert service.catalog.get(2).picture and (service.path.parent / "extra.png").exists()
+
+
+def test_links_switch_between_relative_and_absolute(service):
+    service.convert_pictures([2], PictureJob("relative"))
+    assert service.catalog.get(2).picture == "../else/poster.png"
+    service.convert_pictures([2], PictureJob("absolute"))
+    movie = service.catalog.get(2)
+    assert Path(movie.picture).is_absolute() and Path(movie.picture).is_file()
+    assert Path(supplementary_rows(movie)[0].picture).name == "extra.png"
+
+
+def test_resize_converts_without_touching_the_original(service):
+    original = service.path.parent.parent / "else" / "poster.png"
+    before = original.read_bytes()
+    result = service.convert_pictures([1, 2, 3], PictureJob("resize", max_height=30))
+    assert result.changed == 4
+    data = base64.b64decode(service.catalog.get(1).extras["native_picture_base64"])
+    assert _size(data) == ("JPEG", (20, 30)) and service.catalog.get(1).picture == ".jpg"
+    assert service.catalog.get(2).picture == "movies_pics/poster.jpg"
+    assert _size((service.path.parent / "movies_pics/poster.jpg").read_bytes())[1] == (20, 30)
+    assert original.read_bytes() == before
+    again = service.convert_pictures([1, 2, 3], PictureJob("resize", max_height=30))
+    assert (again.changed, again.unchanged) == (0, 4)
+    assert service.history_count == 1
+
+
+def test_resize_can_keep_the_format_and_flattens_transparency(service):
+    clear = base64.b64encode(_image(mode="RGBA")).decode()
+    service.replace_many([Movie(5, title="Five", extras={"native_picture_base64": clear})])
+    service.convert_pictures([5], PictureJob("resize", max_width=20, jpeg=False))
+    data = base64.b64decode(service.catalog.get(5).extras["native_picture_base64"])
+    assert _size(data) == ("PNG", (20, 30))
+    service.convert_pictures([5], PictureJob("resize"))
+    assert service.catalog.get(5).picture == ".jpg"
+
+
+@pytest.mark.parametrize("stop", ["cancel", "save"])
+def test_stopping_or_failing_leaves_nothing_behind(service, stop, monkeypatch):
+    before, saved = _files(service), service.path.read_bytes()
+    progress = (lambda done, _total: done < 2) if stop == "cancel" else None
+    if stop == "save":
+        monkeypatch.setattr(
+            service, "_write", lambda _catalog: (_ for _ in ()).throw(OSError("full"))
+        )
+    with pytest.raises(PictureWorkCancelled if stop == "cancel" else OSError):
+        service.convert_pictures(range(1, 6), PictureJob("pictures_folder"), progress)
+    assert _files(service) == before and service.path.read_bytes() == saved
+    assert not (service.path.parent / "movies_pics").exists()
+
+
+def test_new_files_stay_when_the_save_reached_the_disk(service, monkeypatch):
+    write = service._write
+
+    def late(catalog):
+        write(catalog)
+        raise OSError("directory sync failed")
+
+    monkeypatch.setattr(service, "_write", late)
+    with pytest.raises(OSError):
+        service.convert_pictures([1], PictureJob("pictures_folder"))
+    link = load(service.path).get(1).picture
+    assert (service.path.parent / link).is_file()
+
+
+def test_native_catalogs_use_the_original_folder_link(service, tmp_path):
+    path = tmp_path / "films.amc"
+    service.export(path, format="amc", movies=[service.catalog.get(1)])
+    native = CatalogService(path)
+    native.convert_pictures([1], PictureJob("pictures_folder"))
+    assert load(path).get(1).picture == "films_pics\\A_ _One_.png"
+    assert native.preview_pictures([1], PictureJob("pictures_folder")).unchanged == 1
+    native.convert_pictures([1], PictureJob("store"))
+    assert load(path).get(1).extras["native_picture_base64"]
+
+
+def test_xml_extras_can_be_copied_but_not_stored(tmp_path):
+    (tmp_path / "far").mkdir()
+    (tmp_path / "far" / "x.png").write_bytes(_image())
+    section = '<Extras><Extra ETitle="Back" EPicture="far/x.png" EFuture="keep" /></Extras>'
+    save(
+        Catalog([Movie(1, title="One", extras={"xml_movie_sections": [section]})]),
+        tmp_path / "m.json",
+    )
+    service = CatalogService(tmp_path / "m.json")
+    assert "only link" in service.convert_pictures([1], PictureJob("store")).problems[0]
+    assert service.convert_pictures([1], PictureJob("catalog_folder")).changed == 1
+    assert supplementary_rows(service.catalog.get(1))[0].picture == "x.png"
+    assert "EFuture" in service.catalog.get(1).extras["xml_movie_sections"][0]
+
+
+def test_unsafe_and_unsupported_pictures_are_reported(service):
+    folder = service.path.parent
+    (folder / "text.png").write_text("not a picture")
+    service.replace_many([Movie(5, title="Five", picture="text.png")])
+    result = service.convert_pictures(
+        [2, 5], PictureJob("store", include="movies", inside_only=True)
+    )
+    assert result.changed == 0
+    assert "outside the catalog folder" in result.problems[0]
+    assert "not a supported image" in result.problems[1]
+    for job in (
+        PictureJob("nope"),
+        PictureJob("store", frozenset()),
+        PictureJob("store", include="x"),
+        PictureJob("resize", max_width=0),
+        PictureJob("resize", jpeg=False),
+    ):
+        with pytest.raises(ValueError):
+            service.preview_pictures([1], job)
+
+
+def test_details_and_command_line(service, capsys):
+    movie = service.catalog.get(2)
+    assert picture_details(movie, service.path).startswith("40 × 60  ·  PNG  ·  1 KB  ·  ")
+    assert picture_details(service.catalog.get(1), service.path).endswith("Stored in the catalog")
+    command = ["-c", str(service.path), "convert-pictures", "store", "--number", "2"]
+    before = service.path.read_bytes()
+    assert main([*command, "--preview"]) == 0
+    assert service.path.read_bytes() == before and "To change: 2" in capsys.readouterr().out
+    assert main([*command, "--source", "linked"]) == 0
+    assert "Changed: 1" in capsys.readouterr().out
+    assert load(service.path).get(2).extras["native_picture_base64"]
+    assert main(["-c", str(service.path), "convert-pictures", "resize", "--keep-format"]) != 0

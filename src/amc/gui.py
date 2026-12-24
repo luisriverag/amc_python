@@ -242,6 +242,7 @@ class CatalogWindow(ttk.Frame):
     view_picture = gui_pictures.view_picture
     show_picture = gui_pictures.show_picture
     repair_links = gui_pictures.repair_links
+    manage_pictures = gui_pictures.manage_pictures
     export_artwork = gui_pictures.export_artwork
     set_pictures = gui_pictures.set_pictures
     assign_pictures = gui_pictures.assign_pictures

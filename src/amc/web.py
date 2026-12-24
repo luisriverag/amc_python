@@ -100,6 +100,7 @@ from .web_workflows import (
     backup_form,
     backup_names,
     backup_path,
+    convert_pictures_form,
     crop_from,
     csv_layout,
     discover_movies,
@@ -109,6 +110,7 @@ from .web_workflows import (
     media_form,
     parse_upload,
     picture_form,
+    picture_job,
     preview_catalog_import,
 )
 from .write_guard import Revision
@@ -2036,6 +2038,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         ("duplicates", "Review duplicates"),
                         ("pictures", "Clear pictures"),
                         ("assign-pictures", "Assign pictures"),
+                        ("convert-pictures", "Manage pictures"),
                         ("custom-fields", "Custom Field Definitions"),
                         ("defaults", "Default values"),
                         ("properties", "Catalog properties"),
@@ -2084,6 +2087,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         + "<button>Clear pictures</button>",
                     ),
                 )
+            elif path == "/manage/convert-pictures":
+                self._editor_page("Manage pictures", convert_pictures_form(csrf))
             elif path == "/manage/assign-pictures":
                 self._assign_pictures_page(query, service, csrf)
             elif path == "/manage/duplicates":
@@ -2165,6 +2170,24 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 "Assign pictures",
                 f"<p><a href='{back}'>Back to catalog</a></p><p>{len(movies)} selected. "
                 f"Movies without a chosen picture keep their current picture.</p>{form}",
+            )
+
+        def _convert_pictures(self, service: CatalogService, form: dict[str, str]) -> None:
+            text = form.get("numbers", "").strip()
+            numbers = (
+                [int(item.strip()) for item in text.split(",")]
+                if text
+                else [movie.number for movie in service.catalog]
+            )
+            preview = form.get("preflight") == "1"
+            work = service.preview_pictures if preview else service.convert_pictures
+            result = work(numbers, picture_job(form))
+            problems = "".join(f"<li>{html.escape(item)}</li>" for item in result.problems[:100])
+            self._editor_page(
+                "Manage pictures",
+                f"<p role='status'>{html.escape(result.summary(done=not preview))}</p>"
+                + (f"<ul>{problems}</ul>" if problems else "")
+                + "<p><a href='/manage/convert-pictures'>Back to Manage pictures</a></p>",
             )
 
         def _assign_pictures(
@@ -2903,6 +2926,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     int(item.strip()) for item in form.get("numbers", "").split(",")
                 )
                 return "/"
+            if path == "/manage/convert-pictures":
+                self._convert_pictures(service, form)
+                return None
             if path == "/manage/assign-pictures":
                 return self._assign_pictures(service, form, uploads)
             if path == "/manage/defaults":

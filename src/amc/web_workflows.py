@@ -19,6 +19,10 @@ from .csv_export import SEPARATORS, CsvLayout, layout_from_text
 from .import_plan import MATCH_KEYS, UPDATE_FIELDS, ImportPlan, apply_plan
 from .media import DEFAULT_MEDIA_EXTENSIONS, discover_media, merge_media_parts, movie_from_media
 from .model import Movie
+from .picture_tools import ACTIONS as PICTURE_ACTIONS
+from .picture_tools import INCLUDE as PICTURE_INCLUDE
+from .picture_tools import SOURCES as PICTURE_SOURCES
+from .picture_tools import PictureJob
 from .sql_export import SqlLayout, sql_layout_from_text
 from .storage import load
 from .web_edit import post_form, text_input
@@ -186,6 +190,46 @@ def export_form(csrf: str, catalog_query: dict[str, str]) -> str:
         fields
         + "<button>Download export</button><button name='preflight' value='1'>Preview data changes (except HTML and SQL)</button>",
         attributes="enctype='multipart/form-data' class='workflow-form'",
+    )
+
+
+def convert_pictures_form(csrf: str) -> str:
+    return post_form(
+        "/manage/convert-pictures",
+        csrf,
+        text_input("numbers", "Movie numbers, comma-separated (blank for all)")
+        + _select("action", "Action", tuple(PICTURE_ACTIONS.values()))
+        + _select("include", "Pictures", tuple(PICTURE_INCLUDE.values()))
+        + "<fieldset><legend>Change pictures that are</legend>"
+        + "".join(
+            f"<label><input type='checkbox' name='source_{key}' value='1' checked> {label}</label>"
+            for key, label in PICTURE_SOURCES.items()
+        )
+        + "</fieldset><fieldset><legend>Size, for resizing</legend>"
+        + text_input("max_width", "Maximum width in pixels", kind="number")
+        + text_input("max_height", "Maximum height in pixels", kind="number")
+        + _select("jpeg", "Convert to JPEG", ("Yes", "No"))
+        + "</fieldset><p>Existing picture files are never changed or deleted.</p>"
+        + "<button name='preflight' value='1'>Preview</button><button>Change pictures</button>",
+        attributes="class='workflow-form'",
+    )
+
+
+def picture_job(form: dict[str, str]) -> PictureJob:
+    """Read the form. Linked files are used only from inside the catalog folder."""
+    actions = {label: key for key, label in PICTURE_ACTIONS.items()}
+    includes = {label: key for key, label in PICTURE_INCLUDE.items()}
+    sides = [form.get(name, "").strip() for name in ("max_width", "max_height")]
+    if any(side and not (side.isdecimal() and len(side) < 9) for side in sides):
+        raise ValueError("Enter picture sizes as whole numbers.")
+    return PictureJob(
+        actions.get(form.get("action", ""), ""),
+        frozenset(key for key in PICTURE_SOURCES if form.get(f"source_{key}") == "1"),
+        includes.get(form.get("include", ""), ""),
+        max_width=int(sides[0]) if sides[0] else None,
+        max_height=int(sides[1]) if sides[1] else None,
+        jpeg=form.get("jpeg", "Yes") != "No",
+        inside_only=True,
     )
 
 

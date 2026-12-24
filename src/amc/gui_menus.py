@@ -260,6 +260,7 @@ def _movie_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
         ("Paste Picture", self.paste_picture),
         ("Paste System Image", lambda: self.paste_picture(system=True)),
         ("Repair Missing Links...", self.repair_links),
+        ("Manage Pictures...", self.manage_pictures),
     ):
         self._add_tracked_menu_command(pictures, label, label, callback)
     movie_menu.add_separator()
@@ -562,6 +563,7 @@ def update_action_states(self: CatalogWindow) -> None:
     )
     self._set_menu_state("Paste System Image", writable and selected == 1)
     self._set_menu_state("Repair Missing Links...", writable)
+    self._set_menu_state("Manage Pictures...", writable)
     self._set_menu_state("Copy Movies", bool(selected))
     for name in ("Cut Movies", "Duplicate Movies", "Edit Selected Movies..."):
         self._set_menu_state(name, writable and bool(selected))

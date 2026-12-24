@@ -1,0 +1,398 @@
+"""Move, resize and relink the pictures that a catalog already has.
+
+Existing picture files are never changed or deleted, so Undo always works.
+"""
+
+from __future__ import annotations
+
+import base64
+import io
+import os
+import re
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import suppress
+from dataclasses import dataclass, field, replace
+from pathlib import Path
+
+from PIL import Image, ImageOps, UnidentifiedImageError
+
+from .catalog import Catalog
+from .errors import CatalogError
+from .model import Movie
+from .presentation import linked_picture_path, picture_status
+from .storage import _atomic_binary, load
+from .supplementary import (
+    SupplementaryRow,
+    extra_picture,
+    store_extra_picture,
+    supplementary_rows,
+)
+
+ACTIONS = {
+    "store": "Store pictures in the catalog",
+    "catalog_folder": "Copy pictures to the catalog folder",
+    "pictures_folder": "Copy pictures to the pictures folder",
+    "resize": "Resize or convert pictures",
+    "relative": "Make links relative",
+    "absolute": "Make links absolute",
+    "remove": "Remove pictures from movies",
+}
+SOURCES = {
+    "stored": "Stored in the catalog",
+    "copied": "In the catalog or pictures folder",
+    "linked": "Linked from another folder",
+}
+INCLUDE = {"all": "Movies and Extras", "movies": "Movies only", "extras": "Extras only"}
+_SOURCE_BY_STATUS = {1: "stored", 2: "copied", 3: "copied", 4: "linked", 5: "linked"}
+_SUFFIXES = {"JPEG": ".jpg", "PNG": ".png", "GIF": ".gif", "BMP": ".bmp", "WEBP": ".webp"}
+_MAX_BYTES = 64 * 1024 * 1024
+_MAX_PIXELS = 40_000_000
+_MAX_SIDE = 20_000
+_RESERVED = re.compile(r"(?i)(con|prn|aux|nul|com\d|lpt\d)(\.|$)")
+
+
+class PictureWorkCancelled(Exception):
+    """The person stopped the work. Nothing was saved."""
+
+
+@dataclass(frozen=True)
+class PictureJob:
+    action: str
+    sources: frozenset[str] = frozenset(SOURCES)
+    include: str = "all"
+    max_width: int | None = None
+    max_height: int | None = None
+    jpeg: bool = True
+    # Read linked files only from the catalog folder. The web server sets this.
+    inside_only: bool = False
+
+    def check(self) -> None:
+        if self.action not in ACTIONS:
+            raise ValueError("Choose a picture action.")
+        if self.include not in INCLUDE or not self.sources or self.sources - set(SOURCES):
+            raise ValueError("Choose which pictures to change.")
+        for side in (self.max_width, self.max_height):
+            if side is not None and not 1 <= side <= _MAX_SIDE:
+                raise ValueError(f"Picture sizes must be between 1 and {_MAX_SIDE:,} pixels.")
+        if self.action == "resize" and not (self.jpeg or self.max_width or self.max_height):
+            raise ValueError("Enter a maximum size or choose JPEG.")
+
+
+@dataclass
+class PictureResult:
+    changed: int = 0
+    unchanged: int = 0
+    problems: list[str] = field(default_factory=list)
+
+    def summary(self, *, done: bool = False) -> str:
+        change = "Changed" if done else "To change"
+        parts = [f"{change}: {self.changed}", f"Left as they are: {self.unchanged}"]
+        if self.problems:
+            parts.append(f"Skipped with a problem: {len(self.problems)}")
+        return "  ·  ".join(parts)
+
+
+@dataclass(frozen=True)
+class _Item:
+    """One picture. The holder is a movie, or a stand-in for an Extra."""
+
+    number: int
+    holder: Movie
+    row: int | None
+    status: int
+
+    @property
+    def label(self) -> str:
+        kind = "" if self.row is None else f" Extra {self.row + 1}"
+        return f"#{self.number}{kind} {self.holder.display_title()}"
+
+
+def _items(movie: Movie, stem: str, job: PictureJob) -> Iterator[_Item]:
+    holders: list[tuple[int | None, Movie]] = []
+    if job.include != "extras":
+        holders.append((None, movie))
+    if job.include != "movies":
+        rows = supplementary_rows(movie)
+        holders += [(index, extra_picture(movie, row)) for index, row in enumerate(rows)]
+    for index, holder in holders:
+        embedded = holder.extras.get("native_picture_base64")
+        status = picture_status(embedded, holder.picture, stem)
+        if status != 6:
+            yield _Item(movie.number, holder, index, status)
+
+
+def _wanted(item: _Item, job: PictureJob) -> bool:
+    """Return whether the action would do something, apart from checking a size."""
+    if _SOURCE_BY_STATUS[item.status] not in job.sources:
+        return False
+    return {
+        "store": item.status != 1,
+        "catalog_folder": item.status != 2,
+        "pictures_folder": item.status != 3,
+        "relative": item.status == 5,
+        "absolute": item.status in {2, 3, 4},
+    }.get(job.action, True)
+
+
+class _Files:
+    """Find linked pictures and write new ones beside the catalog."""
+
+    def __init__(self, catalog: Path, job: PictureJob) -> None:
+        self.catalog = catalog
+        self.root = catalog.resolve().parent
+        self.job = job
+        self.created: list[Path] = []
+        self._found: dict[str, Path | None] = {}
+        self._names: dict[Path, set[str]] = {}
+
+    def find(self, link: str) -> Path:
+        if link not in self._found:
+            self._found[link] = linked_picture_path(link, self.catalog)
+        path = self._found[link]
+        if path is None:
+            raise ValueError("The picture file was not found.")
+        if self.job.inside_only and not path.resolve().is_relative_to(self.root):
+            raise ValueError("The picture is outside the catalog folder.")
+        return path
+
+    def folder(self, pictures: bool) -> Path:
+        if not pictures:
+            return self.root
+        folder = self.root / f"{self.catalog.stem}_pics"
+        folder.mkdir(exist_ok=True)
+        if folder.resolve().parent != self.root:
+            raise ValueError("The pictures folder must be beside the catalog.")
+        return folder
+
+    def write(self, name: str, suffix: str, data: bytes, *, pictures: bool) -> str:
+        folder = self.folder(pictures)
+        if folder not in self._names:
+            self._names[folder] = {child.name.casefold() for child in folder.iterdir()}
+        used, stem = self._names[folder], _safe_stem(name)
+        target, count = f"{stem}{suffix}", 2
+        while target.casefold() in used:
+            target, count = f"{stem}_{count}{suffix}", count + 1
+        used.add(target.casefold())
+        self.created.append(folder / target)
+        with _atomic_binary(folder / target) as stream:
+            stream.write(data)
+        # AMC recognizes its pictures folder only with a backslash.
+        separator = "\\" if self.catalog.suffix.casefold() == ".amc" else "/"
+        return f"{folder.name}{separator}{target}" if pictures else target
+
+    def discard(self) -> None:
+        """Remove new files, except any that a partly finished save already uses."""
+        live: set[str] = set()
+        if self.created and self.catalog.exists():
+            try:
+                saved = load(self.catalog)
+            except (CatalogError, OSError, TypeError, ValueError):
+                return
+            for movie in saved:
+                for item in _items(movie, self.catalog.stem, PictureJob("store")):
+                    live.add(item.holder.picture.replace("\\", "/").casefold())
+        for path in self.created:
+            if path.relative_to(self.root).as_posix().casefold() in live:
+                continue
+            with suppress(OSError):
+                path.unlink(missing_ok=True)
+        with suppress(OSError):
+            if any(path.parent != self.root for path in self.created):
+                (self.root / f"{self.catalog.stem}_pics").rmdir()
+
+
+def _safe_stem(name: str) -> str:
+    stem = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', "_", name)[:80].strip(" .") or "picture"
+    return "_" + stem if _RESERVED.match(stem) else stem
+
+
+def _read(item: _Item, files: _Files) -> tuple[bytes, str]:
+    """Return a checked picture and its file suffix."""
+    if item.status == 1:
+        data = base64.b64decode(item.holder.extras["native_picture_base64"], validate=True)
+    else:
+        with files.find(item.holder.picture).open("rb") as stream:
+            data = stream.read(_MAX_BYTES + 1)
+    if len(data) > _MAX_BYTES:
+        raise ValueError("The picture is too large.")
+    with Image.open(io.BytesIO(data)) as image:
+        if image.width * image.height > _MAX_PIXELS:
+            raise ValueError("The picture exceeds 40 megapixels.")
+        suffix = _SUFFIXES.get(image.format or "")
+        if suffix is None:
+            raise ValueError("The picture format is not supported.")
+        image.verify()
+    return data, suffix
+
+
+def _resize(data: bytes, suffix: str, job: PictureJob) -> tuple[bytes, str] | None:
+    """Return the smaller or converted picture, or None when it already fits."""
+    with Image.open(io.BytesIO(data)) as image:
+        convert = job.jpeg and suffix != ".jpg"
+        turned = ImageOps.exif_transpose(image)
+        limits = (job.max_width or turned.width, job.max_height or turned.height)
+        if not convert and turned.width <= limits[0] and turned.height <= limits[1]:
+            return None
+        if getattr(image, "n_frames", 1) > 1:
+            raise ValueError("Animated pictures are not resized.")
+        colors = "RGBA" if turned.has_transparency_data else "RGB"
+        result = turned.convert(colors)
+        result.thumbnail(limits, Image.Resampling.LANCZOS)
+        output = io.BytesIO()
+        if job.jpeg or suffix == ".jpg":
+            if colors == "RGBA":
+                paper = Image.new("RGB", result.size, "white")
+                paper.paste(result, mask=result.getchannel("A"))
+                result = paper
+            result.save(output, format="JPEG", quality=90)
+            return output.getvalue(), ".jpg"
+        kind = next(key for key, value in _SUFFIXES.items() if value == suffix)
+        result.save(output, format=kind)
+        return output.getvalue(), suffix
+
+
+def _convert(item: _Item, files: _Files, job: PictureJob) -> tuple[str, str | None] | None:
+    """Return the new link and stored data, or None when nothing changes."""
+    link = item.holder.picture
+    if job.action == "remove":
+        return "", None
+    if job.action == "absolute":
+        return str(files.find(link).resolve()), None
+    if job.action == "relative":
+        found = files.find(link).resolve()
+        try:
+            relative = os.path.relpath(found, files.root)
+        except ValueError as error:
+            raise ValueError("The picture is on another drive.") from error
+        return (
+            relative if files.catalog.suffix.casefold() == ".amc" else Path(relative).as_posix()
+        ), None
+    data, suffix = _read(item, files)
+    if job.action == "resize":
+        resized = _resize(data, suffix, job)
+        if resized is None:
+            return None
+        data, suffix = resized
+    if job.action == "store" or (job.action == "resize" and item.status == 1):
+        return suffix, base64.b64encode(data).decode("ascii")
+    name = item.holder.display_title()
+    if item.status != 1:
+        name = files.find(link).stem
+    pictures = job.action == "pictures_folder" or (job.action == "resize" and item.status != 2)
+    return files.write(name, suffix, data, pictures=pictures), None
+
+
+def _set_picture(movie: Movie, item: _Item, link: str, stored: str | None) -> Movie:
+    if item.row is not None:
+        row: SupplementaryRow = supplementary_rows(movie)[item.row]
+        if stored is not None:
+            return store_extra_picture(movie, row, stored, suffix=link)
+        return row.update(movie, row.title, row.description, link)
+    extras = {k: v for k, v in movie.extras.items() if k != "native_picture_base64"}
+    if stored is not None:
+        extras["native_picture_base64"] = stored
+    return replace(movie, picture=link, extras=extras)
+
+
+def _stores_xml_extra(movie: Movie, item: _Item, job: PictureJob) -> bool:
+    return (
+        job.action == "store"
+        and item.row is not None
+        and supplementary_rows(movie)[item.row].fragment is not None
+    )
+
+
+def preview_pictures(
+    catalog: Catalog, path: Path, numbers: Iterable[int], job: PictureJob
+) -> PictureResult:
+    """Count what would change. Sizes are checked only when the work runs."""
+    job.check()
+    result, files = PictureResult(), _Files(path, job)
+    for number in numbers:
+        movie = catalog.get(number)
+        for item in _items(movie, path.stem, job):
+            if not _wanted(item, job):
+                result.unchanged += 1
+                continue
+            try:
+                if _stores_xml_extra(movie, item, job):
+                    raise ValueError("XML Extras can only link to pictures.")
+                if item.status != 1 and job.action != "remove":
+                    files.find(item.holder.picture)
+            except (OSError, ValueError) as error:
+                result.problems.append(f"{item.label}: {error}")
+            else:
+                result.changed += 1
+    return result
+
+
+def convert_pictures(
+    catalog: Catalog,
+    path: Path,
+    numbers: Iterable[int],
+    job: PictureJob,
+    save: Callable[[list[Movie]], object],
+    progress: Callable[[int, int], bool] | None = None,
+) -> PictureResult:
+    """Do the work, then call *save* once with every changed movie.
+
+    *progress* gets the finished and total movie counts, and returns False to
+    stop. New files are removed again unless *save* succeeds.
+    """
+    job.check()
+    result, files = PictureResult(), _Files(path, job)
+    changed: list[Movie] = []
+    # Movies that share a linked file keep sharing the new one.
+    shared: dict[str, tuple[str, str | None] | None] = {}
+    wanted = list(numbers)
+    try:
+        for done, number in enumerate(wanted):
+            if progress is not None and not progress(done, len(wanted)):
+                raise PictureWorkCancelled
+            original = movie = catalog.get(number)
+            for item in _items(original, path.stem, job):
+                if not _wanted(item, job):
+                    result.unchanged += 1
+                    continue
+                try:
+                    if _stores_xml_extra(movie, item, job):
+                        raise ValueError("XML Extras can only link to pictures.")
+                    key = item.holder.picture
+                    if item.status == 1 or job.action == "remove":
+                        outcome = _convert(item, files, job)
+                    else:
+                        if key not in shared:
+                            shared[key] = _convert(item, files, job)
+                        outcome = shared[key]
+                except (UnidentifiedImageError, Image.DecompressionBombError):
+                    result.problems.append(f"{item.label}: The picture is not a supported image.")
+                    continue
+                except (OSError, SyntaxError, ValueError) as error:
+                    if files.created and not files.created[-1].exists():
+                        raise
+                    result.problems.append(f"{item.label}: {error}")
+                    continue
+                if outcome is None:
+                    result.unchanged += 1
+                else:
+                    movie = _set_picture(movie, item, *outcome)
+                    result.changed += 1
+            if movie is not original:
+                changed.append(movie)
+        if changed:
+            save(changed)
+    except BaseException:
+        files.discard()
+        raise
+    return result
+
+
+def picture_details(movie: Movie, path: Path) -> str:
+    """Describe a picture's size, format and place in one line."""
+    files = _Files(path, PictureJob("store"))
+    status = picture_status(movie.extras.get("native_picture_base64"), movie.picture, path.stem)
+    data, _suffix = _read(_Item(movie.number, movie, None, status), files)
+    with Image.open(io.BytesIO(data)) as image:
+        size = f"{image.width} × {image.height}  ·  {image.format}"
+    place = "Stored in the catalog" if status == 1 else str(files.find(movie.picture))
+    return f"{size}  ·  {max(1, round(len(data) / 1024)):,} KB  ·  {place}"

@@ -181,6 +181,9 @@ to apply.
 **Manage catalog** also has **Default values** for new movies and Extras, and
 **Catalog properties** for the owner and description.
 
+**Manage pictures** stores, copies, resizes, relinks or removes the pictures of many movies.
+It reads linked pictures only from inside the catalog folder.
+
 Use **Manage catalog** for imports, exports, backups, batch picture assignment and clearing,
 duplicate review, and undo/redo for recent editor changes. Media imports use
 a folder within `--media-root`

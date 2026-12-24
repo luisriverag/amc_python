@@ -4587,3 +4587,56 @@ def test_sql_export_uses_the_chosen_tables_and_columns(real_root, tmp_path):
     with patch("amc.gui.messagebox.showinfo"):
         _buttons(dialog)["Export..."].invoke()
     assert target.read_text() == "UPDATE films SET FORMATTEDTITLE = 'One' WHERE NUM = 1;\n"
+
+
+def test_picture_manager_previews_stops_and_applies(real_root, tmp_path):
+    path = tmp_path / "movies.json"
+    Image.new("RGB", (40, 60), "red").save(tmp_path / "poster.png")
+    movies = [Movie(1, title="One", picture="poster.png"), Movie(2, title="Two", picture="no.png")]
+    save(Catalog(movies), path)
+    window = CatalogWindow(real_root, path, preferences_path=tmp_path / "prefs.json")
+    window.manage_pictures()
+    dialog = next(item for item in _toplevels(real_root) if item.title() == "Manage Pictures")
+
+    def shown() -> str:
+        return " ".join(
+            str(w.cget("text")) for w in _descendants(dialog) if isinstance(w, ttk.Label)
+        )
+
+    boxes = [w for w in _descendants(dialog) if isinstance(w, ttk.Combobox)]
+    width = next(w for w in _descendants(dialog) if type(w) is ttk.Entry)
+    assert width.instate(["disabled"])
+    _buttons(dialog)["Preview"].invoke()
+    assert "To change: 1" in shown() and "#2 Two: The picture file was not found." in shown()
+    with patch("amc.gui.messagebox.askyesno", return_value=False):
+        _buttons(dialog)["Apply"].invoke()
+    assert load(path).get(1).picture == "poster.png"
+
+    def press_cancel(*_args, **_options) -> bool:
+        dialog.after_idle(_buttons(dialog)["Cancel"].invoke)
+        return True
+
+    with patch("amc.gui.messagebox.askyesno", side_effect=press_cancel):
+        _buttons(dialog)["Apply"].invoke()
+    assert "Nothing was changed" in shown() and load(path).get(1).picture == "poster.png"
+    boxes[0].set("Resize or convert pictures")
+    boxes[0].event_generate("<<ComboboxSelected>>")
+    real_root.update()
+    width.insert(0, "wide")
+    with patch("amc.gui.messagebox.showerror") as failed:
+        _buttons(dialog)["Apply"].invoke()
+    assert failed.called
+    width.delete(0, "end")
+    width.insert(0, "20")
+    with patch("amc.gui.messagebox.askyesno", return_value=True):
+        _buttons(dialog)["Apply"].invoke()
+    assert "Changed: 1" in shown() and load(path).get(1).picture == "poster.jpg"
+    _buttons(dialog)["Close"].invoke()
+    window.table.selection_set("1")
+    window.view_picture()
+    viewer = next(item for item in _toplevels(real_root) if item.title() == "One")
+    assert any(
+        "20 × 30  ·  JPEG" in str(w.cget("text"))
+        for w in _descendants(viewer)
+        if isinstance(w, ttk.Label)
+    )

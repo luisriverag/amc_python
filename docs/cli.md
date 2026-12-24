@@ -44,7 +44,11 @@ To import legacy AMC CSV with Windows-1252 and semicolon separators, run
 The default remains comma-separated UTF-8 with optional BOM. The import
 preserves custom and supplementary CSV columns as flat extra values. CSV
 does not reconstruct custom-field definitions, ordered supplementary
-records, or picture links from picture-status labels. To fill a database, run `amc -c movies.json export-sql movies.sql`. Add `--database standard` for
+records, or picture links from picture-status labels. To move or resize pictures, run `amc -c movies.json convert-pictures store --preview`, then repeat it
+without `--preview`. Other actions are `catalog-folder`, `pictures-folder`, `resize`, `relative`,
+`absolute` and `remove`. Existing picture files are never changed or deleted.
+
+To fill a database, run `amc -c movies.json export-sql movies.sql`. Add `--database standard` for
 SQLite or PostgreSQL. `--fields`, `--table`, `--extras-table`, `--no-extras`, `--drop`,
 `--no-create` and `--update` choose the commands. `--drop` deletes those tables when the file runs.
 

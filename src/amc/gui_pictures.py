@@ -17,6 +17,15 @@ from PIL import Image, ImageGrab, ImageTk, UnidentifiedImageError
 
 from .gui_common import _IMAGE_FILETYPES, _SERVICE_ERRORS, _tk_photo, make_modal, poster_size
 from .library_tools import missing_links, picture_image, repair_candidates
+from .picture_tools import (
+    ACTIONS,
+    INCLUDE,
+    SOURCES,
+    PictureJob,
+    PictureResult,
+    PictureWorkCancelled,
+    picture_details,
+)
 from .translations import local
 
 if TYPE_CHECKING:
@@ -258,18 +267,21 @@ def view_picture(self: CatalogWindow) -> None:
     try:
         movie = self._single_movie()
         original = picture_image(movie, self.path)
+        details = picture_details(movie, self.path)
     except (*_SERVICE_ERRORS, Image.DecompressionBombError) as error:
         messagebox.showerror(local(self, "View Picture"), str(error), parent=self)
         return
-    self.show_picture(movie.display_title(), original)
+    self.show_picture(movie.display_title(), original, details)
 
 
-def show_picture(self: CatalogWindow, title: str, original: Image.Image) -> None:
+def show_picture(self: CatalogWindow, title: str, original: Image.Image, details: str = "") -> None:
     dialog = tk.Toplevel(self)
     dialog.title(title)
     dialog.geometry("800x600")
     bar = ttk.Frame(dialog)
     bar.pack(fill="x")
+    if details:
+        ttk.Label(dialog, text=details, padding=4).pack(side="bottom", fill="x")
     canvas = tk.Canvas(dialog, background="#17212b", highlightthickness=0)
     canvas.pack(fill="both", expand=True)
     scale = 0.0
@@ -522,3 +534,188 @@ def clear_pictures(self: CatalogWindow) -> None:
         messagebox.showerror(local(self, "Could not clear pictures"), str(error), parent=self)
         return
     self.refresh()
+
+
+def manage_pictures(self: CatalogWindow) -> None:
+    """Move, resize or relink the pictures of many movies."""
+    PictureManager(self)
+
+
+class PictureManager:
+    """The window that changes how a catalog keeps its pictures."""
+
+    def __init__(self, window: CatalogWindow) -> None:
+        self.window = window
+        self.running = False
+        self.stopped = False
+        self.dialog = tk.Toplevel(window)
+        self.dialog.title(local(window, "Manage Pictures"))
+        self.dialog.transient(window.winfo_toplevel())
+        self.dialog.columnconfigure(1, weight=1)
+        counts = {
+            "All": len(window.service.catalog),
+            "Selected": len(window.selected_movies()),
+            "Checked": sum(movie.checked for movie in window.service.catalog),
+            "Visible": len(window.table.get_children()),
+        }
+        self.scopes = {
+            f"{local(window, name)} ({count})": name.lower() for name, count in counts.items()
+        }
+        self.actions = {local(window, label): key for key, label in ACTIONS.items()}
+        self.includes = {local(window, label): key for key, label in INCLUDE.items()}
+        self.action = self._choice(0, "Action", self.actions)
+        self.scope = self._choice(1, "Movies", self.scopes)
+        if counts["Selected"] > 1:
+            self.scope.current(1)
+        self.include = self._choice(2, "Pictures", self.includes)
+        self.sources = {}
+        frame = ttk.LabelFrame(self.dialog, text=local(window, "Change pictures that are"))
+        frame.grid(row=3, column=0, columnspan=2, sticky="ew", padx=8, pady=4)
+        for key, label in SOURCES.items():
+            self.sources[key] = tk.BooleanVar(self.dialog, value=True)
+            ttk.Checkbutton(
+                frame, text=local(window, label), variable=self.sources[key], command=self.clear
+            ).pack(anchor="w", padx=6)
+        self._build_size()
+        self.status = ttk.Label(self.dialog, wraplength=460, justify="left")
+        self.status.grid(row=5, column=0, columnspan=2, sticky="w", padx=8, pady=4)
+        ttk.Label(
+            self.dialog,
+            text=local(window, "Existing picture files are never changed or deleted."),
+            wraplength=460,
+        ).grid(row=6, column=0, columnspan=2, sticky="w", padx=8)
+        buttons = ttk.Frame(self.dialog)
+        buttons.grid(row=7, column=0, columnspan=2, sticky="e", padx=8, pady=8)
+        self.preview_button = ttk.Button(
+            buttons, text=local(window, "Preview"), command=self.preview
+        )
+        self.apply_button = ttk.Button(buttons, text=local(window, "Apply"), command=self.apply)
+        self.cancel_button = ttk.Button(buttons, text=local(window, "Cancel"), command=self.close)
+        for button in (self.preview_button, self.apply_button, self.cancel_button):
+            button.pack(side="left", padx=(4, 0))
+        self.action.bind("<<ComboboxSelected>>", self.action_changed)
+        for box in (self.scope, self.include):
+            box.bind("<<ComboboxSelected>>", self.clear)
+        self.dialog.bind("<Escape>", lambda _event: self.close())
+        self.dialog.protocol("WM_DELETE_WINDOW", self.close)
+        self.action_changed()
+        make_modal(self.dialog, focus=self.action)
+
+    def _choice(self, row: int, label: str, values: dict[str, str]) -> ttk.Combobox:
+        ttk.Label(self.dialog, text=local(self.window, label)).grid(
+            row=row, column=0, sticky="w", padx=8, pady=4
+        )
+        box = ttk.Combobox(self.dialog, values=tuple(values), state="readonly", width=40)
+        box.current(0)
+        box.grid(row=row, column=1, sticky="ew", padx=8, pady=4)
+        return box
+
+    def _build_size(self) -> None:
+        window = self.window
+        frame = ttk.LabelFrame(self.dialog, text=local(window, "Size"))
+        frame.grid(row=4, column=0, columnspan=2, sticky="ew", padx=8, pady=4)
+        self.width, self.height = ttk.Entry(frame, width=8), ttk.Entry(frame, width=8)
+        for column, (label, entry) in enumerate(
+            (("Maximum width", self.width), ("Maximum height", self.height))
+        ):
+            ttk.Label(frame, text=local(window, label)).grid(row=0, column=column * 2, padx=6)
+            entry.grid(row=0, column=column * 2 + 1, pady=4)
+        self.jpeg = tk.BooleanVar(self.dialog, value=True)
+        self.jpeg_box = ttk.Checkbutton(
+            frame, text=local(window, "Convert to JPEG"), variable=self.jpeg
+        )
+        self.jpeg_box.grid(row=1, column=0, columnspan=4, sticky="w", padx=6)
+
+    def action_changed(self, _event: tk.Event | None = None) -> None:
+        state = "!disabled" if self.actions[self.action.get()] == "resize" else "disabled"
+        for control in (self.width, self.height, self.jpeg_box):
+            control.state([state])
+        self.clear()
+
+    def clear(self, _event: tk.Event | None = None) -> None:
+        self.status.configure(text="")
+
+    def job(self) -> tuple[list[int], PictureJob]:
+        movies = self.window._movies_by_scope(self.scopes[self.scope.get()])
+        numbers = [movie.number for movie in movies or ()]
+        if movies is None:
+            numbers = [movie.number for movie in self.window.service.catalog]
+        if not numbers:
+            raise ValueError("No movies match that scope.")
+        sides: list[int | None] = []
+        for entry in (self.width, self.height):
+            text = entry.get().strip()
+            if text and not text.isdecimal():
+                raise ValueError("Enter picture sizes as whole numbers.")
+            sides.append(int(text) if text else None)
+        action = self.actions[self.action.get()]
+        if action != "resize":
+            sides = [None, None]
+        return numbers, PictureJob(
+            action,
+            frozenset(key for key, value in self.sources.items() if value.get()),
+            self.includes[self.include.get()],
+            max_width=sides[0],
+            max_height=sides[1],
+            jpeg=self.jpeg.get(),
+        )
+
+    def show(self, result: PictureResult, *, done: bool = False) -> None:
+        lines = [result.summary(done=done), *result.problems[:5]]
+        if len(result.problems) > 5:
+            lines.append(f"… {len(result.problems) - 5} more")
+        self.status.configure(text="\n".join(lines))
+
+    def preview(self) -> PictureResult | None:
+        try:
+            result = self.window.service.preview_pictures(*self.job())
+        except _SERVICE_ERRORS as error:
+            self.failed(error)
+            return None
+        self.show(result)
+        return result
+
+    def failed(self, error: BaseException) -> None:
+        messagebox.showerror(local(self.window, "Manage Pictures"), str(error), parent=self.dialog)
+
+    def progress(self, done: int, total: int) -> bool:
+        if done % 5 == 0:
+            self.status.configure(text=f"{done} / {total}")
+            self.dialog.update()
+        return not self.stopped
+
+    def apply(self) -> None:
+        result = self.preview()
+        if result is None or not result.changed:
+            return
+        if not messagebox.askyesno(
+            local(self.window, "Manage Pictures"),
+            f"{self.action.get()}?\n\n{result.summary()}",
+            parent=self.dialog,
+        ):
+            return
+        self.running, self.stopped = True, False
+        for button in (self.preview_button, self.apply_button):
+            button.state(["disabled"])
+        try:
+            result = self.window.service.convert_pictures(*self.job(), self.progress)
+        except PictureWorkCancelled:
+            self.status.configure(text=local(self.window, "Stopped. Nothing was changed."))
+            return
+        except _SERVICE_ERRORS as error:
+            self.clear()
+            self.failed(error)
+            return
+        finally:
+            self.running = False
+            for button in (self.preview_button, self.apply_button):
+                button.state(["!disabled"])
+        self.window.refresh()
+        self.show(result, done=True)
+        self.cancel_button.configure(text=local(self.window, "Close"))
+
+    def close(self) -> None:
+        if self.running:
+            self.stopped = True
+        else:
+            self.dialog.destroy()

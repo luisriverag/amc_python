@@ -39,6 +39,7 @@ from .loans import (
 from .model import Movie
 from .native import NativeReadLimits, NativeWriteLimits
 from .new_records import defaults_from_form, store_defaults
+from .picture_tools import PictureJob, PictureResult, convert_pictures, preview_pictures
 from .presentation import linked_picture_path
 from .rescan import Link, apply_links
 from .sql_export import SqlLayout, write_sql
@@ -1004,6 +1005,22 @@ class CatalogService:
             return updated
 
         return self._persist(clear_all)
+
+    def preview_pictures(self, numbers: Iterable[int], job: PictureJob) -> PictureResult:
+        return preview_pictures(self.catalog, self.path, self._movie_numbers(numbers), job)
+
+    def convert_pictures(
+        self,
+        numbers: Iterable[int],
+        job: PictureJob,
+        progress: Callable[[int, int], bool] | None = None,
+    ) -> PictureResult:
+        """Move, resize or relink pictures as one undoable change."""
+        self._require_working_format(self.path)
+        self._require_editable_version()
+        return convert_pictures(
+            self.catalog, self.path, self._movie_numbers(numbers), job, self.replace_many, progress
+        )
 
     def export_picture(self, number: int, destination: str | Path) -> None:
         """Atomically copy an embedded or linked picture to *destination*."""

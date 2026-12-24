@@ -1458,6 +1458,217 @@ _COMMANDS = {
     "Extra: Comments": ("Extra: Comentarios", "Supplément : Commentaires"),
     "Extra: Created by": ("Extra: Creado por", "Supplément : Créé par"),
     "Extra: Picture": ("Extra: Imagen", "Supplément : Image"),
+    "Title, or the translated title": (
+        "Título, o el título traducido",
+        "Titre, ou le titre traduit",
+    ),
+    "Original title (Translated title)": (
+        "Título original (Título traducido)",
+        "Titre original (Titre traduit)",
+    ),
+    "Translated title (Original title)": (
+        "Título traducido (Título original)",
+        "Titre traduit (Titre original)",
+    ),
+    "Custom title": ("Título personalizado", "Titre personnalisé"),
+    "Keep them": ("Conservarlos", "Les garder"),
+    "Ignore them when sorting": ("Ignorarlos al ordenar", "Les ignorer pour le tri"),
+    "Show them at the end": ("Mostrarlos al final", "Les afficher à la fin"),
+    "Title from the file name": (
+        "Título según el nombre del archivo",
+        "Titre d’après le nom du fichier",
+    ),
+    "File name as media label": (
+        "Nombre del archivo como etiqueta del soporte",
+        "Nom du fichier comme étiquette du support",
+    ),
+    "File type as media type": (
+        "Tipo de archivo como tipo de soporte",
+        "Type du fichier comme type de support",
+    ),
+    "Full path as file path": (
+        "Ruta completa como ruta del archivo",
+        "Chemin complet comme chemin du fichier",
+    ),
+    "Full path as web address": (
+        "Ruta completa como dirección web",
+        "Chemin complet comme adresse web",
+    ),
+    "Bytes": ("Bytes", "Octets"),
+    "Kilobytes": ("Kilobytes", "Kilooctets"),
+    "Megabytes": ("Megabytes", "Mégaoctets"),
+    "Gigabytes": ("Gigabytes", "Gigaoctets"),
+    "After the highest number": ("Después del número más alto", "Après le plus grand numéro"),
+    "First free numbers": ("Primeros números libres", "Premiers numéros libres"),
+    "Add every file": ("Añadir todos los archivos", "Ajouter tous les fichiers"),
+    "Skip files that the catalog already has": (
+        "Omitir los archivos que ya están en el catálogo",
+        "Ignorer les fichiers déjà dans le catalogue",
+    ),
+    "Skip titles that the catalog already has": (
+        "Omitir los títulos que ya están en el catálogo",
+        "Ignorer les titres déjà dans le catalogue",
+    ),
+    "Read the media details now": (
+        "Leer ahora los detalles del archivo",
+        "Lire maintenant les détails du média",
+    ),
+    "Only add the files, and read the details later": (
+        "Solo añadir los archivos y leer los detalles después",
+        "Ajouter seulement les fichiers et lire les détails plus tard",
+    ),
+    "Do not read the media details": (
+        "No leer los detalles del archivo",
+        "Ne pas lire les détails du média",
+    ),
+    "Do not look for pictures": ("No buscar imágenes", "Ne pas chercher d’images"),
+    "Link with a full path": ("Enlazar con una ruta completa", "Lier avec un chemin complet"),
+    "Link with a relative path": ("Enlazar con una ruta relativa", "Lier avec un chemin relatif"),
+    "Store in the catalog": ("Guardar en el catálogo", "Enregistrer dans le catalogue"),
+    "Copy to the catalog folder": (
+        "Copiar a la carpeta del catálogo",
+        "Copier dans le dossier du catalogue",
+    ),
+    "Copy to the pictures folder": (
+        "Copiar a la carpeta de imágenes",
+        "Copier dans le dossier des images",
+    ),
+    "Copy to the catalog folder, but keep stored pictures stored": (
+        "Copiar a la carpeta del catálogo, salvo las imágenes guardadas",
+        "Copier dans le dossier du catalogue, sauf les images enregistrées",
+    ),
+    "Copy to the pictures folder, but keep stored pictures stored": (
+        "Copiar a la carpeta de imágenes, salvo las imágenes guardadas",
+        "Copier dans le dossier des images, sauf les images enregistrées",
+    ),
+    "Leave them as they are": ("Dejarlos como están", "Les laisser tels quels"),
+    "Add the new ones": ("Añadir los nuevos", "Ajouter les nouveaux"),
+    "Replace them with the new ones": (
+        "Sustituirlos por los nuevos",
+        "Les remplacer par les nouveaux",
+    ),
+    "Use the values from the catalog": (
+        "Usar los valores del catálogo",
+        "Utiliser les valeurs du catalogue",
+    ),
+    "Add new values when a movie is saved": (
+        "Añadir los valores nuevos al guardar una película",
+        "Ajouter les nouvelles valeurs à l’enregistrement d’un film",
+    ),
+    "Sort the list": ("Ordenar la lista", "Trier la liste"),
+    "Finish values while typing": (
+        "Completar los valores al escribir",
+        "Compléter les valeurs pendant la saisie",
+    ),
+    "Suggestion Lists": ("Listas de sugerencias", "Listes de suggestions"),
+    "Add from Catalog": ("Añadir del catálogo", "Ajouter du catalogue"),
+    "All lists now have these options.": (
+        "Todas las listas tienen ahora estas opciones.",
+        "Toutes les listes ont maintenant ces options.",
+    ),
+    "These are the values that the catalog uses. Turn the first option off to edit your own list.": (
+        "Estos son los valores que usa el catálogo. Desactive la primera opción para editar su propia lista.",
+        "Voici les valeurs du catalogue. Désactivez la première option pour modifier votre propre liste.",
+    ),
+    "This is your own list. Changing it does not change any movie.": (
+        "Esta es su propia lista. Cambiarla no cambia ninguna película.",
+        "Ceci est votre propre liste. La modifier ne change aucun film.",
+    ),
+    "Reset This List": ("Restablecer esta lista", "Réinitialiser cette liste"),
+    "Use These Options for All Lists": (
+        "Usar estas opciones en todas las listas",
+        "Utiliser ces options pour toutes les listes",
+    ),
+    "Extra": ("Extra", "Supplément"),
+    "Show": ("Mostrar", "Afficher"),
+    "Write fields in brackets, such as [OriginalTitle] - [Year].": (
+        "Escriba los campos entre corchetes, como [OriginalTitle] - [Year].",
+        "Écrivez les champs entre crochets, par exemple [OriginalTitle] - [Year].",
+    ),
+    "Articles at the start": ("Artículos al principio", "Articles au début"),
+    "Articles": ("Artículos", "Articles"),
+    "This changes lists, pages and reports. It never changes your movies.": (
+        "Esto cambia las listas, páginas e informes. Nunca cambia sus películas.",
+        "Ceci change les listes, les pages et les rapports. Vos films ne changent jamais.",
+    ),
+    "Catalog order": ("Orden del catálogo", "Ordre du catalogue"),
+    "Renumber": ("Renumerar", "Renuméroter"),
+    "The first number must be a whole number.": (
+        "El primer número debe ser un número entero.",
+        "Le premier numéro doit être un nombre entier.",
+    ),
+    "First number": ("Primer número", "Premier numéro"),
+    "Every movie gets a new number, and the catalog keeps the chosen order. You can undo it.": (
+        "Cada película recibe un número nuevo y el catálogo conserva el orden elegido. Puede deshacerlo.",
+        "Chaque film reçoit un nouveau numéro et le catalogue garde l’ordre choisi. Vous pouvez l’annuler.",
+    ),
+    "Media details": ("Detalles del archivo", "Détails du média"),
+    "Numbers": ("Números", "Numéros"),
+    "Duplicates": ("Duplicados", "Doublons"),
+    "Size unit": ("Unidad de tamaño", "Unité de taille"),
+    "File Name Replacements": (
+        "Sustituciones en nombres de archivo",
+        "Remplacements dans les noms de fichiers",
+    ),
+    "Open List": ("Abrir lista", "Ouvrir une liste"),
+    "Save List As": ("Guardar lista como", "Enregistrer la liste sous"),
+    "Replace with": ("Sustituir por", "Remplacer par"),
+    "Regular expression": ("Expresión regular", "Expression régulière"),
+    "Files": ("Archivos", "Fichiers"),
+    "Titles": ("Títulos", "Titres"),
+    "Choose Folder": ("Elegir carpeta", "Choisir un dossier"),
+    "Choose Files": ("Elegir archivos", "Choisir des fichiers"),
+    "{count} file(s) chosen": ("{count} archivo(s) elegido(s)", "{count} fichier(s) choisi(s)"),
+    "Include subfolders": ("Incluir subcarpetas", "Inclure les sous-dossiers"),
+    "Common Video Types": ("Tipos de vídeo comunes", "Types de vidéo courants"),
+    "Fields to fill": ("Campos que rellenar", "Champs à remplir"),
+    "Choose a folder or files first.": (
+        "Elija primero una carpeta o archivos.",
+        "Choisissez d’abord un dossier ou des fichiers.",
+    ),
+    "Subfolder levels": ("Niveles de subcarpetas", "Niveaux de sous-dossiers"),
+    "Blank has no limit.": ("Vacío: sin límite.", "Vide : sans limite."),
+    "File extensions": ("Extensiones de archivo", "Extensions de fichier"),
+    "Clean up file names": ("Limpiar los nombres de archivo", "Nettoyer les noms de fichiers"),
+    "Edit Replacements": ("Editar sustituciones", "Modifier les remplacements"),
+    "Join the parts of one movie (CD1, CD2)": (
+        "Unir las partes de una película (CD1, CD2)",
+        "Réunir les parties d’un film (CD1, CD2)",
+    ),
+    "Disk mark in the name": ("Marca de disco en el nombre", "Marque de disque dans le nom"),
+    "A picture has the name of its movie file, or the name “folder”.": (
+        "Una imagen tiene el nombre de su archivo de película, o el nombre «folder».",
+        "Une image porte le nom de son fichier de film, ou le nom « folder ».",
+    ),
+    "Test name": ("Nombre de prueba", "Nom d’essai"),
+    "Result": ("Resultado", "Résultat"),
+    "These pictures kept their link:": (
+        "Estas imágenes conservaron su enlace:",
+        "Ces images ont gardé leur lien :",
+    ),
+    "Pictures and Extras": ("Imágenes y extras", "Images et suppléments"),
+    "Movie pictures": ("Imágenes de películas", "Images des films"),
+    "Extra pictures": ("Imágenes de extras", "Images des suppléments"),
+    "Extras of existing movies": (
+        "Extras de películas existentes",
+        "Suppléments des films existants",
+    ),
+    "Import the Extras of new movies": (
+        "Importar los extras de películas nuevas",
+        "Importer les suppléments des nouveaux films",
+    ),
+    "The first row holds the headings": (
+        "La primera fila contiene los encabezados",
+        "La première ligne contient les en-têtes",
+    ),
+    "Without headings, the columns are 1, 2, 3. Choose their fields next.": (
+        "Sin encabezados, las columnas son 1, 2, 3. Elija después sus campos.",
+        "Sans en-têtes, les colonnes sont 1, 2, 3. Choisissez ensuite leurs champs.",
+    ),
+    "Left out as duplicates: {count}.": (
+        "Omitidos por duplicados: {count}.",
+        "Doublons ignorés : {count}.",
+    ),
 }
 
 

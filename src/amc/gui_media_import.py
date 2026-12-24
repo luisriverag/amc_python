@@ -385,9 +385,9 @@ class RuleEditor:
             height=6,
         )
         for column, text, width in (
-            ("find", "Find", 340),
+            ("find", "Find", 310),
             ("replace", "Replace with", 100),
-            ("pattern", "Regular expression", 130),
+            ("pattern", "Regular expression", 160),
         ):
             self.table.heading(column, text=self.say(text))
             self.table.column(column, width=width, stretch=column == "find")

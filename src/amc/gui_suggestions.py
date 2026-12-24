@@ -42,13 +42,8 @@ def list_box(
             return []
         return suggested_values(window._preferences.suggestion_lists, window.service.catalog, key)
 
-    def complete(event: tk.Event) -> None:
-        key = name() if callable(name) else name
-        if (
-            not window._preferences.suggestion_lists.get(key).auto_complete
-            or len(event.char or "") != 1
-            or not event.char.isprintable()
-        ):
+    def complete() -> None:
+        if not box.winfo_exists():
             return
         typed = box.get()
         if not typed or box.index("insert") != len(typed) or box.selection_present():
@@ -59,8 +54,18 @@ def list_box(
             box.selection_range(len(typed), "end")
             box.icursor(len(typed))
 
+    def typed(event: tk.Event) -> None:
+        key = name() if callable(name) else name
+        if (
+            window._preferences.suggestion_lists.get(key).auto_complete
+            and len(event.char or "") == 1
+            and event.char.isprintable()
+        ):
+            # The field gets the character after this event.
+            box.after_idle(complete)
+
     box = suggestion_box(parent, values, **options)
-    box.bind("<KeyRelease>", complete)
+    box.bind("<KeyPress>", typed, add="+")
     return box
 
 

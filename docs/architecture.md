@@ -52,6 +52,8 @@
 in the `gui_*.py` modules, and the class body binds them as methods. Add a
 command to the module for its area and bind it in the class. Patch a name in a
 test where the command looks it up, for example `amc.gui_loans.make_modal`.
+A dialog with a lot of state is its own class, such as `MovieEditor` and
+`ScriptManager`. It keeps the main window in `self.window`.
 
 `CatalogService` is the shared application boundary. It opens and reloads a
 catalog and performs add, batch add, replace, remove, merge, sort, and renumber

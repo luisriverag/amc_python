@@ -251,6 +251,29 @@ class CatalogWindow(ttk.Frame):
         self._checking_updates = False
         self.sort_field = self._preferences.movie_sort_field
         self.sort_reverse = self._preferences.movie_sort_reverse
+        self._restore_window(master)
+        self._create_toolbar_state()
+        self._build_file_toolbar()
+        self._build_search_bar()
+        self._build_action_toolbars()
+        self._build_movie_table()
+        self._build_details(master)
+        self._apply_toolbar_visibility()
+        self._bind_shortcuts()
+        self._build_menu_bar(master)
+        self._build_context_menu()
+        self._localize_menus()
+        from .accessibility import install
+
+        install(self)
+        from .workspace import bind_keys, theme
+
+        theme(self)
+        bind_keys(self)
+        self._restore_movie()
+        self._bind_window(master)
+
+    def _restore_window(self, master: tk.Tk) -> None:
         master.geometry(f"{self._preferences.window_width}x{self._preferences.window_height}")
         pos = re.fullmatch(r"[+](\d{1,5})[+](\d{1,5})", self._preferences.position)
         if (
@@ -265,6 +288,8 @@ class CatalogWindow(ttk.Frame):
             else:
                 master.state("zoomed")
         self.pack(fill="both", expand=True)
+
+    def _create_toolbar_state(self) -> None:
         self._system_theme = ttk.Style(self).theme_use()
         self._configure_style()
         self._toolbar_icons: dict[str, ImageTk.PhotoImage | tk.PhotoImage] = {}
@@ -279,6 +304,7 @@ class CatalogWindow(ttk.Frame):
         self.show_extras_toolbar = tk.BooleanVar(self, value=self._preferences.show_extras_toolbar)
         self.show_status_bar = tk.BooleanVar(self, value=self._preferences.show_status_bar)
 
+    def _build_file_toolbar(self) -> None:
         files = ttk.Frame(self)
         self.file_toolbar = files
         self.show_file_toolbar = tk.BooleanVar(self, value=self._preferences.show_file_toolbar)
@@ -302,9 +328,10 @@ class CatalogWindow(ttk.Frame):
             self._toolbar_button(files, "Preferences", self.open_preferences),
         ]
         self._configure_toolbar("File", files, file_buttons)
-        self.location_label = ttk.Label(self, text=str(path))
+        self.location_label = ttk.Label(self, text=str(self.path))
         self.location_label.pack(fill="x", pady=(0, 8))
 
+    def _build_search_bar(self) -> None:
         bar = ttk.Frame(self)
         bar.pack(fill="x", pady=(0, 8))
         ttk.Label(bar, text="Search:").pack(side="left")
@@ -312,11 +339,7 @@ class CatalogWindow(ttk.Frame):
         self.search_entry.pack(side="left", fill="x", expand=True, padx=6)
         self._setting_filters = False
 
-        def search_changed(*_args) -> None:
-            if not self._setting_filters:
-                self.refresh()
-
-        self.search_text.trace_add("write", search_changed)
+        self.search_text.trace_add("write", self._search_changed)
         ttk.Label(bar, text="View:").pack(side="left")
         view = ttk.Combobox(
             bar,
@@ -338,6 +361,14 @@ class CatalogWindow(ttk.Frame):
         layout.pack(side="left", padx=(0, 6))
         layout.bind("<<ComboboxSelected>>", lambda _event: self._layout_changed())
 
+        self._build_filters()
+        self.search_controls |= {view: "View", layout: "Layout"}
+
+    def _search_changed(self, *_args) -> None:
+        if not self._setting_filters:
+            self.refresh()
+
+    def _build_filters(self) -> None:
         search_options = ttk.Frame(self)
         search_options.pack(fill="x", pady=(0, 8))
         extra_filters = ttk.Frame(self)
@@ -352,17 +383,17 @@ class CatalogWindow(ttk.Frame):
             width=16,
         )
         field_combo.pack(side="left")
-        self.search_field.trace_add("write", search_changed)
+        self.search_field.trace_add("write", self._search_changed)
         self.search_whole_field = tk.BooleanVar(value=False)
         whole_field_check = ttk.Checkbutton(
             extra_filters, text="Whole field only", variable=self.search_whole_field
         )
-        self.search_whole_field.trace_add("write", search_changed)
+        self.search_whole_field.trace_add("write", self._search_changed)
         self.search_reverse = tk.BooleanVar(value=False)
         reverse_check = ttk.Checkbutton(
             extra_filters, text="Reverse results", variable=self.search_reverse
         )
-        self.search_reverse.trace_add("write", search_changed)
+        self.search_reverse.trace_add("write", self._search_changed)
         clear_filters_button = ttk.Button(
             search_options, text="Clear filters", command=self.clear_filters
         )
@@ -416,12 +447,11 @@ class CatalogWindow(ttk.Frame):
         self._arrange_filters = arrange_filters
         self.search_controls: dict[tk.Widget, str] = {
             field_combo: "Search in field",
-            view: "View",
-            layout: "Layout",
             self.group_field_picker: "Group by",
             self.group_picker: "Group",
         }
 
+    def _build_action_toolbars(self) -> None:
         # Keep catalog actions on their own row. Putting every action beside the
         # search field clipped the right-most controls on common 760px displays.
         # Every action below also has a menu entry (_build_menu_bar, grouped by
@@ -467,6 +497,7 @@ class CatalogWindow(ttk.Frame):
         self._configure_toolbar("Movie", actions, movie_buttons)
         self._configure_toolbar("Picture", self.picture_toolbar, picture_buttons)
 
+    def _build_movie_table(self) -> None:
         self.movie_column_visible = {
             name: tk.BooleanVar(self, value=name not in self._preferences.hidden_movie_columns)
             for name, _, _ in MOVIE_TABLE_COLUMNS
@@ -520,6 +551,12 @@ class CatalogWindow(ttk.Frame):
         self._table_widgets = (self.table, vertical_scroll, horizontal_scroll)
         self.catalog_panes.bind("<Configure>", self._keep_results_visible)
         self.catalog_panes.bind("<ButtonRelease-1>", self._keep_results_visible)
+        self._build_thumbnails(table_frame)
+        self.table.bind("<Double-1>", lambda _event: self.edit())
+        self.table.bind("<Return>", lambda _: self.edit() if self.table.selection() else None)
+        self.table.bind("<<TreeviewSelect>>", lambda _event: self.selection_changed())
+
+    def _build_thumbnails(self, table_frame: ttk.Frame) -> None:
         self.thumbnail_view = ttk.Frame(table_frame)
         self.thumbnail_view.columnconfigure(0, weight=1)
         self.thumbnail_view.rowconfigure(0, weight=1)
@@ -560,9 +597,8 @@ class CatalogWindow(ttk.Frame):
 
         self._thumbnail_cache = ThumbnailCache()
         self._thumbnail_images: list[ImageTk.PhotoImage | tk.PhotoImage] = []
-        self.table.bind("<Double-1>", lambda _event: self.edit())
-        self.table.bind("<Return>", lambda _: self.edit() if self.table.selection() else None)
-        self.table.bind("<<TreeviewSelect>>", lambda _event: self.selection_changed())
+
+    def _build_details(self, master: tk.Tk) -> None:
         details_frame = ttk.LabelFrame(self.catalog_panes, text="Movie details", padding=6)
         self.details_frame = details_frame
         self.poster = ttk.Label(details_frame, text="No poster", anchor="center")
@@ -577,6 +613,16 @@ class CatalogWindow(ttk.Frame):
         self.details_tabs = ttk.Notebook(details_frame)
         self.details = tk.Text(self.details_tabs, height=6, wrap="word", state="disabled")
         self.custom_details = tk.Text(self.details_tabs, height=6, wrap="word", state="disabled")
+        extra_tab = self._build_extras_tab()
+        self.details_tabs.add(self.details, text="Overview")
+        self.details_tabs.add(self.custom_details, text="Custom Fields")
+        self.details_tabs.add(extra_tab, text=local(self, "Extras"))
+        self.details_tabs.enable_traversal()
+        self.html_view = HtmlFrame(details_frame, messages_enabled=False)
+        self._action_result = ""
+        self.status = ttk.Label(self, anchor="w")
+
+    def _build_extras_tab(self) -> ttk.Frame:
         extra_tab = ttk.Frame(self.details_tabs)
         self.extra_details = tk.Text(extra_tab, height=6, wrap="word", state="disabled")
         self.extra_details.pack(fill="both", expand=True)
@@ -613,31 +659,15 @@ class CatalogWindow(ttk.Frame):
         ):
             button.pack(side="left", padx=(0, 4))
         self.extra_picker.bind("<<ComboboxSelected>>", self._update_extra_actions)
-        self.details_tabs.add(self.details, text="Overview")
-        self.details_tabs.add(self.custom_details, text="Custom Fields")
-        self.details_tabs.add(extra_tab, text=local(self, "Extras"))
-        self.details_tabs.enable_traversal()
-        self.html_view = HtmlFrame(details_frame, messages_enabled=False)
-        self._action_result = ""
-        self.status = ttk.Label(self, anchor="w")
-        self._apply_toolbar_visibility()
-        self._bind_shortcuts()
-        self._build_menu_bar(master)
-        self._build_context_menu()
-        self._localize_menus()
-        from .accessibility import install
+        return extra_tab
 
-        install(self)
-        from .workspace import bind_keys, theme
-
-        theme(self)
-        bind_keys(self)
+    def _restore_movie(self) -> None:
         if not self._restore_view():
             self.refresh()
             self.apply_layout()
         if (
             not self._preferences.remember_views
-            and str(path.resolve()) == self._preferences.last_catalog
+            and str(self.path.resolve()) == self._preferences.last_catalog
         ):
             rows = self._resolve_rows(
                 (str(self._preferences.last_movie),), (self._preferences.last_movie_key,)
@@ -646,6 +676,8 @@ class CatalogWindow(ttk.Frame):
                 self.table.selection_set(row)
                 self.table.focus(row)
             self.table.yview_moveto(self._preferences.last_scroll / 1000000)
+
+    def _bind_window(self, master: tk.Tk) -> None:
         master.protocol("WM_DELETE_WINDOW", self._on_close)
         if sys.platform == "darwin":
             master.createcommand("tk::mac::Quit", self._on_close)

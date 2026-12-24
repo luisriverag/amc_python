@@ -16,7 +16,8 @@ from typing import TYPE_CHECKING
 
 from PIL import Image, UnidentifiedImageError
 
-from .custom_fields import editable_custom_fields, with_custom_values
+from .accessibility import choose, describe
+from .custom_fields import CustomField, editable_custom_fields, with_custom_values
 from .gui_common import _IMAGE_FILETYPES, _SERVICE_ERRORS, make_modal
 from .gui_pictures import crop_image_bytes, open_crop_dialog
 from .model import Movie
@@ -344,273 +345,367 @@ def edit_selection(self: CatalogWindow) -> None:
 
 
 def _dialog(self: CatalogWindow, movie: Movie, *, is_new: bool) -> None:
-    dialog = tk.Toplevel(self)
-    dialog.title(local(self, "Add movie" if is_new else "Edit movie"))
-    dialog.transient(self.winfo_toplevel())
-    field_names = _EDIT_TEXT_FIELDS + _EDIT_INTEGER_FIELDS + _EDIT_FLOAT_FIELDS
-    values = {
-        name: tk.StringVar(value="" if getattr(movie, name) is None else str(getattr(movie, name)))
-        for name in field_names
-    }
-    checked = tk.BooleanVar(value=movie.checked)
-    multiline_widgets: dict[str, tk.Text] = {}
-    raw_embedded = movie.extras.get("native_picture_base64")
-    try:
-        picture_bytes = (
-            base64.b64decode(raw_embedded, validate=True)
-            if isinstance(raw_embedded, str) and raw_embedded
-            else None
+    MovieEditor(self, movie, is_new=is_new)
+
+
+class MovieEditor:
+    """The form that adds or edits one movie."""
+
+    def __init__(self, window: CatalogWindow, movie: Movie, *, is_new: bool) -> None:
+        self.window = window
+        self.movie = movie
+        self.is_new = is_new
+        self.dialog = tk.Toplevel(self.window)
+        self.dialog.title(local(self.window, "Add movie" if self.is_new else "Edit movie"))
+        self.dialog.transient(self.window.winfo_toplevel())
+        field_names = _EDIT_TEXT_FIELDS + _EDIT_INTEGER_FIELDS + _EDIT_FLOAT_FIELDS
+        self.values = {
+            name: tk.StringVar(
+                value="" if getattr(self.movie, name) is None else str(getattr(self.movie, name))
+            )
+            for name in field_names
+        }
+        self.checked = tk.BooleanVar(value=self.movie.checked)
+        self.multiline_widgets: dict[str, tk.Text] = {}
+        raw_embedded = self.movie.extras.get("native_picture_base64")
+        try:
+            self.picture_bytes = (
+                base64.b64decode(raw_embedded, validate=True)
+                if isinstance(raw_embedded, str) and raw_embedded
+                else None
+            )
+        except ValueError:
+            self.picture_bytes = None
+        self.embed_picture = tk.BooleanVar(value=self.picture_bytes is not None)
+        self._build_canvas()
+        self._build_fields()
+        self._build_custom_fields()
+        self._build_related()
+        self._start_layout()
+        self._describe_fields()
+        self._build_shortcuts()
+        self._build_buttons()
+        self._bind_keys()
+
+    def _build_canvas(self) -> None:
+        self.canvas = tk.Canvas(self.dialog, highlightthickness=0, width=760, height=600)
+        scrollbar = ttk.Scrollbar(self.dialog, orient="vertical", command=self.canvas.yview)
+        self.fields_frame = ttk.Frame(self.canvas)
+        self.fields_frame.bind(
+            "<Configure>",
+            lambda _event: self.canvas.configure(scrollregion=self.canvas.bbox("all")),
         )
-    except ValueError:
-        picture_bytes = None
-    embed_picture = tk.BooleanVar(value=picture_bytes is not None)
-    canvas = tk.Canvas(dialog, highlightthickness=0, width=760, height=600)
-    scrollbar = ttk.Scrollbar(dialog, orient="vertical", command=canvas.yview)
-    fields_frame = ttk.Frame(canvas)
-    fields_frame.bind(
-        "<Configure>",
-        lambda _event: canvas.configure(scrollregion=canvas.bbox("all")),
-    )
-    canvas_window = canvas.create_window((0, 0), window=fields_frame, anchor="nw")
-    canvas.configure(yscrollcommand=scrollbar.set)
-    canvas.grid(row=1, column=0, sticky="nsew")
-    scrollbar.grid(row=1, column=1, sticky="nsw")
-    dialog.rowconfigure(1, weight=1)
-    dialog.columnconfigure(0, weight=1)
+        self.canvas_window = self.canvas.create_window(
+            (0, 0), window=self.fields_frame, anchor="nw"
+        )
+        self.canvas.configure(yscrollcommand=scrollbar.set)
+        self.canvas.grid(row=1, column=0, sticky="nsew")
+        scrollbar.grid(row=1, column=1, sticky="nsw")
+        self.dialog.rowconfigure(1, weight=1)
+        self.dialog.columnconfigure(0, weight=1)
 
-    title_entry: ttk.Entry | None = None
-    field_labels: dict[str, ttk.Label] = {}
-    field_widgets: dict[str, tk.Widget] = {}
-    field_reflow: dict[str, Callable[[bool], None]] = {}
-    section_targets: dict[str, tuple[ttk.LabelFrame, tk.Widget]] = {}
-    checked_group: ttk.LabelFrame | None = None
-    # One independent grid per row (not one shared grid per group): grid
-    # column widths are uniform across every row sharing one grid master,
-    # so the Picture row's much wider composite Entry-plus-buttons widget
-    # would otherwise force every other row in the same group to match
-    # its column width. Scoping each row to its own Frame keeps that
-    # widening local to the row that actually needs it.
-    rows: list[tuple[ttk.Frame, tuple[str, ...]]] = []
+    def _build_fields(self) -> None:
+        self.field_labels: dict[str, ttk.Label] = {}
+        self.field_widgets: dict[str, tk.Widget] = {}
+        self.section_targets: dict[str, tuple[ttk.LabelFrame, tk.Widget]] = {}
+        # One independent grid per row (not one shared grid per group): grid
+        # column widths are uniform across every row sharing one grid master,
+        # so the Picture row's much wider composite Entry-plus-buttons widget
+        # would otherwise force every other row in the same group to match
+        # its column width. Scoping each row to its own Frame keeps that
+        # widening local to the row that actually needs it.
+        self.rows: list[tuple[ttk.Frame, tuple[str, ...]]] = []
 
-    for group_title, group_rows in _EDIT_FIELD_GROUPS:
-        group = ttk.LabelFrame(fields_frame, text=local(dialog, group_title))
-        group.pack(fill="x", padx=8, pady=(4, 8))
-        if group_title == _EDIT_CHECKED_GROUP_TITLE:
-            checked_group = group
-        for row_fields in group_rows:
-            row_frame = ttk.Frame(group)
-            row_frame.pack(fill="x")
-            if any(name in _EDIT_STRETCH_FIELDS for name in row_fields):
-                row_frame.columnconfigure(1, weight=1)
-            for name in row_fields:
-                value = values[name]
-                field_labels[name] = ttk.Label(
-                    row_frame,
-                    text=local(dialog, name.replace("_", " ").title()),
-                    width=_EDIT_LABEL_WIDTH,
+        for group_title, group_rows in _EDIT_FIELD_GROUPS:
+            group = ttk.LabelFrame(self.fields_frame, text=local(self.dialog, group_title))
+            group.pack(fill="x", padx=8, pady=(4, 8))
+            for row_fields in group_rows:
+                self.build_row(group, row_fields)
+            has_picture = any("picture" in row_fields for row_fields in group_rows)
+            first = self.poster_entry if has_picture else self.field_widgets[group_rows[0][0]]
+            self.section_targets[group_title] = (group, first)
+            if group_title == _EDIT_CHECKED_GROUP_TITLE:
+                self.checked_check = ttk.Checkbutton(
+                    group, text=local(self.dialog, "Checked"), variable=self.checked
                 )
-                if name in _EDIT_MULTILINE_FIELDS:
-                    text = tk.Text(row_frame, width=_EDIT_FIELD_FULL_WIDTH, height=5, wrap="word")
-                    text.insert("1.0", value.get())
-                    multiline_widgets[name] = text
-                    field_widgets[name] = text
-                    continue
-                if name == "picture":
-                    picture_value = value
+                self.checked_check.pack(anchor="w", padx=8, pady=4)
 
-                    def choose_picture() -> None:
-                        nonlocal picture_bytes
-                        selected = filedialog.askopenfilename(
-                            parent=dialog,
-                            title=local(dialog, "Choose poster"),
-                            filetypes=_IMAGE_FILETYPES,
-                        )
-                        if not selected:
-                            return
-                        try:
-                            with Image.open(selected) as image:
-                                image.verify()
-                            picture_bytes = Path(selected).read_bytes()
-                        except (OSError, UnidentifiedImageError) as error:
-                            messagebox.showerror(
-                                local(dialog, "Invalid poster"), str(error), parent=dialog
-                            )
-                            return
-                        selected_path = Path(selected)
-                        try:
-                            display_path = selected_path.resolve().relative_to(
-                                self.service.path.parent.resolve()
-                            )
-                        except ValueError:
-                            display_path = selected_path
-                        picture_value.set(str(display_path))  # noqa: B023
+    def _build_custom_fields(self) -> None:
+        self.metadata = self.window.service.catalog.metadata
+        self.custom_fields = editable_custom_fields(self.movie, self.metadata)
+        self.custom_readers: dict[str, Callable[[], str]] = {}
+        self.custom_widgets: dict[str, tk.Widget] = {}
+        if self.custom_fields:
+            custom_group = ttk.LabelFrame(
+                self.fields_frame, text=local(self.dialog, "Custom Fields")
+            )
+            custom_group.pack(fill="x", padx=8, pady=(4, 8))
+            for field in self.custom_fields:
+                widget = self.build_custom_field(custom_group, field)
+                self.section_targets.setdefault("Custom Fields", (custom_group, widget))
 
-                    def clear_picture() -> None:
-                        nonlocal picture_bytes
-                        picture_bytes = None
-                        embed_picture.set(False)
-                        picture_value.set("")  # noqa: B023
+    def _build_related(self) -> None:
+        extras = supplementary_rows(self.movie)
+        if extras or self.movie.borrower:
+            related_group = ttk.LabelFrame(self.fields_frame, text="Extras and Loan")
+            related_group.pack(fill="x", padx=8, pady=(4, 8))
+            summary = tk.Text(related_group, height=4, width=30, wrap="word")
+            summary.pack(fill="x", padx=8, pady=4)
+            lines = [f"Loaned to {self.movie.borrower}" if self.movie.borrower else "Available"]
+            lines.extend(row.title or f"Extra {index}" for index, row in enumerate(extras, 1))
+            summary.insert("1.0", "\n".join(lines))
+            summary.configure(state="disabled")
+            self.section_targets["Extras and Loan"] = (related_group, summary)
 
-                    def crop_picture() -> None:
-                        if picture_bytes is None:
-                            messagebox.showerror(
-                                local(dialog, "Crop picture"),
-                                local(self, "Choose a poster before cropping."),
-                                parent=dialog,
-                            )
-                            return
+    def _start_layout(self) -> None:
+        self.is_wide: bool | None = None
+        self.canvas.bind("<Configure>", self.on_canvas_configure)
+        self.relayout(760)
+        self.error_label: ttk.Label | None = None
 
-                        def apply_crop(box: tuple[int, int, int, int]) -> None:
-                            nonlocal picture_bytes
-                            if picture_bytes is not None:
-                                picture_bytes = crop_image_bytes(picture_bytes, box)
+    def _describe_fields(self) -> None:
+        self.names = {
+            widget: str(self.field_labels[key].cget("text"))
+            for key, widget in self.field_widgets.items()
+        }
+        self.names[self.checked_check] = local(self.dialog, "Checked")
+        self.names.update(
+            {self.custom_widgets[field.tag]: field.label for field in self.custom_fields}
+        )
+        self.dialog.bind(
+            "<F1>",
+            lambda _: messagebox.showinfo(
+                local(self.dialog, "Current field"),
+                local(self.dialog, describe(self.dialog, self.names)),
+                parent=self.dialog,
+            ),
+        )
+        self.dialog.bind("<FocusIn>", self.on_field_focus)
 
-                        try:
-                            open_crop_dialog(dialog, picture_bytes, on_apply=apply_crop)
-                        except (OSError, UnidentifiedImageError) as error:
-                            messagebox.showerror(
-                                local(dialog, "Crop picture"), str(error), parent=dialog
-                            )
+    def _build_shortcuts(self) -> None:
+        shortcuts = ttk.Frame(self.dialog)
+        shortcuts.grid(row=0, column=0, columnspan=2, sticky="ew", padx=8, pady=(8, 4))
+        navigation = ttk.Menubutton(shortcuts, text=local(self.dialog, "Go to section"))
+        section_menu = tk.Menu(navigation, tearoff=False)
+        for label, (section, widget) in self.section_targets.items():
+            section_menu.add_command(
+                label=local(self.dialog, label),
+                command=functools.partial(self.jump_to_section, section, widget),
+            )
+        navigation.configure(menu=section_menu)
+        navigation.pack(side="left")
 
-                    # A single composite widget (Entry + its buttons),
-                    # not a bare Entry beside a separately gridded
-                    # controls frame: pack, not grid, sizes it from its
-                    # own content only, so it cannot distort any other
-                    # row's column widths. Its own internal packing also
-                    # reflows (see field_reflow below): trailing the
-                    # entry in wide mode, wrapped onto their own line
-                    # in narrow mode, since the buttons alone need more
-                    # width than a portrait window may have.
-                    wrapper = ttk.Frame(row_frame)
-                    entry = ttk.Entry(wrapper, textvariable=value, width=_EDIT_FIELD_FULL_WIDTH)
-                    poster_entry = entry
-                    button_row = ttk.Frame(wrapper)
-                    browse_button = ttk.Button(
-                        button_row, text=local(dialog, "Browse"), command=choose_picture
-                    )
-                    crop_button = ttk.Button(
-                        button_row, text=local(dialog, "Crop"), command=crop_picture
-                    )
-                    clear_button = ttk.Button(
-                        button_row, text=local(dialog, "Clear"), command=clear_picture
-                    )
-                    embed_check = ttk.Checkbutton(
-                        button_row, text=local(dialog, "Embed"), variable=embed_picture
-                    )
+        ttk.Button(
+            shortcuts, text=local(self.dialog, "Find a field"), command=self.find_field
+        ).pack(side="left", padx=6)
+        self.dialog.bind("<Control-f>", self.find_field)
+        if sys.platform == "darwin":
+            self.dialog.bind("<Command-f>", self.find_field)
 
-                    def layout_picture(
-                        wide: bool,
-                        entry: ttk.Entry = entry,
-                        button_row: ttk.Frame = button_row,
-                        browse_button: ttk.Button = browse_button,
-                        crop_button: ttk.Button = crop_button,
-                        clear_button: ttk.Button = clear_button,
-                        embed_check: ttk.Checkbutton = embed_check,
-                    ) -> None:
-                        entry.pack_forget()
-                        button_row.pack_forget()
-                        for button in (browse_button, crop_button, clear_button, embed_check):
-                            button.grid_forget()
-                        if wide:
-                            # All four side by side: this row has plenty
-                            # of width once wide.
-                            browse_button.grid(row=0, column=0)
-                            crop_button.grid(row=0, column=1, padx=4)
-                            clear_button.grid(row=0, column=2)
-                            embed_check.grid(row=0, column=3, padx=(4, 0))
-                            # button_row (fixed size) must be packed
-                            # before entry (fill="x", expand=True): pack
-                            # allocates cavity space in call order, so
-                            # packing the expanding widget first can
-                            # claim space a later fixed-size sibling
-                            # needs, silently unmapping it instead of
-                            # just shrinking the expanding one.
-                            button_row.pack(side="right", padx=(4, 0))
-                            entry.pack(side="left", fill="x", expand=True)
-                        else:
-                            # A 2x2 grid, not one row of four: a narrow
-                            # window's own width is not known in
-                            # advance, and one row risks the same
-                            # pack-order overflow this replaces.
-                            browse_button.grid(row=0, column=0)
-                            crop_button.grid(row=0, column=1, padx=4)
-                            clear_button.grid(row=1, column=0, pady=(4, 0))
-                            embed_check.grid(row=1, column=1, padx=4, pady=(4, 0))
-                            entry.pack(side="top", fill="x")
-                            button_row.pack(side="top", anchor="w", pady=(4, 0))
-
-                    field_widgets[name] = wrapper
-                    section_targets[group_title] = (group, entry)
-                    field_reflow[name] = layout_picture
-                    continue
-                entry = ttk.Entry(row_frame, textvariable=value, width=_EDIT_FIELD_FULL_WIDTH)
-                field_widgets[name] = entry
-                if name == "title":
-                    title_entry = entry
-            rows.append((row_frame, row_fields))
-        section_targets.setdefault(group_title, (group, field_widgets[group_rows[0][0]]))
-
-    assert checked_group is not None
-    checked_check = ttk.Checkbutton(checked_group, text=local(dialog, "Checked"), variable=checked)
-    checked_check.pack(anchor="w", padx=8, pady=4)
-
-    metadata = self.service.catalog.metadata
-    custom_fields = editable_custom_fields(movie, metadata)
-    custom_readers: dict[str, Callable[[], str]] = {}
-    custom_widgets: dict[str, tk.Widget] = {}
-    if custom_fields:
-        custom_group = ttk.LabelFrame(fields_frame, text=local(dialog, "Custom Fields"))
-        custom_group.pack(fill="x", padx=8, pady=(4, 8))
-        for field in custom_fields:
-            custom_row = ttk.Frame(custom_group)
-            custom_row.pack(fill="x")
-            custom_row.columnconfigure(1, weight=1)
-            label = f"{field.label} (YYYY-MM-DD)" if field.kind == "ftDate" else field.label
-            ttk.Label(custom_row, text=label).grid(row=0, column=0, sticky="nw", padx=8, pady=4)
-            options = ("False", "True") if field.kind == "ftBoolean" else field.choices
-            if field.kind == "ftText":
-                editor = tk.Text(custom_row, height=3, width=40, wrap="word")
-                editor.insert("1.0", field.value)
-
-                def read_text(editor: tk.Text = editor) -> str:
-                    return editor.get("1.0", "end-1c")
-
-                custom_readers[field.tag] = read_text
-                custom_widget: tk.Widget = editor
-            else:
-                variable = tk.StringVar(value=field.value)
-                custom_readers[field.tag] = variable.get
-                if options:
-                    choices = tuple(dict.fromkeys(("", *options, field.value)))
-                    custom_widget = ttk.Combobox(
-                        custom_row, textvariable=variable, values=choices, state="readonly"
+    def _build_buttons(self) -> None:
+        self.initial = self.draft_state()
+        buttons = ttk.Frame(self.dialog)
+        buttons.grid(row=2, column=0, columnspan=2, sticky="e", padx=8, pady=10)
+        visible_rows = self.window.table.get_children()
+        current = str(self.movie.number)
+        if not self.is_new and current in visible_rows:
+            index = visible_rows.index(current)
+            for offset, label in ((-1, "Previous"), (1, "Next")):
+                target_index = index + offset
+                button = ttk.Button(buttons, text=local(self.dialog, label))
+                if 0 <= target_index < len(visible_rows):
+                    button.configure(
+                        command=functools.partial(self.move, visible_rows[target_index])
                     )
                 else:
-                    custom_widget = ttk.Entry(custom_row, textvariable=variable)
-            custom_widgets[field.tag] = custom_widget
-            custom_widget.grid(row=0, column=1, sticky="ew", padx=8, pady=4)
-            section_targets.setdefault("Custom Fields", (custom_group, custom_widget))
+                    button.state(["disabled"])
+                button.pack(side="left", padx=(0, 4))
+        ttk.Button(buttons, text=local(self.dialog, "Cancel"), command=self.cancel).pack(
+            side="left", padx=(0, 4)
+        )
+        ttk.Button(buttons, text=local(self.dialog, "Save"), command=self.accept).pack(side="left")
 
-    extras = supplementary_rows(movie)
-    if extras or movie.borrower:
-        related_group = ttk.LabelFrame(fields_frame, text="Extras and Loan")
-        related_group.pack(fill="x", padx=8, pady=(4, 8))
-        summary = tk.Text(related_group, height=4, width=30, wrap="word")
-        summary.pack(fill="x", padx=8, pady=4)
-        lines = [f"Loaned to {movie.borrower}" if movie.borrower else "Available"]
-        lines.extend(row.title or f"Extra {index}" for index, row in enumerate(extras, 1))
-        summary.insert("1.0", "\n".join(lines))
-        summary.configure(state="disabled")
-        section_targets["Extras and Loan"] = (related_group, summary)
+    def _bind_keys(self) -> None:
+        self.dialog.protocol("WM_DELETE_WINDOW", self.cancel)
+        self.dialog.bind("<Escape>", self.cancel)
+        self.dialog.bind("<Control-s>", self.save_shortcut)
+        if sys.platform == "darwin":
+            self.dialog.bind("<Command-s>", self.save_shortcut)
+        self.dialog.bind("<Return>", lambda _event: self.accept())
+        make_modal(self.dialog, focus=self.field_widgets["title"])
 
-    def layout_row(row_frame: ttk.Frame, row_fields: tuple[str, ...], wide: bool) -> None:
+    def build_row(self, group: ttk.LabelFrame, row_fields: tuple[str, ...]) -> None:
+        row_frame = ttk.Frame(group)
+        row_frame.pack(fill="x")
+        if any(name in _EDIT_STRETCH_FIELDS for name in row_fields):
+            row_frame.columnconfigure(1, weight=1)
+        for name in row_fields:
+            value = self.values[name]
+            self.field_labels[name] = ttk.Label(
+                row_frame,
+                text=local(self.dialog, name.replace("_", " ").title()),
+                width=_EDIT_LABEL_WIDTH,
+            )
+            if name in _EDIT_MULTILINE_FIELDS:
+                text = tk.Text(row_frame, width=_EDIT_FIELD_FULL_WIDTH, height=5, wrap="word")
+                text.insert("1.0", value.get())
+                self.multiline_widgets[name] = text
+                self.field_widgets[name] = text
+                continue
+            if name == "picture":
+                self.field_widgets[name] = self.build_picture(row_frame)
+                continue
+            entry = ttk.Entry(row_frame, textvariable=value, width=_EDIT_FIELD_FULL_WIDTH)
+            self.field_widgets[name] = entry
+        self.rows.append((row_frame, row_fields))
+
+    def choose_picture(self) -> None:
+        selected = filedialog.askopenfilename(
+            parent=self.dialog,
+            title=local(self.dialog, "Choose poster"),
+            filetypes=_IMAGE_FILETYPES,
+        )
+        if not selected:
+            return
+        try:
+            with Image.open(selected) as image:
+                image.verify()
+            self.picture_bytes = Path(selected).read_bytes()
+        except (OSError, UnidentifiedImageError) as error:
+            messagebox.showerror(
+                local(self.dialog, "Invalid poster"), str(error), parent=self.dialog
+            )
+            return
+        selected_path = Path(selected)
+        try:
+            display_path = selected_path.resolve().relative_to(
+                self.window.service.path.parent.resolve()
+            )
+        except ValueError:
+            display_path = selected_path
+        self.values["picture"].set(str(display_path))
+
+    def clear_picture(self) -> None:
+        self.picture_bytes = None
+        self.embed_picture.set(False)
+        self.values["picture"].set("")
+
+    def crop_picture(self) -> None:
+        if self.picture_bytes is None:
+            messagebox.showerror(
+                local(self.dialog, "Crop picture"),
+                local(self.window, "Choose a poster before cropping."),
+                parent=self.dialog,
+            )
+            return
+
+        def apply_crop(box: tuple[int, int, int, int]) -> None:
+            if self.picture_bytes is not None:
+                self.picture_bytes = crop_image_bytes(self.picture_bytes, box)
+
+        try:
+            open_crop_dialog(self.dialog, self.picture_bytes, on_apply=apply_crop)
+        except (OSError, UnidentifiedImageError) as error:
+            messagebox.showerror(local(self.dialog, "Crop picture"), str(error), parent=self.dialog)
+
+    def build_picture(self, row_frame: ttk.Frame) -> ttk.Frame:
+        # A single composite widget (Entry + its buttons),
+        # not a bare Entry beside a separately gridded
+        # controls frame: pack, not grid, sizes it from its
+        # own content only, so it cannot distort any other
+        # row's column widths. Its own internal packing also
+        # reflows (see layout_picture): trailing the
+        # entry in wide mode, wrapped onto their own line
+        # in narrow mode, since the buttons alone need more
+        # width than a portrait window may have.
+        wrapper = ttk.Frame(row_frame)
+        self.poster_entry = ttk.Entry(
+            wrapper, textvariable=self.values["picture"], width=_EDIT_FIELD_FULL_WIDTH
+        )
+        self.picture_buttons = ttk.Frame(wrapper)
+        browse_button = ttk.Button(
+            self.picture_buttons, text=local(self.dialog, "Browse"), command=self.choose_picture
+        )
+        crop_button = ttk.Button(
+            self.picture_buttons, text=local(self.dialog, "Crop"), command=self.crop_picture
+        )
+        clear_button = ttk.Button(
+            self.picture_buttons, text=local(self.dialog, "Clear"), command=self.clear_picture
+        )
+        embed_check = ttk.Checkbutton(
+            self.picture_buttons, text=local(self.dialog, "Embed"), variable=self.embed_picture
+        )
+        self.picture_controls = (browse_button, crop_button, clear_button, embed_check)
+        return wrapper
+
+    def layout_picture(self, wide: bool) -> None:
+        browse_button, crop_button, clear_button, embed_check = self.picture_controls
+        self.poster_entry.pack_forget()
+        self.picture_buttons.pack_forget()
+        for button in self.picture_controls:
+            button.grid_forget()
+        if wide:
+            # All four side by side: this row has plenty
+            # of width once wide.
+            browse_button.grid(row=0, column=0)
+            crop_button.grid(row=0, column=1, padx=4)
+            clear_button.grid(row=0, column=2)
+            embed_check.grid(row=0, column=3, padx=(4, 0))
+            # self.picture_buttons (fixed size) must be packed
+            # before entry (fill="x", expand=True): pack
+            # allocates cavity space in call order, so
+            # packing the expanding widget first can
+            # claim space a later fixed-size sibling
+            # needs, silently unmapping it instead of
+            # just shrinking the expanding one.
+            self.picture_buttons.pack(side="right", padx=(4, 0))
+            self.poster_entry.pack(side="left", fill="x", expand=True)
+        else:
+            # A 2x2 grid, not one row of four: a narrow
+            # window's own width is not known in
+            # advance, and one row risks the same
+            # pack-order overflow this replaces.
+            browse_button.grid(row=0, column=0)
+            crop_button.grid(row=0, column=1, padx=4)
+            clear_button.grid(row=1, column=0, pady=(4, 0))
+            embed_check.grid(row=1, column=1, padx=4, pady=(4, 0))
+            self.poster_entry.pack(side="top", fill="x")
+            self.picture_buttons.pack(side="top", anchor="w", pady=(4, 0))
+
+    def build_custom_field(self, group: ttk.LabelFrame, field: CustomField) -> tk.Widget:
+        custom_row = ttk.Frame(group)
+        custom_row.pack(fill="x")
+        custom_row.columnconfigure(1, weight=1)
+        label = f"{field.label} (YYYY-MM-DD)" if field.kind == "ftDate" else field.label
+        ttk.Label(custom_row, text=label).grid(row=0, column=0, sticky="nw", padx=8, pady=4)
+        options = ("False", "True") if field.kind == "ftBoolean" else field.choices
+        if field.kind == "ftText":
+            editor = tk.Text(custom_row, height=3, width=40, wrap="word")
+            editor.insert("1.0", field.value)
+            self.custom_readers[field.tag] = functools.partial(editor.get, "1.0", "end-1c")
+            custom_widget: tk.Widget = editor
+        else:
+            variable = tk.StringVar(value=field.value)
+            self.custom_readers[field.tag] = variable.get
+            if options:
+                choices = tuple(dict.fromkeys(("", *options, field.value)))
+                custom_widget = ttk.Combobox(
+                    custom_row, textvariable=variable, values=choices, state="readonly"
+                )
+            else:
+                custom_widget = ttk.Entry(custom_row, textvariable=variable)
+        self.custom_widgets[field.tag] = custom_widget
+        custom_widget.grid(row=0, column=1, sticky="ew", padx=8, pady=4)
+        return custom_widget
+
+    def layout_row(self, row_frame: ttk.Frame, row_fields: tuple[str, ...], wide: bool) -> None:
         """Grid *row_fields* into *row_frame*, side by side only in wide
         (landscape) mode; narrow (portrait) mode always gives each field
         its own row. Each row_frame is its own independent grid, so this
         never affects any other row's column widths."""
         for name in row_fields:
-            field_labels[name].grid_forget()
-            field_widgets[name].grid_forget()
+            self.field_labels[name].grid_forget()
+            self.field_widgets[name].grid_forget()
         paired = wide and len(row_fields) > 1
         for slot, name in enumerate(row_fields):
             column = slot * 2 if paired else 0
@@ -622,8 +717,10 @@ def _dialog(self: CatalogWindow, movie: Movie, *, is_new: bool) -> None:
                 # the composite widget use the row's full width. Safe
                 # to special-case unconditionally: picture is always
                 # alone in its own row_fields tuple.
-                field_labels[name].grid(row=current_row, column=0, sticky="w", padx=8, pady=(4, 0))
-                field_widgets[name].grid(
+                self.field_labels[name].grid(
+                    row=current_row, column=0, sticky="w", padx=8, pady=(4, 0)
+                )
+                self.field_widgets[name].grid(
                     row=current_row + 1,
                     column=0,
                     columnspan=2,
@@ -631,265 +728,215 @@ def _dialog(self: CatalogWindow, movie: Movie, *, is_new: bool) -> None:
                     pady=(0, 4),
                     sticky="ew",
                 )
-                if name in field_reflow:
-                    field_reflow[name](wide)
+                self.layout_picture(wide)
                 continue
-            field_labels[name].grid(row=current_row, column=column, sticky="w", padx=8, pady=4)
+            self.field_labels[name].grid(row=current_row, column=column, sticky="w", padx=8, pady=4)
             if name not in _EDIT_STRETCH_FIELDS:
                 width = (
                     _EDIT_FIELD_COMPACT_WIDTH.get(name, _EDIT_FIELD_FULL_WIDTH)
                     if paired
                     else _EDIT_FIELD_FULL_WIDTH
                 )
-                field_widgets[name]["width"] = width
-            field_widgets[name].grid(
+                self.field_widgets[name]["width"] = width
+            self.field_widgets[name].grid(
                 row=current_row,
                 column=column + 1,
                 padx=8,
                 pady=4,
                 sticky="ew" if name in _EDIT_STRETCH_FIELDS else "",
             )
-            if name in field_reflow:
-                field_reflow[name](wide)
+            if name == "picture":
+                self.layout_picture(wide)
 
-    layout_mode: dict[str, bool | None] = {"wide": None}
-
-    def relayout(width: int) -> None:
+    def relayout(self, width: int) -> None:
         wide = width >= _EDIT_WIDE_LAYOUT_MIN_WIDTH
-        if wide == layout_mode["wide"]:
+        if wide == self.is_wide:
             return
-        layout_mode["wide"] = wide
-        for row_frame, row_fields in rows:
-            layout_row(row_frame, row_fields, wide)
-        fields_frame.update_idletasks()
-        canvas.configure(scrollregion=canvas.bbox("all"))
+        self.is_wide = wide
+        for row_frame, row_fields in self.rows:
+            self.layout_row(row_frame, row_fields, wide)
+        self.fields_frame.update_idletasks()
+        self.canvas.configure(scrollregion=self.canvas.bbox("all"))
 
-    def on_canvas_configure(event: tk.Event) -> None:
-        canvas.itemconfigure(canvas_window, width=event.width)
-        relayout(event.width)
+    def on_canvas_configure(self, event: tk.Event) -> None:
+        self.canvas.itemconfigure(self.canvas_window, width=event.width)
+        self.relayout(event.width)
 
-    canvas.bind("<Configure>", on_canvas_configure)
-    relayout(760)
-
-    error_label: ttk.Label | None = None
-
-    def reveal_focus(widget: tk.Widget, *, bottom_widget: tk.Widget | None = None) -> None:
-        if not str(widget).startswith(f"{fields_frame}."):
+    def reveal_focus(self, widget: tk.Widget, *, bottom_widget: tk.Widget | None = None) -> None:
+        if not str(widget).startswith(f"{self.fields_frame}."):
             return
-        height = fields_frame.winfo_height()
-        top = widget.winfo_rooty() - fields_frame.winfo_rooty()
+        height = self.fields_frame.winfo_height()
+        top = widget.winfo_rooty() - self.fields_frame.winfo_rooty()
         bottom_target = bottom_widget or widget
         bottom = (
-            bottom_target.winfo_rooty() - fields_frame.winfo_rooty() + bottom_target.winfo_height()
+            bottom_target.winfo_rooty()
+            - self.fields_frame.winfo_rooty()
+            + bottom_target.winfo_height()
         )
-        visible_top = canvas.canvasy(0)
-        available = canvas.winfo_height()
+        visible_top = self.canvas.canvasy(0)
+        available = self.canvas.winfo_height()
         if top < visible_top:
-            canvas.yview_moveto(top / max(1, height))
+            self.canvas.yview_moveto(top / max(1, height))
         elif bottom > visible_top + available:
             target = min(top, max(0, bottom - available + 4))
-            canvas.yview_moveto(target / max(1, height))
+            self.canvas.yview_moveto(target / max(1, height))
 
-    def show_field_error(widget: tk.Widget, message: str) -> None:
-        nonlocal error_label
-        error_label = ttk.Label(
-            widget.master, text=message, wraplength=max(180, canvas.winfo_width() - 24)
+    def show_field_error(self, widget: tk.Widget, message: str) -> None:
+        self.error_label = ttk.Label(
+            widget.master, text=message, wraplength=max(180, self.canvas.winfo_width() - 24)
         )
-        error_label.grid(row=2, column=0, columnspan=4, sticky="w", padx=8, pady=(0, 4))
-        dialog.update_idletasks()
+        self.error_label.grid(row=2, column=0, columnspan=4, sticky="w", padx=8, pady=(0, 4))
+        self.dialog.update_idletasks()
         widget.focus_set()
-        reveal_focus(widget, bottom_widget=error_label)
+        self.reveal_focus(widget, bottom_widget=self.error_label)
 
-    def on_field_focus(event: tk.Event) -> None:
+    def on_field_focus(self, event: tk.Event) -> None:
         if isinstance(event.widget, tk.Widget):
-            reveal_focus(event.widget)
+            self.reveal_focus(event.widget)
 
-    from .accessibility import describe
-
-    names = {widget: str(field_labels[key].cget("text")) for key, widget in field_widgets.items()}
-    names[checked_check] = local(dialog, "Checked")
-    names.update({custom_widgets[field.tag]: field.label for field in custom_fields})
-    dialog.bind(
-        "<F1>",
-        lambda _: messagebox.showinfo(
-            local(dialog, "Current field"),
-            local(dialog, describe(dialog, names)),
-            parent=dialog,
-        ),
-    )
-    dialog.bind("<FocusIn>", on_field_focus)
-
-    def jump_to_section(section: ttk.LabelFrame, widget: tk.Widget) -> None:
-        top = section.winfo_rooty() - fields_frame.winfo_rooty()
-        canvas.yview_moveto(top / max(1, fields_frame.winfo_height()))
+    def jump_to_section(self, section: ttk.LabelFrame, widget: tk.Widget) -> None:
+        top = section.winfo_rooty() - self.fields_frame.winfo_rooty()
+        self.canvas.yview_moveto(top / max(1, self.fields_frame.winfo_height()))
         widget.focus_set()
 
-    shortcuts = ttk.Frame(dialog)
-    shortcuts.grid(row=0, column=0, columnspan=2, sticky="ew", padx=8, pady=(8, 4))
-    navigation = ttk.Menubutton(shortcuts, text=local(dialog, "Go to section"))
-    section_menu = tk.Menu(navigation, tearoff=False)
-    for label, (section, widget) in section_targets.items():
-        section_menu.add_command(
-            label=local(dialog, label),
-            command=functools.partial(jump_to_section, section, widget),
-        )
-    navigation.configure(menu=section_menu)
-    navigation.pack(side="left")
-
-    def find_field(_event=None) -> str:
-        from .accessibility import choose
-
+    def find_field(self, _event=None) -> str:
         targets = [
             (
                 label,
-                poster_entry.focus_set if widget is field_widgets["picture"] else widget.focus_set,
+                self.poster_entry.focus_set
+                if widget is self.field_widgets["picture"]
+                else widget.focus_set,
             )
-            for widget, label in names.items()
+            for widget, label in self.names.items()
         ]
-        choose(dialog, "Find a field", targets)
+        choose(self.dialog, "Find a field", targets)
         return "break"
 
-    ttk.Button(shortcuts, text=local(dialog, "Find a field"), command=find_field).pack(
-        side="left", padx=6
-    )
-    dialog.bind("<Control-f>", find_field)
-    if sys.platform == "darwin":
-        dialog.bind("<Command-f>", find_field)
-
-    def persist() -> bool:
-        nonlocal error_label
-        if error_label is not None:
-            error_label.destroy()
-            error_label = None
-        for name, widget in multiline_widgets.items():
-            values[name].set(widget.get("1.0", "end-1c"))
-        if not any(
-            values[name].get().strip() for name in ("title", "translated_title", "original_title")
-        ):
-            show_field_error(field_widgets["title"], local(dialog, "A title is required."))
-            return False
+    def read_form(self) -> Movie | None:
+        """Return the edited movie, or None after showing what is wrong."""
         try:
             replacement = movie_from_form(
-                movie,
-                {name: value.get() for name, value in values.items()},
-                checked=checked.get(),
+                self.movie,
+                {name: value.get() for name, value in self.values.items()},
+                checked=self.checked.get(),
             )
-            if embed_picture.get() and picture_bytes is None:
-                raise ValueError(local(dialog, "Choose a poster before enabling Embed."))
+            if self.embed_picture.get() and self.picture_bytes is None:
+                raise ValueError(local(self.dialog, "Choose a poster before enabling Embed."))
             replacement = movie_with_picture(
                 replacement,
-                values["picture"].get(),
-                embedded=picture_bytes if embed_picture.get() else None,
+                self.values["picture"].get(),
+                embedded=self.picture_bytes if self.embed_picture.get() else None,
             )
         except MovieFormError as error:
-            template = local(dialog, error.message)
-            show_field_error(
-                field_widgets[error.field],
+            template = local(self.dialog, error.message)
+            self.show_field_error(
+                self.field_widgets[error.field],
                 str(error)
                 if template == error.message
-                else template.format(field=field_labels[error.field].cget("text")),
+                else template.format(field=self.field_labels[error.field].cget("text")),
             )
-            return False
+            return None
         except (TypeError, ValueError) as error:
-            messagebox.showerror(local(dialog, "Invalid movie"), str(error), parent=dialog)
-            return False
+            messagebox.showerror(
+                local(self.dialog, "Invalid movie"), str(error), parent=self.dialog
+            )
+            return None
         changes = {}
-        for field in custom_fields:
-            value = custom_readers[field.tag]()
+        for field in self.custom_fields:
+            value = self.custom_readers[field.tag]()
             if value != field.value:
                 try:
                     changes[field.tag] = field.validate(value)
                 except ValueError as error:
-                    show_field_error(custom_widgets[field.tag], str(error))
-                    return False
+                    self.show_field_error(self.custom_widgets[field.tag], str(error))
+                    return None
         try:
-            replacement = with_custom_values(replacement, metadata, changes)
+            replacement = with_custom_values(replacement, self.metadata, changes)
         except (TypeError, ValueError) as error:
-            messagebox.showerror(local(dialog, "Invalid movie"), str(error), parent=dialog)
+            messagebox.showerror(
+                local(self.dialog, "Invalid movie"), str(error), parent=self.dialog
+            )
+            return None
+        return replacement
+
+    def persist(self) -> bool:
+        if self.error_label is not None:
+            self.error_label.destroy()
+            self.error_label = None
+        for name, widget in self.multiline_widgets.items():
+            self.values[name].set(widget.get("1.0", "end-1c"))
+        if not any(
+            self.values[name].get().strip()
+            for name in ("title", "translated_title", "original_title")
+        ):
+            self.show_field_error(
+                self.field_widgets["title"], local(self.dialog, "A title is required.")
+            )
+            return False
+        replacement = self.read_form()
+        if replacement is None:
             return False
         try:
-            if is_new:
-                self.service.add(replacement)
+            if self.is_new:
+                self.window.service.add(replacement)
             else:
-                self.service.replace(movie.number, replacement)
+                self.window.service.replace(self.movie.number, replacement)
         except _SERVICE_ERRORS as error:
             messagebox.showerror(
-                local(dialog, "Could not save movie"),
-                local(dialog, "Your edits are still in the editor.") + "\n\n" + str(error),
-                parent=dialog,
+                local(self.dialog, "Could not save movie"),
+                local(self.dialog, "Your edits are still in the editor.") + "\n\n" + str(error),
+                parent=self.dialog,
             )
             return False
-        self.refresh(reveal=None if is_new else movie.number)
-        self._report_catalog_action("Movie saved. Undo reverses this change.")
+        self.window.refresh(reveal=None if self.is_new else self.movie.number)
+        self.window._report_catalog_action("Movie saved. Undo reverses this change.")
         return True
 
-    def accept() -> None:
-        if persist():
-            dialog.destroy()
+    def accept(self) -> None:
+        if self.persist():
+            self.dialog.destroy()
 
-    def draft_state() -> tuple[
-        dict[str, str], dict[str, str], dict[str, str], bool, bool, bytes | None
-    ]:
+    def draft_state(
+        self,
+    ) -> tuple[dict[str, str], dict[str, str], dict[str, str], bool, bool, bytes | None]:
         return (
-            {name: value.get() for name, value in values.items() if name not in multiline_widgets},
-            {name: widget.get("1.0", "end-1c") for name, widget in multiline_widgets.items()},
-            {tag: read() for tag, read in custom_readers.items()},
-            checked.get(),
-            embed_picture.get(),
-            picture_bytes,
+            {
+                name: value.get()
+                for name, value in self.values.items()
+                if name not in self.multiline_widgets
+            },
+            {name: widget.get("1.0", "end-1c") for name, widget in self.multiline_widgets.items()},
+            {tag: read() for tag, read in self.custom_readers.items()},
+            self.checked.get(),
+            self.embed_picture.get(),
+            self.picture_bytes,
         )
 
-    initial = draft_state()
-
-    def cancel(_event=None) -> str:
-        if draft_state() == initial or messagebox.askyesno(
-            local(dialog, "Discard changes?"),
-            local(dialog, "Close this editor and discard your unsaved changes?"),
+    def cancel(self, _event=None) -> str:
+        if self.draft_state() == self.initial or messagebox.askyesno(
+            local(self.dialog, "Discard changes?"),
+            local(self.dialog, "Close this editor and discard your unsaved changes?"),
             default="no",
-            parent=dialog,
+            parent=self.dialog,
         ):
-            dialog.destroy()
+            self.dialog.destroy()
         return "break"
 
-    def save_shortcut(_event: tk.Event) -> str:
-        accept()
+    def save_shortcut(self, _event: tk.Event) -> str:
+        self.accept()
         return "break"
 
-    def move(target: str) -> None:
-        if draft_state() != initial:
+    def move(self, target: str) -> None:
+        if self.draft_state() != self.initial:
             decision = messagebox.askyesnocancel(
-                local(dialog, "Save movie changes?"),
-                local(dialog, "Save your edits before opening another movie?"),
+                local(self.dialog, "Save movie changes?"),
+                local(self.dialog, "Save your edits before opening another movie?"),
                 default="cancel",
-                parent=dialog,
+                parent=self.dialog,
             )
-            if decision is None or (decision and not persist()):
+            if decision is None or (decision and not self.persist()):
                 return
-        dialog.destroy()
-        if self.table.exists(target):
-            self._reveal_movie_row(target)
-            self._dialog(self.service.catalog.get(int(target)), is_new=False)
-
-    buttons = ttk.Frame(dialog)
-    buttons.grid(row=2, column=0, columnspan=2, sticky="e", padx=8, pady=10)
-    visible_rows = self.table.get_children()
-    current = str(movie.number)
-    if not is_new and current in visible_rows:
-        index = visible_rows.index(current)
-        for offset, label in ((-1, "Previous"), (1, "Next")):
-            target_index = index + offset
-            button = ttk.Button(buttons, text=local(dialog, label))
-            if 0 <= target_index < len(visible_rows):
-                button.configure(command=functools.partial(move, visible_rows[target_index]))
-            else:
-                button.state(["disabled"])
-            button.pack(side="left", padx=(0, 4))
-    ttk.Button(buttons, text=local(dialog, "Cancel"), command=cancel).pack(side="left", padx=(0, 4))
-    ttk.Button(buttons, text=local(dialog, "Save"), command=accept).pack(side="left")
-    dialog.protocol("WM_DELETE_WINDOW", cancel)
-    dialog.bind("<Escape>", cancel)
-    dialog.bind("<Control-s>", save_shortcut)
-    if sys.platform == "darwin":
-        dialog.bind("<Command-s>", save_shortcut)
-    dialog.bind("<Return>", lambda _event: accept())
-    make_modal(dialog, focus=title_entry)
+        self.dialog.destroy()
+        if self.window.table.exists(target):
+            self.window._reveal_movie_row(target)
+            self.window._dialog(self.window.service.catalog.get(int(target)), is_new=False)

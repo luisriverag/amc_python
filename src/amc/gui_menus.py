@@ -127,26 +127,8 @@ def _selection_menu(self: CatalogWindow, menu: tk.Menu) -> None:
         self._add_tracked_menu_command(menu, label, label, fn, modifier + key if key else "")
 
 
-def _build_menu_bar(self: CatalogWindow, master: tk.Tk) -> None:
-    """Group every action into a standard File/Edit/Movie/Tools menu bar.
-
-    Before this, every action (24 of them) was a flat, ungrouped toolbar
-    button row with no menu bar at all. Every entry here calls the same
-    method the toolbar buttons and keyboard shortcuts already use — for
-    actions backed by `action_buttons`, through `invoke_action` so a
-    menu click respects the same disabled state a toolbar click would.
-    `_menu_entries` records each such entry's `(menu, index)` pairs —
-    a name can back more than one entry now that the right-click
-    context menu (`_build_context_menu`) tracks some of the same
-    action names — so `update_action_states` can gray them all out
-    the same way it already grays out `action_buttons`.
-    """
-    self._menu_entries = {}
-    add_action = self._add_menu_action
+def _file_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
     add_tracked = self._add_tracked_menu_command
-
-    menubar = tk.Menu(master, tearoff=False)
-
     from .getting_started import assistant, welcome
 
     file_menu = tk.Menu(menubar, tearoff=False)
@@ -190,8 +172,12 @@ def _build_menu_bar(self: CatalogWindow, master: tk.Tk) -> None:
     file_menu.add_command(label="Preferences...", command=self.open_preferences)
     file_menu.add_separator()
     file_menu.add_command(label="Exit", command=self._on_close)
-    menubar.add_cascade(label="File", menu=file_menu)
+    return file_menu
 
+
+def _edit_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
+    add_action = self._add_menu_action
+    add_tracked = self._add_tracked_menu_command
     edit_menu = tk.Menu(menubar, tearoff=False)
     add_action(edit_menu, "Add Movie", "Add", "Ctrl+N")
     add_action(edit_menu, "Edit Movie", "Edit")
@@ -223,8 +209,11 @@ def _build_menu_bar(self: CatalogWindow, master: tk.Tk) -> None:
     edit_menu.add_command(label="Clear Search", command=self.clear_search, accelerator="Esc")
     self._search_menu = tk.Menu(edit_menu, tearoff=False, postcommand=self._list_filters)
     edit_menu.add_cascade(label="Saved Filters and History", menu=self._search_menu)
-    menubar.add_cascade(label="Edit", menu=edit_menu)
+    return edit_menu
 
+
+def _movie_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
+    add_action = self._add_menu_action
     movie_menu = tk.Menu(menubar, tearoff=False)
     movie_menu.add_command(
         label="Previous Movie", command=self.select_previous, accelerator="Ctrl+PageUp"
@@ -277,26 +266,28 @@ def _build_menu_bar(self: CatalogWindow, master: tk.Tk) -> None:
     movie_menu.add_command(label="AMC Script Manager...", command=self.run_catalog_script)
     movie_menu.add_separator()
     add_action(movie_menu, "Renumber", "Renumber")
-    menubar.add_cascade(label="Movie", menu=movie_menu)
+    return movie_menu
+
+
+def _tools_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
+    from .review import (
+        clean_window,
+        collection_window,
+        compare_window,
+        duplicate_window,
+        health_window,
+        insights_window,
+        media_window,
+        script_sources_window,
+        sync_window,
+    )
 
     tools_menu = tk.Menu(menubar, tearoff=False)
     # Maintenance commands share the selection and Undo history.
     tools_menu.add_command(label="Statistics...", command=self.show_statistics)
-    from .review import insights_window
-
     tools_menu.add_command(label="Collection Insights...", command=lambda: insights_window(self))
-    from .review import (
-        clean_window,
-        collection_window,
-        duplicate_window,
-        health_window,
-        media_window,
-    )
-
     tools_menu.add_command(label="Rescan Media...", command=lambda: media_window(self))
     tools_menu.add_command(label="Smart Collections...", command=lambda: collection_window(self))
-
-    from .review import compare_window, script_sources_window, sync_window
 
     tools_menu.add_command(label="Script Sources...", command=lambda: script_sources_window(self))
 
@@ -317,8 +308,10 @@ def _build_menu_bar(self: CatalogWindow, master: tk.Tk) -> None:
         label="Choose HTML Preview Template...", command=self.choose_html_preview_template
     )
     tools_menu.add_command(label="Use Built-in Movie Card", command=self.use_builtin_html_template)
-    menubar.add_cascade(label="Tools", menu=tools_menu)
+    return tools_menu
 
+
+def _view_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
     view_menu = tk.Menu(menubar, tearoff=False)
     columns_menu = tk.Menu(view_menu, tearoff=False)
     for name, label, _ in MOVIE_TABLE_COLUMNS:
@@ -381,8 +374,10 @@ def _build_menu_bar(self: CatalogWindow, master: tk.Tk) -> None:
         view_menu.index("Give Preview More Space"),
     )
     self.view_menu = view_menu
-    menubar.add_cascade(label="View", menu=view_menu)
+    return view_menu
 
+
+def _help_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
     help_menu = tk.Menu(menubar, tearoff=False)
     from .accessibility import legacy_reference, palette
 
@@ -392,10 +387,37 @@ def _build_menu_bar(self: CatalogWindow, master: tk.Tk) -> None:
     help_menu.add_command(label="Where is this feature?", command=lambda: legacy_reference(self))
     help_menu.add_command(label="Check for Updates...", command=self.check_for_updates)
     help_menu.add_command(label="About AMC Python...", command=self.show_about)
-    menubar.add_cascade(label="Help", menu=help_menu)
+    return help_menu
 
-    if sys.platform == "darwin":
-        for menu in (file_menu, edit_menu, movie_menu):
+
+def _build_menu_bar(self: CatalogWindow, master: tk.Tk) -> None:
+    """Group every action into a standard File/Edit/Movie/Tools menu bar.
+
+    Before this, every action (24 of them) was a flat, ungrouped toolbar
+    button row with no menu bar at all. Every entry here calls the same
+    method the toolbar buttons and keyboard shortcuts already use — for
+    actions backed by `action_buttons`, through `invoke_action` so a
+    menu click respects the same disabled state a toolbar click would.
+    `_menu_entries` records each such entry's `(menu, index)` pairs —
+    a name can back more than one entry now that the right-click
+    context menu (`_build_context_menu`) tracks some of the same
+    action names — so `update_action_states` can gray them all out
+    the same way it already grays out `action_buttons`.
+    """
+    self._menu_entries = {}
+    menubar = tk.Menu(master, tearoff=False)
+
+    for label, build in (
+        ("File", _file_menu),
+        ("Edit", _edit_menu),
+        ("Movie", _movie_menu),
+        ("Tools", _tools_menu),
+        ("View", _view_menu),
+        ("Help", _help_menu),
+    ):
+        menu = build(self, menubar)
+        menubar.add_cascade(label=label, menu=menu)
+        if sys.platform == "darwin" and label in ("File", "Edit", "Movie"):
             for i in range((menu.index("end") or 0) + 1):
                 if menu.type(i) == "command":
                     key = menu.entrycget(i, "accelerator")

@@ -178,6 +178,9 @@ use individual checkboxes on the current page.
 Setting `OMDB_API_KEY` adds an IMDb preview with checkboxes for which fields
 to apply.
 
+**Manage catalog** also has **Default values** for new movies and Extras, and
+**Catalog properties** for the owner and description.
+
 Use **Manage catalog** for imports, exports, backups, batch picture assignment and clearing,
 duplicate review, and undo/redo for recent editor changes. Media imports use
 a folder within `--media-root`

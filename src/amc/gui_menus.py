@@ -141,6 +141,7 @@ def _file_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
     file_menu.add_command(label="Reload", command=self.reload_catalog, accelerator="F5")
     file_menu.add_command(label="Save As...", command=self.save_as, accelerator="Ctrl+Shift+S")
     file_menu.add_command(label="Catalog Properties...", command=self.edit_catalog_properties)
+    add_tracked(file_menu, "Default Values", "Default Values...", self.edit_new_record_defaults)
     add_tracked(
         file_menu,
         "Custom Field Definitions...",
@@ -583,6 +584,7 @@ def update_action_states(self: CatalogWindow) -> None:
     self.import_button.configure(state="normal" if writable else "disabled")
     self.import_media_button.configure(state="normal" if writable else "disabled")
     self.restore_button.configure(state="normal" if writable else "disabled")
+    self._set_menu_state("Default Values", writable)
     self._set_menu_state("Change Number", writable and selected == 1)
     self._set_action_state("Renumber", writable and len(self.service.catalog) > 0)
     self._set_action_state("Undo", writable and self.service.can_undo)

@@ -183,6 +183,7 @@ class CatalogWindow(ttk.Frame):
     select_results = gui_search.select_results
 
     edit_catalog_properties = gui_fields.edit_catalog_properties
+    edit_new_record_defaults = gui_fields.edit_new_record_defaults
     add_custom_field_definition = gui_fields.add_custom_field_definition
     edit_custom_field_definitions = gui_fields.edit_custom_field_definitions
 

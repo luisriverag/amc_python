@@ -27,7 +27,7 @@ from PIL import Image, UnidentifiedImageError
 
 from .advanced_search import compile_search
 from .application import CatalogService
-from .catalog import SEARCH_FIELDS, Catalog, sort_movies
+from .catalog import SEARCH_FIELDS, Catalog, CatalogProperties, sort_movies
 from .custom_fields import (
     CUSTOM_FIELD_TYPES,
     CustomFieldDefinition,
@@ -38,6 +38,7 @@ from .errors import CatalogError, ConflictError
 from .html_template import render_movie_card
 from .library_tools import render_report
 from .model import Movie
+from .new_records import apply_extra_defaults
 from .omdb import fetch_omdb_record, imdb_id_from_url, preview_omdb_update
 from .presentation import (
     MOVIE_GROUP_FIELDS,
@@ -79,12 +80,15 @@ from .supplementary import (
 from .translations import command_label
 from .web_api import MAX_BATCH_MOVIES, MOVIE_PATH, decode_json, movie_input
 from .web_edit import (
+    PROPERTY_LABELS,
     EditorAuth,
+    defaults_form,
     editor_language,
     movie_form,
     movie_from_post,
     movie_revision,
     post_form,
+    properties_form,
     suggestion_lists,
     text_input,
 )
@@ -1916,7 +1920,11 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 + text_input("title", "Title")
                 + text_input("description", "Description", kind="textarea")
                 + text_input("picture", "Picture path")
-                + _extra_inputs()
+                + _extra_inputs(
+                    apply_extra_defaults(
+                        new_supplementary_row(movie, xml=False), service.catalog.metadata
+                    )
+                )
                 + "<button name='action' value='add'>Add extra</button>",
             )
             selection = _extras_selection_form(path, csrf, revision) if rows else ""
@@ -2028,6 +2036,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         ("pictures", "Clear pictures"),
                         ("assign-pictures", "Assign pictures"),
                         ("custom-fields", "Custom Field Definitions"),
+                        ("defaults", "Default values"),
+                        ("properties", "Catalog properties"),
                         *(
                             (("scripts", "Script Manager"),)
                             if state.scripts_dir is not None
@@ -2079,6 +2089,10 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 self._duplicates_page(service, csrf)
             elif path == "/manage/custom-fields":
                 self._custom_fields_page(service, csrf)
+            elif path == "/manage/defaults":
+                self._editor_page("Default values", defaults_form(service.catalog, csrf))
+            elif path == "/manage/properties":
+                self._editor_page("Catalog properties", properties_form(service.catalog, csrf))
             elif path == "/manage/scripts" and state.scripts_dir is not None:
                 self._script_manager(query, csrf)
             elif path == "/manage/scripts/edit" and state.scripts_dir is not None:
@@ -2889,6 +2903,15 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 return "/"
             if path == "/manage/assign-pictures":
                 return self._assign_pictures(service, form, uploads)
+            if path == "/manage/defaults":
+                service.set_new_record_defaults(form)
+                return path
+            if path == "/manage/properties":
+                values = {name: form.get(name, "") for name in PROPERTY_LABELS}
+                if any(len(value) > 20_000 for value in values.values()):
+                    raise ValueError("Catalog properties can hold up to 20,000 characters.")
+                service.set_catalog_properties(CatalogProperties(**values))
+                return path
             if path == "/manage/duplicates":
                 self._apply_duplicate_review(service, form)
                 return "/manage/duplicates"

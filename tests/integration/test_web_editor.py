@@ -1720,3 +1720,32 @@ def test_web_changes_or_swaps_a_movie_number(tmp_path):
         assert {m.number: m.title for m in load(service.path)} == {7: "One", 2: "Two"}
         assert change(7, "2", swap="1") == 303
         assert {m.number: m.title for m in load(service.path)} == {2: "One", 7: "Two"}
+
+
+@pytest.mark.parametrize("extension", ["amc", "json"])
+def test_web_edits_default_values_and_catalog_properties(tmp_path, extension):
+    service = CatalogService(tmp_path / f"movies.{extension}")
+    service.add(Movie(title="One"))
+    with editor_server(service) as request:
+        assert request("/manage/defaults")[0] == 403
+        cookie, csrf = login(request)
+
+        def send(path, **values):
+            return request(path, cookie=cookie, form={"csrf": csrf, **values})[0]
+
+        assert send("/manage/defaults", media_count="x") == 422
+        assert send("/manage/defaults", country="<Spain>", extra_tag="clip", checked="1") == 303
+        page = request("/manage/defaults", cookie=cookie)[2]
+        assert b"value='&lt;Spain&gt;'" in page and b"name='checked' value='1' checked" in page
+        assert (
+            b"name='country' type='text' value='&lt;Spain&gt;'"
+            in (request("/edit/new", cookie=cookie)[2])
+        )
+        assert (
+            b"name='tag' type='text' value='clip'" in (request("/edit/1/extras", cookie=cookie)[2])
+        )
+
+        assert send("/manage/properties", owner="<Me>", description="Mine") == 303
+        assert b"value='&lt;Me&gt;'" in request("/manage/properties", cookie=cookie)[2]
+        assert load(service.path).properties.owner == "<Me>"
+        assert send("/manage/properties", description="x" * 20_001) == 422

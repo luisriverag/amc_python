@@ -19,6 +19,7 @@ from .custom_fields import (
     with_custom_values,
 )
 from .model import Movie
+from .new_records import apply_movie_defaults
 
 DEFAULTS = "amc_python_field_defaults"
 
@@ -35,7 +36,7 @@ def field_defaults(metadata: dict[str, object], namespace: str) -> dict[str, str
 
 def new_movie(metadata: dict[str, object]) -> Movie:
     """Prefill the interactive Add form only. Never rewrite imports or copies."""
-    movie = Movie()
+    movie = apply_movie_defaults(Movie(), metadata)
     if DEFAULTS not in metadata:
         return movie
     defaults = field_defaults(metadata, _namespace(movie, metadata))

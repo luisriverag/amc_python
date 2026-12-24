@@ -20,6 +20,7 @@ from PIL import Image
 from .gui_common import _IMAGE_FILETYPES, _SERVICE_ERRORS, make_modal, movie_web_url, suggestion_box
 from .library_tools import picture_image
 from .model import Movie
+from .new_records import apply_extra_defaults
 from .suggestions import SUGGESTED_EXTRA_FIELDS, extra_suggestions
 from .supplementary import (
     EXTRA_DETAILS,
@@ -541,7 +542,10 @@ class ExtraEditor:
         self.adding = adding
         self.several = len(self.indexes) > 1
         if adding:
-            self.row = new_supplementary_row(movie, xml=_uses_xml_extras(window))
+            self.row = apply_extra_defaults(
+                new_supplementary_row(movie, xml=_uses_xml_extras(window)),
+                window.service.catalog.metadata,
+            )
         else:
             self.row = supplementary_rows(movie)[self.indexes[0]]
         self.dialog = tk.Toplevel(window)

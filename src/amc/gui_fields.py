@@ -2,14 +2,23 @@
 
 from __future__ import annotations
 
+import functools
 import tkinter as tk
 from collections import Counter
+from collections.abc import Callable, Mapping, Sequence
 from tkinter import messagebox, ttk
 from typing import TYPE_CHECKING
 
 from .catalog import CatalogProperties
 from .custom_fields import CUSTOM_FIELD_TYPES, custom_field_definitions, populated_custom_fields
-from .gui_common import _SERVICE_ERRORS, make_modal
+from .gui_common import _SERVICE_ERRORS, make_modal, suggestion_box
+from .new_records import EXTRA_FIELDS, MOVIE_TEXT_FIELDS, default_values
+from .suggestions import (
+    SUGGESTED_EXTRA_FIELDS,
+    SUGGESTED_FIELDS,
+    extra_suggestions,
+    field_suggestions,
+)
 from .translations import local
 
 if TYPE_CHECKING:
@@ -66,6 +75,79 @@ def edit_catalog_properties(self: CatalogWindow) -> None:
         ttk.Button(buttons, text="Save", command=save_edit).pack(side="left", padx=(4, 0))
     dialog.bind("<Escape>", lambda _event: dialog.destroy())
     make_modal(dialog, focus=entries[0] if editable else close)
+
+
+def edit_new_record_defaults(self: CatalogWindow) -> None:
+    """Edit the values that new movies and Extras start with."""
+    if not self.service.is_writable:
+        return
+    try:
+        stored = default_values(self.service.catalog.metadata)
+    except ValueError as error:
+        messagebox.showerror(local(self, "Default Values"), str(error), parent=self)
+        return
+    dialog = tk.Toplevel(self)
+    dialog.title(local(self, "Default Values"))
+    dialog.transient(self.winfo_toplevel())
+    fields: dict[str, ttk.Entry] = {}
+    checks: dict[str, tk.BooleanVar] = {}
+
+    def add_group(
+        title: str,
+        names: Sequence[str],
+        boxes: Mapping[str, str],
+        suggest: Callable[[str], Sequence[str]],
+        prefix: str = "",
+    ) -> None:
+        group = ttk.LabelFrame(dialog, text=local(self, title), padding=6)
+        group.pack(fill="x", padx=8, pady=6)
+        for slot, name in enumerate(names):
+            row, column = divmod(slot, 2)
+            label = local(self, name.replace("_", " ").title())
+            ttk.Label(group, text=label).grid(row=row, column=column * 2, sticky="w", padx=6)
+            field = suggestion_box(group, functools.partial(suggest, name), width=26)
+            field.insert(0, str(stored.get(prefix + name, "")))
+            field.grid(row=row, column=column * 2 + 1, sticky="ew", padx=6, pady=3)
+            fields[prefix + name] = field
+        last = (len(names) + 1) // 2
+        for slot, (name, label) in enumerate(boxes.items()):
+            checks[name] = tk.BooleanVar(dialog, value=bool(stored.get(name)))
+            ttk.Checkbutton(group, text=local(self, label), variable=checks[name]).grid(
+                row=last, column=slot * 2, columnspan=2, sticky="w", padx=6
+            )
+
+    movies = self.service.catalog
+    add_group(
+        "New movies",
+        (*MOVIE_TEXT_FIELDS, "media_count", "framerate"),
+        {"checked": "Checked", "date_today": "Set the date to today"},
+        lambda name: field_suggestions(movies, name) if name in SUGGESTED_FIELDS else [],
+    )
+    add_group(
+        "New Extras",
+        EXTRA_FIELDS,
+        {"extra_checked": "Checked"},
+        lambda name: extra_suggestions(movies, name) if name in SUGGESTED_EXTRA_FIELDS else [],
+        "extra_",
+    )
+
+    def accept() -> None:
+        form = {name: field.get() for name, field in fields.items()}
+        form.update({name: "1" for name, value in checks.items() if value.get()})
+        try:
+            self.service.set_new_record_defaults(form)
+        except _SERVICE_ERRORS as error:
+            messagebox.showerror(local(self, "Default Values"), str(error), parent=dialog)
+            return
+        self.update_action_states()
+        dialog.destroy()
+
+    buttons = ttk.Frame(dialog)
+    buttons.pack(anchor="e", padx=8, pady=8)
+    ttk.Button(buttons, text=local(self, "Cancel"), command=dialog.destroy).pack(side="left")
+    ttk.Button(buttons, text=local(self, "Save"), command=accept).pack(side="left", padx=(4, 0))
+    dialog.bind("<Escape>", lambda _event: dialog.destroy())
+    make_modal(dialog, focus=fields["category"])
 
 
 def add_custom_field_definition(self: CatalogWindow) -> None:

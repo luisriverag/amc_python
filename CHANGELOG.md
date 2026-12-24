@@ -10,6 +10,8 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 - Check, change, remove, copy and sort several Extras at once in the web editor. The movie page shows Extra links and pictures.
 - Suggest values already used in the catalog for category, country, media type and similar fields, on the desktop and web.
 - Change one movie's number, or swap it with another movie, on the desktop and web.
+- Set default values for new movies and Extras, on the desktop and web.
+- Edit catalog properties on the web.
 - Move between Extras in the editor. Closing it asks before discarding changes.
 - Keep Extras with a stored picture when an XML catalog is exported to AMC.
 

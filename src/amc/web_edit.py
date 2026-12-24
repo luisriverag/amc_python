@@ -13,8 +13,10 @@ from datetime import date
 from http.cookies import CookieError, SimpleCookie
 from threading import Lock
 
+from .catalog import Catalog
 from .custom_fields import editable_custom_fields, with_custom_values
 from .model import Movie
+from .new_records import EXTRA_FIELDS, MOVIE_TEXT_FIELDS, default_values
 from .suggestions import SUGGESTED_FIELDS, field_suggestions
 from .translations import command_label
 
@@ -203,6 +205,58 @@ def suggestion_lists(values: dict[str, list[str]]) -> str:
         + "".join(f"<option value='{html.escape(item, quote=True)}'></option>" for item in items)
         + "</datalist>"
         for name, items in values.items()
+    )
+
+
+PROPERTY_LABELS = {
+    "owner": "Owner",
+    "mail": "Email",
+    "site": "Website",
+    "description": "Description",
+}
+
+
+def properties_form(catalog: Catalog, csrf: str) -> str:
+    """Return the form for the catalog's owner and description."""
+    fields = "".join(
+        text_input(
+            name,
+            label,
+            getattr(catalog.properties, name),
+            kind="textarea" if name == "description" else "text",
+        )
+        for name, label in PROPERTY_LABELS.items()
+    )
+    return post_form("/manage/properties", csrf, fields + "<button>Save</button>")
+
+
+def defaults_form(catalog: Catalog, csrf: str) -> str:
+    """Return the form for the values that new movies and Extras start with."""
+    stored = default_values(catalog.metadata)
+
+    def field(name: str, listed: str = "") -> str:
+        label = name.removeprefix("extra_").replace("_", " ").capitalize()
+        kind = "textarea" if name.endswith("comments") else "text"
+        return text_input(name, label, stored.get(name, ""), kind=kind, suggestions=listed)
+
+    def box(name: str, label: str) -> str:
+        checked = " checked" if stored.get(name) else ""
+        return f"<label><input type='checkbox' name='{name}' value='1'{checked}> {label}</label>"
+
+    movies = "".join(
+        field(name, f"suggest-{name}" if name in SUGGESTED_FIELDS else "")
+        for name in (*MOVIE_TEXT_FIELDS, "media_count", "framerate")
+    )
+    extras = "".join(field(f"extra_{name}") for name in EXTRA_FIELDS)
+    return post_form(
+        "/manage/defaults",
+        csrf,
+        f"<fieldset><legend>New movies</legend>{movies}{box('checked', 'Checked')}"
+        f"{box('date_today', 'Set the date to today')}</fieldset>"
+        f"<fieldset><legend>New Extras</legend>{extras}{box('extra_checked', 'Checked')}</fieldset>"
+        "<button>Save</button>",
+    ) + suggestion_lists(
+        {f"suggest-{name}": field_suggestions(catalog, name) for name in SUGGESTED_FIELDS}
     )
 
 

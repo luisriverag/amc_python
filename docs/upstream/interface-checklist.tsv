@@ -949,7 +949,7 @@ main.dfm	1025	TBItemFileSaveAs	TTBXItem	ActionFileSaveAs		Available	Caption: Sav
 main.dfm	1029	TBItemFilePrint	TTBXItem	ActionFilePrint		Partial	Print movies	Print Preview and Print reports	Partial	Partial	0.7.2	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview | tests/integration/test_web_editor.py::test_web_report_with_checked_scope	Reports and printable layouts use the browser print dialog.
 main.dfm	1032	TBItemFileImport	TTBXItem	ActionFileImport		Partial	Import catalog data	Import preview	Partial	Partial	0.7.8	P0	tests/gui/test_gui_display.py::test_import_preview_cancel_and_confirm | tests/integration/test_web_editor.py::test_import_replace_preview_is_session_bound_and_rejects_stale_catalog	Check the format matrix before merging custom data.
 main.dfm	1036	TBItemFileExport	TTBXItem	ActionFileExport		Available	Caption: Export...	Web: Export catalog	Available	Available	-	-	-	-
-main.dfm	1039	TBItemFileProperties	TTBXItem	ActionFileProperties		Available	Caption: Properties...	-	Available	Missing	-	-	-	Web: Web has no properties page.
+main.dfm	1039	TBItemFileProperties	TTBXItem	ActionFileProperties		Available	Caption: Properties...	-	Available	Available	-	-	tests/integration/test_web_editor.py::test_web_edits_default_values_and_catalog_properties	-
 main.dfm	1043	TBSeparatorFile	TTBXSeparatorItem			N/A	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 main.dfm	1045	TBItemMovieAdd	TTBXItem	ActionMovieAdd		Available	Caption: Add...	Web: Add movie	Available	Available	-	-	-	-
 main.dfm	1048	TBItemMovieNumber	TTBXItem	ActionMovieNumber		Available	Caption: Change number...	Movie → Change Number, Change number on the web	Available	Available	-	-	tests/gui/test_gui_display.py::test_change_number_moves_swaps_and_undoes | tests/integration/test_web_editor.py::test_web_changes_or_swaps_a_movie_number	A number that is in use can be swapped.
@@ -1003,7 +1003,7 @@ main.dfm	1233	MnuFil__1	TTBXSeparatorItem			N/A	-	-	N/A	N/A	-	-	-	Visual divider
 main.dfm	1235	MnuFilPrn	TTBXItem	ActionFilePrint		Partial	Print movies	Print Preview and Print reports	Partial	Partial	0.7.2	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview | tests/integration/test_web_editor.py::test_web_report_with_checked_scope	Reports and printable layouts use the browser print dialog.
 main.dfm	1238	MnuFilImp	TTBXItem	ActionFileImport		Partial	Import catalog data	Import preview	Partial	Partial	0.7.8	P0	tests/gui/test_gui_display.py::test_import_preview_cancel_and_confirm | tests/integration/test_web_editor.py::test_import_replace_preview_is_session_bound_and_rejects_stale_catalog	Check the format matrix before merging custom data.
 main.dfm	1241	MnuFilExp	TTBXItem	ActionFileExport		Available	Caption: Export...	Web: Export catalog	Available	Available	-	-	-	-
-main.dfm	1244	MnuFilPrp	TTBXItem	ActionFileProperties		Available	Caption: Properties...	-	Available	Missing	-	-	-	Web: Web has no properties page.
+main.dfm	1244	MnuFilPrp	TTBXItem	ActionFileProperties		Available	Caption: Properties...	-	Available	Available	-	-	tests/integration/test_web_editor.py::test_web_edits_default_values_and_catalog_properties	-
 main.dfm	1247	MnuFil__2	TTBXSeparatorItem			N/A	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 main.dfm	1249	TBMRUListItem1	TTBXMRUListItem			Available	-	Recent Catalogs	Available	N/A	-	-	-	The web server works on one configured catalog.
 main.dfm	1252	MnuFil__3	TTBXSeparatorItem			N/A	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
@@ -1122,7 +1122,7 @@ main.dfm	1869	ActionFileSave	TAction	ActionFileSave	16467	Different	Save catalog
 main.dfm	1876	ActionFileSaveAs	TAction	ActionFileSaveAs	24659	Available	Caption: Save as...	Web: Export catalog	Available	Different	-	-	-	Web: The browser downloads a copy.
 main.dfm	1883	ActionFileImport	TAction	ActionFileImport	16457	Partial	Import catalog data	Import preview	Partial	Partial	0.7.8	P0	tests/gui/test_gui_display.py::test_import_preview_cancel_and_confirm | tests/integration/test_web_editor.py::test_import_replace_preview_is_session_bound_and_rejects_stale_catalog	Check the format matrix before merging custom data.
 main.dfm	1890	ActionFileExport	TAction	ActionFileExport	16453	Available	Caption: Export...	Web: Export catalog	Available	Available	-	-	-	-
-main.dfm	1897	ActionFileProperties	TAction	ActionFileProperties	32781	Available	Caption: Properties...	-	Available	Missing	-	-	-	Web: Web has no properties page.
+main.dfm	1897	ActionFileProperties	TAction	ActionFileProperties	32781	Available	Caption: Properties...	-	Available	Available	-	-	tests/integration/test_web_editor.py::test_web_edits_default_values_and_catalog_properties	-
 main.dfm	1906	ActionMovieAdd	TAction	ActionMovieAdd	32813	Available	Caption: Add...	Web: Add movie	Available	Available	-	-	-	-
 main.dfm	1913	ActionMovieCopy	TAction	ActionMovieCopy	24643	Different	Copy or paste movie data	Movie clipboard	Different	Different	0.7.3	P1	tests/gui/test_gui_display.py::test_movie_clipboard_and_bulk_edit	Desktop clipboard copies whole movies. Web selection offers batch actions.
 main.dfm	1920	ActionMoviePaste	TAction	ActionMoviePaste	24662	Different	Copy or paste movie data	Movie clipboard	Different	Desktop only	0.9.2	P1	tests/gui/test_gui_display.py::test_movie_clipboard_and_bulk_edit | tests/gui/test_gui_display.py::test_paste_selected_fields_and_script_sources	Paste new movies or select changed fields from one copied movie.
@@ -1400,17 +1400,17 @@ options.dfm	1400	CBAskNumber	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	New m
 options.dfm	1409	CBAddOpenScript	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	Start a script or a media import separately.
 options.dfm	1418	CBAddOpenFiles	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	Start a script or a media import separately.
 options.dfm	1427	CBFirstAvailable	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	New movies always get the next number.
-options.dfm	1436	BtnDefaultValues	TCorelButton	BtnDefaultValuesClick		Missing	-	-	Missing	Missing	-	-	-	No default values for new movies or Extras.
+options.dfm	1436	BtnDefaultValues	TCorelButton	BtnDefaultValuesClick		Partial	-	File → Default Values, Default values on the web	Partial	Partial	-	-	tests/gui/test_gui_display.py::test_default_values_prefill_the_add_forms | tests/integration/test_web_editor.py::test_web_edits_default_values_and_catalog_properties	Covers the common fields. Saved in the catalog, not in the program settings.
 options.dfm	1445	CBRatingTrunc	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	Ratings always show decimals. Templates have tags for whole numbers.
 options.dfm	1454	CBShowPicInfo	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	The viewer does not show size, format or path.
-options.dfm	1463	CBSetCurrentDate	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	No default values for new movies or Extras.
+options.dfm	1463	CBSetCurrentDate	TCheckBox			Available	-	File → Default Values, Default values on the web	Available	Available	-	-	tests/gui/test_gui_display.py::test_default_values_prefill_the_add_forms | tests/integration/test_web_editor.py::test_web_edits_default_values_and_catalog_properties	Saved in the catalog, not in the program settings.
 options.dfm	1474	cbxMovieFrameBackground	TColorBox			Missing	-	-	Missing	Missing	-	-	-	No background colour setting.
-options.dfm	1489	CBChecked	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	No default values for new movies or Extras.
-options.dfm	1497	EColorTag	TComboBox			Missing	-	-	Missing	Missing	-	-	-	No default values for new movies or Extras.
-options.dfm	1509	BtnExtraDefaultValues	TCorelButton	BtnExtraDefaultValuesClick		Missing	-	-	Missing	Missing	-	-	-	No default values for new movies or Extras.
-options.dfm	1518	CBExtraChecked	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	No default values for new movies or Extras.
-options.dfm	1526	EDefaultPicture	TAntJvComboEditXP			Missing	-	-	Missing	Missing	-	-	-	No default values for new movies or Extras.
-options.dfm	1538	EExtraDefaultPicture	TAntJvComboEditXP			Missing	-	-	Missing	Missing	-	-	-	No default values for new movies or Extras.
+options.dfm	1489	CBChecked	TCheckBox			Available	-	File → Default Values, Default values on the web	Available	Available	-	-	tests/gui/test_gui_display.py::test_default_values_prefill_the_add_forms | tests/integration/test_web_editor.py::test_web_edits_default_values_and_catalog_properties	Saved in the catalog, not in the program settings.
+options.dfm	1497	EColorTag	TComboBox			Missing	-	-	Missing	Missing	-	-	-	No default for this field.
+options.dfm	1509	BtnExtraDefaultValues	TCorelButton	BtnExtraDefaultValuesClick		Partial	-	File → Default Values, Default values on the web	Partial	Partial	-	-	tests/gui/test_gui_display.py::test_default_values_prefill_the_add_forms | tests/integration/test_web_editor.py::test_web_edits_default_values_and_catalog_properties	Covers the common fields. Saved in the catalog, not in the program settings.
+options.dfm	1518	CBExtraChecked	TCheckBox			Available	-	File → Default Values, Default values on the web	Available	Available	-	-	tests/gui/test_gui_display.py::test_default_values_prefill_the_add_forms | tests/integration/test_web_editor.py::test_web_edits_default_values_and_catalog_properties	Saved in the catalog, not in the program settings.
+options.dfm	1526	EDefaultPicture	TAntJvComboEditXP			Missing	-	-	Missing	Missing	-	-	-	No default for this field.
+options.dfm	1538	EExtraDefaultPicture	TAntJvComboEditXP			Partial	-	File → Default Values, Default values on the web	Partial	Partial	-	-	tests/gui/test_gui_display.py::test_default_values_prefill_the_add_forms | tests/integration/test_web_editor.py::test_web_edits_default_values_and_catalog_properties	Covers the common fields. Saved in the catalog, not in the program settings.
 options.dfm	1551	TabSheetComboBox	TTabSheet			N/A	-	-	N/A	N/A	-	-	-	Container. Its items are listed separately.
 options.dfm	1557	Bevel4	TBevel			N/A	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options.dfm	1565	LHComboBoxItems	TLabel			N/A	-	-	N/A	N/A	-	-	-	Label for the setting next to it.
@@ -1587,12 +1587,12 @@ options.dfm	3053	cbxWindow	TComboBox			Missing	-	-	Missing	N/A	-	-	-	File dialog
 options.dfm	3077	CBSameForAll	TCheckBox	CBSameForAllClick		Missing	-	-	Missing	N/A	-	-	-	File dialogs use the system default. The browser chooses folders.
 options.dfm	3087	EFolderSpecified	TAntJvComboEditXP			Missing	-	-	Missing	N/A	-	-	-	File dialogs use the system default. The browser chooses folders.
 options.dfm	3101	PopupFields	TTBXPopupMenu			N/A	-	-	N/A	N/A	-	-	-	Container. Its items are listed separately.
-options_defaultvalues.dfm	1	DefaultValuesWin	TDefaultValuesWin			Missing	-	-	Missing	Missing	-	-	-	No default values for new movies.
+options_defaultvalues.dfm	1	DefaultValuesWin	TDefaultValuesWin			Partial	-	File → Default Values, Default values on the web	Partial	Partial	-	-	tests/gui/test_gui_display.py::test_default_values_prefill_the_add_forms | tests/integration/test_web_editor.py::test_web_edits_default_values_and_catalog_properties	Covers the common fields. Saved in the catalog, not in the program settings.
 options_defaultvalues.dfm	12	Bevel1	TBevel			N/A	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options_defaultvalues.dfm	16	AntAutoHintLabel1	TAntAutoHintLabel			N/A	-	-	N/A	N/A	-	-	-	Container. Its items are listed separately.
-options_defaultvalues.dfm	20	btn1	TCorelButton			Missing	-	-	Missing	Missing	-	-	-	No default values for new movies.
-options_defaultvalues.dfm	29	btn2	TCorelButton	btn2Click		Missing	-	-	Missing	Missing	-	-	-	No default values for new movies.
-options_defaultvalues.dfm	39	btn3	TCorelButton	btn3Click		Missing	-	-	Missing	Missing	-	-	-	No default values for new movies.
+options_defaultvalues.dfm	20	btn1	TCorelButton			Partial	-	File → Default Values, Default values on the web	Partial	Partial	-	-	tests/gui/test_gui_display.py::test_default_values_prefill_the_add_forms | tests/integration/test_web_editor.py::test_web_edits_default_values_and_catalog_properties	Covers the common fields. Saved in the catalog, not in the program settings.
+options_defaultvalues.dfm	29	btn2	TCorelButton	btn2Click		Partial	-	File → Default Values, Default values on the web	Partial	Partial	-	-	tests/gui/test_gui_display.py::test_default_values_prefill_the_add_forms | tests/integration/test_web_editor.py::test_web_edits_default_values_and_catalog_properties	Covers the common fields. Saved in the catalog, not in the program settings.
+options_defaultvalues.dfm	39	btn3	TCorelButton	btn3Click		Partial	-	File → Default Values, Default values on the web	Partial	Partial	-	-	tests/gui/test_gui_display.py::test_default_values_prefill_the_add_forms | tests/integration/test_web_editor.py::test_web_edits_default_values_and_catalog_properties	Covers the common fields. Saved in the catalog, not in the program settings.
 options_defaultvalues.dfm	48	btn4	TCorelButton			N/A	-	-	N/A	N/A	-	-	-	Hidden button inherited from the base dialog.
 options_defaultvalues.dfm	53	PanelMovie	TPanel			N/A	-	-	N/A	N/A	-	-	-	Container. Its items are listed separately.
 options_defaultvalues.dfm	61	FrmMovie	TMovieFrame			N/A	-	-	N/A	N/A	-	-	-	Container. Its items are listed separately.
@@ -1601,14 +1601,14 @@ options_defaultvalues.dfm	74	PanelMain	TPanel			N/A	-	-	N/A	N/A	-	-	-	Container.
 options_defaultvalues.dfm	76	LCountry	TLabel			N/A	-	-	N/A	N/A	-	-	-	Label for the setting next to it.
 options_defaultvalues.dfm	79	LComments	TLabel			N/A	-	-	N/A	N/A	-	-	-	Label for the setting next to it.
 options_defaultvalues.dfm	82	ImgExpand2	TImage			N/A	-	-	N/A	N/A	-	-	-	Container. Its items are listed separately.
-options_defaultvalues.dfm	85	EComments	TMemo			Missing	-	-	Missing	Missing	-	-	-	No default values for new movies.
+options_defaultvalues.dfm	85	EComments	TMemo			Partial	-	File → Default Values, Default values on the web	Partial	Partial	-	-	tests/gui/test_gui_display.py::test_default_values_prefill_the_add_forms | tests/integration/test_web_editor.py::test_web_edits_default_values_and_catalog_properties	Covers the common fields. Saved in the catalog, not in the program settings.
 options_defaultvalues.dfm	89	PanelVideo	TPanel			N/A	-	-	N/A	N/A	-	-	-	Container. Its items are listed separately.
-options_extradefaultvalues.dfm	1	ExtraDefaultValuesWin	TExtraDefaultValuesWin			Missing	-	-	Missing	Missing	-	-	-	No default values for new Extras.
+options_extradefaultvalues.dfm	1	ExtraDefaultValuesWin	TExtraDefaultValuesWin			Partial	-	File → Default Values, Default values on the web	Partial	Partial	-	-	tests/gui/test_gui_display.py::test_default_values_prefill_the_add_forms | tests/integration/test_web_editor.py::test_web_edits_default_values_and_catalog_properties	Covers the common fields. Saved in the catalog, not in the program settings.
 options_extradefaultvalues.dfm	11	Bevel1	TBevel			N/A	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options_extradefaultvalues.dfm	15	AntAutoHintLabel1	TAntAutoHintLabel			N/A	-	-	N/A	N/A	-	-	-	Container. Its items are listed separately.
-options_extradefaultvalues.dfm	19	btn1	TCorelButton			Missing	-	-	Missing	Missing	-	-	-	No default values for new Extras.
-options_extradefaultvalues.dfm	28	btn2	TCorelButton	btn2Click		Missing	-	-	Missing	Missing	-	-	-	No default values for new Extras.
-options_extradefaultvalues.dfm	38	btn3	TCorelButton	btn3Click		Missing	-	-	Missing	Missing	-	-	-	No default values for new Extras.
+options_extradefaultvalues.dfm	19	btn1	TCorelButton			Partial	-	File → Default Values, Default values on the web	Partial	Partial	-	-	tests/gui/test_gui_display.py::test_default_values_prefill_the_add_forms | tests/integration/test_web_editor.py::test_web_edits_default_values_and_catalog_properties	Covers the common fields. Saved in the catalog, not in the program settings.
+options_extradefaultvalues.dfm	28	btn2	TCorelButton	btn2Click		Partial	-	File → Default Values, Default values on the web	Partial	Partial	-	-	tests/gui/test_gui_display.py::test_default_values_prefill_the_add_forms | tests/integration/test_web_editor.py::test_web_edits_default_values_and_catalog_properties	Covers the common fields. Saved in the catalog, not in the program settings.
+options_extradefaultvalues.dfm	38	btn3	TCorelButton	btn3Click		Partial	-	File → Default Values, Default values on the web	Partial	Partial	-	-	tests/gui/test_gui_display.py::test_default_values_prefill_the_add_forms | tests/integration/test_web_editor.py::test_web_edits_default_values_and_catalog_properties	Covers the common fields. Saved in the catalog, not in the program settings.
 options_extradefaultvalues.dfm	47	btn4	TCorelButton			N/A	-	-	N/A	N/A	-	-	-	Hidden button inherited from the base dialog.
 options_extradefaultvalues.dfm	52	PanelExtra	TPanel			N/A	-	-	N/A	N/A	-	-	-	Container. Its items are listed separately.
 options_extradefaultvalues.dfm	62	FrmExtra	TExtraFrame			N/A	-	-	N/A	N/A	-	-	-	Container. Its items are listed separately.

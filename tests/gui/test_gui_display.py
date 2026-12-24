@@ -4431,3 +4431,36 @@ def test_change_number_moves_swaps_and_undoes(real_root, tmp_path):
     assert numbers() == {"One": 9, "Two": 1}
     window.undo()
     assert numbers() == {"One": 2, "Two": 1}
+
+
+def test_default_values_prefill_the_add_forms(real_root, tmp_path):
+    window = _extras_window(real_root, tmp_path)
+    window.edit_new_record_defaults()
+    real_root.update()
+    dialog = next(item for item in _toplevels(real_root) if item.title() == "Default Values")
+    groups = [w for w in _descendants(dialog) if isinstance(w, ttk.LabelFrame)]
+    _labeled_entry(groups[0], "Country").insert(0, "Spain")
+    count = _labeled_entry(groups[0], "Media Count")
+    count.insert(0, "many")
+    _labeled_entry(groups[1], "Tag").insert(0, "clip")
+    with patch("amc.gui.messagebox.showerror") as error:
+        _buttons(dialog)["Save"].invoke()
+    error.assert_called_once()
+    assert dialog.winfo_exists()
+    count.delete(0, "end")
+    _buttons(dialog)["Save"].invoke()
+    assert not dialog.winfo_exists()
+
+    window.add()
+    real_root.update()
+    form = next(item for item in _toplevels(real_root) if item.title() == "Add movie")
+    assert _labeled_entry(form, "Country").get() == "Spain"
+    _buttons(form)["Cancel"].invoke()
+    window.add_extra()
+    real_root.update()
+    form = next(
+        item for item in _toplevels(real_root) if item.title() == "Add supplementary record"
+    )
+    assert _labeled_entry(form, "Tag").get() == "clip"
+    _buttons(form)["Save"].invoke()
+    assert load(window.path).get(1).extras["native_supplementary_records"][-1]["tag"] == "clip"

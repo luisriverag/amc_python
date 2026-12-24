@@ -36,6 +36,7 @@ from .loans import (
 )
 from .model import Movie
 from .native import NativeReadLimits, NativeWriteLimits
+from .new_records import defaults_from_form, store_defaults
 from .presentation import linked_picture_path
 from .rescan import Link, apply_links
 from .storage import (
@@ -266,6 +267,11 @@ class CatalogService:
     def set_catalog_properties(self, properties: CatalogProperties) -> None:
         """Persist the owner fields as a single undoable catalog change."""
         self._persist(lambda catalog: catalog.set_properties(properties))
+
+    def set_new_record_defaults(self, form: Mapping[str, str]) -> None:
+        """Save the values that hand-added movies and Extras start with."""
+        values = defaults_from_form(form)
+        self._persist(lambda catalog: store_defaults(catalog.metadata, values))
 
     def add_custom_field_definition(
         self, *, namespace: str, tag: str, label: str, field_type: str

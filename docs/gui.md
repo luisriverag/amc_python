@@ -495,6 +495,9 @@ Changes can be undone and carry through native AMC and XML export.
 **Movie → Change Number** gives the selected movie another number. If a movie
 already has it, the two can swap. Undo restores both.
 
+**File → Default Values** sets what new movies and Extras start with. The values
+are saved in the catalog. Imports, scripts and copies do not use them.
+
 Fields such as **Category**, **Country** and **Media Type** list the values other
 movies already use. You can still type anything else.
 

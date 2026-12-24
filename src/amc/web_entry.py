@@ -99,7 +99,7 @@ def lists_page(file: EntryFile, catalog: Catalog, csrf: str, name: str = "") -> 
         "<button name='action' value='catalog'>Save and add the values from the catalog</button> "
         "<button name='action' value='all'>Save and use these options for all lists</button> "
         "<button name='action' value='reset'>Reset this list</button></div>",
-        attributes="class='workflow-form'",
+        attributes="class='editor-form'",
     )
     return picker + heading + form + catalog_part
 
@@ -166,7 +166,7 @@ def rules_page(file: EntryFile, csrf: str, form: Mapping[str, str] | None = None
             )
             + text_input("example", "Test name", example)
             + f"<div><button name='action' value='test'>Test</button> {save}</div>",
-            attributes="class='workflow-form'",
+            attributes="class='editor-form'",
         )
         + ("" if file.path is not None else _NO_FILE)
     )

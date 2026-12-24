@@ -5028,13 +5028,14 @@ def test_template_editor_new_save_and_recent_templates(real_root, tmp_path):
 
         # New, Recent and Close ask before a change is lost. "No" keeps the text.
         source.insert("end", "draft")
-        real_root.after(400)
-        real_root.update()
-        assert any(
-            "Unsaved changes" in str(c.cget("text"))
-            for c in _descendants(dialog)
-            if isinstance(c, ttk.Label)
-        )
+        labels = [c for c in _descendants(dialog) if isinstance(c, ttk.Label)]
+        for _ in range(100):
+            real_root.update()
+            if any("Unsaved changes" in str(c.cget("text")) for c in labels):
+                break
+            real_root.after(25)
+        else:
+            pytest.fail("the editor does not show unsaved changes")
         menu.tk.call(menu.cget("postcommand"))
         assert _menu_labels(menu)[:2] == [str(second), str(first)]
         buttons["New"].invoke()
@@ -5071,15 +5072,21 @@ def test_template_editor_keys_and_errors(real_root, tmp_path):
     dialog, source, _menu = _template_editor(window, real_root)
     target = tmp_path / "layout.html"
     # Windows gives no focus to a window that is not shown yet.
-    real_root.update()
-    source.focus_force()
-    real_root.update()
+    for _ in range(100):
+        real_root.update()
+        if real_root.focus_get() is source:
+            break
+        source.focus_force()
+        real_root.after(25)
+    assert real_root.focus_get() is source
     before = source.get("1.0", "end-1c")
     with patch("amc.template_editor.filedialog.asksaveasfilename", return_value=str(target)) as ask:
         source.event_generate("<Control-s>")
         source.event_generate("<Control-Shift-S>")
         real_root.update()
-        assert ask.call_count == 2 and target.read_text(encoding="utf-8") == before
+        focus = f"focus: {real_root.focus_get()}, bound: {source.bind()}"
+        assert ask.call_count == 2, focus
+        assert target.read_text(encoding="utf-8") == before
     with patch("amc.template_editor.filedialog.askopenfilename", return_value="") as choose:
         source.event_generate("<Control-o>")
         real_root.update()

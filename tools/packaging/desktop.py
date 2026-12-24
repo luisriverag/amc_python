@@ -107,10 +107,19 @@ def smoke_test(directory: Path) -> None:
             for child in root.winfo_children()
             if isinstance(child, tk.Toplevel) and child.title() == "AMC Script Manager"
         )
-        chooser = next(
-            child for child in manager.winfo_children() if isinstance(child, ttk.Combobox)
-        )
-        if set(chooser.cget("values")) != {f"{name} — Bundled" for name in scripts}:
+        lists = []
+        # Tk on Windows can list a widget below itself, so visit each path once.
+        seen = {str(manager)}
+        pending: list[tk.Misc] = list(manager.winfo_children())
+        while pending:
+            child = pending.pop()
+            if str(child) in seen:
+                continue
+            seen.add(str(child))
+            pending.extend(child.winfo_children())
+            if isinstance(child, ttk.Combobox):
+                lists.append(set(child.cget("values")))
+        if {f"{name} — Bundled" for name in scripts} not in lists:
             raise RuntimeError("AMC Script Manager did not discover the bundled scripts")
         manager.destroy()
         root.withdraw()

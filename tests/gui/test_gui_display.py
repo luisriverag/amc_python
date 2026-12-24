@@ -1796,13 +1796,14 @@ def test_statistics_window_draws_saves_and_copies_a_chart(real_root: tk.Tk, tmp_
     assert view.months_box.instate(["!disabled"]) and view.group_box.instate(["disabled"])
     assert count_by("Decade")[0][0] == "1970s"
     old_width = view.drawing.width
-    view.dialog.geometry("1300x700")
+    # Smaller, because a window cannot be wider than some test screens.
+    view.dialog.geometry("820x600")
     for _ in range(40):
         real_root.update()
-        if view.drawing.width > old_width:
+        if view.drawing.width < old_width:
             break
         real_root.after(25)
-    assert view.drawing.width > old_width
+    assert view.drawing.width < old_width
 
     for suffix, start in ((".png", b"\x89PNG"), (".svg", b"<svg"), (".csv", b"\xef\xbb\xbfDecade")):
         target = tmp_path / f"chart{suffix}"
@@ -4990,11 +4991,11 @@ def test_template_editor_new_save_and_recent_templates(real_root, tmp_path):
     ):
         source.insert("end", "one")
         buttons["Save"].invoke()
-        assert first.read_text() == start + "one" and ask.call_count == 1
+        assert first.read_text(encoding="utf-8") == start + "one" and ask.call_count == 1
         # Save now writes to the same file without a question.
         source.insert("end", " more")
         buttons["Save"].invoke()
-        assert first.read_text() == start + "one more" and ask.call_count == 1
+        assert first.read_text(encoding="utf-8") == start + "one more" and ask.call_count == 1
         buttons["Open..."].invoke()
         source.insert("end", "end")
         buttons["Save"].invoke()
@@ -5026,7 +5027,7 @@ def test_template_editor_new_save_and_recent_templates(real_root, tmp_path):
         ask.return_value = ""
         source.insert("end", "x")
         buttons["Save"].invoke()
-        assert ask.call_count == 2 and first.read_text() == start + "one more"
+        assert ask.call_count == 2 and first.read_text(encoding="utf-8") == start + "one more"
         buttons["Close"].invoke()
     assert not dialog.winfo_exists()
 
@@ -5051,9 +5052,11 @@ def test_template_editor_keys_and_errors(real_root, tmp_path):
     with patch("amc.template_editor.filedialog.asksaveasfilename", return_value=str(target)) as ask:
         source.event_generate("<Control-s>")
         source.event_generate("<Control-Shift-S>")
-        assert ask.call_count == 2 and target.read_text() == before
+        real_root.update()
+        assert ask.call_count == 2 and target.read_text(encoding="utf-8") == before
     with patch("amc.template_editor.filedialog.askopenfilename", return_value="") as choose:
         source.event_generate("<Control-o>")
+        real_root.update()
         choose.assert_called_once()
     # The text box would add a line for this key.
     assert source.get("1.0", "end-1c") == before
@@ -5068,7 +5071,7 @@ def test_template_editor_keys_and_errors(real_root, tmp_path):
     # An error leaves the open template and its file alone.
     source.insert("end", "z")
     _buttons(dialog)["Save"].invoke()
-    assert target.read_text() == before + "z"
+    assert target.read_text(encoding="utf-8") == before + "z"
     dialog.destroy()
 
 
@@ -5285,12 +5288,16 @@ def test_script_editor_finds_text(real_root, tmp_path, monkeypatch):
     assert real_root.focus_get() is box
     box.insert(0, "alpha")
     box.event_generate("<Return>")
+    real_root.update()
     assert selected() == "2.2"
     box.event_generate("<F3>")
+    real_root.update()
     assert selected() == "4.2"
     box.event_generate("<F3>")
+    real_root.update()
     assert selected() == "2.2" and "Continued" in str(status.cget("text"))
     code.event_generate("<Shift-F3>")
+    real_root.update()
     assert selected() == "4.2"
     match_case = next(c for c in _descendants(editor) if isinstance(c, ttk.Checkbutton))
     match_case.invoke()
@@ -5301,10 +5308,12 @@ def test_script_editor_finds_text(real_root, tmp_path, monkeypatch):
     code.tag_remove("sel", "1.0", "end")
     code.tag_add("sel", "3.2", "3.6")
     code.event_generate("<Control-f>")
+    real_root.update()
     assert box.get() == "Beta"
     box.delete(0, "end")
     box.insert(0, "nowhere")
     box.event_generate("<Return>")
+    real_root.update()
     assert str(status.cget("text")) == "No matches" and selected() == "3.2"
     # Escape in the search box returns to the text and keeps the editor open.
     box.focus_force()

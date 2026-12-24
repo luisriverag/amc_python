@@ -10,9 +10,12 @@ import sys
 from dataclasses import dataclass
 from http.client import HTTPException
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
 import certifi
+
+from .proxy import open_url as urlopen
+from .proxy import refused_sign_in
 
 RELEASES_URL = "https://github.com/luisriverag/amc_python/releases"
 _LATEST = "https://api.github.com/repos/luisriverag/amc_python/releases/latest"
@@ -84,7 +87,10 @@ def check_for_update(
     except HTTPError as error:
         if error.code == 404:
             return None  # The repository has no published stable release.
-        raise UpdateCheckError(f"GitHub returned HTTP {error.code}. Try again later.") from error
+        message = refused_sign_in(error)
+        raise UpdateCheckError(
+            message or f"GitHub returned HTTP {error.code}. Try again later."
+        ) from error
     except (OSError, HTTPException) as error:
         reason = error.reason if isinstance(error, URLError) else error
         if isinstance(reason, ssl.SSLCertVerificationError):
@@ -92,8 +98,10 @@ def check_for_update(
         elif isinstance(reason, TimeoutError):
             message = "The connection to GitHub timed out."
         else:
-            message = "Could not connect to GitHub to check for updates."
+            message = refused_sign_in(error) or "Could not connect to GitHub to check for updates."
         raise UpdateCheckError(message) from error
+    except ValueError as error:  # AMC_PYTHON_PROXY is not usable.
+        raise UpdateCheckError(str(error)) from error
     if len(data) > _MAX_RESPONSE:
         raise UpdateCheckError("GitHub returned an unusually large release response.")
     try:

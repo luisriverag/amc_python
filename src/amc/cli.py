@@ -11,6 +11,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import overload
 
+from . import proxy
 from .application import CatalogService
 from .catalog import Catalog
 from .charts import CHARTS, export_bytes
@@ -296,6 +297,7 @@ def _print_search_links(args: argparse.Namespace, catalog: Catalog) -> int:
 def parser() -> argparse.ArgumentParser:
     result = argparse.ArgumentParser(prog="amc", description="Portable Ant Movie Catalog")
     result.add_argument("--catalog", "-c", type=Path, default=default_catalog_path())
+    result.add_argument("--proxy", metavar="PROXY", help=proxy.OPTION_HELP)
     commands = result.add_subparsers(dest="command", required=True)
     listing = commands.add_parser("list", help="list movies")
     listing.add_argument("--json", action="store_true", dest="as_json")
@@ -950,7 +952,18 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_ERROR
 
 
+def _start_proxy(option: str | None) -> None:
+    """Choose the route of network requests, and ask for a password when one is missing."""
+    proxy.start(option)
+    if proxy.needs_password() and sys.stdin.isatty():
+        import getpass
+
+        proxy.set_password(getpass.getpass("Proxy password: "))
+
+
 def _run(args: argparse.Namespace) -> int:
+    if args.proxy or args.command in {"run-script", "imdb-lookup"}:
+        _start_proxy(args.proxy)
     if args.command == "inspect-script":
         print(json.dumps(inspect_script(args.path).to_dict(), ensure_ascii=False, sort_keys=True))
         return EXIT_SUCCESS

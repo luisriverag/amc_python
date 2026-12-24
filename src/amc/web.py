@@ -26,6 +26,7 @@ from urllib.parse import parse_qs, urlencode, urlparse
 
 from PIL import Image, UnidentifiedImageError
 
+from . import proxy
 from .advanced_search import compile_search
 from .application import CatalogService
 from .catalog import SEARCH_FIELDS, Catalog, CatalogProperties, sort_movies
@@ -4275,7 +4276,12 @@ def main(argv: list[str] | None = None) -> None:
         metavar="FILE",
         help="JSON list of web search addresses, or a desktop preferences file that has one",
     )
+    parser.add_argument("--proxy", metavar="PROXY", help=proxy.OPTION_HELP)
     args = parser.parse_args(argv)
+    try:
+        proxy.start(args.proxy)
+    except ValueError as error:
+        parser.error(str(error))
     try:
         sites = read_sites(args.search_sites) if args.search_sites else DEFAULT_SITES
     except (OSError, ValueError) as error:

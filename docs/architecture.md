@@ -35,12 +35,14 @@
 | `write_guard.py`, `portable.py` | Cooperative write protection and collection archives respectively | UI selection state |
 | `connectors.py` | DVD Profiler, GCstar, Kodi and Jellyfin metadata import | Applying a merge to the working catalog |
 | `advanced_search.py`, `workspace.py`, `translations.py` | Filter rules, desktop customization and translated strings | File format policy |
+| `grouping.py`, `web_grouping.py` | How movies form groups, and the group controls of the web catalog | Widgets and catalog changes |
+| `search_sites.py` | The list of web search addresses, its checks, and filling in the fields | Opening a website |
 | `library_tools.py`, `template_editor.py` | Media tools, printable HTML and movie template editing | Native FreeReport compatibility |
 | `template_files.py`, `web_template.py` | Recent desktop templates and the restricted web template preview | Passing template or catalog markup through to the browser |
 | `errors.py` | Shared `CatalogError` exception hierarchy | Business logic |
 | `cli.py` | Argument parsing and terminal presentation | Domain policy |
 | `gui.py` | Main window, startup, refresh and movie details | Format-specific rules |
-| `gui_menus.py`, `gui_layout.py`, `gui_search.py` | Menus, toolbars, columns, thumbnails, search and filters of the main window | Catalog changes outside `CatalogService` |
+| `gui_menus.py`, `gui_layout.py`, `gui_movie_table.py`, `gui_search.py`, `gui_grouping.py`, `gui_search_sites.py` | Menus, toolbars, columns, thumbnails, search, groups and filters of the main window | Catalog changes outside `CatalogService` |
 | `gui_editor.py`, `gui_extras.py`, `gui_fields.py`, `gui_loans.py`, `gui_pictures.py` | Dialogs for movies, Extras, custom fields, loans and pictures | Persistence |
 | `collection_stats.py`, `charts.py` | Totals and counts by field, and SVG and PNG charts | Widgets, pages and catalog changes |
 | `gui_statistics.py`, `web_statistics.py` | The Statistics window and web page | Counting rules |

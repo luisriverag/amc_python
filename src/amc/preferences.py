@@ -18,7 +18,9 @@ import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from .grouping import GroupOptions, stored_group_options
 from .presentation import VIEW_FILTERS as VALID_VIEW_FILTERS
+from .search_sites import DEFAULT_SITES, SearchSite, site_records, stored_sites
 from .storage import _atomic_text
 
 _FORMAT = "amc-python-gui-preferences"
@@ -228,6 +230,8 @@ class GuiPreferences:
     print_presets: tuple[PrintPreset, ...] = ()
     # The site language that the Script Manager list is limited to. Empty shows every script.
     script_language: str = ""
+    group_options: GroupOptions = GroupOptions()
+    search_sites: tuple[SearchSite, ...] = DEFAULT_SITES
 
 
 def default_preferences_path() -> Path:
@@ -314,6 +318,8 @@ def load_preferences(path: str | Path) -> GuiPreferences:
 
     return GuiPreferences(
         print_presets=_print_presets(document.get("print_presets")),
+        group_options=stored_group_options(document.get("group_options")),
+        search_sites=stored_sites(document.get("search_sites")),
         player=string("player"),
         script_language=string("script_language"),
         csv_delimiter=string("csv_delimiter") or ",",
@@ -454,6 +460,8 @@ def save_preferences(preferences: GuiPreferences, path: str | Path) -> None:
         "format": _FORMAT,
         "version": _VERSION,
         "print_presets": [asdict(preset) for preset in preferences.print_presets],
+        "group_options": asdict(preferences.group_options),
+        "search_sites": site_records(preferences.search_sites),
         "view_filter": preferences.view_filter,
         "layout": preferences.layout,
         "desktop_theme": preferences.desktop_theme,

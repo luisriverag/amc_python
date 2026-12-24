@@ -115,7 +115,8 @@ catalog. Search and text controls keep their own editing keys.
 - **Advanced Search** combines built-in fields and custom-field tags with
   comparisons, contains (`<--`), parentheses, and `not`, `and`, `or`.
   For example, `[Year] >= 2000 and [Director] <-- "Scott"` narrows the current
-  search results. Use **Clear filters** to reset both search modes.
+  search results. **Insert field** and **Insert operator** put the exact text at
+  the cursor. The fields include your custom fields, but not Extras. Use **Clear filters** to reset both search modes.
 - In **Edit movie**, use **Go to section** to reach pictures and custom fields
   while keeping unsaved changes. If a movie has extras or is on loan, the
   **Extras and Loan** section shows the extra titles and current borrower.
@@ -135,10 +136,36 @@ catalog. Search and text controls keep their own editing keys.
 - **Movie → Color Tag** applies one of original AMC's numbered colors to
   the selection. **No tag** clears it. One Undo reverses the batch.
 
-- Use **Group by** to browse the current search and filter results by category,
-  director, year, or borrower. Pick a group to see its movies. Counts reflect
-  the current results. A comma-separated category such as Action, Thriller
-  appears in both groups, while **All groups** counts each movie once.
+- Use **Group by** to browse the current search and filter results by any movie
+  field, custom field or Extra field. The table shows a heading for each group.
+  Click a heading to open or close it. **View → Groups** opens or closes all of
+  them. Pick a group in the list beside **Group by** to see only its movies.
+  Thumbnails show no headings, but the list of groups works there too. A
+  category such as Action, Thriller appears in both groups, while **All groups**
+  counts each movie once.
+- **Group options…** sets how to make and show the groups:
+  - **Group values by** uses the whole value, the first 1 to 5 letters, the year
+    or month of a date, or number steps from 0.001 to 1000. Numbers round down,
+    to the nearest step, or up. For decades, group by Year in steps of 10 and
+    round down. A value that does not fit, such as text for a number step, stays
+    whole.
+  - **Split lists at** chooses the character between values in lists such as
+    Category and Actors. **Automatic** suits most catalogs. For people, it uses
+    semicolons if there are any, and commas if not. Custom fields use the
+    separator from their own definition.
+  - You can also hide the counts, close all groups at first, put the largest
+    groups first, put all groups of one movie together, and remove text in
+    parentheses. Actors never include it. Movies without a value go above or
+    below the other groups.
+
+  The desktop remembers these options. Saved filters keep them too.
+- **Movie → Search on the Web** looks up the selected movie on a website. It is
+  also in the menu you get with the right mouse button. Choose **Edit Search
+  Addresses...** there to add, remove, change and order the websites. In an
+  address, `%s` stands for the original title, or the title if there is none.
+  **Insert field** adds other fields, such as `[Year]`. Addresses must start with
+  `http://` or `https://`. A name that starts with `-` is a line in the menu.
+  Opening a search sends the fields in its address to that website.
 
 - **Import Catalog** previews how many movies the merge will add, replace,
   or skip. When two movies have the same number, choose to keep both by
@@ -224,7 +251,7 @@ catalog. Search and text controls keep their own editing keys.
   *not* match). These match upstream's field-scoped search controls
   (`main.pas`'s `ActionFindFindnextExecute`); this port always live-filters the
   list as those change, rather than upstream's separate jump-to-next-match mode,
-  and does not implement its expression-evaluation search mode. The table
+  and has its expression search in **Advanced Search**. The table
   includes borrower and checked status and retains a visible selection across
   refreshes. Clicking a column heading sorts ascending; clicking it again sorts
   descending. An arrow shows the active direction, and missing numeric values

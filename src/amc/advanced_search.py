@@ -26,9 +26,57 @@ _COMPARISONS = {
     "<=": operator.le,
 }
 
+# Names shown to people, and the exact text that goes into an expression.
+SEARCH_OPERATORS = (
+    ("Contains", " <-- "),
+    ("Is equal to", " = "),
+    ("Is different from", " <> "),
+    ("Is greater than", " > "),
+    ("Is greater than or equal to", " >= "),
+    ("Is less than", " < "),
+    ("Is less than or equal to", " <= "),
+    ("And", " and "),
+    ("Or", " or "),
+    ("Not", "not "),
+    ("Group conditions", "()"),
+    ("Text", '""'),
+    ("Convert to a number", "number()"),
+    ("Convert to a date", "date()"),
+    ("Length of text", "length()"),
+    ("Capital letters", "upper()"),
+    ("Small letters", "lower()"),
+    ("Join two texts", "concat(, )"),
+    ("Choose between two values", "if(, , )"),
+)
+SEARCH_EXAMPLE = '[Year] >= 2000 and [Director] <-- "Scott"'
+
 Predicate = Callable[[Movie], bool]
 Value = str | float | int | bool | None
 Operand = Callable[[Movie], Value]
+
+
+def field_tag(name: str) -> str:
+    """Return the tag of a movie field as AMC writes it, such as OriginalTitle."""
+    return {"url": "URL", "file_size": "Size", "media_count": "Disks"}.get(
+        name, name.title().replace("_", "")
+    )
+
+
+def search_fields(metadata: dict[str, object]) -> list[tuple[str, str]]:
+    """Return the name and tag of each field an expression can use, such as [Year]."""
+    movie = sorted(
+        ("URL" if name == "url" else name.replace("_", " ").capitalize(), f"[{field_tag(name)}]")
+        for name in Movie.__dataclass_fields__
+        if name != "extras"
+    )
+    taken = {tag.casefold() for _, tag in movie}
+    custom = {f"[{item.tag}]": item.label for item in custom_field_definitions(metadata)}
+    return [*movie, *((name, tag) for tag, name in custom.items() if tag.casefold() not in taken)]
+
+
+def insertion_point(text: str) -> int:
+    """Return where to type next in inserted text: inside the brackets or quotes."""
+    return next((text.index(pair) + 1 for pair in ('""', "()", "(,") if pair in text), len(text))
 
 
 def _compare(left: Value, right: Value, comparison: str) -> bool:
@@ -106,7 +154,14 @@ def compile_search(expression: str, metadata: dict[str, object]) -> Predicate:
     fields = {
         name.replace("_", ""): name for name in Movie.__dataclass_fields__ if name != "extras"
     }
-    fields.update({"dateadded": "date", "formattedtitle": "title", "size": "file_size"})
+    fields.update(
+        {
+            "dateadded": "date",
+            "formattedtitle": "title",
+            "size": "file_size",
+            "disks": "media_count",
+        }
+    )
     tags = {item.tag.casefold(): item.tag for item in custom_field_definitions(metadata)}
 
     def peek() -> str:

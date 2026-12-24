@@ -15,7 +15,7 @@ import re
 import secrets
 import time
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, fields
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -36,16 +36,15 @@ from .custom_fields import (
     editable_custom_fields,
 )
 from .errors import CatalogError, ConflictError
+from .grouping import GroupOptions, MovieGroup
 from .html_template import render_movie_card
 from .library_tools import render_report
 from .model import Movie
 from .new_records import apply_extra_defaults
 from .omdb import fetch_omdb_record, imdb_id_from_url, preview_omdb_update
 from .presentation import (
-    MOVIE_GROUP_FIELDS,
     VIEW_FILTERS,
     filter_movies,
-    group_movies,
     poster_source,
 )
 from .schema_review import plan_field_change
@@ -74,6 +73,7 @@ from .scripts import (
     script_metadata,
     sensitive_parameter,
 )
+from .search_sites import DEFAULT_SITES, SearchSite, read_sites
 from .storage import default_catalog_path
 from .suggestions import SUGGESTED_EXTRA_FIELDS, extra_suggestions
 from .supplementary import (
@@ -104,6 +104,14 @@ from .web_edit import (
     properties_form,
     suggestion_lists,
     text_input,
+)
+from .web_grouping import (
+    GROUP_KEYS,
+    field_picker,
+    first_values,
+    group_view,
+    option_controls,
+    read_group_options,
 )
 from .web_loans import change_loans, loans_page
 from .web_schema import openapi_document
@@ -146,6 +154,8 @@ from .web_tools import (
     read_preferences,
     renumber_form,
     reports_form,
+    search_help,
+    search_list,
     structure_form,
     structure_summary,
     update_notice,
@@ -198,8 +208,7 @@ CATALOG_QUERY_KEYS = (
     "size",
     "layout",
     "expression",
-    "group",
-    "group_value",
+    *GROUP_KEYS,
     "sort2",
     "desc2",
     "sort3",
@@ -402,7 +411,9 @@ class CatalogWebState:
         media_root: Path | None = None,
         scripts_dir: Path | None = None,
         share_origin: str = "",
+        search_sites: tuple[SearchSite, ...] = DEFAULT_SITES,
     ) -> None:
+        self.search_sites = search_sites
         self.qr = share_qr(share_origin) if share_origin else None
         self.auth = auth
         self.media_root = media_root or path.parent
@@ -538,6 +549,7 @@ def render_catalog(
     expression: str = "",
     group: str = "",
     group_value: str = "",
+    grouping: GroupOptions | None = None,
     secondary_sort: tuple[tuple[str, bool], ...] = (),
     navigation: str = "",
     jump: int | None = None,
@@ -590,42 +602,11 @@ def render_catalog(
         for name, desc in reversed(secondary_sort):
             movies = sort_movies(movies, name, reverse=desc)
         movies = sort_movies(movies, sort, reverse=descending)
-    if group and group not in MOVIE_GROUP_FIELDS:
-        raise ValueError("invalid group field")
-    selected_group, separator, raw_group_value = group_value.partition(":")
-    selected_value: str | None = raw_group_value
-    if not group or not separator or selected_group != group:
-        selected_value = None
-        group_value = ""
-    grouped = group_movies(movies, group) if group else {}
-    if selected_value is not None:
-        grouped.setdefault(selected_value, [])
-    group_options = "".join(
-        f"<option value='{html.escape(label, quote=True)}'{' selected' if label == group else ''}>"
-        f"{html.escape(label)}</option>"
-        for label in MOVIE_GROUP_FIELDS
-    )
-    group_values = "".join(
-        f"<option value='{html.escape(f'{group}:{name}', quote=True)}'"
-        f"{' selected' if name == selected_value else ''}>"
-        f"{html.escape(name or '(No value)')} ({len(grouped[name])})</option>"
-        for name in sorted(grouped, key=lambda item: (not item, item.casefold(), item))
-    )
-    group_picker = (
-        f"<label>Group <select name='group_value'><option value=''>All groups ({len(movies)})</option>"
-        f"{group_values}</select></label>"
-        if group
-        else ""
-    )
-    if selected_value is not None:
-        movies = grouped[selected_value]
-    selection_data = ""
-    if csrf and len(movies) <= MAX_BATCH_MOVIES:
-        selection_data = html.escape(
-            json.dumps({f"select_{m.number}": movie_revision(m) for m in movies}), quote=True
-        )
+    grouped = group_view(service, movies, group, group_value, grouping or GroupOptions())
+    group_picker = grouped.picker(len(movies))
+    if grouped.selected is not None:
+        movies = list(grouped.selected.movies)
     total_results = len(movies)
-    total_pages = max(1, (total_results + page_size - 1) // page_size)
     target_number = (
         secrets.choice(movies).number
         if navigation == "random" and movies
@@ -633,6 +614,28 @@ def render_catalog(
         if navigation == "jump"
         else None
     )
+    if grouped.headed and grouped.options.collapsed and target_number is not None:
+        # Open the group of this movie.
+        for item in grouped.groups:
+            if any(movie.number == target_number for movie in item.movies):
+                grouped.selected = item
+                movies = list(item.movies)
+                group_picker = grouped.picker(total_results)
+                total_results = len(movies)
+                break
+    selection_data = ""
+    if csrf and len(movies) <= MAX_BATCH_MOVIES:
+        selection_data = html.escape(
+            json.dumps({f"select_{m.number}": movie_revision(m) for m in movies}), quote=True
+        )
+    # Each shown row has its group. A movie can be in several groups.
+    closed = grouped.headed and grouped.options.collapsed
+    row_groups: list[MovieGroup | None] = [None] * len(movies)
+    if grouped.headed:
+        movies = [movie for item in grouped.groups for movie in item.movies]
+        row_groups = [item for item in grouped.groups for _movie in item.movies]
+    total_rows = len(grouped.groups) if closed else len(movies)
+    total_pages = max(1, (total_rows + page_size - 1) // page_size)
     if navigation in {"random", "jump"} and target_number is not None:
         target = next(
             (index for index, movie in enumerate(movies) if movie.number == target_number), None
@@ -645,7 +648,9 @@ def render_catalog(
     if page > total_pages:
         page = total_pages
     start = (page - 1) * page_size
-    movies = movies[start : start + page_size]
+    movies = [] if closed else movies[start : start + page_size]
+    row_groups = [] if closed else row_groups[start : start + page_size]
+    shown_numbers: set[int] = set()
     split_view = layout in {"Details", "HTML"}
     preview = None
     if split_view and movies:
@@ -663,8 +668,7 @@ def render_catalog(
         "size": page_size,
         "layout": layout,
         **({"expression": expression} if expression else {}),
-        **({"group": group} if group else {}),
-        **({"group_value": group_value} if group_value else {}),
+        **grouped.state(),
         **({"widths": widths} if widths else {}),
         **({"columns": ",".join(columns)} if columns != DEFAULT_CATALOG_COLUMNS else {}),
         **({"preview": preview.number} if preview is not None else {}),
@@ -677,6 +681,22 @@ def render_catalog(
     def page_link(target: int, label: str) -> str:
         params = urlencode({**catalog_state, "page": target})
         return f"<a href='/?{html.escape(params, quote=True)}'>{label}</a>"
+
+    def group_link(value: str) -> str:
+        return f"/?{urlencode({**catalog_state, 'group_value': value, 'page': 1})}"
+
+    def with_headings(parts: list[str], wrap: Callable[[str, list[str]], str]) -> str:
+        """Join rows or cards, with a heading above each group."""
+        if not grouped.headed:
+            return "".join(parts)
+        found: list[tuple[MovieGroup | None, list[str]]] = []
+        for item, part in zip(row_groups, parts, strict=True):
+            if not found or found[-1][0] is not item:
+                found.append((item, []))
+            found[-1][1].append(part)
+        return "".join(
+            wrap(grouped.heading(item, group_link), rows) for item, rows in found if item
+        )
 
     def heading(field: str, label: str) -> str:
         reverse = sort == field and not descending
@@ -726,7 +746,7 @@ def render_catalog(
         )
 
     def selection_control(movie: Movie) -> str:
-        if not csrf:
+        if not csrf or movie.number in shown_numbers:
             return ""
         return (
             f"<label><input type='checkbox' name='select_{movie.number}' value='{movie_revision(movie)}' "
@@ -744,7 +764,9 @@ def render_catalog(
 
     def row(movie: Movie) -> str:
         title = html.escape(movie.display_title())
-        focus = " autofocus" if movie.number == target_number else ""
+        first = movie.number not in shown_numbers
+        anchor = f"id='movie-{movie.number}' " if first else ""
+        focus = " autofocus" if first and movie.number == target_number else ""
         if split_view:
             query = html.escape(urlencode({**catalog_state, "preview": movie.number}), quote=True)
             target = f"/?{query}#catalog-preview"
@@ -756,10 +778,10 @@ def render_catalog(
         cells = {
             "number": str(movie.number),
             "title": (
-                f"{selection_control(movie)}<a id='movie-{movie.number}' "
-                f"href='{target}'{focus}{current}>{title}</a>"
+                f"{selection_control(movie)}<a {anchor}href='{target}'{focus}{current}>{title}</a>"
             ),
         }
+        shown_numbers.add(movie.number)
         others = (name for name in columns if name not in {"poster", *cells})
         cells.update(column_cells(movie, others, service.catalog.metadata))
         rendered = []
@@ -775,35 +797,42 @@ def render_catalog(
                 rendered.append(f"<td>{cells[column]}</td>")
         return f"<tr{drop_target(movie)}>{''.join(rendered)}{row_actions(movie)}</tr>"
 
-    rows = "".join(row(movie) for movie in movies) if layout != "Posters" else ""
-    cards = (
-        "".join(
-            "<article class='card'{drop}>{selection}<a id='movie-{number}' href='/movie/{number}?{query}'{focus}>"
-            "<div class='cover'>{poster}</div><h2>{title}</h2></a>"
-            "<p>{year}{separator}{director}</p><p>{status}</p></article>".format(
-                number=movie.number,
-                query=detail_query,
-                poster=(
-                    f"<img src='/poster/{movie.number}' alt='' loading='lazy'>"
-                    if poster_source(movie, service.path)
-                    else "<span aria-hidden='true'>No poster</span>"
-                ),
-                title=html.escape(movie.display_title()),
-                year=movie.year or "",
-                separator=" · " if movie.year and movie.director else "",
-                director=html.escape(movie.director),
-                status=(
-                    f"Loaned to {html.escape(movie.borrower)}" if movie.borrower else "Available"
-                ),
-                selection=selection_control(movie),
-                drop=drop_target(movie),
-                focus=" autofocus" if movie.number == target_number else "",
-            )
-            for movie in movies
+    def card(movie: Movie) -> str:
+        first = movie.number not in shown_numbers
+        anchor = f"id='movie-{movie.number}' " if first else ""
+        focus = " autofocus" if first and movie.number == target_number else ""
+        selection = selection_control(movie)
+        shown_numbers.add(movie.number)
+        poster = (
+            f"<img src='/poster/{movie.number}' alt='' loading='lazy'>"
+            if poster_source(movie, service.path)
+            else "<span aria-hidden='true'>No poster</span>"
         )
-        if layout == "Posters"
-        else ""
-    )
+        separator = " · " if movie.year and movie.director else ""
+        status = f"Loaned to {html.escape(movie.borrower)}" if movie.borrower else "Available"
+        return (
+            f"<article class='card'{drop_target(movie)}>{selection}"
+            f"<a {anchor}href='/movie/{movie.number}?{detail_query}'{focus}>"
+            f"<div class='cover'>{poster}</div><h2>{html.escape(movie.display_title())}</h2></a>"
+            f"<p>{movie.year or ''}{separator}{html.escape(movie.director)}</p>"
+            f"<p>{status}</p></article>"
+        )
+
+    span = len(columns) + bool(csrf)
+    rows = cards = ""
+    if layout != "Posters":
+        rows = with_headings(
+            [row(movie) for movie in movies],
+            lambda name, parts: (
+                f"</tbody><tbody><tr class='group-row'><th scope='rowgroup' colspan='{span}'>"
+                f"{name}</th></tr>{''.join(parts)}"
+            ),
+        )
+    else:
+        cards = with_headings(
+            [card(movie) for movie in movies],
+            lambda name, parts: f"<h2 class='group-heading'>{name}</h2>{''.join(parts)}",
+        )
     options = "".join(
         f"<option{' selected' if item == view else ''}>{item}</option>" for item in VIEW_FILTERS
     )
@@ -943,7 +972,13 @@ def render_catalog(
     reset_url = html.escape(urlencode(display_state), quote=True)
     clear_filters = f"<a href='/?{reset_url}'>Clear filters</a>" if filtered else ""
     empty = ""
-    if not movies:
+    if closed and grouped.groups:
+        empty = "<ul class='group-list'>" + "".join(
+            f"<li>{grouped.heading(item, group_link)}</li>"
+            for item in grouped.groups[start : start + page_size]
+        )
+        empty += "</ul>"
+    elif not movies:
         empty = (
             "<p class='catalog-empty'>No movies match these filters. "
             "Change the search or clear filters to see all movies.</p>"
@@ -997,6 +1032,12 @@ def render_catalog(
             f"{content}<p><a href='/movie/{preview.number}?{detail_query}'>"
             f"Open full details</a>{edit_link}</p></section></div>"
         )
+    last = min(start + page_size, total_rows)
+    shown = f"{start + 1 if total_rows else 0}–{last}"
+    showing = f"Showing {shown} of {total_results}"
+    if grouped.headed:
+        kind = "groups" if closed else "rows"
+        showing = f"Showing {kind} {shown} of {total_rows}, {total_results}"
     body = f"""
 <a href='#results' class='skip-results'>Skip to results</a>
 <header class='catalog-header'><h1><img class='catalog-mark' src='/favicon.png' width='40' height='40' alt=''>AMC Python</h1><p>{html.escape(service.path.name)}</p><button hidden type='button' id='menu-toggle' aria-controls='catalog-menu' aria-expanded='false'>Catalog menu</button><nav id='catalog-menu' class='catalog-links' aria-label='Catalog views'><a href='/statistics?{detail_query}'>Statistics</a><a href='/reports?{detail_query}'>Print reports</a><a href='/loans'>Loans</a><a href='/loan-history?{detail_query}'>Loan history</a><a href='/preferences'>Preferences</a><a href='/help'>Help</a>{editor_links}</nav></header>
@@ -1008,9 +1049,9 @@ def render_catalog(
 <label><input type='checkbox' name='whole_field' value='1'{" checked" if whole_field else ""}> Whole field only</label>
 <label><input type='checkbox' name='reverse' value='1'{" checked" if reverse else ""}> Exclude matches</label>
 <label><span id='filter-size'>Rows</span> <select name='size' aria-labelledby='filter-size'>{sizes}</select></label>
-<label>Group by <select name='group'><option value=''>None</option>{group_options}</select></label>{group_picker}</div>
+{field_picker(service.catalog.metadata, grouped.name)}{group_picker}{option_controls(grouped.options)}</div>
 <div>{"".join(sort_controls)}</div><div><label class='catalog-search'>Advanced search
-<input name='expression' maxlength='1024' value='{html.escape(expression, quote=True)}'></label></div>
+<input name='expression' maxlength='1024' value='{html.escape(expression, quote=True)}'></label>{search_help(service.catalog.metadata)}</div>
 <fieldset><legend>Table columns</legend><input type='hidden' name='choose_columns' value='1'>
 {column_controls}<label>Order <input name='order' value='{",".join(columns)}'></label>
 <label>Widths in pixels <input name='widths' placeholder='title:300,year:80' value='{html.escape(widths, quote=True)}'></label></fieldset>
@@ -1019,7 +1060,7 @@ def render_catalog(
 <button name='navigation' value='random'>Random movie</button></div></details></form>
 {query_error}
 {_reload_notice(reload_error)}{borrower_list}
-<p class='catalog-count' id='results' tabindex='-1' role='status'>Showing {start + 1 if total_results else 0}–{start + len(movies)} of {total_results} matching movie(s); {len(service.catalog)} total</p>
+<p class='catalog-count' id='results' tabindex='-1' role='status'>{showing} matching movie(s); {len(service.catalog)} total</p>
 {batch}
 {empty or results}<nav aria-label='Catalog pages'>{previous}<span>Page {page} of {total_pages}</span>{following}</nav><p><a href='/shortcuts'>Keyboard shortcuts</a> · <a href='/about'>About</a></p></main>{drop_dialog(csrf, detail_query, drop_storage) if csrf else ""}"""
     return _page("Catalog", body)
@@ -1039,7 +1080,12 @@ def _catalog_back_link(query_string: str) -> str:
 
 
 def render_movie(
-    service: CatalogService, movie: Movie, *, catalog_query: str = "", editor: str = ""
+    service: CatalogService,
+    movie: Movie,
+    *,
+    catalog_query: str = "",
+    editor: str = "",
+    search_sites: tuple[SearchSite, ...] = DEFAULT_SITES,
 ) -> str:
     """Render one movie using the desktop details/poster vocabulary."""
     back = f"{_catalog_back_link(catalog_query)}#movie-{movie.number}"
@@ -1127,7 +1173,7 @@ def render_movie(
         link = f"<p><a href='{safe_url}' rel='noopener noreferrer'>Open movie URL</a></p>"
     return _page(
         movie.display_title(),
-        f"<header><a href='{back}'>← Catalog</a> {editor}<h1>{html.escape(movie.display_title())}</h1></header><main class='details'>{image}<section>{view_link}{details}{link}</section></main>",
+        f"<header><a href='{back}'>← Catalog</a> {editor}<h1>{html.escape(movie.display_title())}</h1></header><main class='details'>{image}<section>{view_link}{details}{link}{search_list(search_sites, movie, service.catalog.metadata)}</section></main>",
     )
 
 
@@ -1462,6 +1508,16 @@ def _page(title: str, body: str, *, lang: str = "en") -> str:
 .catalog-preview h2 {{margin:0 0 .75rem}}
 .catalog-preview img,.template-preview img {{max-width:100%;max-height:300px;object-fit:contain}}
 .catalog-split [aria-current=true] {{font-weight:700}}
+.group-options label:has(>input[type=checkbox]) {{display:flex;align-items:center;gap:.35rem;font-weight:400}}
+.search-help {{flex-basis:100%}}.search-help ul {{list-style:none;margin:.25rem 0 .75rem;padding:0;columns:15rem}}
+.search-help li {{break-inside:avoid;padding:.15rem 0}}.search-help h3 {{margin:.5rem 0 0;font-size:1rem}}
+.search-help button {{padding:.2rem .5rem;font-family:monospace}}
+.group-options>div {{align-items:end;padding:.35rem 0}}
+.group-row th {{background:#e7edf2;padding:.35rem .65rem}}
+.group-row a,.group-heading a,.group-list a {{color:var(--accent);font-weight:700;overflow-wrap:anywhere}}
+.group-heading {{grid-column:1/-1;margin:.5rem 0 0;font-size:1.1rem}}
+.group-list {{list-style:none;margin:0;padding:.35rem 1rem;background:var(--paper);border:1px solid var(--line);border-radius:.75rem;columns:18rem}}
+.group-list a {{display:inline-flex;align-items:center;min-height:44px}}
 .picture-assignments {{display:grid;gap:.65rem;overflow-wrap:anywhere;flex-basis:100%}}
 .picture-assignments label {{display:grid;gap:.25rem}}
 .catalog-more-filters input[type=number] {{width:10ch}}
@@ -1630,6 +1686,24 @@ if (finder) {
     target.focus({preventScroll:true});
     target.scrollIntoView({block:"center"});
   });
+}
+const expression = document.querySelector("input[name=expression]");
+if (expression) {
+  // Without this script the help lists the text to type.
+  for (const code of document.querySelectorAll(".search-help code[data-insert]")) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = code.textContent;
+    button.addEventListener("click", () => {
+      const text = code.dataset.insert;
+      const start = expression.selectionStart ?? expression.value.length;
+      expression.setRangeText(text, start, start, "end");
+      const cursor = start + Number(code.dataset.cursor);
+      expression.focus();
+      expression.setSelectionRange(cursor, cursor);
+    });
+    code.replaceWith(button);
+  }
 }
 const batch = document.getElementById("batch-selection");
 if (batch) {
@@ -3046,10 +3120,16 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 if expression := form.get("query_expression", "").strip():
                     predicate = compile_search(expression, service.catalog.metadata)
                     movies = [movie for movie in movies if predicate(movie)]
-                group = form.get("query_group", "")
-                group_field, separator, value = form.get("query_group_value", "").partition(":")
-                if group in MOVIE_GROUP_FIELDS and separator and group_field == group:
-                    movies = group_movies(movies, group).get(value, [])
+                values = {key: form.get(f"query_{key}", "") for key in GROUP_KEYS}
+                chosen = group_view(
+                    service,
+                    movies,
+                    values["group"],
+                    values["group_value"],
+                    read_group_options(values),
+                ).selected
+                if chosen is not None:
+                    movies = list(chosen.movies)
             elif scope != "All":
                 raise ValueError("Choose a valid export scope.")
             return movies
@@ -3883,9 +3963,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             if not action:
                 self._editor_page(
                     "Preferences",
-                    preferences_page(
-                        self._preferences(), custom_columns(state.current().catalog.metadata)
-                    ),
+                    preferences_page(self._preferences(), state.current().catalog.metadata),
                 )
                 return
             if self.headers.get("Sec-Fetch-Site") == "cross-site":
@@ -3897,9 +3975,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 self._editor_page(
                     "Preferences",
                     f"<p role='alert'>{html.escape(str(error))}</p>"
-                    + preferences_page(
-                        self._preferences(), custom_columns(state.current().catalog.metadata)
-                    ),
+                    + preferences_page(self._preferences(), state.current().catalog.metadata),
                     status=422,
                 )
                 return
@@ -4148,6 +4224,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                             expression=params.get("expression", [""])[0],
                             group=params.get("group", [""])[0],
                             group_value=params.get("group_value", [""])[0],
+                            grouping=read_group_options(first_values(params)),
                             secondary_sort=tuple(
                                 (
                                     params[f"sort{level}"][0],
@@ -4223,7 +4300,13 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         else ""
                     )
                     self._html(
-                        render_movie(service, movie, catalog_query=parsed.query, editor=editor),
+                        render_movie(
+                            service,
+                            movie,
+                            catalog_query=parsed.query,
+                            editor=editor,
+                            search_sites=state.search_sites,
+                        ),
                         no_store=bool(editor),
                     )
                 elif parsed.path.startswith("/poster/"):
@@ -4312,13 +4395,19 @@ def run(
     media_root: Path | None = None,
     scripts_dir: Path | None = None,
     share_origin: str = "",
+    search_sites: tuple[SearchSite, ...] = DEFAULT_SITES,
 ) -> None:
     if auth is not None and host not in {"127.0.0.1", "localhost"}:
         raise ValueError(
             "editing requires a loopback listener; use a TLS reverse proxy for remote access"
         )
     state = CatalogWebState(
-        path, auth=auth, media_root=media_root, scripts_dir=scripts_dir, share_origin=share_origin
+        path,
+        auth=auth,
+        media_root=media_root,
+        scripts_dir=scripts_dir,
+        share_origin=share_origin,
+        search_sites=search_sites,
     )
     server = ThreadingHTTPServer((host, port), handler_for(state))
     print(f"AMC Python web catalog: http://{host}:{port}/")
@@ -4345,7 +4434,17 @@ def main(argv: list[str] | None = None) -> None:
         "--private", action="store_true", help="require sign-in to browse the catalog"
     )
     parser.add_argument("--share-origin", default="", help="HTTPS origin to share by QR code")
+    parser.add_argument(
+        "--search-sites",
+        type=Path,
+        metavar="FILE",
+        help="JSON list of web search addresses, or a desktop preferences file that has one",
+    )
     args = parser.parse_args(argv)
+    try:
+        sites = read_sites(args.search_sites) if args.search_sites else DEFAULT_SITES
+    except (OSError, ValueError) as error:
+        parser.error(f"--search-sites: {error}")
     secret = os.environ.get("AMC_WEB_EDITOR_SECRET")
     readers = json.loads(os.environ.get("AMC_WEB_READERS", "{}"))
     if not isinstance(readers, dict):
@@ -4365,9 +4464,16 @@ def main(argv: list[str] | None = None) -> None:
             media_root=args.media_root,
             scripts_dir=args.scripts_dir,
             share_origin=args.share_origin,
+            search_sites=sites,
         )
-    elif args.share_origin:
-        run(args.catalog, host=args.host, port=args.port, share_origin=args.share_origin)
+    elif args.share_origin or args.search_sites:
+        run(
+            args.catalog,
+            host=args.host,
+            port=args.port,
+            share_origin=args.share_origin,
+            search_sites=sites,
+        )
     else:
         run(args.catalog, host=args.host, port=args.port)
 

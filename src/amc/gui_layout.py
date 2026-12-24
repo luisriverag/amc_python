@@ -601,6 +601,10 @@ def _column_at(self: CatalogWindow, x: int) -> str:
 
 
 def _start_movie_column_resize(self: CatalogWindow, event: tk.Event) -> str | None:
+    if group := self.table.heading_at(event.y):
+        self.table.focus_set()
+        self.table.toggle_heading(group)
+        return "break"
     region = self.table.identify_region(event.x, event.y)
     key = self._column_at(event.x)
     self._drag_column = key if region == "heading" else ""

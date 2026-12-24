@@ -241,6 +241,7 @@ def _movie_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
     add_action(movie_menu, "Clear Pictures", "Clear Pictures")
     movie_menu.add_separator()
     add_action(movie_menu, "Open URL", "Open URL", "Ctrl+U")
+    self._add_site_menu(movie_menu)
     self._link_commands(movie_menu)
     self._add_tracked_menu_command(
         movie_menu, "Export Artwork...", "Export Artwork", self.export_artwork
@@ -338,6 +339,13 @@ def _view_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
     view_menu.add_command(label="Fit Columns to Contents", command=self._fit_columns)
     view_menu.add_command(label="Arrange Movie Columns...", command=self._arrange_movie_columns)
     view_menu.add_command(label="Sort Movies...", command=self._sort_movies_dialog)
+    groups_menu = tk.Menu(view_menu, tearoff=False)
+    view_menu.add_cascade(label="Groups", menu=groups_menu)
+    groups_menu.add_command(label="Group Options...", command=self.open_group_options)
+    for label, opened in (("Open All Groups", True), ("Close All Groups", False)):
+        groups_menu.add_command(
+            label=label, command=functools.partial(self.open_movie_groups, opened)
+        )
     view_menu.add_command(label="Grid Settings...", command=self._grid_settings_dialog)
     view_menu.add_command(label="Customize Toolbars...", command=self._customize_toolbars)
     icon_menu = tk.Menu(view_menu, tearoff=False)
@@ -492,6 +500,7 @@ def _build_context_menu(self: CatalogWindow) -> None:
     self._add_menu_action(menu, "Loan In", "Loan In")
     menu.add_separator()
     self._add_menu_action(menu, "Open URL", "Open URL")
+    self._add_site_menu(menu)
     self._link_commands(menu)
     menu.add_separator()
     self._selection_menu(menu)

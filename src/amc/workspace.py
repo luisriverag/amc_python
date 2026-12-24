@@ -123,6 +123,11 @@ def theme(window: CatalogWindow) -> None:
             background="#20394e" if dark else "#e9f1fb",
             foreground="#ecf1f8" if dark else "#17212b",
         )
+        window.table.tag_configure(
+            "group",
+            background="#2a4a63" if dark else "#dce6ef",
+            foreground="#ecf1f8" if dark else "#17212b",
+        )
     if hasattr(window, "details"):
         for control in (window.details, window.custom_details, window.extra_details):
             control.configure(

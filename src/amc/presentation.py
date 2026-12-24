@@ -21,18 +21,6 @@ VIEW_FILTERS = (
     "Missing year",
     "Missing rating",
 )
-MOVIE_GROUP_FIELDS = {
-    "Category": "category",
-    "Director": "director",
-    "Year": "year",
-    "Borrower": "borrower",
-    "Country": "country",
-    "Languages": "languages",
-    "Actors": "actors",
-    "Producer": "producer",
-    "Media type": "media_type",
-    "Certification": "certification",
-}
 
 
 def filter_movies(movies: list[Movie], mode: str) -> list[Movie]:
@@ -54,25 +42,6 @@ def filter_movies(movies: list[Movie], mode: str) -> list[Movie]:
     except KeyError as error:
         raise ValueError(f"unknown movie view filter: {mode}") from error
     return [movie for movie in movies if predicate(movie)]
-
-
-def group_movies(movies: list[Movie], label: str) -> dict[str, list[Movie]]:
-    """Partition matching movies, with one membership per distinct value."""
-    field = MOVIE_GROUP_FIELDS[label]
-    groups: dict[str, list[Movie]] = {}
-    for movie in movies:
-        value = getattr(movie, field)
-        text = "" if value is None else str(value).strip()
-        names = (
-            (part.strip() for part in text.replace(";", ",").split(","))
-            if field in {"category", "languages", "country"}
-            else (part.strip() for part in text.split(";"))
-            if field in {"actors", "director", "producer"}
-            else (text,)
-        )
-        for name in dict.fromkeys(name for name in names if name) or ("",):
-            groups.setdefault(name, []).append(movie)
-    return groups
 
 
 def poster_source(movie: Movie, catalog_path: Path) -> tuple[str, str] | None:

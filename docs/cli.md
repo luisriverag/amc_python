@@ -79,6 +79,14 @@ header row and automatic column assignment. This mode exports flat movie
 fields with AMC headers. AMC computes the formatted title. Picture paths,
 custom fields and supplementary records require native or XML interchange.
 
+To list movies in groups, run `amc -c movies.json groups year --by 10 --round down`.
+`--by` accepts `letters1` to `letters5`, `year`, `month`, or a number step from
+0.001 to 1000. `--separator`, `--remove-notes`, `--sort-by-count` and `--join-single`
+set the [group options](gui.md).
+
+`amc -c movies.json search-links 5` prints web search addresses for movie 5. It opens
+no website. Use `--sites FILE` for your own list, as in [the web catalog](web.md).
+
 To count movies by a field, run `amc -c movies.json stats --by country`.
 Use names such as `media_type`, `decade`, `custom:Shelf` or `extra:category`.
 Add `--output chart.svg` to save a chart. Use `.png` for a picture or `.csv` for the numbers.
@@ -98,6 +106,9 @@ The JSON shapes are part of the CLI contract:
   `average_rating`, `earliest_year`, and `latest_year`.
 - `stats --by FIELD` returns an object with `field`, `movies` and `rows`. Each row has
   a `value`, a number of `movies`, and a `kind`: `value`, `others` or `empty`.
+- `groups FIELD --json` returns an object with `field` and `groups`. Each group has a
+  `value`, a list of `movies` numbers, and a `kind`: `value`, `singles` or `empty`.
+- `search-links NUMBER --json` returns an object with an address for each website name.
 - `duplicates` returns an array of movie-object arrays grouped by normalized display
   title and year.
 - `inspect` returns a catalog-information object.

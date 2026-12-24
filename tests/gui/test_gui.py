@@ -1016,6 +1016,8 @@ def test_window_checks_selected_movie_in():
         ]
     )
 
+    window._preferences = GuiPreferences()
+    window.service.check_in_many.return_value = window.selected_movies()
     window.loan_in()
 
     window.service.check_in_many.assert_called_once()
@@ -1030,6 +1032,7 @@ def test_window_loan_in_reports_stale_movie_number_as_dialog_not_traceback():
     same as CatalogError/OSError/TypeError/ValueError, instead of letting it
     escape as an unhandled Tk callback exception."""
     window = _window()
+    window._preferences = GuiPreferences()
     window.selected_movies = Mock(return_value=[Movie(number=7, title="Moon")])
     window.service.check_in_many.side_effect = KeyError("movie 7 does not exist")
 

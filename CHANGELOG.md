@@ -6,6 +6,9 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 ## [Unreleased]
 
 - Audit dependencies for known CVEs: Pillow 13.0.0 carries CVE-2026-137940 (ImageMath integer divide/modulo overflow on `INT32_MIN / -1`); no fixed version is available yet (13.0.0 is the latest), so the bump is deferred and tracked in docs/ROADMAP.md. AMC Python does not use ImageMath, so catalogs and pictures do not reach the affected code.
+- Manage loans in one place on the desktop and web: see each borrower's movies, lend and return them, and add or delete borrowers. Deleting a borrower can check in their movies.
+- Lend or return movies with the same media label or the same original number together, on the desktop and web.
+- Returning a group no longer fails when some of its movies are at home, and leaves other people's loans alone.
 - Select, edit, check, move, sort and remove several Extras at once in the desktop. Copy them between movies, import files as Extras, and open their links and pictures.
 - Check, change, remove, copy and sort several Extras at once in the web editor. The movie page shows Extra links and pictures.
 - Suggest values already used in the catalog for category, country, media type and similar fields, on the desktop and web.

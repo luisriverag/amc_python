@@ -180,8 +180,8 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
   because the upstream layout defines no escaping convention.
 - `borrower-add NAME` and `borrower-remove NAME` manage the persistent borrower
   list; `borrowers [--json]` combines that list with names on active loans without
-  case-insensitive duplicates. An active borrower cannot be removed, avoiding the
-  upstream dialog's implicit clearing of every associated loan.
+  case-insensitive duplicates. A borrower who still has movies cannot be removed.
+  Add `--return-movies` to check those movies in first, as the original does.
 - `run-script SCRIPT NUMBER [NUMBER ...]` runs the supported Pascal Script
   subset and prints a JSON change preview. Use repeated `--field NAME` options
   for picker selections and repeated `--input TEXT` options for text prompts.

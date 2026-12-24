@@ -238,6 +238,9 @@ def parser() -> argparse.ArgumentParser:
     borrower_add.add_argument("name")
     borrower_remove = commands.add_parser("borrower-remove", help="remove an unused borrower name")
     borrower_remove.add_argument("name")
+    borrower_remove.add_argument(
+        "--return-movies", action="store_true", help="check in the movies on loan to this borrower"
+    )
     picture_set = commands.add_parser("picture-set", help="link or embed a movie picture")
     picture_set.add_argument("number", type=int)
     picture_set.add_argument("source", type=Path)
@@ -1104,7 +1107,9 @@ def _run(args: argparse.Namespace) -> int:
     elif args.command == "borrower-add":
         print(f"Added borrower: {service.add_borrower(args.name)}")
     elif args.command == "borrower-remove":
-        print(f"Removed borrower: {service.remove_borrower(args.name)}")
+        print(
+            f"Removed borrower: {service.remove_borrower(args.name, return_movies=args.return_movies)}"
+        )
     elif args.command == "picture-set":
         movie = service.set_picture(
             args.number,

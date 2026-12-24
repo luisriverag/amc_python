@@ -233,6 +233,7 @@ def _movie_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
     movie_menu.add_separator()
     add_action(movie_menu, "Loan Out...", "Loan Out")
     add_action(movie_menu, "Loan In", "Loan In")
+    movie_menu.add_command(label="Loans...", command=self.manage_loans)
     movie_menu.add_command(label="Loan History...", command=self.show_loan_history)
     movie_menu.add_separator()
     add_action(movie_menu, "Set Pictures...", "Set Pictures")

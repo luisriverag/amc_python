@@ -30,10 +30,12 @@ from .loans import (
     LoanEvent,
     add_borrower,
     append_event,
+    borrower_counts,
     borrowers,
     export_legacy_history,
     history,
     legacy_history_tsv,
+    movies_lent_to,
     remove_borrower,
 )
 from .model import Movie
@@ -730,9 +732,15 @@ class CatalogService:
                 include_media_label=include_media_label,
                 include_native_number=include_native_number,
             )
+            # Return the rest of a group only from the same borrowers. Some may be home already.
+            holders = {catalog.get(number).borrower for number in requested}
             updated = []
             for number in expanded:
                 movie = catalog.get(number)
+                if number not in requested and (
+                    not movie.borrower or movie.borrower not in holders
+                ):
+                    continue
                 if not movie.borrower:
                     raise ValueError(f"movie {number} is not checked out")
                 values = movie.to_dict()
@@ -743,6 +751,21 @@ class CatalogService:
             return updated
 
         return self._persist(clear_all)
+
+    def loan_group(
+        self,
+        numbers: Iterable[int],
+        *,
+        include_media_label: bool = False,
+        include_native_number: bool = False,
+    ) -> list[int]:
+        """Return the movies that a loan of *numbers* covers, without changing them."""
+        return self._expand_loan_groups(
+            self.catalog,
+            self._movie_numbers(numbers),
+            include_media_label=include_media_label,
+            include_native_number=include_native_number,
+        )
 
     def loan_history(self) -> list[LoanEvent]:
         """Return validated loan events in chronological insertion order."""
@@ -756,9 +779,30 @@ class CatalogService:
         """Persist a managed borrower name."""
         return self._persist(lambda catalog: add_borrower(catalog, name))
 
-    def remove_borrower(self, name: str) -> str:
-        """Remove an unused managed borrower name."""
-        return self._persist(lambda catalog: remove_borrower(catalog, name))
+    def borrower_counts(self) -> list[tuple[str, int]]:
+        """Return every borrower with the number of movies on loan."""
+        return borrower_counts(self.catalog)
+
+    def movies_lent_to(self, name: str = "") -> list[Movie]:
+        """Return the movies on loan to one borrower, or to anyone."""
+        return movies_lent_to(self.catalog, name)
+
+    def remove_borrower(self, name: str, *, return_movies: bool = False) -> str:
+        """Remove a borrower name. With *return_movies*, check in their movies first."""
+
+        def update(catalog: Catalog) -> str:
+            lent = movies_lent_to(catalog, name) if return_movies and name.strip() else []
+            for movie in lent:
+                returned = catalog.replace(
+                    movie.number, Movie.from_dict({**movie.to_dict(), "borrower": ""})
+                )
+                append_event(catalog, returned, action="in", borrower=movie.borrower)
+            known = {item.casefold() for item in borrowers(catalog)}
+            if lent and name.strip().casefold() not in known:
+                return lent[0].borrower  # The name came only from these loans.
+            return remove_borrower(catalog, name)
+
+        return self._persist(update)
 
     def loan_history_tsv(self) -> str:
         """Return the catalog's upstream-style TSV without creating a file."""

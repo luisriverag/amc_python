@@ -209,6 +209,8 @@ class GuiPreferences:
     # How the last added picture was kept, and whether dropped pictures ask again.
     picture_storage: str = "store"
     ask_picture_storage: bool = True
+    loan_same_label: bool = False
+    loan_same_number: bool = False
     remember_views: bool = False
     catalog_views: tuple[CatalogView, ...] = ()
     reopen_last: bool = False
@@ -323,6 +325,8 @@ def load_preferences(path: str | Path) -> GuiPreferences:
         stripes=document.get("stripes") is True,
         picture_storage=str(document.get("picture_storage", "store")),
         ask_picture_storage=document.get("ask_picture_storage") is not False,
+        loan_same_label=document.get("loan_same_label") is True,
+        loan_same_number=document.get("loan_same_number") is True,
         remember_views=document.get("remember_views") is True,
         catalog_views=_catalog_views(document.get("catalog_views"))
         if document.get("remember_views") is True
@@ -479,6 +483,8 @@ def save_preferences(preferences: GuiPreferences, path: str | Path) -> None:
         "stripes": preferences.stripes,
         "picture_storage": preferences.picture_storage,
         "ask_picture_storage": preferences.ask_picture_storage,
+        "loan_same_label": preferences.loan_same_label,
+        "loan_same_number": preferences.loan_same_number,
         "remember_views": preferences.remember_views,
         "catalog_views": [asdict(v) for v in preferences.catalog_views]
         if preferences.remember_views

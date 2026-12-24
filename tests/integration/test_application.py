@@ -996,3 +996,41 @@ def test_health_and_verified_duplicate_repair(tmp_path, monkeypatch):
     assert app.catalog.metadata["amc_python_duplicate_archive"][0]["extras"]["data"] == "archive"
     app.undo()
     assert len(app.catalog) == 2
+
+
+def test_group_return_leaves_other_borrowers_and_movies_at_home(tmp_path: Path):
+    service = CatalogService(tmp_path / "catalog.json")
+    service.add_many([Movie(title=name, media_label="BOX") for name in "ABCD"])
+    service.check_out_many([1, 2], "Ripley")
+    service.check_out(3, "Hicks")
+
+    returned = service.check_in_many([1], include_media_label=True)
+
+    assert [movie.number for movie in returned] == [1, 2]
+    assert [movie.borrower for movie in service.catalog] == ["", "", "Hicks", ""]
+    with pytest.raises(ValueError, match="movie 4 is not checked out"):
+        service.check_in_many([4], include_media_label=True)
+
+
+def test_removing_a_borrower_can_return_their_movies(tmp_path: Path):
+    path = tmp_path / "catalog.json"
+    service = CatalogService(path)
+    service.add_many([Movie(title="One"), Movie(title="Two"), Movie(title="Three")])
+    service.add_borrower("Newt")
+    service.check_out_many([1, 2], "newt")
+    service.check_out(3, "Hicks")  # Not on the managed list.
+    assert service.borrower_counts() == [("Hicks", 1), ("Newt", 2)]
+    with pytest.raises(ValueError, match="checked-out"):
+        service.remove_borrower("Newt")
+
+    service.remove_borrower("NEWT", return_movies=True)
+    assert [movie.borrower for movie in load(path)] == ["", "", "Hicks"]
+    assert [event.action for event in service.loan_history()] == ["out"] * 3 + ["in"] * 2
+    service.undo()
+    assert service.borrower_counts() == [("Hicks", 1), ("Newt", 2)]
+
+    assert service.remove_borrower("Hicks", return_movies=True) == "Hicks"
+    assert service.borrower_counts() == [("Newt", 2)]
+    for unknown in ("Nobody", " "):
+        with pytest.raises((KeyError, ValueError)):
+            service.remove_borrower(unknown, return_movies=True)

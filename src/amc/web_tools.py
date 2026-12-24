@@ -346,6 +346,7 @@ def help_page(*, signed_in: bool, can_sign_in: bool) -> str:
             "/preferences", "Preferences", "Choose the layout, columns and order you start with."
         )
         + entry("/reports", "Print reports", "Print all, checked, filtered or selected movies.")
+        + entry("/loans", "Loans", "See who has which movies. Editors can lend and return them.")
         + entry("/statistics", "Statistics", "See totals and the most common values.")
         + entry("/shortcuts", "Keyboard shortcuts", "Use the catalog page from the keyboard.")
         + f"</dl><h2>Edit</h2><dl>{editing}</dl>"

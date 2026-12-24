@@ -7,6 +7,7 @@ from tkinter import filedialog, messagebox, ttk
 from typing import TYPE_CHECKING
 
 from .gui_common import _SERVICE_ERRORS, loan_event_row, make_modal
+from .gui_loan_manager import group_options, remember_options
 from .translations import local
 
 if TYPE_CHECKING:
@@ -31,33 +32,19 @@ def loan_out(self: CatalogWindow) -> None:
     )
     entry.grid(row=0, column=1, padx=8, pady=8)
 
-    group = tk.BooleanVar(value=False)
     summary = ttk.Label(dialog, wraplength=460)
     summary.grid(row=2, columnspan=2, sticky="w", padx=8, pady=6)
 
     def preview_group() -> None:
-        total = len(movies)
-        if group.get():
-            total = len(
-                self.service._expand_loan_groups(
-                    self.service.catalog,
-                    [m.number for m in movies],
-                    include_media_label=True,
-                    include_native_number=False,
-                )
-            )
+        total = len(self.service.loan_group((movie.number for movie in movies), **options()))
         summary.configure(
             text=local(self, "Selected {selected} · Loan includes {total}").format(
                 selected=len(movies), total=total
             )
         )
 
-    ttk.Checkbutton(
-        dialog,
-        text="Include movies with the same media label",
-        variable=group,
-        command=preview_group,
-    ).grid(row=1, column=0, columnspan=2, sticky="w", padx=8)
+    boxes, options = group_options(self, dialog, preview_group)
+    boxes.grid(row=1, column=0, columnspan=2, sticky="w", padx=8)
     preview_group()
 
     def accept() -> None:
@@ -65,13 +52,14 @@ def loan_out(self: CatalogWindow) -> None:
             loaned = self.service.check_out_many(
                 (movie.number for movie in movies),
                 borrower.get(),
-                include_media_label=group.get(),
+                **options(),
             )
         except _SERVICE_ERRORS as error:
             messagebox.showerror(
                 local(dialog, "Could not check out movie"), str(error), parent=dialog
             )
             return
+        remember_options(self, options())
         dialog.destroy()
         self.refresh()
         if len(loaned) > 1:
@@ -98,12 +86,27 @@ def loan_in(self: CatalogWindow) -> None:
     movies = self.selected_movies()
     if not movies:
         return
+    preferences = self._preferences
     try:
-        self.service.check_in_many(movie.number for movie in movies)
+        returned = self.service.check_in_many(
+            (movie.number for movie in movies),
+            include_media_label=preferences.loan_same_label,
+            include_native_number=preferences.loan_same_number,
+        )
     except _SERVICE_ERRORS as error:
         messagebox.showerror(local(self, "Could not check in movie"), str(error), parent=self)
         return
     self.refresh()
+    if len(returned) > len(movies):
+        self._action_result = (
+            local(self, "Selected {selected} · Returned {total}").format(
+                selected=len(movies), total=len(returned)
+            )
+            + " · "
+            + local(self, "Undo reverses the entire batch.")
+            + " "
+        )
+        self._update_counts()
 
 
 def show_loan_history(self: CatalogWindow) -> None:

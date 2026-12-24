@@ -49,6 +49,13 @@ apply to filtered browser exports. Catalog links preserve the browse settings.
 directors, categories, and countries. Its **Back to catalog** link restores
 your browsing state.
 
+**Loans** lists the borrowers and the movies on loan. Choose a name to see
+that person's movies. When you are signed in, you can also check movies out and
+in, and add or delete borrowers. The check boxes include movies with the same
+media label or the same original number. Deleting a person who still has movies
+checks those movies in, after you confirm. To lend several movies from the
+catalog, select them and choose **Check out selection**.
+
 **Loan history** shows the newest recorded checkouts and returns first,
 with 100 events per page. **Download TSV** exports the entire history
 using the same columns and chronological order as the desktop export.

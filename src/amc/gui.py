@@ -30,6 +30,7 @@ from . import (
     gui_fields,
     gui_import,
     gui_layout,
+    gui_loan_manager,
     gui_loans,
     gui_menus,
     gui_picture_files,
@@ -234,6 +235,7 @@ class CatalogWindow(ttk.Frame):
 
     loan_out = gui_loans.loan_out
     loan_in = gui_loans.loan_in
+    manage_loans = gui_loan_manager.manage_loans
     show_loan_history = gui_loans.show_loan_history
     export_loan_history = gui_loans.export_loan_history
 

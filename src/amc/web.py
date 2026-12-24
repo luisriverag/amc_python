@@ -93,6 +93,7 @@ from .web_edit import (
     suggestion_lists,
     text_input,
 )
+from .web_loans import change_loans, loans_page
 from .web_schema import openapi_document
 from .web_tools import (
     CATALOG_COLUMNS,
@@ -854,6 +855,7 @@ def render_catalog(
             "<button name='action' value='check'>Check selection</button>"
             "<button name='action' value='uncheck'>Uncheck selection</button>"
             "<button name='action' value='pictures'>Assign pictures</button>"
+            "<button name='action' value='loan'>Check out selection</button>"
             "<button name='action' value='export'>Export selection</button>"
             "<button name='action' value='report'>Print selection</button>"
             "<details><summary>Edit selection</summary><label>Field <select name='bulk_field'>"
@@ -968,7 +970,7 @@ def render_catalog(
         )
     body = f"""
 <a href='#results' class='skip-results'>Skip to results</a>
-<header class='catalog-header'><h1><img class='catalog-mark' src='/favicon.png' width='40' height='40' alt=''>AMC Python</h1><p>{html.escape(service.path.name)}</p><button hidden type='button' id='menu-toggle' aria-controls='catalog-menu' aria-expanded='false'>Catalog menu</button><nav id='catalog-menu' class='catalog-links' aria-label='Catalog views'><a href='/statistics?{detail_query}'>Statistics</a><a href='/reports?{detail_query}'>Print reports</a><a href='/loan-history?{detail_query}'>Loan history</a><a href='/preferences'>Preferences</a><a href='/help'>Help</a>{editor_links}</nav></header>
+<header class='catalog-header'><h1><img class='catalog-mark' src='/favicon.png' width='40' height='40' alt=''>AMC Python</h1><p>{html.escape(service.path.name)}</p><button hidden type='button' id='menu-toggle' aria-controls='catalog-menu' aria-expanded='false'>Catalog menu</button><nav id='catalog-menu' class='catalog-links' aria-label='Catalog views'><a href='/statistics?{detail_query}'>Statistics</a><a href='/reports?{detail_query}'>Print reports</a><a href='/loans'>Loans</a><a href='/loan-history?{detail_query}'>Loan history</a><a href='/preferences'>Preferences</a><a href='/help'>Help</a>{editor_links}</nav></header>
 <main id='catalog-keyboard' tabindex='0' aria-label='Movie catalog'><form class='catalog-filters' role='search'><label class='catalog-search'>Search <input name='q' maxlength='{QUERY_LIMIT}' value='{html.escape(query, quote=True)}'></label>
 <label><span id='filter-view'>View</span> <select name='view' aria-labelledby='filter-view'>{options}</select></label><label><span id='filter-layout'>Layout</span> <select name='layout' aria-labelledby='filter-layout'>{layouts}</select></label>
 <button>Apply filters</button>{clear_filters}
@@ -3080,6 +3082,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             if path == "/manage/custom-fields":
                 changed = self._update_custom_fields(service, form, session, csrf)
                 return path if changed else None
+            if path == "/manage/loans":
+                return change_loans(service, form)
             if path == "/manage/renumber":
                 start = form.get("start", "1")
                 if not start.isascii() or not start.isdecimal():
@@ -3112,7 +3116,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 action = form.get("action")
                 if action not in {
                     *("check", "uncheck", "duplicate", "bulk"),
-                    *("script", "pictures", "export", "report"),
+                    *("script", "pictures", "export", "report", "loan"),
                 }:
                     raise ValueError("Choose a selection action.")
                 selected_movies = [
@@ -3140,6 +3144,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     numbers = ",".join(str(movie.number) for movie in selected_movies)
                     query = urlencode(_catalog_query_values(form.get("catalog_query", "")))
                     return f"/manage/assign-pictures?{urlencode({'numbers': numbers, 'catalog_query': query})}"
+                if action == "loan":
+                    numbers = ",".join(str(movie.number) for movie in selected_movies)
+                    return f"/loans?{urlencode({'numbers': numbers})}"
                 if action in {"export", "report"}:
                     numbers = ",".join(str(movie.number) for movie in selected_movies)
                     values = _catalog_query_values(form.get("catalog_query", ""))
@@ -4048,6 +4055,18 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                             catalog_query=parsed.query,
                             reload_error=state.reload_error,
                         )
+                    )
+                elif parsed.path == "/loans":
+                    params = parse_qs(parsed.query)
+                    self._editor_page(
+                        "Loans",
+                        _reload_notice(state.reload_error)
+                        + loans_page(
+                            service,
+                            csrf=csrf if service.is_writable else "",
+                            borrower=params.get("borrower", [""])[0].strip(),
+                            numbers=params.get("numbers", [""])[0],
+                        ),
                     )
                 elif parsed.path == "/loan-history":
                     params = parse_qs(parsed.query, keep_blank_values=True)

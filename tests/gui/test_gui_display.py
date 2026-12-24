@@ -4775,3 +4775,99 @@ def test_rename_and_export_pictures_from_the_desktop(real_root, tmp_path):
         _buttons(dialog)["Export..."].invoke()
     assert [path.name for path in out.iterdir()] == ["art_1.png"]
     _buttons(dialog)["Close"].invoke()
+
+
+def test_loans_window_lends_returns_and_edits_borrowers(real_root, tmp_path):
+    w = _open_window(real_root, tmp_path)
+    w.service.replace(1, Movie(title="Alien", media_label="Box"))
+    w.service.add_many([Movie(title="Aliens", media_label="Box"), Movie(title="Brazil")])
+    w.refresh(reveal=1)
+    w.table.selection_set("1")
+    w.manage_loans()
+    dialog = next(d for d in _toplevels(real_root) if d.title() == "Loans")
+    movies, names, lent = [c for c in _descendants(dialog) if isinstance(c, ttk.Treeview)]
+    buttons = _buttons(dialog)
+    label_box, number_box = [c for c in _descendants(dialog) if isinstance(c, ttk.Checkbutton)]
+
+    def state(name):
+        return str(buttons[name].cget("state"))
+
+    def borrower(text):
+        row = next(r for r in names.get_children() if names.set(r, "name") == text)
+        names.selection_set(row)
+        real_root.update()
+
+    assert movies.selection() == ("1",)
+    assert state("Check Out") == state("Delete") == state("Check In") == "disabled"
+    with patch("amc.gui_loan_manager.simpledialog.askstring", return_value="Pat"):
+        buttons["Add..."].invoke()
+    real_root.update()
+    assert w.service.borrowers() == ["Pat"] and state("Check Out") == "normal"
+    with (
+        patch("amc.gui_loan_manager.simpledialog.askstring", return_value="pat"),
+        patch("amc.gui_loan_manager.messagebox.showerror") as error,
+    ):
+        buttons["Add..."].invoke()
+    error.assert_called_once()
+
+    label_box.invoke()
+    buttons["Check Out"].invoke()
+    real_root.update()
+    assert [m.borrower for m in w.service.catalog] == ["Pat", "Pat", ""]
+    assert lent.get_children() == ("1", "2") and w._preferences.loan_same_label
+    assert w.table.exists("1") and movies.set("1", "borrower") == "Pat"
+
+    # Find narrows the list, and a movie leads to its borrower.
+    entry = next(c for c in _descendants(dialog) if type(c) is ttk.Entry)
+    entry.insert(0, "alien")
+    real_root.update()
+    assert movies.get_children() == ("1", "2")
+    borrower("Everyone")
+    assert state("Delete") == "disabled" and lent.get_children() == ("1", "2")
+    movies.selection_set("2")
+    real_root.update()
+    buttons["Show Borrower"].invoke()
+    real_root.update()
+    assert names.set(names.selection()[0], "name") == "Pat"
+
+    # Headings sort, and a second click reverses.
+    entry.delete(0, "end")
+    for expected in (("1", "2", "3"), ("3", "2", "1")):
+        real_root.tk.call(*real_root.tk.splitlist(movies.heading("title", "command")))
+        assert movies.get_children() == expected
+
+    label_box.invoke()
+    lent.selection_set("1")
+    real_root.update()
+    buttons["Check In"].invoke()
+    real_root.update()
+    assert [m.borrower for m in w.service.catalog] == ["", "Pat", ""]
+    assert not w._preferences.loan_same_label
+
+    with patch("amc.gui_loan_manager.messagebox.askokcancel", side_effect=[False, True]) as ask:
+        buttons["Delete"].invoke()
+        assert w.service.catalog.get(2).borrower == "Pat"
+        buttons["Delete"].invoke()
+    assert "check in the 1 movies" in ask.call_args.args[1]
+    real_root.update()
+    assert w.service.borrowers() == [] and not any(m.borrower for m in w.service.catalog)
+    dialog.destroy()
+    w.undo()
+    assert w.service.borrowers() == ["Pat"]
+
+
+def test_loan_choices_apply_to_the_next_return(real_root, tmp_path):
+    w = _open_window(real_root, tmp_path)
+    w.service.replace(1, Movie(title="Alien", media_label="Box"))
+    w.service.add(Movie(title="Aliens", media_label="Box"))
+    w.refresh(reveal=1)
+    w.table.selection_set("1")
+    w.loan_out()
+    dialog = next(d for d in _toplevels(real_root) if d.title() == "Check out movie")
+    _comboboxes(dialog)[0].set("Sam")
+    next(c for c in _descendants(dialog) if isinstance(c, ttk.Checkbutton)).invoke()
+    _buttons(dialog)["Check Out"].invoke()
+    w.table.selection_set("1")
+    w.loan_in()
+    assert not any(m.borrower for m in w.service.catalog)
+    assert "Returned 2" in w.status.cget("text")

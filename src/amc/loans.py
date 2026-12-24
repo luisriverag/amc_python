@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from collections import Counter
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -97,6 +98,25 @@ def borrowers(catalog: Catalog) -> list[str]:
             seen.add(folded)
             result.append(name)
     return result
+
+
+def borrower_counts(catalog: Catalog) -> list[tuple[str, int]]:
+    """Return every borrower and how many movies each has, in name order."""
+    counts: Counter[str] = Counter(
+        movie.borrower.strip().casefold() for movie in catalog if movie.borrower
+    )
+    names = sorted(borrowers(catalog), key=str.casefold)
+    return [(name, counts[name.casefold()]) for name in names]
+
+
+def movies_lent_to(catalog: Catalog, name: str = "") -> list[Movie]:
+    """Return the movies on loan to one borrower, or to anyone."""
+    wanted = name.strip().casefold()
+    return [
+        movie
+        for movie in catalog
+        if movie.borrower and (not wanted or movie.borrower.strip().casefold() == wanted)
+    ]
 
 
 def add_borrower(catalog: Catalog, name: str) -> str:

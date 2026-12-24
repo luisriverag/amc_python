@@ -266,6 +266,7 @@ catalog. Search and text controls keep their own editing keys.
   borrower field offers managed and currently active borrower names while remaining
   editable for a new name. Check-in is enabled only when every selected movie is
   currently loaned.
+- Manage loans in one window. See [Loans](#loans).
 - Review retained check-out and check-in events in a dedicated loan-history table.
   Newest events appear first, Escape closes the history window, and **Export
   History** writes the source-shaped tab-separated history accepted by spreadsheet
@@ -294,7 +295,7 @@ by default and remains resizable down to 760×480.
   Export, Backup, Restore, Preferences, Exit.
 - **Edit**: Add/Edit/Remove Movie, Undo, Redo, Toggle Checked, Find, Clear
   Search.
-- **Movie**: Previous/Next Movie, Loan Out, Loan In, Loan History,
+- **Movie**: Previous/Next Movie, Loan Out, Loan In, Loans, Loan History,
   Set/Assign/Clear Pictures, Open URL, Renumber.
 - **Tools**: Statistics, Duplicates, Choose HTML Preview Template.
 - **Help**: About AMC Python (version, license, and a link to this
@@ -569,7 +570,10 @@ selections disable the corresponding commands.
 **Paste System Image** also accepts one copied image file when the
 platform clipboard exposes a file list. Choose how to keep it. In Loan Out,
 select **Include movies with the same media label** to check out a group
-together. A conflict cancels the group. Undo reverses the checkout.
+together. **Include movies with the same original number** adds the movies
+that had the same number in an imported catalog. A conflict cancels the group.
+Undo reverses the checkout. The desktop remembers both choices. **Loan In**
+uses them too, and returns only movies that the same person has.
 Custom Field Definitions shows the number of movies with a populated
 editable value for the selected field.
 
@@ -701,6 +705,27 @@ If FFprobe is on PATH you can opt into local stream inspection for new
 movies. It can read resolution, codec, PQ or HLG transfer, track languages
 and duration. Use the Movie menu to export a single Kodi NFO with title,
 year, plot, director, runtime, rating and genres.
+
+## Loans
+
+Open **Movie → Loans** to see who has what and change it.
+
+- The top list shows the movies. Type in **Find** to search by title, media
+  label or number.
+- **Borrowers** shows each person and how many movies they have. **Add** puts
+  a new name on the list.
+- Choose a person to see their movies in **On loan**. Choose **Everyone** to
+  see all loans.
+- To lend, select movies and a person, then choose **Check Out**.
+- To take movies back, select them in **On loan** and choose **Check In**.
+- **Show Borrower** selects the person who has the selected movie.
+- **Delete** removes a person. If they still have movies, AMC Python asks
+  first, then checks those movies in.
+
+The two check boxes at the bottom include movies with the same media label or
+the same original number. Each change is saved at once and has one Undo step.
+Click a heading to sort. The top list shows at most 2,000 movies. Use **Find**
+to reach the others.
 
 ## Smart Collections
 

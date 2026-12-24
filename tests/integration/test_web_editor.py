@@ -2217,3 +2217,67 @@ def test_web_saves_a_dropped_picture_and_remembers_its_storage(tmp_path):
         assert b"value='pictures_folder' selected" in page
         assert drop(storage="Nowhere", remember="1")[0] == 422
         assert request("/preferences?save=1&drop=nowhere")[0] == 422
+
+
+def test_web_loans_page_manages_borrowers_and_groups(tmp_path):
+    service = CatalogService(tmp_path / "movies.json")
+    service.add_many(
+        [
+            Movie(title="A <b>", media_label="BOX"),
+            Movie(title="B", media_label="BOX"),
+            Movie(title="C"),
+        ]
+    )
+    with editor_server(service) as request:
+        page = request("/loans")[2]
+        assert b"No movies are on loan" in page and b"<form" not in page
+        cookie, csrf = login(request)
+
+        def send(**values):
+            form = {"csrf": csrf, **values}
+            status, headers, _ = request("/manage/loans", cookie=cookie, form=form)
+            return status, headers.get("Location")
+
+        def holders():
+            return [movie.borrower for movie in load(service.path)]
+
+        revision = movie_revision(service.catalog.get(1))
+        form = {"csrf": csrf, "action": "loan", "select_1": revision}
+        status, headers, _ = request("/manage/selection", cookie=cookie, form=form)
+        assert status == 303 and headers["Location"] == "/loans?numbers=1"
+        assert b"value='1'" in request("/loans?numbers=1", cookie=cookie)[2]
+
+        assert send(action="add", name="Pat <x>") == (303, "/loans?borrower=Pat+%3Cx%3E")
+        assert send(action="add", name="pat <X>")[0] == 422
+        status, location = send(action="out", numbers="1", borrower="Pat <x>", same_label="1")
+        assert status == 303 and holders() == ["Pat <x>", "Pat <x>", ""]
+        page = request(location, cookie=cookie)[2]
+        assert b"Pat &lt;x&gt;</a> (2)" in page and b"A &lt;b&gt;" in page and b"<b>" not in page
+        assert b"check in 2 movies" in page
+        assert b"<form" not in request("/loans?borrower=Pat+%3Cx%3E")[2]
+
+        for bad in (
+            {"action": "in"},
+            {"action": "in", "in_3": "1"},
+            {"action": "out", "numbers": "9", "borrower": "Pat"},
+            {"action": "out", "numbers": "3", "borrower": ""},
+            {"action": "out", "numbers": "1", "borrower": "Sam"},
+            {"action": "remove", "name": "Pat <x>"},
+            {"action": "remove", "name": "Pat <x>", "confirm": "1"},
+            {"action": "remove", "name": "Nobody", "confirm": "0"},
+            {"action": "nope"},
+        ):
+            assert send(**bad)[0] == 422, bad
+        assert holders() == ["Pat <x>", "Pat <x>", ""]
+
+        assert send(action="in", in_1="1", shown="Pat <x>")[0] == 303
+        assert holders() == ["", "Pat <x>", ""]
+        assert send(action="remove", name="Pat <x>", confirm="1") == (303, "/loans")
+        assert holders() == ["", "", ""] and service_names(service.path) == []
+        # A name that was never added disappears with its last loan.
+        assert send(action="out", numbers="3", borrower="Sam")[0] == 303
+        assert send(action="in", in_3="1", shown="Sam") == (303, "/loans")
+
+
+def service_names(path):
+    return CatalogService(path).borrowers()

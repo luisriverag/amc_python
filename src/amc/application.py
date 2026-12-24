@@ -41,6 +41,7 @@ from .native import NativeReadLimits, NativeWriteLimits
 from .new_records import defaults_from_form, store_defaults
 from .presentation import linked_picture_path
 from .rescan import Link, apply_links
+from .sql_export import SqlLayout, write_sql
 from .storage import (
     _atomic_binary,
     copy_catalog,
@@ -1304,6 +1305,7 @@ class CatalogService:
         xml_encoding: str = "utf-8",
         csv_amc_compatible: bool = False,
         csv_layout: CsvLayout | None = None,
+        sql_layout: SqlLayout | None = None,
         movies: list[Movie] | None = None,
         sort_by: str | None = None,
         sort_reverse: bool = False,
@@ -1322,6 +1324,8 @@ class CatalogService:
             raise ValueError("AMC CSV compatibility is only supported for CSV export")
         if csv_layout is not None and (format != "csv" or csv_amc_compatible):
             raise ValueError("Column choices are only supported for spreadsheet CSV export")
+        if sql_layout is not None and format != "sql":
+            raise ValueError("SQL choices are only supported for SQL export")
         if format == "html":
             save_html(
                 export_catalog,
@@ -1349,6 +1353,9 @@ class CatalogService:
             return
         if format == "xml":
             save_xml(export_catalog, destination, encoding=xml_encoding)
+            return
+        if format == "sql":
+            write_sql(export_catalog, destination, sql_layout or SqlLayout())
             return
         if format == "csv" and csv_layout is not None:
             write_csv(export_catalog, destination, csv_layout)

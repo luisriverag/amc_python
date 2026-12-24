@@ -44,6 +44,7 @@ from .scripts import (
     load_script_configuration,
     save_script_configuration,
 )
+from .sql_export import sql_layout_from_text
 from .storage import default_catalog_path
 
 EXIT_SUCCESS = 0
@@ -367,6 +368,27 @@ def parser() -> argparse.ArgumentParser:
     csv_export.add_argument("--quote-all", action="store_true", help="quote every value")
     csv_export.add_argument("--line-break", help="text that replaces line breaks inside values")
     _add_export_scope_arguments(csv_export)
+    sql_export = commands.add_parser("export-sql", help="write SQL commands for a database")
+    sql_export.add_argument("destination", type=Path)
+    sql_export.add_argument(
+        "--fields", default="", help="columns, such as title,year,custom:Shelf (default: all)"
+    )
+    sql_export.add_argument("--table", default="movies", help="table for movies")
+    sql_export.add_argument("--extras-table", default="extras", help="table for Extras")
+    sql_export.add_argument("--no-extras", action="store_true", help="leave out Extras")
+    sql_export.add_argument("--drop", action="store_true", help="delete existing tables first")
+    sql_export.add_argument("--no-create", action="store_true", help="do not create the tables")
+    sql_export.add_argument(
+        "--update", action="store_true", help="update existing rows instead of adding them"
+    )
+    sql_export.add_argument(
+        "--database",
+        choices=("mysql", "standard"),
+        default="mysql",
+        help="use standard for SQLite and PostgreSQL",
+    )
+    sql_export.add_argument("--line-break", help="text that replaces line breaks inside values")
+    _add_export_scope_arguments(sql_export)
     html_export = commands.add_parser("export-html", help="write a static HTML catalog")
     html_export.add_argument("destination", type=Path)
     html_export.add_argument("--template", type=Path)
@@ -1171,6 +1193,25 @@ def _run(args: argparse.Namespace) -> int:
                 f"Warning: {args.encoding} native exports have not been verified with AMC.",
                 file=sys.stderr,
             )
+    elif args.command == "export-sql":
+        service.export(
+            args.destination,
+            format="sql",
+            movies=_export_scope_movies(service.catalog, args.scope),
+            sort_by=args.sort_by,
+            sort_reverse=args.sort_reverse,
+            sql_layout=sql_layout_from_text(
+                args.fields,
+                movies_table=args.table,
+                extras_table=args.extras_table,
+                extras=not args.no_extras,
+                drop=args.drop,
+                create=not args.no_create,
+                update=args.update,
+                line_break=args.line_break,
+                escape_backslashes=args.database == "mysql",
+            ),
+        )
     elif args.command == "export-html":
         service.export(
             args.destination,

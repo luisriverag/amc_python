@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 
 from .application import CatalogService
 from .catalog import Catalog
-from .csv_export import SEPARATORS, CsvLayout, csv_columns
+from .csv_export import MOVIE_FIELDS, SEPARATORS, CsvLayout, csv_columns
 from .gui_common import _SERVICE_ERRORS, make_modal
 from .media import (
     DEFAULT_MEDIA_EXTENSIONS,
@@ -26,6 +26,7 @@ from .model import Movie
 from .omdb import DEFAULT_TIMEOUT as DEFAULT_OMDB_TIMEOUT
 from .omdb import fetch_omdb_record, imdb_id_from_url, preview_omdb_update
 from .scripts import ScriptMergePreview
+from .sql_export import SqlLayout
 from .storage import csv_headers
 from .translations import local
 
@@ -368,6 +369,7 @@ def export_catalog(self: CatalogWindow) -> None:
             ("AMC XML", "*.xml"),
             ("CSV", "*.csv"),
             ("HTML", "*.html"),
+            ("SQL commands", "*.sql"),
             ("AMC native", "*.amc"),
         ),
     )
@@ -380,6 +382,7 @@ def export_catalog(self: CatalogWindow) -> None:
         ".csv": "csv",
         ".html": "html",
         ".htm": "html",
+        ".sql": "sql",
         ".amc": "amc",
     }
     try:
@@ -387,7 +390,7 @@ def export_catalog(self: CatalogWindow) -> None:
     except KeyError:
         messagebox.showerror(
             local(self, "Could not export catalog"),
-            local(self, "Choose a .json, .xml, .csv, .html, or .amc destination."),
+            local(self, "Choose a .json, .xml, .csv, .html, .sql, or .amc destination."),
             parent=self,
         )
         return
@@ -495,12 +498,15 @@ def _build_export_scope_controls(
     return scope, sort_by, reverse, row + 1
 
 
-def _choose_csv_layout(self: CatalogWindow, parent: tk.Toplevel, chosen: list[CsvLayout]) -> None:
-    """Choose and order the CSV columns. *chosen* receives the layout."""
+def _choose_csv_layout(
+    self: CatalogWindow, parent: tk.Toplevel, chosen: list[CsvLayout], *, csv: bool = True
+) -> None:
+    """Choose and order the columns. *chosen* receives the layout."""
     labels = csv_columns(self.service.catalog)
     current = chosen[0] if chosen else CsvLayout(tuple(labels))
     dialog = tk.Toplevel(parent)
-    dialog.title(local(self, "CSV Columns"))
+    title = "CSV Columns" if csv else "SQL Columns"
+    dialog.title(local(self, title))
     dialog.transient(parent)
     order = [*current.columns, *(name for name in labels if name not in current.columns)]
     ticked = set(current.columns)
@@ -568,7 +574,8 @@ def _choose_csv_layout(self: CatalogWindow, parent: tk.Toplevel, chosen: list[Cs
     ):
         ttk.Button(side, text=local(self, label), command=command).pack(fill="x", pady=2)
     options = ttk.Frame(dialog)
-    options.grid(row=1, column=0, columnspan=3, sticky="ew", padx=8)
+    if csv:
+        options.grid(row=1, column=0, columnspan=3, sticky="ew", padx=8)
     ttk.Label(options, text=local(self, "Separator")).grid(row=0, column=0, sticky="w")
     separator = ttk.Combobox(options, values=tuple(SEPARATORS), state="readonly", width=12)
     separator.set(next(key for key, value in SEPARATORS.items() if value == current.separator))
@@ -592,7 +599,7 @@ def _choose_csv_layout(self: CatalogWindow, parent: tk.Toplevel, chosen: list[Cs
         columns = tuple(name for name in order if name in ticked)
         if not columns:
             messagebox.showerror(
-                local(self, "CSV Columns"),
+                local(self, title),
                 local(self, "Choose at least one column."),
                 parent=dialog,
             )
@@ -620,6 +627,71 @@ def _choose_csv_layout(self: CatalogWindow, parent: tk.Toplevel, chosen: list[Cs
         parent.grab_set()
 
 
+def _build_sql_controls(
+    self: CatalogWindow, dialog: tk.Toplevel, row: int, layout: list[CsvLayout]
+) -> Callable[[], SqlLayout]:
+    """Add the SQL choices to the export dialog. Returns a reader for them."""
+    frame = ttk.LabelFrame(dialog, text="SQL")
+    frame.grid(row=row, column=0, columnspan=3, sticky="ew", padx=8, pady=8)
+    entries = {}
+    for line, (key, label, value) in enumerate(
+        (
+            ("movies_table", "Movies table", "movies"),
+            ("extras_table", "Extras table", "extras"),
+            ("line_break", "Replace line breaks with", ""),
+        )
+    ):
+        ttk.Label(frame, text=local(self, label)).grid(row=line, column=0, sticky="w", padx=6)
+        entries[key] = ttk.Entry(frame, width=20)
+        entries[key].insert(0, value)
+        entries[key].grid(row=line, column=1, sticky="w", padx=6, pady=2)
+    ttk.Label(frame, text=local(self, "Database")).grid(row=3, column=0, sticky="w", padx=6)
+    database = ttk.Combobox(
+        frame, values=("MySQL or MariaDB", "SQLite or PostgreSQL"), state="readonly", width=20
+    )
+    database.current(0)
+    database.grid(row=3, column=1, sticky="w", padx=6, pady=2)
+    flags = {}
+    for line, (key, label, checked) in enumerate(
+        (
+            ("extras", "Include Extras", True),
+            ("drop", "Delete existing tables first", False),
+            ("create", "Create the tables", True),
+            ("update", "Update existing rows", False),
+        ),
+        4,
+    ):
+        flags[key] = tk.BooleanVar(dialog, value=checked)
+        ttk.Checkbutton(frame, text=local(self, label), variable=flags[key]).grid(
+            row=line, column=0, columnspan=2, sticky="w", padx=6
+        )
+
+    def update_changed(*_event: object) -> None:
+        # Updating rows needs the tables that are already in the database.
+        if flags["update"].get():
+            flags["drop"].set(False)
+            flags["create"].set(False)
+
+    flags["update"].trace_add("write", update_changed)
+    ttk.Button(
+        frame,
+        text=local(self, "Columns..."),
+        command=lambda: _choose_csv_layout(self, dialog, layout, csv=False),
+    ).grid(row=8, column=0, columnspan=2, pady=4)
+
+    def read() -> SqlLayout:
+        return SqlLayout(
+            layout[0].columns if layout else MOVIE_FIELDS,
+            entries["movies_table"].get().strip(),
+            entries["extras_table"].get().strip(),
+            line_break=entries["line_break"].get() or None,
+            escape_backslashes=database.current() == 0,
+            **{key: flag.get() for key, flag in flags.items()},
+        )
+
+    return read
+
+
 def _export_with_scope(
     self: CatalogWindow, destination: str, format_name: str, *, destination_exists: bool
 ) -> None:
@@ -642,6 +714,11 @@ def _export_with_scope(
             text=local(dialog, "Columns..."),
             command=lambda: _choose_csv_layout(self, dialog, layout),
         ).grid(row=next_row, columnspan=3, pady=4)
+        next_row += 1
+
+    read_sql = None
+    if format_name == "sql":
+        read_sql = _build_sql_controls(self, dialog, next_row, layout)
         next_row += 1
 
     def preview() -> None:
@@ -672,7 +749,9 @@ def _export_with_scope(
             export = self.service.export
             if compatible is not None and compatible.get():
                 export = functools.partial(export, csv_amc_compatible=True)
-            if layout:
+            if read_sql is not None:
+                export = functools.partial(export, sql_layout=read_sql())
+            elif layout:
                 export = functools.partial(export, csv_layout=layout[0])
             export(
                 destination,
@@ -695,7 +774,7 @@ def _export_with_scope(
     buttons = ttk.Frame(dialog)
     buttons.grid(row=next_row, column=0, columnspan=3, sticky="e", padx=8, pady=8)
     ttk.Button(buttons, text="Cancel", command=dialog.destroy).pack(side="left", padx=(0, 4))
-    if format_name != "html":
+    if format_name not in {"html", "sql"}:
         ttk.Button(buttons, text=local(dialog, "Preview Export"), command=preview).pack(
             side="left", padx=4
         )

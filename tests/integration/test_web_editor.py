@@ -1805,3 +1805,31 @@ def test_web_import_updates_matching_movies_only(tmp_path):
             assert preview(csv_columns=bad)[0] == 422, bad
         page = preview(collision="renumber", csv_columns="Title=\nDirector=Title")[2]
         assert b"<td>Someone</td>" in page and b"<td>ONE</td>" not in page
+
+
+def test_web_sql_export_uses_the_chosen_layout(tmp_path):
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(Movie(title="It's", year=2000))
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+
+        def export(**values):
+            form = {"csrf": csrf, "format": "sql", "scope": "All", **values}
+            return request("/manage/export", cookie=cookie, form=form)
+
+        status, _, body = export(
+            sql_fields="title, year",
+            sql_table="films",
+            sql_extras="No",
+            sql_action="Replace tables and add rows",
+        )
+        assert status == 200
+        assert body.decode().splitlines() == [
+            "DROP TABLE IF EXISTS films;",
+            "CREATE TABLE films (NUM INT NOT NULL, FORMATTEDTITLE TEXT, YEAR INT, PRIMARY KEY (NUM));",
+            "INSERT INTO films (NUM, FORMATTEDTITLE, YEAR) VALUES (1, 'It''s', 2000);",
+        ]
+        for bad in ({"sql_table": "a;b"}, {"sql_action": "x"}, {"sql_fields": "x"}):
+            assert export(**bad)[0] == 422, bad
+        assert export(preflight="1")[0] == 422
+        assert b"CREATE TABLE movies" in export()[2]

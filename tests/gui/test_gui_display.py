@@ -4553,3 +4553,37 @@ def test_import_review_chooses_rows_matching_fields_and_columns(real_root, tmp_p
     assert (saved.get(2).director, saved.get(2).country) == ("Someone", "")
     window.undo()
     assert len(load(path)) == 2 and load(path).get(2).director == ""
+
+
+def test_sql_export_uses_the_chosen_tables_and_columns(real_root, tmp_path):
+    path, target = tmp_path / "movies.json", tmp_path / "out.sql"
+    save(Catalog([Movie(1, title="One", year=2000)]), path)
+    window = CatalogWindow(real_root, path, preferences_path=tmp_path / "prefs.json")
+    window._export_with_scope(str(target), "sql", destination_exists=False)
+    dialog = next(item for item in _toplevels(real_root) if item.title() == "Export options")
+    assert "Preview Export" not in _buttons(dialog)
+
+    def choose() -> None:
+        columns = next(item for item in _toplevels(real_root) if item.title() == "SQL Columns")
+        _buttons(columns)["Check none"].invoke()
+        table = next(w for w in _descendants(columns) if isinstance(w, ttk.Treeview))
+        table.focus("title")
+        _buttons(columns)["Check"].invoke()
+        _buttons(columns)["Apply"].invoke()
+
+    dialog.after(50, choose)
+    _buttons(dialog)["Columns..."].invoke()
+    entry = next(w for w in _descendants(dialog) if type(w) is ttk.Entry)
+    boxes = {str(w.cget("text")): w for w in _descendants(dialog) if isinstance(w, ttk.Checkbutton)}
+    entry.delete(0, "end")
+    entry.insert(0, "my films")
+    with patch("amc.gui.messagebox.showerror") as failed:
+        _buttons(dialog)["Export..."].invoke()
+    assert failed.called and not target.exists()
+    entry.delete(0, "end")
+    entry.insert(0, "films")
+    boxes["Update existing rows"].invoke()
+    boxes["Include Extras"].invoke()
+    with patch("amc.gui.messagebox.showinfo"):
+        _buttons(dialog)["Export..."].invoke()
+    assert target.read_text() == "UPDATE films SET FORMATTEDTITLE = 'One' WHERE NUM = 1;\n"

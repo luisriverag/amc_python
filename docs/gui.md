@@ -597,6 +597,11 @@ and year, or the web address. If several existing movies share a title and year,
 none of them matches. Matching movies can be kept, skipped, replaced or updated.
 An update changes only the selected fields, and ignores blank values unless you
 turn that off. It never changes custom fields, Extras or the borrower.
+SQL export writes commands that create and fill a movies table and an Extras
+table. Choose the database type, because MySQL and MariaDB treat backslashes
+differently. **Delete existing tables first** removes those tables from the
+database when the commands run. Picture files are not copied.
+
 CSV export can use original AMC tags. **Columns** chooses and orders the fields,
 including custom fields, and sets the separator, title row, quotes and line breaks.
 It does not apply to the AMC layout. JSON export is also available.

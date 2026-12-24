@@ -19,6 +19,7 @@ from .csv_export import SEPARATORS, CsvLayout, layout_from_text
 from .import_plan import MATCH_KEYS, UPDATE_FIELDS, ImportPlan, apply_plan
 from .media import DEFAULT_MEDIA_EXTENSIONS, discover_media, merge_media_parts, movie_from_media
 from .model import Movie
+from .sql_export import SqlLayout, sql_layout_from_text
 from .storage import load
 from .web_edit import post_form, text_input
 
@@ -119,6 +120,35 @@ def media_form(csrf: str) -> str:
     )
 
 
+SQL_DATABASES = ("MySQL or MariaDB", "SQLite or PostgreSQL")
+SQL_ACTIONS = (
+    "Create tables and add rows",
+    "Replace tables and add rows",
+    "Add rows",
+    "Update existing rows",
+)
+
+
+def sql_layout(form: dict[str, str]) -> SqlLayout | None:
+    if form.get("format") != "sql":
+        return None
+    database = form.get("sql_database", SQL_DATABASES[0])
+    action = form.get("sql_action", SQL_ACTIONS[0])
+    if database not in SQL_DATABASES or action not in SQL_ACTIONS:
+        raise ValueError("Choose a listed SQL option.")
+    return sql_layout_from_text(
+        form.get("sql_fields", ""),
+        movies_table=form.get("sql_table", "movies").strip(),
+        extras_table=form.get("sql_extras_table", "extras").strip(),
+        extras=form.get("sql_extras", "Yes") != "No",
+        drop=action == SQL_ACTIONS[1],
+        create=action in SQL_ACTIONS[:2],
+        update=action == SQL_ACTIONS[3],
+        line_break=form.get("sql_line_break") or None,
+        escape_backslashes=database == SQL_DATABASES[0],
+    )
+
+
 def export_form(csrf: str, catalog_query: dict[str, str]) -> str:
     hidden = "".join(
         f"<input type='hidden' name='query_{key}' value='{html.escape(value, quote=True)}'>"
@@ -126,7 +156,7 @@ def export_form(csrf: str, catalog_query: dict[str, str]) -> str:
     )
     fields = (
         hidden
-        + _select("format", "Format", ("json", "xml", "csv", "html", "amc"))
+        + _select("format", "Format", ("json", "xml", "csv", "html", "sql", "amc"))
         + _select("scope", "Movies", ("All", "Checked", "Filtered"))
         + _select("sort", "Sort by", ("number", "title", "year", "director", "checked", "borrower"))
         + "<label><input type='checkbox' name='descending' value='1'> Descending order</label>"
@@ -139,13 +169,22 @@ def export_form(csrf: str, catalog_query: dict[str, str]) -> str:
         + "<label><input type='checkbox' name='csv_quote' value='1'> Quote every value</label>"
         + text_input("csv_line_break", "Replace line breaks with (blank to keep them)")
         + "</fieldset>"
+        + "<fieldset><legend>SQL</legend>"
+        + text_input("sql_fields", "Columns, such as title, year (blank for all)")
+        + text_input("sql_table", "Movies table", "movies")
+        + text_input("sql_extras_table", "Extras table", "extras")
+        + _select("sql_database", "Database", SQL_DATABASES)
+        + _select("sql_extras", "Include Extras", ("Yes", "No"))
+        + _select("sql_action", "Commands", SQL_ACTIONS)
+        + text_input("sql_line_break", "Replace line breaks with (blank to keep them)")
+        + "</fieldset>"
         + _file("template", "Optional AMC HTML template", ".html,.htm")
     )
     return post_form(
         "/manage/export",
         csrf,
         fields
-        + "<button>Download export</button><button name='preflight' value='1'>Preview data changes (except HTML)</button>",
+        + "<button>Download export</button><button name='preflight' value='1'>Preview data changes (except HTML and SQL)</button>",
         attributes="enctype='multipart/form-data' class='workflow-form'",
     )
 
@@ -361,10 +400,11 @@ def export_bytes(
         "xml": "application/xml",
         "csv": "text/csv",
         "html": "text/html",
+        "sql": "application/sql",
         "amc": "application/octet-stream",
     }
     if kind not in formats:
-        raise ValueError("Choose JSON, XML, CSV, HTML, or AMC.")
+        raise ValueError("Choose JSON, XML, CSV, HTML, SQL, or AMC.")
     with tempfile.TemporaryDirectory(prefix="amc-web-export-") as directory:
         root = Path(directory)
         target = root / f"catalog.{kind}"
@@ -391,6 +431,7 @@ def export_bytes(
                 xml_encoding=form.get("encoding", "utf-8") if kind == "xml" else "utf-8",
                 csv_amc_compatible=kind == "csv" and form.get("csv_dialect") == "AMC",
                 csv_layout=csv_layout(form),
+                sql_layout=sql_layout(form),
             )
         files = sorted(path for path in root.rglob("*") if path.is_file())
         if len(files) == 1 and files[0] == target:

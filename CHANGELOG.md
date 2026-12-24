@@ -13,6 +13,7 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 - Set default values for new movies and Extras, on the desktop and web.
 - Edit catalog properties on the web.
 - Choose and order CSV export columns, including custom fields. Set the separator, title row, quotes and line breaks. Available on the desktop, web and command line.
+- Export SQL commands for MySQL, MariaDB, SQLite or PostgreSQL. Choose the columns and table names, and add or update rows. Available on the desktop, web and command line.
 - Review imports row by row. Match movies by number, title and year, or web address. Update only existing movies or chosen fields. Blank values no longer clear existing ones unless you ask.
 - Choose the movie field for each CSV column on import.
 - Keep a replaced movie in its place in the catalog order when importing.

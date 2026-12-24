@@ -279,7 +279,7 @@ customfieldsmanager.dfm	423	EListAutoAdd	TCheckBox	EListAutoAddClick		Missing	-	
 customfieldsmanager.dfm	434	EListAutoComplete	TCheckBox	EListAutoCompleteClick		Missing	-	-	Missing	Missing	-	-	-	No editor for this field property.
 customfieldsmanager.dfm	445	EDefaultValue	TComboBox			Available	-	Structure	Available	Missing	-	-	-	Sets the default for new movies. Web cannot change it.
 customfieldsmanager.dfm	479	PopupFields	TTBXPopupMenu			N/A	-	-	N/A	N/A	-	-	-	Container. Its items are listed separately.
-export.dfm	1	ExportWin	TExportWin			Partial	-	Export	Partial	Partial	-	-	tests/gui/test_gui_display.py::test_import_and_export_catalog_dialogs_roundtrip_xml	No SQL export and no choice of fields.
+export.dfm	1	ExportWin	TExportWin			Partial	-	Export	Partial	Partial	-	-	tests/gui/test_gui_display.py::test_import_and_export_catalog_dialogs_roundtrip_xml	Fields can be chosen for CSV and SQL only.
 export.dfm	31	btn1	TCorelButton	btn1Click		Missing	-	-	Missing	Missing	-	-	-	No help for this window. The Help menu searches commands.
 export.dfm	39	btn2	TCorelButton			Available	-	Export	Available	Different	-	-	-	Use the page links or the browser Back button on the web.
 export.dfm	48	btn3	TCorelButton	btn3Click		Available	-	Export	Available	Available	-	-	tests/gui/test_gui_display.py::test_import_and_export_catalog_dialogs_roundtrip_xml	-
@@ -302,9 +302,9 @@ export.dfm	205	ECSVDelimiter	TComboBox			Partial	-	Columns in the CSV export opt
 export.dfm	224	ECSVBloc	TComboBox			Partial	-	Columns in the CSV export options	Partial	Partial	-	-	tests/gui/test_gui_display.py::test_csv_export_uses_the_chosen_columns | tests/integration/test_web_editor.py::test_web_csv_export_uses_the_chosen_columns	Quotes every value or only where needed. The quote character is fixed.
 export.dfm	243	ECSVLinebreaks	TComboBox			Available	-	Columns in the CSV export options	Available	Available	-	-	tests/gui/test_gui_display.py::test_csv_export_uses_the_chosen_columns | tests/integration/test_web_editor.py::test_web_csv_export_uses_the_chosen_columns	Leave blank to keep line breaks.
 export.dfm	266	ECSVDelimExtras	TComboBox			Missing	-	-	Missing	Missing	-	-	-	No setting for this CSV detail.
-export.dfm	285	tshSQL	TTabSheet			Missing	-	-	Missing	Missing	-	-	-	No SQL export.
-export.dfm	321	CBSQLDrop	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	No SQL export.
-export.dfm	330	CBSQLCreate	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	No SQL export.
+export.dfm	285	tshSQL	TTabSheet			Available	-	File → Export → SQL	Available	Available	-	-	tests/gui/test_gui_display.py::test_sql_export_uses_the_chosen_tables_and_columns | tests/integration/test_web_editor.py::test_web_sql_export_uses_the_chosen_layout	Blank numbers and dates are written as NULL. Settings are not remembered.
+export.dfm	321	CBSQLDrop	TCheckBox			Available	-	File → Export → SQL	Available	Available	-	-	tests/gui/test_gui_display.py::test_sql_export_uses_the_chosen_tables_and_columns | tests/integration/test_web_editor.py::test_web_sql_export_uses_the_chosen_layout	Blank numbers and dates are written as NULL. Settings are not remembered.
+export.dfm	330	CBSQLCreate	TCheckBox			Available	-	File → Export → SQL	Available	Available	-	-	tests/gui/test_gui_display.py::test_sql_export_uses_the_chosen_tables_and_columns | tests/integration/test_web_editor.py::test_web_sql_export_uses_the_chosen_layout	Blank numbers and dates are written as NULL. Settings are not remembered.
 export.dfm	356	LbSelected	TListBox			Missing	-	-	Missing	Missing	-	-	-	No choice or order of export fields. All fields are written.
 export.dfm	361	LbAvailable	TListBox			Missing	-	-	Missing	Missing	-	-	-	No choice or order of export fields. All fields are written.
 export.dfm	365	BtnAdd	TTBXButton			Missing	-	-	Missing	Missing	-	-	-	No choice or order of export fields. All fields are written.
@@ -313,10 +313,10 @@ export.dfm	371	BtnAddAll	TTBXButton			Missing	-	-	Missing	Missing	-	-	-	No choic
 export.dfm	374	BtnRemAll	TTBXButton			Missing	-	-	Missing	Missing	-	-	-	No choice or order of export fields. All fields are written.
 export.dfm	377	BtnUp	TTBXButton			Missing	-	-	Missing	Missing	-	-	-	No choice or order of export fields. All fields are written.
 export.dfm	380	BtnDown	TTBXButton			Missing	-	-	Missing	Missing	-	-	-	No choice or order of export fields. All fields are written.
-export.dfm	384	ESQLTableName	TEdit			Missing	-	-	Missing	Missing	-	-	-	No SQL export.
-export.dfm	393	CBSQLUpdate	TCheckBox	CBSQLUpdateClick		Missing	-	-	Missing	Missing	-	-	-	No SQL export.
-export.dfm	403	ESQLLinebreaks	TComboBox			Missing	-	-	Missing	Missing	-	-	-	No SQL export.
-export.dfm	423	ESQLTableNameExtras	TEdit			Missing	-	-	Missing	Missing	-	-	-	No SQL export.
+export.dfm	384	ESQLTableName	TEdit			Available	-	File → Export → SQL	Available	Available	-	-	tests/gui/test_gui_display.py::test_sql_export_uses_the_chosen_tables_and_columns | tests/integration/test_web_editor.py::test_web_sql_export_uses_the_chosen_layout	Blank numbers and dates are written as NULL. Settings are not remembered.
+export.dfm	393	CBSQLUpdate	TCheckBox	CBSQLUpdateClick		Available	-	File → Export → SQL	Available	Available	-	-	tests/gui/test_gui_display.py::test_sql_export_uses_the_chosen_tables_and_columns | tests/integration/test_web_editor.py::test_web_sql_export_uses_the_chosen_layout	Blank numbers and dates are written as NULL. Settings are not remembered.
+export.dfm	403	ESQLLinebreaks	TComboBox			Available	-	File → Export → SQL	Available	Available	-	-	tests/gui/test_gui_display.py::test_sql_export_uses_the_chosen_tables_and_columns | tests/integration/test_web_editor.py::test_web_sql_export_uses_the_chosen_layout	Blank numbers and dates are written as NULL. Settings are not remembered.
+export.dfm	423	ESQLTableNameExtras	TEdit			Available	-	File → Export → SQL	Available	Available	-	-	tests/gui/test_gui_display.py::test_sql_export_uses_the_chosen_tables_and_columns | tests/integration/test_web_editor.py::test_web_sql_export_uses_the_chosen_layout	Blank numbers and dates are written as NULL. Settings are not remembered.
 export.dfm	433	tshPictures	TTabSheet			Partial	-	Export Artwork	Partial	Missing	-	-	-	Exports the picture of one movie.
 export.dfm	465	tshAMC	TTabSheet			Available	-	Export	Available	Available	-	-	tests/gui/test_gui_display.py::test_import_and_export_catalog_dialogs_roundtrip_xml	-
 export.dfm	503	rbtNoChangeXML	TRadioButton			Available	-	Export	Available	Available	-	-	-	-
@@ -1566,7 +1566,7 @@ options.dfm	2841	CBCopyPictures	TCheckBox	CBCopyPicturesClick		Partial	-	Export 
 options.dfm	2851	CBLastFileName	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	Export choices are not saved.
 options.dfm	2860	CBOpenExportedFile	TCheckBox			Missing	-	-	Missing	N/A	-	-	-	Exported files do not open automatically. The browser handles downloads.
 options.dfm	2869	ELineBreaks	TComboBox			Missing	-	-	Missing	Missing	-	-	-	HTML exports use <br>. The CLI accepts --line-break.
-options.dfm	2890	ESQLDate	TComboBox			Missing	-	-	Missing	Missing	-	-	-	No SQL export.
+options.dfm	2890	ESQLDate	TComboBox			Missing	-	-	Missing	Missing	-	-	-	SQL dates always use year-month-day.
 options.dfm	2912	EForcePicSizeW	TEdit			Missing	-	-	Missing	Missing	-	-	-	No resizing on export. Extra pictures are not copied.
 options.dfm	2920	EForcePicSizeH	TEdit			Missing	-	-	Missing	Missing	-	-	-	No resizing on export. Extra pictures are not copied.
 options.dfm	2928	CBCopyPicturesInPicDir	TCheckBox			Partial	-	Export HTML Template	Partial	Missing	-	-	tests/gui/test_gui.py::test_window_html_export_with_ant_template_renders_full_and_individual	Set for each export. Not saved.

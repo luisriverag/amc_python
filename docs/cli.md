@@ -44,7 +44,11 @@ To import legacy AMC CSV with Windows-1252 and semicolon separators, run
 The default remains comma-separated UTF-8 with optional BOM. The import
 preserves custom and supplementary CSV columns as flat extra values. CSV
 does not reconstruct custom-field definitions, ordered supplementary
-records, or picture links from picture-status labels. To update movies you already have, run
+records, or picture links from picture-status labels. To fill a database, run `amc -c movies.json export-sql movies.sql`. Add `--database standard` for
+SQLite or PostgreSQL. `--fields`, `--table`, `--extras-table`, `--no-extras`, `--drop`,
+`--no-create` and `--update` choose the commands. `--drop` deletes those tables when the file runs.
+
+To update movies you already have, run
 `amc -c movies.json import films.csv --collision update --match title-year --fields director,country`.
 `--column "Film name=title"` sets the movie field for a CSV column. To choose export columns, run
 `amc -c movies.json export-csv movies.csv --fields number,title,custom:Shelf`.

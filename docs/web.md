@@ -124,7 +124,7 @@ These endpoints use the same editor bearer header.
 | --- | --- |
 | `POST /api/v1/import` | Send a multipart `catalog` upload with `mode` set to `merge` or `replace`. Optional `collision`, `metadata`, `delimiter`, `csv_encoding`, and `native_encoding` match browser import. Returns a diff and a preview token. |
 | `POST /api/v1/import/apply` | Send the token as `{"preview":"..."}`. The token is single-use, expires after ten minutes, and becomes invalid if the catalog changes. |
-| `GET /api/v1/export/{format}` | Download JSON, XML, CSV, HTML, or native AMC. Use `scope=All`, `Checked`, or `Filtered`, plus `sort` and `desc`. Filtered downloads accept the movie-list search and view options. |
+| `GET /api/v1/export/{format}` | Download JSON, XML, CSV, HTML, SQL, or native AMC. Use `scope=All`, `Checked`, or `Filtered`, plus `sort` and `desc`. Filtered downloads accept the movie-list search and view options. |
 | `POST /api/v1/backup` | Send `{"name":"before-import"}` to create a named backup. Existing names return 409. |
 | `GET /api/v1/backups` | List named backups. |
 | `POST /api/v1/restore/{name}` | Replace the working catalog with the named backup. No request body is required. |

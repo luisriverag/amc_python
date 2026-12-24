@@ -347,7 +347,7 @@ def openapi_document(
             "name": "format",
             "in": "path",
             "required": True,
-            "schema": {**string, "enum": ["json", "xml", "csv", "html", "amc"]},
+            "schema": {**string, "enum": ["json", "xml", "csv", "html", "sql", "amc"]},
         },
         *(
             {"name": key, "in": "query", "schema": value}
@@ -377,6 +377,7 @@ def openapi_document(
                 "application/xml",
                 "text/csv",
                 "text/html",
+                "application/sql",
                 "application/octet-stream",
                 "application/zip",
             )

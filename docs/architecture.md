@@ -40,6 +40,8 @@
 | `gui_menus.py`, `gui_layout.py`, `gui_search.py` | Menus, toolbars, columns, thumbnails, search and filters of the main window | Catalog changes outside `CatalogService` |
 | `gui_editor.py`, `gui_extras.py`, `gui_fields.py`, `gui_loans.py`, `gui_pictures.py` | Dialogs for movies, Extras, custom fields, loans and pictures | Persistence |
 | `gui_transfer.py`, `gui_print.py`, `gui_scripts.py` | Import, export, backup, printing and scripts | Format-specific rules |
+| `collection_stats.py`, `charts.py` | Totals and counts by field, and SVG and PNG charts | Widgets, pages and catalog changes |
+| `gui_statistics.py`, `web_statistics.py` | The Statistics window and web page | Counting rules |
 | `gui_common.py` | Helpers the desktop modules share. It imports none of them | Window state |
 | `web.py` | HTTP routing, HTML rendering, editor sessions, and security headers | Persistence or Tk widgets |
 | `web_schema.py` | OpenAPI contract for REST API v1 | Request handling or storage access |

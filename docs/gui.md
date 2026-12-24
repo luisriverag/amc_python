@@ -273,7 +273,13 @@ catalog. Search and text controls keep their own editing keys.
 - Toggle checked/reviewed state for one movie or the extended selection with the
   toolbar or Space. A mixed selection becomes checked; an entirely checked
   selection becomes unchecked. The complete selection is persisted atomically.
-- Review aggregate statistics and normalized title/year duplicate groups.
+- Review statistics and normalized title/year duplicate groups.
+  **Statistics** opens with the totals. Choose a field under **Count by** to see a
+  chart and its numbers. Custom fields and Extra fields are at the end of the list.
+  Choose all, selected, checked or visible movies. **Group values** counts numbers in
+  ranges and merges rare values into **Others**. Dates count by month, or by year when
+  they cover more than ten years. **Save As** writes PNG, SVG or CSV. **Copy** copies
+  the numbers as text for a spreadsheet.
 - Open the selected movie's absolute HTTP or HTTPS URL in the system browser with
   **Open URL** or Ctrl+U. Empty, relative, `file:`, and other non-web URLs are
   rejected rather than passed to the operating system, and the action remains

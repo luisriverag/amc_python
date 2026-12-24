@@ -1050,24 +1050,39 @@ def test_window_loan_in_ignores_missing_selection():
 
 
 def test_window_shows_service_statistics_and_duplicate_count():
+    from amc.gui_statistics import StatisticsWindow
+
     window = _window()
-    window.service.statistics.return_value = {
-        "movies": 3,
-        "checked": 1,
-        "total_length": 120,
-        "average_rating": None,
-        "earliest_year": 1985,
-        "latest_year": 2009,
-    }
-    window.service.duplicates.return_value = [[Movie(), Movie()]]
-
-    with patch("amc.gui.messagebox.showinfo") as showinfo:
+    window.service.catalog = Catalog(
+        [
+            Movie(number=1, title="Alien", year=1985, length=60, checked=True),
+            Movie(number=2, title="alien", year=1985, length=60),
+            Movie(number=3, title="Moon", year=2009),
+        ]
+    )
+    with patch("amc.gui_statistics.StatisticsWindow") as opened:
         window.show_statistics()
+    opened.assert_called_once_with(window)
 
-    message = showinfo.call_args.args[1]
-    assert "Movies: 3" in message
-    assert "Average rating: —" in message
-    assert "Duplicate groups: 1" in message
+    # Fill the rows without creating widgets.
+    view = object.__new__(StatisticsWindow)
+    view.window = window
+    view.fields = []
+    view.scopes = {"All (3)": "all"}
+    view.scope = Mock(get=Mock(return_value="All (3)"))
+    view.field_list = Mock(curselection=Mock(return_value=(0,)))
+    view.panes = Mock(panes=Mock(return_value=()))
+    for name in ("chart_frame", "chart", "group_box", "months_box", "status", "_fill_table"):
+        setattr(view, name, Mock())
+    view.show()
+
+    figures = dict(view.rows)
+    assert figures["Movies"] == "3"
+    assert figures["Checked"] == "1"
+    assert figures["Total length"] == "0 days 2 hours 0 minutes"
+    assert figures["Average rating"] == "—"
+    assert (figures["Earliest year"], figures["Latest year"]) == ("1985", "2009")
+    assert figures["Duplicate groups"] == "1"
 
 
 def test_window_reports_invalid_loan_history_without_opening_dialog():

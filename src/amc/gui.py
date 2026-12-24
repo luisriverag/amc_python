@@ -37,6 +37,7 @@ from . import (
     gui_print,
     gui_scripts,
     gui_search,
+    gui_statistics,
     gui_transfer,
     identity,
     updates,
@@ -254,6 +255,8 @@ class CatalogWindow(ttk.Frame):
     print_preview = gui_print.print_preview
 
     run_catalog_script = gui_scripts.run_catalog_script
+
+    show_statistics = gui_statistics.show_statistics
 
     def __init__(self, master: tk.Tk, path: Path, *, preferences_path: Path | None = None) -> None:
         super().__init__(master, padding=10)
@@ -1660,24 +1663,6 @@ class CatalogWindow(ttk.Frame):
                 raise OSError("no web browser accepted the movie URL")
         except (OSError, ValueError) as error:
             messagebox.showerror(local(self, "Could not open movie URL"), str(error), parent=self)
-
-    def show_statistics(self) -> None:
-        statistics = self.service.statistics()
-        duplicates = self.service.duplicates()
-        labels = {
-            "movies": "Movies",
-            "checked": "Checked",
-            "total_length": "Total length (minutes)",
-            "average_rating": "Average rating",
-            "earliest_year": "Earliest year",
-            "latest_year": "Latest year",
-        }
-        lines = [
-            f"{labels[name]}: {value if value is not None else '—'}"
-            for name, value in statistics.items()
-        ]
-        lines.append(f"Duplicate groups: {len(duplicates)}")
-        messagebox.showinfo(local(self, "Catalog statistics"), "\n".join(lines), parent=self)
 
     def show_duplicates(self) -> None:
         groups = self.service.duplicates()

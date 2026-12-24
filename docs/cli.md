@@ -78,6 +78,12 @@ header row and automatic column assignment. This mode exports flat movie
 fields with AMC headers. AMC computes the formatted title. Picture paths,
 custom fields and supplementary records require native or XML interchange.
 
+To count movies by a field, run `amc -c movies.json stats --by country`.
+Use names such as `media_type`, `decade`, `custom:Shelf` or `extra:category`.
+Add `--output chart.svg` to save a chart. Use `.png` for a picture or `.csv` for the numbers.
+`--chart {bars,columns,share}` sets the kind of chart. `--scope checked` counts checked movies only.
+`--every-value` does not merge rare values or use ranges. `--hide-empty-months` leaves out months without movies.
+
 New working catalogs default to native AMC 4.2 at `catalog.amc`. If only
 `catalog.json` already exists at the default location, it stays active.
 Native saves retain a `.bak` copy and reject unrepresentable edits before
@@ -89,6 +95,8 @@ The JSON shapes are part of the CLI contract:
 - `list` and `search` return arrays of JSON-v1 movie objects.
 - `stats` returns an object with `movies`, `checked`, `total_length`,
   `average_rating`, `earliest_year`, and `latest_year`.
+- `stats --by FIELD` returns an object with `field`, `movies` and `rows`. Each row has
+  a `value`, a number of `movies`, and a `kind`: `value`, `others` or `empty`.
 - `duplicates` returns an array of movie-object arrays grouped by normalized display
   title and year.
 - `inspect` returns a catalog-information object.

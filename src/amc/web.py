@@ -15,6 +15,7 @@ import re
 import secrets
 import time
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass, fields
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -94,6 +95,13 @@ from .web_edit import (
     text_input,
 )
 from .web_schema import openapi_document
+from .web_statistics import (
+    DOWNLOADS,
+    extra_figures,
+    statistics_chart,
+    statistics_download,
+    statistics_form,
+)
 from .web_tools import (
     CATALOG_COLUMNS,
     DEFAULT_CATALOG_COLUMNS,
@@ -1220,9 +1228,16 @@ def _catalog_statistics(catalog: Catalog) -> dict[str, object]:
 
 
 def render_statistics(
-    catalog: Catalog, *, catalog_query: str = "", reload_error: str | None = None
+    catalog: Catalog,
+    *,
+    catalog_query: str = "",
+    reload_error: str | None = None,
+    form: Mapping[str, str] | None = None,
+    source: str = "",
 ) -> str:
-    """Render the same whole-catalog aggregates as the statistics API."""
+    """Render the aggregates of the statistics API, and a chart of one field."""
+    form = form or {}
+    query_values = _catalog_query_values(catalog_query)
     stats = _catalog_statistics(catalog)
     labels = (
         ("Movies", "movies"),
@@ -1263,7 +1278,9 @@ def render_statistics(
         "Statistics",
         f"<header><h1>Catalog statistics</h1><a href='{_catalog_back_link(catalog_query)}'>"
         f"Back to catalog</a></header><main>{_reload_notice(reload_error)}"
-        f"<dl class='stat-summary'>{summary}</dl>"
+        f"{statistics_form(catalog, form, query_values)}"
+        f"<dl class='stat-summary'>{summary}{extra_figures(catalog)}</dl>"
+        f"{statistics_chart(catalog, form, query_values, source)}"
         f"<div class='stat-tables'>{''.join(sections)}</div></main>",
     )
 
@@ -3845,6 +3862,39 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 return
             self._html(report, no_store=True)
 
+        def _statistics(self, service: CatalogService, path: str, query: str) -> None:
+            try:
+                params = parse_qs(query, keep_blank_values=True, max_num_fields=50)
+                form = {key: values[0] for key, values in params.items()}
+                scope = {
+                    f"query_{key}": value for key, value in _catalog_query_values(query).items()
+                }
+                scope |= {key: form[key] for key in ("scope", "numbers") if key in form}
+                movies = self._export_scope(service, scope)
+                catalog = service.catalog
+                if movies is not None:
+                    catalog = Catalog(sorted(movies, key=lambda movie: movie.number))
+                    catalog.metadata = service.catalog.metadata
+                if path in DOWNLOADS:
+                    self._download(*statistics_download(catalog, path, form, service.path.name))
+                    return
+                page = render_statistics(
+                    catalog,
+                    catalog_query=query,
+                    reload_error=state.reload_error,
+                    form=form,
+                    source=service.path.name,
+                )
+            except ValueError as error:
+                self._editor_page(
+                    "Statistics",
+                    f"<p role='alert'>{html.escape(str(error))}</p>",
+                    status=422,
+                    back="/statistics",
+                )
+                return
+            self._html(page)
+
         def do_GET(self) -> None:
             parsed = urlparse(self.path)
             service = state.current()
@@ -4041,14 +4091,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         self.send_error(400, "invalid catalog query")
                     else:
                         self._html(page, no_store=bool(state.auth or preferences))
-                elif parsed.path == "/statistics":
-                    self._html(
-                        render_statistics(
-                            service.catalog,
-                            catalog_query=parsed.query,
-                            reload_error=state.reload_error,
-                        )
-                    )
+                elif parsed.path == "/statistics" or parsed.path in DOWNLOADS:
+                    self._statistics(service, parsed.path, parsed.query)
                 elif parsed.path == "/loan-history":
                     params = parse_qs(parsed.query, keep_blank_values=True)
                     try:

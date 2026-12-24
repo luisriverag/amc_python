@@ -45,9 +45,12 @@ search. These options stay active in sort, page, and movie-detail links.
 levels, category/director/year/borrower groups, movie-number navigation, and
 a random movie from the current results. Grouping and advanced search also
 apply to filtered browser exports. Catalog links preserve the browse settings.
-**Statistics** shows whole-catalog totals, ratings, and the most common
-directors, categories, and countries. Its **Back to catalog** link restores
-your browsing state.
+**Statistics** shows totals, ratings, and the most common directors, categories,
+and countries. It also draws a chart. Choose a field, the movies and the kind of
+chart, then select **Show**. Custom fields and Extra fields are in the list too.
+**Filtered** uses the search that was active in the catalog. Download the chart
+as SVG or PNG, or the numbers as CSV. This needs no account and no JavaScript.
+The **Back to catalog** link restores your browsing state.
 
 **Loan history** shows the newest recorded checkouts and returns first,
 with 100 events per page. **Download TSV** exports the entire history

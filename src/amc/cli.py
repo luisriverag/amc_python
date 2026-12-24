@@ -13,6 +13,8 @@ from typing import overload
 
 from .application import CatalogService
 from .catalog import Catalog
+from .charts import CHARTS, export_bytes
+from .collection_stats import count_by, find_field, rows_text, table_rows
 from .csv_export import layout_from_text
 from .errors import CatalogError
 from .import_plan import UPDATE_FIELDS, ImportPlan
@@ -55,7 +57,7 @@ from .scripts import (
     save_script_configuration,
 )
 from .sql_export import sql_layout_from_text
-from .storage import default_catalog_path
+from .storage import _atomic_binary, default_catalog_path
 
 EXIT_SUCCESS = 0
 EXIT_INVALID_CATALOG = 1
@@ -186,6 +188,40 @@ def _export_scope_movies(catalog: Catalog, scope: str) -> list[Movie] | None:
     if scope == "all":
         return None
     return [movie for movie in catalog if movie.checked]
+
+
+def _field_statistics(
+    args: argparse.Namespace, catalog: Catalog, movies: list[Movie] | None
+) -> int:
+    """Count movies by one field. Print the numbers or save them to a file."""
+    if args.chart and args.output is None:
+        raise ValueError("Choose a file with --output for the chart.")
+    breakdown = count_by(
+        catalog if movies is None else movies,
+        catalog.metadata,
+        find_field(catalog.metadata, args.by),
+        group=not args.every_value,
+        empty_months=not args.hide_empty_months,
+    )
+    if args.output is not None:
+        if args.output.resolve() == args.catalog.resolve():
+            raise ValueError("Choose another file. --output is the catalog.")
+        data = export_bytes(
+            breakdown, args.output.suffix, args.chart or "auto", source=args.catalog.name
+        )
+        with _atomic_binary(args.output) as stream:
+            stream.write(data)
+    if args.as_json:
+        rows = [
+            {"value": row.name(), "kind": row.kind, "movies": row.count} for row in breakdown.rows
+        ]
+        result = {"field": breakdown.field.key, "movies": breakdown.movies, "rows": rows}
+        print(json.dumps(result, ensure_ascii=False, sort_keys=True))
+    elif args.output is not None:
+        print(f"Saved {args.output}")
+    else:
+        print(rows_text(table_rows(breakdown)))
+    return EXIT_SUCCESS
 
 
 def parser() -> argparse.ArgumentParser:
@@ -588,6 +624,20 @@ def parser() -> argparse.ArgumentParser:
     restore.add_argument("source", type=Path)
     stats = commands.add_parser("stats", help="show catalog statistics")
     stats.add_argument("--json", action="store_true", dest="as_json")
+    stats.add_argument(
+        "--by", metavar="FIELD", help="count movies by a field, such as country or custom:Shelf"
+    )
+    stats.add_argument(
+        "--output", type=Path, help="with --by, save a .svg or .png chart, or a .csv table"
+    )
+    stats.add_argument("--chart", choices=tuple(CHARTS), help="chart to save (default: auto)")
+    stats.add_argument("--scope", choices=("all", "checked"), default="all")
+    stats.add_argument(
+        "--every-value", action="store_true", help="do not merge rare values or use ranges"
+    )
+    stats.add_argument(
+        "--hide-empty-months", action="store_true", help="leave out months without movies"
+    )
     duplicates = commands.add_parser("duplicates", help="find duplicate title/year groups")
     duplicates.add_argument("--json", action="store_true", dest="as_json")
     commands.add_parser("gui", help="open the desktop catalog manager")
@@ -1386,7 +1436,12 @@ def _run(args: argparse.Namespace) -> int:
     elif args.command == "renumber":
         service.renumber(args.start, order=args.order, reverse=args.descending)
     elif args.command == "stats":
-        statistics = catalog.statistics()
+        movies_in_scope = _export_scope_movies(catalog, args.scope)
+        if args.by is not None:
+            return _field_statistics(args, catalog, movies_in_scope)
+        if args.output or args.chart or args.every_value or args.hide_empty_months:
+            raise ValueError("Choose a field with --by first.")
+        statistics = (catalog if movies_in_scope is None else Catalog(movies_in_scope)).statistics()
         if args.as_json:
             print(json.dumps(statistics, ensure_ascii=False, sort_keys=True))
         else:

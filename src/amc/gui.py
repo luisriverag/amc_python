@@ -91,6 +91,7 @@ from .preferences import (
     save_preferences,
 )
 from .presentation import MOVIE_GROUP_FIELDS, filter_movies, group_movies, poster_source
+from .script_files import ScriptFiles, load_script_inputs, write_script_export
 from .script_web import SCRIPT_UPDATE_URL, PublisherUnits, download_script_update
 from .scripts import (
     ScriptMergePreview,
@@ -5557,6 +5558,7 @@ class CatalogWindow(ttk.Frame):
     def run_catalog_script(self) -> None:
         from .script_runtime import (
             ScriptCancelled,
+            ScriptSession,
             _read_source,
             preview_catalog_script,
             save_catalog_script,
@@ -5606,6 +5608,9 @@ class CatalogWindow(ttk.Frame):
 
         response_file: Path | None = None
         current_previews: list[ScriptMergePreview] = []
+        script_exports: tuple[tuple[str, bytes], ...] = ()
+        input_files: dict[str, str] = {}
+        output_names: tuple[str, ...] = ()
         preview_running = False
         cancel_requested = False
 
@@ -5627,8 +5632,11 @@ class CatalogWindow(ttk.Frame):
             results.configure(state="disabled")
 
         def clear_preview() -> None:
+            nonlocal script_exports
             current_previews.clear()
+            script_exports = ()
             apply_button.configure(state="disabled")
+            save_files_button.configure(state="disabled")
 
         def selected_path() -> Path | None:
             index = script_choice.current()
@@ -5923,6 +5931,109 @@ class CatalogWindow(ttk.Frame):
                 approved_hosts = tuple(h.strip() for h in raw.split(",") if h.strip())
                 recording_label.set("Live HTTPS" if approved_hosts else "Local execution")
 
+        def choose_files() -> None:
+            """Approve the files a script may read, and name those it may create."""
+            window = tk.Toplevel(dialog)
+            window.title(local(dialog, "Script Files"))
+            window.transient(dialog)
+            window.columnconfigure(0, weight=1)
+            body = ttk.Frame(window, padding=12)
+            body.grid(sticky="nsew")
+            chosen = dict(input_files)
+            ttk.Label(body, text=local(dialog, "Files the script may read")).grid(sticky="w")
+            listing = tk.Listbox(body, width=70, height=5)
+            listing.grid(sticky="ew")
+
+            def refill() -> None:
+                listing.delete(0, "end")
+                for name, source in chosen.items():
+                    listing.insert("end", f"{name}  ←  {source}")
+
+            def add_file() -> None:
+                picked = filedialog.askopenfilename(
+                    parent=window, title=local(dialog, "Add a file for the script")
+                )
+                if not picked:
+                    return
+                name = simpledialog.askstring(
+                    local(dialog, "Script Files"),
+                    "Path the script uses for this file.",
+                    initialvalue=Path(picked).name,
+                    parent=window,
+                )
+                if name and name.strip():
+                    chosen[name.strip()] = picked
+                    refill()
+
+            def remove_file() -> None:
+                if selection := listing.curselection():
+                    del chosen[list(chosen)[selection[0]]]
+                    refill()
+
+            buttons = ttk.Frame(body)
+            buttons.grid(sticky="w", pady=6)
+            add_button = ttk.Button(buttons, text=local(dialog, "Add File…"), command=add_file)
+            add_button.pack(side="left")
+            ttk.Button(buttons, text=local(dialog, "Remove"), command=remove_file).pack(
+                side="left", padx=6
+            )
+            ttk.Label(
+                body, text=local(dialog, "Files the script may create, one path per line")
+            ).grid(sticky="w")
+            outputs = tk.Text(body, width=70, height=4)
+            outputs.grid(sticky="ew")
+            outputs.insert("1.0", "\n".join(output_names))
+            ttk.Label(
+                body,
+                text="The script never writes to your folders. Use Save Files after the preview.",
+                wraplength=520,
+            ).grid(sticky="w", pady=6)
+
+            def accept() -> None:
+                nonlocal output_names
+                names = tuple(
+                    line.strip() for line in outputs.get("1.0", "end").splitlines() if line.strip()
+                )
+                try:
+                    ScriptFiles(load_script_inputs(chosen.items()), names)
+                except _SERVICE_ERRORS as error:
+                    messagebox.showerror(local(dialog, "Script Files"), str(error), parent=window)
+                    return
+                input_files.clear()
+                input_files.update(chosen)
+                output_names = names
+                clear_preview()
+                close()
+
+            def close() -> None:
+                window.destroy()
+                dialog.grab_set()
+
+            footer = ttk.Frame(body)
+            footer.grid(sticky="e")
+            ttk.Button(footer, text=local(dialog, "Cancel"), command=close).pack(side="left")
+            ttk.Button(footer, text=local(dialog, "Use These Files"), command=accept).pack(
+                side="left", padx=6
+            )
+            window.protocol("WM_DELETE_WINDOW", close)
+            window.bind("<Escape>", lambda _event: close())
+            refill()
+            make_modal(window, focus=add_button)
+
+        def save_files() -> None:
+            picked = filedialog.asksaveasfilename(
+                parent=dialog,
+                title=local(dialog, "Save script files"),
+                defaultextension=".zip",
+                filetypes=[("ZIP", "*.zip")],
+            )
+            if not picked:
+                return
+            try:
+                write_script_export(Path(picked), script_exports)
+            except _SERVICE_ERRORS as error:
+                messagebox.showerror(local(dialog, "Save script files"), str(error), parent=dialog)
+
         def preview_script() -> None:
             nonlocal approved_hosts
             clear_preview()
@@ -6020,9 +6131,16 @@ class CatalogWindow(ttk.Frame):
                         control.state(["!disabled"])
 
         def preview_batch(path: Path, options: dict[str, int], parameters: dict[str, str]) -> None:
+            nonlocal script_exports
             outcomes = []
             failures = 0
-            batch_static: dict[str, str] = {}
+            script_session = ScriptSession()
+            catalog_path = self.service.path
+            try:
+                file_inputs = load_script_inputs(input_files.items())
+            except _SERVICE_ERRORS as error:
+                show(f"Failed: {error}")
+                return
             for index, movie in enumerate(movies, 1):
                 heading = f"#{movie.number} {movie.display_title()}"
                 show(f"Previewing {index} of {len(movies)}\n{heading}")
@@ -6033,7 +6151,10 @@ class CatalogWindow(ttk.Frame):
                         movie,
                         iteration=index - 1,
                         iteration_count=len(movies),
-                        batch_static=batch_static,
+                        session=script_session,
+                        catalog_name=catalog_path.name if catalog_path else "",
+                        file_inputs=file_inputs,
+                        file_outputs=output_names,
                         web_hosts=approved_hosts,
                         choose_field=choose_field,
                         choose_tree=lambda caption, message, labels: choose_field(
@@ -6049,7 +6170,10 @@ class CatalogWindow(ttk.Frame):
                         confirm=lambda caption, message: messagebox.askyesnocancel(
                             caption, message, parent=dialog
                         ),
-                        notify=lambda message: messagebox.showinfo(title, message, parent=dialog),
+                        # Cancel stops the run, like Abort in AMC's own message window.
+                        notify=lambda message: messagebox.askokcancel(
+                            title, message, parent=dialog
+                        ),
                         cancelled=poll_cancel,
                         fallback_units_dir=BUNDLED_SCRIPTS,
                     )
@@ -6084,6 +6208,12 @@ class CatalogWindow(ttk.Frame):
                 clear_preview()
                 show("Preview cancelled. The catalog has not changed.")
                 return
+            script_exports = script_session.exports
+            if script_exports:
+                save_files_button.configure(state="normal")
+                outcomes.append(
+                    "Files to save: " + ", ".join(name for name, _data in script_exports)
+                )
             show("\n\n".join(outcomes))
             if current_previews and self.service.is_writable:
                 apply_button.configure(state="normal")
@@ -6099,10 +6229,12 @@ class CatalogWindow(ttk.Frame):
                 first = current_previews[0]
                 if any(p.source_hash != first.source_hash for p in current_previews):
                     raise ValueError("Script changed during preview. Preview again.")
+                numbers = ScriptSession.new_numbers(current_previews)
                 self.service.apply_script_movies(
                     (preview.movie for preview in current_previews),
                     script_name=first.script_name,
                     source_hash=first.source_hash,
+                    numbers=numbers,
                 )
             except _SERVICE_ERRORS as error:
                 messagebox.showerror(
@@ -6110,7 +6242,15 @@ class CatalogWindow(ttk.Frame):
                 )
                 return
             dialog.destroy()
-            self.refresh(reveal=movies[0].number)
+            self.refresh(reveal=numbers.get(movies[0].number, movies[0].number))
+            if numbers:
+                # Row IDs are movie numbers, so follow the same movies to their new rows.
+                renumbered = [str(numbers.get(m.number, m.number)) for m in movies]
+                rows = [row for row in renumbered if self.table.exists(row)]
+                self.table.selection_set(rows)
+                if rows:
+                    self.table.focus(rows[0])
+                    self.table.see(rows[0])
             if len(movies) > 1:
                 self._report_batch(len(current_previews), len(movies))
 
@@ -6156,6 +6296,7 @@ class CatalogWindow(ttk.Frame):
                 execution,
                 ttk.Button(recording, text=local(self, "Open Recording…"), command=open_recording),
                 ttk.Button(recording, text=local(self, "Live HTTPS…"), command=choose_hosts),
+                ttk.Button(recording, text=local(self, "Script Files…"), command=choose_files),
                 ttk.Button(recording, text=local(self, "Clear"), command=clear_recording),
             ],
         )
@@ -6168,6 +6309,10 @@ class CatalogWindow(ttk.Frame):
         preview_button.pack(side="left", padx=6)
         apply_button = ttk.Button(actions, text="Apply", command=apply, state="disabled")
         apply_button.pack(side="left")
+        save_files_button = ttk.Button(
+            actions, text=local(self, "Save Files…"), command=save_files, state="disabled"
+        )
+        save_files_button.pack(side="left", padx=6)
         script_choice.bind("<<ComboboxSelected>>", select_script)
         dialog.bind("<Escape>", lambda _event: cancel_or_close())
         dialog.protocol("WM_DELETE_WINDOW", cancel_or_close)

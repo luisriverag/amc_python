@@ -5,6 +5,12 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ## [Unreleased]
 
+- Run one script across several movies with shared variables in the CLI, desktop and browser. `run-script` accepts several movie numbers.
+- Let scripts propose new movie numbers, checked state and color tags. Renumbering is previewed, saved together, and undone as one change.
+- Choose the files a script may read or create in the desktop and browser Script Managers, then save created files as a ZIP.
+- Add the AMC script regular expressions, file and folder helpers, natural sorting, and remaining Extra, picture and option functions. Regular expressions stop after two seconds.
+- Script messages no longer end a desktop or browser run. The desktop can continue or stop, and the browser lists messages with the results.
+- Run FilmAffinity (ES) through the built-in HTTPS requests in place of its `curl.exe` launcher.
 - Navigate the current desktop results from the movie editor without losing drafts.
 - Keep web edits recoverable after validation errors, write failures, stale submissions, temporary catalog failures, and expired editor sessions, and improve editing on narrow screens.
 - Localize desktop movie editing and save and recovery feedback in Spanish and French.

@@ -606,11 +606,13 @@ installer scripts and representative revisions as runtime regression tests.
   group sorting against original AMC. Offline tests cover alphabetic sorting
   with headings and preservation of the original result IDs.
 - [ ] **Verify text and numeric helpers.** Compare `UTF8Encode`, `Ord`,
-  `FloatToStr` and `StringReplace2` in 0.7.0 with original AMC. Add bounded
-  regex search, captures and replacement, and compare the results.
+  `FloatToStr` and `StringReplace2` in 0.7.0 with original AMC. Bounded regex
+  search, captures and replacement now follow the TRegExpr dialect. Compare
+  their results with original AMC.
 - [ ] **Verify field enumeration and batch state.** Compare `GetFieldCount`,
   `GetFieldName`, and `GetFieldTag` with AMC. Verify iteration, selection,
-  and the lifetime of static values across movies and script runs. Plan
+  and the lifetime of static values across movies and script runs. Variables
+  now persist within a batch, as inferred from original scripts. Plan
   preview and confirmation for scripts that queue new movies.
 - [ ] **Extend provider request support.** Cover request headers,
   referers, cookies, and redirects where the core importers need them.
@@ -620,9 +622,9 @@ installer scripts and representative revisions as runtime regression tests.
   status, dimensions, and format. The runtime can report dimensions and
   format for embedded movie and Extra pictures. The CLI accepts explicit
   files for XML and string-list input and stages XML, text, and picture
-  outputs for ZIP export. Add a desktop and browser review for these
-  file allowances and test remaining original file APIs. Evaluate
-  external program launching separately from catalog operations.
+  outputs for ZIP export. The desktop and browser offer the same file
+  allowances. Copying, moving and listing work on a virtual folder layout.
+  Compare the results with original AMC. External programs are not launched.
 
 ### Compatibility work
 
@@ -689,8 +691,8 @@ Provider execution requires script-by-script verification.
   Extras, and equivalent results in original AMC.
 
 - [ ] **Extend verified provider coverage.** Use the [per-script ledger](script-results-v1.tsv)
-  to track recorded and live workflows for the retained importers. Close the
-  Filmweb description formatter gap and verify its cast and photo modes. Verify
+  to track recorded and live workflows for the retained importers. Test
+  Filmweb pages with descriptions and verify its cast and photo modes. Verify
   DVD Empire and Cineguide with the packaged units, then record live metadata
   and artwork where the provider allows requests. For each additional provider
   entering the support set, verify preview, apply, reopen, Undo and recovery

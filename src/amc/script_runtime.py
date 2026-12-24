@@ -7,7 +7,6 @@ import hashlib
 import html
 import io
 import json
-import locale
 import math
 import ntpath
 import re
@@ -15,12 +14,11 @@ import shutil
 import time
 import xml.etree.ElementTree as ET
 from collections import deque
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path, PureWindowsPath
 from typing import Any
-from unicodedata import combining, normalize
 from urllib.parse import quote, unquote
 
 from defusedxml.common import DefusedXmlException
@@ -31,6 +29,9 @@ from .application import CatalogService
 from .custom_fields import CustomField, editable_custom_fields, with_custom_values
 from .model import Movie
 from .script_files import MAX_FILE_BYTES, ScriptFiles
+from .script_functions import CATALOG_DIR, DIRECTORIES, NOT_HANDLED, expand, pure_function
+from .script_regex import TIME_LIMIT as _REGEX_SECONDS
+from .script_regex import ScriptRegex
 from .script_web import ScriptConnectionError, ScriptWeb
 from .scripts import (
     ScriptFieldChange,
@@ -50,13 +51,37 @@ _MAX_RECORDING = 2 * 1024 * 1024
 _MAX_UNITS = 16
 _MAX_UNIT_BUNDLE = 8 * 1024 * 1024
 _MAX_LIST_ITEMS = 10_000
+_MAX_ARRAY_SIZE = 1_000_000
+_MAX_STEPS = 500_000
+_MAX_NOTICES = 100
 _FORM = "application/x-www-form-urlencoded"
+_SCRIPT_DETAILS = {
+    "authors",
+    "title",
+    "description",
+    "site",
+    "version",
+    "comments",
+    "license",
+}
 _TREE_ARITIES = {"picktreeexec": 1, "picktreeexec2": 2, "picktreeexec3": 2, "picktreeexec4": 3}
 _GET_ARITIES = {"getpage": 1, "getpage2": 2, "getpage3": 3, "getpage4": 4, "getpage5": 5}
 _EXTRA_KEY = "native_supplementary_records"
 _PICTURE_KEY = "native_picture_base64"
 _PICTURE_PROPERTIES = {"width", "height", "ext"}
 _PICTURE_EXTENSIONS = {"JPEG": ".jpg", "PNG": ".png", "GIF": ".gif", "BMP": ".bmp", "WEBP": ".webp"}
+# This installer unit downloads pages by launching curl.exe for old Windows TLS.
+# The host already makes HTTPS requests itself, with the same approvals as GetPage.
+_REPLACED_UNITS = {
+    "externalcurlhandler": """unit ExternalCurlHandler;
+uses StringUtils7552;
+function GetPage5Advanced(address: string; referer: string; cookies: string; content: string; headers: string): string;
+begin
+  Result := GetPage5(address, referer, cookies, content, headers);
+end;
+begin
+end."""
+}
 _XML_TYPES = {
     "tjvsimplexml",
     "tjvsimplexmlelem",
@@ -69,15 +94,6 @@ _XML_TYPES = {
 _URL_PARAM_SAFE = "".join(
     chr(value) for value in range(33, 127) if chr(value) not in '*<>#%"{}|\\^[]`'
 )
-# Single-byte comparison tables retain the original one-based search offsets.
-_ANSI_CHARS = bytes(range(256)).decode("cp1252", errors="ignore")
-_ANSI_LOWER = str.maketrans({char: char.lower() for char in _ANSI_CHARS})
-_ANSI_UNACCENTED = str.maketrans(
-    {
-        char: "".join(part for part in normalize("NFD", char) if not combining(part))
-        for char in _ANSI_CHARS
-    }
-)
 _TOKEN = re.compile(
     r"(?P<skip>\s+|\(\*[\s\S]*?\*\)|\{[^}]*\}|//[^\r\n]*)"
     r"|(?P<string>'(?:''|[^'\r\n])*')|(?P<char>#[0-9]{1,7})"
@@ -86,6 +102,9 @@ _TOKEN = re.compile(
 )
 # IDs from the upstream fields.pas runtime contract.
 _FIELDS = {
+    0: "number",
+    1: "checked",
+    2: "color_tag",
     3: "media_label",
     4: "media_type",
     5: "source",
@@ -206,6 +225,84 @@ _CONSTANTS.update(
         for prefix in ("extrafield", "e")
     }
 )
+_CONSTANTS.update(
+    extrafieldpicturestatus=9,
+    epicturestatus=9,
+    picstatusundefine=0,
+    picstatusstored=1,
+    picstatuscopiedincatdir=2,
+    picstatuscopiedinpicdir=3,
+    picstatuslinkrel=4,
+    picstatuslinkabs=5,
+    picstatusnone=6,
+    picimportstore=1,
+    picimportcopyincatdir=2,
+    picimportlinkrel=3,
+    picimportlinkabs=4,
+    picimportcopyinpicdir=5,
+)
+_EXTRA_TAGS = (
+    "ENumber",
+    "EChecked",
+    "ETag",
+    "ETitle",
+    "ECategory",
+    "EURL",
+    "EDescription",
+    "EComments",
+    "ECreatedBy",
+    "EPictureStatus",
+)
+_PICTURE_STATUS = {
+    1: "1 - Picture stored in catalog",
+    2: "2 - Picture copied in catalog folder",
+    3: "3 - Picture copied in pictures folder",
+    4: "4 - External picture with relative link",
+    5: "5 - External picture with absolute link",
+    6: "6 - No picture",
+}
+_COLOR_TAGS = 13
+_FIELD_TYPES = {
+    **dict.fromkeys((0, 2, 20, 21, 29, 31, 37, 39), "ftInteger"),
+    **dict.fromkeys((9, 10), "ftReal1"),
+    **dict.fromkeys((6, 8), "ftDate"),
+    1: "ftBoolean",
+    **dict.fromkeys((24, 27), "ftUrl"),
+    **dict.fromkeys((18, 25, 26), "ftText"),
+    **dict.fromkeys((4, 5, 7, 19, 22, 23, 28, 30, 33, 34, 35), "ftList"),
+}
+_EXTRA_TYPES = {
+    0: "ftInteger",
+    1: "ftBoolean",
+    5: "ftUrl",
+    **dict.fromkeys((6, 7), "ftText"),
+    **dict.fromkeys((2, 4, 8), "ftList"),
+}
+# Record functions by name and argument count, with AMC's answer for a missing record.
+_EXTRA_RECORD_CALLS: dict[tuple[str, int], Any] = {
+    ("getextrafield", 2): "",
+    ("setextrafield", 3): None,
+    ("setextraselected", 2): None,
+    ("isextraselected", 1): False,
+    ("deleteextra", 1): False,
+    ("deleteextraofscript", 1): False,
+    ("deleteextracreatedby", 2): False,
+    ("extrapictureexists", 1): False,
+    ("exportextrapicture", 2): False,
+    ("getextrapicture", 2): False,
+    ("getextrapicture2", 3): False,
+    ("importextrapicture", 2): False,
+    ("importextrapicture2", 3): False,
+    ("convertextrapicture", 3): False,
+    ("removeextrapicture", 1): False,
+    ("getextrapicturestatus", 1): 0,
+    ("getextrapicturesize", 1): -1.0,
+    ("getextrapicturewidth", 1): 0,
+    ("getextrapictureheight", 1): 0,
+    ("getextrapictureext", 1): "",
+    ("getextrapicturepath", 1): "",
+    ("getextrapicturefullpath", 1): "",
+}
 _PRECEDENCE = {
     "or": 1,
     "xor": 1,
@@ -231,6 +328,7 @@ _PRECEDENCE = {
 class _Extra:
     values: dict[str, Any]
     added: bool = False
+    selected: bool = False
 
 
 @dataclass(frozen=True)
@@ -248,11 +346,14 @@ class _ArrayType:
 
 @dataclass(eq=False)
 class _Array:
+    """A script array that stores only assigned items, so a huge length stays cheap."""
+
     kind: _ArrayType
-    items: list[str | int | float]
+    size: int
+    items: dict[int, str | int | float]
 
     def offset(self, index: Any) -> int:
-        if type(index) is not int or not 0 <= index - self.kind.low < len(self.items):
+        if type(index) is not int or not 0 <= index - self.kind.low < self.size:
             raise ValueError("script array index out of bounds")
         return index - self.kind.low
 
@@ -800,7 +901,9 @@ def _load_program(
         if name == "stringutils1" and pinned is None and not matches:
             scope = _ScriptScope({"remainingtext": ""}, {}, {}, [])
         else:
-            if pinned is not None:
+            if name in _REPLACED_UNITS:
+                unit_source = _REPLACED_UNITS[name]
+            elif pinned is not None:
                 unit_source = pinned
             elif not matches and fetch_unit is not None:
                 unit_source = fetch_unit(name)
@@ -876,6 +979,7 @@ class _Host:
         fallback_units_dir: Path | None,
         pinned_units: dict[str, str],
         files: ScriptFiles,
+        catalog_name: str = "",
     ) -> None:
         hashes: dict[str, str] = {}
         self.scope, self.units = _load_program(
@@ -889,32 +993,21 @@ class _Host:
         if not isinstance(locks, list) or not all(isinstance(item, str) for item in locks):
             raise ValueError("Invalid catalog script field locks")
         self.locks = {_normalized(item) for item in locks}
-        self.movie = movie
         self.script = script
         self.files = files
-        self.fields: dict[str, object] = {}
-        self.picture_data: str | None = None
-        self.custom_fields: dict[str, CustomField] = {}
-        for field in editable_custom_fields(movie, metadata):
-            self.custom_fields[field.tag.casefold()] = field
-        self.custom_values: dict[str, str] = {}
+        self.catalog_name = catalog_name
+        self.set_movie(movie, metadata)
         self.excluded_fields = {_normalized(name) for name in script.excluded_fields}
-        records = movie.to_dict()["extras"].get(_EXTRA_KEY, [])
-        if not isinstance(records, list) or not all(isinstance(item, dict) for item in records):
-            raise ValueError("invalid supplementary records")
-        self.extras = [_Extra(record) for record in records]
         self.extra_excluded = {_normalized(name) for name in script.excluded_extra_fields}
         self.responses = responses
         self.web = web
         self.options = {option.name.casefold(): option.value for option in script.options}
+        self.option_sizes = {o.name.casefold(): len(o.values) for o in script.options}
         self.parameters = {param.name.casefold(): param.value for param in script.parameters}
         self.static: dict[str, str] = {}
         self.iteration = 0
         self.iteration_count = 1
-        self.regex_match = ""
-        self.regex_pattern = ""
-        self.regex_matches: Iterator[re.Match[str]] = iter(())
-        self.sleep_ms = 0
+        self.regex = ScriptRegex(_MAX_VALUE)
         self.raise_connection_errors = True
         self.selection = deque(selected_fields)
         self.choose_field = choose_field
@@ -927,16 +1020,44 @@ class _Host:
         self.cancelled = cancelled
         self.license_accepted: int | None = None
         self.pick_list: list[str] = []
+        self.pick_title = "Select a result"
         self.choose_tree = choose_tree
         self.tree_title = "Select a result"
         self.tree_more = ""
         self.tree_headings: list[str] = []
         self.choices: list[_TreeChoice] = []
+        self.retained_characters = 0
+        for scope in [*self.units, self.scope]:
+            scope.variables.update(self.initialize_variables(scope.variables))
+
+    def set_movie(self, movie: Movie, metadata: dict[str, object]) -> None:
+        """Start on a movie with fresh proposals and allowances."""
+        self.movie = movie
+        self.fields: dict[str, object] = {}
+        self.number: int | None = None
+        self.picture_data: str | None = None
+        self.custom_fields: dict[str, CustomField] = {}
+        for field in editable_custom_fields(movie, metadata):
+            self.custom_fields[field.tag.casefold()] = field
+        self.custom_values: dict[str, str] = {}
+        records = movie.to_dict()["extras"].get(_EXTRA_KEY, [])
+        if not isinstance(records, list) or not all(isinstance(item, dict) for item in records):
+            raise ValueError("invalid supplementary records")
+        self.extras = [_Extra(record) for record in records]
+        self.sleep_ms = 0
         self.steps = 0
         self.list_characters = 0
         self.array_slots = 0
-        for scope in [*self.units, self.scope]:
-            scope.variables.update(self.initialize_variables(scope.variables))
+        self.notices = 0
+
+    def next_movie(self, movie: Movie, metadata: dict[str, object], web: ScriptWeb | None) -> None:
+        """Continue a batch. Script variables, lists, and options keep their values."""
+        self.retained_characters += self.list_characters
+        if self.retained_characters > 64 * _MAX_VALUE:
+            raise ValueError("script batch text limit reached")
+        self.set_movie(movie, metadata)
+        self.web = web
+        self.regex.remaining = _REGEX_SECONDS
 
     def run(self) -> None:
         main = self.scope
@@ -952,7 +1073,7 @@ class _Host:
         self.steps += 1
         if self.cancelled is not None and self.steps % 64 == 0 and self.cancelled():
             raise ScriptCancelled()
-        if self.steps > 10_000:
+        if self.steps > _MAX_STEPS:
             raise ValueError("script execution limit reached")
 
     def assign(self, local: dict[str, Any], name: str, value: Any) -> None:
@@ -976,16 +1097,14 @@ class _Host:
     def copy_value(self, value: Any) -> Any:
         if isinstance(value, _Array):
             self.charge_array_slots(len(value.items))
-            return _Array(value.kind, value.items.copy())
+            return _Array(value.kind, value.size, value.items.copy())
         return value
 
     def initialize_variables(self, variables: dict[str, Any]) -> dict[str, Any]:
         frame = dict(variables)
         for name, kind in variables.items():
             if isinstance(kind, _ArrayType):
-                size = kind.size or 0
-                self.charge_array_slots(size)
-                frame[name] = _Array(kind, [kind.default] * size)
+                frame[name] = _Array(kind, kind.size or 0, {})
         return frame
 
     def assign_index(self, local: dict[str, Any], name: str, index: Any, value: Any) -> None:
@@ -1099,7 +1218,7 @@ class _Host:
             ):
                 raise ValueError("script array literal requires one supported item type")
             self.charge_array_slots(len(items))
-            return _Array(_ArrayType(type(sample)()), items)
+            return _Array(_ArrayType(type(sample)()), len(items), dict(enumerate(items)))
         if kind == "name":
             name = args[0]
             for values in (
@@ -1123,7 +1242,7 @@ class _Host:
             sequence = self.evaluate(args[0], local)
             index = self.evaluate(args[1], local)
             if isinstance(sequence, _Array):
-                return sequence.items[sequence.offset(index)]
+                return sequence.items.get(sequence.offset(index), sequence.kind.default)
             if isinstance(sequence, str) and type(index) is int and 1 <= index <= len(sequence):
                 return sequence[index - 1]
             raise ValueError("script indexed read requires a valid array or string index")
@@ -1192,6 +1311,9 @@ class _Host:
             return a >= b
         return a == b if op == "=" else a != b
 
+    def can_set_field(self, field: str) -> bool:
+        return _normalized(field) not in self.locks | self.excluded_fields
+
     @staticmethod
     def field(index: int) -> str:
         if type(index) is not int or index not in _FIELDS:
@@ -1200,8 +1322,7 @@ class _Host:
 
     def _can_set_extra(self, field: str) -> bool:
         return bool(
-            field != "number"
-            and not {
+            not {
                 _normalized(field),
                 "e" + _normalized(field),
                 "extrafield" + _normalized(field),
@@ -1209,102 +1330,334 @@ class _Host:
             & self.extra_excluded
         )
 
+    def _picture_status(self, embedded: object, linked: object) -> int:
+        if embedded:
+            return 1
+        if not isinstance(linked, str) or not linked:
+            return 6
+        if ntpath.basename(linked) == linked:
+            return 2
+        folder = (self.catalog_name + "_pics\\").lower()
+        if self.catalog_name and linked.replace("/", "\\").lower().startswith(folder):
+            return 3
+        return 5 if ntpath.splitdrive(linked)[0] or linked[0] in "/\\" else 4
+
+    def _delete_extra(self, index: int, created_by: str | None = None) -> bool:
+        record = self.extras[index]
+        if created_by is not None and record.values.get("created_by", "") != created_by:
+            return False
+        if not record.added and not self.script.delete_extras:
+            return False
+        del self.extras[index]
+        return True
+
     def extra_call(self, name: str, values: list[Any]) -> Any:
-        if name == "exportextrapicture" and len(values) == 2 and isinstance(values[1], str):
-            index = values[0]
-            if type(index) is not int or not 0 <= index < len(self.extras):
-                return False
-            picture_record = self.extras[index].values
-            return self.export_picture(
-                values[1], picture_record.get("picture_base64"), picture_record.get("picture_path")
-            )
-        property_name = name.removeprefix("getextrapicture")
-        if (
-            name.startswith("getextrapicture")
-            and property_name in _PICTURE_PROPERTIES
-            and len(values) == 1
-        ):
-            index = values[0]
-            picture_record = (
-                self.extras[index].values
-                if type(index) is int and 0 <= index < len(self.extras)
-                else {}
-            )
-            return _picture_property(
-                property_name,
-                picture_record.get("picture_base64"),
-                picture_record.get("picture_path"),
-            )
-        if name == "getextracount" and not values:
-            return len(self.extras)
-        if name == "canaddextras" and not values:
-            return self.script.add_extras
-        if name == "candeleteextras" and not values:
-            return self.script.delete_extras
-        if name == "canmodifyextras" and not values:
-            return self.script.modify_extras
+        """Run the host functions for supplementary records."""
+        simple: dict[str, Any] = {
+            "getextracount": len(self.extras),
+            "canaddextras": self.script.add_extras,
+            "candeleteextras": self.script.delete_extras,
+            "canmodifyextras": self.script.modify_extras,
+            "cansetextrapicture": self.script.extra_picture,
+            "getextrafieldcount": len(_EXTRA_TAGS),
+        }
+        if name in simple and not values:
+            return simple[name]
         if name == "addextra" and not values:
             if not self.script.add_extras:
                 return -1
             if len(self.extras) >= 1000:
                 raise ValueError("script supplementary record limit reached")
             self.extras.append(
-                _Extra({"checked": True, "created_by": self.script.title}, added=True)
+                _Extra(
+                    {"checked": True, "created_by": self.script.title}, added=True, selected=True
+                )
             )
             return len(self.extras) - 1
-        if name == "cansetextrafield" and len(values) == 1:
-            return self._can_set_extra(_extra_field(values[0]))
-        if name in {"getextrapicture", "extrapictureexists"}:
-            picture_arity = 2 if name == "getextrapicture" else 1
-            if len(values) == picture_arity:
-                index = values[0]
-                if type(index) is not int or not 0 <= index < len(self.extras):
-                    return False
-                record = self.extras[index]
-                if name == "extrapictureexists":
-                    return bool(
-                        record.values.get("picture_base64") or record.values.get("picture_path")
-                    )
-                if not self.script.extra_picture or not (record.added or self.script.modify_extras):
-                    return False
-                return self.store_extra_picture(record, values[1])
-        if name in {"getextrafield", "setextrafield", "deleteextra", "isextraselected"}:
-            arity = {"getextrafield": 2, "setextrafield": 3, "deleteextra": 1, "isextraselected": 1}
-            if len(values) == arity[name]:
-                index = values[0]
-                if type(index) is not int or not 0 <= index < len(self.extras):
-                    return "" if name == "getextrafield" else False
-                record = self.extras[index]
-                if name == "isextraselected":
-                    return record.added
-                if name == "deleteextra":
-                    if record.added or self.script.delete_extras:
-                        del self.extras[index]
-                        return True
-                    return False
-                field = _extra_field(values[1])
-                if name == "getextrafield":
-                    return str(index + 1 if field == "number" else record.values.get(field, ""))
-                if (record.added or self.script.modify_extras) and self._can_set_extra(field):
-                    value = values[2]
-                    if not isinstance(value, str) or len(value) > _MAX_VALUE:
-                        raise ValueError(
-                            "SetExtraField requires a string within the script size limit"
-                        )
-                    record.values[field] = (
-                        value.casefold() in {"true", "1"} if field == "checked" else value
-                    )
-                return None
+        if name == "findextra" and len(values) == 1:
+            tag = str(values[0]).casefold()
+            return next(
+                (
+                    index
+                    for index, item in enumerate(self.extras)
+                    if str(item.values.get("tag", "")).casefold() == tag
+                ),
+                -1,
+            )
+        creator = {
+            ("clearextras", 0): None,
+            ("clearextrasofscript", 0): self.script.title,
+            ("clearextrascreatedby", 1): values[0] if values else "",
+        }
+        if (name, len(values)) in creator:
+            for index in reversed(range(len(self.extras))):
+                self._delete_extra(index, creator[name, len(values)])
+            return None
+        if len(values) == 1 and name in {
+            "cansetextrafield",
+            "getextrafieldname",
+            "getextrafieldtag",
+            "getextrafieldtype",
+        }:
+            field_index = values[0]
+            valid = type(field_index) is int and 0 <= field_index < len(_EXTRA_TAGS)
+            if name == "cansetextrafield":
+                return (
+                    valid and field_index != 9 and self._can_set_extra(_EXTRA_FIELDS[field_index])
+                )
+            if not valid:
+                return ""
+            if name == "getextrafieldtype":
+                return _EXTRA_TYPES.get(field_index, "ftString")
+            tag = _EXTRA_TAGS[field_index]
+            return (
+                tag if name == "getextrafieldtag" else re.sub(r"(?<=[a-z])(?=[A-Z])", " ", tag[1:])
+            )
+        if (name, len(values)) in _EXTRA_RECORD_CALLS:
+            index = values[0]
+            if type(index) is not int or not 0 <= index < len(self.extras):
+                return _EXTRA_RECORD_CALLS[name, len(values)]
+            return self._extra_record_call(name, index, values[1:])
         raise ValueError(f"unsupported AMC script operation: {name}")
 
-    def export_picture(self, name: str, embedded: object, linked: object) -> bool:
+    def _extra_record_call(self, name: str, index: int, values: list[Any]) -> Any:
+        record = self.extras[index]
+        embedded, linked = (record.values.get(key) for key in ("picture_base64", "picture_path"))
+        editable = record.added or self.script.modify_extras
+        if name == "isextraselected":
+            return record.selected
+        if name == "setextraselected":
+            record.selected = bool(values[0])
+            return None
+        if name == "deleteextra":
+            return self._delete_extra(index)
+        if name in {"deleteextraofscript", "deleteextracreatedby"}:
+            return self._delete_extra(index, values[0] if values else self.script.title)
+        if name == "extrapictureexists":
+            return bool(embedded or linked)
+        if name == "exportextrapicture":
+            return self.export_picture(values[0], embedded, linked)
+        if name == "getextrafield":
+            if values[0] == 9:
+                return _PICTURE_STATUS[self._picture_status(embedded, linked)]
+            field = _extra_field(values[0])
+            return str(index + 1 if field == "number" else record.values.get(field, ""))
+        if name == "setextrafield":
+            field, value = _extra_field(values[0]), values[1]
+            if not isinstance(value, str) or len(value) > _MAX_VALUE:
+                raise ValueError("SetExtraField requires a string within the script size limit")
+            if field == "number":
+                position = int(value) - 1 if re.fullmatch(r"[0-9]{1,9}", value.strip()) else -1
+                if 0 <= position < len(self.extras):
+                    self.extras.insert(position, self.extras.pop(index))
+            elif editable and self._can_set_extra(field):
+                record.values[field] = (
+                    value.casefold() not in {"", "0", "false"} if field == "checked" else value
+                )
+            return None
+        if name.startswith("getextrapicture") and not values:
+            return self._picture_details(name.removeprefix("getextrapicture"), embedded, linked)
+        if not self.script.extra_picture or not editable:
+            return False
+        if name in {"getextrapicture", "getextrapicture2"}:
+            self._check_picture_metadata(values[1] if len(values) > 1 else "")
+            picture = self.download_picture(values[0])
+        elif name in {"importextrapicture", "importextrapicture2"}:
+            picture = self._read_picture(values[0])
+        elif name == "convertextrapicture":
+            picture = self._converted_picture(embedded, linked, *values)
+        else:
+            picture = b""  # RemoveExtraPicture
+        if picture is None:
+            return False
+        record.values["picture_base64"] = base64.b64encode(picture).decode("ascii")
+        record.values["picture_path"] = ""
+        return True
+
+    def _picture_details(self, detail: str, embedded: object, linked: object) -> Any:
+        path = linked if isinstance(linked, str) and not embedded else ""
+        if detail == "path":
+            return path
+        if detail == "fullpath":
+            return expand(path) if path else ""
+        if detail == "status":
+            return self._picture_status(embedded, linked)
+        if detail == "size":
+            data = self._picture_bytes(embedded, linked, required=False)
+            return float(len(data)) if data else -1.0
+        if not embedded and path and self.files.exists(path) and detail != "ext":
+            embedded = base64.b64encode(self.files.read(path)).decode("ascii")
+        return _picture_property(detail, embedded, linked)
+
+    def _picture_bytes(self, embedded: object, linked: object, *, required: bool) -> bytes | None:
         if isinstance(embedded, str) and embedded:
             if len(embedded) > MAX_FILE_BYTES * 4 // 3 + 4:
                 raise ValueError("Script picture exceeds the file size limit.")
-            data = base64.b64decode(embedded, validate=True)
-        elif isinstance(linked, str) and linked:
-            data = self.files.read(linked)
-        else:
+            return base64.b64decode(embedded, validate=True)
+        if isinstance(linked, str) and linked and (required or self.files.exists(linked)):
+            return self.files.read(linked)
+        return None
+
+    def _read_picture(self, name: str) -> bytes:
+        return CatalogService._prepare_picture(
+            self.files.read(name), max_pixels=8_000_000, crop=None
+        )
+
+    def _converted_picture(
+        self, embedded: object, linked: object, width: Any, height: Any
+    ) -> bytes | None:
+        if type(width) is not int or type(height) is not int:
+            raise ValueError("script picture dimensions must be integers")
+        data = self._picture_bytes(embedded, linked, required=False)
+        if data is None:
+            return None
+        data = CatalogService._prepare_picture(data, max_pixels=8_000_000, crop=None)
+        with Image.open(io.BytesIO(data)) as image:
+            limits = (width if width > 0 else image.width, height if height > 0 else image.height)
+            converted = image.convert("RGB")
+        converted.thumbnail(limits)
+        output = io.BytesIO()
+        converted.save(output, "JPEG", quality=90)
+        return output.getvalue()
+
+    def _check_picture_metadata(self, referer: str = "", content: str = "") -> None:
+        if self.web is not None and (referer or content not in {"", "*/*"}):
+            raise ValueError("script picture request metadata requires a response recording")
+
+    def movie_picture(self) -> tuple[object, object]:
+        """Return the embedded data and the link as this run would leave them."""
+        if self.picture_data is not None:
+            return self.picture_data, self.fields.get("picture", "")
+        return self.movie.extras.get(_PICTURE_KEY), self.movie.picture
+
+    def picture_call(self, name: str, values: list[Any]) -> Any:
+        """Run the host functions for the movie picture, or return NOT_HANDLED."""
+        embedded, linked = self.movie_picture()
+        allowed = self.script.picture and "picture" not in self.locks
+        if not values:
+            if name == "cansetpicture":
+                return allowed
+            if name == "pictureexists":
+                return bool(embedded or linked)
+            if name == "removepicture":
+                if allowed:
+                    self.fields["picture"] = self.picture_data = ""
+                return allowed
+            detail = name.removeprefix("get").removeprefix("picture")
+            if detail in {*_PICTURE_PROPERTIES, "path", "fullpath", "status", "size"}:
+                return self._picture_details(detail, embedded, linked)
+            return NOT_HANDLED
+        if name == "exportpicture" and len(values) == 1:
+            return self.export_picture(values[0], embedded, linked)
+        arity = {"getpicture": 1, "getpicture2": 2, "getpicture3": 3}
+        if (name, len(values)) in {
+            *arity.items(),
+            ("importpicture", 1),
+            ("importpicture2", 2),
+            ("convertpicture", 2),
+        }:
+            if not allowed:
+                return False
+            if name in arity:
+                if not all(isinstance(value, str) for value in values):
+                    raise ValueError("script GetPicture arguments must be strings")
+                self._check_picture_metadata(*values[1:])
+                picture = self.download_picture(values[0])
+            elif name == "convertpicture":
+                picture = self._converted_picture(embedded, linked, *values)
+            else:
+                picture = self._read_picture(values[0])
+            return picture is not None and self.set_picture_bytes(picture)
+        return NOT_HANDLED
+
+    def file_call(self, name: str, values: list[Any]) -> Any:
+        """Run file functions against approved inputs and staged outputs only."""
+        if values and isinstance(values[0], str):
+            path = values[0]
+            if len(values) == 1:
+                if name == "deletefile":
+                    return self.files.discard_staged(path)
+                if name == "fileexists":
+                    return self.files.exists(path)
+                if name == "getfilesize":
+                    return float(self.files.file_size(path))
+                if name == "directoryexists":
+                    return self.files.folder_exists(path)
+                if name == "createfolder":
+                    return self.files.create_folder(path)
+                if name == "directoryisempty":
+                    return self.files.folder_is_empty(path)
+                if name == "extractfilename":
+                    return ntpath.basename(path)
+                if name == "extractfilepath":
+                    return path[: len(path) - len(ntpath.basename(path))]
+                if name == "extractfileext":
+                    return ntpath.splitext(path)[1]
+            if len(values) == 2 and isinstance(values[1], str):
+                if name == "changefileext":
+                    return ntpath.splitext(path)[0] + values[1]
+                if name == "listdirectory":
+                    return self.files.list_folder(path, values[1])
+                if name == "movefile":
+                    return self.files.move(path, values[1])
+            if name == "copyfile" and len(values) == 3 and isinstance(values[1], str):
+                return self.files.copy(path, values[1], bool(values[2]))
+        if name == "launch" and len(values) == 2:
+            raise ValueError("Scripts cannot launch programs.")
+        return NOT_HANDLED
+
+    def regex_call(self, name: str, values: list[Any]) -> Any:
+        engine = self.regex
+        if any(not isinstance(value, (str, int)) for value in values):
+            raise ValueError("script regular expression arguments must be text or integers")
+        texts = [value for value in values if isinstance(value, str)]
+        call = (name, len(texts), len(values))
+        if call == ("regexprmodifiers", 1, 1):
+            return engine.set_modifiers(texts[0])
+        if call == ("regexprset", 1, 1):
+            return engine.set(texts[0])
+        if call == ("regexprexec", 1, 1):
+            return engine.execute(texts[0])
+        if call == ("regexprsetexec", 2, 2):
+            engine.set(texts[0])
+            return engine.execute(texts[1])
+        if call == ("regexprexecnext", 0, 0):
+            return engine.execute_next()
+        if call == ("regexprexecpos", 0, 1):
+            return engine.execute_position(values[0])
+        if call == ("regexprsubstitute", 1, 1):
+            return engine.substitute(texts[0])
+        if call == ("regexprsetsubstitute", 3, 3):
+            engine.set(texts[0])
+            return engine.substitute(texts[2]) if engine.execute(texts[1]) else ""
+        if call == ("regexprreplace", 2, 3):
+            return engine.replace(texts[0], texts[1], bool(values[2]))
+        if call == ("regexprsetreplace", 3, 4):
+            engine.set(texts[0])
+            return engine.replace(texts[1], texts[2], bool(values[3]))
+        if call == ("subexprmatchcount", 0, 0):
+            return engine.group_count()
+        if call == ("regexprmatch", 0, 1):
+            return engine.group(values[0])
+        if call == ("regexprmatchpos", 0, 1):
+            return engine.position(values[0])
+        if call == ("regexprmatchlen", 0, 1):
+            return engine.length(values[0])
+        if call == ("regexprdebug", 0, 1):
+            return None
+        return NOT_HANDLED
+
+    def tell(self, message: str) -> None:
+        """Show a message and continue. The callback may return False to stop the run."""
+        self.notices += 1
+        if self.notices > _MAX_NOTICES:
+            raise ValueError("script message limit reached")
+        if self.notify is not None and self.notify(message) is False:
+            raise ScriptCancelled
+
+    def export_picture(self, name: str, embedded: object, linked: object) -> bool:
+        data = self._picture_bytes(embedded, linked, required=True)
+        if data is None:
             return False
         self.files.write(
             name, CatalogService._prepare_picture(data, max_pixels=8_000_000, crop=None)
@@ -1318,14 +1671,6 @@ class _Host:
             raise ValueError("unsupported script movie picture format")
         self.fields["picture"] = f"picture.{extension}"
         self.picture_data = base64.b64encode(picture).decode("ascii")
-        return True
-
-    def store_extra_picture(self, record: _Extra, url: str) -> bool:
-        picture = self.download_picture(url)
-        if picture is None:
-            return False
-        record.values["picture_base64"] = base64.b64encode(picture).decode("ascii")
-        record.values["picture_path"] = ""
         return True
 
     def download_picture(self, url: str) -> bytes | None:
@@ -1657,12 +2002,11 @@ class _Host:
             size = self.evaluate(arguments[1], local)
             if not isinstance(array, _Array) or array.kind.size is not None:
                 raise ValueError("script SetLength requires a dynamic array")
-            if type(size) is not int or not 0 <= size <= _MAX_LIST_ITEMS:
+            if type(size) is not int or not 0 <= size <= _MAX_ARRAY_SIZE:
                 raise ValueError("script array size exceeds the array item limit")
-            self.charge_array_slots(size)
-            items = array.items[:size]
-            items.extend([array.kind.default] * (size - len(items)))
-            target.scope[target.name] = _Array(array.kind, items)
+            self.charge_array_slots(len(array.items))
+            items = {offset: item for offset, item in array.items.items() if offset < size}
+            target.scope[target.name] = _Array(array.kind, size, items)
             return None
         if name == "delete" and len(arguments) == 3:
             target = self.reference(arguments[0], local)
@@ -1695,7 +2039,8 @@ class _Host:
                 target.scope[target.name] = component
             return None
         if (name, len(arguments)) in {("picklistexec", 2), ("picklistexec2", 3)}:
-            if not isinstance(self.evaluate(arguments[0], local), str):
+            prompt = self.evaluate(arguments[0], local)
+            if not isinstance(prompt, str):
                 raise ValueError("script list prompt must be a string")
             selected = self.reference(arguments[1], local)
             list_index = -1
@@ -1704,8 +2049,15 @@ class _Host:
             elif self.pick_list:
                 if self.pick_indices:
                     list_index = self.pick_indices.popleft()
-                elif self.choose_field is not None:
-                    list_choice = self.choose_field(tuple(self.pick_list))
+                elif self.choose_field is not None or self.choose_tree is not None:
+                    offered = tuple(self.pick_list)
+                    list_choice = (
+                        self.choose_tree(self.pick_title, prompt, offered)
+                        if self.choose_tree is not None
+                        else self.choose_field(offered)
+                        if self.choose_field is not None
+                        else None
+                    )
                     if list_choice is None:
                         raise ScriptCancelled
                     list_index = list_choice
@@ -1781,6 +2133,8 @@ class _Host:
                 self.scope = previous_scope
             return frame.get("result")
         values = [self.evaluate(arg, local) for arg in arguments]
+        # Long text makes every host call slower, so it uses the step allowance faster.
+        self.steps += sum(len(value) for value in values if isinstance(value, str)) // 4096
         if name in _GET_ARITIES and len(values) == _GET_ARITIES[name]:
             if not all(isinstance(value, str) for value in values):
                 raise ValueError("script GetPage arguments must be strings")
@@ -1790,73 +2144,24 @@ class _Host:
             ):
                 raise ValueError("script GET request metadata requires a response recording")
             return self.web_response("GET", url, "")
-        if (
-            name == "includetrailingpathdelimiter"
-            and len(values) == 1
-            and isinstance(values[0], str)
-        ):
-            path = values[0]
-            return path if path.endswith(("/", "\\")) else path + "\\"
-        if name == "cansetpicture" and not values:
-            return self.script.picture and "picture" not in self.locks
-        if (name, len(values)) in {("getpicture", 1), ("getpicture2", 2), ("getpicture3", 3)}:
-            if "picture" in self.locks:
-                return False
-            if not self.script.picture:
-                return False
-            if not all(isinstance(value, str) for value in values):
-                raise ValueError("script GetPicture arguments must be strings")
-            referer = values[1] if len(values) > 1 else ""
-            content = values[2] if len(values) > 2 else "*/*"
-            if self.web is not None and (referer or content not in {"", "*/*"}):
-                raise ValueError("script picture request metadata requires a response recording")
-            picture = self.download_picture(values[0])
-            return picture is not None and self.set_picture_bytes(picture)
-        if name == "importpicture" and len(values) == 1 and isinstance(values[0], str):
-            if "picture" in self.locks or not self.script.picture:
-                return False
-            data = self.files.read(values[0])
-            return self.set_picture_bytes(
-                CatalogService._prepare_picture(data, max_pixels=8_000_000, crop=None)
-            )
-        if name in {"picturepath", "getpicturepath"} and not values:
-            if self.picture_data or self.movie.extras.get(_PICTURE_KEY):
+        if name in DIRECTORIES and not values:
+            return DIRECTORIES[name]
+        if name in {"dircurrentcatalog", "filecurrentcatalog"} and not values:
+            if not self.catalog_name:
                 return ""
-            return self.movie.picture
-        if name == "pictureexists" and not values:
-            return bool(
-                self.picture_data or self.movie.picture or self.movie.extras.get(_PICTURE_KEY)
-            )
-        if name == "exportpicture" and len(values) == 1 and isinstance(values[0], str):
-            return self.export_picture(
-                values[0],
-                self.picture_data or self.movie.extras.get(_PICTURE_KEY),
-                self.fields.get("picture", self.movie.picture),
-            )
-        if len(values) == 1 and isinstance(values[0], str):
-            if name == "deletefile":
-                return self.files.discard_staged(values[0])
-            if name == "fileexists":
-                return self.files.exists(values[0])
-            if name == "extractfilename":
-                return ntpath.basename(values[0])
-            if name == "extractfilepath":
-                return values[0][: len(values[0]) - len(ntpath.basename(values[0]))]
-            if name == "extractfileext":
-                return ntpath.splitext(values[0])[1]
-        if (
-            name == "changefileext"
-            and len(values) == 2
-            and all(isinstance(value, str) for value in values)
-        ):
-            return ntpath.splitext(values[0])[0] + values[1]
-        picture_property = name.removeprefix("picture")
-        if name.startswith("picture") and picture_property in _PICTURE_PROPERTIES and not values:
-            return _picture_property(
-                picture_property,
-                self.picture_data or self.movie.extras.get(_PICTURE_KEY),
-                self.fields.get("picture", self.movie.picture),
-            )
+            return CATALOG_DIR + (self.catalog_name if name == "filecurrentcatalog" else "")
+        if "picture" in name and "extra" not in name:
+            result = self.picture_call(name, values)
+            if result is not NOT_HANDLED:
+                return result
+        if "regexpr" in name or name == "subexprmatchcount":
+            result = self.regex_call(name, values)
+            if result is not NOT_HANDLED:
+                return result
+        for handler in (self.file_call, pure_function):
+            result = handler(name, values)
+            if result is not NOT_HANDLED:
+                return result
         if name == "urlencode" and len(values) == 1 and isinstance(values[0], str):
             return quote(values[0], safe=_URL_PARAM_SAFE)
         if name == "urldecode" and len(values) == 1 and isinstance(values[0], str):
@@ -1865,6 +2170,12 @@ class _Host:
             if not 0 <= values[0] <= 0x10FFFF or 0xD800 <= values[0] <= 0xDFFF:
                 raise ValueError("invalid script character code")
             return chr(values[0])
+        if name == "picklisttitle" and len(values) == 1 and isinstance(values[0], str):
+            self.pick_title = values[0]
+            return None
+        if name == "picklistdefaulttitle" and not values:
+            self.pick_title = "Select a result"
+            return None
         if name == "picklistclear" and not values:
             self.pick_list.clear()
             return None
@@ -1895,6 +2206,25 @@ class _Host:
             return self.options.get(str(values[0]).casefold(), -1)
         if name == "getparam" and len(values) == 1:
             return self.parameters.get(str(values[0]).casefold(), "")
+        if name == "setoption" and len(values) == 2 and type(values[1]) is int:
+            option = str(values[0]).casefold()
+            if 0 <= values[1] < self.option_sizes.get(option, 0):
+                self.options[option] = values[1]
+            return None
+        if name == "setparam" and len(values) == 2 and isinstance(values[1], str):
+            parameter = str(values[0]).casefold()
+            if parameter in self.parameters:
+                self.parameters[parameter] = values[1]
+            return None
+        if name == "error" and not values:
+            raise ValueError("The script stopped with an error.")
+        if name.startswith("getscript") and not values:
+            detail = name.removeprefix("getscript")
+            if detail in {"filename", "fullpath"}:
+                filename = PureWindowsPath(self.script.path).name
+                return filename if detail == "filename" else DIRECTORIES["dirscripts"] + filename
+            if detail in _SCRIPT_DETAILS:
+                return getattr(self.script, detail)
         if name == "setstatic" and len(values) == 2:
             key, value = str(values[0]).casefold(), str(values[1])
             if (
@@ -1925,38 +2255,6 @@ class _Host:
             if self.web is not None:
                 time.sleep(delay / 1000)
             return None
-        if (name, len(values)) in {("regexprsetexec", 2), ("regexprset", 1)}:
-            pattern = values[0]
-            # Reviewed installer expressions only. Never compile arbitrary script input.
-            if pattern not in (
-                "tt[0-9]+",
-                "nm[0-9]+",
-                r"\d{4}$",
-                "^[^,]+",
-                "FORBIDDEN",
-                '"node"',
-                r"[\x00-\x09\x0B\x0C\x0E-\x1F\x7F]",
-            ):
-                raise ValueError("unsupported AMC script regular expression")
-            self.regex_pattern = pattern
-            self.regex_match = ""
-            self.regex_matches = iter(())
-            if name == "regexprset":
-                return None
-            name, values = "regexprexec", values[1:]
-        if name == "regexprexec" and len(values) == 1 and self.regex_pattern:
-            self.regex_matches = re.finditer(self.regex_pattern, str(values[0]))
-            name, values = "regexprexecnext", []
-        if name == "regexprexecnext" and not values:
-            match = next(self.regex_matches, None)
-            self.regex_match = match.group() if match else ""
-            return match is not None
-        if name == "regexprreplace" and len(values) == 3 and self.regex_pattern:
-            if values[1] != "" or values[2] is not False:
-                raise ValueError("Only literal removal is supported by RegExprReplace")
-            return re.sub(self.regex_pattern, "", str(values[0]))
-        if name == "regexprmatch" and values == [0]:
-            return self.regex_match
         if name == "ord" and len(values) == 1:
             if type(values[0]) in (int, bool):
                 return int(values[0])
@@ -2003,10 +2301,10 @@ class _Host:
             version = values[0]
             if self.license_accepted is not None and version <= self.license_accepted:
                 return True
-            if not self.script.license.strip():
-                raise ValueError("script requested license acceptance without license text")
+            terms = self.script.license.replace("|", "\n").strip()
             accepted = self.request_decision(
-                f"Accept license for {self.script.title}", self.script.license.replace("|", "\n")
+                f"Accept license for {self.script.title}",
+                terms or "The script asks you to accept a license but does not include its text.",
             )
             if accepted:
                 self.license_accepted = version
@@ -2016,12 +2314,12 @@ class _Host:
                 "Script confirmation" if name == "showconfirmation" else "Script warning",
                 str(values[0]),
             )
-        if name == "showinformation" and len(values) == 1:
-            if self.notify is not None:
-                self.notify(str(values[0]))
+        if name in {"showinformation", "showmemo", "showmessage", "showerror"} and len(values) == 1:
+            if self.notify is None and name in {"showmessage", "showerror"}:
+                # Without a way to show it, a failure message must not look like success.
+                raise ValueError(str(values[0])[:300])
+            self.tell(str(values[0]))
             return None
-        if name in {"showmessage", "showerror"} and len(values) == 1:
-            raise ValueError(str(values[0])[:300])
         if "extra" in name:
             return self.extra_call(name, values)
         if name == "getcustomfieldcount" and not values:
@@ -2072,39 +2370,41 @@ class _Host:
                 return ""
             tag = _FIELD_TAGS[idx]
             return tag if name == "getfieldtag" else re.sub(r"(?<=[a-z])(?=[A-Z])", " ", tag)
-        if name == "cansetfield" and len(values) == 1 and values[0] in (0, 1, 2, 38, 39):
-            return False
+        if name == "getfieldtype" and len(values) == 1:
+            index = values[0]
+            valid = type(index) is int and 0 <= index < len(_FIELD_TAGS)
+            return _FIELD_TYPES.get(index, "ftString") if valid else ""
+        if name == "getfieldls":
+            name = "getfield"
         if name == "getfield" and len(values) == 1:
-            if values[0] == 1:
-                return "True" if self.movie.checked else "False"
             if values[0] == 38:
-                picture_path = self.fields.get("picture", self.movie.picture)
-                if self.picture_data or self.movie.extras.get(_PICTURE_KEY):
-                    return "1 - Picture stored in catalog"
-                if not isinstance(picture_path, str) or not picture_path:
-                    return "6 - No picture"
-                if ntpath.basename(picture_path) == picture_path:
-                    return "2 - Picture copied in catalog folder"
-                if ntpath.isabs(picture_path):
-                    return "5 - External picture with absolute link"
-                return "4 - External picture with relative link"
+                return _PICTURE_STATUS[self._picture_status(*self.movie_picture())]
             if values[0] == 39:
                 return str(len(self.extras))
             if values[0] == 0:
-                return str(self.movie.number)
+                return str(self.movie.number if self.number is None else self.number)
             if values[0] == 2:
-                return str(self.movie.color_tag or 0)
+                return str(self.fields.get("color_tag", self.movie.color_tag) or 0)
             field = self.field(values[0])
             stored_value = self.fields.get(field, getattr(self.movie, field))
             return "" if stored_value is None else str(stored_value)
         if name == "setfield" and len(values) == 2:
             field = self.field(values[0])
-            if _normalized(field) in self.locks:
+            if not self.can_set_field(field):
                 return None
             value = values[1]
             if not isinstance(value, str) or len(value) > _MAX_VALUE:
                 raise ValueError("SetField requires a string within the script size limit")
-            if field in {
+            if field == "number":
+                self.number = int(value) if re.fullmatch(r"\s*[0-9]{1,9}\s*", value) else 0
+            elif field == "checked":
+                self.fields[field] = value.casefold() not in {"", "0", "false"}
+            elif field == "color_tag":
+                color = int(value) if re.fullmatch(r"\s*[0-9]{1,9}\s*", value) else 0
+                current = self.movie.color_tag
+                # An unset tag reads back as 0, so writing 0 again is not a change.
+                self.fields[field] = color % _COLOR_TAGS or (0 if current else current)
+            elif field in {
                 "year",
                 "length",
                 "video_bitrate",
@@ -2129,9 +2429,7 @@ class _Host:
                 self.fields[field] = value
             return None
         if name == "cansetfield" and len(values) == 1:
-            field = self.field(values[0])
-            excluded = {item.casefold().replace("_", "") for item in self.script.excluded_fields}
-            return _normalized(field) not in self.locks and field.replace("_", "") not in excluded
+            return values[0] not in (38, 39) and self.can_set_field(self.field(values[0]))
         if name == "picktreeclear" and not values:
             self.choices.clear()
             self.tree_headings.clear()
@@ -2193,13 +2491,13 @@ class _Host:
                 return values[1]
         if name == "length" and len(values) == 1:
             if isinstance(values[0], _Array):
-                return len(values[0].items)
+                return values[0].size
             return len(values[0])
         if name == "getarraylength" and len(values) == 1 and isinstance(values[0], _Array):
-            return len(values[0].items)
+            return values[0].size
         if name in {"low", "high"} and len(values) == 1 and isinstance(values[0], _Array):
             array = values[0]
-            return array.kind.low if name == "low" else array.kind.low + len(array.items) - 1
+            return array.kind.low if name == "low" else array.kind.low + array.size - 1
         if name == "pos" and len(values) == 2:
             return values[1].find(values[0]) + 1 if values[0] else 0
         if name == "lastpos" and len(values) == 2:
@@ -2212,23 +2510,6 @@ class _Host:
                 for match in re.finditer(re.escape(pattern), text):
                     position = match.start() + 1
             return position
-        if (name, len(values)) in {("ansilastposex", 4), ("ansilastposex2", 5)}:
-            pattern, text, ignore_case, ignore_accents = values[:4]
-            if not isinstance(pattern, str) or not isinstance(text, str):
-                raise ValueError("script reverse text search expects strings")
-            end = values[4] if len(values) == 5 else len(text)
-            if type(end) is not int:
-                raise ValueError("script reverse text search expects an integer position")
-            if not pattern or end < 1:
-                return 0
-            if ignore_accents:
-                pattern, text = (
-                    pattern.translate(_ANSI_UNACCENTED),
-                    text.translate(_ANSI_UNACCENTED),
-                )
-            if ignore_case:
-                pattern, text = pattern.translate(_ANSI_LOWER), text.translate(_ANSI_LOWER)
-            return text.rfind(pattern, 0, end) + 1
         if name == "strget" and len(values) == 2:
             text, position = values
             return text[position - 1 : position] if position > 0 else ""
@@ -2297,12 +2578,6 @@ class _Host:
                 return ""
         if name == "checkversion" and len(values) == 3:
             return tuple(values) <= (4, 2, 3)
-        if (
-            name == "ansicomparestr"
-            and len(values) == 2
-            and all(isinstance(value, str) for value in values)
-        ):
-            return locale.strcoll(values[0], values[1])
         if name == "fulltrim" and len(values) == 1 and isinstance(values[0], str):
             return values[0].strip(" \t\n\r")
         if name == "trim" and len(values) == 1:
@@ -2508,6 +2783,25 @@ def save_catalog_script(
                 shutil.copyfileobj(previous, backup)
 
 
+class ScriptSession:
+    """Script state that lasts from one movie to the next in a batch."""
+
+    def __init__(self, *, repeat_answers: bool = True) -> None:
+        # Prepared answers start again for each movie, or continue through the batch.
+        self.repeat_answers = repeat_answers
+        self.host: _Host | None = None
+        self.source = ""
+
+    @staticmethod
+    def new_numbers(previews: Iterable[ScriptMergePreview]) -> dict[int, int]:
+        """Collect the movie numbers a batch wants to change."""
+        return {p.movie.number: p.number for p in previews if p.number is not None}
+
+    @property
+    def exports(self) -> tuple[tuple[str, bytes], ...]:
+        return self.host.files.exports() if self.host is not None else ()
+
+
 def preview_catalog_script(
     path: Path,
     movie: Movie,
@@ -2535,7 +2829,14 @@ def preview_catalog_script(
     batch_static: dict[str, str] | None = None,
     file_inputs: Mapping[str, bytes] | None = None,
     file_outputs: tuple[str, ...] = (),
+    catalog_name: str = "",
+    session: ScriptSession | None = None,
 ) -> ScriptMergePreview:
+    """Run a script against one movie and return its proposed changes.
+
+    Pass the same *session* for each movie of a batch. As in AMC, script variables
+    then keep their values from one movie to the next.
+    """
     if cancelled is not None and cancelled():
         raise ScriptCancelled()
     if responses is not None and web_hosts:
@@ -2552,29 +2853,48 @@ def preview_catalog_script(
     script = configure_script(script, options=options, parameters=parameters)
     if metadata is None:
         metadata = {}
+    web = ScriptWeb(web_hosts) if web_hosts else None
     try:
-        host = _Host(
-            movie,
-            script,
-            source,
-            tuple(selections),
-            choose_field,
-            _load_responses(responses),
-            (units_dir or path.parent).resolve(),
-            ScriptWeb(web_hosts) if web_hosts else None,
-            metadata,
-            inputs,
-            prompt_input,
-            pick_indices,
-            choose_tree,
-            decisions,
-            confirm,
-            notify,
-            cancelled,
-            fallback_units_dir.resolve() if fallback_units_dir is not None else None,
-            _pinned_units(path, source),
-            ScriptFiles(file_inputs or {}, file_outputs),
-        )
+        host = session.host if session is not None else None
+        if host is not None:
+            assert session is not None
+            if session.source != source:
+                raise ValueError("Script changed during preview. Preview again.")
+            host.next_movie(movie, metadata, web)
+            host.choose_field, host.choose_tree = choose_field, choose_tree
+            host.prompt_input, host.confirm = prompt_input, confirm
+            host.notify, host.cancelled = notify, cancelled
+            if session.repeat_answers:
+                host.selection = deque(selections)
+                host.inputs = deque(inputs)
+                host.pick_indices = deque(pick_indices)
+                host.decisions = deque(decisions)
+        else:
+            host = _Host(
+                movie,
+                script,
+                source,
+                tuple(selections),
+                choose_field,
+                _load_responses(responses),
+                (units_dir or path.parent).resolve(),
+                web,
+                metadata,
+                inputs,
+                prompt_input,
+                pick_indices,
+                choose_tree,
+                decisions,
+                confirm,
+                notify,
+                cancelled,
+                fallback_units_dir.resolve() if fallback_units_dir is not None else None,
+                _pinned_units(path, source),
+                ScriptFiles(file_inputs or {}, file_outputs),
+                catalog_name,
+            )
+            if session is not None:
+                session.host, session.source = host, source
         if not 0 <= iteration < iteration_count:
             raise ValueError("invalid script iteration")
         host.iteration = iteration
@@ -2590,13 +2910,24 @@ def preview_catalog_script(
     except RecursionError as error:
         raise ValueError("script nesting limit reached") from error
     preview = preview_script_merge(script, movie, fields=host.fields)
+    if host.number is not None and host.number != movie.number:
+        if host.number < 1:
+            raise ValueError("The script set a movie number below 1.")
+        change = ScriptFieldChange("number", movie.number, host.number)
+        preview = replace(preview, changes=(*preview.changes, change), number=host.number)
     if host.picture_data is not None:
         old_picture = movie.extras.get(_PICTURE_KEY)
-        if host.picture_data != old_picture:
+        new_picture = host.picture_data or None
+        if new_picture != old_picture:
             candidate = preview.movie.to_dict()
-            candidate["extras"][_PICTURE_KEY] = host.picture_data
-            change = ScriptFieldChange(f"extras.{_PICTURE_KEY}", old_picture, host.picture_data)
-            preview = ScriptMergePreview(Movie.from_dict(candidate), (*preview.changes, change))
+            if new_picture:
+                candidate["extras"][_PICTURE_KEY] = new_picture
+            else:
+                del candidate["extras"][_PICTURE_KEY]
+            change = ScriptFieldChange(f"extras.{_PICTURE_KEY}", old_picture, new_picture)
+            preview = replace(
+                preview, movie=Movie.from_dict(candidate), changes=(*preview.changes, change)
+            )
     values: dict[str, str] = {}
     changes = []
     for custom_field in host.custom_fields.values():
@@ -2607,8 +2938,10 @@ def preview_catalog_script(
                 ScriptFieldChange(f"custom_fields.{custom_field.tag}", custom_field.value, value)
             )
     if values:
-        preview = ScriptMergePreview(
-            with_custom_values(preview.movie, metadata, values), (*preview.changes, *changes)
+        preview = replace(
+            preview,
+            movie=with_custom_values(preview.movie, metadata, values),
+            changes=(*preview.changes, *changes),
         )
     records = [record.values for record in host.extras]
     before = movie.extras.get(_EXTRA_KEY, [])
@@ -2619,7 +2952,9 @@ def preview_catalog_script(
         candidate = preview.movie.to_dict()
         candidate["extras"][_EXTRA_KEY] = records
         change = ScriptFieldChange(f"extras.{_EXTRA_KEY}", before, records)
-        preview = ScriptMergePreview(Movie.from_dict(candidate), (*preview.changes, change))
+        preview = replace(
+            preview, movie=Movie.from_dict(candidate), changes=(*preview.changes, change)
+        )
     return replace(
         preview, script_name=path.name, source_hash=host.source_hash, exports=host.files.exports()
     )

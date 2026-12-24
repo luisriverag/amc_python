@@ -88,6 +88,7 @@ def audit(paths: list[Path], args: argparse.Namespace) -> None:
     for path in paths:
         reason = ""
         changes = 0
+        notices: list[str] = []
         tape = args.recordings / (path.name + ".json") if args.recordings else None
         if tape and not tape.is_file():
             tape = None
@@ -103,6 +104,7 @@ def audit(paths: list[Path], args: argparse.Namespace) -> None:
                     if args.pick_first
                     else None,
                     prompt_input=lambda _title, _message, default: default or "Example",
+                    notify=notices.append,
                 )
                 changes = len(preview.changes)
         except (ValueError, TypeError, OSError) as error:
@@ -116,6 +118,8 @@ def audit(paths: list[Path], args: argparse.Namespace) -> None:
             )
         else:
             status = "parsed" if args.parse_only else "preview returned"
+            if notices:
+                reason = "message shown: " + notices[-1][:300]
         counts[status] += 1
         row = {"script": path.name, "status": status, "reason": reason, "changes": changes}
         if tape:

@@ -673,6 +673,23 @@ _COMMANDS = {
     "Only if missing": ("Solo si falta", "Seulement si absent"),
     "Open AMC script": ("Abrir guion AMC", "Ouvrir un script AMC"),
     "Open Folder": ("Abrir carpeta", "Ouvrir le dossier"),
+    "Script Files": ("Archivos del guion", "Fichiers du script"),
+    "Save Files": ("Guardar archivos", "Enregistrer les fichiers"),
+    "Save script files": ("Guardar archivos del guion", "Enregistrer les fichiers du script"),
+    "Use These Files": ("Usar estos archivos", "Utiliser ces fichiers"),
+    "Add File": ("Añadir archivo", "Ajouter un fichier"),
+    "Add a file for the script": (
+        "Añadir un archivo para el guion",
+        "Ajouter un fichier pour le script",
+    ),
+    "Files the script may read": (
+        "Archivos que el guion puede leer",
+        "Fichiers que le script peut lire",
+    ),
+    "Files the script may create, one path per line": (
+        "Archivos que el guion puede crear, una ruta por línea",
+        "Fichiers que le script peut créer, un chemin par ligne",
+    ),
     "Open Recording": ("Abrir grabación", "Ouvrir un enregistrement"),
     "Open Script": ("Abrir guion", "Ouvrir un script"),
     "Open catalog": ("Abrir catálogo", "Ouvrir le catalogue"),

@@ -20,7 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event, RLock, Thread
-from typing import cast
+from typing import Any, cast
 from urllib.parse import parse_qs, urlencode, urlparse
 
 from PIL import Image, UnidentifiedImageError
@@ -46,8 +46,10 @@ from .presentation import (
     group_movies,
     poster_source,
 )
+from .script_files import ScriptFiles, pack_script_export
 from .script_runtime import (
     ScriptCancelled,
+    ScriptSession,
     _read_source,
     preview_catalog_script,
     save_catalog_script,
@@ -108,6 +110,7 @@ DEFAULT_CATALOG_COLUMNS = ("poster", "number", "title", "year", "director")
 QUERY_LIMIT = 500
 HISTORY_PAGE_SIZE = 100
 SCRIPT_BATCH_LIMIT = 25
+SCRIPT_FILE_SLOTS = 4
 CATALOG_QUERY_KEYS = (
     "q",
     "field",
@@ -140,7 +143,7 @@ class PendingChange:
     version: Revision
     action: str
     incoming: Catalog
-    policy: dict[str, str]
+    policy: dict[str, Any]
 
 
 _APP_FILES = {
@@ -208,6 +211,12 @@ def app_asset(path: str) -> tuple[bytes, str]:
     return data.getvalue(), "image/png"
 
 
+def _script_notices(messages: list[str]) -> str:
+    return "".join(
+        f"<p>Script message: {html.escape(message[:1200])}</p>" for message in messages[:20]
+    )
+
+
 class ScriptJob:
     """One bounded, cancellable script preview, private to its editor session."""
 
@@ -223,7 +232,7 @@ class ScriptJob:
         self.question = ""
         self.nonce = ""
         self.answer = ""
-        self.result: tuple[list[Movie], list[str], dict[str, str]] | None = None
+        self.result: tuple[list[Movie], list[str], dict[str, Any], bytes] | None = None
         self.error = ""
 
     def cancelled(self) -> bool:
@@ -307,7 +316,7 @@ class CatalogWebState:
                     self.reload_error = None
             return self.service
 
-    def stage(self, session: str, action: str, incoming: Catalog, policy: dict[str, str]) -> str:
+    def stage(self, session: str, action: str, incoming: Catalog, policy: dict[str, Any]) -> str:
         now = time.monotonic()
         self.pending = {
             key: value for key, value in self.pending.items() if now - value.created < 600
@@ -2159,6 +2168,18 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 + text_input("fields", "Picker fields (comma-separated field names)")
                 + "".join(controls)
                 + "<label>Response recording <input type='file' name='responses' accept='.json'></label>"
+                + "<details><summary>Files for the script</summary>"
+                "<p>The script reads only the files you add here. It never writes to this server. "
+                "You can download the files it creates after the preview.</p>"
+                + "".join(
+                    f"<label>File {slot} <input type='file' name='input_file_{slot}'></label>"
+                    + text_input(
+                        f"input_name_{slot}", f"Path the script uses for file {slot} (optional)"
+                    )
+                    for slot in range(1, SCRIPT_FILE_SLOTS + 1)
+                )
+                + "<label>Files the script may create, one per line"
+                "<textarea name='output_files' rows='3'></textarea></label></details>"
                 + "<label><input type='checkbox' name='remember' value='1'> Remember numeric options for this session</label>"
                 + "<label><input type='checkbox' name='background' value='1' checked> Run in background with interactive prompts</label>"
                 + "<button>Preview script</button>",
@@ -2250,30 +2271,47 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     state.script_options.pop(next(iter(state.script_options)))
                 state.script_options[session, path.name] = options
             metadata = service.catalog.metadata
+            file_inputs = {}
+            for slot in range(1, SCRIPT_FILE_SLOTS + 1):
+                if upload := uploads.get(f"input_file_{slot}"):
+                    alias = form.get(f"input_name_{slot}", "").strip() or upload.name
+                    if alias in file_inputs:
+                        raise ValueError("Give each script file a different name.")
+                    file_inputs[alias] = upload.data
+            file_outputs = tuple(
+                line.strip() for line in form.get("output_files", "").splitlines() if line.strip()
+            )
+            ScriptFiles(file_inputs, file_outputs)  # Report a bad allowance once, before any movie.
 
             def compute(job):
                 replacements = []
                 results = []
-                script_source: dict[str, str] = {}
+                script_source: dict[str, Any] = {}
+                numbers: dict[int, int] = {}
                 with TemporaryDirectory(prefix="amc-script-preview-") as work:
                     response_file = None
                     if recording := uploads.get("responses"):
                         response_file = Path(work) / "responses.json"
                         response_file.write_bytes(recording.data)
-                    batch_static: dict[str, str] = {}
+                    script_session = ScriptSession()
                     for index, movie in enumerate(movies):
                         if job:
                             if job.cancelled():
                                 raise ScriptCancelled()
                             job.completed = index
                         heading = f"<h2>#{movie.number} {html.escape(movie.display_title())}</h2>"
+                        notices: list[str] = []
                         try:
                             preview = preview_catalog_script(
                                 path,
                                 movie,
                                 iteration=index,
                                 iteration_count=len(movies),
-                                batch_static=batch_static,
+                                session=script_session,
+                                catalog_name=service.path.name if service.path else "",
+                                file_inputs=file_inputs,
+                                file_outputs=file_outputs,
+                                notify=notices.append,
                                 selected_fields=selected_fields,
                                 options=options,
                                 parameters=parameters,
@@ -2308,8 +2346,12 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                                 str(error)
                                 or "The script was cancelled or requires an interactive prompt."
                             )
-                            results.append(f"{heading}<p>Failed: {html.escape(message)}</p>")
+                            results.append(
+                                f"{heading}{_script_notices(notices)}"
+                                f"<p>Failed: {html.escape(message)}</p>"
+                            )
                             continue
+                        heading += _script_notices(notices)
                         if not preview.changes:
                             results.append(f"{heading}<p>No changes</p>")
                             continue
@@ -2320,13 +2362,22 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                             "source_hash": preview.source_hash,
                         }
                         replacements.append(preview.movie)
+                        numbers.update(ScriptSession.new_numbers((preview,)))
                         rows = "".join(
                             f"<li>{html.escape(change.field)}<br>Before: {html.escape(str(change.before)[:1200])}"
                             f"<br>After: {html.escape(str(change.after)[:1200])}</li>"
                             for change in preview.changes
                         )
                         results.append(f"{heading}<ul>{rows}</ul>")
-                return replacements, results, script_source
+                if numbers:
+                    script_source["numbers"] = numbers
+                exports = script_session.exports
+                return (
+                    replacements,
+                    results,
+                    script_source,
+                    pack_script_export(exports) if exports else b"",
+                )
 
             if form.get("background") != "1":
                 self._preview_result(session, csrf, len(movies), compute(None))
@@ -2396,7 +2447,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             self._job_page(token, job, csrf)
 
         def _preview_result(self, session: str, csrf: str, total: int, result) -> None:
-            replacements, results, script_source = result
+            replacements, results, script_source, archive = result
             apply = ""
             if replacements:
                 token = state.stage(session, "script", Catalog(replacements), script_source)
@@ -2404,6 +2455,14 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     "/manage/apply",
                     csrf,
                     f"<input type='hidden' name='preview' value='{token}'><button>Apply changes</button>",
+                )
+            if archive:
+                token = state.stage(session, "script-files", Catalog(), {"archive": archive})
+                apply += post_form(
+                    "/manage/scripts/files",
+                    csrf,
+                    f"<input type='hidden' name='preview' value='{token}'>"
+                    "<button>Download script files</button>",
                 )
             self._editor_page(
                 "Script preview",
@@ -2591,6 +2650,18 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 return "/manage/custom-fields"
             if path == "/manage/scripts/progress":
                 self._job_post(session, csrf, form)
+                return None
+            if path == "/manage/scripts/files":
+                change = state.pending.get(form.get("preview", ""))
+                # Applying the preview changes the catalog but not these finished files.
+                if (
+                    change is None
+                    or change.session != session
+                    or change.action != "script-files"
+                    or time.monotonic() - change.created >= 600
+                ):
+                    raise ValueError("These files expired. Preview the script again.")
+                self._download("script-files.zip", "application/zip", change.policy["archive"])
                 return None
             if path == "/manage/scripts/preview" and state.scripts_dir is not None:
                 self._script_preview(service, form, uploads, session, csrf)

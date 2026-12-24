@@ -423,8 +423,21 @@ options, parameters, picker choices, and confirmations, then displays the
 proposed old and new values for each movie. **Apply** saves the successful
 changes in one undoable operation. Movies that failed or had no changes
 stay as they were. Cancelling a script prompt discards the preview.
-Each run reads the script and shared files again, and script state starts
-fresh for each movie.
+Each run reads the script and shared files again. Script variables, lists and
+options carry over from one movie to the next within that run.
+
+A script can propose a new movie number. The preview shows it, and **Apply**
+renumbers all affected movies together. A number must be unused, unless its
+movie moves in the same run. Lock the `number` field to prevent this.
+
+When a script shows a message, choose **OK** to continue or **Cancel** to stop
+the preview.
+
+Choose **Script Files…** if a script reads or creates files. Add each file it may
+read with the path the script uses for it, and list the files it may create.
+The script sees only those files. After the preview, **Save Files…** writes the
+created files to a new ZIP. The script cannot write to your folders, move your
+original files or launch programs.
 
 Use **Cancel Preview** or Escape to stop a running preview. Cancellation is
 checked between movies and during Pascal execution, and discards all pending

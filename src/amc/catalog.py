@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import asdict, dataclass
 
 from . import identity
@@ -217,6 +217,24 @@ class Catalog:
 
     def sort(self, field: str = "title", *, reverse: bool = False) -> None:
         self._movies = sort_movies(self._movies, field, reverse=reverse)
+
+    def change_numbers(self, numbers: Mapping[int, int]) -> None:
+        """Give movies new numbers in one step, so that two of them can swap."""
+        final = {movie.number: numbers.get(movie.number, movie.number) for movie in self}
+        unknown = numbers.keys() - final.keys()
+        if unknown:
+            raise KeyError(min(unknown))
+        if any(type(number) is not int or number < 1 for number in numbers.values()):
+            raise ValueError("movie numbers must be positive")
+        if len(set(final.values())) != len(final):
+            raise ValueError("Two movies would have the same number. Nothing was changed.")
+        if identity.KEY in self.metadata:
+            ids, _ = identity.identity_maps(self.metadata)
+            renamed = {str(final[int(old)]): key for old, key in ids.items()}
+            ids.clear()
+            ids.update(renamed)
+        for movie in self._movies:
+            movie.number = final[movie.number]
 
     def renumber(self, start: int = 1) -> None:
         """Assign consecutive numbers while preserving the current order."""

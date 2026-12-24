@@ -4124,3 +4124,62 @@ def test_desktop_manager_previews_and_applies_original_bundled_script(
     assert load(path).get(1).director == "Original Director"
     assert load(path).get(1).original_title == "Example"
     assert load(path).get(1).translated_title == ""
+
+
+def test_desktop_script_batch_uses_approved_files_and_renumbers(real_root, tmp_path, monkeypatch):
+    scripts = tmp_path / "bundled"
+    scripts.mkdir()
+    (scripts / "batch.ifs").write_text(
+        "var seen: integer; log: TStringList; begin "
+        "if seen = 0 then begin log := TStringList.Create; log.LoadFromFile('list.txt'); end; "
+        "seen := seen + 1; ShowMessage('Movie ' + IntToStr(seen)); "
+        "SetField(fieldNumber, IntToStr(seen + 4)); "
+        "log.Add(GetField(fieldOriginalTitle)); log.SaveToFile('out.txt'); end.",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr("amc.gui.BUNDLED_SCRIPTS", scripts)
+    source = tmp_path / "list.txt"
+    source.write_bytes(b"start\r\n")
+    path = tmp_path / "catalog.amc"
+    service = CatalogService(path)
+    service.add(Movie(original_title="One"))
+    service.add(Movie(original_title="Two"))
+    window = CatalogWindow(real_root, path, preferences_path=tmp_path / "prefs.json")
+    window.table.selection_set("1", "2")
+    window.run_catalog_script()
+    manager = next(d for d in _toplevels(real_root) if d.title() == "AMC Script Manager")
+    buttons = _buttons(manager)
+
+    buttons["Script Files…"].invoke()
+    dialog = next(d for d in _toplevels(manager) if d.title() == "Script Files")
+    controls = _buttons(dialog)
+    with (
+        patch("tkinter.filedialog.askopenfilename", return_value=str(source)),
+        patch("tkinter.simpledialog.askstring", return_value="list.txt"),
+    ):
+        controls["Add File…"].invoke()
+
+    def texts(widget):
+        found = [widget] if widget.winfo_class() == "Text" else []
+        return found + [text for child in widget.winfo_children() for text in texts(child)]
+
+    texts(dialog)[0].insert("1.0", "out.txt")
+    controls["Use These Files"].invoke()
+
+    before = path.read_bytes()
+    with patch("tkinter.messagebox.askokcancel", return_value=False) as ask:
+        buttons["Preview"].invoke()
+    ask.assert_called_once()
+    assert buttons["Apply"].instate(("disabled",))
+    with patch("tkinter.messagebox.askokcancel", return_value=True) as ask:
+        buttons["Preview"].invoke()
+    assert ask.call_count == 2 and path.read_bytes() == before
+
+    archive = tmp_path / "files.zip"
+    with patch("tkinter.filedialog.asksaveasfilename", return_value=str(archive)):
+        buttons["Save Files…"].invoke()
+    assert ZipFile(archive).read("out.txt") == b"start\r\nOne\r\nTwo\r\n"
+    with patch("tkinter.messagebox.showinfo"):
+        buttons["Apply"].invoke()
+    assert [(m.number, m.original_title) for m in load(path)] == [(5, "One"), (6, "Two")]
+    assert window.table.selection() == ("5", "6")

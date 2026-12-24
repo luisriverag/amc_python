@@ -24,23 +24,27 @@ The [integration tests](../tests/integration/test_release_workflows.py) cover pr
 
 ## Installer script audit
 
-The December 22, 2026 Windows sweep covered all 242 upstream entries. It returned
-82 previews, reached 132 unrecorded requests, and stopped at 28 other blockers.
+The December 24, 2026 Linux sweep covered all 242 upstream entries. It returned
+84 previews, reached 137 unrecorded requests, and stopped at 21 other blockers.
+The remaining blockers are prompts and files that the unattended sweep does not
+supply, placeholder answers a script rejects, and one invalid option default.
+The December 22 Windows sweep, before these runtime additions, returned 82, 132 and 28.
 The parser accepted 233 unmodified originals and all 242 entries after nine
 [hash-bound temporary source corrections](../tools/script-revisions.json).
 The sweep used those corrections, 93 synthetic response files and first-result
 selection. Empty previews can represent valid no-ops. The sweep
 supplies no local file allowances or script-specific option overrides. The
 [per-script ledger](script-results-v1.tsv) records those focused cases separately.
-Of the 132 unmatched requests, 115 used HTTP and 17 used HTTPS. The ledger
+Of the 137 unmatched requests, 116 used HTTP and 21 used HTTPS. The ledger
 records the scheme, method, and response type. Live script requests require
 HTTPS with an explicitly allowed host.
 
-The [focused Windows tests](../tests/compatibility/test_installer_script_workflows.py)
-check the original installer source hash for each of 150 scripts across 168
-cases. They cover 13 local workflows, 92 recorded lookups, ten declined
-prompts and 53 synthetic no-match or retry cancellation cases. This includes
-105 originals that completed a local workflow or returned a useful recorded
+The [focused tests](../tests/compatibility/test_installer_script_workflows.py)
+check the original installer source hash for each of 154 scripts across 172
+cases. They cover 16 local workflows, 93 recorded lookups, ten declined
+prompts and 53 synthetic no-match or retry cancellation cases. Four cases were
+added on December 24 and have run on Linux only. This includes
+109 originals that completed a local workflow or returned a useful recorded
 lookup. Two additional workflows passed with the hash-bound temporary
 revisions of Cine5x and HKcinemagic.
 Catalog edits go through preview, an injected write failure, retry, reopen and
@@ -55,8 +59,9 @@ The MyAnimeList replay explicitly selects `Reviews=0` because the installer
 source's value of 2 is absent from its own option list. The TMDb replay uses a
 dummy token and synthetic credits and image responses. It verifies a main
 poster and two artwork Extras. Filmweb's existing-URL replay verified title,
-year, rating, runtime and poster through a page with no descriptions. Its
-description formatter still requires an unsupported regex operation.
+year, rating, runtime and poster through a page with no descriptions. The regex
+operations its description formatter needs are now available, but no page with
+descriptions has been tested.
 The Cineguide and DVD Empire replays require the original installer’s
 `StringUtils1.pas`. Their version checks stop if the packaged archive is the
 only source of units.
@@ -70,7 +75,7 @@ python -m pytest -q tests/compatibility/test_installer_script_workflows.py
 ```
 
 Without the installer directory, the focused suite uses the retained package
-archive. It passed 93 cases and skipped 77 that require files outside the
+archive. It passed 94 cases and skipped 80 that require files outside the
 archive. The ledger lists the 112 original
 entries from the retained archive and the separately bundled OMDb revision.
 The Windows x64 development executable also passed package smoke testing,
@@ -81,16 +86,21 @@ The original IMDb title, alternate GraphQL, legacy HTML and actor-image scripts
 passed recorded workflows. The live IMDb title and alternate GraphQL lookups
 returned HTTP 403. Filmweb’s live page exceeded the runtime’s response-size
 limit, and DVD Empire’s preview omitted the title and year. The FilmAffinity
-script stopped at a required local operation before contacting the provider.
+script stopped at a local operation before contacting the provider. It now
+reaches its first request and has not been retried live.
 These checks used *Casablanca*. [IMDb title page](https://www.imdb.com/title/tt0034583/) ·
 [Filmweb title page](https://www.filmweb.pl/film/Casablanca-1942-905)
 
-The duplicate-report script ran on each of two identical titles, but both
-exports were empty because the Pascal list did not carry across movies. Its
-batch result remains unverified. In the DVD cover script for kfilmu.net, a
+Script variables now carry across the movies in one run. The duplicate-report
+script finds a repeated title across a batch, and Renumber numbers a batch from
+one starting number. This lifetime was inferred from original scripts and
+has not been compared with original AMC. In the DVD cover script for kfilmu.net, a
 recorded details page produced an image address missing the first letter of
-its URL scheme, so artwork import remains blocked. Renumber left the movie
-number unchanged. RenameFiles stopped at its attempt to move a media file.
+its URL scheme, so artwork import remains blocked. RenameFiles stops when it tries to move a media
+file, because scripts cannot change original files.
+
+FilmAffinity's companion unit launches `curl.exe` to download pages. The runtime
+replaces that one unit with its own approved HTTPS request and launches nothing.
 
 ### Dated live checks
 

@@ -35,6 +35,7 @@ from .omdb import (
 )
 from .omdb import DEFAULT_TIMEOUT as DEFAULT_OMDB_TIMEOUT
 from .scripts import (
+    ScriptMergePreview,
     configure_script,
     discover_scripts,
     inspect_script,
@@ -464,7 +465,13 @@ def parser() -> argparse.ArgumentParser:
     configure.add_argument("--save", type=Path, metavar="SETTINGS")
     run_script = commands.add_parser("run-script", help="preview or apply a supported AMC script")
     run_script.add_argument("path", type=Path)
-    run_script.add_argument("number", type=int)
+    run_script.add_argument(
+        "numbers",
+        type=int,
+        nargs="+",
+        metavar="number",
+        help="movie number; several numbers run as one batch and share script variables",
+    )
     run_script.add_argument(
         "--field", action="append", default=[], help="supply a script field choice"
     )
@@ -673,7 +680,7 @@ def _run(args: argparse.Namespace) -> int:
     catalog = service.catalog
     if args.command == "run-script":
         from .script_files import load_script_inputs, write_script_export
-        from .script_runtime import preview_catalog_script
+        from .script_runtime import ScriptSession, preview_catalog_script
         from .scripts import keyring_parameter
 
         if args.apply and (args.output_file or args.export_zip):
@@ -683,43 +690,68 @@ def _run(args: argparse.Namespace) -> int:
         parameters = dict(_assignments(args.parameter, "script parameter"))
         for parameter, account in _assignments(args.keyring, "keyring parameter"):
             parameters[parameter] = keyring_parameter(account)
-        preview = preview_catalog_script(
-            args.path,
-            catalog.get(args.number),
-            selected_fields=tuple(args.field),
-            options={
-                name: int(value) for name, value in _assignments(args.option, "script option")
-            },
-            parameters=parameters,
-            settings=args.load,
-            responses=args.responses,
-            units_dir=args.units_dir,
-            web_hosts=tuple(args.allow_host),
-            metadata=catalog.metadata,
-            inputs=tuple(args.input),
-            pick_indices=tuple(args.pick_index),
-            decisions=tuple(value == "yes" for value in args.decision),
-            notify=lambda message: print(message, file=sys.stderr),
-            file_inputs=load_script_inputs(_assignments(args.input_file, "script input file")),
-            file_outputs=tuple(args.output_file),
-        )
-        if args.apply and preview.changes:
+        if len(set(args.numbers)) != len(args.numbers):
+            raise ValueError("Choose each movie number once.")
+        script_session = ScriptSession(repeat_answers=False)
+        file_inputs = load_script_inputs(_assignments(args.input_file, "script input file"))
+
+        def preview_movie(index: int, movie: Movie) -> ScriptMergePreview:
+            return preview_catalog_script(
+                args.path,
+                movie,
+                iteration=index,
+                iteration_count=len(args.numbers),
+                session=script_session,
+                catalog_name=Path(args.catalog).name,
+                selected_fields=tuple(args.field),
+                options={
+                    name: int(value) for name, value in _assignments(args.option, "script option")
+                },
+                parameters=parameters,
+                settings=args.load,
+                responses=args.responses,
+                units_dir=args.units_dir,
+                web_hosts=tuple(args.allow_host),
+                metadata=catalog.metadata,
+                inputs=tuple(args.input),
+                pick_indices=tuple(args.pick_index),
+                decisions=tuple(value == "yes" for value in args.decision),
+                notify=lambda message: print(message, file=sys.stderr),
+                file_inputs=file_inputs,
+                file_outputs=tuple(args.output_file),
+            )
+
+        # Any failure ends the batch before the catalog or the ZIP is written.
+        previews = [
+            preview_movie(index, catalog.get(number)) for index, number in enumerate(args.numbers)
+        ]
+        changed = [preview for preview in previews if preview.changes]
+        if args.apply and changed:
             service.apply_script_movies(
-                [preview.movie], script_name=preview.script_name, source_hash=preview.source_hash
+                [preview.movie for preview in changed],
+                script_name=changed[0].script_name,
+                source_hash=changed[0].source_hash,
+                numbers=ScriptSession.new_numbers(changed),
             )
         if args.export_zip:
-            write_script_export(args.export_zip, preview.exports)
-        changes = [asdict(change) for change in preview.changes]
-        script_output = (
-            {
-                "changes": changes,
-                "exports": [
-                    {"name": name, "bytes": len(payload)} for name, payload in preview.exports
+            write_script_export(args.export_zip, script_session.exports)
+        exports = [
+            {"name": name, "bytes": len(payload)} for name, payload in script_session.exports
+        ]
+        per_movie = [[asdict(change) for change in preview.changes] for preview in previews]
+        script_output: object
+        if len(previews) == 1:
+            script_output = (
+                {"changes": per_movie[0], "exports": exports} if args.output_file else per_movie[0]
+            )
+        else:
+            script_output = {
+                "movies": [
+                    {"number": number, "changes": changes}
+                    for number, changes in zip(args.numbers, per_movie, strict=True)
                 ],
+                **({"exports": exports} if args.output_file else {}),
             }
-            if args.output_file
-            else changes
-        )
         print(json.dumps(script_output, ensure_ascii=False))
         return EXIT_SUCCESS
     if args.command == "prepare-script-run":

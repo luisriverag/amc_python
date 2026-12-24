@@ -1500,3 +1500,59 @@ def test_web_editor_applies_and_undoes_original_bundled_script(
             assert saved.director == ""
         assert request("/manage/undo", cookie=cookie, form={"csrf": csrf})[0] == 303
         assert load(service.path).get(1) == original
+
+
+def test_web_script_batch_uses_files_shows_messages_and_renumbers(tmp_path):
+    import io
+
+    service = CatalogService(tmp_path / "movies.amc")
+    service.add(Movie(original_title="One"))
+    service.add(Movie(original_title="Two"))
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    (scripts / "batch.ifs").write_text(
+        "var seen: integer; log: TStringList; begin "
+        "if seen = 0 then begin log := TStringList.Create; log.LoadFromFile('C:\\in\\list.txt'); end; "
+        "seen := seen + 1; ShowMessage('<b>Movie ' + IntToStr(seen)); "
+        "SetField(fieldNumber, IntToStr(3 - seen)); "
+        "log.Add(GetField(fieldOriginalTitle)); log.SaveToFile('out.txt'); end.",
+        encoding="utf-8",
+    )
+    before = service.path.read_bytes()
+    with editor_server(service, scripts_dir=scripts) as request:
+        cookie, csrf = login(request)
+        other, other_csrf = login(request)
+        form = {"csrf": csrf, "script": "batch.ifs", "numbers": "1,2"}
+        status, _, page = request(
+            "/manage/scripts/preview",
+            cookie=cookie,
+            form={**form, "input_name_1": "C:\\in\\list.txt", "output_files": "out.txt\r\n"},
+            files={"input_file_1": ("private.txt", b"start\r\n")},
+        )
+        assert status == 200 and b"2 of 2 movies will change." in page
+        assert b"&lt;b&gt;Movie 1" in page and b"<b>Movie" not in page
+        assert service.path.read_bytes() == before
+        tokens = re.findall(rb"name='preview' value='([^']+)'", page)
+        apply, files = (token.decode() for token in tokens)
+        assert (
+            request(
+                "/manage/scripts/files", cookie=other, form={"csrf": other_csrf, "preview": files}
+            )[0]
+            != 200
+        )
+        assert (
+            request("/manage/apply", cookie=cookie, form={"csrf": csrf, "preview": files})[0] >= 400
+        )
+        assert (
+            request("/manage/apply", cookie=cookie, form={"csrf": csrf, "preview": apply})[0] == 303
+        )
+        status, _, data = request(
+            "/manage/scripts/files", cookie=cookie, form={"csrf": csrf, "preview": files}
+        )
+        assert status == 200
+        assert ZipFile(io.BytesIO(data)).read("out.txt") == b"start\r\nOne\r\nTwo\r\n"
+        assert {m.number: m.original_title for m in load(service.path)} == {2: "One", 1: "Two"}
+        assert request("/manage/undo", cookie=cookie, form={"csrf": csrf})[0] == 303
+        assert {m.number: m.original_title for m in load(service.path)} == {1: "One", 2: "Two"}
+        status, _, page = request("/manage/scripts/preview", cookie=cookie, form=form)
+        assert b"was not selected" in page

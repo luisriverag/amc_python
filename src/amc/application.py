@@ -8,7 +8,7 @@ import io
 import json
 import os
 import secrets
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from contextlib import suppress
 from datetime import datetime, timezone
 from pathlib import Path
@@ -341,8 +341,14 @@ class CatalogService:
         self._persist(update)
 
     def apply_script_movies(
-        self, movies: Iterable[Movie], *, script_name: str = "", source_hash: str = ""
+        self,
+        movies: Iterable[Movie],
+        *,
+        script_name: str = "",
+        source_hash: str = "",
+        numbers: Mapping[int, int] | None = None,
     ) -> list[Movie]:
+        """Save reviewed script proposals, then any new movie numbers, as one change."""
         from .custom_fields import editable_custom_fields
 
         locks = self.catalog.metadata.get("script_field_locks", [])
@@ -363,12 +369,16 @@ class CatalogService:
             return {key: values.get(key) for key in locks}
 
         candidates = list(movies)
+        renumbered = dict(numbers or {})
+        if renumbered and "number" in locks:
+            raise ValueError("Script changes a locked field. Preview again.")
         for movie in candidates:
             if locks and protected(movie) != protected(self.catalog.get(movie.number)):
                 raise ValueError("Script changes a locked field. Preview again.")
         from .identity import KEY, activity
 
-        if not script_name or KEY not in self.catalog.metadata:
+        track_sources = bool(script_name) and KEY in self.catalog.metadata
+        if not track_sources and not renumbered:
             return self.replace_many(candidates)
         self._movie_numbers(movie.number for movie in candidates)
         stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -378,6 +388,9 @@ class CatalogService:
             for movie in candidates:
                 previous = catalog.get(movie.number)
                 result = catalog.replace(movie.number, movie)
+                saved.append(result)
+                if not track_sources:
+                    continue
                 sources = activity(catalog.metadata, movie.number, create=True).setdefault(
                     "script_sources", {}
                 )
@@ -388,7 +401,8 @@ class CatalogService:
                             "sha256": source_hash,
                             "applied": stamp,
                         }
-                saved.append(result)
+            if renumbered:
+                catalog.change_numbers(renumbered)
             return saved
 
         return self._persist(apply)

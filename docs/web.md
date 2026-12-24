@@ -206,14 +206,20 @@ from the catalog. Review the proposed changes before applying them. A preview
 covers up to 25 movies. Website scripts can replay an uploaded recording.
 Browser runs may require scripts that can operate without desktop picker
 dialogs. Approved changes save together and can be undone together.
+Script variables carry across the movies in one preview, and a script can
+propose new movie numbers. Messages from the script appear in the results.
+
+Open **Files for the script** to upload up to four files that the script may read
+and list the files it may create. **Download script files** returns created files
+as a ZIP for up to ten minutes. The script never writes to the server.
 
 **Edit script** opens the server copy. Checking the publisher loads its
 revision for review. **Validate and save** replaces the source and keeps the
 previous copy as `.ifs.bak`. Script source and updates use the same sign-in
 and form-token checks as catalog editing.
 Install missing publisher units with the [desktop Script Manager](gui.md#amc-script-manager).
-Use the [CLI](cli.md#script-file-inputs-and-exports) for runs that read
-selected local files or stage file exports.
+Use the [CLI](cli.md#script-file-inputs-and-exports) for runs that need more
+than four input files.
 
 ## Catalog navigation after RC 1
 

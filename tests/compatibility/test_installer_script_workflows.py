@@ -18,7 +18,7 @@ from PIL import Image
 from amc.application import CatalogService
 from amc.custom_fields import editable_custom_fields
 from amc.model import Movie
-from amc.script_runtime import ScriptCancelled, _Host, preview_catalog_script
+from amc.script_runtime import ScriptCancelled, ScriptSession, _Host, preview_catalog_script
 from amc.storage import load
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -1097,16 +1097,19 @@ def test_original_script_handles_synthetic_no_match_response(
 
     monkeypatch.setattr(_Host, "web_response", respond)
     if outcome == "error":
+        # Without a message callback, the first error message ends the run.
         with pytest.raises(ValueError) as error:
-            preview_catalog_script(script, movie, inputs=("Example",), notify=notices.append)
+            preview_catalog_script(script, movie, inputs=("Example",))
         assert message in str(error.value).casefold()
+        requests.clear()
+    proposal = preview_catalog_script(script, movie, inputs=("Example",), notify=notices.append)
+    # FilmUP stores its search address after reporting that it found nothing.
+    allowed = {"url"} if name == "FilmUP (IT).ifs" else set()
+    assert {change.field for change in proposal.changes} <= allowed and not proposal.exports
+    if outcome in {"notice", "error"}:
+        assert any(message in notice.casefold() for notice in notices)
     else:
-        proposal = preview_catalog_script(script, movie, inputs=("Example",), notify=notices.append)
-        assert not proposal.changes and not proposal.exports
-        if outcome == "notice":
-            assert any(message in notice.casefold() for notice in notices)
-        else:
-            assert not notices
+        assert not notices
     assert len(requests) == request_count
     assert service.path.read_bytes() == before and service.catalog.get(1) == movie
 
@@ -1451,3 +1454,120 @@ def test_hash_bound_temporary_revision_replays_and_saves(
         pick_indices=(0,),
         responses=RECORDINGS / f"{name}.json",
     )
+
+
+def preview_original_batch(service, script, **kwargs):
+    session = ScriptSession(repeat_answers=False)
+    movies = list(service.catalog)
+    previews = [
+        preview_catalog_script(
+            script,
+            movie,
+            session=session,
+            iteration=index,
+            iteration_count=len(movies),
+            metadata=service.catalog.metadata,
+            catalog_name=service.path.name,
+            **kwargs,
+        )
+        for index, movie in enumerate(movies)
+    ]
+    return session, previews
+
+
+def test_original_renumber_asks_once_and_numbers_the_whole_batch(tmp_path, installer_scripts):
+    service = CatalogService(tmp_path / "catalog.amc")
+    for title in ("One", "Two", "Three"):
+        service.add(Movie(original_title=title))
+    service.enable_identities()
+    identities = [service.catalog.movie_id(number) for number in (1, 2, 3)]
+    script = original_script(installer_scripts, "Renumber.ifs")
+    session, previews = preview_original_batch(service, script, inputs=("2",))
+    numbers = session.new_numbers(previews)
+    assert numbers == {1: 2, 2: 3, 3: 4}
+    service.apply_script_movies(
+        [preview.movie for preview in previews], script_name=script.name, numbers=numbers
+    )
+    assert [(m.number, m.original_title) for m in load(service.path)] == [
+        (2, "One"),
+        (3, "Two"),
+        (4, "Three"),
+    ]
+    assert [service.catalog.movie_id(number) for number in (2, 3, 4)] == identities
+
+
+def test_original_find_duplicates_compares_the_whole_batch(tmp_path, installer_scripts):
+    service = CatalogService(tmp_path / "catalog.amc")
+    for title in ("Alien", "Heat", "ALIEN"):
+        service.add(Movie(original_title=title))
+    before = service.path.read_bytes()
+    session, previews = preview_original_batch(
+        service,
+        original_script(installer_scripts, "Find Duplicates.ifs"),
+        inputs=("duplicates.txt",),
+        file_outputs=("duplicates.txt",),
+    )
+    assert session.exports == (("duplicates.txt", b"alien | \r\n"),)
+    assert not any(preview.changes for preview in previews)
+    assert service.path.read_bytes() == before
+
+
+def test_original_filmaffinity_reads_a_page_without_launching_curl(
+    tmp_path, installer_scripts, monkeypatch
+):
+    service = CatalogService(tmp_path / "catalog.amc")
+    service.add(Movie(original_title="https://www.filmaffinity.com/es/film5.html"))
+    page = (
+        '<link rel="canonical" href="https://www.filmaffinity.com/es/film5.html">\n'
+        '<h1 id="main-title">\n<span itemprop="name">Película Ejemplo</span>\n</h1>\n'
+        '<div id="movie-rat-avg" itemprop="ratingValue">\n7,5\n</div>\n'
+        "<dt>Título original</dt>\n<dd>Example Film</dd>\n"
+        '<dt>Año</dt>\n<dd itemprop="datePublished">2004</dd>\n'
+        "<dt>Sinopsis</dt>\n<dd>Una historia. (FILMAFFINITY)</dd>\n"
+    )
+    requests = []
+
+    def respond(_host, method, url, _body, _content=""):
+        requests.append((method, url))
+        return page
+
+    monkeypatch.setattr(_Host, "web_response", respond)
+    preview_and_reopen(
+        service,
+        original_script(installer_scripts, "FilmAffinity (ES).ifs"),
+        {
+            "original_title": "Example Film",
+            "translated_title": "Película Ejemplo",
+            "year": 2004,
+            "rating": 7.5,
+            "description": "Una historia.",
+        },
+        options={"DontAsk": 1},
+    )
+    assert requests == [("GET", "https://www.filmaffinity.com/es/film5.html")]
+
+
+def test_original_moveextras_copies_only_to_approved_files(tmp_path, installer_scripts):
+    service = CatalogService(tmp_path / "films.amc")
+    image = io.BytesIO()
+    Image.new("RGB", (4, 3), "red").save(image, format="PNG")
+    service.add(
+        Movie(
+            original_title="Example", translated_title="Example", picture="films.amc_pics\\old.png"
+        )
+    )
+    pictures = "C:\\AMC\\Catalogs\\films.amc_pics\\"
+    target = pictures + "00001\\00001.png"
+    preview = preview_catalog_script(
+        original_script(installer_scripts, "Moveextras.ifs"),
+        service.catalog.get(1),
+        options={"ID": 0, "SeparatePosters": 0},
+        catalog_name="films.amc",
+        file_inputs={pictures + "old.png": image.getvalue()},
+        file_outputs=(target,),
+    )
+    assert preview.exports == ((target, image.getvalue()),)
+    assert [change.field for change in preview.changes] == [
+        "picture",
+        "extras.native_picture_base64",
+    ]

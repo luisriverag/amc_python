@@ -85,6 +85,8 @@ class ScriptMergePreview:
     script_name: str = ""
     source_hash: str = ""
     exports: tuple[tuple[str, bytes], ...] = ()
+    # The movie keeps its current number until the whole batch is applied.
+    number: int | None = None
 
 
 def preview_script_merge(

@@ -5,21 +5,27 @@ from __future__ import annotations
 import ntpath
 import re
 from collections.abc import Iterable, Mapping
+from fnmatch import fnmatchcase
+from io import BytesIO
 from pathlib import Path, PureWindowsPath
 from zipfile import ZIP_DEFLATED, ZipFile
 
+from .script_functions import DIRECTORIES, expand
 from .storage import _atomic_binary
 from .write_guard import writing
 
 MAX_FILE_BYTES = 2 * 1024 * 1024
 _MAX_TOTAL_BYTES = 8 * 1024 * 1024
 _MAX_FILES = 32
+_MAX_FOLDERS = 256
+# Selected files carry no timestamp, so listings report one fixed date.
+_LISTED_DATE = "1980-01-01 00:00:00"
 
 
 def _key(name: str) -> str:
     if not name or len(name) > 1024 or any(ord(char) < 32 for char in name):
         raise ValueError("Invalid script file name.")
-    return ntpath.normcase(ntpath.normpath(name))
+    return ntpath.normcase(expand(name))
 
 
 def load_script_inputs(paths: Iterable[tuple[str, str]]) -> dict[str, bytes]:
@@ -48,6 +54,7 @@ class ScriptFiles:
             or sum(map(len, inputs.values())) > _MAX_TOTAL_BYTES
         ):
             raise ValueError("Script file allowance exceeds size or file count limits.")
+        self.names = (*inputs, *outputs)
         self.inputs = {_key(name): payload for name, payload in inputs.items()}
         self.outputs = {_key(name): name for name in outputs}
         if (
@@ -58,6 +65,11 @@ class ScriptFiles:
             raise ValueError("Script file aliases must be distinct.")
         self.staged: dict[str, bytes] = {}
         self.size = 0
+        self.folders: dict[str, str] = {}
+        for folder in DIRECTORIES.values():
+            self._add_folder(ntpath.normpath(folder))
+        for name in (*inputs, *outputs):
+            self._add_folder(ntpath.dirname(expand(name)))
 
     def exists(self, name: str) -> bool:
         return bool(name) and (_key(name) in self.inputs or _key(name) in self.staged)
@@ -87,12 +99,78 @@ class ScriptFiles:
         self.size -= len(payload)
         return True
 
+    def _add_folder(self, path: str) -> None:
+        while (key := ntpath.normcase(path)) not in self.folders:
+            self.folders[key] = path
+            path = ntpath.dirname(path)
+
+    def folder_exists(self, name: str) -> bool:
+        return bool(name) and _key(name) in self.folders
+
+    def create_folder(self, name: str) -> bool:
+        """Create a folder for this run only. Nothing changes on disk."""
+        if self.folder_exists(name) or _key(ntpath.dirname(expand(name))) not in self.folders:
+            return False
+        if len(self.folders) >= _MAX_FOLDERS:
+            raise ValueError("Script folder limit reached.")
+        self._add_folder(expand(name))
+        return True
+
+    def _children(self, name: str) -> list[tuple[str, int, bool]]:
+        folder = _key(name)
+        names = {_key(alias): alias for alias in self.names}
+        files = [
+            (ntpath.basename(expand(names[key])), len(self.read(key)), False)
+            for key in {**self.inputs, **self.staged}
+            if ntpath.dirname(key) == folder
+        ]
+        folders = [
+            (ntpath.basename(path), 0, True)
+            for key, path in self.folders.items()
+            if ntpath.dirname(key) == folder != key
+        ]
+        return sorted(files + folders, key=lambda item: item[0].casefold())
+
+    def folder_is_empty(self, name: str) -> bool:
+        return self.folder_exists(name) and not self._children(name)
+
+    def list_folder(self, name: str, mask: str) -> str:
+        """Return the tab-separated listing of approved files that AMC scripts parse."""
+        if not self.folder_exists(name):
+            return ""
+        # Windows treats *.* as every name, with or without an extension.
+        mask = "*" if mask in {"", "*.*"} else mask.casefold().replace("[", "[[]")
+        rows = [(".", 0, True), ("..", 0, True), *self._children(name)]
+        return "".join(
+            f"{child}\t{size}\t{_LISTED_DATE}\t{'D' if folder else ''}\r\n"
+            for child, size, folder in rows
+            if fnmatchcase(child.casefold(), mask)
+        )
+
+    def file_size(self, name: str) -> int:
+        return len(self.read(name)) if self.exists(name) else -1
+
+    def copy(self, source: str, target: str, skip_existing: bool) -> bool:
+        if not self.exists(source) or (skip_existing and self.exists(target)):
+            return False
+        self.write(target, self.read(source))
+        return True
+
+    def move(self, source: str, target: str) -> bool:
+        """Move a staged file. Files the user selected stay where they are."""
+        if not self.exists(source) or self.exists(target):
+            return False
+        if _key(source) not in self.staged:
+            raise ValueError("Scripts cannot move or rename your original files.")
+        self.write(target, self.read(source))
+        return self.discard_staged(source)
+
     def exports(self) -> tuple[tuple[str, bytes], ...]:
         return tuple((self.outputs[key], payload) for key, payload in self.staged.items())
 
 
-def write_script_export(destination: Path, outputs: tuple[tuple[str, bytes], ...]) -> None:
-    """Publish a new ZIP containing only safe, flat archive entries."""
+def pack_script_export(outputs: tuple[tuple[str, bytes], ...]) -> bytes:
+    """Build a ZIP containing only safe, flat archive entries."""
     entries: dict[str, tuple[str, bytes]] = {}
     for alias, payload in outputs:
         name = ntpath.basename(alias)
@@ -108,9 +186,17 @@ def write_script_export(destination: Path, outputs: tuple[tuple[str, bytes], ...
         entries[name.casefold()] = (name, payload)
     if not entries:
         raise ValueError("The script did not stage any files.")
+    packed = BytesIO()
+    with ZipFile(packed, "w", compression=ZIP_DEFLATED) as archive:
+        for name, payload in entries.values():
+            archive.writestr(name, payload)
+    return packed.getvalue()
+
+
+def write_script_export(destination: Path, outputs: tuple[tuple[str, bytes], ...]) -> None:
+    """Publish the staged files as a new ZIP."""
+    packed = pack_script_export(outputs)
     if destination.exists() or destination.is_symlink():
         raise FileExistsError("Choose a new ZIP file for the script export.")
     with writing(destination, None), _atomic_binary(destination) as stream:
-        with ZipFile(stream, "w", compression=ZIP_DEFLATED) as archive:
-            for name, payload in entries.values():
-                archive.writestr(name, payload)
+        stream.write(packed)

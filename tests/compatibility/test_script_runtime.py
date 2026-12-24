@@ -1,11 +1,19 @@
+import json
 from pathlib import Path
+from zipfile import ZipFile
 
 import pytest
 
+from amc.application import CatalogService
 from amc.cli import EXIT_ERROR, main
 from amc.custom_fields import editable_custom_fields
 from amc.model import Movie
-from amc.script_runtime import preview_catalog_script, validate_catalog_script
+from amc.script_runtime import (
+    ScriptCancelled,
+    ScriptSession,
+    preview_catalog_script,
+    validate_catalog_script,
+)
 from amc.storage import load
 
 SWAP_FIELDS = Path(__file__).parents[1] / "fixtures" / "script-runtime" / "SwapFields.ifs"
@@ -1084,8 +1092,10 @@ def test_bounded_regex_iteration_in_scripts(tmp_path):
         b"begin RegExprSet('tt[0-9]+'); if RegExprExec('tt11 tt22') then if RegExprExecNext then SetField(fieldComments,RegExprMatch(0)); end."
     )
     assert preview_catalog_script(script, Movie()).movie.comments == "tt22"
-    script.write_bytes(b"begin RegExprSet('.*'); end.")
-    with pytest.raises(ValueError, match="regular expression"):
+    script.write_bytes(
+        b"var s: string; begin s := StringOfChar('a', 5000) + 'b'; RegExprSetExec('(a|aa)+$', s); end."
+    )
+    with pytest.raises(ValueError, match="regular expression time limit"):
         preview_catalog_script(script, Movie())
 
 
@@ -1110,7 +1120,7 @@ def test_bounded_regex_iteration_in_scripts(tmp_path):
             "B\r\n",
         ),
         (
-            "begin if not CanSetField(0) then SetField(fieldComments,GetField(0)+GetField(1)+GetField(39)+GetFieldTag(-1)); end.",
+            "begin if CanSetField(0) and not CanSetField(39) then SetField(fieldComments,GetField(0)+GetField(1)+GetField(39)+GetFieldTag(-1)); end.",
             "3True0",
         ),
         (
@@ -1152,7 +1162,7 @@ def test_legacy_script_operations_preserve_input(tmp_path, program, expected):
         "s := Chr(55296)",
         "s := IntToStr(Ord('abc'))",
         "s := IntToStr(2147483647 * 2)",
-        "RegExprSet('tt[0-9]+'); s := RegExprReplace('tt9','X',False)",
+        "RegExprSet('tt[0-9]+'); s := RegExprReplace('tt9',1,False)",
         "SetCustomField('A',1)",
     ],
 )
@@ -1345,3 +1355,260 @@ end.
     )
     result = preview_catalog_script(script, Movie(number=1, original_title="Example"))
     assert result.movie.comments == "6:1:0"
+
+
+def run_script(tmp_path, body, movie=None, *, header="", **kwargs):
+    path = tmp_path / "case.ifs"
+    path.write_text(header + body, encoding="utf-8")
+    return preview_catalog_script(path, movie or Movie(number=1), **kwargs)
+
+
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        ("s := RegExprSetReplace('(\\d),(\\d)','1,2','$1 $2',True);", "1 2"),
+        ("s := RegExprSetReplace('<([^>]+)>','<Td A>','<\\L\\1>',True);", "<td a>"),
+        ("s := RegExprSetReplace('a.b','a' + #10 + 'b','$1',False);", "$1"),
+        (
+            "RegExprModifiers('-g'); s := RegExprSetReplace('^.*([0-9]+)[^0-9].*$','x/12_y','$1',True);",
+            "12",
+        ),
+        (
+            "RegExprModifiers('I'); if RegExprSetExec('(B)|(c)','xb') then s := RegExprMatch(1)"
+            " + IntToStr(RegExprMatchPos(1)) + IntToStr(SubExprMatchCount) + IntToStr(RegExprMatchPos(2));",
+            "b21-1",
+        ),
+        ("if not RegExprSet('(a') then s := 'invalid' + RegExprReplace('a','b',False);", "invalid"),
+        ("if not RegExprSet('((a{1000}){1000}){1000}') then s := 'refused';", "refused"),
+        ("RegExprSet('^b'); RegExprExec('bb'); if not RegExprExecNext then s := 'once';", "once"),
+    ],
+)
+def test_regular_expressions_follow_the_amc_dialect(tmp_path, body, expected):
+    preview = run_script(tmp_path, f"var s: string; begin {body} SetField(fieldComments, s); end.")
+    assert preview.movie.comments == expected
+
+
+@pytest.mark.parametrize(
+    ("expression", "expected"),
+    [
+        ("IntToStr(AnsiPosEx('É','caféÉ',True,True))", "4"),
+        ("IntToStr(AnsiPosEx2('a','banana',False,False,3))", "4"),
+        ("IntToStr(AnsiNatCompareText('Part 10','part 9'))", "1"),
+        ("ExtractRelativePath(dirCurrentCatalog,'C:\\AMC\\Catalogs\\pics\\a.png')", "pics\\a.png"),
+        ("ExpandFileName('..\\a.png')", "C:\\AMC\\a.png"),
+        ("fileCurrentCatalog", "C:\\AMC\\Catalogs\\films.amc"),
+        ("dirScripts + GetScriptFilename", "C:\\AMC\\Scripts\\case.ifs"),
+        ("GetFieldType(fieldYear) + GetExtraFieldTag(extraFieldTitle)", "ftIntegerETitle"),
+        ("IntToStr(picStatusNone) + IntToStr(GetPictureStatus)", "66"),
+    ],
+)
+def test_text_path_and_field_helpers(tmp_path, expression, expected):
+    preview = run_script(
+        tmp_path, f"begin SetField(fieldComments, {expression}); end.", catalog_name="films.amc"
+    )
+    assert preview.movie.comments == expected
+
+
+def test_large_arrays_store_only_assigned_items(tmp_path):
+    preview = run_script(
+        tmp_path,
+        "var a: array of string; begin SetArrayLength(a, 1000000); a[999999] := 'x'; "
+        "SetField(fieldComments, IntToStr(Length(a)) + a[999999] + a[5]); end.",
+    )
+    assert preview.movie.comments == "1000000x"
+    with pytest.raises(ValueError, match="array size"):
+        run_script(tmp_path, "var a: array of string; begin SetArrayLength(a, 1000001); end.")
+
+
+def test_batch_session_keeps_variables_options_and_files(tmp_path):
+    path = tmp_path / "batch.ifs"
+    path.write_text(
+        "(***\n[Infos]\nTitle=Batch\n[Options]\nMode=0|0|0=First|1=Later\n***)\n"
+        "var seen: integer; lines: TStringList; begin "
+        "if lines = nil then lines := TStringList.Create; seen := seen + 1; "
+        "lines.Add(GetField(fieldOriginalTitle)); lines.SaveToFile('titles.txt'); "
+        "SetField(fieldComments, IntToStr(seen) + IntToStr(GetOption('Mode'))); "
+        "SetOption('Mode', 1); SetOption('Mode', 9); end.",
+        encoding="utf-8",
+    )
+    session = ScriptSession()
+    comments = [
+        preview_catalog_script(
+            path,
+            Movie(number=index + 1, original_title=title),
+            session=session,
+            iteration=index,
+            iteration_count=2,
+            file_outputs=("titles.txt",),
+        ).movie.comments
+        for index, title in enumerate(("One", "Two"))
+    ]
+    assert comments == ["10", "21"]
+    assert session.exports == (("titles.txt", b"One\r\nTwo\r\n"),)
+    path.write_text("begin end.", encoding="utf-8")
+    with pytest.raises(ValueError, match="changed during preview"):
+        preview_catalog_script(path, Movie(), session=session)
+
+
+def test_messages_continue_when_shown_and_can_stop_the_run(tmp_path):
+    body = "begin ShowError('Careful'); SetField(fieldComments, 'after'); end."
+    shown = []
+    assert run_script(tmp_path, body, notify=shown.append).movie.comments == "after"
+    assert shown == ["Careful"]
+    with pytest.raises(ValueError, match="Careful"):
+        run_script(tmp_path, body)
+    with pytest.raises(ScriptCancelled):
+        run_script(tmp_path, body, notify=lambda _message: False)
+    with pytest.raises(ValueError, match="message limit"):
+        run_script(tmp_path, "begin while True do ShowMessage('x'); end.", notify=shown.append)
+
+
+def test_extra_and_picture_calls_respect_permissions(tmp_path):
+    records = [
+        {"tag": "keep", "title": "A", "created_by": "Other", "picture_path": "pics\\a.png"},
+        {"title": "B", "created_by": "Mine", "picture_path": "b.png"},
+        {"title": "C", "created_by": "Mine"},
+    ]
+    movie = Movie(number=1, extras={"native_supplementary_records": records}, picture="p.png")
+    header = "(***\n[Infos]\nTitle=Mine\n***)\n"
+    preview = run_script(
+        tmp_path,
+        "begin SetField(fieldComments, GetExtraPicturePath(0) + IntToStr(FindExtra('KEEP')) "
+        "+ IntToStr(GetExtraPictureStatus(2)) + GetPicturePath); "
+        "RemoveExtraPicture(0); DeleteExtraOfScript(0); DeleteExtraOfScript(1); "
+        "SetExtraField(1, extraFieldNumber, '1'); RemovePicture; end.",
+        movie,
+        header=header,
+    )
+    kept = preview.movie.extras["native_supplementary_records"]
+    assert [record["title"] for record in kept] == ["C", "A"]
+    assert kept[1]["picture_base64"] == kept[1]["picture_path"] == ""
+    assert preview.movie.comments == "pics\\a.png06p.png"
+    assert preview.movie.picture == ""
+    locked = "(***\n[Infos]\nTitle=Mine\n[Fields]\nPicture=0\n[ExtraFields]\nDeleteExtras=0\nPicture=0\n***)\n"
+    unchanged = run_script(
+        tmp_path,
+        "begin ClearExtras; RemovePicture; RemoveExtraPicture(0); end.",
+        movie,
+        header=locked,
+    )
+    assert not unchanged.changes
+
+
+def test_virtual_folders_never_reach_unapproved_files(tmp_path):
+    secret = tmp_path / "secret.txt"
+    secret.write_text("private", encoding="utf-8")
+    path = str(secret).replace("'", "''")
+    preview = run_script(
+        tmp_path,
+        f"begin if not FileExists('{path}') and not CopyFile('{path}', 'out.txt', False) "
+        "and CreateFolder(dirCurrentCatalog + 'other') and not CreateFolder(dirCurrentCatalog + 'other') "
+        "and DirectoryIsEmpty('other') and CopyFile('in.txt', 'new\\copy.txt', True) "
+        "and MoveFile('new\\copy.txt', 'out.txt') "
+        "then SetField(fieldComments, ListDirectory(dirCurrentCatalog, '*.txt')); end.",
+        file_inputs={"in.txt": b"data"},
+        file_outputs=("out.txt", "new\\copy.txt"),
+        catalog_name="films.amc",
+    )
+    assert preview.movie.comments == (
+        "in.txt\t4\t1980-01-01 00:00:00\t\r\nout.txt\t4\t1980-01-01 00:00:00\t\r\n"
+    )
+    assert preview.exports == (("out.txt", b"data"),)
+    for body, message in (
+        ("MoveFile('in.txt', 'out.txt')", "original files"),
+        ("CopyFile('in.txt', 'other.txt', False)", "not approved"),
+        ("Launch('calc.exe', '')", "launch programs"),
+        ("Error", "stopped with an error"),
+    ):
+        with pytest.raises(ValueError, match=message):
+            run_script(
+                tmp_path,
+                f"begin {body}; end.",
+                file_inputs={"in.txt": b"data"},
+                file_outputs=("out.txt",),
+            )
+
+
+def test_scripts_propose_checked_tag_and_number(tmp_path):
+    body = (
+        "begin SetField(fieldChecked, ''); SetField(fieldColorTag, '15'); "
+        "SetField(fieldNumber, '7'); SetField(fieldComments, GetField(fieldNumber)); end."
+    )
+    movie = Movie(number=1, checked=True)
+    preview = run_script(tmp_path, body, movie)
+    assert (preview.movie.number, preview.number) == (1, 7)
+    assert (preview.movie.checked, preview.movie.color_tag) == (False, 2)
+    assert preview.movie.comments == "7"
+    locked = run_script(
+        tmp_path, body, movie, metadata={"script_field_locks": ["number", "checked", "color_tag"]}
+    )
+    assert [change.field for change in locked.changes] == ["comments"]
+    with pytest.raises(ValueError, match="below 1"):
+        run_script(tmp_path, "begin SetField(fieldNumber, 'x'); end.", movie)
+
+
+def test_script_renumbering_swaps_movies_and_undoes_as_one_change(tmp_path):
+    service = CatalogService(tmp_path / "catalog.amc")
+    service.add(Movie(original_title="One"))
+    service.add(Movie(original_title="Two"))
+    with pytest.raises(ValueError, match="same number"):
+        service.apply_script_movies([service.catalog.get(1)], numbers={1: 2})
+    with pytest.raises(ValueError, match="locked"):
+        service.set_script_locks(["number"])
+        service.apply_script_movies([service.catalog.get(1)], numbers={1: 3})
+    service.set_script_locks([])
+    service.apply_script_movies(list(service.catalog), numbers={1: 2, 2: 1})
+    assert [(m.number, m.original_title) for m in service.catalog] == [(2, "One"), (1, "Two")]
+    service.undo()
+    assert [(m.number, m.original_title) for m in service.catalog] == [(1, "One"), (2, "Two")]
+
+
+BATCH_SCRIPT = (
+    "var seen: integer; first: string; log: TStringList; begin "
+    "if seen = 0 then begin Input('Renumber', 'First number', first); "
+    "log := TStringList.Create; end; "
+    "seen := seen + 1; SetField(fieldNumber, IntToStr(StrToInt(first, 0) + seen - 1)); "
+    "log.Add(GetField(fieldOriginalTitle)); log.SaveToFile('log.txt'); end."
+)
+
+
+def test_cli_runs_a_batch_and_applies_new_numbers(tmp_path, capsys):
+    service = CatalogService(tmp_path / "catalog.amc")
+    for title in ("One", "Two"):
+        service.add(Movie(original_title=title))
+    script = tmp_path / "renumber.ifs"
+    script.write_text(BATCH_SCRIPT, encoding="utf-8")
+    command = ["-c", str(service.path), "run-script", str(script), "1", "2", "--input", "2"]
+    command += ["--output-file", "log.txt"]
+    archive = tmp_path / "log.zip"
+    before = service.path.read_bytes()
+    assert main([*command, "--export-zip", str(archive)]) == 0
+    output = json.loads(capsys.readouterr().out)
+    assert [entry["number"] for entry in output["movies"]] == [1, 2]
+    assert output["exports"] == [{"name": "log.txt", "bytes": 10}]
+    assert ZipFile(archive).read("log.txt") == b"One\r\nTwo\r\n"
+    assert service.path.read_bytes() == before
+    # Exports and catalog changes are separate runs.
+    script.write_text(BATCH_SCRIPT.replace("log.SaveToFile('log.txt');", ""), encoding="utf-8")
+    assert main([*command[:-2], "--apply"]) == 0
+    assert [(m.number, m.original_title) for m in load(service.path)] == [(2, "One"), (3, "Two")]
+    capsys.readouterr()
+    assert main([*command[:4], "2", "2"]) == EXIT_ERROR
+    assert "once" in capsys.readouterr().err
+
+
+def test_cli_batch_failure_saves_nothing(tmp_path, capsys):
+    service = CatalogService(tmp_path / "catalog.amc")
+    for title in ("One", "Two"):
+        service.add(Movie(original_title=title))
+    script = tmp_path / "fail.ifs"
+    script.write_text(
+        "begin SetField(fieldComments, 'x'); if GetField(fieldNumber) = '2' then Error; end.",
+        encoding="utf-8",
+    )
+    before = service.path.read_bytes()
+    assert (
+        main(["-c", str(service.path), "run-script", str(script), "1", "2", "--apply"])
+        == EXIT_ERROR
+    )
+    assert service.path.read_bytes() == before

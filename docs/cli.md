@@ -158,7 +158,7 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
   list; `borrowers [--json]` combines that list with names on active loans without
   case-insensitive duplicates. An active borrower cannot be removed, avoiding the
   upstream dialog's implicit clearing of every associated loan.
-- `run-script SCRIPT NUMBER` runs the supported Pascal Script
+- `run-script SCRIPT NUMBER [NUMBER ...]` runs the supported Pascal Script
   subset and prints a JSON change preview. Use repeated `--field NAME` options
   for picker selections and repeated `--input TEXT` options for text prompts.
   Use `--pick-index INDEX` for a zero-based result from an AMC list or tree
@@ -167,7 +167,10 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
   that action.
   Supply `--decision yes` or `--decision no` for each license, confirmation,
   or warning prompt. License acceptance lasts for the current run.
-  Supply each kind of answer in the order the script requests it. Pass
+  Supply each kind of answer in the order the script requests it. With several
+  numbers, script variables and unused answers carry over to the next movie, and
+  the output lists the changes per movie. If any movie fails, nothing is saved.
+  Pass
   `--apply` to save a successful preview
   to a writable AMC or JSON catalog. For example, with the original `SwapFields.ifs`:
 
@@ -413,8 +416,11 @@ XML documents and movie or Extra images can also be exported. For linked
 artwork, select the image explicitly using its link as the virtual name.
 `ImportPicture` embeds bytes from a selected input or an export staged during
 the same run. `DeleteFile` can discard staged output from that run.
-Run catalog `--apply` separately from file export. The desktop and web
-script managers still run without file allowances.
+Scripts see fixed folders such as `C:\AMC\Catalogs\`, which stand in for your
+real folders and reveal nothing about them. Relative names start there.
+`CopyFile` and `MoveFile` work on staged files. Moving a selected input is refused.
+Run catalog `--apply` separately from file export. The [desktop](gui.md#amc-script-manager)
+and [web](web.md#browser-script-manager) script managers accept the same file choices.
 
 ## Script credentials
 

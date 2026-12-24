@@ -1,0 +1,124 @@
+"""The choices, chart and table of the web Statistics page."""
+
+from __future__ import annotations
+
+import html
+from collections.abc import Mapping
+from urllib.parse import urlencode
+
+from .catalog import Catalog
+from .charts import CHARTS, chart_kind, draw_chart, export_bytes, render_svg
+from .collection_stats import (
+    Breakdown,
+    count_by,
+    figure_rows,
+    find_field,
+    general_figures,
+    stat_fields,
+    table_rows,
+)
+from .web_edit import text_input
+from .web_tools import SCOPES, _box, _choice
+
+DEFAULT_FIELD = "category"
+DOWNLOADS = {
+    "/statistics.svg": (".svg", "image/svg+xml"),
+    "/statistics.png": (".png", "image/png"),
+    "/statistics.csv": (".csv", "text/csv; charset=utf-8"),
+}
+_CHOICES = ("by", "scope", "numbers", "chart", "every", "hide_empty")
+_TABLE_ROWS = 500
+
+
+def _count(catalog: Catalog, form: Mapping[str, str]) -> Breakdown:
+    return count_by(
+        catalog,
+        catalog.metadata,
+        find_field(catalog.metadata, form.get("by") or DEFAULT_FIELD),
+        group=form.get("every") != "1",
+        empty_months=form.get("hide_empty") != "1",
+    )
+
+
+def statistics_download(
+    catalog: Catalog, path: str, form: Mapping[str, str], source: str
+) -> tuple[str, str, bytes]:
+    """Return the name, type and content of a chart or CSV file."""
+    suffix, content_type = DOWNLOADS[path]
+    breakdown = _count(catalog, form)
+    kind = chart_kind(breakdown, form.get("chart") or "auto")
+    data = export_bytes(breakdown, suffix, kind, source=source)
+    return f"statistics{suffix}", content_type, data
+
+
+def extra_figures(catalog: Catalog) -> str:
+    """Return the general figures that the statistics API does not have."""
+    shown = {
+        *("Average length", "Total size of movie files", "Total number of discs"),
+        "Duplicate groups",
+    }
+    return "".join(
+        f"<div><dt>{html.escape(label)}</dt><dd>{html.escape(value)}</dd></div>"
+        for label, value in figure_rows(general_figures(catalog))
+        if label in shown
+    )
+
+
+def statistics_form(
+    catalog: Catalog, form: Mapping[str, str], catalog_query: Mapping[str, str]
+) -> str:
+    """Return the choices. They work without JavaScript."""
+    fields = {key: field.name() for key, field in stat_fields(catalog.metadata).items()}
+    chosen = find_field(catalog.metadata, form.get("by") or DEFAULT_FIELD).key
+    hidden = "".join(
+        f"<input type='hidden' name='{html.escape(key, quote=True)}' "
+        f"value='{html.escape(value, quote=True)}'>"
+        for key, value in catalog_query.items()
+    )
+    return (
+        f"<form action='/statistics' class='workflow-form' style='margin-bottom:1rem'>{hidden}"
+        + _choice("by", "Count by", fields, chosen)
+        + _choice("scope", "Movies", SCOPES, form.get("scope", "All"))
+        + text_input("numbers", "Selected movie numbers, such as 1, 4, 7", form.get("numbers", ""))
+        + _choice("chart", "Chart", CHARTS, form.get("chart", "auto"))
+        + _box("every", "Show every value", form.get("every") == "1")
+        + _box("hide_empty", "Hide empty months", form.get("hide_empty") == "1")
+        + "<button>Show</button></form>"
+    )
+
+
+def statistics_chart(
+    catalog: Catalog, form: Mapping[str, str], catalog_query: Mapping[str, str], source: str
+) -> str:
+    """Return the chart, its downloads and its numbers."""
+    breakdown = _count(catalog, form)
+    drawing = draw_chart(breakdown, form.get("chart") or "auto", source=source)
+    header, *rows = table_rows(breakdown)
+    values = {**catalog_query, **{key: form[key] for key in _CHOICES if form.get(key)}}
+    query = html.escape(urlencode(values), quote=True)
+    links = " ".join(
+        f"<a href='{path}?{query}'>{suffix[1:].upper()}</a>"
+        for path, (suffix, _) in DOWNLOADS.items()
+    )
+    more = (
+        f"<p>First {_TABLE_ROWS} of {len(rows)} rows. The CSV file has them all.</p>"
+        if len(rows) > _TABLE_ROWS
+        else ""
+    )
+    headings = "".join(f"<th scope='col'>{html.escape(label)}</th>" for label in header)
+    body = "".join(
+        f"<tr><th scope='row'>{html.escape(name)}</th><td>{count}</td><td>{share}</td></tr>"
+        for name, count, share in rows[:_TABLE_ROWS]
+    )
+    title = html.escape(drawing.title)
+    return (
+        f"<section style='margin-bottom:1rem'><h2>{title}</h2>"
+        "<div class='table-scroll' style='background:#fff' tabindex='0' role='region' "
+        "aria-label='Scrollable chart'>"
+        f"{render_svg(drawing)}</div>"
+        f"<p>Download: {links}</p>"
+        "<div class='table-scroll' tabindex='0' role='region' aria-label='Scrollable table'>"
+        f"<table><caption class='sr-only'>{title}</caption><thead><tr>{headings}</tr></thead>"
+        f"<tbody>{body}</tbody></table></div>{more}</section>"
+        "<p>The tables below count the whole text of each field.</p>"
+    )

@@ -3,6 +3,7 @@ import io
 import json
 import os
 import threading
+import xml.etree.ElementTree as ET
 from html import unescape
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -214,6 +215,69 @@ def test_statistics_page_escapes_catalog_names_and_restores_search(tmp_path: Pat
     assert "<th scope='row'>8.5</th><td>1</td>" in page
     assert "href='/?q=moon&amp;field=title&amp;reverse=1'" in page
     assert "example.test" not in page
+
+
+def test_statistics_page_charts_and_downloads_for_read_only_visitors(tmp_path: Path):
+    service = _service(tmp_path)
+    service.add(Movie(title="Alien Three", year=1992, country="<b>UK</b>", checked=True))
+    with ThreadingHTTPServer(
+        ("127.0.0.1", 0), handler_for(CatalogWebState(service.path))
+    ) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        base = f"http://127.0.0.1:{server.server_port}"
+        try:
+            with urlopen(f"{base}/statistics?by=country&scope=Checked&q=x", timeout=5) as reply:
+                assert "script-src 'self'" in reply.headers["Content-Security-Policy"]
+                page = reply.read().decode()
+            chart = page.partition("<svg ")[2].partition("</main>")[0]
+            assert "&lt;b&gt;UK" in chart and "<script" not in chart and "<b>UK" not in page
+            assert "<th scope='row'>&lt;b&gt;UK&lt;/b&gt;</th><td>1</td><td>50.0%</td>" in page
+            assert "<dt>Movies</dt><dd>2</dd>" in page
+            assert "<option value='country' selected>" in page
+            assert "<input type='hidden' name='q' value='x'>" in page
+            assert "href='/statistics.svg?q=x&amp;by=country&amp;scope=Checked'" in page
+            assert "href='/?q=x'" in page
+
+            def download(name: str, query: str) -> tuple[str, bytes]:
+                with urlopen(f"{base}/statistics.{name}?{query}", timeout=5) as reply:
+                    assert reply.headers["Content-Disposition"] == (
+                        f'attachment; filename="statistics.{name}"'
+                    )
+                    return reply.headers.get_content_type(), reply.read()
+
+            kind, data = download("svg", "by=country&chart=share")
+            assert kind == "image/svg+xml"
+            assert ET.fromstring(data).tag == "{http://www.w3.org/2000/svg}svg"
+            kind, data = download("png", "by=year")
+            assert kind == "image/png"
+            with Image.open(io.BytesIO(data)) as image:
+                image.verify()
+            kind, data = download("csv", "by=year&every=1&scope=Selected&numbers=1,3")
+            assert kind == "text/csv"
+            assert data.decode("utf-8-sig").splitlines()[1:] == ["1979,1,50.0%", "1992,1,50.0%"]
+            # "Filtered" uses the search that the catalog page passed on.
+            _, data = download("csv", "by=title&scope=Filtered&q=moon&field=title")
+            assert data.decode("utf-8-sig").splitlines()[1:] == ["Moon,1,100.0%"]
+
+            for query in (
+                "by=%3Cscript%3E",
+                "scope=Other",
+                "chart=pie",
+                "scope=Selected&numbers=99",
+                "scope=Selected&numbers=x",
+                "&".join(f"a{index}=1" for index in range(60)),
+            ):
+                for path in ("statistics", "statistics.svg", "statistics.csv"):
+                    with pytest.raises(HTTPError) as invalid:
+                        urlopen(f"{base}/{path}?{query}", timeout=5)
+                    with invalid.value as response:
+                        assert response.code == 422
+                        body = response.read().decode()
+                    assert "<script>" not in body and "Traceback" not in body
+        finally:
+            server.shutdown()
+            thread.join(timeout=5)
 
 
 def test_loan_history_paginates_newest_first_and_preserves_catalog_context(tmp_path: Path):

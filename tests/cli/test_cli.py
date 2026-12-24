@@ -747,6 +747,57 @@ def test_cli_list_search_and_stats_support_json(tmp_path: Path, capsys):
     }
 
 
+def test_cli_counts_by_field_and_saves_charts(tmp_path: Path, capsys):
+    target = tmp_path / "catalog.json"
+    save(
+        Catalog(
+            [
+                Movie(number=1, title="Alien", country="UK, USA", checked=True),
+                Movie(number=2, title="Moon", country="UK"),
+                Movie(number=3, title="Solaris"),
+            ]
+        ),
+        target,
+    )
+
+    def run(*arguments: str) -> tuple[int, str, str]:
+        code = main(["-c", str(target), "stats", *arguments])
+        output = capsys.readouterr()
+        return code, output.out, output.err
+
+    assert run("--by", "Country")[1].splitlines() == [
+        "Country\tMovies\tShare of movies",
+        "UK\t2\t66.7%",
+        "USA\t1\t33.3%",
+        "No value\t1\t33.3%",
+    ]
+    assert json.loads(run("--by", "country", "--scope", "checked", "--json")[1]) == {
+        "field": "country",
+        "movies": 1,
+        "rows": [
+            {"kind": "value", "movies": 1, "value": "UK"},
+            {"kind": "value", "movies": 1, "value": "USA"},
+        ],
+    }
+    assert json.loads(run("--scope", "checked", "--json")[1])["movies"] == 1
+    for name, start in (("c.svg", b"<svg"), ("c.png", b"\x89PNG"), ("c.csv", b"\xef\xbb\xbf")):
+        code, out, _ = run("--by", "country", "--output", str(tmp_path / name))
+        assert code == 0 and name in out
+        assert (tmp_path / name).read_bytes().startswith(start)
+    before = target.read_bytes()
+    for arguments, message in (
+        (("--by", "nothing"), "Unknown statistics field"),
+        (("--by", "country", "--output", str(tmp_path / "c.pdf")), "ends in .svg"),
+        (("--by", "country", "--output", str(target)), "--output is the catalog"),
+        (("--by", "country", "--chart", "bars"), "--output"),
+        (("--output", str(tmp_path / "d.svg")), "--by"),
+    ):
+        code, _, error = run(*arguments)
+        assert code == 2 and message in error
+    assert target.read_bytes() == before
+    assert not (tmp_path / "c.pdf").exists() and not (tmp_path / "d.svg").exists()
+
+
 def test_cli_search_field_whole_field_and_reverse(tmp_path: Path, capsys):
     target = tmp_path / "catalog.json"
     save(

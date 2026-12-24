@@ -1723,17 +1723,110 @@ def test_clear_pictures_removes_a_real_picture_after_confirmation(real_root: tk.
     assert updated.picture == ""
 
 
+def _table_rows(table: ttk.Treeview) -> list[tuple[str, ...]]:
+    return [tuple(map(str, table.item(row, "values"))) for row in table.get_children()]
+
+
+def _choose(box: ttk.Combobox, start: str) -> None:
+    box.set(next(value for value in box.cget("values") if value.startswith(start)))
+    box.event_generate("<<ComboboxSelected>>")
+
+
 def test_statistics_dialog_shows_a_computed_summary(real_root: tk.Tk, tmp_path: Path):
     window = _open_window(real_root, tmp_path)
 
-    with patch("amc.gui.messagebox.showinfo") as showinfo:
-        window.show_statistics()
+    window.show_statistics()
 
-    showinfo.assert_called_once()
-    title, message = showinfo.call_args.args
-    assert title == "Catalog statistics"
-    assert "Movies: 1" in message
-    assert "Duplicate groups: 0" in message
+    (dialog,) = _toplevels(real_root)
+    assert dialog.title() == "Catalog statistics"
+    (table,) = _treeviews(dialog)
+    rows = _table_rows(table)
+    assert ("Movies", "1") in rows
+    assert ("Duplicate groups", "0") in rows
+    assert ("Earliest year", "1979") in rows
+    canvas = next(item for item in _descendants(dialog) if isinstance(item, tk.Canvas))
+    assert not canvas.winfo_ismapped()
+    _buttons(dialog)["Close"].invoke()
+    assert not _toplevels(real_root)
+
+
+def test_statistics_window_draws_saves_and_copies_a_chart(real_root: tk.Tk, tmp_path: Path):
+    from amc.gui_statistics import StatisticsWindow
+
+    window = _open_window(real_root, tmp_path)
+    window.service.add_many(
+        [
+            Movie(title="Aliens", year=1986, category="Action, Horror", checked=True),
+            Movie(title="Moon", year=2009, category="Drama", date="2024-03-01"),
+        ]
+    )
+    window.service.catalog.metadata["native"] = {
+        "custom_fields": [{"tag": "Shelf", "name": "Shelf", "field_type": "ftString"}]
+    }
+    window.service.catalog.get(3).extras["native_custom_values"] = [{"tag": "Shelf", "value": "A1"}]
+    window.refresh()
+    view = StatisticsWindow(window)
+    real_root.update()
+    (table,) = _treeviews(view.dialog)
+
+    def count_by(name: str) -> list[tuple[str, ...]]:
+        view.field_list.selection_clear(0, "end")
+        view.field_list.selection_set(view.field_list.get(0, "end").index(name))
+        view.field_list.event_generate("<<ListboxSelect>>")
+        real_root.update()
+        return _table_rows(table)
+
+    assert count_by("Category") == [
+        ("Action", "1", "33.3%"),
+        ("Drama", "1", "33.3%"),
+        ("Horror", "1", "33.3%"),
+        ("No value", "1", "33.3%"),
+    ]
+    assert view.canvas.winfo_ismapped() and view.canvas.find_all()
+    # Moving over a bar describes it.
+    box = next(shape.area for shape in view.drawing.shapes if shape.hint)
+    view.point(SimpleNamespace(x=box[0] + 20, y=box[1] + 5))
+    assert view.status.cget("text") == "Action: 1 movies, 33.3%"
+    _choose(view.scope, "Checked")
+    assert _table_rows(table) == [("Action", "1", "100.0%"), ("Horror", "1", "100.0%")]
+    _choose(view.scope, "All")
+    assert ("A1", "1", "33.3%") in count_by("Shelf (Custom)")
+    assert view.months_box.instate(["disabled"]) and view.group_box.instate(["!disabled"])
+    count_by("Date")
+    assert view.months_box.instate(["!disabled"]) and view.group_box.instate(["disabled"])
+    assert count_by("Decade")[0][0] == "1970s"
+    old_width = view.drawing.width
+    view.dialog.geometry("1300x700")
+    for _ in range(40):
+        real_root.update()
+        if view.drawing.width > old_width:
+            break
+        real_root.after(25)
+    assert view.drawing.width > old_width
+
+    for suffix, start in ((".png", b"\x89PNG"), (".svg", b"<svg"), (".csv", b"\xef\xbb\xbfDecade")):
+        target = tmp_path / f"chart{suffix}"
+        with patch("amc.gui_statistics.filedialog.asksaveasfilename", return_value=str(target)):
+            _buttons(view.dialog)["Save As..."].invoke()
+        assert target.read_bytes().startswith(start)
+    before = window.path.read_bytes()
+    for name in ("chart.bmp", window.path.name):
+        with (
+            patch(
+                "amc.gui_statistics.filedialog.asksaveasfilename",
+                return_value=str(tmp_path / name),
+            ),
+            patch("amc.gui_statistics.messagebox.showerror") as error,
+        ):
+            view.save()
+        error.assert_called_once()
+    assert window.path.read_bytes() == before and not (tmp_path / "chart.bmp").exists()
+
+    _buttons(view.dialog)["Copy"].invoke()
+    assert real_root.clipboard_get().splitlines()[:2] == [
+        "Decade\tMovies\tShare of movies",
+        "1970s\t1\t33.3%",
+    ]
 
 
 def test_duplicates_dialog_lists_matching_title_year_groups(real_root: tk.Tk, tmp_path: Path):

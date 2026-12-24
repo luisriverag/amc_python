@@ -30,6 +30,7 @@ from .model import Movie
 from .storage import _atomic_text
 from .supplementary import SupplementaryRow, extra_picture, supplementary_rows
 from .template_files import clear_templates, recent_templates, remember_templates
+from .title_display import shown_title
 from .translations import local
 
 if TYPE_CHECKING:
@@ -158,14 +159,20 @@ class TemplateEditor:
         self.preview = HtmlFrame(split, messages_enabled=False)
         split.add(self.source, weight=1)
         split.add(self.preview, weight=1)
-        # The preview asks for more room than the text, so start with equal halves.
-        self.dialog.update_idletasks()
-        split.sashpos(0, 475)
+        # The preview asks for more room than the text, so start with equal halves. A pane
+        # that gets no width is hidden and cannot take the focus.
+        split.bind("<Configure>", partial(self._start_with_halves, split))
         self.source.bind("<<Modified>>", self._modified)
         self._bind_keys()
         self._show(DEFAULT, None)
         self.source.focus_set()
         self.dialog.protocol("WM_DELETE_WINDOW", self.close)
+
+    @staticmethod
+    def _start_with_halves(split: ttk.Panedwindow, event: tk.Event) -> None:
+        if event.width > 100:
+            split.unbind("<Configure>")
+            split.after_idle(split.sashpos, 0, event.width // 2)
 
     def _tr(self, text: str) -> str:
         return local(self.window, text)
@@ -254,7 +261,7 @@ class TemplateEditor:
 
     def refresh(self) -> None:
         self.pending = None
-        parts = [self.movie.display_title(), self._tr("Preview")]
+        parts = [shown_title(self.movie), self._tr("Preview")]
         if self.template_path:
             parts.append(str(self.template_path))
         if self.text() != self.saved:

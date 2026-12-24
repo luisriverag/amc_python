@@ -17,7 +17,8 @@ from .catalog import Catalog
 from .custom_fields import editable_custom_fields, with_custom_values
 from .model import Movie
 from .new_records import EXTRA_FIELDS, MOVIE_TEXT_FIELDS, default_values
-from .suggestions import SUGGESTED_FIELDS, field_suggestions
+from .suggestion_lists import NO_LISTS, SuggestionLists, suggested_values
+from .suggestions import SUGGESTED_EXTRA_FIELDS, SUGGESTED_FIELDS
 from .translations import command_label
 
 COOKIE = "amc_editor"
@@ -230,7 +231,7 @@ def properties_form(catalog: Catalog, csrf: str) -> str:
     return post_form("/manage/properties", csrf, fields + "<button>Save</button>")
 
 
-def defaults_form(catalog: Catalog, csrf: str) -> str:
+def defaults_form(catalog: Catalog, csrf: str, lists: SuggestionLists = NO_LISTS) -> str:
     """Return the form for the values that new movies and Extras start with."""
     stored = default_values(catalog.metadata)
 
@@ -247,7 +248,10 @@ def defaults_form(catalog: Catalog, csrf: str) -> str:
         field(name, f"suggest-{name}" if name in SUGGESTED_FIELDS else "")
         for name in (*MOVIE_TEXT_FIELDS, "media_count", "framerate")
     )
-    extras = "".join(field(f"extra_{name}") for name in EXTRA_FIELDS)
+    extras = "".join(
+        field(f"extra_{name}", f"suggest-extra_{name}" if name in SUGGESTED_EXTRA_FIELDS else "")
+        for name in EXTRA_FIELDS
+    )
     return post_form(
         "/manage/defaults",
         csrf,
@@ -256,7 +260,16 @@ def defaults_form(catalog: Catalog, csrf: str) -> str:
         f"<fieldset><legend>New Extras</legend>{extras}{box('extra_checked', 'Checked')}</fieldset>"
         "<button>Save</button>",
     ) + suggestion_lists(
-        {f"suggest-{name}": field_suggestions(catalog, name) for name in SUGGESTED_FIELDS}
+        {
+            **{
+                f"suggest-{name}": suggested_values(lists, catalog, name)
+                for name in SUGGESTED_FIELDS
+            },
+            **{
+                f"suggest-extra_{name}": suggested_values(lists, catalog, f"extra:{name}")
+                for name in SUGGESTED_EXTRA_FIELDS
+            },
+        }
     )
 
 
@@ -290,6 +303,7 @@ def movie_form(
     draft: dict[str, str] | None = None,
     lang: str = "en",
     catalog: Iterable[Movie] = (),
+    lists: SuggestionLists = NO_LISTS,
 ) -> str:
     from .web_fields import movie_inputs
 
@@ -320,7 +334,7 @@ def movie_form(
     sections.append(movie_inputs(movie, metadata, values, movies, caption))
     sections.append(
         suggestion_lists(
-            {f"suggest-{name}": field_suggestions(movies, name) for name in SUGGESTED_FIELDS}
+            {f"suggest-{name}": suggested_values(lists, movies, name) for name in SUGGESTED_FIELDS}
         )
     )
     revision = (

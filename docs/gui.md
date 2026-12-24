@@ -176,28 +176,8 @@ catalog. Search and text controls keep their own editing keys.
 - Open an existing JSON, XML, CSV, or native AMC catalog.
 - Save the active catalog under a new JSON path.
 - Merge another catalog using safe default collision policies.
-- **Import Media** first asks whether to import from a folder or choose
-  individual files, then adds a movie entry per file from portable facts and,
-  for WAV/FLAC/AIFF/MP3/MP4/OGG, duration and bitrate — the desktop
-  equivalent of the CLI's `import-media`. Choosing a folder also asks whether to include
-  subfolders, mirroring `--recursive`; recursive scans can be unlimited or
-  capped at a non-negative number of subfolder levels, mirroring CLI
-  `--max-depth`. It then offers an optional
-  comma-separated extension filter (e.g. `mkv,mp4,wav`) that narrows the
-  folder scan the same way as the CLI's `--extensions`; leaving it blank
-  imports every file, matching the CLI's own default. Folder import can also
-  merge adjacent same-title `CD1`/`CD2`-style files into one entry, summing
-  duration and size while retaining every part path. It can find a same-name
-  poster or `folder` image beside each media file and either link it or embed
-  its validated, bounded bytes in the catalog. The extraction prompt selects
-  full codec inspection, deferred analysis with portable facts, or a fast skip
-  that records naming/path facts only. Entering `default` in the extension
-  prompt selects common video extensions; the filename-cleanup prompt accepts
-  a bounded regex whose matches are removed from derived titles. A modal progress dialog
-  reports which file is being inspected and can be cancelled mid-scan; like
-  the CLI, the catalog is only mutated once, after every selected file has
-  been inspected, so cancelling, an empty folder, or an invalid file leaves it
-  untouched.
+- **Import Media** adds a movie for each media file. One window has every choice. See
+  [Import media files](#import-media-files).
 - Export XML, CSV, static HTML, or native AMC 4.2 output.
   For AMC templates, choose **File → Export HTML Template...** directly:
   first choose the destination filename for the full catalog page, then use
@@ -449,6 +429,10 @@ all pages at once. If a value is wrong, its page opens and nothing is saved.
   after adding one, how to keep pictures, and the largest picture size. The size and JPEG
   choices apply to pictures you store or copy by hand. They do not change linked files,
   pictures you already have, or pictures from scripts and media imports.
+- **Displayed title**: which title lists, pages and reports show. See below.
+- **Suggestion lists**: the values that text fields offer. See below.
+- **Media files**: choose a media file after adding a movie, and edit the replacements that
+  turn file names into titles. The file fills empty fields only.
 - **Folders**: where file windows start. Choose the system's folder, the last one you
   used, or a fixed folder, for each kind of window or for all. If a folder is gone, the
   system chooses one.
@@ -456,6 +440,27 @@ all pages at once. If a value is wrong, its page opens and nothing is saved.
 - **Network and scripts**: the proxy, and whether the Script Manager starts by
   previewing the last script. Requests to websites still ask first, and nothing is applied
   until you choose it.
+
+### Choose the displayed title
+
+**Preferences → Displayed title** chooses the title in lists, searches, pages, templates and
+printed reports. Show the original title, the translated title, the title, the media label,
+or two titles together. If the chosen title is empty, another one is shown. **Custom title** takes
+fields in brackets, such as `[OriginalTitle] - [Year]`.
+
+**Articles at the start** treats words such as The, Le and L'. Keep them, ignore them when
+sorting, or show them at the end, as in `Matrix, The`. You can change the list of
+articles. These choices never change your movies, and files you export keep the real titles.
+
+### Edit suggestion lists
+
+**Preferences → Suggestion lists** has a list for each field that offers values, such as
+country, category and media type. At first a list shows the values in your catalog. Turn off
+**Use the values from the catalog** to make your own list. Then add, rename, remove, sort or
+move values, or add those from the catalog. Changing a list never changes a movie.
+
+A list can also grow when you save a movie, and can finish a value while you type.
+**Use These Options for All Lists** copies the options, not the values.
 
 ### Change shortcuts
 
@@ -810,6 +815,44 @@ comes before a file is replaced. If a setting names a custom field or a template
 that is missing, the dialog leaves it out and says so.
 
 Tick **Open the exported file** to open it in its usual program afterwards.
+
+## Import media files
+
+**File → Import Media** asks for a folder or for single files. For a folder, choose the
+subfolders and file types to include. Then choose:
+
+- **Clean up file names**: turns `The.Matrix.1999.1080p.mkv` into `The Matrix`. **Edit
+  Replacements** changes the list, its order, and tests it on a name. You can save the
+  list to a text file and open it again.
+- **Join the parts of one movie**: makes one movie from files such as `CD1` and `CD2`.
+- **Media details**: read them now, later, or not at all.
+- **Pictures**: use a picture with the name of the movie file, or the name `folder`. Link it,
+  store it in the catalog, or copy it. A copy never replaces another file.
+- **Numbers**: continue after the highest number, or use free numbers first.
+- **Duplicates**: add every file, or skip files or titles that the catalog has.
+- **Fields to fill**, and the unit of the file size.
+
+The window starts with the choices of the last import. You can save choices under a name.
+If a saved folder is gone, the window says so. All movies are added at once, so
+cancelling or a problem adds nothing. One Undo removes them.
+
+## Import choices
+
+The import review has **Pictures and Extras**. Keep pictures as they are, store them, copy
+them, link them with a full or relative path, or leave them out. Extra pictures have their
+own choice. A copy gets a free name, so no file is replaced. If the import fails, its new
+files are removed. A picture that cannot be read keeps its link, and the result lists it.
+
+Choose whether new movies bring their Extras, and whether existing movies keep, add or
+replace theirs.
+
+For a CSV file without a heading row, turn off **The first row holds the headings**. The
+columns are then 1, 2, 3, and you choose their fields next.
+
+## Renumber movies
+
+**Renumber** gives every movie a new number from the first number you choose. Sort by up to
+three fields first, or keep the catalog order. It starts with your last order. You can undo it.
 
 ## Printing and language
 

@@ -22,7 +22,6 @@ from .gui_common import (
     make_modal,
     movie_web_url,
     open_with_default,
-    suggestion_box,
 )
 from .gui_extra_sort import sort_extras_dialog
 from .gui_extra_view import (
@@ -36,11 +35,12 @@ from .gui_extra_view import (
 )
 from .gui_folders import pick
 from .gui_picture_files import ask_storage
+from .gui_suggestions import list_box, note_used_values
 from .library_tools import picture_image
 from .model import Movie
 from .new_records import apply_extra_defaults
 from .picture_tools import PictureCopies, picture_suffix, relative_link
-from .suggestions import SUGGESTED_EXTRA_FIELDS, extra_suggestions
+from .suggestions import SUGGESTED_EXTRA_FIELDS
 from .supplementary import (
     EXTRA_DETAILS,
     EXTRA_SORT_FIELDS,
@@ -702,11 +702,7 @@ class ExtraEditor:
             self.dialog.rowconfigure(line, weight=1)
         else:
             field = (
-                suggestion_box(
-                    self.dialog,
-                    functools.partial(extra_suggestions, self.window.service.catalog, key),
-                    width=46,
-                )
+                list_box(self.window, self.dialog, f"extra:{key}", width=46)
                 if key in SUGGESTED_EXTRA_FIELDS
                 else ttk.Entry(self.dialog, width=48)
             )
@@ -886,6 +882,11 @@ class ExtraEditor:
         saved = self.window._save_extras(updated, self.indexes, parent=self.dialog)
         if not saved and copies is not None:
             copies.discard()
+        if saved:
+            note_used_values(
+                self.window,
+                {f"extra:{key}": [values.get(key)] for key in SUGGESTED_EXTRA_FIELDS},
+            )
         return saved
 
     def accept(self) -> None:

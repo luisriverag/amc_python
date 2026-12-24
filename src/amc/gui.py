@@ -35,6 +35,7 @@ from . import (
     gui_layout,
     gui_loan_manager,
     gui_loans,
+    gui_media_import,
     gui_menus,
     gui_picture_files,
     gui_pictures,
@@ -45,6 +46,7 @@ from . import (
     gui_search_sites,
     gui_shortcuts,
     gui_statistics,
+    gui_titles,
     gui_transfer,
     identity,
     updates,
@@ -90,6 +92,7 @@ from .presentation import COLOR_TAGS as _COLOR_TAGS
 from .presentation import filter_movies, poster_source
 from .sorting import sort_by_keys
 from .storage import default_catalog_path
+from .title_display import shown_title
 from .translations import local
 
 
@@ -216,6 +219,8 @@ class CatalogWindow(ttk.Frame):
     edit_new_record_defaults = gui_fields.edit_new_record_defaults
     add_custom_field_definition = gui_fields.add_custom_field_definition
     edit_custom_field_definitions = gui_field_options.edit_custom_field_definitions
+
+    renumber = gui_titles.renumber
 
     edit_selection = gui_editor.edit_selection
     _dialog = gui_editor._dialog
@@ -1235,7 +1240,7 @@ class CatalogWindow(ttk.Frame):
         lines: list[str] = []
         if movie is not None:
             values = (
-                ("Title", movie.display_title()),
+                ("Title", shown_title(movie)),
                 ("Original title", movie.original_title),
                 ("Director", movie.director),
                 ("Category", movie.category),
@@ -1533,7 +1538,9 @@ class CatalogWindow(ttk.Frame):
             messagebox.showerror(title, local(self, "Another movie has this number."), parent=self)
 
     def _movie_added(self, number: int) -> None:
-        """Continue with the Script Manager after a new movie, when that is chosen."""
+        """Continue with a media file or the Script Manager, when that is chosen."""
+        if self._preferences.options.file_after_add:
+            gui_media_import.fill_from_file(self, number)
         if self._preferences.options.script_after_add and self.table.exists(str(number)):
             self._reveal_movie_row(str(number))
             self.run_catalog_script()
@@ -1559,9 +1566,7 @@ class CatalogWindow(ttk.Frame):
         if not movies:
             return
         description = (
-            movies[0].display_title()
-            if len(movies) == 1
-            else f"these {len(movies)} selected movies"
+            shown_title(movies[0]) if len(movies) == 1 else f"these {len(movies)} selected movies"
         )
         if not self._preferences.options.confirm_remove or messagebox.askyesno(
             "Remove movie", f"Remove {description}?"
@@ -1687,7 +1692,7 @@ class CatalogWindow(ttk.Frame):
         for group in groups:
             lines.append(
                 ", ".join(
-                    f"#{movie.number} {movie.display_title()}"
+                    f"#{movie.number} {shown_title(movie)}"
                     + (f" ({movie.year})" if movie.year else "")
                     for movie in group
                 )
@@ -1789,23 +1794,6 @@ class CatalogWindow(ttk.Frame):
         )
         make_modal(dialog, focus=link)
 
-    def renumber(self) -> None:
-        if not len(self.service.catalog):
-            return
-        if not messagebox.askyesno(
-            local(self, "Renumber movies"),
-            local(self, "Assign consecutive numbers in the current catalog order?"),
-            parent=self,
-        ):
-            return
-        try:
-            self.service.renumber()
-        except _SERVICE_ERRORS as error:
-            messagebox.showerror(local(self, "Could not renumber movies"), str(error), parent=self)
-            return
-        self._discard_untracked_selection()
-        self.refresh()
-
     def change_number(self) -> None:
         """Ask for the selected movie's new number, and offer to swap when it is taken."""
         movie = self.selected()
@@ -1814,7 +1802,7 @@ class CatalogWindow(ttk.Frame):
         title = local(self, "Change Number")
         number = simpledialog.askinteger(
             title,
-            f"{movie.display_title()}\n{local(self, 'New number')}",
+            f"{shown_title(movie)}\n{local(self, 'New number')}",
             parent=self,
             initialvalue=movie.number,
             minvalue=1,
@@ -1824,7 +1812,7 @@ class CatalogWindow(ttk.Frame):
         taken = next((item for item in self.service.catalog if item.number == number), None)
         if taken is not None and not messagebox.askyesno(
             title,
-            f"{taken.display_title()} has number {number}. Swap the two numbers?",
+            f"{shown_title(taken)} has number {number}. Swap the two numbers?",
             parent=self,
         ):
             return

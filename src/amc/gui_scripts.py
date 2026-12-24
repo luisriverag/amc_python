@@ -45,6 +45,7 @@ from .scripts import (
     save_script_configuration,
     sensitive_parameter,
 )
+from .title_display import shown_title
 from .translations import local
 from .write_guard import revision, writing
 
@@ -94,7 +95,7 @@ class ScriptManager:
         self.dialog.columnconfigure(0, weight=1)
         self.dialog.rowconfigure(5, weight=1)
         scope = (
-            self.movies[0].display_title()
+            shown_title(self.movies[0])
             if len(self.movies) == 1
             else f"{len(self.movies)} selected movies"
         )
@@ -901,7 +902,7 @@ class ScriptManager:
             self.show(f"Failed: {error}")
             return
         for index, movie in enumerate(self.movies, 1):
-            heading = f"#{movie.number} {movie.display_title()}"
+            heading = f"#{movie.number} {shown_title(movie)}"
             self.show(f"Previewing {index} of {len(self.movies)}\n{heading}")
             self.dialog.update_idletasks()
             try:
@@ -952,7 +953,7 @@ class ScriptManager:
         """List the changes of the preview with check boxes, above the full text."""
         self.choices = ScriptChoiceList(self.results_panel, self.choices_changed, self.show_change)
         self.choices.load(
-            self.current_previews, {movie.number: movie.display_title() for movie in self.movies}
+            self.current_previews, {movie.number: shown_title(movie) for movie in self.movies}
         )
         self.results_panel.rowconfigure(0, weight=1)
         self.choices.frame.grid(row=0, column=0, columnspan=2, sticky="nsew", pady=(0, 6))

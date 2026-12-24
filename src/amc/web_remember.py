@@ -1,7 +1,8 @@
 """Remember the last export and import choices of a browser in small cookies.
 
 The cookies only fill in forms. Every value is checked again when a form is sent. They never
-hold a movie selection, a file name or anything about the account.
+hold a movie selection, a file name or anything about the account. The media form also
+remembers its folder.
 """
 
 from __future__ import annotations
@@ -9,6 +10,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from http.cookies import CookieError, SimpleCookie
 from urllib.parse import parse_qs, urlencode
+
+from .media_import import MEDIA_FIELDS
 
 _LIMIT = 3000
 _YEAR = 365 * 24 * 3600
@@ -26,8 +29,15 @@ REMEMBERED = {
     "import": (
         *("mode", "collision", "match", "update_fields", "clear_blank", "metadata", "delimiter"),
         *("csv_encoding", "csv_columns", "csv_quote", "csv_extra_separator", "csv_line_break"),
-        "native_encoding",
+        *("native_encoding", "csv_no_headings", "pictures", "extra_pictures", "no_extras"),
+        "extras_existing",
     ),
+    "media": (
+        *("folder", "depth", "extensions", "extraction", "clean_names", "merge_parts"),
+        *("disk_tag", "pictures", "size_unit", "numbering", "duplicates", "fields_shown"),
+        *(f"fill_{name}" for name in MEDIA_FIELDS),
+    ),
+    "renumber": ("sort", "sort2", "sort3", "descending", "descending2", "descending3"),
 }
 _SAVED = "saved"
 

@@ -416,21 +416,21 @@ extrasrenumber.dfm	85	rbtAll	TRadioButton			Available	-	Sort by Several Fields o
 extrasrenumber.dfm	88	rbtSelected	TRadioButton			Available	-	Sort by Several Fields on the desktop, Sort Extras on the web	Available	Available	-	-	tests/gui/test_gui_extras_view.py::test_sort_window_orders_several_movies_with_one_undo | tests/integration/test_web_extras.py::test_sort_extras_across_movies	Up to three fields. A box asks which movies to sort.
 extrasrenumber.dfm	93	rbtChecked	TRadioButton			Available	-	Sort by Several Fields on the desktop, Sort Extras on the web	Available	Available	-	-	tests/gui/test_gui_extras_view.py::test_sort_window_orders_several_movies_with_one_undo | tests/integration/test_web_extras.py::test_sort_extras_across_movies	Up to three fields. A box asks which movies to sort.
 extrasrenumber.dfm	97	rbtVisible	TRadioButton			Available	-	Sort by Several Fields on the desktop, Sort Extras on the web	Available	Available	-	-	tests/gui/test_gui_extras_view.py::test_sort_window_orders_several_movies_with_one_undo | tests/integration/test_web_extras.py::test_sort_extras_across_movies	Up to three fields. A box asks which movies to sort.
-filter.dfm	1	StringFilterWin	TStringFilterWin			Partial	-	Filename cleanup regex	Partial	Missing	-	-	-	One pattern removes matching text. No replacement list.
-filter.dfm	74	btn1	TCorelButton			Partial	-	Filename cleanup regex	Partial	Missing	-	-	-	One pattern removes matching text. No replacement list.
-filter.dfm	83	btn2	TCorelButton			Partial	-	Filename cleanup regex	Partial	Missing	-	-	-	One pattern removes matching text. No replacement list.
+filter.dfm	1	StringFilterWin	TStringFilterWin			Available	-	Import Media → Edit Replacements	Available	Available	-	-	tests/gui/test_gui_entry.py::test_replacements_can_be_edited_ordered_and_tested	The web edits the list as text.
+filter.dfm	74	btn1	TCorelButton			Available	-	Import Media → Edit Replacements	Available	Available	-	-	tests/gui/test_gui_entry.py::test_replacements_can_be_edited_ordered_and_tested	The web edits the list as text.
+filter.dfm	83	btn2	TCorelButton			Available	-	Import Media → Edit Replacements	Available	Available	-	-	tests/gui/test_gui_entry.py::test_replacements_can_be_edited_ordered_and_tested	The web edits the list as text.
 filter.dfm	91	btn3	TCorelButton			N/A	-	-	N/A	N/A	-	-	-	Hidden button inherited from the base dialog.
 filter.dfm	96	btn4	TCorelButton			N/A	-	-	N/A	N/A	-	-	-	Hidden button inherited from the base dialog.
-filter.dfm	101	ESourceString	TEdit			Partial	-	Filename cleanup regex	Partial	Missing	-	-	-	One pattern removes matching text. No replacement list.
-filter.dfm	109	EDestString	TEdit			Missing	-	-	Missing	Missing	-	-	-	No list of filename replacements.
-filter.dfm	145	btnStringFilterAdd	TTBXButton	btnStringFilterAddClick		Missing	-	-	Missing	Missing	-	-	-	No list of filename replacements.
-filter.dfm	157	btnStringFilterDel	TTBXButton	btnStringFilterDelClick		Missing	-	-	Missing	Missing	-	-	-	No list of filename replacements.
-filter.dfm	169	btnStringFilterUp	TTBXButton	btnStringFilterUpClick		Missing	-	-	Missing	Missing	-	-	-	No list of filename replacements.
-filter.dfm	181	btnStringFilterDown	TTBXButton	btnStringFilterDownClick		Missing	-	-	Missing	Missing	-	-	-	No list of filename replacements.
-filter.dfm	193	btnStringFilterDefault	TTBXButton	btnStringFilterDefaultClick		Missing	-	-	Missing	Missing	-	-	-	No list of filename replacements.
-filter.dfm	205	btnStringFilterClearAll	TTBXButton	btnStringFilterClearAllClick		Missing	-	-	Missing	Missing	-	-	-	No list of filename replacements.
-filterfiename.dfm	1	FilterWin	TFilterWin			Partial	-	Filename cleanup regex	Partial	Missing	-	-	-	One pattern removes matching text. No replacement list.
-filterfilename.dfm	1	FilterWin	TFilterWin			Partial	-	Filename cleanup regex	Partial	Missing	-	-	-	One pattern removes matching text. No replacement list.
+filter.dfm	101	ESourceString	TEdit			Available	-	Import Media → Edit Replacements	Available	Available	-	-	tests/gui/test_gui_entry.py::test_replacements_can_be_edited_ordered_and_tested	The web edits the list as text.
+filter.dfm	109	EDestString	TEdit			Available	-	Import Media → Edit Replacements	Available	Available	-	-	tests/gui/test_gui_entry.py::test_replacements_can_be_edited_ordered_and_tested	The web edits the list as text.
+filter.dfm	145	btnStringFilterAdd	TTBXButton	btnStringFilterAddClick		Available	-	Import Media → Edit Replacements	Available	Available	-	-	tests/gui/test_gui_entry.py::test_replacements_can_be_edited_ordered_and_tested	The web edits the list as text.
+filter.dfm	157	btnStringFilterDel	TTBXButton	btnStringFilterDelClick		Available	-	Import Media → Edit Replacements	Available	Available	-	-	tests/gui/test_gui_entry.py::test_replacements_can_be_edited_ordered_and_tested	The web edits the list as text.
+filter.dfm	169	btnStringFilterUp	TTBXButton	btnStringFilterUpClick		Available	-	Import Media → Edit Replacements	Available	Available	-	-	tests/gui/test_gui_entry.py::test_replacements_can_be_edited_ordered_and_tested	The web edits the list as text.
+filter.dfm	181	btnStringFilterDown	TTBXButton	btnStringFilterDownClick		Available	-	Import Media → Edit Replacements	Available	Available	-	-	tests/gui/test_gui_entry.py::test_replacements_can_be_edited_ordered_and_tested	The web edits the list as text.
+filter.dfm	193	btnStringFilterDefault	TTBXButton	btnStringFilterDefaultClick		Available	-	Import Media → Edit Replacements → Use the standard list	Available	Available	-	-	tests/gui/test_gui_entry.py::test_replacements_can_be_edited_ordered_and_tested	-
+filter.dfm	205	btnStringFilterClearAll	TTBXButton	btnStringFilterClearAllClick		Partial	-	Import Media → Edit Replacements	Partial	Available	-	-	tests/gui/test_gui_entry.py::test_replacements_can_be_edited_ordered_and_tested	On the desktop, remove each replacement or open another list. The web edits the list as text.
+filterfiename.dfm	1	FilterWin	TFilterWin			Available	-	Import Media → Edit Replacements	Available	Available	-	-	tests/gui/test_gui_entry.py::test_replacements_can_be_edited_ordered_and_tested	The web edits the list as text.
+filterfilename.dfm	1	FilterWin	TFilterWin			Available	-	Import Media → Edit Replacements	Available	Available	-	-	tests/gui/test_gui_entry.py::test_replacements_can_be_edited_ordered_and_tested	The web edits the list as text.
 filtername.dfm	1	FilterNameWin	TFilterNameWin			Available	-	Desktop: Edit Search Addresses; Web: amc-web --search-sites	Available	N/A	-	-	tests/gui/test_gui_grouping.py::test_search_addresses_can_be_changed_and_ordered | tests/integration/test_web_grouping.py::test_server_option_for_search_sites	Web: The server owner sets the list in a file.
 filtername.dfm	27	btn1	TCorelButton			Available	-	Desktop: Edit Search Addresses; Web: amc-web --search-sites	Available	N/A	-	-	tests/gui/test_gui_grouping.py::test_search_addresses_can_be_changed_and_ordered | tests/integration/test_web_grouping.py::test_server_option_for_search_sites	Web: The server owner sets the list in a file.
 filtername.dfm	33	btn2	TCorelButton			Available	-	Desktop: Edit Search Addresses; Web: amc-web --search-sites	Available	N/A	-	-	tests/gui/test_gui_grouping.py::test_search_addresses_can_be_changed_and_ordered | tests/integration/test_web_grouping.py::test_server_option_for_search_sites	Web: The server owner sets the list in a file.
@@ -812,9 +812,9 @@ import2.dfm	48	btn4	TCorelButton			N/A	-	-	N/A	N/A	-	-	-	Hidden button inherited
 import2_frame.dfm	1	ImportFrame	TImportFrame			Partial	-	Import review window	Partial	Partial	-	-	tests/gui/test_gui_display.py::test_import_review_chooses_rows_matching_fields_and_columns | tests/integration/test_web_editor.py::test_web_import_updates_matching_movies_only	Choose rows, matching, fields and CSV columns. Named column maps are on the desktop. The web remembers the last columns.
 import2_frame.dfm	45	chkAllowDup	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	Duplicate numbers are never kept.
 import2_frame.dfm	54	chkAutoAssign	TCheckBox			Partial	-	Import review window → Columns	Partial	Partial	-	-	tests/gui/test_gui_display.py::test_import_review_chooses_rows_matching_fields_and_columns | tests/integration/test_web_editor.py::test_web_import_updates_matching_movies_only	Columns match by name first. The desktop also suggests the saved columns for the same headings.
-import2_frame.dfm	63	cmbPictures	TComboBox			Missing	-	-	Missing	Missing	-	-	-	No choice of picture storage during import.
+import2_frame.dfm	63	cmbPictures	TComboBox			Available	-	Import review window → Movie pictures	Available	Available	-	-	tests/gui/test_gui_entry.py::test_import_review_places_pictures_and_remembers_the_choice	-
 import2_frame.dfm	83	chkAllowClear	TCheckBox			Available	-	Import review window → Ignore blank values	Available	Available	-	-	tests/gui/test_gui_display.py::test_import_review_chooses_rows_matching_fields_and_columns | tests/integration/test_web_editor.py::test_web_import_updates_matching_movies_only	-
-import2_frame.dfm	92	cmbExtraPictures	TComboBox			Missing	-	-	Missing	Missing	-	-	-	No choice of picture storage during import.
+import2_frame.dfm	92	cmbExtraPictures	TComboBox			Available	-	Import review window → Extra pictures	Available	Available	-	-	tests/gui/test_gui_entry.py::test_import_review_places_pictures_and_remembers_the_choice	-
 import2_frame.dfm	187	btnFieldsLoad	TTBXButton	btnFieldsLoadClick		Partial	-	Import review window → Columns	Available	Partial	-	-	tests/gui/test_gui_exports.py::test_a_saved_column_map_is_suggested_for_the_same_headings | tests/integration/test_web_exports.py::test_the_browser_remembers_the_last_choices	The web remembers the last columns, without names.
 import2_frame.dfm	199	btnFieldsSave	TTBXButton	btnFieldsSaveClick		Partial	-	Import review window → Columns	Available	Partial	-	-	tests/gui/test_gui_exports.py::test_a_saved_column_map_is_suggested_for_the_same_headings | tests/integration/test_web_exports.py::test_the_browser_remembers_the_last_choices	The web remembers the last columns, without names.
 import2_frame.dfm	211	btnFieldsAutoLoad	TTBXButton	btnFieldsAutoLoadClick		Upstream stub	-	-	N/A	N/A	-	-	-	Original handler is empty. Its submenu items are listed separately.
@@ -852,22 +852,22 @@ import2_frame.dfm	425	MnuSortAscend	TTBXItem	ActionSortAscend		Missing	Caption: 
 import2_frame.dfm	428	MnuSortDescend	TTBXItem	ActionSortDescend		Missing	Caption: Sort descending	-	Missing	Missing	-	-	-	Incoming rows stay in file order.
 import2_frameCsv.dfm	1	ImportFrameCSV	TImportFrameCSV			Partial	-	Import review window	Partial	Partial	-	-	tests/gui/test_gui_display.py::test_import_review_chooses_rows_matching_fields_and_columns | tests/integration/test_web_editor.py::test_web_import_updates_matching_movies_only	Choose rows, matching, fields and CSV columns. Named column maps are on the desktop. The web remembers the last columns.
 import2_frameCsv.dfm	32	chkAutoAssign	TCheckBox			Partial	-	Import review window → Columns	Partial	Partial	-	-	tests/gui/test_gui_display.py::test_import_review_chooses_rows_matching_fields_and_columns | tests/integration/test_web_editor.py::test_web_import_updates_matching_movies_only	Columns match by name first. The desktop also suggests the saved columns for the same headings.
-import2_frameCsv.dfm	37	cmbPictures	TComboBox			Missing	-	-	Missing	Missing	-	-	-	No choice of picture storage during import.
+import2_frameCsv.dfm	37	cmbPictures	TComboBox			Available	-	Import review window → Movie pictures	Available	Available	-	-	tests/gui/test_gui_entry.py::test_import_review_places_pictures_and_remembers_the_choice	-
 import2_frameCsv.dfm	40	chkAllowClear	TCheckBox			Available	-	Import review window → Ignore blank values	Available	Available	-	-	tests/gui/test_gui_display.py::test_import_review_chooses_rows_matching_fields_and_columns | tests/integration/test_web_editor.py::test_web_import_updates_matching_movies_only	-
 import2_frameCsv.dfm	43	edtQuote	TComboBox			Available	-	CSV import → Quote character	Available	Available	-	-	tests/gui/test_gui_exports.py::test_csv_reading_choices_are_remembered | tests/integration/test_web_exports.py::test_csv_extras_and_characters_come_back_through_the_import	Any single character or none.
 import2_frameCsv.dfm	62	edtDelim	TComboBox			Available	-	CSV separator	Available	Available	-	-	tests/gui/test_gui_exports.py::test_csv_reading_choices_are_remembered | tests/integration/test_web_exports.py::test_csv_extras_and_characters_come_back_through_the_import	Any single character or a tab.
-import2_frameCsv.dfm	81	chkFirstLineHeaders	TCheckBox	chkFirstLineHeadersClick		Partial	-	Import	Partial	Partial	-	-	-	The first line must contain the headers.
+import2_frameCsv.dfm	81	chkFirstLineHeaders	TCheckBox	chkFirstLineHeadersClick		Available	-	CSV import → The first row holds the headings	Available	Available	-	-	tests/gui/test_gui_entry.py::test_csv_reading_can_have_no_headings	Without headings, the columns are 1, 2, 3.
 import2_frameCsv.dfm	90	edtLinebreaks	TComboBox			Available	-	CSV import → Text that stands for a line break	Available	Available	-	-	tests/gui/test_gui_exports.py::test_csv_reading_choices_are_remembered | tests/integration/test_web_exports.py::test_the_browser_remembers_the_last_choices	Applies to actors, descriptions and comments.
-import2_frameCsv.dfm	110	edtDelimExtras	TComboBox			Available	-	CSV import → Between Extras	Available	Available	-	-	tests/gui/test_gui_exports.py::test_csv_reading_choices_are_remembered | tests/integration/test_web_exports.py::test_csv_extras_and_characters_come_back_through_the_import	Updates of existing movies do not change Extras.
-import2_frameDir.dfm	1	ImportFrameDir	TImportFrameDir			Partial	-	Import Media	Partial	Partial	-	-	tests/gui/test_gui.py::test_window_import_media_expands_a_chosen_folder	Desktop asks for each setting in turn.
+import2_frameCsv.dfm	110	edtDelimExtras	TComboBox			Available	-	CSV import → Between Extras	Available	Available	-	-	tests/gui/test_gui_exports.py::test_csv_reading_choices_are_remembered | tests/integration/test_web_exports.py::test_csv_extras_and_characters_come_back_through_the_import	Choose in the import review whether existing movies get the Extras.
+import2_frameDir.dfm	1	ImportFrameDir	TImportFrameDir			Available	-	Import Media	Available	Available	-	-	tests/gui/test_gui_entry.py::test_media_import_uses_and_remembers_its_choices	One window has every choice.
 import2_frameDir.dfm	40	edtBrowseDepth	TComboBox			Available	-	Import Media	Available	Available	-	-	tests/gui/test_gui.py::test_window_import_media_expands_a_chosen_folder	-
 import2_frameDir.dfm	63	cmbExtraPictures	TComboBox			Missing	-	-	Missing	Missing	-	-	-	Found pictures become movie pictures, not Extras.
 import2_frameDir.dfm	66	chkMultiDisks	TCheckBox	chkMultiDisksClick		Available	-	Import Media	Available	Available	-	-	-	-
-import2_frameDir.dfm	75	edtDiskTag	TComboBox			Missing	-	-	Missing	Missing	-	-	-	The CLI accepts a pattern with --disk-tag-regex.
+import2_frameDir.dfm	75	edtDiskTag	TComboBox			Available	-	Import Media → Disk mark in the name	Available	Available	-	-	tests/gui/test_gui_entry.py::test_media_import_uses_and_remembers_its_choices	A regular expression.
 import2_frameDir.dfm	99	chkInternalAVI	TCheckBox			N/A	-	-	N/A	N/A	-	-	-	Setting for the original AVI reader. The Python port has one media reader.
 import2_frameDir.dfm	108	edtExtVideo	TEdit			Available	-	Import Media	Available	Available	-	-	tests/gui/test_gui.py::test_window_import_media_expands_a_chosen_folder	-
-import2_frameDir.dfm	116	btnDefaultExtVideo	TCorelButton	btnDefaultExtVideoClick		Partial	-	Import Media	Partial	Missing	-	-	-	"Enter ""default"" on the desktop."
-import2_frameDir.dfm	126	btnFilterFileName	TCorelButton	btnFilterFileNameClick		Partial	-	Filename cleanup regex	Partial	Missing	-	-	-	One pattern removes matching text. No replacement list.
+import2_frameDir.dfm	116	btnDefaultExtVideo	TCorelButton	btnDefaultExtVideoClick		Available	-	Import Media → Common Video Types	Available	Available	-	-	tests/gui/test_gui_entry.py::test_media_import_uses_and_remembers_its_choices	On the web, blank means the common types.
+import2_frameDir.dfm	126	btnFilterFileName	TCorelButton	btnFilterFileNameClick		Available	-	Import Media → Edit Replacements	Available	Available	-	-	tests/gui/test_gui_entry.py::test_replacements_can_be_edited_ordered_and_tested	The web saves the list only with --lists.
 import2_frameDir.dfm	136	cmbExtractProcess	TComboBox			Available	-	Import Media	Available	Available	-	-	tests/gui/test_gui.py::test_window_import_media_expands_a_chosen_folder	-
 import2_frameDir.dfm	167	btnReload	TTBXButton			Available	-	Import Media	Available	Available	-	-	tests/gui/test_gui.py::test_window_import_media_expands_a_chosen_folder	-
 import2_frameDir.dfm	170	btnBrowse	TTBXButton			Available	-	Import Media	Available	Partial	-	-	tests/gui/test_gui.py::test_window_import_media_expands_a_chosen_folder	Web takes a folder inside the configured media folder.
@@ -881,9 +881,9 @@ importmethod.dfm	60	btn2	TCorelButton			Available	-	Import	Available	Available	-
 importmethod.dfm	69	btn3	TCorelButton			N/A	-	-	N/A	N/A	-	-	-	Hidden button inherited from the base dialog.
 importmethod.dfm	74	btn4	TCorelButton			N/A	-	-	N/A	N/A	-	-	-	Hidden button inherited from the base dialog.
 importmethod.dfm	79	grpImportMethod	TRadioGroup	grpImportMethodClick		Available	-	Import review window	Available	Available	-	-	tests/gui/test_gui_display.py::test_import_review_chooses_rows_matching_fields_and_columns | tests/integration/test_web_editor.py::test_web_import_updates_matching_movies_only	-
-importmethod.dfm	94	chkImportExtrasNew	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	Extras follow their movie. No separate choice.
-importmethod.dfm	105	chkDeleteExtras	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	Extras follow their movie. No separate choice.
-importmethod.dfm	114	chkImportExtras	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	Extras follow their movie. No separate choice.
+importmethod.dfm	94	chkImportExtrasNew	TCheckBox			Available	-	Import review window → Import the Extras of new movies	Available	Available	-	-	tests/gui/test_gui_entry.py::test_import_review_places_pictures_and_remembers_the_choice	-
+importmethod.dfm	105	chkDeleteExtras	TCheckBox			Available	-	Import review window → Extras of existing movies	Available	Available	-	-	tests/gui/test_gui_entry.py::test_import_review_places_pictures_and_remembers_the_choice	One list has both choices: add the new Extras, or replace the old ones.
+importmethod.dfm	114	chkImportExtras	TCheckBox			Available	-	Import review window → Extras of existing movies	Available	Available	-	-	tests/gui/test_gui_entry.py::test_import_review_places_pictures_and_remembers_the_choice	-
 languageselect.dfm	1	LanguageWin	TLanguageWin			Partial	-	Preferences	Partial	Partial	-	-	tests/gui/test_gui_display.py::test_preferences_dialog_opens_over_a_real_window | tests/integration/test_web_editor.py::test_web_preferences_apply_to_a_plain_catalog_page	Spanish and French are partial. Restart to apply. Web management text is English.
 languageselect.dfm	20	btn1	TCorelButton			Available	-	Menu language	Available	Available	-	-	tests/integration/test_web_editor.py::test_web_preferences_apply_to_a_plain_catalog_page	-
 languageselect.dfm	29	btn2	TCorelButton			Available	-	Menu language	Available	Different	-	-	-	Leave the page on the web.
@@ -1333,11 +1333,11 @@ options.dfm	766	LHFormatting	TLabel			N/A	-	-	N/A	N/A	-	-	-	Label for the settin
 options.dfm	775	LPrefixes2	TLabel			N/A	-	-	N/A	N/A	-	-	-	Label for the setting next to it.
 options.dfm	787	LPrefixes1	TLabel			N/A	-	-	N/A	N/A	-	-	-	Label for the setting next to it.
 options.dfm	799	LTitleTemplate	TLabel			N/A	-	-	N/A	N/A	-	-	-	Label for the setting next to it.
-options.dfm	807	cbxTitle	TComboBox			Missing	-	-	Missing	Missing	-	-	-	No setting for the displayed title or for leading articles.
-options.dfm	827	CBPrefixes	TCheckBox	CBPrefixesClick		Missing	-	-	Missing	Missing	-	-	-	No setting for the displayed title or for leading articles.
-options.dfm	837	EPrefixes	TMemo			Missing	-	-	Missing	Missing	-	-	-	No setting for the displayed title or for leading articles.
-options.dfm	846	ETitleTemplate	TEdit			Missing	-	-	Missing	Missing	-	-	-	No setting for the displayed title or for leading articles.
-options.dfm	854	BtnInsertFieldTag	TTBXButton			Missing	-	-	Missing	Missing	-	-	-	No setting for the displayed title or for leading articles.
+options.dfm	807	cbxTitle	TComboBox			Available	-	Preferences → Displayed title	Available	Available	-	-	tests/gui/test_gui_entry.py::test_title_page_changes_what_is_shown_but_not_the_movies	Two more choices show both titles.
+options.dfm	827	CBPrefixes	TCheckBox	CBPrefixesClick		Available	-	Preferences → Displayed title → Articles at the start	Available	Available	-	-	tests/gui/test_gui_entry.py::test_title_page_changes_what_is_shown_but_not_the_movies	Ignore the article when sorting, or show it at the end.
+options.dfm	837	EPrefixes	TMemo			Available	-	Preferences → Displayed title → Articles	Available	Available	-	-	tests/gui/test_gui_entry.py::test_title_page_changes_what_is_shown_but_not_the_movies	-
+options.dfm	846	ETitleTemplate	TEdit			Available	-	Preferences → Displayed title → Custom title	Available	Available	-	-	tests/gui/test_gui_entry.py::test_title_page_changes_what_is_shown_but_not_the_movies	-
+options.dfm	854	BtnInsertFieldTag	TTBXButton			Partial	-	Preferences → Displayed title → Custom title	Partial	Partial	-	-	tests/gui/test_gui_entry.py::test_title_page_changes_what_is_shown_but_not_the_movies	Type the field names. There is no insert button.
 options.dfm	868	TabSheetGroupinh	TTabSheet			N/A	-	-	N/A	N/A	-	-	-	Container. Its items are listed separately.
 options.dfm	874	Bevel9	TBevel			N/A	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options.dfm	882	LHGrouping	TLabel			N/A	-	-	N/A	N/A	-	-	-	Label for the setting next to it.
@@ -1398,7 +1398,7 @@ options.dfm	1376	cbxPictureBackground	TColorBox			Different	-	Preferences → Mo
 options.dfm	1391	CBFitPicture	TCheckBox			Different	-	View Picture	Different	Different	-	-	-	Pictures always fit at first. The viewer can zoom.
 options.dfm	1400	CBAskNumber	TCheckBox			Available	-	Preferences → Movies and pictures	Available	Missing	-	-	tests/gui/test_preferences_pages.py::test_numbers_of_new_movies	On the web, change the number after adding the movie.
 options.dfm	1409	CBAddOpenScript	TCheckBox			Available	-	Preferences → Movies and pictures	Available	Missing	-	-	tests/gui/test_preferences_pages.py::test_a_new_movie_can_open_the_script_manager	Opens the Script Manager with the new movie selected.
-options.dfm	1418	CBAddOpenFiles	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	Start a script or a media import separately.
+options.dfm	1418	CBAddOpenFiles	TCheckBox			Partial	-	Preferences → Media files	Available	Missing	-	-	tests/gui/test_gui_entry.py::test_a_new_movie_can_be_filled_from_a_media_file	The desktop fills empty fields only, and adds no picture.
 options.dfm	1427	CBFirstAvailable	TCheckBox			Available	-	Preferences → Movies and pictures	Available	Missing	-	-	tests/gui/test_preferences_pages.py::test_numbers_of_new_movies	Off at first. Web movies get the highest number plus one.
 options.dfm	1436	BtnDefaultValues	TCorelButton	BtnDefaultValuesClick		Partial	-	File → Default Values, Default values on the web	Partial	Partial	-	-	tests/gui/test_gui_display.py::test_default_values_prefill_the_add_forms | tests/integration/test_web_editor.py::test_web_edits_default_values_and_catalog_properties	Covers the common fields. Saved in the catalog, not in the program settings.
 options.dfm	1445	CBRatingTrunc	TCheckBox			Different	-	Preferences → General	Different	Missing	-	-	tests/gui/test_preferences_pages.py::test_whole_ratings_change_only_what_is_shown	Changes the movie details. Templates have tags for whole numbers.
@@ -1416,13 +1416,13 @@ options.dfm	1557	Bevel4	TBevel			N/A	-	-	N/A	N/A	-	-	-	Visual divider. Check spa
 options.dfm	1565	LHComboBoxItems	TLabel			N/A	-	-	N/A	N/A	-	-	-	Label for the setting next to it.
 options.dfm	1574	LListEdit	TLabel			N/A	-	-	N/A	N/A	-	-	-	Label for the setting next to it.
 options.dfm	1581	LListOptions	TGroupBox			N/A	-	-	N/A	N/A	-	-	-	Container. Its items are listed separately.
-options.dfm	1590	CBComboAutoAdd	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	No editable lists of suggested values for the standard fields.
-options.dfm	1599	CBComboSort	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	No editable lists of suggested values for the standard fields.
-options.dfm	1608	EComboEdit	TMemo			Missing	-	-	Missing	Missing	-	-	-	No editable lists of suggested values for the standard fields.
-options.dfm	1618	CBComboAutoComplete	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	No editable lists of suggested values for the standard fields.
-options.dfm	1627	CBComboCatalogValues	TCheckBox	CBComboCatalogValuesClick		Different	-	-	Different	Different	-	-	tests/gui/test_gui_display.py::test_movie_form_suggests_values_and_ignores_the_wheel | tests/integration/test_web_editor.py::test_web_movie_and_extra_forms_suggest_catalog_values	Always on. Suggestions come from the catalog.
-options.dfm	1637	CBComboSameForAll	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	No editable lists of suggested values for the standard fields.
-options.dfm	1645	cbxComboSelect	TComboBox			Missing	-	-	Missing	Missing	-	-	-	No editable lists of suggested values for the standard fields.
+options.dfm	1590	CBComboAutoAdd	TCheckBox			Available	-	Preferences → Suggestion lists → Add new values when a movie is saved	Available	Available	-	-	tests/gui/test_gui_entry.py::test_a_movie_form_uses_and_extends_its_list	The web saves lists only with --lists.
+options.dfm	1599	CBComboSort	TCheckBox			Available	-	Preferences → Suggestion lists → Sort the list	Available	Available	-	-	tests/gui/test_gui_entry.py::test_suggestion_editor_changes_a_list	The web saves lists only with --lists.
+options.dfm	1608	EComboEdit	TMemo			Available	-	Preferences → Suggestion lists	Available	Available	-	-	tests/gui/test_gui_entry.py::test_suggestion_editor_changes_a_list	The web saves lists only with --lists.
+options.dfm	1618	CBComboAutoComplete	TCheckBox			Partial	-	Preferences → Suggestion lists → Finish values while typing	Available	Different	-	-	tests/gui/test_gui_entry.py::test_a_movie_form_uses_and_extends_its_list	Browsers offer matching values while you type.
+options.dfm	1627	CBComboCatalogValues	TCheckBox	CBComboCatalogValuesClick		Available	-	Preferences → Suggestion lists → Use the values from the catalog	Available	Available	-	-	tests/gui/test_gui_entry.py::test_suggestion_editor_changes_a_list	On at first. The web saves lists only with --lists.
+options.dfm	1637	CBComboSameForAll	TCheckBox			Available	-	Preferences → Suggestion lists → Use These Options for All Lists	Available	Available	-	-	tests/gui/test_gui_entry.py::test_suggestion_editor_changes_a_list	Copies the options once. The web saves lists only with --lists.
+options.dfm	1645	cbxComboSelect	TComboBox			Available	-	Preferences → Suggestion lists	Available	Available	-	-	tests/gui/test_gui_entry.py::test_suggestion_editor_changes_a_list	The web saves lists only with --lists.
 options.dfm	1674	TabSheetGetInfo	TTabSheet			N/A	-	-	N/A	N/A	-	-	-	Container. Its items are listed separately.
 options.dfm	1680	Bevel28	TBevel			N/A	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options.dfm	1688	Bevel14	TBevel			N/A	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
@@ -1432,30 +1432,30 @@ options.dfm	1713	LHGetInfoVideo	TLabel			N/A	-	-	N/A	N/A	-	-	-	Label for the set
 options.dfm	1722	Bevel29	TBevel			N/A	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options.dfm	1730	LHGetInfoAudio	TLabel			N/A	-	-	N/A	N/A	-	-	-	Label for the setting next to it.
 options.dfm	1739	LExtVideo	TLabel			N/A	-	-	N/A	N/A	-	-	-	Label for the setting next to it.
-options.dfm	1746	CBDNDAudioChannels	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	Media import has no choice of fields, size unit or size format.
-options.dfm	1754	CBDNDSize	TCheckBox	CBDNDSizeClick		Missing	-	-	Missing	Missing	-	-	-	Media import has no choice of fields, size unit or size format.
-options.dfm	1764	RBDNDString	TRadioButton			Missing	-	-	Missing	Missing	-	-	-	Media import has no choice of fields, size unit or size format.
-options.dfm	1772	RBDNDSum	TRadioButton			Missing	-	-	Missing	Missing	-	-	-	Media import has no choice of fields, size unit or size format.
-options.dfm	1780	CBDNDFileName	TCheckBox	CBDNDFileNameClick		Missing	-	-	Missing	Missing	-	-	-	Media import has no choice of fields, size unit or size format.
-options.dfm	1789	CBDNDResolution	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	Media import has no choice of fields, size unit or size format.
-options.dfm	1798	CBDNDLength	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	Media import has no choice of fields, size unit or size format.
-options.dfm	1807	CBDNDFramerate	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	Media import has no choice of fields, size unit or size format.
-options.dfm	1816	CBDNDVideoCodec	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	Media import has no choice of fields, size unit or size format.
-options.dfm	1824	CBDNDAudioCodec	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	Media import has no choice of fields, size unit or size format.
-options.dfm	1832	cbxDNDSizeUnit	TComboBox			Missing	-	-	Missing	Missing	-	-	-	Media import has no choice of fields, size unit or size format.
-options.dfm	1846	CBDNDVideoBitrate	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	Media import has no choice of fields, size unit or size format.
-options.dfm	1855	CBDNDAudioBitrate	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	Media import has no choice of fields, size unit or size format.
-options.dfm	1864	CBDNDFileNameURL	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	Media import has no choice of fields, size unit or size format.
-options.dfm	1873	CBDNDMediaLabel	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	Media import has no choice of fields, size unit or size format.
-options.dfm	1882	CBDNDLanguages	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	Media import has no choice of fields, size unit or size format.
-options.dfm	1890	CBDNDSubtitles	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	Media import has no choice of fields, size unit or size format.
+options.dfm	1746	CBDNDAudioChannels	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	Media import does not read this detail.
+options.dfm	1754	CBDNDSize	TCheckBox	CBDNDSizeClick		Available	-	Import Media → Fields to fill	Available	Available	-	-	tests/gui/test_gui_entry.py::test_media_import_uses_and_remembers_its_choices	-
+options.dfm	1764	RBDNDString	TRadioButton			Missing	-	-	Missing	Missing	-	-	-	Sizes of joined parts are always added. The size field holds a whole number.
+options.dfm	1772	RBDNDSum	TRadioButton			Available	-	Import Media → Join the parts of one movie	Available	Available	-	-	tests/unit/test_media.py	Sizes of joined parts are always added.
+options.dfm	1780	CBDNDFileName	TCheckBox	CBDNDFileNameClick		Available	-	Import Media → Fields to fill	Available	Available	-	-	tests/gui/test_gui_entry.py::test_media_import_uses_and_remembers_its_choices	-
+options.dfm	1789	CBDNDResolution	TCheckBox			Available	-	Import Media → Fields to fill	Available	Available	-	-	tests/gui/test_gui_entry.py::test_media_import_uses_and_remembers_its_choices	-
+options.dfm	1798	CBDNDLength	TCheckBox			Available	-	Import Media → Fields to fill	Available	Available	-	-	tests/gui/test_gui_entry.py::test_media_import_uses_and_remembers_its_choices	-
+options.dfm	1807	CBDNDFramerate	TCheckBox			Available	-	Import Media → Fields to fill	Available	Available	-	-	tests/gui/test_gui_entry.py::test_media_import_uses_and_remembers_its_choices	-
+options.dfm	1816	CBDNDVideoCodec	TCheckBox			Available	-	Import Media → Fields to fill	Available	Available	-	-	tests/gui/test_gui_entry.py::test_media_import_uses_and_remembers_its_choices	-
+options.dfm	1824	CBDNDAudioCodec	TCheckBox			Available	-	Import Media → Fields to fill	Available	Available	-	-	tests/gui/test_gui_entry.py::test_media_import_uses_and_remembers_its_choices	-
+options.dfm	1832	cbxDNDSizeUnit	TComboBox			Available	-	Import Media → Size unit	Available	Available	-	-	tests/gui/test_gui_entry.py::test_media_import_uses_and_remembers_its_choices	-
+options.dfm	1846	CBDNDVideoBitrate	TCheckBox			Available	-	Import Media → Fields to fill	Available	Available	-	-	tests/gui/test_gui_entry.py::test_media_import_uses_and_remembers_its_choices	-
+options.dfm	1855	CBDNDAudioBitrate	TCheckBox			Available	-	Import Media → Fields to fill	Available	Available	-	-	tests/gui/test_gui_entry.py::test_media_import_uses_and_remembers_its_choices	-
+options.dfm	1864	CBDNDFileNameURL	TCheckBox			Available	-	Import Media → Fields to fill	Available	Available	-	-	tests/gui/test_gui_entry.py::test_media_import_uses_and_remembers_its_choices	-
+options.dfm	1873	CBDNDMediaLabel	TCheckBox			Different	-	Import Media → Fields to fill	Different	Different	-	-	tests/gui/test_gui_entry.py::test_media_import_uses_and_remembers_its_choices	Fills the file name, not the label of the disk.
+options.dfm	1882	CBDNDLanguages	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	Media import does not read this detail.
+options.dfm	1890	CBDNDSubtitles	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	Media import does not read this detail.
 options.dfm	1899	CBDNDInternalAVI	TCheckBox			N/A	-	-	N/A	N/A	-	-	-	Setting for the original AVI reader. The Python port has one media reader.
-options.dfm	1910	EExtVideo	TEdit			Partial	-	Import Media	Partial	Partial	-	-	-	Set for each import. Not saved.
-options.dfm	1918	btnDefaultExtVideo	TCorelButton	btnDefaultExtVideoClick		Partial	-	Import Media	Partial	Partial	-	-	-	Set for each import. Not saved.
+options.dfm	1910	EExtVideo	TEdit			Available	-	Import Media → File extensions	Available	Available	-	-	tests/gui/test_gui_entry.py::test_media_import_uses_and_remembers_its_choices	Remembered with the last import.
+options.dfm	1918	btnDefaultExtVideo	TCorelButton	btnDefaultExtVideoClick		Available	-	Import Media → File extensions	Available	Available	-	-	tests/gui/test_gui_entry.py::test_media_import_uses_and_remembers_its_choices	Remembered with the last import.
 options.dfm	1928	btnFilterFileName	TCorelButton	btnFilterFileNameClick		Partial	-	Filename cleanup regex	Partial	Missing	-	-	-	Set for each import. Not saved.
-options.dfm	1938	CBDNDAllowClear	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	Media import has no choice of fields, size unit or size format.
-options.dfm	1947	CBDNDFileNameFilePath	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	Media import has no choice of fields, size unit or size format.
-options.dfm	1956	CBDNDPicture	TCheckBox			Partial	-	Import Media	Partial	Missing	-	-	-	Set for each import. Not saved.
+options.dfm	1938	CBDNDAllowClear	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	Media import adds movies and never clears a value.
+options.dfm	1947	CBDNDFileNameFilePath	TCheckBox			Available	-	Import Media → Fields to fill	Available	Available	-	-	tests/gui/test_gui_entry.py::test_media_import_uses_and_remembers_its_choices	-
+options.dfm	1956	CBDNDPicture	TCheckBox			Available	-	Import Media → Pictures	Available	Available	-	-	tests/gui/test_gui_entry.py::test_media_import_uses_and_remembers_its_choices	-
 options.dfm	1966	TabSheetPictureImport	TTabSheet			N/A	-	-	N/A	N/A	-	-	-	Container. Its items are listed separately.
 options.dfm	1972	Bevel24	TBevel			N/A	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options.dfm	1980	LHImportPic	TLabel			N/A	-	-	N/A	N/A	-	-	-	Label for the setting next to it.
@@ -1468,11 +1468,11 @@ options.dfm	2050	LExtraMaxPicSizeH	TLabel			N/A	-	-	N/A	N/A	-	-	-	Label for the 
 options.dfm	2057	LExtraMaxPicSizeUnit	TLabel			N/A	-	-	N/A	N/A	-	-	-	Label for the setting next to it.
 options.dfm	2064	ExtraPicImportGetInfo	TPictureSelectOptionsFrame			N/A	-	-	N/A	N/A	-	-	-	Container. Its items are listed separately.
 options.dfm	2073	grp	TGroupBox			N/A	-	-	N/A	N/A	-	-	-	Container. Its items are listed separately.
-options.dfm	2079	rbtStorePic	TRadioButton			Missing	-	-	Missing	Missing	-	-	-	No saved picture import rules, resizing or conversion. Choose storage for each picture.
-options.dfm	2082	rbtCopyPicInCatDir	TRadioButton			Missing	-	-	Missing	Missing	-	-	-	No saved picture import rules, resizing or conversion. Choose storage for each picture.
-options.dfm	2085	rbtLinkPic	TRadioButton			Missing	-	-	Missing	Missing	-	-	-	No saved picture import rules, resizing or conversion. Choose storage for each picture.
-options.dfm	2088	chkLinkRelative	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	No saved picture import rules, resizing or conversion. Choose storage for each picture.
-options.dfm	2092	rbtCopyPicInPicDir	TRadioButton			Missing	-	-	Missing	Missing	-	-	-	No saved picture import rules, resizing or conversion. Choose storage for each picture.
+options.dfm	2079	rbtStorePic	TRadioButton			Missing	-	-	Missing	Missing	-	-	-	Media import adds pictures to movies, not to Extras.
+options.dfm	2082	rbtCopyPicInCatDir	TRadioButton			Missing	-	-	Missing	Missing	-	-	-	Media import adds pictures to movies, not to Extras.
+options.dfm	2085	rbtLinkPic	TRadioButton			Missing	-	-	Missing	Missing	-	-	-	Media import adds pictures to movies, not to Extras.
+options.dfm	2088	chkLinkRelative	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	Media import adds pictures to movies, not to Extras.
+options.dfm	2092	rbtCopyPicInPicDir	TRadioButton			Missing	-	-	Missing	Missing	-	-	-	Media import adds pictures to movies, not to Extras.
 options.dfm	2097	ExtraPicImportScripting	TPictureSelectOptionsFrame			N/A	-	-	N/A	N/A	-	-	-	Container. Its items are listed separately.
 options.dfm	2106	grp	TGroupBox			N/A	-	-	N/A	N/A	-	-	-	Container. Its items are listed separately.
 options.dfm	2112	rbtStorePic	TRadioButton			Missing	-	-	Missing	Missing	-	-	-	No setting for script pictures. Use Manage Pictures afterwards.
@@ -1480,7 +1480,7 @@ options.dfm	2115	rbtCopyPicInCatDir	TRadioButton			Missing	-	-	Missing	Missing	-
 options.dfm	2118	rbtLinkPic	TRadioButton			Missing	-	-	Missing	Missing	-	-	-	No setting for script pictures. Use Manage Pictures afterwards.
 options.dfm	2122	chkLinkRelative	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	No setting for script pictures. Use Manage Pictures afterwards.
 options.dfm	2126	rbtCopyPicInPicDir	TRadioButton			Missing	-	-	Missing	Missing	-	-	-	No setting for script pictures. Use Manage Pictures afterwards.
-options.dfm	2131	CBExtraPicImportGetInfoNoAsk	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	No saved picture import rules, resizing or conversion. Choose storage for each picture.
+options.dfm	2131	CBExtraPicImportGetInfoNoAsk	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	Media import adds pictures to movies, not to Extras.
 options.dfm	2142	EExtraMaxPicSizeW	TEdit			Partial	-	Preferences → Movies and pictures	Partial	Missing	-	-	tests/unit/test_preferences_options.py::test_a_stored_poster_is_resized_and_a_link_is_not_changed	One size for movie and Extra pictures that you add by hand. Pictures from scripts and media imports keep their size. Manage Pictures can shrink them later.
 options.dfm	2150	EExtraMaxPicSizeH	TEdit			Partial	-	Preferences → Movies and pictures	Partial	Missing	-	-	tests/unit/test_preferences_options.py::test_a_stored_poster_is_resized_and_a_link_is_not_changed	One size for movie and Extra pictures that you add by hand. Pictures from scripts and media imports keep their size. Manage Pictures can shrink them later.
 options.dfm	2158	CBExtraPicConvert	TCheckBox	CBExtraPicConvertClick		Partial	-	Preferences → Movies and pictures	Partial	Missing	-	-	tests/unit/test_preferences_options.py::test_new_pictures_follow_the_size_limit	One choice for movie and Extra pictures that you add by hand. Pictures from scripts and media imports are not converted.
@@ -1490,17 +1490,17 @@ options.dfm	2188	LMaxPicSizeH	TLabel			N/A	-	-	N/A	N/A	-	-	-	Label for the setti
 options.dfm	2195	LMaxPicSizeW	TLabel			N/A	-	-	N/A	N/A	-	-	-	Label for the setting next to it.
 options.dfm	2204	PicImportGetInfo	TPictureSelectOptionsFrame			N/A	-	-	N/A	N/A	-	-	-	Container. Its items are listed separately.
 options.dfm	2213	grp	TGroupBox			N/A	-	-	N/A	N/A	-	-	-	Container. Its items are listed separately.
-options.dfm	2219	rbtStorePic	TRadioButton			Missing	-	-	Missing	Missing	-	-	-	No saved picture import rules, resizing or conversion. Choose storage for each picture.
-options.dfm	2222	rbtCopyPicInCatDir	TRadioButton			Missing	-	-	Missing	Missing	-	-	-	No saved picture import rules, resizing or conversion. Choose storage for each picture.
-options.dfm	2225	rbtLinkPic	TRadioButton			Missing	-	-	Missing	Missing	-	-	-	No saved picture import rules, resizing or conversion. Choose storage for each picture.
-options.dfm	2228	chkLinkRelative	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	No saved picture import rules, resizing or conversion. Choose storage for each picture.
+options.dfm	2219	rbtStorePic	TRadioButton			Available	-	Import Media → Pictures	Available	Available	-	-	tests/gui/test_gui_entry.py::test_media_import_uses_and_remembers_its_choices	Remembered with the last import.
+options.dfm	2222	rbtCopyPicInCatDir	TRadioButton			Available	-	Import Media → Pictures	Available	Available	-	-	tests/gui/test_gui_entry.py::test_media_import_uses_and_remembers_its_choices	Remembered with the last import.
+options.dfm	2225	rbtLinkPic	TRadioButton			Available	-	Import Media → Pictures	Available	Available	-	-	tests/gui/test_gui_entry.py::test_media_import_uses_and_remembers_its_choices	Remembered with the last import.
+options.dfm	2228	chkLinkRelative	TCheckBox			Available	-	Import Media → Pictures	Available	Available	-	-	tests/gui/test_gui_entry.py::test_media_import_uses_and_remembers_its_choices	Remembered with the last import.
 options.dfm	2234	PicImportScripting	TPictureSelectOptionsFrame			N/A	-	-	N/A	N/A	-	-	-	Container. Its items are listed separately.
 options.dfm	2243	grp	TGroupBox			N/A	-	-	N/A	N/A	-	-	-	Container. Its items are listed separately.
 options.dfm	2249	rbtStorePic	TRadioButton			Missing	-	-	Missing	Missing	-	-	-	No setting for script pictures. Use Manage Pictures afterwards.
 options.dfm	2252	rbtCopyPicInCatDir	TRadioButton			Missing	-	-	Missing	Missing	-	-	-	No setting for script pictures. Use Manage Pictures afterwards.
 options.dfm	2255	rbtLinkPic	TRadioButton			Missing	-	-	Missing	Missing	-	-	-	No setting for script pictures. Use Manage Pictures afterwards.
 options.dfm	2259	chkLinkRelative	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	No setting for script pictures. Use Manage Pictures afterwards.
-options.dfm	2265	CBPicImportGetInfoNoAsk	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	No saved picture import rules, resizing or conversion. Choose storage for each picture.
+options.dfm	2265	CBPicImportGetInfoNoAsk	TCheckBox			Available	-	Import Media → Pictures	Available	Available	-	-	tests/gui/test_gui_entry.py::test_media_import_uses_and_remembers_its_choices	Import Media never asks for each picture.
 options.dfm	2276	CBPicConvert	TCheckBox	CBPicConvertClick		Partial	-	Preferences → Movies and pictures	Partial	Missing	-	-	tests/unit/test_preferences_options.py::test_new_pictures_follow_the_size_limit	One choice for movie and Extra pictures that you add by hand. Pictures from scripts and media imports are not converted.
 options.dfm	2288	EMaxPicSizeH	TEdit			Partial	-	Preferences → Movies and pictures	Partial	Missing	-	-	tests/unit/test_preferences_options.py::test_a_stored_poster_is_resized_and_a_link_is_not_changed	One size for movie and Extra pictures that you add by hand. Pictures from scripts and media imports keep their size. Manage Pictures can shrink them later.
 options.dfm	2296	EMaxPicSizeW	TEdit			Partial	-	Preferences → Movies and pictures	Partial	Missing	-	-	tests/unit/test_preferences_options.py::test_a_stored_poster_is_resized_and_a_link_is_not_changed	One size for movie and Extra pictures that you add by hand. Pictures from scripts and media imports keep their size. Manage Pictures can shrink them later.
@@ -1696,14 +1696,14 @@ properties.dfm	187	EFileVersion	TEdit			Missing	-	-	Missing	Missing	-	-	-	The di
 properties.dfm	200	EOwnerName	TEdit			Available	-	Catalog Properties	Available	Available	-	-	tests/gui/test_gui_display.py::test_edit_catalog_properties_preserves_imported_metadata	-
 properties.dfm	208	EDescription	TMemo			Available	-	Catalog Properties	Available	Available	-	-	tests/gui/test_gui_display.py::test_edit_catalog_properties_preserves_imported_metadata	-
 properties.dfm	217	EEncoding	TComboBox			Missing	-	-	Missing	Partial	-	-	-	Web asks for the XML encoding on export.
-renumber.dfm	1	RenumberWin	TRenumberWin			Partial	-	Renumber	Partial	Available	-	-	tests/gui/test_gui.py::test_window_renumbers_after_confirmation | tests/integration/test_web_editor.py::test_web_renumbers_after_sorting	Desktop uses the stored order after one confirmation.
+renumber.dfm	1	RenumberWin	TRenumberWin			Available	-	Renumber	Available	Available	-	-	tests/gui/test_gui_entry.py::test_renumber_dialog_sorts_by_several_fields_and_remembers	-
 renumber.dfm	20	btn1	TCorelButton			Available	-	Renumber	Available	Available	-	-	tests/gui/test_gui.py::test_window_renumbers_after_confirmation | tests/integration/test_web_editor.py::test_web_renumbers_after_sorting	-
 renumber.dfm	29	btn2	TCorelButton	btn2Click		Available	-	Renumber	Available	Available	-	-	tests/gui/test_gui.py::test_window_renumbers_after_confirmation | tests/integration/test_web_editor.py::test_web_renumbers_after_sorting	-
 renumber.dfm	38	btn3	TCorelButton			N/A	-	-	N/A	N/A	-	-	-	Hidden button inherited from the base dialog.
 renumber.dfm	43	btn4	TCorelButton			N/A	-	-	N/A	N/A	-	-	-	Hidden button inherited from the base dialog.
-renumber.dfm	59	EOrderBy	TComboBox			Missing	-	-	Missing	Available	-	-	tests/integration/test_web_editor.py::test_web_renumbers_after_sorting	Desktop renumbering uses the stored catalog order.
-renumber.dfm	62	BtnAdvSort	TCorelButton			Missing	-	-	Missing	Partial	-	-	tests/integration/test_web_editor.py::test_web_renumbers_after_sorting	Web sorts by one field. Desktop renumbering uses the stored catalog order.
-renumber.dfm	65	BtnSortDescend	TTBXButton			Missing	-	-	Missing	Available	-	-	tests/integration/test_web_editor.py::test_web_renumbers_after_sorting	Desktop renumbering uses the stored catalog order.
+renumber.dfm	59	EOrderBy	TComboBox			Available	-	Renumber	Available	Available	-	-	tests/gui/test_gui_entry.py::test_renumber_dialog_sorts_by_several_fields_and_remembers	-
+renumber.dfm	62	BtnAdvSort	TCorelButton			Available	-	Renumber → Then by	Available	Available	-	-	tests/gui/test_gui_entry.py::test_renumber_dialog_sorts_by_several_fields_and_remembers	Up to three fields.
+renumber.dfm	65	BtnSortDescend	TTBXButton			Available	-	Renumber → Descending	Available	Available	-	-	tests/gui/test_gui_entry.py::test_renumber_dialog_sorts_by_several_fields_and_remembers	-
 sort.dfm	1	SortWin	TSortWin			Partial	-	Sort Movies	Partial	Partial	-	-	tests/gui/test_gui_display.py::test_multi_field_sort_persists_without_reordering_the_catalog	At most three sort fields. Web sorts by six fields.
 sort.dfm	43	LbSelected	TListBox			Different	-	Sort Movies	Different	Different	-	-	tests/gui/test_gui_display.py::test_multi_field_sort_persists_without_reordering_the_catalog	Three sort lists replace the two field lists.
 sort.dfm	50	LbAvailable	TListBox			Different	-	Sort Movies	Different	Different	-	-	tests/gui/test_gui_display.py::test_multi_field_sort_persists_without_reordering_the_catalog	Three sort lists replace the two field lists.
@@ -1745,17 +1745,17 @@ stats.dfm	315	ActionOptionsEmpty	TAction	ActionOptionsEmpty		Available	Caption: 
 stats.dfm	325	ActionCopyWMF	TAction	ActionCopyWMF	16451	Different	Caption: As Metafile	Statistics > Save As	Different	Different	-	-	tests/gui/test_gui_display.py::test_statistics_window_draws_saves_and_copies_a_chart | tests/integration/test_web.py::test_statistics_page_charts_and_downloads_for_read_only_visitors	No metafile copy. Save the chart as SVG, which can also be resized.
 stats.dfm	334	ActionCopyBMP	TAction	ActionCopyBMP	24643	Different	Caption: As Bitmap	Statistics > Copy	Different	Different	-	-	tests/gui/test_gui_display.py::test_statistics_window_draws_saves_and_copies_a_chart | tests/integration/test_web.py::test_statistics_page_charts_and_downloads_for_read_only_visitors	Copies the numbers as text, not the picture. Save the chart as PNG. The web has downloads only.
 stats.dfm	341	ActionOptionsGroup	TAction	ActionOptionsGroup		Available	Caption: Group values	Statistics > Group values	Available	Available	-	-	tests/unit/test_collection_stats.py::test_rare_values_merge_into_others_without_counting_a_movie_twice	Keeps at least ten values, and merges those after the first 25. The web option is Show every value.
-stringfilter.dfm	1	StringFilterWin	TStringFilterWin			Partial	-	Filename cleanup regex	Partial	Missing	-	-	-	One pattern removes matching text. No replacement list.
-stringfilter.dfm	94	btn1	TCorelButton			Partial	-	Filename cleanup regex	Partial	Missing	-	-	-	One pattern removes matching text. No replacement list.
-stringfilter.dfm	103	btn2	TCorelButton			Partial	-	Filename cleanup regex	Partial	Missing	-	-	-	One pattern removes matching text. No replacement list.
-stringfilter.dfm	111	btn3	TCorelButton	btnDefaultClick		Missing	-	-	Missing	Missing	-	-	-	No list of filename replacements.
+stringfilter.dfm	1	StringFilterWin	TStringFilterWin			Available	-	Import Media → Edit Replacements	Available	Available	-	-	tests/gui/test_gui_entry.py::test_replacements_can_be_edited_ordered_and_tested	The web edits the list as text.
+stringfilter.dfm	94	btn1	TCorelButton			Available	-	Import Media → Edit Replacements	Available	Available	-	-	tests/gui/test_gui_entry.py::test_replacements_can_be_edited_ordered_and_tested	The web edits the list as text.
+stringfilter.dfm	103	btn2	TCorelButton			Available	-	Import Media → Edit Replacements	Available	Available	-	-	tests/gui/test_gui_entry.py::test_replacements_can_be_edited_ordered_and_tested	The web edits the list as text.
+stringfilter.dfm	111	btn3	TCorelButton	btnDefaultClick		Available	-	Import Media → Edit Replacements → Use the standard list	Available	Available	-	-	tests/gui/test_gui_entry.py::test_replacements_can_be_edited_ordered_and_tested	-
 stringfilter.dfm	120	btn4	TCorelButton			N/A	-	-	N/A	N/A	-	-	-	Hidden button inherited from the base dialog.
-stringfilter.dfm	125	EExprString	TEdit			Partial	-	Filename cleanup regex	Partial	Missing	-	-	-	One pattern removes matching text. No replacement list.
-stringfilter.dfm	133	EReplaceString	TEdit			Missing	-	-	Missing	Missing	-	-	-	No list of filename replacements.
-stringfilter.dfm	169	btnAdd	TTBXButton	btnAddClick		Missing	-	-	Missing	Missing	-	-	-	No list of filename replacements.
-stringfilter.dfm	181	btnDel	TTBXButton	btnDelClick		Missing	-	-	Missing	Missing	-	-	-	No list of filename replacements.
-stringfilter.dfm	193	btnUp	TTBXButton	btnUpClick		Missing	-	-	Missing	Missing	-	-	-	No list of filename replacements.
-stringfilter.dfm	205	btnDown	TTBXButton	btnDownClick		Missing	-	-	Missing	Missing	-	-	-	No list of filename replacements.
-stringfilter.dfm	217	btnClearAll	TTBXButton	btnClearAllClick		Missing	-	-	Missing	Missing	-	-	-	No list of filename replacements.
-stringfilter.dfm	229	btnImport	TTBXButton	btnImportClick		Missing	-	-	Missing	Missing	-	-	-	No list of filename replacements.
-stringfilter.dfm	241	btnExport	TTBXButton	btnExportClick		Missing	-	-	Missing	Missing	-	-	-	No list of filename replacements.
+stringfilter.dfm	125	EExprString	TEdit			Available	-	Import Media → Edit Replacements	Available	Available	-	-	tests/gui/test_gui_entry.py::test_replacements_can_be_edited_ordered_and_tested	The web edits the list as text.
+stringfilter.dfm	133	EReplaceString	TEdit			Available	-	Import Media → Edit Replacements	Available	Available	-	-	tests/gui/test_gui_entry.py::test_replacements_can_be_edited_ordered_and_tested	The web edits the list as text.
+stringfilter.dfm	169	btnAdd	TTBXButton	btnAddClick		Available	-	Import Media → Edit Replacements	Available	Available	-	-	tests/gui/test_gui_entry.py::test_replacements_can_be_edited_ordered_and_tested	The web edits the list as text.
+stringfilter.dfm	181	btnDel	TTBXButton	btnDelClick		Available	-	Import Media → Edit Replacements	Available	Available	-	-	tests/gui/test_gui_entry.py::test_replacements_can_be_edited_ordered_and_tested	The web edits the list as text.
+stringfilter.dfm	193	btnUp	TTBXButton	btnUpClick		Available	-	Import Media → Edit Replacements	Available	Available	-	-	tests/gui/test_gui_entry.py::test_replacements_can_be_edited_ordered_and_tested	The web edits the list as text.
+stringfilter.dfm	205	btnDown	TTBXButton	btnDownClick		Available	-	Import Media → Edit Replacements	Available	Available	-	-	tests/gui/test_gui_entry.py::test_replacements_can_be_edited_ordered_and_tested	The web edits the list as text.
+stringfilter.dfm	217	btnClearAll	TTBXButton	btnClearAllClick		Partial	-	Import Media → Edit Replacements	Partial	Available	-	-	tests/gui/test_gui_entry.py::test_replacements_can_be_edited_ordered_and_tested	On the desktop, remove each replacement or open another list. The web edits the list as text.
+stringfilter.dfm	229	btnImport	TTBXButton	btnImportClick		Partial	-	Import Media → Edit Replacements → Open List	Available	Partial	-	-	tests/gui/test_gui_entry.py::test_replacements_can_be_edited_ordered_and_tested	Paste a list into the web page.
+stringfilter.dfm	241	btnExport	TTBXButton	btnExportClick		Partial	-	Import Media → Edit Replacements → Save List As	Available	Partial	-	-	tests/gui/test_gui_entry.py::test_replacements_can_be_edited_ordered_and_tested	Copy the list from the web page.

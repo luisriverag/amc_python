@@ -86,15 +86,19 @@ class CsvFormat:
     extra_separator: str = EXTRA_SEPARATOR
     # Text that stands for a line break in long text fields. None changes nothing.
     line_break: str | None = None
+    # Without a heading row, the columns are named 1, 2, 3 and so on.
+    headings: bool = True
 
 
 STANDARD_CSV = CsvFormat()
 
 
 def csv_format_from_text(
-    quote: str = '"', extra_separator: str = "", line_break: str = ""
+    quote: str = '"', extra_separator: str = "", line_break: str = "", headings: bool = True
 ) -> CsvFormat:
-    return CsvFormat(parse_quote(quote), parse_extra_separator(extra_separator), line_break or None)
+    return CsvFormat(
+        parse_quote(quote), parse_extra_separator(extra_separator), line_break or None, headings
+    )
 
 
 def extra_cell(rows: Iterable[SupplementaryRow], column: str, layout: CsvFormat) -> str:

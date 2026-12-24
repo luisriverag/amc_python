@@ -7,7 +7,7 @@ import io
 import re
 import tempfile
 import zipfile
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from email import policy
 from email.parser import BytesParser
@@ -19,12 +19,36 @@ from .catalog import Catalog
 from .csv_custom import PREFIX, filled_columns
 from .csv_export import CsvLayout, layout_from_text
 from .csv_format import EXTRA_SEPARATOR, SEPARATORS, csv_format_from_text, parse_separator
-from .import_plan import MATCH_KEYS, UPDATE_FIELDS, ImportPlan, apply_plan, update_fields
-from .media import DEFAULT_MEDIA_EXTENSIONS, discover_media, merge_media_parts, movie_from_media
+from .filename_rules import STANDARD_RULES, FilenameRule
+from .import_pictures import IMPORT_PICTURES, ImportPictures
+from .import_plan import (
+    EXTRAS_EXISTING,
+    MATCH_KEYS,
+    UPDATE_FIELDS,
+    ImportPlan,
+    apply_plan,
+    reject_collisions,
+    update_fields,
+)
+from .media import discover_media, movie_from_media
+from .media_import import (
+    DISK_TAGS,
+    DUPLICATES,
+    EXTRACTION,
+    MEDIA_FIELDS,
+    MEDIA_PICTURES,
+    NUMBERING,
+    SIZE_UNITS,
+    STANDARD_FIELDS,
+    MediaChoices,
+    choices_from_text,
+    finished_movies,
+    parse_extensions,
+)
 from .model import Movie
 from .picture_names import EXTRA_PARTS, PREFIXES, PictureNaming, movie_parts
 from .picture_tools import ACTIONS as PICTURE_ACTIONS
-from .picture_tools import EXPORT_ACTIONS, PictureJob
+from .picture_tools import EXPORT_ACTIONS, PictureJob, PictureResult
 from .picture_tools import INCLUDE as PICTURE_INCLUDE
 from .picture_tools import SOURCES as PICTURE_SOURCES
 from .sql_export import SqlLayout, sql_layout_from_text
@@ -87,6 +111,19 @@ def _select(name: str, label: str, choices: tuple[str, ...], chosen: str = "") -
 def _tick(name: str, label: str, chosen: Mapping[str, str]) -> str:
     checked = " checked" if chosen.get(name) == "1" else ""
     return f"<label><input type='checkbox' name='{name}' value='1'{checked}> {label}</label>"
+
+
+def _labeled(
+    name: str, label: str, choices: Mapping[str, str], chosen: Mapping[str, str], start: str = ""
+) -> str:
+    """Return a list whose values differ from the shown texts."""
+    start = chosen.get(name, start)
+    options = "".join(
+        f"<option value='{html.escape(key, quote=True)}'{' selected' if key == start else ''}>"
+        f"{html.escape(text)}</option>"
+        for key, text in choices.items()
+    )
+    return f"<label>{label} <select name='{name}'>{options}</select></label>"
 
 
 def _file(name: str, label: str, accept: str, *, required: bool = False) -> str:
@@ -153,15 +190,22 @@ def import_form(csrf: str, chosen: Mapping[str, str] | None = None) -> str:
             "Text that stands for a line break (blank for none)",
             chosen.get("csv_line_break", ""),
         )
+        + _tick("csv_no_headings", "The first row is a movie, not headings", chosen)
         + text_input("csv_encoding", "Encoding", chosen.get("csv_encoding", "utf-8-sig"))
         + text_input(
             "csv_columns",
             "Columns, one per line, such as Film name=title or Place=custom:Shelf "
-            "(blank field leaves it out)",
+            "(blank field leaves it out). Without headings, use 1=title, 2=year",
             chosen.get("csv_columns", ""),
             kind="textarea",
         )
         + _CSV_LISTS
+        + "</fieldset><fieldset><legend>Pictures and Extras</legend>"
+        + _labeled("pictures", "Movie pictures", IMPORT_PICTURES, chosen)
+        + _labeled("extra_pictures", "Extra pictures", IMPORT_PICTURES, chosen)
+        + "<p>Linked pictures can be read only inside the catalog's folder.</p>"
+        + _tick("no_extras", "Leave out the Extras of new movies", chosen)
+        + _labeled("extras_existing", "Extras of updated movies", EXTRAS_EXISTING, chosen)
         + "</fieldset>"
         + text_input(
             "native_encoding", "Native AMC encoding", chosen.get("native_encoding", "cp1252")
@@ -176,18 +220,72 @@ def import_form(csrf: str, chosen: Mapping[str, str] | None = None) -> str:
     )
 
 
-def media_form(csrf: str) -> str:
-    return post_form(
+def media_form(csrf: str, chosen: Mapping[str, str] | None = None, root: Path | None = None) -> str:
+    """Return the media form. *chosen* fills in the last choices of this browser."""
+    chosen = chosen or {}
+    folder, note = chosen.get("folder", "."), ""
+    if root is not None and folder != "." and not _inside(root, folder):
+        note = f"<p role='status'>This folder is gone: {html.escape(folder)}</p>"
+        folder = "."
+    fields = "".join(
+        _tick(
+            f"fill_{name}",
+            label,
+            chosen if "fields_shown" in chosen else {f"fill_{key}": "1" for key in STANDARD_FIELDS},
+        )
+        for name, label in MEDIA_FIELDS.items()
+    )
+    return note + post_form(
         "/manage/media",
         csrf,
-        text_input("folder", "Folder relative to the configured media root", ".")
-        + text_input("depth", "Subfolder depth", "0", kind="number")
-        + text_input("extensions", "Extensions (comma-separated)")
-        + _select("extraction", "Metadata extraction", ("full", "defer", "skip"))
-        + "<label><input type='checkbox' name='merge_parts' value='1'> Merge multipart media</label>"
+        "<input type='hidden' name='fields_shown' value='1'>"
+        "<fieldset><legend>Files</legend>"
+        + text_input("folder", "Folder relative to the configured media root", folder)
+        + text_input("depth", "Subfolder depth", chosen.get("depth", "0"), kind="number")
+        + text_input(
+            "extensions",
+            "Extensions, separated by commas (blank for common video types)",
+            chosen.get("extensions", ""),
+        )
+        + _labeled("extraction", "Media details", EXTRACTION, chosen, "full")
+        + "</fieldset><fieldset><legend>Titles</legend>"
+        + _tick("clean_names", "Clean up file names", chosen)
+        + "<p><a href='/manage/name-rules'>See or test the replacements</a></p>"
+        + _tick("merge_parts", "Join the parts of one movie (CD1, CD2)", chosen)
+        + text_input("disk_tag", "Disk mark in the name", chosen.get("disk_tag", DISK_TAGS[0]))
+        + "</fieldset><fieldset><legend>Movies</legend>"
+        + _labeled("pictures", "Pictures next to the files", MEDIA_PICTURES, chosen)
+        + _labeled("numbering", "Numbers", NUMBERING, chosen, "next")
+        + _labeled("duplicates", "Duplicates", DUPLICATES, chosen, "add")
+        + "</fieldset><fieldset><legend>Fields to fill</legend>"
+        + fields
+        + _labeled("size_unit", "Size unit", SIZE_UNITS, chosen, "B")
+        + "</fieldset>"
+        + remember_box()
         + "<button>Preview media import</button>",
         attributes="class='workflow-form'",
     )
+
+
+def _inside(root: Path, folder: str) -> bool:
+    try:
+        path = (root / folder).resolve(strict=True)
+        return path.is_dir() and path.is_relative_to(root.resolve(strict=True))
+    except (OSError, RuntimeError, ValueError):
+        return False
+
+
+def media_choices(form: Mapping[str, str]) -> MediaChoices:
+    """Read the media form. A form without the field list fills the standard fields."""
+    values = {
+        **form,
+        "recursive": "1",
+        "depth": form.get("depth", "0").strip() or "0",
+        "extensions": form.get("extensions", "").strip() or "default",
+    }
+    if "fields_shown" in form:
+        values["fields"] = ",".join(name for name in MEDIA_FIELDS if form.get(f"fill_{name}"))
+    return choices_from_text(values)
 
 
 def upload_storage(name: str) -> dict[str, Any]:
@@ -511,6 +609,7 @@ def read_catalog(
             options.get("csv_quote", '"'),
             options.get("csv_extra_separator", ""),
             options.get("csv_line_break", ""),
+            options.get("csv_no_headings") != "1",
         )
         return load(
             path,
@@ -547,17 +646,35 @@ def import_plan(
     mode = options.get("collision", "renumber")
     match = options.get("match", "number")
     rows = parse_rows(options.get("rows", ""), total)
-    if mode == "error" or (mode in {"renumber", "skip", "replace"} and match == "number"):
-        if mode == "error" and match != "number":
+    extras_new = options.get("no_extras") != "1"
+    # Pictures are placed for the rows that a plan uses.
+    detailed = rows is not None or not extras_new or bool(_import_pictures(options))
+    if mode == "error":
+        if match != "number" or rows is not None:
             raise ValueError("Choose what to do with matching movies.")
-        if rows is None:
+        if not detailed:
             return None
-        if mode == "error":
-            raise ValueError("Choose what to do with matching movies.")
+        mode = "renumber"  # The caller has checked that no number is taken.
+    elif mode in {"renumber", "skip", "replace"} and match == "number" and not detailed:
+        return None
     names = tuple(
         _field_name(name) for name in options.get("update_fields", "").split(",") if name.strip()
     )
-    return ImportPlan(mode, match, rows, names or fields, options.get("clear_blank") != "1")
+    return ImportPlan(
+        mode,
+        match,
+        rows,
+        names or fields,
+        options.get("clear_blank") != "1",
+        extras_new,
+        options.get("extras_existing", "") if mode.startswith("update") else "",
+    )
+
+
+def _import_pictures(options: Mapping[str, str]) -> ImportPictures:
+    return ImportPictures(
+        options.get("pictures", ""), options.get("extra_pictures", ""), inside_only=True
+    )
 
 
 def preview_catalog_import(
@@ -565,6 +682,7 @@ def preview_catalog_import(
 ) -> tuple[Catalog, str, dict[str, Any], dict[str, int]]:
     incoming = read_catalog(upload, options, current.metadata)
     mode = options.get("mode", "merge")
+    pictures = _import_pictures(options)
     policies: dict[str, Any] = {
         "collision": options.get("collision", "renumber"),
         "metadata": options.get("metadata", "error"),
@@ -573,6 +691,8 @@ def preview_catalog_import(
         candidate = Catalog(
             (Movie.from_dict(movie.to_dict()) for movie in current), metadata=current.metadata
         )
+        if options.get("collision") == "error":
+            reject_collisions(current, incoming)
         plan = import_plan(options, len(incoming), update_fields(current, incoming))
         if plan is None:
             processed = candidate.merge(incoming, **policies)
@@ -595,6 +715,8 @@ def preview_catalog_import(
         processed = len(incoming)
     else:
         raise ValueError("Choose merge or replace.")
+    if pictures:
+        policies["pictures"] = pictures
     before = {movie.number: movie for movie in current}
     after = {movie.number: movie for movie in candidate}
     diff = {
@@ -608,31 +730,46 @@ def preview_catalog_import(
     return incoming, mode, policies, diff
 
 
-def discover_movies(root: Path, form: dict[str, str]) -> list[Movie]:
+def apply_catalog_import(
+    service: CatalogService, action: str, incoming: Catalog, policy: dict[str, Any]
+) -> tuple[int, PictureResult]:
+    """Apply a previewed import. Return the number of movies, and pictures with problems."""
+    if action == "merge":
+        return service.merge(incoming, **policy), PictureResult()
+    if action == "import":
+        return service.import_with_pictures(incoming, **{"pictures": ImportPictures(), **policy})
+    return len(incoming), service.replace_catalog(incoming, policy.get("pictures"))
+
+
+def discover_movies(
+    root: Path,
+    form: Mapping[str, str],
+    rules: Iterable[FilenameRule] = STANDARD_RULES,
+    metadata: dict[str, object] | None = None,
+) -> list[Movie]:
+    choices = media_choices(form)
     root = root.resolve(strict=True)
-    folder = (root / form.get("folder", ".")).resolve(strict=True)
-    if not folder.is_relative_to(root) or not folder.is_dir():
+    folder = form.get("folder", ".")
+    if not _inside(root, folder):
         raise ValueError("Choose a folder inside the configured media root.")
-    depth = int(form.get("depth", "0"))
-    if not 0 <= depth <= 32:
-        raise ValueError("Choose a folder depth between 0 and 32.")
-    extensions = {item.strip() for item in form.get("extensions", "").split(",") if item.strip()}
     paths = discover_media(
-        [folder], max_depth=depth, extensions=extensions or DEFAULT_MEDIA_EXTENSIONS, max_files=1000
+        [(root / folder).resolve(strict=True)],
+        max_depth=choices.depth,
+        extensions=parse_extensions(choices.extensions),
+        max_files=1000,
     )
-    entries = []
+    files, movies = [], []
     for path in paths:
         resolved = path.resolve(strict=True)
         if not resolved.is_relative_to(root):
             raise ValueError("A media path leaves the configured root.")
-        entries.append(
-            (resolved, movie_from_media(resolved, extraction=form.get("extraction", "full")))
-        )
-    return (
-        merge_media_parts(entries)
-        if form.get("merge_parts") == "1"
-        else [movie for _, movie in entries]
-    )
+        files.append(resolved)
+        movies.append(movie_from_media(resolved, extraction=choices.extraction))
+    result = finished_movies(files, movies, choices, rules, metadata)
+    # The pictures are links here. They are read when the import is applied.
+    if any(m.picture and not Path(m.picture).resolve().is_relative_to(root) for m in result):
+        raise ValueError("A picture path leaves the configured root.")
+    return result
 
 
 def csv_layout(form: dict[str, str]) -> CsvLayout | None:

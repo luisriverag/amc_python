@@ -14,16 +14,11 @@ from .application import CatalogService
 from .catalog import Catalog
 from .gui_common import _SERVICE_ERRORS, make_modal
 from .gui_folders import pick
-from .gui_import import CsvReading, ask_csv_reading
+from .gui_import import CsvReading, ask_csv_reading, picture_report
+from .gui_media_import import ask_media_import
 from .gui_preferences import proxy_ready
-from .media import (
-    DEFAULT_MEDIA_EXTENSIONS,
-    attach_media_pictures,
-    discover_media,
-    merge_media_parts,
-    movie_from_media,
-)
-from .media_fields import fill_media_fields
+from .media import movie_from_media
+from .media_import import STANDARD_MEDIA, MediaChoices, finished_movies
 from .model import Movie
 from .omdb import DEFAULT_TIMEOUT as DEFAULT_OMDB_TIMEOUT
 from .omdb import fetch_omdb_record, imdb_id_from_url, preview_omdb_update
@@ -33,15 +28,6 @@ from .translations import local
 
 if TYPE_CHECKING:
     from .gui import CatalogWindow
-
-
-def parse_extensions(text: str) -> set[str] | None:
-    """Parse a comma-separated extension list the same way the CLI's
-    ``import-media --extensions`` does: blank input means no filter."""
-    if text.strip().casefold() == "default":
-        return set(DEFAULT_MEDIA_EXTENSIONS)
-    extensions = {item.strip() for item in text.split(",") if item.strip()}
-    return extensions or None
 
 
 def import_external(self: CatalogWindow) -> None:
@@ -111,6 +97,7 @@ def import_catalog(self: CatalogWindow) -> None:
                 delimiter=chosen.separator,
                 quote=chosen.format.quote,
                 metadata=self.service.catalog.metadata,
+                headings=chosen.format.headings,
             )
             reload = functools.partial(_reload_csv, self.service, selected, chosen)
         else:
@@ -137,150 +124,14 @@ def _reload_csv(
 
 
 def import_media(self: CatalogWindow) -> None:
-    """Batch-add movies from chosen media files or a folder.
-
-    Mirrors the CLI's ``import-media``/``--recursive``, including its
-    folder-expansion bound (see `amc.media.discover_media`).
-    """
-    from_folder = messagebox.askyesnocancel(
-        local(self, "Import media"),
-        local(self, "Import from a folder (Yes) or choose individual files (No)?"),
-        parent=self.winfo_toplevel(),
-    )
-    if from_folder is None:
-        return
-    if from_folder:
-        selected_folder = pick(
-            self,
-            "media",
-            filedialog.askdirectory,
-            parent=self.winfo_toplevel(),
-            title=local(self, "Choose a media folder"),
-        )
-        if not selected_folder:
-            return
-        recursive = messagebox.askyesno(
-            local(self, "Import media"),
-            local(self, "Include files in subfolders?"),
-            parent=self.winfo_toplevel(),
-        )
-        max_depth = None
-        if recursive:
-            depth_text = simpledialog.askstring(
-                local(self, "Import media"),
-                "Maximum subfolder depth (0 = this folder only)?\nLeave blank for unlimited.",
-                parent=self.winfo_toplevel(),
-            )
-            if depth_text and depth_text.strip():
-                try:
-                    max_depth = int(depth_text)
-                except ValueError:
-                    messagebox.showerror(
-                        local(self, "Could not import media"),
-                        local(self, "Maximum depth must be a non-negative integer."),
-                        parent=self,
-                    )
-                    return
-        extensions_text = simpledialog.askstring(
-            local(self, "Import media"),
-            "Limit to these extensions (comma-separated, e.g. mkv,mp4,wav)?\n"
-            "Enter 'default' for common video types; leave blank for every file.",
-            parent=self.winfo_toplevel(),
-        )
-        extensions = parse_extensions(extensions_text) if extensions_text else None
-        title_filter_pattern = simpledialog.askstring(
-            local(self, "Import media"),
-            "Filename cleanup regex (matching text is removed)?\n"
-            "Leave blank to keep the original filename-derived title.",
-            parent=self.winfo_toplevel(),
-        )
-        title_filter_pattern = title_filter_pattern or None
-        merge_parts = messagebox.askyesno(
-            local(self, "Import media"),
-            local(self, "Merge adjacent CD1/CD2-style files into one movie?"),
-            parent=self.winfo_toplevel(),
-        )
-        import_pictures = messagebox.askyesno(
-            local(self, "Import media"),
-            local(self, "Attach same-name or folder poster images?"),
-            parent=self.winfo_toplevel(),
-        )
-        embed_pictures = import_pictures and messagebox.askyesno(
-            local(self, "Import media"),
-            local(
-                self,
-                "Embed found poster images in the catalog?\nChoose No to keep links to the image files.",
-            ),
-            parent=self.winfo_toplevel(),
-        )
-        extraction = simpledialog.askstring(
-            local(self, "Import media"),
-            "Metadata extraction mode: full, defer, or skip?",
-            initialvalue="full",
-            parent=self.winfo_toplevel(),
-        )
-        if extraction is None:
-            return
-        extraction = extraction.strip().casefold()
-        if extraction not in {"full", "defer", "skip"}:
-            messagebox.showerror(
-                local(self, "Could not import media"),
-                local(self, "Extraction mode must be full, defer, or skip."),
-                parent=self,
-            )
-            return
-        try:
-            paths = discover_media(
-                [Path(selected_folder)],
-                recursive=recursive,
-                max_depth=max_depth,
-                extensions=extensions,
-            )
-        except ValueError as error:
-            messagebox.showerror(local(self, "Could not import media"), str(error), parent=self)
-            return
-        if not paths:
-            messagebox.showinfo(
-                local(self, "Import media"),
-                local(self, "No media files were found."),
-                parent=self,
-            )
-            return
-    else:
-        selected = pick(
-            self,
-            "media",
-            filedialog.askopenfilenames,
-            parent=self.winfo_toplevel(),
-            title=local(self, "Choose media files"),
-        )
-        if not selected:
-            return
-        paths = [Path(item) for item in selected]
-        merge_parts = False
-        import_pictures = False
-        embed_pictures = False
-        extraction = "full"
-        title_filter_pattern = None
-    self._import_media_paths(
-        paths,
-        merge_parts=merge_parts,
-        import_pictures=import_pictures,
-        embed_pictures=embed_pictures,
-        extraction=extraction,
-        title_filter_pattern=title_filter_pattern,
-    )
+    """Add movies from chosen media files, or from a folder."""
+    request = ask_media_import(self)
+    if request is not None:
+        self._import_media_paths(request.paths, request.choices)
 
 
 def _import_media_paths(
-    self: CatalogWindow,
-    paths: list[Path],
-    *,
-    merge_parts: bool = False,
-    import_pictures: bool = False,
-    embed_pictures: bool = False,
-    extraction: str = "full",
-    title_filter_pattern: str | None = None,
+    self: CatalogWindow, paths: list[Path], choices: MediaChoices = STANDARD_MEDIA
 ) -> None:
     """Inspect resolved media paths with progress/cancel, then add atomically."""
     total = len(paths)
@@ -302,51 +153,39 @@ def _import_media_paths(
     make_modal(dialog, focus=cancel_button)
 
     movies: list[Movie] = []
-    for index, path in enumerate(paths, start=1):
-        if cancelled["value"]:
-            break
-        status.configure(text=f"Inspecting {index}/{total}: {path.name}")
-        dialog.update()
-        try:
-            movies.append(
-                movie_from_media(
-                    path,
-                    extraction=extraction,
-                    title_filter_pattern=title_filter_pattern,
-                )
-            )
-        except ValueError as error:
-            messagebox.showerror(local(dialog, "Could not import media"), str(error), parent=dialog)
-            dialog.destroy()
-            return
-    if cancelled["value"]:
-        dialog.destroy()
-        return
-    source_count = len(movies)
-    if import_pictures:
-        try:
-            movies = attach_media_pictures(list(zip(paths, movies)), embed=embed_pictures)
-        except (OSError, ValueError) as error:
-            messagebox.showerror(local(dialog, "Could not import media"), str(error), parent=dialog)
-            dialog.destroy()
-            return
-    if merge_parts:
-        movies = merge_media_parts(list(zip(paths, movies)))
     try:
-        self.service.add_many(
-            fill_media_fields(movies, self.service.catalog.metadata, title_filter_pattern)
+        for index, path in enumerate(paths, start=1):
+            if cancelled["value"]:
+                break
+            status.configure(text=f"Inspecting {index}/{total}: {path.name}")
+            dialog.update()
+            movies.append(movie_from_media(path, extraction=choices.extraction))
+        if cancelled["value"]:
+            dialog.destroy()
+            return
+        ready = finished_movies(
+            paths,
+            movies,
+            choices,
+            self._preferences.filename_rules,
+            self.service.catalog.metadata,
         )
+        count, left_out, result = self.service.import_media(ready, choices)
     except _SERVICE_ERRORS as error:
         messagebox.showerror(local(dialog, "Could not import media"), str(error), parent=dialog)
         dialog.destroy()
         return
     dialog.destroy()
-    self.refresh()
+    if count:
+        self.refresh()
     summary = (
-        f"Imported {len(movies)} movie(s) from {source_count} media file(s)."
-        if merge_parts
-        else f"Imported {len(movies)} media file(s)."
+        f"Imported {count} movie(s) from {len(movies)} media file(s)."
+        if choices.merge_parts
+        else f"Imported {count} media file(s)."
     )
+    if left_out:
+        summary += " " + local(self, "Left out as duplicates: {count}.").format(count=left_out)
+    summary += picture_report(self, result)
     messagebox.showinfo(local(self, "Import complete"), summary, parent=self)
 
 

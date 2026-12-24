@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 from .gui_common import _SERVICE_ERRORS, make_modal
 from .model import Movie
+from .title_display import shown_title
 from .translations import local
 
 if TYPE_CHECKING:
@@ -187,7 +188,7 @@ class LoanManager:
 
     @staticmethod
     def _row(movie: Movie) -> tuple[object, ...]:
-        return movie.media_label, movie.number, movie.display_title()
+        return movie.media_label, movie.number, shown_title(movie)
 
     def refresh(self, borrower: str | None = None) -> None:
         """Read everything again. Keep the borrower, or choose another one."""
@@ -218,7 +219,7 @@ class LoanManager:
             movie
             for movie in self.service.catalog
             if not wanted
-            or wanted in movie.display_title().casefold()
+            or wanted in shown_title(movie).casefold()
             or wanted in movie.media_label.casefold()
             or wanted == str(movie.number)
         ]

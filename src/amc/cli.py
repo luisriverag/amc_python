@@ -21,6 +21,7 @@ from .csv_export import layout_from_text
 from .csv_format import EXTRA_SEPARATOR, csv_format_from_text, parse_separator
 from .errors import CatalogError
 from .extras_view import EXTRA_ORDER_FIELDS, keys_from_text
+from .filename_rules import STANDARD_RULES, clean_filename, read_rules
 from .grouping import (
     GROUP_FORMATS,
     GROUP_ROUNDINGS,
@@ -28,7 +29,8 @@ from .grouping import (
     group_movies,
     group_options,
 )
-from .import_plan import ImportPlan, update_fields
+from .import_pictures import IMPORT_PICTURES, ImportPictures
+from .import_plan import EXTRAS_EXISTING, ImportPlan, reject_collisions, update_fields
 from .inspection import DEFAULT_MAX_INSPECT_BYTES, inspect_catalog, validate_catalog
 from .media import (
     DEFAULT_DISK_TAG_PATTERN,
@@ -39,6 +41,16 @@ from .media import (
     movie_from_media,
 )
 from .media_fields import fill_media_fields
+from .media_import import (
+    DUPLICATES,
+    MEDIA_FIELDS,
+    NUMBERING,
+    SIZE_UNITS,
+    STANDARD_FIELDS,
+    MediaChoices,
+    chosen_fields,
+    parse_fields,
+)
 from .model import Movie
 from .native import NativeReadLimits, NativeWriteLimits
 from .omdb import (
@@ -72,6 +84,16 @@ from .search_sites import DEFAULT_SITES, read_sites, search_links
 from .sorting import SortKey, parse_sort
 from .sql_export import sql_layout_from_text
 from .storage import _atomic_binary, default_catalog_path
+from .title_display import (
+    ARTICLE_CHOICES,
+    DEFAULT_ARTICLES,
+    TITLE_CHOICES,
+    TitleStyle,
+    article_words,
+    check_style,
+    shown_title,
+    use_title_style,
+)
 
 EXIT_SUCCESS = 0
 EXIT_INVALID_CATALOG = 1
@@ -281,7 +303,7 @@ def _print_groups(args: argparse.Namespace, catalog: Catalog) -> int:
     for group in found:
         print(group.text(options))
         for movie in group.movies:
-            print(f"{movie.number:>5}  {movie.display_title()}")
+            print(f"{movie.number:>5}  {shown_title(movie)}")
     return EXIT_SUCCESS
 
 
@@ -296,9 +318,37 @@ def _print_search_links(args: argparse.Namespace, catalog: Catalog) -> int:
     return EXIT_SUCCESS
 
 
+# Command line names of the choices that copy a picture or change its link.
+_MEDIA_PICTURE_COPIES = {
+    "relative": "relative",
+    "catalog-folder": "catalog_folder",
+    "pictures-folder": "pictures_folder",
+}
+
+
 def parser() -> argparse.ArgumentParser:
     result = argparse.ArgumentParser(prog="amc", description="Portable Ant Movie Catalog")
     result.add_argument("--catalog", "-c", type=Path, default=default_catalog_path())
+    result.add_argument(
+        "--show-title",
+        choices=("standard", *(name.replace("_", "-") for name in TITLE_CHOICES if name)),
+        help="title to show and sort by (default: standard)",
+    )
+    result.add_argument(
+        "--show-title-template",
+        default="",
+        metavar="TEXT",
+        help="custom title for --show-title template, such as '[OriginalTitle] - [Year]'",
+    )
+    result.add_argument(
+        "--articles",
+        choices=("keep", *(name for name in ARTICLE_CHOICES if name)),
+        default="keep",
+        help="ignore articles such as The when sorting, or show them at the end",
+    )
+    result.add_argument(
+        "--article-words", metavar="WORDS", help="articles for --articles, separated by commas"
+    )
     result.add_argument("--proxy", metavar="PROXY", help=proxy.OPTION_HELP)
     commands = result.add_subparsers(dest="command", required=True)
     listing = commands.add_parser("list", help="list movies")
@@ -462,6 +512,28 @@ def parser() -> argparse.ArgumentParser:
         metavar="TEXT",
         help="text that stands for a line break in actors, descriptions and comments",
     )
+    merge.add_argument(
+        "--csv-no-headings",
+        action="store_true",
+        help="read the first CSV row as a movie; name the columns 1, 2, 3 in --column",
+    )
+    picture_choices = tuple(name.replace("_", "-") for name in IMPORT_PICTURES if name)
+    for option, what in (("--pictures", "movie"), ("--extra-pictures", "Extra")):
+        merge.add_argument(
+            option,
+            choices=("keep", *picture_choices),
+            default="keep",
+            help=f"what to do with {what} pictures (default: keep their links)",
+        )
+    merge.add_argument(
+        "--no-extras", action="store_true", help="leave out the Extras of new movies"
+    )
+    merge.add_argument(
+        "--existing-extras",
+        choices=("keep", *(name for name in EXTRAS_EXISTING if name)),
+        default="keep",
+        help="add or replace the Extras of movies that an update changes (default: keep)",
+    )
     merge.add_argument("--max-input-bytes", type=int)
     merge.add_argument("--max-movies", type=int)
     merge.add_argument("--max-picture-bytes", type=int)
@@ -523,8 +595,9 @@ def parser() -> argparse.ArgumentParser:
     )
     media_import.add_argument(
         "--import-pictures",
-        choices=("link", "embed"),
-        help="attach same-stem or folder poster images to imported movies",
+        choices=("link", "embed", *_MEDIA_PICTURE_COPIES),
+        help="attach same-stem or folder poster images: link or embed them, link them with a "
+        "relative path, or copy them to the catalog folder or the pictures folder",
     )
     media_import.add_argument(
         "--folder-picture-name",
@@ -545,6 +618,41 @@ def parser() -> argparse.ArgumentParser:
         choices=("full", "defer", "skip"),
         default="full",
         help="media metadata extraction mode (default: full)",
+    )
+    media_import.add_argument(
+        "--clean-names",
+        action="store_true",
+        help="turn file names into titles with the standard list of replacements",
+    )
+    media_import.add_argument(
+        "--name-rules",
+        type=Path,
+        metavar="FILE",
+        help="use this list of replacements for --clean-names, one find=replace per line",
+    )
+    media_import.add_argument(
+        "--fill",
+        metavar="FIELDS",
+        help=f"fields to fill, separated by commas: {', '.join(MEDIA_FIELDS)} "
+        "(default: all but file_path and url)",
+    )
+    media_import.add_argument(
+        "--size-unit",
+        choices=tuple(SIZE_UNITS),
+        default="B",
+        help="unit of the file size (default: B)",
+    )
+    media_import.add_argument(
+        "--numbers",
+        choices=tuple(NUMBERING),
+        default="next",
+        help="number movies after the highest number, or use the first free ones (default: next)",
+    )
+    media_import.add_argument(
+        "--duplicates",
+        choices=tuple(DUPLICATES),
+        default="add",
+        help="add every file, or skip files or titles that the catalog has (default: add)",
     )
     merge.add_argument(
         "--metadata",
@@ -701,7 +809,10 @@ def parser() -> argparse.ArgumentParser:
     renumber = commands.add_parser("renumber", help="assign consecutive movie numbers")
     renumber.add_argument("--start", type=int, default=1, help="first number (default: 1)")
     renumber.add_argument(
-        "--order", default="", metavar="FIELD", help="sort by this movie field first"
+        "--order",
+        default="",
+        metavar="FIELDS",
+        help="sort by up to three fields first, such as year:desc,title",
     )
     renumber.add_argument("--descending", action="store_true", help="reverse the --order sort")
     sort_extras = commands.add_parser(
@@ -944,9 +1055,24 @@ def parser() -> argparse.ArgumentParser:
     return result
 
 
+def _title_style(args: argparse.Namespace) -> TitleStyle:
+    show = args.show_title or ("template" if args.show_title_template else "standard")
+    if args.show_title_template and show != "template":
+        raise ValueError("--show-title-template needs --show-title template.")
+    return check_style(
+        TitleStyle(
+            "" if show == "standard" else show.replace("-", "_"),
+            "" if args.articles == "keep" else args.articles,
+            DEFAULT_ARTICLES if args.article_words is None else article_words(args.article_words),
+            args.show_title_template,
+        )
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     try:
+        use_title_style(_title_style(args))
         return _run(args)
     # CatalogError/OSError/TypeError/ValueError are the documented service-layer
     # failures; LookupError covers KeyError, Catalog.get()'s (and hence
@@ -1190,7 +1316,10 @@ def _run(args: argparse.Namespace) -> int:
             csv_encoding=args.csv_encoding,
             csv_delimiter=parse_separator(args.csv_delimiter),
             csv_format=csv_format_from_text(
-                args.csv_quote, args.csv_extra_separator, args.csv_line_break
+                args.csv_quote,
+                args.csv_extra_separator,
+                args.csv_line_break,
+                not args.csv_no_headings,
             ),
             max_bytes=args.max_input_bytes,
             native_limits=NativeReadLimits(
@@ -1237,21 +1366,42 @@ def _run(args: argparse.Namespace) -> int:
                 ),
             ),
         )
-        plain = args.collision in {"error", "skip", "replace", "renumber"}
-        if plain and args.match == "number":
+        movie_action, extra_action = (
+            "" if text == "keep" else text.replace("-", "_")
+            for text in (args.pictures, args.extra_pictures)
+        )
+        placing = ImportPictures(movie_action, extra_action)
+        existing = "" if args.existing_extras == "keep" else args.existing_extras
+        updating = args.collision in {"update", "update-add"}
+        if existing and not updating:
+            raise ValueError("--existing-extras needs an update collision policy.")
+        if not updating and args.match == "number":
             if args.fields or args.clear_blank:
                 raise ValueError("--fields and --clear-blank need an update collision policy.")
+        problems: list[str] = []
+        if not updating and args.match == "number" and not placing and not args.no_extras:
             count = service.merge(incoming, collision=args.collision, metadata=args.metadata)
         else:
+            mode = args.collision.replace("-", "_")
+            if mode == "error" and args.match == "number":
+                reject_collisions(catalog, incoming)
+                mode = "renumber"
             chosen = tuple(name.strip() for name in args.fields.split(",") if name.strip())
             plan = ImportPlan(
-                args.collision.replace("-", "_"),
+                mode,
                 args.match.replace("-", "_"),
                 fields=chosen or update_fields(service.catalog, incoming),
                 keep_blank=not args.clear_blank,
+                extras_new=not args.no_extras,
+                extras_existing=existing,
             )
-            count = service.apply_import(incoming, plan, metadata=args.metadata)
+            count, placed = service.import_with_pictures(
+                incoming, plan, placing, metadata=args.metadata
+            )
+            problems = placed.problems
         print(f"Imported {count} movie(s)")
+        for problem in problems:
+            print(problem, file=sys.stderr)
     elif args.command == "import-media":
         extensions = None
         if args.extensions:
@@ -1279,9 +1429,18 @@ def _run(args: argparse.Namespace) -> int:
             if args.progress:
                 print(f"Inspected {index}/{total} file(s)", file=sys.stderr)
         source_count = len(movies)
+        if args.clean_names or args.name_rules:
+            if args.title_filter_regex:
+                raise ValueError("Use --clean-names or --title-filter-regex, not both.")
+            rules = read_rules(args.name_rules) if args.name_rules else STANDARD_RULES
+            for path, movie in zip(paths, movies):
+                movie.title = clean_filename(path.stem, rules)
+        copies = args.import_pictures in _MEDIA_PICTURE_COPIES
         if args.import_pictures:
+            # A copy reads the picture again, so it needs the full path.
+            entries = [(path.absolute() if copies else path, m) for path, m in zip(paths, movies)]
             movies = attach_media_pictures(
-                list(zip(paths, movies)),
+                entries,
                 embed=args.import_pictures == "embed",
                 folder_picture_name=args.folder_picture_name,
             )
@@ -1289,19 +1448,36 @@ def _run(args: argparse.Namespace) -> int:
             movies = merge_media_parts(
                 list(zip(paths, movies)), disk_tag_pattern=args.disk_tag_regex
             )
-        service.add_many(
-            fill_media_fields(movies, service.catalog.metadata, args.title_filter_regex)
+        media_choices = MediaChoices(
+            pictures=_MEDIA_PICTURE_COPIES[args.import_pictures] if copies else "",
+            fields=STANDARD_FIELDS if args.fill is None else parse_fields(args.fill),
+            size_unit=args.size_unit,
+            numbering=args.numbers,
+            duplicates=args.duplicates,
+        )
+        cleaned = args.clean_names or args.name_rules
+        movies = fill_media_fields(
+            movies,
+            service.catalog.metadata,
+            (lambda name: clean_filename(name, rules)) if cleaned else args.title_filter_regex,
+        )
+        count, left_out, placed = service.import_media(
+            [chosen_fields(movie, media_choices) for movie in movies], media_choices
         )
         if args.merge_parts:
-            print(f"Imported {len(movies)} movie(s) from {source_count} media file(s)")
+            print(f"Imported {count} movie(s) from {source_count} media file(s)")
         else:
-            print(f"Imported {len(movies)} media file(s)")
+            print(f"Imported {count} media file(s)")
+        if left_out:
+            print(f"Left out {left_out} duplicate(s)")
+        for problem in placed.problems:
+            print(problem, file=sys.stderr)
     elif args.command == "add":
         movie = service.add(Movie(title=args.title, year=args.year, director=args.director))
-        print(f"Added #{movie.number}: {movie.display_title()}")
+        print(f"Added #{movie.number}: {shown_title(movie)}")
     elif args.command == "remove":
         movie = service.remove(args.number)
-        print(f"Removed #{movie.number}: {movie.display_title()}")
+        print(f"Removed #{movie.number}: {shown_title(movie)}")
     elif args.command == "loan-out":
         movie = service.check_out(
             args.number,
@@ -1316,7 +1492,7 @@ def _run(args: argparse.Namespace) -> int:
             include_media_label=args.include_media_label,
             include_native_number=args.include_native_number,
         )
-        print(f"Checked in #{movie.number}: {movie.display_title()}")
+        print(f"Checked in #{movie.number}: {shown_title(movie)}")
     elif args.command == "loan-history":
         events = service.loan_history()
         if args.as_json:
@@ -1391,7 +1567,7 @@ def _run(args: argparse.Namespace) -> int:
                     f"invalid JSON value for movie field {field}: {error.msg}"
                 ) from error
         replacement = service.replace(args.number, Movie.from_dict(values))
-        print(f"Updated #{replacement.number}: {replacement.display_title()}")
+        print(f"Updated #{replacement.number}: {shown_title(replacement)}")
     elif args.command == "imdb-lookup":
         movie = catalog.get(args.number)
         api_key = args.api_key or os.environ.get("OMDB_API_KEY", "")
@@ -1406,13 +1582,13 @@ def _run(args: argparse.Namespace) -> int:
         preview = preview_omdb_update(movie, record)
         apply = args.apply or args.download_poster
         if not preview.changes and not args.download_poster:
-            print(f"No changes for #{movie.number}: {movie.display_title()}")
+            print(f"No changes for #{movie.number}: {shown_title(movie)}")
         elif apply:
             if preview.changes:
                 replacement = service.replace(args.number, preview.movie)
-                print(f"Updated #{replacement.number}: {replacement.display_title()}")
+                print(f"Updated #{replacement.number}: {shown_title(replacement)}")
             else:
-                print(f"No field changes for #{movie.number}: {movie.display_title()}")
+                print(f"No field changes for #{movie.number}: {shown_title(movie)}")
             if args.download_poster:
                 poster_url = poster_url_from_omdb(record)
                 if poster_url:
@@ -1438,7 +1614,7 @@ def _run(args: argparse.Namespace) -> int:
                 else:
                     print("No poster URL in OMDb response; skipping poster download.")
         else:
-            print(f"Preview for #{movie.number}: {movie.display_title()} (use --apply to save)")
+            print(f"Preview for #{movie.number}: {shown_title(movie)} (use --apply to save)")
         if preview.changes:
             for change in preview.changes:
                 print(f"  {change.field}: {change.before!r} -> {change.after!r}")
@@ -1676,7 +1852,7 @@ def _run(args: argparse.Namespace) -> int:
             )
         else:
             for group in groups:
-                print(", ".join(f"#{movie.number} {movie.display_title()}" for movie in group))
+                print(", ".join(f"#{movie.number} {shown_title(movie)}" for movie in group))
     else:
         if args.command == "search":
             movies = catalog.search(
@@ -1689,7 +1865,7 @@ def _run(args: argparse.Namespace) -> int:
         else:
             for movie in movies:
                 year = f" ({movie.year})" if movie.year else ""
-                print(f"{movie.number:>5}  {movie.display_title()}{year}")
+                print(f"{movie.number:>5}  {shown_title(movie)}{year}")
     return EXIT_SUCCESS
 
 

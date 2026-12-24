@@ -25,7 +25,9 @@ from .csv_format import (
 from .export_settings import find_setting, make_setting, matching_map, with_setting
 from .gui_common import _SERVICE_ERRORS, make_modal
 from .gui_saved_choices import ColumnMapBar, remember_map, saved_map_name
+from .import_pictures import IMPORT_PICTURES, ImportPictures
 from .import_plan import (
+    EXTRAS_EXISTING,
     MATCH_KEYS,
     MODES,
     UPDATE_FIELDS,
@@ -34,6 +36,8 @@ from .import_plan import (
     plan_import,
     update_fields,
 )
+from .picture_tools import PictureResult
+from .title_display import shown_title
 from .translations import local
 
 if TYPE_CHECKING:
@@ -60,6 +64,7 @@ class CsvReading:
             "quote": self.format.quote,
             "extra_separator": self.format.extra_separator,
             "line_break": self.format.line_break or "",
+            "headings": str(int(self.format.headings)),
         }
         preferences = window._preferences
         window._preferences = replace(
@@ -110,13 +115,22 @@ def ask_csv_reading(window: CatalogWindow, name: str) -> CsvReading | None:
     )
     breaks = choice(5, "Text that stands for a line break", ("", "|", "<br>"), "")
     breaks.set(stored.get("line_break", ""))
+    headings = tk.BooleanVar(dialog, value=stored.get("headings") != "0")
+    ttk.Checkbutton(
+        dialog, text=local(window, "The first row holds the headings"), variable=headings
+    ).grid(row=6, column=0, columnspan=2, sticky="w", padx=12)
+    ttk.Label(
+        dialog,
+        text=local(window, "Without headings, the columns are 1, 2, 3. Choose their fields next."),
+        wraplength=420,
+    ).grid(row=7, column=0, columnspan=2, sticky="w", padx=12)
     chosen: list[CsvReading] = []
 
     def accept(_event: tk.Event | None = None) -> None:
         try:
             character = parse_separator(separator.get())
             check_characters(character, parse_quote(quote.get()))
-            layout = csv_format_from_text(quote.get(), extras.get(), breaks.get())
+            layout = csv_format_from_text(quote.get(), extras.get(), breaks.get(), headings.get())
         except ValueError as error:
             messagebox.showerror(local(window, "CSV import"), str(error), parent=dialog)
             return
@@ -124,7 +138,7 @@ def ask_csv_reading(window: CatalogWindow, name: str) -> CsvReading | None:
         dialog.destroy()
 
     buttons = ttk.Frame(dialog)
-    buttons.grid(row=6, column=0, columnspan=2, sticky="e", padx=12, pady=12)
+    buttons.grid(row=8, column=0, columnspan=2, sticky="e", padx=12, pady=12)
     ttk.Button(buttons, text=local(window, "Cancel"), command=dialog.destroy).pack(
         side="left", padx=(0, 4)
     )
@@ -134,6 +148,14 @@ def ask_csv_reading(window: CatalogWindow, name: str) -> CsvReading | None:
     make_modal(dialog, focus=separator)
     dialog.wait_window()
     return chosen[0] if chosen else None
+
+
+def picture_report(window: CatalogWindow, result: PictureResult) -> str:
+    """Describe pictures that an import could not change. It is empty when all went well."""
+    if not result.problems:
+        return ""
+    title = local(window, "These pictures kept their link:")
+    return "\n\n" + "\n".join((title, *result.problems[:10]))
 
 
 def fitted_columns(
@@ -255,6 +277,7 @@ class ImportReview:
         self._build_choices()
         self._build_rows()
         self._build_fields()
+        self._build_pictures()
         self._build_buttons()
         self._suggest_map()
         self.fill_rows()
@@ -350,9 +373,51 @@ class ImportReview:
             self.fields.insert("end", label)
         self.fields.selection_set(0, "end")
 
+    def _build_pictures(self) -> None:
+        """Offer what happens to pictures and Extras. It starts with the last choices."""
+        window = self.window
+        last = find_setting(window._preferences.export_settings, "catalog_import", "")
+        stored = dict(last.values) if last else {}
+        group = ttk.LabelFrame(self.body, text=local(window, "Pictures and Extras"), padding=6)
+        group.grid(row=5, column=0, columnspan=3, sticky="ew", pady=(8, 0))
+        self.choices: dict[str, tuple[ttk.Combobox, dict[str, str]]] = {}
+        for index, (name, label, options) in enumerate(
+            (
+                ("pictures", "Movie pictures", IMPORT_PICTURES),
+                ("extra_pictures", "Extra pictures", IMPORT_PICTURES),
+                ("extras_existing", "Extras of existing movies", EXTRAS_EXISTING),
+            )
+        ):
+            texts = {local(window, text): key for key, text in options.items()}
+            ttk.Label(group, text=local(window, label)).grid(row=index, column=0, sticky="w")
+            box = ttk.Combobox(group, values=tuple(texts), state="readonly", width=54)
+            box.set(next(text for text, key in texts.items() if key == stored.get(name, "")))
+            box.grid(row=index, column=1, sticky="w", padx=8, pady=2)
+            box.bind("<<ComboboxSelected>>", lambda _event: self.update_counts())
+            self.choices[name] = (box, texts)
+        self.extras_new = tk.BooleanVar(self.dialog, value=stored.get("extras_new") != "0")
+        ttk.Checkbutton(
+            group, text=local(window, "Import the Extras of new movies"), variable=self.extras_new
+        ).grid(row=3, column=0, columnspan=2, sticky="w")
+
+    def choice(self, name: str) -> str:
+        box, texts = self.choices[name]
+        return texts[box.get()]
+
+    def _remember_choices(self) -> None:
+        values = {name: self.choice(name) for name in self.choices}
+        values["extras_new"] = str(int(self.extras_new.get()))
+        preferences = self.window._preferences
+        settings = with_setting(
+            preferences.export_settings, make_setting("catalog_import", "", values)
+        )
+        if settings != preferences.export_settings:
+            self.window._preferences = replace(preferences, export_settings=settings)
+            self.window._save_preferences()
+
     def _build_buttons(self) -> None:
         actions = ttk.Frame(self.body)
-        actions.grid(row=5, column=0, columnspan=3, sticky="ew", pady=(12, 0))
+        actions.grid(row=6, column=0, columnspan=3, sticky="ew", pady=(12, 0))
         for label, wanted in (("Check all", "all"), ("Check none", "none"), ("New only", "new")):
             ttk.Button(
                 actions,
@@ -373,7 +438,7 @@ class ImportReview:
         self.checked = set(range(len(self.incoming)))
         self.table.delete(*self.table.get_children())
         for index, movie in enumerate(self.incoming):
-            values = ("☑", movie.number or "", movie.display_title(), movie.year or "", "")
+            values = ("☑", movie.number or "", shown_title(movie), movie.year or "", "")
             self.table.insert("", "end", iid=str(index), values=values)
         self.show_matches()
 
@@ -398,6 +463,8 @@ class ImportReview:
             None if len(self.checked) == len(self.incoming) else frozenset(self.checked),
             chosen if mode.startswith("update") else self.names,
             self.keep_blank.get(),
+            self.extras_new.get(),
+            self.choice("extras_existing") if mode.startswith("update") else "",
         )
 
     def update_counts(self, *_args: str) -> None:
@@ -405,6 +472,8 @@ class ImportReview:
         # A disabled Listbox still reports its selection.
         self.fields.configure(state="normal" if updating else "disabled")
         self.blank_check.state(["!disabled" if updating else "disabled"])
+        existing = self.choices["extras_existing"][0]
+        existing.configure(state="readonly" if updating else "disabled")
         try:
             result = plan_import(self.window.service.catalog, self.incoming, self.plan())
         except ValueError as error:
@@ -492,7 +561,10 @@ class ImportReview:
 
     def apply(self) -> None:
         try:
-            count = self.window.service.apply_import(self.incoming, self.plan())
+            pictures = ImportPictures(self.choice("pictures"), self.choice("extra_pictures"))
+            count, result = self.window.service.import_with_pictures(
+                self.incoming, self.plan(), pictures
+            )
         except _SERVICE_ERRORS as error:
             messagebox.showerror(
                 local(self.dialog, "Could not import catalog"), str(error), parent=self.dialog
@@ -503,10 +575,11 @@ class ImportReview:
             or matching_map(self.window._preferences.column_maps, self.headers)
         ):
             remember_map(self.window, self.headers)
+        self._remember_choices()
         self.dialog.destroy()
         self.window.refresh()
         messagebox.showinfo(
             local(self.window, "Import complete"),
-            f"Imported {count} movie(s).",
+            f"Imported {count} movie(s)." + picture_report(self.window, result),
             parent=self.window,
         )

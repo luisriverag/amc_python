@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import functools
 import tkinter as tk
-from collections.abc import Callable, Mapping
 from dataclasses import replace
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
@@ -22,130 +21,23 @@ from .desktop_options import (
     MAX_RECENT,
     PICTURE_BACKGROUNDS,
     START_WITH,
-    DesktopOptions,
 )
 from .folders import KINDS, MODES, FolderRule, FolderSettings
 from .gui_common import make_modal, parse_history_limit
+from .gui_media_import import MediaPage
+from .gui_preference_page import Choice, Page, whole_number
 from .gui_shortcuts import ShortcutEditor
+from .gui_suggestions import SuggestionsPage
+from .gui_titles import TitlesPage
 from .picture_tools import STORAGE, PictureJob
 from .preferences import MAX_HISTORY_LIMIT, MIN_HISTORY_LIMIT, GuiPreferences
+from .title_display import use_title_style
 from .translations import local
 
 if TYPE_CHECKING:
     from .gui import CatalogWindow
 
 LANGUAGES = {"en": "English", "es": "Español", "fr": "Français"}
-_CATALOG_TYPES = (("Catalogs", "*.amc *.json *.xml"), ("All files", "*"))
-
-
-class Page:
-    """One page of the window, with helpers for common controls."""
-
-    title = ""
-
-    def __init__(self, window: CatalogWindow, frame: ttk.Frame) -> None:
-        self.window = window
-        self.frame = frame
-        self.preferences = window._preferences
-        self.options: DesktopOptions = window._preferences.options
-        self.build()
-
-    def build(self) -> None:
-        """Create the controls in self.frame."""
-        raise NotImplementedError
-
-    def save(self, preferences: GuiPreferences) -> GuiPreferences:
-        """Return the preferences with the choices of this page, or raise ValueError."""
-        raise NotImplementedError
-
-    def say(self, text: str) -> str:
-        return local(self.window, text)
-
-    def heading(self, text: str) -> None:
-        above = 14 if self.frame.winfo_children() else 0
-        ttk.Label(self.frame, text=self.say(text), font="TkHeadingFont").pack(
-            anchor="w", pady=(above, 4)
-        )
-
-    def note(self, text: str) -> ttk.Label:
-        label = ttk.Label(self.frame, text=self.say(text), wraplength=540, justify="left")
-        label.pack(anchor="w", pady=(4, 0))
-        return label
-
-    def row(self, label: str = "") -> ttk.Frame:
-        """Return a line for controls, with a label before them."""
-        line = ttk.Frame(self.frame)
-        line.pack(fill="x", pady=2)
-        if label:
-            ttk.Label(line, text=self.say(label)).pack(side="left", padx=(0, 8))
-        return line
-
-    def check(self, label: str, value: bool) -> tk.BooleanVar:
-        variable = tk.BooleanVar(self.frame, value=value)
-        ttk.Checkbutton(self.frame, text=self.say(label), variable=variable).pack(
-            anchor="w", pady=2
-        )
-        return variable
-
-    def number(self, label: str, value: int, low: int, high: int) -> tk.StringVar:
-        variable = tk.StringVar(self.frame, value=str(value))
-        ttk.Spinbox(self.row(label), from_=low, to=high, textvariable=variable, width=8).pack(
-            side="left"
-        )
-        return variable
-
-    def choice(self, label: str, values: Mapping[str, str], value: str) -> Choice:
-        box = Choice(self, self.row(label), values, value)
-        box.pack(side="left")
-        return box
-
-    def file(self, line: ttk.Frame, value: str, ask: Callable[[], Any]) -> tk.StringVar:
-        """Add a path field and a Browse button."""
-        variable = tk.StringVar(self.frame, value=value)
-
-        def browse() -> None:
-            if chosen := ask():
-                variable.set(str(chosen))
-
-        entry = ttk.Entry(line, textvariable=variable)
-        entry.pack(side="left", fill="x", expand=True)
-        ttk.Button(line, text=self.say("Browse..."), command=browse).pack(side="left", padx=4)
-        return variable
-
-    def ask_catalog(self) -> str:
-        return filedialog.askopenfilename(parent=self.frame, filetypes=_CATALOG_TYPES) or ""
-
-
-class Choice(ttk.Combobox):
-    """A list that shows translated labels and returns the stored value."""
-
-    def __init__(self, page: Page, parent: ttk.Frame, values: Mapping[str, str], value: str):
-        self.keys_shown = list(values)
-        labels = [page.say(label) for label in values.values()]
-        super().__init__(
-            parent, values=labels, state="readonly", width=max(12, *(len(text) for text in labels))
-        )
-        self.choose(value)
-        # Scrolling a page must not change the value under the pointer.
-        for event in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
-            self.bind(event, lambda _event: "break")
-
-    def choose(self, value: str) -> None:
-        self.current(self.keys_shown.index(value) if value in self.keys_shown else 0)
-
-    def value(self) -> str:
-        return self.keys_shown[self.current()]
-
-
-def whole_number(text: str, low: int, high: int, message: str) -> int:
-    """Read a whole number, or raise ValueError with the message."""
-    try:
-        number = int(text)
-    except ValueError:
-        raise ValueError(message) from None
-    if not low <= number <= high:
-        raise ValueError(message)
-    return number
 
 
 class GeneralPage(Page):
@@ -483,6 +375,9 @@ PAGES: tuple[type[Page], ...] = (
     GeneralPage,
     CatalogsPage,
     MoviesPage,
+    TitlesPage,
+    SuggestionsPage,
+    MediaPage,
     FoldersPage,
     ShortcutsPage,
     NetworkPage,
@@ -572,8 +467,12 @@ class PreferencesWindow:
                     local(window, "Preferences"), local(window, str(error)), parent=self.dialog
                 )
                 return
+        title_changed = preferences.title_style != window._preferences.title_style
         window._preferences = preferences
         window._use_preferences()
+        if title_changed:
+            movie = window.selected()
+            window.refresh(reveal=movie.number if movie is not None else None)
         from .workspace import bind_keys
 
         bind_keys(window)
@@ -592,6 +491,7 @@ def _use_preferences(self: CatalogWindow) -> None:
     """Pass the preferences on to the catalog service and to network requests."""
     preferences = self._preferences
     options = preferences.options
+    use_title_style(preferences.title_style)
     self.service.history_limit = preferences.history_limit
     self.service.backup_limit = preferences.backup_limit
     width, height = options.picture_width, options.picture_height

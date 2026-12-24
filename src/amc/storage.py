@@ -17,7 +17,7 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict, fields, replace
 from pathlib import Path
-from typing import Any
+from typing import Any, TextIO
 
 from PIL import Image, UnidentifiedImageError
 
@@ -43,6 +43,7 @@ from .native import (
     unique_temporary_path,
     write_native_catalog,
 )
+from .title_display import shown_title
 
 _XML_FIELDS = {
     "OriginalTitle": "original_title",
@@ -633,22 +634,37 @@ def _csv_quoting(delimiter: str, quote: str) -> dict[str, Any]:
     }
 
 
+def _numbered_headers(stream: TextIO, quoting: dict[str, Any]) -> list[str]:
+    """Name the columns of a file without headings 1, 2, 3. The longest row counts."""
+    try:
+        width = max(map(len, csv.reader(stream, **quoting)), default=0)
+    except csv.Error as error:
+        raise ValueError(f"invalid CSV file: {error}") from error
+    stream.seek(0)
+    return [str(number) for number in range(1, width + 1)]
+
+
 def csv_headers(
     path: str | Path,
     *,
     encoding: str,
     delimiter: str,
     quote: str = '"',
+    headings: bool = True,
     metadata: Mapping[str, object] | None = None,
 ) -> dict[str, str]:
     """Return each CSV header with the movie field it fills, or ``extras``.
 
+    Without *headings*, the columns are numbered from 1 and fill no field.
     *metadata* has the custom fields that columns can fill.
     """
     from .csv_custom import CustomColumns
 
+    quoting = _csv_quoting(delimiter, quote)
     with Path(path).open(encoding=encoding, newline="") as stream:
-        headers = next(csv.reader(stream, **_csv_quoting(delimiter, quote)), [])
+        if not headings:
+            return dict.fromkeys(_numbered_headers(stream, quoting), "")
+        headers = next(csv.reader(stream, **quoting), [])
     aliases = _csv_aliases()
     known = _csv_targets()
     custom = CustomColumns(metadata).headings
@@ -681,7 +697,8 @@ def load_csv(
 
     *columns* gives the movie field for a header. ``extras`` keeps the column as an
     extra value, and an empty field leaves it out. *metadata* has the custom fields
-    that columns can fill. A target such as ``custom:Shelf`` names one.
+    that columns can fill. A target such as ``custom:Shelf`` names one. In a file
+    without headings, the columns are named 1, 2, 3, and one without a field is left out.
     """
     from .csv_custom import CustomColumns
 
@@ -707,13 +724,19 @@ def load_csv(
             ignored.add(name.strip().casefold())
     catalog = Catalog()
     with path.open(encoding=encoding, newline="") as stream:
-        reader = csv.DictReader(stream, **_csv_quoting(delimiter, layout.quote))
+        quoting = _csv_quoting(delimiter, layout.quote)
+        names = None if layout.headings else _numbered_headers(stream, quoting)
+        if names is not None:
+            ignored.update(name for name in names if name not in aliases)
+            if unknown := set(columns or {}) - set(names):
+                raise ValueError(f"The file has no column {min(unknown)}.")
+        reader = csv.DictReader(stream, names, **quoting)
         _reject_duplicate_csv_headers(
             [name for name in reader.fieldnames or () if name.strip().casefold() not in ignored],
             aliases,
             known,
         )
-        for row_number, row in enumerate(_csv_rows(reader), start=2):
+        for row_number, row in enumerate(_csv_rows(reader), start=2 if names is None else 1):
             if None in row:
                 raise ValueError(f"invalid CSV row {row_number}: more values than headers")
             values: dict[str, object] = {}
@@ -1021,7 +1044,7 @@ def save_html(
         raise ValueError(f"unknown HTML row template marker: {unknown[0]}")
     rows = []
     for movie in catalog:
-        values = {"DISPLAY_TITLE": html.escape(movie.display_title())}
+        values = {"DISPLAY_TITLE": html.escape(shown_title(movie))}
         for item in fields(Movie):
             if item.name == "extras":
                 continue

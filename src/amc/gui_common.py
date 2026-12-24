@@ -20,6 +20,7 @@ from .errors import CatalogError
 from .loans import LoanEvent
 from .model import Movie
 from .preferences import MAX_HISTORY_LIMIT, MIN_HISTORY_LIMIT
+from .title_display import shown_title
 
 _SEARCH_FIELD_BY_LABEL = dict(SEARCH_FIELDS)
 
@@ -44,7 +45,7 @@ def movie_row(movie: Movie) -> tuple[object, ...]:
     """Return the stable table values for one movie."""
     return (
         movie.number,
-        movie.display_title(),
+        shown_title(movie),
         movie.year or "",
         movie.director,
         "Yes" if movie.checked else "",

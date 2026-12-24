@@ -16,6 +16,7 @@ from .catalog import Catalog
 from .html_template import layout_fragment, layout_general_text
 from .model import Movie
 from .supplementary import supplementary_rows
+from .title_display import shown_title
 
 MOVIE_LIMIT = 25
 PICTURE_LIMIT = 100
@@ -102,7 +103,7 @@ class _Pictures:
             movie,
             record_number=position,
             source_name=self.source_name,
-            poster=self.tag(movie, 0, movie.display_title()) if _PICTURE.search(markup) else "",
+            poster=self.tag(movie, 0, shown_title(movie)) if _PICTURE.search(markup) else "",
             extra_image=lambda index: self.tag(
                 movie, index + 1, rows[index].title or f"Extra {index + 1}"
             ),

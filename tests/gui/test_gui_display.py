@@ -4101,8 +4101,9 @@ def test_selection_identity_reload_move_replace_and_partial_batch(real_root, tmp
     w.reload_catalog()
     real_root.update()
     assert w.table.selection() == ("3", "4") and w.table.focus() == "4"
-    with patch("tkinter.messagebox.askyesno", return_value=True):
-        w.renumber()
+    w.renumber()
+    [dialog] = [item for item in _toplevels(real_root) if item.title() == "Renumber movies"]
+    _buttons(dialog)["Renumber"].invoke()
     real_root.update()
     assert w.table.selection() == ("1", "2") and w.table.focus() == "2"
     w._open_catalog_path(str(second))
@@ -4643,7 +4644,7 @@ def test_import_review_chooses_rows_matching_fields_and_columns(real_root, tmp_p
     table = next(w for w in _descendants(dialog) if isinstance(w, ttk.Treeview))
     assert table.set("0", "title") == "Two" and table.set("0", "match") == ""
 
-    policy, match = [w for w in _descendants(dialog) if isinstance(w, ttk.Combobox)]
+    policy, match = [w for w in _descendants(dialog) if isinstance(w, ttk.Combobox)][:2]
     match.set("Title and year")
     assert str(table.set("0", "match")) == "2"
 
@@ -5078,7 +5079,11 @@ def test_template_editor_keys_and_errors(real_root, tmp_path):
             break
         source.focus_force()
         real_root.after(25)
-    assert real_root.focus_get() is source
+    assert source.winfo_ismapped() and source.winfo_width() > 200, (
+        f"text: {source.winfo_geometry()}, mapped {source.winfo_ismapped()}; "
+        f"window: {dialog.winfo_geometry()}, {dialog.state()}"
+    )
+    assert real_root.focus_get() is source, f"grab: {real_root.grab_current()}"
     before = source.get("1.0", "end-1c")
     with patch("amc.template_editor.filedialog.asksaveasfilename", return_value=str(target)) as ask:
         source.event_generate("<Control-s>")

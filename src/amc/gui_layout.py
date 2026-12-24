@@ -23,6 +23,7 @@ from .preferences import (
     THUMBNAIL_SIZES,
 )
 from .presentation import COLOR_TAGS as _COLOR_TAGS
+from .title_display import shown_title
 from .translations import local
 
 if TYPE_CHECKING:
@@ -430,7 +431,7 @@ def _render_thumbnails(self: CatalogWindow, *, follow_selection: bool = True) ->
             tile = Image.new("RGB", (width, height), "#dce6ef")
         photo = _tk_photo(tile, master=self)
         self._thumbnail_images.append(photo)
-        label = movie.display_title()
+        label = shown_title(movie)
         color = movie.color_tag or 0
         button = tk.Button(
             self.thumbnail_tiles,

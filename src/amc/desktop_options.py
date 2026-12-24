@@ -58,6 +58,7 @@ class DesktopOptions:
     ask_number: bool = False
     first_free_number: bool = False
     script_after_add: bool = False
+    file_after_add: bool = False
     whole_ratings: bool = False
     picture_background: str = ""
     # Limits for pictures that are stored or copied. 0 keeps the size.

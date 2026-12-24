@@ -58,6 +58,7 @@ from .presentation import (
 )
 from .storage import _atomic_binary, _atomic_text
 from .supplementary import extra_picture, supplementary_rows
+from .title_display import current_style, shown_title
 
 _ITEM_BEGIN = "$$ITEM_BEGIN"
 _ITEM_END = "$$ITEM_END"
@@ -78,7 +79,7 @@ def render_movie_card(movie: Movie) -> str:
     )
     return (
         "<article style='font-family:sans-serif;line-height:1.5'>"
-        f"<h2>{escape(movie.display_title())}</h2><dl>{details}</dl>{sections}</article>"
+        f"<h2>{escape(shown_title(movie))}</h2><dl>{details}</dl>{sections}</article>"
     )
 
 
@@ -754,8 +755,11 @@ def _replace_movie_tags(
         "$$ITEM_TRANSLATEDTITLE": movie.translated_title,
         "$$ITEM_FORMATTEDTITLE1": _combine_titles(movie.original_title, movie.translated_title),
         "$$ITEM_FORMATTEDTITLE2": _combine_titles(movie.translated_title, movie.original_title),
-        "$$ITEM_FORMATTEDTITLE": movie.title
-        or _combine_titles(movie.original_title, movie.translated_title),
+        "$$ITEM_FORMATTEDTITLE": (
+            (movie.title or _combine_titles(movie.original_title, movie.translated_title))
+            if current_style().standard
+            else shown_title(movie)
+        ),
         "$$ITEM_DIRECTOR": movie.director,
         "$$ITEM_PRODUCER": movie.producer,
         "$$ITEM_WRITER": movie.writer,

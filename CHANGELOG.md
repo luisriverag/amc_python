@@ -80,6 +80,14 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 - Copy the custom fields of a chosen catalog or definition file into new catalogs, with every option.
 - Set the text for line breaks in the desktop HTML template export.
 - Statistics opens with the last chart you used.
+- Choose the displayed title: original, translated, media label, two titles, or your own text with fields. Ignore articles such as The when sorting, or show them at the end. Available on the desktop, web and command line. Movies are not changed.
+- Edit the suggestion lists of the movie and Extra forms. Lists can use the catalog, grow when a movie is saved, and finish values while you type. On the web, start the server with `--lists FILE`.
+- Import Media has one window with every choice, and remembers the last ones. Choose the fields to fill, the size unit, the numbers, and what to do with duplicates and pictures. Save choices under names. The web and command line have these choices too.
+- Turn file names into titles with a list of replacements you can edit, order and test.
+- Choose what a catalog import does with pictures and Extras. Copies never replace a file, and a failed import leaves no new files.
+- Import CSV files without a heading row.
+- Renumber by up to three fields on the desktop, web and command line.
+- Fill a new movie from a media file on the desktop. Turn this on in Preferences.
 
 ## [0.9.3] - 2026-12-24
 

@@ -3,23 +3,27 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 from .custom_fields import editable_custom_fields, with_custom_values
 from .field_options import MEDIA_PROPERTIES, convert_value
 from .model import Movie
 
+# A regular expression of text to remove, or a function that cleans a name.
+TitleFilter = str | Callable[[str], str] | None
 _NAMES = {name.casefold(): name for name in MEDIA_PROPERTIES}
 
 
-def _filtered(name: str, pattern: str | None) -> str:
+def _filtered(name: str, pattern: TitleFilter) -> str:
     if pattern is None:
         return name
+    if not isinstance(pattern, str):
+        return pattern(name)
     return " ".join(re.sub(pattern, " ", name).split()).strip(" ._-")
 
 
-def media_properties(movie: Movie, title_filter: str | None = None) -> dict[str, str]:
+def media_properties(movie: Movie, title_filter: TitleFilter = None) -> dict[str, str]:
     """Return what an imported movie says about its files, by the original's property names.
 
     The first file gives the names. A property that the import did not find is blank.
@@ -72,7 +76,7 @@ def media_properties(movie: Movie, title_filter: str | None = None) -> dict[str,
 
 
 def fill_media_fields(
-    movies: Iterable[Movie], metadata: dict[str, object], title_filter: str | None = None
+    movies: Iterable[Movie], metadata: dict[str, object], title_filter: TitleFilter = None
 ) -> list[Movie]:
     """Fill the custom fields that take a file property. Text that does not fit stays out."""
     movies = list(movies)

@@ -335,8 +335,11 @@ column preserves the Delphi integer. Available means a corresponding user
 operation exists. Partial means some behavior remains. Different includes
 automatic saving and pasting movies as new records. Missing means no direct
 counterpart. Upstream stub means the original handler is empty.
-Review marks controls still awaiting comparison. Update the
-status after testing each workflow. Generated menus and runtime key bindings
+N/A marks labels, containers, hidden buttons and controls that do not apply.
+Review marks controls still awaiting comparison. No row has that status now.
+The comparison read the original forms and Pascal source beside the Python code.
+It did not run the original program, so update a status when a test on Windows
+shows something else. Generated menus and runtime key bindings
 require separate checks against the Pascal handlers.
 
 The original seven columns retain the initial comparison. Use **Desktop**

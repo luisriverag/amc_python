@@ -5,6 +5,9 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ## [Unreleased]
 
+- Fill every tag of the original HTML template menu: date, time, picture status, Extra labels, tag color, and catalog details in print layouts. Owner tags work for AMC catalogs. Empty ratings no longer leave a tag in the page.
+- List every template tag under **Insert Field** in the HTML Template Editor.
+- Record a desktop and web status for all 1,760 controls in the [interface checklist](docs/upstream/interface-checklist.tsv).
 - Run one script across several movies with shared variables in the CLI, desktop and browser. `run-script` accepts several movie numbers.
 - Let scripts propose new movie numbers, checked state and color tags. Renumbering is previewed, saved together, and undone as one change.
 - Choose the files a script may read or create in the desktop and browser Script Managers, then save created files as a ZIP.

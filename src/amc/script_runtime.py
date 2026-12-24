@@ -28,6 +28,7 @@ from PIL import Image
 from .application import CatalogService
 from .custom_fields import CustomField, editable_custom_fields, with_custom_values
 from .model import Movie
+from .presentation import PICTURE_STATUS, picture_status
 from .script_files import MAX_FILE_BYTES, ScriptFiles
 from .script_functions import CATALOG_DIR, DIRECTORIES, NOT_HANDLED, expand, pure_function
 from .script_regex import TIME_LIMIT as _REGEX_SECONDS
@@ -253,14 +254,6 @@ _EXTRA_TAGS = (
     "ECreatedBy",
     "EPictureStatus",
 )
-_PICTURE_STATUS = {
-    1: "1 - Picture stored in catalog",
-    2: "2 - Picture copied in catalog folder",
-    3: "3 - Picture copied in pictures folder",
-    4: "4 - External picture with relative link",
-    5: "5 - External picture with absolute link",
-    6: "6 - No picture",
-}
 _COLOR_TAGS = 13
 _FIELD_TYPES = {
     **dict.fromkeys((0, 2, 20, 21, 29, 31, 37, 39), "ftInteger"),
@@ -1331,16 +1324,7 @@ class _Host:
         )
 
     def _picture_status(self, embedded: object, linked: object) -> int:
-        if embedded:
-            return 1
-        if not isinstance(linked, str) or not linked:
-            return 6
-        if ntpath.basename(linked) == linked:
-            return 2
-        folder = (self.catalog_name + "_pics\\").lower()
-        if self.catalog_name and linked.replace("/", "\\").lower().startswith(folder):
-            return 3
-        return 5 if ntpath.splitdrive(linked)[0] or linked[0] in "/\\" else 4
+        return picture_status(embedded, linked, self.catalog_name)
 
     def _delete_extra(self, index: int, created_by: str | None = None) -> bool:
         record = self.extras[index]
@@ -1439,7 +1423,7 @@ class _Host:
             return self.export_picture(values[0], embedded, linked)
         if name == "getextrafield":
             if values[0] == 9:
-                return _PICTURE_STATUS[self._picture_status(embedded, linked)]
+                return PICTURE_STATUS[self._picture_status(embedded, linked)]
             field = _extra_field(values[0])
             return str(index + 1 if field == "number" else record.values.get(field, ""))
         if name == "setextrafield":
@@ -2378,7 +2362,7 @@ class _Host:
             name = "getfield"
         if name == "getfield" and len(values) == 1:
             if values[0] == 38:
-                return _PICTURE_STATUS[self._picture_status(*self.movie_picture())]
+                return PICTURE_STATUS[self._picture_status(*self.movie_picture())]
             if values[0] == 39:
                 return str(len(self.extras))
             if values[0] == 0:

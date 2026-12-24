@@ -90,6 +90,7 @@ from .preferences import (
     load_preferences,
     save_preferences,
 )
+from .presentation import COLOR_TAGS as _COLOR_TAGS
 from .presentation import MOVIE_GROUP_FIELDS, filter_movies, group_movies, poster_source
 from .script_files import ScriptFiles, load_script_inputs, write_script_export
 from .script_web import SCRIPT_UPDATE_URL, PublisherUnits, download_script_update
@@ -634,21 +635,6 @@ _TOOLBAR_STROKES = {
     "Move up": ((3, 8, 8, 3, 13, 8), (8, 3, 8, 13)),
     "Move down": ((3, 8, 8, 13, 13, 8), (8, 3, 8, 13)),
 }
-_COLOR_TAGS = (
-    ("No tag", ""),
-    ("Red", "#ed1c24"),
-    ("Orange", "#ff7f27"),
-    ("Yellow", "#fff200"),
-    ("Lime", "#b5e61d"),
-    ("Green", "#22b14c"),
-    ("Cyan", "#1ceeee"),
-    ("Sky blue", "#40b0ff"),
-    ("Lavender", "#a080ff"),
-    ("Pink", "#ff60e0"),
-    ("Purple", "#d00ee0"),
-    ("Brown", "#b98657"),
-    ("Gray", "#999999"),
-)
 _THUMBNAIL_WIDTHS = {"Small": 80, "Medium": 120, "Large": 160}
 _THUMBNAIL_PAGE_SIZE = 24
 

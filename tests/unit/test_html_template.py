@@ -7,8 +7,10 @@ from amc.catalog import Catalog
 from amc.cli import main
 from amc.html_template import (
     export_html_template,
+    layout_fragment,
     render_full_template,
     render_individual_template,
+    template_tags,
 )
 from amc.model import Movie
 from amc.storage import load
@@ -529,3 +531,35 @@ def test_portable_report_shared_images_and_unnamed_posters(tmp_path):
         export_html_template(
             catalog, tmp_path / "1.html", full_template=template, individual_template=template
         )
+
+
+@pytest.mark.parametrize("target", ["individual", "full", "print"])
+def test_every_insertable_tag_is_filled(target):
+    movie = Movie(number=1, title="Alien", color_tag=1, picture="alien.jpg", rating=8.0)
+    movie.extras["native_supplementary_records"] = [{"title": "Trailer"}]
+    catalog = Catalog([movie])
+    markers = {"$$ITEM_BEGIN", "$$ITEM_END", "$$ITEM_EXTRA_BEGIN", "$$ITEM_EXTRA_END"}
+    for tag in template_tags():
+        if tag in markers:
+            continue
+        body = f"$$ITEM_EXTRA_BEGIN{tag}$$ITEM_EXTRA_END" if "$$ITEM_EXTRA_" in tag else tag
+        if target == "individual":
+            page = render_individual_template(movie, catalog, body)
+        elif target == "full":
+            page = render_full_template(catalog, f"$$ITEM_BEGIN{body}$$ITEM_END")
+        else:
+            page = layout_fragment(body, catalog, movie)
+        assert "$$" not in page, tag
+
+
+def test_tags_that_begin_with_another_tag_keep_their_own_value():
+    movie = Movie(number=1, title="Alien", color_tag=1, picture="C:\\art\\alien.jpg")
+    page = render_individual_template(
+        movie, Catalog([movie]), "$$ITEM_PICTURESTATUS|$$LABEL_PICTURESTATUS|$$ITEM_COLORHTML"
+    )
+    assert page == "5 - External picture with absolute link|Picture status|#ed1c24"
+
+
+def test_owner_tags_use_properties_of_native_catalogs():
+    catalog = Catalog(metadata={"native": {"owner": "Ripley", "mail": "r@example.test"}})
+    assert render_full_template(catalog, "$$OWNER_NAME $$OWNER_MAIL") == "Ripley r@example.test"

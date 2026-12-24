@@ -40,6 +40,8 @@ import html
 import os
 import re
 import xml.etree.ElementTree as ET
+from collections.abc import Iterable
+from datetime import datetime
 from html import escape
 from html.parser import HTMLParser
 from pathlib import Path, PureWindowsPath
@@ -47,7 +49,7 @@ from pathlib import Path, PureWindowsPath
 from .catalog import Catalog
 from .custom_fields import editable_custom_fields
 from .model import Movie
-from .presentation import poster_source
+from .presentation import COLOR_TAGS, PICTURE_STATUS, picture_status, poster_source
 from .storage import _atomic_binary, _atomic_text
 
 _ITEM_BEGIN = "$$ITEM_BEGIN"
@@ -118,7 +120,36 @@ _LABELS = {
     "$$LABEL_DATEWATCHED": "Date watched",
     "$$LABEL_USERRATING": "My rating",
     "$$LABEL_NBEXTRAS": "Extras",
+    "$$LABEL_PICTURESTATUS": "Picture status",
 }
+_EXTRA_LABELS = {
+    "$$LABEL_EXTRA_NUMBER": "Number",
+    "$$LABEL_EXTRA_CHECKED": "Checked",
+    "$$LABEL_EXTRA_TAG": "Tag",
+    "$$LABEL_EXTRA_TITLE": "Title",
+    "$$LABEL_EXTRA_CATEGORY": "Category",
+    "$$LABEL_EXTRA_URL": "URL",
+    "$$LABEL_EXTRA_DESCRIPTION": "Description",
+    "$$LABEL_EXTRA_COMMENTS": "Comments",
+    "$$LABEL_EXTRA_CREATEDBY": "Created by",
+    "$$LABEL_EXTRA_PICSTATUS": "Picture status",
+    "$$LABEL_EXTRA_PICTURE": "Picture",
+}
+_UNIT_LABELS = {"$$LABEL_AUDIOKBPS", "$$LABEL_VIDEOKBPS", "$$LABEL_UNIT", "$$LABEL_FPS"}
+# Extra pictures are not exported, so these have no field of their own to insert.
+_NO_EXTRA = {"$$LABEL_EXTRA_PICTURE", "$$LABEL_EXTRA_PICSTATUS"}
+# Tags that a print layout can render as text besides those that have a label.
+_LAYOUT_TEXT_TAGS = {
+    "$$ITEM_FORMATTEDTITLE1",
+    "$$ITEM_FORMATTEDTITLE2",
+    "$$ITEM_RATING4",
+    "$$ITEM_RATING10",
+    "$$ITEM_USERRATING4",
+    "$$ITEM_USERRATING10",
+    "$$ITEM_COLORHTML",
+}
+# Tags that name files next to an HTML export. A print layout has no such files.
+_LAYOUT_FILE_TAGS = {"$$ITEM_FILEINDIV", "$$ITEM_PICTUREFILENAME", "$$ITEM_PICTUREFILENAME_NP"}
 
 _RATING_IMAGE_ROW = ("appr0.gif", "appr1.gif", "appr2.gif", "appr3.gif", "appr4.gif")
 
@@ -142,7 +173,13 @@ def render_full_template(
     """
     page = _replace_general_tags(template, catalog, source_name, line_break)
     return _expand_item_loop(
-        page, catalog, line_break, individual_filename, picture_directory, picture_filenames
+        page,
+        catalog,
+        line_break,
+        individual_filename,
+        picture_directory,
+        picture_filenames,
+        source_name,
     )
 
 
@@ -168,6 +205,7 @@ def render_individual_template(
         individual_filename=individual_filename,
         picture_directory=picture_directory,
         picture_filename=picture_filename,
+        source_name=source_name,
     )
 
 
@@ -346,24 +384,34 @@ def _picture_suffix(data: bytes) -> str:
     return ".img"
 
 
-def _replace_general_tags(page: str, catalog: Catalog, source_name: str, line_break: str) -> str:
-    metadata = catalog.metadata.get("amc_xml", {}) if isinstance(catalog.metadata, dict) else {}
-    if not isinstance(metadata, dict):
-        metadata = {}
-    replacements = {
+def _replace_tags(page: str, values: dict[str, str]) -> str:
+    """Replace longer tags first, because some tags begin with the name of another."""
+    for tag in sorted(values, key=len, reverse=True):
+        page = page.replace(tag, values[tag])
+    return page
+
+
+def _general_values(catalog: Catalog, source_name: str, line_break: str) -> dict[str, str]:
+    properties = catalog.properties
+    now = datetime.now()
+    return {
+        "$$DATE": now.strftime("%Y-%m-%d"),
+        "$$TIME": now.strftime("%H:%M:%S"),
         "$$FILENAME": source_name,
         "$$FILEPATH": source_name,
         "$$TOTALMOVIES": str(len(catalog)),
         "$$TOTALDISKS": str(sum(movie.media_count or 0 for movie in catalog)),
-        "$$OWNER_NAME": str(metadata.get("owner", "")),
-        "$$OWNER_MAIL": str(metadata.get("mail", "")),
-        "$$OWNER_SITE": str(metadata.get("site", "")),
-        "$$DESCRIPTION": _with_line_breaks(str(metadata.get("description", "")), line_break),
+        "$$OWNER_NAME": properties.owner,
+        "$$OWNER_MAIL": properties.mail,
+        "$$OWNER_SITE": properties.site,
+        "$$DESCRIPTION": _with_line_breaks(properties.description, line_break),
+        **_LABELS,
+        **_EXTRA_LABELS,
     }
-    replacements.update(_LABELS)
-    for tag, value in replacements.items():
-        page = page.replace(tag, value)
-    return page
+
+
+def _replace_general_tags(page: str, catalog: Catalog, source_name: str, line_break: str) -> str:
+    return _replace_tags(page, _general_values(catalog, source_name, line_break))
 
 
 def _expand_item_loop(
@@ -373,6 +421,7 @@ def _expand_item_loop(
     individual_filename: str,
     picture_directory: str,
     picture_filenames: dict[int, str] | None = None,
+    source_name: str = "",
 ) -> str:
     start = page.find(_ITEM_BEGIN)
     if start == -1:
@@ -391,6 +440,7 @@ def _expand_item_loop(
             individual_filename=individual_filename,
             picture_directory=picture_directory,
             picture_filename=(picture_filenames or {}).get(movie.number),
+            source_name=source_name,
         )
         for index, movie in enumerate(catalog, start=1)
     )
@@ -499,6 +549,11 @@ def expand_extra_blocks(page: str, movie: Movie) -> str:
     return output
 
 
+def _color_tag_html(movie: Movie) -> str:
+    tag = movie.color_tag or 0
+    return COLOR_TAGS[tag][1] if 0 < tag < len(COLOR_TAGS) else ""
+
+
 def _replace_movie_tags(
     page: str,
     movie: Movie,
@@ -508,6 +563,7 @@ def _replace_movie_tags(
     individual_filename: str,
     picture_directory: str = "",
     picture_filename: str | None = None,
+    source_name: str = "",
 ) -> str:
     page = expand_extra_blocks(page, movie)
     replacements = {
@@ -515,7 +571,7 @@ def _replace_movie_tags(
         "$$ITEM_NUMBER": str(movie.number),
         "$$ITEM_CHECKED": "x" if movie.checked else " ",
         "$$ITEM_COLORTAG": str(movie.color_tag or 0),
-        "$$ITEM_COLORHTML": "",
+        "$$ITEM_COLORHTML": _color_tag_html(movie),
         "$$ITEM_TYPE": movie.media_type,
         "$$ITEM_MEDIA": movie.media_label,
         "$$ITEM_SOURCE": movie.source,
@@ -559,9 +615,11 @@ def _replace_movie_tags(
     replacements.update(_rating_tags("USERRATING", "USERAPPR", movie.user_rating))
     replacements.update(_rating_tags("RATING", "APPR", movie.rating, appreciation_alias=True))
     replacements.update(_picture_tags(movie, picture_directory, picture_filename))
-    for tag, value in replacements.items():
-        page = page.replace(tag, value)
-    return _replace_custom_field_tags(page, movie)
+    embedded = movie.extras.get("native_picture_base64")
+    replacements["$$ITEM_PICTURESTATUS"] = PICTURE_STATUS[
+        picture_status(embedded, movie.picture, Path(source_name).stem)
+    ]
+    return _replace_custom_field_tags(_replace_tags(page, replacements), movie)
 
 
 def _replace_custom_field_tags(page: str, movie: Movie) -> str:
@@ -589,7 +647,7 @@ def _rating_tags(
     prefix = f"$$ITEM_{value_tag}"
     image_prefix = f"$$ITEM_{image_tag}"
     if rating is None:
-        tags = {f"{prefix}10": "", f"{prefix}4": "", f"{image_prefix}10": ""}
+        tags = {f"{tag}{scale}": "" for tag in (prefix, image_prefix) for scale in (4, 10)}
         if appreciation_alias:
             tags["$$ITEM_APPRECIATION"] = ""
         tags[prefix] = ""
@@ -708,10 +766,55 @@ class _Layout(HTMLParser):
             self.parts.append(html.escape(data))
 
 
+def template_tags(custom_tags: Iterable[str] = ()) -> list[str]:
+    """List the tags a template can use, in the order of AMC's Insert Tag menu."""
+    general = [tag for tag in _general_values(Catalog(), "", "\n") if "$$LABEL_" not in tag]
+    movie = [tag.replace("$$LABEL_", "$$ITEM_") for tag in _LABELS if tag not in _UNIT_LABELS]
+    extra = [tag.replace("$$LABEL_", "$$ITEM_") for tag in _EXTRA_LABELS if tag not in _NO_EXTRA]
+    custom = list(custom_tags)
+    return [
+        *general,
+        "$$ITEM_BEGIN",
+        "$$ITEM_END",
+        "$$ITEM_RECNR",
+        *movie,
+        "$$ITEM_APPRECIATION",
+        "$$ITEM_APPR10",
+        "$$ITEM_USERAPPR4",
+        "$$ITEM_USERAPPR10",
+        "$$ITEM_PICTURE_NP",
+        *sorted(_LAYOUT_TEXT_TAGS),
+        *sorted(_LAYOUT_FILE_TAGS),
+        *(f"$$ITEM_CF_{tag}" for tag in custom),
+        "$$ITEM_EXTRA_BEGIN",
+        "$$ITEM_EXTRA_END",
+        "$$ITEM_EXTRA_RECNR",
+        *extra,
+        *_LABELS,
+        *(f"$$LABEL_CF_{tag}" for tag in custom),
+        *_EXTRA_LABELS,
+    ]
+
+
+def layout_general_text(markup: str, catalog: Catalog, source_name: str = "") -> str:
+    """Fill the catalog-wide tags in the part of a print layout outside the movie loop."""
+    values = _general_values(catalog, source_name, "\n")
+    return _replace_tags(
+        markup, {tag: html.escape(text).replace("\n", "<br>") for tag, text in values.items()}
+    )
+
+
 def layout_fragment(
-    markup: str, catalog: Catalog, movie: Movie, *, record_number: int = 1, poster: str = ""
+    markup: str,
+    catalog: Catalog,
+    movie: Movie,
+    *,
+    record_number: int = 1,
+    poster: str = "",
+    source_name: str = "",
 ) -> str:
     markup = expand_extra_blocks(markup, movie)
+    general: dict[str, str] = {}
     custom = {field.tag: field for field in editable_custom_fields(movie, catalog.metadata)}
     sample = Catalog(metadata={k: v for k, v in catalog.metadata.items() if k == "amc_xml"})
 
@@ -748,11 +851,20 @@ def layout_fragment(
             if not field:
                 return ""
             return html.escape(field.label if tag.startswith("$$LABEL") else field.value)
+        if tag not in _LABELS and not tag.startswith("$$ITEM_") and not general:
+            # The totals read every movie, so work them out only for a layout that needs them.
+            general.update(_general_values(catalog, source_name, "\n"))
+        if tag in general:
+            return html.escape(general[tag]).replace("\n", "<br>")
+        if tag in _LAYOUT_FILE_TAGS:
+            return ""
+        if tag in _LAYOUT_TEXT_TAGS:
+            return html.escape(render_individual_template(movie, sample, tag))
         if tag not in _LABELS and tag.replace("$$ITEM_", "$$LABEL_") not in _LABELS:
             return tag
-        return html.escape(render_individual_template(movie, sample, tag, line_break="\n")).replace(
-            "\n", "<br>"
-        )
+        return html.escape(
+            render_individual_template(movie, sample, tag, source_name=source_name, line_break="\n")
+        ).replace("\n", "<br>")
 
     remaining = 32 * 1024 * 1024 - len(markup.encode())
 

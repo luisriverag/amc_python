@@ -14,7 +14,13 @@ from tkinterweb import HtmlFrame
 
 from .catalog import Catalog
 from .custom_fields import custom_field_definitions
-from .html_template import _LABELS, _Layout, _read_template, layout_fragment
+from .html_template import (
+    _Layout,
+    _read_template,
+    layout_fragment,
+    layout_general_text,
+    template_tags,
+)
 from .model import Movie
 from .storage import _atomic_text
 from .translations import command_label
@@ -52,6 +58,7 @@ def layout_html(
     landscape: bool = False,
     margin: int = 14,
     whole_catalog: bool = False,
+    source_name: str = "",
 ) -> str:
     if paper not in ("A4", "Letter", "A5") or not 5 <= margin <= 40:
         raise ValueError("Choose A4, A5 or Letter and margins of 5–40 mm.")
@@ -76,16 +83,18 @@ def layout_html(
     size = 0
     for index, record in enumerate(catalog if whole_catalog else [movie], 1):
         poster = _embedded_thumbnail(record) if "$$ITEM_PICTURE" in markup else ""
-        page = layout_fragment(markup, catalog, record, record_number=index, poster=poster)
+        page = layout_fragment(
+            markup, catalog, record, record_number=index, poster=poster, source_name=source_name
+        )
         size += len(page.encode())
         if size > 32 * LIMIT:
             raise ValueError("Printable catalog exceeds 32 MiB. Choose a smaller layout.")
         pages.append(page)
     separator = "" if loop else '<div style="break-before:page"></div>'
     body = (
-        before.replace("$$TOTALMOVIES", str(len(catalog)))
+        layout_general_text(before, catalog, source_name)
         + separator.join(pages)
-        + after.replace("$$TOTALMOVIES", str(len(catalog)))
+        + layout_general_text(after, catalog, source_name)
     )
     orientation = "landscape" if landscape else "portrait"
     return f"""<!doctype html><meta charset="utf-8"><title>AMC Python</title>
@@ -114,19 +123,7 @@ def open_editor(
     dialog.minsize(660, 400)
     bar = ttk.Frame(dialog, padding=6)
     bar.pack(fill="x")
-    fields = [key.replace("$$LABEL_", "$$ITEM_") for key in _LABELS]
-    fields += ["$$ITEM_CF_" + item.tag for item in custom_field_definitions(catalog.metadata)]
-    fields += [
-        "$$ITEM_BEGIN",
-        "$$ITEM_END",
-        "$$TOTALMOVIES",
-        "$$ITEM_RECNR",
-        "$$ITEM_PICTURE",
-        "$$ITEM_APPR10",
-        "$$ITEM_EXTRA_BEGIN",
-        "$$ITEM_EXTRA_TITLE",
-        "$$ITEM_EXTRA_END",
-    ]
+    fields = template_tags([item.tag for item in custom_field_definitions(catalog.metadata)])
     picker = ttk.Combobox(bar, values=fields, state="readonly", width=24)
     picker.set("$$ITEM_FORMATTEDTITLE")
     controls = ttk.Frame(dialog, padding=6)
@@ -165,6 +162,7 @@ def open_editor(
             landscape=landscape.get(),
             margin=int(margin.get()),
             whole_catalog=printing and whole.get(),
+            source_name=path.name,
         )
 
     def refresh() -> None:

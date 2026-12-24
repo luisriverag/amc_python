@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import ntpath
 import os
 import unicodedata
 from pathlib import Path, PureWindowsPath
@@ -183,3 +184,42 @@ def _find_unique_descendant(
 
 def _fold(value: str) -> str:
     return unicodedata.normalize("NFC", value).casefold()
+
+
+COLOR_TAGS = (
+    ("No tag", ""),
+    ("Red", "#ed1c24"),
+    ("Orange", "#ff7f27"),
+    ("Yellow", "#fff200"),
+    ("Lime", "#b5e61d"),
+    ("Green", "#22b14c"),
+    ("Cyan", "#1ceeee"),
+    ("Sky blue", "#40b0ff"),
+    ("Lavender", "#a080ff"),
+    ("Pink", "#ff60e0"),
+    ("Purple", "#d00ee0"),
+    ("Brown", "#b98657"),
+    ("Gray", "#999999"),
+)
+PICTURE_STATUS = {
+    1: "1 - Picture stored in catalog",
+    2: "2 - Picture copied in catalog folder",
+    3: "3 - Picture copied in pictures folder",
+    4: "4 - External picture with relative link",
+    5: "5 - External picture with absolute link",
+    6: "6 - No picture",
+}
+
+
+def picture_status(embedded: object, linked: object, catalog_name: str = "") -> int:
+    """Classify a picture the way AMC does. The number is a key of `PICTURE_STATUS`."""
+    if embedded:
+        return 1
+    if not isinstance(linked, str) or not linked:
+        return 6
+    if ntpath.basename(linked) == linked:
+        return 2
+    folder = (catalog_name + "_pics\\").lower()
+    if catalog_name and linked.replace("/", "\\").lower().startswith(folder):
+        return 3
+    return 5 if ntpath.splitdrive(linked)[0] or linked[0] in "/\\" else 4

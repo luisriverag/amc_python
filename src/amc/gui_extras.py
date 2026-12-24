@@ -18,6 +18,16 @@ from typing import TYPE_CHECKING
 from PIL import Image
 
 from .gui_common import _IMAGE_FILETYPES, _SERVICE_ERRORS, make_modal, movie_web_url, suggestion_box
+from .gui_extra_sort import sort_extras_dialog
+from .gui_extra_view import (
+    ExtraTiles,
+    add_view_menus,
+    fill_extra_list,
+    item_index,
+    remember_group,
+    select_extra_group,
+    update_view_menus,
+)
 from .gui_picture_files import ask_storage
 from .library_tools import picture_image
 from .model import Movie
@@ -31,6 +41,7 @@ from .supplementary import (
     copy_extras,
     extra_picture,
     extras_from_files,
+    file_link,
     new_supplementary_row,
     paste_extras,
     remove_extras,
@@ -75,6 +86,12 @@ def _build_extras_tab(self: CatalogWindow) -> ttk.Frame:
         self.extra_list.column(key, width=width, minwidth=24, stretch=key == "title")
     scroll = ttk.Scrollbar(holder, orient="vertical", command=self.extra_list.yview)
     self.extra_list.configure(yscrollcommand=scroll.set)
+    self._extra_group_names = []
+    self._extra_groups_open = {}
+    self.extra_tiles = ExtraTiles(self, extra_tab, holder)
+    self.extra_list.column("#0", width=24, minwidth=24, stretch=False)
+    self.extra_list.bind("<<TreeviewOpen>>", functools.partial(remember_group, self, True))
+    self.extra_list.bind("<<TreeviewClose>>", functools.partial(remember_group, self, False))
     scroll.pack(side="right", fill="y")
     self.extra_list.pack(side="left", fill="both", expand=True)
     self.extra_details = tk.Text(extra_tab, height=3, wrap="word", state="disabled")
@@ -117,14 +134,18 @@ def _build_extras_tab(self: CatalogWindow) -> ttk.Frame:
     )
     self.extra_list.bind("<<TreeviewSelect>>", lambda _event: self._extra_selection_changed())
     self.extra_list.bind("<Double-1>", functools.partial(_open_clicked_extra, self))
-    self.extra_list.bind("<Return>", lambda _event: self.edit_extra())
-    self.extra_list.bind("<Delete>", lambda _event: self.remove_extra())
-    self.extra_list.bind("<space>", lambda _event: self.toggle_extras())
-    self.extra_list.bind("<Control-a>", lambda _event: _select_extras(self, lambda _row: True))
-    self.extra_list.bind("<Control-c>", lambda _event: self.copy_extra())
-    self.extra_list.bind("<Control-v>", lambda _event: self.paste_extra())
-    for button in ("<Button-2>", "<Button-3>") if sys.platform == "darwin" else ("<Button-3>",):
-        self.extra_list.bind(button, functools.partial(_show_extra_menu, self))
+    self.extra_list.bind("<Button-1>", functools.partial(_check_clicked_extra, self))
+    menu_buttons = ("<Button-2>", "<Button-3>") if sys.platform == "darwin" else ("<Button-3>",)
+    for widget in (self.extra_list, self.extra_tiles.canvas):
+        widget.bind("<Return>", lambda _event: self.edit_extra())
+        widget.bind("<Delete>", lambda _event: self.remove_extra())
+        widget.bind("<space>", lambda _event: self.toggle_extras())
+        widget.bind("<Control-a>", lambda _event: _select_extras(self, lambda _row: True))
+        widget.bind("<Control-c>", lambda _event: self.copy_extra())
+        widget.bind("<Control-v>", lambda _event: self.paste_extra())
+        for button in menu_buttons:
+            widget.bind(button, functools.partial(_show_extra_menu, self))
+    self.extra_tiles.apply_view()
     return extra_tab
 
 
@@ -137,6 +158,8 @@ def _build_extra_menu(self: CatalogWindow) -> tk.Menu:
         self._extra_menu_needs.append((parent, parent.index("end") or 0, needs))
 
     self._extra_menu_needs = []
+    add_view_menus(self, menu)
+    menu.add_separator()
     add("Edit extra…", self.edit_extra, "write some")
     add("Check", lambda: self.toggle_extras(True), "write some")
     add("Uncheck", lambda: self.toggle_extras(False), "write some")
@@ -144,6 +167,7 @@ def _build_extra_menu(self: CatalogWindow) -> tk.Menu:
     add("Select All", lambda: _select_extras(self, lambda _row: True), "any")
     add("Select Checked", lambda: _select_extras(self, lambda row: row.checked), "any")
     add("Select Unchecked", lambda: _select_extras(self, lambda row: not row.checked), "any")
+    add("Select Whole Group", lambda: select_extra_group(self), "group")
     menu.add_separator()
     add("Copy Extras", self.copy_extra, "some")
     add("Paste Extras", self.paste_extra, "write clipboard")
@@ -158,9 +182,12 @@ def _build_extra_menu(self: CatalogWindow) -> tk.Menu:
                 sort_menu,
             )
         menu.add_cascade(label=local(self, label), menu=sort_menu)
+    add("Sort by Several Fields…", functools.partial(sort_extras_dialog, self), "write")
     menu.add_separator()
     add("Open Link", self.open_extra_link, "link")
+    add("Open Folder", self.open_extra_folder, "file")
     add("Copy Link", self.copy_extra_link, "link")
+    add("Choose Linked File…", self.choose_extra_file, "write one")
     menu.add_separator()
     add("View Picture...", self.view_extra_picture, "picture")
     add("Copy Picture", self.copy_extra_picture, "picture")
@@ -171,6 +198,7 @@ def _build_extra_menu(self: CatalogWindow) -> tk.Menu:
 
 
 def _update_extra_menu(self: CatalogWindow) -> None:
+    update_view_menus(self)
     movie, chosen = self.selected(), self.selected_extras()
     rows = supplementary_rows(movie) if movie is not None else []
     only = rows[chosen[0]] if len(chosen) == 1 else None
@@ -182,6 +210,8 @@ def _update_extra_menu(self: CatalogWindow) -> None:
         "clipboard": bool(self._extra_clipboard),
         "image": bool(self._picture_clipboard),
         "link": only is not None and bool(only.url.strip()),
+        "file": only is not None and bool(only.url.strip()) and "://" not in only.url,
+        "group": bool(self._preferences.extras_view.group and self.extra_list.selection()),
         "picture": only is not None
         and movie is not None
         and (bool(only.picture) or "native_picture_base64" in extra_picture(movie, only).extras),
@@ -192,7 +222,11 @@ def _update_extra_menu(self: CatalogWindow) -> None:
 
 
 def _show_extra_menu(self: CatalogWindow, event: tk.Event) -> None:
-    row = self.extra_list.identify_row(event.y)
+    if event.widget is self.extra_tiles.canvas:
+        cell = self.extra_tiles.item_at(event)
+        row = cell.item if cell is not None else ""
+    else:
+        row = self.extra_list.identify_row(event.y)
     if row and row not in self.extra_list.selection():
         self.extra_list.selection_set(row)
     try:
@@ -202,8 +236,37 @@ def _show_extra_menu(self: CatalogWindow, event: tk.Event) -> None:
 
 
 def _open_clicked_extra(self: CatalogWindow, event: tk.Event) -> None:
-    if self.extra_list.identify_row(event.y):
+    row = self.extra_list.identify_row(event.y)
+    if row and item_index(row) is not None and not _on_check_box(self, event):
         self.edit_extra()
+
+
+def _on_check_box(self: CatalogWindow, event: tk.Event) -> bool:
+    column = self.extra_list.identify_column(event.x)
+    return (
+        self.extra_list.identify_region(event.x, event.y) == "cell"
+        and str(self.extra_list.column(column, "id")) == "checked"
+    )
+
+
+def _check_clicked_extra(self: CatalogWindow, event: tk.Event) -> str | None:
+    """Check or uncheck an Extra when its box is clicked. The selection stays."""
+    row = self.extra_list.identify_row(event.y)
+    index = item_index(row) if row else None
+    if index is None or not _on_check_box(self, event):
+        return None
+    self.extra_list.focus_set()
+    self.check_extra(index)
+    return "break"
+
+
+def check_extra(self: CatalogWindow, index: int) -> None:
+    """Turn one check box over."""
+    movie = _editable_movie(self)
+    if movie is not None:
+        checked = not supplementary_rows(movie)[index].checked
+        chosen = self.selected_extras()
+        self._save_extras(update_extras(movie, [index], {"checked": checked}), chosen)
 
 
 def _select_extras(self: CatalogWindow, wanted: Callable[[SupplementaryRow], bool]) -> str:
@@ -215,7 +278,8 @@ def _select_extras(self: CatalogWindow, wanted: Callable[[SupplementaryRow], boo
 
 def selected_extras(self: CatalogWindow) -> list[int]:
     """Return the positions of the selected Extras, in list order."""
-    return sorted(int(item) for item in self.extra_list.selection())
+    found = {item_index(item) for item in self.extra_list.selection()}
+    return sorted(index for index in found if index is not None)
 
 
 def _show_extras(self: CatalogWindow, movie: Movie | None) -> None:
@@ -223,18 +287,8 @@ def _show_extras(self: CatalogWindow, movie: Movie | None) -> None:
     number = movie.number if movie is not None else None
     chosen = self.selected_extras() if number == self._extra_movie_number else []
     self._extra_movie_number = number
-    self.extra_list.delete(*self.extra_list.get_children())
-    for index, row in enumerate(rows):
-        self.extra_list.insert(
-            "",
-            "end",
-            iid=str(index),
-            values=(
-                "☑" if row.checked else "",
-                f"{index + 1}. {row.title or local(self, 'Untitled')}",
-                row.category,
-            ),
-        )
+    fill_extra_list(self, rows)
+    self.extra_tiles.show(movie, rows)
     _choose_extras(self, [index for index in chosen if index < len(rows)] or [0])
 
 
@@ -243,7 +297,11 @@ def _choose_extras(self: CatalogWindow, indexes: Sequence[int]) -> None:
     self.extra_list.selection_set(items)
     if items:
         self.extra_list.focus(items[0])
-        self.extra_list.see(items[0])
+        # An Extra in a closed group stays there. Showing it would open the group.
+        parent = self.extra_list.parent(items[0])
+        if not parent or self.extra_list.item(parent, "open"):
+            self.extra_list.see(items[0])
+        self.extra_tiles.reveal(items[0])
     self._extra_selection_changed()
 
 
@@ -268,6 +326,7 @@ def _extra_selection_changed(self: CatalogWindow) -> None:
     self.extra_details.delete("1.0", tk.END)
     self.extra_details.insert("1.0", text)
     self.extra_details.configure(state="disabled")
+    self.extra_tiles.redraw()
     self._update_extra_actions()
 
 
@@ -442,6 +501,24 @@ def _one_extra(self: CatalogWindow) -> tuple[Movie, int, SupplementaryRow]:
     return movie, chosen[0], supplementary_rows(movie)[chosen[0]]
 
 
+def _linked_file(self: CatalogWindow, link: str) -> Path:
+    """Return the existing file or folder that a link names."""
+    link = link.strip()
+    path = Path(link)
+    if not path.is_absolute():
+        path = self.path.resolve().parent / link.replace("\\", "/")
+    if not link or "://" in link or not path.exists():
+        raise ValueError("The link is neither a web address nor an existing file.")
+    return path
+
+
+def _open_path(path: Path) -> None:
+    if sys.platform == "win32":
+        os.startfile(str(path))
+    else:
+        subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(path)])
+
+
 def open_extra_link(self: CatalogWindow) -> None:
     """Open a web link in the browser, or a file link after confirmation."""
     try:
@@ -451,21 +528,57 @@ def open_extra_link(self: CatalogWindow) -> None:
             if not webbrowser.open(movie_web_url(Movie(url=link))):
                 raise OSError("no web browser accepted the link")
             return
-        path = Path(link)
-        if not path.is_absolute():
-            path = self.path.resolve().parent / link.replace("\\", "/")
-        if "://" in link or not path.exists():
-            raise ValueError("The link is neither a web address nor an existing file.")
-        if not messagebox.askyesno(
+        path = _linked_file(self, link)
+        if messagebox.askyesno(
             local(self, "Open Link"), f"Open {path} with its default program?", parent=self
         ):
-            return
-        if sys.platform == "win32":
-            os.startfile(str(path))
-        else:
-            subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(path)])
+            _open_path(path)
     except _SERVICE_ERRORS as error:
         messagebox.showerror(local(self, "Open Link"), str(error), parent=self)
+
+
+def _open_link_folder(self: CatalogWindow, link: str, parent: tk.Misc) -> None:
+    """Open the folder that holds a linked file. The file itself does not open."""
+    try:
+        path = _linked_file(self, link)
+        if sys.platform == "darwin":
+            # Opening a folder could start a program there, such as Example.app.
+            subprocess.Popen(["open", "-R", str(path)])
+        else:
+            _open_path(path.resolve().parent)
+    except _SERVICE_ERRORS as error:
+        messagebox.showerror(local(self, "Open Folder"), str(error), parent=parent)
+
+
+def open_extra_folder(self: CatalogWindow) -> None:
+    try:
+        link = _one_extra(self)[2].url
+    except ValueError as error:
+        messagebox.showerror(local(self, "Open Folder"), str(error), parent=self)
+        return
+    _open_link_folder(self, link, self)
+
+
+def _ask_linked_file(self: CatalogWindow, link: str, parent: tk.Misc) -> str:
+    """Let the person pick a file. Returns its link, or an empty text."""
+    try:
+        folder = _linked_file(self, link).parent
+    except ValueError:
+        folder = self.path.resolve().parent
+    picked = filedialog.askopenfilename(
+        parent=parent, title=local(self, "Choose the linked file"), initialdir=str(folder)
+    )
+    return file_link(Path(picked), self.path) if picked else ""
+
+
+def choose_extra_file(self: CatalogWindow) -> None:
+    """Link the selected Extra to a file."""
+    movie, chosen = _editable_movie(self), self.selected_extras()
+    if movie is None or len(chosen) != 1:
+        return
+    link = _ask_linked_file(self, supplementary_rows(movie)[chosen[0]].url, self)
+    if link:
+        self._save_extras(update_extras(movie, chosen, {"url": link}), chosen)
 
 
 def copy_extra_link(self: CatalogWindow) -> None:
@@ -594,10 +707,14 @@ class ExtraEditor:
         if self.several:
             field.bind("<KeyRelease>", functools.partial(self._typed, key))
             field.bind("<<ComboboxSelected>>", functools.partial(self._typed, key))
-        if key == "picture":
+        commands: dict[str, tuple[tuple[str, Callable[[], None]], ...]] = {
+            "picture": (("Browse…", self.browse), ("Clear", self.clear_picture)),
+            "url": (("Choose File…", self.browse_file), ("Open Folder", self.open_folder)),
+        }
+        if key in commands:
             buttons = ttk.Frame(self.dialog)
             buttons.grid(row=line, column=2, sticky="w", padx=(0, 8))
-            for text, command in (("Browse…", self.browse), ("Clear", self.clear_picture)):
+            for text, command in commands[key]:
                 ttk.Button(buttons, text=local(self.window, text), command=command).pack(
                     side="left"
                 )
@@ -663,13 +780,24 @@ class ExtraEditor:
             return {key: value for key, value in values.items() if self.changes[key].get()}
         return values
 
-    def set_picture(self, path: str) -> None:
-        field = self.fields["picture"]
+    def fill(self, key: str, text: str) -> None:
+        field = self.fields[key]
         assert isinstance(field, ttk.Entry)
         field.delete(0, tk.END)
-        field.insert(0, path)
+        field.insert(0, text)
         if self.several:
-            self.changes["picture"].set(True)
+            self.changes[key].set(True)
+
+    def set_picture(self, path: str) -> None:
+        self.fill("picture", path)
+
+    def browse_file(self) -> None:
+        link = _ask_linked_file(self.window, self.read("url"), self.dialog)
+        if link:
+            self.fill("url", link)
+
+    def open_folder(self) -> None:
+        _open_link_folder(self.window, self.read("url"), self.dialog)
 
     def browse(self) -> None:
         selected = filedialog.askopenfilename(

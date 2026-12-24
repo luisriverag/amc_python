@@ -7,9 +7,7 @@ import hashlib
 import io
 import json
 import os
-import secrets
-from collections.abc import Callable, Iterable, Mapping
-from contextlib import suppress
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import TypeVar
@@ -24,6 +22,8 @@ from .custom_fields import (
     update_custom_field_definition,
 )
 from .errors import CatalogError
+from .extras_view import SortKeys, SortResult
+from .extras_view import sort_movies as sort_movie_extras
 from .html_template import export_html_template
 from .import_plan import ImportPlan, apply_plan
 from .loans import (
@@ -44,12 +44,14 @@ from .new_records import defaults_from_form, store_defaults
 from .picture_names import PictureNaming
 from .picture_tools import (
     STORAGE,
+    ManagedPictures,
     PictureCopies,
     PictureJob,
     PictureResult,
     convert_pictures,
     export_pictures,
     export_with_pictures,
+    picture_suffix,
     preview_pictures,
     relative_link,
 )
@@ -66,6 +68,12 @@ from .storage import (
     save_native,
     save_working_catalog,
     save_xml,
+)
+from .supplementary import (
+    paste_extras,
+    store_extra_picture,
+    supplementary_rows,
+    update_extras,
 )
 from .write_guard import Revision, revision, writing
 
@@ -1017,21 +1025,7 @@ class CatalogService:
         total_bytes = 0
         for key in dict.fromkeys(keys.values()):
             data, box = key
-            if len(data) > _MAX_PICTURE_BYTES:
-                raise ValueError("uploaded picture exceeds the byte limit")
-            picture = self._prepare_picture(data, max_pixels=_MAX_PICTURE_PIXELS, crop=box)
-            if len(picture) > _MAX_PICTURE_BYTES:
-                raise ValueError("cropped picture exceeds the byte limit")
-            with Image.open(io.BytesIO(picture)) as image:
-                suffix = {
-                    "JPEG": ".jpg",
-                    "PNG": ".png",
-                    "GIF": ".gif",
-                    "BMP": ".bmp",
-                    "WEBP": ".webp",
-                }.get(image.format or "")
-            if suffix is None:
-                raise ValueError("unsupported uploaded picture format")
+            picture, suffix = self._checked_upload(data, box)
             total_bytes += len(picture)
             if total_bytes > _MAX_PICTURE_BYTES:
                 raise ValueError("the combined pictures exceed the byte limit")
@@ -1041,8 +1035,7 @@ class CatalogService:
 
         paths: dict[tuple[bytes, tuple[int, int, int, int] | None], str] = {}
         embedded: dict[tuple[bytes, tuple[int, int, int, int] | None], str] = {}
-        created: list[Path] = []
-        copies = None
+        copies: PictureCopies | None = None
         try:
             if storage is not None:
                 self._require_working_format(self.path)
@@ -1057,16 +1050,9 @@ class CatalogService:
                     paths[key] = f"picture{suffix}"
                     embedded[key] = base64.b64encode(picture).decode("ascii")
             else:
-                directory = self.path.parent / f".{self.path.name}-pictures"
-                directory.mkdir(exist_ok=True)
-                if directory.resolve().parent != self.path.parent.resolve():
-                    raise ValueError("managed picture directory must be beside the catalog")
-                for key, (picture, suffix) in prepared.items():
-                    destination = directory / (secrets.token_hex(16) + suffix)
-                    created.append(destination)
-                    paths[key] = destination.relative_to(self.path.parent).as_posix()
-                    with _atomic_binary(destination) as stream:
-                        stream.write(picture)
+                copies = ManagedPictures(self.path)
+                for key, (picture, _suffix) in prepared.items():
+                    paths[key] = copies.add("", picture)
             replacements = []
             for movie in originals:
                 key = keys[movie.number]
@@ -1082,13 +1068,93 @@ class CatalogService:
         except (Exception, KeyboardInterrupt):
             if copies is not None:
                 copies.discard()
-            # Publication may have reached disk before a directory sync failed.
-            with suppress(CatalogError, KeyError, OSError, TypeError, ValueError):
-                live = {movie.picture for movie in load(self.path)} if self.path.exists() else set()
-                for destination in created:
-                    if destination.relative_to(self.path.parent).as_posix() not in live:
-                        destination.unlink(missing_ok=True)
             raise
+
+    def _checked_upload(
+        self, data: bytes, crop: tuple[int, int, int, int] | None = None
+    ) -> tuple[bytes, str]:
+        """Return a checked upload and its file suffix."""
+        if len(data) > _MAX_PICTURE_BYTES:
+            raise ValueError("uploaded picture exceeds the byte limit")
+        picture = self._prepare_picture(data, max_pixels=_MAX_PICTURE_PIXELS, crop=crop)
+        if len(picture) > _MAX_PICTURE_BYTES:
+            raise ValueError("cropped picture exceeds the byte limit")
+        try:
+            return picture, picture_suffix(picture)
+        except ValueError as error:
+            raise ValueError("unsupported uploaded picture format") from error
+
+    def upload_extra_pictures(
+        self,
+        number: int,
+        uploads: Sequence[tuple[int | None, str, bytes]],
+        *,
+        embed: bool,
+        storage: str | None = None,
+    ) -> Movie:
+        """Store uploads for the Extras of one movie, as one undoable save.
+
+        Each upload is an Extra position, a file name and the bytes. A position of
+        None adds an Extra that is named after the file.
+        """
+        if storage not in {None, "catalog_folder", "pictures_folder"}:
+            raise ValueError("Choose how to keep the picture.")
+        embed = embed and storage is None
+        movie = self.catalog.get(number)
+        if not uploads:
+            raise ValueError("Choose a picture file.")
+        prepared = []
+        for index, name, data in uploads:
+            # Browsers may send a full Windows path.
+            stem = Path(name.replace("\\", "/")).stem
+            try:
+                picture, suffix = self._checked_upload(data)
+            except ValueError as error:
+                raise ValueError(f"{stem or 'Picture'}: {error}") from error
+            prepared.append((index, stem, picture, suffix))
+        if sum(len(item[2]) for item in prepared) > _MAX_PICTURE_BYTES:
+            raise ValueError("the combined pictures exceed the byte limit")
+        self._require_working_format(self.path)
+        self._require_editable_version()
+        metadata = self.catalog.metadata
+        xml = "amc_xml" in metadata and "native" not in metadata
+        copies: PictureCopies | None = None
+        if storage is not None:
+            copies = PictureCopies(self.path, storage)
+        elif not embed:
+            copies = ManagedPictures(self.path)
+        try:
+            for index, stem, picture, suffix in prepared:
+                stored = base64.b64encode(picture).decode("ascii") if copies is None else ""
+                link = suffix if copies is None else copies.add(stem, picture)
+                if index is None:
+                    record = {"title": stem, "picture_path": link}
+                    if stored:
+                        record["picture_base64"] = stored
+                    movie = paste_extras(movie, [record], xml=xml)
+                    continue
+                rows = supplementary_rows(movie)
+                if not 0 <= index < len(rows):
+                    raise ValueError("Choose an existing extra.")
+                if copies is None:
+                    movie = store_extra_picture(movie, rows[index], stored, suffix=suffix)
+                else:
+                    movie = update_extras(movie, [index], {"picture": link})
+            return self.replace(number, movie)
+        except (Exception, KeyboardInterrupt):
+            if copies is not None:
+                copies.discard()
+            raise
+
+    def sort_extras(self, numbers: Iterable[int], keys: SortKeys) -> SortResult:
+        """Sort the Extras inside each movie as one undoable change."""
+        result = self.preview_extras_sort(numbers, keys)
+        if result.movies:
+            self.replace_many(result.movies)
+        return result
+
+    def preview_extras_sort(self, numbers: Iterable[int], keys: SortKeys) -> SortResult:
+        return sort_movie_extras(self.catalog, self._movie_numbers(numbers), keys)
 
     def clear_picture(self, number: int) -> Movie:
         """Remove both linked and embedded picture state atomically."""

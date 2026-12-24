@@ -11,6 +11,7 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 - Add the AMC script regular expressions, file and folder helpers, natural sorting, and remaining Extra, picture and option functions. Regular expressions stop after two seconds.
 - Script messages no longer end a desktop or browser run. The desktop can continue or stop, and the browser lists messages with the results.
 - Edit and view the category, URL, comments, tag, creator and checked state of Extras in the desktop and browser.
+- Include the license texts of the bundled Python, Tcl/Tk, PyInstaller and Linux system libraries in desktop packages.
 - Install missing publisher companion units with browser script updates, and keep them when that script is edited in the browser.
 - Run FilmAffinity (ES) through the built-in HTTPS requests in place of its `curl.exe` launcher.
 - Navigate the current desktop results from the movie editor without losing drafts.

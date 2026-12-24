@@ -49,6 +49,12 @@ The web image uses Pillow, qrcode, regex, defusedxml and certifi without
 the desktop packages. Optional MCP and credential dependencies are installed
 separately. The package inventory documents the tested versions.
 
+Desktop packages also bundle the Python runtime, Tcl/Tk and the PyInstaller
+bootloader. The build copies their license texts into `runtime-licenses`.
+The Debian package adds the copyright file of every bundled system library,
+such as OpenSSL and the X11 client libraries, under
+`/usr/share/doc/amc-python/runtime-licenses`. The build stops if one is missing.
+
 ## Build-time components named but not included
 
 The upstream readme also names Toolbar 2000/TBX, SynEdit 2, PNGImage, Indy 10,

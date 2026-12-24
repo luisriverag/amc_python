@@ -14,6 +14,7 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 from build_extras import build as build_extras
+from runtime_notices import collect_runtime, collect_system_libraries
 
 from amc import __version__
 
@@ -80,6 +81,9 @@ def make_deb(frozen: Path, workspace: Path, output: Path) -> None:
     documentation.mkdir(parents=True)
     shutil.copyfile(ROOT / "LICENSE", documentation / "copyright")
     shutil.copy2(ROOT / "THIRD_PARTY_NOTICES.md", documentation)
+    licenses = documentation / "runtime-licenses"
+    shutil.copytree(frozen / "_internal/runtime-licenses", licenses)
+    collect_system_libraries(frozen / "_internal", licenses)
     run("dpkg-deb", "--root-owner-group", "--build", stage, output)
     extracted = workspace / "extracted"
     run("dpkg-deb", "--extract", output, extracted)
@@ -175,6 +179,8 @@ def build(output: Path) -> None:
         build_extras(extras_archive, macos_bundle=sys.platform == "darwin")
         with ZipFile(extras_archive) as bundle:
             bundle.extractall(extras)
+        licenses = workspace / "runtime-licenses"
+        collect_runtime(licenses)
         options: list[str] = []
         name = "amc-python"
         if sys.platform == "win32" and architecture == "x64":
@@ -248,6 +254,8 @@ def build(output: Path) -> None:
             f"{APP_ICON}:amc/assets",
             "--add-data",
             f"{extras}:amc/assets/amc-extras",
+            "--add-data",
+            f"{licenses}:runtime-licenses",
             *options,
             HERE / "desktop.py",
         )

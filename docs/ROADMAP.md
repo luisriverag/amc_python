@@ -16,7 +16,7 @@ See the [proposed checkpoints from RC 1 to 1.0](V1_PLAN.md#from-rc-1-to-10)
 for testing priorities and release criteria.
 
 The [0.9.3 RC 1 checklist](rc-0.9.3.md) separates candidate testing from
-the stable release. The five original port checks stay open pending the
+the stable release. The four original port checks stay open pending the
 external evidence listed in the [implementation plan](IMPLEMENTATION_PLAN.md#open-evidence).
 
 ## Testing on the 0.9.4 development branch

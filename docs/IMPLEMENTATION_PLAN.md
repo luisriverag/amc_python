@@ -22,7 +22,7 @@ entry point for availability, focus and selection.
 
 ## Open evidence
 
-The five unchecked items below have the following owners in the
+The four unchecked items below have the following owners in the
 [work register](V1_PLAN.md#work-register). Retain the original checkbox
 until the linked tests and required external evidence exist.
 
@@ -30,14 +30,13 @@ until the linked tests and required external evidence exist.
 | --- | --- |
 | Milestone 0, dependency and application review | A7 and E1 |
 | Milestone 0, attribution in actual packages | E1 and E2 |
-| Milestone 3, typed fields and preservation | A1 and C1–C4 |
 | Milestone 5, interaction and accessibility | A4 and D1–D7 |
 | Milestone 6, core scripts | B1–B6 |
 
 - **Release licensing and attribution.** The archive comparison and retained
   source inventory are recorded. Review the dependency scope and applicable
   notices for the actual release artifacts.
-- **Interchange coverage.** Identify the remaining upstream fields and verify
+- **Interchange coverage.** Every upstream movie and Extra field is modeled. Verify
   the required round trips against genuine fixtures. Record any format-specific
   loss or opaque retention in the [compatibility matrix](compatibility.md).
 - **Desktop accessibility.** Verify Narrator labels and focus through the
@@ -70,6 +69,8 @@ until the linked tests and required external evidence exist.
   attribution for their contents. The root GPLv2 license and
   [third-party notices](../THIRD_PARTY_NOTICES.md) are recorded, and existing
   package checks cover the project's own notices and excluded evidence trees.
+  Desktop builds now include the runtime license texts. The Linux package was
+  inspected on December 24, 2026. Inspect the Windows and macOS packages next.
 - [x] Inventory every retained source unit, form, resource, script, and file
   format. The [retained file manifest](upstream/retained-files.tsv) records
   all 847 paths and blob IDs, and the [source inventory](upstream/source-inventory.md)

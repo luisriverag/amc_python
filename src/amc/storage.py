@@ -405,7 +405,8 @@ def _xml_to_native(catalog: Catalog, metadata: dict[str, object]) -> Catalog:
         extras = dict(movie.extras)
         if "xml_file_size_text" in extras:
             extras["native_file_size_text"] = extras["xml_file_size_text"]
-        records = []
+        # Added Extras with a stored picture come before the ones read from XML.
+        records = list(extras.get("native_supplementary_records", []))
         custom_values: dict[str, list[str]] = {}
         for fragment in extras.get("xml_movie_sections", []):
             section = ET.fromstring(fragment)

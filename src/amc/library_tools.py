@@ -13,7 +13,7 @@ from PIL import Image, ImageOps
 from .media import DEFAULT_MEDIA_EXTENSIONS, MAX_MEDIA_PICTURE_BYTES, MEDIA_PICTURE_EXTENSIONS
 from .model import Movie
 from .presentation import poster_source
-from .supplementary import supplementary_rows
+from .supplementary import extra_picture, supplementary_rows
 
 REPORTS = ("Catalog", "Loans", "Details")
 LABELS = {
@@ -167,13 +167,8 @@ def _report_artwork(movie: Movie, catalog_path: Path) -> Iterable[str]:
         return f"<figure><img alt='' src='data:image/png;base64,{data}'>{label}</figure>"
 
     yield figure(movie)
-    native_records = movie.extras.get("native_supplementary_records", [])
     for row in supplementary_rows(movie):
-        embedded = (
-            "" if row.fragment is not None else native_records[row.index].get("picture_base64")
-        )
-        picture = Movie(picture=row.picture, extras={"native_picture_base64": embedded})
-        yield figure(picture, row.title)
+        yield figure(extra_picture(movie, row), row.title)
 
 
 def missing_links(movies: Iterable[Movie], catalog: Path) -> list[Movie]:

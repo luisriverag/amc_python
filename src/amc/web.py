@@ -2257,7 +2257,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             self._editor_page("Custom Field Definitions", definitions_page(service, csrf))
 
         def _review_definitions(self, plan: DefinitionsPlan, session: str, csrf: str) -> None:
-            token = state.stage(session, "fields", plan.catalog, {})
+            token = state.stage(session, "fields", plan.catalog, {"confirm": plan.lost > 0})
             self._editor_page(
                 "Review Field Change",
                 plan_review(plan, token, csrf),
@@ -3149,6 +3149,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 elif change.action == "replace":
                     service.replace_catalog(change.incoming)
                 elif change.action == "fields":
+                    if change.policy.get("confirm") and form.get("confirm") != "1":
+                        raise ValueError("Confirm that these values will be deleted.")
                     service.replace_catalog(change.incoming)
                     del state.pending[token]
                     return "/manage/custom-fields"

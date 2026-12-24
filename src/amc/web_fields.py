@@ -205,22 +205,19 @@ def definitions_file(service: CatalogService) -> bytes:
 def plan_review(plan: DefinitionsPlan, token: str, csrf: str) -> str:
     """Show each field that changes, and the values that would be lost."""
 
-    def cell(value: object) -> str:
-        return f"<td>{html.escape(str(value))}</td>"
-
     rows = []
     for change in plan.changes:
-        details = [*change.details, *(f"Deleted: {text}" for text in change.examples)]
+        counts = [f"Values: {change.values}"]
+        if change.converted:
+            counts.append(f"converted: {change.converted}")
+        if change.lost:
+            counts.append(f"deleted: {change.lost}")
+        lines = [", ".join(counts), *change.details]
+        lines += [f"Deleted: {text}" for text in change.examples]
         rows.append(
-            "<tr>"
-            + cell(change.action)
-            + cell(f"{change.label} [{change.tag}]")
-            + "".join(cell(count) for count in (change.values, change.converted, change.lost))
-            + "<td>"
-            + "<br>".join(map(html.escape, details))
-            + "</td></tr>"
+            f"<li><strong>{change.action}: {html.escape(change.label)}</strong> "
+            f"[{html.escape(change.tag)}]<br>{'<br>'.join(map(html.escape, lines))}</li>"
         )
-    heads = ("Action", "Field", "Values", "Converted", "Deleted", "Details")
     warning = (
         f"<p role='alert'><strong>Values that will be deleted: {plan.lost}.</strong></p>"
         if plan.lost
@@ -234,9 +231,7 @@ def plan_review(plan: DefinitionsPlan, token: str, csrf: str) -> str:
     )
     return (
         warning
-        + "<div class='table-scroll'><table><thead><tr>"
-        + "".join(f"<th>{head}</th>" for head in heads)
-        + f"</tr></thead><tbody>{''.join(rows)}</tbody></table></div>"
+        + f"<ul>{''.join(rows)}</ul>"
         + "<p>Undo reverses this change.</p>"
         + post_form(
             "/manage/apply",

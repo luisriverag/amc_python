@@ -598,7 +598,23 @@ class MovieEditor:
                 continue
             entry = ttk.Entry(row_frame, textvariable=value, width=_EDIT_FIELD_FULL_WIDTH)
             self.field_widgets[name] = entry
+            if name == "file_path":
+                self.file_button = ttk.Button(
+                    row_frame, text=local(self.dialog, "Browse"), command=self.choose_file
+                )
         self.rows.append((row_frame, row_fields))
+
+    def choose_file(self) -> None:
+        """Fill in the path of the movie's media file."""
+        selected = pick(
+            self.window,
+            "media",
+            filedialog.askopenfilename,
+            parent=self.dialog,
+            title=local(self.dialog, "Choose a media file for this movie"),
+        )
+        if selected:
+            self.values["file_path"].set(selected)
 
     def choose_picture(self) -> None:
         selected = pick(
@@ -760,6 +776,15 @@ class MovieEditor:
             )
             if name == "picture":
                 self.layout_picture(wide)
+            elif name == "file_path":
+                # Beside the path, or below it when the window is narrow.
+                self.file_button.grid(
+                    row=current_row + (not wide),
+                    column=2 if wide else 1,
+                    padx=8 if not wide else (0, 8),
+                    pady=(0, 4) if not wide else 4,
+                    sticky="w",
+                )
 
     def relayout(self, width: int) -> None:
         wide = width >= _EDIT_WIDE_LAYOUT_MIN_WIDTH

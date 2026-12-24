@@ -58,26 +58,53 @@ browser-downloaded macOS package remain separate acceptance checks.
 ## Gaps found in the interface review
 
 The [interface checklist](upstream/interface-checklist.tsv) compares every original
-control with the desktop and web. The review found 422 of 942 distinct controls missing
-on the desktop and 495 on the web. Many are minor preferences. Work through
-these areas in order. Update the matching checklist rows and add tests with each change.
+control with the desktop and web. After batch 4,
+65 of 940 distinct controls are missing on the desktop and 125 on the web. When
+the review began, 422 were missing on the desktop. Work through these areas in order. Update the matching checklist rows and add tests with each change.
 
 | Order | Area | Work to do |
 | --- | --- | --- |
 | 1 | Code structure | Done: `gui.py` is split into [one module for each area](architecture.md). The Script Manager and the movie form are classes, and the main window and its menus are built in sections. The longest function left is the HTML template export. Split the others when their area changes. |
 | 2 | Extras | Done on the desktop: work with several Extras at once, sort, copy, paste, import files, and open links and pictures. Done on the web: change, check, remove, copy and sort several Extras, and show links and pictures. Done: thumbnails on the desktop. Done on the desktop and web: groups, and sorting by several fields in one or many movies. Done on the web: upload pictures, create Extras from pictures, and move to the previous or next Extra. Next: thumbnails on the web, and sorting for display only. |
 | 3 | Movie entry | Done: set default values for new movies and Extras. Done: suggest catalog values for fields such as country, category and media type. Done: edit those lists and their options. Done: list options, several values, templates and media properties for custom fields, with definition files. Done: change a movie's number or swap two. Done: choose the displayed title and how to treat leading articles. Next: drag custom fields in the movie form. |
-| 4 | Import and export | Done: map CSV columns, choose rows and update existing movies only. Done: choose and order CSV export columns, and set quoting, line breaks and column titles. Done: export SQL. Done: choose what exports do with pictures, and copy Extra pictures with HTML templates. Done: resize copied pictures in HTML template exports. Done: remember the last choices of each export, save named settings and column maps, export Extras to CSV, and sort exports and reports by three fields. Done: choose what an import does with pictures and Extras, and import CSV files without headings. Done: replacement lists for file names, and saved media import choices with fields, numbers and duplicates. Done: fill custom fields from CSV and media files. Next: sort the import review, and read languages and audio channels from media files. |
+| 4 | Import and export | Done: map CSV columns, choose rows and update existing movies only. Done: choose and order CSV export columns, and set quoting, line breaks and column titles. Done: export SQL. Done: choose what exports do with pictures, and copy Extra pictures with HTML templates. Done: resize copied pictures in HTML template exports. Done: remember the last choices of each export, save named settings and column maps, export Extras to CSV, and sort exports and reports by three fields. Done: choose what an import does with pictures and Extras, and import CSV files without headings. Done: replacement lists for file names, and saved media import choices with fields, numbers and duplicates. Done: fill custom fields from CSV and media files. Done: sort the rows of the import review, and empty the replacement list. Next: read languages and audio channels from media files. |
 | 5 | Pictures | Done: convert, resize, relink and remove pictures across a selection or a catalog, with a preview and Undo. Done: show picture size, format and path in the viewer. Done: choose storage when setting, dropping or pasting a picture. Done: rename copied pictures and export many pictures under chosen names. |
-| 6 | Loans and statistics | Done: manage loans and the borrower list, and lend or return groups. Done: show statistics as charts, with custom and Extra fields, and save them as PNG, SVG or CSV. Done: copy the numbers. Next: copy the chart picture, and remember the chart options. |
+| 6 | Loans and statistics | Done: manage loans and the borrower list, and lend or return groups. Done: show statistics as charts, with custom and Extra fields, and save them as PNG, SVG or CSV. Done: copy the numbers, remember the chart options, and copy the chart picture on Linux. |
 | 7 | Web | Done: edit catalog properties. Done: renumber movies. Done: a preferences page, About and Help. Done: delete custom fields and change their type, position and default. Done: choose selected movies for exports and reports. Done: accept dropped pictures, copy pictures with HTML exports, and show any field as a table column. |
 | 8 | Scripts | Done: skip one movie and exclude single changes in the preview. Done: filter by language. Done: search in the desktop editor. Done: edit script properties in a form. Done: restore default options. Next: leave out single Extras in the preview. Consider a debugger last. |
 | 9 | Search and grouping | Done: group by any field, first letters, date part and number range, with group options, on the desktop, web and command line. Done: insert field names and operators in Advanced Search. Done: edit the list of web search addresses. Next: show group headings in desktop thumbnails, and search Extras in expressions. |
-| 10 | Preferences | Done: change shortcuts, file window folders, the number of recent catalogs, the proxy, startup, questions, double-click and new movie choices in Preferences pages. Export choices are saved too. Media import choices are saved too. Next: set how to keep script pictures, set a default color tag and picture for new movies, and show check boxes in thumbnails. Windows appearance settings without a Tk counterpart are marked N/A. |
+| 10 | Preferences | Done: change shortcuts, file window folders, the number of recent catalogs, the proxy, startup, questions, double-click and new movie choices in Preferences pages. Export choices are saved too. Media import choices are saved too. Done: set a default color tag and picture for new movies. Next: set how to keep script pictures, and show check boxes in thumbnails. Windows appearance settings without a Tk counterpart are marked N/A. |
 | 11 | Templates and printing | Done: list recent templates, and add New and Save to the editor. Done: show movie lists, Extra lists and pictures in the web preview, and stored Extra pictures in print layouts. Done: sort web reports. Next: list the template tags on the web. Export RTF only if collectors ask for it. |
 
 Compare the riskiest rows with the original program on Windows. The review read
 source code only.
+
+### What is still missing
+
+The most useful work comes first. The checklist names the exact controls.
+
+1. **Web Extras:** thumbnails, display settings, and changing several fields of
+   several Extras at once.
+2. **Script Manager:** run a script on all, checked or shown movies without
+   selecting them first. Leave out a single Extra in the preview. Choose locked
+   fields from a list. Start a new script and list recent ones.
+3. **Pictures from scripts and media files:** choose how to keep pictures that a
+   script adds, and turn the pictures of a media import into Extras.
+4. **Media details:** read languages, subtitles and audio channels.
+5. **Default values:** the remaining movie fields, such as titles and people.
+6. **Movie list:** group headings and check boxes in thumbnails, and hiding the
+   titles below them.
+7. **Sorting:** more than three fields, and sorting Extras for display only.
+8. **Web templates and settings:** a list of template tags, saved templates, row
+   colors by tag, and the choices that only the desktop Preferences have.
+9. **Import review:** choose any field to match by, set the text encoding of XML
+   files on the desktop, reload the file, and import from a database.
+10. **Custom fields in the movie form:** drag and resize them.
+11. **Editors:** syntax colors for scripts and templates, and a script debugger.
+12. **Printing:** visual report layouts and RTF.
+
+Not planned: a separate help button in every window, and a credits page. Tk cannot
+copy pictures to other programs on Windows and macOS, so save the chart there.
 
 ### Work batches after 0.9.3
 
@@ -386,8 +413,8 @@ It did not run the original program, so update a status when a test on Windows
 shows something else. Generated menus and runtime key bindings
 require separate checks against the Pascal handlers.
 
-The original seven columns retain the initial comparison. Use **Desktop**
-and **Web** for ongoing reviews. A dash means no entry yet. N/A means the
+**Status** repeats the word in **Desktop**, except for upstream stubs. Change both
+together, and set **Web** separately. A dash means no entry. N/A means the
 operation does not apply. Text prefixed with `Caption:` comes from a form
 label and still needs behavioral verification. **Target** and **Priority**
 refer to planned work or retesting, even when a command is already available.
@@ -400,8 +427,11 @@ All 54 forms have an assignment. The checklist excludes 118 separators and
 bevels without commands from individual workflow review. Check their visual
 spacing with the surrounding controls.
 
-Group repeated entries by form and command when reporting progress.
-Review unnamed handlers individually. Report verified workflows and
+Group repeated entries by form and command when reporting progress. A control
+without a command counts by its own name, and one missing entry makes the whole
+control missing. `tests/tooling/test_interface_checklist.py` counts this way. It
+fails when a document quotes old numbers, a status is inconsistent or a named test
+does not exist. Report verified workflows and
 outstanding differences separately for desktop and web. Keep unreviewed
 items visible in the totals and exclude upstream stubs from parity claims.
 

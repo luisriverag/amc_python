@@ -71,6 +71,9 @@ def _selection_menu(self: CatalogWindow, menu: tk.Menu) -> None:
             label=label,
             command=functools.partial(self.select_results, mode),
         )
+    self._add_tracked_menu_command(
+        menu, "Select Whole Group", "Select Whole Group", lambda: self.select_results("group")
+    )
     for label, value in (("Check All Results", True), ("Uncheck All Results", False)):
         self._add_tracked_menu_command(
             menu, label, label, functools.partial(self._check_results, value)
@@ -521,6 +524,7 @@ def update_action_states(self: CatalogWindow) -> None:
     self._set_menu_state("Repair Missing Links...", writable)
     self._set_menu_state("Manage Pictures...", writable)
     self._set_menu_state("Copy Movies", bool(selected))
+    self._set_menu_state("Select Whole Group", bool(self.table.group_rows()))
     for name in ("Cut Movies", "Duplicate Movies", "Edit Selected Movies..."):
         self._set_menu_state(name, writable and bool(selected))
     self._set_menu_state(

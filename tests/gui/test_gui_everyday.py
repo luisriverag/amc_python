@@ -234,3 +234,67 @@ def test_custom_title_fields_and_the_guide_are_one_click_away(window):
     with patch("webbrowser.open") as browser:
         help_menu.invoke("User Guide")
     assert browser.call_args.args[0].endswith("/docs/gui.md")
+
+
+def test_the_editor_browses_for_the_media_file(window, tmp_path):
+    media = tmp_path / "Moon.mkv"
+    media.write_bytes(b"x")
+    window.add()
+    editor = open_dialog(window, "Add movie")
+    path = next(
+        entry
+        for entry in _descendants(editor)
+        if entry.winfo_class() == "TEntry" and _browse_beside(entry)
+    )
+    button = _browse_beside(path)
+    for size in ("1000x700", "420x700"):
+        editor.geometry(size)
+        window.update()
+        assert button.winfo_viewable() or button.winfo_ismapped()
+        assert button.winfo_x() + button.winfo_width() <= button.master.master.winfo_width()
+    with patch("tkinter.filedialog.askopenfilename", return_value=str(media)):
+        button.invoke()
+    assert path.get() == str(media)
+    with patch("tkinter.filedialog.askopenfilename", return_value=""):
+        button.invoke()
+    assert path.get() == str(media)
+    editor.destroy()
+
+
+def _browse_beside(entry):
+    """Return the Browse button in the same row of the form, but not the picture's."""
+    return next(
+        (
+            widget
+            for widget in entry.master.winfo_children()
+            if widget.winfo_class() == "TButton" and widget.cget("text") == "Browse"
+        ),
+        None,
+    )
+
+
+def test_a_whole_group_of_movies_can_be_selected(window):
+    window.service.add_many(
+        [
+            Movie(title="Moon", category="Drama, Space"),
+            Movie(title="Heat", category="Drama"),
+            Movie(title="Solaris", category="Space"),
+        ]
+    )
+    window.refresh()
+    menu = window.context_menu
+    window.table.selection_set("2")
+    window.selection_changed()
+    assert menu.entrycget("Select Whole Group", "state") == "disabled"
+    window.group_field.set("Category")
+    window._change_movie_group_field(None)
+    window.table.selection_set("3")
+    window.selection_changed()
+    menu.invoke("Select Whole Group")
+    assert set(window.table.selection()) == {"2", "3"}
+    # A movie that is in two groups counts in the group where it was selected.
+    space = next(i for i, item in window.table._headings.items() if item.key == "Space")
+    window.table.toggle_heading(space)
+    window.selection_changed()
+    menu.invoke("Select Whole Group")
+    assert set(window.table.selection()) == {"2", "4"}

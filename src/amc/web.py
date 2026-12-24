@@ -50,12 +50,15 @@ from .script_files import ScriptFiles, pack_script_export
 from .script_runtime import (
     ScriptCancelled,
     ScriptSession,
+    _pinned_units,
     _read_source,
+    decode_script_source,
     preview_catalog_script,
+    review_script_update,
     save_catalog_script,
     validate_catalog_script,
 )
-from .script_web import download_script_update
+from .script_web import PublisherUnits, download_script_update
 from .scripts import inspect_script, sensitive_parameter
 from .storage import default_catalog_path
 from .supplementary import new_supplementary_row, supplementary_rows
@@ -334,6 +337,18 @@ class CatalogWebState:
         if change.version != self._version:
             raise ValueError("The catalog changed. Preview the changes again.")
         return change
+
+    def staged(self, session: str, token: str, action: str, expired: str) -> dict[str, Any]:
+        """Return staged data that stays valid when the catalog changes."""
+        change = self.pending.get(token)
+        if (
+            change is None
+            or change.session != session
+            or change.action != action
+            or time.monotonic() - change.created >= 600
+        ):
+            raise ValueError(expired)
+        return change.policy
 
     def _file_version(self) -> Revision:
         return disk_revision(self.service.path)
@@ -2193,7 +2208,14 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             )
 
         def _script_editor(
-            self, name: str, original: str, source: str, csrf: str, *, notice: str = ""
+            self,
+            name: str,
+            original: str,
+            source: str,
+            csrf: str,
+            *,
+            notice: str = "",
+            units: str = "",
         ) -> None:
             revision = hashlib.sha256(original.encode()).hexdigest()
             hidden = (
@@ -2204,6 +2226,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 "/manage/scripts/save",
                 csrf,
                 hidden
+                + (f"<input type='hidden' name='units' value='{units}'>" if units else "")
                 + "<label>Script source<textarea class='script-source' name='source' rows='18'>\n"
                 f"{html.escape(source)}</textarea></label><button>Validate and save</button>",
             )
@@ -2215,7 +2238,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             message = f"<p role='status'>{html.escape(notice)}</p>" if notice else ""
             self._editor_page("Edit Script", f"<h2>{html.escape(name)}</h2>{message}{edit}{update}")
 
-        def _script_source_post(self, path: str, form: dict[str, str], csrf: str) -> str | None:
+        def _script_source_post(
+            self, path: str, form: dict[str, str], session: str, csrf: str
+        ) -> str | None:
             name = form.get("script", "")
             destination = state.scripts()[name]
             original = _read_source(destination)
@@ -2232,9 +2257,48 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     if revision == original
                     else "Publisher revision loaded. Review it and choose Validate and save to install it."
                 )
-                self._script_editor(name, original, revision, csrf, notice=notice)
+                units = ""
+                if revision != original:
+                    downloaded: dict[str, str] = {}
+                    publisher = PublisherUnits()
+
+                    def fetch_unit(unit: str) -> str:
+                        downloaded[unit] = decode_script_source(publisher.download(unit))
+                        return downloaded[unit]
+
+                    try:
+                        review_script_update(
+                            destination, payload, destination.parent, fetch_unit=fetch_unit
+                        )
+                    except ValueError as error:
+                        notice += f" It cannot be installed as it is: {error}"
+                    else:
+                        if downloaded:
+                            units = state.stage(
+                                session, "script-units", Catalog(), {"units": downloaded}
+                            )
+                            notice += (
+                                " Saving also installs these companion units for this revision: "
+                                + ", ".join(sorted(downloaded))
+                                + "."
+                            )
+                self._script_editor(name, original, revision, csrf, notice=notice, units=units)
                 return None
-            save_catalog_script(destination, form.get("source", "").encode("utf-8"))
+            if token := form.get("units"):
+                companions = state.staged(
+                    session,
+                    token,
+                    "script-units",
+                    "This update expired. Check the publisher again.",
+                )["units"]
+            else:
+                # Edited source keeps the companions installed with its earlier revision.
+                companions = _pinned_units(destination, original)
+            save_catalog_script(
+                destination,
+                form.get("source", "").encode("utf-8"),
+                pinned_units=companions or None,
+            )
             return f"/manage/scripts?{urlencode({'script': name})}"
 
         def _script_preview(
@@ -2652,16 +2716,13 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 self._job_post(session, csrf, form)
                 return None
             if path == "/manage/scripts/files":
-                change = state.pending.get(form.get("preview", ""))
-                # Applying the preview changes the catalog but not these finished files.
-                if (
-                    change is None
-                    or change.session != session
-                    or change.action != "script-files"
-                    or time.monotonic() - change.created >= 600
-                ):
-                    raise ValueError("These files expired. Preview the script again.")
-                self._download("script-files.zip", "application/zip", change.policy["archive"])
+                created = state.staged(
+                    session,
+                    form.get("preview", ""),
+                    "script-files",
+                    "These files expired. Preview the script again.",
+                )
+                self._download("script-files.zip", "application/zip", created["archive"])
                 return None
             if path == "/manage/scripts/preview" and state.scripts_dir is not None:
                 self._script_preview(service, form, uploads, session, csrf)
@@ -2670,7 +2731,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 path in {"/manage/scripts/save", "/manage/scripts/update"}
                 and state.scripts_dir is not None
             ):
-                return self._script_source_post(path, form, csrf)
+                return self._script_source_post(path, form, session, csrf)
             if path == "/manage/selection":
                 action = form.get("action")
                 if action not in {"check", "uncheck", "script", "pictures", "duplicate", "bulk"}:

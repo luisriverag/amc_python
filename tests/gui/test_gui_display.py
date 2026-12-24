@@ -314,6 +314,15 @@ def test_script_editor_installs_user_copy_and_preserves_backup_on_update(
     assert user_script.read_bytes() == updated
     assert user_script.with_suffix(".ifs.bak").read_text(encoding="utf-8") == edited
 
+    _buttons(manager)["Edit Script…"].invoke()
+    editor = next(d for d in _toplevels(real_root) if d.title().startswith("Edit Script"))
+    code = next(widget for widget in editor.winfo_children() if isinstance(widget, tk.Text))
+    code.insert("end", " ")
+    with patch("amc.gui.messagebox.showerror") as show_error:
+        _buttons(editor)["Save Script"].invoke()
+    show_error.assert_not_called()
+    assert user_script.read_bytes() == updated + b" "
+
 
 def test_script_manager_cancel_button_discards_pending_preview(
     real_root: tk.Tk, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

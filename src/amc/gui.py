@@ -5559,6 +5559,7 @@ class CatalogWindow(ttk.Frame):
         from .script_runtime import (
             ScriptCancelled,
             ScriptSession,
+            _pinned_units,
             _read_source,
             preview_catalog_script,
             save_catalog_script,
@@ -5718,8 +5719,13 @@ class CatalogWindow(ttk.Frame):
             except OSError as error:
                 messagebox.showerror(title, str(error), parent=dialog)
 
-        def save_script(destination: Path, payload: bytes) -> None:
-            save_catalog_script(destination, payload, fallback_units_dir=BUNDLED_SCRIPTS)
+        def save_script(destination: Path, payload: bytes, units: dict[str, str]) -> None:
+            save_catalog_script(
+                destination,
+                payload,
+                fallback_units_dir=BUNDLED_SCRIPTS,
+                pinned_units=units or None,
+            )
 
         def edit_script() -> None:
             path = selected_path()
@@ -5727,6 +5733,8 @@ class CatalogWindow(ttk.Frame):
                 return
             try:
                 source = _read_source(path)
+                # An edited revision keeps the private companions of the one it started from.
+                units = _pinned_units(path, source)
             except _SERVICE_ERRORS as error:
                 messagebox.showerror(title, str(error), parent=dialog)
                 return
@@ -5764,7 +5772,7 @@ class CatalogWindow(ttk.Frame):
                 ):
                     return
                 try:
-                    save_script(destination, code.get("1.0", "end-1c").encode("utf-8"))
+                    save_script(destination, code.get("1.0", "end-1c").encode("utf-8"), units)
                 except _SERVICE_ERRORS as error:
                     messagebox.showerror(
                         local(editor, "Could not save script"), str(error), parent=editor

@@ -217,7 +217,9 @@ as a ZIP for up to ten minutes. The script never writes to the server.
 revision for review. **Validate and save** replaces the source and keeps the
 previous copy as `.ifs.bak`. Script source and updates use the same sign-in
 and form-token checks as catalog editing.
-Install missing publisher units with the [desktop Script Manager](gui.md#amc-script-manager).
+If an update needs companion units that the server lacks, the review names them.
+Saving installs them privately for that revision and leaves existing shared units
+unchanged. Keep `.amc-script-units` beside the scripts when moving the folder.
 Use the [CLI](cli.md#script-file-inputs-and-exports) for runs that need more
 than four input files.
 

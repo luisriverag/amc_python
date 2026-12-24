@@ -1556,3 +1556,47 @@ def test_web_script_batch_uses_files_shows_messages_and_renumbers(tmp_path):
         assert {m.number: m.original_title for m in load(service.path)} == {1: "One", 2: "Two"}
         status, _, page = request("/manage/scripts/preview", cookie=cookie, form=form)
         assert b"was not selected" in page
+
+
+def test_web_script_update_installs_reviewed_companion_units(tmp_path, monkeypatch):
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(Movie(title="Alien"))
+    scripts = tmp_path / "Scripts"
+    scripts.mkdir()
+    script = scripts / "update.ifs"
+    original = "begin SetField(fieldComments, 'Original'); end."
+    script.write_text(original, encoding="utf-8")
+    revision = "uses Helper;\nbegin SetField(fieldComments, Message); end."
+    monkeypatch.setattr("amc.web.download_script_update", lambda _name: revision.encode())
+    monkeypatch.setattr(
+        "amc.web.PublisherUnits.download",
+        lambda _self, name: f"unit {name}; const Message='From companion'; end.".encode(),
+    )
+    with editor_server(service, scripts_dir=scripts) as request:
+        cookie, csrf = login(request)
+        other, other_csrf = login(request)
+        page = request("/manage/scripts/edit?script=update.ifs", cookie=cookie)[2]
+        form = {"csrf": csrf, "script": script.name, "revision": field(page, "revision")}
+        page = request("/manage/scripts/update", cookie=cookie, form=form)[2]
+        assert b"companion units for this revision: helper." in page
+        assert [path.name for path in scripts.iterdir()] == [script.name]
+        save = {**form, "source": revision, "units": field(page, "units")}
+        status, _, page = request(
+            "/manage/scripts/save", cookie=other, form={**save, "csrf": other_csrf}
+        )
+        assert status == 422 and b"update expired" in page
+        assert request("/manage/scripts/save", cookie=cookie, form={**save, "units": ""})[0] == 422
+        assert script.read_text(encoding="utf-8") == original
+        assert request("/manage/scripts/save", cookie=cookie, form=save)[0] == 303
+        assert not list(scripts.glob("*.pas"))
+
+        page = request("/manage/scripts/edit?script=update.ifs", cookie=cookie)[2]
+        edited = revision.replace("Message)", "Message + '!')")
+        form = {**form, "revision": field(page, "revision"), "source": edited}
+        assert request("/manage/scripts/save", cookie=cookie, form=form)[0] == 303
+        page = request(
+            "/manage/scripts/preview",
+            cookie=cookie,
+            form={"csrf": csrf, "script": script.name, "numbers": "1"},
+        )[2]
+        assert b"From companion!" in page

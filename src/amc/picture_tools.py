@@ -299,6 +299,15 @@ def check_picture_size(max_width: int | None, max_height: int | None) -> None:
     PictureJob("resize", max_width=max_width, max_height=max_height).check()
 
 
+def fit_picture(data: bytes, job: PictureJob) -> bytes:
+    """Resize or convert a new picture. One that cannot be changed stays as it is."""
+    try:
+        fitted = _resize(data, picture_suffix(data), job)
+    except (OSError, SyntaxError, ValueError):
+        return data
+    return data if fitted is None else fitted[0]
+
+
 def shrink_picture(data: bytes, max_width: int | None, max_height: int | None) -> bytes:
     """Return the picture within the limits and in its own format. It is never enlarged."""
     job = PictureJob("resize", max_width=max_width, max_height=max_height, jpeg=False)

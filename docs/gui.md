@@ -86,7 +86,7 @@ catalog. Search and text controls keep their own editing keys.
   field definitions in the target catalog.
 - **File → New Catalog** creates a fresh AMC or JSON file. Under Recent
   Catalogs, **Remove from Recent** forgets a path without deleting its file.
-  **Preferences** can reopen the last file when launching without a path.
+  **Preferences** chooses what opens when launching without a path.
   Closing the window records its position, last selection and scroll offset.
 - **Preferences** can keep up to 100 timestamped copies of each catalog
   before edits under `.amc-backups/<catalog filename>/` beside the file.
@@ -366,7 +366,8 @@ Delete for removal, F5 for reload, and Ctrl+PageUp/Ctrl+PageDown for
 Previous/Next Movie; the menu bar shows each as an accelerator
 label next to its command. Action shortcuts follow the same enabled/disabled
 state as their toolbar buttons and menu entries, so they cannot bypass
-read-only, selection, URL-safety, or history checks.
+read-only, selection, URL-safety, or history checks. You can
+[change the shortcuts](#change-shortcuts).
 Destructive removal, restore, and renumber workflows require confirmation.
 Native `.amc` export asks for confirmation and, when replacing an existing
 destination, names the `.bak` file that will retain its previous bytes.
@@ -383,7 +384,7 @@ Editor and loan dialogs wait until the window manager has made them viewable bef
 taking a modal input grab. This avoids the `grab failed: window not viewable` error
 seen with some Linux window managers. Every modal dialog also moves initial keyboard
 focus to a specific control when it opens — the title field in Add/Edit, the
-borrower field in Loan Out, the first Browse button in Assign Pictures, the Spinbox
+borrower field in Loan Out, the first Browse button in Assign Pictures, the page list
 in Preferences, and the Cancel button in the crop and Import Media dialogs — so a
 keyboard-only user is never left with focus on the dialog's background. This is a
 targeted, tested improvement to keyboard reachability, not a verified accessibility
@@ -433,10 +434,60 @@ treated as an error: the desktop falls back to built-in defaults (view All,
 layout Details, 1100×720, 100-entry history) rather than failing to start or
 blocking a close.
 
-The toolbar **Preferences** button opens a dialog to change how many undo/redo
-states (1–1000) the desktop keeps in memory and writes to the JSON catalog on
-each undo/redo. The new limit takes effect immediately and does not retroactively
-grow or shrink already-retained history.
+The **Preferences** button opens a window with a list of pages. Use the arrow keys in
+the list, or Ctrl+PageDown and Ctrl+PageUp anywhere. Escape cancels. **Save** keeps
+all pages at once. If a value is wrong, its page opens and nothing is saved.
+
+- **General**: the language, how many changes Undo keeps (1–1000), questions before
+  removing or undoing, and what a double-click does. **Show ratings without decimals**
+  changes only the movie details, not the catalog.
+- **Catalogs**: what opens at startup, how many recent catalogs to list (0–20),
+  automatic backups, and a catalog whose custom fields new catalogs copy. Clearing or
+  shortening the list never deletes a catalog. A new, empty catalog gets the name
+  `New catalog 1` and is written with your first change.
+- **Movies and pictures**: the number of a new movie, opening the Script Manager
+  after adding one, how to keep pictures, and the largest picture size. The size and JPEG
+  choices apply to pictures you store or copy by hand. They do not change linked files,
+  pictures you already have, or pictures from scripts and media imports.
+- **Folders**: where file windows start. Choose the system's folder, the last one you
+  used, or a fixed folder, for each kind of window or for all. If a folder is gone, the
+  system chooses one.
+- **Shortcuts**: see below.
+- **Network and scripts**: the proxy, and whether the Script Manager starts by
+  previewing the last script. Requests to websites still ask first, and nothing is applied
+  until you choose it.
+
+### Change shortcuts
+
+**Preferences → Shortcuts** lists every command with its keys. Type part of a name to
+find one. **Change...** or Enter asks for a new key. If another command has that key, the
+window names it, and the key moves when you accept. **Clear** removes the keys of a
+command. **Standard Key** and **Reset All** bring the first keys back. A command can have
+three keys. The menus show the new keys after you save.
+
+Letters and digits alone cannot be used, because you type with them. Keys that text
+fields need, such as Ctrl+C or Delete, work in the movie list only. On a Mac, Command
+takes the place of Ctrl, and Ctrl works too when it has no other command. **Find a
+Command** always keeps a key, so you can always get back to Preferences. If a key in the
+preferences file is not valid, the command uses its standard key.
+
+Quick commands keep their function keys. **View → Customize Workspace** refuses a
+function key that already belongs to another command.
+
+### Use a proxy
+
+The proxy is used for scripts, OMDb, picture downloads and update checks. **Standard**
+works as before: the system proxy, but scripts connect directly. You can also use the
+system proxy for everything, no proxy, or your own server and port. Only HTTP proxies
+are supported. Connections to a Jellyfin server never use a proxy.
+
+The password is never written to the preferences. AMC Python takes it from this session,
+the `AMC_PYTHON_PROXY_PASSWORD` environment variable, or the system keyring
+(`keyring set amc-python proxy`). Otherwise it asks once per session.
+
+The security checks stay the same with a proxy. Scripts reach only the HTTPS websites you
+approve and do not follow redirects, and website certificates are always checked. A proxy
+that needs its own certificate works only if your system trusts that certificate.
 
 ## HTML movie preview
 

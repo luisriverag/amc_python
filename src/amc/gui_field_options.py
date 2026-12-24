@@ -31,6 +31,7 @@ from .field_options import (
     FieldOptions,
 )
 from .gui_common import _SERVICE_ERRORS, make_modal
+from .gui_folders import pick
 from .schema_review import current_default
 from .translations import local
 
@@ -338,7 +339,10 @@ class FieldDefinitionsDialog:
 
     def export_file(self) -> None:
         title = self.say("Export field definitions")
-        name = filedialog.asksaveasfilename(
+        name = pick(
+            self.window,
+            "export",
+            filedialog.asksaveasfilename,
             parent=self.dialog,
             title=title,
             initialfile="CustomFields.xml",
@@ -360,7 +364,10 @@ class FieldDefinitionsDialog:
         title = self.say("Import field definitions")
         if not self._is_saved("Import field definitions"):
             return
-        name = filedialog.askopenfilename(
+        name = pick(
+            self.window,
+            "import",
+            filedialog.askopenfilename,
             parent=self.dialog,
             title=title,
             filetypes=[(self.say("Field definitions"), _DEFINITION_FILES)],

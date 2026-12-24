@@ -25,10 +25,10 @@ from __future__ import annotations
 
 import json
 import re
-import urllib.request
 from collections.abc import Callable
 from urllib.parse import urlencode
 
+from . import proxy
 from .model import Movie
 from .scripts import ScriptFieldChange, ScriptMergePreview
 
@@ -52,7 +52,7 @@ def imdb_id_from_url(url: str) -> str:
 
 
 def _default_opener(url: str, timeout: float) -> bytes:
-    with urllib.request.urlopen(url, timeout=timeout) as response:  # noqa: S310
+    with proxy.open_url(url, timeout=timeout) as response:
         return response.read()
 
 
@@ -89,9 +89,9 @@ def fetch_omdb_record(
     fetch = opener or _default_opener
     try:
         body = fetch(url, timeout)
-    except OSError:
+    except OSError as error:
         # Transport exceptions may contain the full request URL and API key.
-        raise OSError("OMDb request failed") from None
+        raise OSError(proxy.refused_sign_in(error) or "OMDb request failed") from None
     try:
         data = json.loads(body)
     except json.JSONDecodeError as error:
@@ -191,8 +191,8 @@ def fetch_poster(
     fetch = opener or _default_opener
     try:
         data = fetch(url, timeout)
-    except OSError:
-        raise OSError("poster download failed") from None
+    except OSError as error:
+        raise OSError(proxy.refused_sign_in(error) or "poster download failed") from None
     if len(data) > max_bytes:
         raise ValueError(f"poster response too large: {len(data)} > {max_bytes}")
     return data

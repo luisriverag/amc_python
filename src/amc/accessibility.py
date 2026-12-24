@@ -26,7 +26,6 @@ def describe(window: tk.Misc, names: dict) -> str:
 
 def install(window: CatalogWindow) -> None:
     localize_dialogs(window)
-    root = window.winfo_toplevel()
     window.table.configure(style="Catalog.Treeview")
     names: dict[tk.Widget, str] = {
         **window.search_controls,
@@ -34,33 +33,35 @@ def install(window: CatalogWindow) -> None:
         window.table: "Movies. Enter edits, Space toggles checked, Control+A selects all results.",
         window.thumbnail_canvas: "Poster results",
     }
-    root.bind(
-        "<F1>",
-        lambda _: messagebox.showinfo(
-            local(window, "Keyboard focus"), local(window, describe(root, names)), parent=root
-        ),
-    )
-    root.bind(
-        "<F6>",
-        lambda _: (
-            window.focus_search()
-            if root.focus_get()
-            in (window.table, window.thumbnail_canvas, *window._thumbnail_buttons.values())
-            else window._focus_catalog_results()
-        ),
-    )
-    root.bind(
-        "<F11>",
-        lambda _: root.attributes(
-            "-fullscreen", not root.tk.getboolean(root.attributes("-fullscreen"))
-        ),
-    )
-    root.bind("<Control-Shift-P>", lambda _: palette(window))
-    if root.tk.call("tk", "windowingsystem") == "aqua":
-        root.bind("<Command-Shift-P>", lambda _: palette(window))
+    window._focus_names = names
     for widget, name in names.items():
         widget.bind("<FocusIn>", partial(focus_title, window, name), add="+")
         widget.bind("<FocusOut>", partial(focus_title, window, ""), add="+")
+
+
+def show_focus(window: CatalogWindow) -> None:
+    """Describe the control that has the focus."""
+    root = window.winfo_toplevel()
+    messagebox.showinfo(
+        local(window, "Keyboard focus"),
+        local(window, describe(root, window._focus_names)),
+        parent=root,
+    )
+
+
+def switch_focus(window: CatalogWindow) -> None:
+    """Move between the search box and the movies."""
+    shown = (window.table, window.thumbnail_canvas, *window._thumbnail_buttons.values())
+    if window.winfo_toplevel().focus_get() in shown:
+        window.focus_search()
+    else:
+        window._focus_catalog_results()
+
+
+def full_screen(window: CatalogWindow) -> None:
+    root = window.winfo_toplevel()
+    shown = root.tk.getboolean(root.attributes("-fullscreen"))
+    root.attributes("-fullscreen", not shown)
 
 
 def focus_title(window: CatalogWindow, name: str, event: tk.Event) -> None:

@@ -20,6 +20,7 @@ from .accessibility import choose, describe
 from .custom_fields import shown_custom_fields, with_custom_values
 from .gui_common import _IMAGE_FILETYPES, _SERVICE_ERRORS, make_modal, suggestion_box
 from .gui_custom_values import build_custom_field
+from .gui_folders import pick
 from .gui_picture_files import storage_box
 from .gui_pictures import crop_image_bytes, open_crop_dialog
 from .model import Movie
@@ -368,6 +369,7 @@ class MovieEditor:
         self.window = window
         self.movie = movie
         self.is_new = is_new
+        self.added = 0
         self.dialog = tk.Toplevel(self.window)
         self.dialog.title(local(self.window, "Add movie" if self.is_new else "Edit movie"))
         self.dialog.transient(self.window.winfo_toplevel())
@@ -585,7 +587,10 @@ class MovieEditor:
         self.rows.append((row_frame, row_fields))
 
     def choose_picture(self) -> None:
-        selected = filedialog.askopenfilename(
+        selected = pick(
+            self.window,
+            "pictures",
+            filedialog.askopenfilename,
             parent=self.dialog,
             title=local(self.dialog, "Choose poster"),
             filetypes=_IMAGE_FILETYPES,
@@ -595,7 +600,8 @@ class MovieEditor:
         try:
             with Image.open(selected) as image:
                 image.verify()
-            self.picture_bytes = Path(selected).read_bytes()
+            data = Path(selected).read_bytes()
+            self.picture_bytes = self.window.service.fitted_picture(data)
             self.picture_file = Path(selected)
         except (OSError, UnidentifiedImageError) as error:
             messagebox.showerror(
@@ -881,7 +887,10 @@ class MovieEditor:
                 link = copies.add(name, self.picture_bytes or b"")
                 replacement = movie_with_picture(replacement, link, embedded=None)
             if self.is_new:
-                self.window.service.add(replacement, learn=True)
+                added = self.window.service.add(
+                    replacement, number=self.movie.number or None, learn=True
+                )
+                self.added = added.number
             else:
                 self.window.service.replace(self.movie.number, replacement, learn=True)
         except _SERVICE_ERRORS as error:
@@ -900,6 +909,8 @@ class MovieEditor:
     def accept(self) -> None:
         if self.persist():
             self.dialog.destroy()
+            if self.is_new:
+                self.window._movie_added(self.added)
 
     def draft_state(
         self,

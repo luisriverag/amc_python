@@ -72,6 +72,14 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 - Sort exports and printed reports by up to three fields, each with its own direction, on the desktop, web and command line. `--sort-reverse` without `--sort-by` now turns the catalog order around.
 - Choose the date format of SQL exports.
 - Open an exported file afterwards on the desktop. This is off at first.
+- Change the desktop's keyboard shortcuts in Preferences. The menus show your keys. A key belongs to one command only, and all standard keys can be restored.
+- Choose the folder where file windows start: the last one used or a fixed one, for each kind of file.
+- Choose a proxy for scripts, OMDb, picture downloads and update checks, on the desktop or with `--proxy` on the command line, web and MCP servers. The password is never saved.
+- Start the desktop with the standard, last, chosen or a new catalog. Set the number of recent catalogs, and clear the list.
+- Choose what a double-click does, when to ask before removing or undoing, the number of new movies, the largest size of new pictures, and more, in Preferences. The window now has pages.
+- Copy the custom fields of a chosen catalog or definition file into new catalogs, with every option.
+- Set the text for line breaks in the desktop HTML template export.
+- Statistics opens with the last chart you used.
 
 ## [0.9.3] - 2026-12-24
 

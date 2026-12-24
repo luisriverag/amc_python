@@ -191,3 +191,45 @@ def test_clear_removes_definitions_values_defaults_and_locks(namespace):
     assert DEFAULTS not in plan.catalog.metadata
     with pytest.raises(ValueError):
         plan_clear(plan.catalog)
+
+
+@pytest.mark.parametrize("target", ["new.amc", "new.json"])
+@pytest.mark.parametrize("source", ["old.amc", "old.xml", "old.json", "fields.xml"])
+def test_new_catalogs_copy_every_custom_field_option(tmp_path, source, target):
+    from amc.application import CatalogService
+    from amc.field_options import FieldOptions
+    from amc.new_catalogs import with_fields_of
+    from amc.storage import save, save_native, save_xml
+
+    wanted = FieldOptions(
+        multi_values=True,
+        multi_value_separator="/",
+        remove_parentheses=True,
+        media_info="NameExt",
+        extension="cm",
+        default_value="a/b",
+        excluded_in_scripts=True,
+        list_sort=True,
+    )
+    path = tmp_path / source
+    service = CatalogService(tmp_path / "start.json")
+    service.add_custom_field_definition(
+        namespace="amc_xml" if source == "old.xml" else "native",
+        tag="Own",
+        label="Own",
+        field_type="ftList",
+    )
+    first = custom_field_definitions(service.catalog.metadata)[0]
+    service.edit_custom_field_definition(first, label="Own", choices=("x", "é"), options=wanted)
+    if source == "fields.xml":
+        export_definitions(service.catalog, path)
+    else:
+        {".amc": save_native, ".json": save, ".xml": save_xml}[path.suffix](service.catalog, path)
+    new = CatalogService(tmp_path / target)
+    new.catalog = with_fields_of(path, new.path)
+    new.save()
+    stored = custom_field_definitions(load(new.path).metadata)
+    assert [(item.tag, item.kind, item.choices) for item in stored] == [
+        ("Own", "ftList", ("x", "é"))
+    ]
+    assert stored[0].options == wanted

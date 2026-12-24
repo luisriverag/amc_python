@@ -1,0 +1,98 @@
+"""Choices of the Preferences window that need no format of their own.
+
+Every option starts with the value that AMC Python always used. An unknown or damaged
+value in the preferences file gives that value back.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import asdict, dataclass, fields
+from typing import Any
+
+START_WITH = {
+    "default": "The standard catalog",
+    "last": "The last catalog",
+    "chosen": "This catalog",
+    "empty": "A new, empty catalog",
+}
+DOUBLE_CLICK = {
+    "edit": "Edit the movie",
+    "picture": "View the picture",
+    "media": "Play the media file",
+    "url": "Open the web address",
+    "none": "Do nothing",
+}
+PICTURE_BACKGROUNDS = {
+    "": "Standard",
+    "#000000": "Black",
+    "#808080": "Gray",
+    "#ffffff": "White",
+}
+MAX_RECENT = 20
+MAX_PICTURE_SIDE = 10_000
+_TEXT_LIMIT = 4096
+_CHOICES = {
+    "start_with": START_WITH,
+    "double_click": DOUBLE_CLICK,
+    "picture_background": PICTURE_BACKGROUNDS,
+}
+_LIMITS = {
+    "recent_catalogs": MAX_RECENT,
+    "picture_width": MAX_PICTURE_SIDE,
+    "picture_height": MAX_PICTURE_SIDE,
+}
+
+
+@dataclass(frozen=True, slots=True)
+class DesktopOptions:
+    # "last" is stored as reopen_last, which older versions already know.
+    start_with: str = "default"
+    start_catalog: str = ""
+    recent_catalogs: int = 8
+    # New catalogs copy their custom fields from this catalog.
+    field_catalog: str = ""
+    confirm_remove: bool = True
+    confirm_undo: bool = False
+    double_click: str = "edit"
+    ask_number: bool = False
+    first_free_number: bool = False
+    script_after_add: bool = False
+    whole_ratings: bool = False
+    picture_background: str = ""
+    # Limits for pictures that are stored or copied. 0 keeps the size.
+    picture_width: int = 0
+    picture_height: int = 0
+    picture_jpeg: bool = False
+    # Open the Script Manager with the last script, and preview it.
+    run_last_script: bool = False
+    last_script: str = ""
+    # The last choices of the Statistics window.
+    chart_field: str = ""
+    chart_kind: str = ""
+    chart_group: bool = True
+    chart_empty_months: bool = True
+
+
+def stored_options(record: object) -> DesktopOptions:
+    """Read the options one by one, so one bad value does not lose the others."""
+    if not isinstance(record, Mapping):
+        return DesktopOptions()
+    values: dict[str, Any] = {}
+    for field in fields(DesktopOptions):
+        default: Any = field.default
+        value: Any = record.get(field.name)
+        if type(value) is not type(default):
+            continue
+        if isinstance(value, str) and (len(value) > _TEXT_LIMIT or "\0" in value):
+            continue
+        if field.name in _CHOICES and value not in _CHOICES[field.name]:
+            continue
+        if field.name in _LIMITS and not 0 <= int(value) <= _LIMITS[field.name]:
+            continue
+        values[field.name] = value
+    return DesktopOptions(**values)
+
+
+def option_record(options: DesktopOptions) -> dict[str, object]:
+    return asdict(options)

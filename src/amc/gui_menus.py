@@ -171,6 +171,8 @@ def _file_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
     add_tracked(file_menu, "Restore...", "Restore", self.restore_catalog)
     file_menu.add_separator()
     file_menu.add_command(label="Preferences...", command=self.open_preferences)
+    file_menu.add_command(label="Displayed Title...", command=self.edit_title_style)
+    file_menu.add_command(label="Suggestion Lists...", command=self.edit_suggestion_lists)
     file_menu.add_separator()
     file_menu.add_command(label="Exit", command=self._on_close)
     return file_menu

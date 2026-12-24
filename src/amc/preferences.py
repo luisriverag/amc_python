@@ -27,10 +27,13 @@ from .export_settings import (
     settings_records,
 )
 from .extras_view import ExtrasView, view_from_record
+from .filename_rules import STANDARD_RULES, FilenameRule, rules_from
 from .grouping import GroupOptions, stored_group_options
 from .presentation import VIEW_FILTERS as VALID_VIEW_FILTERS
 from .search_sites import DEFAULT_SITES, SearchSite, site_records, stored_sites
 from .storage import _atomic_text
+from .suggestion_lists import SuggestionLists, lists_from_record, lists_record
+from .title_display import TitleStyle, stored_style, style_record
 
 _FORMAT = "amc-python-gui-preferences"
 _VERSION = 1
@@ -245,6 +248,10 @@ class GuiPreferences:
     group_options: GroupOptions = GroupOptions()
     search_sites: tuple[SearchSite, ...] = DEFAULT_SITES
     extras_view: ExtrasView = ExtrasView()
+    title_style: TitleStyle = TitleStyle()
+    suggestion_lists: SuggestionLists = SuggestionLists()
+    # Replacements that turn a file name into a title.
+    filename_rules: tuple[FilenameRule, ...] = STANDARD_RULES
 
 
 def default_preferences_path() -> Path:
@@ -333,6 +340,9 @@ def load_preferences(path: str | Path) -> GuiPreferences:
         print_presets=_print_presets(document.get("print_presets")),
         group_options=stored_group_options(document.get("group_options")),
         search_sites=stored_sites(document.get("search_sites")),
+        title_style=stored_style(document.get("title_style")),
+        suggestion_lists=lists_from_record(document.get("suggestion_lists")),
+        filename_rules=rules_from(document.get("filename_rules")),
         export_settings=settings_from(document.get("export_settings")),
         column_maps=maps_from(document.get("column_maps")),
         player=string("player"),
@@ -478,6 +488,9 @@ def save_preferences(preferences: GuiPreferences, path: str | Path) -> None:
         "print_presets": [asdict(preset) for preset in preferences.print_presets],
         "group_options": asdict(preferences.group_options),
         "search_sites": site_records(preferences.search_sites),
+        "title_style": style_record(preferences.title_style),
+        "suggestion_lists": lists_record(preferences.suggestion_lists),
+        "filename_rules": [asdict(rule) for rule in preferences.filename_rules],
         "export_settings": settings_records(preferences.export_settings),
         "column_maps": maps_records(preferences.column_maps),
         "view_filter": preferences.view_filter,

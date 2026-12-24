@@ -26,11 +26,13 @@ from amc.gui_editor import (
     movie_from_form,
     movie_with_picture,
 )
+from amc.gui_media_import import MediaRequest
 from amc.gui_pictures import crop_box_from_canvas, crop_image_bytes, open_crop_dialog
-from amc.gui_transfer import parse_extensions
 from amc.loans import LoanEvent
 from amc.media import DEFAULT_MEDIA_EXTENSIONS
+from amc.media_import import MediaChoices, parse_extensions
 from amc.model import Movie
+from amc.picture_tools import PictureResult
 from amc.preferences import GuiPreferences
 from amc.presentation import filter_movies, poster_source
 
@@ -480,173 +482,48 @@ def test_window_loads_import_for_review():
     window.refresh.assert_not_called()
 
 
-def test_window_import_media_ignores_cancelled_mode_prompt():
+def _media_request(paths, **choices) -> MediaRequest:
+    return MediaRequest([Path(path) for path in paths], MediaChoices(**choices))
+
+
+def test_window_import_media_ignores_a_cancelled_dialog():
     window = _window()
 
     with (
-        patch("amc.gui.messagebox.askyesnocancel", return_value=None),
-        patch("amc.gui.filedialog.askopenfilenames") as ask_files,
-        patch("amc.gui.filedialog.askdirectory") as ask_folder,
-    ):
-        window.import_media()
-
-    ask_files.assert_not_called()
-    ask_folder.assert_not_called()
-    window.service.add_many.assert_not_called()
-
-
-def test_window_import_media_ignores_cancelled_file_dialog():
-    window = _window()
-
-    with (
-        patch("amc.gui.messagebox.askyesnocancel", return_value=False),
-        patch("amc.gui.filedialog.askopenfilenames", return_value=()),
+        patch("amc.gui_transfer.ask_media_import", return_value=None) as ask,
         patch("amc.gui.tk.Toplevel") as toplevel,
     ):
         window.import_media()
 
+    ask.assert_called_once_with(window)
     toplevel.assert_not_called()
-    window.service.add_many.assert_not_called()
-
-
-def test_window_import_media_ignores_cancelled_folder_dialog():
-    window = _window()
-
-    with (
-        patch("amc.gui.messagebox.askyesnocancel", return_value=True),
-        patch("amc.gui.filedialog.askdirectory", return_value=""),
-        patch("amc.gui.tk.Toplevel") as toplevel,
-    ):
-        window.import_media()
-
-    toplevel.assert_not_called()
-    window.service.add_many.assert_not_called()
+    window.service.import_media.assert_not_called()
 
 
 def test_window_import_media_inspects_selected_files_and_adds_them():
     window = _window()
+    window.service.import_media.return_value = (2, 0, PictureResult())
     dialog = Mock()
     movies = [Movie(title="One"), Movie(title="Two")]
+    request = _media_request(["one.mkv", "two.mkv"], extraction="defer")
 
     with (
-        patch("amc.gui.messagebox.askyesnocancel", return_value=False),
-        patch(
-            "amc.gui.filedialog.askopenfilenames",
-            return_value=["one.mkv", "two.mkv"],
-        ),
+        patch("amc.gui_transfer.ask_media_import", return_value=request),
         patch("amc.gui.tk.Toplevel", return_value=dialog),
         patch("amc.gui.ttk.Label", return_value=Mock()),
         patch("amc.gui.ttk.Button", return_value=Mock()),
         patch("amc.gui_transfer.make_modal"),
-        patch("amc.gui_transfer.movie_from_media", side_effect=movies),
+        patch("amc.gui_transfer.movie_from_media", side_effect=movies) as read,
         patch("amc.gui.messagebox.showinfo") as showinfo,
     ):
         window.import_media()
 
-    window.service.add_many.assert_called_once_with(movies)
+    assert [call.args[0] for call in read.call_args_list] == request.paths
+    assert all(call.kwargs == {"extraction": "defer"} for call in read.call_args_list)
+    window.service.import_media.assert_called_once_with(movies, request.choices)
     window.refresh.assert_called_once_with()
     dialog.destroy.assert_called_once_with()
     showinfo.assert_called_once()
-
-
-def test_window_import_media_expands_a_chosen_folder():
-    window = _window()
-    dialog = Mock()
-    discovered = [Path("folder/one.mkv"), Path("folder/two.mkv")]
-    movies = [Movie(title="One"), Movie(title="Two")]
-
-    with (
-        patch("amc.gui.messagebox.askyesnocancel", return_value=True),
-        patch("amc.gui.filedialog.askdirectory", return_value="folder"),
-        patch("amc.gui.messagebox.askyesno", side_effect=[True, True, False]) as recurse_prompt,
-        patch(
-            "tkinter.simpledialog.askstring", side_effect=["1", None, None, "full"]
-        ) as extensions_prompt,
-        patch("amc.gui_transfer.discover_media", return_value=discovered) as discover,
-        patch("amc.gui.tk.Toplevel", return_value=dialog),
-        patch("amc.gui.ttk.Label", return_value=Mock()),
-        patch("amc.gui.ttk.Button", return_value=Mock()),
-        patch("amc.gui_transfer.make_modal"),
-        patch("amc.gui_transfer.movie_from_media", side_effect=movies),
-        patch("amc.gui.messagebox.showinfo") as showinfo,
-    ):
-        window.import_media()
-
-    discover.assert_called_once_with([Path("folder")], recursive=True, max_depth=1, extensions=None)
-    assert recurse_prompt.call_count == 3
-    assert extensions_prompt.call_count == 4
-    window.service.add_many.assert_called_once_with(movies)
-    showinfo.assert_called_once()
-
-
-def test_window_import_media_narrows_folder_scan_to_chosen_extensions():
-    window = _window()
-    dialog = Mock()
-    discovered = [Path("folder/one.mkv")]
-    movies = [Movie(title="One")]
-
-    with (
-        patch("amc.gui.messagebox.askyesnocancel", return_value=True),
-        patch("amc.gui.filedialog.askdirectory", return_value="folder"),
-        patch("amc.gui.messagebox.askyesno", return_value=False),
-        patch("tkinter.simpledialog.askstring", side_effect=[" mkv, mp4 ", None, "full"]),
-        patch("amc.gui_transfer.discover_media", return_value=discovered) as discover,
-        patch("amc.gui.tk.Toplevel", return_value=dialog),
-        patch("amc.gui.ttk.Label", return_value=Mock()),
-        patch("amc.gui.ttk.Button", return_value=Mock()),
-        patch("amc.gui_transfer.make_modal"),
-        patch("amc.gui_transfer.movie_from_media", side_effect=movies),
-        patch("amc.gui.messagebox.showinfo"),
-    ):
-        window.import_media()
-
-    discover.assert_called_once_with(
-        [Path("folder")], recursive=False, max_depth=None, extensions={"mkv", "mp4"}
-    )
-
-
-def test_window_import_media_reports_no_files_found_in_folder():
-    window = _window()
-
-    with (
-        patch("amc.gui.messagebox.askyesnocancel", return_value=True),
-        patch("amc.gui.filedialog.askdirectory", return_value="empty-folder"),
-        patch("amc.gui.messagebox.askyesno", return_value=False),
-        patch("tkinter.simpledialog.askstring", side_effect=[None, None, "full"]),
-        patch("amc.gui_transfer.discover_media", return_value=[]),
-        patch("amc.gui.tk.Toplevel") as toplevel,
-        patch("amc.gui.messagebox.showinfo") as showinfo,
-    ):
-        window.import_media()
-
-    toplevel.assert_not_called()
-    window.service.add_many.assert_not_called()
-    showinfo.assert_called_once()
-
-
-def test_window_import_media_reports_invalid_folder(tmp_path: Path):
-    window = _window()
-
-    with (
-        patch("amc.gui.messagebox.askyesnocancel", return_value=True),
-        patch(
-            "amc.gui.filedialog.askdirectory",
-            return_value=str(tmp_path / "missing"),
-        ),
-        patch("amc.gui.messagebox.askyesno", return_value=False),
-        patch("tkinter.simpledialog.askstring", side_effect=[None, None, "full"]),
-        patch(
-            "amc.gui_transfer.discover_media",
-            side_effect=ValueError("media path does not exist"),
-        ),
-        patch("amc.gui.tk.Toplevel") as toplevel,
-        patch("amc.gui.messagebox.showerror") as showerror,
-    ):
-        window.import_media()
-
-    toplevel.assert_not_called()
-    window.service.add_many.assert_not_called()
-    showerror.assert_called_once()
 
 
 def test_window_import_media_can_be_cancelled_mid_scan():
@@ -662,10 +539,9 @@ def test_window_import_media_can_be_cancelled_mid_scan():
         return Movie(title=path.name)
 
     with (
-        patch("amc.gui.messagebox.askyesnocancel", return_value=False),
         patch(
-            "amc.gui.filedialog.askopenfilenames",
-            return_value=[str(item) for item in paths],
+            "amc.gui_transfer.ask_media_import",
+            return_value=_media_request(paths),
         ),
         patch("amc.gui.tk.Toplevel", return_value=dialog),
         patch("amc.gui.ttk.Label", return_value=Mock()),
@@ -676,7 +552,7 @@ def test_window_import_media_can_be_cancelled_mid_scan():
         window.import_media()
 
     assert inspected == [paths[0]]
-    window.service.add_many.assert_not_called()
+    window.service.import_media.assert_not_called()
     window.refresh.assert_not_called()
     dialog.destroy.assert_called_once_with()
 
@@ -686,10 +562,9 @@ def test_window_import_media_reports_invalid_media_without_mutating_catalog():
     dialog = Mock()
 
     with (
-        patch("amc.gui.messagebox.askyesnocancel", return_value=False),
         patch(
-            "amc.gui.filedialog.askopenfilenames",
-            return_value=["broken.mkv"],
+            "amc.gui_transfer.ask_media_import",
+            return_value=_media_request(["broken.mkv"]),
         ),
         patch("amc.gui.tk.Toplevel", return_value=dialog),
         patch("amc.gui.ttk.Label", return_value=Mock()),
@@ -700,7 +575,7 @@ def test_window_import_media_reports_invalid_media_without_mutating_catalog():
     ):
         window.import_media()
 
-    window.service.add_many.assert_not_called()
+    window.service.import_media.assert_not_called()
     window.refresh.assert_not_called()
     dialog.destroy.assert_called_once_with()
     showerror.assert_called_once()
@@ -1170,22 +1045,16 @@ def test_window_shows_duplicate_movie_groups():
     )
 
 
-def test_window_renumbers_after_confirmation():
+def test_window_opens_the_renumber_dialog_only_for_a_catalog_with_movies():
     window = _window()
-    window.service.catalog = [Movie(), Movie()]
-    with patch("amc.gui.messagebox.askyesno", return_value=True):
+    with patch("amc.gui_titles.RenumberDialog") as dialog:
+        window.renumber()
+        dialog.assert_not_called()
+
+        window.service.catalog = [Movie(), Movie()]
         window.renumber()
 
-    window.service.renumber.assert_called_once_with()
-    window.refresh.assert_called_once_with()
-
-
-def test_window_does_not_renumber_after_rejection():
-    window = _window()
-    window.service.catalog = [Movie(), Movie()]
-    with patch("amc.gui.messagebox.askyesno", return_value=False):
-        window.renumber()
-
+    dialog.assert_called_once_with(window)
     window.service.renumber.assert_not_called()
 
 

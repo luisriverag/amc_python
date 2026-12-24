@@ -42,6 +42,8 @@ from . import (
     gui_search,
     gui_search_sites,
     gui_statistics,
+    gui_suggestions,
+    gui_titles,
     gui_transfer,
     identity,
     updates,
@@ -87,7 +89,7 @@ from .presentation import COLOR_TAGS as _COLOR_TAGS
 from .presentation import filter_movies, poster_source
 from .sorting import sort_by_keys
 from .storage import default_catalog_path
-from .title_display import shown_title
+from .title_display import shown_title, use_title_style
 from .translations import local
 
 
@@ -213,6 +215,10 @@ class CatalogWindow(ttk.Frame):
     add_custom_field_definition = gui_fields.add_custom_field_definition
     edit_custom_field_definitions = gui_fields.edit_custom_field_definitions
 
+    edit_suggestion_lists = gui_suggestions.edit_suggestion_lists
+    edit_title_style = gui_titles.edit_title_style
+    renumber = gui_titles.renumber
+
     edit_selection = gui_editor.edit_selection
     _dialog = gui_editor._dialog
 
@@ -292,6 +298,7 @@ class CatalogWindow(ttk.Frame):
             default_preferences_path() if preferences_path is None else preferences_path
         )
         self._preferences = load_preferences(self.preferences_path)
+        use_title_style(self._preferences.title_style)
         self.service = CatalogService(path, history_limit=self._preferences.history_limit)
         self._row_ids: dict[str, str] = {}
         self._row_revision = ""
@@ -1809,23 +1816,6 @@ class CatalogWindow(ttk.Frame):
             row=5, column=0, sticky="e", padx=12, pady=(0, 12)
         )
         make_modal(dialog, focus=link)
-
-    def renumber(self) -> None:
-        if not len(self.service.catalog):
-            return
-        if not messagebox.askyesno(
-            local(self, "Renumber movies"),
-            local(self, "Assign consecutive numbers in the current catalog order?"),
-            parent=self,
-        ):
-            return
-        try:
-            self.service.renumber()
-        except _SERVICE_ERRORS as error:
-            messagebox.showerror(local(self, "Could not renumber movies"), str(error), parent=self)
-            return
-        self._discard_untracked_selection()
-        self.refresh()
 
     def change_number(self) -> None:
         """Ask for the selected movie's new number, and offer to swap when it is taken."""

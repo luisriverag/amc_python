@@ -17,6 +17,7 @@ from .csv_format import (
     parse_separator,
 )
 from .import_pictures import IMPORT_PICTURES
+from .import_plan import EXTRAS_EXISTING
 from .media_import import MEDIA_CHECKS
 from .model import Movie
 from .picture_tools import EXPORT_ACTIONS, INCLUDE, SOURCES
@@ -128,7 +129,11 @@ KINDS: dict[str, dict[str, _Check]] = {
     },
     "csv_import": {**_CSV_FORMAT, "headings": _FLAG},
     "media_import": MEDIA_CHECKS,
-    "catalog_import": dict.fromkeys(("pictures", "extra_pictures"), _one_of(*IMPORT_PICTURES)),
+    "catalog_import": {
+        **dict.fromkeys(("pictures", "extra_pictures"), _one_of(*IMPORT_PICTURES)),
+        "extras_existing": _one_of(*EXTRAS_EXISTING),
+        "extras_new": _FLAG,
+    },
     "renumber": {"sort": parse_sort},
 }
 

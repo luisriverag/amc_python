@@ -5,10 +5,12 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
+from pathlib import Path
 
 RULE_LIMIT = 200
 PATTERN_LENGTH = 256
 _NAME_LENGTH = 300
+_RULE_FILE_LIMIT = 256 * 1024
 # The original program marks a regular expression this way, in its settings and its files.
 _MARK = "::>"
 _NOTE = re.compile(r"\s+#.*$")
@@ -92,6 +94,18 @@ def format_rules(rules: Iterable[FilenameRule]) -> str:
         group = _MARK if rule.pattern and "$" in rule.replace else ""
         lines.append(f"{mark}{rule.find}={group}{rule.replace}")
     return "\n".join(lines) + ("\n" if lines else "")
+
+
+def read_rules(path: Path) -> tuple[FilenameRule, ...]:
+    """Read a list of replacements from a text file. The original writes Windows-1252."""
+    if path.stat().st_size > _RULE_FILE_LIMIT:
+        raise ValueError("The file with replacements is too large.")
+    data = path.read_bytes()
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = data.decode("cp1252", "replace")
+    return parse_rules(text)
 
 
 def _standard() -> tuple[FilenameRule, ...]:

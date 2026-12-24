@@ -18,12 +18,13 @@ from PIL import Image, UnidentifiedImageError
 
 from .accessibility import choose, describe
 from .custom_fields import CustomField, editable_custom_fields, with_custom_values
-from .gui_common import _IMAGE_FILETYPES, _SERVICE_ERRORS, make_modal, suggestion_box
+from .gui_common import _IMAGE_FILETYPES, _SERVICE_ERRORS, make_modal
 from .gui_picture_files import storage_box
 from .gui_pictures import crop_image_bytes, open_crop_dialog
+from .gui_suggestions import list_box, note_used_values
 from .model import Movie
 from .picture_tools import STORAGE, PictureCopies, relative_link
-from .suggestions import SUGGESTED_FIELDS, field_suggestions
+from .suggestions import SUGGESTED_FIELDS
 from .supplementary import supplementary_rows
 from .title_display import shown_title
 from .translations import local
@@ -272,13 +273,10 @@ def edit_selection(self: CatalogWindow) -> None:
     field.grid(row=1, column=1, sticky="ew", padx=10)
     ttk.Label(dialog, text=local(self, "Value")).grid(row=2, column=0, padx=10, sticky="w")
     text = tk.StringVar(dialog)
-    value = suggestion_box(
+    value = list_box(
+        self,
         dialog,
-        lambda: (
-            field_suggestions(self.service.catalog, fields[field.current()])
-            if fields[field.current()] in SUGGESTED_FIELDS
-            else []
-        ),
+        lambda: fields[field.current()],
         textvariable=text,
         width=32,
     )
@@ -335,6 +333,8 @@ def edit_selection(self: CatalogWindow) -> None:
             )
             (submit if clear.get() else value).focus_set()
             return
+        if changed:
+            note_used_values(self, {key: [target]})
         dialog.destroy()
         self.refresh()
         self._report_batch(len(changed), len(movies))
@@ -571,11 +571,8 @@ class MovieEditor:
                 self.field_widgets[name] = self.build_picture(row_frame)
                 continue
             if name in SUGGESTED_FIELDS:
-                self.field_widgets[name] = suggestion_box(
-                    row_frame,
-                    functools.partial(field_suggestions, self.window.service.catalog, name),
-                    textvariable=value,
-                    width=_EDIT_FIELD_FULL_WIDTH,
+                self.field_widgets[name] = list_box(
+                    self.window, row_frame, name, textvariable=value, width=_EDIT_FIELD_FULL_WIDTH
                 )
                 continue
             entry = ttk.Entry(row_frame, textvariable=value, width=_EDIT_FIELD_FULL_WIDTH)
@@ -917,6 +914,9 @@ class MovieEditor:
                 parent=self.dialog,
             )
             return False
+        note_used_values(
+            self.window, {name: [getattr(replacement, name)] for name in SUGGESTED_FIELDS}
+        )
         self.window.refresh(reveal=None if self.is_new else self.movie.number)
         self.window._report_catalog_action("Movie saved. Undo reverses this change.")
         return True

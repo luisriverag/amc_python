@@ -4101,8 +4101,9 @@ def test_selection_identity_reload_move_replace_and_partial_batch(real_root, tmp
     w.reload_catalog()
     real_root.update()
     assert w.table.selection() == ("3", "4") and w.table.focus() == "4"
-    with patch("tkinter.messagebox.askyesno", return_value=True):
-        w.renumber()
+    w.renumber()
+    [dialog] = [item for item in _toplevels(real_root) if item.title() == "Renumber movies"]
+    _buttons(dialog)["Renumber"].invoke()
     real_root.update()
     assert w.table.selection() == ("1", "2") and w.table.focus() == "2"
     w._open_catalog_path(str(second))
@@ -4643,7 +4644,7 @@ def test_import_review_chooses_rows_matching_fields_and_columns(real_root, tmp_p
     table = next(w for w in _descendants(dialog) if isinstance(w, ttk.Treeview))
     assert table.set("0", "title") == "Two" and table.set("0", "match") == ""
 
-    policy, match = [w for w in _descendants(dialog) if isinstance(w, ttk.Combobox)]
+    policy, match = [w for w in _descendants(dialog) if isinstance(w, ttk.Combobox)][:2]
     match.set("Title and year")
     assert str(table.set("0", "match")) == "2"
 

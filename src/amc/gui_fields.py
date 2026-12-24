@@ -2,23 +2,17 @@
 
 from __future__ import annotations
 
-import functools
 import tkinter as tk
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from tkinter import messagebox, ttk
 from typing import TYPE_CHECKING
 
 from .catalog import CatalogProperties
 from .custom_fields import CUSTOM_FIELD_TYPES, custom_field_definitions, populated_custom_fields
-from .gui_common import _SERVICE_ERRORS, make_modal, suggestion_box
+from .gui_common import _SERVICE_ERRORS, make_modal
+from .gui_suggestions import list_box
 from .new_records import EXTRA_FIELDS, MOVIE_TEXT_FIELDS, default_values
-from .suggestions import (
-    SUGGESTED_EXTRA_FIELDS,
-    SUGGESTED_FIELDS,
-    extra_suggestions,
-    field_suggestions,
-)
 from .translations import local
 
 if TYPE_CHECKING:
@@ -96,7 +90,7 @@ def edit_new_record_defaults(self: CatalogWindow) -> None:
         title: str,
         names: Sequence[str],
         boxes: Mapping[str, str],
-        suggest: Callable[[str], Sequence[str]],
+        lists: str = "",
         prefix: str = "",
     ) -> None:
         group = ttk.LabelFrame(dialog, text=local(self, title), padding=6)
@@ -105,7 +99,7 @@ def edit_new_record_defaults(self: CatalogWindow) -> None:
             row, column = divmod(slot, 2)
             label = local(self, name.replace("_", " ").title())
             ttk.Label(group, text=label).grid(row=row, column=column * 2, sticky="w", padx=6)
-            field = suggestion_box(group, functools.partial(suggest, name), width=26)
+            field = list_box(self, group, lists + name, width=26)
             field.insert(0, str(stored.get(prefix + name, "")))
             field.grid(row=row, column=column * 2 + 1, sticky="ew", padx=6, pady=3)
             fields[prefix + name] = field
@@ -116,18 +110,16 @@ def edit_new_record_defaults(self: CatalogWindow) -> None:
                 row=last, column=slot * 2, columnspan=2, sticky="w", padx=6
             )
 
-    movies = self.service.catalog
     add_group(
         "New movies",
         (*MOVIE_TEXT_FIELDS, "media_count", "framerate"),
         {"checked": "Checked", "date_today": "Set the date to today"},
-        lambda name: field_suggestions(movies, name) if name in SUGGESTED_FIELDS else [],
     )
     add_group(
         "New Extras",
         EXTRA_FIELDS,
         {"extra_checked": "Checked"},
-        lambda name: extra_suggestions(movies, name) if name in SUGGESTED_EXTRA_FIELDS else [],
+        "extra:",
         "extra_",
     )
 

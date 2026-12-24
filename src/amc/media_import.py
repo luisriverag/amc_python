@@ -80,6 +80,9 @@ class MediaChoices:
     duplicates: str = "add"
 
 
+STANDARD_MEDIA = MediaChoices()
+
+
 def parse_depth(text: str) -> int | None:
     """Read a folder depth. Blank or ``*`` has no limit."""
     text = text.strip()
@@ -286,7 +289,9 @@ def finished_movies(
         ]
     if choices.pictures:
         try:
-            entries = list(zip(paths, attach_media_pictures(entries), strict=True))
+            # A relative picture path would be read from the catalog's folder later.
+            full = [(path.absolute(), movie) for path, movie in entries]
+            entries = list(zip(paths, attach_media_pictures(full), strict=True))
         except OSError as error:
             raise CatalogError(f"The pictures could not be read: {error}") from error
     result = [movie for _, movie in entries]

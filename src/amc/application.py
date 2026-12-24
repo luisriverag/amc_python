@@ -42,6 +42,7 @@ from .loans import (
     movies_lent_to,
     remove_borrower,
 )
+from .media_import import MediaChoices, new_movies
 from .model import Movie
 from .native import NativeReadLimits, NativeWriteLimits
 from .new_records import defaults_from_form, store_defaults
@@ -500,6 +501,27 @@ class CatalogService:
         rows = picture_rows(self.catalog, incoming, plan)
         result = place_pictures(self.path, incoming, pictures, *rows, save)
         return count, result
+
+    def import_media(
+        self, movies: Iterable[Movie], choices: MediaChoices
+    ) -> tuple[int, int, PictureResult]:
+        """Add movies from media files. Return how many were added and left out."""
+        self._require_working_format(self.path)
+        self._require_editable_version()
+        kept, left_out = new_movies(self.catalog, self.path, movies, choices.duplicates)
+        if not kept:
+            return 0, left_out, PictureResult()
+
+        def save(ready: Iterable[Movie]) -> None:
+            self.add_many(ready, fill_gaps=choices.numbering == "gaps")
+
+        if not choices.pictures:
+            save(kept)
+            return len(kept), left_out, PictureResult()
+        rows = range(len(kept))
+        pictures = ImportPictures(choices.pictures)
+        result = place_pictures(self.path, Catalog(kept), pictures, rows, (), save)
+        return len(kept), left_out, result
 
     def replace_catalog(
         self, incoming: Catalog, pictures: ImportPictures | None = None

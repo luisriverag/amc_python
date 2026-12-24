@@ -20,8 +20,9 @@ The web interface is a new AMC Python feature rather than a ported upstream web
 server. Its UX deliberately follows the original/desktop catalog manager: a movie
 table, search, All/Loaned/Available/Checked/Unchecked views, movie details, linked
 or embedded posters, poster thumbnails in the table, and safe HTTP(S) movie links.
-Use **More filters → Table columns** to choose visible columns, including
-checked status and borrower. Movie pages show the modeled catalog
+Use **More filters → Table columns** to choose visible columns. **More columns**
+lists every other movie field and the custom fields. Long text is shortened. Every
+column except custom fields can be sorted. Movie pages show the modeled catalog
 and technical media fields, including a retained native file path when available.
 Column headings toggle ascending/descending sorting and display the active direction.
 The Layout selector offers **Table**, **Details**, **Posters**, and **HTML**.
@@ -81,7 +82,7 @@ Movie-list query parameters are `q` (up to 500 characters), `field` (a scalar
 movie field name or blank for the default search fields), `whole_field` and
 `reverse` (`0` or `1`), `view` (`All`,
 `Loaned`, `Available`, `Checked`, or `Unchecked`), `sort` (`number`, `title`,
-`year`, `director`, `checked`, or `borrower`), `desc` (`0` or `1`), `page`
+`year`, `director`, `checked`, `borrower`, or another movie field), `desc` (`0` or `1`), `page`
 (starting at 1), and `size` (25, 50, 100, or 250). Defaults match the web table.
 Invalid list parameters return a JSON 400 error. A page beyond the result set
 returns an empty array with the matching row count.
@@ -201,13 +202,20 @@ requires selecting a named backup and confirming replacement. Duplicate
 merges fill blank scalar fields in the selected record and preserve removed
 records under `amc_python_duplicate_archive` in JSON metadata.
 
+For HTML exports, **Copy pictures into the ZIP** adds movie pictures, or movie and
+Extra pictures. They fill the picture tags of an uploaded template. Without a
+template, a built-in page shows them.
+
 **Pictures** on the export page copies, stores or leaves out artwork. Copied
 pictures arrive with the catalog in a ZIP. Only linked files inside the catalog
 folder are used. `picture-problems.txt` in the ZIP lists any that were skipped.
 
 Choose **Assign pictures** after selecting movies, or enter their numbers
 from **Manage catalog → Assign pictures**. Upload one picture for all selected
-movies or choose separate files. Movies without an upload keep their
+movies or choose separate files. You can drop a file on any upload form.
+In the catalog, drop a picture on a movie row, poster or preview to set its
+picture. Choose how to keep it, or tick **Do not ask again**. **Preferences**
+changes that choice later. Movies without an upload keep their
 pictures. The editor validates all uploads before saving the selected
 assignments together. **Undo last change** reverses the batch.
 

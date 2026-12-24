@@ -2101,3 +2101,119 @@ def test_web_exports_and_prints_a_selection(tmp_path):
             "/api/v1/export/csv?scope=Selected&numbers=2", token="test-editor-secret"
         )
         assert status == 200 and b"Beta" in body and b"Alpha" not in body
+
+
+def _png(color):
+    data = io.BytesIO()
+    Image.new("RGB", (4, 4), color).save(data, format="PNG")
+    return data.getvalue()
+
+
+def test_web_table_shows_any_field_as_a_column(tmp_path):
+    service = CatalogService(tmp_path / "movies.json")
+    service.add_many(
+        [
+            Movie(title="Long", length=200, country="spain", color_tag=1, comments="x" * 500),
+            Movie(title="Short", length=90, country="France <b>"),
+        ]
+    )
+    service.add_custom_field_definition(
+        namespace="native", tag="Shelf", label="My <shelf>", field_type="ftString"
+    )
+    with editor_server(service) as request:
+        columns = "title,length,country,color_tag,comments,custom:Shelf"
+        page = request(f"/?columns={columns}&sort=length&desc=0&widths=custom:Shelf:90")[2]
+        assert page.index(b">90</td>") < page.index(b">200</td>")
+        assert b"France &lt;b&gt;" in page and b"<td>Red</td>" in page
+        assert b"My &lt;shelf&gt;</th>" in page and b"width:90px" in page
+        assert b"x" * 199 + "…".encode() in page and b"x" * 200 not in page
+        assert b"sort=length&amp;" in page
+        # Country sorts without regard to case.
+        page = request("/?columns=title&sort=country&desc=0")[2]
+        assert page.index(b">Short</a>") < page.index(b">Long</a>")
+        # A column that outlived its field is left out. Other names are refused.
+        page = request("/?columns=title,custom:Gone")[2]
+        assert b"</table>" in page and b"Gone</th>" not in page
+        for bad in ("title,picture", "title,extras", "title,custom:<b>", "length"):
+            assert request(f"/?columns={bad}")[0] == 400
+        picked = "choose_columns=1&column=length&column=custom:Shelf&order=length,title"
+        status, headers, _ = request(f"/preferences?save=1&{picked}")
+        cookie = headers["Set-Cookie"].split(";", 1)[0]
+        assert status == 303
+        page = request("/", cookie=cookie)[2]
+        assert page.index(b">Length") < page.index(b"</a></th><th scope='col'>My")
+        assert b"value='custom:Shelf' checked" in request("/preferences", cookie=cookie)[2]
+
+
+def test_web_html_export_copies_verified_pictures(tmp_path):
+    folder = tmp_path / "catalog"
+    folder.mkdir()
+    (tmp_path / "outside.png").write_bytes(_png("red"))
+    for name, color in (("a", "red"), ("b", "blue")):
+        (folder / name).mkdir()
+        (folder / name / "cover.png").write_bytes(_png(color))
+    (folder / "secret.png").write_text("not a picture")
+    service = CatalogService(folder / "movies.json")
+    service.add_many(
+        [
+            Movie(title="One", picture="a/cover.png"),
+            Movie(title="Two", picture="b/cover.png"),
+            Movie(title="Out", picture=str(tmp_path / "outside.png")),
+            Movie(title="Bad", picture="secret.png"),
+            Movie(title="None"),
+        ]
+    )
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+
+        def export(files=None, **values):
+            form = {"csrf": csrf, "format": "html", **values}
+            status, headers, body = request("/manage/export", cookie=cookie, form=form, files=files)
+            return status, headers.get("Content-Type"), body
+
+        assert export()[1] == "text/html"
+        for files in (None, {"template": ("t.html", b"$$ITEM_BEGIN$$ITEM_PICTURE$$ITEM_END")}):
+            status, kind, body = export(files, html_pictures="Movie and Extra pictures")
+            assert status == 200 and kind == "application/zip"
+            with ZipFile(io.BytesIO(body)) as archive:
+                assert sorted(archive.namelist()) == [
+                    "catalog.html",
+                    "picture-problems.txt",
+                    "pictures/cover.png",
+                    "pictures/movie-2-cover.png",
+                ]
+                problems = archive.read("picture-problems.txt").decode()
+                assert "movie-3: The picture is outside" in problems and "movie-4" in problems
+                page = archive.read("catalog.html").decode()
+                assert 'src="pictures/movie-2-cover.png"' in page and "$$" not in page
+        assert export(html_pictures="nope")[0] == 422
+
+
+def test_web_saves_a_dropped_picture_and_remembers_its_storage(tmp_path):
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(Movie(title="A <b>"))
+    with editor_server(service) as request:
+        page = request("/")[2]
+        assert b"data-drop-number='1'" not in page and b"id='picture-drop'" not in page
+        cookie, csrf = login(request)
+        page = request("/", cookie=cookie)[2]
+        assert b"data-drop-title='#1 A &lt;b&gt;'" in page and b"data-storage=''" in page
+
+        def drop(**values):
+            revision = movie_revision(load(service.path).get(1))
+            form = {"csrf": csrf, "revision": revision, "catalog_query": "q=a&bad=1", **values}
+            files = {"picture": ("cover.png", _png("red"))}
+            return request("/edit/1/picture", cookie=cookie, form=form, files=files)
+
+        status, headers, _ = drop(storage="Embedded")
+        assert status == 303 and headers["Location"] == "/?q=a#movie-1"
+        assert "Set-Cookie" not in headers
+        status, headers, _ = drop(storage="Copy to the pictures folder", remember="1")
+        assert status == 303 and list((tmp_path / "movies_pics").iterdir())
+        kept = headers["Set-Cookie"].split(";", 1)[0]
+        page = request("/", cookie=f"{cookie}; {kept}")[2]
+        assert b"data-storage='pictures_folder'" in page
+        page = request("/preferences", cookie=kept)[2]
+        assert b"value='pictures_folder' selected" in page
+        assert drop(storage="Nowhere", remember="1")[0] == 422
+        assert request("/preferences?save=1&drop=nowhere")[0] == 422

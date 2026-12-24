@@ -49,6 +49,7 @@ from pathlib import Path, PureWindowsPath
 from .catalog import Catalog
 from .custom_fields import editable_custom_fields
 from .model import Movie
+from .picture_tools import picture_suffix
 from .presentation import COLOR_TAGS, PICTURE_STATUS, picture_status, poster_source
 from .storage import _atomic_binary, _atomic_text
 from .supplementary import extra_picture, supplementary_rows
@@ -227,6 +228,7 @@ def export_html_template(
     picture_directory: str = "pictures",
     pictures_only_if_missing: bool = False,
     extra_pictures: bool = False,
+    picture_problems: list[str] | None = None,
     catalog_path: str | Path | None = None,
 ) -> list[Path]:
     """Render a full-catalog page and/or one page per movie, atomically.
@@ -237,6 +239,10 @@ def export_html_template(
     *individual_filename* (a `str.format` pattern taking `number`). Returns
     every path written. Nothing is written until every template has rendered
     successfully — a partially-written export is worse than none.
+
+    With *picture_problems*, only verified pictures from the catalog's folder are
+    copied. The others are skipped and described in that list. The web server
+    uses this, because an editor there can link any path.
     """
     if full_template is None and individual_template is None:
         raise ValueError("at least one of full_template or individual_template is required")
@@ -256,14 +262,14 @@ def export_html_template(
             poster = poster_source(holder, Path(catalog_path))
             if poster is None:
                 return None
-            data = (
-                base64.b64decode(poster[1]) if poster[0] == "data" else Path(poster[1]).read_bytes()
-            )
+            data = _picture_data(poster, Path(catalog_path), fallback, picture_problems)
+            if data is None:
+                return None
             name = Path(holder.picture.replace("\\", "/")).name
             if not name or (extra and name.startswith(".")):
                 name = f"{fallback}{_picture_suffix(data)}"
             previous = seen.get(_portable_path_key(folder / name))
-            if extra and previous is not None and previous[1] != data:
+            if (extra or picture_problems is not None) and previous and previous[1] != data:
                 # Extras often share a file name, such as cover.jpg.
                 name = f"{fallback}-{name}"
                 previous = seen.get(_portable_path_key(folder / name))
@@ -365,6 +371,28 @@ def export_html_template(
             stream.write(data)
         written.append(path)
     return written
+
+
+def _picture_data(
+    source: tuple[str, str], catalog_path: Path, label: str, problems: list[str] | None
+) -> bytes | None:
+    """Read a picture. With *problems*, note and skip one that is outside or damaged."""
+    kind, value = source
+    if problems is None:
+        return base64.b64decode(value) if kind == "data" else Path(value).read_bytes()
+    try:
+        if kind == "data":
+            data = base64.b64decode(value)
+        elif Path(value).resolve().is_relative_to(catalog_path.resolve().parent):
+            data = Path(value).read_bytes()
+        else:
+            raise ValueError("The picture is outside the catalog folder.")
+        picture_suffix(data)
+    except (OSError, ValueError) as error:
+        reason = "The file could not be read." if isinstance(error, OSError) else error
+        problems.append(f"{label}: {reason}")
+        return None
+    return data
 
 
 def _read_template(path: Path, max_bytes: int) -> str:

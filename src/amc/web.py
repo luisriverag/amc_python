@@ -99,10 +99,16 @@ from .web_tools import (
     DEFAULT_CATALOG_COLUMNS,
     PAGE_SIZES,
     SORT_FIELDS,
+    SORT_LABELS,
     about_page,
     catalog_columns,
+    column_boxes,
+    column_cells,
     column_widths,
+    custom_columns,
+    drop_dialog,
     help_page,
+    is_column,
     movie_numbers,
     preferences_cookie,
     preferences_from,
@@ -113,6 +119,7 @@ from .web_tools import (
     structure_form,
     structure_summary,
     update_notice,
+    with_drop_choice,
     with_preferences,
 )
 from .web_workflows import (
@@ -460,7 +467,8 @@ def _ordered_movies(
     else:
 
         def key(movie: Movie) -> str | int | bool:
-            return getattr(movie, sort)
+            value = getattr(movie, sort)
+            return value.casefold() if isinstance(value, str) else value
 
     present = [movie for movie in movies if key(movie) is not None]
     missing = [movie for movie in movies if key(movie) is None]
@@ -506,6 +514,7 @@ def render_catalog(
     scripts_enabled: bool = False,
     columns: tuple[str, ...] = DEFAULT_CATALOG_COLUMNS,
     widths: str = "",
+    drop_storage: str = "",
     preview_number: int | None = None,
 ) -> str:
     """Render the searchable table and selected-movie links as escaped HTML."""
@@ -529,9 +538,12 @@ def render_catalog(
     if (
         "title" not in columns
         or len(columns) != len(set(columns))
-        or any(name not in CATALOG_COLUMNS for name in columns)
+        or any(not is_column(name) for name in columns)
     ):
         raise ValueError("unknown or duplicate table column")
+    custom = custom_columns(service.catalog.metadata)
+    # A saved column can outlive its custom field.
+    columns = tuple(name for name in columns if name in CATALOG_COLUMNS or name in custom)
     sizes_by_column = column_widths(widths)
     if expression.strip():
         try:
@@ -691,6 +703,15 @@ def render_catalog(
             f"form='batch-selection'> <span class='sr-only'>Select {html.escape(movie.display_title())}</span></label>"
         )
 
+    def drop_target(movie: Movie) -> str:
+        if not csrf:
+            return ""
+        title = html.escape(f"#{movie.number} {movie.display_title()}", quote=True)
+        return (
+            f" data-drop-number='{movie.number}' data-drop-revision='{movie_revision(movie)}'"
+            f" data-drop-title='{title}'"
+        )
+
     def row(movie: Movie) -> str:
         title = html.escape(movie.display_title())
         focus = " autofocus" if movie.number == target_number else ""
@@ -708,11 +729,9 @@ def render_catalog(
                 f"{selection_control(movie)}<a id='movie-{movie.number}' "
                 f"href='{target}'{focus}{current}>{title}</a>"
             ),
-            "year": str(movie.year or ""),
-            "director": html.escape(movie.director),
-            "checked": "Yes" if movie.checked else "",
-            "borrower": html.escape(movie.borrower),
         }
+        others = (name for name in columns if name not in {"poster", *cells})
+        cells.update(column_cells(movie, others, service.catalog.metadata))
         rendered = []
         for column in columns:
             if column == "poster":
@@ -724,12 +743,12 @@ def render_catalog(
                 rendered.append(f"<td class='poster-cell'>{poster}</td>")
             else:
                 rendered.append(f"<td>{cells[column]}</td>")
-        return f"<tr>{''.join(rendered)}{row_actions(movie)}</tr>"
+        return f"<tr{drop_target(movie)}>{''.join(rendered)}{row_actions(movie)}</tr>"
 
     rows = "".join(row(movie) for movie in movies) if layout != "Posters" else ""
     cards = (
         "".join(
-            "<article class='card'>{selection}<a id='movie-{number}' href='/movie/{number}?{query}'{focus}>"
+            "<article class='card'{drop}>{selection}<a id='movie-{number}' href='/movie/{number}?{query}'{focus}>"
             "<div class='cover'>{poster}</div><h2>{title}</h2></a>"
             "<p>{year}{separator}{director}</p><p>{status}</p></article>".format(
                 number=movie.number,
@@ -747,6 +766,7 @@ def render_catalog(
                     f"Loaned to {html.escape(movie.borrower)}" if movie.borrower else "Available"
                 ),
                 selection=selection_control(movie),
+                drop=drop_target(movie),
                 focus=" autofocus" if movie.number == target_number else "",
             )
             for movie in movies
@@ -783,7 +803,11 @@ def render_catalog(
     )
     action_heading = "<th scope='col'>Actions</th>" if csrf else ""
     headings = "".join(
-        "<th scope='col'>Poster</th>" if name == "poster" else heading(name, CATALOG_COLUMNS[name])
+        "<th scope='col'>Poster</th>"
+        if name == "poster"
+        else f"<th scope='col'>{html.escape(custom[name])}</th>"
+        if name in custom
+        else heading(name, CATALOG_COLUMNS[name])
         for name in columns
     )
     column_sizes = ""
@@ -798,12 +822,7 @@ def render_catalog(
             )
             + "</colgroup>"
         )
-    column_controls = "".join(
-        f"<label><input type='checkbox' name='column' value='{name}'"
-        f"{' checked' if name in columns else ''}> {html.escape('Movie number' if name == 'number' else label)}</label>"
-        for name, label in CATALOG_COLUMNS.items()
-        if name != "title"
-    )
+    column_controls = column_boxes(columns, custom)
     scope = hashlib.sha256(
         (
             csrf
@@ -863,8 +882,8 @@ def render_catalog(
     ):
         suffix = str(index + 1) if index else ""
         fields = "".join(
-            f"<option value='{name}'{' selected' if name == current else ''}>{name.title()}</option>"
-            for name in sorted(SORT_FIELDS)
+            f"<option value='{name}'{' selected' if name == current else ''}>{label}</option>"
+            for name, label in SORT_LABELS.items()
         )
         empty_option = "<option value=''>None</option>" if index else ""
         sort_controls.append(
@@ -942,7 +961,8 @@ def render_catalog(
             f" · <a href='/edit/{preview.number}?{detail_query}'>Edit movie</a>" if csrf else ""
         )
         results = (
-            f"<div class='catalog-split'>{table}<section id='catalog-preview' class='catalog-preview' tabindex='-1'>"
+            f"<div class='catalog-split'>{table}<section id='catalog-preview' class='catalog-preview'"
+            f" tabindex='-1'{drop_target(preview)}>"
             f"{content}<p><a href='/movie/{preview.number}?{detail_query}'>"
             f"Open full details</a>{edit_link}</p></section></div>"
         )
@@ -970,7 +990,7 @@ def render_catalog(
 {_reload_notice(reload_error)}{borrower_list}
 <p class='catalog-count' id='results' tabindex='-1' role='status'>Showing {start + 1 if total_results else 0}–{start + len(movies)} of {total_results} matching movie(s); {len(service.catalog)} total</p>
 {batch}
-{empty or results}<nav aria-label='Catalog pages'>{previous}<span>Page {page} of {total_pages}</span>{following}</nav><p><a href='/shortcuts'>Keyboard shortcuts</a> · <a href='/about'>About</a></p></main>"""
+{empty or results}<nav aria-label='Catalog pages'>{previous}<span>Page {page} of {total_pages}</span>{following}</nav><p><a href='/shortcuts'>Keyboard shortcuts</a> · <a href='/about'>About</a></p></main>{drop_dialog(csrf, detail_query, drop_storage) if csrf else ""}"""
     return _page("Catalog", body)
 
 
@@ -1367,7 +1387,7 @@ def _page(title: str, body: str, *, lang: str = "en") -> str:
     return f"""<!doctype html><html lang='{html.escape(lang, quote=True)}'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width'><link rel='manifest' href='/manifest.webmanifest'><link rel='icon' type='image/png' href='/favicon.png'><title>{html.escape(title)} — AMC Python</title><style>
 :root{{--accent:#234f78;--line:#c8d2dc;--paper:#fff;--bg:#edf1f5}}*{{box-sizing:border-box}}body{{margin:0;background:var(--bg);font:16px system-ui;color:#17212b}}header,main{{max-width:1100px;margin:auto;padding:1rem}}header{{background:var(--accent);color:white}}header a{{color:white}}form{{display:flex;gap:1rem;align-items:end;flex-wrap:wrap}}input,select,button{{font:inherit;padding:.5rem}}.warning{{padding:.75rem;border-left:5px solid #a33;background:#fff0f0}}.table-scroll{{overflow-x:auto}}table{{width:100%;border-collapse:collapse;background:var(--paper)}}th,td{{padding:.65rem;border:1px solid var(--line);text-align:left}}th{{background:#dce6ef}}th a{{color:#17212b}}tbody tr:hover{{background:#f4f8fb}}.poster-cell{{width:76px;text-align:center;padding:.3rem}}.poster-thumb{{display:block;width:56px;height:78px;object-fit:cover;margin:auto;background:#dce6ef}}.poster-placeholder{{display:grid;place-items:center;width:56px;height:78px;margin:auto;background:#e7edf2;color:#48586a}}nav{{display:flex;justify-content:center;align-items:center;gap:1.5rem;padding:1rem}}.poster-grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:1rem}}.card{{background:white;border:1px solid var(--line);padding:.75rem}}.card a{{color:inherit;text-decoration:none}}.card h2{{font-size:1.05rem;margin:.65rem 0}}.card p{{margin:.35rem 0;color:#45515d}}.cover{{height:250px;display:grid;place-items:center;background:#dce6ef;color:#48586a}}.cover img{{width:100%;height:100%;object-fit:contain}}.details{{display:grid;grid-template-columns:minmax(220px,320px) 1fr;gap:2rem;background:white}}.details img{{max-width:100%;max-height:420px}}dt{{font-weight:700;margin-top:.8rem}}dd{{margin:.2rem 0;overflow-wrap:anywhere;white-space:pre-wrap}}.sr-only{{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}}a:focus-visible,input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-visible,main:focus-visible{{outline:3px solid #234f78;outline-offset:2px}}header a:focus-visible,header button:focus-visible{{outline-color:white}}@media(max-width:650px){{.details{{grid-template-columns:1fr}}table{{font-size:.85rem}}}}
 .catalog-links{{justify-content:flex-start;flex-wrap:wrap;padding:0}}.stat-summary,.stat-tables{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:1rem}}.stat-summary{{margin:0 0 1rem}}.stat-summary div,.stat-tables section{{background:var(--paper);border:1px solid var(--line);padding:1rem}}.stat-summary dt,.stat-tables h2{{margin:0 0 .5rem}}.stat-summary dd{{font-size:1.75rem;font-weight:650}}
-.editor-form{{display:grid;align-items:start}}.editor-form fieldset{{min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:.75rem}}.editor-form label{{display:grid;gap:.2rem}}.editor-form label:has(>input[type=checkbox]){{display:flex;align-items:center}}.editor-form textarea{{font:inherit;width:100%}}.editor-form button{{justify-self:start}}.workflow-form{{align-items:start}}.workflow-form fieldset{{max-width:100%;min-width:0}}input,select{{max-width:100%}}
+.editor-form{{display:grid;align-items:start}}.editor-form fieldset{{min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:.75rem}}[data-drop-over]{{outline:3px dashed var(--accent);outline-offset:-3px}}dialog{{border:1px solid var(--line);border-radius:.85rem;max-width:min(92vw,28rem)}}.more-columns{{flex-basis:100%;grid-column:1/-1}}.more-columns>div{{display:flex;flex-wrap:wrap;gap:.35rem 1rem}}.editor-form label{{display:grid;gap:.2rem}}.editor-form label:has(>input[type=checkbox]){{display:flex;align-items:center}}.editor-form textarea{{font:inherit;width:100%}}.editor-form button{{justify-self:start}}.workflow-form{{align-items:start}}.workflow-form fieldset{{max-width:100%;min-width:0}}input,select{{max-width:100%}}
 [hidden]{{display:none!important}}.crop-preview{{position:relative;width:fit-content;max-width:100%}}.crop-preview img{{display:block;max-width:100%;max-height:300px}}.crop-preview span{{position:absolute;border:3px solid white;box-shadow:0 0 0 1px #17212b;pointer-events:none}}
 /* Catalog and movie detail share spacing, surfaces and focus treatment. */
 .catalog-header, header:has(+ .details) {{background:#182835;border-radius:0 0 1rem 1rem}}
@@ -1656,6 +1676,59 @@ if (catalog) {
       link.click();
     }
   });
+}
+const dropZones = "[data-picture-form],label:has(input[type=file]),[data-drop-number]";
+if (document.querySelector(dropZones)) {
+  const dialog = document.getElementById("picture-drop");
+  let over = null;
+  const mark = zone => {
+    if (zone === over) return;
+    if (over) over.removeAttribute("data-drop-over");
+    if (zone) zone.setAttribute("data-drop-over", "");
+    over = zone;
+  };
+  const zoneOf = event => {
+    const node = event.target.nodeType === 1 ? event.target : event.target.parentElement;
+    return node ? node.closest(dropZones) : null;
+  };
+  const carriesFiles = event => Boolean(event.dataTransfer) && [...event.dataTransfer.types].includes("Files");
+  document.addEventListener("dragover", event => {
+    if (!carriesFiles(event)) return;
+    // A file dropped beside a target must not replace the page and lose edits.
+    event.preventDefault();
+    const zone = zoneOf(event);
+    event.dataTransfer.dropEffect = zone ? "copy" : "none";
+    mark(zone);
+  });
+  document.addEventListener("dragleave", event => { if (!event.relatedTarget) mark(null); });
+  document.addEventListener("drop", event => {
+    if (!carriesFiles(event)) return;
+    event.preventDefault();
+    const zone = zoneOf(event);
+    mark(null);
+    const file = event.dataTransfer.files[0];
+    if (!zone || !file) return;
+    const onMovie = zone.hasAttribute("data-drop-number");
+    const input = (onMovie ? dialog : zone).querySelector("input[type=file]");
+    if (input.accept.startsWith("image/") && !file.type.startsWith("image/")) {
+      window.alert("Drop a picture file.");
+      return;
+    }
+    const one = new DataTransfer();
+    one.items.add(file);
+    input.files = one.files;
+    if (!onMovie) {
+      input.dispatchEvent(new Event("change", {bubbles:true}));
+      return;
+    }
+    const form = input.form;
+    form.action = "/edit/" + zone.dataset.dropNumber + "/picture";
+    form.elements.revision.value = zone.dataset.dropRevision;
+    dialog.querySelector("[data-drop-name]").textContent = zone.dataset.dropTitle + ": " + file.name;
+    if (dialog.dataset.storage) form.submit();
+    else dialog.showModal();
+  });
+  if (dialog) dialog.querySelector("[data-close]").onclick = () => dialog.close();
 }
 for (const form of document.querySelectorAll("[data-picture-form]")) {
   const file = form.querySelector("input[type=file]");
@@ -3531,7 +3604,13 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     return
                 state._version = service.file_revision
             if location is not None:
-                self._redirect(location)
+                cookie = None
+                if path.endswith("/picture") and form.get("remember") == "1":
+                    storage = UPLOAD_STORAGE[form["storage"]]
+                    cookie = preferences_cookie(
+                        with_drop_choice(self._preferences(), storage), secure=auth.secure
+                    )
+                self._redirect(location, cookie=cookie)
 
         def _movie_form_post(
             self, movie: Movie, service: CatalogService, form: dict[str, str], *, adding: bool
@@ -3683,6 +3762,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     **upload_storage(UPLOAD_STORAGE.get(form.get("storage", "Embedded"), "")),
                     crop=crop_from(form),
                 )
+                if "catalog_query" in form:  # Dropped on the catalog page.
+                    query = urlencode(_catalog_query_values(form["catalog_query"]))
+                    return f"/?{query}#movie-{number}"
             elif action == "clear-picture":
                 service.clear_picture(number)
             elif action == "extras" and form.get("action") == "copy":
@@ -3703,7 +3785,12 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             params = parse_qs(query, keep_blank_values=True)
             action = params.get("save", [""])[0]
             if not action:
-                self._editor_page("Preferences", preferences_page(self._preferences()))
+                self._editor_page(
+                    "Preferences",
+                    preferences_page(
+                        self._preferences(), custom_columns(state.current().catalog.metadata)
+                    ),
+                )
                 return
             if self.headers.get("Sec-Fetch-Site") == "cross-site":
                 self.send_error(403)
@@ -3714,7 +3801,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 self._editor_page(
                     "Preferences",
                     f"<p role='alert'>{html.escape(str(error))}</p>"
-                    + preferences_page(self._preferences()),
+                    + preferences_page(
+                        self._preferences(), custom_columns(state.current().catalog.metadata)
+                    ),
                     status=422,
                 )
                 return
@@ -3943,6 +4032,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                             scripts_enabled=state.scripts_dir is not None,
                             columns=catalog_columns(params),
                             widths=params.get("widths", [""])[0],
+                            drop_storage=preferences.get("drop", ""),
                             preview_number=int(params["preview"][0])
                             if params.get("preview", [""])[0]
                             else None,

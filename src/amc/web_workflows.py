@@ -27,7 +27,7 @@ from .picture_tools import SOURCES as PICTURE_SOURCES
 from .sql_export import SqlLayout, sql_layout_from_text
 from .storage import load
 from .web_edit import post_form, text_input
-from .web_tools import SCOPES
+from .web_tools import SCOPES, SORT_LABELS, UPLOAD_STORAGE, _choice
 
 UPLOAD_LIMIT = 32 * 1024 * 1024
 FORM_LIMIT = 512 * 1024
@@ -127,14 +127,6 @@ def media_form(csrf: str) -> str:
         + "<button>Preview media import</button>",
         attributes="class='workflow-form'",
     )
-
-
-UPLOAD_STORAGE = {
-    "Embedded": "embedded",
-    "Linked": "linked",
-    "Copy to the catalog folder": "catalog_folder",
-    "Copy to the pictures folder": "pictures_folder",
-}
 
 
 def upload_storage(name: str) -> dict[str, Any]:
@@ -245,7 +237,7 @@ def export_form(
         + _select("format", "Format", ("json", "xml", "csv", "html", "sql", "amc", "pictures"))
         + _select("scope", "Movies", SCOPES, "Selected" if numbers else "All")
         + text_input("numbers", "Selected movie numbers, such as 1, 4, 7", numbers)
-        + _select("sort", "Sort by", ("number", "title", "year", "director", "checked", "borrower"))
+        + _choice("sort", "Sort by", SORT_LABELS, "number")
         + "<label><input type='checkbox' name='descending' value='1'> Descending order</label>"
         + text_input("encoding", "XML encoding", "utf-8")
         + _select("csv_dialect", "CSV format", ("Spreadsheet", "AMC"))
@@ -271,7 +263,10 @@ def export_form(
         + _select("picture_source", "Now stored as", ("Any", *PICTURE_SOURCES.values()))
         + "</fieldset>"
         + naming_fields(metadata or {}, "File names for a pictures export", folder=True)
+        + "<fieldset><legend>HTML</legend>"
         + _file("template", "Optional AMC HTML template", ".html,.htm")
+        + _select("html_pictures", "Copy pictures into the ZIP", HTML_PICTURES)
+        + "</fieldset>"
     )
     return post_form(
         "/manage/export",
@@ -550,6 +545,48 @@ def _pictures_zip(
         return "pictures.zip", "application/zip", archive.getvalue()
 
 
+HTML_PICTURES = ("No", "Movie pictures", "Movie and Extra pictures")
+# Used when pictures are wanted and no template was uploaded.
+_PICTURE_PAGE = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Movie Catalog</title>
+<style>body{font-family:sans-serif;margin:2rem}
+article{display:flex;gap:1rem;border-top:1px solid #ccc;padding:1rem 0;break-inside:avoid}
+article>div:first-child{flex:0 0 150px}img{max-width:150px;height:auto}h2{margin:0 0 .5rem}</style>
+</head><body><h1>Movie Catalog</h1>
+$$ITEM_BEGIN<article><div>$$ITEM_PICTURE</div><div><h2>$$ITEM_NUMBER. $$ITEM_FORMATTEDTITLE</h2>
+<p>$$ITEM_YEAR $$ITEM_DIRECTOR</p><p>$$ITEM_DESCRIPTION</p>$$ITEM_EXTRA_BEGIN<p>$$ITEM_EXTRA_PICTURE
+$$ITEM_EXTRA_TITLE</p>$$ITEM_EXTRA_END</div></article>
+$$ITEM_END</body></html>
+"""
+
+
+def _write_html(
+    service: CatalogService,
+    form: dict[str, str],
+    target: Path,
+    movies: list[Movie] | None,
+    template: Upload | None,
+    pictures: str,
+) -> list[str]:
+    """Fill the uploaded or built-in template. Return the pictures that were skipped."""
+    source = target.with_name("input-template.html")
+    source.write_bytes(template.data if template else _PICTURE_PAGE.encode())
+    problems: list[str] = []
+    service.export_html_template(
+        target,
+        full_template=source,
+        movies=movies,
+        sort_by=form.get("sort", "number"),
+        sort_reverse=form.get("descending") == "1",
+        copy_pictures=pictures != "No",
+        extra_pictures=pictures == "Movie and Extra pictures",
+        picture_problems=problems,
+    )
+    source.unlink()
+    return problems
+
+
 def export_bytes(
     service: CatalogService,
     form: dict[str, str],
@@ -573,19 +610,14 @@ def export_bytes(
     with tempfile.TemporaryDirectory(prefix="amc-web-export-") as directory:
         root = Path(directory)
         target = root / f"catalog.{kind}"
-        if template is not None:
-            if kind != "html":
-                raise ValueError("AMC templates can only be used with HTML export.")
-            source = root / "input-template.html"
-            source.write_bytes(template.data)
-            service.export_html_template(
-                target,
-                full_template=source,
-                movies=movies,
-                sort_by=form.get("sort", "number"),
-                sort_reverse=form.get("descending") == "1",
-            )
-            source.unlink()
+        problems: list[str] = []
+        html_pictures = form.get("html_pictures", "No") if kind == "html" else "No"
+        if html_pictures not in HTML_PICTURES:
+            raise ValueError("Choose which pictures to copy with the page.")
+        if template is not None and kind != "html":
+            raise ValueError("AMC templates can only be used with HTML export.")
+        if template is not None or html_pictures != "No":
+            problems = _write_html(service, form, target, movies, template, html_pictures)
         else:
             pictures = service.export(
                 target,
@@ -599,9 +631,11 @@ def export_bytes(
                 sql_layout=sql_layout(form),
                 pictures=export_pictures(form),
             )
-            if pictures is not None and pictures.problems:
-                report = "\n".join(pictures.problems) + "\n"
-                (root / "picture-problems.txt").write_text(report, encoding="utf-8")
+            if pictures is not None:
+                problems = pictures.problems
+        if problems:
+            report = "\n".join(problems) + "\n"
+            (root / "picture-problems.txt").write_text(report, encoding="utf-8")
         files = sorted(path for path in root.rglob("*") if path.is_file())
         if len(files) == 1 and files[0] == target:
             return target.name, formats[kind], target.read_bytes()

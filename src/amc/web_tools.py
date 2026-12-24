@@ -3,18 +3,27 @@
 from __future__ import annotations
 
 import html
+import re
 from collections.abc import Iterable, Mapping
+from dataclasses import fields
 from http.cookies import CookieError, SimpleCookie
 from urllib.parse import parse_qs, urlencode
 
 from . import __version__, updates
-from .custom_fields import CUSTOM_FIELD_TYPES, CustomFieldDefinition, _definitions
+from .custom_fields import (
+    CUSTOM_FIELD_TYPES,
+    CustomFieldDefinition,
+    _definitions,
+    custom_field_definitions,
+    editable_custom_fields,
+)
 from .library_tools import REPORTS
+from .model import Movie
+from .presentation import COLOR_TAGS
 from .schema_review import FieldPlan, field_defaults
 from .web_edit import post_form, text_input
 
 PAGE_SIZES = {25, 50, 100, 250}
-SORT_FIELDS = {"number", "title", "year", "director", "checked", "borrower"}
 CATALOG_COLUMNS = {
     "poster": "Poster",
     "number": "#",
@@ -23,6 +32,31 @@ CATALOG_COLUMNS = {
     "director": "Director",
     "checked": "Checked",
     "borrower": "Borrower",
+    # The columns above are always in view. The others are under More columns.
+    **{
+        item.name: item.name.replace("_", " ").capitalize().replace("Url", "Web address")
+        for item in fields(Movie)
+        if item.name
+        not in {
+            *("number", "title", "year", "director", "checked", "borrower"),
+            *("picture", "extras"),
+        }
+    },
+}
+_MAIN_COLUMNS = 7
+CUSTOM_COLUMN = re.compile(r"custom:[A-Za-z_][A-Za-z0-9_]{0,99}")
+_CELL_LIMIT = 200
+SORT_LABELS = {
+    name: "Number" if name == "number" else label
+    for name, label in CATALOG_COLUMNS.items()
+    if name != "poster"
+}
+SORT_FIELDS = set(SORT_LABELS)
+UPLOAD_STORAGE = {
+    "Embedded": "embedded",
+    "Linked": "linked",
+    "Copy to the catalog folder": "catalog_folder",
+    "Copy to the pictures folder": "pictures_folder",
 }
 DEFAULT_CATALOG_COLUMNS = ("poster", "number", "title", "year", "director")
 LAYOUTS = ("Table", "Details", "Posters", "HTML")
@@ -30,7 +64,7 @@ LANGUAGES = {"en": "English", "es": "Español", "fr": "Français"}
 SCOPES = ("All", "Selected", "Checked", "Filtered")
 PREFERENCES_COOKIE = "amc_preferences"
 _DISPLAY_KEYS = {"sort", "size", "layout", "columns", "choose_columns", "widths"}
-_COOKIE_LIMIT = 1024
+_COOKIE_LIMIT = 3000
 _PROJECT = "https://github.com/luisriverag/amc_python"
 _RENUMBER_ORDERS = {
     "": "The current catalog order",
@@ -67,16 +101,76 @@ def _box(name: str, label: str, checked: bool = False) -> str:
     )
 
 
+def is_column(name: str) -> bool:
+    return name in CATALOG_COLUMNS or CUSTOM_COLUMN.fullmatch(name) is not None
+
+
+def custom_columns(metadata: dict[str, object]) -> dict[str, str]:
+    """Name the custom fields of a catalog as columns."""
+    labels = {f"custom:{item.tag}": item.label for item in custom_field_definitions(metadata)}
+    return {name: label for name, label in labels.items() if CUSTOM_COLUMN.fullmatch(name)}
+
+
+def column_cells(
+    movie: Movie, columns: Iterable[str], metadata: dict[str, object]
+) -> dict[str, str]:
+    """Return the text of the chosen columns, escaped for HTML."""
+    cells: dict[str, str] = {}
+    custom: dict[str, str] | None = None
+    for name in columns:
+        if name.startswith("custom:"):
+            if custom is None:
+                custom = {item.tag: item.value for item in editable_custom_fields(movie, metadata)}
+            value: object = custom.get(name.removeprefix("custom:"), "")
+        else:
+            value = getattr(movie, name, "")
+        if name == "color_tag":
+            tag = movie.color_tag or 0
+            text = COLOR_TAGS[tag][0] if 0 < tag < len(COLOR_TAGS) else ""
+        elif isinstance(value, bool):
+            text = "Yes" if value else ""
+        else:
+            text = "" if value is None else str(value)
+        if len(text) > _CELL_LIMIT:
+            text = text[: _CELL_LIMIT - 1].rstrip() + "…"
+        cells[name] = html.escape(text)
+    return cells
+
+
+def column_boxes(columns: Iterable[str], custom: Mapping[str, str]) -> str:
+    """Return the check boxes that choose table columns. The title is always shown."""
+    chosen = set(columns)
+
+    def box(name: str, label: str) -> str:
+        return (
+            f"<label><input type='checkbox' name='column' value='{html.escape(name, quote=True)}'"
+            f"{' checked' if name in chosen else ''}> "
+            f"{html.escape('Movie number' if name == 'number' else label)}</label>"
+        )
+
+    names = list(CATALOG_COLUMNS)
+    main = "".join(
+        box(name, CATALOG_COLUMNS[name]) for name in names[:_MAIN_COLUMNS] if name != "title"
+    )
+    more = {**{name: CATALOG_COLUMNS[name] for name in names[_MAIN_COLUMNS:]}, **custom}
+    opened = " open" if chosen & more.keys() else ""
+    return (
+        f"{main}<details class='more-columns'{opened}><summary>More columns</summary><div>"
+        + "".join(box(name, label) for name, label in more.items())
+        + "</div></details>"
+    )
+
+
 def catalog_columns(params: dict[str, list[str]]) -> tuple[str, ...]:
     """Read the table columns from a query. The title always stays."""
     if params.get("choose_columns") == ["1"]:
         submitted = set(params.get("column", []))
         order = [key.strip() for key in params.get("order", [""])[0].split(",") if key.strip()]
-        if any(key not in CATALOG_COLUMNS for key in order) or len(order) != len(set(order)):
+        if any(not is_column(key) for key in [*order, *submitted]) or len(order) != len(set(order)):
             raise ValueError("Choose distinct column names in the desired order.")
         return tuple(
             name
-            for name in dict.fromkeys([*order, *CATALOG_COLUMNS])
+            for name in dict.fromkeys([*order, *CATALOG_COLUMNS, *sorted(submitted)])
             if name == "title" or name in submitted
         )
     if "columns" in params:
@@ -88,9 +182,9 @@ def column_widths(widths: str) -> dict[str, int]:
     """Read widths written as ``title:300,year:80``."""
     sizes: dict[str, int] = {}
     for pair in widths.split(",") if widths else ():
-        column, _, pixels = pair.partition(":")
+        column, _, pixels = pair.rpartition(":")
         if (
-            column not in CATALOG_COLUMNS
+            not is_column(column)
             or column in sizes
             or not pixels.isdecimal()
             or not 48 <= int(pixels) <= 800
@@ -108,15 +202,18 @@ def preferences_from(params: dict[str, list[str]]) -> dict[str, str]:
 
     layout, size = first("layout", "Table"), first("size", "100")
     sort, lang = first("sort", "number"), first("lang", "")
+    drop = first("drop", "")
     columns, widths = catalog_columns(params), first("widths", "").strip()
     if layout not in LAYOUTS or sort not in SORT_FIELDS or lang not in {"", *LANGUAGES}:
+        raise ValueError("Choose one of the listed preferences.")
+    if drop not in {"", *UPLOAD_STORAGE.values()}:
         raise ValueError("Choose one of the listed preferences.")
     if size not in {str(item) for item in PAGE_SIZES}:
         raise ValueError("Choose one of the listed page sizes.")
     if (
         "title" not in columns
         or len(set(columns)) != len(columns)
-        or any(name not in CATALOG_COLUMNS for name in columns)
+        or any(not is_column(name) for name in columns)
     ):
         raise ValueError("Choose distinct table columns.")
     column_widths(widths)
@@ -128,6 +225,7 @@ def preferences_from(params: dict[str, list[str]]) -> dict[str, str]:
         "columns": ",".join(columns),
         "widths": widths,
         "lang": lang,
+        "drop": drop,
     }
     if len(urlencode(values)) > _COOKIE_LIMIT:
         raise ValueError("These preferences are too long to store.")
@@ -162,21 +260,15 @@ def with_preferences(
     """Apply stored display settings to a page address that names none itself."""
     if not preferences or _DISPLAY_KEYS & params.keys():
         return params
-    stored = {key: [value] for key, value in preferences.items() if key != "lang" and value}
+    stored = {
+        key: [value] for key, value in preferences.items() if key not in {"lang", "drop"} and value
+    }
     return {**stored, **params}
 
 
-def preferences_page(preferences: Mapping[str, str]) -> str:
+def preferences_page(preferences: Mapping[str, str], custom: Mapping[str, str]) -> str:
     """Return the form. A GET form also works for visitors who have no account."""
     columns = preferences.get("columns", ",".join(DEFAULT_CATALOG_COLUMNS)).split(",")
-    boxes = "".join(
-        f"<label><input type='checkbox' name='column' value='{name}'"
-        f"{' checked' if name in columns else ''}> "
-        f"{html.escape('Movie number' if name == 'number' else label)}</label>"
-        for name, label in CATALOG_COLUMNS.items()
-        if name != "title"
-    )
-    sorts = {name: name.title() for name in sorted(SORT_FIELDS)}
     sizes = [str(size) for size in sorted(PAGE_SIZES)]
     return (
         "<p>These settings apply to this browser only. They are used when you open the catalog "
@@ -185,11 +277,11 @@ def preferences_page(preferences: Mapping[str, str]) -> str:
         "<fieldset><legend>Catalog page</legend>"
         + _choice("layout", "Layout", LAYOUTS, preferences.get("layout", "Table"))
         + _choice("size", "Rows", sizes, preferences.get("size", "100"))
-        + _choice("sort", "Sort by", sorts, preferences.get("sort", "number"))
+        + _choice("sort", "Sort by", SORT_LABELS, preferences.get("sort", "number"))
         + _box("desc", "Descending", preferences.get("desc") == "1")
         + "</fieldset><fieldset><legend>Table columns</legend>"
         "<input type='hidden' name='choose_columns' value='1'>"
-        + boxes
+        + column_boxes(columns, custom)
         + text_input("order", "Order", ",".join(columns))
         + text_input(
             "widths", "Widths in pixels, such as title:300,year:80", preferences.get("widths", "")
@@ -200,6 +292,13 @@ def preferences_page(preferences: Mapping[str, str]) -> str:
             "Movie editor and reports",
             {"": "Same as the browser", **LANGUAGES},
             preferences.get("lang", ""),
+        )
+        + "</fieldset><fieldset><legend>Pictures dropped on a movie</legend>"
+        + _choice(
+            "drop",
+            "Picture storage",
+            {"": "Ask every time", **{key: label for label, key in UPLOAD_STORAGE.items()}},
+            preferences.get("drop", ""),
         )
         + "</fieldset><div><button name='save' value='1'>Save preferences</button> "
         "<button name='save' value='reset'>Use the standard settings</button></div></form>"
@@ -310,7 +409,7 @@ def reports_form(catalog_query: Mapping[str, str], numbers: str, lang: str) -> s
         f"<input type='hidden' name='query_{key}' value='{html.escape(value, quote=True)}'>"
         for key, value in catalog_query.items()
     )
-    orders = {"": "Catalog order", **{name: name.title() for name in sorted(SORT_FIELDS)}}
+    orders = {"": "Catalog order", **SORT_LABELS}
     return (
         f"<form action='/print' class='workflow-form'>{hidden}"
         + _choice("template", "Report", REPORTS)
@@ -375,3 +474,38 @@ def structure_summary(
         "Saved filters and templates are not rewritten.",
     ]
     return "<ul>" + "".join(f"<li>{html.escape(line)}</li>" for line in lines) + "</ul>"
+
+
+def with_drop_choice(preferences: Mapping[str, str], storage: str) -> dict[str, str]:
+    """Remember how to keep dropped pictures, along with the other preferences."""
+    return preferences_from(
+        {**{key: [value] for key, value in preferences.items()}, "drop": [storage]}
+    )
+
+
+def drop_dialog(csrf: str, catalog_query: str, storage: str) -> str:
+    """Return the question shown after a picture is dropped on a movie.
+
+    The page script fills in the movie, its revision and the file.
+    """
+    form = post_form(
+        "/edit/0/picture",
+        csrf,
+        "<input type='hidden' name='revision' value=''>"
+        f"<input type='hidden' name='catalog_query' value='{catalog_query}'>"
+        "<input type='file' name='picture' accept='image/*' hidden>"
+        "<h2 id='picture-drop-title'>Set picture</h2><p data-drop-name></p>"
+        + _choice(
+            "storage",
+            "Picture storage",
+            {label: label for label in UPLOAD_STORAGE},
+            next((label for label, key in UPLOAD_STORAGE.items() if key == storage), "Embedded"),
+        )
+        + _box("remember", "Do not ask again")
+        + "<div><button>Save picture</button> <button type='button' data-close>Cancel</button></div>",
+        attributes="enctype='multipart/form-data' class='editor-form'",
+    )
+    return (
+        "<dialog id='picture-drop' aria-labelledby='picture-drop-title' "
+        f"data-storage='{html.escape(storage, quote=True)}'>{form}</dialog>"
+    )

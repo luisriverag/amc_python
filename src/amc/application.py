@@ -1547,6 +1547,7 @@ class CatalogService:
         picture_directory: str = "pictures",
         pictures_only_if_missing: bool = False,
         extra_pictures: bool = False,
+        picture_problems: list[str] | None = None,
     ) -> list[Path]:
         """Render Ant Movie Catalog's own `$$TAG_NAME` HTML templates.
 
@@ -1571,6 +1572,7 @@ class CatalogService:
             picture_directory=picture_directory,
             pictures_only_if_missing=pictures_only_if_missing,
             extra_pictures=extra_pictures,
+            picture_problems=picture_problems,
             catalog_path=self.path,
         )
 

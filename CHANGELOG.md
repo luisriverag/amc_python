@@ -16,6 +16,9 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 - Choose the layout, rows, sorting, table columns and language each browser starts with, on a web Preferences page. It needs no account.
 - Add Help and About pages to the web. Editors can check for updates there.
 - Rename, convert, move, fill and delete custom fields on the web, with a preview and Undo. Set the default for new movies.
+- Drop a picture file on a movie in the web catalog, or on any upload form. Choose how to keep it, or let the browser remember.
+- Show any movie field or custom field as a column in the web table, and sort by any movie field. Text sorting ignores upper and lower case.
+- Copy movie and Extra pictures with web HTML exports, as a ZIP.
 - Export or print selected movies from the web. Reports can also use the current filter and a sort order.
 - Choose and order CSV export columns, including custom fields. Set the separator, title row, quotes and line breaks. Available on the desktop, web and command line.
 - Manage the pictures a catalog already has: store them, copy them out, resize or convert them to JPEG, change link types, or remove them. Works on a selection or the whole catalog, with a preview and Undo, on the desktop, web and command line. Existing picture files are never changed or deleted.

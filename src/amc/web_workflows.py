@@ -53,6 +53,9 @@ def parse_upload(content_type: str, data: bytes) -> tuple[dict[str, str], dict[s
     files: dict[str, Upload] = {}
     for part in message.iter_parts():
         name = part.get_param("name", header="content-disposition")
+        # A field that takes several files sends its name once for each file.
+        if isinstance(name, str) and name.endswith("[]") and name in files:
+            name += str(len(files))
         if not isinstance(name, str) or name in fields or name in files or part.is_multipart():
             raise ValueError("invalid or duplicate upload field")
         payload = part.get_payload(decode=True)

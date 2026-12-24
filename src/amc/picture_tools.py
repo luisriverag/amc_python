@@ -9,6 +9,7 @@ import base64
 import io
 import os
 import re
+import secrets
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import suppress
 from dataclasses import dataclass, field, replace
@@ -379,6 +380,26 @@ class PictureCopies:
 
     def discard(self) -> None:
         self._files.discard()
+
+
+class ManagedPictures(PictureCopies):
+    """Keep uploads under random names in a hidden folder beside the catalog."""
+
+    def __init__(self, catalog: Path) -> None:
+        super().__init__(catalog, "pictures_folder")
+        self._folder = self._files.root / f".{catalog.name}-pictures"
+
+    def add(self, name: str, data: bytes) -> str:
+        suffix, root = picture_suffix(data), self._files.root
+        self._folder.mkdir(exist_ok=True)
+        folder = self._folder.resolve()
+        if folder.parent != root:
+            raise ValueError("managed picture directory must be beside the catalog")
+        target = folder / (secrets.token_hex(16) + suffix)
+        self._files.created.append(target)
+        with _atomic_binary(target) as stream:
+            stream.write(data)
+        return target.relative_to(root).as_posix()
 
 
 def _set_picture(movie: Movie, item: _Item, link: str, stored: str | None) -> Movie:

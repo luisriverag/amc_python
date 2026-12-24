@@ -12,6 +12,11 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 - Returning a group no longer fails when some of its movies are at home, and leaves other people's loans alone.
 - Select, edit, check, move, sort and remove several Extras at once in the desktop. Copy them between movies, import files as Extras, and open their links and pictures.
 - Check, change, remove, copy and sort several Extras at once in the web editor. The movie page shows Extra links and pictures.
+- Show Extras as thumbnails in the desktop. Choose their size and what appears under each picture.
+- Group Extras by category, tag, checked state or another field, on the desktop and web. Select a whole group at once.
+- Sort Extras by up to three fields in one movie or many, with one Undo. Available on the desktop, web and command line (`sort-extras`).
+- Upload pictures for Extras on the web, or create an Extra from each picture file. Open the previous or next Extra.
+- Choose a file for an Extra's link in the desktop, and open the folder of a linked file.
 - Suggest values already used in the catalog for category, country, media type and similar fields, on the desktop and web.
 - Change one movie's number, or swap it with another movie, on the desktop and web.
 - Set default values for new movies and Extras, on the desktop and web.

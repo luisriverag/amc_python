@@ -59,6 +59,7 @@ from .gui_common import (
     movie_web_url,
     parse_history_limit,
 )
+from .gui_extra_view import ExtraTiles
 from .gui_layout import _wrap_toolbar
 from .html_template import _read_template, render_individual_template, render_movie_card
 from .library_tools import (
@@ -109,6 +110,11 @@ class CatalogWindow(ttk.Frame):
     move_extra_down: ttk.Button
     _extra_menu_needs: list[tuple[tk.Menu, int, str]]
     _extra_movie_number: int | None
+    extra_tiles: ExtraTiles
+    _extra_group_names: list[str]
+    _extra_groups_open: dict[tuple[str, str], bool]
+    _extra_view_choice: tk.StringVar
+    _extra_group_choice: tk.StringVar
     _extra_clipboard: list[dict[str, object]]
     _extra_clipboard_dir: Path
 
@@ -205,7 +211,10 @@ class CatalogWindow(ttk.Frame):
     copy_extra = gui_extras.copy_extra
     paste_extra = gui_extras.paste_extra
     import_extra_files = gui_extras.import_extra_files
+    check_extra = gui_extras.check_extra
     open_extra_link = gui_extras.open_extra_link
+    open_extra_folder = gui_extras.open_extra_folder
+    choose_extra_file = gui_extras.choose_extra_file
     copy_extra_link = gui_extras.copy_extra_link
     view_extra_picture = gui_extras.view_extra_picture
     copy_extra_picture = gui_extras.copy_extra_picture

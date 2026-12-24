@@ -64,6 +64,10 @@ To update movies you already have, run
 `amc -c movies.json export-csv movies.csv --fields number,title,custom:Shelf`.
 `--separator`, `--no-titles`, `--quote-all` and `--line-break` set the layout. Python's CSV export
 writes its common metadata fields as comma-separated UTF-8.
+To sort the Extras inside each movie, run
+`amc -c movies.json sort-extras --by category --by title:desc --preview`, then repeat it without
+`--preview`. Give up to three fields. `--number 4` limits it to one movie and can be repeated.
+`--scope checked` uses the checked movies.
 To take pictures along, run `amc -c movies.json export-amc out/movies.amc --pictures pictures-folder`.
 Use `catalog-folder` to copy them beside the export, `store` to put them in an AMC catalog, or `remove`
 to leave them out. `--picture-source {stored,copied,linked}` and `--picture-include {all,movies,extras}`

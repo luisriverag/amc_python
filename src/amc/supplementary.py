@@ -312,13 +312,17 @@ def paste_extras(movie: Movie, records: Iterable[Mapping[str, object]], *, xml: 
     return movie
 
 
+def file_link(path: Path, catalog: Path) -> str:
+    """Return a relative link for a file inside the catalog's folder, or its full path."""
+    root, path = catalog.resolve().parent, path.resolve()
+    return str(path.relative_to(root)) if path.is_relative_to(root) else str(path)
+
+
 def extras_from_files(paths: Iterable[Path], catalog: Path) -> list[dict[str, object]]:
     """Describe files as Extras. Images become pictures and other files become links."""
-    root = catalog.resolve().parent
     result: list[dict[str, object]] = []
     for path in paths:
-        path = path.resolve()
-        link = str(path.relative_to(root)) if path.is_relative_to(root) else str(path)
+        link = file_link(path, catalog)
         key = "picture_path" if path.suffix.casefold() in _PICTURE_SUFFIXES else "url"
         result.append({"title": path.stem, key: link})
     return result

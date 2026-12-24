@@ -17,6 +17,7 @@ from .charts import CHARTS, export_bytes
 from .collection_stats import count_by, find_field, rows_text, table_rows
 from .csv_export import layout_from_text
 from .errors import CatalogError
+from .extras_view import EXTRA_ORDER_FIELDS, keys_from_text
 from .import_plan import UPDATE_FIELDS, ImportPlan
 from .inspection import DEFAULT_MAX_INSPECT_BYTES, inspect_catalog, validate_catalog
 from .media import (
@@ -592,6 +593,21 @@ def parser() -> argparse.ArgumentParser:
         "--order", default="", metavar="FIELD", help="sort by this movie field first"
     )
     renumber.add_argument("--descending", action="store_true", help="reverse the --order sort")
+    sort_extras = commands.add_parser(
+        "sort-extras", help="sort the Extras inside each movie by up to three fields"
+    )
+    sort_extras.add_argument(
+        "--by",
+        action="append",
+        required=True,
+        metavar="FIELD[:desc]",
+        help=f"field to sort by, most important first: {', '.join(EXTRA_ORDER_FIELDS)}",
+    )
+    sort_extras.add_argument(
+        "--number", type=int, action="append", help="movie number (default: all in --scope)"
+    )
+    sort_extras.add_argument("--scope", choices=("all", "checked"), default="all")
+    sort_extras.add_argument("--preview", action="store_true", help="count movies without saving")
     convert = commands.add_parser("convert-pictures", help="move, resize or relink pictures")
     convert.add_argument("action", choices=[name.replace("_", "-") for name in ACTIONS])
     convert.add_argument("--number", type=int, action="append", help="movie number (default: all)")
@@ -1452,6 +1468,16 @@ def _run(args: argparse.Namespace) -> int:
             print(problem, file=sys.stderr)
     elif args.command == "renumber":
         service.renumber(args.start, order=args.order, reverse=args.descending)
+    elif args.command == "sort-extras":
+        scoped = _export_scope_movies(catalog, args.scope)
+        numbers = args.number or [m.number for m in (catalog if scoped is None else scoped)]
+        if args.number and args.scope != "all":
+            raise ValueError("Use --number or --scope, not both.")
+        sort_work = service.preview_extras_sort if args.preview else service.sort_extras
+        sort_outcome = sort_work(list(dict.fromkeys(numbers)), keys_from_text(args.by))
+        print(sort_outcome.summary(done=not args.preview))
+        for problem in sort_outcome.problems:
+            print(problem, file=sys.stderr)
     elif args.command == "stats":
         movies_in_scope = _export_scope_movies(catalog, args.scope)
         if args.by is not None:

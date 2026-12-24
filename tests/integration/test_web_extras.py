@@ -1,0 +1,231 @@
+"""Picture upload, groups, single pages and sorting for Extras on the web."""
+
+import io
+
+import pytest
+from PIL import Image
+from test_web_editor import editor_server, login
+
+from amc.application import CatalogService
+from amc.model import Movie
+from amc.storage import load
+from amc.supplementary import paste_extras, supplementary_rows
+from amc.web_edit import movie_revision
+
+RECORDS = [
+    {"title": "Beta", "category": "Clip", "checked": True},
+    {"title": "Alpha", "category": "Clip"},
+    {"title": "<Gamma>", "category": ""},
+]
+
+
+def _png(color="red") -> bytes:
+    data = io.BytesIO()
+    Image.new("RGB", (8, 6), color).save(data, format="PNG")
+    return data.getvalue()
+
+
+def _service(tmp_path, extension="json", movies=1, xml=False) -> CatalogService:
+    service = CatalogService(tmp_path / f"movies.{extension}")
+    for number in range(movies):
+        service.add(paste_extras(Movie(title=f"Movie {number}"), RECORDS, xml=xml))
+    return service
+
+
+def _sender(service, request, cookie, csrf):
+    def send(path, files=None, **values):
+        revision = movie_revision(load(service.path).get(1))
+        form = {"csrf": csrf, "revision": revision, **values}
+        return request(path, cookie=cookie, form=form, files=files)
+
+    return send
+
+
+@pytest.mark.parametrize("extension", ["json", "amc"])
+def test_upload_and_remove_an_extra_picture(tmp_path, extension):
+    service = _service(tmp_path, extension)
+    path = "/edit/1/extras/2"
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+        send = _sender(service, request, cookie, csrf)
+        for storage, embedded in (
+            ("Embedded", True),
+            ("Linked", False),
+            ("Copy to the catalog folder", False),
+            ("Copy to the pictures folder", False),
+        ):
+            files = {"picture": ("still.png", _png())}
+            status, headers, _ = send(path, files, action="upload", storage=storage)
+            assert status == 303 and headers["Location"] == path
+            row = supplementary_rows(load(service.path).get(1))[1]
+            assert row.title == "Alpha" and row.picture.endswith(".png")
+            record = load(service.path).get(1).extras["native_supplementary_records"][1]
+            assert bool(record.get("picture_base64")) == embedded
+            assert request("/poster/1/extra/2")[2] == _png()
+            page = request(path, cookie=cookie)[2]
+            assert b"download='Alpha.png'" in page and b"Remove picture" in page
+        assert (tmp_path / "still.png").is_file()
+        assert send(path, action="clear-picture")[0] == 303
+        assert supplementary_rows(load(service.path).get(1))[1].picture == ""
+        assert request("/poster/1/extra/2")[0] == 404
+        assert (tmp_path / "still.png").is_file()
+
+        before = service.path.read_bytes()
+        names = sorted(item.name for item in tmp_path.rglob("*"))
+        for files, values in (
+            ({"picture": ("x.png", b"not a picture")}, {"storage": "Linked"}),
+            ({"picture": ("x.png", _png())}, {"storage": "Elsewhere"}),
+            (None, {}),
+        ):
+            assert send(path, files, action="upload", **values)[0] == 422
+        assert service.path.read_bytes() == before
+        assert sorted(item.name for item in tmp_path.rglob("*")) == names
+
+
+def test_create_extras_from_picture_files(tmp_path):
+    service = _service(tmp_path)
+    path = "/edit/1/extras"
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+        send = _sender(service, request, cookie, csrf)
+        files = {"pictures[]": ("One.png", _png()), "pictures[]1": ("Two.png", _png("blue"))}
+        assert send(path, files, action="upload-new", storage="Embedded")[0] == 303
+        rows = supplementary_rows(load(service.path).get(1))
+        assert [row.title for row in rows[3:]] == ["One", "Two"]
+        assert request("/poster/1/extra/5")[2] == _png("blue")
+        files["pictures[]1"] = ("notes.txt", b"text")
+        status, _, page = send(path, files, action="upload-new", storage="Linked")
+        assert status == 422 and b"notes" in page
+        assert not list(tmp_path.glob(".movies.json-pictures/*"))
+        assert len(supplementary_rows(load(service.path).get(1))) == 5
+
+
+def test_a_repeated_file_field_keeps_every_file():
+    from amc.web_workflows import parse_upload
+
+    def body(name):
+        part = f'--x\r\nContent-Disposition: form-data; name="{name}"; filename="%s"\r\n\r\n%s\r\n'
+        return ((part % ("a", "1")) + (part % ("b", "2")) + "--x--\r\n").encode()
+
+    _, files = parse_upload("multipart/form-data; boundary=x", body("pictures[]"))
+    assert [(item.name, item.data) for item in files.values()] == [("a", b"1"), ("b", b"2")]
+    with pytest.raises(ValueError, match="duplicate"):
+        parse_upload("multipart/form-data; boundary=x", body("picture"))
+
+
+def test_failed_save_removes_uploaded_files(tmp_path, monkeypatch):
+    service = _service(tmp_path)
+    monkeypatch.setattr(service, "_write", lambda _catalog: (_ for _ in ()).throw(OSError("full")))
+    for storage in (None, "catalog_folder", "pictures_folder"):
+        with pytest.raises(OSError, match="full"):
+            service.upload_extra_pictures(
+                1, [(0, "still.png", _png())], embed=False, storage=storage
+            )
+    assert not list(tmp_path.rglob("*.png"))
+
+
+def test_xml_extras_link_to_uploads(tmp_path):
+    service = _service(tmp_path, xml=True)
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+        send = _sender(service, request, cookie, csrf)
+        path = "/edit/1/extras/1"
+        assert b"<option value='Embedded'" not in request(path, cookie=cookie)[2]
+        files = {"picture": ("still.png", _png())}
+        assert send(path, files, action="upload", storage="Embedded")[0] == 422
+        assert send(path, files, action="upload", storage="Linked")[0] == 303
+        assert request("/poster/1/extra/1")[0] == 200
+
+
+def test_single_page_links_neighbors_and_follows_moves(tmp_path):
+    service = _service(tmp_path)
+    with editor_server(service) as request:
+        assert request("/edit/1/extras/1")[0] == 403
+        cookie, csrf = login(request)
+        send = _sender(service, request, cookie, csrf)
+        first = request("/edit/1/extras/1", cookie=cookie)[2]
+        assert b"Next Extra" in first and b"Previous Extra" not in first
+        middle = request("/edit/1/extras/2", cookie=cookie)[2]
+        assert b"href='/edit/1/extras/1'>Previous" in middle
+        assert b"href='/edit/1/extras/3'>Next" in middle
+        last = request("/edit/1/extras/3", cookie=cookie)[2]
+        assert b"&lt;Gamma&gt;" in last and b"<Gamma>" not in last
+        for bad in ("0", "4", "x", "01", "1/2"):
+            assert request(f"/edit/1/extras/{bad}", cookie=cookie)[0] == 404
+        assert request("/edit/1/other/1", cookie=cookie)[0] == 404
+        assert send("/edit/1/extras/9", action="clear-picture")[0] == 404
+        assert send("/edit/1/extras/1", action="down")[1]["Location"] == "/edit/1/extras/2"
+        # The address names the Extra. A different index in the form has no effect.
+        assert send("/edit/1/extras/1", action="edit", index="2", title="New")[0] == 303
+        titles = [row.title for row in supplementary_rows(load(service.path).get(1))]
+        assert titles == ["New", "Beta", "<Gamma>"]
+        location = send("/edit/1/extras/3", action="remove", confirm="yes")[1]["Location"]
+        assert location == "/edit/1/extras"
+
+
+def test_groups_tick_boxes_without_javascript(tmp_path):
+    service = _service(tmp_path)
+    path = "/edit/1/extras"
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+
+        def ticked(query):
+            page = request(path + query, cookie=cookie)[2].decode()
+            return [
+                index for index in range(3) if f"name='extra-{index}' value='1' checked" in page
+            ]
+
+        assert ticked("") == [] and ticked("?select=all") == [0, 1, 2]
+        assert ticked("?select=checked") == [0] and ticked("?select=unchecked") == [1, 2]
+        assert ticked("?group=category&select=group&place=0") == [0, 1]
+        assert ticked("?group=category&select=group&place=99") == []
+        assert ticked("?group=%3Cb%3E&select=group&place=x") == []
+        page = request(path + "?group=category", cookie=cookie)[2]
+        assert b"<h3>Clip (2)</h3>" in page and b"<h3>No value (1)</h3>" in page
+        send = _sender(service, request, cookie, csrf)
+        response = send(path, action="check", group="category", **{"extra-1": "1"})
+        assert response[1]["Location"] == path + "?group=category"
+
+
+def test_sort_extras_across_movies(tmp_path):
+    service = _service(tmp_path, movies=3)
+
+    def titles(number):
+        return [row.title for row in supplementary_rows(load(service.path).get(number))]
+
+    start = titles(1)
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+        send = _sender(service, request, cookie, csrf)
+        path = "/manage/sort-extras"
+        assert request(path)[0] == 403
+        assert b"Then by" in request(path, cookie=cookie)[2]
+        for bad in (
+            {"sort": "unknown", "scope": "All"},
+            {"scope": "All"},
+            {"sort": "title", "sort2": "title", "scope": "All"},
+            {"sort": "title", "scope": "Selected", "numbers": "9"},
+            {"sort": "title", "scope": "Checked"},
+        ):
+            assert send(path, **bad)[0] == 422
+        assert titles(1) == start
+        values = {"sort": "category", "sort2": "title", "scope": "Selected", "numbers": "1, 3"}
+        status, _, page = send(path, **values)
+        assert status == 200 and b"Sorted the Extras of 2 movies." in page
+        assert titles(1) == titles(3) == ["Alpha", "Beta", "<Gamma>"] and titles(2) == start
+        assert send("/manage/undo")[0] == 303
+        assert titles(1) == titles(3) == start
+        # One movie, several fields.
+        assert send("/edit/1/extras", action="sort", sort="number", reverse="1")[0] == 303
+        assert titles(1) == start[::-1]
+
+
+def test_private_readers_cannot_open_or_change_extras(tmp_path):
+    service = _service(tmp_path)
+    with editor_server(service, private=True) as request:
+        headers = request("/login", form={"secret": "reader-key"})[1]
+        cookie = headers["Set-Cookie"].split(";", 1)[0]
+        assert request("/movie/1", cookie=cookie)[0] == 200
+        for path in ("/edit/1/extras", "/edit/1/extras/1", "/manage/sort-extras"):
+            assert request(path, cookie=cookie)[0] == 403
+            assert request(path, cookie=cookie, form={"csrf": "x", "action": "sort"})[0] == 403

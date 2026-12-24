@@ -175,7 +175,16 @@ custom values, picture upload, a keyboard-operable crop preview, and removal.
 supplementary records, including their category, URL, comments, tag, creator and
 checked state. The movie detail page displays these values and current custom-field values.
 Tick several Extras to check, uncheck, change one field, remove, or copy them to
-another movie by its number. **Sort all Extras** saves a new order. The detail page
+another movie by its number. **Group by** lists them by category, tag, checked state
+or another field, with a link to tick a whole group. **Sort all Extras** saves a new
+order by up to three fields. To sort many movies at once, use **Sort Extras** on the
+**Manage** page.
+
+**Open** shows one Extra on its own page, with **Previous Extra** and **Next Extra**.
+Upload a picture there, save it as a file, or remove it. Uploads have the same size
+limits and storage choices as movie pictures. XML catalogs link to the uploaded file.
+**Create Extras from pictures** adds an Extra for each file, up to 100 at a time.
+The movie detail page
 links web addresses and shows Extra pictures. It shows a linked picture only when
 the file is inside the catalog's folder.
 Check or uncheck a selection in one undoable save. **Select page** selects the

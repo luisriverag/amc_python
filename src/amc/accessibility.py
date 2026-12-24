@@ -88,7 +88,7 @@ LEGACY = (
 
 
 def legacy_reference(window: CatalogWindow) -> None:
-    from .gui import make_modal
+    from .gui_common import make_modal
 
     dialog = tk.Toplevel(window)
     dialog.title(local(window, "Where is this feature?"))
@@ -173,7 +173,8 @@ def palette(window: CatalogWindow) -> None:
 
 def choose(window, title, commands) -> None:
     """Search commands or editor fields while preserving the parent modal grab."""
-    from .gui import CatalogWindow, make_modal
+    from .gui import CatalogWindow
+    from .gui_common import make_modal
 
     previous = window.grab_current()
     focus = window.focus_get()

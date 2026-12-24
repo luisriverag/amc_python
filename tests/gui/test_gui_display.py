@@ -38,7 +38,9 @@ from PIL import Image
 
 from amc.application import CatalogService
 from amc.catalog import Catalog
-from amc.gui import _EDIT_FIELD_GROUPS, CatalogWindow, open_crop_dialog
+from amc.gui import CatalogWindow
+from amc.gui_editor import _EDIT_FIELD_GROUPS
+from amc.gui_pictures import open_crop_dialog
 from amc.model import Movie
 from amc.storage import load, save, save_native, save_xml
 
@@ -188,7 +190,7 @@ def test_script_manager_discovers_updates_and_applies_only_after_preview(
 ):
     bundled = tmp_path / "bundled"
     bundled.mkdir()
-    monkeypatch.setattr("amc.gui.BUNDLED_SCRIPTS", bundled)
+    monkeypatch.setattr("amc.gui_scripts.BUNDLED_SCRIPTS", bundled)
     (bundled / "maintenance.ifs").write_text(
         "begin SetField(fieldComments, 'Bundled'); end.", encoding="utf-8"
     )
@@ -222,7 +224,7 @@ def test_script_manager_previews_batch_and_undoes_it_in_one_step(
 ):
     scripts = tmp_path / "bundled"
     scripts.mkdir()
-    monkeypatch.setattr("amc.gui.BUNDLED_SCRIPTS", scripts)
+    monkeypatch.setattr("amc.gui_scripts.BUNDLED_SCRIPTS", scripts)
     (scripts / "batch.ifs").write_text(
         "begin SetField(fieldComments, 'Reviewed'); end.", encoding="utf-8"
     )
@@ -250,7 +252,7 @@ def test_script_editor_installs_user_copy_and_preserves_backup_on_update(
 ):
     bundled = tmp_path / "bundled"
     bundled.mkdir()
-    monkeypatch.setattr("amc.gui.BUNDLED_SCRIPTS", bundled)
+    monkeypatch.setattr("amc.gui_scripts.BUNDLED_SCRIPTS", bundled)
     original = b"begin SetField(fieldComments, 'Bundled'); end."
     edited = "begin SetField(fieldComments, 'Edited'); end."
     updated = b"uses Helper; begin SetField(fieldComments, RevisionText); end."
@@ -282,8 +284,8 @@ def test_script_editor_installs_user_copy_and_preserves_backup_on_update(
     decision = "Cancel"
     with (
         patch.object(tk.Toplevel, "wait_window", review),
-        patch("amc.gui.download_script_update", return_value=updated),
-        patch("amc.gui.PublisherUnits.download", return_value=companion),
+        patch("amc.gui_scripts.download_script_update", return_value=updated),
+        patch("amc.gui_scripts.PublisherUnits.download", return_value=companion),
         patch("amc.gui.messagebox.askyesno", return_value=True),
     ):
         _buttons(manager)["Check for Update…"].invoke()
@@ -292,8 +294,8 @@ def test_script_editor_installs_user_copy_and_preserves_backup_on_update(
     decision = "Install Script Revision"
     with (
         patch.object(tk.Toplevel, "wait_window", review),
-        patch("amc.gui.download_script_update", return_value=updated) as download,
-        patch("amc.gui.PublisherUnits.download", return_value=companion) as unit_download,
+        patch("amc.gui_scripts.download_script_update", return_value=updated) as download,
+        patch("amc.gui_scripts.PublisherUnits.download", return_value=companion) as unit_download,
         patch("amc.gui.messagebox.askyesno", return_value=True),
     ):
         _buttons(manager)["Check for Update…"].invoke()
@@ -305,7 +307,7 @@ def test_script_editor_installs_user_copy_and_preserves_backup_on_update(
     assert preview_catalog_script(user_script, Movie()).movie.comments == "Updated"
     assert user_script.with_suffix(".ifs.bak").read_text(encoding="utf-8") == edited
     with (
-        patch("amc.gui.download_script_update", return_value=b"begin broken("),
+        patch("amc.gui_scripts.download_script_update", return_value=b"begin broken("),
         patch("amc.gui.messagebox.askyesno", return_value=True),
         patch("amc.gui.messagebox.showerror") as error,
     ):
@@ -329,7 +331,7 @@ def test_script_manager_cancel_button_discards_pending_preview(
 ):
     scripts = tmp_path / "bundled"
     scripts.mkdir()
-    monkeypatch.setattr("amc.gui.BUNDLED_SCRIPTS", scripts)
+    monkeypatch.setattr("amc.gui_scripts.BUNDLED_SCRIPTS", scripts)
     (scripts / "batch.ifs").write_text(
         "begin SetField(fieldComments, 'Reviewed'); end.", encoding="utf-8"
     )
@@ -371,12 +373,12 @@ def test_movie_navigation_respects_visible_results(real_root: tk.Tk, tmp_path: P
     window.service.add(Movie(title="Arrival"))
     window.service.add(Movie(title="Moon"))
     window.refresh()
-    with patch("amc.gui.simpledialog.askinteger", return_value=2):
+    with patch("tkinter.simpledialog.askinteger", return_value=2):
         window.go_to_movie_number()
     assert window.table.selection() == ("2",)
     window.search_text.set("Moon")
     with (
-        patch("amc.gui.simpledialog.askinteger", return_value=2),
+        patch("tkinter.simpledialog.askinteger", return_value=2),
         patch("amc.gui.messagebox.showinfo") as info,
     ):
         window.go_to_movie_number()
@@ -1622,7 +1624,7 @@ def test_update_from_imdb_dialog_previews_then_applies_a_real_change(
     real_root.update()
 
     with patch(
-        "amc.gui.fetch_omdb_record",
+        "amc.gui_transfer.fetch_omdb_record",
         return_value={
             "Response": "True",
             "Title": "Alien",
@@ -1659,7 +1661,7 @@ def test_update_from_imdb_dialog_reports_a_lookup_failure_without_closing(
     real_root.update()
 
     with (
-        patch("amc.gui.fetch_omdb_record", side_effect=OSError("OMDb request failed")),
+        patch("amc.gui_transfer.fetch_omdb_record", side_effect=OSError("OMDb request failed")),
         patch("amc.gui.messagebox.showerror") as showerror,
     ):
         window.update_from_imdb()
@@ -2357,7 +2359,7 @@ def test_catalog_creation_saved_filter_and_grid(real_root, tmp_path):
     window = _open_window(real_root, tmp_path)
     window.search_text.set("Alien")
     window.view_filter.set("Missing rating")
-    with patch("amc.gui.simpledialog.askstring", return_value="Unrated"):
+    with patch("tkinter.simpledialog.askstring", return_value="Unrated"):
         window._save_filter()
     window.clear_filters()
     window._list_filters()
@@ -2409,7 +2411,7 @@ def test_print_presets_save_reopen_apply_and_remove(real_root, tmp_path):
     dialog = _toplevels(real_root)[0]
     for label, value in (("Paper", "Letter"), ("Orientation", "Landscape"), ("Margin (mm)", "20")):
         _labeled_widget(dialog, label).set(value)
-    with patch("amc.gui.simpledialog.askstring", return_value="Booklet"):
+    with patch("tkinter.simpledialog.askstring", return_value="Booklet"):
         _buttons(dialog)["Save Print Preset"].invoke()
     saved = (PrintPreset("Booklet", "Letter", True, 20),)
     assert load_preferences(window.preferences_path).print_presets == saved
@@ -2424,14 +2426,14 @@ def test_print_presets_save_reopen_apply_and_remove(real_root, tmp_path):
     assert _labeled_widget(dialog, "Orientation").get() == "Landscape"
     assert _labeled_widget(dialog, "Margin (mm)").get() == "20"
     with (
-        patch("amc.gui.simpledialog.askstring", return_value="booklet"),
+        patch("tkinter.simpledialog.askstring", return_value="booklet"),
         patch("amc.gui.messagebox.askyesno", return_value=False),
     ):
         _buttons(dialog)["Save Print Preset"].invoke()
     assert load_preferences(window.preferences_path).print_presets == saved
     with (
         patch("amc.gui.messagebox.askyesno", return_value=True),
-        patch("amc.gui.save_preferences", side_effect=OSError("read-only")),
+        patch("amc.gui_print.save_preferences", side_effect=OSError("read-only")),
         patch("amc.gui.messagebox.showerror") as error,
     ):
         _buttons(dialog)["Remove Print Preset"].invoke()
@@ -2476,7 +2478,7 @@ def test_picture_file_clipboard_cancel_and_undo(real_root, tmp_path):
     image.write_bytes(_png_bytes())
     w.table.selection_set("1")
     with (
-        patch("amc.gui.ImageGrab.grabclipboard", return_value=[str(image)]),
+        patch("amc.gui_pictures.ImageGrab.grabclipboard", return_value=[str(image)]),
         patch("amc.gui.messagebox.askyesno", side_effect=[False, True]),
     ):
         w.paste_picture(system=True)
@@ -2805,7 +2807,7 @@ def test_custom_column_sorts_numbers_with_missing_last_and_preserves_storage(rea
 
 @pytest.mark.parametrize("error", [ImportError, TypeError])
 def test_photo_preserves_color_and_transparency_without_pillow_bridge(real_root, error):
-    from amc.gui import _tk_photo
+    from amc.gui_common import _tk_photo
 
     image = Image.new("RGBA", (2, 1))
     image.putpixel((0, 0), (12, 34, 56, 255))
@@ -3468,7 +3470,7 @@ def test_title_jump_check_and_column_drag_preserve_selected_row(real_root, tmp_p
     w.service.add(Movie(title="Avatar"))
     w.refresh()
     assert w._type_title(SimpleNamespace(state=4, char="A")) is None
-    with patch("amc.gui.time.monotonic", side_effect=[10, 10.3, 12, 15]):
+    with patch("amc.gui_menus.time.monotonic", side_effect=[10, 10.3, 12, 15]):
         for key, number in [("A", "1"), ("v", "2"), ("z", "2"), ("a", "1")]:
             w._type_title(SimpleNamespace(state=0, char=key))
             assert w.table.selection() == (number,)
@@ -3503,7 +3505,7 @@ def test_system_image_variants_and_saved_search_history(real_root, tmp_path):
     original = w.path.read_bytes()
     with (
         patch(
-            "amc.gui.ImageGrab.grabclipboard",
+            "amc.gui_pictures.ImageGrab.grabclipboard",
             side_effect=[None, [str(w.path)], Image.new("RGB", (4, 3), "red")],
         ),
         patch("tkinter.messagebox.showerror") as error,
@@ -3565,7 +3567,7 @@ def test_migration_browse_invalid_source_and_cancel(real_root, tmp_path):
 def test_script_folder_options_lock_and_offline_preview(real_root, tmp_path, monkeypatch):
     folder = tmp_path / "Legacy"
     folder.mkdir()
-    monkeypatch.setattr("amc.gui.BUNDLED_SCRIPTS", folder)
+    monkeypatch.setattr("amc.gui_scripts.BUNDLED_SCRIPTS", folder)
     w = _open_window(real_root, tmp_path)
     w.table.selection_set("1")
     w.run_catalog_script()
@@ -3736,7 +3738,7 @@ def test_editor_picture_draft_and_crop_cancel_preserve_original(real_root, tmp_p
     with (
         patch("tkinter.filedialog.askopenfilename", side_effect=["", str(w.path), str(poster)]),
         patch("tkinter.messagebox.showerror") as error,
-        patch("amc.gui.open_crop_dialog") as crop,
+        patch("amc.gui_editor.open_crop_dialog") as crop,
     ):
         buttons["Clear"].invoke()
         buttons["Crop"].invoke()
@@ -4108,7 +4110,7 @@ def test_desktop_manager_previews_and_applies_original_bundled_script(
     scripts.mkdir()
     with ZipFile(repository / "tools/packaging/extras/amc-4.2.3.3-scripts.zip") as archive:
         (scripts / script_name).write_bytes(archive.read(script_name))
-    monkeypatch.setattr("amc.gui.BUNDLED_SCRIPTS", scripts)
+    monkeypatch.setattr("amc.gui_scripts.BUNDLED_SCRIPTS", scripts)
     path = tmp_path / "catalog.amc"
     CatalogService(path).add(Movie(original_title="Example", director="Original Director"))
     window = CatalogWindow(real_root, path, preferences_path=tmp_path / "prefs.json")
@@ -4164,7 +4166,7 @@ def test_desktop_script_batch_uses_approved_files_and_renumbers(real_root, tmp_p
         "log.Add(GetField(fieldOriginalTitle)); log.SaveToFile('out.txt'); end.",
         encoding="utf-8",
     )
-    monkeypatch.setattr("amc.gui.BUNDLED_SCRIPTS", scripts)
+    monkeypatch.setattr("amc.gui_scripts.BUNDLED_SCRIPTS", scripts)
     source = tmp_path / "list.txt"
     source.write_bytes(b"start\r\n")
     path = tmp_path / "catalog.amc"

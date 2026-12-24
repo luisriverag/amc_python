@@ -9,33 +9,30 @@ from PIL import Image, UnidentifiedImageError
 
 from amc.catalog import Catalog
 from amc.errors import CorruptCatalogError
-from amc.gui import (
+from amc.gui import CatalogWindow, main, run
+from amc.gui_common import (
+    loan_event_row,
+    make_modal,
+    movie_row,
+    movie_web_url,
+    parse_history_limit,
+    poster_size,
+)
+from amc.gui_editor import (
     _EDIT_FIELD_GROUPS,
     _EDIT_FLOAT_FIELDS,
     _EDIT_INTEGER_FIELDS,
     _EDIT_TEXT_FIELDS,
-    CatalogWindow,
-    crop_box_from_canvas,
-    crop_image_bytes,
-    filter_movies,
-    loan_event_row,
-    main,
-    make_modal,
     movie_from_form,
-    movie_row,
-    movie_web_url,
     movie_with_picture,
-    open_crop_dialog,
-    parse_extensions,
-    parse_history_limit,
-    poster_size,
-    poster_source,
-    run,
 )
+from amc.gui_pictures import crop_box_from_canvas, crop_image_bytes, open_crop_dialog
+from amc.gui_transfer import parse_extensions
 from amc.loans import LoanEvent
 from amc.media import DEFAULT_MEDIA_EXTENSIONS
 from amc.model import Movie
 from amc.preferences import GuiPreferences
+from amc.presentation import filter_movies, poster_source
 
 
 def test_window_sort_delegates_to_application_service():
@@ -529,8 +526,8 @@ def test_window_import_media_inspects_selected_files_and_adds_them():
         patch("amc.gui.tk.Toplevel", return_value=dialog),
         patch("amc.gui.ttk.Label", return_value=Mock()),
         patch("amc.gui.ttk.Button", return_value=Mock()),
-        patch("amc.gui.make_modal"),
-        patch("amc.gui.movie_from_media", side_effect=movies),
+        patch("amc.gui_transfer.make_modal"),
+        patch("amc.gui_transfer.movie_from_media", side_effect=movies),
         patch("amc.gui.messagebox.showinfo") as showinfo,
     ):
         window.import_media()
@@ -552,14 +549,14 @@ def test_window_import_media_expands_a_chosen_folder():
         patch("amc.gui.filedialog.askdirectory", return_value="folder"),
         patch("amc.gui.messagebox.askyesno", side_effect=[True, True, False]) as recurse_prompt,
         patch(
-            "amc.gui.simpledialog.askstring", side_effect=["1", None, None, "full"]
+            "tkinter.simpledialog.askstring", side_effect=["1", None, None, "full"]
         ) as extensions_prompt,
-        patch("amc.gui.discover_media", return_value=discovered) as discover,
+        patch("amc.gui_transfer.discover_media", return_value=discovered) as discover,
         patch("amc.gui.tk.Toplevel", return_value=dialog),
         patch("amc.gui.ttk.Label", return_value=Mock()),
         patch("amc.gui.ttk.Button", return_value=Mock()),
-        patch("amc.gui.make_modal"),
-        patch("amc.gui.movie_from_media", side_effect=movies),
+        patch("amc.gui_transfer.make_modal"),
+        patch("amc.gui_transfer.movie_from_media", side_effect=movies),
         patch("amc.gui.messagebox.showinfo") as showinfo,
     ):
         window.import_media()
@@ -581,13 +578,13 @@ def test_window_import_media_narrows_folder_scan_to_chosen_extensions():
         patch("amc.gui.messagebox.askyesnocancel", return_value=True),
         patch("amc.gui.filedialog.askdirectory", return_value="folder"),
         patch("amc.gui.messagebox.askyesno", return_value=False),
-        patch("amc.gui.simpledialog.askstring", side_effect=[" mkv, mp4 ", None, "full"]),
-        patch("amc.gui.discover_media", return_value=discovered) as discover,
+        patch("tkinter.simpledialog.askstring", side_effect=[" mkv, mp4 ", None, "full"]),
+        patch("amc.gui_transfer.discover_media", return_value=discovered) as discover,
         patch("amc.gui.tk.Toplevel", return_value=dialog),
         patch("amc.gui.ttk.Label", return_value=Mock()),
         patch("amc.gui.ttk.Button", return_value=Mock()),
-        patch("amc.gui.make_modal"),
-        patch("amc.gui.movie_from_media", side_effect=movies),
+        patch("amc.gui_transfer.make_modal"),
+        patch("amc.gui_transfer.movie_from_media", side_effect=movies),
         patch("amc.gui.messagebox.showinfo"),
     ):
         window.import_media()
@@ -604,8 +601,8 @@ def test_window_import_media_reports_no_files_found_in_folder():
         patch("amc.gui.messagebox.askyesnocancel", return_value=True),
         patch("amc.gui.filedialog.askdirectory", return_value="empty-folder"),
         patch("amc.gui.messagebox.askyesno", return_value=False),
-        patch("amc.gui.simpledialog.askstring", side_effect=[None, None, "full"]),
-        patch("amc.gui.discover_media", return_value=[]),
+        patch("tkinter.simpledialog.askstring", side_effect=[None, None, "full"]),
+        patch("amc.gui_transfer.discover_media", return_value=[]),
         patch("amc.gui.tk.Toplevel") as toplevel,
         patch("amc.gui.messagebox.showinfo") as showinfo,
     ):
@@ -626,9 +623,9 @@ def test_window_import_media_reports_invalid_folder(tmp_path: Path):
             return_value=str(tmp_path / "missing"),
         ),
         patch("amc.gui.messagebox.askyesno", return_value=False),
-        patch("amc.gui.simpledialog.askstring", side_effect=[None, None, "full"]),
+        patch("tkinter.simpledialog.askstring", side_effect=[None, None, "full"]),
         patch(
-            "amc.gui.discover_media",
+            "amc.gui_transfer.discover_media",
             side_effect=ValueError("media path does not exist"),
         ),
         patch("amc.gui.tk.Toplevel") as toplevel,
@@ -662,8 +659,8 @@ def test_window_import_media_can_be_cancelled_mid_scan():
         patch("amc.gui.tk.Toplevel", return_value=dialog),
         patch("amc.gui.ttk.Label", return_value=Mock()),
         patch("amc.gui.ttk.Button") as button,
-        patch("amc.gui.make_modal"),
-        patch("amc.gui.movie_from_media", side_effect=fake_movie_from_media),
+        patch("amc.gui_transfer.make_modal"),
+        patch("amc.gui_transfer.movie_from_media", side_effect=fake_movie_from_media),
     ):
         window.import_media()
 
@@ -686,8 +683,8 @@ def test_window_import_media_reports_invalid_media_without_mutating_catalog():
         patch("amc.gui.tk.Toplevel", return_value=dialog),
         patch("amc.gui.ttk.Label", return_value=Mock()),
         patch("amc.gui.ttk.Button", return_value=Mock()),
-        patch("amc.gui.make_modal"),
-        patch("amc.gui.movie_from_media", side_effect=ValueError("bad media")),
+        patch("amc.gui_transfer.make_modal"),
+        patch("amc.gui_transfer.movie_from_media", side_effect=ValueError("bad media")),
         patch("amc.gui.messagebox.showerror") as showerror,
     ):
         window.import_media()
@@ -893,7 +890,7 @@ def test_window_html_export_with_ant_template_renders_full_and_individual():
         patch("amc.gui.ttk.Combobox"),
         patch("amc.gui.ttk.Frame"),
         patch("amc.gui.ttk.Button") as button,
-        patch("amc.gui.make_modal"),
+        patch("amc.gui_transfer.make_modal"),
         patch("amc.gui.messagebox.showinfo") as showinfo,
         patch("amc.gui.messagebox.showerror") as showerror,
     ):
@@ -958,7 +955,7 @@ def test_window_html_export_template_dialog_requires_at_least_one_section():
         patch("amc.gui.ttk.Combobox"),
         patch("amc.gui.ttk.Frame"),
         patch("amc.gui.ttk.Button") as button,
-        patch("amc.gui.make_modal"),
+        patch("amc.gui_transfer.make_modal"),
         patch("amc.gui.messagebox.showerror") as showerror,
     ):
         window.export_catalog()
@@ -993,7 +990,7 @@ def test_window_html_export_template_dialog_requires_a_template_when_enabled():
         patch("amc.gui.ttk.Combobox"),
         patch("amc.gui.ttk.Frame"),
         patch("amc.gui.ttk.Button") as button,
-        patch("amc.gui.make_modal"),
+        patch("amc.gui_transfer.make_modal"),
         patch("amc.gui.messagebox.showerror") as showerror,
     ):
         window.export_catalog()

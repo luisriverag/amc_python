@@ -762,7 +762,7 @@ def script_sources_window(parent: CatalogWindow) -> None:
 
 def structure_window(parent: CatalogWindow, editor: tk.Toplevel, field) -> None:
     from .custom_fields import CUSTOM_FIELD_TYPES, _definitions
-    from .gui import make_modal
+    from .gui_common import make_modal
     from .schema_review import field_defaults, plan_field_change
 
     source = parent.service.catalog

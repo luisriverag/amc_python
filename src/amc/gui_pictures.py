@@ -1,0 +1,520 @@
+"""Picture viewer, cropping, assignment and repair."""
+
+from __future__ import annotations
+
+import functools
+import io
+import math
+import subprocess
+import tkinter as tk
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from tkinter import filedialog, messagebox, ttk
+from typing import TYPE_CHECKING
+
+from PIL import Image, ImageGrab, ImageTk, UnidentifiedImageError
+
+from .gui_common import _IMAGE_FILETYPES, _SERVICE_ERRORS, _tk_photo, make_modal, poster_size
+from .library_tools import missing_links, picture_image, repair_candidates
+from .translations import local
+
+if TYPE_CHECKING:
+    from .gui import CatalogWindow
+
+
+def crop_box_from_canvas(
+    rectangle: tuple[float, float, float, float],
+    display_size: tuple[int, int],
+    image_size: tuple[int, int],
+) -> tuple[int, int, int, int]:
+    """Map a dragged canvas rectangle to a clamped, ordered image-pixel crop box.
+
+    *rectangle* is a possibly unordered, possibly out-of-bounds ``(x1, y1, x2,
+    y2)`` in canvas coordinates, as produced while dragging a selection over a
+    scaled preview of *display_size* showing an image of *image_size*.
+    """
+    display_width, display_height = display_size
+    image_width, image_height = image_size
+    if display_width < 1 or display_height < 1:
+        raise ValueError("display dimensions must be positive")
+    if image_width < 1 or image_height < 1:
+        raise ValueError("image dimensions must be positive")
+    x1, y1, x2, y2 = rectangle
+    left, right = sorted((x1, x2))
+    top, bottom = sorted((y1, y2))
+    left = min(max(left, 0.0), display_width)
+    right = min(max(right, 0.0), display_width)
+    top = min(max(top, 0.0), display_height)
+    bottom = min(max(bottom, 0.0), display_height)
+    scale_x = image_width / display_width
+    scale_y = image_height / display_height
+    box = (
+        max(0, min(image_width, round(left * scale_x))),
+        max(0, min(image_height, round(top * scale_y))),
+        max(0, min(image_width, round(right * scale_x))),
+        max(0, min(image_height, round(bottom * scale_y))),
+    )
+    if box[2] <= box[0] or box[3] <= box[1]:
+        raise ValueError("the crop selection is empty")
+    return box
+
+
+def crop_image_bytes(image_bytes: bytes, box: tuple[int, int, int, int]) -> bytes:
+    """Crop encoded image bytes to *box*, re-encoding in the source format."""
+    with Image.open(io.BytesIO(image_bytes)) as source:
+        image_format = source.format or "PNG"
+        cropped = source.crop(box)
+        output = io.BytesIO()
+        cropped.save(output, format=image_format)
+        return output.getvalue()
+
+
+@dataclass
+class _CropSelection:
+    """Mutable drag-to-select state for `open_crop_dialog`'s canvas
+    callbacks, plus a reference to the displayed `PhotoImage` so it isn't
+    garbage-collected while the dialog is still showing it."""
+
+    photo: ImageTk.PhotoImage | tk.PhotoImage
+    start: tuple[float, float] = (0.0, 0.0)
+    rect: int | None = None
+
+
+def open_crop_dialog(
+    parent: tk.Misc,
+    image_bytes: bytes,
+    *,
+    on_apply: Callable[[tuple[int, int, int, int]], None],
+) -> None:
+    """Show a draggable-rectangle crop editor over *image_bytes*.
+
+    Calls *on_apply* with the selected crop box, in the source image's own
+    pixel coordinates, only when the user drags a selection and accepts it.
+    The caller decides what to do with the box — e.g. crop bytes immediately
+    with `crop_image_bytes`, or keep it to pass into a later batch operation.
+    """
+    with Image.open(io.BytesIO(image_bytes)) as source:
+        source.load()
+        image_size = source.size
+        display_size = poster_size(*image_size, maximum=(480, 480))
+        preview = source.copy()
+        preview.thumbnail(display_size, Image.Resampling.LANCZOS)
+        photo = _tk_photo(preview, master=parent)
+
+    dialog = tk.Toplevel(parent)
+    dialog.title("Crop picture")
+    dialog.transient(parent.winfo_toplevel())
+    ttk.Label(
+        dialog,
+        text="Drag a rectangle over the picture, then Apply Crop.",
+        padding=(8, 8, 8, 0),
+    ).pack()
+    canvas = tk.Canvas(
+        dialog,
+        width=display_size[0],
+        height=display_size[1],
+        highlightthickness=0,
+        cursor="crosshair",
+    )
+    canvas.pack(padx=8, pady=8)
+    canvas.create_image(0, 0, anchor="nw", image=photo)
+    selection = _CropSelection(photo)
+
+    def begin(event: tk.Event) -> None:
+        selection.start = (event.x, event.y)
+        if selection.rect is not None:
+            canvas.delete(selection.rect)
+        selection.rect = canvas.create_rectangle(
+            event.x, event.y, event.x, event.y, outline="red", width=2
+        )
+
+    def drag(event: tk.Event) -> None:
+        if selection.rect is not None:
+            start_x, start_y = selection.start
+            canvas.coords(selection.rect, start_x, start_y, event.x, event.y)
+
+    canvas.bind("<ButtonPress-1>", begin)
+    canvas.bind("<B1-Motion>", drag)
+
+    def accept() -> None:
+        if selection.rect is None:
+            messagebox.showerror(
+                local(dialog, "Crop picture"),
+                local(dialog, "Drag a rectangle to select a crop area."),
+                parent=dialog,
+            )
+            return
+        rect_x1, rect_y1, rect_x2, rect_y2 = canvas.coords(selection.rect)
+        try:
+            box = crop_box_from_canvas(
+                (rect_x1, rect_y1, rect_x2, rect_y2), display_size, image_size
+            )
+        except ValueError as error:
+            messagebox.showerror(local(dialog, "Crop picture"), str(error), parent=dialog)
+            return
+        dialog.destroy()
+        on_apply(box)
+
+    buttons = ttk.Frame(dialog)
+    buttons.pack(fill="x", padx=8, pady=(0, 8))
+    cancel_button = ttk.Button(buttons, text="Cancel", command=dialog.destroy)
+    cancel_button.pack(side="right")
+    ttk.Button(buttons, text="Apply Crop", command=accept).pack(side="right", padx=(0, 4))
+    make_modal(dialog, focus=cancel_button)
+
+
+def _drop_picture(self: CatalogWindow, event) -> str:
+    try:
+        files = self.tk.splitlist(event.data)
+        if len(files) != 1 or not self.service.is_writable:
+            return "refuse_drop"
+        path = Path(files[0])
+        if not path.is_file() or path.suffix.casefold() not in {
+            ".png",
+            ".jpg",
+            ".jpeg",
+            ".webp",
+            ".gif",
+            ".bmp",
+        }:
+            raise ValueError("Drop one image file.")
+        row = (
+            self.table.identify_row(int(event.y_root) - self.table.winfo_rooty())
+            if event.widget == self.table
+            else ""
+        )
+        movie = self.service.catalog.get(int(row)) if row else self._single_movie()
+        if messagebox.askyesno(
+            local(self, "Set Picture"),
+            f"Embed {path.name} for {movie.display_title()}?",
+            parent=self,
+        ):
+            self.service.set_picture(movie.number, path, embed=True)
+            self.refresh(reveal=movie.number)
+            return "copy"
+    except _SERVICE_ERRORS as error:
+        messagebox.showerror(local(self, "Set Picture"), str(error), parent=self)
+    return "refuse_drop"
+
+
+def copy_picture(self: CatalogWindow) -> None:
+    try:
+        image = picture_image(self._single_movie(), self.path)
+        data = io.BytesIO()
+        image.save(data, format="PNG")
+        self._picture_clipboard = data.getvalue()
+        self.update_action_states()
+        self.status.configure(text="Picture copied to AMC clipboard")
+    except (*_SERVICE_ERRORS, Image.DecompressionBombError) as error:
+        messagebox.showerror(local(self, "Copy Picture"), str(error), parent=self)
+
+
+def paste_picture(self: CatalogWindow, *, system: bool = False) -> None:
+    try:
+        movie = self._single_movie()
+        data = self._picture_clipboard
+        if system:
+            image = ImageGrab.grabclipboard()
+            if isinstance(image, list) and len(image) == 1:
+                file = Path(image[0])
+                if not file.is_file() or file.suffix.lower() not in {
+                    ".png",
+                    ".jpg",
+                    ".jpeg",
+                    ".webp",
+                    ".gif",
+                    ".bmp",
+                }:
+                    raise ValueError("Copy one supported image file.")
+                if not messagebox.askyesno(
+                    local(self, "Paste Picture"), f"Embed {file.name}?", parent=self
+                ):
+                    return
+                self.service.set_picture(movie.number, file, embed=True)
+                self.refresh(reveal=movie.number)
+                return
+            if not isinstance(image, Image.Image):
+                raise ValueError("Copy one image to the system clipboard first.")
+            if image.width * image.height > 40_000_000:
+                raise ValueError("Picture exceeds 40 megapixels")
+            buf = io.BytesIO()
+            image.save(buf, format="PNG")
+            data = buf.getvalue()
+        if not data:
+            raise ValueError("Copy a picture in AMC first.")
+        self.service.upload_picture(movie.number, data, embed=True)
+        self.refresh(reveal=movie.number)
+    except (
+        *_SERVICE_ERRORS,
+        RuntimeError,
+        NotImplementedError,
+        subprocess.SubprocessError,
+    ) as error:
+        messagebox.showerror(local(self, "Paste Picture"), str(error), parent=self)
+
+
+def view_picture(self: CatalogWindow) -> None:
+    try:
+        movie = self._single_movie()
+        original = picture_image(movie, self.path)
+    except (*_SERVICE_ERRORS, Image.DecompressionBombError) as error:
+        messagebox.showerror(local(self, "View Picture"), str(error), parent=self)
+        return
+    dialog = tk.Toplevel(self)
+    dialog.title(movie.display_title())
+    dialog.geometry("800x600")
+    bar = ttk.Frame(dialog)
+    bar.pack(fill="x")
+    canvas = tk.Canvas(dialog, background="#17212b", highlightthickness=0)
+    canvas.pack(fill="both", expand=True)
+    scale = 0.0
+    angle = 0
+    photo = None
+
+    def draw(action: str) -> None:
+        nonlocal photo, scale, angle
+        if action == "Rotate":
+            angle = (angle + 90) % 360
+        width, height = original.size if angle % 180 == 0 else original.size[::-1]
+        fit = min(canvas.winfo_width() / width, canvas.winfo_height() / height, 1.0)
+        if action == "Fit":
+            scale = 0
+        elif action == "100%":
+            scale = 1
+        elif action in ("+", "−"):
+            scale = (scale or fit) * (1.25 if action == "+" else 0.8)
+        factor = min(scale or fit, 8, math.sqrt(40000000 / (width * height)))
+        size = max(1, int(original.width * factor)), max(1, int(original.height * factor))
+        photo = _tk_photo(
+            original.resize(size, Image.Resampling.LANCZOS).rotate(-angle, expand=True),
+            master=dialog,
+        )
+        canvas.delete("all")
+        canvas.create_image(
+            max(photo.width(), canvas.winfo_width()) // 2,
+            max(photo.height(), canvas.winfo_height()) // 2,
+            image=photo,
+        )
+        canvas.configure(scrollregion=canvas.bbox("all"))
+
+    for label in ("Fit", "100%", "−", "+", "Rotate"):
+        ttk.Button(bar, text=label, command=functools.partial(draw, label)).pack(side="left")
+    ttk.Label(bar, text="Drag to pan").pack(side="right")
+    canvas.bind("<Configure>", lambda _: draw(""))
+    canvas.bind("<ButtonPress-1>", lambda e: canvas.scan_mark(e.x, e.y))
+    canvas.bind("<B1-Motion>", lambda e: canvas.scan_dragto(e.x, e.y, gain=1))
+    dialog.bind("<Escape>", lambda _: dialog.destroy())
+
+
+def repair_links(self: CatalogWindow) -> None:
+    try:
+        missing = missing_links(self.service.catalog, self.path)
+        if not missing:
+            messagebox.showinfo(
+                local(self, "Picture Links"),
+                local(self, "No broken picture links."),
+                parent=self,
+            )
+            return
+        directory = filedialog.askdirectory(
+            title=f"Find {len(missing)} missing pictures", parent=self
+        )
+        if not directory:
+            return
+        matches = repair_candidates(missing, self.path, Path(directory))
+        if not matches:
+            messagebox.showinfo(
+                local(self, "Picture Links"),
+                local(self, "No unique filename matches."),
+                parent=self,
+            )
+            return
+        if messagebox.askyesno(
+            local(self, "Repair Picture Links"),
+            f"Relink {len(matches)} of {len(missing)} pictures? Ambiguous names will be skipped.\n"
+            + "\n".join(f"#{n} → {path}" for n, path in list(matches.items())[:8]),
+            parent=self,
+        ):
+            self.service.set_picture_many(matches.items())
+            self.refresh()
+    except (*_SERVICE_ERRORS, Image.DecompressionBombError, SyntaxError) as error:
+        messagebox.showerror(local(self, "Picture Links"), str(error), parent=self)
+
+
+def export_artwork(self: CatalogWindow) -> None:
+    try:
+        movie = self._single_movie()
+        target = filedialog.asksaveasfilename(
+            parent=self,
+            title=local(self, "Export Artwork"),
+            initialfile=Path(movie.picture).name or "poster.jpg",
+        )
+        if target:
+            if Path(target).resolve() == self.path.resolve():
+                raise ValueError("Choose a separate file for the artwork.")
+            self.service.export_picture(movie.number, target)
+    except _SERVICE_ERRORS as exc:
+        messagebox.showerror(local(self, "Artwork"), str(exc), parent=self)
+
+
+def set_pictures(self: CatalogWindow) -> None:
+    """Link or embed one chosen picture for every selected movie."""
+    movies = self.selected_movies()
+    if not movies:
+        return
+    selected = filedialog.askopenfilename(
+        parent=self.winfo_toplevel(),
+        title=local(self, "Choose poster"),
+        filetypes=_IMAGE_FILETYPES,
+    )
+    if not selected:
+        return
+    description = (
+        movies[0].display_title() if len(movies) == 1 else f"these {len(movies)} selected movies"
+    )
+    embed = messagebox.askyesno(
+        local(self, "Set pictures"),
+        f"Embed this picture in the catalog for {description}? Choose "
+        "No to store a linked path instead.",
+        parent=self,
+    )
+    try:
+        self.service.set_picture_many([(movie.number, selected) for movie in movies], embed=embed)
+    except _SERVICE_ERRORS as error:
+        messagebox.showerror(local(self, "Could not set pictures"), str(error), parent=self)
+        return
+    self.refresh()
+
+
+def assign_pictures(self: CatalogWindow) -> None:
+    """Assign a distinct picture file to each selected movie in one write."""
+    movies = self.selected_movies()
+    if not movies:
+        return
+    dialog = tk.Toplevel(self)
+    dialog.title("Assign pictures")
+    dialog.transient(self.winfo_toplevel())
+    ttk.Label(
+        dialog,
+        text=local(
+            self,
+            "Browse a picture for each movie below, then Apply. Movies left unassigned keep their current picture. Crop is optional and only applies to embedded pictures.",
+        ),
+        wraplength=520,
+        justify="left",
+    ).grid(row=0, column=0, sticky="w", padx=8, pady=(8, 4))
+
+    canvas = tk.Canvas(
+        dialog, highlightthickness=0, width=520, height=min(320, 32 * len(movies) + 8)
+    )
+    scrollbar = ttk.Scrollbar(dialog, orient="vertical", command=canvas.yview)
+    rows_frame = ttk.Frame(canvas)
+    rows_frame.bind(
+        "<Configure>",
+        lambda _event: canvas.configure(scrollregion=canvas.bbox("all")),
+    )
+    canvas.create_window((0, 0), window=rows_frame, anchor="nw")
+    canvas.configure(yscrollcommand=scrollbar.set)
+    canvas.grid(row=1, column=0, sticky="nsew", padx=(8, 0), pady=4)
+    scrollbar.grid(row=1, column=1, sticky="ns", pady=4)
+    dialog.rowconfigure(1, weight=1)
+    dialog.columnconfigure(0, weight=1)
+
+    assignments: dict[int, str] = {}
+    crops: dict[int, tuple[int, int, int, int]] = {}
+    first_browse_button: ttk.Button | None = None
+    for row, movie in enumerate(movies):
+        ttk.Label(rows_frame, text=movie.display_title(), width=30, anchor="w").grid(
+            row=row, column=0, sticky="w", pady=2
+        )
+        status = ttk.Label(rows_frame, text="(unassigned)", width=24, anchor="w")
+        status.grid(row=row, column=1, sticky="w", padx=(4, 4))
+
+        def describe(number: int, status: ttk.Label = status) -> None:
+            name = Path(assignments[number]).name
+            status.configure(text=f"{name} (cropped)" if number in crops else name)
+
+        def choose(number: int = movie.number, status: ttk.Label = status) -> None:
+            selected = filedialog.askopenfilename(
+                parent=dialog,
+                title=local(dialog, "Choose poster"),
+                filetypes=_IMAGE_FILETYPES,
+            )
+            if not selected:
+                return
+            assignments[number] = selected
+            crops.pop(number, None)
+            describe(number, status)
+
+        def crop(number: int = movie.number, status: ttk.Label = status) -> None:
+            if number not in assignments:
+                messagebox.showerror(
+                    local(dialog, "Crop picture"),
+                    local(self, "Choose a picture for this movie before cropping."),
+                    parent=dialog,
+                )
+                return
+
+            def apply_crop(box: tuple[int, int, int, int]) -> None:
+                crops[number] = box
+                describe(number, status)
+
+            try:
+                image_bytes = Path(assignments[number]).read_bytes()
+                open_crop_dialog(dialog, image_bytes, on_apply=apply_crop)
+            except (OSError, UnidentifiedImageError) as error:
+                messagebox.showerror(local(dialog, "Crop picture"), str(error), parent=dialog)
+
+        browse_button = ttk.Button(rows_frame, text="Browse", command=choose)
+        browse_button.grid(row=row, column=2, padx=(0, 4))
+        if first_browse_button is None:
+            first_browse_button = browse_button
+        ttk.Button(rows_frame, text="Crop", command=crop).grid(row=row, column=3, padx=(0, 8))
+
+    embed = tk.BooleanVar(value=False)
+    ttk.Checkbutton(dialog, text="Embed", variable=embed).grid(
+        row=2, column=0, sticky="w", padx=8, pady=(4, 0)
+    )
+
+    def accept() -> None:
+        if not assignments:
+            messagebox.showerror(
+                local(dialog, "Assign pictures"),
+                local(self, "Choose a picture for at least one movie."),
+                parent=dialog,
+            )
+            return
+        try:
+            self.service.set_picture_many(assignments.items(), embed=embed.get(), crops=crops)
+        except _SERVICE_ERRORS as error:
+            messagebox.showerror(
+                local(dialog, "Could not assign pictures"), str(error), parent=dialog
+            )
+            return
+        dialog.destroy()
+        self.refresh()
+
+    buttons = ttk.Frame(dialog)
+    buttons.grid(row=3, column=0, sticky="e", padx=8, pady=8)
+    ttk.Button(buttons, text="Cancel", command=dialog.destroy).pack(side="left", padx=(0, 4))
+    ttk.Button(buttons, text="Apply", command=accept).pack(side="left")
+    make_modal(dialog, focus=first_browse_button)
+
+
+def clear_pictures(self: CatalogWindow) -> None:
+    """Remove linked and embedded pictures from every selected movie."""
+    movies = self.selected_movies()
+    if not movies:
+        return
+    description = (
+        movies[0].display_title() if len(movies) == 1 else f"these {len(movies)} selected movies"
+    )
+    if not messagebox.askyesno("Clear pictures", f"Remove the picture for {description}?"):
+        return
+    try:
+        self.service.clear_picture_many(movie.number for movie in movies)
+    except _SERVICE_ERRORS as error:
+        messagebox.showerror(local(self, "Could not clear pictures"), str(error), parent=self)
+        return
+    self.refresh()

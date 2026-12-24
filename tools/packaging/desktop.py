@@ -12,7 +12,8 @@ from tkinter import ttk
 import certifi
 from tkinterweb import HtmlFrame
 
-from amc.gui import BUNDLED_SCRIPTS, CatalogWindow, main, set_app_icon, startup_catalog
+from amc.gui import CatalogWindow, main, set_app_icon, startup_catalog
+from amc.gui_common import BUNDLED_SCRIPTS
 from amc.model import Movie
 from amc.preferences import default_preferences_path
 from amc.script_runtime import preview_catalog_script, validate_catalog_script

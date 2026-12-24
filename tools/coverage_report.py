@@ -8,7 +8,7 @@ import re
 import subprocess
 from pathlib import Path
 
-DESKTOP = {"gui", "review", "getting_started", "accessibility", "template_editor", "workspace"}
+DESKTOP = {"review", "getting_started", "accessibility", "template_editor", "workspace"}
 # Minimum combined and branch percentages for the reference display job.
 FLOORS = {
     "Total": (90, 85),
@@ -27,7 +27,7 @@ def group(path: str) -> str:
     module = Path(path).stem
     if path.startswith("tools/"):
         return "Tools"
-    if module in DESKTOP:
+    if module in DESKTOP or module == "gui" or module.startswith("gui_"):
         return "Desktop"
     if module == "web" or module.startswith("web_"):
         return "Web"

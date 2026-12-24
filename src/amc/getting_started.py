@@ -148,7 +148,7 @@ def restore(window) -> None:
 
 
 def welcome(window) -> None:
-    from .gui import make_modal
+    from .gui_common import make_modal
 
     dialog = tk.Toplevel(window)
     dialog.title(local(window, "Get started"))
@@ -212,7 +212,7 @@ def welcome(window) -> None:
 
 
 def assistant(window) -> None:
-    from .gui import make_modal
+    from .gui_common import make_modal
 
     dialog = tk.Toplevel(window)
     dialog.title(local(window, "Migrate an AMC collection"))

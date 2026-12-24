@@ -36,13 +36,22 @@
 | `library_tools.py`, `template_editor.py` | Media tools, printable HTML and movie template editing | Native FreeReport compatibility |
 | `errors.py` | Shared `CatalogError` exception hierarchy | Business logic |
 | `cli.py` | Argument parsing and terminal presentation | Domain policy |
-| `gui.py` | Tk widgets and interaction | Format-specific rules |
+| `gui.py` | Main window, startup, refresh and movie details | Format-specific rules |
+| `gui_menus.py`, `gui_layout.py`, `gui_search.py` | Menus, toolbars, columns, thumbnails, search and filters of the main window | Catalog changes outside `CatalogService` |
+| `gui_editor.py`, `gui_extras.py`, `gui_fields.py`, `gui_loans.py`, `gui_pictures.py` | Dialogs for movies, Extras, custom fields, loans and pictures | Persistence |
+| `gui_transfer.py`, `gui_print.py`, `gui_scripts.py` | Import, export, backup, printing and scripts | Format-specific rules |
+| `gui_common.py` | Helpers the desktop modules share. It imports none of them | Window state |
 | `web.py` | HTTP routing, HTML rendering, editor sessions, and security headers | Persistence or Tk widgets |
 | `web_schema.py` | OpenAPI contract for REST API v1 | Request handling or storage access |
 | `web_api.py` | HTTP API mutation dispatch and input validation | Catalog persistence |
 | `web_edit.py` and `web_workflows.py` | Browser editor forms and shared catalog import/export handling | Tk widgets or storage internals |
 | `mcp_server.py` | Typed catalog tools, resources, and transport setup | Catalog persistence |
 | `custom_fields.py` | Editable view of retained AMC custom-field definitions and values | Catalog persistence or widget layout |
+
+`CatalogWindow` stays the only desktop window class. Its commands are functions
+in the `gui_*.py` modules, and the class body binds them as methods. Add a
+command to the module for its area and bind it in the class. Patch a name in a
+test where the command looks it up, for example `amc.gui_loans.make_modal`.
 
 `CatalogService` is the shared application boundary. It opens and reloads a
 catalog and performs add, batch add, replace, remove, merge, sort, and renumber

@@ -54,6 +54,30 @@ Original AMC save and reopen, live provider and authorized Jellyfin checks,
 physical phone and screen-reader acceptance, and first launch of a
 browser-downloaded macOS package remain separate acceptance checks.
 
+## Gaps found in the interface review
+
+The [interface checklist](upstream/interface-checklist.tsv) compares every original
+control with the desktop and web. It lists 422 of 942 distinct controls as Missing
+on the desktop and 495 on the web. Many are minor preferences. Work through
+these areas in order. Update the matching checklist rows and add tests with each change.
+
+| Order | Area | Work to do |
+| --- | --- | --- |
+| 1 | Code structure | Done: `gui.py` is split into [one module for each area](architecture.md). Next: break up the longest functions, which are the Script Manager, the movie form and the main window setup. |
+| 2 | Extras | Select, check, edit and delete several Extras at once. Sort and renumber them. Copy and paste them between movies. Import files as Extras. Show thumbnails. Open an Extra's link and picture. Save, copy and paste its picture. Move to the next or previous Extra in the editor. |
+| 3 | Movie entry | Set default values for new movies and Extras. Suggest values for fields such as country, category and media type, with editable lists. Choose a movie's number and resolve duplicates. Set the displayed title and leading articles. |
+| 4 | Import and export | Map columns, choose rows and update existing movies only. Choose and order the exported fields. Set CSV quoting, line breaks and column titles. Export SQL. Choose picture storage. Resize pictures. Include Extra pictures in HTML exports. |
+| 5 | Pictures | Convert stored and linked pictures across a selection or a catalog, with a preview and Undo. Resize them. Show picture size, format and path in the viewer. |
+| 6 | Loans and statistics | Manage the borrower list on the desktop and web. Include movies with the same number. Show statistics as charts, with custom fields, and save or copy them. |
+| 7 | Web | Renumber movies. Edit catalog properties. Add a preferences page, About and Help. Delete custom fields and change their type and default. Choose selected movies for exports and reports. |
+| 8 | Scripts | Skip one movie and exclude single fields in the preview. Filter by language. Search in the editor. Edit script properties in a form. Restore default options. Consider a debugger last. |
+| 9 | Search and grouping | Group by first letter, date part and number range. Insert field names and operators in Advanced Search. Edit the list of web search addresses. |
+| 10 | Preferences | Change shortcuts, dialog folders, group display, number of recent catalogs and proxy settings. Save media import and export choices. Skip Windows appearance settings that have no Tk counterpart. |
+| 11 | Templates and printing | List recent templates. Add New and Save to the editor. Expand movie lists and pictures in the web preview. Sort web reports. Export RTF only if collectors ask for it. |
+
+Compare the riskiest rows with the original program on Windows. The review read
+source code only.
+
 ## User experience first in 0.9.3
 
 Start with everyday collection tasks. The next checkpoints are migration

@@ -1,0 +1,112 @@
+"""Small helpers shared by the desktop windows."""
+
+from __future__ import annotations
+
+import io
+import tkinter as tk
+from pathlib import Path
+from urllib.parse import urlparse
+
+from PIL import Image, ImageTk
+
+from .catalog import SEARCH_FIELDS
+from .errors import CatalogError
+from .loans import LoanEvent
+from .model import Movie
+from .preferences import MAX_HISTORY_LIMIT, MIN_HISTORY_LIMIT
+
+_SEARCH_FIELD_BY_LABEL = dict(SEARCH_FIELDS)
+
+_IMAGE_FILETYPES = (
+    ("Images", "*.jpg *.jpeg *.png *.gif *.bmp *.tif *.tiff *.webp"),
+    ("All files", "*"),
+)
+
+# Every catalog-mutating CatalogService call the desktop makes is wrapped in
+# this exact tuple. CatalogError/OSError/TypeError/ValueError are the
+# documented service-layer failures; KeyError is Catalog.get()'s (and hence
+# replace/remove/check-out/check-in/set-checked/picture) documented signal
+# for a movie number that no longer exists, e.g. a stale selection racing
+# another mutation. It belongs in every one of these boundaries, not just
+# the ones a past edit happened to add it to — an uncaught KeyError here
+# would surface as an unhandled Tk callback traceback instead of the same
+# graceful error dialog every other expected failure gets.
+_SERVICE_ERRORS = (CatalogError, OSError, TypeError, ValueError, KeyError)
+
+
+def movie_row(movie: Movie) -> tuple[object, ...]:
+    """Return the stable table values for one movie."""
+    return (
+        movie.number,
+        movie.display_title(),
+        movie.year or "",
+        movie.director,
+        "Yes" if movie.checked else "",
+        movie.borrower,
+    )
+
+
+def loan_event_row(event: LoanEvent) -> tuple[object, ...]:
+    """Return concise display values for a retained loan event."""
+    action = "Checked out" if event.action == "out" else "Checked in"
+    return (
+        event.timestamp.replace("T", " ", 1),
+        action,
+        event.movie_number,
+        event.title,
+        event.borrower,
+    )
+
+
+def poster_size(
+    width: int, height: int, *, maximum: tuple[int, int] = (320, 420)
+) -> tuple[int, int]:
+    """Fit an image within the poster pane without changing its aspect ratio."""
+    if width < 1 or height < 1:
+        raise ValueError("poster dimensions must be positive")
+    scale = min(maximum[0] / width, maximum[1] / height, 1.0)
+    return max(1, round(width * scale)), max(1, round(height * scale))
+
+
+def parse_history_limit(value: int) -> int:
+    """Validate a Preferences dialog undo/redo history-limit entry."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError("history limit must be a whole number")
+    if not MIN_HISTORY_LIMIT <= value <= MAX_HISTORY_LIMIT:
+        raise ValueError(
+            f"history limit must be between {MIN_HISTORY_LIMIT} and {MAX_HISTORY_LIMIT}"
+        )
+    return value
+
+
+def make_modal(dialog: tk.Toplevel, *, focus: tk.Widget | None = None) -> None:
+    """Wait for a child window to become viewable before taking the Tk grab."""
+    dialog.update_idletasks()
+    dialog.wait_visibility()
+    if focus is not None:
+        focus.focus_set()
+    dialog.grab_set()
+
+
+def _tk_photo(image: Image.Image, *, master: tk.Misc) -> ImageTk.PhotoImage | tk.PhotoImage:
+    """Use Tk's PNG decoder when Pillow's native Tk bridge cannot load."""
+    try:
+        return ImageTk.PhotoImage(image, master=master)
+    except (ImportError, TypeError):
+        data = io.BytesIO()
+        image.convert("RGBA").save(data, format="PNG")
+        return tk.PhotoImage(data=data.getvalue(), format="png", master=master)
+
+
+def movie_web_url(movie: Movie) -> str:
+    """Return a browser-safe HTTP(S) URL from a movie record."""
+    url = movie.url.strip()
+    if not url:
+        raise ValueError("the selected movie has no URL")
+    parsed = urlparse(url)
+    if parsed.scheme.casefold() not in {"http", "https"} or not parsed.netloc:
+        raise ValueError("movie URL must be an absolute HTTP or HTTPS URL")
+    return url
+
+
+BUNDLED_SCRIPTS = Path(__file__).with_name("assets") / "amc-extras" / "Scripts"

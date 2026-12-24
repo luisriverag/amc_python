@@ -8,15 +8,18 @@ import html
 import json
 import secrets
 import time
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from datetime import date
 from http.cookies import CookieError, SimpleCookie
+from pathlib import Path
 from threading import Lock
 
 from .catalog import Catalog
 from .custom_fields import editable_custom_fields, with_custom_values
 from .model import Movie
-from .new_records import EXTRA_FIELDS, MOVIE_TEXT_FIELDS, default_values
+from .new_records import EXTRA_FIELDS, MOVIE_TEXT_FIELDS, PICTURES, default_values
+from .presentation import COLOR_TAGS, file_details, linked_picture_path
+from .schema_review import new_movie
 from .suggestion_lists import NO_LISTS, SuggestionLists, suggested_values
 from .suggestions import SUGGESTED_EXTRA_FIELDS, SUGGESTED_FIELDS
 from .translations import command_label
@@ -217,7 +220,7 @@ PROPERTY_LABELS = {
 }
 
 
-def properties_form(catalog: Catalog, csrf: str) -> str:
+def properties_form(catalog: Catalog, csrf: str, path: Path) -> str:
     """Return the form for the catalog's owner and description."""
     fields = "".join(
         text_input(
@@ -228,7 +231,12 @@ def properties_form(catalog: Catalog, csrf: str) -> str:
         )
         for name, label in PROPERTY_LABELS.items()
     )
-    return post_form("/manage/properties", csrf, fields + "<button>Save</button>")
+    details = "".join(
+        f"<dt>{label}</dt><dd>{html.escape(value)}</dd>"
+        for label, value in file_details(path, catalog.metadata).items()
+    )
+    form = post_form("/manage/properties", csrf, fields + "<button>Save</button>")
+    return form + f"<h2>Catalog file</h2><dl>{details}</dl>"
 
 
 def defaults_form(catalog: Catalog, csrf: str, lists: SuggestionLists = NO_LISTS) -> str:
@@ -244,14 +252,23 @@ def defaults_form(catalog: Catalog, csrf: str, lists: SuggestionLists = NO_LISTS
         checked = " checked" if stored.get(name) else ""
         return f"<label><input type='checkbox' name='{name}' value='1'{checked}> {label}</label>"
 
+    tag = stored.get("color_tag", 0)
+    tags = "".join(
+        f"<option value='{index}'{' selected' if index == tag else ''}>{label}</option>"
+        for index, (label, _color) in enumerate(COLOR_TAGS)
+    )
+    picture = "Picture file in the catalog folder"
     movies = "".join(
         field(name, f"suggest-{name}" if name in SUGGESTED_FIELDS else "")
         for name in (*MOVIE_TEXT_FIELDS, "media_count", "framerate")
     )
+    movies += text_input("picture", picture, stored.get("picture", ""))
+    movies += f"<label>Color tag <select name='color_tag'>{tags}</select></label>"
     extras = "".join(
         field(f"extra_{name}", f"suggest-extra_{name}" if name in SUGGESTED_EXTRA_FIELDS else "")
         for name in EXTRA_FIELDS
     )
+    extras += text_input("extra_picture", picture, stored.get("extra_picture", ""))
     return post_form(
         "/manage/defaults",
         csrf,
@@ -271,6 +288,24 @@ def defaults_form(catalog: Catalog, csrf: str, lists: SuggestionLists = NO_LISTS
             },
         }
     )
+
+
+def check_default_pictures(catalog: Catalog, path: Path, form: Mapping[str, str]) -> None:
+    """Allow a default picture from the web only inside the catalog's folder."""
+    stored = default_values(catalog.metadata)
+    for name in PICTURES:
+        link = form.get(name, "").strip()
+        if not link or link == stored.get(name):
+            continue
+        found = linked_picture_path(link, path)
+        if found is None or not found.resolve().is_relative_to(path.resolve().parent):
+            raise ValueError("Enter a picture file that is inside the catalog's folder.")
+
+
+def movie_to_add(metadata: dict[str, object], path: Path) -> Movie:
+    """Return the start of a new movie: the defaults that the form does not show."""
+    movie = new_movie(metadata, path)
+    return Movie(checked=movie.checked, picture=movie.picture)
 
 
 def editor_language(header: str) -> str:

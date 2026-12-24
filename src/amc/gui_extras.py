@@ -19,6 +19,7 @@ from PIL import Image
 from .gui_common import (
     _IMAGE_FILETYPES,
     _SERVICE_ERRORS,
+    copy_png,
     make_modal,
     movie_web_url,
     open_with_default,
@@ -618,7 +619,9 @@ def copy_extra_picture(self: CatalogWindow) -> None:
         _extra_image(self)[1].save(data, format="PNG")
         self._picture_clipboard = data.getvalue()
         self.update_action_states()
-        self.status.configure(text="Picture copied to AMC clipboard")
+        shared = copy_png(self, self._picture_clipboard)
+        text = "Picture copied" if shared else "Picture copied to AMC clipboard"
+        self.status.configure(text=local(self, text))
     except (*_SERVICE_ERRORS, Image.DecompressionBombError) as error:
         messagebox.showerror(local(self, "Copy Picture"), str(error), parent=self)
 
@@ -669,6 +672,7 @@ class ExtraEditor:
             self.row = apply_extra_defaults(
                 new_supplementary_row(movie, xml=_uses_xml_extras(window)),
                 window.service.catalog.metadata,
+                window.path,
             )
         else:
             self.row = supplementary_rows(movie)[self.indexes[0]]

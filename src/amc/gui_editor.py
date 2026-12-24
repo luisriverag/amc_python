@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import functools
+import io
 import math
 import sys
 import tkinter as tk
@@ -26,6 +27,7 @@ from .gui_pictures import crop_image_bytes, open_crop_dialog
 from .gui_suggestions import list_box, note_used_values
 from .model import Movie
 from .picture_tools import STORAGE, PictureCopies, relative_link
+from .presentation import linked_picture_path
 from .suggestions import SUGGESTED_FIELDS
 from .supplementary import supplementary_rows
 from .title_display import shown_title
@@ -394,7 +396,9 @@ class MovieEditor:
             self.picture_bytes = None
         # The file chosen in this editor, which a copy is named after.
         self.picture_file: Path | None = None
-        self.storage_start = "store" if self.picture_bytes is not None else "link"
+        if is_new and movie.picture:
+            self._read_default_picture()
+        self.storage_start = "store" if self.picture_bytes and not self.picture_file else "link"
         self._build_canvas()
         self._build_fields()
         self._build_custom_fields()
@@ -404,6 +408,18 @@ class MovieEditor:
         self._build_shortcuts()
         self._build_buttons()
         self._bind_keys()
+
+    def _read_default_picture(self) -> None:
+        """Load the default picture, so that it can be stored or copied like a chosen one."""
+        path = linked_picture_path(self.movie.picture, self.window.service.path)
+        try:
+            data = path.read_bytes() if path is not None else b""
+            with Image.open(io.BytesIO(data)) as image:
+                image.verify()
+        except (OSError, SyntaxError, ValueError, Image.DecompressionBombError):
+            return
+        self.picture_bytes = self.window.service.fitted_picture(data)
+        self.picture_file = path
 
     def _build_canvas(self) -> None:
         self.canvas = tk.Canvas(self.dialog, highlightthickness=0, width=760, height=600)

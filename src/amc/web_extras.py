@@ -280,16 +280,17 @@ def extras_page(
     for group in groups:
         sections += f"<h3>{_group_heading(group)}</h3>" if field and group.indexes else ""
         sections += "".join(map(entry, group.indexes))
+    new = apply_extra_defaults(
+        new_supplementary_row(movie, xml=False), service.catalog.metadata, service.path
+    )
     add = post_form(
         path,
         csrf,
         hidden
         + text_input("title", "Title")
         + text_input("description", "Description", kind="textarea")
-        + text_input("picture", "Picture path")
-        + _extra_inputs(
-            apply_extra_defaults(new_supplementary_row(movie, xml=False), service.catalog.metadata)
-        )
+        + text_input("picture", "Picture path", new.picture)
+        + _extra_inputs(new)
         + "<button name='action' value='add'>Add extra</button>",
     )
     upload = post_form(

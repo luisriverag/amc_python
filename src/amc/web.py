@@ -89,11 +89,13 @@ from .web_api import MAX_BATCH_MOVIES, MOVIE_PATH, decode_json, movie_input
 from .web_edit import (
     PROPERTY_LABELS,
     EditorAuth,
+    check_default_pictures,
     defaults_form,
     editor_language,
     movie_form,
     movie_from_post,
     movie_revision,
+    movie_to_add,
     post_form,
     properties_form,
     text_input,
@@ -1943,7 +1945,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 self._editor_page(
                     "Add movie",
                     movie_form(
-                        new_movie(service.catalog.metadata),
+                        new_movie(service.catalog.metadata, service.path),
                         service.catalog.metadata,
                         csrf=csrf,
                         adding=True,
@@ -2152,7 +2154,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             elif path == "/manage/name-rules":
                 self._editor_page("File name replacements", rules_page(state.entry, csrf))
             elif path == "/manage/properties":
-                self._editor_page("Catalog properties", properties_form(service.catalog, csrf))
+                self._editor_page(
+                    "Catalog properties", properties_form(service.catalog, csrf, service.path)
+                )
             elif path == "/manage/renumber":
                 self._editor_page(
                     "Renumber movies",
@@ -3080,6 +3084,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             if path == "/manage/assign-pictures":
                 return self._assign_pictures(service, form, uploads)
             if path == "/manage/defaults":
+                check_default_pictures(service.catalog, service.path, form)
                 service.set_new_record_defaults(form)
                 return path
             if path == "/manage/lists":
@@ -3778,7 +3783,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             uploads: dict[str, Upload],
         ) -> str | None:
             if path == "/edit/new":
-                return self._movie_form_post(Movie(), service, form, adding=True)
+                movie = movie_to_add(service.catalog.metadata, service.path)
+                return self._movie_form_post(movie, service, form, adding=True)
             parts = path.strip("/").split("/")
             if (
                 len(parts) not in {2, 3, 4}

@@ -5,6 +5,7 @@ from __future__ import annotations
 import functools
 import time
 import tkinter as tk
+import webbrowser
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
@@ -12,6 +13,7 @@ from .gui_common import movie_web_url
 from .gui_shortcuts import use_list_keys
 from .preferences import ICON_THEMES, MOVIE_TABLE_COLUMNS
 from .presentation import COLOR_TAGS as _COLOR_TAGS
+from .updates import GUIDE_URL
 
 if TYPE_CHECKING:
     from .gui import CatalogWindow
@@ -352,6 +354,7 @@ def _help_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
 
     help_menu.add_command(label="Find a Command...", command=lambda: palette(self))
     help_menu.add_command(label="Where is this feature?", command=lambda: legacy_reference(self))
+    help_menu.add_command(label="User Guide", command=lambda: webbrowser.open(GUIDE_URL))
     help_menu.add_command(label="Check for Updates...", command=self.check_for_updates)
     help_menu.add_command(label="About AMC Python...", command=self.show_about)
     return help_menu

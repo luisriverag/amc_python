@@ -8,6 +8,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from .catalog import Catalog
+from .custom_fields import editable_custom_fields, with_custom_values
 from .errors import CatalogError
 from .filename_rules import FilenameRule, clean_filename
 from .import_pictures import IMPORT_PICTURES
@@ -228,14 +229,27 @@ def chosen_fields(movie: Movie, choices: MediaChoices) -> Movie:
     return replace(movie, **values)  # type: ignore[arg-type]
 
 
-def filled(movie: Movie, found: Movie) -> Movie:
-    """Fill the empty fields of a movie with the details of a file. Nothing is replaced."""
+def filled(movie: Movie, found: Movie, metadata: dict[str, object] | None = None) -> Movie:
+    """Fill the empty fields of a movie with the details of a file. Nothing is replaced.
+
+    With *metadata*, empty custom fields are filled too.
+    """
     values: dict[str, object] = {
         name: getattr(found, name)
         for name in MEDIA_FIELDS
         if getattr(movie, name) in (None, "") and getattr(found, name) not in (None, "")
     }
-    return replace(movie, **values, extras={**found.extras, **movie.extras})  # type: ignore[arg-type]
+    media = {name: value for name, value in found.extras.items() if name.startswith("media_")}
+    result = replace(movie, **values, extras={**media, **movie.extras})  # type: ignore[arg-type]
+    if not metadata:
+        return result
+    current = {field.tag: field.value for field in editable_custom_fields(movie, metadata)}
+    changes = {
+        field.tag: field.value
+        for field in editable_custom_fields(found, metadata)
+        if field.value and not current.get(field.tag)
+    }
+    return with_custom_values(result, metadata, changes)
 
 
 def _known_file(text: str, base: Path) -> str:

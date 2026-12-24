@@ -18,6 +18,7 @@ from .proxy import open_url as urlopen
 from .proxy import refused_sign_in
 
 RELEASES_URL = "https://github.com/luisriverag/amc_python/releases"
+GUIDE_URL = "https://github.com/luisriverag/amc_python/blob/main/docs/gui.md"
 _LATEST = "https://api.github.com/repos/luisriverag/amc_python/releases/latest"
 _VERSION = r"[0-9]{1,6}\.[0-9]{1,6}(?:\.[0-9]{1,6})?"
 _MAX_RESPONSE = 1024 * 1024

@@ -13,6 +13,7 @@ from typing import overload
 
 from .application import CatalogService
 from .catalog import Catalog
+from .csv_export import layout_from_text
 from .errors import CatalogError
 from .inspection import DEFAULT_MAX_INSPECT_BYTES, inspect_catalog, validate_catalog
 from .media import (
@@ -338,6 +339,13 @@ def parser() -> argparse.ArgumentParser:
     csv_export.add_argument(
         "--amc-compatible", action="store_true", help="use AMC headers, Windows-1252 and semicolons"
     )
+    csv_export.add_argument(
+        "--fields", default="", help="columns in order, such as number,title,custom:Shelf"
+    )
+    csv_export.add_argument("--separator", choices=("comma", "semicolon", "tab"), default="comma")
+    csv_export.add_argument("--no-titles", action="store_true", help="leave out the title row")
+    csv_export.add_argument("--quote-all", action="store_true", help="quote every value")
+    csv_export.add_argument("--line-break", help="text that replaces line breaks inside values")
     _add_export_scope_arguments(csv_export)
     html_export = commands.add_parser("export-html", help="write a static HTML catalog")
     html_export.add_argument("destination", type=Path)
@@ -1077,6 +1085,21 @@ def _run(args: argparse.Namespace) -> int:
         native_encoding = args.encoding if kind == "amc" else "cp1252"
         xml_encoding = args.encoding if kind == "xml" else "utf-8"
         compatible = kind == "csv" and args.amc_compatible
+        layout = None
+        if kind == "csv" and (
+            args.fields
+            or args.separator != "comma"
+            or args.no_titles
+            or args.quote_all
+            or args.line_break is not None
+        ):
+            layout = layout_from_text(
+                args.fields,
+                separator=args.separator.capitalize(),
+                titles=not args.no_titles,
+                quote_all=args.quote_all,
+                line_break=args.line_break,
+            )
         if args.preflight:
             print(
                 service.preview_export(
@@ -1088,6 +1111,7 @@ def _run(args: argparse.Namespace) -> int:
                     native_encoding=native_encoding,
                     xml_encoding=xml_encoding,
                     csv_amc_compatible=compatible,
+                    csv_layout=layout,
                 )
             )
         else:
@@ -1101,6 +1125,7 @@ def _run(args: argparse.Namespace) -> int:
                 native_encoding=native_encoding,
                 xml_encoding=xml_encoding,
                 csv_amc_compatible=compatible,
+                csv_layout=layout,
             )
         if kind == "amc" and codecs.lookup(args.encoding).name != "cp1252":
             print(

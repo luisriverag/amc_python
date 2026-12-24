@@ -14,6 +14,7 @@ from pathlib import Path
 
 from .application import CatalogService
 from .catalog import Catalog
+from .csv_export import SEPARATORS, CsvLayout, layout_from_text
 from .media import DEFAULT_MEDIA_EXTENSIONS, discover_media, merge_media_parts, movie_from_media
 from .model import Movie
 from .storage import load
@@ -112,6 +113,13 @@ def export_form(csrf: str, catalog_query: dict[str, str]) -> str:
         + "<label><input type='checkbox' name='descending' value='1'> Descending order</label>"
         + text_input("encoding", "XML encoding", "utf-8")
         + _select("csv_dialect", "CSV format", ("Spreadsheet", "AMC"))
+        + "<fieldset><legend>CSV columns (Spreadsheet format)</legend>"
+        + text_input("csv_fields", "Columns in order, such as number, title (blank for all)")
+        + _select("csv_separator", "Separator", tuple(SEPARATORS))
+        + _select("csv_titles", "Title row", ("Yes", "No"))
+        + "<label><input type='checkbox' name='csv_quote' value='1'> Quote every value</label>"
+        + text_input("csv_line_break", "Replace line breaks with (blank to keep them)")
+        + "</fieldset>"
         + _file("template", "Optional AMC HTML template", ".html,.htm")
     )
     return post_form(
@@ -245,6 +253,26 @@ def discover_movies(root: Path, form: dict[str, str]) -> list[Movie]:
     )
 
 
+def csv_layout(form: dict[str, str]) -> CsvLayout | None:
+    """Return the chosen columns, or None for the standard layout."""
+    text = form.get("csv_fields", "")
+    separator = form.get("csv_separator", "Comma")
+    titles = form.get("csv_titles", "Yes") != "No"
+    quote_all = form.get("csv_quote") == "1"
+    line_break = form.get("csv_line_break") or None
+    if form.get("format") != "csv" or (
+        not text.strip()
+        and separator == "Comma"
+        and titles
+        and not quote_all
+        and line_break is None
+    ):
+        return None
+    return layout_from_text(
+        text, separator=separator, titles=titles, quote_all=quote_all, line_break=line_break
+    )
+
+
 def export_bytes(
     service: CatalogService,
     form: dict[str, str],
@@ -287,6 +315,7 @@ def export_bytes(
                 sort_reverse=form.get("descending") == "1",
                 xml_encoding=form.get("encoding", "utf-8") if kind == "xml" else "utf-8",
                 csv_amc_compatible=kind == "csv" and form.get("csv_dialect") == "AMC",
+                csv_layout=csv_layout(form),
             )
         files = sorted(path for path in root.rglob("*") if path.is_file())
         if len(files) == 1 and files[0] == target:

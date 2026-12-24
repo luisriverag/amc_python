@@ -1749,3 +1749,24 @@ def test_web_edits_default_values_and_catalog_properties(tmp_path, extension):
         assert b"value='&lt;Me&gt;'" in request("/manage/properties", cookie=cookie)[2]
         assert load(service.path).properties.owner == "<Me>"
         assert send("/manage/properties", description="x" * 20_001) == 422
+
+
+def test_web_csv_export_uses_the_chosen_columns(tmp_path):
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(Movie(title="One", country="Spain"))
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+
+        def export(**values):
+            form = {"csrf": csrf, "format": "csv", **values}
+            status, _, body = request("/manage/export", cookie=cookie, form=form)
+            return status, body
+
+        status, body = export(csv_fields="title, country", csv_separator="Tab")
+        assert status == 200 and body.decode("utf-8-sig").splitlines() == [
+            "title\tcountry",
+            "One\tSpain",
+        ]
+        assert export(csv_fields="nope")[0] == 422
+        assert export(csv_fields="title", csv_dialect="AMC")[0] == 422
+        assert b"country" in export()[1]

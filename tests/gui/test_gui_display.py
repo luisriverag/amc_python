@@ -4464,3 +4464,32 @@ def test_default_values_prefill_the_add_forms(real_root, tmp_path):
     assert _labeled_entry(form, "Tag").get() == "clip"
     _buttons(form)["Save"].invoke()
     assert load(window.path).get(1).extras["native_supplementary_records"][-1]["tag"] == "clip"
+
+
+def test_csv_export_uses_the_chosen_columns(real_root, tmp_path):
+    path, target = tmp_path / "movies.json", tmp_path / "out.csv"
+    save(Catalog([Movie(1, title="One")]), path)
+    window = CatalogWindow(real_root, path, preferences_path=tmp_path / "prefs.json")
+    window._export_with_scope(str(target), "csv", destination_exists=False)
+    real_root.update()
+    dialog = next(item for item in _toplevels(real_root) if item.title() == "Export options")
+
+    def choose() -> None:
+        columns = next(item for item in _toplevels(real_root) if item.title() == "CSV Columns")
+        table = next(w for w in _descendants(columns) if isinstance(w, ttk.Treeview))
+        buttons = _buttons(columns)
+        buttons["Check none"].invoke()
+        with patch("amc.gui.messagebox.showerror") as error:
+            buttons["Apply"].invoke()
+        error.assert_called_once()
+        for name in ("number", "title"):
+            table.focus(name)
+            buttons["Check"].invoke()
+        buttons["Move up"].invoke()
+        buttons["Apply"].invoke()
+
+    dialog.after(50, choose)
+    _buttons(dialog)["Columns..."].invoke()
+    with patch("amc.gui.messagebox.showinfo"):
+        _buttons(dialog)["Export..."].invoke()
+    assert target.read_text(encoding="utf-8-sig").splitlines() == ["title,number", "One,1"]

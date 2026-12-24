@@ -288,8 +288,8 @@ export.dfm	84	tshEmpty	TTabSheet			N/A	-	-	N/A	N/A	-	-	-	Container. Its items ar
 export.dfm	94	tshHTML	TTabSheet			Partial	-	Export HTML Template	Partial	Partial	-	-	tests/gui/test_gui.py::test_window_html_export_with_ant_template_renders_full_and_individual	Desktop exports full and individual pages. Web exports a full page only.
 export.dfm	99	HTMLTemplateEdit1	THTMLTemplateEdit			Partial	-	HTML Template Editor	Partial	Partial	-	-	-	Templates are edited in their own window.
 export.dfm	106	ETemplate	TSynEdit			Partial	-	HTML Template Editor	Partial	Partial	-	-	-	Templates are edited in their own window.
-export.dfm	115	tshCSV	TTabSheet			Partial	-	Export	Partial	Partial	-	-	-	Two fixed CSV layouts, spreadsheet and AMC.
-export.dfm	151	CBCSVColumnTitles	TCheckBox			Partial	-	Export	Partial	Partial	-	-	-	Column titles are always written.
+export.dfm	115	tshCSV	TTabSheet			Partial	-	Columns in the CSV export options	Partial	Partial	-	-	tests/gui/test_gui_display.py::test_csv_export_uses_the_chosen_columns | tests/integration/test_web_editor.py::test_web_csv_export_uses_the_chosen_columns	Choose and order columns. Extras are not exported.
+export.dfm	151	CBCSVColumnTitles	TCheckBox			Available	-	Columns in the CSV export options	Available	Available	-	-	tests/gui/test_gui_display.py::test_csv_export_uses_the_chosen_columns | tests/integration/test_web_editor.py::test_web_csv_export_uses_the_chosen_columns	-
 export.dfm	177	LbSelected	TListBox			Missing	-	-	Missing	Missing	-	-	-	No choice or order of export fields. All fields are written.
 export.dfm	182	LbAvailable	TListBox			Missing	-	-	Missing	Missing	-	-	-	No choice or order of export fields. All fields are written.
 export.dfm	186	BtnAdd	TTBXButton			Missing	-	-	Missing	Missing	-	-	-	No choice or order of export fields. All fields are written.
@@ -298,9 +298,9 @@ export.dfm	192	BtnAddAll	TTBXButton			Missing	-	-	Missing	Missing	-	-	-	No choic
 export.dfm	195	BtnRemAll	TTBXButton			Missing	-	-	Missing	Missing	-	-	-	No choice or order of export fields. All fields are written.
 export.dfm	198	BtnUp	TTBXButton			Missing	-	-	Missing	Missing	-	-	-	No choice or order of export fields. All fields are written.
 export.dfm	201	BtnDown	TTBXButton			Missing	-	-	Missing	Missing	-	-	-	No choice or order of export fields. All fields are written.
-export.dfm	205	ECSVDelimiter	TComboBox			Partial	-	Export	Partial	Partial	-	-	-	Comma for spreadsheets or semicolon for the AMC layout.
-export.dfm	224	ECSVBloc	TComboBox			Missing	-	-	Missing	Missing	-	-	-	No setting for this CSV detail.
-export.dfm	243	ECSVLinebreaks	TComboBox			Missing	-	-	Missing	Missing	-	-	-	No setting for this CSV detail.
+export.dfm	205	ECSVDelimiter	TComboBox			Partial	-	Columns in the CSV export options	Partial	Partial	-	-	tests/gui/test_gui_display.py::test_csv_export_uses_the_chosen_columns | tests/integration/test_web_editor.py::test_web_csv_export_uses_the_chosen_columns	Comma, semicolon or tab.
+export.dfm	224	ECSVBloc	TComboBox			Partial	-	Columns in the CSV export options	Partial	Partial	-	-	tests/gui/test_gui_display.py::test_csv_export_uses_the_chosen_columns | tests/integration/test_web_editor.py::test_web_csv_export_uses_the_chosen_columns	Quotes every value or only where needed. The quote character is fixed.
+export.dfm	243	ECSVLinebreaks	TComboBox			Available	-	Columns in the CSV export options	Available	Available	-	-	tests/gui/test_gui_display.py::test_csv_export_uses_the_chosen_columns | tests/integration/test_web_editor.py::test_web_csv_export_uses_the_chosen_columns	Leave blank to keep line breaks.
 export.dfm	266	ECSVDelimExtras	TComboBox			Missing	-	-	Missing	Missing	-	-	-	No setting for this CSV detail.
 export.dfm	285	tshSQL	TTabSheet			Missing	-	-	Missing	Missing	-	-	-	No SQL export.
 export.dfm	321	CBSQLDrop	TCheckBox			Missing	-	-	Missing	Missing	-	-	-	No SQL export.

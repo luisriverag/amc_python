@@ -101,6 +101,7 @@ from .web_workflows import (
     backup_names,
     backup_path,
     crop_from,
+    csv_layout,
     discover_movies,
     export_bytes,
     export_form,
@@ -2869,6 +2870,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         sort_reverse=form.get("descending") == "1",
                         xml_encoding=form.get("encoding", "utf-8") if kind == "xml" else "utf-8",
                         csv_amc_compatible=kind == "csv" and form.get("csv_dialect") == "AMC",
+                        csv_layout=csv_layout(form),
                     )
                     self._editor_page("Preview Export", "<pre>" + html.escape(report) + "</pre>")
                     return None

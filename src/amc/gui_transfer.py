@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 from .application import CatalogService
 from .catalog import Catalog
+from .csv_export import SEPARATORS, CsvLayout, csv_columns
 from .gui_common import _SERVICE_ERRORS, make_modal
 from .media import (
     DEFAULT_MEDIA_EXTENSIONS,
@@ -529,6 +530,131 @@ def _build_export_scope_controls(
     return scope, sort_by, reverse, row + 1
 
 
+def _choose_csv_layout(self: CatalogWindow, parent: tk.Toplevel, chosen: list[CsvLayout]) -> None:
+    """Choose and order the CSV columns. *chosen* receives the layout."""
+    labels = csv_columns(self.service.catalog)
+    current = chosen[0] if chosen else CsvLayout(tuple(labels))
+    dialog = tk.Toplevel(parent)
+    dialog.title(local(self, "CSV Columns"))
+    dialog.transient(parent)
+    order = [*current.columns, *(name for name in labels if name not in current.columns)]
+    ticked = set(current.columns)
+    table = ttk.Treeview(
+        dialog,
+        columns=("use", "field"),
+        show="headings",
+        height=14,
+        selectmode="browse",
+        style="Catalog.Treeview",
+    )
+    table.heading("use", text="☑")
+    table.column("use", width=36, stretch=False)
+    table.heading("field", text=local(self, "Field"))
+    table.column("field", width=260)
+    table.grid(row=0, column=0, sticky="nsew", padx=(8, 0), pady=8)
+    dialog.rowconfigure(0, weight=1)
+    dialog.columnconfigure(0, weight=1)
+    scroll = ttk.Scrollbar(dialog, command=table.yview)
+    table.configure(yscrollcommand=scroll.set)
+    scroll.grid(row=0, column=1, sticky="ns", pady=8)
+
+    def show(focus: str) -> None:
+        table.delete(*table.get_children())
+        for name in order:
+            values = ("☑" if name in ticked else "☐", labels[name])
+            table.insert("", "end", iid=name, values=values)
+        table.selection_set(focus)
+        table.focus(focus)
+        table.see(focus)
+
+    def toggle(_event: tk.Event | None = None) -> str:
+        if name := table.focus():
+            ticked.symmetric_difference_update({name})
+            show(name)
+        return "break"
+
+    def move(delta: int) -> None:
+        if name := table.focus():
+            index = order.index(name)
+            if 0 <= index + delta < len(order):
+                order.insert(index + delta, order.pop(index))
+                show(name)
+
+    def tick_all(value: bool) -> None:
+        ticked.clear()
+        if value:
+            ticked.update(order)
+        show(table.focus() or order[0])
+
+    def clicked(event: tk.Event) -> None:
+        if table.identify_column(event.x) == "#1" and table.identify_row(event.y):
+            toggle()
+
+    table.bind("<space>", toggle)
+    table.bind("<ButtonRelease-1>", clicked)
+    side = ttk.Frame(dialog)
+    side.grid(row=0, column=2, sticky="n", padx=8, pady=8)
+    for label, command in (
+        ("Check", toggle),
+        ("Move up", lambda: move(-1)),
+        ("Move down", lambda: move(1)),
+        ("Check all", lambda: tick_all(True)),
+        ("Check none", lambda: tick_all(False)),
+    ):
+        ttk.Button(side, text=local(self, label), command=command).pack(fill="x", pady=2)
+    options = ttk.Frame(dialog)
+    options.grid(row=1, column=0, columnspan=3, sticky="ew", padx=8)
+    ttk.Label(options, text=local(self, "Separator")).grid(row=0, column=0, sticky="w")
+    separator = ttk.Combobox(options, values=tuple(SEPARATORS), state="readonly", width=12)
+    separator.set(next(key for key, value in SEPARATORS.items() if value == current.separator))
+    separator.grid(row=0, column=1, sticky="w", padx=6, pady=3)
+    ttk.Label(options, text=local(self, "Replace line breaks with")).grid(
+        row=1, column=0, sticky="w"
+    )
+    line_break = ttk.Entry(options, width=14)
+    line_break.insert(0, current.line_break or "")
+    line_break.grid(row=1, column=1, sticky="w", padx=6, pady=3)
+    titles = tk.BooleanVar(dialog, value=current.titles)
+    quote_all = tk.BooleanVar(dialog, value=current.quote_all)
+    for row, (label, variable) in enumerate(
+        (("Write a title row", titles), ("Quote every value", quote_all))
+    ):
+        ttk.Checkbutton(options, text=local(self, label), variable=variable).grid(
+            row=row, column=2, sticky="w", padx=6
+        )
+
+    def accept() -> None:
+        columns = tuple(name for name in order if name in ticked)
+        if not columns:
+            messagebox.showerror(
+                local(self, "CSV Columns"),
+                local(self, "Choose at least one column."),
+                parent=dialog,
+            )
+            return
+        chosen[:] = [
+            CsvLayout(
+                columns,
+                SEPARATORS[separator.get()],
+                titles.get(),
+                quote_all.get(),
+                line_break.get() or None,
+            )
+        ]
+        dialog.destroy()
+
+    buttons = ttk.Frame(dialog)
+    buttons.grid(row=2, column=0, columnspan=3, sticky="e", padx=8, pady=8)
+    ttk.Button(buttons, text=local(self, "Cancel"), command=dialog.destroy).pack(side="left")
+    ttk.Button(buttons, text=local(self, "Apply"), command=accept).pack(side="left", padx=(4, 0))
+    dialog.bind("<Escape>", lambda _event: dialog.destroy())
+    show(order[0])
+    make_modal(dialog, focus=table)
+    parent.wait_window(dialog)
+    if parent.winfo_exists():
+        parent.grab_set()
+
+
 def _export_with_scope(
     self: CatalogWindow, destination: str, format_name: str, *, destination_exists: bool
 ) -> None:
@@ -539,11 +665,18 @@ def _export_with_scope(
     scope, sort_by, reverse, next_row = self._build_export_scope_controls(dialog, 0)
 
     compatible = None
+    layout: list[CsvLayout] = []
     if format_name == "csv":
         compatible = tk.BooleanVar(dialog, value=False)
         ttk.Checkbutton(dialog, text="Use original AMC field tags", variable=compatible).grid(
             row=next_row, columnspan=3
         )
+        next_row += 1
+        ttk.Button(
+            dialog,
+            text=local(dialog, "Columns..."),
+            command=lambda: _choose_csv_layout(self, dialog, layout),
+        ).grid(row=next_row, columnspan=3, pady=4)
         next_row += 1
 
     def preview() -> None:
@@ -554,6 +687,7 @@ def _export_with_scope(
                 sort_by=sort_by.get() or None,
                 sort_reverse=reverse.get(),
                 csv_amc_compatible=bool(compatible and compatible.get()),
+                csv_layout=layout[0] if layout else None,
             )
         except _SERVICE_ERRORS as error:
             messagebox.showerror(local(dialog, "Export options"), str(error), parent=dialog)
@@ -573,6 +707,8 @@ def _export_with_scope(
             export = self.service.export
             if compatible is not None and compatible.get():
                 export = functools.partial(export, csv_amc_compatible=True)
+            if layout:
+                export = functools.partial(export, csv_layout=layout[0])
             export(
                 destination,
                 format=format_name,

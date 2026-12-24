@@ -44,7 +44,9 @@ To import legacy AMC CSV with Windows-1252 and semicolon separators, run
 The default remains comma-separated UTF-8 with optional BOM. The import
 preserves custom and supplementary CSV columns as flat extra values. CSV
 does not reconstruct custom-field definitions, ordered supplementary
-records, or picture links from picture-status labels. Python's CSV export
+records, or picture links from picture-status labels. To choose columns, run
+`amc -c movies.json export-csv movies.csv --fields number,title,custom:Shelf`.
+`--separator`, `--no-titles`, `--quote-all` and `--line-break` set the layout. Python's CSV export
 writes its common metadata fields as comma-separated UTF-8.
 To import a Python export into AMC 4.2.3.2 on Windows ANSI code page 1252,
 run `amc -c movies.json export-csv movies.csv --amc-compatible`. In AMC,

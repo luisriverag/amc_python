@@ -17,6 +17,7 @@ from typing import TypeVar
 from PIL import Image, UnidentifiedImageError
 
 from .catalog import Catalog, CatalogProperties, sort_movies
+from .csv_export import CsvLayout, write_csv
 from .custom_fields import (
     CustomFieldDefinition,
     add_custom_field_definition,
@@ -1212,6 +1213,7 @@ class CatalogService:
         native_limits: NativeWriteLimits | None = None,
         xml_encoding: str = "utf-8",
         csv_amc_compatible: bool = False,
+        csv_layout: CsvLayout | None = None,
     ) -> str:
         """Exercise the real writer and reader in isolation, reporting counts without field values."""
         from collections import Counter
@@ -1219,6 +1221,8 @@ class CatalogService:
 
         if format not in {"json", "xml", "csv", "amc"}:
             raise ValueError("Choose JSON, XML, CSV or AMC for a round-trip check.")
+        if csv_layout and not (csv_layout.titles and "number" in csv_layout.columns):
+            raise ValueError("The preview needs a title row and the Number column.")
         selected = self._scoped_export_catalog(movies, sort_by, sort_reverse)
         with TemporaryDirectory() as directory:
             target = Path(directory) / ("preview." + format)
@@ -1232,12 +1236,15 @@ class CatalogService:
                 native_limits=native_limits,
                 xml_encoding=xml_encoding,
                 csv_amc_compatible=csv_amc_compatible,
+                csv_layout=csv_layout,
             )
             reopened = load(
                 target,
                 native_encoding=native_encoding,
                 csv_encoding="cp1252" if csv_amc_compatible else "utf-8-sig",
-                csv_delimiter=";" if csv_amc_compatible else ",",
+                csv_delimiter=(
+                    ";" if csv_amc_compatible else csv_layout.separator if csv_layout else ","
+                ),
             )
         counts: Counter[str] = Counter()
         by_number = {m.number: m for m in reopened}
@@ -1289,6 +1296,7 @@ class CatalogService:
         native_limits: NativeWriteLimits | None = None,
         xml_encoding: str = "utf-8",
         csv_amc_compatible: bool = False,
+        csv_layout: CsvLayout | None = None,
         movies: list[Movie] | None = None,
         sort_by: str | None = None,
         sort_reverse: bool = False,
@@ -1305,6 +1313,8 @@ class CatalogService:
             raise ValueError("XML encoding is only supported for XML export")
         if format != "csv" and csv_amc_compatible:
             raise ValueError("AMC CSV compatibility is only supported for CSV export")
+        if csv_layout is not None and (format != "csv" or csv_amc_compatible):
+            raise ValueError("Column choices are only supported for spreadsheet CSV export")
         if format == "html":
             save_html(
                 export_catalog,
@@ -1332,6 +1342,9 @@ class CatalogService:
             return
         if format == "xml":
             save_xml(export_catalog, destination, encoding=xml_encoding)
+            return
+        if format == "csv" and csv_layout is not None:
+            write_csv(export_catalog, destination, csv_layout)
             return
         if format == "csv":
             save_csv(export_catalog, destination, amc_compatible=csv_amc_compatible)

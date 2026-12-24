@@ -6,6 +6,9 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
+
+from .timed_regex import compile_timed, replace_timed
 
 RULE_LIMIT = 200
 PATTERN_LENGTH = 256
@@ -26,19 +29,21 @@ class FilenameRule:
     pattern: bool = False
 
 
-def _compiled(rule: FilenameRule) -> tuple[re.Pattern[str], str]:
+def _compiled(rule: FilenameRule) -> tuple[Any, str]:
     if not rule.find or len(rule.find) > PATTERN_LENGTH or len(rule.replace) > PATTERN_LENGTH:
         raise ValueError(f"Enter 1 to {PATTERN_LENGTH} characters to find.")
     if not (rule.find + rule.replace).isprintable():
         raise ValueError("A replacement cannot hold line breaks or control characters.")
     if not rule.pattern:
-        return re.compile(re.escape(rule.find), re.IGNORECASE), rule.replace.replace("\\", r"\\")
+        return compile_timed(re.escape(rule.find), ignore_case=True), rule.replace.replace(
+            "\\", r"\\"
+        )
     # A note can follow the expression, such as "dvd.* # Remove the disc type".
     text = _NOTE.sub("", rule.find)
     exact = text.startswith(_CASE)
     try:
-        found = re.compile(text.removeprefix(_CASE), 0 if exact else re.IGNORECASE)
-    except (re.error, OverflowError) as error:
+        found = compile_timed(text.removeprefix(_CASE), ignore_case=not exact)
+    except ValueError as error:
         raise ValueError(f"This expression is not valid: {rule.find} ({error})") from error
     replacement = re.sub(r"\$(\d)", r"\\g<\1>", rule.replace.replace("\\", r"\\"))
     if any(int(number) > found.groups for number in re.findall(r"\$(\d)", rule.replace)):
@@ -60,7 +65,7 @@ def clean_filename(name: str, rules: Iterable[FilenameRule]) -> str:
     text = name[:_NAME_LENGTH]
     for rule in rules:
         found, replacement = _compiled(rule)
-        text = found.sub(replacement, text)[: 4 * _NAME_LENGTH]
+        text = replace_timed(found, replacement, text)[0][: 4 * _NAME_LENGTH]
     return " ".join(text.split()) or name
 
 

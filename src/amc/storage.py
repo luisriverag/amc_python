@@ -44,6 +44,7 @@ from .native import (
     write_native_catalog,
 )
 from .title_display import shown_title
+from .xml_text import CleanXmlStream, clean_xml, element_name, read_fragment, write_fragment
 
 _XML_FIELDS = {
     "OriginalTitle": "original_title",
@@ -285,6 +286,9 @@ def _original_field_order(catalog: Catalog) -> list[str] | None:
     movie in that order.
     """
     tags = _field_tags(catalog)
+    if any(re.search(r"[^A-Za-z0-9_]", tag) for tag in tags):
+        # AMC never makes such tags, and their order depends on the Windows language.
+        return None
     order = sorted(tags, key=lambda tag: tag.casefold().replace("_", " "))
     if order == tags or len({tag.casefold() for tag in tags}) != len(tags):
         return None
@@ -485,7 +489,7 @@ def _xml_to_native(catalog: Catalog, metadata: dict[str, object]) -> Catalog:
         records = list(extras.get("native_supplementary_records", []))
         custom_values: dict[str, list[str]] = {}
         for fragment in extras.get("xml_movie_sections", []):
-            section = ET.fromstring(fragment)
+            section = read_fragment(fragment)
             if section.tag == "CustomFields":
                 if len(section) or (section.text or "").strip():
                     raise ValueError(
@@ -911,7 +915,7 @@ def save_xml(
                     raise ValueError("movie extra xml_movie_sections must be a list of XML strings")
                 for fragment in value:
                     try:
-                        section = ET.fromstring(fragment)
+                        section = read_fragment(fragment)
                     except ET.ParseError as error:
                         raise ValueError("invalid retained XML movie section") from error
                     if section.tag not in {"CustomFields", "Extras"}:
@@ -926,7 +930,9 @@ def save_xml(
                     raise ValueError(
                         f"movie extra {tag!r} cannot be represented losslessly in AMC XML"
                     )
-                ET.SubElement(node, tag).text = "" if value is None else str(value)
+                # A CSV heading can hold spaces and signs that an element name cannot.
+                name = element_name(tag, {"CustomFields", "Extras", *(e.tag for e in node)})
+                ET.SubElement(node, name).text = "" if value is None else str(value)
     tree = ET.ElementTree(root)
     ET.indent(tree, space="  ")
     for section, children in retained_children:
@@ -934,7 +940,8 @@ def save_xml(
     if path.name.casefold() in sidecars:
         raise ValueError("XML catalog destination conflicts with an image sidecar name")
     with _atomic_text(path, encoding=encoding) as stream:
-        tree.write(stream, encoding="unicode", xml_declaration=True)
+        clean = CleanXmlStream(stream)
+        tree.write(clean, encoding="unicode", xml_declaration=True)
         # Publish immutable sidecars before replacing the catalog that references them.
         for name, data in sidecars.items():
             sidecar = path.with_name(name)
@@ -1161,7 +1168,7 @@ def load_xml(path: str | Path, *, max_bytes: int | None = None) -> Catalog:
         declared_encoding = match.group(1).decode("ascii") if match else "utf-8"
         try:
             text = raw.decode(declared_encoding, errors="replace")
-            root = ET.fromstring(text)
+            root = ET.fromstring(clean_xml(text))
             fallback_encoding = declared_encoding
         except (LookupError, ET.ParseError):
             raise ValueError(f"invalid catalog XML: {strict_error}") from strict_error
@@ -1174,7 +1181,7 @@ def load_xml(path: str | Path, *, max_bytes: int | None = None) -> Catalog:
                 if fallback_encoding
                 else escaped
             )
-            root = ET.fromstring(source)
+            root = ET.fromstring(clean_xml(source) if isinstance(source, str) else source)
     metadata = _read_xml_metadata(root)
     catalog = Catalog(metadata={"amc_xml": metadata} if metadata else {})
     for node in root.findall(".//Movie"):
@@ -1190,7 +1197,7 @@ def load_xml(path: str | Path, *, max_bytes: int | None = None) -> Catalog:
         for child in node:
             if child.tag in {"CustomFields", "Extras"}:
                 child.tail = None
-                sections.append(ET.tostring(child, encoding="unicode"))
+                sections.append(write_fragment(child))
             else:
                 raw_fields[child.tag] = child.text or ""
         for tag, text in raw_fields.items():

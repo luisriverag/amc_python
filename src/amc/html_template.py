@@ -59,6 +59,7 @@ from .presentation import (
 from .storage import _atomic_binary, _atomic_text
 from .supplementary import extra_picture, supplementary_rows
 from .title_display import current_style, shown_title
+from .xml_text import read_fragment
 
 _ITEM_BEGIN = "$$ITEM_BEGIN"
 _ITEM_END = "$$ITEM_END"
@@ -598,7 +599,7 @@ def _extra_rows(movie: Movie) -> list[dict[str, str]]:
             if not isinstance(fragment, str):
                 continue
             try:
-                section = ET.fromstring(fragment)
+                section = read_fragment(fragment)
             except ET.ParseError:
                 continue
             if section.tag == "Extras":

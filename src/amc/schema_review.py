@@ -22,6 +22,7 @@ from .custom_fields import (
 from .field_options import checked_default, convert_value, fitted_options, write_options
 from .model import Movie
 from .new_records import apply_movie_defaults
+from .xml_text import write_fragment
 
 DEFAULTS = "amc_python_field_defaults"
 
@@ -205,7 +206,7 @@ def plan_field_change(
             node.attrib.pop(old, None)
             if not remove:
                 node.set(tag, new_value)
-            fragments[index] = ET.tostring(node, encoding="unicode")
+            fragments[index] = write_fragment(node)
     entry = definitions.pop(field.index)
     if not remove:
         entry["tag"] = tag

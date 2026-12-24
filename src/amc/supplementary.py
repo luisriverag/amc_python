@@ -9,6 +9,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from .model import Movie
+from .xml_text import read_fragment, write_fragment
 
 # Text values that AMC stores for each Extra besides its title, description and picture.
 EXTRA_DETAILS = {
@@ -83,7 +84,7 @@ class SupplementaryRow:
             sections = list(extras.get("xml_movie_sections", []))
             if self.fragment == len(sections):
                 sections.append("<Extras />")
-            section = ET.fromstring(sections[self.fragment])
+            section = read_fragment(sections[self.fragment])
             nodes = section.findall("Extra")
             node = nodes[self.index] if self.index < len(nodes) else ET.SubElement(section, "Extra")
             for key, value in (
@@ -99,7 +100,7 @@ class SupplementaryRow:
                     node.set(key, value)
                 else:
                     node.attrib.pop(key, None)
-            sections[self.fragment] = ET.tostring(section, encoding="unicode")
+            sections[self.fragment] = write_fragment(section)
             extras["xml_movie_sections"] = sections
         return replace(movie, extras=extras)
 
@@ -120,7 +121,7 @@ class SupplementaryRow:
                 extras.pop("native_supplementary_records")
         else:
             sections = list(extras["xml_movie_sections"])
-            section = ET.fromstring(sections[self.fragment])
+            section = read_fragment(sections[self.fragment])
             node = section.findall("Extra")[self.index]
             if neighbor is None:
                 section.remove(node)
@@ -129,13 +130,13 @@ class SupplementaryRow:
                 other = (
                     section
                     if self.fragment == neighbor.fragment
-                    else ET.fromstring(sections[neighbor.fragment])
+                    else read_fragment(sections[neighbor.fragment])
                 )
                 other_node = other.findall("Extra")[neighbor.index]
                 here, there = list(section).index(node), list(other).index(other_node)
                 section[here], other[there] = other_node, node
-                sections[neighbor.fragment] = ET.tostring(other, encoding="unicode")
-            sections[self.fragment] = ET.tostring(section, encoding="unicode")
+                sections[neighbor.fragment] = write_fragment(other)
+            sections[self.fragment] = write_fragment(section)
             extras["xml_movie_sections"] = sections
         return replace(movie, extras=extras)
 
@@ -162,7 +163,7 @@ def supplementary_rows(movie: Movie) -> list[SupplementaryRow]:
     fragments = movie.extras.get("xml_movie_sections", [])
     for fragment, text in enumerate(fragments if isinstance(fragments, list) else ()):
         try:
-            section = ET.fromstring(text)
+            section = read_fragment(text)
         except (ET.ParseError, TypeError):
             continue
         if section.tag == "Extras":
@@ -186,7 +187,7 @@ def new_supplementary_row(movie: Movie, *, xml: bool) -> SupplementaryRow:
     if xml:
         for index in range(len(sections) - 1, -1, -1):
             try:
-                section = ET.fromstring(sections[index])
+                section = read_fragment(sections[index])
             except (ET.ParseError, TypeError):
                 continue
             if section.tag == "Extras":
@@ -241,7 +242,7 @@ def reorder_extras(movie: Movie, order: Sequence[int]) -> Movie:
         return replace(movie, extras=extras)
     texts = list(extras["xml_movie_sections"])
     fragments = [row.fragment for row in rows if row.fragment is not None]
-    sections = {number: ET.fromstring(texts[number]) for number in fragments}
+    sections = {number: read_fragment(texts[number]) for number in fragments}
     nodes = [
         sections[number].findall("Extra")[row.index]
         for number, row in zip(fragments, rows, strict=True)
@@ -252,7 +253,7 @@ def reorder_extras(movie: Movie, order: Sequence[int]) -> Movie:
     for number, place, index in zip(fragments, places, order, strict=True):
         sections[number][place] = deepcopy(nodes[index])
     for number, section in sections.items():
-        texts[number] = ET.tostring(section, encoding="unicode")
+        texts[number] = write_fragment(section)
     extras["xml_movie_sections"] = texts
     return replace(movie, extras=extras)
 

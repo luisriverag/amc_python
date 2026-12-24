@@ -29,8 +29,7 @@ scope and documented at the point they would apply:
   the export. The `apprN.gif`/`appr10_N.gif` rating icons are still template
   assets and are not copied automatically.
 - Extra loops support text fields, category, checked state and inclusive
-  ranges. Extra picture copying and direct lookup by tag remain outside
-  this renderer.
+  ranges. Direct lookup of an Extra by tag remains outside this renderer.
 """
 
 from __future__ import annotations
@@ -40,7 +39,7 @@ import html
 import os
 import re
 import xml.etree.ElementTree as ET
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import datetime
 from html import escape
 from html.parser import HTMLParser
@@ -49,8 +48,14 @@ from pathlib import Path, PureWindowsPath
 from .catalog import Catalog
 from .custom_fields import editable_custom_fields
 from .model import Movie
-from .picture_tools import picture_suffix
-from .presentation import COLOR_TAGS, PICTURE_STATUS, picture_status, poster_source
+from .picture_tools import check_picture_size, picture_suffix, shrink_picture
+from .presentation import (
+    COLOR_TAGS,
+    PICTURE_STATUS,
+    linked_picture_path,
+    picture_status,
+    poster_source,
+)
 from .storage import _atomic_binary, _atomic_text
 from .supplementary import extra_picture, supplementary_rows
 
@@ -230,6 +235,10 @@ def export_html_template(
     extra_pictures: bool = False,
     picture_problems: list[str] | None = None,
     catalog_path: str | Path | None = None,
+    max_width: int | None = None,
+    max_height: int | None = None,
+    unresized: list[str] | None = None,
+    all_movies: Iterable[Movie] | None = None,
 ) -> list[Path]:
     """Render a full-catalog page and/or one page per movie, atomically.
 
@@ -243,6 +252,11 @@ def export_html_template(
     With *picture_problems*, only verified pictures from the catalog's folder are
     copied. The others are skipped and described in that list. The web server
     uses this, because an editor there can link any path.
+
+    *max_width* and *max_height* limit the size of the copies. A picture that
+    cannot be resized is copied as it is and described in *unresized*. The
+    catalog's own picture files are never replaced. Give *all_movies* when
+    *catalog* holds only some of the movies, so that every file is protected.
     """
     if full_template is None and individual_template is None:
         raise ValueError("at least one of full_template or individual_template is required")
@@ -252,6 +266,11 @@ def export_html_template(
     extra_targets: dict[int, dict[int, Path]] = {}
     if extra_pictures and not copy_pictures:
         raise ValueError("Extra pictures are only copied together with movie pictures.")
+    resize = max_width is not None or max_height is not None
+    if resize:
+        check_picture_size(max_width, max_height)
+        if not copy_pictures:
+            raise ValueError("Pictures are only resized when they are copied.")
     if copy_pictures:
         folder = destination.parent / _picture_subdirectory(picture_directory)
         if catalog_path is None:
@@ -265,6 +284,12 @@ def export_html_template(
             data = _picture_data(poster, Path(catalog_path), fallback, picture_problems)
             if data is None:
                 return None
+            if resize:
+                try:
+                    data = shrink_picture(data, max_width, max_height)
+                except ValueError as error:
+                    if unresized is not None:
+                        unresized.append(f"{fallback}: Copied at its own size. {error}")
             name = Path(holder.picture.replace("\\", "/")).name
             if not name or (extra and name.startswith(".")):
                 name = f"{fallback}{_picture_suffix(data)}"
@@ -358,6 +383,9 @@ def export_html_template(
         key = _portable_path_key(path)
         if key in output_keys:
             raise ValueError(f"picture path collides with HTML output: {path}")
+    if picture_writes and not pictures_only_if_missing:
+        movies = catalog if all_movies is None else all_movies
+        _protect_catalog_pictures(picture_writes, movies, Path(catalog_path or destination))
 
     written: list[Path] = []
     for path, document in writes:
@@ -371,6 +399,39 @@ def export_html_template(
             stream.write(data)
         written.append(path)
     return written
+
+
+def _protect_catalog_pictures(
+    writes: list[tuple[Path, bytes]], movies: Iterable[Movie], catalog_path: Path
+) -> None:
+    """Stop when a copy would change a picture file that the catalog uses."""
+    changed = {
+        _portable_path_key(path): path
+        for path, data in writes
+        if path.exists() and not _same_content(path, data)
+    }
+    names = {path.name.casefold() for path in changed.values()}
+    if not names:
+        return
+    for movie in movies:
+        links = [movie.picture, *(row.picture for row in supplementary_rows(movie))]
+        for link in links:
+            # Looking up a link can search folders, so skip names that cannot match.
+            if link.replace("\\", "/").rpartition("/")[2].strip(' "').casefold() not in names:
+                continue
+            found = linked_picture_path(link, catalog_path)
+            if found is not None and _portable_path_key(found) in changed:
+                raise ValueError(
+                    f"The export would change the catalog's own picture {found.name}. "
+                    "Choose another picture folder."
+                )
+
+
+def _same_content(path: Path, data: bytes) -> bool:
+    try:
+        return path.stat().st_size == len(data) and path.read_bytes() == data
+    except OSError:
+        return False
 
 
 def _picture_data(
@@ -398,7 +459,10 @@ def _picture_data(
 def _read_template(path: Path, max_bytes: int) -> str:
     if path.stat().st_size > max_bytes:
         raise ValueError(f"HTML template exceeds size limit: {path}")
-    return path.read_text(encoding="utf-8")
+    try:
+        return path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as error:
+        raise ValueError(f"HTML template is not UTF-8 text: {path}") from error
 
 
 def _picture_subdirectory(value: str) -> Path:
@@ -577,8 +641,13 @@ def expand_extra_blocks(
     movie: Movie,
     picture_filenames: dict[int, str] | None = None,
     source_name: str = "",
+    extra_image: Callable[[int], str] | None = None,
 ) -> str:
-    """Filter first, then apply one-based inclusive limits to the matched Extras."""
+    """Filter first, then apply one-based inclusive limits to the matched Extras.
+
+    *extra_image* returns the safe HTML of an Extra's picture, by position. Without
+    it, the picture tags name a file next to the page.
+    """
     if _ITEM_EXTRA_BEGIN not in page:
         return page
     markers = re.findall(r"\$\$ITEM_EXTRA_(BEGIN|END)", page)
@@ -596,7 +665,10 @@ def expand_extra_blocks(
         if len(args) > 4:
             raise ValueError("Expected category, checked, first and last in Extra loop.")
         category, checked, start, end = [v.strip() for v in args + [""] * (4 - len(args))]
-        first, last = int(start or "1"), int(end or str(len(rows)))
+        try:
+            first, last = int(start or "1"), int(end or str(len(rows)))
+        except ValueError as error:
+            raise ValueError("The first and last Extra must be whole numbers.") from error
         index = 0
         parts = []
         for number, row in enumerate(rows, 1):
@@ -619,9 +691,12 @@ def expand_extra_blocks(
 
             def substitute(token: re.Match[str], fields=values) -> str:
                 nonlocal remaining
-                value = fields.get(token[1], "")
                 if token[1] not in {"PICTURE", "PICTURE_NP"}:
-                    value = html.escape(value)
+                    value = html.escape(fields.get(token[1], ""))
+                elif extra_image is not None:
+                    value = extra_image(int(fields["NUMBER"]) - 1)
+                else:
+                    value = fields.get(token[1], "")
                 value = value.replace("$", "&#36;")
                 remaining -= len(value.encode()) - len(token[0])
                 if remaining < 0:
@@ -912,8 +987,15 @@ def layout_fragment(
     record_number: int = 1,
     poster: str = "",
     source_name: str = "",
+    extra_image: Callable[[int], str] | None = None,
 ) -> str:
-    markup = expand_extra_blocks(markup, movie)
+    """Fill a layout for one movie. *poster* and *extra_image* supply safe picture HTML."""
+    markup = expand_extra_blocks(
+        markup,
+        movie,
+        source_name=source_name,
+        extra_image=extra_image or (lambda _index: ""),
+    )
     general: dict[str, str] = {}
     custom = {field.tag: field for field in editable_custom_fields(movie, catalog.metadata)}
     sample = Catalog(metadata={k: v for k, v in catalog.metadata.items() if k == "amc_xml"})

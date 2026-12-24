@@ -29,13 +29,12 @@ if TYPE_CHECKING:
 
 
 def edit_html_template(self: CatalogWindow) -> None:
-    from .template_editor import open_editor
+    from .template_editor import TemplateEditor
 
     movie = next(iter(self.selected_movies()), None) or next(
         iter(self.service.catalog), Movie(title="Example")
     )
-    dialog = open_editor(self, self.service.catalog, self.path, movie, self._preferences.language)
-    make_modal(dialog)
+    make_modal(TemplateEditor(self, movie).dialog)
 
 
 def print_preview(self: CatalogWindow) -> None:

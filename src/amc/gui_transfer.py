@@ -37,6 +37,7 @@ from .picture_tools import (
 from .scripts import ScriptMergePreview
 from .sql_export import SqlLayout
 from .storage import csv_headers
+from .template_files import recent_templates, remember_templates
 from .translations import local
 
 if TYPE_CHECKING:
@@ -845,6 +846,16 @@ def _export_with_scope(
     make_modal(dialog)
 
 
+def _pixels(text: str) -> int | None:
+    """Read a picture size. A blank field means no limit."""
+    text = text.strip()
+    if not text:
+        return None
+    if not text.isdecimal() or len(text) > 8:
+        raise ValueError("Enter picture sizes as whole numbers.")
+    return int(text)
+
+
 def _export_html_template(self: CatalogWindow, destination: str) -> None:
     """Render Ant Movie Catalog's own $$TAG_NAME HTML templates.
 
@@ -872,6 +883,9 @@ def _export_html_template(self: CatalogWindow, destination: str) -> None:
     picture_directory = tk.StringVar(value="pictures")
     pictures_only_if_missing = tk.BooleanVar(value=False)
     extra_pictures = tk.BooleanVar(value=False)
+    max_width = tk.StringVar()
+    max_height = tk.StringVar()
+    recent = recent_templates(self)
 
     def browse_template(target: tk.StringVar, title: str) -> None:
         chosen = filedialog.askopenfilename(
@@ -897,7 +911,7 @@ def _export_html_template(self: CatalogWindow, destination: str) -> None:
     full_check = ttk.Checkbutton(dialog, text="Full catalog page", variable=full_enabled)
     full_check.grid(row=0, column=0, columnspan=3, sticky="w", padx=8, pady=(8, 0))
     ttk.Label(dialog, text="Template:").grid(row=1, column=0, sticky="w", padx=(24, 8))
-    full_entry = ttk.Entry(dialog, textvariable=full_template, width=40)
+    full_entry = ttk.Combobox(dialog, textvariable=full_template, values=recent, width=40)
     full_entry.grid(row=1, column=1, sticky="we", pady=(0, 8))
     full_browse = ttk.Button(
         dialog,
@@ -911,7 +925,9 @@ def _export_html_template(self: CatalogWindow, destination: str) -> None:
     )
     individual_check.grid(row=2, column=0, columnspan=3, sticky="w", padx=8)
     ttk.Label(dialog, text="Template:").grid(row=3, column=0, sticky="w", padx=(24, 8))
-    individual_entry = ttk.Entry(dialog, textvariable=individual_template, width=40)
+    individual_entry = ttk.Combobox(
+        dialog, textvariable=individual_template, values=recent, width=40
+    )
     individual_entry.grid(row=3, column=1, sticky="we")
     individual_browse = ttk.Button(
         dialog,
@@ -962,13 +978,21 @@ def _export_html_template(self: CatalogWindow, destination: str) -> None:
         dialog, text=local(self, "Include Extra pictures"), variable=extra_pictures
     )
     extra_check.grid(row=8, column=0, columnspan=3, sticky="w", padx=(24, 8))
-    picture_widgets = [picture_dir_entry, missing_check, extra_check]
+    picture_widgets: list[ttk.Widget] = [picture_dir_entry, missing_check, extra_check]
+    size_row = ttk.Frame(dialog)
+    size_row.grid(row=9, column=0, columnspan=3, sticky="w", padx=(24, 8), pady=(4, 0))
+    for label, size in (("Maximum width", max_width), ("Maximum height", max_height)):
+        ttk.Label(size_row, text=local(self, label)).pack(side="left", padx=(0, 4))
+        size_entry = ttk.Entry(size_row, textvariable=size, width=7)
+        size_entry.pack(side="left", padx=(0, 12))
+        picture_widgets.append(size_entry)
+    ttk.Label(size_row, text=local(self, "Pixels. Blank keeps the size.")).pack(side="left")
     set_row_state(picture_widgets, copy_pictures.get())
     copy_pictures.trace_add(
         "write", lambda *_args: set_row_state(picture_widgets, copy_pictures.get())
     )
 
-    scope, sort_by, reverse, next_row = self._build_export_scope_controls(dialog, 9)
+    scope, sort_by, reverse, next_row = self._build_export_scope_controls(dialog, 10)
 
     def accept() -> None:
         if not full_enabled.get() and not individual_enabled.get():
@@ -1000,6 +1024,8 @@ def _export_html_template(self: CatalogWindow, destination: str) -> None:
                 parent=dialog,
             )
             return
+        unresized: list[str] = []
+        copying = copy_pictures.get()
         try:
             written = self.service.export_html_template(
                 destination,
@@ -1012,10 +1038,13 @@ def _export_html_template(self: CatalogWindow, destination: str) -> None:
                 movies=movies,
                 sort_by=sort_by.get() or None,
                 sort_reverse=reverse.get(),
-                copy_pictures=copy_pictures.get(),
+                copy_pictures=copying,
                 picture_directory=picture_directory.get() or "pictures",
                 pictures_only_if_missing=pictures_only_if_missing.get(),
-                extra_pictures=copy_pictures.get() and extra_pictures.get(),
+                extra_pictures=copying and extra_pictures.get(),
+                max_width=_pixels(max_width.get()) if copying else None,
+                max_height=_pixels(max_height.get()) if copying else None,
+                unresized=unresized,
             )
         except _SERVICE_ERRORS as error:
             messagebox.showerror(
@@ -1023,9 +1052,12 @@ def _export_html_template(self: CatalogWindow, destination: str) -> None:
             )
             return
         dialog.destroy()
-        messagebox.showinfo(
-            local(self, "Export complete"), f"Wrote {len(written)} file(s).", parent=self
-        )
+        used = ((full_enabled, full_template), (individual_enabled, individual_template))
+        remember_templates(self, *(path.get() for enabled, path in used if enabled.get()))
+        message = "\n".join([f"Wrote {len(written)} file(s).", *unresized[:10]])
+        if len(unresized) > 10:
+            message += f"\n(+{len(unresized) - 10})"
+        messagebox.showinfo(local(self, "Export complete"), message, parent=self)
 
     buttons = ttk.Frame(dialog)
     buttons.grid(row=next_row, column=0, columnspan=3, sticky="e", padx=8, pady=(0, 8))

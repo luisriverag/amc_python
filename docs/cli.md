@@ -69,6 +69,7 @@ Use `catalog-folder` to copy them beside the export, `store` to put them in an A
 to leave them out. `--picture-source {stored,copied,linked}` and `--picture-include {all,movies,extras}`
 limit the choice. This works for XML, CSV, SQL and AMC. Pictures that cannot be read keep their link and
 are listed. HTML template exports copy Extra pictures with `--copy-pictures --extra-pictures`.
+Add `--max-width` or `--max-height`, in pixels, to make the copies smaller.
 
 To import a Python export into AMC 4.2.3.2 on Windows ANSI code page 1252,
 run `amc -c movies.json export-csv movies.csv --amc-compatible`. In AMC,
@@ -277,6 +278,8 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
   claim). `--copy-pictures` copies resolvable linked or embedded posters;
   `--picture-directory` selects their relative output subdirectory (default
   `pictures`), and `--pictures-only-if-missing` preserves existing files.
+  `--max-width` and `--max-height` limit the size of the copies. The export
+  stops if a copy would replace one of the catalog's own picture files.
   Rating-icon images remain template-owned assets and are not copied. The
   development build expands [Extra text loops](verification-0.9.2.md#printable-catalog-templates)
   with optional category, checked-state and range filters. The published

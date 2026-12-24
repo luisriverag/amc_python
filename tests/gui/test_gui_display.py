@@ -4775,3 +4775,168 @@ def test_rename_and_export_pictures_from_the_desktop(real_root, tmp_path):
         _buttons(dialog)["Export..."].invoke()
     assert [path.name for path in out.iterdir()] == ["art_1.png"]
     _buttons(dialog)["Close"].invoke()
+
+
+def _template_editor(window: CatalogWindow, root: tk.Tk):
+    window.edit_html_template()
+    dialog = next(d for d in _toplevels(root) if d.title() == "HTML Template Editor")
+    source = next(c for c in _descendants(dialog) if type(c) is tk.Text)
+    recent = next(c for c in _descendants(dialog) if isinstance(c, ttk.Menubutton))
+    return dialog, source, dialog.nametowidget(recent.cget("menu"))
+
+
+def test_template_editor_new_save_and_recent_templates(real_root, tmp_path):
+    window = _open_window(real_root, tmp_path)
+    dialog, source, menu = _template_editor(window, real_root)
+    start = source.get("1.0", "end-1c")
+    buttons = _buttons(dialog)
+    menu.tk.call(menu.cget("postcommand"))
+    assert _menu_labels(menu) == ["No recent templates"]
+    first, second = tmp_path / "first.html", tmp_path / "second.html"
+    second.write_bytes(b"<p>two</p>\r\n<p>x</p>\r\n")
+    with (
+        patch("amc.template_editor.filedialog.asksaveasfilename", return_value=str(first)) as ask,
+        patch("amc.template_editor.filedialog.askopenfilename", return_value=str(second)),
+        patch("amc.template_editor.messagebox.askyesno", return_value=False) as question,
+    ):
+        source.insert("end", "one")
+        buttons["Save"].invoke()
+        assert first.read_text() == start + "one" and ask.call_count == 1
+        # Save now writes to the same file without a question.
+        source.insert("end", " more")
+        buttons["Save"].invoke()
+        assert first.read_text() == start + "one more" and ask.call_count == 1
+        buttons["Open..."].invoke()
+        source.insert("end", "end")
+        buttons["Save"].invoke()
+        assert second.read_bytes() == b"<p>two</p>\r\n<p>x</p>\r\nend"
+        question.assert_not_called()
+
+        # New, Recent and Close ask before a change is lost. "No" keeps the text.
+        source.insert("end", "draft")
+        real_root.after(400)
+        real_root.update()
+        assert any(
+            "Unsaved changes" in str(c.cget("text"))
+            for c in _descendants(dialog)
+            if isinstance(c, ttk.Label)
+        )
+        menu.tk.call(menu.cget("postcommand"))
+        assert _menu_labels(menu)[:2] == [str(second), str(first)]
+        buttons["New"].invoke()
+        menu.invoke(1)
+        buttons["Close"].invoke()
+        assert question.call_count == 3 and dialog.winfo_exists()
+        assert source.get("1.0", "end-1c").endswith("draft")
+        question.return_value = True
+        menu.invoke(1)
+        assert source.get("1.0", "end-1c") == start + "one more"
+        buttons["New"].invoke()
+        assert source.get("1.0", "end-1c") == start
+        # A new template asks for a file again, and Cancel keeps it unsaved.
+        ask.return_value = ""
+        source.insert("end", "x")
+        buttons["Save"].invoke()
+        assert ask.call_count == 2 and first.read_text() == start + "one more"
+        buttons["Close"].invoke()
+    assert not dialog.winfo_exists()
+
+    # The list survives a restart, and files that are gone leave it.
+    assert load_preferences(tmp_path / "prefs.json").recent_templates == (str(first), str(second))
+    first.unlink()
+    dialog, _source, menu = _template_editor(window, real_root)
+    menu.tk.call(menu.cget("postcommand"))
+    assert _menu_labels(menu)[0] == str(second) and str(first) not in _menu_labels(menu)
+    menu.invoke("Clear Recent Templates")
+    assert load_preferences(tmp_path / "prefs.json").recent_templates == ()
+    dialog.destroy()
+
+
+def test_template_editor_keys_and_errors(real_root, tmp_path):
+    window = _open_window(real_root, tmp_path)
+    dialog, source, _menu = _template_editor(window, real_root)
+    target = tmp_path / "layout.html"
+    source.focus_force()
+    real_root.update()
+    before = source.get("1.0", "end-1c")
+    with patch("amc.template_editor.filedialog.asksaveasfilename", return_value=str(target)) as ask:
+        source.event_generate("<Control-s>")
+        source.event_generate("<Control-Shift-S>")
+        assert ask.call_count == 2 and target.read_text() == before
+    with patch("amc.template_editor.filedialog.askopenfilename", return_value="") as choose:
+        source.event_generate("<Control-o>")
+        choose.assert_called_once()
+    # The text box would add a line for this key.
+    assert source.get("1.0", "end-1c") == before
+    original = window.path.read_bytes()
+    with (
+        patch("amc.template_editor.filedialog.asksaveasfilename", return_value=str(window.path)),
+        patch("amc.template_editor.messagebox.showerror") as error,
+    ):
+        _buttons(dialog)["Save As..."].invoke()
+        error.assert_called_once()
+    assert window.path.read_bytes() == original
+    # An error leaves the open template and its file alone.
+    source.insert("end", "z")
+    _buttons(dialog)["Save"].invoke()
+    assert target.read_text() == before + "z"
+    dialog.destroy()
+
+
+def test_recent_templates_are_bounded(real_root, tmp_path):
+    from amc.preferences import RECENT_TEMPLATE_LIMIT
+    from amc.template_files import recent_templates, remember_templates
+
+    window = _open_window(real_root, tmp_path)
+    paths = [tmp_path / f"{index}.html" for index in range(RECENT_TEMPLATE_LIMIT + 3)]
+    for path in paths:
+        path.write_text("x")
+        remember_templates(window, path)
+    remember_templates(window, paths[-2], tmp_path / "missing.html")
+    kept = recent_templates(window)
+    assert len(kept) == RECENT_TEMPLATE_LIMIT
+    assert kept[:2] == (str(paths[-2]), str(paths[-1]))
+
+
+def test_html_template_export_offers_recent_templates_and_sizes(real_root, tmp_path):
+    window = _open_window(real_root, tmp_path)
+    Image.new("RGB", (200, 100), "red").save(tmp_path / "cover.png")
+    window.service.replace(1, Movie(title="Alien", picture="cover.png"))
+    template = tmp_path / "t.html"
+    template.write_text("$$ITEM_BEGIN$$ITEM_PICTURE$$ITEM_END")
+    out = tmp_path / "site" / "index.html"
+
+    def export(width: str, height: str, chosen: str = "") -> tuple[tuple[str, ...], str]:
+        window._export_html_template(str(out))
+        dialog = next(d for d in _toplevels(real_root) if d.title() == "Export HTML template")
+        full = next(c for c in _descendants(dialog) if isinstance(c, ttk.Combobox))
+        offered = tuple(full.cget("values"))
+        full.set(chosen or offered[0])
+        sizes = [c for c in _descendants(dialog) if type(c) is ttk.Entry and c.cget("width") == 7]
+        assert len(sizes) == 2 and all(size.instate(["disabled"]) for size in sizes)
+        next(
+            c
+            for c in _descendants(dialog)
+            if isinstance(c, ttk.Checkbutton) and c.cget("text") == "Copy pictures"
+        ).invoke()
+        for size, value in zip(sizes, (width, height), strict=True):
+            size.insert(0, value)
+        with (
+            patch("amc.gui_transfer.messagebox.showerror") as error,
+            patch("amc.gui_transfer.messagebox.showinfo"),
+        ):
+            _buttons(dialog)["Export..."].invoke()
+        message = error.call_args.args[1] if error.called else ""
+        if message:
+            dialog.destroy()
+        return offered, message
+
+    assert export("wide", "", str(template)) == ((), "Enter picture sizes as whole numbers.")
+    assert export("", "50", str(template)) == ((), "")
+    with Image.open(out.parent / "pictures" / "cover.png") as copy:
+        assert copy.size == (100, 50)
+    assert export("20", "")[0] == (str(template),)
+    with Image.open(out.parent / "pictures" / "cover.png") as copy:
+        assert copy.size == (20, 10)
+    with Image.open(tmp_path / "cover.png") as original:
+        assert original.size == (200, 100)

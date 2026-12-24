@@ -2217,3 +2217,82 @@ def test_web_saves_a_dropped_picture_and_remembers_its_storage(tmp_path):
         assert b"value='pictures_folder' selected" in page
         assert drop(storage="Nowhere", remember="1")[0] == 422
         assert request("/preferences?save=1&drop=nowhere")[0] == 422
+
+
+def test_template_preview_shows_lists_and_served_pictures(tmp_path):
+    folder = tmp_path / "catalog"
+    folder.mkdir()
+    (tmp_path / "outside.png").write_bytes(_png("red"))
+    (folder / "cover.png").write_bytes(_png("blue"))
+    (folder / "bad.png").write_text("not a picture")
+    name = "'><script>alert(1)</script>"
+    records = [
+        {"title": name, "picture_path": "cover.png"},
+        {"title": "Outside", "picture_path": str(tmp_path / "outside.png")},
+        {"title": "Bad", "picture_path": "bad.png"},
+        {"title": "None"},
+    ]
+    service = CatalogService(folder / "movies.json")
+    service.add_many(
+        [
+            Movie(
+                title=name, picture="cover.png", extras={"native_supplementary_records": records}
+            ),
+            Movie(title="Bad", picture="bad.png"),
+            Movie(title="Plain"),
+        ]
+    )
+    template = (
+        "<h2>$$FILENAME</h2>$$ITEM_BEGIN<div>$$ITEM_RECNR $$ITEM_FORMATTEDTITLE $$ITEM_PICTURE"
+        "$$ITEM_EXTRA_BEGIN<p>$$ITEM_EXTRA_TITLE$$ITEM_EXTRA_PICTURE</p>$$ITEM_EXTRA_END</div>"
+        "$$ITEM_END"
+    )
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+        assert b"up to 25 movies" in request("/manage/template", cookie=cookie)[2]
+
+        def preview(source, number="1"):
+            form = {"csrf": csrf, "number": number, "template": source}
+            return request("/manage/template", cookie=cookie, form=form)
+
+        status, headers, page = preview(template)
+        assert status == 200
+        policy = headers["Content-Security-Policy"]
+        assert "img-src 'self' blob:;" in policy and "script-src 'self';" in policy
+        assert b"<h2>movies.json</h2>" in page and b"<div>3 Plain " in page
+        body = page.split(b"<div class='template-preview'>")[1]
+        assert b"<script" not in body.split(b"</main>")[0]
+        sources = re.findall(rb"<img src='([^']*)' alt='[^'<>]*'>", body)
+        assert sources == [b"/poster/1", b"/poster/1/extra/1"] and body.count(b"<img") == 2
+        for source in sources:
+            assert request(source.decode())[0] == 200
+        assert b"<div>1 " not in preview(template, "2")[2]
+        assert preview(template, "99")[0] == 404
+        for bad in ("$$ITEM_BEGIN<p>$$ITEM_END</p>", "$$ITEM_END", "x" * 16385, ""):
+            assert preview(bad)[0] == 422
+        assert preview("x", "one")[0] == 422
+
+
+def test_web_html_export_resizes_pictures(tmp_path):
+    image = io.BytesIO()
+    Image.new("RGB", (200, 100), "navy").save(image, format="PNG")
+    (tmp_path / "cover.png").write_bytes(image.getvalue())
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(Movie(title="One", picture="cover.png"))
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+        assert b"name='html_max_width'" in request("/manage/export", cookie=cookie)[2]
+
+        def export(**values):
+            form = {"csrf": csrf, "format": "html", "html_pictures": "Movie pictures", **values}
+            return request("/manage/export", cookie=cookie, form=form)
+
+        status, _, body = export(html_max_width="80", html_max_height="90")
+        assert status == 200
+        with ZipFile(io.BytesIO(body)) as archive:
+            with Image.open(io.BytesIO(archive.read("pictures/cover.png"))) as copy:
+                assert copy.size == (80, 40)
+        for bad in ("wide", "-1", "0", "20001", "9" * 30):
+            assert export(html_max_width=bad)[0] == 422
+        assert export(html_max_width="80", html_pictures="No")[0] == 422
+    assert (tmp_path / "cover.png").read_bytes() == image.getvalue()

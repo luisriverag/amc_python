@@ -201,7 +201,7 @@ class ShortcutEditor:
         for column, label, width in (
             ("#0", "Command", 290),
             ("key", "Key", 120),
-            ("place", "Works in", 110),
+            ("place", "Works in", 130),
         ):
             self.table.heading(column, text=self.say(label), anchor="w")
             self.table.column(column, width=width)

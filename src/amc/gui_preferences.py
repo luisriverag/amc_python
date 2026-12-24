@@ -294,7 +294,7 @@ class MoviesPage(Page):
             side = tk.StringVar(self.frame, value=str(value or ""))
             ttk.Entry(line, textvariable=side, width=7).pack(side="left")
             self.sides.append(side)
-        ttk.Label(line, text=self.say("Pixels. Blank keeps the size.")).pack(side="left", padx=8)
+        self.note("Pixels. Blank keeps the size.")
         self.jpeg = self.check("Convert stored and copied pictures to JPEG", options.picture_jpeg)
         self.heading("Picture viewer")
         self.background = self.choice("Background", PICTURE_BACKGROUNDS, options.picture_background)
@@ -348,7 +348,7 @@ class FoldersPage(Page):
             mode = Choice(self, table, MODES, rule.mode)
             mode.grid(row=index, column=1, sticky="w")
             path = tk.StringVar(self.frame, value=rule.fixed)
-            entry = ttk.Entry(table, textvariable=path, width=24)
+            entry = ttk.Entry(table, textvariable=path, width=12)
             entry.grid(row=index, column=2, sticky="ew", padx=4)
             button = ttk.Button(
                 table, text=self.say("Browse..."), command=functools.partial(self.browse, path)
@@ -500,7 +500,7 @@ class PreferencesWindow:
         dialog.columnconfigure(1, weight=1)
         dialog.rowconfigure(0, weight=1)
         self.page_list = tk.Listbox(
-            dialog, exportselection=False, activestyle="dotbox", width=22, height=18
+            dialog, exportselection=False, activestyle="dotbox", width=20, height=10
         )
         self.page_list.grid(row=0, column=0, sticky="ns", padx=(10, 6), pady=10)
         self.pages = []
@@ -509,6 +509,11 @@ class PreferencesWindow:
             frame.grid(row=0, column=1, sticky="nsew")
             self.pages.append(kind(window, frame))
             self.page_list.insert("end", local(window, kind.title))
+        # The window keeps one size, whichever page is shown.
+        dialog.update_idletasks()
+        frames = [page.frame for page in self.pages]
+        dialog.columnconfigure(1, minsize=max(frame.winfo_reqwidth() for frame in frames))
+        dialog.rowconfigure(0, minsize=max(frame.winfo_reqheight() for frame in frames))
         buttons = ttk.Frame(dialog, padding=10)
         buttons.grid(row=1, column=0, columnspan=2, sticky="e")
         ttk.Button(buttons, text=local(window, "Cancel"), command=dialog.destroy).pack(

@@ -10,6 +10,7 @@ from http.cookies import CookieError, SimpleCookie
 from urllib.parse import parse_qs, urlencode
 
 from . import __version__, updates
+from .advanced_search import SEARCH_EXAMPLE, SEARCH_OPERATORS, insertion_point, search_fields
 from .custom_fields import (
     CUSTOM_FIELD_TYPES,
     CustomFieldDefinition,
@@ -21,7 +22,16 @@ from .library_tools import REPORTS
 from .model import Movie
 from .presentation import COLOR_TAGS
 from .schema_review import FieldPlan, field_defaults
+from .search_sites import SearchSite, search_links
 from .web_edit import post_form, text_input
+from .web_grouping import (
+    GROUP_KEYS,
+    field_picker,
+    first_values,
+    option_controls,
+    read_group_options,
+    stored_group,
+)
 
 PAGE_SIZES = {25, 50, 100, 250}
 CATALOG_COLUMNS = {
@@ -226,6 +236,7 @@ def preferences_from(params: dict[str, list[str]]) -> dict[str, str]:
         "widths": widths,
         "lang": lang,
         "drop": drop,
+        **stored_group(first_values(params)),
     }
     if len(urlencode(values)) > _COOKIE_LIMIT:
         raise ValueError("These preferences are too long to store.")
@@ -240,7 +251,7 @@ def read_preferences(header: str) -> dict[str, str]:
         value = cookies[PREFERENCES_COOKIE].value
         if len(value) > _COOKIE_LIMIT:
             return {}
-        return preferences_from(parse_qs(value, keep_blank_values=True, max_num_fields=20))
+        return preferences_from(parse_qs(value, keep_blank_values=True, max_num_fields=30))
     except (CookieError, KeyError, ValueError):
         return {}
 
@@ -261,13 +272,19 @@ def with_preferences(
     if not preferences or _DISPLAY_KEYS & params.keys():
         return params
     stored = {
-        key: [value] for key, value in preferences.items() if key not in {"lang", "drop"} and value
+        key: [value]
+        for key, value in preferences.items()
+        if value
+        and key not in {"lang", "drop"}
+        # An address that chooses its groups brings all of their options.
+        and not (key in GROUP_KEYS and params.keys() & set(GROUP_KEYS))
     }
     return {**stored, **params}
 
 
-def preferences_page(preferences: Mapping[str, str], custom: Mapping[str, str]) -> str:
+def preferences_page(preferences: Mapping[str, str], metadata: dict[str, object]) -> str:
     """Return the form. A GET form also works for visitors who have no account."""
+    custom = custom_columns(metadata)
     columns = preferences.get("columns", ",".join(DEFAULT_CATALOG_COLUMNS)).split(",")
     sizes = [str(size) for size in sorted(PAGE_SIZES)]
     return (
@@ -279,6 +296,9 @@ def preferences_page(preferences: Mapping[str, str], custom: Mapping[str, str]) 
         + _choice("size", "Rows", sizes, preferences.get("size", "100"))
         + _choice("sort", "Sort by", SORT_LABELS, preferences.get("sort", "number"))
         + _box("desc", "Descending", preferences.get("desc") == "1")
+        + "</fieldset><fieldset><legend>Groups</legend>"
+        + field_picker(metadata, preferences.get("group", ""))
+        + option_controls(read_group_options(preferences))
         + "</fieldset><fieldset><legend>Table columns</legend>"
         "<input type='hidden' name='choose_columns' value='1'>"
         + column_boxes(columns, custom)
@@ -475,6 +495,35 @@ def structure_summary(
         "Saved filters and templates are not rewritten.",
     ]
     return "<ul>" + "".join(f"<li>{html.escape(line)}</li>" for line in lines) + "</ul>"
+
+
+def search_help(metadata: dict[str, object]) -> str:
+    """List the exact text for fields and operators. The page script makes it clickable."""
+
+    def items(choices: Iterable[tuple[str, str]]) -> str:
+        return "".join(
+            f"<li><code data-insert='{html.escape(text, quote=True)}' "
+            f"data-cursor='{insertion_point(text)}'>{html.escape(text.strip())}</code> "
+            f"{html.escape(name)}</li>"
+            for name, text in choices
+        )
+
+    return (
+        "<details class='search-help'><summary>Field names and operators</summary>"
+        f"<p>Example: <code>{html.escape(SEARCH_EXAMPLE)}</code></p>"
+        f"<h3>Fields</h3><ul>{items(search_fields(metadata))}</ul>"
+        f"<h3>Operators</h3><ul>{items(SEARCH_OPERATORS)}</ul></details>"
+    )
+
+
+def search_list(sites: Iterable[SearchSite], movie: Movie, metadata: dict[str, object]) -> str:
+    """Link the websites where people can look up a movie."""
+    links = "".join(
+        f"<li><a href='{html.escape(address, quote=True)}' rel='noopener noreferrer'>"
+        f"{html.escape(name)}</a></li>"
+        for name, address in search_links(sites, movie, metadata)
+    )
+    return f"<h2>Search on the web</h2><ul class='search-links'>{links}</ul>" if links else ""
 
 
 def with_drop_choice(preferences: Mapping[str, str], storage: str) -> dict[str, str]:

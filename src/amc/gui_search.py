@@ -6,17 +6,22 @@ import functools
 import json
 import random
 import tkinter as tk
-from dataclasses import replace
+from dataclasses import asdict, replace
 from tkinter import messagebox, simpledialog, ttk
 from typing import TYPE_CHECKING
 
-from .advanced_search import compile_search
+from .advanced_search import (
+    SEARCH_EXAMPLE,
+    SEARCH_OPERATORS,
+    compile_search,
+    insertion_point,
+    search_fields,
+)
 from .catalog import SEARCH_FIELDS
-from .custom_fields import custom_field_definitions
+from .grouping import stored_group_options
 from .gui_common import _SEARCH_FIELD_BY_LABEL, make_modal
-from .model import Movie
+from .gui_grouping import is_group_name
 from .preferences import VALID_VIEW_FILTERS
-from .presentation import MOVIE_GROUP_FIELDS, group_movies
 from .translations import local
 
 if TYPE_CHECKING:
@@ -42,9 +47,10 @@ def _filter_record(self: CatalogWindow, name: str) -> str:
             self.search_whole_field.get(),
             self.search_reverse.get(),
             self._advanced_search,
-            self.group_field.get(),
+            self._group_name(),
             self._active_movie_group,
             self._collection_rule,
+            asdict(self._preferences.group_options),
         ]
     )
 
@@ -56,11 +62,13 @@ def _parse_filter(record: str) -> list | None:
         return None
     if (
         isinstance(data, list)
-        and (len(data) == 9 or (len(data) == 10 and isinstance(data[9], str)))
+        and 9 <= len(data) <= 11
+        and (len(data) == 9 or isinstance(data[9], str))
+        and (len(data) < 11 or isinstance(data[10], dict))
         and all(isinstance(data[i], str) for i in (0, 1, 2, 3, 6, 7))
         and data[2] in _SEARCH_FIELD_BY_LABEL
         and data[3] in VALID_VIEW_FILTERS
-        and data[7] in ("None", *MOVIE_GROUP_FIELDS)
+        and is_group_name(data[7])
         and (data[8] is None or isinstance(data[8], str))
         and all(isinstance(data[i], bool) for i in (4, 5))
     ):
@@ -121,6 +129,7 @@ def _load_filter(
     group: str,
     active: str | None,
     rule: str = "",
+    options: dict[str, object] | None = None,
     *,
     restoring: bool = False,
 ) -> None:
@@ -139,7 +148,14 @@ def _load_filter(
         self._collection_rule = rule
         self._advanced_search = expression
         self._advanced_predicate = predicate
-        self.group_field.set(group)
+        if group != "None":
+            # Older filters have no options, and their groups are whole values.
+            self._set_group_options(
+                stored_group_options(options)
+                if options is not None
+                else replace(self._preferences.group_options, format="")
+            )
+        self._set_group_name(group)
         self._active_movie_group = active
         self.view_filter.set(view)
         self.search_field.set(field)
@@ -201,46 +217,29 @@ def open_advanced_search(self: CatalogWindow) -> None:
     entry.pack(fill="x", pady=(4, 6))
     insertions = ttk.Frame(body)
     insertions.pack(fill="x", pady=4)
-    fields = [key for key in Movie.__dataclass_fields__ if key != "extras"]
-    fields.extend(item.tag for item in custom_field_definitions(self.service.catalog.metadata))
 
-    def insert(event):
-        box = event.widget
-        entry.insert("insert", box.get())
-        entry.focus_set()
+    def add_picker(caption: str, choices: list[tuple[str, str]]) -> None:
+        """Add a list that puts text at the cursor. Its caption stays in view."""
+        texts = {f"{local(self, name)}   {text.strip()}": text for name, text in choices}
+        picker = ttk.Combobox(insertions, values=list(texts), state="readonly", width=34)
 
-    for caption, options in (
-        ("Insert field", [f"[{key}]" for key in sorted(fields)]),
-        (
-            "Insert operator",
-            [
-                " = ",
-                " <> ",
-                " <-- ",
-                " >= ",
-                " <= ",
-                " > ",
-                " < ",
-                " and ",
-                " or ",
-                "not ",
-                "if(",
-                "concat(",
-                "number(",
-                "length(",
-                "upper(",
-                "lower(",
-                "date(",
-            ],
-        ),
-    ):
-        picker = ttk.Combobox(insertions, values=options, state="readonly")
-        picker.set(local(dialog, caption))
+        def insert(_event: tk.Event) -> None:
+            text = texts[picker.get()]
+            picker.set(local(self, caption))
+            picker.selection_clear()
+            start = entry.index("insert")
+            entry.insert(start, text)
+            entry.focus_set()
+            entry.selection_clear()
+            entry.icursor(start + insertion_point(text))
+
+        picker.set(local(self, caption))
         picker.bind("<<ComboboxSelected>>", insert)
-        picker.pack(side="left", expand=True, fill="x")
-    ttk.Label(body, text=local(self, 'Example: [Year] >= 2000 and [Director] <-- "Scott"')).pack(
-        anchor="w"
-    )
+        picker.pack(side="left", expand=True, fill="x", padx=(0, 4))
+
+    add_picker("Insert field", search_fields(self.service.catalog.metadata))
+    add_picker("Insert operator", list(SEARCH_OPERATORS))
+    ttk.Label(body, text=f"{local(self, 'Example:')} {SEARCH_EXAMPLE}").pack(anchor="w")
     error_text = tk.StringVar(dialog)
     ttk.Label(body, textvariable=error_text, wraplength=320).pack(anchor="w")
 
@@ -265,36 +264,6 @@ def open_advanced_search(self: CatalogWindow) -> None:
     dialog.bind("<Escape>", lambda _event: dialog.destroy())
     dialog.bind("<Return>", lambda _event: apply())
     make_modal(dialog, focus=entry)
-
-
-def _change_movie_group_field(self: CatalogWindow, _event: tk.Event) -> None:
-    self._active_movie_group = None
-    self.refresh()
-
-
-def _change_movie_group(self: CatalogWindow, _event: tk.Event) -> None:
-    index = self.group_picker.current()
-    self._active_movie_group = self._movie_group_keys[index - 1] if index > 0 else None
-    self.refresh()
-
-
-def _filter_movie_group(self: CatalogWindow, movies: list[Movie]) -> list[Movie]:
-    field = self.group_field.get()
-    if field == "None":
-        self.group_picker.configure(values=(), state="disabled")
-        self.group_picker.set("")
-        self._movie_group_keys.clear()
-        return movies
-
-    groups = group_movies(movies, field)
-    active = self._active_movie_group
-    if active is not None:
-        groups.setdefault(active, [])
-    self._movie_group_keys = sorted(groups, key=lambda name: (not name, name.casefold(), name))
-    labels = [f"{name or '(No value)'} ({len(groups[name])})" for name in self._movie_group_keys]
-    self.group_picker.configure(values=(f"All groups ({len(movies)})", *labels), state="readonly")
-    self.group_picker.current(0 if active is None else self._movie_group_keys.index(active) + 1)
-    return movies if active is None else groups[active]
 
 
 def go_to_movie_number(self: CatalogWindow) -> None:

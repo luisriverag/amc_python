@@ -6,9 +6,9 @@ import pytest
 
 from amc.application import CatalogService
 from amc.custom_fields import custom_field_definitions, editable_custom_fields
+from amc.grouping import group_fields, group_movies
 from amc.identity import activity
 from amc.model import Movie
-from amc.presentation import group_movies
 from amc.schema_review import plan_field_change
 from amc.script_runtime import ScriptCancelled, preview_catalog_script
 
@@ -148,8 +148,14 @@ def test_original_365dni_html_details_and_artwork_reopen(tmp_path):
 
 def test_grouping_separators():
     movie = Movie(number=1, actors="Doe, Jane; Sam; Sam", category="A;B,C;")
-    assert group_movies([movie], "Actors") == {"Doe, Jane": [movie], "Sam": [movie]}
-    assert list(group_movies([movie], "Category")) == ["A", "B", "C"]
+    fields = group_fields({})
+    actors = group_movies([movie], {}, fields["Actors"])
+    assert {group.key: list(group.movies) for group in actors} == {
+        "Doe, Jane": [movie],
+        "Sam": [movie],
+    }
+    categories = group_movies([movie], {}, fields["Category"])
+    assert [group.key for group in categories] == ["A", "B", "C"]
 
 
 @pytest.mark.parametrize("ext", [".amc", ".json"])

@@ -6,6 +6,10 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 ## [Unreleased]
 
 - Audit dependencies for known CVEs: Pillow 13.0.0 carries CVE-2026-137940 (ImageMath integer divide/modulo overflow on `INT32_MIN / -1`); no fixed version is available yet (13.0.0 is the latest), so the bump is deferred and tracked in docs/ROADMAP.md. AMC Python does not use ImageMath, so catalogs and pictures do not reach the affected code.
+- Group movies by any movie field, custom field or Extra field, on the desktop, web and command line. Group by first letters, year or month, or number steps.
+- Show group headings in the desktop and web table. Set the order, the separator, the counts and where movies without a value go. Lists of people now split at commas too when they have no semicolon.
+- Insert field names and operators in Advanced Search on the desktop and web.
+- Look up a movie on websites with addresses you can edit and order. The web movie page has the links too, and `amc-web --search-sites` sets the list.
 - Ask before closing the script source editor with unsaved changes.
 - Manage loans in one place on the desktop and web: see each borrower's movies, lend and return them, and add or delete borrowers. Deleting a borrower can check in their movies.
 - Lend or return movies with the same media label or the same original number together, on the desktop and web.

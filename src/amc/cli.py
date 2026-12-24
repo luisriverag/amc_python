@@ -17,6 +17,13 @@ from .charts import CHARTS, export_bytes
 from .collection_stats import count_by, find_field, rows_text, table_rows
 from .csv_export import layout_from_text
 from .errors import CatalogError
+from .grouping import (
+    GROUP_FORMATS,
+    GROUP_ROUNDINGS,
+    group_fields,
+    group_movies,
+    group_options,
+)
 from .import_plan import UPDATE_FIELDS, ImportPlan
 from .inspection import DEFAULT_MAX_INSPECT_BYTES, inspect_catalog, validate_catalog
 from .media import (
@@ -56,6 +63,7 @@ from .scripts import (
     load_script_configuration,
     save_script_configuration,
 )
+from .search_sites import DEFAULT_SITES, read_sites, search_links
 from .sql_export import sql_layout_from_text
 from .storage import _atomic_binary, default_catalog_path
 
@@ -221,6 +229,56 @@ def _field_statistics(
         print(f"Saved {args.output}")
     else:
         print(rows_text(table_rows(breakdown)))
+    return EXIT_SUCCESS
+
+
+def _print_groups(args: argparse.Namespace, catalog: Catalog) -> int:
+    """Print the groups of a field, with their movies."""
+    known = group_fields(catalog.metadata)
+    wanted = args.field.strip().casefold()
+    field = next(
+        (item for name, item in known.items() if wanted in {name.casefold(), item.key.casefold()}),
+        None,
+    )
+    if field is None:
+        raise ValueError(f"Unknown group field: {args.field[:80]!r}.")
+    options = group_options(
+        {
+            "format": args.by,
+            "rounding": args.round,
+            "separator": args.separator,
+            "drop_notes": args.remove_notes,
+            "by_count": args.sort_by_count,
+            "gather_singles": args.join_single,
+        }
+    )
+    found = group_movies(catalog, catalog.metadata, field, options, catalog_name=args.catalog.stem)
+    if args.as_json:
+        rows = [
+            {
+                "value": "" if group.kind != "value" else group.key,
+                "kind": group.kind,
+                "movies": [movie.number for movie in group.movies],
+            }
+            for group in found
+        ]
+        print(json.dumps({"field": field.key, "groups": rows}, ensure_ascii=False))
+        return EXIT_SUCCESS
+    for group in found:
+        print(group.text(options))
+        for movie in group.movies:
+            print(f"{movie.number:>5}  {movie.display_title()}")
+    return EXIT_SUCCESS
+
+
+def _print_search_links(args: argparse.Namespace, catalog: Catalog) -> int:
+    sites = read_sites(args.sites) if args.sites is not None else DEFAULT_SITES
+    links = search_links(sites, catalog.get(args.number), catalog.metadata)
+    if args.as_json:
+        print(json.dumps(dict(links), ensure_ascii=False))
+    else:
+        for name, address in links:
+            print(f"{name}: {address}")
     return EXIT_SUCCESS
 
 
@@ -647,6 +705,38 @@ def parser() -> argparse.ArgumentParser:
     stats.add_argument(
         "--hide-empty-months", action="store_true", help="leave out months without movies"
     )
+    groups = commands.add_parser("groups", help="group movies by a field")
+    groups.add_argument("field", help='field name, such as Year, "Media type" or custom:Shelf')
+    groups.add_argument(
+        "--by",
+        default="",
+        choices=tuple(GROUP_FORMATS)[1:],
+        metavar="FORMAT",
+        help="letters1 to letters5, year, month, or a number step from 0.001 to 1000",
+    )
+    groups.add_argument("--round", choices=tuple(GROUP_ROUNDINGS), default="nearest")
+    groups.add_argument(
+        "--separator", default="", help="character between values in lists, or none to keep them"
+    )
+    groups.add_argument(
+        "--remove-notes", action="store_true", help="remove text in parentheses from lists"
+    )
+    groups.add_argument(
+        "--sort-by-count", action="store_true", help="show the largest groups first"
+    )
+    groups.add_argument(
+        "--join-single", action="store_true", help="put groups of one movie together"
+    )
+    groups.add_argument("--json", action="store_true", dest="as_json")
+    links = commands.add_parser("search-links", help="print web search addresses for a movie")
+    links.add_argument("number", type=int)
+    links.add_argument(
+        "--sites",
+        type=Path,
+        metavar="FILE",
+        help="JSON list of addresses, or a desktop preferences file that has one",
+    )
+    links.add_argument("--json", action="store_true", dest="as_json")
     duplicates = commands.add_parser("duplicates", help="find duplicate title/year groups")
     duplicates.add_argument("--json", action="store_true", dest="as_json")
     commands.add_parser("gui", help="open the desktop catalog manager")
@@ -1467,6 +1557,10 @@ def _run(args: argparse.Namespace) -> int:
                     f"{stat_label.replace('_', ' ').title()}: "
                     f"{stat_value if stat_value is not None else '-'}"
                 )
+    elif args.command == "groups":
+        return _print_groups(args, catalog)
+    elif args.command == "search-links":
+        return _print_search_links(args, catalog)
     elif args.command == "duplicates":
         groups = catalog.duplicates()
         if args.as_json:

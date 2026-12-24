@@ -28,6 +28,7 @@ from . import (
     gui_editor,
     gui_extras,
     gui_fields,
+    gui_grouping,
     gui_import,
     gui_layout,
     gui_loan_manager,
@@ -38,6 +39,7 @@ from . import (
     gui_print,
     gui_scripts,
     gui_search,
+    gui_search_sites,
     gui_statistics,
     gui_transfer,
     identity,
@@ -60,6 +62,7 @@ from .gui_common import (
     parse_history_limit,
 )
 from .gui_layout import _wrap_toolbar
+from .gui_movie_table import Heading, MovieTable
 from .html_template import _read_template, render_individual_template, render_movie_card
 from .library_tools import (
     media_file,
@@ -79,7 +82,7 @@ from .preferences import (
     save_preferences,
 )
 from .presentation import COLOR_TAGS as _COLOR_TAGS
-from .presentation import MOVIE_GROUP_FIELDS, filter_movies, poster_source
+from .presentation import filter_movies, poster_source
 from .storage import default_catalog_path
 from .translations import local
 
@@ -178,9 +181,19 @@ class CatalogWindow(ttk.Frame):
     _focus_catalog_results = gui_search._focus_catalog_results
     clear_filters = gui_search.clear_filters
     open_advanced_search = gui_search.open_advanced_search
-    _change_movie_group_field = gui_search._change_movie_group_field
-    _change_movie_group = gui_search._change_movie_group
-    _filter_movie_group = gui_search._filter_movie_group
+    _change_movie_group_field = gui_grouping._change_movie_group_field
+    _change_movie_group = gui_grouping._change_movie_group
+    _filter_movie_group = gui_grouping._filter_movie_group
+    _group_choices = gui_grouping._group_choices
+    _group_name = gui_grouping._group_name
+    _set_group_name = gui_grouping._set_group_name
+    _set_group_options = gui_grouping._set_group_options
+    open_group_options = gui_grouping.open_group_options
+    open_movie_groups = gui_grouping.open_movie_groups
+    _add_site_menu = gui_search_sites.add_site_menu
+    _fill_site_menu = gui_search_sites._fill_site_menu
+    search_site = gui_search_sites.search_site
+    edit_search_sites = gui_search_sites.edit_search_sites
     go_to_movie_number = gui_search.go_to_movie_number
     select_random_movie = gui_search.select_random_movie
     select_current_results = gui_search.select_current_results
@@ -436,20 +449,27 @@ class CatalogWindow(ttk.Frame):
         )
         grouping_controls = ttk.Frame(extra_filters)
         ttk.Label(grouping_controls, text="Group by:").pack(side="left", padx=(0, 4))
-        self.group_field = tk.StringVar(value="None")
+        self.group_field = tk.StringVar(value=local(self, "None"))
         self.group_field_picker = ttk.Combobox(
             grouping_controls,
             textvariable=self.group_field,
-            values=("None", *MOVIE_GROUP_FIELDS),
+            postcommand=lambda: self.group_field_picker.configure(
+                values=list(self._group_choices())
+            ),
             state="readonly",
-            width=10,
+            width=16,
         )
         self.group_field_picker.pack(side="left")
+        ttk.Button(grouping_controls, text="Group options…", command=self.open_group_options).pack(
+            side="left", padx=(4, 0)
+        )
         self.group_field_picker.bind("<<ComboboxSelected>>", self._change_movie_group_field)
         self.group_picker = ttk.Combobox(extra_filters, state="disabled", width=22)
         self.group_picker.bind("<<ComboboxSelected>>", self._change_movie_group)
         self._active_movie_group: str | None = None
         self._movie_group_keys: list[str] = []
+        self._group_headings: list[Heading] | None = None
+        self._shown_grouping: object = None
         _wrap_toolbar(
             extra_filters,
             [
@@ -542,7 +562,7 @@ class CatalogWindow(ttk.Frame):
         table_frame.columnconfigure(0, weight=1)
         table_frame.rowconfigure(0, weight=1)
         self.catalog_panes.add(table_frame, weight=1)
-        self.table = ttk.Treeview(
+        self.table = MovieTable(
             table_frame,
             columns=tuple(name for name, _, _ in MOVIE_TABLE_COLUMNS),
             show="headings",
@@ -586,7 +606,10 @@ class CatalogWindow(ttk.Frame):
         self.catalog_panes.bind("<Configure>", self._keep_results_visible)
         self.catalog_panes.bind("<ButtonRelease-1>", self._keep_results_visible)
         self._build_thumbnails(table_frame)
-        self.table.bind("<Double-1>", lambda _event: self.edit())
+        self.table.bind(
+            "<Double-1>",
+            lambda event: "break" if self.table.heading_at(event.y) else self.edit(),
+        )
         self.table.bind("<Return>", lambda _: self.edit() if self.table.selection() else None)
         self.table.bind("<<TreeviewSelect>>", lambda _event: self.selection_changed())
 
@@ -990,7 +1013,6 @@ class CatalogWindow(ttk.Frame):
         revision = self.service.file_revision
         self._row_revision = repr(revision) if revision else ""
         scroll_position = self.table.yview()[0]
-        self.table.delete(*self.table.get_children())
         movies = self.service.catalog.search(
             self.search_text.get(),
             field=_SEARCH_FIELD_BY_LABEL.get(self.search_field.get()),
@@ -1022,14 +1044,13 @@ class CatalogWindow(ttk.Frame):
                 else:
                     movies = sort_movies(movies, field, reverse=descending != reverse_results)
         movies = self._filter_movie_group(movies)
-        for index, movie in enumerate(movies):
+        rows: dict[str, tuple[list[object], tuple[str, ...]]] = {}
+        for movie in movies:
             tags = (
                 (f"color-{movie.color_tag}",)
                 if self._preferences.show_color_tags and movie.color_tag
                 else ()
             )
-            if not tags and index % 2 and self._preferences.stripes:
-                tags = ("stripe",)
             values = list(movie_row(movie))
             values[4] = "☑" if movie.checked else "☐"
             if self._custom_columns:
@@ -1038,7 +1059,17 @@ class CatalogWindow(ttk.Frame):
                     for field in editable_custom_fields(movie, self.service.catalog.metadata)
                 }
                 values.extend(custom.get(tag, "") for tag in self._custom_columns.values())
-            self.table.insert("", "end", iid=str(movie.number), values=values, tags=tags)
+            rows[str(movie.number)] = (values, tags)
+        grouping = (self._group_name(), self._preferences.group_options)
+        self.table.show_rows(
+            rows,
+            rows,
+            self._group_headings,
+            opened=not self._preferences.group_options.collapsed,
+            keep=grouping == self._shown_grouping,
+            stripes=self._preferences.stripes,
+        )
+        self._shown_grouping = grouping
         visible = {str(movie.number) for movie in movies}
         retained = [item for item in selection if item in visible]
         if retained:
@@ -1053,7 +1084,7 @@ class CatalogWindow(ttk.Frame):
                 self.search_field.get() != SEARCH_FIELDS[0][0],
                 self.search_whole_field.get(),
                 self.search_reverse.get(),
-                self.group_field.get() != "None",
+                self._group_name() != "None",
                 bool(self._advanced_search),
                 bool(self._collection_rule),
             )

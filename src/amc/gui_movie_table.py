@@ -1,0 +1,179 @@
+"""The movie list, with headings for groups."""
+
+from __future__ import annotations
+
+import tkinter as tk
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from tkinter import ttk
+from typing import Any
+
+
+@dataclass(frozen=True)
+class Heading:
+    """A group in the list, with the movie numbers below it."""
+
+    key: str
+    text: str
+    rows: Sequence[str]
+
+
+class MovieTable(ttk.Treeview):
+    """A list whose rows are movie numbers, whatever the grouping.
+
+    A movie can be in several groups. Its first row has the movie number as its
+    identifier, and later rows have ``number:position``. Everything below takes and
+    returns movie numbers, and skips the headings, so other windows need no changes.
+    """
+
+    def __init__(self, master: tk.Misc, **options: Any) -> None:
+        super().__init__(master, **options)
+        self._copies: dict[str, list[str]] = {}
+        self._headings: dict[str, Heading] = {}
+        self._near = ""  # The row that was used last, when a movie has several.
+        self.bind("<<TreeviewOpen>>", lambda _event: self._mark_focused(True))
+        self.bind("<<TreeviewClose>>", lambda _event: self._mark_focused(False))
+
+    # Content
+
+    def show_rows(
+        self,
+        order: Iterable[str],
+        rows: Mapping[str, tuple[Sequence[object], tuple[str, ...]]],
+        headings: Sequence[Heading] | None = None,
+        *,
+        opened: bool = True,
+        keep: bool = False,
+        stripes: bool = False,
+    ) -> None:
+        """Replace the list. With *keep*, headings stay open or closed as they are."""
+        state = self.heading_states() if keep else {}
+        chosen = self._headings.get(super().focus())
+        near = super().focus() or self._near
+        super().delete(*super().get_children())
+        self._copies, self._headings = {}, {}
+        count = 0
+
+        def add(parent: str, number: str) -> None:
+            nonlocal count
+            values, tags = rows[number]
+            copies = self._copies.setdefault(number, [])
+            iid = f"{number}:{len(copies) + 1}" if copies else number
+            if stripes and not tags and count % 2:
+                tags = ("stripe",)
+            count += 1
+            copies.append(iid)
+            self.insert(parent, "end", iid=iid, values=list(values), tags=tags)
+
+        if headings is None:
+            for number in order:
+                add("", number)
+        else:
+            column = self["columns"].index("title")
+            for index, heading in enumerate(headings):
+                iid = f"group:{index}"
+                is_open = state.get(heading.key.casefold(), opened)
+                blank = [""] * len(self["columns"])
+                blank[column] = heading.text
+                self.insert("", "end", iid=iid, values=blank, open=is_open, tags=("group",))
+                self._headings[iid] = heading
+                self._mark(iid, is_open)
+                for number in heading.rows:
+                    add(iid, number)
+        self._near = near if super().exists(near) else ""
+        if chosen is not None:
+            for iid, heading in self._headings.items():
+                if heading.key == chosen.key:
+                    super().focus(iid)
+                    super().selection_set(iid)
+
+    def heading_states(self) -> dict[str, bool]:
+        return {
+            heading.key.casefold(): bool(super(MovieTable, self).item(iid, "open"))
+            for iid, heading in self._headings.items()
+        }
+
+    def open_headings(self, opened: bool) -> None:
+        for iid in self._headings:
+            super().item(iid, open=opened)
+            self._mark(iid, opened)
+
+    def heading_at(self, y: int) -> str:
+        row = super().identify_row(y)
+        return row if row in self._headings else ""
+
+    def toggle_heading(self, iid: str) -> None:
+        opened = not super().item(iid, "open")
+        super().item(iid, open=opened)
+        self._mark(iid, opened)
+        super().focus(iid)
+        super().selection_set(iid)
+
+    def _mark(self, iid: str, opened: bool) -> None:
+        if heading := self._headings.get(iid):
+            self.set(iid, "title", f"{'▾' if opened else '▸'} {heading.text}")
+
+    def _mark_focused(self, opened: bool) -> None:
+        self._mark(super().focus(), opened)
+
+    # Rows as movie numbers
+
+    def _number(self, iid: str) -> str:
+        return "" if iid in self._headings else iid.partition(":")[0]
+
+    def _row(self, number: object) -> str:
+        """Return the row of a movie. The row in use wins over its first one."""
+        text = str(number)
+        return self._near if self._near in self._copies.get(text, ()) else text
+
+    def get_children(self, item: str | int | None = None) -> tuple[str, ...]:
+        """Return each movie once, also those below closed headings."""
+        return super().get_children(item) if item else tuple(self._copies)
+
+    def selection(self) -> tuple[str, ...]:
+        numbers = (self._number(iid) for iid in super().selection())
+        return tuple(dict.fromkeys(number for number in numbers if number))
+
+    def _rows(self, items: tuple[Any, ...]) -> list[str]:
+        if len(items) == 1 and isinstance(items[0], (tuple, list)):
+            items = tuple(items[0])
+        return [self._row(item) for item in items]
+
+    def selection_set(self, *items: Any) -> None:
+        super().selection_set(self._rows(items))
+
+    def selection_add(self, *items: Any) -> None:
+        super().selection_add(self._rows(items))
+
+    def selection_remove(self, *items: Any) -> None:
+        rows = [copy for row in self._rows(items) for copy in self._copies[self._number(row)]]
+        super().selection_remove(rows)
+
+    def selection_toggle(self, *items: Any) -> None:
+        chosen = self.selection()
+        for row in self._rows(items):
+            number = self._number(row)
+            self.selection_remove(number) if number in chosen else self.selection_add(number)
+
+    def focus(self, item: Any = None) -> Any:
+        if item is not None:
+            return super().focus(self._row(item))
+        row = super().focus()
+        if row not in self._headings:
+            self._near = row
+        return self._number(row)
+
+    def see(self, item: str | int) -> None:
+        row = self._row(item)
+        super().see(row)  # This also opens the heading.
+        self._mark(self.parent(row), True)
+
+    def bbox(self, item: str | int, column: Any = None) -> Any:  # type: ignore[override]
+        return super().bbox(self._row(item), column)
+
+    def identify_row(self, y: int) -> str:
+        row = super().identify_row(y)
+        if row in self._headings:
+            return ""
+        self._near = row or self._near
+        return self._number(row)

@@ -42,9 +42,35 @@ Use **Search in** to restrict matching to a movie field, **Whole field only**
 for an exact case-insensitive match, and **Exclude matches** to invert the
 search. These options stay active in sort, page, and movie-detail links.
 **More filters** also offers field expressions, up to three independent sort
-levels, category/director/year/borrower groups, movie-number navigation, and
-a random movie from the current results. Grouping and advanced search also
+levels, groups, movie-number navigation, and a random movie from the current
+results. Grouping and advanced search also
 apply to filtered browser exports. Catalog links preserve the browse settings.
+
+**Group by** accepts any movie field, custom field or Extra field. The page shows a
+heading for each group. Select a heading to see only that group. **Group options**
+has the same choices as the [desktop](gui.md): first letters, year or month,
+number steps, rounding, the character between values, counts and order. **Show
+only the list of groups** gives a short page for large catalogs. To see decades,
+group by Year in steps of 10 and round down. Links keep these choices when you
+turn the page, sort, or edit a movie. **Preferences** can store them too.
+
+**Field names and operators**, under **Advanced search**, lists the exact text to
+use. With JavaScript, select an item to insert it at the cursor.
+
+A movie page has **Search on the web** links to look up the movie on other
+websites. A link sends the fields in its address to that website. To choose the
+websites, start the server with your own list:
+
+```console
+amc-web movies.json --search-sites sites.json
+```
+
+The file is a JSON list, such as
+`[{"name": "Example", "address": "https://example.org/?q=%s&year=[Year]"}]`. The
+[desktop preferences file](gui.md) also works, and uses the list you made there.
+An empty list, `[]`, removes the links. The server reads the file when it starts.
+The list is not in the catalog, so a catalog from another person cannot add links.
+
 **Statistics** shows totals, ratings, and the most common directors, categories,
 and countries. It also draws a chart. Choose a field, the movies and the kind of
 chart, then select **Show**. Custom fields and Extra fields are in the list too.
@@ -345,7 +371,7 @@ Statistics, **L** for Loan history, or **N** to add a movie when signed in.
 
 ## Preferences, Help and updates
 
-**Preferences** sets the layout, rows, sorting, table columns and widths that the
+**Preferences** sets the layout, rows, sorting, groups, table columns and widths that the
 catalog page starts with, and the language of the movie editor and reports. The
 settings stay in a cookie in this browser for a year and need no account. Display
 choices made on the catalog page take priority.

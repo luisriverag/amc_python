@@ -157,6 +157,11 @@ def _labeled_entry(container: tk.Misc, label_text: str) -> ttk.Entry:
     return widget
 
 
+def _chosen_extra(window: CatalogWindow) -> str:
+    """Return the titles of the selected Extras as the list shows them."""
+    return ", ".join(str(window.extra_list.set(item, "title")) for item in window.selected_extras())
+
+
 def _png_bytes(size: tuple[int, int] = (40, 30)) -> bytes:
     buffer = io.BytesIO()
     Image.new("RGB", size, "red").save(buffer, format="PNG")
@@ -1155,7 +1160,8 @@ def test_edit_extra_preserves_picture_and_record_order(
     window.apply_layout()
     window.table.selection_set("1")
     real_root.update()
-    window.extra_picker.current(1)
+    window.extra_list.selection_set("1")
+    real_root.update()
 
     window.edit_extra_button.invoke()
     dialog = next(
@@ -1182,7 +1188,7 @@ def test_edit_extra_preserves_picture_and_record_order(
     _buttons(dialog)["Save"].invoke()
     real_root.update()
 
-    assert window.extra_picker.get() == "2. Renamed bonus"
+    assert _chosen_extra(window) == "2. Renamed bonus"
     save_native(load(path), exported)
     after = load(exported).get(1).extras["native_supplementary_records"]
     assert after == [
@@ -1225,12 +1231,12 @@ def test_manage_supplementary_records(
     _labeled_entry(dialog, "Picture path").insert(0, "images/new.png")
     _buttons(dialog)["Save"].invoke()
     real_root.update()
-    assert window.extra_picker.get().endswith("New extra")
+    assert _chosen_extra(window).endswith("New extra")
     if source != "json":
         assert window.move_extra_up.instate(["!disabled"])
         window.move_extra_up.invoke()
         real_root.update()
-        assert window.extra_picker.get() == "1. New extra"
+        assert _chosen_extra(window) == "1. New extra"
         assert window.move_extra_up.instate(["disabled"])
         assert window.move_extra_down.instate(["!disabled"])
 
@@ -1255,11 +1261,11 @@ def test_manage_supplementary_records(
 
     monkeypatch.setattr("amc.gui.messagebox.askyesno", lambda *args, **kwargs: False)
     window.remove_extra_button.invoke()
-    assert window.extra_picker.get() == "1. New extra"
+    assert _chosen_extra(window) == "1. New extra"
     monkeypatch.setattr("amc.gui.messagebox.askyesno", lambda *args, **kwargs: True)
     window.remove_extra_button.invoke()
     real_root.update()
-    assert window.extra_picker.get() == ("" if source == "json" else "1. Bonus clip")
+    assert _chosen_extra(window) == ("" if source == "json" else "1. Bonus clip")
     native_path = tmp_path / "export.amc"
     save_native(load(path), native_path)
     remaining = load(native_path).get(1).extras.get("native_supplementary_records", [])
@@ -4212,3 +4218,170 @@ def test_desktop_script_batch_uses_approved_files_and_renumbers(real_root, tmp_p
         buttons["Apply"].invoke()
     assert [(m.number, m.original_title) for m in load(path)] == [(5, "One"), (6, "Two")]
     assert window.table.selection() == ("5", "6")
+
+
+def _extras_window(real_root: tk.Tk, tmp_path: Path, xml: bool = False) -> CatalogWindow:
+    from amc.supplementary import paste_extras
+
+    records = [
+        {"title": "Beta", "url": "https://example.test/clip"},
+        {"title": "Alpha", "category": "Clip", "checked": True},
+        {"title": "Gamma", "url": "file://elsewhere"},
+    ]
+    movies = [Movie(1, title="One"), Movie(2, title="Two")]
+    movies[0] = paste_extras(movies[0], records, xml=xml)
+    path = tmp_path / "movies.json"
+    save(Catalog(movies, metadata={"amc_xml": {}} if xml else {}), path)
+    window = CatalogWindow(real_root, path, preferences_path=tmp_path / "prefs.json")
+    window.layout.set("Details")
+    window.apply_layout()
+    window.table.selection_set("1")
+    real_root.update()
+    return window
+
+
+def _saved_extras(window: CatalogWindow, number: int = 1) -> list[str]:
+    from amc.supplementary import supplementary_rows
+
+    return [row.title for row in supplementary_rows(load(window.path).get(number))]
+
+
+@pytest.mark.parametrize("xml", [False, True])
+def test_extras_list_edits_sorts_copies_and_removes_a_selection(real_root, tmp_path, xml):
+    from amc.supplementary import supplementary_rows
+
+    window = _extras_window(real_root, tmp_path, xml)
+    window.extra_list.selection_set("0", "2")
+    real_root.update()
+    assert "Beta" in window.extra_details.get("1.0", "end")
+    assert "Alpha" not in window.extra_details.get("1.0", "end")
+
+    window.edit_extra()
+    dialog = next(item for item in _toplevels(real_root) if item.title() == "Edit 2 Extras")
+    boxes = {w.cget("text"): w for w in _descendants(dialog) if isinstance(w, ttk.Checkbutton)}
+    boxes["Category"].invoke()
+    category = next(
+        w
+        for w in _descendants(dialog)
+        if isinstance(w, ttk.Entry) and w.grid_info()["row"] == boxes["Category"].grid_info()["row"]
+    )
+    category.insert(0, "Trailer")
+    _buttons(dialog)["Save"].invoke()
+    real_root.update()
+    rows = supplementary_rows(load(window.path).get(1))
+    assert [(r.title, r.category) for r in rows] == [
+        ("Beta", "Trailer"),
+        ("Alpha", "Clip"),
+        ("Gamma", "Trailer"),
+    ]
+    assert window.selected_extras() == [0, 2]
+
+    window.toggle_extras()
+    assert all(row.checked for row in supplementary_rows(load(window.path).get(1)))
+    window.sort_extras("title")
+    assert _saved_extras(window) == ["Alpha", "Beta", "Gamma"]
+    assert _chosen_extra(window) == "2. Beta, 3. Gamma"
+    window.move_extra(-1)
+    assert _saved_extras(window) == ["Beta", "Gamma", "Alpha"]
+    assert window.move_extra_up.instate(["disabled"])
+
+    window.copy_extra()
+    window.table.selection_set("2")
+    real_root.update()
+    window.paste_extra()
+    assert _saved_extras(window, 2) == ["Beta", "Gamma"]
+    assert window.selected_extras() == [0, 1]
+    with patch("amc.gui.messagebox.askyesno", return_value=True) as ask:
+        window.remove_extra()
+    assert "2 Extras" in ask.call_args.args[1]
+    assert _saved_extras(window, 2) == []
+    window.undo()
+    assert _saved_extras(window, 2) == ["Beta", "Gamma"]
+
+
+def test_extras_import_files_and_open_links_and_pictures(real_root, tmp_path):
+    window = _extras_window(real_root, tmp_path)
+    image, notes = tmp_path / "scan.png", tmp_path / "notes.txt"
+    image.write_bytes(_png_bytes())
+    notes.write_text("notes")
+    with patch("amc.gui.filedialog.askopenfilenames", return_value=(str(image), str(notes))):
+        window.import_extra_files()
+    assert _saved_extras(window)[3:] == ["scan", "notes"]
+    assert window.selected_extras() == [3, 4]
+
+    def choose(index: int) -> dict[str, str]:
+        window.extra_list.selection_set(str(index))
+        real_root.update()
+        window.extra_menu.tk.call(*window.extra_menu.tk.splitlist(window.extra_menu["postcommand"]))
+        return {
+            str(menu.entrycget(entry, "label")): str(menu.entrycget(entry, "state"))
+            for menu, entry, _needs in window._extra_menu_needs
+        }
+
+    states = choose(0)
+    assert states["Open Link"] == "normal" and states["View Picture..."] == "disabled"
+    with patch("amc.gui_extras.webbrowser.open", return_value=True) as opened:
+        window.open_extra_link()
+    opened.assert_called_once_with("https://example.test/clip")
+    window.copy_extra_link()
+    assert window.clipboard_get() == "https://example.test/clip"
+
+    choose(2)
+    with patch("amc.gui.messagebox.showerror") as error, patch("subprocess.Popen") as run:
+        window.open_extra_link()
+    error.assert_called_once()
+    choose(4)
+    with (
+        patch("amc.gui.messagebox.askyesno", return_value=False),
+        patch("subprocess.Popen") as run,
+    ):
+        window.open_extra_link()
+    run.assert_not_called()
+
+    assert choose(3)["View Picture..."] == "normal"
+    window.view_extra_picture()
+    real_root.update()
+    viewer = next(item for item in _toplevels(real_root) if item.title() == "scan")
+    viewer.destroy()
+    copy = tmp_path / "copy.jpg"
+    with patch("amc.gui.filedialog.asksaveasfilename", return_value=str(copy)):
+        window.save_extra_picture()
+    with Image.open(copy) as saved:
+        assert saved.format == "JPEG" and saved.size == (40, 30)
+    window.copy_extra_picture()
+    assert choose(0)["Paste Picture"] == "normal"
+    window.paste_extra_picture()
+    record = load(window.path).get(1).extras["native_supplementary_records"][0]
+    assert record["picture_base64"] and record["picture_path"] == ".png"
+
+
+def test_extra_editor_moves_between_records_and_protects_drafts(real_root, tmp_path):
+    window = _extras_window(real_root, tmp_path)
+    window.edit_extra()
+
+    def editor() -> tk.Toplevel:
+        real_root.update()
+        return next(
+            item for item in _toplevels(real_root) if item.title() == "Edit supplementary record"
+        )
+
+    dialog = editor()
+    assert _buttons(dialog)["Previous"].instate(["disabled"])
+    _labeled_entry(dialog, "Title").insert(0, "New ")
+    with patch("amc.gui.messagebox.askyesnocancel", return_value=None):
+        _buttons(dialog)["Next"].invoke()
+    assert dialog.winfo_exists()
+    with patch("amc.gui.messagebox.askyesnocancel", return_value=True):
+        _buttons(dialog)["Next"].invoke()
+    assert _saved_extras(window)[0] == "New Beta"
+    dialog = editor()
+    title = _labeled_entry(dialog, "Title")
+    assert title.get() == "Alpha"
+    title.insert(0, "Draft ")
+    with patch("amc.gui.messagebox.askyesno", return_value=False):
+        _buttons(dialog)["Cancel"].invoke()
+    assert dialog.winfo_exists()
+    with patch("amc.gui.messagebox.askyesno", return_value=True):
+        _buttons(dialog)["Cancel"].invoke()
+    assert not dialog.winfo_exists()
+    assert _saved_extras(window)[1] == "Alpha"

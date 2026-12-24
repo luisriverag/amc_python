@@ -2,47 +2,309 @@
 
 from __future__ import annotations
 
+import base64
+import functools
+import io
+import os
+import subprocess
+import sys
 import tkinter as tk
+import webbrowser
+from collections.abc import Callable, Sequence
+from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 from typing import TYPE_CHECKING
 
-from .gui_common import _SERVICE_ERRORS, make_modal
+from PIL import Image
+
+from .gui_common import _IMAGE_FILETYPES, _SERVICE_ERRORS, make_modal, movie_web_url
+from .library_tools import picture_image
 from .model import Movie
 from .supplementary import (
     EXTRA_DETAILS,
+    EXTRA_SORT_FIELDS,
     SupplementaryRow,
+    copy_extras,
+    extra_picture,
+    extras_from_files,
     new_supplementary_row,
+    paste_extras,
+    remove_extras,
+    reorder_extras,
+    sorted_extras,
+    store_extra_picture,
     supplementary_rows,
+    update_extras,
 )
 from .translations import local
 
 if TYPE_CHECKING:
     from .gui import CatalogWindow
 
+_EDITOR_FIELDS = {
+    "title": "Title",
+    "description": "Description",
+    "picture": "Picture path",
+    **{key: label for key, (_, label) in EXTRA_DETAILS.items()},
+}
+_LONG_FIELDS = {"description": 6, "comments": 3}
 
-def _update_extra_actions(self: CatalogWindow, _event: tk.Event | None = None) -> None:
+
+def _build_extras_tab(self: CatalogWindow) -> ttk.Frame:
+    extra_tab = ttk.Frame(self.details_tabs)
+    extra_tab.columnconfigure(0, weight=1)
+    extra_tab.rowconfigure(0, weight=1)
+    extra_tab.rowconfigure(1, weight=1)
+    holder = ttk.Frame(extra_tab)
+    holder.grid(row=0, column=0, sticky="nsew")
+    columns = {"checked": ("☑", 32), "title": ("Title", 200), "category": ("Category", 100)}
+    self.extra_list = ttk.Treeview(
+        holder,
+        columns=tuple(columns),
+        show="headings",
+        selectmode="extended",
+        height=3,
+        style="Catalog.Treeview",
+    )
+    for key, (label, width) in columns.items():
+        self.extra_list.heading(key, text=local(self, label))
+        self.extra_list.column(key, width=width, minwidth=24, stretch=key == "title")
+    scroll = ttk.Scrollbar(holder, orient="vertical", command=self.extra_list.yview)
+    self.extra_list.configure(yscrollcommand=scroll.set)
+    scroll.pack(side="right", fill="y")
+    self.extra_list.pack(side="left", fill="both", expand=True)
+    self.extra_details = tk.Text(extra_tab, height=3, wrap="word", state="disabled")
+    self.extra_details.grid(row=1, column=0, sticky="nsew")
+    self.extras_toolbar = ttk.Frame(extra_tab)
+    self.extras_toolbar.grid(row=2, column=0, sticky="ew")
+    self._extra_movie_number = None
+    self._extra_clipboard = []
+    self._extra_clipboard_dir = self.path.resolve().parent
+
+    self.extra_menu = _build_extra_menu(self)
+    more = ttk.Menubutton(self.extras_toolbar, text=local(self, "More"), menu=self.extra_menu)
+    self.add_extra_button = self._toolbar_button(
+        self.extras_toolbar, "Add extra…", self.add_extra, "Add"
+    )
+    self.edit_extra_button = self._toolbar_button(
+        self.extras_toolbar, "Edit extra…", self.edit_extra, "Edit"
+    )
+    self.remove_extra_button = self._toolbar_button(
+        self.extras_toolbar, "Remove…", self.remove_extra, "Remove"
+    )
+    self.move_extra_up = self._toolbar_button(
+        self.extras_toolbar, "Move up", lambda: self.move_extra(-1)
+    )
+    self.move_extra_down = self._toolbar_button(
+        self.extras_toolbar, "Move down", lambda: self.move_extra(1)
+    )
+    from .gui_layout import _wrap_toolbar
+
+    _wrap_toolbar(
+        self.extras_toolbar,
+        [
+            self.add_extra_button,
+            self.edit_extra_button,
+            self.remove_extra_button,
+            self.move_extra_up,
+            self.move_extra_down,
+            more,
+        ],
+    )
+    self.extra_list.bind("<<TreeviewSelect>>", lambda _event: self._extra_selection_changed())
+    self.extra_list.bind("<Double-1>", functools.partial(_open_clicked_extra, self))
+    self.extra_list.bind("<Return>", lambda _event: self.edit_extra())
+    self.extra_list.bind("<Delete>", lambda _event: self.remove_extra())
+    self.extra_list.bind("<space>", lambda _event: self.toggle_extras())
+    self.extra_list.bind("<Control-a>", lambda _event: _select_extras(self, lambda _row: True))
+    self.extra_list.bind("<Control-c>", lambda _event: self.copy_extra())
+    self.extra_list.bind("<Control-v>", lambda _event: self.paste_extra())
+    for button in ("<Button-2>", "<Button-3>") if sys.platform == "darwin" else ("<Button-3>",):
+        self.extra_list.bind(button, functools.partial(_show_extra_menu, self))
+    return extra_tab
+
+
+def _build_extra_menu(self: CatalogWindow) -> tk.Menu:
+    """List every Extras command. The entries' states are set when the menu opens."""
+    menu = tk.Menu(self, tearoff=False)
+
+    def add(label: str, command: Callable[[], object], needs: str, parent: tk.Menu = menu) -> None:
+        parent.add_command(label=local(self, label), command=command)
+        self._extra_menu_needs.append((parent, parent.index("end") or 0, needs))
+
+    self._extra_menu_needs = []
+    add("Edit extra…", self.edit_extra, "write some")
+    add("Check", lambda: self.toggle_extras(True), "write some")
+    add("Uncheck", lambda: self.toggle_extras(False), "write some")
+    menu.add_separator()
+    add("Select All", lambda: _select_extras(self, lambda _row: True), "any")
+    add("Select Checked", lambda: _select_extras(self, lambda row: row.checked), "any")
+    add("Select Unchecked", lambda: _select_extras(self, lambda row: not row.checked), "any")
+    menu.add_separator()
+    add("Copy Extras", self.copy_extra, "some")
+    add("Paste Extras", self.paste_extra, "write clipboard")
+    add("Import Files…", self.import_extra_files, "write")
+    for label, reverse in (("Sort Extras", False), ("Sort Extras Descending", True)):
+        sort_menu = tk.Menu(menu, tearoff=False)
+        for field, caption in EXTRA_SORT_FIELDS.items():
+            add(
+                caption,
+                functools.partial(self.sort_extras, field, reverse=reverse),
+                "write any",
+                sort_menu,
+            )
+        menu.add_cascade(label=local(self, label), menu=sort_menu)
+    menu.add_separator()
+    add("Open Link", self.open_extra_link, "link")
+    add("Copy Link", self.copy_extra_link, "link")
+    menu.add_separator()
+    add("View Picture...", self.view_extra_picture, "picture")
+    add("Copy Picture", self.copy_extra_picture, "picture")
+    add("Paste Picture", self.paste_extra_picture, "write one image")
+    add("Save Picture As…", self.save_extra_picture, "picture")
+    menu.configure(postcommand=functools.partial(_update_extra_menu, self))
+    return menu
+
+
+def _update_extra_menu(self: CatalogWindow) -> None:
+    movie, chosen = self.selected(), self.selected_extras()
+    rows = supplementary_rows(movie) if movie is not None else []
+    only = rows[chosen[0]] if len(chosen) == 1 else None
+    ready = {
+        "write": movie is not None and self.service.is_writable,
+        "any": bool(rows),
+        "some": bool(chosen),
+        "one": only is not None,
+        "clipboard": bool(self._extra_clipboard),
+        "image": bool(self._picture_clipboard),
+        "link": only is not None and bool(only.url.strip()),
+        "picture": only is not None
+        and movie is not None
+        and (bool(only.picture) or "native_picture_base64" in extra_picture(movie, only).extras),
+    }
+    for menu, index, needs in self._extra_menu_needs:
+        state = "normal" if all(ready[need] for need in needs.split()) else "disabled"
+        menu.entryconfigure(index, state=state)
+
+
+def _show_extra_menu(self: CatalogWindow, event: tk.Event) -> None:
+    row = self.extra_list.identify_row(event.y)
+    if row and row not in self.extra_list.selection():
+        self.extra_list.selection_set(row)
+    try:
+        self.extra_menu.tk_popup(event.x_root, event.y_root)
+    finally:
+        self.extra_menu.grab_release()
+
+
+def _open_clicked_extra(self: CatalogWindow, event: tk.Event) -> None:
+    if self.extra_list.identify_row(event.y):
+        self.edit_extra()
+
+
+def _select_extras(self: CatalogWindow, wanted: Callable[[SupplementaryRow], bool]) -> str:
+    movie = self.selected()
+    rows = supplementary_rows(movie) if movie is not None else []
+    self.extra_list.selection_set([str(index) for index, row in enumerate(rows) if wanted(row)])
+    return "break"
+
+
+def selected_extras(self: CatalogWindow) -> list[int]:
+    """Return the positions of the selected Extras, in list order."""
+    return sorted(int(item) for item in self.extra_list.selection())
+
+
+def _show_extras(self: CatalogWindow, movie: Movie | None) -> None:
+    rows = supplementary_rows(movie) if movie is not None else []
+    number = movie.number if movie is not None else None
+    chosen = self.selected_extras() if number == self._extra_movie_number else []
+    self._extra_movie_number = number
+    self.extra_list.delete(*self.extra_list.get_children())
+    for index, row in enumerate(rows):
+        self.extra_list.insert(
+            "",
+            "end",
+            iid=str(index),
+            values=(
+                "☑" if row.checked else "",
+                f"{index + 1}. {row.title or local(self, 'Untitled')}",
+                row.category,
+            ),
+        )
+    _choose_extras(self, [index for index in chosen if index < len(rows)] or [0])
+
+
+def _choose_extras(self: CatalogWindow, indexes: Sequence[int]) -> None:
+    items = [str(index) for index in indexes if self.extra_list.exists(str(index))]
+    self.extra_list.selection_set(items)
+    if items:
+        self.extra_list.focus(items[0])
+        self.extra_list.see(items[0])
+    self._extra_selection_changed()
+
+
+def _extra_selection_changed(self: CatalogWindow) -> None:
+    movie = self.selected()
+    rows = supplementary_rows(movie) if movie is not None else []
+    summaries = []
+    for index in self.selected_extras():
+        if index >= len(rows):
+            continue
+        row = rows[index]
+        lines = [f"{'☑ ' if row.checked else ''}{row.title or f'Extra {index + 1}'}"]
+        lines += [row.description, row.picture]
+        lines += [
+            f"{local(self, label)}: {getattr(row, key)}"
+            for key, (_, label) in EXTRA_DETAILS.items()
+            if getattr(row, key)
+        ]
+        summaries.append("\n".join(line for line in lines if line))
+    text = "\n\n".join(summaries) or ("" if rows else "No supplementary records to display.")
+    self.extra_details.configure(state="normal")
+    self.extra_details.delete("1.0", tk.END)
+    self.extra_details.insert("1.0", text)
+    self.extra_details.configure(state="disabled")
+    self._update_extra_actions()
+
+
+def _update_extra_actions(self: CatalogWindow) -> None:
     movie = self.selected()
     writable = movie is not None and self.service.is_writable
     rows = supplementary_rows(movie) if movie is not None else []
-    index = self.extra_picker.current()
-    selected = writable and 0 <= index < len(rows)
+    chosen = self.selected_extras()
     for button, enabled in (
         (self.add_extra_button, writable),
-        (self.edit_extra_button, selected),
-        (self.remove_extra_button, selected),
-        (
-            self.move_extra_up,
-            selected and index > 0 and rows[index].can_swap_with(rows[index - 1]),
-        ),
-        (
-            self.move_extra_down,
-            selected and index + 1 < len(rows) and rows[index].can_swap_with(rows[index + 1]),
-        ),
+        (self.edit_extra_button, writable and bool(chosen)),
+        (self.remove_extra_button, writable and bool(chosen)),
+        (self.move_extra_up, writable and _moved_order(rows, chosen, -1) is not None),
+        (self.move_extra_down, writable and _moved_order(rows, chosen, 1) is not None),
     ):
         button.configure(state="normal" if enabled else "disabled")
 
 
-def _save_extra(self: CatalogWindow, replacement: Movie, index: int, *, parent: tk.Misc) -> bool:
+def _moved_order(
+    rows: Sequence[SupplementaryRow], chosen: Sequence[int], delta: int
+) -> list[int] | None:
+    """Return the order after moving the chosen Extras one step, or None at the edge."""
+    if not chosen or len({row.fragment is None for row in rows}) > 1:
+        return None
+    if min(chosen) + delta < 0 or max(chosen) + delta >= len(rows):
+        return None
+    order = list(range(len(rows)))
+    for index in chosen if delta < 0 else reversed(chosen):
+        order[index], order[index + delta] = order[index + delta], order[index]
+    return order
+
+
+def _save_extras(
+    self: CatalogWindow,
+    replacement: Movie,
+    indexes: Sequence[int],
+    *,
+    parent: tk.Misc | None = None,
+) -> bool:
+    """Save the movie, then select the Extras at *indexes*."""
+    parent = parent or self
     try:
         self.service.replace(replacement.number, replacement)
     except _SERVICE_ERRORS as error:
@@ -52,141 +314,407 @@ def _save_extra(self: CatalogWindow, replacement: Movie, index: int, *, parent: 
         return False
     self.refresh(reveal=replacement.number)
     self.show_selected()
-    if 0 <= index < len(supplementary_rows(replacement)):
-        self.extra_picker.current(index)
-        self._update_extra_actions()
+    _choose_extras(self, indexes)
     return True
 
 
+def _editable_movie(self: CatalogWindow) -> Movie | None:
+    return self.selected() if self.service.is_writable else None
+
+
+def _uses_xml_extras(self: CatalogWindow) -> bool:
+    metadata = self.service.catalog.metadata
+    return "amc_xml" in metadata and "native" not in metadata
+
+
 def add_extra(self: CatalogWindow) -> None:
-    movie = self.selected()
-    if movie is None or not self.service.is_writable:
-        return
-    xml = (
-        "amc_xml" in self.service.catalog.metadata and "native" not in self.service.catalog.metadata
-    )
-    row = new_supplementary_row(movie, xml=xml)
-    self._extra_dialog(movie, row, len(supplementary_rows(movie)), adding=True)
-
-
-def remove_extra(self: CatalogWindow) -> None:
-    movie = self.selected()
-    if movie is None or not self.service.is_writable:
-        return
-    rows = supplementary_rows(movie)
-    index = self.extra_picker.current()
-    if 0 <= index < len(rows) and messagebox.askyesno(
-        local(self, "Remove supplementary record"),
-        f"Remove {rows[index].title or 'this supplementary record'}?",
-        parent=self,
-    ):
-        self._save_extra(rows[index].remove_or_swap(movie), index, parent=self)
-
-
-def move_extra(self: CatalogWindow, delta: int) -> None:
-    movie = self.selected()
-    if movie is None or not self.service.is_writable:
-        return
-    rows = supplementary_rows(movie)
-    index = self.extra_picker.current()
-    target = index + delta
-    if (
-        0 <= index < len(rows)
-        and 0 <= target < len(rows)
-        and rows[index].can_swap_with(rows[target])
-    ):
-        self._save_extra(rows[index].remove_or_swap(movie, rows[target]), target, parent=self)
+    movie = _editable_movie(self)
+    if movie is not None:
+        ExtraEditor(self, movie, [len(supplementary_rows(movie))], adding=True)
 
 
 def edit_extra(self: CatalogWindow) -> None:
-    movie = self.selected()
-    if movie is None or not self.service.is_writable:
+    movie, chosen = _editable_movie(self), self.selected_extras()
+    if movie is not None and chosen:
+        ExtraEditor(self, movie, chosen)
+
+
+def remove_extra(self: CatalogWindow) -> None:
+    movie, chosen = _editable_movie(self), self.selected_extras()
+    if movie is None or not chosen:
         return
-    rows = supplementary_rows(movie)
-    index = self.extra_picker.current()
-    if not 0 <= index < len(rows):
+    title = supplementary_rows(movie)[chosen[0]].title or "this supplementary record"
+    if messagebox.askyesno(
+        local(self, "Remove supplementary record"),
+        f"Remove {title}?" if len(chosen) == 1 else f"Remove {len(chosen)} Extras?",
+        parent=self,
+    ):
+        replacement = remove_extras(movie, chosen)
+        last = len(supplementary_rows(replacement)) - 1
+        self._save_extras(replacement, [max(0, min(chosen[0], last))])
+
+
+def move_extra(self: CatalogWindow, delta: int) -> None:
+    movie, chosen = _editable_movie(self), self.selected_extras()
+    if movie is None:
         return
-    self._extra_dialog(movie, rows[index], index)
+    order = _moved_order(supplementary_rows(movie), chosen, delta)
+    if order is not None:
+        self._save_extras(reorder_extras(movie, order), [index + delta for index in chosen])
 
 
-def _extra_dialog(
-    self: CatalogWindow, movie: Movie, row: SupplementaryRow, index: int, *, adding: bool = False
-) -> None:
-    dialog = tk.Toplevel(self)
-    dialog.title("Add supplementary record" if adding else "Edit supplementary record")
-    dialog.columnconfigure(1, weight=1)
-    dialog.rowconfigure(1, weight=1)
-    ttk.Label(dialog, text="Title").grid(row=0, column=0, sticky="nw", padx=8, pady=8)
-    entry = ttk.Entry(dialog, width=48)
-    entry.insert(0, row.title)
-    entry.grid(row=0, column=1, sticky="ew", padx=8, pady=8)
-    ttk.Label(dialog, text=local(self, "Description")).grid(row=1, column=0, sticky="nw", padx=8)
-    description = tk.Text(dialog, width=48, height=6, wrap="word")
-    description.insert("1.0", row.description)
-    description.grid(row=1, column=1, sticky="nsew", padx=8)
+def toggle_extras(self: CatalogWindow, checked: bool | None = None) -> str:
+    """Check or uncheck the selected Extras. Without a value, follow the first one."""
+    movie, chosen = _editable_movie(self), self.selected_extras()
+    if movie is not None and chosen:
+        if checked is None:
+            checked = not supplementary_rows(movie)[chosen[0]].checked
+        self._save_extras(update_extras(movie, chosen, {"checked": checked}), chosen)
+    return "break"
 
-    ttk.Label(dialog, text="Picture path").grid(row=2, column=0, sticky="nw", padx=8, pady=8)
-    picture = tk.StringVar(dialog, value=row.picture)
-    picture_entry = ttk.Entry(dialog, textvariable=picture)
-    picture_entry.grid(row=2, column=1, sticky="ew", padx=8, pady=8)
-    clear_picture = False
 
-    def browse() -> None:
+def sort_extras(self: CatalogWindow, field: str, *, reverse: bool = False) -> None:
+    movie, chosen = _editable_movie(self), self.selected_extras()
+    if movie is None:
+        return
+    order = sorted_extras(supplementary_rows(movie), field, reverse=reverse)
+    try:
+        replacement = reorder_extras(movie, order)
+    except ValueError as error:
+        messagebox.showerror(local(self, "Sort Extras"), str(error), parent=self)
+        return
+    self._save_extras(replacement, [order.index(index) for index in chosen])
+
+
+def copy_extra(self: CatalogWindow) -> str:
+    movie, chosen = self.selected(), self.selected_extras()
+    if movie is not None and chosen:
+        self._extra_clipboard = copy_extras(movie, chosen)
+        self._extra_clipboard_dir = self.path.resolve().parent
+        self.status.configure(text=f"{len(chosen)} Extras copied to AMC clipboard")
+    return "break"
+
+
+def paste_extra(self: CatalogWindow) -> str:
+    movie = _editable_movie(self)
+    if movie is None or not self._extra_clipboard:
+        return "break"
+    records = [dict(record) for record in self._extra_clipboard]
+    if self._extra_clipboard_dir != self.path.resolve().parent:
+        for record in records:
+            picture = str(record.get("picture_path") or "").replace("\\", "/")
+            if picture and not record.get("picture_base64") and not Path(picture).is_absolute():
+                record["picture_path"] = str(self._extra_clipboard_dir / picture)
+    _append_extras(self, movie, records)
+    return "break"
+
+
+def import_extra_files(self: CatalogWindow) -> None:
+    movie = _editable_movie(self)
+    if movie is None:
+        return
+    picked = filedialog.askopenfilenames(parent=self, title=local(self, "Import files as Extras"))
+    if picked:
+        _append_extras(self, movie, extras_from_files(map(Path, picked), self.path))
+
+
+def _append_extras(self: CatalogWindow, movie: Movie, records: list[dict[str, object]]) -> None:
+    before = supplementary_rows(movie)
+    replacement = paste_extras(movie, records, xml=_uses_xml_extras(self))
+    # Stored records are listed before XML ones, so look for the rows that are new.
+    known = {(row.fragment, row.index) for row in before}
+    added = [
+        index
+        for index, row in enumerate(supplementary_rows(replacement))
+        if (row.fragment, row.index) not in known
+    ]
+    self._save_extras(replacement, added)
+
+
+def _one_extra(self: CatalogWindow) -> tuple[Movie, int, SupplementaryRow]:
+    movie, chosen = self.selected(), self.selected_extras()
+    if movie is None or len(chosen) != 1:
+        raise ValueError("Select one Extra first.")
+    return movie, chosen[0], supplementary_rows(movie)[chosen[0]]
+
+
+def open_extra_link(self: CatalogWindow) -> None:
+    """Open a web link in the browser, or a file link after confirmation."""
+    try:
+        _movie, _index, row = _one_extra(self)
+        link = row.url.strip()
+        if link.casefold().startswith(("http://", "https://")):
+            if not webbrowser.open(movie_web_url(Movie(url=link))):
+                raise OSError("no web browser accepted the link")
+            return
+        path = Path(link)
+        if not path.is_absolute():
+            path = self.path.resolve().parent / link.replace("\\", "/")
+        if "://" in link or not path.exists():
+            raise ValueError("The link is neither a web address nor an existing file.")
+        if not messagebox.askyesno(
+            local(self, "Open Link"), f"Open {path} with its default program?", parent=self
+        ):
+            return
+        if sys.platform == "win32":
+            os.startfile(str(path))
+        else:
+            subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(path)])
+    except _SERVICE_ERRORS as error:
+        messagebox.showerror(local(self, "Open Link"), str(error), parent=self)
+
+
+def copy_extra_link(self: CatalogWindow) -> None:
+    try:
+        _movie, _index, row = _one_extra(self)
+        self.clipboard_clear()
+        self.clipboard_append(row.url)
+        self.status.configure(text="URL copied")
+    except (ValueError, tk.TclError) as error:
+        messagebox.showerror(local(self, "Clipboard"), str(error), parent=self)
+
+
+def _extra_image(self: CatalogWindow) -> tuple[Movie, Image.Image]:
+    movie, _index, row = _one_extra(self)
+    picture = extra_picture(movie, row)
+    return picture, picture_image(picture, self.path)
+
+
+def view_extra_picture(self: CatalogWindow) -> None:
+    try:
+        picture, image = _extra_image(self)
+    except (*_SERVICE_ERRORS, Image.DecompressionBombError) as error:
+        messagebox.showerror(local(self, "View Picture"), str(error), parent=self)
+        return
+    self.show_picture(picture.title, image)
+
+
+def copy_extra_picture(self: CatalogWindow) -> None:
+    try:
+        data = io.BytesIO()
+        _extra_image(self)[1].save(data, format="PNG")
+        self._picture_clipboard = data.getvalue()
+        self.update_action_states()
+        self.status.configure(text="Picture copied to AMC clipboard")
+    except (*_SERVICE_ERRORS, Image.DecompressionBombError) as error:
+        messagebox.showerror(local(self, "Copy Picture"), str(error), parent=self)
+
+
+def paste_extra_picture(self: CatalogWindow) -> None:
+    """Store the copied picture inside the catalog for the selected Extra."""
+    try:
+        movie, index, row = _one_extra(self)
+        if not self._picture_clipboard:
+            raise ValueError("Copy a picture in AMC first.")
+        data = base64.b64encode(self._picture_clipboard).decode("ascii")
+        self._save_extras(store_extra_picture(movie, row, data), [index])
+    except _SERVICE_ERRORS as error:
+        messagebox.showerror(local(self, "Paste Picture"), str(error), parent=self)
+
+
+def save_extra_picture(self: CatalogWindow) -> None:
+    try:
+        _picture, image = _extra_image(self)
+        picked = filedialog.asksaveasfilename(
+            parent=self,
+            title=local(self, "Save Picture As…"),
+            defaultextension=".png",
+            filetypes=[("PNG", "*.png"), ("JPEG", "*.jpg")],
+        )
+        if picked:
+            jpeg = Path(picked).suffix.casefold() in {".jpg", ".jpeg"}
+            (image.convert("RGB") if jpeg else image).save(picked, "JPEG" if jpeg else "PNG")
+    except (*_SERVICE_ERRORS, Image.DecompressionBombError) as error:
+        messagebox.showerror(local(self, "Save Picture As…"), str(error), parent=self)
+
+
+class ExtraEditor:
+    """The form that adds one Extra, or edits the selected ones."""
+
+    def __init__(
+        self, window: CatalogWindow, movie: Movie, indexes: Sequence[int], *, adding: bool = False
+    ) -> None:
+        self.window = window
+        self.movie = movie
+        self.indexes = list(indexes)
+        self.adding = adding
+        self.several = len(self.indexes) > 1
+        if adding:
+            self.row = new_supplementary_row(movie, xml=_uses_xml_extras(window))
+        else:
+            self.row = supplementary_rows(movie)[self.indexes[0]]
+        self.dialog = tk.Toplevel(window)
+        self.dialog.title(
+            "Add supplementary record"
+            if adding
+            else f"Edit {len(self.indexes)} Extras"
+            if self.several
+            else "Edit supplementary record"
+        )
+        self.dialog.columnconfigure(1, weight=1)
+        self.fields: dict[str, ttk.Entry | tk.Text] = {}
+        self.changes: dict[str, tk.BooleanVar] = {}
+        for line, (key, label) in enumerate(_EDITOR_FIELDS.items()):
+            self._build_field(line, key, local(window, label))
+        self._build_checked(len(_EDITOR_FIELDS))
+        self._build_buttons(len(_EDITOR_FIELDS) + 1)
+        self.initial = self.values()
+        self.dialog.protocol("WM_DELETE_WINDOW", self.cancel)
+        self.dialog.bind("<Escape>", lambda _event: self.cancel())
+        make_modal(self.dialog, focus=self.fields["title"])
+
+    def _build_field(self, line: int, key: str, label: str) -> None:
+        self._build_label(line, key, label)
+        value = "" if self.several else getattr(self.row, key)
+        field: ttk.Entry | tk.Text
+        if key in _LONG_FIELDS:
+            field = tk.Text(self.dialog, width=48, height=_LONG_FIELDS[key], wrap="word")
+            field.insert("1.0", value)
+            self.dialog.rowconfigure(line, weight=1)
+        else:
+            field = ttk.Entry(self.dialog, width=48)
+            field.insert(0, value)
+        field.grid(row=line, column=1, sticky="nsew", padx=8, pady=4)
+        self.fields[key] = field
+        if self.several:
+            field.bind("<KeyRelease>", functools.partial(self._typed, key))
+        if key == "picture":
+            buttons = ttk.Frame(self.dialog)
+            buttons.grid(row=line, column=2, sticky="w", padx=(0, 8))
+            for text, command in (("Browse…", self.browse), ("Clear", self.clear_picture)):
+                ttk.Button(buttons, text=local(self.window, text), command=command).pack(
+                    side="left"
+                )
+
+    def _build_label(self, line: int, key: str, label: str) -> None:
+        """Label a field. For several Extras, the label is a box that applies the field."""
+        widget: ttk.Checkbutton | ttk.Label
+        if self.several:
+            self.changes[key] = tk.BooleanVar(self.dialog, value=False)
+            widget = ttk.Checkbutton(self.dialog, text=label, variable=self.changes[key])
+        else:
+            widget = ttk.Label(self.dialog, text=label)
+        widget.grid(row=line, column=0, sticky="nw", padx=8, pady=4)
+
+    def _build_checked(self, line: int) -> None:
+        self.checked = tk.BooleanVar(self.dialog, value=not self.several and self.row.checked)
+        text = local(self.window, "Checked")
+        if self.several:
+            self._build_label(line, "checked", text)
+        ttk.Checkbutton(
+            self.dialog,
+            text=text,
+            variable=self.checked,
+            command=functools.partial(self._typed, "checked"),
+        ).grid(row=line, column=1, sticky="w", padx=8)
+
+    def _build_buttons(self, line: int) -> None:
+        buttons = ttk.Frame(self.dialog)
+        buttons.grid(row=line, column=0, columnspan=3, sticky="e", padx=8, pady=8)
+        if self.several:
+            hint = local(self.window, "Only ticked fields change.")
+            ttk.Label(buttons, text=hint).pack(side="left", padx=(0, 12))
+        if not self.adding and not self.several:
+            count = len(supplementary_rows(self.movie))
+            for text, delta in (("Previous", -1), ("Next", 1)):
+                target = self.indexes[0] + delta
+                button = ttk.Button(
+                    buttons,
+                    text=local(self.window, text),
+                    command=functools.partial(self.move, target),
+                )
+                if not 0 <= target < count:
+                    button.state(["disabled"])
+                button.pack(side="left", padx=(0, 4))
+        ttk.Button(buttons, text=local(self.window, "Cancel"), command=self.cancel).pack(
+            side="left", padx=(0, 4)
+        )
+        ttk.Button(buttons, text=local(self.window, "Save"), command=self.accept).pack(side="left")
+
+    def _typed(self, key: str, _event: tk.Event | None = None) -> None:
+        if key in self.changes and (key == "checked" or self.read(key)):
+            self.changes[key].set(True)
+
+    def read(self, key: str) -> str:
+        field = self.fields[key]
+        return field.get("1.0", "end-1c") if isinstance(field, tk.Text) else field.get()
+
+    def values(self) -> dict[str, object]:
+        """Return the fields to save. For several Extras, only the ticked ones."""
+        values: dict[str, object] = {key: self.read(key) for key in self.fields}
+        values["checked"] = self.checked.get()
+        if self.several:
+            return {key: value for key, value in values.items() if self.changes[key].get()}
+        return values
+
+    def set_picture(self, path: str) -> None:
+        field = self.fields["picture"]
+        assert isinstance(field, ttk.Entry)
+        field.delete(0, tk.END)
+        field.insert(0, path)
+        if self.several:
+            self.changes["picture"].set(True)
+
+    def browse(self) -> None:
         selected = filedialog.askopenfilename(
-            parent=dialog, title=local(dialog, "Choose supplementary picture")
+            parent=self.dialog,
+            title=local(self.dialog, "Choose supplementary picture"),
+            filetypes=_IMAGE_FILETYPES,
         )
         if selected:
-            picture.set(selected)
+            self.set_picture(selected)
 
-    def clear() -> None:
-        nonlocal clear_picture
-        clear_picture = True
-        picture.set("")
+    def clear_picture(self) -> None:
+        self.set_picture("")
+        self.cleared = True
 
-    picture_buttons = ttk.Frame(dialog)
-    picture_buttons.grid(row=2, column=2, sticky="w", padx=(0, 8))
-    ttk.Button(picture_buttons, text="Browse…", command=browse).pack(side="left")
-    ttk.Button(picture_buttons, text="Clear", command=clear).pack(side="left")
+    cleared = False
 
-    details: dict[str, ttk.Entry | tk.Text] = {}
-    for line, (key, (_, label)) in enumerate(EXTRA_DETAILS.items(), 3):
-        ttk.Label(dialog, text=local(self, label)).grid(
-            row=line, column=0, sticky="nw", padx=8, pady=4
-        )
-        field: ttk.Entry | tk.Text
-        if key == "comments":
-            field = tk.Text(dialog, width=48, height=3, wrap="word")
-            field.insert("1.0", row.comments)
+    def save(self) -> bool:
+        values = self.values()
+        # An unchanged path must not replace a picture that is stored in the catalog.
+        if not self.several and not self.cleared and values["picture"] == self.row.picture:
+            del values["picture"]
+        if self.adding:
+            movie = self.row.update(self.movie, "", "", None)
+            position = next(
+                index
+                for index, row in enumerate(supplementary_rows(movie))
+                if (row.fragment, row.index) == (self.row.fragment, self.row.index)
+            )
+            self.indexes = [position]
         else:
-            field = ttk.Entry(dialog)
-            field.insert(0, getattr(row, key))
-        field.grid(row=line, column=1, sticky="ew", padx=8, pady=4)
-        details[key] = field
-    checked = tk.BooleanVar(dialog, value=row.checked)
-    last = 3 + len(details)
-    ttk.Checkbutton(dialog, text=local(self, "Checked"), variable=checked).grid(
-        row=last, column=1, sticky="w", padx=8
-    )
-
-    def save_edit() -> None:
-        path = picture.get()
-        replacement = row.update(
-            movie,
-            entry.get(),
-            description.get("1.0", "end-1c"),
-            path if clear_picture or path != row.picture else None,
-            checked=checked.get(),
-            details={
-                key: field.get("1.0", "end-1c") if isinstance(field, tk.Text) else field.get()
-                for key, field in details.items()
-            },
+            movie = self.movie
+        return self.window._save_extras(
+            update_extras(movie, self.indexes, values), self.indexes, parent=self.dialog
         )
-        if self._save_extra(replacement, index, parent=dialog):
-            dialog.destroy()
 
-    buttons = ttk.Frame(dialog)
-    buttons.grid(row=last + 1, column=1, columnspan=2, sticky="e", padx=8, pady=8)
-    ttk.Button(buttons, text="Cancel", command=dialog.destroy).pack(side="left", padx=(0, 4))
-    ttk.Button(buttons, text="Save", command=save_edit).pack(side="left")
-    dialog.bind("<Escape>", lambda _event: dialog.destroy())
-    make_modal(dialog, focus=entry)
+    def accept(self) -> None:
+        if self.save():
+            self.dialog.destroy()
+
+    def changed(self) -> bool:
+        return self.cleared or self.values() != self.initial
+
+    def cancel(self) -> None:
+        if not self.changed() or messagebox.askyesno(
+            local(self.dialog, "Discard changes?"),
+            local(self.dialog, "Close this editor and discard your unsaved changes?"),
+            default="no",
+            parent=self.dialog,
+        ):
+            self.dialog.destroy()
+
+    def move(self, target: int) -> None:
+        if self.changed():
+            decision = messagebox.askyesnocancel(
+                local(self.dialog, "Save changes?"),
+                local(self.dialog, "Save your edits before opening another Extra?"),
+                default="cancel",
+                parent=self.dialog,
+            )
+            if decision is None or (decision and not self.save()):
+                return
+        self.dialog.destroy()
+        _choose_extras(self.window, [target])
+        self.window.edit_extra()

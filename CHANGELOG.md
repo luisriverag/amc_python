@@ -5,6 +5,10 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ## [Unreleased]
 
+- Select, edit, check, move, sort and remove several Extras at once in the desktop. Copy them between movies, import files as Extras, and open their links and pictures.
+- Move between Extras in the editor. Closing it asks before discarding changes.
+- Keep Extras with a stored picture when an XML catalog is exported to AMC.
+
 ## [0.9.3] - 2026-12-24
 
 **Before upgrading**, back up your catalog, pictures, scripts and templates together. Checks that need physical devices, screen readers, live providers or original AMC on Windows are still open. See the [upgrade and rollback steps](docs/rc-0.9.3.md#upgrade-and-rollback).

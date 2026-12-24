@@ -699,9 +699,9 @@ def _apply_toolbar_visibility(self: CatalogWindow) -> None:
         if visible.get():
             toolbar.pack(fill="x", pady=(0, 8), before=self.catalog_panes)
     if self.show_extras_toolbar.get():
-        self.extras_toolbar.pack(fill="x")
+        self.extras_toolbar.grid()
     else:
-        self.extras_toolbar.pack_forget()
+        self.extras_toolbar.grid_remove()
     if self.show_status_bar.get():
         self.status.pack(fill="x", pady=(6, 0))
     else:

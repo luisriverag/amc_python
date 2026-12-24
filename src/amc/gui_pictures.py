@@ -261,8 +261,12 @@ def view_picture(self: CatalogWindow) -> None:
     except (*_SERVICE_ERRORS, Image.DecompressionBombError) as error:
         messagebox.showerror(local(self, "View Picture"), str(error), parent=self)
         return
+    self.show_picture(movie.display_title(), original)
+
+
+def show_picture(self: CatalogWindow, title: str, original: Image.Image) -> None:
     dialog = tk.Toplevel(self)
-    dialog.title(movie.display_title())
+    dialog.title(title)
     dialog.geometry("800x600")
     bar = ttk.Frame(dialog)
     bar.pack(fill="x")

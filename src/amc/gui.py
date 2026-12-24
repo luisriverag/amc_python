@@ -77,10 +77,6 @@ from .preferences import (
 from .presentation import COLOR_TAGS as _COLOR_TAGS
 from .presentation import MOVIE_GROUP_FIELDS, filter_movies, poster_source
 from .storage import default_catalog_path
-from .supplementary import (
-    EXTRA_DETAILS,
-    supplementary_rows,
-)
 from .translations import local
 
 
@@ -98,6 +94,19 @@ class CatalogWindow(ttk.Frame):
     quick_menu: tk.Menu
     recent_catalog_menu: tk.Menu
     view_menu: tk.Menu
+    extra_menu: tk.Menu
+    extra_list: ttk.Treeview
+    extra_details: tk.Text
+    extras_toolbar: ttk.Frame
+    add_extra_button: ttk.Button
+    edit_extra_button: ttk.Button
+    remove_extra_button: ttk.Button
+    move_extra_up: ttk.Button
+    move_extra_down: ttk.Button
+    _extra_menu_needs: list[tuple[tk.Menu, int, str]]
+    _extra_movie_number: int | None
+    _extra_clipboard: list[dict[str, object]]
+    _extra_clipboard_dir: Path
 
     # The commands live in one module for each part of the window.
 
@@ -180,13 +189,27 @@ class CatalogWindow(ttk.Frame):
     edit_selection = gui_editor.edit_selection
     _dialog = gui_editor._dialog
 
+    _build_extras_tab = gui_extras._build_extras_tab
+    _show_extras = gui_extras._show_extras
+    _extra_selection_changed = gui_extras._extra_selection_changed
     _update_extra_actions = gui_extras._update_extra_actions
-    _save_extra = gui_extras._save_extra
+    _save_extras = gui_extras._save_extras
+    selected_extras = gui_extras.selected_extras
+    toggle_extras = gui_extras.toggle_extras
+    sort_extras = gui_extras.sort_extras
+    copy_extra = gui_extras.copy_extra
+    paste_extra = gui_extras.paste_extra
+    import_extra_files = gui_extras.import_extra_files
+    open_extra_link = gui_extras.open_extra_link
+    copy_extra_link = gui_extras.copy_extra_link
+    view_extra_picture = gui_extras.view_extra_picture
+    copy_extra_picture = gui_extras.copy_extra_picture
+    paste_extra_picture = gui_extras.paste_extra_picture
+    save_extra_picture = gui_extras.save_extra_picture
     add_extra = gui_extras.add_extra
     remove_extra = gui_extras.remove_extra
     move_extra = gui_extras.move_extra
     edit_extra = gui_extras.edit_extra
-    _extra_dialog = gui_extras._extra_dialog
 
     import_external = gui_transfer.import_external
     import_jellyfin = gui_transfer.import_jellyfin
@@ -215,6 +238,7 @@ class CatalogWindow(ttk.Frame):
     copy_picture = gui_pictures.copy_picture
     paste_picture = gui_pictures.paste_picture
     view_picture = gui_pictures.view_picture
+    show_picture = gui_pictures.show_picture
     repair_links = gui_pictures.repair_links
     export_artwork = gui_pictures.export_artwork
     set_pictures = gui_pictures.set_pictures
@@ -621,45 +645,6 @@ class CatalogWindow(ttk.Frame):
         self.html_view = HtmlFrame(details_frame, messages_enabled=False)
         self._action_result = ""
         self.status = ttk.Label(self, anchor="w")
-
-    def _build_extras_tab(self) -> ttk.Frame:
-        extra_tab = ttk.Frame(self.details_tabs)
-        self.extra_details = tk.Text(extra_tab, height=6, wrap="word", state="disabled")
-        self.extra_details.pack(fill="both", expand=True)
-        self.extras_toolbar = ttk.Frame(extra_tab)
-        extra_actions = ttk.Frame(self.extras_toolbar)
-        extra_actions.pack(fill="x", pady=(4, 0))
-        ttk.Label(extra_actions, text="Record").pack(side="left")
-        self._extra_movie_number: int | None = None
-        self.extra_picker = ttk.Combobox(extra_actions, state="readonly")
-        self.extra_picker.pack(side="left", fill="x", expand=True, padx=6)
-        self.edit_extra_button = self._toolbar_button(
-            extra_actions, "Edit extra…", self.edit_extra, "Edit"
-        )
-        self.edit_extra_button.pack(side="right")
-        record_actions = ttk.Frame(self.extras_toolbar)
-        record_actions.pack(fill="x", pady=(4, 0))
-        self.add_extra_button = self._toolbar_button(
-            record_actions, "Add extra…", self.add_extra, "Add"
-        )
-        self.remove_extra_button = self._toolbar_button(
-            record_actions, "Remove…", self.remove_extra, "Remove"
-        )
-        self.move_extra_up = self._toolbar_button(
-            record_actions, "Move up", lambda: self.move_extra(-1)
-        )
-        self.move_extra_down = self._toolbar_button(
-            record_actions, "Move down", lambda: self.move_extra(1)
-        )
-        for button in (
-            self.add_extra_button,
-            self.remove_extra_button,
-            self.move_extra_up,
-            self.move_extra_down,
-        ):
-            button.pack(side="left", padx=(0, 4))
-        self.extra_picker.bind("<<ComboboxSelected>>", self._update_extra_actions)
-        return extra_tab
 
     def _restore_movie(self) -> None:
         if not self._restore_view():
@@ -1316,42 +1301,11 @@ class CatalogWindow(ttk.Frame):
             if movie is not None
             else []
         )
-        extras = supplementary_rows(movie) if movie is not None else []
-        summaries = [
-            "\n".join(
-                item
-                for item in (
-                    f"{'☑ ' if row.checked else ''}{row.title or f'Extra {index}'}",
-                    row.description,
-                    row.picture,
-                    *(
-                        f"{local(self, label)}: {getattr(row, key)}"
-                        for key, (_, label) in EXTRA_DETAILS.items()
-                        if getattr(row, key)
-                    ),
-                )
-                if item
-            )
-            for index, row in enumerate(extras, 1)
-        ]
-        names = [f"{index}. {row.title or 'Untitled'}" for index, row in enumerate(extras, 1)]
-        number = movie.number if movie is not None else None
-        index = self.extra_picker.current() if number == self._extra_movie_number else 0
-        self._extra_movie_number = number
-        self.extra_picker.configure(values=names, state="readonly" if names else "disabled")
-        if names:
-            self.extra_picker.current(max(0, min(index, len(names) - 1)))
-        else:
-            self.extra_picker.set("")
-        self._update_extra_actions()
-        for widget, value in (
-            (self.custom_details, "\n".join(custom) or "No custom fields to display."),
-            (self.extra_details, "\n\n".join(summaries) or "No supplementary records to display."),
-        ):
-            widget.configure(state="normal")
-            widget.delete("1.0", tk.END)
-            widget.insert("1.0", value)
-            widget.configure(state="disabled")
+        self._show_extras(movie)
+        self.custom_details.configure(state="normal")
+        self.custom_details.delete("1.0", tk.END)
+        self.custom_details.insert("1.0", "\n".join(custom) or "No custom fields to display.")
+        self.custom_details.configure(state="disabled")
 
     def _show_poster(self, movie: Movie | None) -> None:
         source = poster_source(movie, self.service.path) if movie is not None else None

@@ -334,3 +334,16 @@ def extra_picture(movie: Movie, row: SupplementaryRow) -> Movie:
         picture=row.picture,
         extras={"native_picture_base64": stored} if stored else {},
     )
+
+
+def store_extra_picture(movie: Movie, row: SupplementaryRow, picture_base64: str) -> Movie:
+    """Keep a picture inside the catalog for one Extra."""
+    if row.fragment is not None:
+        raise ValueError("XML Extras link to picture files. Save the picture and choose its path.")
+    records = list(movie.extras["native_supplementary_records"])
+    records[row.index] = {
+        **records[row.index],
+        "picture_path": ".png",
+        "picture_base64": picture_base64,
+    }
+    return replace(movie, extras={**movie.extras, "native_supplementary_records": records})

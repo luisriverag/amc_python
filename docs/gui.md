@@ -466,8 +466,25 @@ and **Extras** tabs for the selected movie. Extras lists each record's title,
 description, linked picture, category, URL, comments, tag and creator when present.
 In a writable catalog, use **Add extra…** to create a record or **Edit extra…**
 to change these values and its checked state. Enter a picture path, choose a file with
-**Browse…**, or use **Clear** to remove the picture from the record. Use
-**Move up**, **Move down**, and **Remove…** on the selected record. **Clear filters** restores
+**Browse…**, or use **Clear** to remove the picture from the record. **Previous**
+and **Next** open the neighboring Extra. Use **Move up**, **Move down**, and
+**Remove…** on the selected records.
+
+Select several Extras with Shift or Ctrl. **Edit extra…** then shows a box beside
+each field, and only ticked fields change. Press Space to check or uncheck the
+selection. **More**, or a right-click on the list, also offers:
+
+- **Select All**, **Select Checked** and **Select Unchecked**.
+- **Copy Extras** and **Paste Extras** to move records between movies.
+- **Import Files…** to add an Extra for each file. Images become pictures and
+  other files become links.
+- **Sort Extras** by one field. This saves the new order.
+- **Open Link** and **Copy Link**. A web address opens in the browser. A file
+  opens after you confirm.
+- **View Picture**, **Copy Picture**, **Paste Picture** and **Save Picture As**.
+  In an XML catalog, link to a picture file in place of pasting.
+
+Each change saves at once and can be undone. **Clear filters** restores
 the All view and clears search options. In the movie form, **Cancel** or Escape
 discards unsaved edits.
 

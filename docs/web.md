@@ -163,6 +163,10 @@ custom values, picture upload, a keyboard-operable crop preview, and removal.
 **Manage Extras** in the movie editor adds, edits, reorders, and removes
 supplementary records, including their category, URL, comments, tag, creator and
 checked state. The movie detail page displays these values and current custom-field values.
+Tick several Extras to check, uncheck, change one field, remove, or copy them to
+another movie by its number. **Sort all Extras** saves a new order. The detail page
+links web addresses and shows Extra pictures. It shows a linked picture only when
+the file is inside the catalog's folder.
 Check or uncheck a selection in one undoable save. **Select page** selects the
 displayed page. With JavaScript, the current tab remembers selection across
 pages of the same search. Invert page affects just this page. Select none

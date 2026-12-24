@@ -65,7 +65,7 @@ these areas in order. Update the matching checklist rows and add tests with each
 | Order | Area | Work to do |
 | --- | --- | --- |
 | 1 | Code structure | Done: `gui.py` is split into [one module for each area](architecture.md). The Script Manager and the movie form are classes, and the main window and its menus are built in sections. The longest function left is the HTML template export. Split the others when their area changes. |
-| 2 | Extras | Done on the desktop: work with several Extras at once, sort, copy, paste, import files, and open links and pictures. Next: thumbnails and grouping on the desktop, and the same commands on the web. |
+| 2 | Extras | Done on the desktop: work with several Extras at once, sort, copy, paste, import files, and open links and pictures. Done on the web: change, check, remove, copy and sort several Extras, and show links and pictures. Next: thumbnails and grouping, sorting across movies, and picture upload on the web. |
 | 3 | Movie entry | Set default values for new movies and Extras. Suggest values for fields such as country, category and media type, with editable lists. Choose a movie's number and resolve duplicates. Set the displayed title and leading articles. |
 | 4 | Import and export | Map columns, choose rows and update existing movies only. Choose and order the exported fields. Set CSV quoting, line breaks and column titles. Export SQL. Choose picture storage. Resize pictures. Include Extra pictures in HTML exports. |
 | 5 | Pictures | Convert stored and linked pictures across a selection or a catalog, with a preview and Undo. Resize them. Show picture size, format and path in the viewer. |

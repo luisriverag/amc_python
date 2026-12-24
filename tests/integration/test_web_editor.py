@@ -18,7 +18,7 @@ from amc.application import CatalogService
 from amc.custom_fields import custom_field_definitions, editable_custom_fields
 from amc.model import Movie
 from amc.storage import load
-from amc.supplementary import supplementary_rows
+from amc.supplementary import paste_extras, supplementary_rows
 from amc.web import CatalogWebState, handler_for
 from amc.web_edit import EditorAuth, movie_revision
 
@@ -1618,3 +1618,70 @@ def test_web_script_update_installs_reviewed_companion_units(tmp_path, monkeypat
             form={"csrf": csrf, "script": script.name, "numbers": "1"},
         )[2]
         assert b"From companion!" in page
+
+
+@pytest.mark.parametrize("extension", ["amc", "json"])
+def test_web_extras_selection_sort_copy_links_and_pictures(tmp_path, extension):
+    from PIL import Image
+
+    folder = tmp_path / "catalog"
+    folder.mkdir()
+    Image.new("RGB", (4, 4)).save(folder / "still.png")
+    Image.new("RGB", (4, 4)).save(tmp_path / "private.png")
+    service = CatalogService(folder / f"movies.{extension}")
+    records = [
+        {"title": "Beta", "url": "https://example.test/<clip>", "picture_path": "still.png"},
+        {"title": "Alpha", "url": "javascript:alert(1)"},
+        {"title": "Gamma", "picture_path": str(tmp_path / "private.png")},
+    ]
+    service.add(paste_extras(Movie(title="One"), records, xml=False))
+    service.add(Movie(title="Two"))
+    path = "/edit/1/extras"
+
+    def rows(number=1):
+        return supplementary_rows(load(service.path).get(number))
+
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+
+        def action(name, **values):
+            form = {
+                "csrf": csrf,
+                "revision": movie_revision(load(service.path).get(1)),
+                "action": name,
+                **{key.replace("_", "-"): value for key, value in values.items()},
+            }
+            return request(path, cookie=cookie, form=form)[0]
+
+        page = request("/movie/1")[2]
+        assert b"<a href='https://example.test/&lt;clip&gt;'" in page
+        assert b"javascript:alert(1)" in page and b"href='javascript" not in page
+        assert b"/poster/1/extra/1" in page and b"/poster/1/extra/3" not in page
+        assert request("/poster/1/extra/1")[0] == 200
+        # A linked file outside the catalog's folder stays private.
+        for hidden in ("2", "3", "4", "0", "x"):
+            assert request(f"/poster/1/extra/{hidden}")[0] == 404
+
+        assert b"name='extra-2'" in request(path, cookie=cookie)[2]
+        before = service.path.read_bytes()
+        assert action("check") == 422
+        assert action("remove-selected", extra_0="1") == 422
+        assert action("set", extra_0="1", field="checked", value="x") == 422
+        assert action("sort", sort="unknown") == 422
+        for target in ("9", "", "two"):
+            assert action("copy", extra_0="1", target=target) == 422
+        assert service.path.read_bytes() == before
+
+        assert action("check", extra_0="1", extra_2="1") == 303
+        assert [row.checked for row in rows()] == [True, False, True]
+        assert action("uncheck", extra_0="1") == 303
+        assert action("set", extra_0="1", extra_1="1", field="category", value="Clip") == 303
+        assert [row.category for row in rows()] == ["Clip", "Clip", ""]
+        assert action("sort", sort="title") == 303
+        assert [row.title for row in rows()] == ["Alpha", "Beta", "Gamma"]
+        assert action("sort", sort="title", reverse="1") == 303
+        assert [row.title for row in rows()] == ["Gamma", "Beta", "Alpha"]
+        assert action("copy", extra_1="1", extra_2="1", target="2") == 303
+        assert [row.title for row in rows(2)] == ["Beta", "Alpha"]
+        assert action("remove-selected", extra_0="1", extra_2="1", confirm="yes") == 303
+        assert [row.title for row in rows()] == ["Beta"]

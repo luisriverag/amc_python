@@ -63,9 +63,17 @@ from .scripts import inspect_script, sensitive_parameter
 from .storage import default_catalog_path
 from .supplementary import (
     EXTRA_DETAILS,
+    EXTRA_SORT_FIELDS,
     SupplementaryRow,
+    copy_extras,
+    extra_picture,
     new_supplementary_row,
+    paste_extras,
+    remove_extras,
+    reorder_extras,
+    sorted_extras,
     supplementary_rows,
+    update_extras,
 )
 from .translations import command_label
 from .web_api import MAX_BATCH_MOVIES, MOVIE_PATH, decode_json, movie_input
@@ -234,6 +242,36 @@ def _extra_inputs(row: SupplementaryRow | None = None) -> str:
     return (
         f"{fields}<input type='hidden' name='checked_shown' value='1'>"
         f"<label><input type='checkbox' name='checked' value='1'{checked}> Checked</label>"
+    )
+
+
+def _extras_selection_form(path: str, csrf: str, revision: str) -> str:
+    """Return the actions for the Extras ticked in the list above it."""
+    fields = {
+        key: label for key, label in EXTRA_SORT_FIELDS.items() if key not in {"checked", "picture"}
+    }
+
+    def choices(options: dict[str, str]) -> str:
+        return "".join(f"<option value='{key}'>{label}</option>" for key, label in options.items())
+
+    return "<h2>Selected Extras</h2>" + post_form(
+        path,
+        csrf,
+        revision
+        + "<p><button name='action' value='check'>Check</button> "
+        + "<button name='action' value='uncheck'>Uncheck</button></p>"
+        + f"<p><label>Field <select name='field'>{choices(fields)}</select></label>"
+        + text_input("value", "New value")
+        + "<button name='action' value='set'>Change field</button></p><p>"
+        + text_input("target", "Movie number", inputmode="numeric")
+        + "<button name='action' value='copy'>Copy to movie</button></p>"
+        + "<p><label><input type='checkbox' name='confirm' value='yes'> Confirm removal</label>"
+        + "<button name='action' value='remove-selected'>Remove selected</button></p>"
+        + "<h3>Sort all Extras</h3>"
+        + f"<p><label>Sort by <select name='sort'>{choices(EXTRA_SORT_FIELDS)}</select></label>"
+        + "<label><input type='checkbox' name='reverse' value='1'> Descending</label>"
+        + "<button name='action' value='sort'>Sort</button></p>",
+        attributes="id='extras-selection'",
     )
 
 
@@ -1012,8 +1050,9 @@ def render_movie(
                 f"<dt>{html.escape(row.title or f'Extra {index}')}</dt>"
                 f"<dd>{html.escape(row.description)}</dd>"
                 + (f"<dd>Picture: {html.escape(row.picture)}</dd>" if row.picture else "")
+                + _extra_image(service, movie, row, index)
                 + "".join(
-                    f"<dd>{label}: {html.escape(value)}</dd>"
+                    f"<dd>{label}: {_web_link(value) if key == 'url' else html.escape(value)}</dd>"
                     for key, (_, label) in EXTRA_DETAILS.items()
                     if (value := getattr(row, key))
                 )
@@ -1039,6 +1078,46 @@ def render_movie(
     return _page(
         movie.display_title(),
         f"<header><a href='{back}'>← Catalog</a> {editor}<h1>{html.escape(movie.display_title())}</h1></header><main class='details'>{image}<section>{view_link}{details}{link}</section></main>",
+    )
+
+
+def _web_link(value: str) -> str:
+    """Show an address as a link when a browser can open it safely."""
+    shown = html.escape(value, quote=True)
+    try:
+        parsed = urlparse(value.strip())
+    except ValueError:
+        return shown
+    if parsed.scheme.casefold() not in {"http", "https"} or not parsed.netloc:
+        return shown
+    target = html.escape(value.strip(), quote=True)
+    return f"<a href='{target}' rel='noopener noreferrer'>{shown}</a>"
+
+
+def _extra_poster(service: CatalogService, movie: Movie, row: SupplementaryRow) -> Movie | None:
+    """Return a stand-in movie for an Extra's picture, or None when it cannot be shown.
+
+    The web editor accepts any path, so linked files must be in the catalog's folder.
+    """
+    picture = extra_picture(movie, row)
+    source = poster_source(picture, service.path)
+    if source is None:
+        return None
+    if source[0] == "file":
+        root = service.path.resolve().parent
+        if not Path(source[1]).resolve().is_relative_to(root):
+            return None
+    return picture
+
+
+def _extra_image(service: CatalogService, movie: Movie, row: SupplementaryRow, number: int) -> str:
+    if _extra_poster(service, movie, row) is None:
+        return ""
+    label = html.escape(row.title or f"Extra {number}", quote=True)
+    source = f"/poster/{movie.number}/extra/{number}"
+    return (
+        f"<dd><a href='{source}'><img class='poster-thumb' src='{source}' "
+        f"alt='Picture for {label}' loading='lazy'></a></dd>"
     )
 
 
@@ -1810,7 +1889,10 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     + "<label><input type='checkbox' name='confirm' value='yes'> Confirm removal</label>"
                     + "<button name='action' value='remove'>Remove extra</button>",
                 )
+                name = html.escape(row.title or f"Extra {index + 1}", quote=True)
                 sections.append(
+                    f"<label><input type='checkbox' form='extras-selection' "
+                    f"name='extra-{index}' value='1'> Select {name}</label>"
                     f"<details><summary>{index + 1}. {html.escape(row.title or 'Untitled extra')}</summary>"
                     f"{form}</details>"
                 )
@@ -1824,12 +1906,35 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 + _extra_inputs()
                 + "<button name='action' value='add'>Add extra</button>",
             )
+            selection = _extras_selection_form(path, csrf, revision) if rows else ""
             self._editor_page(
                 "Manage Extras",
                 f"<p><a href='/edit/{movie.number}'>Back to movie editor</a></p>"
                 f"<h2>{html.escape(movie.display_title())}</h2>"
-                f"{''.join(sections) or '<p>No extras.</p>'}<h2>Add extra</h2>{add}",
+                f"{''.join(sections) or '<p>No extras.</p>'}{selection}<h2>Add extra</h2>{add}",
             )
+
+        def _chosen_extras(self, rows: list[SupplementaryRow], form: dict[str, str]) -> list[int]:
+            chosen = [index for index in range(len(rows)) if f"extra-{index}" in form]
+            if not chosen:
+                raise ValueError("Select at least one Extra.")
+            return chosen
+
+        def _copy_extras(self, movie: Movie, service: CatalogService, form: dict[str, str]) -> int:
+            """Add the selected Extras to another movie and return its number."""
+            chosen = self._chosen_extras(supplementary_rows(movie), form)
+            text = form.get("target", "").strip()
+            if not (text.isascii() and text.isdecimal()) or int(text) not in {
+                item.number for item in service.catalog
+            }:
+                raise ValueError("Enter the number of a movie in this catalog.")
+            target = service.catalog.get(int(text))
+            metadata = service.catalog.metadata
+            xml = "amc_xml" in metadata and "native" not in metadata
+            service.replace(
+                target.number, paste_extras(target, copy_extras(movie, chosen), xml=xml)
+            )
+            return target.number
 
         def _update_extras(
             self, movie: Movie, service: CatalogService, form: dict[str, str]
@@ -1852,6 +1957,21 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 return row.update(
                     movie, title, description, picture or None, checked=checked, details=details
                 )
+            if action == "sort":
+                order = sorted_extras(rows, form.get("sort", ""), reverse="reverse" in form)
+                return reorder_extras(movie, order)
+            if action in {"check", "uncheck", "set", "remove-selected"}:
+                chosen = self._chosen_extras(rows, form)
+                if action == "remove-selected":
+                    if form.get("confirm") != "yes":
+                        raise ValueError("Confirm removal before continuing.")
+                    return remove_extras(movie, chosen)
+                if action == "set":
+                    field = form.get("field", "")
+                    if field not in {"title", "description", *EXTRA_DETAILS}:
+                        raise ValueError("Choose a field to change.")
+                    return update_extras(movie, chosen, {field: form.get("value", "")})
+                return update_extras(movie, chosen, {"checked": action == "check"})
             index = int(form.get("index", "-1"))
             if not 0 <= index < len(rows):
                 raise ValueError("Choose an existing extra.")
@@ -3398,6 +3518,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 )
             elif action == "clear-picture":
                 service.clear_picture(number)
+            elif action == "extras" and form.get("action") == "copy":
+                return f"/edit/{self._copy_extras(movie, service, form)}/extras"
             elif action == "extras":
                 service.replace(number, self._update_extras(movie, service, form))
                 return f"/edit/{number}/extras"
@@ -3655,7 +3777,17 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         no_store=bool(editor),
                     )
                 elif parsed.path.startswith("/poster/"):
-                    self._poster(service, service.catalog.get(int(parsed.path[8:])))
+                    number, _, extra = parsed.path[8:].partition("/extra/")
+                    movie = service.catalog.get(int(number))
+                    if extra:
+                        rows = supplementary_rows(movie)
+                        if not 1 <= int(extra) <= len(rows):
+                            raise KeyError(extra)
+                        picture = _extra_poster(service, movie, rows[int(extra) - 1])
+                        if picture is None:
+                            raise KeyError(extra)
+                        movie = picture
+                    self._poster(service, movie)
                 else:
                     self.send_error(404)
             except (KeyError, ValueError):

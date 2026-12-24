@@ -159,7 +159,7 @@ def test_custom_and_extra_fields():
     assert _count(movies, "Own", metadata) == [("1.0 – 1.9", 1), ("2.0 – 2.9", 1)]
     movies, metadata = _custom("ftDate", ["2024-01-31"])
     assert _count(movies, "Own", metadata) == [("2024-01", 1)]
-    assert "custom:Own" not in stat_fields(_custom("ftVirtual", [])[1])
+    assert stat_fields(_custom("ftVirtual", [])[1])["custom:Own"].kind == "text"
     records = [{"title": "Trailer", "category": "Video"}, {"title": "Cut", "category": "Video"}]
     movies = [Movie(extras={"native_supplementary_records": records}), Movie()]
     assert _count(movies, "extra:category") == [("Video", 1), ("No value", 1)]

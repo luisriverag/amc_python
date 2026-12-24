@@ -15,6 +15,7 @@ from . import proxy
 from .application import CatalogService
 from .catalog import Catalog
 from .charts import CHARTS, export_bytes
+from .cli_fields import add_fields_command, run_fields_command
 from .collection_stats import count_by, find_field, rows_text, table_rows
 from .csv_export import layout_from_text
 from .csv_format import EXTRA_SEPARATOR, csv_format_from_text, parse_separator
@@ -27,7 +28,7 @@ from .grouping import (
     group_movies,
     group_options,
 )
-from .import_plan import UPDATE_FIELDS, ImportPlan
+from .import_plan import ImportPlan, update_fields
 from .inspection import DEFAULT_MAX_INSPECT_BYTES, inspect_catalog, validate_catalog
 from .media import (
     DEFAULT_DISK_TAG_PATTERN,
@@ -37,6 +38,7 @@ from .media import (
     merge_media_parts,
     movie_from_media,
 )
+from .media_fields import fill_media_fields
 from .model import Movie
 from .native import NativeReadLimits, NativeWriteLimits
 from .omdb import (
@@ -482,7 +484,9 @@ def parser() -> argparse.ArgumentParser:
         help="how to match movies (default: number)",
     )
     merge.add_argument(
-        "--fields", default="", help="fields that an update changes, such as director,country"
+        "--fields",
+        default="",
+        help="fields that an update changes, such as director,country,custom:Shelf",
     )
     merge.add_argument(
         "--clear-blank", action="store_true", help="let blank values clear existing ones"
@@ -492,7 +496,8 @@ def parser() -> argparse.ArgumentParser:
         action="append",
         default=[],
         metavar="HEADER=FIELD",
-        help="movie field for a CSV column, blank to leave it out; may be repeated",
+        help="movie field for a CSV column, such as title or custom:Shelf, "
+        "blank to leave it out; may be repeated",
     )
     media_import = commands.add_parser("import-media", help="add entries from media-file metadata")
     media_import.add_argument("paths", nargs="+", type=Path)
@@ -769,6 +774,7 @@ def parser() -> argparse.ArgumentParser:
     stats.add_argument(
         "--hide-empty-months", action="store_true", help="leave out months without movies"
     )
+    add_fields_command(commands)
     groups = commands.add_parser("groups", help="group movies by a field")
     groups.add_argument("field", help='field name, such as Year, "Media type" or custom:Shelf')
     groups.add_argument(
@@ -1241,7 +1247,7 @@ def _run(args: argparse.Namespace) -> int:
             plan = ImportPlan(
                 args.collision.replace("-", "_"),
                 args.match.replace("-", "_"),
-                fields=chosen or UPDATE_FIELDS,
+                fields=chosen or update_fields(service.catalog, incoming),
                 keep_blank=not args.clear_blank,
             )
             count = service.apply_import(incoming, plan, metadata=args.metadata)
@@ -1283,7 +1289,9 @@ def _run(args: argparse.Namespace) -> int:
             movies = merge_media_parts(
                 list(zip(paths, movies)), disk_tag_pattern=args.disk_tag_regex
             )
-        service.add_many(movies)
+        service.add_many(
+            fill_media_fields(movies, service.catalog.metadata, args.title_filter_regex)
+        )
         if args.merge_parts:
             print(f"Imported {len(movies)} movie(s) from {source_count} media file(s)")
         else:
@@ -1652,6 +1660,8 @@ def _run(args: argparse.Namespace) -> int:
                     f"{stat_label.replace('_', ' ').title()}: "
                     f"{stat_value if stat_value is not None else '-'}"
                 )
+    elif args.command == "custom-fields":
+        return run_fields_command(args, service)
     elif args.command == "groups":
         return _print_groups(args, catalog)
     elif args.command == "search-links":

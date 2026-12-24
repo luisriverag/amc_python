@@ -10,7 +10,7 @@ from pathlib import Path
 from urllib.parse import quote, urlsplit
 
 from .advanced_search import field_tag, search_fields
-from .custom_fields import editable_custom_fields
+from .custom_fields import shown_custom_fields
 from .model import Movie
 
 SITE_LIMIT = 50
@@ -120,7 +120,7 @@ def read_sites(path: Path) -> tuple[SearchSite, ...]:
 
 def _values(movie: Movie, metadata: Mapping[str, object]) -> dict[str, str]:
     values: dict[str, object] = {
-        item.tag.casefold(): item.value for item in editable_custom_fields(movie, dict(metadata))
+        item.tag.casefold(): item.value for item in shown_custom_fields(movie, dict(metadata))
     }
     for name in Movie.__dataclass_fields__:
         if name != "extras":

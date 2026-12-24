@@ -23,6 +23,7 @@ from .media import (
     merge_media_parts,
     movie_from_media,
 )
+from .media_fields import fill_media_fields
 from .model import Movie
 from .omdb import DEFAULT_TIMEOUT as DEFAULT_OMDB_TIMEOUT
 from .omdb import fetch_omdb_record, imdb_id_from_url, preview_omdb_update
@@ -109,6 +110,7 @@ def import_catalog(self: CatalogWindow) -> None:
                 encoding=chosen.encoding,
                 delimiter=chosen.separator,
                 quote=chosen.format.quote,
+                metadata=self.service.catalog.metadata,
             )
             reload = functools.partial(_reload_csv, self.service, selected, chosen)
         else:
@@ -331,7 +333,9 @@ def _import_media_paths(
     if merge_parts:
         movies = merge_media_parts(list(zip(paths, movies)))
     try:
-        self.service.add_many(movies)
+        self.service.add_many(
+            fill_media_fields(movies, self.service.catalog.metadata, title_filter_pattern)
+        )
     except _SERVICE_ERRORS as error:
         messagebox.showerror(local(dialog, "Could not import media"), str(error), parent=dialog)
         dialog.destroy()

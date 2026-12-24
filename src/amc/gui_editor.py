@@ -17,8 +17,9 @@ from typing import TYPE_CHECKING
 from PIL import Image, UnidentifiedImageError
 
 from .accessibility import choose, describe
-from .custom_fields import CustomField, editable_custom_fields, with_custom_values
+from .custom_fields import shown_custom_fields, with_custom_values
 from .gui_common import _IMAGE_FILETYPES, _SERVICE_ERRORS, make_modal, suggestion_box
+from .gui_custom_values import build_custom_field
 from .gui_folders import pick
 from .gui_picture_files import storage_box
 from .gui_pictures import crop_image_bytes, open_crop_dialog
@@ -448,17 +449,19 @@ class MovieEditor:
 
     def _build_custom_fields(self) -> None:
         self.metadata = self.window.service.catalog.metadata
-        self.custom_fields = editable_custom_fields(self.movie, self.metadata)
+        shown = shown_custom_fields(self.movie, self.metadata)
+        self.custom_fields = [field for field in shown if field.kind != "ftVirtual"]
         self.custom_readers: dict[str, Callable[[], str]] = {}
         self.custom_widgets: dict[str, tk.Widget] = {}
-        if self.custom_fields:
+        if shown:
             custom_group = ttk.LabelFrame(
                 self.fields_frame, text=local(self.dialog, "Custom Fields")
             )
             custom_group.pack(fill="x", padx=8, pady=(4, 8))
-            for field in self.custom_fields:
-                widget = self.build_custom_field(custom_group, field)
-                self.section_targets.setdefault("Custom Fields", (custom_group, widget))
+            for field in shown:
+                widget = build_custom_field(self, custom_group, field)
+                if field.kind != "ftVirtual":
+                    self.section_targets.setdefault("Custom Fields", (custom_group, widget))
 
     def _build_related(self) -> None:
         extras = supplementary_rows(self.movie)
@@ -694,32 +697,6 @@ class MovieEditor:
             self.poster_entry.pack(side="top", fill="x")
             self.picture_buttons.pack(side="top", anchor="w", pady=(4, 0))
 
-    def build_custom_field(self, group: ttk.LabelFrame, field: CustomField) -> tk.Widget:
-        custom_row = ttk.Frame(group)
-        custom_row.pack(fill="x")
-        custom_row.columnconfigure(1, weight=1)
-        label = f"{field.label} (YYYY-MM-DD)" if field.kind == "ftDate" else field.label
-        ttk.Label(custom_row, text=label).grid(row=0, column=0, sticky="nw", padx=8, pady=4)
-        options = ("False", "True") if field.kind == "ftBoolean" else field.choices
-        if field.kind == "ftText":
-            editor = tk.Text(custom_row, height=3, width=40, wrap="word")
-            editor.insert("1.0", field.value)
-            self.custom_readers[field.tag] = functools.partial(editor.get, "1.0", "end-1c")
-            custom_widget: tk.Widget = editor
-        else:
-            variable = tk.StringVar(value=field.value)
-            self.custom_readers[field.tag] = variable.get
-            if options:
-                choices = tuple(dict.fromkeys(("", *options, field.value)))
-                custom_widget = ttk.Combobox(
-                    custom_row, textvariable=variable, values=choices, state="readonly"
-                )
-            else:
-                custom_widget = ttk.Entry(custom_row, textvariable=variable)
-        self.custom_widgets[field.tag] = custom_widget
-        custom_widget.grid(row=0, column=1, sticky="ew", padx=8, pady=4)
-        return custom_widget
-
     def layout_row(self, row_frame: ttk.Frame, row_fields: tuple[str, ...], wide: bool) -> None:
         """Grid *row_fields* into *row_frame*, side by side only in wide
         (landscape) mode; narrow (portrait) mode always gives each field
@@ -870,7 +847,7 @@ class MovieEditor:
             value = self.custom_readers[field.tag]()
             if value != field.value:
                 try:
-                    changes[field.tag] = field.validate(value)
+                    changes[field.tag] = field.stored(value)
                 except ValueError as error:
                     self.show_field_error(self.custom_widgets[field.tag], str(error))
                     return None
@@ -910,10 +887,12 @@ class MovieEditor:
                 link = copies.add(name, self.picture_bytes or b"")
                 replacement = movie_with_picture(replacement, link, embedded=None)
             if self.is_new:
-                added = self.window.service.add(replacement, number=self.movie.number or None)
+                added = self.window.service.add(
+                    replacement, number=self.movie.number or None, learn=True
+                )
                 self.added = added.number
             else:
-                self.window.service.replace(self.movie.number, replacement)
+                self.window.service.replace(self.movie.number, replacement, learn=True)
         except _SERVICE_ERRORS as error:
             if copies is not None:
                 copies.discard()

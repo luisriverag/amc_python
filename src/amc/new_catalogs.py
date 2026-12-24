@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from copy import deepcopy
 from pathlib import Path
 
 from .catalog import Catalog
+from .custom_fields import custom_field_definitions
+from .field_definitions import plan_definitions, working_namespace
 from .preferences import GuiPreferences
-from .schema_review import DEFAULTS
 from .storage import load
 
 
@@ -35,22 +35,12 @@ def unused_path(default: Path) -> Path:
 
 
 def with_fields_of(source: Path, target: Path) -> Catalog:
-    """Return an empty catalog with the custom fields and their defaults of another one."""
-    metadata = load(source).metadata
+    """Return an empty catalog with the custom fields of another one, or of a definition file."""
+    incoming = load(source)
+    if not custom_field_definitions(incoming.metadata):
+        return Catalog()
     result = Catalog()
-    for namespace in ("native", "amc_xml"):
-        section = metadata.get(namespace)
-        fields = section.get("custom_fields") if isinstance(section, dict) else None
-        if not isinstance(fields, list) or not fields:
-            continue
-        # An AMC file keeps its fields in the native section only.
-        place = "native" if target.suffix.casefold() == ".amc" else namespace
-        if place in result.metadata:
-            continue
-        result.metadata[place] = {"custom_fields": deepcopy(fields)}
-        defaults = metadata.get(DEFAULTS)
-        if isinstance(defaults, dict) and isinstance(defaults.get(namespace), dict):
-            stored = result.metadata.setdefault(DEFAULTS, {})
-            assert isinstance(stored, dict)
-            stored[place] = dict(defaults[namespace])
-    return result
+    # An AMC file keeps its fields in the native section only.
+    if target.suffix.casefold() != ".amc":
+        result.metadata[working_namespace(incoming, source)] = {}
+    return plan_definitions(result, incoming, target).catalog

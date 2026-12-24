@@ -5,12 +5,23 @@ from __future__ import annotations
 import re
 import xml.etree.ElementTree as ET
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from urllib.parse import urlsplit
 
 from .catalog import Catalog
+from .field_options import (
+    NUMBER_KINDS,
+    FieldOptions,
+    checked_options,
+    convert_value,
+    field_kind,
+    read_options,
+    split_parts,
+    write_options,
+)
 from .model import Movie
 from .storage import _XML_FIELDS
 
@@ -20,9 +31,12 @@ CUSTOM_FIELD_TYPES = {
     "Boolean": "ftBoolean",
     "Date": "ftDate",
     "Integer": "ftInteger",
-    "Real": "ftReal",
+    "Real (1 decimal)": "ftReal1",
+    "Real (2 decimals)": "ftReal2",
+    "Real (3 decimals)": "ftReal",
     "List": "ftList",
     "URL": "ftUrl",
+    "Virtual": "ftVirtual",
 }
 
 # IsValidTag in movieclass.pas reserves the built-in movie and extra tags.
@@ -57,6 +71,7 @@ class CustomField:
     kind: str
     value: str
     choices: tuple[str, ...] = ()
+    options: FieldOptions = FieldOptions()
 
     def validate(self, value: str) -> str:
         if not value or value == self.value:
@@ -80,6 +95,13 @@ class CustomField:
             raise ValueError(f"{self.label} requires a valid {label} value.") from error
         return value
 
+    def stored(self, value: str) -> str:
+        """Validate a value and write numbers as the original does. Keep an unchanged value."""
+        value = self.validate(value)
+        if not value or value == self.value or self.kind not in NUMBER_KINDS:
+            return value
+        return convert_value(value, self.kind) or value
+
 
 @dataclass(frozen=True)
 class CustomFieldDefinition:
@@ -88,6 +110,8 @@ class CustomFieldDefinition:
     tag: str
     label: str
     choices: tuple[str, ...] | None
+    kind: str = ""
+    options: FieldOptions = FieldOptions()
 
 
 def custom_field_definitions(metadata: dict[str, object]) -> list[CustomFieldDefinition]:
@@ -115,10 +139,27 @@ def custom_field_definitions(metadata: dict[str, object]) -> list[CustomFieldDef
                     editable_choices = tuple(choices)
             result.append(
                 CustomFieldDefinition(
-                    namespace, index, tag, str(item.get("name") or tag), editable_choices
+                    namespace,
+                    index,
+                    tag,
+                    str(item.get("name") or tag),
+                    editable_choices,
+                    field_kind(item),
+                    read_options(item),
                 )
             )
     return result
+
+
+def check_tag(tag: str) -> None:
+    """Refuse a tag that AMC cannot use, or that has another meaning in a catalog."""
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", tag):
+        raise ValueError(
+            "Use letters, numbers, or underscores in the tag. Start with a letter or underscore."
+        )
+    normalized = tag.casefold()
+    if normalized in _RESERVED_TAGS or normalized.startswith(("native_", "xml_", "amc_python_")):
+        raise ValueError(f"{tag!r} is reserved for catalog data.")
 
 
 def add_custom_field_definition(
@@ -127,13 +168,8 @@ def add_custom_field_definition(
     """Append a definition and keep existing positional native values aligned."""
     if namespace not in {"native", "amc_xml"}:
         raise ValueError("Choose a native or XML definition set.")
-    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", tag):
-        raise ValueError(
-            "Use letters, numbers, or underscores in the tag. Start with a letter or underscore."
-        )
+    check_tag(tag)
     normalized = tag.casefold()
-    if normalized in _RESERVED_TAGS or normalized.startswith(("native_", "xml_", "amc_python_")):
-        raise ValueError(f"{tag!r} is reserved for catalog data.")
     if not label.strip():
         raise ValueError("A display name is required.")
     if field_type not in CUSTOM_FIELD_TYPES.values():
@@ -188,6 +224,7 @@ def update_custom_field_definition(
     *,
     label: str,
     choices: tuple[str, ...] | None,
+    options: FieldOptions | None = None,
 ) -> None:
     """Update display properties without changing a field's tag or value slots."""
     if definition not in custom_field_definitions(metadata):
@@ -196,6 +233,8 @@ def update_custom_field_definition(
         raise ValueError("A display name is required.")
     if choices is not None and definition.choices is None:
         raise ValueError("List choices cannot be edited for this field.")
+    if options is not None:
+        options = checked_options(options, definition.options, definition.kind)
     properties = metadata[definition.namespace]
     assert isinstance(properties, dict)
     definitions = properties["custom_fields"]
@@ -205,6 +244,20 @@ def update_custom_field_definition(
         entry["name"] = label
     if choices is not None and choices != definition.choices:
         entry["list_values"] = list(choices)
+    if options is not None:
+        write_options(entry, definition.options, options, definition.namespace)
+
+
+_TEMPLATE_TAGS = {
+    tag.casefold(): name
+    for tag, name in {
+        **_XML_FIELDS,
+        "Number": "number",
+        "Checked": "checked",
+        "NbExtras": "number_of_extras",
+    }.items()
+    if tag not in {"FormattedTitle", "Picture"}
+}
 
 
 def _namespace(movie: Movie, metadata: dict[str, object]) -> str:
@@ -253,6 +306,11 @@ def populated_custom_fields(movie: Movie, metadata: dict[str, object]) -> set[tu
 
 
 def editable_custom_fields(movie: Movie, metadata: dict[str, object]) -> list[CustomField]:
+    return [item for item in shown_custom_fields(movie, metadata) if item.kind != "ftVirtual"]
+
+
+def shown_custom_fields(movie: Movie, metadata: dict[str, object]) -> list[CustomField]:
+    """Return every field with its value. Virtual fields get theirs from other fields."""
     namespace = _namespace(movie, metadata)
     definitions = _definitions(metadata, namespace)
     if not definitions:
@@ -278,9 +336,7 @@ def editable_custom_fields(movie: Movie, metadata: dict[str, object]) -> list[Cu
         tag = item["tag"]
         if counts[tag] != 1 or not re.fullmatch(r"[^\W\d][\w.-]*", tag) or tag == "xmlns":
             continue
-        kind = str(item.get("field_type", item.get("type", "")))
-        if kind == "ftVirtual":
-            continue
+        kind = field_kind(item)
         value = values.get(tag, "")
         options = item.get("list_values", [])
         choices = (
@@ -288,8 +344,119 @@ def editable_custom_fields(movie: Movie, metadata: dict[str, object]) -> list[Cu
             if isinstance(options, list)
             else ()
         )
-        fields.append(CustomField(tag, str(item.get("name") or tag), kind, str(value), choices))
+        fields.append(
+            CustomField(
+                tag, str(item.get("name") or tag), kind, str(value), choices, read_options(item)
+            )
+        )
+    if any(item.kind == "ftVirtual" for item in fields):
+        values = {item.tag.casefold(): item.value for item in fields if item.kind != "ftVirtual"}
+        fields = [
+            replace(item, value=_template_value(movie, item.options.default_value, values))
+            if item.kind == "ftVirtual"
+            else item
+            for item in fields
+        ]
     return fields
+
+
+def _template_value(movie: Movie, template: str, custom: dict[str, str]) -> str:
+    """Fill ``[Tag]`` parts, as GetValueFromTemplate in movieclass.pas does."""
+
+    def fill(match: re.Match[str]) -> str:
+        tag = match[1].casefold()
+        name = _TEMPLATE_TAGS.get(tag)
+        if name is None:
+            return custom.get(tag, match[0])
+        if name == "number_of_extras":
+            from .supplementary import supplementary_rows
+
+            return str(len(supplementary_rows(movie)))
+        if name == "framerate":
+            retained = movie.extras.get("native_framerate_text")
+            retained = retained or movie.extras.get("xml_framerate_text")
+            return str(retained or "") if movie.framerate is None else f"{movie.framerate:g}"
+        value = getattr(movie, name)
+        if name in {"rating", "user_rating"} and value is not None:
+            return f"{value:.1f}"
+        return "" if value is None else str(value)
+
+    return re.sub(r"\[([^\[\]]*)\]", fill, template)
+
+
+def template_tags(metadata: dict[str, object]) -> dict[str, str]:
+    """Return the tags that a virtual field can use, with their labels."""
+    names = {"Number": "Number", "Checked": "Checked", "NbExtras": "Number of Extras"}
+    names.update(
+        (tag, name.replace("_", " ").capitalize())
+        for tag, name in _XML_FIELDS.items()
+        if tag not in {"FormattedTitle", "Picture"}
+    )
+    for item in custom_field_definitions(metadata):
+        if item.kind != "ftVirtual":
+            names[item.tag] = item.label
+    return names
+
+
+def catalog_values(
+    movies: Iterable[Movie], metadata: dict[str, object], tags: Iterable[str]
+) -> dict[str, list[str]]:
+    """Return the different values of some fields, in catalog order."""
+    found: dict[str, dict[str, str]] = {tag: {} for tag in tags}
+    if not found:
+        return {}
+    for movie in movies:
+        for item in editable_custom_fields(movie, metadata):
+            if item.tag in found and item.value:
+                for part in field_parts(item, item.value):
+                    if "\n" not in part:
+                        found[item.tag].setdefault(part.casefold(), part)
+    return {tag: list(values.values()) for tag, values in found.items()}
+
+
+def field_parts(field: CustomField, value: str) -> list[str]:
+    if field.options.multi_values:
+        options = field.options
+        return split_parts(value, options.multi_value_separator, options.patch_values)
+    return [value.strip()] if value.strip() else []
+
+
+def list_choices(
+    fields: Iterable[CustomField], movies: Iterable[Movie], metadata: dict[str, object]
+) -> dict[str, list[str]]:
+    """Return the values that a form suggests for each list and multi-value field."""
+    wanted = [
+        field
+        for field in fields
+        if field.kind == "ftList" or (field.options.multi_values and field.kind != "ftVirtual")
+    ]
+    stored = {
+        field.tag: [choice for choice in field.choices if choice]
+        for field in wanted
+        if field.kind == "ftList" and not field.options.list_use_catalog_values
+    }
+    tags = [field.tag for field in wanted if field.tag not in stored]
+    result = {**stored, **catalog_values(movies, metadata, tags)}
+    for field in wanted:
+        if field.kind != "ftList" or field.options.list_sort:
+            result[field.tag].sort(key=str.casefold)
+    return result
+
+
+def learn_choices(metadata: dict[str, object], movie: Movie) -> None:
+    """Add the movie's new values to the lists that collect them."""
+    entries = {item["tag"]: item for item in _definitions(metadata, _namespace(movie, metadata))}
+    for field in editable_custom_fields(movie, metadata):
+        options = field.options
+        if field.kind != "ftList" or not options.list_auto_add or options.list_use_catalog_values:
+            continue
+        known = {choice.casefold() for choice in field.choices}
+        new = [part for part in field_parts(field, field.value) if part.casefold() not in known]
+        if new:
+            values = [*field.choices, *dict.fromkeys(new)]
+            if options.list_sort:
+                values.sort(key=str.casefold)
+            entries[field.tag]["list_values"] = values
 
 
 def with_custom_values(movie: Movie, metadata: dict[str, object], changes: dict[str, str]) -> Movie:
@@ -345,7 +512,7 @@ def sort_custom_values(
     invalid = []
     empty = []
     for movie in movies:
-        item = next((f for f in editable_custom_fields(movie, metadata) if f.tag == tag), None)
+        item = next((f for f in shown_custom_fields(movie, metadata) if f.tag == tag), None)
         if item is None or not item.value.strip():
             empty.append(movie)
             continue

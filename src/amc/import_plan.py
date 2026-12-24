@@ -7,6 +7,8 @@ from dataclasses import dataclass, fields
 from typing import Any
 
 from .catalog import Catalog
+from .csv_custom import PREFIX, filled_columns, is_custom
+from .custom_fields import editable_custom_fields, with_custom_values
 from .model import Movie
 
 MATCH_KEYS = {
@@ -34,7 +36,7 @@ class ImportPlan:
     match: str = "number"
     # Positions of the incoming movies to use. None uses all of them.
     rows: frozenset[int] | None = None
-    # Fields that an update changes.
+    # Fields that an update changes. Custom fields have names such as custom:Shelf.
     fields: tuple[str, ...] = UPDATE_FIELDS
     # Blank incoming values leave the existing value alone.
     keep_blank: bool = True
@@ -44,7 +46,9 @@ class ImportPlan:
             raise ValueError("Choose what to do with matching movies.")
         if self.match not in MATCH_KEYS:
             raise ValueError("Choose how to match movies.")
-        if unknown := [name for name in self.fields if name not in UPDATE_FIELDS]:
+        if unknown := [
+            name for name in self.fields if name not in UPDATE_FIELDS and not is_custom(name)
+        ]:
             raise ValueError(f"An import cannot update this field: {unknown[0]}")
         if not self.fields:
             raise ValueError("Choose at least one field to update.")
@@ -84,9 +88,61 @@ def find_matches(current: Iterable[Movie], incoming: Iterable[Movie], match: str
     return [numbers.get(key(movie), 0) for movie in incoming]
 
 
+def _definitions_of(current: Catalog, incoming: Iterable[Movie]) -> dict[str, object]:
+    """Return the metadata that names the custom fields of the incoming movies."""
+    if isinstance(incoming, Catalog) and {"native", "amc_xml"} & incoming.metadata.keys():
+        return incoming.metadata
+    return current.metadata
+
+
+def update_fields(current: Catalog, incoming: Catalog) -> tuple[str, ...]:
+    """Return the fields that an update can change: movie fields, then custom fields in use."""
+    found = filled_columns(incoming, _definitions_of(current, incoming))
+    folded = {name.casefold() for name in found}
+    return (
+        *UPDATE_FIELDS,
+        *(
+            PREFIX + item.tag
+            for item in editable_custom_fields(Movie(), current.metadata)
+            if (PREFIX + item.tag).casefold() in folded
+        ),
+    )
+
+
+def _with_custom_updates(
+    existing: Movie,
+    incoming: Movie,
+    plan: ImportPlan,
+    metadata: dict[str, object],
+    source: dict[str, object],
+) -> Movie:
+    """Copy the chosen custom fields between movies whose definitions may differ."""
+    wanted = {name.casefold() for name in plan.fields if is_custom(name)}
+    if not wanted:
+        return existing
+    values = {
+        (PREFIX + item.tag).casefold(): item.value
+        for item in editable_custom_fields(incoming, source)
+    }
+    changes = {}
+    for field in editable_custom_fields(existing, metadata):
+        name = (PREFIX + field.tag).casefold()
+        if name not in wanted:
+            continue
+        wanted.discard(name)
+        value = field.validate(values.get(name, ""))
+        if value != field.value and (value or not plan.keep_blank):
+            changes[field.tag] = value
+    if wanted:
+        raise ValueError(f"This catalog does not have the field {min(wanted)}.")
+    return with_custom_values(existing, metadata, changes)
+
+
 def _updated(existing: Movie, incoming: Movie, plan: ImportPlan) -> Movie:
     data: dict[str, Any] = existing.to_dict()
     for name in plan.fields:
+        if is_custom(name):
+            continue
         value = getattr(incoming, name)
         if name == "picture":
             stored = incoming.extras.get(_STORED_PICTURE)
@@ -103,6 +159,7 @@ def _updated(existing: Movie, incoming: Movie, plan: ImportPlan) -> Movie:
 
 def plan_import(current: Catalog, incoming: Iterable[Movie], plan: ImportPlan) -> PlannedImport:
     """Work out an import without changing either catalog."""
+    source = _definitions_of(current, incoming)
     chosen = [
         movie for index, movie in enumerate(incoming) if plan.rows is None or index in plan.rows
     ]
@@ -124,7 +181,9 @@ def plan_import(current: Catalog, incoming: Iterable[Movie], plan: ImportPlan) -
         if plan.mode == "replace":
             after = Movie.from_dict({**movie.to_dict(), "number": number})
         else:
-            after = _updated(before, movie, plan)
+            after = _with_custom_updates(
+                _updated(before, movie, plan), movie, plan, current.metadata, source
+            )
         if after != existing[number]:
             changed[number] = after
         else:

@@ -8,7 +8,6 @@ import tkinter as tk
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from .custom_fields import custom_field_definitions
 from .gui_common import movie_web_url
 from .gui_shortcuts import use_list_keys
 from .preferences import ICON_THEMES, MOVIE_TABLE_COLUMNS
@@ -533,10 +532,7 @@ def update_action_states(self: CatalogWindow) -> None:
     self._set_menu_state("Restore", writable)
     self._set_menu_state("Add Custom Field", writable)
     if "Custom Field Definitions" in getattr(self, "_menu_entries", {}):
-        self._set_menu_state(
-            "Custom Field Definitions",
-            writable and bool(custom_field_definitions(self.service.catalog.metadata)),
-        )
+        self._set_menu_state("Custom Field Definitions", writable)
     self.import_button.configure(state="normal" if writable else "disabled")
     self.import_media_button.configure(state="normal" if writable else "disabled")
     self.restore_button.configure(state="normal" if writable else "disabled")

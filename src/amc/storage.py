@@ -92,6 +92,7 @@ _XML_FIELDS = {
     "Picture": "picture",
 }
 _NATIVE_APP_METADATA_MARKER = ":amcpy1="
+_FIELD_ORDER = "amc_python_field_order"
 _PYTHON_TO_XML = {value: key for key, value in _XML_FIELDS.items()}
 _INTEGER_FIELDS = {
     "year",
@@ -150,6 +151,7 @@ def load(
     csv_delimiter: str = ",",
     csv_columns: Mapping[str, str] | None = None,
     csv_format: CsvFormat = STANDARD_CSV,
+    csv_metadata: Mapping[str, object] | None = None,
     max_bytes: int | None = None,
 ) -> Catalog:
     path = Path(path)
@@ -171,6 +173,7 @@ def load(
             max_bytes=max_bytes,
             columns=csv_columns,
             layout=csv_format,
+            metadata=csv_metadata,
         )
     with path.open(encoding="utf-8-sig") as stream:
         document = json.load(
@@ -260,7 +263,57 @@ def _load_native(path: Path, encoding: str, limits: NativeReadLimits | None) -> 
             "custom_fields": [asdict(field) for field in native.properties.custom_fields],
         },
     }
-    return Catalog(native.movies, metadata=metadata)
+    catalog = Catalog(native.movies, metadata=metadata)
+    order = metadata.pop(_FIELD_ORDER, None)
+    catalog.metadata.pop(_FIELD_ORDER, None)
+    return _with_field_order(catalog, order) if isinstance(order, list) else catalog
+
+
+def _field_tags(catalog: Catalog) -> list[str]:
+    native = catalog.metadata.get("native")
+    definitions = native.get("custom_fields", []) if isinstance(native, dict) else []
+    if not isinstance(definitions, list) or not all(isinstance(d, dict) for d in definitions):
+        return []
+    return [str(definition.get("tag", "")) for definition in definitions]
+
+
+def _original_field_order(catalog: Catalog) -> list[str] | None:
+    """Return the order that AMC needs in a file, or None when the fields have it already.
+
+    AMC sorts the definitions while it reads them. It then expects the values of each
+    movie in that order.
+    """
+    tags = _field_tags(catalog)
+    order = sorted(tags, key=lambda tag: tag.casefold().replace("_", " "))
+    if order == tags or len({tag.casefold() for tag in tags}) != len(tags):
+        return None
+    return order
+
+
+def _with_field_order(catalog: Catalog, order: list[str]) -> Catalog:
+    """Return a copy with its native custom fields in *order*. Leave other data alone."""
+    tags = _field_tags(catalog)
+    if sorted(tags) != sorted(map(str, order)) or len(set(tags)) != len(tags):
+        return catalog
+    native = catalog.metadata["native"]
+    assert isinstance(native, dict)
+    definitions = dict(zip(tags, native["custom_fields"], strict=True))
+    movies = []
+    for movie in catalog:
+        records = movie.extras.get("native_custom_values")
+        if isinstance(records, list) and tags == [
+            record.get("tag") if isinstance(record, dict) else None for record in records
+        ]:
+            values = dict(zip(tags, records, strict=True))
+            movie = replace(
+                movie,
+                extras={**movie.extras, "native_custom_values": [values[tag] for tag in order]},
+            )
+        movies.append(movie)
+    fields = [definitions[tag] for tag in order]
+    return Catalog(
+        movies, metadata={**catalog.metadata, "native": {**native, "custom_fields": fields}}
+    )
 
 
 def save(catalog: Catalog, path: str | Path) -> None:
@@ -302,10 +355,10 @@ def save_working_catalog(catalog: Catalog, path: Path) -> Catalog:
         for key in ("owner", "mail", "site", "description"):
             if key in xml:
                 native.setdefault(key, xml[key])
-    if app_metadata:
-        encoded = base64.b64encode(json.dumps(app_metadata, allow_nan=False).encode()).decode(
-            "ascii"
-        )
+    order = _original_field_order(catalog)
+    hidden = {**app_metadata, _FIELD_ORDER: _field_tags(catalog)} if order else app_metadata
+    if hidden:
+        encoded = base64.b64encode(json.dumps(hidden, allow_nan=False).encode()).decode("ascii")
         existing = native.get("gui_properties", "")
         native["gui_properties"] = f"{existing}{_NATIVE_APP_METADATA_MARKER}{encoded}"
     movies = []
@@ -322,6 +375,8 @@ def save_working_catalog(catalog: Catalog, path: Path) -> Catalog:
             )
         )
     writable = Catalog(movies, metadata={"native": native})
+    if order:
+        writable = _with_field_order(writable, order)
     persisted = catalog
 
     def validate(temporary: Path) -> None:
@@ -391,6 +446,8 @@ def save_native(
             catalog = _xml_to_native(catalog, xml)
         elif any("xml_movie_sections" in movie.extras for movie in catalog):
             catalog = _xml_to_native(catalog, {})
+    if order := _original_field_order(catalog):
+        catalog = _with_field_order(catalog, order)
     write_native_catalog(catalog, path, encoding=encoding, limits=limits)
 
 
@@ -577,18 +634,29 @@ def _csv_quoting(delimiter: str, quote: str) -> dict[str, Any]:
 
 
 def csv_headers(
-    path: str | Path, *, encoding: str, delimiter: str, quote: str = '"'
+    path: str | Path,
+    *,
+    encoding: str,
+    delimiter: str,
+    quote: str = '"',
+    metadata: Mapping[str, object] | None = None,
 ) -> dict[str, str]:
-    """Return each CSV header with the movie field it fills, or ``extras``."""
+    """Return each CSV header with the movie field it fills, or ``extras``.
+
+    *metadata* has the custom fields that columns can fill.
+    """
+    from .csv_custom import CustomColumns
+
     with Path(path).open(encoding=encoding, newline="") as stream:
         headers = next(csv.reader(stream, **_csv_quoting(delimiter, quote)), [])
     aliases = _csv_aliases()
     known = _csv_targets()
+    custom = CustomColumns(metadata).headings
     result = {}
     for header in map(str.strip, headers):
         field = aliases.get(header.casefold(), header.casefold().replace(" ", "_"))
         if header:
-            result[header] = field if field in known else "extras"
+            result[header] = field if field in known else custom.get(header.casefold(), "extras")
     return result
 
 
@@ -607,12 +675,16 @@ def load_csv(
     max_bytes: int | None = None,
     columns: Mapping[str, str] | None = None,
     layout: CsvFormat = STANDARD_CSV,
+    metadata: Mapping[str, object] | None = None,
 ) -> Catalog:
     """Load a CSV file whose headers use Python or AMC field names.
 
     *columns* gives the movie field for a header. ``extras`` keeps the column as an
-    extra value, and an empty field leaves it out.
+    extra value, and an empty field leaves it out. *metadata* has the custom fields
+    that columns can fill. A target such as ``custom:Shelf`` names one.
     """
+    from .csv_custom import CustomColumns
+
     path = Path(path)
     if max_bytes is not None:
         size = path.stat().st_size
@@ -620,8 +692,14 @@ def load_csv(
             raise ValueError(f"CSV file exceeds size limit: {size} > {max_bytes}")
     aliases = _csv_aliases()
     known = _csv_targets()
+    custom = CustomColumns(metadata)
+    for heading, target in custom.headings.items():
+        if heading not in aliases and heading.replace(" ", "_") not in known:
+            aliases[heading] = target
+    known |= custom.fields.keys()
     ignored = set()
     for name, target in (columns or {}).items():
+        target = custom.target(target)
         if target and target not in known:
             raise ValueError(f"unknown movie field: {target}")
         aliases[name.strip().casefold()] = target
@@ -641,6 +719,7 @@ def load_csv(
             values: dict[str, object] = {}
             extras: dict[str, Any] = {}
             cells: dict[str, str] = {}
+            own: dict[str, str] = {}
             for header, text in row.items():
                 if header is None or header.strip().casefold() in ignored:
                     continue
@@ -656,6 +735,10 @@ def load_csv(
                     values[field] = text.casefold() in {"true", "yes", "1", "x"}
                 elif field in EXTRA_COLUMNS:
                     cells[field] = text
+                elif field in custom.fields:
+                    if layout.line_break and custom.fields[field].kind == "ftText":
+                        text = text.replace(layout.line_break, "\n")
+                    own[field] = text
                 elif field in known and field != "extras":
                     if layout.line_break and field in MULTILINE:
                         text = text.replace(layout.line_break, "\n")
@@ -668,7 +751,7 @@ def load_csv(
                 extras["native_supplementary_records"] = records
             values["extras"] = extras
             try:
-                catalog.add(Movie.from_dict(values), renumber=False)
+                catalog.add(custom.filled(Movie.from_dict(values), own), renumber=False)
             except (TypeError, ValueError) as error:
                 raise ValueError(f"invalid CSV row {row_number}: {error}") from error
     return catalog
@@ -703,8 +786,13 @@ def save_csv(catalog: Catalog, path: str | Path, *, amc_compatible: bool = False
             writer.writerow(row)
 
 
-def save_xml(catalog: Catalog, path: str | Path, *, encoding: str = "utf-8") -> None:
-    """Write an XML catalog that Ant Movie Catalog can import."""
+def save_xml(
+    catalog: Catalog, path: str | Path, *, encoding: str = "utf-8", movies: bool = True
+) -> None:
+    """Write an XML catalog that Ant Movie Catalog can import.
+
+    Without *movies*, the file has only the catalog settings, as a field definition file.
+    """
     path = Path(path)
     root = ET.Element("AntMovieCatalog", {"Format": "4.2.2 Python"})
     catalog_node = ET.SubElement(root, "Catalog")
@@ -742,7 +830,9 @@ def save_xml(catalog: Catalog, path: str | Path, *, encoding: str = "utf-8") -> 
                         ET.SubElement(field_node, "ListValue", {"Text": str(item)})
                 elif value not in (None, "", False, [], ()):
                     field_node.set(_snake_to_camel(key), str(value))
-    contents = ET.SubElement(catalog_node, "Contents")
+    contents = ET.Element("Contents")
+    if movies:
+        catalog_node.append(contents)
     retained_children: list[tuple[ET.Element, list[ET.Element]]] = []
     sidecars: dict[str, bytes] = {}
     for movie in catalog:

@@ -21,11 +21,14 @@ from .csv_format import STANDARD_CSV, CsvFormat
 from .custom_fields import (
     CustomFieldDefinition,
     add_custom_field_definition,
+    custom_field_definitions,
+    learn_choices,
     update_custom_field_definition,
 )
 from .errors import CatalogError
 from .extras_view import SortKeys, SortResult
 from .extras_view import sort_movies as sort_movie_extras
+from .field_options import FieldOptions
 from .html_template import export_html_template
 from .import_plan import ImportPlan, apply_plan
 from .loans import (
@@ -315,29 +318,52 @@ class CatalogService:
         )
 
     def edit_custom_field_definition(
-        self, definition: CustomFieldDefinition, *, label: str, choices: tuple[str, ...] | None
+        self,
+        definition: CustomFieldDefinition,
+        *,
+        label: str,
+        choices: tuple[str, ...] | None,
+        options: FieldOptions | None = None,
     ) -> None:
         """Save definition settings as one undoable change."""
-        self._persist(
-            lambda catalog: update_custom_field_definition(
-                catalog.metadata, definition, label=label, choices=choices
+        from .schema_review import drop_old_default
+
+        def change(catalog: Catalog) -> None:
+            update_custom_field_definition(
+                catalog.metadata, definition, label=label, choices=choices, options=options
             )
-        )
+            if options is not None:
+                drop_old_default(catalog.metadata, definition.namespace, definition.tag)
 
-    def add(self, movie: Movie, *, number: int | None = None) -> Movie:
-        """Add a movie with the next free number, or with *number* when nobody has it."""
+        self._persist(change)
+
+    def add(self, movie: Movie, *, number: int | None = None, learn: bool = False) -> Movie:
+        """Add a movie with the next free number, or with *number* when nobody has it.
+
+        With *learn*, lists that collect new values get them in the same save.
+        """
         isolated = Movie.from_dict(movie.to_dict())
-        if number is None:
-            return self._persist(lambda catalog: catalog.add(isolated))
-        if type(number) is not int or number < 1:
-            raise ValueError("Choose a movie number of 1 or more.")
-        if any(item.number == number for item in self.catalog):
-            raise ValueError("Another movie has this number.")
-        isolated = Movie.from_dict({**isolated.to_dict(), "number": number})
-        return self._persist(lambda catalog: catalog.add(isolated, renumber=False))
+        if number is not None:
+            if type(number) is not int or number < 1:
+                raise ValueError("Choose a movie number of 1 or more.")
+            if any(item.number == number for item in self.catalog):
+                raise ValueError("Another movie has this number.")
+            isolated = Movie.from_dict({**isolated.to_dict(), "number": number})
 
-    def replace(self, number: int, movie: Movie) -> Movie:
-        return self._persist(lambda catalog: catalog.replace(number, movie))
+        def change(catalog: Catalog) -> Movie:
+            if learn:
+                learn_choices(catalog.metadata, isolated)
+            return catalog.add(isolated, renumber=number is None)
+
+        return self._persist(change)
+
+    def replace(self, number: int, movie: Movie, *, learn: bool = False) -> Movie:
+        def change(catalog: Catalog) -> Movie:
+            if learn:
+                learn_choices(catalog.metadata, movie)
+            return catalog.replace(number, movie)
+
+        return self._persist(change)
 
     def remove(self, number: int) -> Movie:
         return self._persist(lambda catalog: catalog.remove(number))
@@ -399,6 +425,14 @@ class CatalogService:
         locks = self.catalog.metadata.get("script_field_locks", [])
         if not isinstance(locks, list) or not all(isinstance(k, str) for k in locks):
             raise ValueError("Invalid script locks")
+        locks = [
+            *locks,
+            *(
+                f"custom_fields.{field.tag}"
+                for field in custom_field_definitions(self.catalog.metadata)
+                if field.options.excluded_in_scripts
+            ),
+        ]
 
         def protected(movie: Movie) -> dict:
             values = movie.to_dict()
@@ -529,6 +563,7 @@ class CatalogService:
             csv_delimiter=csv_delimiter,
             csv_columns=csv_columns,
             csv_format=csv_format,
+            csv_metadata=self.catalog.metadata,
             max_bytes=max_bytes,
         )
         destination = self.path.resolve().parent

@@ -28,6 +28,7 @@ from . import (
     gui_export,
     gui_export_html,
     gui_extras,
+    gui_field_options,
     gui_fields,
     gui_grouping,
     gui_import,
@@ -52,7 +53,7 @@ from .advanced_search import Predicate
 from .application import CatalogService
 from .catalog import SEARCH_FIELDS
 from .custom_fields import (
-    editable_custom_fields,
+    shown_custom_fields,
 )
 from .gui_common import (
     _SEARCH_FIELD_BY_LABEL,
@@ -214,7 +215,7 @@ class CatalogWindow(ttk.Frame):
     edit_catalog_properties = gui_fields.edit_catalog_properties
     edit_new_record_defaults = gui_fields.edit_new_record_defaults
     add_custom_field_definition = gui_fields.add_custom_field_definition
-    edit_custom_field_definitions = gui_fields.edit_custom_field_definitions
+    edit_custom_field_definitions = gui_field_options.edit_custom_field_definitions
 
     edit_selection = gui_editor.edit_selection
     _dialog = gui_editor._dialog
@@ -996,7 +997,7 @@ class CatalogWindow(ttk.Frame):
             if self._custom_columns:
                 custom = {
                     field.tag: field.value
-                    for field in editable_custom_fields(movie, self.service.catalog.metadata)
+                    for field in shown_custom_fields(movie, self.service.catalog.metadata)
                 }
                 values.extend(custom.get(tag, "") for tag in self._custom_columns.values())
             rows[str(movie.number)] = (values, tags)
@@ -1290,7 +1291,7 @@ class CatalogWindow(ttk.Frame):
         custom = (
             [
                 f"{field.label}: {field.value or '—'}"
-                for field in editable_custom_fields(movie, self.service.catalog.metadata)
+                for field in shown_custom_fields(movie, self.service.catalog.metadata)
             ]
             if movie is not None
             else []

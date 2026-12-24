@@ -46,7 +46,7 @@ from html.parser import HTMLParser
 from pathlib import Path, PureWindowsPath
 
 from .catalog import Catalog
-from .custom_fields import editable_custom_fields
+from .custom_fields import shown_custom_fields
 from .model import Movie
 from .picture_tools import check_picture_size, picture_suffix, shrink_picture
 from .presentation import (
@@ -997,7 +997,7 @@ def layout_fragment(
         extra_image=extra_image or (lambda _index: ""),
     )
     general: dict[str, str] = {}
-    custom = {field.tag: field for field in editable_custom_fields(movie, catalog.metadata)}
+    custom = {field.tag: field for field in shown_custom_fields(movie, catalog.metadata)}
     sample = Catalog(metadata={k: v for k, v in catalog.metadata.items() if k == "amc_xml"})
 
     def value(match: re.Match[str]) -> str:

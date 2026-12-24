@@ -191,7 +191,7 @@ def _window() -> CatalogWindow:
     window = object.__new__(CatalogWindow)
     window.service = Mock()
     window.service.path = Path("opened.json")
-    window.service.catalog = []
+    window.service.catalog = Catalog()
     window.refresh = Mock()
     window._path_changed = Mock()
     window.winfo_toplevel = Mock(return_value=Mock())

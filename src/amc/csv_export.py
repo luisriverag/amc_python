@@ -20,7 +20,7 @@ from .csv_format import (
     parse_separator,
 )
 from .csv_format import SEPARATORS as SEPARATORS
-from .custom_fields import editable_custom_fields
+from .custom_fields import shown_custom_fields
 from .model import Movie
 from .storage import _atomic_text
 from .supplementary import SupplementaryRow, extra_picture, supplementary_rows
@@ -53,7 +53,7 @@ def csv_columns(catalog: Catalog, *, extras: bool = False) -> dict[str, str]:
     """Return every column that this catalog can export, with its label."""
     columns = {name: name.replace("_", " ").capitalize() for name in MOVIE_FIELDS}
     for movie in catalog:
-        for item in editable_custom_fields(movie, catalog.metadata):
+        for item in shown_custom_fields(movie, catalog.metadata):
             columns.setdefault(_CUSTOM + item.tag, item.label or item.tag)
     if extras:
         columns.update((name, extra_label(name)) for name in EXTRA_COLUMNS)
@@ -124,7 +124,7 @@ def write_csv(catalog: Catalog, path: str | Path, layout: CsvLayout) -> None:
         custom = (
             {
                 _CUSTOM + item.tag: item.value
-                for item in editable_custom_fields(movie, catalog.metadata)
+                for item in shown_custom_fields(movie, catalog.metadata)
             }
             if has_custom
             else {}

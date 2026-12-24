@@ -9,7 +9,7 @@ import re
 from collections.abc import Callable
 from datetime import date
 
-from .custom_fields import CustomField, custom_field_definitions, editable_custom_fields
+from .custom_fields import CustomField, custom_field_definitions, shown_custom_fields
 from .model import Movie
 
 _TOKEN = re.compile(
@@ -218,7 +218,7 @@ def compile_search(expression: str, metadata: dict[str, object]) -> Predicate:
                 return lambda movie: next(
                     (
                         _custom_value(field)
-                        for field in editable_custom_fields(movie, metadata)
+                        for field in shown_custom_fields(movie, metadata)
                         if field.tag == tag
                     ),
                     "",

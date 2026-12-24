@@ -43,8 +43,9 @@ To import legacy AMC CSV with Windows-1252 and semicolon separators, run
 `amc -c movies.json import catalog.csv --csv-encoding windows-1252 --csv-delimiter semicolon`.
 The default remains comma-separated UTF-8 with optional BOM. The import
 turns the Extra columns, such as `ETitle`, into Extras, and keeps other
-unknown columns as extra values. CSV does not reconstruct custom-field
-definitions, or picture links from picture-status labels.
+unknown columns as extra values. A column named like a custom field's
+tag or name fills that field. Use `--column "Place=custom:Shelf"` for another heading.
+CSV does not reconstruct custom-field definitions, or picture links from picture-status labels.
 `--csv-delimiter` and `--csv-quote` take any single character. `--csv-extra-separator`
 sets the text between Extras (`<+>`). `--csv-line-break` names text to turn into line breaks. To move or resize pictures, run `amc -c movies.json convert-pictures store --preview`, then repeat it
 without `--preview`. Other actions are `catalog-folder`, `pictures-folder`, `resize`, `relative`,
@@ -94,6 +95,11 @@ set the [group options](gui.md).
 
 `amc -c movies.json search-links 5` prints web search addresses for movie 5. It opens
 no website. Use `--sites FILE` for your own list, as in [the web catalog](web.md).
+
+To list custom fields, run `amc -c movies.json custom-fields list`. `custom-fields export FILE.xml`
+writes the definitions for this program or the original. `custom-fields import FILE` and
+`custom-fields clear` show what would change. Add `--apply` to save, and `--delete-values`
+if the change deletes values.
 
 To count movies by a field, run `amc -c movies.json stats --by country`.
 Use names such as `media_type`, `decade`, `custom:Shelf` or `extra:category`.

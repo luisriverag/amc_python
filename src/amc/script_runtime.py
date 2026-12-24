@@ -2325,6 +2325,7 @@ class _Host:
                 return custom_field is not None
             writable = (
                 custom_field is not None
+                and not custom_field.options.excluded_in_scripts
                 and _normalized("custom_fields." + custom_field.tag) not in self.locks
                 and _normalized(custom_field.tag) not in self.excluded_fields
             )
@@ -2337,7 +2338,7 @@ class _Host:
                         raise ValueError(
                             "SetCustomField requires a string within the script size limit"
                         )
-                    self.custom_values[custom_field.tag] = custom_field.validate(value)
+                    self.custom_values[custom_field.tag] = custom_field.stored(value)
                 return None
             if custom_field is None:
                 return ""

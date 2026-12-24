@@ -20,7 +20,7 @@ from .csv_format import (
     parse_separator,
 )
 from .csv_format import SEPARATORS as SEPARATORS
-from .custom_fields import shown_custom_fields
+from .custom_fields import CustomFieldReader
 from .model import Movie
 from .storage import _atomic_text
 from .supplementary import SupplementaryRow, extra_picture, supplementary_rows
@@ -52,8 +52,9 @@ class CsvLayout:
 def csv_columns(catalog: Catalog, *, extras: bool = False) -> dict[str, str]:
     """Return every column that this catalog can export, with its label."""
     columns = {name: name.replace("_", " ").capitalize() for name in MOVIE_FIELDS}
+    custom = CustomFieldReader(catalog.metadata)
     for movie in catalog:
-        for item in shown_custom_fields(movie, catalog.metadata):
+        for item in custom.fields(movie):
             columns.setdefault(_CUSTOM + item.tag, item.label or item.tag)
     if extras:
         columns.update((name, extra_label(name)) for name in EXTRA_COLUMNS)
@@ -120,12 +121,11 @@ def write_csv(catalog: Catalog, path: str | Path, layout: CsvLayout) -> None:
             return value
         return value.replace("\r\n", "\n").replace("\r", "\n").replace("\n", layout.line_break)
 
+    custom_fields = CustomFieldReader(catalog.metadata)
+
     def reader(movie: Movie) -> Callable[[str], object]:
         custom = (
-            {
-                _CUSTOM + item.tag: item.value
-                for item in shown_custom_fields(movie, catalog.metadata)
-            }
+            {_CUSTOM + item.tag: item.value for item in custom_fields.fields(movie)}
             if has_custom
             else {}
         )

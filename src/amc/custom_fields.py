@@ -311,53 +311,106 @@ def editable_custom_fields(movie: Movie, metadata: dict[str, object]) -> list[Cu
 
 def shown_custom_fields(movie: Movie, metadata: dict[str, object]) -> list[CustomField]:
     """Return every field with its value. Virtual fields get theirs from other fields."""
-    namespace = _namespace(movie, metadata)
-    definitions = _definitions(metadata, namespace)
-    if not definitions:
-        return []
-    counts = Counter(item["tag"] for item in definitions)
-    values = {}
-    if namespace == "native":
-        entries = movie.extras.get("native_custom_values", [])
-        if isinstance(entries, list):
-            values = {
-                item["tag"]: item.get("value", "")
-                for item in entries
-                if isinstance(item, dict) and isinstance(item.get("tag"), str)
+    return CustomFieldReader(metadata).fields(movie)
+
+
+class CustomFieldReader:
+    """Read the custom fields of many movies. It reads the definitions only once.
+
+    Make a new reader after a change of the definitions.
+    """
+
+    def __init__(self, metadata: dict[str, object]) -> None:
+        self._metadata = metadata
+        self._blanks: dict[str, dict[str, CustomField]] = {}
+
+    def _blank(self, namespace: str) -> dict[str, CustomField]:
+        """Return the usable fields by tag, without values."""
+        if (found := self._blanks.get(namespace)) is None:
+            definitions = _definitions(self._metadata, namespace)
+            counts = Counter(item["tag"] for item in definitions)
+            found = self._blanks[namespace] = {
+                tag: _empty_field(item)
+                for item in definitions
+                if counts[tag := item["tag"]] == 1
+                and tag != "xmlns"
+                and re.fullmatch(r"[^\W\d][\w.-]*", tag)
             }
-    else:
+        return found
+
+    def _stored(self, movie: Movie) -> tuple[dict[str, CustomField], dict[str, str]]:
+        """Return the fields that a movie can show, and the values that it stores for them."""
+        namespace = _namespace(movie, self._metadata)
+        blank = self._blank(namespace)
+        values: dict[str, str] = {}
+        if not blank:
+            return blank, values
+        if namespace == "native":
+            entries = movie.extras.get("native_custom_values", [])
+            for item in entries if isinstance(entries, list) else ():
+                if isinstance(item, dict) and isinstance(tag := item.get("tag"), str):
+                    if tag in blank:
+                        values[tag] = str(item.get("value", ""))
+            return blank, values
+        repeated = set()
         for _, section in _xml_sections(movie):
             for tag, value in section.attrib.items():
                 if tag in values:
-                    counts[tag] += 1
+                    repeated.add(tag)
                 values[tag] = value
-    fields = []
-    for item in definitions:
-        tag = item["tag"]
-        if counts[tag] != 1 or not re.fullmatch(r"[^\W\d][\w.-]*", tag) or tag == "xmlns":
-            continue
-        kind = field_kind(item)
-        value = values.get(tag, "")
-        options = item.get("list_values", [])
-        choices = (
-            tuple(option for option in options if isinstance(option, str))
-            if isinstance(options, list)
-            else ()
-        )
-        fields.append(
-            CustomField(
-                tag, str(item.get("name") or tag), kind, str(value), choices, read_options(item)
-            )
-        )
-    if any(item.kind == "ftVirtual" for item in fields):
-        values = {item.tag.casefold(): item.value for item in fields if item.kind != "ftVirtual"}
-        fields = [
-            replace(item, value=_template_value(movie, item.options.default_value, values))
+        if repeated:
+            blank = {tag: item for tag, item in blank.items() if tag not in repeated}
+        return blank, values
+
+    def fields(self, movie: Movie) -> list[CustomField]:
+        blank, values = self._stored(movie)
+        return [
+            _with_value(item, _virtual_value(movie, item, blank, values))
             if item.kind == "ftVirtual"
+            else _with_value(item, value)
+            if (value := values.get(tag))
             else item
-            for item in fields
+            for tag, item in blank.items()
         ]
-    return fields
+
+    def value(self, movie: Movie, tag: str) -> str | None:
+        """Return the value of one field, or None when the movie does not have the field."""
+        item = self.field(movie, tag)
+        return None if item is None else item.value
+
+    def field(self, movie: Movie, tag: str) -> CustomField | None:
+        blank, values = self._stored(movie)
+        if (item := blank.get(tag)) is None:
+            return None
+        if item.kind == "ftVirtual":
+            return _with_value(item, _virtual_value(movie, item, blank, values))
+        return _with_value(item, value) if (value := values.get(tag)) else item
+
+
+def _empty_field(item: dict) -> CustomField:
+    options = item.get("list_values", [])
+    choices = (
+        tuple(option for option in options if isinstance(option, str))
+        if isinstance(options, list)
+        else ()
+    )
+    label = str(item.get("name") or item["tag"])
+    return CustomField(item["tag"], label, field_kind(item), "", choices, read_options(item))
+
+
+def _virtual_value(
+    movie: Movie, item: CustomField, fields: dict[str, CustomField], values: dict[str, str]
+) -> str:
+    others = {
+        tag.casefold(): values.get(tag, "")
+        for tag, other in fields.items()
+        if other.kind != "ftVirtual"
+    }
+    return _template_value(movie, item.options.default_value, others)
+
+
+def _with_value(item: CustomField, value: str) -> CustomField:
+    return CustomField(item.tag, item.label, item.kind, value, item.choices, item.options)
 
 
 def _template_value(movie: Movie, template: str, custom: dict[str, str]) -> str:
@@ -405,9 +458,10 @@ def catalog_values(
     found: dict[str, dict[str, str]] = {tag: {} for tag in tags}
     if not found:
         return {}
+    reader = CustomFieldReader(metadata)
     for movie in movies:
-        for item in editable_custom_fields(movie, metadata):
-            if item.tag in found and item.value:
+        for item in reader.fields(movie):
+            if item.kind != "ftVirtual" and item.tag in found and item.value:
                 for part in field_parts(item, item.value):
                     if "\n" not in part:
                         found[item.tag].setdefault(part.casefold(), part)
@@ -511,8 +565,9 @@ def sort_custom_values(
     valid: list[tuple[tuple[int, Decimal | str], Movie]] = []
     invalid = []
     empty = []
+    reader = CustomFieldReader(metadata)
     for movie in movies:
-        item = next((f for f in shown_custom_fields(movie, metadata) if f.tag == tag), None)
+        item = reader.field(movie, tag)
         if item is None or not item.value.strip():
             empty.append(movie)
             continue

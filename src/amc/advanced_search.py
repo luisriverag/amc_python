@@ -9,7 +9,7 @@ import re
 from collections.abc import Callable
 from datetime import date
 
-from .custom_fields import CustomField, custom_field_definitions, shown_custom_fields
+from .custom_fields import CustomField, CustomFieldReader, custom_field_definitions
 from .model import Movie
 from .title_display import search_title
 
@@ -218,13 +218,9 @@ def compile_search(expression: str, metadata: dict[str, object]) -> Predicate:
                 return lambda movie: getattr(movie, name)
             if key in tags:
                 tag = tags[key]
-                return lambda movie: next(
-                    (
-                        _custom_value(field)
-                        for field in shown_custom_fields(movie, metadata)
-                        if field.tag == tag
-                    ),
-                    "",
+                custom = CustomFieldReader(metadata)
+                return lambda movie: (
+                    _custom_value(field) if (field := custom.field(movie, tag)) else ""
                 )
             raise ValueError(f"Unknown search field {token}.")
         if token.startswith('"'):

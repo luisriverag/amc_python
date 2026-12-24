@@ -8,7 +8,7 @@ from typing import Any
 
 from .catalog import Catalog
 from .csv_custom import PREFIX, filled_columns, is_custom
-from .custom_fields import editable_custom_fields, with_custom_values
+from .custom_fields import CustomFieldReader, editable_custom_fields, with_custom_values
 from .model import Movie
 from .supplementary import (
     EXTRA_DETAILS,
@@ -132,7 +132,8 @@ def _with_custom_updates(
     incoming: Movie,
     plan: ImportPlan,
     metadata: dict[str, object],
-    source: dict[str, object],
+    own: CustomFieldReader,
+    source: CustomFieldReader,
 ) -> Movie:
     """Copy the chosen custom fields between movies whose definitions may differ."""
     wanted = {name.casefold() for name in plan.fields if is_custom(name)}
@@ -140,12 +141,13 @@ def _with_custom_updates(
         return existing
     values = {
         (PREFIX + item.tag).casefold(): item.value
-        for item in editable_custom_fields(incoming, source)
+        for item in source.fields(incoming)
+        if item.kind != "ftVirtual"
     }
     changes = {}
-    for field in editable_custom_fields(existing, metadata):
+    for field in own.fields(existing):
         name = (PREFIX + field.tag).casefold()
-        if name not in wanted:
+        if name not in wanted or field.kind == "ftVirtual":
             continue
         wanted.discard(name)
         value = field.validate(values.get(name, ""))
@@ -261,7 +263,8 @@ def reject_collisions(current: Iterable[Movie], incoming: Iterable[Movie]) -> No
 
 def plan_import(current: Catalog, incoming: Iterable[Movie], plan: ImportPlan) -> PlannedImport:
     """Work out an import without changing either catalog."""
-    source = _definitions_of(current, incoming)
+    own = CustomFieldReader(current.metadata)
+    source = CustomFieldReader(_definitions_of(current, incoming))
     chosen = [
         movie for index, movie in enumerate(incoming) if plan.rows is None or index in plan.rows
     ]
@@ -287,7 +290,7 @@ def plan_import(current: Catalog, incoming: Iterable[Movie], plan: ImportPlan) -
             after = Movie.from_dict({**movie.to_dict(), "number": number})
         else:
             after = _with_custom_updates(
-                _updated(before, movie, plan), movie, plan, current.metadata, source
+                _updated(before, movie, plan), movie, plan, current.metadata, own, source
             )
         if after != existing[number]:
             changed[number] = after

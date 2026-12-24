@@ -10,6 +10,7 @@ from datetime import date
 from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP, Decimal
 
 from .collection_stats import StatField, _number, _raw_values, _texts, stat_fields
+from .custom_fields import CustomFieldReader
 from .model import Movie
 from .presentation import PICTURE_STATUS, picture_status
 from .title_display import current_style, search_title, sort_title
@@ -193,6 +194,8 @@ def _value_reader(
     names = replace(field, separators=";\n") if field.key in _PEOPLE else field
     commas = replace(field, separators=",\n") if field.key in _PEOPLE else field
 
+    custom = CustomFieldReader(metadata)
+
     def read(movie: Movie) -> dict[str, str]:
         if field.key == "picture_status":
             embedded = movie.extras.get("native_picture_base64")
@@ -203,7 +206,7 @@ def _value_reader(
             letters = options.format.startswith("letters")
             title = sort_title(movie) if letters else search_title(movie)
             return _texts(field, [title])
-        values = _raw_values(movie, field, metadata)
+        values = _raw_values(movie, field, custom)
         if field.key == "decade":
             values = [f"{movie.year // 10 * 10}s"] if movie.year else []
         if field.key in _PEOPLE and not options.separator:

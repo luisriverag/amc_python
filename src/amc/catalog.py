@@ -62,7 +62,8 @@ class Catalog:
     def __init__(
         self, movies: Iterable[Movie] = (), *, metadata: dict[str, object] | None = None
     ) -> None:
-        self._movies: list[Movie] = []
+        # By number, so that each lookup in a large catalog is quick.
+        self._movies: dict[int, Movie] = {}
         self.metadata = _copy_metadata(metadata)
         # Preserve add(..., renumber=False) semantics without rescanning all
         # previous rows on each load or history snapshot.
@@ -73,7 +74,8 @@ class Catalog:
                 movie.number = highest + 1
             highest = max(highest, movie.number)
             used.add(movie.number)
-            self._movies.append(movie)
+            self._movies[movie.number] = movie
+        self._highest = highest
 
         identity.validate_identities(self.metadata, used)
 
@@ -113,7 +115,7 @@ class Catalog:
         return Catalog(selected, metadata=metadata)
 
     def __iter__(self) -> Iterator[Movie]:
-        return iter(self._movies)
+        return iter(list(self._movies.values()))
 
     def __len__(self) -> int:
         return len(self._movies)
@@ -143,13 +145,13 @@ class Catalog:
             self.metadata[name] = {**existing, **values}
 
     def add(self, movie: Movie, *, renumber: bool = True) -> Movie:
-        used = {item.number for item in self._movies}
-        if renumber or movie.number <= 0 or movie.number in used:
-            movie.number = max(used, default=0) + 1
+        if renumber or movie.number <= 0 or movie.number in self._movies:
+            movie.number = self._highest + 1
+        self._highest = max(self._highest, movie.number)
         if identity.KEY in self.metadata:
             ids, _ = identity.identity_maps(self.metadata)
             ids[str(movie.number)] = identity.new_id()
-        self._movies.append(movie)
+        self._movies[movie.number] = movie
         return movie
 
     def remove(self, number: int, *, merged_into: int | None = None) -> Movie:
@@ -159,32 +161,32 @@ class Catalog:
                 raise ValueError("Cannot merge a record into itself")
             self.get(merged_into)
         identity.forget(self.metadata, number, survivor=merged_into)
-        self._movies.remove(movie)
+        del self._movies[number]
+        if number == self._highest:
+            self._highest = max(self._movies, default=0)
         return movie
 
     def get(self, number: int) -> Movie:
-        for movie in self._movies:
-            if movie.number == number:
-                return movie
-        raise KeyError(f"movie {number} does not exist")
+        try:
+            return self._movies[number]
+        except KeyError:
+            raise KeyError(f"movie {number} does not exist") from None
 
     def replace(self, number: int, movie: Movie) -> Movie:
         """Replace one movie while preserving its catalog number."""
         current = self.get(number)
         replacement = self._replacement(current, movie)
-        self._movies[self._movies.index(current)] = replacement
+        self._movies[number] = replacement
         return replacement
 
     def replace_each(self, movies: Mapping[int, Movie]) -> None:
         """Replace several movies in one pass, keeping their numbers and order."""
-        if unknown := movies.keys() - {movie.number for movie in self._movies}:
+        if unknown := movies.keys() - self._movies.keys():
             raise KeyError(min(unknown))
-        self._movies = [
-            self._replacement(current, movies[current.number])
-            if current.number in movies
-            else current
-            for current in self._movies
-        ]
+        self._movies |= {
+            number: self._replacement(self._movies[number], movie)
+            for number, movie in movies.items()
+        }
 
     def _replacement(self, current: Movie, movie: Movie) -> Movie:
         number = current.number
@@ -238,14 +240,19 @@ class Catalog:
         return [movie for movie in self if matches(movie) != reverse]
 
     def sort(self, field: str = "title", *, reverse: bool = False) -> None:
-        self._movies = sort_movies(self._movies, field, reverse=reverse)
+        self._keep(sort_movies(self, field, reverse=reverse))
 
     def reorder(self, movies: Iterable[Movie]) -> None:
         """Put the movies in another order. The same movies must come back."""
         ordered = list(movies)
-        if sorted(map(id, ordered)) != sorted(map(id, self._movies)):
+        if sorted(map(id, ordered)) != sorted(map(id, self)):
             raise ValueError("The new order must hold every movie once.")
-        self._movies = ordered
+        self._keep(ordered)
+
+    def _keep(self, movies: Iterable[Movie]) -> None:
+        """Hold these movies, in this order."""
+        self._movies = {movie.number: movie for movie in movies}
+        self._highest = max(self._movies, default=0)
 
     def change_numbers(self, numbers: Mapping[int, int]) -> None:
         """Give movies new numbers in one step, so that two of them can swap."""
@@ -262,8 +269,10 @@ class Catalog:
             renamed = {str(final[int(old)]): key for old, key in ids.items()}
             ids.clear()
             ids.update(renamed)
-        for movie in self._movies:
+        movies = list(self)
+        for movie in movies:
             movie.number = final[movie.number]
+        self._keep(movies)
 
     def renumber(self, start: int = 1) -> None:
         """Assign consecutive numbers while preserving the current order."""
@@ -274,8 +283,10 @@ class Catalog:
             ordered = [ids[str(m.number)] for m in self]
             ids.clear()
             ids.update({str(i): key for i, key in enumerate(ordered, start=start)})
-        for number, movie in enumerate(self._movies, start=start):
+        movies = list(self)
+        for number, movie in enumerate(movies, start=start):
             movie.number = number
+        self._keep(movies)
 
     def statistics(self) -> dict[str, int | float | None]:
         """Return useful aggregate values for the catalog."""
@@ -305,7 +316,7 @@ class Catalog:
         candidate = Catalog(
             (Movie.from_dict(movie.to_dict()) for movie in incoming), metadata=incoming.metadata
         )
-        self._movies = candidate._movies
+        self._keep(candidate)
         self.metadata = candidate.metadata
 
     def merge(
@@ -352,26 +363,26 @@ class Catalog:
                 merged_metadata = {**incoming, **merged_metadata}
 
         incoming_movies = [Movie.from_dict(movie.to_dict()) for movie in movies]
-        result = list(self._movies)
-        used = {movie.number for movie in result}
+        result = dict(self._movies)
+        highest = self._highest
         count = 0
         for movie in incoming_movies:
-            duplicate = movie.number > 0 and movie.number in used
+            duplicate = movie.number > 0 and movie.number in result
             if duplicate and collision == "error":
                 raise ValueError(f"duplicate movie number: {movie.number}")
             if duplicate and collision == "skip":
                 continue
             if duplicate and collision == "replace":
-                result = [item for item in result if item.number != movie.number]
+                del result[movie.number]  # The new movie goes to the end.
             elif movie.number <= 0 or duplicate:
-                movie.number = max(used, default=0) + 1
+                movie.number = highest + 1
             if identity.KEY in merged_metadata and not (duplicate and collision == "replace"):
                 ids, _ = identity.identity_maps(merged_metadata)
                 ids[str(movie.number)] = identity.new_id()
-            result.append(movie)
-            used.add(movie.number)
+            result[movie.number] = movie
+            highest = max(highest, movie.number)
             count += 1
-        self._movies = result
+        self._keep(result.values())
         self.metadata = merged_metadata
         return count
 

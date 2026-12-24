@@ -6,7 +6,12 @@ import re
 from collections import Counter
 from collections.abc import Iterable, Mapping
 
-from .custom_fields import CustomField, editable_custom_fields, with_custom_values
+from .custom_fields import (
+    CustomField,
+    CustomFieldReader,
+    editable_custom_fields,
+    with_custom_values,
+)
 from .field_options import convert_value
 from .model import Movie
 
@@ -63,9 +68,10 @@ class CustomColumns:
 
 def filled_columns(movies: Iterable[Movie], metadata: dict[str, object]) -> set[str]:
     """Return the custom columns that at least one movie has a value for."""
+    custom = CustomFieldReader(metadata)
     return {
         PREFIX + item.tag
         for movie in movies
-        for item in editable_custom_fields(movie, metadata)
-        if item.value
+        for item in custom.fields(movie)
+        if item.value and item.kind != "ftVirtual"
     }

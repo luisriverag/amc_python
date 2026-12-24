@@ -55,6 +55,7 @@ from .advanced_search import Predicate
 from .application import CatalogService
 from .catalog import SEARCH_FIELDS
 from .custom_fields import (
+    CustomFieldReader,
     shown_custom_fields,
 )
 from .gui_common import (
@@ -991,6 +992,7 @@ class CatalogWindow(ttk.Frame):
             movies = sort_by_keys(movies, metadata, keys, reverse=self.search_reverse.get())
         movies = self._filter_movie_group(movies)
         rows: dict[str, tuple[list[object], tuple[str, ...]]] = {}
+        custom_fields = CustomFieldReader(metadata)
         for movie in movies:
             tags = (
                 (f"color-{movie.color_tag}",)
@@ -1000,10 +1002,7 @@ class CatalogWindow(ttk.Frame):
             values = list(movie_row(movie))
             values[4] = "☑" if movie.checked else "☐"
             if self._custom_columns:
-                custom = {
-                    field.tag: field.value
-                    for field in shown_custom_fields(movie, self.service.catalog.metadata)
-                }
+                custom = {field.tag: field.value for field in custom_fields.fields(movie)}
                 values.extend(custom.get(tag, "") for tag in self._custom_columns.values())
             rows[str(movie.number)] = (values, tags)
         grouping = (self._group_name(), self._preferences.group_options)

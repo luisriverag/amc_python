@@ -12,7 +12,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from .catalog import Catalog
-from .custom_fields import _definitions, shown_custom_fields
+from .custom_fields import CustomFieldReader, _definitions
 from .field_options import field_kind, read_options, unclosed_numeral
 from .model import Movie
 from .presentation import COLOR_TAGS
@@ -240,13 +240,14 @@ def _choice_text(value: object) -> str:
     return {"true": "Yes", "false": "No"}.get(text.casefold(), text)
 
 
-def _raw_values(movie: Movie, field: StatField, metadata: dict[str, object]) -> list[object]:
+def _raw_values(movie: Movie, field: StatField, custom: CustomFieldReader) -> list[object]:
     if field.key.startswith("extra:"):
         name = field.key.removeprefix("extra:")
         return [getattr(row, name) for row in supplementary_rows(movie)]
     if field.key.startswith("custom:"):
         tag = field.key.removeprefix("custom:")
-        return [item.value for item in shown_custom_fields(movie, metadata) if item.tag == tag]
+        value = custom.value(movie, tag)
+        return [] if value is None else [value]
     if field.key == "extras_count":
         return [len(supplementary_rows(movie))]
     if field.key == "color_tag":
@@ -290,8 +291,9 @@ def _count_texts(
     names: dict[str, str] = {}
     members: dict[str, list[int]] = {}
     empty = 0
+    custom = CustomFieldReader(metadata)
     for index, movie in enumerate(movies):
-        found = _texts(field, _raw_values(movie, field, metadata))
+        found = _texts(field, _raw_values(movie, field, custom))
         empty += not found
         for key, name in found.items():
             names.setdefault(key, name)
@@ -339,8 +341,9 @@ def _count_numbers(
 ) -> list[StatRow]:
     counts: dict[Decimal, int] = {}
     empty = 0
+    custom = CustomFieldReader(metadata)
     for movie in movies:
-        raw = _raw_values(movie, field, metadata)
+        raw = _raw_values(movie, field, custom)
         number = _number(raw[0]) if raw and raw[0] is not None else None
         # Some catalogs store zero when the length or year is not known.
         if number is None or (number == 0 and field.key in {"length", "year", "decade"}):
@@ -384,8 +387,9 @@ def _count_dates(
 ) -> list[StatRow]:
     counts: dict[int, int] = {}
     empty = 0
+    custom = CustomFieldReader(metadata)
     for movie in movies:
-        raw = _raw_values(movie, field, metadata)
+        raw = _raw_values(movie, field, custom)
         try:
             day = date.fromisoformat(str(raw[0]).strip() if raw else "")
         except ValueError:

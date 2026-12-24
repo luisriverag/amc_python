@@ -10,7 +10,7 @@ from pathlib import Path
 
 from .catalog import Catalog
 from .csv_export import _CUSTOM, MOVIE_FIELDS, csv_columns
-from .custom_fields import shown_custom_fields
+from .custom_fields import CustomFieldReader
 from .model import _OPTIONAL_INTEGER_FIELDS, _OPTIONAL_NUMBER_FIELDS
 from .storage import _atomic_text
 from .supplementary import supplementary_rows
@@ -175,9 +175,10 @@ def write_sql(catalog: Catalog, path: str | Path, layout: SqlLayout) -> None:
     types |= {name: "DATE" for name in ("date", "date_watched") if name in types}
     if "file_size" in types:
         types["file_size"] = "BIGINT"
+    custom_fields = CustomFieldReader(catalog.metadata)
     if has_custom:
         for movie in catalog:
-            for item in shown_custom_fields(movie, catalog.metadata):
+            for item in custom_fields.fields(movie):
                 if (key := _CUSTOM + item.tag) in types:
                     types[key] = _CUSTOM_TYPES.get(item.kind, "TEXT")
 
@@ -205,10 +206,7 @@ def write_sql(catalog: Catalog, path: str | Path, layout: SqlLayout) -> None:
                 )
         for movie in catalog:
             custom = (
-                {
-                    _CUSTOM + item.tag: item.value
-                    for item in shown_custom_fields(movie, catalog.metadata)
-                }
+                {_CUSTOM + item.tag: item.value for item in custom_fields.fields(movie)}
                 if has_custom
                 else {}
             )

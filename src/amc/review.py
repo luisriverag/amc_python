@@ -762,6 +762,7 @@ def script_sources_window(parent: CatalogWindow) -> None:
 
 def structure_window(parent: CatalogWindow, editor: tk.Toplevel, field) -> None:
     from .custom_fields import CUSTOM_FIELD_TYPES, _definitions
+    from .field_definitions import KIND_LABELS
     from .gui_common import make_modal
     from .schema_review import current_default, plan_field_change
 
@@ -772,13 +773,12 @@ def structure_window(parent: CatalogWindow, editor: tk.Toplevel, field) -> None:
         messagebox.showerror(local(parent, "Change Field Structure"), str(exc), parent=editor)
         return
     definitions = _definitions(source.metadata, field.namespace)
-    entry = definitions[field.index]
     dialog = tk.Toplevel(editor)
     dialog.title(local(dialog, "Change Field Structure"))
     tag = ttk.Entry(dialog)
     tag.insert(0, field.tag)
-    kind = ttk.Combobox(dialog, values=list(CUSTOM_FIELD_TYPES.values()), state="readonly")
-    kind.set(entry.get("field_type", entry.get("type", "")))
+    kind = ttk.Combobox(dialog, values=list(CUSTOM_FIELD_TYPES), state="readonly")
+    kind.set(KIND_LABELS.get(field.kind, field.kind))
     position = ttk.Spinbox(dialog, from_=1, to=len(definitions))
     position.set(str(field.index + 1))
     fill = ttk.Entry(dialog)
@@ -808,7 +808,7 @@ def structure_window(parent: CatalogWindow, editor: tk.Toplevel, field) -> None:
                 source,
                 field,
                 tag=tag.get(),
-                kind=kind.get(),
+                kind=CUSTOM_FIELD_TYPES.get(kind.get(), kind.get()),
                 position=int(position.get()),
                 fill=fill.get(),
                 default=default.get(),
@@ -831,11 +831,15 @@ def structure_window(parent: CatalogWindow, editor: tk.Toplevel, field) -> None:
                     ),
                     f"{tr('Default for new movies')}: {default.get() or '—'}",
                 ]
-                if field.choices and kind.get() != "ftList":
+                if field.choices and kind.get() != "List":
                     lines.append(tr("List choices removed: {count}", count=len(field.choices)))
             lines.extend(
                 (
                     tr("Populated movies: {count}", count=plan.populated),
+                    *(
+                        [tr("Values that will be deleted: {count}.", count=plan.lost)]
+                        * bool(plan.lost)
+                    ),
                     tr("Blanks filled: {count}", count=plan.filled),
                     tr("Saved filters and templates are not rewritten. Apply?"),
                 )

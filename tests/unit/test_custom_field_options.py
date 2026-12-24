@@ -15,7 +15,7 @@ from amc.custom_fields import (
     add_custom_field_definition,
     custom_field_definitions,
     editable_custom_fields,
-    field_choices,
+    list_choices,
     shown_custom_fields,
     update_custom_field_definition,
     with_custom_values,
@@ -238,7 +238,7 @@ def test_custom_list_suggestions_and_learning(tmp_path, namespace):
     save(catalog, path)
     service = CatalogService(path)
     [field] = editable_custom_fields(service.catalog.get(1), service.catalog.metadata)
-    assert field_choices(field, service.catalog, service.catalog.metadata) == ["A", "b"]
+    assert list_choices([field], service.catalog, service.catalog.metadata)["Own"] == ["A", "b"]
     movie = with_custom_values(
         service.catalog.get(1), service.catalog.metadata, {"Own": "new; B; c"}
     )
@@ -250,7 +250,7 @@ def test_custom_list_suggestions_and_learning(tmp_path, namespace):
     assert field.choices == ("b", "A") and field.value == "new; b"
     used = catalog_with(namespace, choices=["b"], values=["y", "x"], list_use_catalog_values=True)
     [field] = editable_custom_fields(used.get(1), used.metadata)
-    assert field_choices(field, used, used.metadata) == ["y", "x"]
+    assert list_choices([field], used, used.metadata)["Own"] == ["y", "x"]
 
 
 def test_custom_defaults_are_stored_with_the_definition():

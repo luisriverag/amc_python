@@ -21,6 +21,7 @@ from .csv_format import STANDARD_CSV, CsvFormat
 from .custom_fields import (
     CustomFieldDefinition,
     add_custom_field_definition,
+    custom_field_definitions,
     learn_choices,
     update_custom_field_definition,
 )
@@ -412,6 +413,14 @@ class CatalogService:
         locks = self.catalog.metadata.get("script_field_locks", [])
         if not isinstance(locks, list) or not all(isinstance(k, str) for k in locks):
             raise ValueError("Invalid script locks")
+        locks = [
+            *locks,
+            *(
+                f"custom_fields.{field.tag}"
+                for field in custom_field_definitions(self.catalog.metadata)
+                if field.options.excluded_in_scripts
+            ),
+        ]
 
         def protected(movie: Movie) -> dict:
             values = movie.to_dict()

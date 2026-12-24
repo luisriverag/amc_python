@@ -421,17 +421,26 @@ def field_parts(field: CustomField, value: str) -> list[str]:
     return [value.strip()] if value.strip() else []
 
 
-def field_choices(
-    field: CustomField, movies: Iterable[Movie], metadata: dict[str, object]
-) -> list[str]:
-    """Return the values that a form suggests for a list field."""
-    if field.kind != "ftList":
-        return []
-    if field.options.list_use_catalog_values:
-        values = catalog_values(movies, metadata, [field.tag])[field.tag]
-    else:
-        values = [choice for choice in field.choices if choice]
-    return sorted(values, key=str.casefold) if field.options.list_sort else values
+def list_choices(
+    fields: Iterable[CustomField], movies: Iterable[Movie], metadata: dict[str, object]
+) -> dict[str, list[str]]:
+    """Return the values that a form suggests for each list and multi-value field."""
+    wanted = [
+        field
+        for field in fields
+        if field.kind == "ftList" or (field.options.multi_values and field.kind != "ftVirtual")
+    ]
+    stored = {
+        field.tag: [choice for choice in field.choices if choice]
+        for field in wanted
+        if field.kind == "ftList" and not field.options.list_use_catalog_values
+    }
+    tags = [field.tag for field in wanted if field.tag not in stored]
+    result = {**stored, **catalog_values(movies, metadata, tags)}
+    for field in wanted:
+        if field.kind != "ftList" or field.options.list_sort:
+            result[field.tag].sort(key=str.casefold)
+    return result
 
 
 def learn_choices(metadata: dict[str, object], movie: Movie) -> None:

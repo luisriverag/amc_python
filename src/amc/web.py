@@ -16,7 +16,7 @@ import secrets
 import time
 from collections import Counter
 from collections.abc import Callable, Mapping
-from dataclasses import asdict, dataclass, fields
+from dataclasses import dataclass, fields
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -30,12 +30,12 @@ from .advanced_search import compile_search
 from .application import CatalogService
 from .catalog import SEARCH_FIELDS, Catalog, CatalogProperties, sort_movies
 from .custom_fields import (
-    CUSTOM_FIELD_TYPES,
     CustomFieldDefinition,
     custom_field_definitions,
     shown_custom_fields,
 )
 from .errors import CatalogError, ConflictError
+from .field_definitions import DefinitionsPlan, plan_clear
 from .grouping import GroupOptions, MovieGroup
 from .html_template import render_movie_card
 from .library_tools import render_report
@@ -104,6 +104,14 @@ from .web_extras import (
     sort_result,
     web_link,
 )
+from .web_fields import (
+    definition_revision,
+    definitions_file,
+    definitions_page,
+    options_from_form,
+    plan_review,
+    plan_upload,
+)
 from .web_grouping import (
     GROUP_KEYS,
     field_picker,
@@ -157,7 +165,6 @@ from .web_tools import (
     search_help,
     search_list,
     sort_keys,
-    structure_form,
     structure_summary,
     update_notice,
     with_drop_choice,
@@ -476,10 +483,6 @@ def _reload_notice(error: str | None) -> str:
         "<p class='warning' role='alert'>Catalog reload failed; showing the last valid snapshot: "
         f"{html.escape(error)}</p>"
     )
-
-
-def _definition_revision(definition: CustomFieldDefinition) -> str:
-    return hashlib.sha256(json.dumps(asdict(definition), sort_keys=True).encode()).hexdigest()
 
 
 def render_catalog(
@@ -2251,66 +2254,36 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             return f"/?{query}" if query else "/"
 
         def _custom_fields_page(self, service: CatalogService, csrf: str) -> None:
-            metadata = service.catalog.metadata
-            definitions = custom_field_definitions(metadata)
-            entries = []
-            for definition in definitions:
-                label = html.escape(definition.label)
-                tag = html.escape(definition.tag)
-                revision = _definition_revision(definition)
-                choices = (
-                    text_input(
-                        "choices",
-                        "List choices (one per line)",
-                        "\n".join(definition.choices),
-                        kind="textarea",
-                    )
-                    if definition.choices is not None
-                    else ""
-                )
-                form = post_form(
-                    "/manage/custom-fields",
-                    csrf,
-                    f"<input type='hidden' name='definition' value='{revision}'>"
-                    + text_input("label", "Display name", definition.label)
-                    + choices
-                    + "<button name='action' value='edit'>Save definition</button>",
-                )
-                entries.append(
-                    f"<details><summary>{label} ({tag}, "
-                    f"{'Native' if definition.namespace == 'native' else 'XML'})</summary>{form}"
-                    f"{structure_form(csrf, revision, definition, metadata)}</details>"
-                )
-            namespaces = [key for key in ("native", "amc_xml") if key in metadata] or [
-                "native" if service.path.suffix.casefold() == ".amc" else "amc_xml"
-            ]
-            sets = "".join(
-                f"<option value='{key}'>{'Native' if key == 'native' else 'XML'}</option>"
-                for key in namespaces
-            )
-            kinds = "".join(
-                f"<option value='{value}'>{label}</option>"
-                for label, value in CUSTOM_FIELD_TYPES.items()
-            )
-            add = post_form(
-                "/manage/custom-fields",
-                csrf,
-                text_input("tag", "Tag")
-                + text_input("label", "Display name")
-                + f"<label>Definition set <select name='namespace'>{sets}</select></label>"
-                + f"<label>Type <select name='field_type'>{kinds}</select></label>"
-                + "<button name='action' value='add'>Add custom field</button>",
-            )
+            self._editor_page("Custom Field Definitions", definitions_page(service, csrf))
+
+        def _review_definitions(self, plan: DefinitionsPlan, session: str, csrf: str) -> None:
+            token = state.stage(session, "fields", plan.catalog, {})
             self._editor_page(
-                "Custom Field Definitions",
-                f"{''.join(entries) or '<p>No custom fields.</p>'}<h2>Add custom field</h2>{add}",
+                "Review Field Change",
+                plan_review(plan, token, csrf),
+                back="/manage/custom-fields",
             )
 
         def _update_custom_fields(
-            self, service: CatalogService, form: dict[str, str], session: str, csrf: str
+            self,
+            service: CatalogService,
+            form: dict[str, str],
+            uploads: dict[str, Upload],
+            session: str,
+            csrf: str,
         ) -> bool:
-            """Apply a change. Return False after showing a preview instead."""
+            """Apply a change. Return False after showing a preview or a file instead."""
             action = form.get("action")
+            if action == "import":
+                plan = plan_upload(service, uploads.get("definitions"))
+                self._review_definitions(plan, session, csrf)
+                return False
+            if action == "clear":
+                self._review_definitions(plan_clear(service.catalog), session, csrf)
+                return False
+            if action == "export":
+                self._download("CustomFields.xml", "application/xml", definitions_file(service))
+                return False
             label = form.get("label", "").strip()
             if action == "add":
                 service.add_custom_field_definition(
@@ -2327,7 +2300,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 (
                     item
                     for item in custom_field_definitions(service.catalog.metadata)
-                    if _definition_revision(item) == revision
+                    if definition_revision(item) == revision
                 ),
                 None,
             )
@@ -2340,7 +2313,12 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             if definition.choices is not None and "choices" in form:
                 value = form["choices"].replace("\r\n", "\n")
                 choices = tuple(value.split("\n")) if value else ()
-            service.edit_custom_field_definition(definition, label=label, choices=choices)
+            service.edit_custom_field_definition(
+                definition,
+                label=label,
+                choices=choices,
+                options=options_from_form(definition, form),
+            )
             return True
 
         def _preview_structure(
@@ -3060,7 +3038,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 self._apply_duplicate_review(service, form)
                 return "/manage/duplicates"
             if path == "/manage/custom-fields":
-                changed = self._update_custom_fields(service, form, session, csrf)
+                changed = self._update_custom_fields(service, form, uploads, session, csrf)
                 return path if changed else None
             if path == "/manage/loans":
                 return change_loans(service, form)
@@ -3630,9 +3608,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             else:
                 try:
                     if adding:
-                        created = service.add(replacement)
+                        created = service.add(replacement, learn=True)
                         return f"/edit/{created.number}"
-                    service.replace(movie.number, replacement)
+                    service.replace(movie.number, replacement, learn=True)
                 except ConflictError:
                     if not adding:
                         self._stale_movie_draft(movie.number, form, query)

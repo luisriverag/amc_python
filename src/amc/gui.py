@@ -28,6 +28,7 @@ from . import (
     gui_export,
     gui_export_html,
     gui_extras,
+    gui_field_options,
     gui_fields,
     gui_grouping,
     gui_import,
@@ -210,7 +211,7 @@ class CatalogWindow(ttk.Frame):
     edit_catalog_properties = gui_fields.edit_catalog_properties
     edit_new_record_defaults = gui_fields.edit_new_record_defaults
     add_custom_field_definition = gui_fields.add_custom_field_definition
-    edit_custom_field_definitions = gui_fields.edit_custom_field_definitions
+    edit_custom_field_definitions = gui_field_options.edit_custom_field_definitions
 
     edit_selection = gui_editor.edit_selection
     _dialog = gui_editor._dialog

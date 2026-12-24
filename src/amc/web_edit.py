@@ -291,6 +291,8 @@ def movie_form(
     lang: str = "en",
     catalog: Iterable[Movie] = (),
 ) -> str:
+    from .web_fields import movie_inputs
+
     def caption(label: str) -> str:
         return html.escape(command_label(lang, label))
 
@@ -314,42 +316,8 @@ def movie_form(
             for name in names
         )
         sections.append(f"<fieldset><legend>{caption(label)}</legend>{fields}</fieldset>")
-    custom = []
-    for index, field in enumerate(editable_custom_fields(movie, metadata)):
-        name = f"custom_{index}"
-        value = values.get(name, field.value)
-        if field.choices or field.kind == "ftBoolean":
-            choices = tuple(
-                dict.fromkeys(
-                    (
-                        "",
-                        *(("True", "False") if field.kind == "ftBoolean" else field.choices),
-                        field.value,
-                        value,
-                    )
-                )
-            )
-            options = "".join(
-                f"<option value='{html.escape(choice, quote=True)}'{' selected' if choice == value else ''}>{html.escape(choice)}</option>"
-                for choice in choices
-            )
-            custom.append(
-                f"<label>{html.escape(field.label)} <select name='{name}'>{options}</select></label>"
-            )
-        else:
-            custom.append(
-                text_input(
-                    name,
-                    field.label,
-                    value,
-                    kind="textarea" if field.kind == "ftText" else "text",
-                )
-            )
-    if custom:
-        sections.append(
-            f"<fieldset><legend>{caption('Custom fields')}</legend>{''.join(custom)}</fieldset>"
-        )
     movies = list(catalog)
+    sections.append(movie_inputs(movie, metadata, values, movies, caption))
     sections.append(
         suggestion_lists(
             {f"suggest-{name}": field_suggestions(movies, name) for name in SUGGESTED_FIELDS}
@@ -387,6 +355,8 @@ def _form_text(raw: str, previous: str) -> str:
 def movie_from_post(
     movie: Movie, metadata: dict[str, object], values: dict[str, str], *, lang: str = "en"
 ) -> Movie:
+    from .web_fields import posted_value
+
     data = movie.to_dict()
     for names in GROUPS.values():
         for name in names:
@@ -426,6 +396,7 @@ def movie_from_post(
         value = values.get(f"custom_{index}", field.value)
         if field.kind == "ftText":
             value = _form_text(value, field.value)
+        value = posted_value(field, value, values.get(f"custom_{index}_add", ""))
         if value != field.value:
-            changes[field.tag] = field.stored(value)
+            changes[field.tag] = value
     return with_custom_values(replacement, metadata, changes)

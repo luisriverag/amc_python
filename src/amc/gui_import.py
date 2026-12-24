@@ -1,0 +1,302 @@
+"""Review window for a catalog import."""
+
+from __future__ import annotations
+
+import tkinter as tk
+from collections.abc import Callable
+from tkinter import messagebox, ttk
+from typing import TYPE_CHECKING
+
+from .catalog import Catalog
+from .gui_common import _SERVICE_ERRORS, make_modal
+from .import_plan import MATCH_KEYS, MODES, UPDATE_FIELDS, ImportPlan, find_matches, plan_import
+from .translations import local
+
+if TYPE_CHECKING:
+    from .gui import CatalogWindow
+
+_IGNORE = "Do not import"
+_KEEP = "Keep as extra value"
+
+
+def _show_import_preview(
+    self: CatalogWindow,
+    incoming: Catalog,
+    headers: dict[str, str] | None = None,
+    reload: Callable[[dict[str, str]], Catalog] | None = None,
+) -> None:
+    ImportReview(self, incoming, headers or {}, reload)
+
+
+class ImportReview:
+    """Choose rows, matching and fields. *reload* reads a CSV file with other columns."""
+
+    def __init__(
+        self,
+        window: CatalogWindow,
+        incoming: Catalog,
+        headers: dict[str, str],
+        reload: Callable[[dict[str, str]], Catalog] | None,
+    ) -> None:
+        self.window = window
+        self.incoming = incoming
+        self.headers = headers
+        self.reload = reload
+        self.dialog = tk.Toplevel(window)
+        self.dialog.title("Review catalog import")
+        self.dialog.transient(window.winfo_toplevel())
+        self.body = ttk.Frame(self.dialog, padding=12)
+        self.body.pack(fill="both", expand=True)
+        self.body.columnconfigure(1, weight=1)
+        self.body.rowconfigure(4, weight=1)
+        self.counts = ttk.Label(self.body)
+        self.counts.grid(row=0, column=0, columnspan=3, sticky="w")
+        self._build_choices()
+        self._build_rows()
+        self._build_fields()
+        self._build_buttons()
+        self.fill_rows()
+        self.dialog.bind("<Escape>", lambda _event: self.dialog.destroy())
+        make_modal(self.dialog, focus=self.policy_box)
+
+    def _build_choices(self) -> None:
+        self.policy = tk.StringVar(self.dialog, value=MODES["renumber"])
+        self.match = tk.StringVar(self.dialog, value=MATCH_KEYS["number"])
+        self.keep_blank = tk.BooleanVar(self.dialog, value=True)
+        ttk.Label(self.body, text=local(self.window, "Matching movies")).grid(
+            row=1, column=0, sticky="w", pady=(8, 0)
+        )
+        self.policy_box = ttk.Combobox(
+            self.body,
+            textvariable=self.policy,
+            values=tuple(MODES.values()),
+            state="readonly",
+            width=34,
+        )
+        self.policy_box.grid(row=1, column=1, sticky="w", padx=6, pady=(8, 0))
+        ttk.Label(self.body, text=local(self.window, "Match by")).grid(row=2, column=0, sticky="w")
+        ttk.Combobox(
+            self.body,
+            textvariable=self.match,
+            values=tuple(MATCH_KEYS.values()),
+            state="readonly",
+            width=34,
+        ).grid(row=2, column=1, sticky="w", padx=6, pady=4)
+
+    def _build_rows(self) -> None:
+        holder = ttk.Frame(self.body)
+        holder.grid(row=4, column=0, columnspan=2, sticky="nsew", pady=(6, 0))
+        columns: list[tuple[str, str, int]] = [
+            ("use", "☑", 34),
+            ("number", "Number", 70),
+            ("title", "Title", 260),
+            ("year", "Year", 60),
+            ("match", "Matches", 80),
+        ]
+        self.table = ttk.Treeview(
+            holder,
+            columns=[key for key, _, _ in columns],
+            show="headings",
+            height=12,
+            selectmode="extended",
+            style="Catalog.Treeview",
+        )
+        for key, label, width in columns:
+            self.table.heading(key, text=local(self.window, label))
+            self.table.column(key, width=width, stretch=key == "title")
+        scroll = ttk.Scrollbar(holder, command=self.table.yview)
+        self.table.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        self.table.pack(side="left", fill="both", expand=True)
+        self.table.bind("<space>", self.toggle_rows)
+        self.table.bind("<ButtonRelease-1>", self.click_row)
+
+    def _build_fields(self) -> None:
+        self.fields_group = ttk.LabelFrame(
+            self.body, text=local(self.window, "Fields to update"), padding=6
+        )
+        self.fields_group.grid(row=1, column=2, rowspan=4, sticky="nsew", padx=(10, 0))
+        self.fields = tk.Listbox(
+            self.fields_group, selectmode="multiple", exportselection=False, width=22
+        )
+        for name in UPDATE_FIELDS:
+            self.fields.insert("end", local(self.window, name.replace("_", " ").capitalize()))
+        self.fields.selection_set(0, "end")
+        scroll = ttk.Scrollbar(self.fields_group, command=self.fields.yview)
+        self.fields.configure(yscrollcommand=scroll.set)
+        self.blank_check = ttk.Checkbutton(
+            self.fields_group,
+            text=local(self.window, "Ignore blank values"),
+            variable=self.keep_blank,
+            command=self.update_counts,
+        )
+        self.blank_check.pack(side="bottom", anchor="w")
+        scroll.pack(side="right", fill="y")
+        self.fields.pack(side="left", fill="both", expand=True)
+        self.fields.bind("<<ListboxSelect>>", lambda _event: self.update_counts())
+
+    def _build_buttons(self) -> None:
+        actions = ttk.Frame(self.body)
+        actions.grid(row=5, column=0, columnspan=3, sticky="ew", pady=(12, 0))
+        for label, wanted in (("Check all", "all"), ("Check none", "none"), ("New only", "new")):
+            ttk.Button(
+                actions,
+                text=local(self.window, label),
+                command=lambda wanted=wanted: self.check_rows(wanted),  # type: ignore[misc]
+            ).pack(side="left", padx=(0, 4))
+        if self.reload is not None:
+            ttk.Button(
+                actions, text=local(self.window, "Columns..."), command=self.choose_columns
+            ).pack(side="left")
+        ttk.Button(actions, text="Cancel", command=self.dialog.destroy).pack(side="right")
+        self.accept = ttk.Button(actions, text="Import", command=self.apply)
+        self.accept.pack(side="right", padx=(0, 6))
+        self.policy.trace_add("write", self.update_counts)
+        self.match.trace_add("write", lambda *_args: self.show_matches())
+
+    def fill_rows(self) -> None:
+        self.checked = set(range(len(self.incoming)))
+        self.table.delete(*self.table.get_children())
+        for index, movie in enumerate(self.incoming):
+            values = ("☑", movie.number or "", movie.display_title(), movie.year or "", "")
+            self.table.insert("", "end", iid=str(index), values=values)
+        self.show_matches()
+
+    def match_key(self) -> str:
+        return next(key for key, label in MATCH_KEYS.items() if label == self.match.get())
+
+    def mode(self) -> str:
+        return next(key for key, label in MODES.items() if label == self.policy.get())
+
+    def show_matches(self) -> None:
+        self.matches = find_matches(self.window.service.catalog, self.incoming, self.match_key())
+        for index, number in enumerate(self.matches):
+            self.table.set(str(index), "match", number or "")
+        self.update_counts()
+
+    def plan(self) -> ImportPlan:
+        mode = self.mode()
+        chosen = tuple(UPDATE_FIELDS[index] for index in self.fields.curselection())
+        return ImportPlan(
+            mode,
+            self.match_key(),
+            None if len(self.checked) == len(self.incoming) else frozenset(self.checked),
+            chosen if mode.startswith("update") else UPDATE_FIELDS,
+            self.keep_blank.get(),
+        )
+
+    def update_counts(self, *_args: str) -> None:
+        updating = self.mode().startswith("update")
+        # A disabled Listbox still reports its selection.
+        self.fields.configure(state="normal" if updating else "disabled")
+        self.blank_check.state(["!disabled" if updating else "disabled"])
+        try:
+            result = plan_import(self.window.service.catalog, self.incoming, self.plan())
+        except ValueError as error:
+            self.counts.configure(text=str(error))
+            self.accept.state(["disabled"])
+            return
+        verb = "Update" if updating else "Replace"
+        text = f"Add {len(result.added)}  ·  {verb} {len(result.changed)}  ·  Skip {result.skipped}"
+        if result.unchanged:
+            text += f"  ·  Unchanged {result.unchanged}"
+        self.counts.configure(text=text)
+        self.accept.state(["!disabled" if result.added or result.changed else "disabled"])
+
+    def set_checked(self, indexes: set[int]) -> None:
+        for index in self.checked ^ indexes:
+            self.table.set(str(index), "use", "☑" if index in indexes else "☐")
+        self.checked = indexes
+        self.update_counts()
+
+    def check_rows(self, wanted: str) -> None:
+        self.set_checked(
+            {
+                index
+                for index, number in enumerate(self.matches)
+                if wanted == "all" or (wanted == "new" and not number)
+            }
+        )
+
+    def toggle_rows(self, _event: tk.Event | None = None) -> str:
+        chosen = {int(item) for item in self.table.selection()}
+        if chosen:
+            self.set_checked(
+                self.checked - chosen if chosen <= self.checked else self.checked | chosen
+            )
+        return "break"
+
+    def click_row(self, event: tk.Event) -> None:
+        row = self.table.identify_row(event.y)
+        if row and self.table.identify_column(event.x) == "#1":
+            self.set_checked(self.checked ^ {int(row)})
+
+    def choose_columns(self) -> None:
+        """Choose the movie field for each CSV column, then read the file again."""
+        dialog = tk.Toplevel(self.dialog)
+        dialog.title(local(self.window, "CSV Columns"))
+        dialog.transient(self.dialog)
+        canvas = tk.Canvas(dialog, highlightthickness=0, width=440, height=360)
+        scroll = ttk.Scrollbar(dialog, command=canvas.yview)
+        canvas.configure(yscrollcommand=scroll.set)
+        frame = ttk.Frame(canvas, padding=8)
+        canvas.create_window((0, 0), window=frame, anchor="nw")
+        frame.bind("<Configure>", lambda _event: canvas.configure(scrollregion=canvas.bbox("all")))
+        names = ("number", *UPDATE_FIELDS)
+        labels = {name: name.replace("_", " ").capitalize() for name in names}
+        choices = (_IGNORE, _KEEP, *labels.values())
+        boxes: dict[str, ttk.Combobox] = {}
+        for row, (header, target) in enumerate(self.headers.items()):
+            ttk.Label(frame, text=header[:60]).grid(row=row, column=0, sticky="w", padx=(0, 10))
+            box = ttk.Combobox(frame, values=choices, state="readonly", width=26)
+            box.set(labels.get(target, _KEEP if target else _IGNORE))
+            box.grid(row=row, column=1, pady=2)
+            boxes[header] = box
+
+        def accept() -> None:
+            targets = {label: name for name, label in labels.items()}
+            targets |= {_IGNORE: "", _KEEP: "extras"}
+            headers = {header: targets[box.get()] for header, box in boxes.items()}
+            assert self.reload is not None
+            try:
+                incoming = self.reload(headers)
+            except _SERVICE_ERRORS as error:
+                messagebox.showerror(
+                    local(self.window, "Could not import catalog"), str(error), parent=dialog
+                )
+                return
+            self.headers, self.incoming = headers, incoming
+            dialog.destroy()
+            self.fill_rows()
+
+        buttons = ttk.Frame(dialog)
+        buttons.pack(side="bottom", anchor="e", padx=8, pady=8)
+        ttk.Button(buttons, text=local(self.window, "Cancel"), command=dialog.destroy).pack(
+            side="left"
+        )
+        ttk.Button(buttons, text=local(self.window, "Apply"), command=accept).pack(
+            side="left", padx=(4, 0)
+        )
+        scroll.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True)
+        dialog.bind("<Escape>", lambda _event: dialog.destroy())
+        make_modal(dialog, focus=next(iter(boxes.values()), None))
+        self.dialog.wait_window(dialog)
+        if self.dialog.winfo_exists():
+            self.dialog.grab_set()
+
+    def apply(self) -> None:
+        try:
+            count = self.window.service.apply_import(self.incoming, self.plan())
+        except _SERVICE_ERRORS as error:
+            messagebox.showerror(
+                local(self.dialog, "Could not import catalog"), str(error), parent=self.dialog
+            )
+            return
+        self.dialog.destroy()
+        self.window.refresh()
+        messagebox.showinfo(
+            local(self.window, "Import complete"),
+            f"Imported {count} movie(s).",
+            parent=self.window,
+        )

@@ -185,7 +185,8 @@ Use **Manage catalog** for imports, exports, backups, batch picture assignment a
 duplicate review, and undo/redo for recent editor changes. Media imports use
 a folder within `--media-root`
 (defaulting to the catalog directory). Catalog and media previews must be
-confirmed before saving. File import accepts a CSV separator and encoding or
+confirmed before saving. File import can also match movies by title and year or web address, take chosen
+rows, and update chosen fields of existing movies. File import accepts a CSV separator and encoding or
 a native AMC codec. For XML exports with generated image sidecars,
 the browser downloads a ZIP containing the catalog and its sidecars. Restore
 requires selecting a named backup and confirming replacement. Duplicate

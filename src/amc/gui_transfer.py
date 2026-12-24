@@ -5,6 +5,7 @@ from __future__ import annotations
 import functools
 import os
 import tkinter as tk
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
@@ -25,6 +26,7 @@ from .model import Movie
 from .omdb import DEFAULT_TIMEOUT as DEFAULT_OMDB_TIMEOUT
 from .omdb import fetch_omdb_record, imdb_id_from_url, preview_omdb_update
 from .scripts import ScriptMergePreview
+from .storage import csv_headers
 from .translations import local
 
 if TYPE_CHECKING:
@@ -81,6 +83,8 @@ def import_jellyfin(self: CatalogWindow) -> None:
 
 
 def import_catalog(self: CatalogWindow) -> None:
+    headers: dict[str, str] = {}
+    reload: Callable[[dict[str, str]], Catalog] | None = None
     selected = filedialog.askopenfilename(
         parent=self.winfo_toplevel(),
         title=local(self, "Import catalog"),
@@ -120,71 +124,32 @@ def import_catalog(self: CatalogWindow) -> None:
                 self._preferences, csv_delimiter=delimiter, csv_encoding=encoding
             )
             self._save_preferences()
+            headers = csv_headers(selected, encoding=encoding, delimiter=separator)
+            reload = functools.partial(
+                _reload_csv, self.service, selected, separator=separator, encoding=encoding
+            )
         else:
             incoming = self.service.prepare_import(selected)
     except _SERVICE_ERRORS as error:
         messagebox.showerror(local(self, "Could not import catalog"), str(error), parent=self)
         return
-    self._show_import_preview(incoming)
+    if reload is None:
+        self._show_import_preview(incoming)
+    else:
+        self._show_import_preview(incoming, headers, reload)
 
 
-def _show_import_preview(self: CatalogWindow, incoming: Catalog) -> None:
-    dialog = tk.Toplevel(self)
-    dialog.title("Review catalog import")
-    dialog.transient(self.winfo_toplevel())
-    body = ttk.Frame(dialog, padding=12)
-    body.pack(fill="both", expand=True)
-    counts = ttk.Label(body)
-    counts.pack(anchor="w")
-    current_numbers = {movie.number for movie in self.service.catalog}
-    collisions = [movie for movie in incoming if movie.number in current_numbers]
-    policies = {
-        "Keep both (renumber incoming)": "renumber",
-        "Skip incoming duplicates": "skip",
-        "Replace existing movies": "replace",
-    }
-    policy = tk.StringVar(dialog, value=next(iter(policies)))
-    chooser = None
-    if collisions:
-        ttk.Label(body, text=f"Matching movie numbers: {len(collisions)}").pack(
-            anchor="w", pady=(8, 0)
-        )
-        chooser = ttk.Combobox(
-            body, textvariable=policy, values=tuple(policies), state="readonly", width=34
-        )
-        chooser.pack(fill="x", pady=(4, 0))
-
-    def update_counts(*_args: str) -> None:
-        mode = policies[policy.get()]
-        affected = len(collisions)
-        added = len(incoming) if mode == "renumber" else len(incoming) - affected
-        replaced = affected if mode == "replace" else 0
-        skipped = affected if mode == "skip" else 0
-        counts.configure(text=f"Add {added}  ·  Replace {replaced}  ·  Skip {skipped}")
-
-    def apply_import() -> None:
-        try:
-            count = self.service.merge(incoming, collision=policies[policy.get()])
-        except _SERVICE_ERRORS as error:
-            messagebox.showerror(
-                local(dialog, "Could not import catalog"), str(error), parent=dialog
-            )
-            return
-        dialog.destroy()
-        self.refresh()
-        messagebox.showinfo(
-            local(self, "Import complete"), f"Imported {count} movie(s).", parent=self
-        )
-
-    policy.trace_add("write", update_counts)
-    update_counts()
-    actions = ttk.Frame(body)
-    actions.pack(fill="x", pady=(12, 0))
-    cancel = ttk.Button(actions, text="Cancel", command=dialog.destroy)
-    cancel.pack(side="right")
-    ttk.Button(actions, text="Import", command=apply_import).pack(side="right", padx=(0, 6))
-    dialog.bind("<Escape>", lambda _event: dialog.destroy())
-    make_modal(dialog, focus=chooser if chooser is not None else cancel)
+def _reload_csv(
+    service: CatalogService,
+    path: str,
+    columns: dict[str, str],
+    *,
+    separator: str,
+    encoding: str,
+) -> Catalog:
+    return service.prepare_import(
+        path, csv_delimiter=separator, csv_encoding=encoding, csv_columns=columns
+    )
 
 
 def import_media(self: CatalogWindow) -> None:

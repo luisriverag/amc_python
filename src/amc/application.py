@@ -25,6 +25,7 @@ from .custom_fields import (
 )
 from .errors import CatalogError
 from .html_template import export_html_template
+from .import_plan import ImportPlan, apply_plan
 from .loans import (
     LoanEvent,
     add_borrower,
@@ -438,6 +439,10 @@ class CatalogService:
             lambda catalog: catalog.merge(isolated, collision=collision, metadata=metadata)
         )
 
+    def apply_import(self, incoming: Catalog, plan: ImportPlan, *, metadata: str = "error") -> int:
+        """Import the chosen movies and fields as one undoable change."""
+        return self._persist(lambda catalog: apply_plan(catalog, incoming, plan, metadata=metadata))
+
     def replace_catalog(self, incoming: Catalog) -> None:
         """Replace a catalog in one persisted, undoable operation."""
         self._persist(lambda catalog: catalog.replace_contents(incoming))
@@ -473,6 +478,7 @@ class CatalogService:
         native_limits: NativeReadLimits | None = None,
         csv_encoding: str = "utf-8-sig",
         csv_delimiter: str = ",",
+        csv_columns: Mapping[str, str] | None = None,
         max_bytes: int | None = None,
     ) -> Catalog:
         """Load an incoming catalog and resolve pictures for this destination."""
@@ -483,6 +489,7 @@ class CatalogService:
             native_limits=native_limits,
             csv_encoding=csv_encoding,
             csv_delimiter=csv_delimiter,
+            csv_columns=csv_columns,
             max_bytes=max_bytes,
         )
         destination = self.path.resolve().parent

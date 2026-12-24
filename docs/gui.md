@@ -589,6 +589,14 @@ opens its directory.
 Use **File → Recover from Snapshot** to open a backup and save the recovered
 catalog under a new filename. Keep the original until you verify the copy.
 CSV import supports comma, semicolon or tab and UTF-8 or Windows-1252.
+**Columns** in the review window sets the movie field for each CSV column.
+
+The review window lists every incoming movie and the existing movie it matches.
+Uncheck rows to leave them out. **Match by** compares the movie number, the title
+and year, or the web address. If several existing movies share a title and year,
+none of them matches. Matching movies can be kept, skipped, replaced or updated.
+An update changes only the selected fields, and ignores blank values unless you
+turn that off. It never changes custom fields, Extras or the borrower.
 CSV export can use original AMC tags. **Columns** chooses and orders the fields,
 including custom fields, and sets the separator, title row, quotes and line breaks.
 It does not apply to the AMC layout. JSON export is also available.

@@ -11,10 +11,12 @@ from dataclasses import dataclass
 from email import policy
 from email.parser import BytesParser
 from pathlib import Path
+from typing import Any
 
 from .application import CatalogService
 from .catalog import Catalog
 from .csv_export import SEPARATORS, CsvLayout, layout_from_text
+from .import_plan import MATCH_KEYS, UPDATE_FIELDS, ImportPlan, apply_plan
 from .media import DEFAULT_MEDIA_EXTENSIONS, discover_media, merge_media_parts, movie_from_media
 from .model import Movie
 from .storage import load
@@ -72,7 +74,19 @@ def import_form(csrf: str) -> str:
     fields = (
         _file("catalog", "Catalog file", ".amc,.xml,.csv,.json", required=True)
         + _select("mode", "Operation", ("merge", "replace"))
-        + _select("collision", "Movie number collisions", ("renumber", "error", "skip", "replace"))
+        + _select(
+            "collision",
+            "Movie number collisions",
+            ("renumber", "error", "skip", "replace", "update", "update_add"),
+        )
+        + "<fieldset><legend>Matching and updates</legend>"
+        + "<label>Match by <select name='match'>"
+        + "".join(f"<option value='{key}'>{label}</option>" for key, label in MATCH_KEYS.items())
+        + "</select></label>"
+        + text_input("rows", "Rows to import, such as 1-20, 25 (blank for all)")
+        + text_input("update_fields", "Fields to update, such as director, country (blank for all)")
+        + "<label><input type='checkbox' name='clear_blank' value='1'> "
+        "Let blank values clear existing ones</label></fieldset>"
         + _select("metadata", "Metadata conflicts", ("error", "keep", "replace", "namespace"))
         + _select("delimiter", "CSV separator", ("Comma", "Semicolon", "Tab"))
         + text_input("csv_encoding", "CSV encoding", "utf-8-sig")
@@ -194,12 +208,48 @@ def read_catalog(upload: Upload, options: dict[str, str]) -> Catalog:
         )
 
 
+def parse_rows(text: str, total: int) -> frozenset[int] | None:
+    """Read one-based rows such as ``1-20, 25`` as positions. Blank means all."""
+    if not text.strip():
+        return None
+    rows: set[int] = set()
+    for part in text.split(","):
+        match = re.fullmatch(r"\s*([0-9]{1,9})(?:\s*-\s*([0-9]{1,9}))?\s*", part, re.ASCII)
+        if match is None:
+            raise ValueError("Enter rows such as 1-20, 25.")
+        first, last = int(match[1]), int(match[2] or match[1])
+        if not 1 <= first <= last <= total:
+            raise ValueError(f"The file has rows 1 to {total}.")
+        rows.update(range(first - 1, last))
+    return frozenset(rows)
+
+
+def import_plan(options: dict[str, str], total: int) -> ImportPlan | None:
+    """Return the chosen plan, or None when a plain merge does the same."""
+    mode = options.get("collision", "renumber")
+    match = options.get("match", "number")
+    rows = parse_rows(options.get("rows", ""), total)
+    if mode == "error" or (mode in {"renumber", "skip", "replace"} and match == "number"):
+        if mode == "error" and match != "number":
+            raise ValueError("Choose what to do with matching movies.")
+        if rows is None:
+            return None
+        if mode == "error":
+            raise ValueError("Choose what to do with matching movies.")
+    names = tuple(
+        name.strip().lower().replace(" ", "_")
+        for name in options.get("update_fields", "").split(",")
+        if name.strip()
+    )
+    return ImportPlan(mode, match, rows, names or UPDATE_FIELDS, options.get("clear_blank") != "1")
+
+
 def preview_catalog_import(
     current: Catalog, upload: Upload, options: dict[str, str]
-) -> tuple[Catalog, str, dict[str, str], dict[str, int]]:
+) -> tuple[Catalog, str, dict[str, Any], dict[str, int]]:
     incoming = read_catalog(upload, options)
     mode = options.get("mode", "merge")
-    policies = {
+    policies: dict[str, Any] = {
         "collision": options.get("collision", "renumber"),
         "metadata": options.get("metadata", "error"),
     }
@@ -207,7 +257,13 @@ def preview_catalog_import(
         candidate = Catalog(
             (Movie.from_dict(movie.to_dict()) for movie in current), metadata=current.metadata
         )
-        processed = candidate.merge(incoming, **policies)
+        plan = import_plan(options, len(incoming))
+        if plan is None:
+            processed = candidate.merge(incoming, **policies)
+        else:
+            mode = "import"
+            policies = {"plan": plan, "metadata": policies["metadata"]}
+            processed = apply_plan(candidate, incoming, **policies)
     elif mode == "replace":
         candidate = incoming
         processed = len(incoming)

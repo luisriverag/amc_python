@@ -170,6 +170,23 @@ class Catalog:
     def replace(self, number: int, movie: Movie) -> Movie:
         """Replace one movie while preserving its catalog number."""
         current = self.get(number)
+        replacement = self._replacement(current, movie)
+        self._movies[self._movies.index(current)] = replacement
+        return replacement
+
+    def replace_each(self, movies: Mapping[int, Movie]) -> None:
+        """Replace several movies in one pass, keeping their numbers and order."""
+        if unknown := movies.keys() - {movie.number for movie in self._movies}:
+            raise KeyError(min(unknown))
+        self._movies = [
+            self._replacement(current, movies[current.number])
+            if current.number in movies
+            else current
+            for current in self._movies
+        ]
+
+    def _replacement(self, current: Movie, movie: Movie) -> Movie:
+        number = current.number
         replacement = Movie.from_dict(movie.to_dict())
         replacement.number = number
         if current.borrower != replacement.borrower:
@@ -178,7 +195,6 @@ class Catalog:
         for field, source in sources.items():
             if getattr(current, field, None) != getattr(replacement, field, None):
                 source["edited"] = True
-        self._movies[self._movies.index(current)] = replacement
         return replacement
 
     def search(

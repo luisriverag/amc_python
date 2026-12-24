@@ -1770,3 +1770,33 @@ def test_web_csv_export_uses_the_chosen_columns(tmp_path):
         assert export(csv_fields="nope")[0] == 422
         assert export(csv_fields="title", csv_dialect="AMC")[0] == 422
         assert b"country" in export()[1]
+
+
+def test_web_import_updates_matching_movies_only(tmp_path):
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(Movie(title="One", year=2000, country="Spain"))
+    source = b"Title,Year,Director,Country\nONE,2000,Someone,\nNew,2001,Other,France\n"
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+
+        def preview(**values):
+            form = {"csrf": csrf, "mode": "merge", "collision": "update", **values}
+            files = {"catalog": ("films.csv", source)}
+            return request("/manage/import", cookie=cookie, form=form, files=files)
+
+        for bad in (
+            {"rows": "0"},
+            {"rows": "1-9"},
+            {"rows": "x"},
+            {"match": "x"},
+            {"update_fields": "borrower"},
+            {"collision": "error", "match": "url"},
+        ):
+            assert preview(**bad)[0] == 422, bad
+        status, _, page = preview(match="title_year")
+        assert status == 200 and b"1 of 2 incoming" in page
+        token = re.search(rb"name='preview' value='([^']+)'", page)[1].decode()
+        form = {"csrf": csrf, "preview": token}
+        assert request("/manage/apply", cookie=cookie, form=form)[0] == 303
+        (movie,) = load(service.path)
+        assert (movie.title, movie.director, movie.country) == ("ONE", "Someone", "Spain")

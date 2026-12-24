@@ -2843,7 +2843,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 )
                 summary = (
                     f"{diff['processed']} of {diff['incoming']} incoming movies will be imported or replaced."
-                    if mode == "merge"
+                    if mode != "replace"
                     else f"Replace the current catalog with {diff['total']} movies."
                 )
                 token = state.stage(session, mode, incoming, options)
@@ -2994,6 +2994,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 change = state.pending_change(session, token)
                 if change.action == "merge":
                     service.merge(change.incoming, **change.policy)
+                elif change.action == "import":
+                    service.apply_import(change.incoming, **change.policy)
                 elif change.action == "replace":
                     service.replace_catalog(change.incoming)
                 elif change.action == "media":
@@ -3149,7 +3151,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     service.catalog, uploads["catalog"], options
                 )
                 token = state.stage("api", mode, incoming, policies)
-                return {"preview": token, "mode": mode, "diff": diff}, 200, None
+                shown = "replace" if mode == "replace" else "merge"
+                return {"preview": token, "mode": shown, "diff": diff}, 200, None
             if path == "/api/v1/import/apply":
                 supplied_token = self._api_body().get("preview")
                 if not isinstance(supplied_token, str):
@@ -3157,6 +3160,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 change = state.pending_change("api", supplied_token)
                 if change.action == "merge":
                     processed = service.merge(change.incoming, **change.policy)
+                elif change.action == "import":
+                    processed = service.apply_import(change.incoming, **change.policy)
                 elif change.action == "replace":
                     service.replace_catalog(change.incoming)
                     processed = len(change.incoming)

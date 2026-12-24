@@ -15,6 +15,7 @@ from .application import CatalogService
 from .catalog import Catalog
 from .csv_export import layout_from_text
 from .errors import CatalogError
+from .import_plan import UPDATE_FIELDS, ImportPlan
 from .inspection import DEFAULT_MAX_INSPECT_BYTES, inspect_catalog, validate_catalog
 from .media import (
     DEFAULT_DISK_TAG_PATTERN,
@@ -268,9 +269,28 @@ def parser() -> argparse.ArgumentParser:
     merge.add_argument("--max-total-extras", type=int)
     merge.add_argument(
         "--collision",
-        choices=("error", "skip", "replace", "renumber"),
+        choices=("error", "skip", "replace", "renumber", "update", "update-add"),
         default="renumber",
-        help="policy for duplicate movie numbers (default: renumber)",
+        help="policy for matching movies (default: renumber)",
+    )
+    merge.add_argument(
+        "--match",
+        choices=("number", "title-year", "url"),
+        default="number",
+        help="how to match movies (default: number)",
+    )
+    merge.add_argument(
+        "--fields", default="", help="fields that an update changes, such as director,country"
+    )
+    merge.add_argument(
+        "--clear-blank", action="store_true", help="let blank values clear existing ones"
+    )
+    merge.add_argument(
+        "--column",
+        action="append",
+        default=[],
+        metavar="HEADER=FIELD",
+        help="movie field for a CSV column, blank to leave it out; may be repeated",
     )
     media_import = commands.add_parser("import-media", help="add entries from media-file metadata")
     media_import.add_argument("paths", nargs="+", type=Path)
@@ -794,10 +814,15 @@ def _run(args: argparse.Namespace) -> int:
         return EXIT_SUCCESS
     if args.command == "import":
         defaults = NativeReadLimits()
-        count = service.import_from(
+        columns = {}
+        for item in args.column:
+            header, separator, target = item.rpartition("=")
+            if not separator or not header.strip():
+                raise ValueError("Use --column HEADER=FIELD.")
+            columns[header.strip()] = target.strip()
+        incoming = service.prepare_import(
             args.source,
-            collision=args.collision,
-            metadata=args.metadata,
+            csv_columns=columns or None,
             native_encoding=args.native_encoding,
             csv_encoding=args.csv_encoding,
             csv_delimiter={"comma": ",", "semicolon": ";", "tab": "\t"}[args.csv_delimiter],
@@ -846,6 +871,20 @@ def _run(args: argparse.Namespace) -> int:
                 ),
             ),
         )
+        plain = args.collision in {"error", "skip", "replace", "renumber"}
+        if plain and args.match == "number":
+            if args.fields or args.clear_blank:
+                raise ValueError("--fields and --clear-blank need an update collision policy.")
+            count = service.merge(incoming, collision=args.collision, metadata=args.metadata)
+        else:
+            chosen = tuple(name.strip() for name in args.fields.split(",") if name.strip())
+            plan = ImportPlan(
+                args.collision.replace("-", "_"),
+                args.match.replace("-", "_"),
+                fields=chosen or UPDATE_FIELDS,
+                keep_blank=not args.clear_blank,
+            )
+            count = service.apply_import(incoming, plan, metadata=args.metadata)
         print(f"Imported {count} movie(s)")
     elif args.command == "import-media":
         extensions = None

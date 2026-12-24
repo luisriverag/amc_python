@@ -13,7 +13,7 @@ import re
 import shutil
 import xml.etree.ElementTree as ET
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict, fields, replace
 from pathlib import Path
@@ -139,6 +139,7 @@ def load(
     native_limits: NativeReadLimits | None = None,
     csv_encoding: str = "utf-8-sig",
     csv_delimiter: str = ",",
+    csv_columns: Mapping[str, str] | None = None,
     max_bytes: int | None = None,
 ) -> Catalog:
     path = Path(path)
@@ -153,7 +154,13 @@ def load(
     if path.suffix.casefold() == ".xml":
         return load_xml(path, max_bytes=max_bytes)
     if path.suffix.casefold() == ".csv":
-        return load_csv(path, encoding=csv_encoding, delimiter=csv_delimiter, max_bytes=max_bytes)
+        return load_csv(
+            path,
+            encoding=csv_encoding,
+            delimiter=csv_delimiter,
+            max_bytes=max_bytes,
+            columns=csv_columns,
+        )
     with path.open(encoding="utf-8-sig") as stream:
         document = json.load(
             stream,
@@ -539,32 +546,66 @@ def _reject_duplicate_csv_headers(
         seen[key] = stripped
 
 
+def _csv_aliases() -> dict[str, str]:
+    return {key.casefold(): value for key, value in _XML_FIELDS.items()}
+
+
+def csv_headers(path: str | Path, *, encoding: str, delimiter: str) -> dict[str, str]:
+    """Return each CSV header with the movie field it fills, or ``extras``."""
+    with Path(path).open(encoding=encoding, newline="") as stream:
+        headers = next(csv.reader(stream, delimiter=delimiter), [])
+    aliases = _csv_aliases()
+    known = {item.name for item in fields(Movie)}
+    result = {}
+    for header in map(str.strip, headers):
+        field = aliases.get(header.casefold(), header.casefold().replace(" ", "_"))
+        if header:
+            result[header] = field if field in known else "extras"
+    return result
+
+
 def load_csv(
     path: str | Path,
     *,
     encoding: str = "utf-8-sig",
     delimiter: str = ",",
     max_bytes: int | None = None,
+    columns: Mapping[str, str] | None = None,
 ) -> Catalog:
-    """Load a CSV file whose headers use Python or AMC field names."""
+    """Load a CSV file whose headers use Python or AMC field names.
+
+    *columns* gives the movie field for a header. ``extras`` keeps the column as an
+    extra value, and an empty field leaves it out.
+    """
     path = Path(path)
     if max_bytes is not None:
         size = path.stat().st_size
         if size > max_bytes:
             raise ValueError(f"CSV file exceeds size limit: {size} > {max_bytes}")
-    aliases = {key.casefold(): value for key, value in _XML_FIELDS.items()}
+    aliases = _csv_aliases()
     known = {item.name for item in fields(Movie)}
+    ignored = set()
+    for name, target in (columns or {}).items():
+        if target and target not in known:
+            raise ValueError(f"unknown movie field: {target}")
+        aliases[name.strip().casefold()] = target
+        if not target:
+            ignored.add(name.strip().casefold())
     catalog = Catalog()
     with path.open(encoding=encoding, newline="") as stream:
         reader = csv.DictReader(stream, delimiter=delimiter)
-        _reject_duplicate_csv_headers(reader.fieldnames, aliases, known)
+        _reject_duplicate_csv_headers(
+            [name for name in reader.fieldnames or () if name.strip().casefold() not in ignored],
+            aliases,
+            known,
+        )
         for row_number, row in enumerate(reader, start=2):
             if None in row:
                 raise ValueError(f"invalid CSV row {row_number}: more values than headers")
             values: dict[str, object] = {}
             extras: dict[str, str] = {}
             for header, text in row.items():
-                if header is None:
+                if header is None or header.strip().casefold() in ignored:
                     continue
                 field = aliases.get(
                     header.strip().casefold(), header.strip().casefold().replace(" ", "_")

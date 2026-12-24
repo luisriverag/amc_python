@@ -28,6 +28,7 @@ from . import (
     gui_editor,
     gui_extras,
     gui_fields,
+    gui_import,
     gui_layout,
     gui_loans,
     gui_menus,
@@ -215,7 +216,7 @@ class CatalogWindow(ttk.Frame):
     import_external = gui_transfer.import_external
     import_jellyfin = gui_transfer.import_jellyfin
     import_catalog = gui_transfer.import_catalog
-    _show_import_preview = gui_transfer._show_import_preview
+    _show_import_preview = gui_import._show_import_preview
     import_media = gui_transfer.import_media
     _import_media_paths = gui_transfer._import_media_paths
     export_catalog = gui_transfer.export_catalog

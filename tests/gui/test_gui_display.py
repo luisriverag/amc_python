@@ -4493,3 +4493,63 @@ def test_csv_export_uses_the_chosen_columns(real_root, tmp_path):
     with patch("amc.gui.messagebox.showinfo"):
         _buttons(dialog)["Export..."].invoke()
     assert target.read_text(encoding="utf-8-sig").splitlines() == ["title,number", "One,1"]
+
+
+def test_import_review_chooses_rows_matching_fields_and_columns(real_root, tmp_path):
+    path, source = tmp_path / "movies.json", tmp_path / "films.csv"
+    save(Catalog([Movie(1, title="One", year=2000), Movie(2, title="Two", year=2001)]), path)
+    source.write_text(
+        "Number,Name,Year,Director,Country\n7,Two,2001,Someone,Spain\n8,New,2002,,\n9,Extra,,,\n"
+    )
+    window = CatalogWindow(real_root, path, preferences_path=tmp_path / "prefs.json")
+    with (
+        patch("amc.gui.filedialog.askopenfilename", return_value=str(source)),
+        patch("tkinter.simpledialog.askstring", side_effect=["comma", "utf-8-sig"]),
+    ):
+        window.import_catalog()
+    real_root.update()
+    dialog = next(item for item in _toplevels(real_root) if item.title() == "Review catalog import")
+
+    def choose() -> None:
+        columns = next(item for item in _toplevels(real_root) if item.title() == "CSV Columns")
+        boxes = [w for w in _descendants(columns) if isinstance(w, ttk.Combobox)]
+        boxes[1].set("Title")
+        _buttons(columns)["Apply"].invoke()
+
+    dialog.after(50, choose)
+    _buttons(dialog)["Columns..."].invoke()
+    table = next(w for w in _descendants(dialog) if isinstance(w, ttk.Treeview))
+    assert table.set("0", "title") == "Two" and table.set("0", "match") == ""
+
+    policy, match = [w for w in _descendants(dialog) if isinstance(w, ttk.Combobox)]
+    match.set("Title and year")
+    assert str(table.set("0", "match")) == "2"
+
+    def shown() -> str:
+        return " ".join(
+            str(w.cget("text")) for w in _descendants(dialog) if isinstance(w, ttk.Label)
+        )
+
+    policy.set("Update existing movies only")
+    assert "Add 0  ·  Update 1  ·  Skip 2" in shown()
+    policy.set("Update existing and add new")
+    table.selection_set("2")
+    table.focus_force()
+    table.event_generate("<space>")
+    real_root.update()
+    assert "Add 1  ·  Update 1  ·  Skip 0" in shown()
+    fields = next(w for w in _descendants(dialog) if isinstance(w, tk.Listbox))
+    fields.selection_clear(0, "end")
+    fields.event_generate("<<ListboxSelect>>")
+    real_root.update()
+    assert _buttons(dialog)["Import"].instate(["disabled"])
+    fields.selection_set([fields.get(i) for i in range(fields.size())].index("Director"))
+    fields.event_generate("<<ListboxSelect>>")
+    real_root.update()
+    with patch("amc.gui.messagebox.showinfo"):
+        _buttons(dialog)["Import"].invoke()
+    saved = load(path)
+    assert [m.title for m in saved] == ["One", "Two", "New"]
+    assert (saved.get(2).director, saved.get(2).country) == ("Someone", "")
+    window.undo()
+    assert len(load(path)) == 2 and load(path).get(2).director == ""

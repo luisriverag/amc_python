@@ -43,7 +43,7 @@ def test_unknown_and_repeated_columns_leave_the_file_alone(tmp_path):
         with pytest.raises(ValueError):
             write_csv(_catalog(), path, layout_from_text(text))
     with pytest.raises(ValueError):
-        layout_from_text("title", separator="|")
+        layout_from_text("title", separator="||")
     assert path.read_text() == "keep"
 
 

@@ -7,6 +7,7 @@ import io
 import re
 import tempfile
 import zipfile
+from collections.abc import Mapping
 from dataclasses import dataclass
 from email import policy
 from email.parser import BytesParser
@@ -15,7 +16,8 @@ from typing import Any
 
 from .application import CatalogService
 from .catalog import Catalog
-from .csv_export import SEPARATORS, CsvLayout, layout_from_text
+from .csv_export import CsvLayout, layout_from_text
+from .csv_format import EXTRA_SEPARATOR, SEPARATORS, csv_format_from_text, parse_separator
 from .import_plan import MATCH_KEYS, UPDATE_FIELDS, ImportPlan, apply_plan
 from .media import DEFAULT_MEDIA_EXTENSIONS, discover_media, merge_media_parts, movie_from_media
 from .model import Movie
@@ -26,9 +28,10 @@ from .picture_tools import INCLUDE as PICTURE_INCLUDE
 from .picture_tools import SOURCES as PICTURE_SOURCES
 from .sql_export import SqlLayout, sql_layout_from_text
 from .storage import load
-from .web_edit import post_form, text_input
+from .web_edit import post_form, suggestion_lists, text_input
+from .web_remember import remember_box
 from .web_template import preview_template as preview_template
-from .web_tools import SCOPES, SORT_LABELS, UPLOAD_STORAGE, _choice
+from .web_tools import SCOPES, UPLOAD_STORAGE, sort_fields, sort_keys
 
 UPLOAD_LIMIT = 32 * 1024 * 1024
 FORM_LIMIT = 512 * 1024
@@ -80,36 +83,88 @@ def _select(name: str, label: str, choices: tuple[str, ...], chosen: str = "") -
     return f"<label>{label} <select name='{name}'>{options}</select></label>"
 
 
+def _tick(name: str, label: str, chosen: Mapping[str, str]) -> str:
+    checked = " checked" if chosen.get(name) == "1" else ""
+    return f"<label><input type='checkbox' name='{name}' value='1'{checked}> {label}</label>"
+
+
 def _file(name: str, label: str, accept: str, *, required: bool = False) -> str:
     return f"<label>{label} <input type='file' name='{name}' accept='{accept}'{' required' if required else ''}></label>"
 
 
-def import_form(csrf: str) -> str:
+_CSV_LISTS = suggestion_lists({"separators": [*SEPARATORS, "|"], "quotes": ['"', "'", "`", "None"]})
+
+
+def import_form(csrf: str, chosen: Mapping[str, str] | None = None) -> str:
+    """Return the import form. *chosen* fills in the last choices of this browser."""
+    chosen = chosen or {}
+    match = chosen.get("match", "")
     fields = (
         _file("catalog", "Catalog file", ".amc,.xml,.csv,.json", required=True)
-        + _select("mode", "Operation", ("merge", "replace"))
+        + _select("mode", "Operation", ("merge", "replace"), chosen.get("mode", ""))
         + _select(
             "collision",
             "Movie number collisions",
             ("renumber", "error", "skip", "replace", "update", "update_add"),
+            chosen.get("collision", ""),
         )
         + "<fieldset><legend>Matching and updates</legend>"
         + "<label>Match by <select name='match'>"
-        + "".join(f"<option value='{key}'>{label}</option>" for key, label in MATCH_KEYS.items())
+        + "".join(
+            f"<option value='{key}'{' selected' if key == match else ''}>{label}</option>"
+            for key, label in MATCH_KEYS.items()
+        )
         + "</select></label>"
         + text_input("rows", "Rows to import, such as 1-20, 25 (blank for all)")
-        + text_input("update_fields", "Fields to update, such as director, country (blank for all)")
-        + "<label><input type='checkbox' name='clear_blank' value='1'> "
-        "Let blank values clear existing ones</label></fieldset>"
-        + _select("metadata", "Metadata conflicts", ("error", "keep", "replace", "namespace"))
-        + _select("delimiter", "CSV separator", ("Comma", "Semicolon", "Tab"))
-        + text_input("csv_encoding", "CSV encoding", "utf-8-sig")
+        + text_input(
+            "update_fields",
+            "Fields to update, such as director, country (blank for all)",
+            chosen.get("update_fields", ""),
+        )
+        + _tick("clear_blank", "Let blank values clear existing ones", chosen)
+        + "</fieldset>"
+        + _select(
+            "metadata",
+            "Metadata conflicts",
+            ("error", "keep", "replace", "namespace"),
+            chosen.get("metadata", ""),
+        )
+        + "<fieldset><legend>CSV files</legend>"
+        + text_input(
+            "delimiter",
+            "Separator: Comma, Semicolon, Tab or one character",
+            chosen.get("delimiter", "Comma"),
+            suggestions="separators",
+        )
+        + text_input(
+            "csv_quote",
+            "Quote character, or None",
+            chosen.get("csv_quote", '"'),
+            suggestions="quotes",
+        )
+        + text_input(
+            "csv_extra_separator",
+            "Text between Extras",
+            chosen.get("csv_extra_separator", EXTRA_SEPARATOR),
+        )
+        + text_input(
+            "csv_line_break",
+            "Text that stands for a line break (blank for none)",
+            chosen.get("csv_line_break", ""),
+        )
+        + text_input("csv_encoding", "Encoding", chosen.get("csv_encoding", "utf-8-sig"))
         + text_input(
             "csv_columns",
-            "CSV columns, one per line, such as Film name=title (blank field leaves it out)",
+            "Columns, one per line, such as Film name=title (blank field leaves it out)",
+            chosen.get("csv_columns", ""),
             kind="textarea",
         )
-        + text_input("native_encoding", "Native AMC encoding", "cp1252")
+        + _CSV_LISTS
+        + "</fieldset>"
+        + text_input(
+            "native_encoding", "Native AMC encoding", chosen.get("native_encoding", "cp1252")
+        )
+        + remember_box()
     )
     return post_form(
         "/manage/import",
@@ -141,8 +196,17 @@ def upload_storage(name: str) -> dict[str, Any]:
     return {"embed": name == "embedded", "storage": folder}
 
 
-def naming_fields(metadata: dict[str, object], legend: str, *, folder: bool = False) -> str:
+def naming_fields(
+    metadata: dict[str, object],
+    legend: str,
+    *,
+    folder: bool = False,
+    chosen: Mapping[str, str] | None = None,
+) -> str:
+    chosen = chosen or {}
+
     def choose(name: str, label: str, choices: dict[str, str], start: str) -> str:
+        start = chosen.get(name, start)
         options = "".join(
             f"<option value='{html.escape(key, quote=True)}'{' selected' if key == start else ''}>"
             f"{html.escape(text)}</option>"
@@ -154,12 +218,16 @@ def naming_fields(metadata: dict[str, object], legend: str, *, folder: bool = Fa
     return (
         f"<fieldset><legend>{legend}</legend>"
         + choose("name_prefix", "Start with", prefixes, "")
-        + text_input("prefix_separator", "Separator after the start", "_")
+        + text_input(
+            "prefix_separator", "Separator after the start", chosen.get("prefix_separator", "_")
+        )
         + choose("name_movie", "Movie part", movie_parts(metadata), "number")
         + choose("name_extra", "Extra part", EXTRA_PARTS, "number")
-        + text_input("extra_separator", "Separator before the Extra part", "_")
-        + "<label><input type='checkbox' name='leading_zeros' value='1'> "
-        "Add leading zeros to numbers</label></fieldset>"
+        + text_input(
+            "extra_separator", "Separator before the Extra part", chosen.get("extra_separator", "_")
+        )
+        + _tick("leading_zeros", "Add leading zeros to numbers", chosen)
+        + "</fieldset>"
     )
 
 
@@ -222,6 +290,7 @@ def sql_layout(form: dict[str, str]) -> SqlLayout | None:
         update=action == SQL_ACTIONS[3],
         line_break=form.get("sql_line_break") or None,
         escape_backslashes=database == SQL_DATABASES[0],
+        date_format=form.get("sql_date_format", ""),
     )
 
 
@@ -231,48 +300,72 @@ def export_form(
     metadata: dict[str, object] | None = None,
     *,
     numbers: str = "",
+    chosen: Mapping[str, str] | None = None,
 ) -> str:
+    """Return the export form. *chosen* fills in the last choices of this browser."""
+    chosen = chosen or {}
+
+    def select(name: str, label: str, choices: tuple[str, ...]) -> str:
+        return _select(name, label, choices, chosen.get(name, ""))
+
+    def text(name: str, label: str, start: str = "", **options: str) -> str:
+        return text_input(name, label, chosen.get(name, start), **options)
+
     hidden = "".join(
         f"<input type='hidden' name='query_{key}' value='{html.escape(value, quote=True)}'>"
         for key, value in catalog_query.items()
     )
     fields = (
         hidden
-        + _select("format", "Format", ("json", "xml", "csv", "html", "sql", "amc", "pictures"))
+        + select("format", "Format", ("json", "xml", "csv", "html", "sql", "amc", "pictures"))
+        + "<p>CSV and SQL let you choose the columns. The other formats always have every field "
+        "they can hold, so that nothing is lost.</p>"
         + _select("scope", "Movies", SCOPES, "Selected" if numbers else "All")
         + text_input("numbers", "Selected movie numbers, such as 1, 4, 7", numbers)
-        + _choice("sort", "Sort by", SORT_LABELS, "number")
-        + "<label><input type='checkbox' name='descending' value='1'> Descending order</label>"
-        + text_input("encoding", "XML encoding", "utf-8")
-        + _select("csv_dialect", "CSV format", ("Spreadsheet", "AMC"))
+        + sort_fields(metadata or {}, chosen, first="number")
+        + text("encoding", "XML encoding", "utf-8")
+        + select("csv_dialect", "CSV format", ("Spreadsheet", "AMC"))
         + "<fieldset><legend>CSV columns (Spreadsheet format)</legend>"
-        + text_input("csv_fields", "Columns in order, such as number, title (blank for all)")
-        + _select("csv_separator", "Separator", tuple(SEPARATORS))
-        + _select("csv_titles", "Title row", ("Yes", "No"))
-        + "<label><input type='checkbox' name='csv_quote' value='1'> Quote every value</label>"
-        + text_input("csv_line_break", "Replace line breaks with (blank to keep them)")
+        + text("csv_fields", "Columns in order, such as number, title (blank for all)")
+        + text(
+            "csv_separator",
+            "Separator: Comma, Semicolon, Tab or one character",
+            "Comma",
+            suggestions="separators",
+        )
+        + text("csv_quote_character", "Quote character, or None", '"', suggestions="quotes")
+        + select("csv_titles", "Title row", ("Yes", "No"))
+        + _tick("csv_quote", "Quote every value", chosen)
+        + _tick("csv_extras", "Add the Extras", chosen)
+        + text("csv_extra_separator", "Text between Extras", EXTRA_SEPARATOR)
+        + text("csv_line_break", "Replace line breaks with (blank to keep them)")
         + "</fieldset>"
         + "<fieldset><legend>SQL</legend>"
-        + text_input("sql_fields", "Columns, such as title, year (blank for all)")
-        + text_input("sql_table", "Movies table", "movies")
-        + text_input("sql_extras_table", "Extras table", "extras")
-        + _select("sql_database", "Database", SQL_DATABASES)
-        + _select("sql_extras", "Include Extras", ("Yes", "No"))
-        + _select("sql_action", "Commands", SQL_ACTIONS)
-        + text_input("sql_line_break", "Replace line breaks with (blank to keep them)")
+        + text("sql_fields", "Columns, such as title, year (blank for all)")
+        + text("sql_table", "Movies table", "movies")
+        + text("sql_extras_table", "Extras table", "extras")
+        + select("sql_database", "Database", SQL_DATABASES)
+        + select("sql_extras", "Include Extras", ("Yes", "No"))
+        + select("sql_action", "Commands", SQL_ACTIONS)
+        + text("sql_date_format", "Date format, such as dd/mm/yyyy (blank for yyyy-mm-dd)")
+        + text("sql_line_break", "Replace line breaks with (blank to keep them)")
         + "</fieldset>"
         + "<fieldset><legend>Pictures inside a catalog export (except HTML)</legend>"
-        + _select("pictures", "Pictures", tuple(EXPORT_PICTURES))
-        + _select("include", "Which pictures", tuple(PICTURE_INCLUDE.values()))
-        + _select("picture_source", "Now stored as", ("Any", *PICTURE_SOURCES.values()))
+        + select("pictures", "Pictures", tuple(EXPORT_PICTURES))
+        + select("include", "Which pictures", tuple(PICTURE_INCLUDE.values()))
+        + select("picture_source", "Now stored as", ("Any", *PICTURE_SOURCES.values()))
         + "</fieldset>"
-        + naming_fields(metadata or {}, "File names for a pictures export", folder=True)
+        + naming_fields(
+            metadata or {}, "File names for a pictures export", folder=True, chosen=chosen
+        )
         + "<fieldset><legend>HTML</legend>"
         + _file("template", "Optional AMC HTML template", ".html,.htm")
-        + _select("html_pictures", "Copy pictures into the ZIP", HTML_PICTURES)
-        + text_input("html_max_width", "Maximum picture width in pixels", kind="number")
-        + text_input("html_max_height", "Maximum picture height in pixels", kind="number")
+        + select("html_pictures", "Copy pictures into the ZIP", HTML_PICTURES)
+        + text("html_max_width", "Maximum picture width in pixels", kind="number")
+        + text("html_max_height", "Maximum picture height in pixels", kind="number")
         + "</fieldset>"
+        + _CSV_LISTS
+        + remember_box()
     )
     return post_form(
         "/manage/export",
@@ -400,16 +493,19 @@ def read_catalog(upload: Upload, options: dict[str, str]) -> Catalog:
     with tempfile.TemporaryDirectory(prefix="amc-web-import-") as directory:
         path = Path(directory) / f"catalog{suffix}"
         path.write_bytes(upload.data)
-        delimiters = {"Comma": ",", "Semicolon": ";", "Tab": "\t"}
-        delimiter = options.get("delimiter", "Comma")
-        if delimiter not in delimiters:
-            raise ValueError("Choose a supported CSV separator.")
+        delimiter = parse_separator(options.get("delimiter", "Comma"))
+        csv_format = csv_format_from_text(
+            options.get("csv_quote", '"'),
+            options.get("csv_extra_separator", ""),
+            options.get("csv_line_break", ""),
+        )
         return load(
             path,
             max_bytes=UPLOAD_LIMIT,
             native_encoding=options.get("native_encoding", "cp1252"),
             csv_encoding=options.get("csv_encoding", "utf-8-sig"),
-            csv_delimiter=delimiters[delimiter],
+            csv_delimiter=delimiter,
+            csv_format=csv_format,
             csv_columns=parse_columns(options.get("csv_columns", "")),
         )
 
@@ -522,16 +618,27 @@ def csv_layout(form: dict[str, str]) -> CsvLayout | None:
     titles = form.get("csv_titles", "Yes") != "No"
     quote_all = form.get("csv_quote") == "1"
     line_break = form.get("csv_line_break") or None
+    quote = form.get("csv_quote_character", '"')
+    extras = form.get("csv_extras") == "1"
     if form.get("format") != "csv" or (
         not text.strip()
         and separator == "Comma"
         and titles
         and not quote_all
+        and not extras
+        and quote.strip() == '"'
         and line_break is None
     ):
         return None
     return layout_from_text(
-        text, separator=separator, titles=titles, quote_all=quote_all, line_break=line_break
+        text,
+        separator=separator,
+        titles=titles,
+        quote_all=quote_all,
+        line_break=line_break,
+        quote=quote,
+        extras=extras,
+        extra_separator=form.get("csv_extra_separator", ""),
     )
 
 
@@ -574,6 +681,12 @@ $$ITEM_END</body></html>
 """
 
 
+def export_order(form: Mapping[str, str], metadata: dict[str, object]) -> dict[str, Any]:
+    """Return the sort arguments of an export. A form without a sort field uses numbers."""
+    keys = sort_keys({"sort": "number", **form}, metadata)
+    return {"sort_by": keys or None, "sort_reverse": not keys and form.get("descending") == "1"}
+
+
 def _write_html(
     service: CatalogService,
     form: dict[str, str],
@@ -591,8 +704,7 @@ def _write_html(
         target,
         full_template=source,
         movies=movies,
-        sort_by=form.get("sort", "number"),
-        sort_reverse=form.get("descending") == "1",
+        **export_order(form, service.catalog.metadata),
         copy_pictures=pictures != "No",
         extra_pictures=pictures == "Movie and Extra pictures",
         picture_problems=problems,
@@ -642,8 +754,7 @@ def export_bytes(
                 target,
                 format=kind,
                 movies=movies,
-                sort_by=form.get("sort", "number"),
-                sort_reverse=form.get("descending") == "1",
+                **export_order(form, service.catalog.metadata),
                 xml_encoding=form.get("encoding", "utf-8") if kind == "xml" else "utf-8",
                 csv_amc_compatible=kind == "csv" and form.get("csv_dialect") == "AMC",
                 csv_layout=csv_layout(form),

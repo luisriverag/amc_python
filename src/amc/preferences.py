@@ -18,6 +18,14 @@ import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from .export_settings import (
+    ColumnMap,
+    ExportSetting,
+    maps_from,
+    maps_records,
+    settings_from,
+    settings_records,
+)
 from .extras_view import ExtrasView, view_from_record
 from .grouping import GroupOptions, stored_group_options
 from .presentation import VIEW_FILTERS as VALID_VIEW_FILTERS
@@ -229,6 +237,9 @@ class GuiPreferences:
     recent_catalogs: tuple[str, ...] = ()
     recent_templates: tuple[str, ...] = ()
     print_presets: tuple[PrintPreset, ...] = ()
+    # Last and named choices of the export dialogs, and CSV column maps.
+    export_settings: tuple[ExportSetting, ...] = ()
+    column_maps: tuple[ColumnMap, ...] = ()
     # The site language that the Script Manager list is limited to. Empty shows every script.
     script_language: str = ""
     group_options: GroupOptions = GroupOptions()
@@ -322,6 +333,8 @@ def load_preferences(path: str | Path) -> GuiPreferences:
         print_presets=_print_presets(document.get("print_presets")),
         group_options=stored_group_options(document.get("group_options")),
         search_sites=stored_sites(document.get("search_sites")),
+        export_settings=settings_from(document.get("export_settings")),
+        column_maps=maps_from(document.get("column_maps")),
         player=string("player"),
         script_language=string("script_language"),
         extras_view=view_from_record(document.get("extras_view")),
@@ -465,6 +478,8 @@ def save_preferences(preferences: GuiPreferences, path: str | Path) -> None:
         "print_presets": [asdict(preset) for preset in preferences.print_presets],
         "group_options": asdict(preferences.group_options),
         "search_sites": site_records(preferences.search_sites),
+        "export_settings": settings_records(preferences.export_settings),
+        "column_maps": maps_records(preferences.column_maps),
         "view_filter": preferences.view_filter,
         "layout": preferences.layout,
         "desktop_theme": preferences.desktop_theme,

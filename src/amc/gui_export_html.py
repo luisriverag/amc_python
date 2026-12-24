@@ -1,0 +1,300 @@
+"""The export dialog for Ant Movie Catalog's own HTML templates."""
+
+from __future__ import annotations
+
+import os
+import tkinter as tk
+from collections.abc import Mapping
+from tkinter import filedialog, messagebox, ttk
+from typing import TYPE_CHECKING
+
+from .gui_common import _SERVICE_ERRORS, make_modal
+from .gui_export import flag_text, open_exported
+from .gui_saved_choices import SettingsBar
+from .template_files import recent_templates, remember_templates
+from .translations import local
+
+if TYPE_CHECKING:
+    from .gui import CatalogWindow
+
+
+def _pixels(text: str) -> int | None:
+    """Read a picture size. A blank field means no limit."""
+    text = text.strip()
+    if not text:
+        return None
+    if not text.isdecimal() or len(text) > 8:
+        raise ValueError("Enter picture sizes as whole numbers.")
+    return int(text)
+
+
+_TEXTS = (
+    "full_template",
+    "individual_template",
+    "individual_filename",
+    "picture_directory",
+    "max_width",
+    "max_height",
+)
+_FLAGS = ("full", "individual", "copy_pictures", "pictures_only_if_missing", "extra_pictures")
+
+
+def _export_html_template(self: CatalogWindow, destination: str) -> None:
+    """Render Ant Movie Catalog's own $$TAG_NAME HTML templates."""
+    HtmlTemplateDialog(self, destination)
+
+
+def _set_state(widgets: list[ttk.Widget], enabled: bool) -> None:
+    for widget in widgets:
+        widget.state(["!disabled" if enabled else "disabled"])
+
+
+class HtmlTemplateDialog:
+    """Choose templates for the full catalog page and for one page per movie.
+
+    Distinct from AMC Python's own {{MOVIES}} export: this takes real AMC template files,
+    like the "Full" and "Individual" tabs of the original. See amc.html_template for the tags.
+    """
+
+    def __init__(self, window: CatalogWindow, destination: str) -> None:
+        self.window = window
+        self.destination = destination
+        self.dialog = dialog = tk.Toplevel(window)
+        dialog.title("Export HTML template")
+        dialog.transient(window.winfo_toplevel())
+        self.full = tk.BooleanVar(value=True)
+        self.full_template = tk.StringVar()
+        self.individual = tk.BooleanVar(value=False)
+        self.individual_template = tk.StringVar()
+        self.individual_dir = tk.StringVar()
+        self.individual_filename = tk.StringVar(value="{number}.html")
+        self.copy_pictures = tk.BooleanVar(value=False)
+        self.picture_directory = tk.StringVar(value="pictures")
+        self.pictures_only_if_missing = tk.BooleanVar(value=False)
+        self.extra_pictures = tk.BooleanVar(value=False)
+        self.max_width = tk.StringVar()
+        self.max_height = tk.StringVar()
+        full_entry = self._build_templates()
+        self._build_pictures()
+        self.scope, self.sort, row = window._build_export_scope_controls(dialog, 10)
+        ttk.Label(dialog, text=local(window, "The template decides which fields appear.")).grid(
+            row=row, column=0, columnspan=3, sticky="w", padx=8, pady=(8, 0)
+        )
+        self.open_after = tk.BooleanVar(value=False)
+        ttk.Checkbutton(
+            dialog, text=local(window, "Open the exported file"), variable=self.open_after
+        ).grid(row=row + 1, column=0, columnspan=3, sticky="w", padx=8, pady=(8, 0))
+        self.saved = SettingsBar(
+            window,
+            dialog,
+            dialog,
+            "html_template",
+            read=self.values,
+            apply=self.apply,
+            check=self.check,
+        )
+        self.saved.frame.grid(row=row + 2, column=0, columnspan=3, sticky="w", padx=8, pady=(12, 0))
+        buttons = ttk.Frame(dialog)
+        buttons.grid(row=row + 3, column=0, columnspan=3, sticky="e", padx=8, pady=8)
+        ttk.Button(buttons, text=local(window, "Cancel"), command=dialog.destroy).pack(
+            side="left", padx=(0, 4)
+        )
+        ttk.Button(buttons, text=local(window, "Export..."), command=self.accept).pack(side="left")
+        dialog.columnconfigure(1, weight=1)
+        make_modal(dialog, focus=full_entry)
+
+    def browse_template(self, target: tk.StringVar, title: str) -> None:
+        chosen = filedialog.askopenfilename(
+            parent=self.dialog,
+            title=title,
+            filetypes=(("HTML template", "*.html *.htm"), ("All files", "*")),
+        )
+        if chosen:
+            target.set(chosen)
+
+    def browse_dir(self) -> None:
+        chosen = filedialog.askdirectory(
+            parent=self.dialog,
+            title=local(self.dialog, "Choose a folder for individual movie pages"),
+        )
+        if chosen:
+            self.individual_dir.set(chosen)
+
+    def _build_templates(self) -> ttk.Combobox:
+        dialog = self.dialog
+        recent = recent_templates(self.window)
+
+        def label(text: str, row: int, pady: tuple[int, int] = (0, 0)) -> None:
+            ttk.Label(dialog, text=text).grid(
+                row=row, column=0, sticky="w", padx=(24, 8), pady=pady
+            )
+
+        ttk.Checkbutton(dialog, text="Full catalog page", variable=self.full).grid(
+            row=0, column=0, columnspan=3, sticky="w", padx=8, pady=(8, 0)
+        )
+        label("Template:", 1)
+        full_entry = ttk.Combobox(dialog, textvariable=self.full_template, values=recent, width=40)
+        full_entry.grid(row=1, column=1, sticky="we", pady=(0, 8))
+        full_browse = ttk.Button(
+            dialog,
+            text="Browse...",
+            command=lambda: self.browse_template(
+                self.full_template, "Choose a full-catalog template"
+            ),
+        )
+        full_browse.grid(row=1, column=2, padx=8, pady=(0, 8))
+        ttk.Checkbutton(dialog, text="Individual movie pages", variable=self.individual).grid(
+            row=2, column=0, columnspan=3, sticky="w", padx=8
+        )
+        label("Template:", 3)
+        page_entry = ttk.Combobox(
+            dialog, textvariable=self.individual_template, values=recent, width=40
+        )
+        page_entry.grid(row=3, column=1, sticky="we")
+        page_browse = ttk.Button(
+            dialog,
+            text="Browse...",
+            command=lambda: self.browse_template(
+                self.individual_template, "Choose an individual-movie template"
+            ),
+        )
+        page_browse.grid(row=3, column=2, padx=8)
+        label("Folder:", 4, (4, 0))
+        dir_entry = ttk.Entry(dialog, textvariable=self.individual_dir, width=40)
+        dir_entry.grid(row=4, column=1, sticky="we", pady=(4, 0))
+        dir_browse = ttk.Button(dialog, text="Browse...", command=self.browse_dir)
+        dir_browse.grid(row=4, column=2, padx=8, pady=(4, 0))
+        label("Filename pattern:", 5, (4, 8))
+        filename_entry = ttk.Entry(dialog, textvariable=self.individual_filename, width=40)
+        filename_entry.grid(row=5, column=1, sticky="we", pady=(4, 8))
+        self._follow(self.individual, [page_entry, page_browse, dir_entry, dir_browse])
+        self._follow(self.individual, [filename_entry])
+        self._follow(self.full, [full_entry, full_browse])
+        return full_entry
+
+    def _follow(self, variable: tk.BooleanVar, widgets: list[ttk.Widget]) -> None:
+        """Enable the widgets while the box is ticked."""
+        _set_state(widgets, variable.get())
+        variable.trace_add("write", lambda *_args: _set_state(widgets, variable.get()))
+
+    def _build_pictures(self) -> None:
+        dialog, window = self.dialog, self.window
+        ttk.Checkbutton(dialog, text="Copy pictures", variable=self.copy_pictures).grid(
+            row=6, column=0, columnspan=3, sticky="w", padx=8
+        )
+        ttk.Label(dialog, text="Picture folder:").grid(
+            row=7, column=0, sticky="w", padx=(24, 8), pady=(4, 8)
+        )
+        folder = ttk.Entry(dialog, textvariable=self.picture_directory, width=40)
+        folder.grid(row=7, column=1, sticky="we", pady=(4, 8))
+        missing = ttk.Checkbutton(
+            dialog, text="Only if missing", variable=self.pictures_only_if_missing
+        )
+        missing.grid(row=7, column=2, sticky="w", padx=8, pady=(4, 8))
+        extras = ttk.Checkbutton(
+            dialog, text=local(window, "Include Extra pictures"), variable=self.extra_pictures
+        )
+        extras.grid(row=8, column=0, columnspan=3, sticky="w", padx=(24, 8))
+        widgets: list[ttk.Widget] = [folder, missing, extras]
+        sizes = ttk.Frame(dialog)
+        sizes.grid(row=9, column=0, columnspan=3, sticky="w", padx=(24, 8), pady=(4, 0))
+        for label, size in (
+            ("Maximum width", self.max_width),
+            ("Maximum height", self.max_height),
+        ):
+            ttk.Label(sizes, text=local(window, label)).pack(side="left", padx=(0, 4))
+            entry = ttk.Entry(sizes, textvariable=size, width=7)
+            entry.pack(side="left", padx=(0, 12))
+            widgets.append(entry)
+        ttk.Label(sizes, text=local(window, "Pixels. Blank keeps the size.")).pack(side="left")
+        self._follow(self.copy_pictures, widgets)
+
+    def values(self) -> dict[str, str]:
+        """Return the choices to remember. The page folder is left out on purpose."""
+        return {
+            "scope": self.scope.get(),
+            "sort": self.sort.text(),
+            "open": flag_text(self.open_after.get()),
+            **{name: getattr(self, name).get() for name in _TEXTS},
+            **{name: flag_text(getattr(self, name).get()) for name in _FLAGS},
+        }
+
+    def apply(self, values: Mapping[str, str]) -> list[str]:
+        missing = self.sort.set_text(values.get("sort", ""))
+        self.scope.set(values.get("scope", "all"))
+        self.open_after.set(values.get("open") == "1")
+        self.individual_dir.set("")
+        for name in _TEXTS[:2]:
+            path = values.get(name, "")
+            if path and not os.path.isfile(path):
+                missing.append(path)
+                path = ""
+            getattr(self, name).set(path)
+        for name in _TEXTS[2:]:
+            getattr(self, name).set(values.get(name, ""))
+        for name in _FLAGS:
+            getattr(self, name).set(values.get(name) == "1")
+        return missing
+
+    def check(self) -> None:
+        self.sort.keys()
+        for size in (self.max_width, self.max_height):
+            _pixels(size.get())
+
+    def _refuse(self, text: str) -> None:
+        messagebox.showerror(
+            local(self.dialog, "Export HTML template"),
+            local(self.window, text),
+            parent=self.dialog,
+        )
+
+    def accept(self) -> None:
+        full, individual = self.full.get(), self.individual.get()
+        if not full and not individual:
+            self._refuse("Choose at least one of Full catalog page or Individual movie pages.")
+            return
+        if full and not self.full_template.get():
+            self._refuse("Choose a template file for the full catalog page.")
+            return
+        if individual and not self.individual_template.get():
+            self._refuse("Choose a template file for individual movie pages.")
+            return
+        movies = self.window._movies_by_scope(self.scope.get())
+        if movies is not None and not movies:
+            self._refuse("No movies match that scope.")
+            return
+        unresized: list[str] = []
+        copying = self.copy_pictures.get()
+        try:
+            written = self.window.service.export_html_template(
+                self.destination,
+                full_template=self.full_template.get() if full else None,
+                individual_template=self.individual_template.get() if individual else None,
+                individual_dir=self.individual_dir.get() or None,
+                individual_filename=self.individual_filename.get() or "{number}.html",
+                movies=movies,
+                **self.sort.arguments(),
+                copy_pictures=copying,
+                picture_directory=self.picture_directory.get() or "pictures",
+                pictures_only_if_missing=self.pictures_only_if_missing.get(),
+                extra_pictures=copying and self.extra_pictures.get(),
+                max_width=_pixels(self.max_width.get()) if copying else None,
+                max_height=_pixels(self.max_height.get()) if copying else None,
+                unresized=unresized,
+            )
+        except _SERVICE_ERRORS as error:
+            messagebox.showerror(
+                local(self.dialog, "Could not export catalog"), str(error), parent=self.dialog
+            )
+            return
+        self.saved.remember()
+        open_after = self.open_after.get()
+        self.dialog.destroy()
+        used = ((full, self.full_template), (individual, self.individual_template))
+        remember_templates(self.window, *(path.get() for enabled, path in used if enabled))
+        message = "\n".join([f"Wrote {len(written)} file(s).", *unresized[:10]])
+        if len(unresized) > 10:
+            message += f"\n(+{len(unresized) - 10})"
+        messagebox.showinfo(local(self.window, "Export complete"), message, parent=self.window)
+        if open_after and full:
+            open_exported(self.window, self.destination)

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 
 from .catalog import Catalog
@@ -57,6 +59,8 @@ class SqlLayout:
     line_break: str | None = None
     # MySQL and MariaDB read a backslash as an escape. Other databases do not.
     escape_backslashes: bool = True
+    # Such as ``dd/mm/yyyy``. Blank text keeps year, month and day as they are stored.
+    date_format: str = ""
 
 
 def sql_layout_from_text(text: str = "", **options) -> SqlLayout:
@@ -66,6 +70,54 @@ def sql_layout_from_text(text: str = "", **options) -> SqlLayout:
         name if name.startswith(_CUSTOM) else name.lower().replace(" ", "_") for name in names
     )
     return SqlLayout(columns or MOVIE_FIELDS, **options)
+
+
+_DATE_PART = re.compile(r"'([^']*)'|\"([^\"]*)\"|(y+|m+|d+)|([^a-z'\"])", re.IGNORECASE)
+_DATE_PARTS: dict[str, Callable[[date], str]] = {
+    "yyyy": lambda day: f"{day.year:04}",
+    "yy": lambda day: f"{day.year % 100:02}",
+    "mm": lambda day: f"{day.month:02}",
+    "m": lambda day: str(day.month),
+    "dd": lambda day: f"{day.day:02}",
+    "d": lambda day: str(day.day),
+}
+
+
+def date_writer(text: str) -> Callable[[str], str]:
+    """Return a function that writes a stored date in the chosen format.
+
+    A value that is not a complete date stays as it is.
+    """
+    text = text.strip()
+    parts: list[Callable[[date], str]] = []
+    position = 0
+    named = False
+    while position < len(text):
+        match = _DATE_PART.match(text, position)
+        code = match[3].casefold() if match and match[3] else ""
+        if match is None or (code and code not in _DATE_PARTS) or len(text) > 40:
+            raise ValueError(
+                "Build the SQL date format from yyyy, yy, mm, m, dd and d. "
+                "Put other letters in quotes."
+            )
+        if code:
+            named = True
+            parts.append(_DATE_PARTS[code])
+        else:
+            literal = next(item for item in match.groups() if item is not None)
+            parts.append(lambda _day, literal=literal: literal)  # type: ignore[misc]
+        position = match.end()
+    if text and (not named or not text.isprintable()):
+        raise ValueError("The SQL date format needs a year, month or day.")
+
+    def write(value: str) -> str:
+        try:
+            day = date.fromisoformat(value)
+        except ValueError:
+            return value
+        return "".join(part(day) for part in parts) if parts else value
+
+    return write
 
 
 def _table(name: str) -> str:
@@ -96,6 +148,9 @@ def write_sql(catalog: Catalog, path: str | Path, layout: SqlLayout) -> None:
         raise ValueError("Choose a column to update besides the movie number.")
     if (layout.line_break or "").endswith("\\"):
         raise ValueError("Line break text cannot end with a backslash.")
+    write_date = date_writer(layout.date_format)
+    # Databases accept only these forms in a date column.
+    plain_dates = write_date("2001-02-03") in {"2001-02-03", "20010203"}
     movies, extras = _table(layout.movies_table), _table(layout.extras_table)
     if layout.extras and movies.casefold() == extras.casefold():
         raise ValueError("Use different names for the two SQL tables.")
@@ -125,6 +180,10 @@ def write_sql(catalog: Catalog, path: str | Path, layout: SqlLayout) -> None:
             for item in editable_custom_fields(movie, catalog.metadata):
                 if (key := _CUSTOM + item.tag) in types:
                     types[key] = _CUSTOM_TYPES.get(item.kind, "TEXT")
+
+    dates = {name for name, kind in types.items() if kind == "DATE"}
+    if not plain_dates:
+        types |= dict.fromkeys(dates, "TEXT")
 
     with _atomic_text(Path(path), newline="\n") as stream:
         if layout.drop:
@@ -158,8 +217,11 @@ def write_sql(catalog: Catalog, path: str | Path, layout: SqlLayout) -> None:
                 value = custom.get(name, "") if name.startswith(_CUSTOM) else getattr(movie, name)
                 if name == "title":
                     value = movie.display_title()
+                if name in dates:
+                    value = write_date(str(value or ""))
                 # A blank is not a valid number or date in a strict database.
-                values.append(quoted(None if value == "" and types[name] != "TEXT" else value))
+                blank = value == "" and (types[name] != "TEXT" or name in dates)
+                values.append(quoted(None if blank else value))
             if layout.update:
                 pairs = ", ".join(f"{c} = {v}" for c, v in zip(columns, values, strict=True))
                 stream.write(f"UPDATE {movies} SET {pairs} WHERE NUM = {movie.number};\n")

@@ -6,7 +6,6 @@ import argparse
 import base64
 import functools
 import io
-import os
 import re
 import subprocess
 import sys
@@ -26,6 +25,8 @@ from tkinterweb import HtmlFrame
 from . import (
     __version__,
     gui_editor,
+    gui_export,
+    gui_export_html,
     gui_extras,
     gui_fields,
     gui_grouping,
@@ -47,10 +48,9 @@ from . import (
 )
 from .advanced_search import Predicate
 from .application import CatalogService
-from .catalog import SEARCH_FIELDS, sort_movies
+from .catalog import SEARCH_FIELDS
 from .custom_fields import (
     editable_custom_fields,
-    sort_custom_values,
 )
 from .gui_common import (
     _SEARCH_FIELD_BY_LABEL,
@@ -59,6 +59,7 @@ from .gui_common import (
     make_modal,
     movie_row,
     movie_web_url,
+    open_with_default,
     parse_history_limit,
 )
 from .gui_extra_view import ExtraTiles
@@ -84,6 +85,7 @@ from .preferences import (
 )
 from .presentation import COLOR_TAGS as _COLOR_TAGS
 from .presentation import filter_movies, poster_source
+from .sorting import sort_by_keys
 from .storage import default_catalog_path
 from .translations import local
 
@@ -247,9 +249,9 @@ class CatalogWindow(ttk.Frame):
     export_catalog = gui_transfer.export_catalog
     export_html_template_dialog = gui_transfer.export_html_template_dialog
     _movies_by_scope = gui_transfer._movies_by_scope
-    _build_export_scope_controls = gui_transfer._build_export_scope_controls
-    _export_with_scope = gui_transfer._export_with_scope
-    _export_html_template = gui_transfer._export_html_template
+    _build_export_scope_controls = gui_export._build_export_scope_controls
+    _export_with_scope = gui_export._export_with_scope
+    _export_html_template = gui_export_html._export_html_template
     backup_catalog = gui_transfer.backup_catalog
     restore_catalog = gui_transfer.restore_catalog
     recover_snapshot = gui_transfer.recover_snapshot
@@ -1040,18 +1042,8 @@ class CatalogWindow(ttk.Frame):
         if self._advanced_predicate is not None:
             movies = [movie for movie in movies if self._advanced_predicate(movie)]
         if self.sort_field:
-            reverse_results = self.search_reverse.get()
             keys = ((self.sort_field, self.sort_reverse), *self._preferences.movie_secondary_sort)
-            for field, descending in reversed(keys):
-                if field.startswith("custom_"):
-                    movies = sort_custom_values(
-                        movies,
-                        self.service.catalog.metadata,
-                        field.removeprefix("custom_"),
-                        reverse=descending != reverse_results,
-                    )
-                else:
-                    movies = sort_movies(movies, field, reverse=descending != reverse_results)
+            movies = sort_by_keys(movies, metadata, keys, reverse=self.search_reverse.get())
         movies = self._filter_movie_group(movies)
         rows: dict[str, tuple[list[object], tuple[str, ...]]] = {}
         for movie in movies:
@@ -1669,10 +1661,8 @@ class CatalogWindow(ttk.Frame):
                 if not Path(player).is_absolute() or not Path(player).is_file():
                     raise ValueError("Choose an existing player executable.")
                 subprocess.Popen([player, str(path.resolve())])
-            elif sys.platform == "win32":
-                os.startfile(str(path))
             else:
-                subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(path)])
+                open_with_default(path)
         except _SERVICE_ERRORS as error:
             messagebox.showerror(local(self, "Media"), str(error), parent=self)
 

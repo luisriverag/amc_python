@@ -9,7 +9,6 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 from typing import TYPE_CHECKING
 
-from .catalog import sort_movies
 from .gui_common import _SERVICE_ERRORS, make_modal
 from .library_tools import LABELS, REPORTS, render_report
 from .model import Movie
@@ -21,6 +20,7 @@ from .preferences import (
     PrintPreset,
     save_preferences,
 )
+from .sorting import sort_by_keys
 from .storage import _atomic_text
 from .translations import local
 
@@ -40,7 +40,7 @@ def edit_html_template(self: CatalogWindow) -> None:
 def print_preview(self: CatalogWindow) -> None:
     dialog = tk.Toplevel(self)
     dialog.title(local(dialog, "Print Preview"))
-    scope, sort, reverse, row = self._build_export_scope_controls(dialog, 0)
+    scope, sort, row = self._build_export_scope_controls(dialog, 0)
 
     def picker(name: str, choices: tuple[str, ...], index: int) -> ttk.Combobox:
         ttk.Label(dialog, text=local(dialog, name)).grid(row=index, column=0, sticky="w", padx=8)
@@ -149,8 +149,7 @@ def print_preview(self: CatalogWindow) -> None:
             items = self._movies_by_scope(scope.get())
             if items is None:
                 items = list(self.service.catalog)
-            if sort.get():
-                items = sort_movies(items, sort.get(), reverse=reverse.get())
+            items = sort_by_keys(items, self.service.catalog.metadata, sort.keys())
             content = render_report(
                 items,
                 template.get(),

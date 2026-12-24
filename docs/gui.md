@@ -214,8 +214,8 @@ catalog. Search and text controls keep their own editing keys.
   preserve files already present there. Either path then opens an **Export
   options** dialog matching upstream's own Export screen: "Movies to
   include" (All/Selected/Checked/Visible, each showing a live count) and an
-  export-time "Sort by" field with a Reverse toggle, independent of the
-  catalog's own current order.
+  sort order of up to three fields, each with its own direction. The order
+  in the catalog does not change.
 - Create and restore validated, atomically replaced backups.
 - Add and edit all modeled scalar movie fields in a scrollable validated form;
   remove one movie or an extended table selection in a single atomic operation,
@@ -664,8 +664,12 @@ opens its directory.
 
 Use **File → Recover from Snapshot** to open a backup and save the recovered
 catalog under a new filename. Keep the original until you verify the copy.
-CSV import supports comma, semicolon or tab and UTF-8 or Windows-1252.
-**Columns** in the review window sets the movie field for each CSV column.
+CSV import first asks how to read the file: the separator, the encoding, the quote
+character, the text between Extras, and text that stands for a line break. The
+last answers are offered next time. **Columns** in the review window sets the movie
+field for each CSV column. Use **Save** there to keep the columns under a name.
+When a file has the same headings as a saved map or your last import, the review
+window offers **Use saved columns**. Nothing changes until you choose it.
 
 The review window lists every incoming movie and the existing movie it matches.
 Uncheck rows to leave them out. **Match by** compares the movie number, the title
@@ -708,15 +712,32 @@ offer recent templates.
 SQL export writes commands that create and fill a movies table and an Extras
 table. Choose the database type, because MySQL and MariaDB treat backslashes
 differently. **Delete existing tables first** removes those tables from the
-database when the commands run. Picture files are not copied.
+database when the commands run. **Date format** takes `yyyy`, `yy`, `mm`, `m`, `dd`
+and `d`, such as `dd/mm/yyyy`. Other formats than year-month-day make text columns.
 
 CSV export can use original AMC tags. **Columns** chooses and orders the fields,
 including custom fields, and sets the separator, title row, quotes and line breaks.
-It does not apply to the AMC layout. JSON export is also available.
+The separator and the quote can be any single character. **Check Extras** adds a
+column for each field of the Extras. One cell then holds the values of all Extras of
+a movie, with `<+>` between them. AMC Python and the original can both read them back.
+Pictures stored in the catalog do not fit in a CSV file, so their cell stays blank.
+**Columns** does not apply to the AMC layout. JSON export is also available.
+
+You can choose fields for CSV and SQL. The other formats always have every field
+they can hold, because leaving data out would lose it.
+
+Each kind of export remembers its last choices. **Saved settings** keeps them
+under names of your own: use **Save**, **Rename** and **Delete**, or choose
+**Standard settings** to start again. The export file and the folder for individual
+movie pages are never remembered. You choose them each time, and the usual question
+comes before a file is replaced. If a setting names a custom field or a template
+that is missing, the dialog leaves it out and says so.
+
+Tick **Open the exported file** to open it in its usual program afterwards.
 
 ## Printing and language
 
-In **File → Print Preview**, choose the scope, sort order, report, language
+In **File → Print Preview**, choose the scope, up to three sort fields, report, language
 and page orientation. Save and Preview writes an HTML file. Use the
 browser print dialog for a printer or PDF. The file contains catalog data.
 Use **Save Print Preset** to name the current paper size, orientation, and

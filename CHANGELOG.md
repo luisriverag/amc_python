@@ -58,6 +58,13 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 - Edit script properties, options and parameters in a form, on the desktop and web. Only the changed header lines are rewritten.
 - Restore the default options and parameters of a script, on the desktop and web.
 - Show every button of the desktop Script Manager. Some were cut off, and **Remember options** was hidden behind another button.
+- Remember the last choices of each kind of export on the desktop, and save them under names. File names are never remembered. The web remembers the last export and import choices in the browser if you want.
+- Save CSV column maps under names. The import review offers them for files with the same headings.
+- Export Extras to CSV and read them back. Use any single character as separator or quote.
+- **Changed:** CSV imports now turn Extra columns, such as `ETitle`, into Extras. Before, they were kept as plain extra values.
+- Sort exports and printed reports by up to three fields, each with its own direction, on the desktop, web and command line. `--sort-reverse` without `--sort-by` now turns the catalog order around.
+- Choose the date format of SQL exports.
+- Open an exported file afterwards on the desktop. This is off at first.
 
 ## [0.9.3] - 2026-12-24
 

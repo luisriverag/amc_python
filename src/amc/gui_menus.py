@@ -265,6 +265,9 @@ def _movie_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
     add_action(movie_menu, "Update from IMDb...", "Update from IMDb")
     movie_menu.add_command(label="AMC Script Manager...", command=self.run_catalog_script)
     movie_menu.add_separator()
+    self._add_tracked_menu_command(
+        movie_menu, "Change Number", "Change Number...", self.change_number
+    )
     add_action(movie_menu, "Renumber", "Renumber")
     return movie_menu
 
@@ -580,6 +583,7 @@ def update_action_states(self: CatalogWindow) -> None:
     self.import_button.configure(state="normal" if writable else "disabled")
     self.import_media_button.configure(state="normal" if writable else "disabled")
     self.restore_button.configure(state="normal" if writable else "disabled")
+    self._set_menu_state("Change Number", writable and selected == 1)
     self._set_action_state("Renumber", writable and len(self.service.catalog) > 0)
     self._set_action_state("Undo", writable and self.service.can_undo)
     self._set_action_state("Redo", writable and self.service.can_redo)

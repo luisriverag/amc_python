@@ -17,7 +17,7 @@ from dataclasses import replace
 from pathlib import Path
 from queue import Empty, Queue
 from threading import Thread
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox, simpledialog, ttk
 from tkinter import font as tkfont
 
 from PIL import Image, ImageTk, UnidentifiedImageError
@@ -1798,6 +1798,38 @@ class CatalogWindow(ttk.Frame):
             return
         self._discard_untracked_selection()
         self.refresh()
+
+    def change_number(self) -> None:
+        """Ask for the selected movie's new number, and offer to swap when it is taken."""
+        movie = self.selected()
+        if movie is None or not self.service.is_writable:
+            return
+        title = local(self, "Change Number")
+        number = simpledialog.askinteger(
+            title,
+            f"{movie.display_title()}\n{local(self, 'New number')}",
+            parent=self,
+            initialvalue=movie.number,
+            minvalue=1,
+        )
+        if number is None or number == movie.number:
+            return
+        taken = next((item for item in self.service.catalog if item.number == number), None)
+        if taken is not None and not messagebox.askyesno(
+            title,
+            f"{taken.display_title()} has number {number}. Swap the two numbers?",
+            parent=self,
+        ):
+            return
+        try:
+            self.service.change_number(movie.number, number, swap=taken is not None)
+        except _SERVICE_ERRORS as error:
+            messagebox.showerror(title, str(error), parent=self)
+            return
+        self._discard_untracked_selection()
+        self.refresh()
+        if self.table.exists(str(number)):
+            self._reveal_movie_row(str(number))
 
     def sort(self, field: str) -> None:
         reverse = self.sort_field == field and not self.sort_reverse

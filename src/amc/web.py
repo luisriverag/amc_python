@@ -1828,6 +1828,14 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     f"<datalist id='borrowers'>{suggestions}</datalist><button>Check out</button>",
                 )
             actions += post_form(
+                f"/edit/{movie.number}/number",
+                csrf,
+                revision
+                + text_input("number", "Movie number", movie.number, inputmode="numeric")
+                + "<label><input type='checkbox' name='swap' value='1'> "
+                "Swap if another movie has this number</label><button>Change number</button>",
+            )
+            actions += post_form(
                 f"/edit/{movie.number}/remove",
                 csrf,
                 revision
@@ -3519,6 +3527,12 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 service.check_out(number, form.get("borrower", ""))
             elif action == "in":
                 service.check_in(number)
+            elif action == "number":
+                text = form.get("number", "").strip()
+                if not re.fullmatch(r"[0-9]{1,9}", text, re.ASCII):
+                    raise ValueError("Enter a whole number.")
+                service.change_number(number, int(text), swap="swap" in form)
+                return f"/edit/{int(text)}"
             elif action == "picture":
                 if "picture" not in uploads:
                     raise ValueError("Choose a picture file.")

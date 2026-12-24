@@ -4406,3 +4406,28 @@ def test_movie_form_suggests_values_and_ignores_the_wheel(real_root, tmp_path):
     country.insert(0, "New Zealand")
     _buttons(dialog)["Save"].invoke()
     assert load(path).get(2).country == "New Zealand"
+
+
+def test_change_number_moves_swaps_and_undoes(real_root, tmp_path):
+    path = tmp_path / "movies.json"
+    save(Catalog([Movie(1, title="One"), Movie(2, title="Two")]), path)
+    window = CatalogWindow(real_root, path, preferences_path=tmp_path / "prefs.json")
+    window.table.selection_set("1")
+    real_root.update()
+
+    def numbers() -> dict[str, int]:
+        return {movie.title: movie.number for movie in load(path)}
+
+    with patch("amc.gui.simpledialog.askinteger", return_value=2):
+        with patch("amc.gui.messagebox.askyesno", return_value=False):
+            window.change_number()
+        assert numbers() == {"One": 1, "Two": 2}
+        with patch("amc.gui.messagebox.askyesno", return_value=True):
+            window.change_number()
+    assert numbers() == {"One": 2, "Two": 1}
+    assert window.selected().title == "One"
+    with patch("amc.gui.simpledialog.askinteger", return_value=9):
+        window.change_number()
+    assert numbers() == {"One": 9, "Two": 1}
+    window.undo()
+    assert numbers() == {"One": 2, "Two": 1}

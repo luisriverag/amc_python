@@ -1699,3 +1699,24 @@ def test_web_movie_and_extra_forms_suggest_catalog_values(tmp_path):
             assert b"<datalist id='suggest-country'><option value='&lt;Spain&gt;'>" in page
         page = request("/edit/2/extras", cookie=cookie)[2]
         assert b"<datalist id='suggest-category'><option value='Clip'>" in page
+
+
+def test_web_changes_or_swaps_a_movie_number(tmp_path):
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(Movie(title="One"))
+    service.add(Movie(title="Two"))
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+
+        def change(movie, number, **values):
+            revision = movie_revision(load(service.path).get(movie))
+            form = {"csrf": csrf, "revision": revision, "number": number, **values}
+            return request(f"/edit/{movie}/number", cookie=cookie, form=form)[0]
+
+        assert b"/edit/1/number" in request("/edit/1", cookie=cookie)[2]
+        for bad in ("", "0", "-1", "x", "2", "9999999999"):
+            assert change(1, bad) == 422
+        assert change(1, "7") == 303
+        assert {m.number: m.title for m in load(service.path)} == {7: "One", 2: "Two"}
+        assert change(7, "2", swap="1") == 303
+        assert {m.number: m.title for m in load(service.path)} == {2: "One", 7: "Two"}

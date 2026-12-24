@@ -504,6 +504,16 @@ class CatalogService:
         """Renumber all movies and persist the complete result."""
         self._persist(lambda catalog: catalog.renumber(start))
 
+    def change_number(self, number: int, new_number: int, *, swap: bool = False) -> None:
+        """Give one movie another number. With *swap*, trade it with the movie that has it."""
+        self.catalog.get(number)
+        numbers = {number: new_number}
+        if new_number != number and any(movie.number == new_number for movie in self.catalog):
+            if not swap:
+                raise ValueError(f"Movie {new_number} already uses that number.")
+            numbers[new_number] = number
+        self._persist(lambda catalog: catalog.change_numbers(numbers))
+
     def sort(self, field: str = "title", *, reverse: bool = False) -> None:
         """Sort movies and persist the new order as one operation."""
         self._persist(lambda catalog: catalog.sort(field, reverse=reverse))

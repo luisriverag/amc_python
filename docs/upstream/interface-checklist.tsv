@@ -952,7 +952,7 @@ main.dfm	1036	TBItemFileExport	TTBXItem	ActionFileExport		Available	Caption: Exp
 main.dfm	1039	TBItemFileProperties	TTBXItem	ActionFileProperties		Available	Caption: Properties...	-	Available	Missing	-	-	-	Web: Web has no properties page.
 main.dfm	1043	TBSeparatorFile	TTBXSeparatorItem			N/A	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 main.dfm	1045	TBItemMovieAdd	TTBXItem	ActionMovieAdd		Available	Caption: Add...	Web: Add movie	Available	Available	-	-	-	-
-main.dfm	1048	TBItemMovieNumber	TTBXItem	ActionMovieNumber		Partial	Caption: Change number...	-	Partial	Missing	-	-	-	Web: Numbers are automatic.
+main.dfm	1048	TBItemMovieNumber	TTBXItem	ActionMovieNumber		Available	Caption: Change number...	Movie → Change Number, Change number on the web	Available	Available	-	-	tests/gui/test_gui_display.py::test_change_number_moves_swaps_and_undoes | tests/integration/test_web_editor.py::test_web_changes_or_swaps_a_movie_number	A number that is in use can be swapped.
 main.dfm	1052	TBItemMovieDelete	TTBXItem	ActionMovieDelete		Available	Caption: Delete	Web: Remove movie	Available	Available	-	-	-	-
 main.dfm	1055	TBItemMovieFind	TTBXItem	ActionMovieFind		Partial	Caption: Find...	Web: Search	Partial	Available	-	-	-	-
 main.dfm	1058	TBItemRandom	TTBXItem	ActionMovieRandom		Available	Caption: Random	Web: Random movie	Available	Available	-	-	-	-
@@ -1014,7 +1014,7 @@ main.dfm	1263	MnuMovDel	TTBXItem	ActionMovieDelete		Available	Caption: Delete	We
 main.dfm	1266	MnuMovFnd	TTBXItem	ActionMovieFind		Partial	Caption: Find...	Web: Search	Partial	Available	-	-	-	-
 main.dfm	1269	MnuMovRan	TTBXItem	ActionMovieRandom		Available	Caption: Random	Web: Random movie	Available	Available	-	-	-	-
 main.dfm	1272	MnuMov__1	TTBXSeparatorItem			N/A	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
-main.dfm	1274	MnuMovNum	TTBXItem	ActionMovieNumber		Partial	Caption: Change number...	-	Partial	Missing	-	-	-	Web: Numbers are automatic.
+main.dfm	1274	MnuMovNum	TTBXItem	ActionMovieNumber		Available	Caption: Change number...	Movie → Change Number, Change number on the web	Available	Available	-	-	tests/gui/test_gui_display.py::test_change_number_moves_swaps_and_undoes | tests/integration/test_web_editor.py::test_web_changes_or_swaps_a_movie_number	A number that is in use can be swapped.
 main.dfm	1277	MnuMovPic	TTBXSubmenuItem	ActionMenuPicture		Partial	Caption: Picture	Web: Picture page	Partial	Partial	-	-	-	Web: Upload, crop and clear. No clipboard.
 main.dfm	1279	MnuMpiDis	TTBXItem	ActionMoviePictureShow		Partial	Caption: Display picture	Web: Picture link	Partial	Different	-	-	-	Web: The picture opens in a browser tab.
 main.dfm	1282	MnuMpiDck	TTBXItem	ActionPicUndock		Partial	Undock the picture	View Picture	Partial	Different	0.7.6	P1	tests/gui/test_gui_display.py::test_picture_clipboard_viewer_and_print_preview	Open a separate desktop viewer or the image URL in a browser tab.
@@ -1129,7 +1129,7 @@ main.dfm	1920	ActionMoviePaste	TAction	ActionMoviePaste	24662	Different	Copy or 
 main.dfm	1927	ActionMovieUndo	TAction	ActionMovieUndo	24666	Available	Undo movie changes	Undo	Available	Different	0.7.3	P1	tests/gui/test_gui_display.py::test_movie_clipboard_and_bulk_edit	Desktop history belongs to this window. Web Undo belongs to the server catalog.
 main.dfm	1934	ActionMovieDelete	TAction	ActionMovieDelete	32814	Available	Caption: Delete	Web: Remove movie	Available	Available	-	-	-	-
 main.dfm	1941	ActionMovieFilePath	TAction	ActionMovieFilePath		Partial	Caption: File Path	-	Partial	Missing	-	-	-	Web: The browser cannot open files on the server.
-main.dfm	1947	ActionMovieNumber	TAction	ActionMovieNumber	113	Partial	Caption: Change number...	-	Partial	Missing	-	-	-	Web: Numbers are automatic.
+main.dfm	1947	ActionMovieNumber	TAction	ActionMovieNumber	113	Available	Caption: Change number...	Movie → Change Number, Change number on the web	Available	Available	-	-	tests/gui/test_gui_display.py::test_change_number_moves_swaps_and_undoes | tests/integration/test_web_editor.py::test_web_changes_or_swaps_a_movie_number	A number that is in use can be swapped.
 main.dfm	1954	ActionMovieImportFiles	TAction	ActionMovieImportFiles	118	Partial	Import local files	Import Media	Partial	Partial	0.7.4	P0	tests/gui/test_gui_display.py::test_import_media_dialog_inspects_and_adds_a_real_file | tests/integration/test_web_editor.py::test_catalog_import_media_export_backup_and_restore	Browser folder selection stays within the configured media root.
 main.dfm	1961	ActionMenuGridFields	TAction	ActionMenuGridFields		Partial	Caption: Grid fields	Web: Table columns	Partial	Available	-	-	-	-
 main.dfm	1967	ActionMovieRenumber	TAction	ActionMovieRenumber		Available	Caption: Renumber...	-	Available	Missing	-	-	-	Web: Web cannot renumber movies.
@@ -1196,7 +1196,7 @@ main.dfm	2369	ActionMenuGroupsFormat	TAction	ActionMenuGroupsFormat		Partial	Cap
 main.dfm	2386	PopupMovieList	TTBXPopupMenu			N/A	-	-	N/A	N/A	-	-	-	Container. Its items are listed separately.
 main.dfm	2390	MnuMlpAdd	TTBXItem	ActionMovieAdd		Available	Caption: Add...	Web: Add movie	Available	Available	-	-	-	-
 main.dfm	2393	MnuMlpDel	TTBXItem	ActionMovieDelete		Available	Caption: Delete	Web: Remove movie	Available	Available	-	-	-	-
-main.dfm	2396	MnuMlpNum	TTBXItem	ActionMovieNumber		Partial	Caption: Change number...	-	Partial	Missing	-	-	-	Web: Numbers are automatic.
+main.dfm	2396	MnuMlpNum	TTBXItem	ActionMovieNumber		Available	Caption: Change number...	Movie → Change Number, Change number on the web	Available	Available	-	-	tests/gui/test_gui_display.py::test_change_number_moves_swaps_and_undoes | tests/integration/test_web_editor.py::test_web_changes_or_swaps_a_movie_number	A number that is in use can be swapped.
 main.dfm	2399	MnuMlpGet	TTBXSubmenuItem	ActionMenuGet		Partial	Caption: Get information	Web: Manage catalog	Partial	Partial	-	-	-	Web: Scripts, media import and IMDb update.
 main.dfm	2403	MnuMlpSch	TTBXSubmenuItem	ActionMovieSearch		Partial	Caption: Search on internet	-	Partial	Missing	-	-	-	Web: No web search command.
 main.dfm	2407	MnuMlp__1	TTBXSeparatorItem			N/A	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
@@ -1241,15 +1241,15 @@ main.dfm	2669	MnuHtml__1	TTBXSeparatorItem			N/A	-	-	N/A	N/A	-	-	-	Visual divide
 main.dfm	2671	MnuHtmlEdit	TTBXItem	MnuHtmlEditClick		Partial	-	HTML Template Editor	Partial	Missing	-	-	-	Open the template in the editor yourself.
 main.dfm	2755	PopupFields	TTBXPopupMenu			N/A	-	-	N/A	N/A	-	-	-	Container. Its items are listed separately.
 main.dfm	2760	PopupOperators	TTBXPopupMenu			N/A	-	-	N/A	N/A	-	-	-	Container. Its items are listed separately.
-number.dfm	1	NumberWin	TNumberWin			Missing	-	-	Missing	Missing	-	-	-	Numbers are automatic. Choosing a number for one movie is not available.
-number.dfm	32	btn1	TCorelButton			Missing	-	-	Missing	Missing	-	-	-	Numbers are automatic. Choosing a number for one movie is not available.
-number.dfm	41	btn2	TCorelButton	btn2Click		Missing	-	-	Missing	Missing	-	-	-	Numbers are automatic. Choosing a number for one movie is not available.
+number.dfm	1	NumberWin	TNumberWin			Available	-	Movie → Change Number, Change number on the web	Available	Available	-	-	tests/gui/test_gui_display.py::test_change_number_moves_swaps_and_undoes | tests/integration/test_web_editor.py::test_web_changes_or_swaps_a_movie_number	A number that is in use can be swapped.
+number.dfm	32	btn1	TCorelButton			Available	-	Movie → Change Number, Change number on the web	Available	Available	-	-	tests/gui/test_gui_display.py::test_change_number_moves_swaps_and_undoes | tests/integration/test_web_editor.py::test_web_changes_or_swaps_a_movie_number	A number that is in use can be swapped.
+number.dfm	41	btn2	TCorelButton	btn2Click		Available	-	Movie → Change Number, Change number on the web	Available	Available	-	-	tests/gui/test_gui_display.py::test_change_number_moves_swaps_and_undoes | tests/integration/test_web_editor.py::test_web_changes_or_swaps_a_movie_number	A number that is in use can be swapped.
 number.dfm	51	btn3	TCorelButton			N/A	-	-	N/A	N/A	-	-	-	Hidden button inherited from the base dialog.
 number.dfm	56	btn4	TCorelButton			N/A	-	-	N/A	N/A	-	-	-	Hidden button inherited from the base dialog.
 number.dfm	61	CBDoNotAsk	TCheckBox			Different	-	-	Different	Different	-	-	-	New movies always get the next number.
-number.dfm	70	ENumber	TAntJvSpinEdit			Missing	-	-	Missing	Missing	-	-	-	Numbers are automatic. Choosing a number for one movie is not available.
-number.dfm	82	grpNotUnique	TRadioGroup	grpNotUniqueClick		Missing	-	-	Missing	Missing	-	-	-	Numbers are automatic. Choosing a number for one movie is not available.
-number.dfm	96	btnFindNum	TTBXButton	btnFindNumClick		Missing	-	-	Missing	Missing	-	-	-	Numbers are automatic. Choosing a number for one movie is not available.
+number.dfm	70	ENumber	TAntJvSpinEdit			Available	-	Movie → Change Number, Change number on the web	Available	Available	-	-	tests/gui/test_gui_display.py::test_change_number_moves_swaps_and_undoes | tests/integration/test_web_editor.py::test_web_changes_or_swaps_a_movie_number	A number that is in use can be swapped.
+number.dfm	82	grpNotUnique	TRadioGroup	grpNotUniqueClick		Different	-	Movie → Change Number, Change number on the web	Different	Different	-	-	tests/gui/test_gui_display.py::test_change_number_moves_swaps_and_undoes | tests/integration/test_web_editor.py::test_web_changes_or_swaps_a_movie_number	A number that is in use can be swapped.
+number.dfm	96	btnFindNum	TTBXButton	btnFindNumClick		Different	-	Movie → Change Number, Change number on the web	Different	Different	-	-	tests/gui/test_gui_display.py::test_change_number_moves_swaps_and_undoes | tests/integration/test_web_editor.py::test_web_changes_or_swaps_a_movie_number	A number that is in use can be swapped.
 options.dfm	1	OptionsWin	TOptionsWin			Partial	-	Preferences	Partial	Missing	-	-	tests/gui/test_gui_display.py::test_preferences_dialog_opens_over_a_real_window	Few of the original settings exist. Web has no preferences page.
 options.dfm	18	Bevel1	TBevel			N/A	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options.dfm	22	AntAutoHintLabel1	TAntAutoHintLabel			N/A	-	-	N/A	N/A	-	-	-	Container. Its items are listed separately.

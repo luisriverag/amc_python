@@ -2337,7 +2337,7 @@ class _Host:
                         raise ValueError(
                             "SetCustomField requires a string within the script size limit"
                         )
-                    self.custom_values[custom_field.tag] = custom_field.validate(value)
+                    self.custom_values[custom_field.tag] = custom_field.stored(value)
                 return None
             if custom_field is None:
                 return ""

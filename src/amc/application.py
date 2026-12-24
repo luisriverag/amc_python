@@ -21,11 +21,13 @@ from .csv_format import STANDARD_CSV, CsvFormat
 from .custom_fields import (
     CustomFieldDefinition,
     add_custom_field_definition,
+    learn_choices,
     update_custom_field_definition,
 )
 from .errors import CatalogError
 from .extras_view import SortKeys, SortResult
 from .extras_view import sort_movies as sort_movie_extras
+from .field_options import FieldOptions
 from .html_template import export_html_template
 from .import_plan import ImportPlan, apply_plan
 from .loans import (
@@ -312,21 +314,43 @@ class CatalogService:
         )
 
     def edit_custom_field_definition(
-        self, definition: CustomFieldDefinition, *, label: str, choices: tuple[str, ...] | None
+        self,
+        definition: CustomFieldDefinition,
+        *,
+        label: str,
+        choices: tuple[str, ...] | None,
+        options: FieldOptions | None = None,
     ) -> None:
         """Save definition settings as one undoable change."""
-        self._persist(
-            lambda catalog: update_custom_field_definition(
-                catalog.metadata, definition, label=label, choices=choices
+        from .schema_review import drop_old_default
+
+        def change(catalog: Catalog) -> None:
+            update_custom_field_definition(
+                catalog.metadata, definition, label=label, choices=choices, options=options
             )
-        )
+            if options is not None:
+                drop_old_default(catalog.metadata, definition.namespace, definition.tag)
 
-    def add(self, movie: Movie) -> Movie:
+        self._persist(change)
+
+    def add(self, movie: Movie, *, learn: bool = False) -> Movie:
+        """Add a movie. With *learn*, lists that collect new values get them in the same save."""
         isolated = Movie.from_dict(movie.to_dict())
-        return self._persist(lambda catalog: catalog.add(isolated))
 
-    def replace(self, number: int, movie: Movie) -> Movie:
-        return self._persist(lambda catalog: catalog.replace(number, movie))
+        def change(catalog: Catalog) -> Movie:
+            if learn:
+                learn_choices(catalog.metadata, isolated)
+            return catalog.add(isolated)
+
+        return self._persist(change)
+
+    def replace(self, number: int, movie: Movie, *, learn: bool = False) -> Movie:
+        def change(catalog: Catalog) -> Movie:
+            if learn:
+                learn_choices(catalog.metadata, movie)
+            return catalog.replace(number, movie)
+
+        return self._persist(change)
 
     def remove(self, number: int) -> Movie:
         return self._persist(lambda catalog: catalog.remove(number))

@@ -33,7 +33,7 @@ from .custom_fields import (
     CUSTOM_FIELD_TYPES,
     CustomFieldDefinition,
     custom_field_definitions,
-    editable_custom_fields,
+    shown_custom_fields,
 )
 from .errors import CatalogError, ConflictError
 from .grouping import GroupOptions, MovieGroup
@@ -1086,7 +1086,7 @@ def render_movie(
         switch_label = "Full details"
     else:
         details = f"<dl>{details}</dl>"
-        custom = editable_custom_fields(movie, service.catalog.metadata)
+        custom = shown_custom_fields(movie, service.catalog.metadata)
         if custom:
             values = "".join(
                 f"<dt>{html.escape(field.label)}</dt><dd>{html.escape(field.value) or '—'}</dd>"

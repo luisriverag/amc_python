@@ -864,7 +864,7 @@ class MovieEditor:
             value = self.custom_readers[field.tag]()
             if value != field.value:
                 try:
-                    changes[field.tag] = field.validate(value)
+                    changes[field.tag] = field.stored(value)
                 except ValueError as error:
                     self.show_field_error(self.custom_widgets[field.tag], str(error))
                     return None

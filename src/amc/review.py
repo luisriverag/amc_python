@@ -763,11 +763,11 @@ def script_sources_window(parent: CatalogWindow) -> None:
 def structure_window(parent: CatalogWindow, editor: tk.Toplevel, field) -> None:
     from .custom_fields import CUSTOM_FIELD_TYPES, _definitions
     from .gui_common import make_modal
-    from .schema_review import field_defaults, plan_field_change
+    from .schema_review import current_default, plan_field_change
 
     source = parent.service.catalog
     try:
-        initial = field_defaults(source.metadata, field.namespace).get(field.tag, "")
+        initial = current_default(source.metadata, field)
     except ValueError as exc:
         messagebox.showerror(local(parent, "Change Field Structure"), str(exc), parent=editor)
         return

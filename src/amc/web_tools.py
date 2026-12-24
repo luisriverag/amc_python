@@ -16,12 +16,12 @@ from .custom_fields import (
     CustomFieldDefinition,
     _definitions,
     custom_field_definitions,
-    editable_custom_fields,
+    shown_custom_fields,
 )
 from .library_tools import REPORTS
 from .model import Movie
 from .presentation import COLOR_TAGS
-from .schema_review import FieldPlan, field_defaults
+from .schema_review import FieldPlan, current_default
 from .search_sites import SearchSite, search_links
 from .sorting import SortKey, check_sort, sort_choices
 from .web_edit import post_form, text_input
@@ -131,7 +131,7 @@ def column_cells(
     for name in columns:
         if name.startswith("custom:"):
             if custom is None:
-                custom = {item.tag: item.value for item in editable_custom_fields(movie, metadata)}
+                custom = {item.tag: item.value for item in shown_custom_fields(movie, metadata)}
             value: object = custom.get(name.removeprefix("custom:"), "")
         else:
             value = getattr(movie, name, "")
@@ -492,7 +492,7 @@ def structure_form(
     entry = next((item for item in entries if item["tag"] == field.tag), {})
     kind = str(entry.get("field_type", entry.get("type", "")))
     try:
-        default = field_defaults(metadata, field.namespace).get(field.tag, "")
+        default = current_default(metadata, field)
     except ValueError as error:
         return f"<p role='alert'>{html.escape(str(error))}</p>"
     kinds = {value: label for label, value in CUSTOM_FIELD_TYPES.items()}

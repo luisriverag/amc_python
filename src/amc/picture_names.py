@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .custom_fields import custom_field_definitions, editable_custom_fields
+from .custom_fields import custom_field_definitions, shown_custom_fields
 from .model import Movie
 from .supplementary import SupplementaryRow
 
@@ -68,7 +68,7 @@ class PictureNaming:
             first = movie.display_title()
         elif self.movie.startswith("custom:"):
             tag = self.movie.removeprefix("custom:").casefold()
-            fields = editable_custom_fields(movie, metadata)
+            fields = shown_custom_fields(movie, metadata)
             first = next((field.value for field in fields if field.tag.casefold() == tag), "")
         elif self.movie:
             first = getattr(movie, self.movie)

@@ -92,6 +92,7 @@ _XML_FIELDS = {
     "Picture": "picture",
 }
 _NATIVE_APP_METADATA_MARKER = ":amcpy1="
+_FIELD_ORDER = "amc_python_field_order"
 _PYTHON_TO_XML = {value: key for key, value in _XML_FIELDS.items()}
 _INTEGER_FIELDS = {
     "year",
@@ -260,7 +261,57 @@ def _load_native(path: Path, encoding: str, limits: NativeReadLimits | None) -> 
             "custom_fields": [asdict(field) for field in native.properties.custom_fields],
         },
     }
-    return Catalog(native.movies, metadata=metadata)
+    catalog = Catalog(native.movies, metadata=metadata)
+    order = metadata.pop(_FIELD_ORDER, None)
+    catalog.metadata.pop(_FIELD_ORDER, None)
+    return _with_field_order(catalog, order) if isinstance(order, list) else catalog
+
+
+def _field_tags(catalog: Catalog) -> list[str]:
+    native = catalog.metadata.get("native")
+    definitions = native.get("custom_fields", []) if isinstance(native, dict) else []
+    if not isinstance(definitions, list) or not all(isinstance(d, dict) for d in definitions):
+        return []
+    return [str(definition.get("tag", "")) for definition in definitions]
+
+
+def _original_field_order(catalog: Catalog) -> list[str] | None:
+    """Return the order that AMC needs in a file, or None when the fields have it already.
+
+    AMC sorts the definitions while it reads them. It then expects the values of each
+    movie in that order.
+    """
+    tags = _field_tags(catalog)
+    order = sorted(tags, key=lambda tag: tag.casefold().replace("_", " "))
+    if order == tags or len({tag.casefold() for tag in tags}) != len(tags):
+        return None
+    return order
+
+
+def _with_field_order(catalog: Catalog, order: list[str]) -> Catalog:
+    """Return a copy with its native custom fields in *order*. Leave other data alone."""
+    tags = _field_tags(catalog)
+    if sorted(tags) != sorted(map(str, order)) or len(set(tags)) != len(tags):
+        return catalog
+    native = catalog.metadata["native"]
+    assert isinstance(native, dict)
+    definitions = dict(zip(tags, native["custom_fields"], strict=True))
+    movies = []
+    for movie in catalog:
+        records = movie.extras.get("native_custom_values")
+        if isinstance(records, list) and tags == [
+            record.get("tag") if isinstance(record, dict) else None for record in records
+        ]:
+            values = dict(zip(tags, records, strict=True))
+            movie = replace(
+                movie,
+                extras={**movie.extras, "native_custom_values": [values[tag] for tag in order]},
+            )
+        movies.append(movie)
+    fields = [definitions[tag] for tag in order]
+    return Catalog(
+        movies, metadata={**catalog.metadata, "native": {**native, "custom_fields": fields}}
+    )
 
 
 def save(catalog: Catalog, path: str | Path) -> None:
@@ -302,10 +353,10 @@ def save_working_catalog(catalog: Catalog, path: Path) -> Catalog:
         for key in ("owner", "mail", "site", "description"):
             if key in xml:
                 native.setdefault(key, xml[key])
-    if app_metadata:
-        encoded = base64.b64encode(json.dumps(app_metadata, allow_nan=False).encode()).decode(
-            "ascii"
-        )
+    order = _original_field_order(catalog)
+    hidden = {**app_metadata, _FIELD_ORDER: _field_tags(catalog)} if order else app_metadata
+    if hidden:
+        encoded = base64.b64encode(json.dumps(hidden, allow_nan=False).encode()).decode("ascii")
         existing = native.get("gui_properties", "")
         native["gui_properties"] = f"{existing}{_NATIVE_APP_METADATA_MARKER}{encoded}"
     movies = []
@@ -322,6 +373,8 @@ def save_working_catalog(catalog: Catalog, path: Path) -> Catalog:
             )
         )
     writable = Catalog(movies, metadata={"native": native})
+    if order:
+        writable = _with_field_order(writable, order)
     persisted = catalog
 
     def validate(temporary: Path) -> None:
@@ -391,6 +444,8 @@ def save_native(
             catalog = _xml_to_native(catalog, xml)
         elif any("xml_movie_sections" in movie.extras for movie in catalog):
             catalog = _xml_to_native(catalog, {})
+    if order := _original_field_order(catalog):
+        catalog = _with_field_order(catalog, order)
     write_native_catalog(catalog, path, encoding=encoding, limits=limits)
 
 
@@ -703,8 +758,13 @@ def save_csv(catalog: Catalog, path: str | Path, *, amc_compatible: bool = False
             writer.writerow(row)
 
 
-def save_xml(catalog: Catalog, path: str | Path, *, encoding: str = "utf-8") -> None:
-    """Write an XML catalog that Ant Movie Catalog can import."""
+def save_xml(
+    catalog: Catalog, path: str | Path, *, encoding: str = "utf-8", movies: bool = True
+) -> None:
+    """Write an XML catalog that Ant Movie Catalog can import.
+
+    Without *movies*, the file has only the catalog settings, as a field definition file.
+    """
     path = Path(path)
     root = ET.Element("AntMovieCatalog", {"Format": "4.2.2 Python"})
     catalog_node = ET.SubElement(root, "Catalog")
@@ -742,7 +802,9 @@ def save_xml(catalog: Catalog, path: str | Path, *, encoding: str = "utf-8") -> 
                         ET.SubElement(field_node, "ListValue", {"Text": str(item)})
                 elif value not in (None, "", False, [], ()):
                     field_node.set(_snake_to_camel(key), str(value))
-    contents = ET.SubElement(catalog_node, "Contents")
+    contents = ET.Element("Contents")
+    if movies:
+        catalog_node.append(contents)
     retained_children: list[tuple[ET.Element, list[ET.Element]]] = []
     sidecars: dict[str, bytes] = {}
     for movie in catalog:

@@ -427,5 +427,5 @@ def movie_from_post(
         if field.kind == "ftText":
             value = _form_text(value, field.value)
         if value != field.value:
-            changes[field.tag] = field.validate(value)
+            changes[field.tag] = field.stored(value)
     return with_custom_values(replacement, metadata, changes)

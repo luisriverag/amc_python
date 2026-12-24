@@ -12,7 +12,8 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from .catalog import Catalog
-from .custom_fields import _definitions, editable_custom_fields
+from .custom_fields import _definitions, shown_custom_fields
+from .field_options import field_kind, read_options, unclosed_numeral
 from .model import Movie
 from .presentation import COLOR_TAGS
 from .supplementary import supplementary_rows
@@ -68,6 +69,9 @@ class StatField:
     step: int = 1
     separators: str = ",;\n"
     drop_notes: bool = False
+    # Options of custom fields: drop (II) too, and ignore an unclosed one.
+    drop_numerals: bool = False
+    patch: bool = False
 
     def name(self, say: Say = str) -> str:
         return f"{say(self.label)} ({say(self.group)})" if self.group else say(self.label)
@@ -131,8 +135,7 @@ def stat_fields(metadata: dict[str, object]) -> dict[str, StatField]:
     for namespace in ("native", "amc_xml"):
         for item in _definitions(metadata, namespace):
             field = _custom_field(item)
-            if field is not None:
-                fields.setdefault(field.key, field)
+            fields.setdefault(field.key, field)
     for name in _EXTRA_FIELDS:
         kind = {"category": "list", "checked": "choice"}.get(name, "text")
         label = "URL" if name == "url" else name.replace("_", " ").capitalize()
@@ -140,13 +143,9 @@ def stat_fields(metadata: dict[str, object]) -> dict[str, StatField]:
     return fields
 
 
-def _custom_field(item: dict[str, Any]) -> StatField | None:
-    def flag(name: str) -> bool:
-        return str(item.get(name, "")).casefold() == "true"
-
-    stored = str(item.get("field_type", item.get("type", "")))
-    if stored == "ftVirtual":
-        return None
+def _custom_field(item: dict[str, Any]) -> StatField:
+    options = read_options(item)
+    stored = field_kind(item)
     kind = {
         "ftInteger": "number",
         "ftReal": "real",
@@ -154,15 +153,17 @@ def _custom_field(item: dict[str, Any]) -> StatField | None:
         "ftReal2": "real",
         "ftDate": "date",
         "ftBoolean": "choice",
-    }.get(stored, "list" if flag("multi_values") else "text")
+    }.get(stored, "list" if options.multi_values else "text")
     return StatField(
         f"custom:{item['tag']}",
         str(item.get("name") or item["tag"]),
         kind,
         "Custom",
         5 if kind == "number" else 1,
-        str(item.get("multi_value_separator") or ",")[0],
-        flag("remove_parentheses"),
+        options.multi_value_separator,
+        options.remove_parentheses,
+        options.remove_parentheses,
+        options.patch_values,
     )
 
 
@@ -182,12 +183,29 @@ def find_field(metadata: dict[str, object], text: str) -> StatField:
     raise ValueError(f"Unknown statistics field: {text[:80]!r}.")
 
 
-def split_values(text: str, separators: str = ",;\n", *, drop_notes: bool = False) -> list[str]:
+def split_values(
+    text: str,
+    separators: str = ",;\n",
+    *,
+    drop_notes: bool = False,
+    drop_numerals: bool = False,
+    patch: bool = False,
+) -> list[str]:
     """Split a list. Separators inside parentheses do not count.
 
     With *drop_notes*, text in parentheses is removed, except Roman numerals
-    such as ``(II)`` that tell people with the same name apart.
+    such as ``(II)`` that tell people with the same name apart. *drop_numerals*
+    removes those too. *patch* treats an unclosed one, such as ``(II``, as normal text.
     """
+    if patch:
+        pattern = unclosed_numeral(separators)
+        hidden = split_values(
+            pattern.sub("\0", text),
+            separators,
+            drop_notes=drop_notes,
+            drop_numerals=drop_numerals,
+        )
+        return [part.replace("\0", "(") for part in hidden]
     depth = 0
     for character in text:
         depth += {"(": 1, ")": -1}.get(character, 0)
@@ -205,7 +223,7 @@ def split_values(text: str, separators: str = ",;\n", *, drop_notes: bool = Fals
             depth -= 1
             if not depth:
                 note = text[start : index + 1]
-                if not drop_notes or _ROMAN.fullmatch(note[1:-1]):
+                if not drop_notes or (not drop_numerals and _ROMAN.fullmatch(note[1:-1])):
                     current += note
         elif depth:
             continue
@@ -228,7 +246,7 @@ def _raw_values(movie: Movie, field: StatField, metadata: dict[str, object]) -> 
         return [getattr(row, name) for row in supplementary_rows(movie)]
     if field.key.startswith("custom:"):
         tag = field.key.removeprefix("custom:")
-        return [item.value for item in editable_custom_fields(movie, metadata) if item.tag == tag]
+        return [item.value for item in shown_custom_fields(movie, metadata) if item.tag == tag]
     if field.key == "extras_count":
         return [len(supplementary_rows(movie))]
     if field.key == "color_tag":
@@ -250,7 +268,13 @@ def _texts(field: StatField, values: Iterable[object]) -> dict[str, str]:
         if field.kind == "choice":
             text = _choice_text(text)
         parts = (
-            split_values(text, field.separators, drop_notes=field.drop_notes)
+            split_values(
+                text,
+                field.separators,
+                drop_notes=field.drop_notes,
+                drop_numerals=field.drop_numerals,
+                patch=field.patch,
+            )
             if field.kind == "list"
             else [" ".join(text.split())]
         )

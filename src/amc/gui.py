@@ -50,7 +50,7 @@ from .advanced_search import Predicate
 from .application import CatalogService
 from .catalog import SEARCH_FIELDS
 from .custom_fields import (
-    editable_custom_fields,
+    shown_custom_fields,
 )
 from .gui_common import (
     _SEARCH_FIELD_BY_LABEL,
@@ -1057,7 +1057,7 @@ class CatalogWindow(ttk.Frame):
             if self._custom_columns:
                 custom = {
                     field.tag: field.value
-                    for field in editable_custom_fields(movie, self.service.catalog.metadata)
+                    for field in shown_custom_fields(movie, self.service.catalog.metadata)
                 }
                 values.extend(custom.get(tag, "") for tag in self._custom_columns.values())
             rows[str(movie.number)] = (values, tags)
@@ -1345,7 +1345,7 @@ class CatalogWindow(ttk.Frame):
         custom = (
             [
                 f"{field.label}: {field.value or '—'}"
-                for field in editable_custom_fields(movie, self.service.catalog.metadata)
+                for field in shown_custom_fields(movie, self.service.catalog.metadata)
             ]
             if movie is not None
             else []

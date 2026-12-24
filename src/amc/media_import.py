@@ -227,6 +227,16 @@ def chosen_fields(movie: Movie, choices: MediaChoices) -> Movie:
     return replace(movie, **values)  # type: ignore[arg-type]
 
 
+def filled(movie: Movie, found: Movie) -> Movie:
+    """Fill the empty fields of a movie with the details of a file. Nothing is replaced."""
+    values: dict[str, object] = {
+        name: getattr(found, name)
+        for name in MEDIA_FIELDS
+        if getattr(movie, name) in (None, "") and getattr(found, name) not in (None, "")
+    }
+    return replace(movie, **values, extras={**found.extras, **movie.extras})  # type: ignore[arg-type]
+
+
 def _known_file(text: str, base: Path) -> str:
     """Return one form of a path, so that a link and a full path to a file are equal."""
     path = Path(text.replace("\\", "/"))

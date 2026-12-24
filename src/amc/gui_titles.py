@@ -1,4 +1,4 @@
-"""Choose the displayed title, and renumber movies in a chosen order."""
+"""The Preferences page for titles, and the window that renumbers movies."""
 
 from __future__ import annotations
 
@@ -9,7 +9,9 @@ from typing import TYPE_CHECKING
 
 from .export_settings import find_setting, make_setting, with_setting
 from .gui_common import _SERVICE_ERRORS, make_modal
+from .gui_preference_page import Page
 from .model import Movie
+from .preferences import GuiPreferences
 from .sorting import format_sort, parse_sort, sort_choices
 from .title_display import (
     ARTICLE_CHOICES,
@@ -18,7 +20,6 @@ from .title_display import (
     article_words,
     check_style,
     shown_title,
-    use_title_style,
 )
 from .translations import local
 
@@ -28,99 +29,58 @@ if TYPE_CHECKING:
 _EXAMPLE = Movie(title="The Matrix", original_title="The Matrix", translated_title="La matriz")
 
 
-def edit_title_style(self: CatalogWindow) -> None:
-    TitleStyleDialog(self)
+class TitlesPage(Page):
+    """The displayed title and leading articles, with an example."""
 
+    title = "Displayed title"
 
-class TitleStyleDialog:
-    """The window with the title setting and an example."""
-
-    def __init__(self, window: CatalogWindow) -> None:
-        self.window = window
-        style = window._preferences.title_style
-        self.dialog = dialog = tk.Toplevel(window)
-        dialog.title(self.say("Displayed Title"))
-        dialog.transient(window.winfo_toplevel())
-        dialog.columnconfigure(1, weight=1)
-        self.titles = {self.say(label): key for key, label in TITLE_CHOICES.items()}
-        self.articles = {self.say(label): key for key, label in ARTICLE_CHOICES.items()}
-        self.show = self._choice(0, "Show", self.titles, style.show)
-        self.template = tk.StringVar(dialog, value=style.template)
-        self.template_entry = self._entry(1, "Custom title", self.template)
-        self._note(2, "Write fields in brackets, such as [OriginalTitle] - [Year].")
-        self.article = self._choice(3, "Articles at the start", self.articles, style.articles)
-        self.words = tk.StringVar(dialog, value=", ".join(style.words))
-        self.words_entry = self._entry(4, "Articles", self.words)
-        self.example = self._note(5, "")
-        self._note(6, "This changes lists, pages and reports. It never changes your movies.")
-        buttons = ttk.Frame(dialog)
-        buttons.grid(row=7, column=0, columnspan=2, sticky="e", padx=12, pady=12)
-        for text, command in (("Cancel", dialog.destroy), ("Save", self.save)):
-            ttk.Button(buttons, text=self.say(text), command=command).pack(side="left", padx=(4, 0))
+    def build(self) -> None:
+        style = self.preferences.title_style
+        self.heading("Displayed title")
+        self.show = self.choice("Show", TITLE_CHOICES, style.show)
+        self.template, self.template_entry = self._entry("Custom title", style.template)
+        self.note("Write fields in brackets, such as [OriginalTitle] - [Year].")
+        self.heading("Articles at the start")
+        self.article = self.choice("", ARTICLE_CHOICES, style.articles)
+        self.words, self.words_entry = self._entry("Articles", ", ".join(style.words))
+        self.heading("Example")
+        self.example = self.note("")
+        self.note("This changes lists, pages and reports. It never changes your movies.")
+        for box in (self.show, self.article):
+            box.bind("<<ComboboxSelected>>", lambda _event: self.preview())
         for variable in (self.template, self.words):
             variable.trace_add("write", lambda *_args: self.preview())
-        dialog.bind("<Escape>", lambda _event: dialog.destroy())
-        dialog.bind("<Return>", lambda _event: self.save())
         self.preview()
-        make_modal(dialog, focus=self.show)
 
-    def say(self, text: str) -> str:
-        return local(self.window, text)
-
-    def _choice(self, row: int, label: str, choices: dict[str, str], start: str) -> ttk.Combobox:
-        ttk.Label(self.dialog, text=self.say(label)).grid(row=row, column=0, sticky="w", padx=12)
-        box = ttk.Combobox(self.dialog, values=tuple(choices), state="readonly", width=42)
-        box.set(next(text for text, key in choices.items() if key == start))
-        box.grid(row=row, column=1, sticky="ew", padx=(0, 12), pady=(10, 4))
-        box.bind("<<ComboboxSelected>>", lambda _event: self.preview())
-        return box
-
-    def _entry(self, row: int, label: str, variable: tk.StringVar) -> ttk.Entry:
-        ttk.Label(self.dialog, text=self.say(label)).grid(row=row, column=0, sticky="w", padx=12)
-        entry = ttk.Entry(self.dialog, textvariable=variable)
-        entry.grid(row=row, column=1, sticky="ew", padx=(0, 12), pady=4)
-        return entry
-
-    def _note(self, row: int, text: str) -> ttk.Label:
-        label = ttk.Label(self.dialog, text=self.say(text) if text else "", wraplength=460)
-        label.grid(row=row, column=0, columnspan=2, sticky="w", padx=12, pady=(2, 6))
-        return label
+    def _entry(self, label: str, value: str) -> tuple[tk.StringVar, ttk.Entry]:
+        variable = tk.StringVar(self.frame, value=value)
+        entry = ttk.Entry(self.row(label), textvariable=variable)
+        entry.pack(side="left", fill="x", expand=True)
+        return variable, entry
 
     def read(self) -> TitleStyle:
         return check_style(
             TitleStyle(
-                self.titles[self.show.get()],
-                self.articles[self.article.get()],
+                self.show.value(),
+                self.article.value(),
                 article_words(self.words.get()),
                 self.template.get(),
             )
         )
 
     def preview(self) -> None:
-        custom = self.titles[self.show.get()] == "template"
+        custom = self.show.value() == "template"
         self.template_entry.state(["!disabled" if custom else "disabled"])
-        moving = bool(self.articles[self.article.get()])
-        self.words_entry.state(["!disabled" if moving else "disabled"])
+        self.words_entry.state(["!disabled" if self.article.value() else "disabled"])
         movie = self.window.selected() or _EXAMPLE
         try:
-            text = f"{self.say('Example')}: {shown_title(movie, self.read())}"
+            text = shown_title(movie, self.read())
         except ValueError as error:
             text = str(error)
         self.example.configure(text=text if len(text) <= 200 else text[:199] + "…")
 
-    def save(self) -> None:
-        try:
-            style = self.read()
-        except ValueError as error:
-            messagebox.showerror(self.say("Displayed Title"), str(error), parent=self.dialog)
-            return
-        window = self.window
-        movie = window.selected()
-        window._preferences = replace(window._preferences, title_style=style)
-        use_title_style(style)
-        window._save_preferences()
-        self.dialog.destroy()
-        window.refresh(reveal=movie.number if movie is not None else None)
+    def save(self, preferences: GuiPreferences) -> GuiPreferences:
+        return replace(preferences, title_style=self.read())
 
 
 def renumber(self: CatalogWindow) -> None:

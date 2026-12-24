@@ -9,6 +9,7 @@ from tkinter import filedialog, messagebox, ttk
 from typing import TYPE_CHECKING
 
 from .gui_common import _SERVICE_ERRORS, make_modal
+from .gui_folders import pick
 from .gui_saved_choices import SettingsBar
 from .picture_names import EXTRA_PARTS, PREFIXES, PictureNaming, movie_parts
 from .picture_tools import INCLUDE, STORAGE, PictureResult, PictureWorkCancelled
@@ -261,8 +262,12 @@ class PictureExporter:
         return not self.stopped
 
     def run(self) -> None:
-        folder = filedialog.askdirectory(
-            parent=self.dialog, title=local(self.window, "Choose a folder for the pictures")
+        folder = pick(
+            self.window,
+            "export",
+            filedialog.askdirectory,
+            parent=self.dialog,
+            title=local(self.window, "Choose a folder for the pictures"),
         )
         if not folder:
             return

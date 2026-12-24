@@ -8,7 +8,9 @@ from dataclasses import replace
 from tkinter import messagebox, simpledialog, ttk
 from typing import TYPE_CHECKING, Any
 
-from .gui_common import make_modal, suggestion_box
+from .gui_common import suggestion_box
+from .gui_preference_page import Page
+from .preferences import GuiPreferences
 from .suggestion_lists import (
     LIST_NAMES,
     STANDARD_LIST,
@@ -18,7 +20,6 @@ from .suggestion_lists import (
     suggested_values,
     with_used_values,
 )
-from .translations import local
 
 if TYPE_CHECKING:
     from .gui import CatalogWindow
@@ -85,60 +86,38 @@ def note_used_values(window: CatalogWindow, used: Mapping[str, Iterable[object]]
         window._save_preferences()
 
 
-def edit_suggestion_lists(self: CatalogWindow) -> None:
-    SuggestionEditor(self)
+class SuggestionsPage(Page):
+    """Edit the values and options of each list."""
 
+    title = "Suggestion lists"
 
-class SuggestionEditor:
-    """The window that edits the values and options of each list."""
-
-    def __init__(self, window: CatalogWindow) -> None:
-        self.window = window
-        self.lists = window._preferences.suggestion_lists
-        self.dialog = dialog = tk.Toplevel(window)
-        dialog.title(self.say("Suggestion Lists"))
-        dialog.transient(window.winfo_toplevel())
+    def build(self) -> None:
+        self.lists = self.preferences.suggestion_lists
         self.names = {
             (f"{self.say('Extra')}: " if name.startswith("extra:") else "") + self.say(label): name
             for name, label in LIST_NAMES.items()
         }
-        top = ttk.Frame(dialog, padding=(12, 12, 12, 4))
-        top.pack(fill="x")
-        ttk.Label(top, text=self.say("Field")).pack(side="left")
+        self.heading("Suggested values")
+        top = self.row("Field")
         self.field = ttk.Combobox(top, values=tuple(self.names), state="readonly", width=28)
         self.field.current(0)
-        self.field.pack(side="left", padx=8)
+        self.field.pack(side="left")
         self.field.bind("<<ComboboxSelected>>", lambda _event: self.show())
-        # The buttons stay visible when the window gets smaller.
-        self._build_actions()
-        self._build_options()
+        ttk.Button(top, text=self.say("Reset This List"), command=self.reset).pack(side="right")
         self._build_values()
+        self._build_options()
         self.show()
-        dialog.bind("<Escape>", lambda _event: dialog.destroy())
-        make_modal(dialog, focus=self.field)
-
-    def say(self, text: str) -> str:
-        return local(self.window, text)
-
-    def _build_actions(self) -> None:
-        actions = ttk.Frame(self.dialog, padding=12)
-        actions.pack(side="bottom", fill="x")
-        ttk.Button(actions, text=self.say("Reset This List"), command=self.reset).pack(side="left")
-        ttk.Button(actions, text=self.say("Save"), command=self.save).pack(side="right")
-        ttk.Button(actions, text=self.say("Cancel"), command=self.dialog.destroy).pack(
-            side="right", padx=4
-        )
 
     def _build_options(self) -> None:
-        group = ttk.LabelFrame(self.dialog, text=self.say("Options"), padding=6)
-        group.pack(side="bottom", fill="x", padx=12)
-        self.options = {name: tk.BooleanVar(self.dialog) for name in _OPTIONS}
+        group = ttk.LabelFrame(self.frame, text=self.say("Options"), padding=6)
+        group.pack(fill="x", pady=(8, 0))
+        self.flags = {name: tk.BooleanVar(self.frame) for name in _OPTIONS}
         self.checks = {}
         for name, label in _OPTIONS.items():
             self.checks[name] = ttk.Checkbutton(
                 group,
                 text=self.say(label),
-                variable=self.options[name],
+                variable=self.flags[name],
                 command=self.change_options,
             )
             self.checks[name].pack(anchor="w")
@@ -147,8 +126,8 @@ class SuggestionEditor:
         )
 
     def _build_values(self) -> None:
-        frame = ttk.Frame(self.dialog, padding=(12, 4))
-        frame.pack(fill="both", expand=True)
+        frame = ttk.Frame(self.frame)
+        frame.pack(fill="both", expand=True, pady=(4, 0))
         buttons = ttk.Frame(frame)
         buttons.pack(side="right", fill="y", padx=(8, 0))
         self.buttons = []
@@ -163,9 +142,9 @@ class SuggestionEditor:
             button = ttk.Button(buttons, text=self.say(text), command=command)
             button.pack(fill="x", pady=(0, 4))
             self.buttons.append(button)
-        self.note = ttk.Label(frame, wraplength=420, justify="left")
-        self.note.pack(side="bottom", anchor="w", pady=(4, 0))
-        self.values = tk.Listbox(frame, selectmode="extended", exportselection=False, height=11)
+        self.hint = ttk.Label(frame, wraplength=420, justify="left")
+        self.hint.pack(side="bottom", anchor="w", pady=(4, 0))
+        self.values = tk.Listbox(frame, selectmode="extended", exportselection=False, height=9)
         scroll = ttk.Scrollbar(frame, command=self.values.yview)
         self.values.configure(yscrollcommand=scroll.set, width=40)
         scroll.pack(side="right", fill="y")
@@ -185,7 +164,7 @@ class SuggestionEditor:
 
     def show(self, select: Iterable[str] = ()) -> None:
         chosen, shown, wanted = self.current(), self.shown(), set(select)
-        for name, option in self.options.items():
+        for name, option in self.flags.items():
             option.set(getattr(chosen, name))
         self.values.delete(0, "end")
         self.values.insert("end", *shown)
@@ -200,7 +179,7 @@ class SuggestionEditor:
             button.state(["disabled" if fixed or chosen.sort else "!disabled"])
         for name in ("auto_add", "sort"):
             self.checks[name].state(["disabled" if fixed else "!disabled"])
-        self.note.configure(
+        self.hint.configure(
             text=self.say(
                 "These are the values that the catalog uses. Turn the first option off to edit"
                 " your own list."
@@ -218,19 +197,19 @@ class SuggestionEditor:
             changed = replace(self.current(), values=tuple(values))
             self.lists = self.lists.with_list(self.name(), changed)
         except ValueError as error:
-            messagebox.showerror(self.say("Suggestion Lists"), str(error), parent=self.dialog)
+            messagebox.showerror(self.say("Suggestion Lists"), str(error), parent=self.frame)
             return
         self.show(select)
 
     def change_options(self) -> None:
-        options = {name: value.get() for name, value in self.options.items()}
+        options = {name: value.get() for name, value in self.flags.items()}
         changed = SuggestionList(self.current().values, **options)
         self.lists = self.lists.with_list(self.name(), changed)
         self.show()
 
     def _ask(self, title: str, start: str = "") -> str:
         text = simpledialog.askstring(
-            self.say(title), self.say("Value"), initialvalue=start, parent=self.dialog
+            self.say(title), self.say("Value"), initialvalue=start, parent=self.frame
         )
         return " ".join((text or "").split())
 
@@ -275,13 +254,11 @@ class SuggestionEditor:
 
     def all(self) -> None:
         self.lists = self.lists.with_options_for_all(self.current())
-        self.note.configure(text=self.say("All lists now have these options."))
+        self.hint.configure(text=self.say("All lists now have these options."))
 
     def reset(self) -> None:
         self.lists = self.lists.with_list(self.name(), STANDARD_LIST)
         self.show()
 
-    def save(self) -> None:
-        self.window._preferences = replace(self.window._preferences, suggestion_lists=self.lists)
-        self.window._save_preferences()
-        self.dialog.destroy()
+    def save(self, preferences: GuiPreferences) -> GuiPreferences:
+        return replace(preferences, suggestion_lists=self.lists)

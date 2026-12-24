@@ -13,7 +13,6 @@ from test_gui_display import (
     _buttons,
     _comboboxes,
     _descendants,
-    _menu_labels,
     _open_window,
     real_root,  # noqa: F401
 )
@@ -23,14 +22,14 @@ from amc.export_settings import find_setting
 from amc.filename_rules import STANDARD_RULES, FilenameRule
 from amc.gui_import import ImportReview, ask_csv_reading
 from amc.gui_media_import import MediaImportDialog, RuleEditor
-from amc.gui_suggestions import SuggestionEditor
-from amc.gui_titles import RenumberDialog, TitleStyleDialog
+from amc.gui_preferences import PAGES, PreferencesWindow
+from amc.gui_titles import RenumberDialog
 from amc.model import Movie
 from amc.preferences import load_preferences
 from amc.storage import load
 from amc.suggestion_lists import SuggestionList
 from amc.supplementary import supplementary_rows
-from amc.title_display import STANDARD, TitleStyle, use_title_style
+from amc.title_display import STANDARD, use_title_style
 
 
 @pytest.fixture
@@ -72,55 +71,54 @@ def error():
     show.assert_called_once()
 
 
-def test_the_file_menu_opens_both_pages(window):
-    menus = [w for w in _descendants(window.winfo_toplevel()) if isinstance(w, tk.Menu)]
-    labels = {label for menu in menus for label in _menu_labels(menu)}
-    assert {"Displayed Title...", "Suggestion Lists..."} <= labels
+def open_page(window, title):
+    preferences = PreferencesWindow(window, title)
+    fits(preferences.dialog)
+    return preferences, preferences.pages[[kind.title for kind in PAGES].index(title)]
 
 
-def test_title_dialog_changes_what_is_shown_but_not_the_movies(window):
+def test_title_page_changes_what_is_shown_but_not_the_movies(window):
     before = window.path.read_bytes()
     window.sort_field = "title"
     window.table.selection_set("2")
     window.update()
-    dialog = TitleStyleDialog(window)
-    fits(dialog.dialog)
-    assert dialog.example.cget("text") == "Example: The Matrix"
+    preferences, dialog = open_page(window, "Displayed title")
+    assert dialog.example.cget("text") == "The Matrix"
     assert dialog.template_entry.instate(["disabled"])
     choose(dialog.article, "Show them at the end")
-    assert dialog.example.cget("text") == "Example: Matrix, The"
+    assert dialog.example.cget("text") == "Matrix, The"
     dialog.words.set("it's")
     assert "single word" in dialog.example.cget("text")
     with error():
-        dialog.save()
+        preferences.accept()
     dialog.words.set("The")
-    dialog.save()
+    preferences.accept()
     window.update()
     assert shown(window) == ["Alien", "Heat", "Matrix, The"]
     assert window.table.selection() == ("2",)
 
-    dialog = TitleStyleDialog(window)
+    preferences, dialog = open_page(window, "Displayed title")
     choose(dialog.show, "Custom title")
     dialog.template.set("[TranslatedTitle] ([Year])")
-    dialog.save()
+    preferences.accept()
     assert "Matrica (1999)" in shown(window)
     assert window.path.read_bytes() == before
     assert load_preferences(window.preferences_path).title_style.show == "template"
-    use_title_style(STANDARD)
-    window._preferences = replace(window._preferences, title_style=TitleStyle())
-    window.refresh()
+    preferences, dialog = open_page(window, "Displayed title")
+    choose(dialog.show, "Title, or the translated title")
+    choose(dialog.article, "Keep them")
+    preferences.accept()
     assert "The Matrix" in shown(window)
 
 
 def test_suggestion_editor_changes_a_list(window):
     before = window.path.read_bytes()
-    editor = SuggestionEditor(window)
-    fits(editor.dialog)
+    preferences, editor = open_page(window, "Suggestion lists")
     choose(editor.field, "Country")
     assert editor.values.get(0, "end") == ("France", "USA")
-    buttons = _buttons(editor.dialog)
+    buttons = _buttons(editor.frame)
     assert buttons["Add..."].instate(["disabled"])
-    editor.options["use_catalog"].set(False)
+    editor.flags["use_catalog"].set(False)
     editor.change_options()
     assert editor.values.get(0, "end") == ()
     with patch("tkinter.simpledialog.askstring", side_effect=["Peru", " Chile ", "Italy"]):
@@ -133,7 +131,7 @@ def test_suggestion_editor_changes_a_list(window):
         buttons["Rename..."].invoke()
     editor.show(["USA", "France"])
     buttons["Remove"].invoke()
-    editor.options["sort"].set(False)
+    editor.flags["sort"].set(False)
     editor.change_options()
     assert editor.values.get(0, "end") == ("Peru", "Chile", "Italia")
     editor.show(["Italia"])
@@ -142,10 +140,10 @@ def test_suggestion_editor_changes_a_list(window):
         buttons["Add..."].invoke()
     buttons["Use These Options for All Lists"].invoke()
     choose(editor.field, "Extra: Tag")
-    assert not editor.options["use_catalog"].get()
+    assert not editor.flags["use_catalog"].get()
     editor.reset()
-    assert editor.options["use_catalog"].get()
-    editor.save()
+    assert editor.flags["use_catalog"].get()
+    preferences.accept()
     lists = load_preferences(window.preferences_path).suggestion_lists
     assert lists.get("country").values == ("Peru", "Italia", "Chile")
     assert lists.get("extra:tag") == SuggestionList()
@@ -419,3 +417,32 @@ def test_renumber_dialog_sorts_by_several_fields_and_remembers(window):
     again.dialog.destroy()
     window.service.undo()
     assert [m.number for m in window.service.catalog] == [1, 2, 3]
+
+
+def test_a_new_movie_can_be_filled_from_a_media_file(window, films):
+    preferences, page = open_page(window, "Media files")
+    page.after_add.set(True)
+    preferences.accept()
+    assert load_preferences(window.preferences_path).options.file_after_add
+    media = str(films / "Alien.1979.720p.mkv")
+    window.service.add(Movie(title="My title", media_type="Disc"))
+    with patch("tkinter.filedialog.askopenfilename", return_value=""):
+        window._movie_added(4)
+    assert "media_path" not in load(window.path).get(4).extras
+    with patch("tkinter.filedialog.askopenfilename", return_value=media):
+        window._movie_added(4)
+    movie = load(window.path).get(4)
+    assert (movie.title, movie.media_type, movie.file_size) == ("My title", "Disc", 3000)
+    assert movie.media_label == "Alien.1979.720p.mkv" and not movie.picture
+    window.service.undo()
+    assert load(window.path).get(4).file_size is None
+    with patch("tkinter.filedialog.askopenfilename", return_value=media + ".gone"), error():
+        window._movie_added(4)
+
+
+def test_the_media_page_opens_the_replacements(window):
+    preferences, page = open_page(window, "Media files")
+    with patch("amc.gui_media_import.RuleEditor") as editor:
+        _buttons(page.frame)["Edit Replacements..."].invoke()
+    editor.assert_called_once_with(window, preferences.dialog)
+    preferences.dialog.destroy()

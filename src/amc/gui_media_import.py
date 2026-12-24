@@ -9,6 +9,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 from typing import TYPE_CHECKING
 
+from .export_settings import find_setting
 from .filename_rules import (
     STANDARD_RULES,
     FilenameRule,
@@ -17,8 +18,11 @@ from .filename_rules import (
     format_rules,
     read_rules,
 )
-from .gui_common import make_modal
+from .gui_common import _SERVICE_ERRORS, make_modal
+from .gui_folders import pick
+from .gui_preference_page import Page
 from .gui_saved_choices import SettingsBar
+from .media import movie_from_media
 from .media_import import (
     DISK_TAGS,
     DUPLICATES,
@@ -30,8 +34,11 @@ from .media_import import (
     MediaChoices,
     choices_from_text,
     choices_text,
+    filled,
     find_files,
+    finished_movies,
 )
+from .preferences import GuiPreferences
 from .translations import local
 
 if TYPE_CHECKING:
@@ -201,19 +208,22 @@ class MediaImportDialog:
 
     def choose_folder(self) -> None:
         start = self.folder.get()
-        selected = filedialog.askdirectory(
-            parent=self.dialog,
-            title=self.say("Choose a media folder"),
-            initialdir=start if start and not self.files and _is_folder(start) else None,
-        )
+        options = {"parent": self.dialog, "title": self.say("Choose a media folder")}
+        if start and not self.files and _is_folder(start):
+            options["initialdir"] = start
+        selected = pick(self.window, "media", filedialog.askdirectory, **options)
         if selected:
             self.files = []
             self.folder.set(str(selected))
             self.update_states()
 
     def choose_files(self) -> None:
-        selected = filedialog.askopenfilenames(
-            parent=self.dialog, title=self.say("Choose media files")
+        selected = pick(
+            self.window,
+            "media",
+            filedialog.askopenfilenames,
+            parent=self.dialog,
+            title=self.say("Choose media files"),
         )
         if selected:
             self.files = [Path(item) for item in selected]
@@ -296,11 +306,77 @@ def _is_folder(text: str) -> bool:
         return False
 
 
+class MediaPage(Page):
+    """Choices for media files that are not part of one import."""
+
+    title = "Media files"
+
+    def build(self) -> None:
+        self.heading("New movies")
+        self.after_add = self.check(
+            "Choose a media file after adding a movie", self.options.file_after_add
+        )
+        self.note(
+            "The file fills empty fields with the choices of the last media import."
+            " It does not add a picture."
+        )
+        self.heading("Titles from file names")
+        ttk.Button(self.frame, text=self.say("Edit Replacements..."), command=self.edit_rules).pack(
+            anchor="w"
+        )
+        self.note("Import Media can turn file names into titles with these replacements.")
+        self.heading("Other choices")
+        self.note(
+            "Import Media keeps the choices of the last import, such as fields, pictures and"
+            " file types. You can save them under a name there."
+        )
+
+    def edit_rules(self) -> None:
+        dialog = self.frame.winfo_toplevel()
+        RuleEditor(self.window, dialog)
+        dialog.grab_set()
+
+    def save(self, preferences: GuiPreferences) -> GuiPreferences:
+        return replace(
+            preferences,
+            options=replace(preferences.options, file_after_add=self.after_add.get()),
+        )
+
+
+def last_choices(window: CatalogWindow) -> MediaChoices:
+    """Return the choices of the last media import, or the standard ones."""
+    saved = find_setting(window._preferences.export_settings, "media_import", "")
+    try:
+        return choices_from_text(dict(saved.values)) if saved else MediaChoices()
+    except ValueError:
+        return MediaChoices()
+
+
+def fill_from_file(window: CatalogWindow, number: int) -> None:
+    """Fill the empty fields of a movie from a media file that the person chooses."""
+    parent = window.winfo_toplevel()
+    title = local(window, "Choose a media file for this movie")
+    chosen = pick(window, "media", filedialog.askopenfilename, parent=parent, title=title)
+    if not chosen:
+        return
+    path = Path(chosen)
+    choices = replace(last_choices(window), pictures="", merge_parts=False)
+    try:
+        movie = window.service.catalog.get(number)
+        found = movie_from_media(path, extraction=choices.extraction)
+        [found] = finished_movies([path], [found], choices, window._preferences.filename_rules)
+        window.service.replace(number, filled(movie, found))
+    except _SERVICE_ERRORS as error:
+        messagebox.showerror(local(window, "Could not import media"), str(error), parent=window)
+        return
+    window.refresh(reveal=number)
+
+
 class RuleEditor:
     """Edit the replacements for file names, and try them on a name."""
 
     def __init__(
-        self, window: CatalogWindow, parent: tk.Toplevel, examples: Iterable[str] = ()
+        self, window: CatalogWindow, parent: tk.Tk | tk.Toplevel, examples: Iterable[str] = ()
     ) -> None:
         self.window = window
         self.rules = list(window._preferences.filename_rules)
@@ -477,8 +553,12 @@ class RuleEditor:
         messagebox.showerror(self.say("File Name Replacements"), str(error), parent=self.dialog)
 
     def open_list(self) -> None:
-        selected = filedialog.askopenfilename(
-            parent=self.dialog, filetypes=(("Text", "*.txt"), ("All files", "*"))
+        selected = pick(
+            self.window,
+            "import",
+            filedialog.askopenfilename,
+            parent=self.dialog,
+            filetypes=(("Text", "*.txt"), ("All files", "*")),
         )
         if not selected:
             return
@@ -490,8 +570,13 @@ class RuleEditor:
         self.fill(0)
 
     def save_list(self) -> None:
-        selected = filedialog.asksaveasfilename(
-            parent=self.dialog, defaultextension=".txt", filetypes=(("Text", "*.txt"),)
+        selected = pick(
+            self.window,
+            "export",
+            filedialog.asksaveasfilename,
+            parent=self.dialog,
+            defaultextension=".txt",
+            filetypes=(("Text", "*.txt"),),
         )
         if not selected:
             return

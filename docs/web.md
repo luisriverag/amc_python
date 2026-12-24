@@ -71,6 +71,16 @@ The file is a JSON list, such as
 An empty list, `[]`, removes the links. The server reads the file when it starts.
 The list is not in the catalog, so a catalog from another person cannot add links.
 
+To let editors change suggestion lists and file name replacements, name a file for them:
+
+```console
+amc-web movies.json --lists lists.json
+```
+
+The server creates the file with the first change. Without `--lists`, the pages show the lists
+but cannot save them. A [desktop preferences file](gui.md) also works. Close the desktop
+first, because it can overwrite the file.
+
 **Statistics** shows totals, ratings, and the most common directors, categories,
 and countries. It also draws a chart. Choose a field, the movies and the kind of
 chart, then select **Show**. Custom fields and Extra fields are in the list too.
@@ -159,7 +169,7 @@ These endpoints use the same editor bearer header.
 
 | Endpoint | Request and result |
 | --- | --- |
-| `POST /api/v1/import` | Send a multipart `catalog` upload with `mode` set to `merge` or `replace`. Optional `collision`, `metadata`, `delimiter`, `csv_encoding`, `csv_quote`, `csv_extra_separator`, `csv_line_break`, and `native_encoding` match browser import. Returns a diff and a preview token. |
+| `POST /api/v1/import` | Send a multipart `catalog` upload with `mode` set to `merge` or `replace`. Optional `collision`, `metadata`, `delimiter`, `csv_encoding`, `csv_quote`, `csv_extra_separator`, `csv_line_break`, `csv_no_headings`, `pictures`, `extra_pictures`, `no_extras`, `extras_existing`, and `native_encoding` match browser import. Returns a diff and a preview token. |
 | `POST /api/v1/import/apply` | Send the token as `{"preview":"..."}`. The token is single-use, expires after ten minutes, and becomes invalid if the catalog changes. |
 | `GET /api/v1/export/{format}` | Download JSON, XML, CSV, HTML, SQL, or native AMC. Use `scope=All`, `Checked`, `Filtered`, or `Selected` with `numbers=1,4`, plus `sort` and `desc`. Add `sort2`, `desc2`, `sort3` and `desc3` to sort by more fields. Filtered downloads accept the movie-list search and view options. |
 | `POST /api/v1/backup` | Send `{"name":"before-import"}` to create a named backup. Existing names return 409. |
@@ -228,7 +238,9 @@ to apply.
 
 **Manage catalog** also has **Default values** for new movies and Extras, and
 **Catalog properties** for the owner and description. **Renumber movies** gives
-every movie a new number, from any first number. It can sort the catalog first.
+every movie a new number, from any first number. It can sort the catalog by up to three fields first.
+**Suggestion lists** and **File name replacements** edit the lists that the movie form and media
+imports use.
 
 **Manage pictures** stores, copies, resizes, relinks or removes the pictures of many movies.
 It reads linked pictures only from inside the catalog folder. It can also give copied pictures new
@@ -237,10 +249,13 @@ names. The **pictures** export format downloads a ZIP of pictures under names yo
 Use **Manage catalog** for imports, exports, backups, batch picture assignment and clearing,
 duplicate review, and undo/redo for recent editor changes. Media imports use
 a folder within `--media-root`
-(defaulting to the catalog directory). Catalog and media previews must be
+(defaulting to the catalog directory). Choose the fields to fill, the picture storage, numbers and
+duplicates. Catalog imports can store, copy, link or leave out pictures, and add or replace
+Extras. Copies never replace a file. The server reads linked pictures only inside the catalog folder,
+or inside `--media-root` for a media import. The browser can remember these choices. Catalog and media previews must be
 confirmed before saving. File import can also match movies by title and year or web address, take chosen
 rows, and update chosen fields of existing movies. **CSV columns** sets the movie
-field for a column, such as `Film name=title`. For CSV files, set the separator, quote character,
+field for a column, such as `Film name=title`. For a file without headings, use `1=title`. For CSV files, set the separator, quote character,
 text between Extras, line break text and encoding. AMC files take a native codec. For XML exports with generated image sidecars,
 the browser downloads a ZIP containing the catalog and its sidecars. Restore
 requires selecting a named backup and confirming replacement. Duplicate
@@ -393,12 +408,17 @@ Statistics, **L** for Loan history, or **N** to add a movie when signed in.
 
 **Preferences** sets the layout, rows, sorting, groups, table columns and widths that the
 catalog page starts with, and the language of the movie editor and reports. The
-settings stay in a cookie in this browser for a year and need no account. Display
+settings stay in a cookie in this browser for a year and need no account. **Displayed title**
+chooses the title to show and what to do with articles such as The. It never changes a movie. Display
 choices made on the catalog page take priority.
 
 **Help** lists where the common tasks are and links the full guides. **About**
 shows the version. Signed-in editors can choose **Check for updates** there, which
 asks GitHub for the newest release. Update on the computer that runs the server.
+
+If the server needs a proxy to reach the internet, start it with
+`amc-web --proxy http://SERVER:PORT` or set `AMC_PYTHON_PROXY`. See
+[Proxy](cli.md#proxy) for the choices and the password. Visitors cannot see or change it.
 
 ## Printable reports
 

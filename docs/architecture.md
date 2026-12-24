@@ -49,6 +49,8 @@
 | `sorting.py`, `csv_format.py`, `export_settings.py` | Sort fields, CSV characters and Extra columns, and checked export settings and column maps | Widgets, pages and file access |
 | `gui_export.py`, `gui_export_html.py`, `gui_saved_choices.py` | Export dialogs, and lists of saved settings and column maps | Format-specific rules |
 | `gui_transfer.py`, `gui_print.py`, `gui_scripts.py`, `gui_script_windows.py` | Import, export, backup, printing and scripts | Format-specific rules |
+| `gui_media_import.py`, `gui_titles.py`, `gui_suggestions.py`, `web_entry.py` | Windows and pages for media imports, titles, renumbering and suggestion lists | Rules for these choices |
+| `media_import.py`, `filename_rules.py`, `title_display.py`, `suggestion_lists.py`, `import_pictures.py`, `entry_file.py` | Rules for media imports, file names, shown titles, suggested values and pictures of an import | Widgets and pages |
 | `gui_common.py` | Helpers the desktop modules share. It imports none of them | Window state |
 | `web.py` | HTTP routing, HTML rendering, editor sessions, and security headers | Persistence or Tk widgets |
 | `web_schema.py` | OpenAPI contract for REST API v1 | Request handling or storage access |

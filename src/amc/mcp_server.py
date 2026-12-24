@@ -13,6 +13,7 @@ from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, get_type_hints
 
+from . import proxy
 from .catalog import Catalog
 from .model import Movie
 from .omdb import fetch_omdb_record, preview_omdb_update
@@ -340,7 +341,12 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("catalog", nargs="?", type=Path, default=Path("catalog.json"))
     parser.add_argument("--transport", choices=("stdio", "sse"), default="stdio")
     parser.add_argument("--port", type=int, default=6911)
+    parser.add_argument("--proxy", metavar="PROXY", help=proxy.OPTION_HELP)
     args = parser.parse_args(argv)
+    try:
+        proxy.start(args.proxy)
+    except ValueError as error:
+        parser.error(str(error))
     try:
         server = create_server(
             args.catalog,

@@ -50,6 +50,19 @@ sets the text between Extras (`<+>`). `--csv-line-break` names text to turn into
 without `--preview`. Other actions are `catalog-folder`, `pictures-folder`, `resize`, `relative`,
 `absolute`, `rename` and `remove`. Existing picture files are never changed or deleted.
 
+For a CSV file without headings, add `--csv-no-headings` and name the columns by number, such as
+`--column 1=title --column 2=year`.
+
+`import` can also place pictures. `--pictures store` keeps them in the catalog. Other choices are
+`catalog-folder`, `pictures-folder`, `absolute`, `relative` and `remove`. `--extra-pictures` does the same for
+Extras. `--no-extras` leaves out the Extras of new movies. With `--collision update`,
+`--existing-extras add` or `replace` changes those of existing movies. No picture file is replaced.
+
+To show another title, put `--show-title translated` before the command. `--show-title template`
+takes `--show-title-template "[OriginalTitle] - [Year]"`. `--articles sort` ignores articles such as The
+when sorting, and `--articles end` shows them at the end. `--article-words` sets the articles.
+Run `amc --help` for all choices. The catalog does not change.
+
 To copy pictures to a folder, run `amc -c movies.json export-pictures FOLDER --movie-name title`.
 `--movie-name` takes `number`, `original`, `title`, `original_title`, `translated_title`,
 `media_label`, `custom:TAG` or `none`. `--extra-name`, `--name-prefix`, `--prefix-separator`,
@@ -167,7 +180,7 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
   supplied directory); unlike `--recursive`, a maximum depth implies recursion.
   `--merge-parts` combines adjacent, same-directory `CD1`/`CD2`-style names;
   `--disk-tag-regex` can replace that bounded default matching expression.
-  `--import-pictures link|embed` attaches a same-stem poster (preferred) or a
+  `--import-pictures link|embed|relative|catalog-folder|pictures-folder` attaches a same-stem poster (preferred) or a
   `folder` image beside each media file; `--folder-picture-name` changes that
   fallback base name. Embedded images retain the same byte and pixel limits as
   the catalog picture workflow.
@@ -175,6 +188,10 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
   codec inspection, `defer` records portable file facts and a pending-analysis
   marker, and `skip` records only naming/path facts and a skipped marker.
   Use `--extensions default` for the built-in common-video extension set, or
+  `--clean-names` to turn file names into titles with the standard replacements.
+  `--name-rules FILE` takes your own list. `--fill` names the fields to fill, `--size-unit` sets the
+  unit of the file size, `--numbers gaps` uses free numbers first, and `--duplicates file` or
+  `title` skips what the catalog has. Use
   `--title-filter-regex PATTERN` to remove release tags and separators from
   filename-derived titles. Cleanup expressions are bounded to 256 characters.
   `--progress`
@@ -479,6 +496,21 @@ real folders and reveal nothing about them. Relative names start there.
 `CopyFile` and `MoveFile` work on staged files. Moving a selected input is refused.
 Run catalog `--apply` separately from file export. The [desktop](gui.md#amc-script-manager)
 and [web](web.md#browser-script-manager) script managers accept the same file choices.
+
+## Proxy
+
+`amc --proxy CHOICE ...` sets the proxy for `run-script`, OMDb, picture downloads and
+update checks. Put it before the command. The choices are:
+
+- `standard`: the system proxy, but scripts connect directly. This is the default.
+- `system`: the system proxy for everything.
+- `none`: no proxy.
+- `http://USER@SERVER:PORT`: this server. The user name is optional.
+
+The `AMC_PYTHON_PROXY` environment variable takes the same values. `amc-web` and
+`amc-mcp` have the same option. Do not put a password in the address: it is refused.
+Set `AMC_PYTHON_PROXY_PASSWORD`, or run `keyring set amc-python proxy`. In a terminal,
+`amc` asks for a missing password. Jellyfin connections never use a proxy.
 
 ## Script credentials
 

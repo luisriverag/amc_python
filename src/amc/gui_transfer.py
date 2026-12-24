@@ -13,8 +13,10 @@ from typing import TYPE_CHECKING
 from .application import CatalogService
 from .catalog import Catalog
 from .gui_common import _SERVICE_ERRORS, make_modal
+from .gui_folders import pick
 from .gui_import import CsvReading, ask_csv_reading, picture_report
 from .gui_media_import import ask_media_import
+from .gui_preferences import proxy_ready
 from .media import movie_from_media
 from .media_import import STANDARD_MEDIA, MediaChoices, finished_movies
 from .model import Movie
@@ -31,7 +33,13 @@ if TYPE_CHECKING:
 def import_external(self: CatalogWindow) -> None:
     from .connectors import import_external
 
-    path = filedialog.askopenfilename(parent=self, filetypes=[("Movie data", "*.xml *.gcs *.nfo")])
+    path = pick(
+        self,
+        "import",
+        filedialog.askopenfilename,
+        parent=self,
+        filetypes=[("Movie data", "*.xml *.gcs *.nfo")],
+    )
     if path:
         try:
             self._show_import_preview(import_external(Path(path)))
@@ -61,7 +69,10 @@ def import_jellyfin(self: CatalogWindow) -> None:
 def import_catalog(self: CatalogWindow) -> None:
     headers: dict[str, str] = {}
     reload: Callable[[dict[str, str]], Catalog] | None = None
-    selected = filedialog.askopenfilename(
+    selected = pick(
+        self,
+        "import",
+        filedialog.askopenfilename,
         parent=self.winfo_toplevel(),
         title=local(self, "Import catalog"),
         filetypes=(("Catalogs", "*.json *.xml *.csv *.amc"), ("All files", "*")),
@@ -172,7 +183,10 @@ def _import_media_paths(
 
 
 def export_catalog(self: CatalogWindow) -> None:
-    selected = filedialog.asksaveasfilename(
+    selected = pick(
+        self,
+        "export",
+        filedialog.asksaveasfilename,
         parent=self.winfo_toplevel(),
         title=local(self, "Export catalog"),
         defaultextension=".xml",
@@ -244,7 +258,10 @@ def export_catalog(self: CatalogWindow) -> None:
 
 def export_html_template_dialog(self: CatalogWindow) -> None:
     """Open the two-template HTML exporter through a discoverable direct action."""
-    destination = filedialog.asksaveasfilename(
+    destination = pick(
+        self,
+        "export",
+        filedialog.asksaveasfilename,
         parent=self.winfo_toplevel(),
         title=local(self, "Export HTML template — choose full catalog page"),
         defaultextension=".html",
@@ -269,7 +286,10 @@ def _movies_by_scope(self: CatalogWindow, scope: str) -> list[Movie] | None:
 
 
 def backup_catalog(self: CatalogWindow) -> None:
-    selected = filedialog.asksaveasfilename(
+    selected = pick(
+        self,
+        "catalogs",
+        filedialog.asksaveasfilename,
         parent=self.winfo_toplevel(),
         title=local(self, "Back up catalog"),
         defaultextension=self.path.suffix or ".json",
@@ -293,7 +313,10 @@ def backup_catalog(self: CatalogWindow) -> None:
 
 
 def restore_catalog(self: CatalogWindow) -> None:
-    selected = filedialog.askopenfilename(
+    selected = pick(
+        self,
+        "catalogs",
+        filedialog.askopenfilename,
         parent=self.winfo_toplevel(),
         title=local(self, "Restore catalog"),
         filetypes=(
@@ -327,8 +350,13 @@ def restore_catalog(self: CatalogWindow) -> None:
 def export_nfo(self: CatalogWindow) -> None:
     from .rescan import write_nfo
 
-    target = filedialog.asksaveasfilename(
-        parent=self, defaultextension=".nfo", filetypes=[("Kodi NFO", "*.nfo")]
+    target = pick(
+        self,
+        "export",
+        filedialog.asksaveasfilename,
+        parent=self,
+        defaultextension=".nfo",
+        filetypes=[("Kodi NFO", "*.nfo")],
     )
     if not target:
         return
@@ -417,6 +445,8 @@ def update_from_imdb(self: CatalogWindow) -> None:
         current_preview = None
         apply_button.configure(state="disabled")
         candidate_id = imdb_id.get().strip()
+        if not proxy_ready(self, dialog):
+            return
         try:
             record = fetch_omdb_record(
                 api_key=api_key.get().strip(),

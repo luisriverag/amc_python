@@ -279,7 +279,7 @@ def test_extra_file_links_browse_and_open_their_folder(real_root, tmp_path):
     with patch("amc.gui.filedialog.askopenfilename", return_value=str(clip)) as ask:
         _buttons(dialog)["Choose File…"].invoke()
     assert ask.call_args.kwargs["initialdir"] == str(notes)
-    with patch("amc.gui_extras._open_path") as opened:
+    with patch("amc.gui_extras.open_with_default") as opened:
         _buttons(dialog)["Open Folder"].invoke()
     opened.assert_called_once_with(tmp_path.resolve())
     _buttons(dialog)["Save"].invoke()

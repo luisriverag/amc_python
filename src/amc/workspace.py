@@ -10,6 +10,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 from typing import TYPE_CHECKING
 
+from .gui_shortcuts import bind_shortcuts, refuse_used_key
 from .preferences import GuiPreferences, load_preferences, save_preferences
 from .title_display import shown_title
 from .translations import local
@@ -155,23 +156,17 @@ def commands(window: CatalogWindow) -> dict:
 
 
 def bind_keys(window: CatalogWindow) -> None:
-    root = window.winfo_toplevel()
+    """List the quick commands, then bind them with all other keys."""
     menu = window.quick_menu
     menu.delete(0, "end")
     actions = commands(window)
     for i, key in enumerate(KEYS):
-        root.unbind("<" + key + ">")
         if i < len(window._preferences.shortcuts):
             name = window._preferences.shortcuts[i]
             if name in actions:
                 menu.add_command(label=name, command=actions[name], accelerator=key)
-                root.bind("<" + key + ">", partial(invoke, actions[name]))
     menu.add_command(label="Customize...", command=partial(customize, window))
-
-
-def invoke(action, event):
-    action()
-    return "break"
+    bind_shortcuts(window)
 
 
 def customize(window: CatalogWindow) -> None:
@@ -236,6 +231,12 @@ def customize(window: CatalogWindow) -> None:
                 parent=dialog,
             )
             return
+        old = dict(enumerate(window._preferences.shortcuts))
+        for index, box in enumerate(bindings):
+            new = box.get() not in ("Unused", old.get(index))
+            if new and refuse_used_key(window, KEYS[index], dialog):
+                box.focus_set()
+                return
         window._preferences = replace(
             window._preferences,
             desktop_theme=choice.get(),

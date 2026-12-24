@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 from PIL import Image, ImageGrab, ImageTk, UnidentifiedImageError
 
 from .gui_common import _IMAGE_FILETYPES, _SERVICE_ERRORS, _tk_photo, make_modal, poster_size
+from .gui_folders import pick
 from .gui_picture_files import (
     NamingFields,
     ask_storage,
@@ -288,7 +289,8 @@ def show_picture(self: CatalogWindow, title: str, original: Image.Image, details
     bar.pack(fill="x")
     if details:
         ttk.Label(dialog, text=details, padding=4).pack(side="bottom", fill="x")
-    canvas = tk.Canvas(dialog, background="#17212b", highlightthickness=0)
+    paper = self._preferences.options.picture_background or "#17212b"
+    canvas = tk.Canvas(dialog, background=paper, highlightthickness=0)
     canvas.pack(fill="both", expand=True)
     scale = 0.0
     angle = 0
@@ -339,8 +341,12 @@ def repair_links(self: CatalogWindow) -> None:
                 parent=self,
             )
             return
-        directory = filedialog.askdirectory(
-            title=f"Find {len(missing)} missing pictures", parent=self
+        directory = pick(
+            self,
+            "pictures",
+            filedialog.askdirectory,
+            title=f"Find {len(missing)} missing pictures",
+            parent=self,
         )
         if not directory:
             return
@@ -367,7 +373,10 @@ def repair_links(self: CatalogWindow) -> None:
 def export_artwork(self: CatalogWindow) -> None:
     try:
         movie = self._single_movie()
-        target = filedialog.asksaveasfilename(
+        target = pick(
+            self,
+            "export",
+            filedialog.asksaveasfilename,
             parent=self,
             title=local(self, "Export Artwork"),
             initialfile=Path(movie.picture).name or "poster.jpg",
@@ -385,7 +394,10 @@ def set_pictures(self: CatalogWindow) -> None:
     movies = self.selected_movies()
     if not movies:
         return
-    selected = filedialog.askopenfilename(
+    selected = pick(
+        self,
+        "pictures",
+        filedialog.askopenfilename,
         parent=self.winfo_toplevel(),
         title=local(self, "Choose poster"),
         filetypes=_IMAGE_FILETYPES,
@@ -457,7 +469,10 @@ def assign_pictures(self: CatalogWindow) -> None:
             status.configure(text=f"{name} (cropped)" if number in crops else name)
 
         def choose(number: int = movie.number, status: ttk.Label = status) -> None:
-            selected = filedialog.askopenfilename(
+            selected = pick(
+                self,
+                "pictures",
+                filedialog.askopenfilename,
                 parent=dialog,
                 title=local(dialog, "Choose poster"),
                 filetypes=_IMAGE_FILETYPES,

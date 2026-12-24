@@ -86,7 +86,7 @@ catalog. Search and text controls keep their own editing keys.
   field definitions in the target catalog.
 - **File → New Catalog** creates a fresh AMC or JSON file. Under Recent
   Catalogs, **Remove from Recent** forgets a path without deleting its file.
-  **Preferences** can reopen the last file when launching without a path.
+  **Preferences** chooses what opens when launching without a path.
   Closing the window records its position, last selection and scroll offset.
 - **Preferences** can keep up to 100 timestamped copies of each catalog
   before edits under `.amc-backups/<catalog filename>/` beside the file.
@@ -176,28 +176,8 @@ catalog. Search and text controls keep their own editing keys.
 - Open an existing JSON, XML, CSV, or native AMC catalog.
 - Save the active catalog under a new JSON path.
 - Merge another catalog using safe default collision policies.
-- **Import Media** first asks whether to import from a folder or choose
-  individual files, then adds a movie entry per file from portable facts and,
-  for WAV/FLAC/AIFF/MP3/MP4/OGG, duration and bitrate — the desktop
-  equivalent of the CLI's `import-media`. Choosing a folder also asks whether to include
-  subfolders, mirroring `--recursive`; recursive scans can be unlimited or
-  capped at a non-negative number of subfolder levels, mirroring CLI
-  `--max-depth`. It then offers an optional
-  comma-separated extension filter (e.g. `mkv,mp4,wav`) that narrows the
-  folder scan the same way as the CLI's `--extensions`; leaving it blank
-  imports every file, matching the CLI's own default. Folder import can also
-  merge adjacent same-title `CD1`/`CD2`-style files into one entry, summing
-  duration and size while retaining every part path. It can find a same-name
-  poster or `folder` image beside each media file and either link it or embed
-  its validated, bounded bytes in the catalog. The extraction prompt selects
-  full codec inspection, deferred analysis with portable facts, or a fast skip
-  that records naming/path facts only. Entering `default` in the extension
-  prompt selects common video extensions; the filename-cleanup prompt accepts
-  a bounded regex whose matches are removed from derived titles. A modal progress dialog
-  reports which file is being inspected and can be cancelled mid-scan; like
-  the CLI, the catalog is only mutated once, after every selected file has
-  been inspected, so cancelling, an empty folder, or an invalid file leaves it
-  untouched.
+- **Import Media** adds a movie for each media file. One window has every choice. See
+  [Import media files](#import-media-files).
 - Export XML, CSV, static HTML, or native AMC 4.2 output.
   For AMC templates, choose **File → Export HTML Template...** directly:
   first choose the destination filename for the full catalog page, then use
@@ -366,7 +346,8 @@ Delete for removal, F5 for reload, and Ctrl+PageUp/Ctrl+PageDown for
 Previous/Next Movie; the menu bar shows each as an accelerator
 label next to its command. Action shortcuts follow the same enabled/disabled
 state as their toolbar buttons and menu entries, so they cannot bypass
-read-only, selection, URL-safety, or history checks.
+read-only, selection, URL-safety, or history checks. You can
+[change the shortcuts](#change-shortcuts).
 Destructive removal, restore, and renumber workflows require confirmation.
 Native `.amc` export asks for confirmation and, when replacing an existing
 destination, names the `.bak` file that will retain its previous bytes.
@@ -383,7 +364,7 @@ Editor and loan dialogs wait until the window manager has made them viewable bef
 taking a modal input grab. This avoids the `grab failed: window not viewable` error
 seen with some Linux window managers. Every modal dialog also moves initial keyboard
 focus to a specific control when it opens — the title field in Add/Edit, the
-borrower field in Loan Out, the first Browse button in Assign Pictures, the Spinbox
+borrower field in Loan Out, the first Browse button in Assign Pictures, the page list
 in Preferences, and the Cancel button in the crop and Import Media dialogs — so a
 keyboard-only user is never left with focus on the dialog's background. This is a
 targeted, tested improvement to keyboard reachability, not a verified accessibility
@@ -433,10 +414,85 @@ treated as an error: the desktop falls back to built-in defaults (view All,
 layout Details, 1100×720, 100-entry history) rather than failing to start or
 blocking a close.
 
-The toolbar **Preferences** button opens a dialog to change how many undo/redo
-states (1–1000) the desktop keeps in memory and writes to the JSON catalog on
-each undo/redo. The new limit takes effect immediately and does not retroactively
-grow or shrink already-retained history.
+The **Preferences** button opens a window with a list of pages. Use the arrow keys in
+the list, or Ctrl+PageDown and Ctrl+PageUp anywhere. Escape cancels. **Save** keeps
+all pages at once. If a value is wrong, its page opens and nothing is saved.
+
+- **General**: the language, how many changes Undo keeps (1–1000), questions before
+  removing or undoing, and what a double-click does. **Show ratings without decimals**
+  changes only the movie details, not the catalog.
+- **Catalogs**: what opens at startup, how many recent catalogs to list (0–20),
+  automatic backups, and a catalog whose custom fields new catalogs copy. Clearing or
+  shortening the list never deletes a catalog. A new, empty catalog gets the name
+  `New catalog 1` and is written with your first change.
+- **Movies and pictures**: the number of a new movie, opening the Script Manager
+  after adding one, how to keep pictures, and the largest picture size. The size and JPEG
+  choices apply to pictures you store or copy by hand. They do not change linked files,
+  pictures you already have, or pictures from scripts and media imports.
+- **Displayed title**: which title lists, pages and reports show. See below.
+- **Suggestion lists**: the values that text fields offer. See below.
+- **Media files**: choose a media file after adding a movie, and edit the replacements that
+  turn file names into titles. The file fills empty fields only.
+- **Folders**: where file windows start. Choose the system's folder, the last one you
+  used, or a fixed folder, for each kind of window or for all. If a folder is gone, the
+  system chooses one.
+- **Shortcuts**: see below.
+- **Network and scripts**: the proxy, and whether the Script Manager starts by
+  previewing the last script. Requests to websites still ask first, and nothing is applied
+  until you choose it.
+
+### Choose the displayed title
+
+**Preferences → Displayed title** chooses the title in lists, searches, pages, templates and
+printed reports. Show the original title, the translated title, the title, the media label,
+or two titles together. If the chosen title is empty, another one is shown. **Custom title** takes
+fields in brackets, such as `[OriginalTitle] - [Year]`.
+
+**Articles at the start** treats words such as The, Le and L'. Keep them, ignore them when
+sorting, or show them at the end, as in `Matrix, The`. You can change the list of
+articles. These choices never change your movies, and files you export keep the real titles.
+
+### Edit suggestion lists
+
+**Preferences → Suggestion lists** has a list for each field that offers values, such as
+country, category and media type. At first a list shows the values in your catalog. Turn off
+**Use the values from the catalog** to make your own list. Then add, rename, remove, sort or
+move values, or add those from the catalog. Changing a list never changes a movie.
+
+A list can also grow when you save a movie, and can finish a value while you type.
+**Use These Options for All Lists** copies the options, not the values.
+
+### Change shortcuts
+
+**Preferences → Shortcuts** lists every command with its keys. Type part of a name to
+find one. **Change...** or Enter asks for a new key. If another command has that key, the
+window names it, and the key moves when you accept. **Clear** removes the keys of a
+command. **Standard Key** and **Reset All** bring the first keys back. A command can have
+three keys. The menus show the new keys after you save.
+
+Letters and digits alone cannot be used, because you type with them. Keys that text
+fields need, such as Ctrl+C or Delete, work in the movie list only. On a Mac, Command
+takes the place of Ctrl, and Ctrl works too when it has no other command. **Find a
+Command** always keeps a key, so you can always get back to Preferences. If a key in the
+preferences file is not valid, the command uses its standard key.
+
+Quick commands keep their function keys. **View → Customize Workspace** refuses a
+function key that already belongs to another command.
+
+### Use a proxy
+
+The proxy is used for scripts, OMDb, picture downloads and update checks. **Standard**
+works as before: the system proxy, but scripts connect directly. You can also use the
+system proxy for everything, no proxy, or your own server and port. Only HTTP proxies
+are supported. Connections to a Jellyfin server never use a proxy.
+
+The password is never written to the preferences. AMC Python takes it from this session,
+the `AMC_PYTHON_PROXY_PASSWORD` environment variable, or the system keyring
+(`keyring set amc-python proxy`). Otherwise it asks once per session.
+
+The security checks stay the same with a proxy. Scripts reach only the HTTPS websites you
+approve and do not follow redirects, and website certificates are always checked. A proxy
+that needs its own certificate works only if your system trusts that certificate.
 
 ## HTML movie preview
 
@@ -734,6 +790,44 @@ comes before a file is replaced. If a setting names a custom field or a template
 that is missing, the dialog leaves it out and says so.
 
 Tick **Open the exported file** to open it in its usual program afterwards.
+
+## Import media files
+
+**File → Import Media** asks for a folder or for single files. For a folder, choose the
+subfolders and file types to include. Then choose:
+
+- **Clean up file names**: turns `The.Matrix.1999.1080p.mkv` into `The Matrix`. **Edit
+  Replacements** changes the list, its order, and tests it on a name. You can save the
+  list to a text file and open it again.
+- **Join the parts of one movie**: makes one movie from files such as `CD1` and `CD2`.
+- **Media details**: read them now, later, or not at all.
+- **Pictures**: use a picture with the name of the movie file, or the name `folder`. Link it,
+  store it in the catalog, or copy it. A copy never replaces another file.
+- **Numbers**: continue after the highest number, or use free numbers first.
+- **Duplicates**: add every file, or skip files or titles that the catalog has.
+- **Fields to fill**, and the unit of the file size.
+
+The window starts with the choices of the last import. You can save choices under a name.
+If a saved folder is gone, the window says so. All movies are added at once, so
+cancelling or a problem adds nothing. One Undo removes them.
+
+## Import choices
+
+The import review has **Pictures and Extras**. Keep pictures as they are, store them, copy
+them, link them with a full or relative path, or leave them out. Extra pictures have their
+own choice. A copy gets a free name, so no file is replaced. If the import fails, its new
+files are removed. A picture that cannot be read keeps its link, and the result lists it.
+
+Choose whether new movies bring their Extras, and whether existing movies keep, add or
+replace theirs.
+
+For a CSV file without a heading row, turn off **The first row holds the headings**. The
+columns are then 1, 2, 3, and you choose their fields next.
+
+## Renumber movies
+
+**Renumber** gives every movie a new number from the first number you choose. Sort by up to
+three fields first, or keep the catalog order. It starts with your last order. You can undo it.
 
 ## Printing and language
 

@@ -90,7 +90,8 @@ def smoke_test(directory: Path) -> None:
         root.update()
         modifier = "Command" if sys.platform == "darwin" else "Control"
         shortcut = f"<{modifier}-a>"
-        if not window.table.bind(shortcut) or window.search_entry.bind(shortcut):
+        list_keys = window.table.bindtags()[0]
+        if not root.bind_class(list_keys, shortcut) or window.search_entry.bind(shortcut):
             raise RuntimeError("Select All binding is missing or overrides Search")
         if sys.platform == "win32":
             initial = float(root.tk.call("tk", "scaling"))

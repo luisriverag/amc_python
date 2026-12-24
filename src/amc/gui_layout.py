@@ -391,8 +391,8 @@ def _toggle_thumbnail(self: CatalogWindow, item: str, _event: tk.Event) -> str:
 
 def _edit_thumbnail(self: CatalogWindow, item: str, _event: tk.Event) -> str:
     self._select_thumbnail(item)
-    if self.service.is_writable:
-        self.edit()
+    if self.service.is_writable or self._preferences.options.double_click != "edit":
+        self._double_click()
     return "break"
 
 

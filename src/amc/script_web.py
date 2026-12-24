@@ -7,7 +7,9 @@ from html.parser import HTMLParser
 from http.client import HTTPException
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, unquote, urlsplit
-from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+from . import proxy
 
 _HOST = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*")
 _MAX_REQUESTS = 12
@@ -79,7 +81,7 @@ class ScriptWeb:
             for host in self.hosts
         ):
             raise ValueError("script web access requires explicit DNS hostnames")
-        self.opener = build_opener(ProxyHandler({}), _NoRedirect())
+        self.opener = build_opener(*proxy.handlers(scripts=True), _NoRedirect())
         self.requests = 0
 
     def request(self, method: str, url: str, body: str, content_type: str) -> str:
@@ -126,9 +128,12 @@ class ScriptWeb:
                 payload = response.read(limit + 1)
                 encoding = response.headers.get_content_charset()
         except HTTPError as error:
+            if message := proxy.refused_sign_in(error):
+                raise ScriptConnectionError(message) from error
             raise ScriptConnectionError(f"script web request returned HTTP {error.code}") from error
         except (URLError, OSError, HTTPException) as error:
-            raise ScriptConnectionError("script web request failed") from error
+            message = proxy.refused_sign_in(error) or "script web request failed"
+            raise ScriptConnectionError(message) from error
         if len(payload) > limit:
             raise ValueError("script web response exceeds size limit")
         return payload, encoding

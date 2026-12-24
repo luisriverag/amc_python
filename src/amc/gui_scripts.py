@@ -11,7 +11,9 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 from typing import TYPE_CHECKING
 
 from .gui_common import _SERVICE_ERRORS, BUNDLED_SCRIPTS, make_modal
+from .gui_folders import pick
 from .gui_layout import _wrap_toolbar
+from .gui_preferences import proxy_ready
 from .gui_script_windows import ScriptChoiceList, ScriptEditor, ScriptPropertiesForm
 from .model import Movie
 from .script_choices import keep_previews, script_choices
@@ -242,6 +244,10 @@ class ScriptManager:
         make_modal(self.dialog, focus=self.script_choice if self.paths else self.open_button)
         self.arrange_sources()
         self.arrange_recording()
+        last = Path(self.window._preferences.options.last_script)
+        if self.window._preferences.options.run_last_script and last in self.paths:
+            self.list_scripts([last], self.window._preferences.script_language)
+            self.dialog.after_idle(self.preview_script)
 
     def cancel_or_close(self) -> None:
         if self.preview_running:
@@ -387,7 +393,10 @@ class ScriptManager:
         return self.window.preferences_path.parent / "script-options" / (path.name + ".json")
 
     def open_script(self) -> None:
-        picked = filedialog.askopenfilename(
+        picked = pick(
+            self.window,
+            "scripts",
+            filedialog.askopenfilename,
             parent=self.dialog,
             title=local(self.dialog, "Open AMC script"),
             filetypes=[("AMC scripts", "*.ifs")],
@@ -396,8 +405,12 @@ class ScriptManager:
             self.add_paths([Path(picked)])
 
     def open_folder(self) -> None:
-        picked = filedialog.askdirectory(
-            parent=self.dialog, title=local(self.dialog, "Open scripts folder")
+        picked = pick(
+            self.window,
+            "scripts",
+            filedialog.askdirectory,
+            parent=self.dialog,
+            title=local(self.dialog, "Open scripts folder"),
         )
         if not picked:
             return
@@ -505,7 +518,7 @@ class ScriptManager:
             local(self.dialog, "Check for Script Update"),
             f"Check the AMC publisher for {path.name}?",
             parent=self.dialog,
-        ):
+        ) or not proxy_ready(self.window, self.dialog):
             return
         destination = self.user_scripts / path.name
         try:
@@ -570,7 +583,10 @@ class ScriptManager:
         self.add_paths([destination])
 
     def open_recording(self) -> None:
-        picked = filedialog.askopenfilename(
+        picked = pick(
+            self.window,
+            "scripts",
+            filedialog.askopenfilename,
             parent=self.dialog,
             title=local(self.dialog, "Open response recording"),
             filetypes=[("JSON recordings", "*.json")],
@@ -703,7 +719,10 @@ class ScriptManager:
         make_modal(window, focus=add_button)
 
     def save_files(self) -> None:
-        picked = filedialog.asksaveasfilename(
+        picked = pick(
+            self.window,
+            "export",
+            filedialog.asksaveasfilename,
             parent=self.dialog,
             title=local(self.dialog, "Save script files"),
             defaultextension=".zip",
@@ -782,6 +801,12 @@ class ScriptManager:
             return
         try:
             info = self.script_info(path)
+            if (
+                self.approved_hosts
+                and not self.response_file
+                and not proxy_ready(self.window, self.dialog)
+            ):
+                return
             if self.approved_hosts and (
                 self.response_file
                 or not messagebox.askyesno(
@@ -814,6 +839,7 @@ class ScriptManager:
         except _SERVICE_ERRORS as error:
             self.show(str(error))
             return
+        self.window._set_options(last_script=str(path))
         self.set_running(True)
         try:
             self.preview_batch(path, options, parameters)

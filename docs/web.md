@@ -400,6 +400,10 @@ choices made on the catalog page take priority.
 shows the version. Signed-in editors can choose **Check for updates** there, which
 asks GitHub for the newest release. Update on the computer that runs the server.
 
+If the server needs a proxy to reach the internet, start it with
+`amc-web --proxy http://SERVER:PORT` or set `AMC_PYTHON_PROXY`. See
+[Proxy](cli.md#proxy) for the choices and the password. Visitors cannot see or change it.
+
 ## Printable reports
 
 Open **Print reports** from the catalog. Choose Catalog, Loans or Details,

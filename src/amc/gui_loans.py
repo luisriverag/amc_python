@@ -7,6 +7,7 @@ from tkinter import filedialog, messagebox, ttk
 from typing import TYPE_CHECKING
 
 from .gui_common import _SERVICE_ERRORS, loan_event_row, make_modal
+from .gui_folders import pick
 from .gui_loan_manager import group_options, remember_options
 from .translations import local
 
@@ -154,7 +155,10 @@ def show_loan_history(self: CatalogWindow) -> None:
 
 def export_loan_history(self: CatalogWindow) -> None:
     """Export retained loan events using the upstream-compatible TSV shape."""
-    selected = filedialog.asksaveasfilename(
+    selected = pick(
+        self,
+        "export",
+        filedialog.asksaveasfilename,
         parent=self.winfo_toplevel(),
         title=local(self, "Export loan history"),
         defaultextension=".csv",

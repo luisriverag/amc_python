@@ -10,6 +10,7 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 from typing import TYPE_CHECKING
 
 from .gui_common import _SERVICE_ERRORS, make_modal
+from .gui_folders import pick
 from .library_tools import LABELS, REPORTS, render_report
 from .model import Movie
 from .preferences import (
@@ -159,7 +160,10 @@ def print_preview(self: CatalogWindow) -> None:
                 margin=int(margin.get()),
                 catalog_path=self.path if artwork.get() else None,
             )
-            target = filedialog.asksaveasfilename(
+            target = pick(
+                self,
+                "export",
+                filedialog.asksaveasfilename,
                 title=local(dialog, "Save printable preview"),
                 defaultextension=".html",
                 filetypes=(("HTML", "*.html"),),

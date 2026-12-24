@@ -18,6 +18,7 @@ import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from .desktop_options import DesktopOptions, option_record, stored_options
 from .export_settings import (
     ColumnMap,
     ExportSetting,
@@ -27,9 +28,12 @@ from .export_settings import (
     settings_records,
 )
 from .extras_view import ExtrasView, view_from_record
+from .folders import FolderSettings, folder_records, stored_folders
 from .grouping import GroupOptions, stored_group_options
 from .presentation import VIEW_FILTERS as VALID_VIEW_FILTERS
+from .proxy import ProxySettings, proxy_record, stored_proxy
 from .search_sites import DEFAULT_SITES, SearchSite, site_records, stored_sites
+from .shortcuts import stored_keys
 from .storage import _atomic_text
 
 _FORMAT = "amc-python-gui-preferences"
@@ -245,6 +249,11 @@ class GuiPreferences:
     group_options: GroupOptions = GroupOptions()
     search_sites: tuple[SearchSite, ...] = DEFAULT_SITES
     extras_view: ExtrasView = ExtrasView()
+    options: DesktopOptions = DesktopOptions()
+    folders: FolderSettings = FolderSettings()
+    proxy: ProxySettings = ProxySettings()
+    # Only the commands whose keys were changed. See shortcuts.py.
+    keys: tuple[tuple[str, tuple[str, ...]], ...] = ()
 
 
 def default_preferences_path() -> Path:
@@ -329,7 +338,12 @@ def load_preferences(path: str | Path) -> GuiPreferences:
             else ()
         )
 
+    options = stored_options(document.get("options"))
     return GuiPreferences(
+        options=options,
+        folders=stored_folders(document.get("folders")),
+        proxy=stored_proxy(document.get("proxy")),
+        keys=tuple(stored_keys(document.get("keys")).items()),
         print_presets=_print_presets(document.get("print_presets")),
         group_options=stored_group_options(document.get("group_options")),
         search_sites=stored_sites(document.get("search_sites")),
@@ -462,7 +476,7 @@ def load_preferences(path: str | Path) -> GuiPreferences:
         show_color_tags=document.get("show_color_tags") is not False,
         recent_catalogs=(
             tuple(dict.fromkeys(item for item in recent if isinstance(item, str) and item.strip()))[
-                :RECENT_CATALOG_LIMIT
+                : options.recent_catalogs
             ]
             if isinstance(recent, list)
             else ()
@@ -475,6 +489,10 @@ def save_preferences(preferences: GuiPreferences, path: str | Path) -> None:
     document = {
         "format": _FORMAT,
         "version": _VERSION,
+        "options": option_record(preferences.options),
+        "folders": folder_records(preferences.folders),
+        "proxy": proxy_record(preferences.proxy),
+        "keys": dict(preferences.keys),
         "print_presets": [asdict(preset) for preset in preferences.print_presets],
         "group_options": asdict(preferences.group_options),
         "search_sites": site_records(preferences.search_sites),

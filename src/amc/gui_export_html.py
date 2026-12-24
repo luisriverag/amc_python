@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 
 from .gui_common import _SERVICE_ERRORS, make_modal
 from .gui_export import flag_text, open_exported
+from .gui_folders import pick
 from .gui_saved_choices import SettingsBar
 from .template_files import recent_templates, remember_templates
 from .translations import local
@@ -74,6 +75,7 @@ class HtmlTemplateDialog:
         self.extra_pictures = tk.BooleanVar(value=False)
         self.max_width = tk.StringVar()
         self.max_height = tk.StringVar()
+        self.line_break = tk.StringVar(value="<br>")
         full_entry = self._build_templates()
         self._build_pictures()
         self.scope, self.sort, row = window._build_export_scope_controls(dialog, 10)
@@ -81,9 +83,15 @@ class HtmlTemplateDialog:
             row=row, column=0, columnspan=3, sticky="w", padx=8, pady=(8, 0)
         )
         self.open_after = tk.BooleanVar(value=False)
+        line = ttk.Frame(dialog)
+        line.grid(row=row + 1, column=0, columnspan=3, sticky="w", padx=8, pady=(8, 0))
         ttk.Checkbutton(
-            dialog, text=local(window, "Open the exported file"), variable=self.open_after
-        ).grid(row=row + 1, column=0, columnspan=3, sticky="w", padx=8, pady=(8, 0))
+            line, text=local(window, "Open the exported file"), variable=self.open_after
+        ).pack(side="left")
+        ttk.Label(line, text=local(window, "Replace line breaks with")).pack(
+            side="left", padx=(16, 4)
+        )
+        ttk.Entry(line, textvariable=self.line_break, width=10).pack(side="left")
         self.saved = SettingsBar(
             window,
             dialog,
@@ -104,7 +112,10 @@ class HtmlTemplateDialog:
         make_modal(dialog, focus=full_entry)
 
     def browse_template(self, target: tk.StringVar, title: str) -> None:
-        chosen = filedialog.askopenfilename(
+        chosen = pick(
+            self.window,
+            "templates",
+            filedialog.askopenfilename,
             parent=self.dialog,
             title=title,
             filetypes=(("HTML template", "*.html *.htm"), ("All files", "*")),
@@ -113,7 +124,10 @@ class HtmlTemplateDialog:
             target.set(chosen)
 
     def browse_dir(self) -> None:
-        chosen = filedialog.askdirectory(
+        chosen = pick(
+            self.window,
+            "export",
+            filedialog.askdirectory,
             parent=self.dialog,
             title=local(self.dialog, "Choose a folder for individual movie pages"),
         )
@@ -215,6 +229,7 @@ class HtmlTemplateDialog:
             "scope": self.scope.get(),
             "sort": self.sort.text(),
             "open": flag_text(self.open_after.get()),
+            "line_break": self.line_break.get(),
             **{name: getattr(self, name).get() for name in _TEXTS},
             **{name: flag_text(getattr(self, name).get()) for name in _FLAGS},
         }
@@ -223,6 +238,7 @@ class HtmlTemplateDialog:
         missing = self.sort.set_text(values.get("sort", ""))
         self.scope.set(values.get("scope", "all"))
         self.open_after.set(values.get("open") == "1")
+        self.line_break.set(values.get("line_break", "<br>"))
         self.individual_dir.set("")
         for name in _TEXTS[:2]:
             path = values.get(name, "")
@@ -272,6 +288,7 @@ class HtmlTemplateDialog:
                 individual_template=self.individual_template.get() if individual else None,
                 individual_dir=self.individual_dir.get() or None,
                 individual_filename=self.individual_filename.get() or "{number}.html",
+                line_break=self.line_break.get(),
                 movies=movies,
                 **self.sort.arguments(),
                 copy_pictures=copying,

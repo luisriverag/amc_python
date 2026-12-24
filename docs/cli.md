@@ -480,6 +480,21 @@ real folders and reveal nothing about them. Relative names start there.
 Run catalog `--apply` separately from file export. The [desktop](gui.md#amc-script-manager)
 and [web](web.md#browser-script-manager) script managers accept the same file choices.
 
+## Proxy
+
+`amc --proxy CHOICE ...` sets the proxy for `run-script`, OMDb, picture downloads and
+update checks. Put it before the command. The choices are:
+
+- `standard`: the system proxy, but scripts connect directly. This is the default.
+- `system`: the system proxy for everything.
+- `none`: no proxy.
+- `http://USER@SERVER:PORT`: this server. The user name is optional.
+
+The `AMC_PYTHON_PROXY` environment variable takes the same values. `amc-web` and
+`amc-mcp` have the same option. Do not put a password in the address: it is refused.
+Set `AMC_PYTHON_PROXY_PASSWORD`, or run `keyring set amc-python proxy`. In a terminal,
+`amc` asks for a missing password. Jellyfin connections never use a proxy.
+
 ## Script credentials
 
 For trusted scripts, install the optional credentials extra and use the

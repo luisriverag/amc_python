@@ -5,6 +5,8 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ## [Unreleased]
 
+- Audit dependencies for known CVEs: Pillow 13.0.0 carries CVE-2026-137940 (ImageMath integer divide/modulo overflow on `INT32_MIN / -1`); no fixed version is available yet (13.0.0 is the latest), so the bump is deferred and tracked in docs/ROADMAP.md.
+
 - Navigate the current desktop results from the movie editor without losing drafts.
 - Keep web edits recoverable after validation errors, write failures, stale submissions, temporary catalog failures, and expired editor sessions, and improve editing on narrow screens.
 - Localize desktop movie editing and save and recovery feedback in Spanish and French.

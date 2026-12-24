@@ -708,3 +708,9 @@ Provider execution requires script-by-script verification.
 
 The 0.7.3 desktop adds health checks, field-level duplicate review and batch
 cleanup. 0.8.1 adds selective rollback, regular expressions, presets and one-way field sync. Conflict-aware two-way sync is proposed for 0.9.0 after identity and recovery verification.
+
+## Deferred dependency advisories
+
+| CVE | Package | Installed | Fix version | Disposition |
+| --- | --- | --- | --- | --- |
+| CVE-2026-137940 | Pillow | 13.0.0 | none available | Deferred — no fixed version released yet; 13.0.0 is the latest. Re-audit when a fix is published. |

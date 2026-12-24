@@ -5,6 +5,8 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ## [Unreleased]
 
+- Audit dependencies for known CVEs: Pillow 13.0.0 carries CVE-2026-137940 (ImageMath integer divide/modulo overflow on `INT32_MIN / -1`); no fixed version is available yet (13.0.0 is the latest), so the bump is deferred and tracked in docs/ROADMAP.md. AMC Python does not use ImageMath, so catalogs and pictures do not reach the affected code.
+
 ## [0.9.3] - 2026-12-24
 
 **Before upgrading**, back up your catalog, pictures, scripts and templates together. Checks that need physical devices, screen readers, live providers or original AMC on Windows are still open. See the [upgrade and rollback steps](docs/rc-0.9.3.md#upgrade-and-rollback).

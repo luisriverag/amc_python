@@ -74,6 +74,7 @@ from .scripts import (
     script_metadata,
     sensitive_parameter,
 )
+from .sorting import sort_by_keys
 from .storage import default_catalog_path
 from .suggestions import SUGGESTED_EXTRA_FIELDS, extra_suggestions
 from .supplementary import (
@@ -106,6 +107,7 @@ from .web_edit import (
     text_input,
 )
 from .web_loans import change_loans, loans_page
+from .web_remember import choices_cookie, read_choices
 from .web_schema import openapi_document
 from .web_scripts import (
     apply_choices,
@@ -146,6 +148,7 @@ from .web_tools import (
     read_preferences,
     renumber_form,
     reports_form,
+    sort_keys,
     structure_form,
     structure_summary,
     update_notice,
@@ -166,6 +169,7 @@ from .web_workflows import (
     discover_movies,
     export_bytes,
     export_form,
+    export_order,
     export_pictures,
     import_form,
     media_form,
@@ -1441,7 +1445,7 @@ def _page(title: str, body: str, *, lang: str = "en") -> str:
     return f"""<!doctype html><html lang='{html.escape(lang, quote=True)}'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width'><link rel='manifest' href='/manifest.webmanifest'><link rel='icon' type='image/png' href='/favicon.png'><title>{html.escape(title)} — AMC Python</title><style>
 :root{{--accent:#234f78;--line:#c8d2dc;--paper:#fff;--bg:#edf1f5}}*{{box-sizing:border-box}}body{{margin:0;background:var(--bg);font:16px system-ui;color:#17212b}}header,main{{max-width:1100px;margin:auto;padding:1rem}}header{{background:var(--accent);color:white}}header a{{color:white}}form{{display:flex;gap:1rem;align-items:end;flex-wrap:wrap}}input,select,button{{font:inherit;padding:.5rem}}.warning{{padding:.75rem;border-left:5px solid #a33;background:#fff0f0}}.table-scroll{{overflow-x:auto}}table{{width:100%;border-collapse:collapse;background:var(--paper)}}th,td{{padding:.65rem;border:1px solid var(--line);text-align:left}}th{{background:#dce6ef}}th a{{color:#17212b}}tbody tr:hover{{background:#f4f8fb}}.poster-cell{{width:76px;text-align:center;padding:.3rem}}.poster-thumb{{display:block;width:56px;height:78px;object-fit:cover;margin:auto;background:#dce6ef}}.poster-placeholder{{display:grid;place-items:center;width:56px;height:78px;margin:auto;background:#e7edf2;color:#48586a}}nav{{display:flex;justify-content:center;align-items:center;gap:1.5rem;padding:1rem}}.poster-grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:1rem}}.card{{background:white;border:1px solid var(--line);padding:.75rem}}.card a{{color:inherit;text-decoration:none}}.card h2{{font-size:1.05rem;margin:.65rem 0}}.card p{{margin:.35rem 0;color:#45515d}}.cover{{height:250px;display:grid;place-items:center;background:#dce6ef;color:#48586a}}.cover img{{width:100%;height:100%;object-fit:contain}}.details{{display:grid;grid-template-columns:minmax(220px,320px) 1fr;gap:2rem;background:white}}.details img{{max-width:100%;max-height:420px}}dt{{font-weight:700;margin-top:.8rem}}dd{{margin:.2rem 0;overflow-wrap:anywhere;white-space:pre-wrap}}.sr-only{{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}}a:focus-visible,input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-visible,main:focus-visible{{outline:3px solid #234f78;outline-offset:2px}}header a:focus-visible,header button:focus-visible{{outline-color:white}}@media(max-width:650px){{.details{{grid-template-columns:1fr}}table{{font-size:.85rem}}}}
 .catalog-links{{justify-content:flex-start;flex-wrap:wrap;padding:0}}.stat-summary,.stat-tables{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:1rem}}.stat-summary{{margin:0 0 1rem}}.stat-summary div,.stat-tables section{{background:var(--paper);border:1px solid var(--line);padding:1rem}}.stat-summary dt,.stat-tables h2{{margin:0 0 .5rem}}.stat-summary dd{{font-size:1.75rem;font-weight:650}}
-.editor-form{{display:grid;align-items:start}}.editor-form fieldset{{min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:.75rem}}[data-drop-over]{{outline:3px dashed var(--accent);outline-offset:-3px}}dialog{{border:1px solid var(--line);border-radius:.85rem;max-width:min(92vw,28rem)}}.more-columns{{flex-basis:100%;grid-column:1/-1}}.more-columns>div{{display:flex;flex-wrap:wrap;gap:.35rem 1rem}}.editor-form label{{display:grid;gap:.2rem}}.editor-form label:has(>input[type=checkbox]){{display:flex;align-items:center}}.editor-form textarea{{font:inherit;width:100%}}.editor-form button{{justify-self:start}}.workflow-form{{align-items:start}}.workflow-form fieldset{{max-width:100%;min-width:0}}input,select{{max-width:100%}}
+.editor-form{{display:grid;align-items:start}}.editor-form fieldset{{min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:.75rem}}[data-drop-over]{{outline:3px dashed var(--accent);outline-offset:-3px}}dialog{{border:1px solid var(--line);border-radius:.85rem;max-width:min(92vw,28rem)}}.more-columns{{flex-basis:100%;grid-column:1/-1}}.more-columns>div{{display:flex;flex-wrap:wrap;gap:.35rem 1rem}}.editor-form label{{display:grid;gap:.2rem}}.editor-form label:has(>input[type=checkbox]){{display:flex;align-items:center}}.editor-form textarea{{font:inherit;width:100%}}.editor-form button{{justify-self:start}}.workflow-form{{align-items:start}}.workflow-form fieldset{{max-width:100%;min-width:0}}.workflow-form fieldset label{{display:inline-block;max-width:100%;margin:.15rem 1rem .35rem 0}}input,select{{max-width:100%}}
 [hidden]{{display:none!important}}.crop-preview{{position:relative;width:fit-content;max-width:100%}}.crop-preview img{{display:block;max-width:100%;max-height:300px}}.crop-preview span{{position:absolute;border:3px solid white;box-shadow:0 0 0 1px #17212b;pointer-events:none}}
 /* Catalog and movie detail share spacing, surfaces and focus treatment. */
 .catalog-header, header:has(+ .details) {{background:#182835;border-radius:0 0 1rem 1rem}}
@@ -1852,6 +1856,13 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
         def _preferences(self) -> dict[str, str]:
             return read_preferences(self.headers.get("Cookie", ""))
 
+        def _choices(self, form_name: str) -> dict[str, str]:
+            return read_choices(self.headers.get("Cookie", ""), form_name)
+
+        def _choices_cookie(self, form_name: str, form: dict[str, str]) -> str:
+            secure = state.auth is not None and state.auth.secure
+            return choices_cookie(form_name, form, secure=secure)
+
         def _language(self) -> str:
             chosen = self._preferences().get("lang")
             return chosen or editor_language(self.headers.get("Accept-Language", ""))
@@ -1883,8 +1894,12 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 raise ValueError("duplicate form value")
             return {key: values[0] for key, values in fields.items()}, {}
 
-        def _download(self, name: str, content_type: str, data: bytes) -> None:
+        def _download(
+            self, name: str, content_type: str, data: bytes, *, cookie: str | None = None
+        ) -> None:
             self.send_response(200)
+            if cookie is not None:
+                self.send_header("Set-Cookie", cookie)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Disposition", f'attachment; filename="{name}"')
             self.send_header("Cache-Control", "no-store")
@@ -1894,7 +1909,14 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             self.wfile.write(data)
 
         def _editor_page(
-            self, title: str, body: str, *, status: int = 200, back: str = "/", lang: str = "en"
+            self,
+            title: str,
+            body: str,
+            *,
+            status: int = 200,
+            back: str = "/",
+            lang: str = "en",
+            cookie: str | None = None,
         ) -> None:
             title = command_label(lang, title)
             catalog = html.escape(command_label(lang, "Catalog"))
@@ -1906,6 +1928,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 ),
                 no_store=True,
                 status=status,
+                cookie=cookie,
             )
 
         def _editor_get(self, path: str, service: CatalogService, csrf: str) -> None:
@@ -2188,7 +2211,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     )
                 self._editor_page("Manage catalog", f"<ul>{links}</ul>{history_actions}")
             elif path == "/manage/import":
-                self._editor_page("Import or merge catalog", import_form(csrf))
+                self._editor_page(
+                    "Import or merge catalog", import_form(csrf, self._choices("import"))
+                )
             elif path == "/manage/media":
                 self._editor_page("Import media folder", media_form(csrf))
             elif path == "/manage/template":
@@ -2211,6 +2236,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         _catalog_query_values(query),
                         service.catalog.metadata,
                         numbers=parse_qs(query).get("numbers", [""])[0],
+                        chosen=self._choices("export"),
                     ),
                 )
             elif path == "/manage/backup":
@@ -2996,7 +3022,15 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 form.get("group", ""), keep=int(form.get("keep", "0")), dismiss=action == "dismiss"
             )
 
-        def _preview_catalog(self, token: str, incoming: Catalog, csrf: str, summary: str) -> None:
+        def _preview_catalog(
+            self,
+            token: str,
+            incoming: Catalog,
+            csrf: str,
+            summary: str,
+            *,
+            cookie: str | None = None,
+        ) -> None:
             rows = "".join(
                 f"<tr><td>{html.escape(movie.display_title())}</td><td>{movie.year or ''}</td>"
                 f"<td>{html.escape(movie.file_path)}</td></tr>"
@@ -3017,7 +3051,11 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 csrf,
                 f"<input type='hidden' name='preview' value='{token}'><button>Apply changes</button>",
             )
-            self._editor_page("Preview catalog changes", f"<p>{summary}</p>{table}{tail}{confirm}")
+            self._editor_page(
+                "Preview catalog changes",
+                f"<p>{summary}</p>{table}{tail}{confirm}",
+                cookie=cookie,
+            )
 
         def _export_scope(
             self, service: CatalogService, form: dict[str, str]
@@ -3089,7 +3127,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     else f"Replace the current catalog with {diff['total']} movies."
                 )
                 token = state.stage(session, mode, incoming, options)
-                self._preview_catalog(token, incoming, csrf, summary)
+                cookie = self._choices_cookie("import", form)
+                self._preview_catalog(token, incoming, csrf, summary, cookie=cookie)
                 return None
             if path == "/manage/media":
                 media_movies = discover_movies(state.media_root, form)
@@ -3108,8 +3147,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     report = service.preview_export(
                         format=kind,
                         movies=movies,
-                        sort_by=form.get("sort", "number"),
-                        sort_reverse=form.get("descending") == "1",
+                        **export_order(form, service.catalog.metadata),
                         xml_encoding=form.get("encoding", "utf-8") if kind == "xml" else "utf-8",
                         csv_amc_compatible=kind == "csv" and form.get("csv_dialect") == "AMC",
                         csv_layout=csv_layout(form),
@@ -3118,7 +3156,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     self._editor_page("Preview Export", "<pre>" + html.escape(report) + "</pre>")
                     return None
                 self._download(
-                    *export_bytes(service, form, movies=movies, template=uploads.get("template"))
+                    *export_bytes(service, form, movies=movies, template=uploads.get("template")),
+                    cookie=self._choices_cookie("export", form),
                 )
                 return None
             if path == "/manage/undo":
@@ -3392,7 +3431,10 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         {name: [value] for name, value in params.items()}
                     )
                     if (
-                        params.get("desc", "0") not in {"0", "1"}
+                        any(
+                            params.get(name, "0") not in {"0", "1"}
+                            for name in ("desc", "desc2", "desc3")
+                        )
                         or len(params.get("q", "")) > QUERY_LIMIT
                     ):
                         raise ValueError("invalid export query")
@@ -3402,6 +3444,10 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         "numbers": params.get("numbers", ""),
                         "sort": params.get("sort", "number"),
                         "descending": params.get("desc", "0"),
+                        "sort2": params.get("sort2", ""),
+                        "descending2": params.get("desc2", "0"),
+                        "sort3": params.get("sort3", ""),
+                        "descending3": params.get("desc3", "0"),
                         "encoding": params.get("encoding", "utf-8"),
                         "csv_dialect": params.get("csv_dialect", "Spreadsheet"),
                         "query_q": params.get("q", ""),
@@ -3918,10 +3964,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             try:
                 chosen = self._export_scope(service, form)
                 movies = list(service.catalog) if chosen is None else chosen
-                if sort := form.get("sort"):
-                    if sort not in SORT_FIELDS:
-                        raise ValueError("Choose one of the listed sort fields.")
-                    movies = sort_movies(movies, sort, reverse=form.get("descending") == "1")
+                metadata = service.catalog.metadata
+                if keys := sort_keys(form, metadata):
+                    movies = sort_by_keys(movies, metadata, keys)
                 elif form.get("descending") == "1":
                     movies = movies[::-1]
                 report = render_report(
@@ -4019,6 +4064,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                             _catalog_query_values(parsed.query),
                             parse_qs(parsed.query).get("numbers", [""])[0],
                             self._preferences().get("lang") or "en",
+                            service.catalog.metadata,
                         ),
                     )
                 elif parsed.path == "/print":
@@ -4261,9 +4307,18 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             self.end_headers()
             self.wfile.write(data)
 
-        def _html(self, value: str, *, no_store: bool = False, status: int = 200) -> None:
+        def _html(
+            self,
+            value: str,
+            *,
+            no_store: bool = False,
+            status: int = 200,
+            cookie: str | None = None,
+        ) -> None:
             data = value.encode("utf-8")
             self.send_response(status)
+            if cookie is not None:
+                self.send_header("Set-Cookie", cookie)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             if no_store or state.auth:
                 self.send_header("Cache-Control", "no-store")

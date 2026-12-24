@@ -207,6 +207,7 @@ def _window() -> CatalogWindow:
     window.sort_field = None
     window.sort_reverse = False
     window._preferences = GuiPreferences()
+    window._save_preferences = Mock()
     return window
 
 
@@ -233,7 +234,12 @@ def _export_scope_dialog_patches(scope: str = "all", sort_by: str = "", reverse:
         patch("amc.gui.ttk.Button") as button,
         patch("amc.gui.make_modal"),
         # The picture choices have their own test with real widgets.
-        patch("amc.gui_transfer._build_picture_controls", return_value=lambda: None),
+        patch(
+            "amc.gui_export.PictureControls",
+            return_value=Mock(
+                job=Mock(return_value=None), values=Mock(return_value={"pictures": ""})
+            ),
+        ),
     ):
         yield button
 
@@ -857,6 +863,8 @@ def _template_dialog_vars(
         Mock(get=Mock(return_value=pictures_only_if_missing)),
         Mock(get=Mock(return_value=copy_pictures)),
         Mock(get=Mock(return_value=reverse)),
+        # The directions of the other two sort fields, and opening the file.
+        *(Mock(get=Mock(return_value=False)) for _ in range(3)),
     ]
     strings = [
         Mock(get=Mock(return_value=full_template)),
@@ -901,7 +909,7 @@ def test_window_html_export_with_ant_template_renders_full_and_individual():
         patch("amc.gui.ttk.Combobox"),
         patch("amc.gui.ttk.Frame"),
         patch("amc.gui.ttk.Button") as button,
-        patch("amc.gui_transfer.make_modal"),
+        patch("amc.gui_export_html.make_modal"),
         patch("amc.gui.messagebox.showinfo") as showinfo,
         patch("amc.gui.messagebox.showerror") as showerror,
     ):
@@ -970,7 +978,7 @@ def test_window_html_export_template_dialog_requires_at_least_one_section():
         patch("amc.gui.ttk.Combobox"),
         patch("amc.gui.ttk.Frame"),
         patch("amc.gui.ttk.Button") as button,
-        patch("amc.gui_transfer.make_modal"),
+        patch("amc.gui_export_html.make_modal"),
         patch("amc.gui.messagebox.showerror") as showerror,
     ):
         window.export_catalog()
@@ -1005,7 +1013,7 @@ def test_window_html_export_template_dialog_requires_a_template_when_enabled():
         patch("amc.gui.ttk.Combobox"),
         patch("amc.gui.ttk.Frame"),
         patch("amc.gui.ttk.Button") as button,
-        patch("amc.gui_transfer.make_modal"),
+        patch("amc.gui_export_html.make_modal"),
         patch("amc.gui.messagebox.showerror") as showerror,
     ):
         window.export_catalog()

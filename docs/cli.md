@@ -42,9 +42,11 @@ completed sidecars in place for reuse on retry.
 To import legacy AMC CSV with Windows-1252 and semicolon separators, run
 `amc -c movies.json import catalog.csv --csv-encoding windows-1252 --csv-delimiter semicolon`.
 The default remains comma-separated UTF-8 with optional BOM. The import
-preserves custom and supplementary CSV columns as flat extra values. CSV
-does not reconstruct custom-field definitions, ordered supplementary
-records, or picture links from picture-status labels. To move or resize pictures, run `amc -c movies.json convert-pictures store --preview`, then repeat it
+turns the Extra columns, such as `ETitle`, into Extras, and keeps other
+unknown columns as extra values. CSV does not reconstruct custom-field
+definitions, or picture links from picture-status labels.
+`--csv-delimiter` and `--csv-quote` take any single character. `--csv-extra-separator`
+sets the text between Extras (`<+>`). `--csv-line-break` names text to turn into line breaks. To move or resize pictures, run `amc -c movies.json convert-pictures store --preview`, then repeat it
 without `--preview`. Other actions are `catalog-folder`, `pictures-folder`, `resize`, `relative`,
 `absolute`, `rename` and `remove`. Existing picture files are never changed or deleted.
 
@@ -56,13 +58,15 @@ actions take the same options.
 
 To fill a database, run `amc -c movies.json export-sql movies.sql`. Add `--database standard` for
 SQLite or PostgreSQL. `--fields`, `--table`, `--extras-table`, `--no-extras`, `--drop`,
-`--no-create` and `--update` choose the commands. `--drop` deletes those tables when the file runs.
+`--no-create` and `--update` choose the commands. `--date-format dd/mm/yyyy` changes the dates. `--drop` deletes those tables when the file runs.
 
 To update movies you already have, run
 `amc -c movies.json import films.csv --collision update --match title-year --fields director,country`.
 `--column "Film name=title"` sets the movie field for a CSV column. To choose export columns, run
 `amc -c movies.json export-csv movies.csv --fields number,title,custom:Shelf`.
-`--separator`, `--no-titles`, `--quote-all` and `--line-break` set the layout. Python's CSV export
+`--separator`, `--quote`, `--no-titles`, `--quote-all` and `--line-break` set the layout. Separators and
+quotes can be any single character. `--extras` adds a column for each field of the Extras, and
+`--extra-separator` sets the text between them. An export stops when its values could not be read back. Python's CSV export
 writes its common metadata fields as comma-separated UTF-8.
 To take pictures along, run `amc -c movies.json export-amc out/movies.amc --pictures pictures-folder`.
 Use `catalog-folder` to copy them beside the export, `store` to put them in an AMC catalog, or `remove`
@@ -302,11 +306,13 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
   `--max-total-extras` expose the remaining structural budgets. Invalid or exceeded
   budgets return status 2 without replacing an existing destination.
 - Every `export-*` command accepts `--scope {all,checked}` (default `all`) and
-  `--sort-by FIELD [--sort-reverse]`, matching upstream's Export dialog's
+  `--sort-by FIELDS [--sort-reverse]`, matching upstream's Export dialog's
   "Movies to include" and sort-order controls without changing the catalog
   itself — `checked` scopes to checked movies the same way the desktop's
-  Checked view filter does; `--sort-by` accepts any `Movie` field name
-  (movies missing a value for it sort last). `selected`/`visible` scopes have
+  Checked view filter does; `--sort-by` accepts up to three
+  `Movie` fields or custom fields, such as `year:desc,title` or `custom:Shelf`
+  (movies missing a value for a field sort last). `--sort-reverse` turns the
+  whole order around. `selected`/`visible` scopes have
   no CLI equivalent since there is no interactive selection or search here;
   the desktop's own Export dialog offers those two in addition.
 - `imdb-lookup NUMBER [--api-key KEY] [--imdb-id ID] [--timeout SECONDS]

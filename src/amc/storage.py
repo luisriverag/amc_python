@@ -13,14 +13,23 @@ import re
 import shutil
 import xml.etree.ElementTree as ET
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict, fields, replace
 from pathlib import Path
+from typing import Any
 
 from PIL import Image, UnidentifiedImageError
 
 from .catalog import Catalog
+from .csv_format import (
+    EXTRA_COLUMNS,
+    MULTILINE,
+    STANDARD_CSV,
+    CsvFormat,
+    check_characters,
+    extra_records,
+)
 from .model import Movie
 from .native import (
     NATIVE_HEADER_SIZE,
@@ -140,6 +149,7 @@ def load(
     csv_encoding: str = "utf-8-sig",
     csv_delimiter: str = ",",
     csv_columns: Mapping[str, str] | None = None,
+    csv_format: CsvFormat = STANDARD_CSV,
     max_bytes: int | None = None,
 ) -> Catalog:
     path = Path(path)
@@ -160,6 +170,7 @@ def load(
             delimiter=csv_delimiter,
             max_bytes=max_bytes,
             columns=csv_columns,
+            layout=csv_format,
         )
     with path.open(encoding="utf-8-sig") as stream:
         document = json.load(
@@ -547,21 +558,45 @@ def _reject_duplicate_csv_headers(
 
 
 def _csv_aliases() -> dict[str, str]:
-    return {key.casefold(): value for key, value in _XML_FIELDS.items()}
+    return {key.casefold(): value for key, value in _XML_FIELDS.items()} | {
+        heading.casefold(): name for name, heading in EXTRA_COLUMNS.items()
+    }
 
 
-def csv_headers(path: str | Path, *, encoding: str, delimiter: str) -> dict[str, str]:
+def _csv_targets() -> set[str]:
+    return {item.name for item in fields(Movie)} | EXTRA_COLUMNS.keys()
+
+
+def _csv_quoting(delimiter: str, quote: str) -> dict[str, Any]:
+    check_characters(delimiter, quote)
+    return {
+        "delimiter": delimiter,
+        "quotechar": quote or None,
+        "quoting": csv.QUOTE_MINIMAL if quote else csv.QUOTE_NONE,
+    }
+
+
+def csv_headers(
+    path: str | Path, *, encoding: str, delimiter: str, quote: str = '"'
+) -> dict[str, str]:
     """Return each CSV header with the movie field it fills, or ``extras``."""
     with Path(path).open(encoding=encoding, newline="") as stream:
-        headers = next(csv.reader(stream, delimiter=delimiter), [])
+        headers = next(csv.reader(stream, **_csv_quoting(delimiter, quote)), [])
     aliases = _csv_aliases()
-    known = {item.name for item in fields(Movie)}
+    known = _csv_targets()
     result = {}
     for header in map(str.strip, headers):
         field = aliases.get(header.casefold(), header.casefold().replace(" ", "_"))
         if header:
             result[header] = field if field in known else "extras"
     return result
+
+
+def _csv_rows(reader: csv.DictReader) -> Iterator[dict[str | Any, Any]]:
+    try:
+        yield from reader
+    except csv.Error as error:
+        raise ValueError(f"invalid CSV file near line {reader.line_num}: {error}") from error
 
 
 def load_csv(
@@ -571,6 +606,7 @@ def load_csv(
     delimiter: str = ",",
     max_bytes: int | None = None,
     columns: Mapping[str, str] | None = None,
+    layout: CsvFormat = STANDARD_CSV,
 ) -> Catalog:
     """Load a CSV file whose headers use Python or AMC field names.
 
@@ -583,7 +619,7 @@ def load_csv(
         if size > max_bytes:
             raise ValueError(f"CSV file exceeds size limit: {size} > {max_bytes}")
     aliases = _csv_aliases()
-    known = {item.name for item in fields(Movie)}
+    known = _csv_targets()
     ignored = set()
     for name, target in (columns or {}).items():
         if target and target not in known:
@@ -593,17 +629,18 @@ def load_csv(
             ignored.add(name.strip().casefold())
     catalog = Catalog()
     with path.open(encoding=encoding, newline="") as stream:
-        reader = csv.DictReader(stream, delimiter=delimiter)
+        reader = csv.DictReader(stream, **_csv_quoting(delimiter, layout.quote))
         _reject_duplicate_csv_headers(
             [name for name in reader.fieldnames or () if name.strip().casefold() not in ignored],
             aliases,
             known,
         )
-        for row_number, row in enumerate(reader, start=2):
+        for row_number, row in enumerate(_csv_rows(reader), start=2):
             if None in row:
                 raise ValueError(f"invalid CSV row {row_number}: more values than headers")
             values: dict[str, object] = {}
-            extras: dict[str, str] = {}
+            extras: dict[str, Any] = {}
+            cells: dict[str, str] = {}
             for header, text in row.items():
                 if header is None or header.strip().casefold() in ignored:
                     continue
@@ -617,12 +654,18 @@ def load_csv(
                     values[field] = _number(text, float)
                 elif field == "checked":
                     values[field] = text.casefold() in {"true", "yes", "1", "x"}
+                elif field in EXTRA_COLUMNS:
+                    cells[field] = text
                 elif field in known and field != "extras":
+                    if layout.line_break and field in MULTILINE:
+                        text = text.replace(layout.line_break, "\n")
                     values[field] = text
                 elif header.strip():
                     extras[header.strip()] = text
             raw_number = values.get("number")
             values["number"] = int(raw_number) if isinstance(raw_number, (int, float)) else 0
+            if records := extra_records(cells, layout):
+                extras["native_supplementary_records"] = records
             values["extras"] = extras
             try:
                 catalog.add(Movie.from_dict(values), renumber=False)

@@ -354,6 +354,11 @@ def openapi_document(
             for key, value in query.items()
             if key not in {"page", "size"}
         ),
+        *(
+            {"name": f"{key}{level}", "in": "query", "schema": query[key]}
+            for level in (2, 3)
+            for key in ("sort", "desc")
+        ),
         {
             "name": "scope",
             "in": "query",

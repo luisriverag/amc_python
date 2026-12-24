@@ -16,6 +16,7 @@ from .catalog import Catalog
 from .charts import CHARTS, export_bytes
 from .collection_stats import count_by, find_field, rows_text, table_rows
 from .csv_export import layout_from_text
+from .csv_format import EXTRA_SEPARATOR, csv_format_from_text, parse_separator
 from .errors import CatalogError
 from .import_plan import UPDATE_FIELDS, ImportPlan
 from .inspection import DEFAULT_MAX_INSPECT_BYTES, inspect_catalog, validate_catalog
@@ -56,6 +57,7 @@ from .scripts import (
     load_script_configuration,
     save_script_configuration,
 )
+from .sorting import SortKey, parse_sort
 from .sql_export import sql_layout_from_text
 from .storage import _atomic_binary, default_catalog_path
 
@@ -129,9 +131,13 @@ def _add_export_scope_arguments(export_parser: argparse.ArgumentParser) -> None:
         default="all",
         help="movies to include: all movies, or only checked ones (default: all)",
     )
-    export_parser.add_argument("--sort-by", help="movie field to sort the export by")
     export_parser.add_argument(
-        "--sort-reverse", action="store_true", help="reverse the export sort order"
+        "--sort-by",
+        metavar="FIELDS",
+        help="up to three fields to sort by, such as year:desc,title or custom:Shelf",
+    )
+    export_parser.add_argument(
+        "--sort-reverse", action="store_true", help="reverse the whole sort order"
     )
 
 
@@ -188,6 +194,10 @@ def _export_scope_movies(catalog: Catalog, scope: str) -> list[Movie] | None:
     if scope == "all":
         return None
     return [movie for movie in catalog if movie.checked]
+
+
+def _export_sort(args: argparse.Namespace) -> tuple[SortKey, ...] | None:
+    return None if args.sort_by is None else parse_sort(args.sort_by)
 
 
 def _field_statistics(
@@ -371,9 +381,23 @@ def parser() -> argparse.ArgumentParser:
     )
     merge.add_argument(
         "--csv-delimiter",
-        choices=("comma", "semicolon", "tab"),
         default="comma",
-        help="CSV field separator (default: comma)",
+        help="CSV separator: comma, semicolon, tab or one character (default: comma)",
+    )
+    merge.add_argument(
+        "--csv-quote", default='"', metavar="CHARACTER", help="CSV quote character, or none"
+    )
+    merge.add_argument(
+        "--csv-extra-separator",
+        default=EXTRA_SEPARATOR,
+        metavar="TEXT",
+        help=f"text between the values of several Extras (default: {EXTRA_SEPARATOR})",
+    )
+    merge.add_argument(
+        "--csv-line-break",
+        default="",
+        metavar="TEXT",
+        help="text that stands for a line break in actors, descriptions and comments",
     )
     merge.add_argument("--max-input-bytes", type=int)
     merge.add_argument("--max-movies", type=int)
@@ -477,9 +501,25 @@ def parser() -> argparse.ArgumentParser:
         "--amc-compatible", action="store_true", help="use AMC headers, Windows-1252 and semicolons"
     )
     csv_export.add_argument(
-        "--fields", default="", help="columns in order, such as number,title,custom:Shelf"
+        "--fields",
+        default="",
+        help="columns in order, such as number,title,custom:Shelf or extra:title",
     )
-    csv_export.add_argument("--separator", choices=("comma", "semicolon", "tab"), default="comma")
+    csv_export.add_argument(
+        "--separator", default="comma", help="comma, semicolon, tab or one character"
+    )
+    csv_export.add_argument(
+        "--quote", default='"', metavar="CHARACTER", help="character around values, or none"
+    )
+    csv_export.add_argument(
+        "--extras", action="store_true", help="add a column for each field of the Extras"
+    )
+    csv_export.add_argument(
+        "--extra-separator",
+        default=EXTRA_SEPARATOR,
+        metavar="TEXT",
+        help=f"text between the values of several Extras (default: {EXTRA_SEPARATOR})",
+    )
     csv_export.add_argument("--no-titles", action="store_true", help="leave out the title row")
     csv_export.add_argument("--quote-all", action="store_true", help="quote every value")
     csv_export.add_argument("--line-break", help="text that replaces line breaks inside values")
@@ -504,6 +544,12 @@ def parser() -> argparse.ArgumentParser:
         help="use standard for SQLite and PostgreSQL",
     )
     sql_export.add_argument("--line-break", help="text that replaces line breaks inside values")
+    sql_export.add_argument(
+        "--date-format",
+        default="",
+        metavar="FORMAT",
+        help="such as dd/mm/yyyy (default: yyyy-mm-dd)",
+    )
     _add_export_scope_arguments(sql_export)
     html_export = commands.add_parser("export-html", help="write a static HTML catalog")
     html_export.add_argument("destination", type=Path)
@@ -1017,7 +1063,10 @@ def _run(args: argparse.Namespace) -> int:
             csv_columns=columns or None,
             native_encoding=args.native_encoding,
             csv_encoding=args.csv_encoding,
-            csv_delimiter={"comma": ",", "semicolon": ";", "tab": "\t"}[args.csv_delimiter],
+            csv_delimiter=parse_separator(args.csv_delimiter),
+            csv_format=csv_format_from_text(
+                args.csv_quote, args.csv_extra_separator, args.csv_line_break
+            ),
             max_bytes=args.max_input_bytes,
             native_limits=NativeReadLimits(
                 max_file_bytes=(
@@ -1324,13 +1373,19 @@ def _run(args: argparse.Namespace) -> int:
         if kind == "csv" and (
             args.fields
             or args.separator != "comma"
+            or args.quote != '"'
+            or args.extras
+            or args.extra_separator != EXTRA_SEPARATOR
             or args.no_titles
             or args.quote_all
             or args.line_break is not None
         ):
             layout = layout_from_text(
                 args.fields,
-                separator=args.separator.capitalize(),
+                separator=args.separator,
+                quote=args.quote,
+                extras=args.extras,
+                extra_separator=args.extra_separator,
                 titles=not args.no_titles,
                 quote_all=args.quote_all,
                 line_break=args.line_break,
@@ -1340,7 +1395,7 @@ def _run(args: argparse.Namespace) -> int:
                 service.preview_export(
                     format=kind,
                     movies=export_movies,
-                    sort_by=args.sort_by,
+                    sort_by=_export_sort(args),
                     sort_reverse=args.sort_reverse,
                     native_limits=limits,
                     native_encoding=native_encoding,
@@ -1355,7 +1410,7 @@ def _run(args: argparse.Namespace) -> int:
                 args.destination,
                 format=kind,
                 movies=export_movies,
-                sort_by=args.sort_by,
+                sort_by=_export_sort(args),
                 sort_reverse=args.sort_reverse,
                 native_limits=limits,
                 native_encoding=native_encoding,
@@ -1375,7 +1430,7 @@ def _run(args: argparse.Namespace) -> int:
             args.destination,
             format="sql",
             movies=_export_scope_movies(service.catalog, args.scope),
-            sort_by=args.sort_by,
+            sort_by=_export_sort(args),
             sort_reverse=args.sort_reverse,
             sql_layout=sql_layout_from_text(
                 args.fields,
@@ -1387,6 +1442,7 @@ def _run(args: argparse.Namespace) -> int:
                 update=args.update,
                 line_break=args.line_break,
                 escape_backslashes=args.database == "mysql",
+                date_format=args.date_format,
             ),
             pictures=_export_picture_job(args),
         )
@@ -1398,7 +1454,7 @@ def _run(args: argparse.Namespace) -> int:
             template=args.template,
             row_template=args.row_template,
             movies=_export_scope_movies(service.catalog, args.scope),
-            sort_by=args.sort_by,
+            sort_by=_export_sort(args),
             sort_reverse=args.sort_reverse,
         )
     elif args.command == "export-html-template":
@@ -1411,7 +1467,7 @@ def _run(args: argparse.Namespace) -> int:
             individual_filename=args.individual_filename,
             line_break=args.line_break,
             movies=_export_scope_movies(service.catalog, args.scope),
-            sort_by=args.sort_by,
+            sort_by=_export_sort(args),
             sort_reverse=args.sort_reverse,
             copy_pictures=args.copy_pictures,
             picture_directory=args.picture_directory,

@@ -8,16 +8,18 @@ import io
 import json
 import os
 import secrets
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import suppress
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import TypeVar
 
 from PIL import Image, UnidentifiedImageError
 
-from .catalog import Catalog, CatalogProperties, sort_movies
+from .catalog import Catalog, CatalogProperties
 from .csv_export import CsvLayout, write_csv
+from .csv_format import STANDARD_CSV, CsvFormat
 from .custom_fields import (
     CustomFieldDefinition,
     add_custom_field_definition,
@@ -55,6 +57,7 @@ from .picture_tools import (
 )
 from .presentation import linked_picture_path
 from .rescan import Link, apply_links
+from .sorting import SortKey, check_sort, sort_by_keys, sort_choices
 from .sql_export import SqlLayout, write_sql
 from .storage import (
     _atomic_binary,
@@ -494,6 +497,7 @@ class CatalogService:
         csv_encoding: str = "utf-8-sig",
         csv_delimiter: str = ",",
         csv_columns: Mapping[str, str] | None = None,
+        csv_format: CsvFormat = STANDARD_CSV,
         max_bytes: int | None = None,
     ) -> Catalog:
         """Load an incoming catalog and resolve pictures for this destination."""
@@ -505,6 +509,7 @@ class CatalogService:
             csv_encoding=csv_encoding,
             csv_delimiter=csv_delimiter,
             csv_columns=csv_columns,
+            csv_format=csv_format,
             max_bytes=max_bytes,
         )
         destination = self.path.resolve().parent
@@ -1340,22 +1345,30 @@ class CatalogService:
     def _scoped_export_catalog(
         self,
         movies: list[Movie] | None,
-        sort_by: str | None,
+        sort_by: str | Sequence[SortKey] | None,
         sort_reverse: bool,
     ) -> Catalog:
         """Build the `Catalog` an export should read from.
 
         Matches upstream's Export dialog offering a "Movies to include"
         scope and an export-time sort order independent of the catalog's
-        current order (`docs/IMPLEMENTATION_PLAN.md` D6). Returns the live
-        catalog unchanged when neither is requested, to avoid an
+        current order (`docs/IMPLEMENTATION_PLAN.md` D6). *sort_by* is
+        one field, or up to three with a direction each. Without it,
+        *sort_reverse* turns the catalog order around. Returns the live
+        catalog unchanged when nothing is requested, to avoid an
         unnecessary copy on the common path.
         """
-        if movies is None and sort_by is None:
+        if movies is None and sort_by is None and not sort_reverse:
             return self.catalog
         selected = list(self.catalog) if movies is None else movies
         if sort_by is not None:
-            selected = sort_movies(selected, sort_by, reverse=sort_reverse)
+            keys = check_sort([(sort_by, False)] if isinstance(sort_by, str) else sort_by)
+            known = sort_choices(self.catalog.metadata)
+            if missing := [name for name, _ in keys if name[:7] == "custom:" and name not in known]:
+                raise ValueError(f"unknown custom field: {missing[0].removeprefix('custom:')}")
+            selected = sort_by_keys(selected, self.catalog.metadata, keys, reverse=sort_reverse)
+        elif sort_reverse:
+            selected = selected[::-1]
         return self.catalog.subset(selected)
 
     def preview_export(
@@ -1363,7 +1376,7 @@ class CatalogService:
         *,
         format: str,
         movies: list[Movie] | None = None,
-        sort_by: str | None = None,
+        sort_by: str | Sequence[SortKey] | None = None,
         sort_reverse: bool = False,
         native_encoding: str = "cp1252",
         native_limits: NativeWriteLimits | None = None,
@@ -1401,6 +1414,9 @@ class CatalogService:
                 csv_encoding="cp1252" if csv_amc_compatible else "utf-8-sig",
                 csv_delimiter=(
                     ";" if csv_amc_compatible else csv_layout.separator if csv_layout else ","
+                ),
+                csv_format=(
+                    replace(csv_layout.reading, line_break=None) if csv_layout else CsvFormat()
                 ),
             )
         counts: Counter[str] = Counter()
@@ -1462,7 +1478,7 @@ class CatalogService:
         csv_layout: CsvLayout | None = None,
         sql_layout: SqlLayout | None = None,
         movies: list[Movie] | None = None,
-        sort_by: str | None = None,
+        sort_by: str | Sequence[SortKey] | None = None,
         sort_reverse: bool = False,
         pictures: PictureJob | None = None,
     ) -> PictureResult | None:
@@ -1585,7 +1601,7 @@ class CatalogService:
         individual_filename: str = "{number}.html",
         line_break: str = "<br>",
         movies: list[Movie] | None = None,
-        sort_by: str | None = None,
+        sort_by: str | Sequence[SortKey] | None = None,
         sort_reverse: bool = False,
         copy_pictures: bool = False,
         picture_directory: str = "pictures",

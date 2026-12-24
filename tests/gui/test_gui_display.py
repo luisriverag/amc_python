@@ -3411,18 +3411,39 @@ def test_csv_import_cancel_invalid_settings_and_cut_failure(real_root, tmp_path)
     original = w.path.read_bytes()
     csv = tmp_path / "films.csv"
     csv.write_bytes("Number;Title\n2;Café\n".encode("cp1252"))
+
+    def answer(button: str, **values: str) -> None:
+        dialog = next(item for item in _toplevels(real_root) if item.title() == "CSV import")
+        for label, value in values.items():
+            _labeled_widget(dialog, label.replace("_", " ")).set(value)
+        _buttons(dialog)[button].invoke()
+
+    def refused_then_cancelled(**values: str) -> None:
+        answer("Continue", **values)
+        answer("Cancel")
+
     with (
         patch("tkinter.filedialog.askopenfilename", return_value=str(csv)),
-        patch(
-            "tkinter.simpledialog.askstring",
-            side_effect=[None, "pipe", "comma", None, "tab", "invalid", "semicolon", "cp1252"],
-        ),
         patch("tkinter.messagebox.showerror") as error,
         patch.object(w, "_show_import_preview") as preview,
     ):
-        for _ in range(5):
+        for step, expected in (
+            (lambda: answer("Cancel"), 0),
+            (lambda: refused_then_cancelled(Separator="pipe"), 1),
+            (lambda: refused_then_cancelled(Separator="'", Quote_character="'"), 2),
+            # The file is not UTF-8.
+            (lambda: answer("Continue", Separator="Semicolon"), 3),
+        ):
+            real_root.after(50, step)
             w.import_catalog()
-        assert error.call_count == 2
+            assert error.call_count == expected
+            preview.assert_not_called()
+            assert w._preferences.csv_encoding == "utf-8-sig"
+        real_root.after(
+            50, lambda: answer("Continue", Separator="Semicolon", Text_encoding="Windows-1252")
+        )
+        w.import_catalog()
+        assert error.call_count == 3
         preview.assert_called_once()
         assert w._preferences.csv_encoding == "cp1252" and w.path.read_bytes() == original
     w.table.selection_set("1")
@@ -4599,10 +4620,13 @@ def test_import_review_chooses_rows_matching_fields_and_columns(real_root, tmp_p
         "Number,Name,Year,Director,Country\n7,Two,2001,Someone,Spain\n8,New,2002,,\n9,Extra,,,\n"
     )
     window = CatalogWindow(real_root, path, preferences_path=tmp_path / "prefs.json")
-    with (
-        patch("amc.gui.filedialog.askopenfilename", return_value=str(source)),
-        patch("tkinter.simpledialog.askstring", side_effect=["comma", "utf-8-sig"]),
-    ):
+    real_root.after(
+        50,
+        lambda: _buttons(
+            next(item for item in _toplevels(real_root) if item.title() == "CSV import")
+        )["Continue"].invoke(),
+    )
+    with patch("amc.gui.filedialog.askopenfilename", return_value=str(source)):
         window.import_catalog()
     real_root.update()
     dialog = next(item for item in _toplevels(real_root) if item.title() == "Review catalog import")
@@ -5098,6 +5122,15 @@ def test_html_template_export_offers_recent_templates_and_sizes(real_root, tmp_p
     def export(width: str, height: str, chosen: str = "") -> tuple[tuple[str, ...], str]:
         window._export_html_template(str(out))
         dialog = next(d for d in _toplevels(real_root) if d.title() == "Export HTML template")
+        # The dialog starts with the last choices. Go back to the standard ones.
+        saved = next(
+            c
+            for c in _descendants(dialog)
+            if isinstance(c, ttk.Combobox) and "Standard settings" in c.cget("values")
+        )
+        saved.current(0)
+        saved.event_generate("<<ComboboxSelected>>")
+        real_root.update()
         full = next(c for c in _descendants(dialog) if isinstance(c, ttk.Combobox))
         offered = tuple(full.cget("values"))
         full.set(chosen or offered[0])

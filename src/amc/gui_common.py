@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import io
+import os
+import subprocess
+import sys
 import tkinter as tk
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -92,6 +95,14 @@ def suggestion_box(
     for event in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
         box.bind(event, lambda _event: "break")
     return box
+
+
+def open_with_default(path: Path) -> None:
+    """Open a local file with its default program. No shell reads the name."""
+    if sys.platform == "win32":
+        os.startfile(str(path))
+    else:
+        subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(path)])
 
 
 def make_modal(dialog: tk.Toplevel, *, focus: tk.Widget | None = None) -> None:

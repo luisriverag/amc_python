@@ -188,7 +188,9 @@ def test_cli_import_genuine_amc_semicolon_csv(tmp_path: Path):
     )
     assert first.date_watched == "2021-05-06"
     assert first.extras["ReviewChoice"] == "Café"
-    assert first.extras["ETitle"] == "Bonus clip"
+    (extra,) = first.extras["native_supplementary_records"]
+    assert extra["title"] == "Bonus clip"
+    assert "ETitle" not in first.extras and first.extras["ENumber"] == "1"
     assert not first.picture
     assert (second.number, second.original_title, second.rating, second.checked) == (
         2,

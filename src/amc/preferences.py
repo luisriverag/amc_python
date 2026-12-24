@@ -18,6 +18,14 @@ import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from .export_settings import (
+    ColumnMap,
+    ExportSetting,
+    maps_from,
+    maps_records,
+    settings_from,
+    settings_records,
+)
 from .presentation import VIEW_FILTERS as VALID_VIEW_FILTERS
 from .storage import _atomic_text
 
@@ -226,6 +234,9 @@ class GuiPreferences:
     recent_catalogs: tuple[str, ...] = ()
     recent_templates: tuple[str, ...] = ()
     print_presets: tuple[PrintPreset, ...] = ()
+    # Last and named choices of the export dialogs, and CSV column maps.
+    export_settings: tuple[ExportSetting, ...] = ()
+    column_maps: tuple[ColumnMap, ...] = ()
     # The site language that the Script Manager list is limited to. Empty shows every script.
     script_language: str = ""
 
@@ -314,6 +325,8 @@ def load_preferences(path: str | Path) -> GuiPreferences:
 
     return GuiPreferences(
         print_presets=_print_presets(document.get("print_presets")),
+        export_settings=settings_from(document.get("export_settings")),
+        column_maps=maps_from(document.get("column_maps")),
         player=string("player"),
         script_language=string("script_language"),
         csv_delimiter=string("csv_delimiter") or ",",
@@ -454,6 +467,8 @@ def save_preferences(preferences: GuiPreferences, path: str | Path) -> None:
         "format": _FORMAT,
         "version": _VERSION,
         "print_presets": [asdict(preset) for preset in preferences.print_presets],
+        "export_settings": settings_records(preferences.export_settings),
+        "column_maps": maps_records(preferences.column_maps),
         "view_filter": preferences.view_filter,
         "layout": preferences.layout,
         "desktop_theme": preferences.desktop_theme,

@@ -3,12 +3,27 @@
 from __future__ import annotations
 
 import tkinter as tk
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass, replace
 from tkinter import messagebox, ttk
 from typing import TYPE_CHECKING
 
 from .catalog import Catalog
+from .csv_format import (
+    EXTRA_COLUMNS,
+    EXTRA_SEPARATOR,
+    SEPARATORS,
+    CsvFormat,
+    check_characters,
+    csv_format_from_text,
+    extra_label,
+    parse_quote,
+    parse_separator,
+    separator_name,
+)
+from .export_settings import find_setting, make_setting, matching_map, with_setting
 from .gui_common import _SERVICE_ERRORS, make_modal
+from .gui_saved_choices import ColumnMapBar, remember_map, saved_map_name
 from .import_plan import MATCH_KEYS, MODES, UPDATE_FIELDS, ImportPlan, find_matches, plan_import
 from .translations import local
 
@@ -17,6 +32,169 @@ if TYPE_CHECKING:
 
 _IGNORE = "Do not import"
 _KEEP = "Keep as extra value"
+
+
+_ENCODINGS = {"UTF-8": "utf-8-sig", "Windows-1252": "cp1252"}
+
+
+@dataclass(frozen=True)
+class CsvReading:
+    """How to read one CSV file."""
+
+    separator: str
+    encoding: str
+    format: CsvFormat
+
+    def remember(self, window: CatalogWindow) -> None:
+        """Offer the same choices for the next file."""
+        values = {
+            "quote": self.format.quote,
+            "extra_separator": self.format.extra_separator,
+            "line_break": self.format.line_break or "",
+        }
+        preferences = window._preferences
+        window._preferences = replace(
+            preferences,
+            csv_delimiter=separator_name(self.separator),
+            csv_encoding=self.encoding,
+            export_settings=with_setting(
+                preferences.export_settings, make_setting("csv_import", "", values)
+            ),
+        )
+        window._save_preferences()
+
+
+def ask_csv_reading(window: CatalogWindow, name: str) -> CsvReading | None:
+    """Ask how to read a CSV file. Returns None when cancelled."""
+    preferences = window._preferences
+    last = find_setting(preferences.export_settings, "csv_import", "")
+    stored = dict(last.values) if last else {}
+    dialog = tk.Toplevel(window)
+    dialog.title(local(window, "CSV import"))
+    dialog.transient(window.winfo_toplevel())
+    ttk.Label(dialog, text=name, wraplength=420).grid(
+        row=0, column=0, columnspan=2, sticky="w", padx=12, pady=(12, 6)
+    )
+
+    def choice(row: int, label: str, values: Iterable[str], start: str) -> ttk.Combobox:
+        ttk.Label(dialog, text=local(window, label)).grid(row=row, column=0, sticky="w", padx=12)
+        box = ttk.Combobox(dialog, values=tuple(values), width=18)
+        box.set(start)
+        box.grid(row=row, column=1, sticky="w", padx=(0, 12), pady=3)
+        return box
+
+    try:
+        start = separator_name(parse_separator(preferences.csv_delimiter))
+    except ValueError:
+        start = "Comma"
+    encodings = {key: label for label, key in _ENCODINGS.items()}
+    separator = choice(1, "Separator", SEPARATORS, start)
+    encoding = choice(
+        2, "Text encoding", _ENCODINGS, encodings.get(preferences.csv_encoding, "UTF-8")
+    )
+    encoding.configure(state="readonly")
+    quote = choice(
+        3, "Quote character", ('"', "'", "`", "None"), stored.get("quote", '"') or "None"
+    )
+    extras = choice(
+        4, "Between Extras", (EXTRA_SEPARATOR, "<&>"), stored.get("extra_separator") or "<+>"
+    )
+    breaks = choice(5, "Text that stands for a line break", ("", "|", "<br>"), "")
+    breaks.set(stored.get("line_break", ""))
+    chosen: list[CsvReading] = []
+
+    def accept(_event: tk.Event | None = None) -> None:
+        try:
+            character = parse_separator(separator.get())
+            check_characters(character, parse_quote(quote.get()))
+            layout = csv_format_from_text(quote.get(), extras.get(), breaks.get())
+        except ValueError as error:
+            messagebox.showerror(local(window, "CSV import"), str(error), parent=dialog)
+            return
+        chosen.append(CsvReading(character, _ENCODINGS[encoding.get()], layout))
+        dialog.destroy()
+
+    buttons = ttk.Frame(dialog)
+    buttons.grid(row=6, column=0, columnspan=2, sticky="e", padx=12, pady=12)
+    ttk.Button(buttons, text=local(window, "Cancel"), command=dialog.destroy).pack(
+        side="left", padx=(0, 4)
+    )
+    ttk.Button(buttons, text=local(window, "Continue"), command=accept).pack(side="left")
+    dialog.bind("<Return>", accept)
+    dialog.bind("<Escape>", lambda _event: dialog.destroy())
+    make_modal(dialog, focus=separator)
+    dialog.wait_window()
+    return chosen[0] if chosen else None
+
+
+def fitted_columns(
+    columns: Iterable[tuple[str, str]], headers: Mapping[str, str]
+) -> dict[str, str]:
+    """Apply a map to the headings of a file. Other headings keep their field."""
+    targets = {heading.casefold(): target for heading, target in columns}
+    return {heading: targets.get(heading.casefold(), old) for heading, old in headers.items()}
+
+
+class ColumnMapDialog:
+    """Choose the movie field for each heading, or load a saved map."""
+
+    def __init__(self, review: ImportReview) -> None:
+        self.review = review
+        window = review.window
+        self.dialog = dialog = tk.Toplevel(review.dialog)
+        dialog.title(local(window, "CSV Columns"))
+        dialog.transient(review.dialog)
+        names = ("number", *UPDATE_FIELDS)
+        self.labels = {name: name.replace("_", " ").capitalize() for name in names}
+        self.labels |= {name: extra_label(name) for name in EXTRA_COLUMNS}
+        self.targets = {label: name for name, label in self.labels.items()}
+        self.targets |= {_IGNORE: "", _KEEP: "extras"}
+        self.boxes: dict[str, ttk.Combobox] = {}
+        middle = ttk.Frame(dialog)
+        middle.pack(side="top", fill="both", expand=True)
+        self._build_boxes(middle)
+        self.saved = ColumnMapBar(window, dialog, dialog, read=self.columns, apply=self.set_columns)
+        self.saved.frame.pack(before=middle, anchor="w", padx=8, pady=(8, 0))
+        buttons = ttk.Frame(dialog)
+        buttons.pack(side="bottom", anchor="e", padx=8, pady=8)
+        ttk.Button(buttons, text=local(window, "Cancel"), command=dialog.destroy).pack(side="left")
+        ttk.Button(buttons, text=local(window, "Apply"), command=self.accept).pack(
+            side="left", padx=(4, 0)
+        )
+        dialog.bind("<Escape>", lambda _event: dialog.destroy())
+        make_modal(dialog, focus=next(iter(self.boxes.values()), None))
+        review.dialog.wait_window(dialog)
+
+    def _build_boxes(self, parent: ttk.Frame) -> None:
+        canvas = tk.Canvas(parent, highlightthickness=0, width=440, height=340)
+        scroll = ttk.Scrollbar(parent, command=canvas.yview)
+        canvas.configure(yscrollcommand=scroll.set)
+        frame = ttk.Frame(canvas, padding=8)
+        canvas.create_window((0, 0), window=frame, anchor="nw")
+        frame.bind("<Configure>", lambda _event: canvas.configure(scrollregion=canvas.bbox("all")))
+        choices = (_IGNORE, _KEEP, *self.labels.values())
+        for row, (header, target) in enumerate(self.review.headers.items()):
+            ttk.Label(frame, text=header[:60]).grid(row=row, column=0, sticky="w", padx=(0, 10))
+            box = ttk.Combobox(frame, values=choices, state="readonly", width=26)
+            box.set(self.label(target))
+            box.grid(row=row, column=1, pady=2)
+            self.boxes[header] = box
+        scroll.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True)
+
+    def label(self, target: str) -> str:
+        return self.labels.get(target, _KEEP if target else _IGNORE)
+
+    def columns(self) -> dict[str, str]:
+        return {header: self.targets[box.get()] for header, box in self.boxes.items()}
+
+    def set_columns(self, columns: Mapping[str, str]) -> None:
+        for header, target in fitted_columns(columns.items(), self.columns()).items():
+            self.boxes[header].set(self.label(target))
+
+    def accept(self) -> None:
+        if self.review.use_columns(self.columns(), parent=self.dialog):
+            self.dialog.destroy()
 
 
 def _show_import_preview(
@@ -41,6 +219,7 @@ class ImportReview:
         self.window = window
         self.incoming = incoming
         self.headers = headers
+        self.automatic = headers
         self.reload = reload
         self.dialog = tk.Toplevel(window)
         self.dialog.title("Review catalog import")
@@ -55,6 +234,7 @@ class ImportReview:
         self._build_rows()
         self._build_fields()
         self._build_buttons()
+        self._suggest_map()
         self.fill_rows()
         self.dialog.bind("<Escape>", lambda _event: self.dialog.destroy())
         make_modal(self.dialog, focus=self.policy_box)
@@ -233,57 +413,45 @@ class ImportReview:
 
     def choose_columns(self) -> None:
         """Choose the movie field for each CSV column, then read the file again."""
-        dialog = tk.Toplevel(self.dialog)
-        dialog.title(local(self.window, "CSV Columns"))
-        dialog.transient(self.dialog)
-        canvas = tk.Canvas(dialog, highlightthickness=0, width=440, height=360)
-        scroll = ttk.Scrollbar(dialog, command=canvas.yview)
-        canvas.configure(yscrollcommand=scroll.set)
-        frame = ttk.Frame(canvas, padding=8)
-        canvas.create_window((0, 0), window=frame, anchor="nw")
-        frame.bind("<Configure>", lambda _event: canvas.configure(scrollregion=canvas.bbox("all")))
-        names = ("number", *UPDATE_FIELDS)
-        labels = {name: name.replace("_", " ").capitalize() for name in names}
-        choices = (_IGNORE, _KEEP, *labels.values())
-        boxes: dict[str, ttk.Combobox] = {}
-        for row, (header, target) in enumerate(self.headers.items()):
-            ttk.Label(frame, text=header[:60]).grid(row=row, column=0, sticky="w", padx=(0, 10))
-            box = ttk.Combobox(frame, values=choices, state="readonly", width=26)
-            box.set(labels.get(target, _KEEP if target else _IGNORE))
-            box.grid(row=row, column=1, pady=2)
-            boxes[header] = box
-
-        def accept() -> None:
-            targets = {label: name for name, label in labels.items()}
-            targets |= {_IGNORE: "", _KEEP: "extras"}
-            headers = {header: targets[box.get()] for header, box in boxes.items()}
-            assert self.reload is not None
-            try:
-                incoming = self.reload(headers)
-            except _SERVICE_ERRORS as error:
-                messagebox.showerror(
-                    local(self.window, "Could not import catalog"), str(error), parent=dialog
-                )
-                return
-            self.headers, self.incoming = headers, incoming
-            dialog.destroy()
-            self.fill_rows()
-
-        buttons = ttk.Frame(dialog)
-        buttons.pack(side="bottom", anchor="e", padx=8, pady=8)
-        ttk.Button(buttons, text=local(self.window, "Cancel"), command=dialog.destroy).pack(
-            side="left"
-        )
-        ttk.Button(buttons, text=local(self.window, "Apply"), command=accept).pack(
-            side="left", padx=(4, 0)
-        )
-        scroll.pack(side="right", fill="y")
-        canvas.pack(side="left", fill="both", expand=True)
-        dialog.bind("<Escape>", lambda _event: dialog.destroy())
-        make_modal(dialog, focus=next(iter(boxes.values()), None))
-        self.dialog.wait_window(dialog)
+        ColumnMapDialog(self)
         if self.dialog.winfo_exists():
             self.dialog.grab_set()
+
+    def use_columns(self, headers: dict[str, str], *, parent: tk.Toplevel) -> bool:
+        """Read the file again with other columns. Report a problem and return False."""
+        assert self.reload is not None
+        try:
+            incoming = self.reload(headers)
+        except _SERVICE_ERRORS as error:
+            messagebox.showerror(
+                local(self.window, "Could not import catalog"), str(error), parent=parent
+            )
+            return False
+        self.headers, self.incoming = headers, incoming
+        self.fill_rows()
+        return True
+
+    def _suggest_map(self) -> None:
+        """Offer the saved map for these headings when it differs from the automatic one."""
+        found = matching_map(self.window._preferences.column_maps, self.headers)
+        if self.reload is None or found is None:
+            return
+        columns = fitted_columns(found.columns, self.headers)
+        if columns == self.headers:
+            return
+        row = ttk.Frame(self.body)
+        row.grid(row=3, column=0, columnspan=2, sticky="w")
+        name = saved_map_name(self.window, found)
+        text = local(self.window, "Saved columns fit this file: {name}").format(
+            name=name or local(self.window, "Last used")
+        )
+        ttk.Label(row, text=text).pack(side="left", padx=(0, 6))
+
+        def use() -> None:
+            if self.use_columns(columns, parent=self.dialog):
+                row.destroy()
+
+        ttk.Button(row, text=local(self.window, "Use saved columns"), command=use).pack(side="left")
 
     def apply(self) -> None:
         try:
@@ -293,6 +461,11 @@ class ImportReview:
                 local(self.dialog, "Could not import catalog"), str(error), parent=self.dialog
             )
             return
+        if self.reload is not None and (
+            self.headers != self.automatic
+            or matching_map(self.window._preferences.column_maps, self.headers)
+        ):
+            remember_map(self.window, self.headers)
         self.dialog.destroy()
         self.window.refresh()
         messagebox.showinfo(

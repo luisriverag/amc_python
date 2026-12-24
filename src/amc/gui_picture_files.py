@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import tkinter as tk
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from tkinter import filedialog, messagebox, ttk
 from typing import TYPE_CHECKING
 
 from .gui_common import _SERVICE_ERRORS, make_modal
+from .gui_saved_choices import SettingsBar
 from .picture_names import EXTRA_PARTS, PREFIXES, PictureNaming, movie_parts
 from .picture_tools import INCLUDE, STORAGE, PictureResult, PictureWorkCancelled
 from .translations import local
@@ -123,6 +124,41 @@ class NamingFields:
         for control in self.controls:
             control.state(["!disabled" if enabled else "disabled"])
 
+    def values(self) -> dict[str, str]:
+        """Return the choices as text that apply() takes."""
+        naming = self.read()
+        return {
+            "prefix": naming.prefix,
+            "movie": naming.movie,
+            "extra": naming.extra,
+            "prefix_separator": naming.prefix_separator,
+            "extra_separator": naming.extra_separator,
+            "zeros": "1" if naming.leading_zeros else "0",
+        }
+
+    def apply(self, values: Mapping[str, str]) -> list[str]:
+        """Set the choices. Return custom fields that this catalog does not have."""
+        missing = []
+        for box, choices, name in (
+            (self.prefix, self.prefixes, "prefix"),
+            (self.movie, self.movies, "movie"),
+            (self.extra, self.extras, "extra"),
+        ):
+            keys, value = list(choices.values()), values.get(name, "")
+            if value in keys:
+                box.current(keys.index(value))
+            else:
+                box.current(keys.index("number") if "number" in keys else 0)
+                missing.append(value)
+        for entry, name in (
+            (self.prefix_separator, "prefix_separator"),
+            (self.extra_separator, "extra_separator"),
+        ):
+            entry.delete(0, "end")
+            entry.insert(0, values.get(name, "_"))
+        self.zeros.set(values.get("zeros") == "1")
+        return missing
+
     def read(self) -> PictureNaming:
         return PictureNaming(
             self.prefixes[self.prefix.get()],
@@ -188,8 +224,12 @@ class PictureExporter:
         ttk.Label(
             dialog, text=local(window, "Files already in the folder are never replaced.")
         ).grid(row=4, column=0, columnspan=2, sticky="w", padx=8)
+        self.saved = SettingsBar(
+            window, dialog, dialog, "pictures", read=self.values, apply=self.apply
+        )
+        self.saved.frame.grid(row=5, column=0, columnspan=2, sticky="w", padx=8, pady=(12, 0))
         buttons = ttk.Frame(dialog)
-        buttons.grid(row=5, column=0, columnspan=2, sticky="e", padx=8, pady=8)
+        buttons.grid(row=6, column=0, columnspan=2, sticky="e", padx=8, pady=8)
         self.export_button = ttk.Button(buttons, text=local(window, "Export..."), command=self.run)
         self.export_button.pack(side="left", padx=(0, 4))
         self.close_button = ttk.Button(buttons, text=local(window, "Cancel"), command=self.close)
@@ -206,6 +246,13 @@ class PictureExporter:
         box.current(0)
         box.grid(row=row, column=1, sticky="ew", padx=8, pady=4)
         return box
+
+    def values(self) -> dict[str, str]:
+        return {"include": self.includes[self.include.get()], **self.names.values()}
+
+    def apply(self, values: Mapping[str, str]) -> list[str]:
+        self.include.current(list(self.includes.values()).index(values.get("include", "all")))
+        return self.names.apply(values)
 
     def progress(self, done: int, total: int) -> bool:
         if done % 5 == 0:
@@ -241,6 +288,7 @@ class PictureExporter:
         finally:
             self.running = False
             self.export_button.state(["!disabled"])
+        self.saved.remember()
         text = result_text(result, done=True).replace("Changed:", "Exported:", 1)
         self.status.configure(text=text)
         self.close_button.configure(text=local(self.window, "Close"))

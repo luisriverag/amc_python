@@ -21,6 +21,7 @@ from .library_tools import REPORTS
 from .model import Movie
 from .presentation import COLOR_TAGS
 from .schema_review import FieldPlan, field_defaults
+from .sorting import SortKey, check_sort, sort_choices
 from .web_edit import post_form, text_input
 
 PAGE_SIZES = {25, 50, 100, 250}
@@ -405,20 +406,59 @@ def movie_numbers(text: str) -> list[int]:
     return list(dict.fromkeys(int(part) for part in parts))
 
 
-def reports_form(catalog_query: Mapping[str, str], numbers: str, lang: str) -> str:
+def sort_fields(
+    metadata: dict[str, object], chosen: Mapping[str, str] | None = None, *, first: str = ""
+) -> str:
+    """Return up to three sort fields, each with its own direction.
+
+    *first* is the first field at the start. Without it, the catalog order comes first.
+    """
+    chosen = chosen or {}
+    fields_by_name = {**SORT_LABELS, **custom_columns(metadata)}
+    rows = []
+    for index, label in enumerate(("Sort by", "Then by", "Then by")):
+        suffix = str(index + 1) if index else ""
+        blank = {"": "Nothing else" if index else "Catalog order"}
+        rows.append(
+            "<div class='sort-row'>"
+            + _choice(
+                f"sort{suffix}",
+                label,
+                {**blank, **fields_by_name},
+                chosen.get(f"sort{suffix}", "" if index else first),
+            )
+            + _box(f"descending{suffix}", "Descending", chosen.get(f"descending{suffix}") == "1")
+            + "</div>"
+        )
+    return "<fieldset><legend>Order</legend>" + "".join(rows) + "</fieldset>"
+
+
+def sort_keys(form: Mapping[str, str], metadata: dict[str, object]) -> tuple[SortKey, ...]:
+    """Read the sort fields of a form. No field keeps the catalog order."""
+    known = sort_choices(metadata)
+    keys = []
+    for suffix in ("", "2", "3"):
+        if name := form.get(f"sort{suffix}", ""):
+            if name not in known:
+                raise ValueError("Choose one of the listed sort fields.")
+            keys.append((name, form.get(f"descending{suffix}") == "1"))
+    return check_sort(keys)
+
+
+def reports_form(
+    catalog_query: Mapping[str, str], numbers: str, lang: str, metadata: dict[str, object]
+) -> str:
     hidden = "".join(
         f"<input type='hidden' name='query_{key}' value='{html.escape(value, quote=True)}'>"
         for key, value in catalog_query.items()
     )
-    orders = {"": "Catalog order", **SORT_LABELS}
     return (
         f"<form action='/print' class='workflow-form'>{hidden}"
         + _choice("template", "Report", REPORTS)
         + _choice("lang", "Language", LANGUAGES, lang)
         + _choice("scope", "Movies", SCOPES, "Selected" if numbers else "All")
         + text_input("numbers", "Selected movie numbers, such as 1, 4, 7", numbers)
-        + _choice("sort", "Sort by", orders)
-        + _box("descending", "Descending order")
+        + sort_fields(metadata)
         + _box("landscape", "Landscape")
         + "<button>Preview report</button></form>"
     )

@@ -44,6 +44,8 @@
 | `gui_editor.py`, `gui_extras.py`, `gui_fields.py`, `gui_loans.py`, `gui_pictures.py` | Dialogs for movies, Extras, custom fields, loans and pictures | Persistence |
 | `collection_stats.py`, `charts.py` | Totals and counts by field, and SVG and PNG charts | Widgets, pages and catalog changes |
 | `gui_statistics.py`, `web_statistics.py` | The Statistics window and web page | Counting rules |
+| `sorting.py`, `csv_format.py`, `export_settings.py` | Sort fields, CSV characters and Extra columns, and checked export settings and column maps | Widgets, pages and file access |
+| `gui_export.py`, `gui_export_html.py`, `gui_saved_choices.py` | Export dialogs, and lists of saved settings and column maps | Format-specific rules |
 | `gui_transfer.py`, `gui_print.py`, `gui_scripts.py`, `gui_script_windows.py` | Import, export, backup, printing and scripts | Format-specific rules |
 | `gui_common.py` | Helpers the desktop modules share. It imports none of them | Window state |
 | `web.py` | HTTP routing, HTML rendering, editor sessions, and security headers | Persistence or Tk widgets |
@@ -51,6 +53,7 @@
 | `web_api.py` | HTTP API mutation dispatch and input validation | Catalog persistence |
 | `web_scripts.py` | Browser Script Manager pages and form checks | Running scripts |
 | `web_edit.py` and `web_workflows.py` | Browser editor forms and shared catalog import/export handling | Tk widgets or storage internals |
+| `web_remember.py` | Cookies with the last export and import choices | Trust in stored values |
 | `mcp_server.py` | Typed catalog tools, resources, and transport setup | Catalog persistence |
 | `custom_fields.py` | Editable view of retained AMC custom-field definitions and values | Catalog persistence or widget layout |
 

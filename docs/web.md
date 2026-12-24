@@ -133,9 +133,9 @@ These endpoints use the same editor bearer header.
 
 | Endpoint | Request and result |
 | --- | --- |
-| `POST /api/v1/import` | Send a multipart `catalog` upload with `mode` set to `merge` or `replace`. Optional `collision`, `metadata`, `delimiter`, `csv_encoding`, and `native_encoding` match browser import. Returns a diff and a preview token. |
+| `POST /api/v1/import` | Send a multipart `catalog` upload with `mode` set to `merge` or `replace`. Optional `collision`, `metadata`, `delimiter`, `csv_encoding`, `csv_quote`, `csv_extra_separator`, `csv_line_break`, and `native_encoding` match browser import. Returns a diff and a preview token. |
 | `POST /api/v1/import/apply` | Send the token as `{"preview":"..."}`. The token is single-use, expires after ten minutes, and becomes invalid if the catalog changes. |
-| `GET /api/v1/export/{format}` | Download JSON, XML, CSV, HTML, SQL, or native AMC. Use `scope=All`, `Checked`, `Filtered`, or `Selected` with `numbers=1,4`, plus `sort` and `desc`. Filtered downloads accept the movie-list search and view options. |
+| `GET /api/v1/export/{format}` | Download JSON, XML, CSV, HTML, SQL, or native AMC. Use `scope=All`, `Checked`, `Filtered`, or `Selected` with `numbers=1,4`, plus `sort` and `desc`. Add `sort2`, `desc2`, `sort3` and `desc3` to sort by more fields. Filtered downloads accept the movie-list search and view options. |
 | `POST /api/v1/backup` | Send `{"name":"before-import"}` to create a named backup. Existing names return 409. |
 | `GET /api/v1/backups` | List named backups. |
 | `POST /api/v1/restore/{name}` | Replace the working catalog with the named backup. No request body is required. |
@@ -205,12 +205,23 @@ a folder within `--media-root`
 (defaulting to the catalog directory). Catalog and media previews must be
 confirmed before saving. File import can also match movies by title and year or web address, take chosen
 rows, and update chosen fields of existing movies. **CSV columns** sets the movie
-field for a column, such as `Film name=title`. File import accepts a CSV separator and encoding or
-a native AMC codec. For XML exports with generated image sidecars,
+field for a column, such as `Film name=title`. For CSV files, set the separator, quote character,
+text between Extras, line break text and encoding. AMC files take a native codec. For XML exports with generated image sidecars,
 the browser downloads a ZIP containing the catalog and its sidecars. Restore
 requires selecting a named backup and confirming replacement. Duplicate
 merges fill blank scalar fields in the selected record and preserve removed
 records under `amc_python_duplicate_archive` in JSON metadata.
+
+Exports can be sorted by up to three fields, each with its own direction. You can
+choose fields for CSV and SQL. The other formats always have every field they can
+hold. CSV exports take any single character as separator or quote, and **Add the
+Extras** writes a column for each field of the Extras. SQL exports take a date
+format such as `dd/mm/yyyy`.
+
+**Remember these choices in this browser** fills in your last export and import
+choices next time. They stay in a cookie for a year. The movie selection, files and
+templates are not kept, and very long choices are not either. Clear the box to
+forget them. Saved settings with names are only on the desktop.
 
 For HTML exports, **Copy pictures into the ZIP** adds movie pictures, or movie and
 Extra pictures. They fill the picture tags of an uploaded template. Without a
@@ -359,7 +370,7 @@ asks GitHub for the newest release. Update on the computer that runs the server.
 Open **Print reports** from the catalog. Choose Catalog, Loans or Details,
 then English, Spanish or French. The report starts with the whole catalog.
 Under **Movies**, choose checked movies, the filter you came from, or movies by
-number. Choose a sort order if needed. Landscape changes the print orientation. Use the
+number. Choose up to three sort fields if needed, each with its own direction. Landscape changes the print orientation. Use the
 preview's print button to print or save a PDF through the browser.
 
 ## Private catalogs and reader accounts

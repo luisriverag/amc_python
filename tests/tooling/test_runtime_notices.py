@@ -1,5 +1,6 @@
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -31,3 +32,58 @@ def test_package_lookup_reads_the_owner(monkeypatch):
 
     monkeypatch.setattr(runtime_notices.subprocess, "run", lambda *_args, **_kwargs: Result())
     assert runtime_notices._package_of("libz.so.1") == "zlib1g"
+
+
+class _Distribution:
+    """Stand in for the installed PyInstaller, which test jobs do not have."""
+
+    def __init__(self, root: Path, *names: str) -> None:
+        self.root = root
+        self.files = [Path(name) for name in names]
+
+    def locate_file(self, item: Path) -> Path:
+        return self.root / item
+
+
+@pytest.fixture
+def build_machine(tmp_path, monkeypatch):
+    (tmp_path / "stdlib").mkdir()
+    (tmp_path / "stdlib/LICENSE.txt").write_text("python terms", encoding="utf-8")
+    (tmp_path / "COPYING.txt").write_text("pyinstaller terms", encoding="utf-8")
+    for name in ("tcl8.6", "tk8.6"):
+        (tmp_path / name).mkdir()
+    (tmp_path / "tcl8.6/license.terms").write_text("tcl terms", encoding="utf-8")
+    monkeypatch.setattr(
+        runtime_notices.sysconfig, "get_path", lambda _name: str(tmp_path / "stdlib")
+    )
+    monkeypatch.setattr(runtime_notices.sys, "base_prefix", str(tmp_path / "none"))
+    monkeypatch.setattr(
+        runtime_notices, "distribution", lambda _name: _Distribution(tmp_path, "COPYING.txt")
+    )
+    interpreter = SimpleNamespace(eval=lambda _command: str(tmp_path / "tcl8.6"))
+    monkeypatch.setattr(runtime_notices.tkinter, "Tcl", lambda: interpreter)
+    return tmp_path
+
+
+def test_runtime_texts_are_copied(build_machine):
+    target = build_machine / "notices"
+    runtime_notices.collect_runtime(target)
+    assert {path.name: path.read_text(encoding="utf-8") for path in target.iterdir()} == {
+        "Python-LICENSE.txt": "python terms",
+        "PyInstaller-COPYING.txt": "pyinstaller terms",
+        "Tcl-license.terms": "tcl terms",
+    }
+
+
+def test_missing_python_text_stops_the_build(build_machine):
+    (build_machine / "stdlib/LICENSE.txt").unlink()
+    with pytest.raises(RuntimeError, match="Python license"):
+        runtime_notices.collect_runtime(build_machine / "notices")
+
+
+def test_missing_pyinstaller_text_stops_the_build(build_machine, monkeypatch):
+    monkeypatch.setattr(
+        runtime_notices, "distribution", lambda _name: _Distribution(build_machine, "README")
+    )
+    with pytest.raises(RuntimeError, match="PyInstaller license"):
+        runtime_notices.collect_runtime(build_machine / "notices")

@@ -708,3 +708,7 @@ Provider execution requires script-by-script verification.
 
 The 0.7.3 desktop adds health checks, field-level duplicate review and batch
 cleanup. 0.8.1 adds selective rollback, regular expressions, presets and one-way field sync. Conflict-aware two-way sync is proposed for 0.9.0 after identity and recovery verification.
+
+## Security Vulnerabilities
+
+- [ ] **Pillow CVE-2026-137940**: The Pillow package version 13.0.0 has a known vulnerability (CVE-2026-137940) that cannot be fixed by updating to a newer version as the latest available version still contains this vulnerability. This vulnerability is tracked in the [security audit](#security-audit) and will be addressed in a future release when a fixed version becomes available.

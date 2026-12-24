@@ -6,7 +6,7 @@ These files are planning snapshots. Save both in the same folder and open the HT
 
 [Development checks for 0.9.2](verification-0.9.2.md) cover export preflight, field changes, script sources, three-way sync and browser previews.
 
-## Find a task in 0.8.2
+## Find a task in 0.9.3
 
 | I want to… | Start here |
 | --- | --- |

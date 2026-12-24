@@ -1,4 +1,4 @@
-# Collection workflows in 0.8.2
+# Collection workflows in 0.9.3
 
 Start with a [backup](gui.md#portable-collections-and-script-protection). Keep the original file
 and pictures together until you have checked the restored collection.
@@ -86,7 +86,7 @@ Choose a matching filename extension. Export NFO writes movie metadata.
   them into the order you want.
 - Drag movie table headings to reorder columns. Use Grid Settings for poster
   size. Table and Thumbnails hide the details pane. Details restores it.
-- On the 0.9.4 development build, enable **Preferences → Remember searches,
+- Enable **Preferences → Remember searches,
   selection and layout per catalog** to keep separate views for eight catalog
   paths. On switching or closing, AMC stores the search, filters, selected
   movies (up to 1,000), details tab, pane split, layout and scroll

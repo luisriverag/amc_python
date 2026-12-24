@@ -1,6 +1,6 @@
 # AMC Python roadmap
 
-**Current release — [0.8.2](../CHANGELOG.md#082).** The [desktop](gui.md)
+**Current release — [0.9.3](../CHANGELOG.md#093---2026-12-24).** The [desktop](gui.md)
 and [web](web.md) guides describe what works today. The
 [compatibility matrix](compatibility.md) records format limits, and the
 [implementation plan](IMPLEMENTATION_PLAN.md) tracks evidence for the original port.
@@ -15,11 +15,12 @@ older backups. See the [verification report](https://github.com/luisriverag/amc_
 See the [proposed checkpoints from RC 1 to 1.0](V1_PLAN.md#from-rc-1-to-10)
 for testing priorities and release criteria.
 
-The [0.9.3 RC 1 checklist](rc-0.9.3.md) separates candidate testing from
-the stable release. The four original port checks stay open pending the
+0.9.3 was published before the checks that need people, devices or the original
+program. The [0.9.3 RC 1 checklist](rc-0.9.3.md) lists them, and they carry
+forward. The four original port checks stay open pending the
 external evidence listed in the [implementation plan](IMPLEMENTATION_PLAN.md#open-evidence).
 
-## Testing on the 0.9.4 development branch
+## Testing 0.9.3
 
 The [per-catalog view setting](workflows.md#personalize-the-desktop) is opt-in.
 The keyboard check restores the offline sample and returns to a saved

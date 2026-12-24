@@ -1,6 +1,6 @@
 # Desktop interface
 
-For features on main since 0.8.2, see [how to test the changes](verification-0.9.2.md#how-to-test-the-changes).
+For features added since 0.8.2, see [how to test the changes](verification-0.9.2.md#how-to-test-the-changes).
 
 **New to the desktop?** Start with [your first catalog](getting-started.md#first-launch-on-desktop).
 Press Ctrl+Shift+P (Command+Shift+P on macOS) to find a command by name.
@@ -72,10 +72,10 @@ catalog. Search and text controls keep their own editing keys.
   closing the window. Copying movies does not transfer catalog-level field
   definitions, file contents of linked posters or loan history.
 - **Edit Selected Movies** replaces one shared field on the selected rows.
-  In development builds after 0.9.2 RC 1, check the selected and affected
+  Check the selected and affected
   counts, then enter a value and press Enter or choose **Apply**. To remove
   values, select **Clear this field** and choose **Clear**. Escape cancels.
-  Use **Undo** to reverse the entire batch. The 0.9.4 development build
+  Use **Undo** to reverse the entire batch. The desktop
   reports the number changed in the status bar after a field edit or
   multi-movie script. If a field edit fails, the dialog keeps your draft
   for retry or cancellation. Group checkout shows how many movies the

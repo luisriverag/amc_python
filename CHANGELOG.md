@@ -5,6 +5,10 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-24
+
+**Before upgrading**, back up your catalog, pictures, scripts and templates together. Checks that need physical devices, screen readers, live providers or original AMC on Windows are still open. See the [upgrade and rollback steps](docs/rc-0.9.3.md#upgrade-and-rollback).
+
 - Fill every tag of the original HTML template menu: date, time, picture status, Extra labels, tag color, and catalog details in print layouts. Owner tags work for AMC catalogs. Empty ratings no longer leave a tag in the page.
 - List every template tag under **Insert Field** in the HTML Template Editor.
 - Record a desktop and web status for all 1,760 controls in the [interface checklist](docs/upstream/interface-checklist.tsv).
@@ -34,7 +38,7 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 - Follow persistent movie IDs after renumbering. Clear ambiguous saved selections when files or records change.
 - Show batch results and retry guidance. Keep script commands, loan history and the original command guide usable at large text sizes.
 
-- Start 0.9.4a0 development. Optionally remember desktop views by catalog and reset the layout independently.
+- Optionally remember desktop views by catalog and reset the layout independently.
 - Keep migration actions visible at large text sizes. Exercise sample recovery and catalog switching in the keyboard check.
 - Replay recorded script responses offline and build a [Windows acceptance kit](docs/packages.md#windows-acceptance-kit) in CI.
 

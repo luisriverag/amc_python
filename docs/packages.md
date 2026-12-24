@@ -15,7 +15,7 @@ opening the package. If its artifacts have expired, use another successful run.
 | Ubuntu 24.04 x64 | `.deb` | Run `sudo apt install ./amc-python_*_amd64.deb` in the extracted artifact directory. |
 
 The desktop builds include Python and Tcl/Tk. Linux uses system libraries
-such as glibc and X11. The signing policy below applies to published 0.8.2
+such as glibc and X11. The signing policy below applies to published 0.9.3
 downloads. CI artifacts from other builds have different checksums.
 
 The native launcher stores its default `catalog.amc` beside the per-user
@@ -31,7 +31,7 @@ GUI preferences. Use **File → Open Catalog** to select an existing catalog.
 | Docker | The [container workflow signs and verifies the image digest with Cosign](deployment.md#tagged-container-images). |
 
 Compare the entire SHA-256 value with the one for the same file on the
-[0.8.2 release](https://github.com/luisriverag/amc_python/releases/tag/v0.8.2).
+[0.9.3 release](https://github.com/luisriverag/amc_python/releases/tag/v0.9.3).
 A match checks that the bytes agree with the release. It cannot establish
 a trusted publisher identity. If the hash differs, discard the download.
 If your system blocks the file, keep its protections enabled. Use the
@@ -42,17 +42,22 @@ Run the command for your platform in the download folder. For Apple
 Silicon substitute `arm64` for `x64` in the Mac commands.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\amc-python-0.8.2-windows-x64.exe
+Get-FileHash -Algorithm SHA256 .\amc-python-0.9.3-windows-x64.exe
 ```
 
 ```sh
 # macOS
-shasum -a 256 amc-python-0.8.2-macos-x64.dmg
+shasum -a 256 amc-python-0.9.3-macos-x64.dmg
 # Ubuntu
-sha256sum amc-python_0.8.2_amd64.deb
+sha256sum amc-python_0.9.3_amd64.deb
 ```
 
-### Published 0.8.2 checksums
+### Published checksums
+
+Each release from 0.9.3 includes a `SHA256SUMS` file that covers every asset.
+Compare your download with its line in that file.
+
+#### Published 0.8.2 checksums
 
 | File | SHA-256 |
 | --- | --- |
@@ -70,14 +75,14 @@ copying v0.6.5 could invalidate the signature when the accented filename
 lists this script as both added and missing, replace the app with v0.6.6
 or later. The macOS package now uses `Cinestore.ifs` for the same script.
 
-If macOS reports damage, leave Gatekeeper enabled. For Intel 0.8.2,
+If macOS reports damage, leave Gatekeeper enabled. For Intel 0.9.3,
 run these commands in Terminal and compare the SHA-256 with the digest
-shown on the [release page](https://github.com/luisriverag/amc_python/releases/tag/v0.8.2).
+shown on the [release page](https://github.com/luisriverag/amc_python/releases/tag/v0.9.3).
 
 ```sh
 cd ~/Downloads
-shasum -a 256 amc-python-0.8.2-macos-x64.dmg
-hdiutil verify amc-python-0.8.2-macos-x64.dmg
+shasum -a 256 amc-python-0.9.3-macos-x64.dmg
+hdiutil verify amc-python-0.9.3-macos-x64.dmg
 ```
 
 If the hash differs or verification fails, discard the download.
@@ -182,7 +187,7 @@ and restore it if a migration needs to be reversed.
 
 ## Windows acceptance kit
 
-For development builds starting with 0.9.4a0, download the
+To test a development build, download the
 `windows-acceptance-<commit>` artifact from the successful Windows package
 job. Extract both ZIP layers. The inner archive contains the exact unsigned
 executable from that job, checksums, synthetic native and JSON catalogs,

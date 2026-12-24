@@ -1,7 +1,7 @@
 # AMC Python 0.9.3 RC 1
 
-This is a test build for copies of collections. The stable channel stays on
-[0.8.2](https://github.com/luisriverag/amc_python/releases/tag/v0.8.2).
+[0.9.3](https://github.com/luisriverag/amc_python/releases/tag/v0.9.3) replaced this candidate as the stable release. The candidate
+was a test build for copies of collections.
 Python and desktop builds report `0.9.3rc1`. The Debian version is
 `0.9.3~rc1` so a later final 0.9.3 sorts higher. The updater continues to
 offer stable releases only.

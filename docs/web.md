@@ -1,6 +1,6 @@
 # Web interface
 
-For features on main since 0.8.2, see [how to test the changes](verification-0.9.2.md#how-to-test-the-changes).
+For features added since 0.8.2, see [how to test the changes](verification-0.9.2.md#how-to-test-the-changes).
 
 For local browsing, start the server and open `http://127.0.0.1:6910/`.
 

@@ -26,7 +26,8 @@ impact on accepted work before scheduling it.
 ## From RC 1 to 1.0
 
 [0.9.2 RC 1](https://github.com/luisriverag/amc_python/releases/tag/v0.9.2-rc.1)
-is available for testing on copies. [0.8.2 remains stable](https://github.com/luisriverag/amc_python/releases/tag/v0.8.2).
+is available for testing on copies. [0.9.3 is the stable release](https://github.com/luisriverag/amc_python/releases/tag/v0.9.3), published
+with the human and device checks below still open.
 Use the [RC results](https://github.com/luisriverag/amc_python/releases/download/v0.9.2-rc.1/verification.md)
 as the starting point. The following checkpoints are proposed testing and
 fix priorities. Combine them when the evidence is ready. Carry a failed

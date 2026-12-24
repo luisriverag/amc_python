@@ -540,6 +540,12 @@ def parser() -> argparse.ArgumentParser:
     ant_html_export.add_argument(
         "--extra-pictures", action="store_true", help="also copy Extra pictures"
     )
+    ant_html_export.add_argument(
+        "--max-width", type=int, help="largest width of copied pictures, in pixels"
+    )
+    ant_html_export.add_argument(
+        "--max-height", type=int, help="largest height of copied pictures, in pixels"
+    )
     _add_export_scope_arguments(ant_html_export)
     native_export = commands.add_parser(
         "export-amc",
@@ -1396,6 +1402,7 @@ def _run(args: argparse.Namespace) -> int:
             sort_reverse=args.sort_reverse,
         )
     elif args.command == "export-html-template":
+        unresized: list[str] = []
         written = service.export_html_template(
             args.destination,
             full_template=args.full_template,
@@ -1410,8 +1417,13 @@ def _run(args: argparse.Namespace) -> int:
             picture_directory=args.picture_directory,
             pictures_only_if_missing=args.pictures_only_if_missing,
             extra_pictures=args.extra_pictures,
+            max_width=args.max_width,
+            max_height=args.max_height,
+            unresized=unresized,
         )
         print(f"Wrote {len(written)} file(s)")
+        for problem in unresized:
+            print(problem, file=sys.stderr)
     elif args.command == "export-pictures":
         exported = service.export_pictures(
             args.folder,

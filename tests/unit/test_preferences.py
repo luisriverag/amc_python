@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from amc.preferences import (
+    RECENT_TEMPLATE_LIMIT,
     GuiPreferences,
     PrintPreset,
     default_preferences_path,
@@ -254,3 +255,17 @@ def test_private_catalog_views_are_bounded_and_opt_in(tmp_path):
     ] + [row] * 20
     path.write_text(json.dumps(data))
     assert load_preferences(path).catalog_views == (view,) * (RECENT_CATALOG_LIMIT - 4)
+
+
+def test_recent_templates_round_trip_and_stay_bounded(tmp_path: Path):
+    path = tmp_path / "gui-preferences.json"
+    names = tuple(f"/templates/{index}.html" for index in range(RECENT_TEMPLATE_LIMIT))
+    save_preferences(GuiPreferences(recent_templates=names), path)
+    assert load_preferences(path).recent_templates == names
+    document = json.loads(path.read_text(encoding="utf-8"))
+    document["recent_templates"] = ["a.html", 5, "", "a.html", *names, "more.html"]
+    path.write_text(json.dumps(document), encoding="utf-8")
+    assert load_preferences(path).recent_templates == ("a.html", *names)[:RECENT_TEMPLATE_LIMIT]
+    document["recent_templates"] = "a.html"
+    path.write_text(json.dumps(document), encoding="utf-8")
+    assert load_preferences(path).recent_templates == ()

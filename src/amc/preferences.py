@@ -69,6 +69,7 @@ MIN_WINDOW_SIZE = (760, 480)
 MIN_HISTORY_LIMIT = 1
 MAX_HISTORY_LIMIT = 1000
 RECENT_CATALOG_LIMIT = 8
+RECENT_TEMPLATE_LIMIT = 8
 PRINT_PAPERS = ("A4", "Letter", "A5")
 PRINT_MARGINS = (14, 5, 10, 20, 25)
 PRINT_PRESET_LIMIT = 24
@@ -223,6 +224,7 @@ class GuiPreferences:
     saved_filters: tuple[str, ...] = ()
     search_history: tuple[str, ...] = ()
     recent_catalogs: tuple[str, ...] = ()
+    recent_templates: tuple[str, ...] = ()
     print_presets: tuple[PrintPreset, ...] = ()
 
 
@@ -340,6 +342,7 @@ def load_preferences(path: str | Path) -> GuiPreferences:
         maximized=document.get("maximized") is True,
         saved_filters=strings("saved_filters"),
         search_history=strings("search_history"),
+        recent_templates=tuple(dict.fromkeys(strings("recent_templates")))[:RECENT_TEMPLATE_LIMIT],
         view_filter=(view_filter if view_filter in VALID_VIEW_FILTERS else defaults.view_filter),
         layout=layout if layout in VALID_LAYOUTS else defaults.layout,
         window_width=(
@@ -499,6 +502,7 @@ def save_preferences(preferences: GuiPreferences, path: str | Path) -> None:
         "saved_filters": preferences.saved_filters,
         "search_history": preferences.search_history,
         "recent_catalogs": preferences.recent_catalogs,
+        "recent_templates": preferences.recent_templates,
     }
     with _atomic_text(Path(path)) as stream:
         json.dump(document, stream, ensure_ascii=False, indent=2)

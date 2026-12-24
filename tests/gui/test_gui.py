@@ -206,6 +206,7 @@ def _window() -> CatalogWindow:
     window.table.get_children = Mock(return_value=[])
     window.sort_field = None
     window.sort_reverse = False
+    window._preferences = GuiPreferences()
     return window
 
 
@@ -841,6 +842,8 @@ def _template_dialog_vars(
     copy_pictures: bool = False,
     picture_directory: str = "pictures",
     pictures_only_if_missing: bool = False,
+    max_width: str = "",
+    max_height: str = "",
 ):
     """Build the BooleanVar/StringVar side effects the Export
     HTML template dialog creates, in the exact order it creates them
@@ -861,6 +864,8 @@ def _template_dialog_vars(
         Mock(get=Mock(return_value=individual_dir)),
         Mock(get=Mock(return_value=individual_filename)),
         Mock(get=Mock(return_value=picture_directory)),
+        Mock(get=Mock(return_value=max_width)),
+        Mock(get=Mock(return_value=max_height)),
         Mock(get=Mock(return_value=scope)),
         Mock(get=Mock(return_value=sort_by)),
     ]
@@ -881,6 +886,7 @@ def test_window_html_export_with_ant_template_renders_full_and_individual():
         copy_pictures=True,
         picture_directory="images",
         pictures_only_if_missing=True,
+        max_width=" 300 ",
     )
     with (
         patch("amc.gui.filedialog.asksaveasfilename", return_value="movies.html"),
@@ -918,6 +924,9 @@ def test_window_html_export_with_ant_template_renders_full_and_individual():
         picture_directory="images",
         pictures_only_if_missing=True,
         extra_pictures=True,
+        max_width=300,
+        max_height=None,
+        unresized=[],
     )
     showinfo.assert_called_once()
 

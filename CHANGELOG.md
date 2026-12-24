@@ -22,6 +22,10 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 - Drop a picture file on a movie in the web catalog, or on any upload form. Choose how to keep it, or let the browser remember.
 - Show any movie field or custom field as a column in the web table, and sort by any movie field. Text sorting ignores upper and lower case.
 - Copy movie and Extra pictures with web HTML exports, as a ZIP.
+- Make copied pictures smaller in HTML template exports, with a maximum width and height. Available on the desktop, web and command line. An export never replaces the catalog's own picture files.
+- Start a new template, save to the open file, and reopen recent templates in the HTML Template Editor. The export dialog offers recent templates too.
+- Show movie lists, Extra lists and pictures in the web template preview.
+- Show stored Extra pictures in print layouts.
 - Export or print selected movies from the web. Reports can also use the current filter and a sort order.
 - Choose and order CSV export columns, including custom fields. Set the separator, title row, quotes and line breaks. Available on the desktop, web and command line.
 - Manage the pictures a catalog already has: store them, copy them out, resize or convert them to JPEG, change link types, or remove them. Works on a selection or the whole catalog, with a preview and Undo, on the desktop, web and command line. Existing picture files are never changed or deleted.

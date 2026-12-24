@@ -34,6 +34,7 @@
 | `connectors.py` | DVD Profiler, GCstar, Kodi and Jellyfin metadata import | Applying a merge to the working catalog |
 | `advanced_search.py`, `workspace.py`, `translations.py` | Filter rules, desktop customization and translated strings | File format policy |
 | `library_tools.py`, `template_editor.py` | Media tools, printable HTML and movie template editing | Native FreeReport compatibility |
+| `template_files.py`, `web_template.py` | Recent desktop templates and the restricted web template preview | Passing template or catalog markup through to the browser |
 | `errors.py` | Shared `CatalogError` exception hierarchy | Business logic |
 | `cli.py` | Argument parsing and terminal presentation | Domain policy |
 | `gui.py` | Main window, startup, refresh and movie details | Format-specific rules |

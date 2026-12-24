@@ -4,10 +4,14 @@ from __future__ import annotations
 
 import base64
 import io
+import sys
 import tkinter as tk
 import webbrowser
+from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
+from typing import TYPE_CHECKING
 
 from PIL import Image, UnidentifiedImageError
 from tkinterweb import HtmlFrame
@@ -23,7 +27,12 @@ from .html_template import (
 )
 from .model import Movie
 from .storage import _atomic_text
-from .translations import command_label
+from .supplementary import SupplementaryRow, extra_picture, supplementary_rows
+from .template_files import clear_templates, recent_templates, remember_templates
+from .translations import local
+
+if TYPE_CHECKING:
+    from .gui import CatalogWindow
 
 DEFAULT = """<h2>$$ITEM_FORMATTEDTITLE</h2>
 <p><strong>$$ITEM_YEAR</strong> · $$ITEM_DIRECTOR</p>
@@ -31,7 +40,7 @@ DEFAULT = """<h2>$$ITEM_FORMATTEDTITLE</h2>
 LIMIT = 1024 * 1024
 
 
-def _embedded_thumbnail(movie: Movie) -> str:
+def _embedded_thumbnail(movie: Movie, label: str = "Poster") -> str:
     """Only decode embedded art. Templates cannot select filesystem or network paths."""
     raw = movie.extras.get("native_picture_base64")
     if not isinstance(raw, str) or not raw or len(raw) > 16 * 1024 * 1024:
@@ -46,7 +55,11 @@ def _embedded_thumbnail(movie: Movie) -> str:
     except (OSError, ValueError, UnidentifiedImageError, Image.DecompressionBombError):
         return ""
     encoded = base64.b64encode(output.getvalue()).decode("ascii")
-    return f'<img alt="Poster" src="data:image/jpeg;base64,{encoded}">'
+    return f'<img alt="{label}" src="data:image/jpeg;base64,{encoded}">'
+
+
+def _extra_thumbnail(movie: Movie, rows: list[SupplementaryRow], index: int) -> str:
+    return _embedded_thumbnail(extra_picture(movie, rows[index]), "Extra")
 
 
 def layout_html(
@@ -83,8 +96,15 @@ def layout_html(
     size = 0
     for index, record in enumerate(catalog if whole_catalog else [movie], 1):
         poster = _embedded_thumbnail(record) if "$$ITEM_PICTURE" in markup else ""
+        rows = supplementary_rows(record) if "$$ITEM_EXTRA_PICTURE" in markup else []
         page = layout_fragment(
-            markup, catalog, record, record_number=index, poster=poster, source_name=source_name
+            markup,
+            catalog,
+            record,
+            record_number=index,
+            poster=poster,
+            source_name=source_name,
+            extra_image=partial(_extra_thumbnail, record, rows),
         )
         size += len(page.encode())
         if size > 32 * LIMIT:
@@ -103,158 +123,261 @@ body{{font:11pt/1.5 sans-serif;color:#142f40;margin:20px}}h2{{color:#125d61}}
 td,th{{padding:5px;border-bottom:1px solid #ccc}}</style><body>{body}</body>"""
 
 
-def write_html(path: Path, text: str, catalog_path: Path) -> None:
+def write_html(path: Path, text: str, catalog_path: Path, *, newline: str | None = None) -> None:
     if path.suffix.casefold() not in (".html", ".htm") or path.resolve() == catalog_path.resolve():
         raise ValueError("Choose a separate HTML file.")
-    with _atomic_text(path) as output:
+    with _atomic_text(path, newline=newline) as output:
         output.write(text)
 
 
-def open_editor(
-    parent: tk.Widget, catalog: Catalog, path: Path, movie: Movie, language: str
-) -> tk.Toplevel:
-    dialog = tk.Toplevel(parent)
+class TemplateEditor:
+    """Edit one template beside a live preview of one movie."""
 
-    def tr(text: str) -> str:
-        return command_label(language, text)
+    def __init__(self, window: CatalogWindow, movie: Movie) -> None:
+        self.window = window
+        self.catalog = window.service.catalog
+        self.path = window.path
+        self.movie = movie
+        self.saved = DEFAULT
+        self.template_path: Path | None = None
+        self.newline: str | None = None
+        self.pending: str | None = None
+        self.dialog = tk.Toplevel(window)
+        self.dialog.title(self._tr("HTML Template Editor"))
+        self.dialog.geometry("950x570")
+        self.dialog.minsize(660, 400)
+        self._build_files()
+        self._build_fields()
+        self._build_page_setup()
+        self.status = ttk.Label(self.dialog, padding=5)
+        self.status.pack(side="bottom", fill="x")
+        split = ttk.Panedwindow(self.dialog, orient="horizontal")
+        split.pack(fill="both", expand=True)
+        self.source = tk.Text(split, undo=True, wrap="word", width=42, padx=10, pady=10)
+        self.preview = HtmlFrame(split, messages_enabled=False)
+        split.add(self.source, weight=1)
+        split.add(self.preview, weight=1)
+        # The preview asks for more room than the text, so start with equal halves.
+        self.dialog.update_idletasks()
+        split.sashpos(0, 475)
+        self.source.bind("<<Modified>>", self._modified)
+        self._bind_keys()
+        self._show(DEFAULT, None)
+        self.source.focus_set()
+        self.dialog.protocol("WM_DELETE_WINDOW", self.close)
 
-    dialog.title(tr("HTML Template Editor"))
-    dialog.geometry("950x570")
-    dialog.minsize(660, 400)
-    bar = ttk.Frame(dialog, padding=6)
-    bar.pack(fill="x")
-    fields = template_tags([item.tag for item in custom_field_definitions(catalog.metadata)])
-    picker = ttk.Combobox(bar, values=fields, state="readonly", width=24)
-    picker.set("$$ITEM_FORMATTEDTITLE")
-    controls = ttk.Frame(dialog, padding=6)
-    controls.pack(side="bottom", fill="x")
-    paper = ttk.Combobox(controls, values=("A4", "Letter", "A5"), state="readonly", width=8)
-    paper.current(0)
-    paper.pack(side="left")
-    whole = tk.BooleanVar(dialog)
-    ttk.Checkbutton(bar, text=tr("Print entire catalog"), variable=whole).pack(side="left", padx=4)
-    landscape = tk.BooleanVar(dialog)
-    margin = tk.StringVar(dialog, "14")
-    ttk.Checkbutton(controls, text=tr("Landscape"), variable=landscape).pack(side="left", padx=6)
-    ttk.Label(controls, text=tr("Margin (mm)")).pack(side="left")
-    ttk.Spinbox(controls, from_=5, to=40, textvariable=margin, width=4).pack(side="left", padx=6)
-    status = ttk.Label(dialog, padding=5)
-    status.pack(side="bottom", fill="x")
-    split = ttk.Panedwindow(dialog, orient="horizontal")
-    split.pack(fill="both", expand=True)
-    source = tk.Text(split, undo=True, wrap="word", width=42, padx=10, pady=10)
-    preview = HtmlFrame(split, messages_enabled=False)
-    split.add(source, weight=1)
-    split.add(preview, weight=1)
-    saved = DEFAULT
-    template_path: Path | None = None
-    pending: str | None = None
+    def _tr(self, text: str) -> str:
+        return local(self.window, text)
 
-    def text() -> str:
-        return source.get("1.0", "end-1c")
+    def _build_files(self) -> None:
+        bar = ttk.Frame(self.dialog, padding=(6, 6, 6, 0))
+        bar.pack(fill="x")
+        self._button(bar, "New", self.new)
+        self._button(bar, "Open...", self.open)
+        recent = ttk.Menubutton(bar, text=self._tr("Recent Templates"))
+        self.recent_menu = tk.Menu(recent, tearoff=False, postcommand=self._fill_recent)
+        recent.configure(menu=self.recent_menu)
+        recent.pack(side="left", padx=2)
+        self._button(bar, "Save", self.save)
+        self._button(bar, "Save As...", self.save_as)
 
-    def render(printing: bool = False) -> str:
+    def _build_fields(self) -> None:
+        bar = ttk.Frame(self.dialog, padding=6)
+        bar.pack(fill="x")
+        custom = [item.tag for item in custom_field_definitions(self.catalog.metadata)]
+        self.picker = ttk.Combobox(bar, values=template_tags(custom), state="readonly", width=30)
+        self.picker.set("$$ITEM_FORMATTEDTITLE")
+        self.picker.pack(side="left", padx=2)
+        self._button(bar, "Insert Field", lambda: self.source.insert("insert", self.picker.get()))
+        self.whole = tk.BooleanVar(self.dialog)
+        ttk.Checkbutton(bar, text=self._tr("Print entire catalog"), variable=self.whole).pack(
+            side="left", padx=8
+        )
+
+    def _build_page_setup(self) -> None:
+        controls = ttk.Frame(self.dialog, padding=6)
+        controls.pack(side="bottom", fill="x")
+        self.paper = ttk.Combobox(
+            controls, values=("A4", "Letter", "A5"), state="readonly", width=8
+        )
+        self.paper.current(0)
+        self.paper.pack(side="left")
+        self.landscape = tk.BooleanVar(self.dialog)
+        self.margin = tk.StringVar(self.dialog, "14")
+        ttk.Checkbutton(controls, text=self._tr("Landscape"), variable=self.landscape).pack(
+            side="left", padx=6
+        )
+        ttk.Label(controls, text=self._tr("Margin (mm)")).pack(side="left")
+        ttk.Spinbox(controls, from_=5, to=40, textvariable=self.margin, width=4).pack(
+            side="left", padx=6
+        )
+        ttk.Button(controls, text=self._tr("Close"), command=self.close).pack(side="right")
+        ttk.Button(controls, text=self._tr("Save and Preview"), command=self.print_page).pack(
+            side="right", padx=5
+        )
+
+    def _button(self, bar: ttk.Frame, title: str, command: Callable[[], object]) -> None:
+        ttk.Button(bar, text=self._tr(title), command=command).pack(side="left", padx=2)
+
+    def _bind_keys(self) -> None:
+        def run(action: Callable[[], object], _event: tk.Event) -> str:
+            action()
+            # The text box has its own actions for these keys.
+            return "break"
+
+        modifiers = ("Control", "Command") if sys.platform == "darwin" else ("Control",)
+        for modifier in modifiers:
+            for key, action in (
+                ("n", self.new),
+                ("o", self.open),
+                ("s", self.save),
+                ("Shift-S", self.save_as),
+            ):
+                for widget in (self.dialog, self.source):
+                    widget.bind(f"<{modifier}-{key}>", partial(run, action))
+
+    def text(self) -> str:
+        return self.source.get("1.0", "end-1c")
+
+    def render(self, printing: bool = False) -> str:
         return layout_html(
-            text(),
-            catalog,
-            movie,
-            paper=paper.get(),
-            landscape=landscape.get(),
-            margin=int(margin.get()),
-            whole_catalog=printing and whole.get(),
-            source_name=path.name,
+            self.text(),
+            self.catalog,
+            self.movie,
+            paper=self.paper.get(),
+            landscape=self.landscape.get(),
+            margin=int(self.margin.get()),
+            whole_catalog=printing and self.whole.get(),
+            source_name=self.path.name,
         )
 
-    def refresh() -> None:
-        nonlocal pending
-        pending = None
+    def refresh(self) -> None:
+        self.pending = None
+        parts = [self.movie.display_title(), self._tr("Preview")]
+        if self.template_path:
+            parts.append(str(self.template_path))
+        if self.text() != self.saved:
+            parts.append(self._tr("Unsaved changes"))
         try:
-            preview.load_html(render())
-            status.configure(
-                text=f"{movie.display_title()}   ·   {tr('Preview')}   ·   {template_path or ''}"
-            )
+            self.preview.load_html(self.render())
+            self.status.configure(text="   ·   ".join(parts))
         except (ValueError, tk.TclError) as error:
-            status.configure(text=str(error))
+            self.status.configure(text=str(error))
 
-    def changed(*_args) -> None:
-        nonlocal pending
-        if pending:
-            dialog.after_cancel(pending)
-        pending = dialog.after(240, refresh)
+    def changed(self) -> None:
+        if self.pending:
+            self.dialog.after_cancel(self.pending)
+        self.pending = self.dialog.after(240, self.refresh)
 
-    def modified(_event) -> None:
-        if source.edit_modified():
-            source.edit_modified(False)
-            changed()
+    def _modified(self, _event: tk.Event) -> None:
+        if self.source.edit_modified():
+            self.source.edit_modified(False)
+            self.changed()
 
-    def discard() -> bool:
-        return text() == saved or messagebox.askyesno(
-            dialog.title(), tr("Discard unsaved changes?"), parent=dialog
+    def discard(self) -> bool:
+        return self.text() == self.saved or messagebox.askyesno(
+            self.dialog.title(), self._tr("Discard unsaved changes?"), parent=self.dialog
         )
 
-    def load_file() -> None:
-        nonlocal saved, template_path
-        if not discard():
+    def _error(self, error: Exception) -> None:
+        messagebox.showerror(self.dialog.title(), str(error), parent=self.dialog)
+
+    def _show(self, text: str, path: Path | None) -> None:
+        self.source.delete("1.0", "end")
+        self.source.insert("1.0", text)
+        self.source.edit_reset()
+        # Tk can change what it stores, so compare later edits with its own copy.
+        self.saved, self.template_path = self.text(), path
+        self.changed()
+
+    def new(self) -> None:
+        if self.discard():
+            self.newline = None
+            self._show(DEFAULT, None)
+
+    def open(self) -> None:
+        if not self.discard():
             return
-        chosen = filedialog.askopenfilename(parent=dialog, filetypes=[("HTML", "*.htm *.html")])
-        if not chosen:
-            return
+        chosen = filedialog.askopenfilename(
+            parent=self.dialog, filetypes=[("HTML", "*.htm *.html")]
+        )
+        if chosen:
+            self._load(chosen)
+
+    def open_recent(self, path: str) -> None:
+        if self.discard():
+            self._load(path)
+
+    def _load(self, chosen: str) -> None:
         try:
             loaded = _read_template(Path(chosen), LIMIT)
+            with open(chosen, "rb") as stream:
+                self.newline = "\r\n" if b"\r\n" in stream.read(LIMIT) else "\n"
         except (OSError, ValueError) as error:
-            messagebox.showerror(dialog.title(), str(error), parent=dialog)
+            self._error(error)
             return
-        saved, template_path = loaded, Path(chosen)
-        source.delete("1.0", "end")
-        source.insert("1.0", loaded)
-        source.edit_reset()
-        changed()
+        self._show(loaded, Path(chosen))
+        remember_templates(self.window, chosen)
 
-    def save(printing: bool = False) -> None:
-        nonlocal saved, template_path
+    def _fill_recent(self) -> None:
+        menu = self.recent_menu
+        menu.delete(0, "end")
+        for path in recent_templates(self.window):
+            menu.add_command(label=path, command=partial(self.open_recent, path))
+        if menu.index("end") is None:
+            menu.add_command(label=self._tr("No recent templates"), state="disabled")
+            return
+        menu.add_separator()
+        menu.add_command(
+            label=self._tr("Clear Recent Templates"), command=partial(clear_templates, self.window)
+        )
+
+    def save(self) -> bool:
+        """Save to the open file. A new template asks for a file."""
+        return self._store(self.template_path) if self.template_path else self.save_as()
+
+    def save_as(self) -> bool:
+        target = self._ask_target("Save As...")
+        return target is not None and self._store(target)
+
+    def _ask_target(self, title: str) -> Path | None:
+        chosen = filedialog.asksaveasfilename(
+            parent=self.dialog,
+            defaultextension=".html",
+            filetypes=[("HTML", "*.html *.htm")],
+            title=self._tr(title),
+        )
+        return Path(chosen) if chosen else None
+
+    def _store(self, target: Path) -> bool:
+        content = self.text()
         try:
-            content = render(True) if printing else text()
-            if not printing and len(content.encode()) > LIMIT:
+            if len(content.encode()) > LIMIT:
                 raise ValueError("Templates are limited to 1 MiB.")
-            chosen = filedialog.asksaveasfilename(
-                parent=dialog,
-                defaultextension=".html",
-                filetypes=[("HTML", "*.html *.htm")],
-                title=tr("Save and Preview" if printing else "Save As..."),
-            )
-            if not chosen:
-                return
-            target = Path(chosen)
-            if printing and template_path and target.resolve() == template_path.resolve():
-                raise ValueError("Choose a separate file for the printable page.")
-            write_html(target, content, path)
-            if printing:
-                webbrowser.open(target.resolve().as_uri())
-            else:
-                saved, template_path = content, target
-                changed()
+            write_html(target, content, self.path, newline=self.newline)
         except (OSError, ValueError) as error:
-            messagebox.showerror(dialog.title(), str(error), parent=dialog)
+            self._error(error)
+            return False
+        self.saved, self.template_path = content, target
+        self.changed()
+        remember_templates(self.window, target)
+        return True
 
-    def close() -> None:
-        if discard():
-            if pending:
-                dialog.after_cancel(pending)
-            dialog.destroy()
+    def print_page(self) -> None:
+        try:
+            content = self.render(True)
+            target = self._ask_target("Save and Preview")
+            if target is None:
+                return
+            if self.template_path and target.resolve() == self.template_path.resolve():
+                raise ValueError("Choose a separate file for the printable page.")
+            write_html(target, content, self.path)
+            webbrowser.open(target.resolve().as_uri())
+        except (OSError, ValueError) as error:
+            self._error(error)
 
-    for title, callback in (("Open...", load_file), ("Save As...", save)):
-        ttk.Button(bar, text=tr(title), command=callback).pack(side="left", padx=2)
-    picker.pack(side="left", padx=6)
-    ttk.Button(
-        bar, text=tr("Insert Field"), command=lambda: source.insert("insert", picker.get())
-    ).pack(side="left")
-    ttk.Button(controls, text=tr("Close"), command=close).pack(side="right")
-    ttk.Button(controls, text=tr("Save and Preview"), command=lambda: save(True)).pack(
-        side="right", padx=5
-    )
-    source.bind("<<Modified>>", modified)
-    source.insert("1.0", DEFAULT)
-    source.edit_reset()
-    source.focus_set()
-    dialog.protocol("WM_DELETE_WINDOW", close)
-    return dialog
+    def close(self) -> None:
+        if self.discard():
+            if self.pending:
+                self.dialog.after_cancel(self.pending)
+            self.dialog.destroy()

@@ -214,7 +214,14 @@ records under `amc_python_duplicate_archive` in JSON metadata.
 
 For HTML exports, **Copy pictures into the ZIP** adds movie pictures, or movie and
 Extra pictures. They fill the picture tags of an uploaded template. Without a
-template, a built-in page shows them.
+template, a built-in page shows them. **Maximum picture width** and **Maximum
+picture height** make the copies smaller. The catalog's own files never change.
+
+**Preview HTML template** shows a pasted template with your movies. A movie list
+between `$$ITEM_BEGIN` and `$$ITEM_END` shows up to 25 movies, starting with the
+movie number you enter. Extra lists and up to 100 movie and Extra pictures appear
+too. Use simple formatting tags without attributes, and close each tag inside the
+list where it starts. Styles, links and scripts are refused.
 
 **Pictures** on the export page copies, stores or leaves out artwork. Copied
 pictures arrive with the catalog in a ZIP. Only linked files inside the catalog

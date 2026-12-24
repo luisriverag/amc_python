@@ -1,5 +1,6 @@
 import base64
 import io
+import re
 from pathlib import Path
 
 import pytest
@@ -15,7 +16,7 @@ from amc.html_template import (
     template_tags,
 )
 from amc.model import Movie
-from amc.storage import load
+from amc.storage import load, save
 
 
 def test_render_full_template_expands_item_loop_and_general_tags():
@@ -612,3 +613,153 @@ def test_extra_picture_names_are_escaped():
     body = "$$ITEM_EXTRA_BEGIN$$ITEM_EXTRA_PICTURE$$ITEM_EXTRA_PICFILENAME$$ITEM_EXTRA_END"
     page = render_individual_template(movie, Catalog([movie]), body)
     assert "<script>" not in page and "$$" not in page
+
+
+def _picture(size: tuple[int, int], kind: str = "PNG", **options) -> bytes:
+    output = io.BytesIO()
+    Image.new("RGB", size, "red").save(output, format=kind, **options)
+    return output.getvalue()
+
+
+def _size(path: Path) -> tuple[int, int]:
+    with Image.open(path) as image:
+        return image.size
+
+
+def _picture_catalog(folder: Path) -> tuple[Catalog, Path, dict[Path, bytes]]:
+    """Return a catalog with a linked, a stored, an animated and a damaged picture."""
+    art = folder / "art"
+    art.mkdir(parents=True)
+    frames = [Image.new("RGB", (60, 60), color) for color in ("red", "blue")]
+    (art / "big.png").write_bytes(_picture((200, 100)))
+    (art / "small.jpg").write_bytes(_picture((20, 10), "JPEG"))
+    frames[0].save(art / "moving.gif", save_all=True, append_images=frames[1:])
+    (art / "bad.jpg").write_bytes(b"not a picture")
+    stored = base64.b64encode(_picture((100, 200), "JPEG")).decode()
+    records = [{"title": "Still", "picture_path": ".jpg", "picture_base64": stored}]
+    catalog = Catalog(
+        [
+            Movie(1, title="Big", picture="art/big.png"),
+            Movie(2, title="Small", picture="art/small.jpg"),
+            Movie(3, title="Moving", picture="art/moving.gif"),
+            Movie(4, title="Bad", picture="art/bad.jpg"),
+            Movie(5, title="Extra", extras={"native_supplementary_records": records}),
+        ]
+    )
+    template = folder / "t.html"
+    template.write_text(
+        "$$ITEM_BEGIN$$ITEM_PICTURE$$ITEM_EXTRA_BEGIN$$ITEM_EXTRA_PICTURE$$ITEM_EXTRA_END$$ITEM_END"
+    )
+    return catalog, template, {path: path.read_bytes() for path in art.iterdir()}
+
+
+def test_copied_pictures_can_be_smaller_and_the_originals_stay(tmp_path):
+    catalog, template, originals = _picture_catalog(tmp_path)
+    out = tmp_path / "site" / "index.html"
+    problems: list[str] = []
+    export_html_template(
+        catalog,
+        out,
+        full_template=template,
+        catalog_path=tmp_path / "m.json",
+        copy_pictures=True,
+        extra_pictures=True,
+        max_width=50,
+        unresized=problems,
+    )
+    copies = out.parent / "pictures"
+    assert _size(copies / "big.png") == (50, 25)
+    assert _size(copies / "movie-5-extra-1.jpg") == (50, 100)
+    # A picture that fits, moves or cannot be read is copied as it is.
+    for name in ("small.jpg", "moving.gif", "bad.jpg"):
+        assert (copies / name).read_bytes() == originals[tmp_path / "art" / name]
+    assert [text.split(":")[0] for text in problems] == ["movie-3", "movie-4"]
+    assert 'src="pictures/big.png"' in out.read_text()
+    assert {path: path.read_bytes() for path in originals} == originals
+
+
+def test_html_export_never_replaces_the_catalogs_own_pictures(tmp_path):
+    catalog, template, originals = _picture_catalog(tmp_path)
+    options = {
+        "full_template": template,
+        "catalog_path": tmp_path / "m.json",
+        "copy_pictures": True,
+        "picture_directory": "art",
+    }
+    out = tmp_path / "index.html"
+    with pytest.raises(ValueError, match="own picture big.png"):
+        export_html_template(catalog, out, max_height=20, **options)
+    # A copy of another movie is refused too, also when its owner is not exported.
+    (tmp_path / "other").mkdir()
+    (tmp_path / "other" / "big.png").write_bytes(_picture((9, 9)))
+    other = Movie(9, title="Other", picture="other/big.png")
+    with pytest.raises(ValueError, match="own picture"):
+        export_html_template(Catalog([other]), out, all_movies=[*catalog, other], **options)
+    assert not out.exists()
+    # The same files at their own size are not a change.
+    export_html_template(catalog, out, **options)
+    assert {path: path.read_bytes() for path in originals} == originals
+    # A second export may replace the copies of the first.
+    options["picture_directory"] = "copies"
+    for width in (40, 30):
+        export_html_template(catalog, out, max_width=width, all_movies=catalog, **options)
+        assert _size(tmp_path / "copies" / "big.png")[0] == width
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"copy_pictures": True, "max_width": 0},
+        {"copy_pictures": True, "max_height": 20_001},
+        {"max_width": 100},
+    ],
+)
+def test_html_export_checks_picture_sizes(tmp_path, options):
+    catalog, template, _originals = _picture_catalog(tmp_path)
+    out = tmp_path / "site" / "index.html"
+    with pytest.raises(ValueError):
+        export_html_template(
+            catalog, out, full_template=template, catalog_path=tmp_path / "m.json", **options
+        )
+    assert not out.parent.exists()
+
+
+def test_cli_resizes_copied_pictures(tmp_path, capsys):
+    catalog, template, originals = _picture_catalog(tmp_path)
+    path = tmp_path / "m.json"
+    save(catalog, path)
+    command = ["-c", str(path), "export-html-template", str(tmp_path / "site" / "index.html")]
+    command += ["--full-template", str(template), "--max-height", "40"]
+    assert main(command) != 0
+    assert "when they are copied" in capsys.readouterr().err
+    assert main([*command, "--copy-pictures"]) == 0
+    assert "Animated pictures are not resized" in capsys.readouterr().err
+    assert _size(tmp_path / "site" / "pictures" / "big.png") == (80, 40)
+    assert {path: path.read_bytes() for path in originals} == originals
+
+
+def test_template_that_is_not_utf8_gives_a_readable_error(tmp_path):
+    template = tmp_path / "t.html"
+    template.write_bytes("Café".encode("cp1252"))
+    with pytest.raises(ValueError, match="not UTF-8"):
+        export_html_template(Catalog(), tmp_path / "out.html", full_template=template)
+
+
+def test_print_layout_shows_stored_extra_pictures_only(tmp_path):
+    from amc.template_editor import layout_html
+
+    stored = base64.b64encode(_picture((900, 900))).decode()
+    records = [
+        {"title": "Stored", "picture_path": ".png", "picture_base64": stored},
+        {"title": "Linked", "picture_path": '"><script>.png'},
+        {"title": "Bad", "picture_path": ".png", "picture_base64": "eA=="},
+    ]
+    movie = Movie(1, title="One", extras={"native_supplementary_records": records})
+    source = "$$ITEM_EXTRA_BEGIN<p>$$ITEM_EXTRA_TITLE$$ITEM_EXTRA_PICTURE</p>$$ITEM_EXTRA_END"
+    page = layout_html(source, Catalog([movie]), movie)
+    assert page.count("<img ") == 1 and "<script>" not in page
+    data = re.search(r'<p>Stored<img alt="Extra" src="data:image/jpeg;base64,([^"]+)">', page)
+    with Image.open(io.BytesIO(base64.b64decode(data[1]))) as image:
+        assert max(image.size) <= 320
+    assert "<p>Linked</p><p>Bad</p>" in page
+    assert layout_html(source.replace("PICTURE", "PICTURE_NP"), Catalog([movie]), movie) == page

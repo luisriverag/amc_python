@@ -293,6 +293,22 @@ def _resize(data: bytes, suffix: str, job: PictureJob) -> tuple[bytes, str] | No
         return output.getvalue(), suffix
 
 
+def check_picture_size(max_width: int | None, max_height: int | None) -> None:
+    """Raise a ValueError for a size limit that is out of range."""
+    PictureJob("resize", max_width=max_width, max_height=max_height).check()
+
+
+def shrink_picture(data: bytes, max_width: int | None, max_height: int | None) -> bytes:
+    """Return the picture within the limits and in its own format. It is never enlarged."""
+    job = PictureJob("resize", max_width=max_width, max_height=max_height, jpeg=False)
+    suffix = picture_suffix(data)
+    try:
+        resized = _resize(data, suffix, job)
+    except (OSError, SyntaxError) as error:
+        raise ValueError("The picture could not be resized.") from error
+    return data if resized is None else resized[0]
+
+
 def _convert(item: _Item, files: _Files, job: PictureJob) -> tuple[str, str | None] | None:
     """Return the new link and stored data, or None when nothing changes."""
     link = item.holder.picture

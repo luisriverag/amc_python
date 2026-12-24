@@ -633,7 +633,11 @@ Limit the choice to movies or Extras, or to stored, copied or linked pictures.
 **Preview Export** counts the changes and lists missing files. A picture that cannot
 be read keeps its link, and the export reports it. Your catalog does not change, and
 existing files are never replaced. In the HTML template export, **Include Extra
-pictures** copies those as well.
+pictures** copies those as well. **Maximum width** and **Maximum height** make the
+copies smaller. Animated or unreadable pictures are copied at their own size, and
+the export lists them. Your own picture files never change. If the picture folder
+holds them, the export stops and asks for another folder. The template fields
+offer recent templates.
 
 SQL export writes commands that create and fill a movies table and an Extras
 table. Choose the database type, because MySQL and MariaDB treat backslashes
@@ -669,8 +673,17 @@ Pascal functions or dialogs.
 Select a movie and use **File → HTML Template Editor**. Edit structural HTML
 on the left. Choose a standard or custom field and press **Insert Field**.
 The live preview uses a single movie. It escapes field values and omits
-scripts, styles, external resources and HTML attributes. **Save As** writes
-the source, while **Save and Preview** writes a separate printable page.
+scripts, styles, external resources and HTML attributes. Picture tags show
+movie and Extra pictures that are stored in the catalog. Linked pictures are
+left out.
+
+**New** starts a new template. **Save** writes to the open file. **Save As**
+asks for a file. **Recent Templates** opens one of the last eight templates.
+Files that no longer exist leave the list. The editor asks before it discards
+unsaved changes. On the keyboard, use Ctrl+N, Ctrl+O, Ctrl+S and Ctrl+Shift+S.
+Templates must be UTF-8 text.
+
+**Save and Preview** writes a separate printable page.
 Use the browser to print or save PDF. Use trusted templates for the separate
 legacy HTML export and HTML layout commands, which support richer markup.
 

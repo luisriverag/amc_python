@@ -1592,6 +1592,9 @@ class CatalogService:
         pictures_only_if_missing: bool = False,
         extra_pictures: bool = False,
         picture_problems: list[str] | None = None,
+        max_width: int | None = None,
+        max_height: int | None = None,
+        unresized: list[str] | None = None,
     ) -> list[Path]:
         """Render Ant Movie Catalog's own `$$TAG_NAME` HTML templates.
 
@@ -1618,6 +1621,10 @@ class CatalogService:
             extra_pictures=extra_pictures,
             picture_problems=picture_problems,
             catalog_path=self.path,
+            max_width=max_width,
+            max_height=max_height,
+            unresized=unresized,
+            all_movies=self.catalog,
         )
 
     def _persist(self, mutation: Callable[[Catalog], _Result]) -> _Result:

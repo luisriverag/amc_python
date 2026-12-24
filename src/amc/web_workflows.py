@@ -27,6 +27,7 @@ from .picture_tools import SOURCES as PICTURE_SOURCES
 from .sql_export import SqlLayout, sql_layout_from_text
 from .storage import load
 from .web_edit import post_form, text_input
+from .web_template import preview_template as preview_template
 from .web_tools import SCOPES, SORT_LABELS, UPLOAD_STORAGE, _choice
 
 UPLOAD_LIMIT = 32 * 1024 * 1024
@@ -266,6 +267,8 @@ def export_form(
         + "<fieldset><legend>HTML</legend>"
         + _file("template", "Optional AMC HTML template", ".html,.htm")
         + _select("html_pictures", "Copy pictures into the ZIP", HTML_PICTURES)
+        + text_input("html_max_width", "Maximum picture width in pixels", kind="number")
+        + text_input("html_max_height", "Maximum picture height in pixels", kind="number")
         + "</fieldset>"
     )
     return post_form(
@@ -303,21 +306,28 @@ def convert_pictures_form(csrf: str, metadata: dict[str, object]) -> str:
     )
 
 
+def _picture_limits(form: dict[str, str], prefix: str = "") -> tuple[int | None, int | None]:
+    """Read the maximum width and height. A blank field means no limit."""
+    sides = [form.get(f"{prefix}{name}", "").strip() for name in ("max_width", "max_height")]
+    if any(side and not (side.isdecimal() and len(side) < 9) for side in sides):
+        raise ValueError("Enter picture sizes as whole numbers.")
+    width, height = (int(side) if side else None for side in sides)
+    return width, height
+
+
 def picture_job(form: dict[str, str]) -> PictureJob:
     """Read the form. Linked files are used only from inside the catalog folder."""
     actions = {label: key for key, label in PICTURE_ACTIONS.items()}
     includes = {label: key for key, label in PICTURE_INCLUDE.items()}
-    sides = [form.get(name, "").strip() for name in ("max_width", "max_height")]
-    if any(side and not (side.isdecimal() and len(side) < 9) for side in sides):
-        raise ValueError("Enter picture sizes as whole numbers.")
+    max_width, max_height = _picture_limits(form)
     action = actions.get(form.get("action", ""), "")
     copies = action in {"catalog_folder", "pictures_folder"} and form.get("rename") == "1"
     return PictureJob(
         action,
         frozenset(key for key in PICTURE_SOURCES if form.get(f"source_{key}") == "1"),
         includes.get(form.get("include", ""), ""),
-        max_width=int(sides[0]) if sides[0] else None,
-        max_height=int(sides[1]) if sides[1] else None,
+        max_width=max_width,
+        max_height=max_height,
         jpeg=form.get("jpeg", "Yes") != "No",
         inside_only=True,
         naming=picture_naming(form) if action == "rename" or copies else None,
@@ -573,6 +583,7 @@ def _write_html(
     source = target.with_name("input-template.html")
     source.write_bytes(template.data if template else _PICTURE_PAGE.encode())
     problems: list[str] = []
+    max_width, max_height = _picture_limits(form, "html_")
     service.export_html_template(
         target,
         full_template=source,
@@ -582,6 +593,9 @@ def _write_html(
         copy_pictures=pictures != "No",
         extra_pictures=pictures == "Movie and Extra pictures",
         picture_problems=problems,
+        max_width=max_width,
+        max_height=max_height,
+        unresized=problems,
     )
     source.unlink()
     return problems
@@ -614,6 +628,8 @@ def export_bytes(
         html_pictures = form.get("html_pictures", "No") if kind == "html" else "No"
         if html_pictures not in HTML_PICTURES:
             raise ValueError("Choose which pictures to copy with the page.")
+        if kind == "html" and html_pictures == "No" and any(_picture_limits(form, "html_")):
+            raise ValueError("Choose pictures to copy before setting their size.")
         if template is not None and kind != "html":
             raise ValueError("AMC templates can only be used with HTML export.")
         if template is not None or html_pictures != "No":
@@ -683,36 +699,3 @@ def backup_form(service: CatalogService, csrf: str) -> str:
             )
         )
     return create + "<h2>Saved backups</h2>" + ("".join(rows) if rows else "<p>No backups yet.</p>")
-
-
-def preview_template(catalog: Catalog, movie: Movie, source: str) -> str:
-    """Emit only balanced, attribute-free formatting tags around escaped AMC text."""
-    from .html_template import layout_fragment
-
-    if not source or len(source) > 16384 or source.count("$$") > 64:
-        raise ValueError("Use 1–16384 characters and up to 64 placeholders.")
-    rendered = source
-    stack: list[str] = []
-    output = []
-    for part in re.split(r"(<[^<>]*>)", rendered):
-        if not part.startswith("<"):
-            output.append(html.escape(html.unescape(part)))
-            continue
-        if part in ("<br>", "<br/>", "<br />"):
-            output.append("<br>")
-            continue
-        match = re.fullmatch(
-            r"<(/?)(h[2-4]|p|strong|em|b|i|ul|ol|li|dl|dt|dd|article|section|div|span|table|thead|tbody|tr|th|td)>",
-            part,
-        )
-        if not match:
-            raise ValueError("Use simple formatting tags without attributes or external resources.")
-        if match[1]:
-            if not stack or stack.pop() != match[2]:
-                raise ValueError("Mismatched closing tag.")
-        else:
-            stack.append(match[2])
-        output.append(part)
-    if stack:
-        raise ValueError("Close all HTML tags before previewing.")
-    return layout_fragment("".join(output), catalog, movie)

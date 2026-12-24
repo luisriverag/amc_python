@@ -1150,6 +1150,20 @@ def _extra_image(service: CatalogService, movie: Movie, row: SupplementaryRow, n
     )
 
 
+def _serves_picture(service: CatalogService, movie: Movie, extra: int) -> bool:
+    """Return whether /poster/N, or /poster/N/extra/M, answers with a picture."""
+    try:
+        if extra:
+            picture = _extra_poster(service, movie, supplementary_rows(movie)[extra - 1])
+            if picture is None:
+                return False
+            movie = picture
+        poster_response(service, movie)
+    except (IndexError, OSError, ValueError):
+        return False
+    return True
+
+
 def poster_response(service: CatalogService, movie: Movie) -> tuple[bytes, str]:
     """Return a verified, bounded poster payload and its detected MIME type."""
     embedded = movie.extras.get("native_picture_base64")
@@ -1425,7 +1439,7 @@ def _page(title: str, body: str, *, lang: str = "en") -> str:
 .catalog-split {{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:1rem;align-items:start}}
 .catalog-preview {{min-width:0;background:var(--paper);border:1px solid var(--line);border-radius:.75rem;padding:1rem;overflow-wrap:anywhere}}
 .catalog-preview h2 {{margin:0 0 .75rem}}
-.catalog-preview img {{max-width:100%;max-height:300px;object-fit:contain}}
+.catalog-preview img,.template-preview img {{max-width:100%;max-height:300px;object-fit:contain}}
 .catalog-split [aria-current=true] {{font-weight:700}}
 .picture-assignments {{display:grid;gap:.65rem;overflow-wrap:anywhere;flex-basis:100%}}
 .picture-assignments label {{display:grid;gap:.25rem}}
@@ -2158,8 +2172,10 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     post_form(
                         path,
                         csrf,
+                        "<p>A movie list between $$ITEM_BEGIN and $$ITEM_END shows up to 25 movies, "
+                        "starting with the chosen movie. Use $$ITEM_PICTURE to show pictures.</p>"
                         "<label>Movie number <input type='number' name='number' min='1' required></label>"
-                        "<label>Individual AMC template (basic formatting without attributes)<textarea name='template' rows='8' cols='48' maxlength='16384'>&lt;h2&gt;$$ITEM_FORMATTEDTITLE&lt;/h2&gt;&lt;p&gt;$$ITEM_DIRECTOR&lt;/p&gt;</textarea></label><button>Preview</button>",
+                        "<label>AMC template (basic formatting without attributes)<textarea name='template' rows='8' cols='48' maxlength='16384'>&lt;h2&gt;$$ITEM_FORMATTEDTITLE&lt;/h2&gt;&lt;p&gt;$$ITEM_DIRECTOR&lt;/p&gt;</textarea></label><button>Preview</button>",
                     ),
                 )
             elif path == "/manage/export":
@@ -3003,12 +3019,18 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             csrf: str,
         ) -> str | None:
             if path == "/manage/template":
-                from .web_workflows import preview_template
+                from .web_template import preview_template
 
                 body = preview_template(
-                    service.catalog, service.catalog.get(int(form["number"])), form["template"]
+                    service.catalog,
+                    service.catalog.get(int(form["number"])),
+                    form["template"],
+                    served=lambda movie, extra: _serves_picture(service, movie, extra),
+                    source_name=service.path.name,
                 )
-                self._editor_page("HTML template preview", body)
+                self._editor_page(
+                    "HTML template preview", f"<div class='template-preview'>{body}</div>"
+                )
                 return None
             if path == "/manage/import":
                 if "catalog" not in uploads:

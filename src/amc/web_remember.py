@@ -31,7 +31,7 @@ REMEMBERED = {
         *("mode", "collision", "match", "update_fields", "clear_blank", "metadata", "delimiter"),
         *("csv_encoding", "csv_columns", "csv_quote", "csv_extra_separator", "csv_line_break"),
         *("native_encoding", "csv_no_headings", "pictures", "extra_pictures", "no_extras"),
-        "extras_existing",
+        *("extras_existing", "xml_encoding", "dates"),
     ),
     "media": (
         *("folder", "depth", "extensions", "extraction", "clean_names", "merge_parts"),

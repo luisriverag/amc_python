@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import functools
+import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, fields
 from pathlib import Path
@@ -298,6 +299,22 @@ def picture_rows(
     if plan.mode == "replace":
         extras |= set(last.values())
     return movies, extras
+
+
+def parse_rows(text: str, total: int) -> frozenset[int] | None:
+    """Read one-based rows such as ``1-20, 25`` as positions. Blank means all."""
+    if not text.strip():
+        return None
+    rows: set[int] = set()
+    for part in text.split(","):
+        match = re.fullmatch(r"\s*([0-9]{1,9})(?:\s*-\s*([0-9]{1,9}))?\s*", part, re.ASCII)
+        if match is None:
+            raise ValueError("Enter rows such as 1-20, 25.")
+        first, last = int(match[1]), int(match[2] or match[1])
+        if not 1 <= first <= last <= total:
+            raise ValueError(f"The file has rows 1 to {total}.")
+        rows.update(range(first - 1, last))
+    return frozenset(rows)
 
 
 def reject_collisions(current: Iterable[Movie], incoming: Iterable[Movie]) -> None:

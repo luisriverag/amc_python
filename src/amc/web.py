@@ -2109,7 +2109,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 self._editor_page("Manage catalog", f"<ul>{links}</ul>{history_actions}")
             elif path == "/manage/import":
                 self._editor_page(
-                    "Import or merge catalog", import_form(csrf, self._choices("import"))
+                    "Import or merge catalog",
+                    import_form(csrf, self._choices("import"), service.catalog.metadata),
                 )
             elif path == "/manage/media":
                 self._editor_page(
@@ -2927,6 +2928,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             *,
             cookie: str | None = None,
         ) -> None:
+            notes = "".join(f"<li>{html.escape(str(note))}</li>" for note in incoming.notes)
+            if notes:
+                notes = f"<section><h2>Notes about this file</h2><ul>{notes}</ul></section>"
             rows = "".join(
                 f"<tr><td>{html.escape(shown_title(movie))}</td><td>{movie.year or ''}</td>"
                 f"<td>{html.escape(movie.file_path)}</td></tr>"
@@ -2949,7 +2953,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             )
             self._editor_page(
                 "Preview catalog changes",
-                f"<p>{summary}</p>{table}{tail}{confirm}",
+                f"<p>{summary}</p>{notes}{table}{tail}{confirm}",
                 cookie=cookie,
             )
 
@@ -3021,7 +3025,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 if "catalog" not in uploads:
                     raise ValueError("Choose a catalog file.")
                 incoming, mode, options, diff = preview_catalog_import(
-                    service.catalog, uploads["catalog"], form
+                    service, uploads["catalog"], form
                 )
                 summary = (
                     f"{diff['processed']} of {diff['incoming']} incoming movies will be imported or replaced."
@@ -3410,11 +3414,12 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 if "catalog" not in uploads:
                     raise ValueError("Choose a catalog file.")
                 incoming, mode, policies, diff = preview_catalog_import(
-                    service.catalog, uploads["catalog"], options
+                    service, uploads["catalog"], options
                 )
                 token = state.stage("api", mode, incoming, policies)
                 shown = "replace" if mode == "replace" else "merge"
-                return {"preview": token, "mode": shown, "diff": diff}, 200, None
+                notes = [str(note) for note in incoming.notes]
+                return {"preview": token, "mode": shown, "diff": diff, "notes": notes}, 200, None
             if path == "/api/v1/import/apply":
                 supplied_token = self._api_body().get("preview")
                 if not isinstance(supplied_token, str):

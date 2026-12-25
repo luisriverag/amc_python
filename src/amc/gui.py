@@ -32,6 +32,7 @@ from . import (
     gui_fields,
     gui_grouping,
     gui_import,
+    gui_jellyfin,
     gui_layout,
     gui_loan_manager,
     gui_loans,
@@ -253,7 +254,7 @@ class CatalogWindow(ttk.Frame):
     edit_extra = gui_extras.edit_extra
 
     import_external = gui_transfer.import_external
-    import_jellyfin = gui_transfer.import_jellyfin
+    import_jellyfin = gui_jellyfin.import_jellyfin
     import_catalog = gui_transfer.import_catalog
     _show_import_preview = gui_import._show_import_preview
     import_media = gui_transfer.import_media

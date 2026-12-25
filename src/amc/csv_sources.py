@@ -19,31 +19,36 @@ CELL_LIMIT = 16 * 1024 * 1024
 
 # Headings of other programs, by movie field. The first one that a file has gets the field.
 _MEANINGS = {
-    "title": "name, movie title, movie, film, film title, titre, título, titel",
-    "original_title": "original name, original movie title",
-    "director": "directors, director(s), directed by",
-    "producer": "producers, producer(s)",
-    "writer": "writers, writer(s), screenwriter, screenwriters",
-    "composer": "composers, musician, musicians, music",
-    "actors": "cast, actor, actor(s), stars",
-    "category": "genres, genre, genre(s)",
-    "country": "countries, country of origin",
-    "length": "runtime (mins), runtime, running time, run time, duration, length (min)",
-    "year": "movie release year, release year, production year, year released",
-    "rating": "imdb rating, tmdb rating, community rating",
-    "user_rating": "your rating, my rating, personal rating",
-    "certification": "audience rating, mpaa, mpaa rating, rated, age rating, certificate",
+    "title": "name, movie title, movie, film, film title, titre, título, titel, titolo",
+    "original_title": "original name, original movie title, originaltitel, titre original, "
+    "título original",
+    "director": "directors, director(s), directed by, regie, regisseur, réalisateur, regista",
+    "producer": "producers, producer(s), produzent, producteur, productor",
+    "writer": "writers, writer(s), screenwriter, screenwriters, drehbuch, scénariste, guionista",
+    "composer": "composers, musician, musicians, music, musik, musique, música",
+    "actors": "cast, actor, actor(s), stars, darsteller, schauspieler, acteurs, actores, reparto",
+    "category": "genres, genre, genre(s), género, géneros",
+    "country": "countries, country of origin, land, pays, país",
+    "length": "runtime (mins), runtime, running time, run time, duration, length (min), dauer, "
+    "laufzeit, durée, duración, durata",
+    "year": "movie release year, release year, production year, year released, jahr, année, "
+    "año, anno, ano",
+    "rating": "imdb rating, tmdb rating, community rating, bewertung, valoración",
+    "user_rating": "your rating, my rating, personal rating, meine bewertung",
+    "certification": "audience rating, mpaa, mpaa rating, rated, age rating, certificate, fsk",
     "media_type": "format, medium, media",
     "media_count": "no. of discs/tapes, nr of discs, no. of discs, number of discs, discs",
-    "description": "plot, synopsis, overview, summary, storyline",
-    "comments": "notes, personal notes, review",
-    "borrower": "loaned to, lent to",
-    "date": "date added, added date, added, purchase date",
-    "date_watched": "watched date, viewing date, date seen, last watched, last viewed",
+    "description": "plot, synopsis, overview, summary, storyline, beschreibung, handlung, "
+    "résumé, sinopsis",
+    "comments": "notes, personal notes, review, notiz, notizen, kommentar, commentaires, "
+    "comentarios",
+    "borrower": "loaned to, lent to, verliehen an, prêté à, prestado a",
+    "date": "date added, added date, added, purchase date, datum, hinzugefügt",
+    "date_watched": "watched date, viewing date, date seen, last watched, last viewed, gesehen am",
     "url": "letterboxd uri, imdb url, link, uri, web page",
-    "languages": "language, spoken languages",
+    "languages": "language, spoken languages, sprache, sprachen, langues, idiomas",
     "audio_format": "audio tracks, audio",
-    "subtitles": "subtitle",
+    "subtitles": "subtitle, untertitel, sous-titres, subtítulos",
     "picture": "front cover, cover, poster, image",
 }
 MEANINGS = {name: tuple(text.split(", ")) for name, text in _MEANINGS.items()}
@@ -66,7 +71,11 @@ SOURCES = (
         {"rating": "user_rating", "review": "comments"},
         best_rating=5,
     ),
-    CsvSource("Letterboxd list", frozenset({"position", "name", "url", "description"})),
+    CsvSource(
+        "Letterboxd",
+        frozenset({"position", "name", "url", "description"}),
+        {"description": "comments"},
+    ),
     CsvSource(
         "IMDb",
         frozenset({"const", "title type"}),

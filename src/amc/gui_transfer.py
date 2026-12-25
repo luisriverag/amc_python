@@ -7,86 +7,74 @@ import os
 import tkinter as tk
 from collections.abc import Callable
 from pathlib import Path
-from tkinter import filedialog, messagebox, simpledialog, ttk
+from tkinter import filedialog, messagebox, ttk
 from typing import TYPE_CHECKING
 
 from .application import CatalogService
 from .catalog import Catalog
+from .csv_sources import inspect_csv
 from .gui_common import _SERVICE_ERRORS, make_modal
 from .gui_folders import pick
-from .gui_import import CsvReading, ask_csv_reading, picture_report
+from .gui_import import (
+    AMC_ENCODINGS,
+    XML_ENCODINGS,
+    CsvReading,
+    Reread,
+    ask_csv_reading,
+    picture_report,
+)
 from .gui_media_import import ask_media_import
 from .gui_preferences import proxy_ready
+from .import_xml import XML_SUFFIXES
 from .media import movie_from_media
 from .media_import import STANDARD_MEDIA, MediaChoices, finished_movies
 from .model import Movie
 from .omdb import DEFAULT_TIMEOUT as DEFAULT_OMDB_TIMEOUT
 from .omdb import fetch_omdb_record, imdb_id_from_url, preview_omdb_update
 from .scripts import ScriptMergePreview
-from .storage import csv_headers
+from .storage import csv_headers, reads_as_csv
 from .translations import local
 
 if TYPE_CHECKING:
     from .gui import CatalogWindow
 
 
-def import_external(self: CatalogWindow) -> None:
-    from .connectors import import_external
+_PROGRAM_FILES = "*.xml *.gcs *.nfo"
+_CATALOG_FILES = f"*.json *.csv *.tsv *.txt *.amc {_PROGRAM_FILES}"
 
+
+def import_external(self: CatalogWindow) -> None:
     path = pick(
         self,
         "import",
         filedialog.askopenfilename,
         parent=self,
-        filetypes=[("Movie data", "*.xml *.gcs *.nfo")],
+        filetypes=[("Movie data", _PROGRAM_FILES), (local(self, "All files"), "*")],
     )
     if path:
-        try:
-            self._show_import_preview(import_external(Path(path)))
-        except _SERVICE_ERRORS as exc:
-            messagebox.showerror(local(self, "Import"), str(exc), parent=self)
-
-
-def import_jellyfin(self: CatalogWindow) -> None:
-    from .connectors import jellyfin_movies
-    from .review import run_scan
-
-    server = simpledialog.askstring(
-        local(self, "Jellyfin"), local(self, "HTTPS address of your trusted server"), parent=self
-    )
-    if not server:
-        return
-    token = simpledialog.askstring(
-        local(self, "Jellyfin"),
-        local(self, "API key for {server}").format(server=server),
-        show="*",
-        parent=self,
-    )
-    if token:
-        run_scan(
-            self,
-            local(self, "Jellyfin"),
-            lambda cancel, progress: jellyfin_movies(server, token, cancel),
-            self._show_import_preview,
-        )
+        _review_file(self, path)
 
 
 def import_catalog(self: CatalogWindow) -> None:
-    headers: dict[str, str] = {}
-    reload: Callable[[dict[str, str]], Catalog] | None = None
     selected = pick(
         self,
         "import",
         filedialog.askopenfilename,
         parent=self.winfo_toplevel(),
         title=local(self, "Import catalog"),
-        filetypes=(("Catalogs", "*.json *.xml *.csv *.amc"), ("All files", "*")),
+        filetypes=(("Catalogs", _CATALOG_FILES), ("All files", "*")),
     )
-    if not selected:
-        return
+    if selected:
+        _review_file(self, selected)
+
+
+def _review_file(self: CatalogWindow, selected: str) -> None:
+    """Read a file and show the review. Nothing changes before the user accepts it."""
+    headers: dict[str, str] = {}
+    reload: Callable[[dict[str, str]], Catalog] | None = None
     try:
-        if Path(selected).suffix.casefold() == ".csv":
-            chosen = ask_csv_reading(self, Path(selected).name)
+        if reads_as_csv(selected):
+            chosen = ask_csv_reading(self, Path(selected).name, inspect_csv(Path(selected)))
             if chosen is None:
                 return
             incoming = self.service.prepare_import(
@@ -111,9 +99,24 @@ def import_catalog(self: CatalogWindow) -> None:
         messagebox.showerror(local(self, "Could not import catalog"), str(error), parent=self)
         return
     if reload is None:
-        self._show_import_preview(incoming)
+        self._show_import_preview(incoming, reread=_reread(self.service, selected))
     else:
         self._show_import_preview(incoming, headers, reload)
+
+
+def _reread(service: CatalogService, path: str) -> Reread:
+    """Read the file again, with another encoding where its format allows one."""
+    suffix = Path(path).suffix.casefold()
+    if suffix in XML_SUFFIXES:
+        return Reread(
+            lambda encoding: service.prepare_import(path, xml_encoding=encoding), XML_ENCODINGS
+        )
+    if suffix == ".amc":
+        return Reread(
+            lambda encoding: service.prepare_import(path, native_encoding=encoding or "cp1252"),
+            AMC_ENCODINGS,
+        )
+    return Reread(lambda _encoding: service.prepare_import(path), {})
 
 
 def _reload_csv(

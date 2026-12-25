@@ -172,7 +172,10 @@ class _Values:
             if numbers and 10 < max(numbers) <= 100:
                 self.best[name] = 100
                 self.keeper.more.append(
-                    note("{name}: these ratings go up to 100. They are divided by 10.", name=name)
+                    note(
+                        "{name}: these ratings go up to 100. They are divided by 10.",
+                        name=name.replace("_", " ").capitalize(),
+                    )
                 )
 
     def read(self, target: str, heading: str, text: str, extras: dict[str, Any]) -> object:

@@ -111,7 +111,7 @@ def test_catalog_import_places_pictures_and_extras(catalog, films, tmp_path, cap
     )
     assert run(catalog, "import", source, "--pictures", "store", "--no-extras") == 0
     output = capsys.readouterr()
-    assert "Imported 2 movie(s)" in output.out and output.err.startswith("#6 Gone")
+    assert "Imported 2 movie(s)" in output.out and "\n#6 Gone" in output.err
     movie = next(m for m in load(catalog) if m.title == "New")
     assert movie.extras["native_picture_base64"]
     assert "native_supplementary_records" not in movie.extras or not movie.extras.get(

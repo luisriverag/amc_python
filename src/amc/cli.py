@@ -16,9 +16,18 @@ from .application import CatalogService
 from .catalog import Catalog
 from .charts import CHARTS, export_bytes
 from .cli_fields import add_fields_command, run_fields_command
+from .cli_import import (
+    add_jellyfin_command,
+    add_match_arguments,
+    add_metadata_argument,
+    print_notes,
+    run_jellyfin,
+    show_preview,
+)
 from .collection_stats import count_by, find_field, rows_text, table_rows
 from .csv_export import layout_from_text
-from .csv_format import EXTRA_SEPARATOR, csv_format_from_text, parse_separator
+from .csv_format import DATE_ORDERS, EXTRA_SEPARATOR, csv_format_from_text, parse_separator
+from .csv_sources import AUTO
 from .errors import CatalogError
 from .extras_view import EXTRA_ORDER_FIELDS, keys_from_text
 from .filename_rules import STANDARD_RULES, clean_filename, read_rules
@@ -30,7 +39,7 @@ from .grouping import (
     group_options,
 )
 from .import_pictures import IMPORT_PICTURES, ImportPictures
-from .import_plan import EXTRAS_EXISTING, ImportPlan, reject_collisions, update_fields
+from .import_plan import EXTRAS_EXISTING, ImportPlan, parse_rows, reject_collisions, update_fields
 from .inspection import DEFAULT_MAX_INSPECT_BYTES, inspect_catalog, validate_catalog
 from .media import (
     DEFAULT_DISK_TAG_PATTERN,
@@ -479,7 +488,9 @@ def parser() -> argparse.ArgumentParser:
     convert = commands.add_parser("import-xml", help="convert an AMC XML export to JSON")
     convert.add_argument("source", type=Path)
     convert.add_argument("--max-input-bytes", type=int)
-    merge = commands.add_parser("import", help="merge a JSON, XML, or CSV catalog")
+    merge = commands.add_parser(
+        "import", help="import a catalog, or a CSV, DVD Profiler, GCstar or Kodi file"
+    )
     merge.add_argument("source", type=Path)
     merge.add_argument(
         "--native-encoding",
@@ -488,14 +499,13 @@ def parser() -> argparse.ArgumentParser:
     )
     merge.add_argument(
         "--csv-encoding",
-        choices=("utf-8-sig", "windows-1252"),
-        default="utf-8-sig",
-        help="CSV encoding (default: UTF-8, accepting a BOM)",
+        default=AUTO,
+        help="CSV encoding, such as utf-8-sig, utf-16 or windows-1252 (default: auto)",
     )
     merge.add_argument(
         "--csv-delimiter",
-        default="comma",
-        help="CSV separator: comma, semicolon, tab or one character (default: comma)",
+        default=AUTO,
+        help="CSV separator: auto, comma, semicolon, tab or one character (default: auto)",
     )
     merge.add_argument(
         "--csv-quote", default='"', metavar="CHARACTER", help="CSV quote character, or none"
@@ -549,11 +559,21 @@ def parser() -> argparse.ArgumentParser:
         default="renumber",
         help="policy for matching movies (default: renumber)",
     )
+    add_match_arguments(merge)
     merge.add_argument(
-        "--match",
-        choices=("number", "title-year", "url"),
-        default="number",
-        help="how to match movies (default: number)",
+        "--csv-dates",
+        choices=tuple(DATE_ORDERS),
+        default="auto",
+        help="whether 03/04/2020 starts with the day or the month (default: auto)",
+    )
+    merge.add_argument(
+        "--xml-encoding",
+        default="",
+        metavar="NAME",
+        help="read an XML file with this encoding, not the one it declares",
+    )
+    merge.add_argument(
+        "--preview", action="store_true", help="show what the import changes, and save nothing"
     )
     merge.add_argument(
         "--fields",
@@ -654,12 +674,8 @@ def parser() -> argparse.ArgumentParser:
         default="add",
         help="add every file, or skip files or titles that the catalog has (default: add)",
     )
-    merge.add_argument(
-        "--metadata",
-        choices=("error", "keep", "replace", "namespace"),
-        default="error",
-        help="policy for conflicting catalog metadata (default: error)",
-    )
+    add_metadata_argument(merge)
+    add_jellyfin_command(commands)
     export = commands.add_parser("export-xml", help="write an AMC-compatible XML catalog")
     export.add_argument("destination", type=Path)
     export.add_argument(
@@ -1306,6 +1322,8 @@ def _run(args: argparse.Namespace) -> int:
             service.replace_many(result.movie for result in results)
         print(json.dumps(output, ensure_ascii=False))
         return EXIT_SUCCESS
+    if args.command == "import-jellyfin":
+        return run_jellyfin(args, service)
     if args.command == "import":
         defaults = NativeReadLimits()
         columns = {}
@@ -1319,12 +1337,16 @@ def _run(args: argparse.Namespace) -> int:
             csv_columns=columns or None,
             native_encoding=args.native_encoding,
             csv_encoding=args.csv_encoding,
-            csv_delimiter=parse_separator(args.csv_delimiter),
+            csv_delimiter=(
+                AUTO if args.csv_delimiter == AUTO else parse_separator(args.csv_delimiter)
+            ),
+            xml_encoding=args.xml_encoding,
             csv_format=csv_format_from_text(
                 args.csv_quote,
                 args.csv_extra_separator,
                 args.csv_line_break,
                 not args.csv_no_headings,
+                args.csv_dates,
             ),
             max_bytes=args.max_input_bytes,
             native_limits=NativeReadLimits(
@@ -1371,6 +1393,8 @@ def _run(args: argparse.Namespace) -> int:
                 ),
             ),
         )
+        print_notes(incoming)
+        rows = parse_rows(args.rows, len(incoming))
         movie_action, extra_action = (
             "" if text == "keep" else text.replace("-", "_")
             for text in (args.pictures, args.extra_pictures)
@@ -1384,22 +1408,27 @@ def _run(args: argparse.Namespace) -> int:
             if args.fields or args.clear_blank:
                 raise ValueError("--fields and --clear-blank need an update collision policy.")
         problems: list[str] = []
-        if not updating and args.match == "number" and not placing and not args.no_extras:
+        simple = not (updating or placing or args.no_extras or args.preview or rows is not None)
+        if simple and args.match == "number":
             count = service.merge(incoming, collision=args.collision, metadata=args.metadata)
         else:
             mode = args.collision.replace("-", "_")
-            if mode == "error" and args.match == "number":
+            if mode == "error" and args.match == "number" and rows is None:
                 reject_collisions(catalog, incoming)
                 mode = "renumber"
             chosen = tuple(name.strip() for name in args.fields.split(",") if name.strip())
             plan = ImportPlan(
                 mode,
-                args.match.replace("-", "_"),
+                args.match,
+                rows,
                 fields=chosen or update_fields(service.catalog, incoming),
                 keep_blank=not args.clear_blank,
                 extras_new=not args.no_extras,
                 extras_existing=existing,
             )
+            if args.preview:
+                show_preview(service, incoming, plan, args.metadata)
+                return EXIT_SUCCESS
             count, placed = service.import_with_pictures(
                 incoming, plan, placing, metadata=args.metadata
             )

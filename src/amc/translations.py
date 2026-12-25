@@ -2656,6 +2656,95 @@ _COMMANDS = {
         "Elija tres archivos de trabajo distintos.",
         "Choisissez trois fichiers de travail différents.",
     ),
+    "API key": ("Clave de API", "Clé d’API"),
+    "Also get the posters": ("Obtener también los carteles", "Récupérer aussi les affiches"),
+    "The key is sent only to this address and is not saved. Nothing on the server changes. You see the movies before the import.": (
+        "La clave solo se envía a esta dirección y no se guarda. Nada cambia en el servidor. Verá las películas antes de importarlas.",
+        "La clé n’est envoyée qu’à cette adresse et n’est pas enregistrée. Rien ne change sur le serveur. Vous voyez les films avant l’importation.",
+    ),
+    "Dates such as 03/04/2020": ("Fechas como 03/04/2020", "Dates comme 03/04/2020"),
+    "Day first": ("Primero el día", "Jour en premier"),
+    "Month first": ("Primero el mes", "Mois en premier"),
+    "Notes about this file": ("Notas sobre este archivo", "Remarques sur ce fichier"),
+    "Windows-1250 (Central Europe)": (
+        "Windows-1250 (Europa Central)",
+        "Windows-1250 (Europe centrale)",
+    ),
+    "Windows-1251 (Cyrillic)": ("Windows-1251 (cirílico)", "Windows-1251 (cyrillique)"),
+    "Windows-1253 (Greek)": ("Windows-1253 (griego)", "Windows-1253 (grec)"),
+    "Windows-1254 (Turkish)": ("Windows-1254 (turco)", "Windows-1254 (turc)"),
+    "Movie data": ("Datos de películas", "Données de films"),
+    "Pictures that were not found: {count}, such as {name}. The links stay.": (
+        "Imágenes no encontradas: {count}, como {name}. Los enlaces se conservan.",
+        "Images introuvables : {count}, comme {name}. Les liens restent.",
+    ),
+    "Text above the list: {lines}": (
+        "Texto sobre la lista: {lines}",
+        "Texte au-dessus de la liste : {lines}",
+    ),
+    "Rows without text: {count}": ("Filas sin texto: {count}", "Lignes sans texte : {count}"),
+    "The headings are those of {name}.": (
+        "Los encabezados son los de {name}.",
+        "Les en-têtes sont ceux de {name}.",
+    ),
+    "Columns that were matched by meaning: {names}": (
+        "Columnas asignadas por su significado: {names}",
+        "Colonnes associées selon leur sens : {names}",
+    ),
+    "Dates such as {example} were read as day, month and year.": (
+        "Las fechas como {example} se leyeron como día, mes y año.",
+        "Les dates comme {example} ont été lues comme jour, mois et année.",
+    ),
+    "{name}: these ratings go up to 100. They are divided by 10.": (
+        "{name}: estas puntuaciones llegan a 100. Se dividen entre 10.",
+        "{name} : ces notes vont jusqu’à 100. Elles sont divisées par 10.",
+    ),
+    "The file has box sets. Each box and each movie in it becomes a movie.": (
+        "El archivo tiene cajas. Cada caja y cada película que contiene se convierte en una película.",
+        "Le fichier a des coffrets. Chaque coffret et chacun de ses films devient un film.",
+    ),
+    "The file has no movies.": ("El archivo no tiene películas.", "Le fichier n’a aucun film."),
+    "New movies keep their borrower. Updates never change loans.": (
+        "Las películas nuevas conservan su prestatario. Las actualizaciones nunca cambian los préstamos.",
+        "Les nouveaux films gardent leur emprunteur. Les mises à jour ne changent jamais les prêts.",
+    ),
+    "Ratings that were rounded to one decimal: {count} movie(s).": (
+        "Puntuaciones redondeadas a un decimal: {count} película(s).",
+        "Notes arrondies à une décimale : {count} film(s).",
+    ),
+    "This AMC catalog has no place for extra values. They are added to the comments of new movies.": (
+        "Este catálogo AMC no tiene lugar para valores extra. Se añaden a los comentarios de las películas nuevas.",
+        "Ce catalogue AMC n’a pas de place pour les valeurs supplémentaires. Elles sont ajoutées aux commentaires des nouveaux films.",
+    ),
+    "An AMC catalog holds Western European letters only. It cannot take {count} movie(s), such as “{title}”. Leave them out, or save the catalog as JSON first.": (
+        "Un catálogo AMC solo admite letras de Europa occidental. No puede guardar {count} película(s), como «{title}». Déjelas fuera o guarde antes el catálogo como JSON.",
+        "Un catalogue AMC ne contient que des lettres d’Europe occidentale. Il ne peut pas prendre {count} film(s), comme « {title} ». Laissez-les de côté ou enregistrez d’abord le catalogue en JSON.",
+    ),
+    "Loan dates are kept as extra values, not as loan history.": (
+        "Las fechas de préstamo se conservan como valores extra, no como historial de préstamos.",
+        "Les dates de prêt sont gardées comme valeurs supplémentaires, pas comme historique des prêts.",
+    ),
+    "Each TV episode becomes a movie. Episodes: {count}": (
+        "Cada episodio de televisión se convierte en una película. Episodios: {count}",
+        "Chaque épisode de série devient un film. Épisodes : {count}",
+    ),
+    "{name}: {count} value(s) could not be read, such as “{example}”. They are kept as extra values.": (
+        "{name}: no se pudieron leer {count} valor(es), como «{example}». Se conservan como valores extra.",
+        "{name} : {count} valeur(s) illisible(s), comme « {example} ». Elles sont gardées comme valeurs supplémentaires.",
+    ),
+    "Kept as extra values: {names}": (
+        "Conservado como valores extra: {names}",
+        "Gardé comme valeurs supplémentaires : {names}",
+    ),
+    "Not imported: {names}": ("No importado: {names}", "Non importé : {names}"),
+    "Movies without a title: {count}": (
+        "Películas sin título: {count}",
+        "Films sans titre : {count}",
+    ),
+    "Some characters do not fit the encoding {name}. Check the accents, or choose another text encoding.": (
+        "Algunos caracteres no corresponden a la codificación {name}. Revise los acentos o elija otra codificación del texto.",
+        "Certains caractères ne correspondent pas à l’encodage {name}. Vérifiez les accents ou choisissez un autre encodage du texte.",
+    ),
 }
 
 

@@ -14,7 +14,7 @@ SHOWN = {
     *("local", "say", "_tr", "tr", "title", "heading", "add_tracked", "review_table", "run_scan"),
     *("showerror", "showinfo", "showwarning", "askyesno", "askyesnocancel", "askokcancel"),
     *("askstring", "askinteger", "askdirectory", "askopenfilename", "asksaveasfilename"),
-    *("Label", "Button", "LabelFrame", "Checkbutton", "Radiobutton"),
+    *("Label", "Button", "LabelFrame", "Checkbutton", "Radiobutton", "note"),
 }
 OPTIONS = {"text", "label", "title", "prompt", "message"}
 # Names, dates and codes that are the same in every language, and keys of columns.

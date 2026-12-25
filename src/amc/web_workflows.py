@@ -16,20 +16,33 @@ from typing import Any
 
 from .application import CatalogService
 from .catalog import Catalog
-from .csv_custom import PREFIX, filled_columns
+from .csv_custom import PREFIX, CustomColumns, filled_columns
 from .csv_export import CsvLayout, layout_from_text
-from .csv_format import EXTRA_SEPARATOR, SEPARATORS, csv_format_from_text, parse_separator
+from .csv_format import (
+    DATE_ORDERS,
+    EXTRA_SEPARATOR,
+    SEPARATORS,
+    csv_format_from_text,
+    parse_separator,
+)
+from .csv_sources import AUTO, CSV_SUFFIXES
 from .filename_rules import STANDARD_RULES, FilenameRule
+from .import_fit import replacement
+from .import_notes import note
 from .import_pictures import IMPORT_PICTURES, ImportPictures
 from .import_plan import (
     EXTRAS_EXISTING,
     MATCH_KEYS,
+    METADATA,
     UPDATE_FIELDS,
     ImportPlan,
     apply_plan,
+    merge_catalog,
+    parse_rows,
     reject_collisions,
     update_fields,
 )
+from .import_xml import XML_SUFFIXES
 from .media import discover_media, movie_from_media
 from .media_import import (
     DISK_TAGS,
@@ -130,15 +143,32 @@ def _file(name: str, label: str, accept: str, *, required: bool = False) -> str:
     return f"<label>{label} <input type='file' name='{name}' accept='{accept}'{' required' if required else ''}></label>"
 
 
+IMPORT_SUFFIXES = frozenset({".amc", ".json", *XML_SUFFIXES, *CSV_SUFFIXES})
 _CSV_LISTS = suggestion_lists({"separators": [*SEPARATORS, "|"], "quotes": ['"', "'", "`", "None"]})
 
 
-def import_form(csrf: str, chosen: Mapping[str, str] | None = None) -> str:
+def _match_choices(metadata: dict[str, object]) -> dict[str, str]:
+    """Return every field that can find the matching movie. The usual ones come first."""
+    fields = {name: name.replace("_", " ").capitalize() for name in UPDATE_FIELDS}
+    fields.pop("checked")
+    custom = CustomColumns(metadata).fields
+    return (
+        MATCH_KEYS
+        | {name: label for name, label in fields.items() if name not in MATCH_KEYS}
+        | {name: f"{item.label} [{item.tag}]" for name, item in custom.items()}
+    )
+
+
+def import_form(
+    csrf: str,
+    chosen: Mapping[str, str] | None = None,
+    metadata: dict[str, object] | None = None,
+) -> str:
     """Return the import form. *chosen* fills in the last choices of this browser."""
     chosen = chosen or {}
     match = chosen.get("match", "")
     fields = (
-        _file("catalog", "Catalog file", ".amc,.xml,.csv,.json", required=True)
+        _file("catalog", "Catalog file", ",".join(sorted(IMPORT_SUFFIXES)), required=True)
         + _select("mode", "Operation", ("merge", "replace"), chosen.get("mode", ""))
         + _select(
             "collision",
@@ -149,8 +179,9 @@ def import_form(csrf: str, chosen: Mapping[str, str] | None = None) -> str:
         + "<fieldset><legend>Matching and updates</legend>"
         + "<label>Match by <select name='match'>"
         + "".join(
-            f"<option value='{key}'{' selected' if key == match else ''}>{label}</option>"
-            for key, label in MATCH_KEYS.items()
+            f"<option value='{key}'{' selected' if key == match else ''}>"
+            f"{html.escape(label)}</option>"
+            for key, label in _match_choices(metadata or {}).items()
         )
         + "</select></label>"
         + text_input("rows", "Rows to import, such as 1-20, 25 (blank for all)")
@@ -161,18 +192,13 @@ def import_form(csrf: str, chosen: Mapping[str, str] | None = None) -> str:
         )
         + _tick("clear_blank", "Let blank values clear existing ones", chosen)
         + "</fieldset>"
-        + _select(
-            "metadata",
-            "Metadata conflicts",
-            ("error", "keep", "replace", "namespace"),
-            chosen.get("metadata", ""),
-        )
+        + _labeled("metadata", "Settings and custom fields of the file", METADATA, chosen, "add")
         + "<fieldset><legend>CSV files</legend>"
         + text_input(
             "delimiter",
-            "Separator: Comma, Semicolon, Tab or one character",
-            chosen.get("delimiter", "Comma"),
-            suggestions="separators",
+            "Separator: Auto, Comma, Semicolon, Tab or one character",
+            chosen.get("delimiter", "Auto"),
+            suggestions="import_separators",
         )
         + text_input(
             "csv_quote",
@@ -191,7 +217,12 @@ def import_form(csrf: str, chosen: Mapping[str, str] | None = None) -> str:
             chosen.get("csv_line_break", ""),
         )
         + _tick("csv_no_headings", "The first row is a movie, not headings", chosen)
-        + text_input("csv_encoding", "Encoding", chosen.get("csv_encoding", "utf-8-sig"))
+        + _labeled("dates", "Dates such as 03/04/2020", DATE_ORDERS, chosen, "auto")
+        + text_input(
+            "csv_encoding",
+            "Encoding, such as auto, utf-8, utf-16 or cp1252",
+            chosen.get("csv_encoding", "auto"),
+        )
         + text_input(
             "csv_columns",
             "Columns, one per line, such as Film name=title or Place=custom:Shelf "
@@ -199,7 +230,9 @@ def import_form(csrf: str, chosen: Mapping[str, str] | None = None) -> str:
             chosen.get("csv_columns", ""),
             kind="textarea",
         )
-        + _CSV_LISTS
+        + suggestion_lists(
+            {"import_separators": ["Auto", *SEPARATORS, "|"], "quotes": ['"', "'", "`", "None"]}
+        )
         + "</fieldset><fieldset><legend>Pictures and Extras</legend>"
         + _labeled("pictures", "Movie pictures", IMPORT_PICTURES, chosen)
         + _labeled("extra_pictures", "Extra pictures", IMPORT_PICTURES, chosen)
@@ -209,6 +242,11 @@ def import_form(csrf: str, chosen: Mapping[str, str] | None = None) -> str:
         + "</fieldset>"
         + text_input(
             "native_encoding", "Native AMC encoding", chosen.get("native_encoding", "cp1252")
+        )
+        + text_input(
+            "xml_encoding",
+            "XML encoding, such as cp1252 (blank for the one in the file)",
+            chosen.get("xml_encoding", ""),
         )
         + remember_box()
     )
@@ -600,19 +638,21 @@ def read_catalog(
 ) -> Catalog:
     """Read an uploaded catalog. *metadata* has the custom fields that CSV columns can fill."""
     suffix = Path(upload.name).suffix.casefold()
-    if suffix not in {".amc", ".xml", ".csv", ".json"}:
-        raise ValueError("Choose an AMC, XML, CSV, or JSON catalog.")
+    if suffix not in IMPORT_SUFFIXES:
+        raise ValueError("Choose an AMC, XML, NFO, GCstar, CSV, text or JSON file.")
     with tempfile.TemporaryDirectory(prefix="amc-web-import-") as directory:
         path = Path(directory) / f"catalog{suffix}"
         path.write_bytes(upload.data)
-        delimiter = parse_separator(options.get("delimiter", "Comma"))
+        separator = options.get("delimiter", "Comma")
+        delimiter = AUTO if separator.strip().casefold() == AUTO else parse_separator(separator)
         csv_format = csv_format_from_text(
             options.get("csv_quote", '"'),
             options.get("csv_extra_separator", ""),
             options.get("csv_line_break", ""),
             options.get("csv_no_headings") != "1",
+            options.get("dates", "auto"),
         )
-        return load(
+        incoming = load(
             path,
             max_bytes=UPLOAD_LIMIT,
             native_encoding=options.get("native_encoding", "cp1252"),
@@ -621,23 +661,17 @@ def read_catalog(
             csv_format=csv_format,
             csv_columns=parse_columns(options.get("csv_columns", "")),
             csv_metadata=metadata,
+            xml_encoding=options.get("xml_encoding", "").strip(),
         )
-
-
-def parse_rows(text: str, total: int) -> frozenset[int] | None:
-    """Read one-based rows such as ``1-20, 25`` as positions. Blank means all."""
-    if not text.strip():
-        return None
-    rows: set[int] = set()
-    for part in text.split(","):
-        match = re.fullmatch(r"\s*([0-9]{1,9})(?:\s*-\s*([0-9]{1,9}))?\s*", part, re.ASCII)
-        if match is None:
-            raise ValueError("Enter rows such as 1-20, 25.")
-        first, last = int(match[1]), int(match[2] or match[1])
-        if not 1 <= first <= last <= total:
-            raise ValueError(f"The file has rows 1 to {total}.")
-        rows.update(range(first - 1, last))
-    return frozenset(rows)
+    if count := sum(
+        bool(movie.picture) and not movie.extras.get("native_picture_base64") for movie in incoming
+    ):
+        incoming.notes.append(
+            note(
+                "Pictures that are only links: {count}. An upload does not bring them.", count=count
+            )
+        )
+    return incoming
 
 
 def import_plan(
@@ -679,14 +713,15 @@ def _import_pictures(options: Mapping[str, str]) -> ImportPictures:
 
 
 def preview_catalog_import(
-    current: Catalog, upload: Upload, options: dict[str, str]
+    service: CatalogService, upload: Upload, options: dict[str, str]
 ) -> tuple[Catalog, str, dict[str, Any], dict[str, int]]:
-    incoming = read_catalog(upload, options, current.metadata)
+    current, path = service.catalog, service.path
+    incoming = service.for_review(read_catalog(upload, options, current.metadata))
     mode = options.get("mode", "merge")
     pictures = _import_pictures(options)
     policies: dict[str, Any] = {
         "collision": options.get("collision", "renumber"),
-        "metadata": options.get("metadata", "error"),
+        "metadata": options.get("metadata", "add"),
     }
     if mode == "merge":
         candidate = Catalog(
@@ -696,23 +731,23 @@ def preview_catalog_import(
             reject_collisions(current, incoming)
         plan = import_plan(options, len(incoming), update_fields(current, incoming))
         if plan is None:
-            processed = candidate.merge(incoming, **policies)
+            processed = merge_catalog(candidate, incoming, **policies, path=path)
         else:
             mode = "import"
             policies = {"plan": plan, "metadata": policies["metadata"]}
-            processed = apply_plan(candidate, incoming, **policies)
+            processed = apply_plan(candidate, incoming, **policies, path=path)
     elif mode == "replace":
         if (
             filled_columns(incoming, current.metadata)
-            and Path(upload.name).suffix.lower() == ".csv"
+            and not {"native", "amc_xml"} & incoming.metadata.keys()
         ):
-            # A CSV file has values for custom fields, but not their definitions.
+            # A file of another program has values for custom fields, but not their definitions.
             incoming.metadata.update(
                 (key, current.metadata[key])
                 for key in ("native", "amc_xml")
                 if key in current.metadata
             )
-        candidate = incoming
+        candidate = replacement(incoming, path)
         processed = len(incoming)
     else:
         raise ValueError("Choose merge or replace.")
@@ -739,7 +774,7 @@ def apply_catalog_import(
         return service.merge(incoming, **policy), PictureResult()
     if action == "import":
         return service.import_with_pictures(incoming, **{"pictures": ImportPictures(), **policy})
-    return len(incoming), service.replace_catalog(incoming, policy.get("pictures"))
+    return len(incoming), service.replace_with_import(incoming, policy.get("pictures"))
 
 
 def discover_movies(

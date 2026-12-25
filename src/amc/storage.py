@@ -98,6 +98,13 @@ def _atomic_binary(path: Path):
             temporary.unlink(missing_ok=True)
 
 
+def reads_as_csv(path: str | Path) -> bool:
+    """Tell whether ``load`` reads a file as CSV."""
+    path = Path(path)
+    suffix = path.suffix.casefold()
+    return suffix == ".csv" or (suffix in CSV_SUFFIXES and not _looks_like_json(_read_prefix(path)))
+
+
 def load(
     path: str | Path,
     *,
@@ -126,8 +133,7 @@ def load(
         return _load_native(path, native_encoding, native_limits)
     if path.suffix.casefold() in XML_SUFFIXES:
         return load_xml(path, max_bytes=max_bytes, encoding=xml_encoding, metadata=csv_metadata)
-    suffix = path.suffix.casefold()
-    if suffix == ".csv" or (suffix in CSV_SUFFIXES and not _looks_like_json(prefix)):
+    if reads_as_csv(path):
         return load_csv(
             path,
             encoding=csv_encoding,

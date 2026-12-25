@@ -113,6 +113,11 @@ STANDARD_CSV = CsvFormat()
 DATE_ORDERS = {"auto": "Automatic", "day": "Day first", "month": "Month first"}
 
 
+def date_order(layout: CsvFormat) -> str:
+    """Return the name of the order in DATE_ORDERS."""
+    return {None: "auto", True: "day", False: "month"}[layout.day_first]
+
+
 def csv_format_from_text(
     quote: str = '"',
     extra_separator: str = "",

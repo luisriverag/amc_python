@@ -98,7 +98,8 @@ def minutes(text: str) -> int | None:
     elif match := re.fullmatch(rf"(\d+[.,]\d+)\s*{_HOURS}", text):
         found = float(match[1].replace(",", ".")) * 60
     elif match := re.fullmatch(rf"(\d+(?:[.,]\d+)?)\s*(?:{_MINUTES})?", text):
-        found = float(match[1].replace(",", "."))
+        # 1,234 is a large number, not one minute.
+        found = whole(match[1]) if re.search(r"[.,]\d{3}$", match[1]) else decimal(match[1])
     elif match := _ISO_DURATION.fullmatch(text) or _CLOCK_WORDS.fullmatch(text):
         if any(match.groups()):
             hours, rest, seconds = (float(part or 0) for part in match.groups())

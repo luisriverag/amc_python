@@ -12,17 +12,20 @@ from typing import TYPE_CHECKING
 from .catalog import Catalog
 from .csv_custom import CustomColumns, is_custom
 from .csv_format import (
+    DATE_ORDERS,
     EXTRA_COLUMNS,
     EXTRA_SEPARATOR,
     SEPARATORS,
     CsvFormat,
     check_characters,
     csv_format_from_text,
+    date_order,
     extra_label,
     parse_quote,
     parse_separator,
     separator_name,
 )
+from .csv_sources import CsvGuess
 from .export_settings import find_setting, make_setting, matching_map, with_setting
 from .gui_common import _SERVICE_ERRORS, make_modal, translate_choices
 from .gui_saved_choices import ColumnMapBar, remember_map, saved_map_name
@@ -44,11 +47,31 @@ from .translations import local
 if TYPE_CHECKING:
     from .gui import CatalogWindow
 
+# All fields can find the matching movies. The usual ones come first.
+_MATCH_LABELS = {label: key for key, label in MATCH_KEYS.items()} | {
+    name.replace("_", " ").capitalize(): name
+    for name in UPDATE_FIELDS
+    if name not in {"url", "checked"}
+}
+_NOTE_LINES = 4
 _IGNORE = "Do not import"
 _KEEP = "Keep as extra value"
 
 
-_ENCODINGS = {"UTF-8": "utf-8-sig", "Windows-1252": "cp1252"}
+_ONE_BYTE = {
+    "Windows-1252": "cp1252",
+    "Windows-1250 (Central Europe)": "cp1250",
+    "Windows-1251 (Cyrillic)": "cp1251",
+    "Windows-1253 (Greek)": "cp1253",
+    "Windows-1254 (Turkish)": "cp1254",
+    "ISO 8859-15": "iso8859-15",
+    "Mac Roman": "mac-roman",
+}
+_ENCODINGS = {"UTF-8": "utf-8-sig", "UTF-16": "utf-16", **_ONE_BYTE}
+_AUTOMATIC = "Automatic"
+# The review can read these files again with another encoding.
+XML_ENCODINGS = {_AUTOMATIC: "", **_ENCODINGS}
+AMC_ENCODINGS = {_AUTOMATIC: "", **_ONE_BYTE}
 
 
 @dataclass(frozen=True)
@@ -66,6 +89,7 @@ class CsvReading:
             "extra_separator": self.format.extra_separator,
             "line_break": self.format.line_break or "",
             "headings": str(int(self.format.headings)),
+            "dates": date_order(self.format),
         }
         preferences = window._preferences
         window._preferences = replace(
@@ -79,8 +103,13 @@ class CsvReading:
         window._save_preferences()
 
 
-def ask_csv_reading(window: CatalogWindow, name: str) -> CsvReading | None:
-    """Ask how to read a CSV file. Returns None when cancelled."""
+def ask_csv_reading(
+    window: CatalogWindow, name: str, guess: CsvGuess | None = None
+) -> CsvReading | None:
+    """Ask how to read a CSV file. Returns None when cancelled.
+
+    *guess* is what the file looks like. It comes before the last choices.
+    """
     preferences = window._preferences
     last = find_setting(preferences.export_settings, "csv_import", "")
     stored = dict(last.values) if last else {}
@@ -103,10 +132,14 @@ def ask_csv_reading(window: CatalogWindow, name: str) -> CsvReading | None:
     except ValueError:
         start = "Comma"
     encodings = {key: label for label, key in _ENCODINGS.items()}
+    known = encodings.get(preferences.csv_encoding, "UTF-8")
+    if guess is not None:
+        start = separator_name(guess.separator) if guess.separator else start
+        # Nothing in a file tells one single-byte encoding from another.
+        if guess.encoding != "cp1252" or known not in _ONE_BYTE:
+            known = encodings.get(guess.encoding, "UTF-16")
     separator = choice(1, "Separator", SEPARATORS, start)
-    encoding = choice(
-        2, "Text encoding", _ENCODINGS, encodings.get(preferences.csv_encoding, "UTF-8")
-    )
+    encoding = choice(2, "Text encoding", _ENCODINGS, known)
     encoding.configure(state="readonly")
     quote = choice(
         3, "Quote character", ('"', "'", "`", "None"), stored.get("quote", '"') or "None"
@@ -116,22 +149,32 @@ def ask_csv_reading(window: CatalogWindow, name: str) -> CsvReading | None:
     )
     breaks = choice(5, "Text that stands for a line break", ("", "|", "<br>"), "")
     breaks.set(stored.get("line_break", ""))
+    dates = choice(
+        6,
+        "Dates such as 03/04/2020",
+        DATE_ORDERS.values(),
+        DATE_ORDERS[stored.get("dates", "auto")],
+    )
+    dates.configure(state="readonly")
     headings = tk.BooleanVar(dialog, value=stored.get("headings") != "0")
     ttk.Checkbutton(
         dialog, text=local(window, "The first row holds the headings"), variable=headings
-    ).grid(row=6, column=0, columnspan=2, sticky="w", padx=12)
+    ).grid(row=7, column=0, columnspan=2, sticky="w", padx=12)
     ttk.Label(
         dialog,
         text=local(window, "Without headings, the columns are 1, 2, 3. Choose their fields next."),
         wraplength=420,
-    ).grid(row=7, column=0, columnspan=2, sticky="w", padx=12)
+    ).grid(row=8, column=0, columnspan=2, sticky="w", padx=12)
     chosen: list[CsvReading] = []
 
     def accept(_event: tk.Event | None = None) -> None:
         try:
             character = parse_separator(separator.get())
             check_characters(character, parse_quote(quote.get()))
-            layout = csv_format_from_text(quote.get(), extras.get(), breaks.get(), headings.get())
+            order = next(key for key, label in DATE_ORDERS.items() if label == dates.get())
+            layout = csv_format_from_text(
+                quote.get(), extras.get(), breaks.get(), headings.get(), order
+            )
         except ValueError as error:
             messagebox.showerror(local(window, "CSV import"), str(error), parent=dialog)
             return
@@ -139,7 +182,7 @@ def ask_csv_reading(window: CatalogWindow, name: str) -> CsvReading | None:
         dialog.destroy()
 
     buttons = ttk.Frame(dialog)
-    buttons.grid(row=8, column=0, columnspan=2, sticky="e", padx=12, pady=12)
+    buttons.grid(row=9, column=0, columnspan=2, sticky="e", padx=12, pady=12)
     ttk.Button(buttons, text=local(window, "Cancel"), command=dialog.destroy).pack(
         side="left", padx=(0, 4)
     )
@@ -247,12 +290,24 @@ def _show_import_preview(
     incoming: Catalog,
     headers: dict[str, str] | None = None,
     reload: Callable[[dict[str, str]], Catalog] | None = None,
+    reread: Reread | None = None,
 ) -> None:
-    ImportReview(self, incoming, headers or {}, reload)
+    ImportReview(self, incoming, headers or {}, reload, reread)
+
+
+@dataclass(frozen=True)
+class Reread:
+    """Read a file that is not CSV again. *encodings* can be empty."""
+
+    read: Callable[[str], Catalog]
+    encodings: Mapping[str, str]
 
 
 class ImportReview:
-    """Choose rows, matching and fields. *reload* reads a CSV file with other columns."""
+    """Choose rows, matching and fields.
+
+    *reload* reads a CSV file with other columns, and *reread* any other file.
+    """
 
     def __init__(
         self,
@@ -260,8 +315,10 @@ class ImportReview:
         incoming: Catalog,
         headers: dict[str, str],
         reload: Callable[[dict[str, str]], Catalog] | None,
+        reread: Reread | None = None,
     ) -> None:
         self.window = window
+        self.reread = reread
         self.incoming = incoming
         self.headers = headers
         self.automatic = headers
@@ -279,15 +336,18 @@ class ImportReview:
         self._build_rows()
         self._build_fields()
         self._build_pictures()
+        self._build_notes()
         self._build_buttons()
         self._suggest_map()
         self.fill_rows()
+        self.show_notes()
         self.dialog.bind("<Escape>", lambda _event: self.dialog.destroy())
         make_modal(self.dialog, focus=self.policy_box)
 
     def _build_choices(self) -> None:
         self.policy = tk.StringVar(self.dialog, value=MODES["renumber"])
         self.match = tk.StringVar(self.dialog, value=MATCH_KEYS["number"])
+        self.match_labels = dict(_MATCH_LABELS)
         self.keep_blank = tk.BooleanVar(self.dialog, value=True)
         ttk.Label(self.body, text=local(self.window, "Matching movies")).grid(
             row=1, column=0, sticky="w", pady=(8, 0)
@@ -302,10 +362,13 @@ class ImportReview:
         translate_choices(self.window, self.policy_box, self.policy)
         self.policy_box.grid(row=1, column=1, sticky="w", padx=6, pady=(8, 0))
         ttk.Label(self.body, text=local(self.window, "Match by")).grid(row=2, column=0, sticky="w")
+        # A custom field of the catalog has its own name in every language.
+        custom = CustomColumns(self.window.service.catalog.metadata).fields
+        self.match_labels |= {f"{item.label} [{item.tag}]": key for key, item in custom.items()}
         match = ttk.Combobox(
             self.body,
             textvariable=self.match,
-            values=tuple(MATCH_KEYS.values()),
+            values=tuple(self.match_labels),
             state="readonly",
             width=34,
         )
@@ -389,7 +452,7 @@ class ImportReview:
         last = find_setting(window._preferences.export_settings, "catalog_import", "")
         stored = dict(last.values) if last else {}
         group = ttk.LabelFrame(self.body, text=local(window, "Pictures and Extras"), padding=6)
-        group.grid(row=5, column=0, columnspan=3, sticky="ew", pady=(8, 0))
+        group.grid(row=6, column=0, columnspan=3, sticky="ew", pady=(8, 0))
         self.choices: dict[str, tuple[ttk.Combobox, dict[str, str]]] = {}
         for index, (name, label, options) in enumerate(
             (
@@ -410,6 +473,33 @@ class ImportReview:
             group, text=local(window, "Import the Extras of new movies"), variable=self.extras_new
         ).grid(row=3, column=0, columnspan=2, sticky="w")
 
+    def _build_notes(self) -> None:
+        """Say what has no place. The list takes no room when there is nothing to say."""
+        self.notes_group = ttk.LabelFrame(
+            self.body, text=local(self.window, "Notes about this file"), padding=6
+        )
+        self.notes = tk.Text(
+            self.notes_group, height=2, width=60, wrap="word", state="disabled", relief="flat"
+        )
+        scroll = ttk.Scrollbar(self.notes_group, command=self.notes.yview)
+        self.notes.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        self.notes.pack(side="left", fill="both", expand=True)
+
+    def show_notes(self) -> None:
+        lines = [
+            "• " + local(self.window, note.text).format(**dict(note.values))
+            for note in self.incoming.notes
+        ]
+        if not lines:
+            self.notes_group.grid_remove()
+            return
+        self.notes.configure(state="normal", height=min(_NOTE_LINES, len(lines) + 1))
+        self.notes.delete("1.0", "end")
+        self.notes.insert("1.0", "\n".join(lines))
+        self.notes.configure(state="disabled")
+        self.notes_group.grid(row=6, column=0, columnspan=3, sticky="ew", pady=(8, 0))
+
     def choice(self, name: str) -> str:
         box, texts = self.choices[name]
         return texts[box.get()]
@@ -427,7 +517,7 @@ class ImportReview:
 
     def _build_buttons(self) -> None:
         actions = ttk.Frame(self.body)
-        actions.grid(row=6, column=0, columnspan=3, sticky="ew", pady=(12, 0))
+        actions.grid(row=7, column=0, columnspan=3, sticky="ew", pady=(12, 0))
         for label, wanted in (("Check all", "all"), ("Check none", "none"), ("New only", "new")):
             ttk.Button(
                 actions,
@@ -437,7 +527,21 @@ class ImportReview:
         if self.reload is not None:
             ttk.Button(
                 actions, text=local(self.window, "Columns..."), command=self.choose_columns
-            ).pack(side="left")
+            ).pack(side="left", padx=(0, 4))
+        self.encoding: ttk.Combobox | None = None
+        if self.reread is not None and self.reread.encodings:
+            ttk.Label(actions, text=local(self.window, "Text encoding")).pack(side="left")
+            box = ttk.Combobox(
+                actions, values=tuple(self.reread.encodings), state="readonly", width=16
+            )
+            box.set(_AUTOMATIC)
+            self.encoding = translate_choices(self.window, box)
+            box.pack(side="left", padx=4)
+            box.bind("<<ComboboxSelected>>", lambda _event: self.read_again())
+        if self.reload is not None or self.reread is not None:
+            ttk.Button(actions, text=local(self.window, "Reload"), command=self.read_again).pack(
+                side="left"
+            )
         ttk.Button(actions, text="Cancel", command=self.dialog.destroy).pack(side="right")
         self.accept = ttk.Button(actions, text="Import", command=self.apply)
         self.accept.pack(side="right", padx=(0, 6))
@@ -454,7 +558,7 @@ class ImportReview:
         self.show_matches()
 
     def match_key(self) -> str:
-        return next(key for key, label in MATCH_KEYS.items() if label == self.match.get())
+        return self.match_labels[self.match.get()]
 
     def mode(self) -> str:
         return next(key for key, label in MODES.items() if label == self.policy.get())
@@ -569,10 +673,32 @@ class ImportReview:
                 local(self.window, "Could not import catalog"), str(error), parent=parent
             )
             return False
-        self.headers, self.incoming = headers, incoming
+        self.headers = headers
+        self.show_file(incoming)
+        return True
+
+    def show_file(self, incoming: Catalog) -> None:
+        self.incoming = incoming
         self.fill_fields()
         self.fill_rows()
-        return True
+        self.show_notes()
+
+    def read_again(self) -> None:
+        """Read the file again, for example after a change in the other program."""
+        if self.reload is not None:
+            self.use_columns(self.headers, parent=self.dialog)
+            return
+        if self.reread is None:
+            return
+        chosen = self.reread.encodings[self.encoding.get()] if self.encoding else ""
+        try:
+            incoming = self.reread.read(chosen)
+        except _SERVICE_ERRORS as error:
+            messagebox.showerror(
+                local(self.window, "Could not import catalog"), str(error), parent=self.dialog
+            )
+            return
+        self.show_file(incoming)
 
     def _suggest_map(self) -> None:
         """Offer the saved map for these headings when it differs from the automatic one."""
@@ -601,7 +727,7 @@ class ImportReview:
         try:
             pictures = ImportPictures(self.choice("pictures"), self.choice("extra_pictures"))
             count, result = self.window.service.import_with_pictures(
-                self.incoming, self.plan(), pictures
+                self.incoming, self.plan(), pictures, metadata="add"
             )
         except _SERVICE_ERRORS as error:
             messagebox.showerror(

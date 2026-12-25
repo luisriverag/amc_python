@@ -12,6 +12,7 @@ from typing import TypeVar
 
 from .csv_custom import is_custom
 from .csv_format import (
+    DATE_ORDERS,
     EXTRA_COLUMNS,
     parse_extra_separator,
     parse_quote,
@@ -130,7 +131,8 @@ KINDS: dict[str, dict[str, _Check]] = {
         **dict.fromkeys(("prefix_separator", "extra_separator"), _text),
         "zeros": _FLAG,
     },
-    "csv_import": {**_CSV_FORMAT, "headings": _FLAG},
+    "csv_import": {**_CSV_FORMAT, "headings": _FLAG, "dates": _one_of(*DATE_ORDERS)},
+    "jellyfin": {"server": _text},
     "media_import": MEDIA_CHECKS,
     "catalog_import": {
         **dict.fromkeys(("pictures", "extra_pictures"), _one_of(*IMPORT_PICTURES)),

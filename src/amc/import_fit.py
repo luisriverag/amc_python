@@ -254,6 +254,8 @@ def replacement(incoming: Catalog, path: Path) -> Catalog:
 def import_notes(before: Catalog, incoming: Catalog, path: Path) -> list[ImportNote]:
     """Tell what the catalog at *path* does to these movies. *before* has the values of the file."""
     result = []
+    if not len(incoming):
+        return [note("The file has no movies.")]
     tags = field_tags(incoming.metadata)
     if is_native(path):
         ratings = ("rating", "user_rating")

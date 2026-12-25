@@ -77,13 +77,11 @@ def test_browser_forms_and_invalid_transfers(tmp_path):
     with pytest.raises(ValueError):
         web.crop_from({"left": "1"})
     with pytest.raises(ValueError):
-        web.read_catalog(web.Upload("wrong.txt", b""), {})
+        web.read_catalog(web.Upload("wrong.exe", b""), {})
     with pytest.raises(ValueError):
         web.read_catalog(web.Upload("test.csv", b""), {"delimiter": "Bad"})
     with pytest.raises(ValueError):
-        web.preview_catalog_import(
-            service.catalog, web.Upload("test.json", initial), {"mode": "bad"}
-        )
+        web.preview_catalog_import(service, web.Upload("test.json", initial), {"mode": "bad"})
     for form in [{"depth": "33"}, {"folder": ".."}]:
         with pytest.raises(ValueError):
             web.discover_movies(tmp_path, form)

@@ -143,6 +143,11 @@ class _Server:
                 return
 
 
+def check_server(server: str, token: str) -> None:
+    """Raise a ValueError for an address or key that cannot be used. Nothing is sent."""
+    _Server(server, token, None)
+
+
 def _status_error(status: int) -> ValueError:
     if status in {401, 403}:
         return ValueError(f"The server refused the API key (HTTP {status}).")

@@ -141,6 +141,7 @@ def openapi_document(
                 {
                     "preview": string,
                     "mode": string,
+                    "notes": {"type": "array", "items": string},
                     "diff": _object(
                         {
                             key: integer
@@ -305,16 +306,18 @@ def openapi_document(
                             },
                             "metadata": {
                                 **string,
-                                "enum": ["error", "keep", "replace", "namespace"],
+                                "enum": ["add", "error", "keep", "replace", "namespace"],
                             },
-                            "delimiter": {**string, "enum": ["Comma", "Semicolon", "Tab"]},
-                            "match": {**string, "enum": ["number", "title_year", "url"]},
+                            "delimiter": string,
+                            "match": string,
                             "rows": string,
                             "update_fields": string,
                             "clear_blank": {**string, "enum": ["1"]},
                             "csv_encoding": string,
                             "csv_columns": string,
                             "native_encoding": string,
+                            "xml_encoding": string,
+                            "dates": {**string, "enum": ["auto", "day", "month"]},
                         },
                     },
                 )

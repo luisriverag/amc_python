@@ -5,6 +5,10 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ## [Unreleased]
 
+## [0.9.5rc2] - 2026-12-25
+
+A second candidate for testing on copies. It adds the security fixes under [Access rights](#access-rights-on-the-web-api-and-mcp), so use it instead of RC 1, and instead of 0.9.3 for a web server that other people can reach. **Before upgrading**, back up your catalog, pictures, scripts and templates together. See [what to try and how to go back](docs/rc-0.9.5.md). Stable updates stay on 0.9.3.
+
 ### Spanish and French
 
 - Every web page is available in Spanish and French: catalog, forms, import, export, backups, scripts, loans, statistics, Preferences and error pages. Pages follow the browser, or the language you choose in **Preferences**.

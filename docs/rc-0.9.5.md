@@ -1,20 +1,39 @@
-# AMC Python 0.9.5 RC 1
+# AMC Python 0.9.5 RC 2
 
 This candidate is a test build for copies of collections. The stable release is
 [0.9.3](https://github.com/luisriverag/amc_python/releases/tag/v0.9.3).
-Python and desktop builds report `0.9.5rc1`. The Debian version is
-`0.9.5~rc1`, so the final 0.9.5 sorts higher. The updater continues to
+Python and desktop builds report `0.9.5rc2`. The Debian version is
+`0.9.5~rc2`, so the final 0.9.5 sorts higher. The updater continues to
 offer stable releases only.
 
 The [release notes](../CHANGELOG.md) list every change since 0.9.3.
 
+## Web servers
+
+In 0.9.3 and older, a visitor of the web server could open pictures outside the
+catalog folder that a movie links to, and read folder names of the server. This
+candidate fixes that. Pictures in another folder now need
+`--picture-folder FOLDER` when you start the server. The desktop program is not
+affected.
+
 ## Changes to try
 
+- **Backups.** Open **File → Backups**, check the list, preview a restore and use
+  Undo. Make a backup to a USB drive, eject it, start another backup, and check
+  the message.
+- **Search.** Open your saved filters and compare the results with 0.9.3. Paste an
+  expression from the original program into **Advanced Search**.
+- **Spanish and French.** Report texts that are wrong, unnatural or cut off, on the
+  desktop and the web.
+- **Scripts.** Run the scripts you use on a few movies, and read the preview before
+  you accept it.
+- **Sync.** Change two copies in different ways, and join them with **Tools →
+  Three-Way Sync**.
 - **Custom fields in the original program.** Export a copy as `.amc`, open it in
   the original Ant Movie Catalog and compare the custom fields. 0.9.3 could store
   them in an order that made the original show values under the wrong field.
-- **Imports.** Import a CSV file or another catalog. Check the list of changes
-  before you accept it, then use Undo.
+- **Imports.** Import a CSV file, another catalog, or a file from DVD Profiler, GCstar,
+  Kodi or Jellyfin. Check the list of changes before you accept it, then use Undo.
 - **Exports.** Export CSV, HTML and SQL with your own columns. Save the choices
   under a name and use them again.
 - **Pictures.** Change how the pictures of a few movies are stored. Check that

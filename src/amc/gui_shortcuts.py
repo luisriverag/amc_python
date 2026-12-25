@@ -25,7 +25,7 @@ from .shortcuts import (
     tk_sequences,
 )
 from .texts import local_error
-from .translations import command_label, local
+from .translations import local, menu_label
 
 if TYPE_CHECKING:
     from .gui import CatalogWindow
@@ -170,7 +170,7 @@ def command_name(window: CatalogWindow, command: str) -> str:
         parts = [area, *(["Layout"] if ": " in command else []), label]
     else:
         parts = command.split("/")
-    return " → ".join(command_label(language, part) for part in parts)
+    return " → ".join(menu_label(language, part) for part in parts)
 
 
 class ShortcutEditor:

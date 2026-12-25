@@ -552,7 +552,7 @@ _COMMANDS = {
     "Save As": ("Guardar como", "Enregistrer sous"),
     "Preferences": ("Preferencias", "Préférences"),
     "File": ("Archivo", "Fichier"),
-    "Edit": ("Edición", "Édition"),
+    "Edit": ("Editar", "Modifier"),
     "Movie": ("Película", "Film"),
     "Tools": ("Herramientas", "Outils"),
     "View": ("Ver", "Affichage"),
@@ -3098,6 +3098,11 @@ def command_label(language: str, label: str) -> str:
     if item is None and re.fullmatch(r"[0-9]{4}s", label):  # A decade, such as 1990s.
         return _LOOKUP["{year}s"][int(language == "fr")].format(year=label[:-1])
     return item[int(language == "fr")] + suffix if item else label
+
+
+def menu_label(language: str, label: str) -> str:
+    """Translate a part of a menu. The Edit menu has a noun as its name, unlike the button."""
+    return command_label(language, "Edition" if label == "Edit" and language != "en" else label)
 
 
 def owner_language(owner) -> str:

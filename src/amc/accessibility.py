@@ -8,7 +8,7 @@ from tkinter import messagebox, ttk
 from typing import TYPE_CHECKING
 
 from . import dialog_keys
-from .translations import local
+from .translations import local, menu_label, owner_language
 
 if TYPE_CHECKING:
     from .gui import CatalogWindow
@@ -110,8 +110,9 @@ def legacy_reference(window: CatalogWindow) -> None:
         ttk.Label(body, text=local(window, caption), font="TkHeadingFont").grid(
             row=0, column=i, sticky="w"
         )
+    language = owner_language(window)
     rows = [
-        (old, " → ".join(local(window, part) for part in (*menu.split(" → "), label)))
+        (old, " → ".join(menu_label(language, part) for part in (*menu.split(" → "), label)))
         for old, menu, label in (
             *LEGACY,
             ("Display as thumbnails", "Layout", "Thumbnails"),

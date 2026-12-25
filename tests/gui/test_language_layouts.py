@@ -144,3 +144,12 @@ def test_thumbnails_and_wrong_expressions_use_the_language(window: CatalogWindow
     dialog.destroy()
     start = "Champ de recherche inconnu" if french else "Campo de búsqueda desconocido"
     assert any(text.startswith(start) and "[Fields]" in text for text in messages)
+
+
+def test_the_edit_menu_has_a_noun_and_the_button_a_verb(window: CatalogWindow) -> None:
+    french = window._preferences.language == "fr"
+    menu = window.menubar
+    names = [menu.entrycget(index, "label") for index in range((menu.index("end") or 0) + 1)]
+    assert ("Édition" if french else "Edición") in names
+    buttons = {item.cget("text") for item in widgets(window) if isinstance(item, ttk.Button)}
+    assert ("Modifier" if french else "Editar") in buttons

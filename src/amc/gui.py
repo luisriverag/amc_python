@@ -724,7 +724,7 @@ class CatalogWindow(ttk.Frame):
             )
 
     def _localize_menus(self) -> None:
-        from .translations import command_label
+        from .translations import command_label, menu_label
 
         language = self._preferences.language
         if language == "en":
@@ -739,7 +739,7 @@ class CatalogWindow(ttk.Frame):
                     if isinstance(child, tk.Menu) and child is not self.recent_catalog_menu:
                         translate(child)
                 label = menu.entrycget(i, "label")
-                translated = command_label(language, label)
+                translated = menu_label(language, label)
                 if label != translated:
                     menu.entryconfigure(i, label=translated)
 

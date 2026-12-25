@@ -1,5 +1,6 @@
 """Desktop command translations. Untranslated labels retain their English wording."""
 
+from .translations_search import SEARCH_TEXTS
 from .translations_sync import SYNC_TEXTS
 
 _COMMANDS = {
@@ -322,10 +323,6 @@ _COMMANDS = {
     "Enable persistent movie IDs in this catalog to record future script changes? This saves the catalog.": (
         "¿Activar identificadores permanentes para registrar los futuros cambios de scripts? Se guardará el catálogo.",
         "Activer les identifiants permanents pour enregistrer les prochaines modifications des scripts ? Le catalogue sera enregistré.",
-    ),
-    'Example: [Year] >= 2000 and [Director] <-- "Scott"': (
-        'Ejemplo: [Year] >= 2000 and [Director] <-- "Scott"',
-        'Exemple : [Year] >= 2000 and [Director] <-- "Scott"',
     ),
     "Extraction mode must be full, defer, or skip.": (
         "El modo de extracción debe ser full, defer o skip.",
@@ -3075,6 +3072,7 @@ _COMMANDS = {
 
 
 _COMMANDS.update(SYNC_TEXTS)
+_COMMANDS.update(SEARCH_TEXTS)
 _LOOKUP = {k.casefold(): v for k, v in _COMMANDS.items()}
 
 

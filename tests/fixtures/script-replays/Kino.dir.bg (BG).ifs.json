@@ -2,6 +2,6 @@
   {
     "method": "GET",
     "url": "http://kino.dir.bg/search.php?mmstring=All&keywords=Example&type=0",
-    "response": "<td class=\"txtH\">\n<p><b>Primeren film</b><br>\n<i>Example Film</i></p>\n<b>Äúðæàâà:</b> Bulgaria<br>\n<b>Ãîäèíà:</b> 2004<br>"
+    "response": "<td class=\"txtH\">\n<p><b>Primeren film</b><br>\n<i>Example Film</i></p>\n<b>Държава:</b> Bulgaria<br>\n<b>Година:</b> 2004<br>"
   }
 ]

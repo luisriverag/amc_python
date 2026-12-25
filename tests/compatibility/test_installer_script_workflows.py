@@ -639,7 +639,9 @@ def test_original_recorded_provider_saves_metadata_and_artwork(
 def test_original_recorded_provider_saves_direct_metadata(
     tmp_path, installer_scripts, name, expected
 ):
-    service = CatalogService(tmp_path / "catalog.amc")
+    # Animator writes a Russian label, which the Western text of an .amc file cannot hold.
+    suffix = "json" if name == "Animator (RU).ifs" else "amc"
+    service = CatalogService(tmp_path / f"catalog.{suffix}")
     service.add(Movie(original_title="Example"))
     choices = {"Startrek.ifs": (0, 0), "Animator (RU).ifs": (0,), "Oper (RU).ifs": (0,)}
     preview_and_reopen(
@@ -1109,7 +1111,8 @@ def test_original_script_handles_synthetic_no_match_response(
     if outcome in {"notice", "error"}:
         assert any(message in notice.casefold() for notice in notices)
     else:
-        assert not notices
+        # AMC itself reports an empty result list.
+        assert notices == ([] if name == "CDiscount (FR).ifs" else ["No movie found!"])
     assert len(requests) == request_count
     assert service.path.read_bytes() == before and service.catalog.get(1) == movie
 

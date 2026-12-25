@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 import locale
+import math
 import ntpath
 import re
 from collections.abc import Callable
 from typing import Any
 from unicodedata import combining, normalize
 
+from .script_text import integer, lower, real, real_text, upper
+
 NOT_HANDLED = object()
+MAX_TEXT = 256 * 1024
 
 # Scripts see one fixed Windows layout. It never reveals the collector's folders,
 # and files under it exist only when they were approved for the run.
@@ -79,8 +83,58 @@ def _search(
     return text.find(needle, max(position, 1) - 1) + 1
 
 
+def _repeat(char: str, count: int) -> str:
+    if not char:
+        raise ValueError("StringOfChar requires a character")
+    if count > MAX_TEXT:
+        raise ValueError("script string size limit reached")
+    return char[0] * max(count, 0)
+
+
+def _whole(value: float) -> int:
+    if not -(2**63) <= value < 2**63:
+        raise ValueError("script Round expects a number within the integer range")
+    return int(value)
+
+
+def _root(value: float) -> float:
+    if value < 0:
+        raise ValueError("script square root of a negative number")
+    return math.sqrt(value)
+
+
+_REAL = (int, float)
 _BOOLS = (int, int)
-_FUNCTIONS: dict[tuple[str, int], tuple[tuple[type, ...], Callable[..., Any]]] = {
+_FUNCTIONS: dict[tuple[str, int], tuple[tuple[Any, ...], Callable[..., Any]]] = {
+    # The first group is the standard library of the Pascal engine itself.
+    ("trim", 1): ((str,), lambda text: text.strip(" ")),
+    ("fulltrim", 1): ((str,), lambda text: text.strip(" \t\n\r")),
+    ("uppercase", 1): ((str,), lambda text: upper(text, accents=False)),
+    ("lowercase", 1): ((str,), lambda text: lower(text, accents=False)),
+    ("ansiuppercase", 1): ((str,), lambda text: upper(text, accents=True)),
+    ("ansilowercase", 1): ((str,), lambda text: lower(text, accents=True)),
+    ("ansiupfirstletter", 1): ((str,), lambda text: upper(text[:1], accents=True) + text[1:]),
+    ("pos", 2): ((str, str), lambda part, text: text.find(part) + 1 if part else 0),
+    ("copy", 3): (
+        (str, int, int),
+        lambda text, start, count: text[max(start - 1, 0) :][: max(count, 0)],
+    ),
+    ("left", 2): ((str, int), lambda text, count: text[: max(count, 0)]),
+    ("strget", 2): ((str, int), lambda text, at: text[at - 1 : at] if at > 0 else ""),
+    ("stringofchar", 2): ((str, int), _repeat),
+    ("replicate", 2): ((str, int), _repeat),
+    ("strtoint", 2): (((str, int), int), integer),
+    ("strtofloat", 1): ((str,), lambda text: real(text) or 0.0),
+    ("floattostr", 1): ((_REAL,), real_text),
+    ("round", 1): ((_REAL,), lambda value: _whole(round(value))),
+    ("trunc", 1): ((_REAL,), _whole),
+    ("int", 1): ((_REAL,), lambda value: _whole(value + 0.5)),
+    ("abs", 1): ((_REAL,), lambda value: abs(float(value))),
+    ("sin", 1): ((_REAL,), math.sin),
+    ("cos", 1): ((_REAL,), math.cos),
+    ("tan", 1): ((_REAL,), math.tan),
+    ("sqrt", 1): ((_REAL,), _root),
+    ("pi", 0): ((), lambda: math.pi),
     ("ansiposex", 4): ((str, str, *_BOOLS), lambda n, t, c, a: _search(n, t, c, a, 1, False)),
     ("ansiposex2", 5): (
         (str, str, *_BOOLS, int),

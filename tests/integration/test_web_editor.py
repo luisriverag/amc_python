@@ -1601,16 +1601,18 @@ def test_web_script_update_installs_reviewed_companion_units(tmp_path, monkeypat
         page = request("/manage/scripts/edit?script=update.ifs", cookie=cookie)[2]
         form = {"csrf": csrf, "script": script.name, "revision": field(page, "revision")}
         page = request("/manage/scripts/update", cookie=cookie, form=form)[2]
-        assert b"companion units for this revision: helper." in page
+        assert b"<legend>helper.pas</legend>" in page and b"From companion" in page
         assert [path.name for path in scripts.iterdir()] == [script.name]
-        save = {**form, "source": revision, "units": field(page, "units")}
+        save = {"csrf": csrf, "script": script.name, "preview": field(page, "preview")}
+        save = {**save, "unit_helper": "private", "replace": "1"}
         status, _, page = request(
-            "/manage/scripts/save", cookie=other, form={**save, "csrf": other_csrf}
+            "/manage/scripts/install", cookie=other, form={**save, "csrf": other_csrf}
         )
-        assert status == 422 and b"update expired" in page
-        assert request("/manage/scripts/save", cookie=cookie, form={**save, "units": ""})[0] == 422
+        assert status == 422 and b"review expired" in page
+        source = {**form, "source": revision}
+        assert request("/manage/scripts/save", cookie=cookie, form=source)[0] == 422
         assert script.read_text(encoding="utf-8") == original
-        assert request("/manage/scripts/save", cookie=cookie, form=save)[0] == 303
+        assert request("/manage/scripts/install", cookie=cookie, form=save)[0] == 303
         assert not list(scripts.glob("*.pas"))
 
         page = request("/manage/scripts/edit?script=update.ifs", cookie=cookie)[2]

@@ -58,17 +58,18 @@ from .script_properties import (
     read_script,
     with_default_values,
 )
+from .script_questions import Offer, ScriptMovieSkipped
 from .script_runtime import (
     ScriptCancelled,
     ScriptSession,
     _pinned_units,
     _read_source,
-    decode_script_source,
     preview_catalog_script,
-    review_script_update,
     save_catalog_script,
     validate_catalog_script,
 )
+from .script_updates import review_update
+from .script_versions import recover
 from .script_web import PublisherUnits, download_script_update
 from .scripts import (
     ScriptMergePreview,
@@ -133,6 +134,23 @@ from .web_grouping import (
 from .web_loans import change_loans, loans_page
 from .web_remember import choices_cookie, read_choices
 from .web_schema import openapi_document
+from .web_script_tools import (
+    back,
+    install,
+    locks_page,
+    make_script,
+    manager_tools,
+    movie_part,
+    next_page,
+    next_part,
+    offer_control,
+    picture_choice,
+    remember_recent,
+    save_locks,
+    scope_fields,
+    update_page,
+    versions_page,
+)
 from .web_scripts import (
     apply_choices,
     browse_forms,
@@ -337,6 +355,8 @@ class ScriptJob:
         self.question = ""
         self.nonce = ""
         self.answer = ""
+        self.entries = 0
+        self.skip = False
         self.result: tuple[list[Movie], list[str], dict[str, Any], bytes] | None = None
         self.error = ""
 
@@ -354,7 +374,10 @@ class ScriptJob:
             self.ready.clear()
             self.nonce = secrets.token_urlsafe(16)
             control = text_input("answer", "Answer", default)
-            if choices:
+            self.entries, self.skip = len(choices), False
+            if isinstance(choices, Offer) and choices:
+                control = offer_control(choices)
+            elif choices:
                 control = (
                     "<select name='answer' aria-label='Answer'>"
                     + "".join(
@@ -369,6 +392,8 @@ class ScriptJob:
             )
         if not self.ready.wait(max(0, self.expires - time.monotonic())) or self.cancelled():
             raise ScriptCancelled()
+        if self.skip:
+            raise ScriptMovieSkipped
         return self.answer
 
 
@@ -394,6 +419,8 @@ class CatalogWebState:
         self.scripts_dir = scripts_dir.resolve() if scripts_dir is not None else None
         self.jobs: dict[str, ScriptJob] = {}
         self.script_options: dict[tuple[str, str], dict[str, int]] = {}
+        self.recent_scripts: dict[str, tuple[str, ...]] = {}
+        self.script_notice = ""
         self.pending: dict[str, PendingChange] = {}
         self.service = CatalogService(path)
         self._version = self.service.file_revision
@@ -404,6 +431,14 @@ class CatalogWebState:
         directory = self.scripts_dir
         if directory is None or not directory.is_dir():
             return {}
+        try:
+            if name := recover(directory):
+                self.script_notice = (
+                    f"An update of {name} was interrupted. "
+                    "The files from before the update are back."
+                )
+        except (OSError, ValueError) as error:
+            self.script_notice = str(error)
         return {
             path.name: path
             for path in sorted(directory.iterdir())
@@ -650,6 +685,9 @@ def render_catalog(
         catalog_state[f"sort{level}"] = name
         catalog_state[f"desc{level}"] = int(reverse_key)
     detail_query = html.escape(urlencode(catalog_state), quote=True)
+    shown_scope = html.escape(
+        urlencode({"scope": "Filtered", "catalog_query": urlencode(catalog_state)}), quote=True
+    )
 
     def page_link(target: int, label: str) -> str:
         params = urlencode({**catalog_state, "page": target})
@@ -896,6 +934,7 @@ def render_catalog(
             "<button name='action' value='bulk'>Apply to selected movies</button></details>"
             + (
                 f"<button name='action' value='script'>Run script on selection</button> (up to {SCRIPT_BATCH_LIMIT})"
+                f" · <a href='/manage/scripts?{shown_scope}'>Run script on shown movies</a>"
                 if scripts_enabled
                 else ""
             ),
@@ -1458,6 +1497,9 @@ def _page(title: str, body: str, *, lang: str = "en") -> str:
 .script-preview {{display:block}}.script-preview>button {{margin-top:1rem}}
 .script-changes {{list-style:none;padding:0}}.script-changes li {{margin:.6rem 0}}
 .script-values {{margin-left:1.6rem;white-space:pre-line;overflow-wrap:anywhere}}
+.script-difference {{overflow-x:auto;max-width:100%}}.script-difference ins,.script-difference del {{text-decoration:none}}
+.script-difference ins {{background:#dff3df;color:#1a1a1a}}.script-difference del {{background:#f9dede;color:#1a1a1a}}
+.script-offer {{display:block}}.script-offer li {{overflow-wrap:anywhere}}
 .script-source {{display:block;width:min(78vw,62rem);max-width:100%;font-family:monospace}}
 .catalog-filters button {{background:var(--accent);border:1px solid var(--accent);border-radius:.4rem;color:white;cursor:pointer}}
 .catalog-count {{color:#45515d}}
@@ -2192,6 +2234,10 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 self._script_manager(query, csrf)
             elif path == "/manage/scripts/properties" and state.scripts_dir is not None:
                 self._script_properties(parse_qs(query).get("script", [""])[0], csrf)
+            elif path == "/manage/scripts/locks" and state.scripts_dir is not None:
+                self._editor_page("Lock fields", locks_page(service.catalog.metadata, csrf))
+            elif path == "/manage/scripts/versions" and state.scripts_dir is not None:
+                self._script_versions(parse_qs(query), csrf)
             elif path == "/manage/scripts/edit" and state.scripts_dir is not None:
                 selected = parse_qs(query).get("script", [""])[0]
                 scripts = state.scripts()
@@ -2441,13 +2487,20 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             params = parse_qs(query, keep_blank_values=True)
             selected = params.get("script", [""])[0]
             numbers = params.get("numbers", [""])[0]
+            notice, state.script_notice = state.script_notice, ""
+            tools = f"<p role='alert'>{html.escape(notice)}</p>" if notice else ""
+            tools += manager_tools(state.recent_scripts.get(session or "", ()), scripts, csrf)
             if not scripts:
                 self._editor_page(
-                    "Script Manager", "<p>No scripts are installed on this server.</p>"
+                    "Script Manager", f"<p>No scripts are installed on this server.</p>{tools}"
                 )
                 return
             language = params.get("language", [""])[0]
-            browse = browse_forms(scripts, selected, numbers, language)
+            scope, after, catalog_query = (
+                params.get(name, [""])[0] for name in ("scope", "after", "catalog_query")
+            )
+            kept = {"scope": scope, "after": after, "catalog_query": catalog_query}
+            browse = tools + browse_forms(scripts, selected, numbers, language, kept)
             if selected not in scripts:
                 self._editor_page("Script Manager", browse)
                 return
@@ -2455,7 +2508,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             target = html.escape(urlencode({"script": selected}), quote=True)
             edit_link = (
                 f"<p><a href='/manage/scripts/properties?{target}'>Script properties</a> · "
-                f"<a href='/manage/scripts/edit?{target}'>Edit script</a></p>"
+                f"<a href='/manage/scripts/edit?{target}'>Edit script</a> · "
+                f"<a href='/manage/scripts/versions?{target}'>Previous versions</a></p>"
             )
             try:
                 info = inspect_script(path)
@@ -2506,7 +2560,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 "/manage/scripts/preview",
                 csrf,
                 f"<input type='hidden' name='script' value='{html.escape(selected, quote=True)}'>"
-                + text_input("numbers", "Movie numbers (comma-separated)", numbers)
+                + scope_fields(scope, numbers, after, catalog_query)
                 + text_input("fields", "Picker fields (comma-separated field names)")
                 + "".join(controls)
                 + "<label>Response recording <input type='file' name='responses' accept='.json'></label>"
@@ -2537,9 +2591,34 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             self._editor_page(
                 "Script Manager",
                 f"{browse}<h2>{html.escape(info.title)}</h2><p>{html.escape(info.description)}</p>"
-                f"<p>Preview up to {SCRIPT_BATCH_LIMIT} movies. Website scripts use a response recording.</p>"
+                f"<p>Preview up to {SCRIPT_BATCH_LIMIT} movies at a time. More movies run in parts. "
+                "Website scripts use a response recording. Messages of the script are shown with "
+                "the preview.</p>"
                 f"{preview}{edit_link}",
             )
+
+        def _script_versions(self, params: dict[str, list[str]], csrf: str) -> None:
+            name = params.get("script", [""])[0]
+            session = self._session() or ""
+            if name not in state.scripts() or state.scripts_dir is None:
+                self.send_error(404)
+                return
+            try:
+                body = versions_page(
+                    state.scripts_dir,
+                    name,
+                    params.get("version", [""])[0],
+                    csrf,
+                    lambda policy: state.stage(session, "script-back", Catalog(), policy),
+                )
+            except (OSError, ValueError) as error:
+                self._editor_page(
+                    "Previous versions",
+                    f"<p role='alert'>{html.escape(str(error))}</p>",
+                    status=422,
+                )
+                return
+            self._editor_page("Previous versions", body)
 
         def _script_properties(self, name: str, csrf: str) -> None:
             scripts = state.scripts()
@@ -2588,7 +2667,6 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             csrf: str,
             *,
             notice: str = "",
-            units: str = "",
         ) -> None:
             revision = hashlib.sha256(original.encode()).hexdigest()
             hidden = (
@@ -2599,7 +2677,6 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 "/manage/scripts/save",
                 csrf,
                 hidden
-                + (f"<input type='hidden' name='units' value='{units}'>" if units else "")
                 + "<label>Script source<textarea class='script-source' name='source' rows='18'>\n"
                 f"{html.escape(source)}</textarea></label><button>Validate and save</button>",
             )
@@ -2620,59 +2697,52 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             if hashlib.sha256(original.encode()).hexdigest() != form.get("revision"):
                 raise ValueError("The script changed on disk. Reopen it before saving or updating.")
             if path.endswith("/update"):
-                payload = download_script_update(name)
-                with TemporaryDirectory(prefix="amc-script-update-") as work:
-                    candidate = Path(work) / name
-                    candidate.write_bytes(payload)
-                    revision = _read_source(candidate)
-                notice = (
-                    "The publisher’s script matches the local source."
-                    if revision == original
-                    else "Publisher revision loaded. Review it and choose Validate and save to install it."
+                review = review_update(
+                    destination,
+                    destination.parent,
+                    download_script_update(name),
+                    PublisherUnits().download,
                 )
-                units = ""
-                if revision != original:
-                    downloaded: dict[str, str] = {}
-                    publisher = PublisherUnits()
-
-                    def fetch_unit(unit: str) -> str:
-                        downloaded[unit] = decode_script_source(publisher.download(unit))
-                        return downloaded[unit]
-
-                    try:
-                        review_script_update(
-                            destination, payload, destination.parent, fetch_unit=fetch_unit
-                        )
-                    except ValueError as error:
-                        notice += f" It cannot be installed as it is: {error}"
-                    else:
-                        if downloaded:
-                            units = state.stage(
-                                session, "script-units", Catalog(), {"units": downloaded}
-                            )
-                            notice += (
-                                " Saving also installs these companion units for this revision: "
-                                + ", ".join(sorted(downloaded))
-                                + "."
-                            )
-                self._script_editor(name, original, revision, csrf, notice=notice, units=units)
+                if not review.is_new:
+                    notice = "The publisher’s script matches the local source."
+                    self._script_editor(name, original, original, csrf, notice=notice)
+                    return None
+                token = state.stage(session, "script-update", Catalog(), {"review": review})
+                self._editor_page("Review script update", update_page(review, token, csrf))
                 return None
-            if token := form.get("units"):
-                companions = state.staged(
-                    session,
-                    token,
-                    "script-units",
-                    "This update expired. Check the publisher again.",
-                )["units"]
-            else:
-                # Edited source keeps the companions installed with its earlier revision.
-                companions = _pinned_units(destination, original)
+            # Edited source keeps the companions installed with its earlier revision.
+            companions = _pinned_units(destination, original)
             save_catalog_script(
                 destination,
                 form.get("source", "").encode("utf-8"),
                 pinned_units=companions or None,
             )
             return f"/manage/scripts?{urlencode({'script': name})}"
+
+        def _script_files_post(self, path: str, form: dict[str, str], session: str) -> str:
+            """Install a reviewed update, go back, save the locks or make a script."""
+            assert state.scripts_dir is not None
+            if path.endswith("/locks"):
+                save_locks(state.service, form)
+                return "/manage/scripts"
+            if path.endswith("/new"):
+                name = make_script(state.scripts_dir, form)
+                return f"/manage/scripts/edit?{urlencode({'script': name})}"
+            name = form.get("script", "")
+            action = "script-update" if path.endswith("/install") else "script-back"
+            token = form.get("preview", "")
+            expired = "This review expired. Open it again."
+            review = state.staged(session, token, action, expired)["review"]
+            if action == "script-update":
+                if review.name != name:
+                    raise ValueError(expired)
+                install(review, form)
+            else:
+                if review.version.script.casefold() != name.casefold():
+                    raise ValueError(expired)
+                back(state.scripts_dir, name, review, form)
+            del state.pending[token]
+            return script_page(name)
 
         def _script_preview(
             self,
@@ -2683,12 +2753,26 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             csrf: str,
         ) -> None:
             path = state.scripts()[form.get("script", "")]
-            numbers = [int(value.strip()) for value in form.get("numbers", "").split(",")]
-            if not 1 <= len(numbers) <= SCRIPT_BATCH_LIMIT or len(numbers) != len(set(numbers)):
-                raise ValueError(
-                    f"Choose between 1 and {SCRIPT_BATCH_LIMIT} distinct movie numbers."
+            scope, following = form.get("scope", "Selected"), ("", 0)
+            if scope == "Selected":
+                numbers = [int(value.strip()) for value in form.get("numbers", "").split(",")]
+                if not 1 <= len(numbers) <= SCRIPT_BATCH_LIMIT or len(numbers) != len(set(numbers)):
+                    raise ValueError(
+                        f"Choose between 1 and {SCRIPT_BATCH_LIMIT} distinct movie numbers."
+                    )
+                movies = [service.catalog.get(number) for number in numbers]
+            else:
+                shown = _catalog_query_values(form.get("catalog_query", ""))
+                query = {f"query_{key}": value for key, value in shown.items()}
+                chosen = self._export_scope(service, {**query, "scope": scope})
+                movies, left = movie_part(
+                    list(service.catalog) if chosen is None else chosen,
+                    form.get("after", ""),
+                    SCRIPT_BATCH_LIMIT,
                 )
-            movies = [service.catalog.get(number) for number in numbers]
+                if left:
+                    address = next_page(path.name, scope, movies[-1].number, urlencode(shown))
+                    following = address, left
             info = inspect_script(path)
             options = {
                 item.name: int(form[f"option_{item.name}"])
@@ -2719,6 +2803,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 line.strip() for line in form.get("output_files", "").splitlines() if line.strip()
             )
             ScriptFiles(file_inputs, file_outputs)  # Report a bad allowance once, before any movie.
+            remember_recent(state.recent_scripts, session, path.name)
 
             def compute(job):
                 previews: list[ScriptMergePreview] = []
@@ -2776,6 +2861,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                                 if job
                                 else None,
                             )
+                        except ScriptMovieSkipped:
+                            results.append(f"{heading}<p>Skipped. No changes.</p>")
+                            continue
                         except (ScriptCancelled, OSError, TypeError, ValueError) as error:
                             message = (
                                 str(error)
@@ -2795,7 +2883,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         previews.append(preview)
                         results.append(movie_result(heading, preview))
                 exports = script_session.exports
-                return previews, results, pack_script_export(exports) if exports else b""
+                archive = pack_script_export(exports) if exports else b""
+                return previews, results, archive, following
 
             if form.get("background") != "1":
                 self._preview_result(session, csrf, len(movies), compute(None))
@@ -2827,8 +2916,13 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     else "<button>Check progress</button>"
                 )
                 body = f"<p>{job.completed} of {job.total} movies processed.</p>"
+                skip = (
+                    f"<input type='hidden' name='nonce' value='{job.nonce}'>"
+                    "<input type='hidden' name='skip' value='1'><button>Skip this movie</button>"
+                )
                 for buttons in (
                     controls,
+                    *([skip] if job.question and job.total > 1 else ()),
                     "<input type='hidden' name='cancel' value='1'><button>Cancel preview</button>",
                 ):
                     body += post_form("/manage/scripts/progress", csrf, fields + buttons)
@@ -2859,17 +2953,25 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 with job.lock:
                     if not job.question or form["nonce"] != job.nonce:
                         raise ValueError("Question has changed. Check progress again.")
-                    job.answer = form.get("answer", "")
+                    answer = form.get("answer", "")
+                    job.skip = form.get("skip") == "1"
+                    if job.entries and not job.skip:
+                        if answer not in map(str, range(job.entries)):
+                            raise ValueError("Choose one of the answers.")
+                    job.answer = answer
                     job.question = ""
                     job.ready.set()
             self._job_page(token, job, csrf)
 
         def _preview_result(self, session: str, csrf: str, total: int, result) -> None:
-            previews, results, archive = result
+            previews, results, archive, following = result
             apply = "".join(results)
             if previews:
-                token = state.stage(session, "script", Catalog(), {"previews": previews})
-                apply = result_form(token, csrf, results)
+                token = state.stage(
+                    session, "script", Catalog(), {"previews": previews, "next": following[0]}
+                )
+                pictures = picture_choice(state.service, previews)
+                apply = result_form(token, csrf, results, pictures)
             if archive:
                 token = state.stage(session, "script-files", Catalog(), {"archive": archive})
                 apply += post_form(
@@ -2880,7 +2982,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 )
             self._editor_page(
                 "Script preview",
-                f"<p>{len(previews)} of {total} movies will change.</p>{apply}",
+                f"<p>{len(previews)} of {total} movies will change.</p>{apply}{next_part(*following)}",
             )
 
         def _duplicates_page(self, service: CatalogService, csrf: str) -> None:
@@ -3168,6 +3270,11 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 and state.scripts_dir is not None
             ):
                 return self._script_settings_post(path, form, session)
+            if (
+                path.removeprefix("/manage/scripts/") in {"install", "back", "locks", "new"}
+                and state.scripts_dir is not None
+            ):
+                return self._script_files_post(path, form, session)
             if path == "/manage/selection":
                 action = form.get("action")
                 if action not in {
@@ -3231,7 +3338,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             if path == "/manage/apply":
                 token = form.get("preview", "")
                 change = state.pending_change(session, token)
-                pictures = None
+                pictures, following = None, ""
                 if change.action in {"merge", "import", "replace"}:
                     _, pictures = apply_catalog_import(
                         service, change.action, change.incoming, change.policy
@@ -3245,7 +3352,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 elif change.action == "media":
                     _, _, pictures = service.import_media(change.incoming, change.policy["choices"])
                 elif change.action == "script":
-                    apply_choices(service, change.policy["previews"], form)
+                    pictures = apply_choices(service, change.policy["previews"], form)
+                    following = change.policy["next"]
                 elif change.action == "imdb":
                     number = int(change.policy["number"])
                     before = service.catalog.get(number)
@@ -3272,7 +3380,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         f" link:</p><ul>{lines}</ul>",
                     )
                     return None
-                return "/"
+                return following or "/"
             raise KeyError(path)
 
         def _imdb_preview(
@@ -3624,6 +3732,11 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         k: v
                         for k, v in state.script_options.items()
                         if path != "/revoke" and k[0] != session
+                    }
+                    state.recent_scripts = {
+                        k: v
+                        for k, v in state.recent_scripts.items()
+                        if path != "/revoke" and k != session
                     }
                     state.pending = {
                         k: v

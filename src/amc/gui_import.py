@@ -392,7 +392,7 @@ class ImportReview:
             holder,
             columns=[key for key, _, _ in columns],
             show="headings",
-            height=12,
+            height=10,
             selectmode="extended",
             style="Catalog.Treeview",
         )
@@ -479,7 +479,13 @@ class ImportReview:
             self.body, text=local(self.window, "Notes about this file"), padding=6
         )
         self.notes = tk.Text(
-            self.notes_group, height=2, width=60, wrap="word", state="disabled", relief="flat"
+            self.notes_group,
+            height=2,
+            width=60,
+            wrap="word",
+            state="disabled",
+            relief="flat",
+            font="TkDefaultFont",
         )
         scroll = ttk.Scrollbar(self.notes_group, command=self.notes.yview)
         self.notes.configure(yscrollcommand=scroll.set)
@@ -498,7 +504,7 @@ class ImportReview:
         self.notes.delete("1.0", "end")
         self.notes.insert("1.0", "\n".join(lines))
         self.notes.configure(state="disabled")
-        self.notes_group.grid(row=6, column=0, columnspan=3, sticky="ew", pady=(8, 0))
+        self.notes_group.grid(row=5, column=0, columnspan=3, sticky="ew", pady=(8, 0))
 
     def choice(self, name: str) -> str:
         box, texts = self.choices[name]
@@ -542,8 +548,10 @@ class ImportReview:
             ttk.Button(actions, text=local(self.window, "Reload"), command=self.read_again).pack(
                 side="left"
             )
-        ttk.Button(actions, text="Cancel", command=self.dialog.destroy).pack(side="right")
-        self.accept = ttk.Button(actions, text="Import", command=self.apply)
+        ttk.Button(actions, text=local(self.window, "Cancel"), command=self.dialog.destroy).pack(
+            side="right"
+        )
+        self.accept = ttk.Button(actions, text=local(self.window, "Import"), command=self.apply)
         self.accept.pack(side="right", padx=(0, 6))
         self.policy.trace_add("write", self.update_counts)
         self.match.trace_add("write", lambda *_args: self.show_matches())

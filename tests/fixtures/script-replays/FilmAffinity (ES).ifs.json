@@ -1,0 +1,20 @@
+[
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "https://www.filmaffinity.com/es/advsearch.php?page=1&stext=Example&stype[]=title",
+    "response": "<html>\n<div class=\"fa-card\">\n<a class=\"d-none d-md-inline-block\" href=\"https://www.filmaffinity.com/es/film7.html\">Película de prueba</a><span class=\"mc-year ms-1\">2004</span>\n<div class=\"mt-2 mc-director\"><a>Ana Muestra</a></div>\n<div class=\"mt-2 mc-cast\"></div>\n<a class=\"d-none d-md-inline-block\" href=\"https://www.filmaffinity.com/es/film8.html\">Otra película</a><span class=\"mc-year ms-1\">2005</span>\n<div class=\"mt-2 mc-director\"><a>Luis Muestra</a></div>\n<div class=\"mt-2 mc-cast\"></div>\n<div class=\"text-center mt-3\">\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "https://www.filmaffinity.com/es/film7.html",
+    "response": "<link rel=\"canonical\" href=\"https://www.filmaffinity.com/es/film7.html\">\n<h1 id=\"main-title\">\n<span itemprop=\"name\">Película de prueba</span></h1>\n<a class=\"lightbox\" style=\"display: block;\" href=\"https://pics.filmaffinity.com/7.png\" title=\"x\"></a>\n<div id=\"movie-rat-avg\" itemprop=\"ratingValue\" content=\"7.5\">\n7,5</div>\n<dt>Título original</dt>\n<dd>Example Film</dd>\n<dt>Año</dt>\n<dd itemprop=\"datePublished\">2004</dd>\n<dt>Duración</dt>\n<dd itemprop=\"duration\">95 min.</dd>\n<dt>País</dt>\n<dd><span><img src=\"mx.png\" alt=\"México\"></span> México</dd>\n<dd class=\"directors\">\n<div><span itemprop=\"name\">Ana Muestra</span></div>\n<dt>Guion</dt>\n<dd><div><span class=\"nb\">Eva Guión</span></div></dd>\n<div class=\"cast-wrapper\">\n<ul><li>Íñigo Muestra</li><li>Sara Muestra</li></ul>\n<dt>Música</dt>\n<dd><div><span class=\"nb\">Nuria Compás</span></div></dd>\n<dt>Compañías</dt>\n<dd>\n<div><span class=\"nb\">Producciones Muestra</span></div></dd>\n<dt>Género</dt>\n<dd>\nDrama | Comedia</dd>\n<dt>Sinopsis</dt>\n<dd>Una historia inventada en una pequeña ciudad. (FILMAFFINITY)</dd>\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "https://pics.filmaffinity.com/7.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

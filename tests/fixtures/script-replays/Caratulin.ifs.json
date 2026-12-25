@@ -1,0 +1,20 @@
+[
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.google.es/search?num=100&hl=es&as_qdr=all&q=+%22Example%22+site%3Awww.caratulin.com&btnG=B%C3%BAsqueda&meta=",
+    "response": "Resultados en el dominio <b>www.caratulin.com</b>\n<h2><a href=\"http://www.caratulin.com/cine/details.php?image_id=7\" class=l onmousedown=\"r(1)\">Cartel de E - <b>Example</b> Film</a></h2>\n</body>"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.caratulin.com/cine/details.php?image_id=7",
+    "response": "<html><img src=\"./data/media/7/muestra.jpg\" border=\"0\">\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "./data/media/7/muestra.jpg",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

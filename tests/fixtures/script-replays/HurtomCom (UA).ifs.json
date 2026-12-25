@@ -1,0 +1,26 @@
+[
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.hurtom.com/torrents/forum/viewforum.php?f=84",
+    "response": "<b>Сторінка:&nbsp;&nbsp;<b>1</b>, <a href=\"viewforum.php?f=84&amp;start=50\">2</a> <a>наступна</a></span>\n<th class=\"thCornerR\">x</th>\n<tr>\n<td class=\"row1\" width=\"100%\"><a href=\"viewtopic.php?t=9\" class=\"topictitle\">Інший приклад (2001) DVD</a></td>\n</table>\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.hurtom.com/torrents/forum/viewforum.php?f=84&&start=50",
+    "response": "<th class=\"thCornerR\">x</th>\n<tr>\n<td class=\"row1\" width=\"100%\"><a href=\"viewtopic.php?t=7\" class=\"topictitle\">Пробний фільм (2004) DVDRip</a></td>\n</table>\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.hurtom.com/torrents/forum/viewtopic.php?t=7",
+    "response": "<td><a class=\"maintitle\" href=\"viewtopic.php?t=7\">Пробний фільм (2004) DVDRip</a></td>\n<img resizemod=\"on\" src=\"http://www.hurtom.com/img/7.png\" border=\"0\" />\n<span style=\"font-weight: bold\">Жанр:</span>драма<br />\n<span style=\"font-weight: bold\">Країна:</span> Україна<br />\n<span style=\"font-weight: bold\">Режисер:</span> Ганна Приклад<br />\n<span style=\"font-weight: bold\">Актори:</span> Іван Зразок, Єва Зразок<br />\n<span style=\"font-weight: bold\">Сценарист:</span> Леся Проба<br />\n<span>Сюжет:</span><br /><span style=\"font-style: italic\">Вигаданий опис.</span><br /><span style=\"font-weight: bold\">Тривалість:</span> 01:35:00<br />\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.hurtom.com/img/7.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

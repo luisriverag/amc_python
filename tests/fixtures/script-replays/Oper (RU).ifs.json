@@ -2,7 +2,7 @@
   {
     "method": "GET",
     "url": "http://www.oper.ru/trans/?d=1",
-    "response": "\n\n\n\n\n\n\n\n\n\n\n\u00f3\u00d0\u00c9\u00d3\u00cf\u00cb \u00d0\u00c5\u00d2\u00c5\u00d7\u00cf\u00c4\u00cf\u00d7:\n<a href=/film/12>Example Film</a><br>Fixture<hr width=100>\n<b>\u00ee\u00cf\u00d7\u00c9\u00ce\u00cb\u00c9:</b><br><br>"
+    "response": "\n\n\n\n\n\n\n\n\n\n\n\u0443\u0420\u0419\u0423\u041f\u041b \u0420\u0415\u0422\u0415\u0427\u041f\u0414\u041f\u0427:\n<a href=/film/12>Example Film</a><br>Fixture<hr width=100>\n<b>\u043e\u041f\u0427\u0419\u041e\u041b\u0419:</b><br><br>"
   },
   {
     "method": "GET",

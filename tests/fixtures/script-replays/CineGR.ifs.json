@@ -2,7 +2,7 @@
   {
     "method": "GET",
     "url": "http://www.cine.gr/results.asp?term=Example&type=film",
-    "response": "<h4>- \u00cc\u00e5\u00f4\u00e1\u00f6\u00f1\u00e1\u00f3\u00ec\u00dd\u00ed\u00ef\u00f2 \u00d4\u00df\u00f4\u00eb\u00ef\u00f2:</h4><div class=\"bold\">Sample adaptation</div>\n<img src=\"http://www.cine.gr/FilmImages/fixture.png\">"
+    "response": "<h4>- \u039c\u03b5\u03c4\u03b1\u03c6\u03c1\u03b1\u03c3\u03bc\u03ad\u03bd\u03bf\u03c2 \u03a4\u03af\u03c4\u03bb\u03bf\u03c2:</h4><div class=\"bold\">Sample adaptation</div>\n<img src=\"http://www.cine.gr/FilmImages/fixture.png\">"
   },
   {
     "method": "GET",

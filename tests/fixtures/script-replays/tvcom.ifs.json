@@ -1,0 +1,21 @@
+[
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.tv.com/search.php?qs=Sample%20Show&type=11&stype=all&tag=search%3Bbutton",
+    "response": "<table id=\"search-results\">\n<a href=\"http://www.tv.com/sample-show/show/7/summary.html?q=x\">Sample Show</a>\n</table>\n"
+  },
+  {
+    "synthetic": true,
+    "method": "POST",
+    "url": "http://www.tv.com/sample-show/show/7/episode_listings.html",
+    "body": "season=0",
+    "response": "<table>\n<th>Title</th>\n<tr class=\"r1\">\n<td>1</td>\n<td>\n</td>\n<td>\n<a href=\"http://www.tv.com/sample-show/episode/8.html\">The Example</a>\n</table>\n<tr class=\"x\">\n</table>\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.tv.com/sample-show/episode/8.html",
+    "response": "First Aired: <span class=\"f-bold f-666\">Monday, 2004</span> Code: X123\n<span class=\"f-28 f-bold mt-10 mb-10 f-FF9 db lh-18\">8.5</span>\nWriter:\n<td>\n<td>\n<a href=\"w\">Ann Writer</a>\nDirector:\n<td>\n<td>\n<a href=\"d\">Dan Director</a>\nStar:\n<td>\n<td>\n<a>Sam Star</a> , <a>Sue Star</a>\nGuest Star:\n<td>\n<td>\n<a>Guy Guest</a>\n<div id=\"main-col\">\n<div>\n<div>\nAn invented story.\n"
+  }
+]

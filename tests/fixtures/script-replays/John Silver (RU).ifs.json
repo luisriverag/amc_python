@@ -1,0 +1,20 @@
+[
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.kino.orc.ru/js/review/a.shtml",
+    "response": "<center><table bgcolor=\"#000000\"  cellspacing=\"1\" width=\"730\"><tr><td>А</td></tr>\n<tr><td><a href=\"6.shtml\"><font class=\"s\">Другой пример</font></a></td>\n<tr><td><a href=\"7.shtml\"><font class=\"s\">Пробный фильм</font></a></td>\n<tr><td align=\"center\">\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.kino.orc.ru/js/review/7.shtml",
+    "response": "<p ALIGN=\"center\"><b></b></p>\n<img src=\"polosa_title.jpg\"><b>Пробный фильм (Example Film)</b>\n<img src=\"polosa_title.jpg\"> <img src=\"7.png\" border=\"0\">\n<p>Режиссер <font class=\"s\">- Анна Пример</font></p>\n<p>В ролях <font class=\"s\">- Борис Образец, Вера Образец</font></p>\n<p>Продолжительность <font class=\"s\">90 минут</font></p>\n<p>Год выпуска <font class=\"s\">2004</p>\n<p>Общая - 8<br></p>\n<p align=\"justify\"  style=\"text-indent: 30; margin-left: 6; margin-right: 6\">Придуманный отзыв.</p>\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.kino.orc.ru/js/review/7.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

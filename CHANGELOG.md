@@ -5,7 +5,18 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ## [Unreleased]
 
-These changes are planned for 0.9.5. **Before upgrading**, back up your catalog, pictures, scripts and templates together.
+### Scripts
+
+- Scripts read their own language. Russian, Ukrainian, Bulgarian, Greek, Turkish, Czech and Polish scripts find their words on a page.
+- Scripts behave like the original in more places: numbers in text, rounding, dates, string lists, loops, `try…except` and code after `forward`.
+- `GetPage2` to `GetPage5` and pictures send the referer, cookies and headers a script asks for, only to hosts you allowed.
+- A script that finds nothing says so, instead of showing an empty list.
+- A script that never ends, or fills memory, stops with a readable message.
+- 24 more original scripts pass from search to Undo with invented pages, IMDb and FilmAffinity among them. This does not prove that a website still works.
+
+## [0.9.5rc1] - 2026-12-25
+
+A candidate for testing on copies. **Before upgrading**, back up your catalog, pictures, scripts and templates together. See [what to try and how to go back](docs/rc-0.9.5.md). Stable updates stay on 0.9.3.
 
 ### Changed
 

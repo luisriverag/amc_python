@@ -1,7 +1,38 @@
 [
   {
+    "synthetic": true,
     "method": "GET",
     "url": "https://www.imdb.com/title/tt1234567/",
     "response": "<link rel=\"canonical\" href=\"https://www.imdb.com/title/tt1234567/reference\" /><script type=\"application/json\">\n{\"meta\":{\"canonicalId\":\"tt1234567\",\"publicationStatus\":\"PUBLISHED\"},\n\"originalTitleText\":{\"text\":\"Example Film\"},\"releaseYear\":{\"year\":2004,\"endYear\":null},\"runtime\":{\"seconds\":5520,\"displayableProperty\":null}}\n</script>"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "https://www.imdb.com/find?s=tt&exact=true&q=Example",
+    "response": "<title>Find - IMDb</title>\n<h3>Titles</h3>\n<li class=\"ipc-metadata-list-summary-item\"><a href=\"/title/tt0000007/?x\">Example Film</a> <span>2004</span></li>\n<li class=\"ipc-metadata-list-summary-item\"><a href=\"/title/tt0000008/?x\">Example Two</a> <span>2005</span></li>\n</section>\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "https://www.imdb.com/title/tt0000007/reference",
+    "response": "<link rel=\"canonical\" href=\"https://www.imdb.com/title/tt0000007/reference\"/>\n{\"meta\":{\"canonicalId\":\"tt0000007\",\"publicationStatus\":\"x\"},\n\"aboveTheFoldData\":{\"primaryImage\":{\"url\":\"https://m.media-amazon.com/images/SAMPLE._V1_.jpg\",\"height\":9},\n\"originalTitleText\":{\"text\":\"Example Film\"},\"releaseYear\":{\"year\":2004,\"endYear\":null},\"runtime\":{\"seconds\":5700,\"x\":1},\n\"ratingsSummary\":{\"aggregateRating\":7.5,\"voteCount\":12,\"x\":1},\n\"genres\":{\"genres\":[{\"text\":\"Drama\"},{\"text\":\"Comedy\"}]},\n\"plot\":{\"plotText\":{\"plainText\":\"An invented story \\u0026 a café.\",\"x\":\"y\"}},\n\"directorsPageTitle\":[{\"credits\":[{\"name\":{\"nameText\":{\"text\":\"Ann Sample\"}}}],\"__typename\":\"PrincipalCreditsForCategory\"}],\n\"certificates\":{\"edges\":[{\"node\":{\"rating\":\"PG\",\"country\":\"United States\"}}],\"__typename\":\"CertificatesConnection\"},\n\"mainColumnData\":{\n\"taglines\":{\"edges\":[{\"node\":{\"text\":\"An invented tagline.\",\"__typename\":\"Tagline\"},\"__typename\":\"TaglineEdge\"}]},\n\"countriesDetails\":{\"countries\":[{\"text\":\"Canada\"},{\"text\":\"France\"}]},\n\"spokenLanguages\":{\"spokenLanguages\":[{\"text\":\"English\"},{\"text\":\"French\"}]},\n\"soundMixes\":{\"items\":[{\"text\":\"Stereo\"}],\"__typename\":\"SoundMixes\"},\n{\"aspectRatios\":{\"items\":[{\"aspectRatio\":\"1.85 : 1\"}]},\n\"id\":\"amzn1.imdb.concept.name_credit_group.7caf7d16-5db9-4f4f-8864-d4c6e711c686\",\"rows\":[{\"rowTitle\":\"Sam Sample\",\"characters\":[\"Hero\"]},{\"rowTitle\":\"Sue Sample\"}],\"listItemType\":\"X\",\n\"id\":\"amzn1.imdb.concept.name_credit_category.00f5faa0-5f76-4eb5-87a1-ec8d484d1779\",\"rows\":[{\"rowTitle\":\"Cora Sample\"}],\"listItemType\":\"X\",\n\"id\":\"amzn1.imdb.concept.name_credit_category.0af123ce-1605-4a51-93cf-7ad477b11832\",\"rows\":[{\"rowTitle\":\"Paul Sample\"}],\"listItemType\":\"X\",\n\"id\":\"amzn1.imdb.concept.name_credit_category.c84ecaff-add5-4f2e-81db-102a41881fe3\",\"rows\":[{\"rowTitle\":\"Will Sample\"}],\"listItemType\":\"X\",\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "https://www.imdb.com/title/tt0000007/releaseinfo/#akas",
+    "response": "<div data-testid=\"sub-section-akas\">\n<li>\" data-testid=\"list-item\"><span class=\"ipc-metadata-list-item__label ipc-btn--not-interactable\" aria-disabled=\"false\">France</span><span class=\"ipc-metadata-list-item__list-content-item ipc-btn--not-interactable\" aria-disabled=\"false\">Film d’exemple</span></div></div></li></ul>\n<li>\" data-testid=\"list-item\"><span class=\"ipc-metadata-list-item__label ipc-btn--not-interactable\" aria-disabled=\"false\">United States</span><span class=\"ipc-metadata-list-item__list-content-item ipc-btn--not-interactable\" aria-disabled=\"false\">The Sample Film</span></div></div></li></ul>\n</div></li></ul></div>\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "https://www.imdb.com/title/tt0000007/reviews",
+    "response": "<section class=\"ipc-page-section ipc-page-section--base ipc-page-section--sp-pageMargin\">\n<article><h3 class=\"ipc-title__text\">Nice</h3><div class=\"ipc-html-content-inner-div\" role=\"presentation\">An invented review.<br/>Second line.</div><a data-testid=\"author-link\">viewer</a><li role=\"presentation\" class=\"ipc-inline-list__item review-date\">1 Jan 2004</li></article>\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "https://m.media-amazon.com/images/SAMPLE._V1_SY720_AL_.jpg",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
   }
 ]

@@ -10,14 +10,14 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from operator import attrgetter
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from .application import CatalogService
 from .identity import KEY
 from .import_notes import ImportNote, note, short
 from .loans import METADATA_KEY, history
 from .model import Movie
-from .presentation import linked_picture_path
+from .presentation import FolderNames, linked_picture_path
 from .sync_records import (
     ARCHIVE,
     DISMISSED,
@@ -31,9 +31,6 @@ from .sync_records import (
     history_key,
 )
 from .write_guard import revision
-
-if TYPE_CHECKING:
-    from .presentation import FolderNames
 
 # The kinds of rows, with their names for the command line.
 STATUSES = {
@@ -100,7 +97,8 @@ class Difference:
         """Return the choice that follows a change made in one copy only."""
         if self.status in {"Conflict", "Deletion conflict"} or not self.options:
             return ""
-        return self.options[0]
+        # A deleted custom field can also come back, so the first option may be the other one.
+        return self.status if self.status in self.options else self.options[0]
 
 
 @dataclass(frozen=True)
@@ -383,7 +381,9 @@ class Comparison:
         return False
 
     def picture_file(self, picture: Picture, side: Side) -> Path | None:
-        return linked_picture_path(picture.link, side.path, self._names.setdefault(side.path, {}))
+        return linked_picture_path(
+            picture.link, side.path, self._names.setdefault(side.path, FolderNames())
+        )
 
     # Values of the whole catalog
 
@@ -515,6 +515,9 @@ class Comparison:
 
     def _checked_pair(self, base_number: int | None, local: int, incoming: int) -> Pair:
         left, right, base = self.sides
+        for side, number in ((left, local), (right, incoming), (base, base_number)):
+            if number is not None and str(number) not in side.ids:
+                raise ValueError(f"Movie {number} is not in {side.name()}.")
         left_id, right_id = left.catalog.movie_id(local), right.catalog.movie_id(incoming)
         base_id = None if base_number is None else base.catalog.movie_id(base_number)
         for pair in self._pairs:

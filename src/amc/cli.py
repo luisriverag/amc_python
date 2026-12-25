@@ -31,6 +31,7 @@ from .cli_scripts import (
     chosen_numbers,
     run_script_command,
 )
+from .cli_sync import add_sync_commands, run_sync, run_sync_start
 from .collection_stats import count_by, find_field, rows_text, table_rows
 from .csv_export import layout_from_text
 from .csv_format import DATE_ORDERS, EXTRA_SEPARATOR, csv_format_from_text, parse_separator
@@ -916,6 +917,7 @@ def parser() -> argparse.ArgumentParser:
         "--hide-empty-months", action="store_true", help="leave out months without movies"
     )
     add_fields_command(commands)
+    add_sync_commands(commands)
     groups = commands.add_parser("groups", help="group movies by a field")
     groups.add_argument("field", help='field name, such as Year, "Media type" or custom:Shelf')
     groups.add_argument(
@@ -1896,6 +1898,10 @@ def _run(args: argparse.Namespace) -> int:
                 )
     elif args.command == "custom-fields":
         return run_fields_command(args, service)
+    elif args.command == "sync":
+        return run_sync(args, service)
+    elif args.command == "sync-start":
+        return run_sync_start(args, service)
     elif args.command == "groups":
         return _print_groups(args, catalog)
     elif args.command == "search-links":

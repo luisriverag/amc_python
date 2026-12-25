@@ -141,6 +141,11 @@ def _replace_files(
     except BaseException as error:
         if not keep:
             _discard(made)
+            if isinstance(error, CatalogError):
+                # A file that another program is writing can be impossible to read.
+                for file in files:
+                    if revision(file.path) != file.expected:
+                        raise ValueError(f"Catalog changed. Compare again. {file.path}") from error
             if isinstance(error, OSError):
                 raise SyncError(_unchanged_notes(error)) from error
         raise
@@ -196,11 +201,11 @@ def _stuck_notes(
     for file in files:
         if file.make is None or file.backup is None:
             continue
-        state = (
-            "{file} could not be put back. Its contents from before are in {backup}"
-            if file in stuck
-            else "{file} is as it was before. Its backup is {backup}"
-        )
+        state = "{file} is as it was before. Its backup is {backup}"
+        if file in stuck:
+            state = "{file} could not be put back. Its contents from before are in {backup}"
+            if not file.path.is_file():
+                state = "{file} cannot be reached now. Its contents from before are in {backup}"
         result.append(note(state, file=file.path, backup=file.backup))
         if file in stuck:
             result.append(

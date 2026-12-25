@@ -21,7 +21,7 @@ from .model import _OPTIONAL_INTEGER_FIELDS, _STRING_FIELDS, Movie
 from .native import _encode_native_string
 from .new_records import KEY as NEW_RECORDS
 from .picture_tools import relative_link
-from .presentation import linked_picture_path
+from .presentation import FolderNames, linked_picture_path
 from .schema_review import DEFAULTS, current_default, plan_field_change
 from .sync_records import (
     ARCHIVE,
@@ -91,6 +91,7 @@ class Target:
         self.outside_files: set[str] = set()
         # The common copy only remembers the links. It has no pictures of its own.
         self.keeps_links = False
+        self._names = FolderNames()
         self.dirty = False
         self.catalog = side.catalog
 
@@ -482,7 +483,7 @@ class Target:
         """
         if self.keeps_links:
             return link
-        path = linked_picture_path(link, source.path)
+        path = linked_picture_path(link, source.path, self._names)
         if path is None:
             self.missing_files.add(link)
             return link

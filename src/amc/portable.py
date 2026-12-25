@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import lzma
@@ -166,9 +167,10 @@ def _unpack(source: Path, root: Path, recover_legacy_extras: bool = False) -> No
     except _UNREADABLE as error:
         raise ValueError("Unreadable migration archive") from error
     except OSError as error:
-        if error.errno is not None:
+        # Damaged bzip2 data has no error number. Windows reports a damaged position as EINVAL.
+        if error.errno not in {None, errno.EINVAL}:
             raise
-        raise ValueError("Unreadable migration archive") from error  # Damaged bzip2 data.
+        raise ValueError("Unreadable migration archive") from error
 
 
 def _facts(metadata: Mapping[str, object]) -> dict[str, list[str]]:

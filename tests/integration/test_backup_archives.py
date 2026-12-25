@@ -1,6 +1,7 @@
 """Damaged and hostile archives, retention, reports and restore previews."""
 
 import base64
+import errno
 import hashlib
 import io
 import json
@@ -192,6 +193,18 @@ def test_damaged_data_of_other_compressions_reads_well(tmp_path, compression):
     archive.write_bytes(raw)
     with pytest.raises(ValueError, match="Unreadable"):
         restore_archive(archive, tmp_path / "Restored")
+
+
+def test_a_damaged_position_on_windows_reads_well(tmp_path, monkeypatch):
+    archive = _archive(tmp_path / "a.zip", [("catalog.json", _catalog_bytes(tmp_path))])
+
+    def read(self, name):
+        raise OSError(errno.EINVAL, "Invalid argument")
+
+    monkeypatch.setattr(zipfile.ZipFile, "read", read)
+    with pytest.raises(ValueError, match="Unreadable"):
+        restore_archive(archive, tmp_path / "Restored")
+    assert not (tmp_path / "Restored").exists()
 
 
 def test_wrong_manifests(tmp_path):

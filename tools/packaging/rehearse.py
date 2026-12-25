@@ -19,6 +19,9 @@ PRIOR = {
     "amc-python-0.8.1-macos-x64.dmg": "54a96d6b89e43b60c4cda175823d26b3f14c59279201a07d87bdc32396821092",
     "amc-python-0.8.2-macos-arm64.dmg": "ce2b3b65811d80db12d9fb742d9d91691dc5460cedf28587b668459dbc1540dd",
     "amc-python-0.8.2-macos-x64.dmg": "b90bc934feafff474cadb346d367fd30977590dbe13cbdec3f528189e109e464",
+    "amc-python-0.9.3-macos-arm64.dmg": "e0cb9f480a0fb0faf365512947768ff12bb3f310b7e58990238c71ac351aa7f0",
+    "amc-python-0.9.3-macos-x64.dmg": "dd7697200152730887261f5e0e72b1a35087a751eb73f4e66976c721f6525993",
+    "amc-python_0.9.3_amd64.deb": "5407ccc59accfa3234bb88ebcbfd098438f07f1bdbec5f22b9f24fa0bede0ec8",
 }
 
 
@@ -81,8 +84,8 @@ def main() -> None:
     suffix = ".deb" if sys.platform == "linux" else ".dmg"
     (candidate,) = Path("candidate").glob(f"*{__version__}*{suffix}")
     previous = sorted(Path("previous").glob("*" + suffix))
-    if len(previous) != 2:
-        raise ValueError("Expected both predecessor releases")
+    if len(previous) != 3:
+        raise ValueError("Expected three earlier releases")
     with TemporaryDirectory() as root:
         work = Path(root)
         for old in previous:

@@ -42,7 +42,7 @@ jobs:
             linux-x64) pattern='*_amd64.deb' ;;
             *) pattern="*-$PLATFORM.dmg" ;;
           esac
-          for tag in v0.8.1 v0.8.2; do
+          for tag in v0.8.1 v0.8.2 v0.9.3; do
             gh release download "$tag" -p "$pattern" -D previous
           done
       - if: runner.os == 'Linux'

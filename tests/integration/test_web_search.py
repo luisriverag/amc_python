@@ -84,6 +84,14 @@ def test_guests_and_readers_find_no_hidden_values(service, expression):
         assert editor == (0 if "Status" in expression else 1)
 
 
+def test_values_without_a_field_are_not_reachable(service):
+    with web_server(service.path) as (_, request):
+        address = "/api/v1/movies?expression=" + quote('[media_path] <-- "hidden-folder"')
+        for cookie in ("", sign_in(request)):
+            status, _, body = request(address, cookie=cookie)
+            assert status == 400 and b"Unknown search field [media_path]" in body
+
+
 def test_mcp_searches_with_an_expression(service):
     mcp = pytest.importorskip("mcp")
     from mcp.client.stdio import stdio_client

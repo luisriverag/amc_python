@@ -19,10 +19,11 @@ from .custom_fields import (
 )
 from .library_tools import REPORTS
 from .model import Movie
-from .presentation import COLOR_TAGS
+from .presentation import tag_name
 from .schema_review import FieldPlan, current_default
 from .search_sites import SearchSite, search_links
 from .sorting import SortKey, check_sort, sort_choices
+from .web_display import display_fields, is_display_key, stored_display
 from .web_edit import post_form, text_input
 from .web_entry import TITLE_KEYS, title_fields, title_values
 from .web_grouping import (
@@ -126,8 +127,7 @@ def column_cells(
         else:
             value = getattr(movie, name, "")
         if name == "color_tag":
-            tag = movie.color_tag or 0
-            text = COLOR_TAGS[tag][0] if 0 < tag < len(COLOR_TAGS) else ""
+            text = tag_name(movie)
         elif isinstance(value, bool):
             text = "Yes" if value else ""
         else:
@@ -229,6 +229,7 @@ def preferences_from(params: dict[str, list[str]]) -> dict[str, str]:
         "drop": drop,
         **stored_group(first_values(params)),
         **title_values({key: first(key, "") for key in TITLE_KEYS if key in params}),
+        **stored_display({key: items[0] for key, items in params.items() if items}),
     }
     if len(urlencode(values)) > _COOKIE_LIMIT:
         raise ValueError("These preferences are too long to store.")
@@ -243,7 +244,7 @@ def read_preferences(header: str) -> dict[str, str]:
         value = cookies[PREFERENCES_COOKIE].value
         if len(value) > _COOKIE_LIMIT:
             return {}
-        return preferences_from(parse_qs(value, keep_blank_values=True, max_num_fields=30))
+        return preferences_from(parse_qs(value, keep_blank_values=True, max_num_fields=60))
     except (CookieError, KeyError, ValueError):
         return {}
 
@@ -268,6 +269,7 @@ def with_preferences(
         for key, value in preferences.items()
         if value
         and key not in {"lang", "drop", *TITLE_KEYS}
+        and not is_display_key(key)
         # An address that chooses its groups brings all of their options.
         and not (key in GROUP_KEYS and params.keys() & set(GROUP_KEYS))
     }
@@ -290,6 +292,7 @@ def preferences_page(preferences: Mapping[str, str], metadata: dict[str, object]
         + _box("desc", "Descending", preferences.get("desc") == "1")
         + "</fieldset>"
         + title_fields(preferences)
+        + display_fields(preferences)
         + "<fieldset><legend>Groups</legend>"
         + field_picker(metadata, preferences.get("group", ""))
         + option_controls(read_group_options(preferences))

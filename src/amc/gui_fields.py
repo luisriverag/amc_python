@@ -14,7 +14,13 @@ from .dialog_keys import ask_before_close
 from .gui_common import _IMAGE_FILETYPES, _SERVICE_ERRORS, make_modal, translate_choices
 from .gui_folders import pick
 from .gui_suggestions import list_box
-from .new_records import EXTRA_FIELDS, MOVIE_TEXT_FIELDS, default_values
+from .new_records import (
+    EXTRA_FIELDS,
+    MORE_NUMBER_FIELDS,
+    MORE_TEXT_FIELDS,
+    MOVIE_TEXT_FIELDS,
+    default_values,
+)
 from .presentation import COLOR_TAGS, file_details
 from .supplementary import file_link
 from .translations import local
@@ -99,10 +105,13 @@ def edit_new_record_defaults(self: CatalogWindow) -> None:
     dialog = tk.Toplevel(self)
     dialog.title(local(self, "Default Values"))
     dialog.transient(self.winfo_toplevel())
+    pages = ttk.Notebook(dialog)
+    pages.pack(fill="both", expand=True, padx=8, pady=(8, 0))
+    pages.enable_traversal()
     fields: dict[str, ttk.Entry] = {}
     checks: dict[str, tk.BooleanVar] = {}
 
-    def add_picture(group: ttk.LabelFrame, row: int, name: str) -> None:
+    def add_picture(group: ttk.Frame, row: int, name: str) -> None:
         def browse() -> None:
             chosen = pick(
                 self,
@@ -131,14 +140,16 @@ def edit_new_record_defaults(self: CatalogWindow) -> None:
         boxes: Mapping[str, str],
         lists: str = "",
         prefix: str = "",
-    ) -> ttk.LabelFrame:
-        group = ttk.LabelFrame(dialog, text=local(self, title), padding=6)
-        group.pack(fill="x", padx=8, pady=6)
+        picture: bool = True,
+    ) -> ttk.Frame:
+        group = ttk.Frame(pages, padding=6)
+        pages.add(group, text=local(self, title))
+        group.columnconfigure((1, 3), weight=1, minsize=200)
         for slot, name in enumerate(names):
             row, column = divmod(slot, 2)
             label = local(self, name.replace("_", " ").title())
             ttk.Label(group, text=label).grid(row=row, column=column * 2, sticky="w", padx=6)
-            field = list_box(self, group, lists + name, width=26)
+            field = list_box(self, group, lists + name, width=18)
             field.insert(0, str(stored.get(prefix + name, "")))
             field.grid(row=row, column=column * 2 + 1, sticky="ew", padx=6, pady=3)
             fields[prefix + name] = field
@@ -148,7 +159,8 @@ def edit_new_record_defaults(self: CatalogWindow) -> None:
             ttk.Checkbutton(group, text=local(self, label), variable=checks[name]).grid(
                 row=last + 1, column=slot * 2, columnspan=2, sticky="w", padx=6
             )
-        add_picture(group, last, f"{prefix}picture")
+        if picture:
+            add_picture(group, last, f"{prefix}picture")
         return group
 
     movies = add_group(
@@ -158,10 +170,11 @@ def edit_new_record_defaults(self: CatalogWindow) -> None:
     )
     tags = [local(self, label) for label, _ in COLOR_TAGS]
     ttk.Label(movies, text=local(self, "Color Tag")).grid(row=9, column=0, sticky="w", padx=6)
-    color = ttk.Combobox(movies, values=tags, state="readonly", width=26)
+    color = ttk.Combobox(movies, values=tags, state="readonly", width=18)
     tag = stored.get("color_tag", 0)
     color.current(tag if isinstance(tag, int) and 0 <= tag < len(tags) else 0)
     color.grid(row=9, column=1, sticky="ew", padx=6, pady=3)
+    add_group("More movie fields", (*MORE_TEXT_FIELDS, *MORE_NUMBER_FIELDS), {}, picture=False)
     add_group(
         "New Extras",
         EXTRA_FIELDS,

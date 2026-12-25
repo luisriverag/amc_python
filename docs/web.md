@@ -28,6 +28,11 @@ Details and HTML keep the movie table visible while showing the selected
 movie in an adjacent preview. HTML uses the built-in movie card. On narrow
 screens the preview appears below the table. Poster cards retain the current
 search and show availability or the current borrower.
+Rows and posters have the color of the movie's tag.
+**Preferences** can turn the colors off, and also has alternating rows, compact rows,
+the poster size and background, posters without titles, ratings without decimals, and
+the first free number for movies you add. These choices belong to your browser.
+Other visitors do not see them.
 The catalog supports keyboard navigation and narrow screens, and runs without Tk.
 Search, navigation, and individual selection work without JavaScript.
 Results are paginated with selectable, bounded page sizes of 25, 50, 100, or 250
@@ -71,7 +76,7 @@ The file is a JSON list, such as
 An empty list, `[]`, removes the links. The server reads the file when it starts.
 The list is not in the catalog, so a catalog from another person cannot add links.
 
-To let editors change suggestion lists and file name replacements, name a file for them:
+To let editors change suggestion lists and file name replacements, and to keep saved templates, name a file for them:
 
 ```console
 amc-web movies.json --lists lists.json
@@ -213,10 +218,14 @@ custom values, picture upload, a keyboard-operable crop preview, and removal.
 **Manage Extras** in the movie editor adds, edits, reorders, and removes
 supplementary records, including their category, URL, comments, tag, creator and
 checked state. The movie detail page displays these values and current custom-field values.
-Tick several Extras to check, uncheck, change one field, remove, or copy them to
-another movie by its number. **Group by** lists them by category, tag, checked state
+Tick several Extras to check, uncheck, change, remove, or copy them to
+another movie by its number. **Change several fields** has a box for each field. Only
+ticked fields change, in one step that Undo reverses. **Layout** shows a list or
+thumbnails. **More display settings** opens the choices for Extras in **Preferences**:
+thumbnail size, order on the screen, groups, borders and the text below pictures. The
+movie page uses them too, also for readers. **Group by** lists them by category, tag, checked state
 or another field, with a link to tick a whole group. **Sort all Extras** saves a new
-order by up to three fields. To sort many movies at once, use **Sort Extras** on the
+order by any number of fields. To sort many movies at once, use **Sort Extras** on the
 **Manage** page.
 
 **Open** shows one Extra on its own page, with **Previous Extra** and **Next Extra**.
@@ -243,7 +252,9 @@ to apply.
 
 **Manage catalog** also has **Default values** for new movies and Extras. They include a
 picture, which must be a file in an [allowed folder](#pictures-in-other-folders), and a color tag
-for movies.
+for movies. Titles, people and most other fields can have a default too.
+**Extra Values** in the movie editor shows values that an import kept without a field. It can
+make a custom field of one. Readers do not see this page.
 **Catalog properties** shows the name, size and format of the file, and changes the owner,
 email, website and description. **Renumber movies** gives
 every movie a new number, from any first number. It can sort the catalog by up to three fields first.
@@ -307,6 +318,11 @@ between `$$ITEM_BEGIN` and `$$ITEM_END` shows up to 25 movies, starting with the
 movie number you enter. Extra lists and up to 100 movie and Extra pictures appear
 too. Use simple formatting tags without attributes, and close each tag inside the
 list where it starts. Styles, links and scripts are refused.
+**Template tags** lists every tag. With JavaScript, select a tag to insert it at the
+cursor. Enter a name and choose **Save template** to use the template again. A server
+that was started with `--lists` keeps up to 50 templates in that file for all
+editors. Without it, only you see your templates, until you sign out or the server
+stops. The server refuses to replace a template that somebody changed in the meantime.
 
 **Pictures** on the export page copies, stores or leaves out artwork. Copied
 pictures arrive with the catalog in a ZIP. Only linked files in

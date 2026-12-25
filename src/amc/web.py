@@ -26,7 +26,7 @@ from urllib.parse import parse_qs, urlencode, urlparse
 
 from PIL import Image
 
-from . import proxy, web_backups
+from . import proxy, web_backups, web_extra_values
 from .advanced_search import search_movies
 from .application import CatalogService
 from .catalog import SEARCH_FIELDS, Catalog, CatalogProperties, sort_movies
@@ -56,7 +56,7 @@ from .picture_access import (
     leaves_folder,
     picture_folders,
 )
-from .presentation import VIEW_FILTERS, FolderNames, filter_movies
+from .presentation import VIEW_FILTERS, FolderNames, filter_movies, tag_name
 from .reader_view import ReaderView, stored_movie
 from .schema_review import plan_field_change
 from .script_files import ScriptFiles, pack_script_export
@@ -90,7 +90,6 @@ from .sorting import format_sort, sort_by_keys
 from .storage import default_catalog_path
 from .suggestions import SUGGESTED_EXTRA_FIELDS, SUGGESTED_FIELDS
 from .supplementary import (
-    EXTRA_DETAILS,
     supplementary_rows,
 )
 from .title_display import STANDARD, current_style, shown_title, sort_title, use_request_style
@@ -105,6 +104,15 @@ from .web_access import (
     rebound_host,
 )
 from .web_api import MAX_BATCH_MOVIES, MOVIE_PATH, decode_json, movie_input
+from .web_display import (
+    DISPLAY_CSS,
+    body_attributes,
+    new_number,
+    shown_rating,
+    tag_class,
+    tag_note,
+    use_display,
+)
 from .web_edit import (
     PROPERTY_LABELS,
     EditorAuth,
@@ -124,16 +132,14 @@ from .web_edit import (
     translated_markup,
 )
 from .web_entry import lists_page, rules_page, save_list, save_rules, title_style_from
+from .web_extra_view import extra_poster, movie_extras
 from .web_extras import (
     change_extras,
-    extra_image,
     extra_page,
     extra_position,
-    extra_poster,
     extras_page,
     sort_form,
     sort_result,
-    web_link,
 )
 from .web_fields import (
     definition_revision,
@@ -190,6 +196,7 @@ from .web_statistics import (
     statistics_download,
     statistics_form,
 )
+from .web_templates import TemplateStore, template_page, template_post
 from .web_tools import (
     CATALOG_COLUMNS,
     DEFAULT_CATALOG_COLUMNS,
@@ -441,6 +448,7 @@ class CatalogWebState:
     ) -> None:
         self.search_sites = search_sites
         self.entry = EntryFile(lists)
+        self.templates = TemplateStore(self.entry)
         self.qr = share_qr(share_origin) if share_origin else None
         self.auth = auth
         self.media_root = media_root or path.parent
@@ -862,7 +870,7 @@ def render_catalog(
         cells = {
             "number": str(movie.number),
             "title": (
-                f"{selection_control(movie)}<a {anchor}href='{target}'{focus}{current}>{title}</a>"
+                f"{selection_control(movie)}<a {anchor}href='{target}'{focus}{current}>{title}</a>{tag_note(movie)}"
             ),
         }
         shown_numbers.add(movie.number)
@@ -879,7 +887,7 @@ def render_catalog(
                 rendered.append(f"<td class='poster-cell'>{poster}</td>")
             else:
                 rendered.append(f"<td>{cells[column]}</td>")
-        return f"<tr{drop_target(movie)}>{''.join(rendered)}{row_actions(movie)}</tr>"
+        return f"<tr{tag_class(movie)}{drop_target(movie)}>{''.join(rendered)}{row_actions(movie)}</tr>"
 
     def card(movie: Movie) -> str:
         first = movie.number not in shown_numbers
@@ -895,9 +903,9 @@ def render_catalog(
         separator = " · " if movie.year and movie.director else ""
         status = f"Loaned to {html.escape(movie.borrower)}" if movie.borrower else "Available"
         return (
-            f"<article class='card'{drop_target(movie)}>{selection}"
+            f"<article{tag_class(movie, 'card')}{drop_target(movie)}>{selection}"
             f"<a {anchor}href='/movie/{movie.number}?{detail_query}'{focus}>"
-            f"<div class='cover'>{poster}</div><h2>{html.escape(shown_title(movie))}</h2></a>"
+            f"<div class='cover'>{poster}</div><h2>{html.escape(shown_title(movie))}{tag_note(movie)}</h2></a>"
             f"<p>{movie.year or ''}{separator}{html.escape(movie.director)}</p>"
             f"<p>{status}</p></article>"
         )
@@ -1186,7 +1194,7 @@ def render_movie(
         ("Category", movie.category),
         ("Year", movie.year),
         ("Length", movie.length),
-        ("Rating", movie.rating),
+        ("Rating", shown_rating(movie)),
         ("Date", movie.date),
         ("Borrower", movie.borrower),
         ("Media label", movie.media_label),
@@ -1203,7 +1211,7 @@ def render_movie(
         ("Framerate", movie.framerate),
         ("File size", movie.file_size),
         ("User rating", movie.user_rating),
-        ("Color tag", movie.color_tag),
+        ("Color tag", tag_name(movie)),
         ("File path", movie.file_path or movie.extras.get("native_file_path", "")),
         ("Actors", movie.actors),
         ("Description", movie.description),
@@ -1227,28 +1235,7 @@ def render_movie(
                 for field in custom
             )
             details += f"<h2>Custom Fields</h2><dl>{values}</dl>"
-        extras = supplementary_rows(movie)
-        if extras:
-            records = "".join(
-                f"<dt>{html.escape(row.title or f'Extra {index}')}</dt>"
-                f"<dd>{html.escape(row.description)}</dd>"
-                + (f"<dd>Picture: {html.escape(row.picture)}</dd>" if row.picture else "")
-                + extra_image(
-                    stored,
-                    supplementary_rows(stored)[index - 1],
-                    index,
-                    pictures,
-                    editor=bool(editor),
-                )
-                + "".join(
-                    f"<dd>{label}: {web_link(value) if key == 'url' else html.escape(value)}</dd>"
-                    for key, (_, label) in EXTRA_DETAILS.items()
-                    if (value := getattr(row, key))
-                )
-                + ("<dd>Checked</dd>" if row.checked else "")
-                for index, row in enumerate(extras, 1)
-            )
-            details += f"<h2>Extras</h2><dl>{records}</dl>"
+        details += movie_extras(movie, stored, pictures, editor=bool(editor))
         query["movie_view"] = "template"
         switch_label = "HTML movie card"
     view_url = html.escape(urlencode(query), quote=True)
@@ -1693,7 +1680,8 @@ main form>:is(h2,h3) {{flex-basis:100%;margin-bottom:0}}
 .backup-list td:nth-child(6) a {{display:inline-block;margin-right:1rem}}
 }}
 @media(forced-colors:active) {{:focus-visible {{outline:3px solid Highlight!important}}}}
-</style><script src='/catalog-keys.js' defer></script></head><body>{body}</body></html>"""
+{DISPLAY_CSS}
+</style><script src='/catalog-keys.js' defer></script></head><body{body_attributes()}>{body}</body></html>"""
 
 
 _KEYBOARD_SCRIPT = """
@@ -1762,23 +1750,25 @@ if (finder) {
     target.scrollIntoView({block:"center"});
   });
 }
-const expression = document.querySelector("input[name=expression]");
-if (expression) {
-  // Without this script the help lists the text to type.
-  for (const code of document.querySelectorAll(".search-help code[data-insert]")) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = code.textContent;
-    button.addEventListener("click", () => {
-      const text = code.dataset.insert;
-      const start = expression.selectionStart ?? expression.value.length;
-      expression.setRangeText(text, start, start, "end");
-      const cursor = start + Number(code.dataset.cursor);
-      expression.focus();
-      expression.setSelectionRange(cursor, cursor);
-    });
-    code.replaceWith(button);
-  }
+// Without this script the help lists the text to type.
+for (const code of document.querySelectorAll(".search-help code[data-insert]")) {
+  const target = document.getElementById(code.closest(".search-help").dataset.insertInto)
+    || document.querySelector("input[name=expression]");
+  if (!target) continue;
+  // A text area starts with the cursor before its text.
+  if (target.selectionEnd === 0) target.setSelectionRange(target.value.length, target.value.length);
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = code.textContent;
+  button.addEventListener("click", () => {
+    const text = code.dataset.insert;
+    const start = target.selectionStart ?? target.value.length;
+    target.setRangeText(text, start, start, "end");
+    const cursor = start + Number(code.dataset.cursor ?? text.length);
+    target.focus();
+    target.setSelectionRange(cursor, cursor);
+  });
+  code.replaceWith(button);
 }
 const batch = document.getElementById("batch-selection");
 if (batch) {
@@ -2048,6 +2038,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             valid = super().parse_request()
             # Each visitor chooses the title that pages show.
             use_request_style(title_style_from(self._preferences()) if valid else STANDARD)
+            use_display(self._preferences() if valid else {})
             return valid
 
         def _session(self) -> str | None:
@@ -2155,11 +2146,15 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 len(parts) not in {2, 3, 4}
                 or not parts[1].isascii()
                 or not parts[1].isdecimal()
-                or (len(parts) > 2 and parts[2] != "extras")
+                or (len(parts) > 2 and parts[2] not in {"extras", web_extra_values.NAME})
             ):
                 self.send_error(404)
                 return
             movie = service.catalog.get(int(parts[1]))
+            if parts[2:] == [web_extra_values.NAME]:
+                body = web_extra_values.values_page(movie, service, csrf, lang)
+                self._editor_page("Extra Values", body, lang=lang)
+                return
             if len(parts) == 3:
                 query = urlparse(self.path).query
                 self._editor_page(
@@ -2175,7 +2170,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 )
                 return
             revision = f"<input type='hidden' name='revision' value='{movie_revision(movie)}'>"
-            actions = f"<p><a href='/edit/{movie.number}/extras'>Manage Extras</a></p>" + post_form(
+            links = f"<p><a href='/edit/{movie.number}/extras'>Manage Extras</a></p>"
+            links += web_extra_values.values_link(movie, service.catalog.metadata)
+            actions = links + post_form(
                 f"/edit/{movie.number}/checked",
                 csrf,
                 revision + f"<button>{'Uncheck' if movie.checked else 'Check'}</button>",
@@ -2304,13 +2301,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             elif path == "/manage/template":
                 self._editor_page(
                     "Preview HTML template",
-                    post_form(
-                        path,
-                        csrf,
-                        "<p>A movie list between $$ITEM_BEGIN and $$ITEM_END shows up to 25 movies, "
-                        "starting with the chosen movie. Use $$ITEM_PICTURE to show pictures.</p>"
-                        "<label>Movie number <input type='number' name='number' min='1' required></label>"
-                        "<label>AMC template (basic formatting without attributes)<textarea name='template' rows='8' cols='48' maxlength='16384'>&lt;h2&gt;$$ITEM_FORMATTEDTITLE&lt;/h2&gt;&lt;p&gt;$$ITEM_DIRECTOR&lt;/p&gt;</textarea></label><button>Preview</button>",
+                    template_page(
+                        state.templates, self._session() or "", service.catalog, csrf, query
                     ),
                 )
             elif path == "/manage/export":
@@ -3275,18 +3267,16 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 self._editor_page("Reader accounts", readers_page(state.auth, csrf, name))
                 return None
             if path == "/manage/template":
-                from .web_template import preview_template
-
-                body = preview_template(
+                body, status = template_post(
+                    state.templates,
+                    session,
                     service.catalog,
-                    service.catalog.get(int(form["number"])),
-                    form["template"],
+                    csrf,
+                    form,
                     served=lambda movie, extra: _serves_picture(service, movie, extra),
                     source_name=service.path.name,
                 )
-                self._editor_page(
-                    "HTML template preview", f"<div class='template-preview'>{body}</div>"
-                )
+                self._editor_page("HTML template preview", body, status=status)
                 return None
             if path == "/manage/import":
                 if "catalog" not in uploads:
@@ -4055,7 +4045,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             else:
                 try:
                     if adding:
-                        number = service.add(replacement, learn=True).number
+                        free = new_number({item.number for item in service.catalog})
+                        number = service.add(replacement, number=free, learn=True).number
                     else:
                         service.replace(movie.number, replacement, learn=True)
                     state.entry.note_used(
@@ -4213,6 +4204,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         {f"extra:{name}": [form.get(name, "")] for name in SUGGESTED_EXTRA_FIELDS}
                     )
                 return back
+            elif action == web_extra_values.NAME:
+                return web_extra_values.move_value(service, movie, form)
             elif action == "remove":
                 if form.get("confirm") != "yes":
                     raise ValueError("Confirm removal before continuing.")

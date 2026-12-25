@@ -18,6 +18,15 @@ class Heading:
     rows: Sequence[str]
 
 
+@dataclass(frozen=True)
+class Section:
+    """The rows below one heading. Without groups, the heading is empty."""
+
+    heading: str
+    opened: bool
+    rows: Sequence[str]
+
+
 class MovieTable(ttk.Treeview):
     """A list whose rows are movie numbers, whatever the grouping.
 
@@ -116,6 +125,28 @@ class MovieTable(ttk.Treeview):
         super().focus(iid)
         super().selection_set(iid)
 
+    def sections(self) -> list[Section]:
+        """Return the list as it is shown, with the rows of closed headings."""
+        rows = super().get_children
+        if not self._headings:
+            return [Section("", True, rows())]
+        return [Section(iid, self.is_open(iid), rows(iid)) for iid in self._headings]
+
+    def is_open(self, iid: str) -> bool:
+        return bool(super().item(iid, "open"))
+
+    def heading_text(self, iid: str) -> str:
+        """Return the text of a heading with its mark, or nothing for a movie."""
+        return str(self.set(iid, "title")) if iid in self._headings else ""
+
+    def heading_of(self, row: str) -> str:
+        return self.parent(row) if super().exists(row) else ""
+
+    def is_shown(self, row: str) -> bool:
+        """Tell whether a row is not below a closed heading."""
+        heading = self.heading_of(row)
+        return not heading or self.is_open(heading)
+
     def group_rows(self) -> set[str]:
         """Return the movies in every group that has a selected row."""
         chosen = {iid if iid in self._headings else self.parent(iid) for iid in super().selection()}
@@ -138,7 +169,7 @@ class MovieTable(ttk.Treeview):
     def _number(self, iid: str) -> str:
         return "" if iid in self._headings else iid.partition(":")[0]
 
-    def _row(self, number: object) -> str:
+    def row_of(self, number: object) -> str:
         """Return the row of a movie. The row in use wins over its first one."""
         text = str(number)
         return self._near if self._near in self._copies.get(text, ()) else text
@@ -154,7 +185,7 @@ class MovieTable(ttk.Treeview):
     def _rows(self, items: tuple[Any, ...]) -> list[str]:
         if len(items) == 1 and isinstance(items[0], (tuple, list)):
             items = tuple(items[0])
-        return [self._row(item) for item in items]
+        return [self.row_of(item) for item in items]
 
     def selection_set(self, *items: Any) -> None:
         super().selection_set(self._rows(items))
@@ -177,19 +208,19 @@ class MovieTable(ttk.Treeview):
 
     def focus(self, item: Any = None) -> Any:
         if item is not None:
-            return super().focus(self._row(item))
+            return super().focus(self.row_of(item))
         row = super().focus()
         if row not in self._headings:
             self._near = row
         return self._number(row)
 
     def see(self, item: str | int) -> None:
-        row = self._row(item)
+        row = self.row_of(item)
         super().see(row)  # This also opens the heading.
         self._mark(self.parent(row), True)
 
     def bbox(self, item: str | int, column: Any = None) -> Any:  # type: ignore[override]
-        return super().bbox(self._row(item), column)
+        return super().bbox(self.row_of(item), column)
 
     def identify_row(self, y: int) -> str:
         row = super().identify_row(y)

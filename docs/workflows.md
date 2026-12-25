@@ -220,8 +220,8 @@ Choose **Keep both** to give incoming movies new numbers. Files from other progr
 The review lists what is special about a file under **Notes about this file**. Read them first.
 
 - **Kept as extra values** names values that have no movie field, such as a tagline or a price.
-  The file keeps them, but the movie windows do not show them. Add a custom field with the same name before the
-  import to see and edit one.
+  The file keeps them. Use **Movie → Extra Values** to read and copy them, or to make a custom
+  field of one. Add a custom field with the same name before the import to fill it at once.
 - An AMC catalog has no place for extra values. There they become lines in the comments of new
   and replaced movies.
 - **Not imported** names what is left out, such as the birth years of actors.

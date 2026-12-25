@@ -143,6 +143,9 @@ You can also use the names of the program, such as `[file_path]`.
 
 Your **custom fields** use their tag: `[Shelf]`. Numbers, dates and yes/no fields compare as such.
 
+Values that an import kept without a field cannot be searched here. Turn them into a custom field
+first.
+
 **Collection** details:
 `[Favorite]`, `[Watchlist]`, `[Wishlist]`, `[Viewings]`, `[LastViewed]`, `[DueDate]`,
 `[Overdue]`, `[Edition]`, `[CopyType]`, `[Shelf]`, `[Box]`, `[Franchise]`,

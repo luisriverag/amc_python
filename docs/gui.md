@@ -110,8 +110,9 @@ catalog. Search and text controls keep their own editing keys.
   results. **Edit → Select All** selects the displayed movies,
   including the active group, for actions such as **Check Selection** and
   **Uncheck Selection**.
-- **View → Sort Movies…** remembers up to three sort fields, each with its
-  own direction. This dialog sorts the view. Clicking a column heading
+- **View → Sort Movies…** sorts by as many fields as you like, each with its
+  own direction. **Add a field** adds a row, **Add all fields** adds the rest, and
+  **Move up** changes the order. This dialog sorts the view. Clicking a column heading
   returns to single-column sorting. The desktop remembers the sort order.
 
 - **Advanced Search** combines built-in fields and custom-field tags with
@@ -135,16 +136,23 @@ catalog. Search and text controls keep their own editing keys.
 - Choose **Thumbnails** in the layout picker to browse the current
   filtered results as poster tiles. Page through the results or use the
   existing movie navigation commands. Ctrl-click a tile to toggle it in
-  the selection. **View → Grid Settings** sets the thumbnail size, table
-  row spacing, and color-tag highlighting.
+  the selection. **View → Grid Settings** sets the table row spacing and
+  color-tag highlighting. Below the thumbnails, change their size, hide the titles
+  and show check boxes. Arrow keys move between tiles and Shift extends the
+  selection. Pictures load when they come into view.
 - **Movie → Color Tag** applies one of original AMC's numbered colors to
-  the selection. **No tag** clears it. One Undo reverses the batch.
+  the selection. **No tag** clears it. One Undo reverses the batch. **Edit movie**
+  shows the name and color of the tag.
+- **Movie → Extra Values…** lists values that an import kept because no field
+  matched them. Read or copy a value, or use **Make a Custom Field…** to move it to a
+  new field in every movie that has it. The movie editor lists the values too.
 
 - Use **Group by** to browse the current search and filter results by any movie
   field, custom field or Extra field. The table shows a heading for each group.
   Click a heading to open or close it. **View → Groups** opens or closes all of
   them. Pick a group in the list beside **Group by** to see only its movies.
-  Thumbnails show no headings, but the list of groups works there too. A
+  Thumbnails have the same headings. On a heading, press Return to open or close the
+  group, or use the Left and Right arrow keys. A
   category such as Action, Thriller appears in both groups, while **All groups**
   counts each movie once.
 - **Group options…** sets how to make and show the groups:
@@ -625,7 +633,10 @@ selection, or click one box. **More**, or a right-click on an Extra, also offers
 - **Import Files…** to add an Extra for each file. Images become pictures and
   other files become links.
 - **Sort Extras** by one field. This saves the new order.
-- **Sort by Several Fields…** uses up to three fields, each with its own direction.
+- **Show Extras Sorted By** changes only the order on the screen, for every movie.
+  The catalog keeps its order. Moving Extras up and down is off in the meantime.
+- **Sort by Several Fields…** uses any number of fields, each with its own direction.
+  Tick **Only change the order on the screen** to leave the catalog alone.
   Sort this movie, or all, selected, checked or visible movies. One Undo reverses it.
 - **Open Link** and **Copy Link**. A web address opens in the browser. A file
   opens after you confirm.
@@ -654,7 +665,8 @@ Changes can be undone and carry through native AMC and XML export.
 already has it, the two can swap. Undo restores both.
 
 **File → Default Values** sets what new movies and Extras start with, including a
-picture and, for movies, a color tag. A default picture that is missing is left out. The values
+picture and, for movies, a color tag. **More movie fields** has titles, people, numbers
+and other fields. A default picture that is missing is left out. The values
 are saved in the catalog. Imports, scripts and copies do not use them.
 
 Fields such as **Category**, **Country** and **Media Type** list the values other

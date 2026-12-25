@@ -59,22 +59,22 @@ browser-downloaded macOS package remain separate acceptance checks.
 
 The [interface checklist](upstream/interface-checklist.tsv) compares every original
 control with the desktop and web. After batch 4,
-53 of 940 distinct controls are missing on the desktop and 110 on the web. When
+49 of 940 distinct controls are missing on the desktop and 86 on the web. When
 the review began, 422 were missing on the desktop. Work through these areas in order. Update the matching checklist rows and add tests with each change.
 
 | Order | Area | Work to do |
 | --- | --- | --- |
 | 1 | Code structure | Done: `gui.py` is split into [one module for each area](architecture.md). The Script Manager and the movie form are classes, and the main window and its menus are built in sections. The longest function left is the HTML template export. Split the others when their area changes. |
-| 2 | Extras | Done on the desktop: work with several Extras at once, sort, copy, paste, import files, and open links and pictures. Done on the web: change, check, remove, copy and sort several Extras, and show links and pictures. Done: thumbnails on the desktop. Done on the desktop and web: groups, and sorting by several fields in one or many movies. Done on the web: upload pictures, create Extras from pictures, and move to the previous or next Extra. Next: thumbnails on the web, and sorting for display only. |
-| 3 | Movie entry | Done: set default values for new movies and Extras. Done: suggest catalog values for fields such as country, category and media type. Done: edit those lists and their options. Done: list options, several values, templates and media properties for custom fields, with definition files. Done: change a movie's number or swap two. Done: choose the displayed title and how to treat leading articles. Next: drag custom fields in the movie form. |
+| 2 | Extras | Done on the desktop: work with several Extras at once, sort, copy, paste, import files, and open links and pictures. Done on the web: change, check, remove, copy and sort several Extras, and show links and pictures. Done: thumbnails on the desktop. Done on the desktop and web: groups, and sorting by several fields in one or many movies. Done on the web: upload pictures, create Extras from pictures, and move to the previous or next Extra. Done: thumbnails, display settings and changing several fields on the web, and sorting for display only. |
+| 3 | Movie entry | Done: set default values for new movies and Extras. Done: suggest catalog values for fields such as country, category and media type. Done: edit those lists and their options. Done: list options, several values, templates and media properties for custom fields, with definition files. Done: change a movie's number or swap two. Done: choose the displayed title and how to treat leading articles. Done: read extra values of an import and make custom fields of them. |
 | 4 | Import and export | Done: map CSV columns, choose rows and update existing movies only. Done: choose and order CSV export columns, and set quoting, line breaks and column titles. Done: export SQL. Done: choose what exports do with pictures, and copy Extra pictures with HTML templates. Done: resize copied pictures in HTML template exports. Done: remember the last choices of each export, save named settings and column maps, export Extras to CSV, and sort exports and reports by three fields. Done: choose what an import does with pictures and Extras, and import CSV files without headings. Done: replacement lists for file names, and saved media import choices with fields, numbers and duplicates. Done: fill custom fields from CSV and media files. Done: sort the rows of the import review, and empty the replacement list. Done: read languages, subtitles and audio channels from media files. Done: notes in the import review, match by any field, reload the file and choose its text encoding. Next: import from a database. |
 | 5 | Pictures | Done: convert, resize, relink and remove pictures across a selection or a catalog, with a preview and Undo. Done: show picture size, format and path in the viewer. Done: choose storage when setting, dropping or pasting a picture. Done: rename copied pictures and export many pictures under chosen names. |
 | 6 | Loans and statistics | Done: manage loans and the borrower list, and lend or return groups. Done: show statistics as charts, with custom and Extra fields, and save them as PNG, SVG or CSV. Done: copy the numbers, remember the chart options, and copy the chart picture on Linux. |
 | 7 | Web | Done: edit catalog properties. Done: renumber movies. Done: a preferences page, About and Help. Done: delete custom fields and change their type, position and default. Done: choose selected movies for exports and reports. Done: accept dropped pictures, copy pictures with HTML exports, and show any field as a table column. |
 | 8 | Scripts | Done: skip one movie and exclude single changes in the preview. Done: filter by language. Done: search in the desktop editor. Done: edit script properties in a form. Done: restore default options. Done: run on all, checked or shown movies, leave out single changes of Extras, lock fields from a list, start new scripts and list recent ones. Done: windows for the questions of a script, and safe updates with older versions. Next: a debugger. |
-| 9 | Search and grouping | Done: group by any field, first letters, date part and number range, with group options, on the desktop, web and command line. Done: insert field names and operators in Advanced Search. Done: edit the list of web search addresses. Done: [search expressions](search.md) of the original program, with Extras. Next: show group headings in desktop thumbnails. |
-| 10 | Preferences | Done: change shortcuts, file window folders, the number of recent catalogs, the proxy, startup, questions, double-click and new movie choices in Preferences pages. Export choices are saved too. Media import choices are saved too. Done: set a default color tag and picture for new movies. Done: set how to keep script pictures. Next: show check boxes in thumbnails. Windows appearance settings without a Tk counterpart are marked N/A. |
-| 11 | Templates and printing | Done: list recent templates, and add New and Save to the editor. Done: show movie lists, Extra lists and pictures in the web preview, and stored Extra pictures in print layouts. Done: sort web reports. Next: list the template tags on the web. Export RTF only if collectors ask for it. |
+| 9 | Search and grouping | Done: group by any field, first letters, date part and number range, with group options, on the desktop, web and command line. Done: insert field names and operators in Advanced Search. Done: edit the list of web search addresses. Done: group headings in thumbnails, and any number of sort fields on the desktop. Done: [search expressions](search.md) of the original program, with Extras. |
+| 10 | Preferences | Done: change shortcuts, file window folders, the number of recent catalogs, the proxy, startup, questions, double-click and new movie choices in Preferences pages. Export choices are saved too. Media import choices are saved too. Done: set a default color tag and picture for new movies. Done: set how to keep script pictures. Done: check boxes in thumbnails, and display choices for each browser on the web. Windows appearance settings without a Tk counterpart are marked N/A. |
+| 11 | Templates and printing | Done: list recent templates, and add New and Save to the editor. Done: show movie lists, Extra lists and pictures in the web preview, and stored Extra pictures in print layouts. Done: sort web reports. Done: list the template tags and save templates on the web. Export RTF only if collectors ask for it. |
 
 Compare the riskiest rows with the original program on Windows. The review read
 source code only.
@@ -83,26 +83,21 @@ source code only.
 
 The most useful work comes first. The checklist names the exact controls.
 
-1. **Web Extras:** thumbnails, display settings, and changing several fields of
-   several Extras at once.
-2. **Script Manager:** stop at each script message on the web, translate the web
+1. **Script Manager:** stop at each script message on the web, translate the web
    pages of the Script Manager, and keep recent scripts on the web between sessions.
-3. **Pictures from media files:** turn the pictures of a media import into Extras.
-4. **Media details:** read languages, subtitles and channels of AVI files and discs.
-5. **Default values:** the remaining movie fields, such as titles and people.
-6. **Movie list:** group headings and check boxes in thumbnails, and hiding the
-   titles below them.
-7. **Sorting:** more than three fields, and sorting Extras for display only.
-8. **Web templates and settings:** a list of template tags, saved templates, row
-   colors by tag, and the choices that only the desktop Preferences have.
-9. **Import review:** import from a database, read a folder of NFO files, and
-   show extra values in the movie windows.
-10. **Custom fields in the movie form:** drag and resize them.
-11. **Editors:** syntax colors for scripts and templates, and a script debugger.
-12. **Printing:** visual report layouts and RTF.
+2. **Pictures from media files:** turn the pictures of a media import into Extras.
+3. **Media details:** read languages, subtitles and channels of AVI files and discs.
+4. **Import review:** import from a database, and read a folder of NFO files.
+5. **Editors:** syntax colors for scripts and templates, and a script debugger.
+6. **Printing:** visual report layouts and RTF.
+7. **Web sorting:** more than three fields for the movie list and exports.
+8. **Web templates:** use a saved template for the HTML layout and for exports.
 
 Not planned: a separate help button in every window, and a credits page. Tk cannot
-copy pictures to other programs on Windows and macOS, so save the chart there.
+copy pictures to other programs on Windows and macOS, so save the chart there. Custom
+fields in the movie form cannot be dragged or resized. The original saves their places
+in pixels of its own window, which do not fit larger text, narrow windows or a browser.
+The order of the fields can be changed, and the original's layout stays in the file.
 
 ### Work batches after 0.9.3
 

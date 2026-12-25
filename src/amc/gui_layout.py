@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import functools
-import math
 import tkinter as tk
 from collections.abc import Callable
 from dataclasses import replace
@@ -22,8 +21,6 @@ from .preferences import (
     MOVIE_TABLE_COLUMNS,
     THUMBNAIL_SIZES,
 )
-from .presentation import COLOR_TAGS as _COLOR_TAGS
-from .title_display import shown_title
 from .translations import local
 
 if TYPE_CHECKING:
@@ -102,10 +99,6 @@ _TOOLBAR_STROKES = {
     "Move up": ((3, 8, 8, 3, 13, 8), (8, 3, 8, 13)),
     "Move down": ((3, 8, 8, 13, 13, 8), (8, 3, 8, 13)),
 }
-
-_THUMBNAIL_WIDTHS = {"Small": 80, "Medium": 120, "Large": 160}
-
-_THUMBNAIL_PAGE_SIZE = 24
 
 
 def _configure_style(self: CatalogWindow) -> None:
@@ -340,6 +333,8 @@ def _grid_settings_dialog(self: CatalogWindow) -> None:
                 parent=dialog,
             )
             return
+        if size.get() != self._preferences.thumbnail_size:
+            self._set_options(thumbnail_width=0)
         self._preferences = replace(
             self._preferences,
             grid_font_size=points.get(),
@@ -360,124 +355,6 @@ def _grid_settings_dialog(self: CatalogWindow) -> None:
     ttk.Button(actions, text="Apply", command=apply, default="active").pack(side="left")
     dialog.bind("<Escape>", lambda _event: dialog.destroy())
     make_modal(dialog)
-
-
-def _scroll_thumbnails(self: CatalogWindow, event: tk.Event) -> str:
-    self.thumbnail_canvas.yview_scroll(-1 if event.delta > 0 else 1, "units")
-    return "break"
-
-
-def _reflow_thumbnails(self: CatalogWindow, _event: tk.Event | None = None) -> None:
-    width = self.thumbnail_canvas.winfo_width()
-    tile_width = _THUMBNAIL_WIDTHS[self._preferences.thumbnail_size] + 30
-    columns = max(1, width // tile_width)
-    self.thumbnail_canvas.itemconfigure(self._thumbnail_window, width=width)
-    for index, tile in enumerate(self._thumbnail_buttons.values()):
-        tile.grid(row=index // columns, column=index % columns, padx=4, pady=4, sticky="n")
-
-
-def _thumbnail_step(self: CatalogWindow, delta: int) -> None:
-    self._thumbnail_page += delta
-    self._render_thumbnails(follow_selection=False)
-
-
-def _select_thumbnail(self: CatalogWindow, item: str, *, toggle: bool = False) -> str:
-    if toggle:
-        self.table.selection_toggle(item)
-    else:
-        self.table.selection_set(item)
-    self.table.focus(item)
-    self._thumbnail_buttons[item].focus_set()
-    self.selection_changed()
-    return "break"
-
-
-def _toggle_thumbnail(self: CatalogWindow, item: str, _event: tk.Event) -> str:
-    return self._select_thumbnail(item, toggle=True)
-
-
-def _edit_thumbnail(self: CatalogWindow, item: str, _event: tk.Event) -> str:
-    self._select_thumbnail(item)
-    if self.service.is_writable or self._preferences.options.double_click != "edit":
-        self._double_click()
-    return "break"
-
-
-def _render_thumbnails(self: CatalogWindow, *, follow_selection: bool = True) -> None:
-    rows = self.table.get_children()
-    selection = self.table.selection()
-    focus = self.table.focus()
-    active = focus if focus in selection else selection[0] if selection else ""
-    if follow_selection and active in rows:
-        self._thumbnail_page = rows.index(active) // _THUMBNAIL_PAGE_SIZE
-    pages = max(1, math.ceil(len(rows) / _THUMBNAIL_PAGE_SIZE))
-    self._thumbnail_page = max(0, min(self._thumbnail_page, pages - 1))
-    self.thumbnail_count.configure(
-        text=local(self, "Page {page} of {pages}").format(
-            page=self._thumbnail_page + 1, pages=pages
-        )
-        if rows
-        else local(self, "No movies to display")
-    )
-    self.thumbnail_previous.configure(state="normal" if self._thumbnail_page else "disabled")
-    self.thumbnail_next.configure(
-        state="normal" if self._thumbnail_page + 1 < pages else "disabled"
-    )
-    first = self._thumbnail_page * _THUMBNAIL_PAGE_SIZE
-    page_rows = rows[first : first + _THUMBNAIL_PAGE_SIZE]
-    same_page = tuple(self._thumbnail_buttons) == page_rows
-    scroll = self.thumbnail_canvas.yview()[0] if same_page else 0
-    for button in self._thumbnail_buttons.values():
-        button.destroy()
-    self._thumbnail_buttons.clear()
-    self._thumbnail_images.clear()
-    width = _THUMBNAIL_WIDTHS[self._preferences.thumbnail_size]
-    height = width * 3 // 2
-    for item in page_rows:
-        movie = self.service.catalog.get(int(item))
-        tile = self._thumbnail_cache.get(movie, self.service.path, width, height)
-        has_picture = tile is not None
-        if tile is None:
-            tile = Image.new("RGB", (width, height), "#dce6ef")
-        photo = _tk_photo(tile, master=self)
-        self._thumbnail_images.append(photo)
-        label = shown_title(movie)
-        color = movie.color_tag or 0
-        button = tk.Button(
-            self.thumbnail_tiles,
-            image=photo,
-            text=label if has_picture else f"{label}\n{local(self, 'No poster')}",
-            compound="top",
-            wraplength=width,
-            relief="sunken" if item in selection else "raised",
-            command=functools.partial(self._select_thumbnail, item),
-        )
-        if self._preferences.show_color_tags and 0 < color < len(_COLOR_TAGS):
-            tag_name, tag_color = _COLOR_TAGS[color]
-            button.configure(
-                text=f"{button.cget('text')}\n{tag_name}",
-                background=self._color_tag_tint(tag_color),
-                foreground="#17212b",
-            )
-        self._bind_results(button)
-        button.bind("<Control-Button-1>", functools.partial(self._toggle_thumbnail, item))
-        button.bind("<Control-space>", functools.partial(self._toggle_thumbnail, item))
-        button.bind("<Double-Button-1>", functools.partial(self._edit_thumbnail, item))
-        button.bind("<MouseWheel>", self._scroll_thumbnails)
-        self._thumbnail_buttons[item] = button
-    self._reflow_thumbnails()
-    self.thumbnail_canvas.yview_moveto(scroll)
-
-
-def _sync_thumbnail_selection(self: CatalogWindow) -> None:
-    selected = self.table.selection()
-    focus = self.table.focus()
-    active = focus if focus in selected else selected[0] if selected else ""
-    if active and active not in self._thumbnail_buttons:
-        self._render_thumbnails()
-    else:
-        for item, button in self._thumbnail_buttons.items():
-            button.configure(relief="sunken" if item in selected else "raised")
 
 
 def apply_layout(self: CatalogWindow) -> None:
@@ -749,64 +626,3 @@ def _update_movie_sort_headings(self: CatalogWindow) -> None:
                 self.table.heading(
                     key, text=(d.label or d.tag) + (marker if key == self.sort_field else "")
                 )
-
-
-def _sort_movies_dialog(self: CatalogWindow) -> None:
-    dialog = tk.Toplevel(self)
-    dialog.title("Sort Movies")
-    dialog.transient(self.winfo_toplevel())
-    body = ttk.Frame(dialog, padding=12)
-    body.pack(fill="both", expand=True)
-    fields = {label: name for name, label, _ in MOVIE_TABLE_COLUMNS}
-    for d in custom_field_definitions(self.service.catalog.metadata):
-        fields[f"{d.label} [{d.tag}]"] = "custom_" + d.tag
-    labels = {name: label for label, name in fields.items()}
-    configured = [
-        (self.sort_field or "title", self.sort_reverse),
-        *self._preferences.movie_secondary_sort,
-    ]
-    controls: list[tuple[ttk.Combobox, tk.BooleanVar]] = []
-    for index, caption in enumerate(("Sort by", "Then by", "Then by")):
-        row = ttk.Frame(body)
-        row.pack(fill="x", pady=4)
-        ttk.Label(row, text=caption, width=8).pack(side="left")
-        choices = tuple(fields) if index == 0 else ("None", *fields)
-        field = ttk.Combobox(row, state="readonly", values=choices, width=16)
-        field.pack(side="left", padx=4)
-        name, reverse = configured[index] if index < len(configured) else ("", False)
-        field.set(labels.get(name, "None" if index else labels["title"]))
-        descending = tk.BooleanVar(dialog, value=reverse)
-        ttk.Checkbutton(row, text="Descending", variable=descending).pack(side="left")
-        controls.append((translate_choices(self, field), descending))
-
-    def apply() -> None:
-        keys = [
-            (fields[field.get()], reverse.get())
-            for field, reverse in controls
-            if field.get() != "None"
-        ]
-        if len({name for name, _ in keys}) != len(keys):
-            messagebox.showerror(
-                local(dialog, "Sort Movies"),
-                local(dialog, "Choose each sort field once."),
-                parent=dialog,
-            )
-            return
-        (self.sort_field, self.sort_reverse), *secondary = keys
-        self._preferences = replace(
-            self._preferences,
-            movie_sort_field=self.sort_field,
-            movie_sort_reverse=self.sort_reverse,
-            movie_secondary_sort=tuple(secondary),
-        )
-        dialog.destroy()
-        self._update_movie_sort_headings()
-        self.refresh()
-        self._save_preferences()
-
-    actions = ttk.Frame(body)
-    actions.pack(fill="x", pady=(8, 0))
-    ttk.Button(actions, text="Apply", command=apply, default="active").pack(side="right")
-    ttk.Button(actions, text="Cancel", command=dialog.destroy).pack(side="right", padx=4)
-    dialog.bind("<Escape>", lambda _event: dialog.destroy())
-    make_modal(dialog, focus=controls[0][0])

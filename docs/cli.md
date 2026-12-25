@@ -106,7 +106,7 @@ Without these options, a CSV export writes common movie fields as comma-separate
 
 To sort the Extras inside each movie, run
 `amc -c movies.json sort-extras --by category --by title:desc --preview`, then repeat it without
-`--preview`. Give up to three fields. `--number 4` limits it to one movie and can be repeated.
+`--preview`. Give as many fields as you need. `--number 4` limits it to one movie and can be repeated.
 `--scope checked` uses the checked movies.
 
 To take pictures along, run `amc -c movies.json export-amc out/movies.amc --pictures pictures-folder`.
@@ -138,6 +138,10 @@ To list custom fields, run `amc -c movies.json custom-fields list`. `custom-fiel
 writes the definitions for this program or the original. `custom-fields import FILE` and
 `custom-fields clear` show what would change. Add `--apply` to save, and `--delete-values`
 if the change deletes values.
+
+`custom-fields extra-values` lists the values that an import kept without a field.
+`custom-fields adopt Price --type Integer` moves one to a new custom field in every movie that
+has it. `--tag` and `--label` choose other names.
 
 To count movies by a field, run `amc -c movies.json stats --by country`.
 Use names such as `media_type`, `decade`, `custom:Shelf` or `extra:category`.

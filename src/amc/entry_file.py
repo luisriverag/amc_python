@@ -10,7 +10,14 @@ from pathlib import Path
 from .filename_rules import FilenameRule, check_rules, rules_from
 from .suggestion_lists import SuggestionLists, lists_from_record, lists_record, with_used_values
 
+TEMPLATES = "web_templates"
 _FILE_LIMIT = 8 * 1024 * 1024
+
+
+def web_values(path: Path) -> dict[str, object]:
+    """Return what only the web server keeps in a desktop preferences file."""
+    stored = EntryFile(path).templates()
+    return {TEMPLATES: stored} if isinstance(stored, dict) else {}
 
 
 class EntryFile:
@@ -67,6 +74,13 @@ class EntryFile:
 
     def save_rules(self, rules: Iterable[FilenameRule]) -> None:
         self._write("filename_rules", [asdict(rule) for rule in check_rules(rules)])
+
+    def templates(self) -> object:
+        """Return the saved HTML templates of the web server, as they are in the file."""
+        return self._safe().get(TEMPLATES)
+
+    def save_templates(self, templates: Mapping[str, str]) -> None:
+        self._write(TEMPLATES, dict(templates))
 
     def note_used(self, used: Mapping[str, Iterable[str]]) -> None:
         """Add saved values to the lists that grow by themselves."""

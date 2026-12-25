@@ -1,5 +1,6 @@
 """Desktop command translations. Untranslated labels retain their English wording."""
 
+from .translations_display import DISPLAY_TEXTS
 from .translations_search import SEARCH_TEXTS
 from .translations_sync import SYNC_TEXTS
 
@@ -2700,10 +2701,6 @@ _COMMANDS = {
         "Estos ajustes del archivo no sustituyen los del catálogo: {names}",
         "Ces réglages du fichier ne remplacent pas ceux du catalogue : {names}",
     ),
-    "The catalog file keeps extra values, but the movie windows do not show them. To see one, add a custom field with the same name before the import.": (
-        "El archivo del catálogo conserva los valores extra, pero las ventanas de películas no los muestran. Para ver uno, añada antes de importar un campo personalizado con el mismo nombre.",
-        "Le fichier du catalogue garde les valeurs supplémentaires, mais les fenêtres des films ne les montrent pas. Pour en voir une, ajoutez un champ personnalisé du même nom avant l’importation.",
-    ),
     "View Page": ("Ver página", "Voir la page"),
     "Find More": ("Buscar más", "Chercher plus"),
     "Skip This Movie": ("Omitir esta película", "Passer ce film"),
@@ -3073,6 +3070,7 @@ _COMMANDS = {
 
 _COMMANDS.update(SYNC_TEXTS)
 _COMMANDS.update(SEARCH_TEXTS)
+_COMMANDS.update(DISPLAY_TEXTS)
 _LOOKUP = {k.casefold(): v for k, v in _COMMANDS.items()}
 
 

@@ -33,7 +33,8 @@ def test_new_movies_start_with_the_default_picture_flag_and_color(tmp_path):
         assert b"value='blank.png'" in page and b"<option value='4' selected>" in page
 
         form = request("/edit/new", cookie=cookie)[2]
-        assert b"name='color_tag' type='text' value='4'" in form
+        assert b"<select name='color_tag'>" in form
+        assert b"<option value='4' selected>Lime</option>" in form
         assert send("/edit/new", title="Two", color_tag="4")[0] == 303
         movie = load(service.path).get(2)
         assert (movie.picture, movie.checked, movie.color_tag) == ("blank.png", True, 4)

@@ -10,6 +10,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from .gui_common import movie_web_url
+from .gui_extra_values import ExtraValuesDialog
 from .gui_shortcuts import use_list_keys
 from .preferences import ICON_THEMES, MOVIE_TABLE_COLUMNS
 from .presentation import COLOR_TAGS as _COLOR_TAGS
@@ -195,6 +196,7 @@ def _movie_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
     add_action(movie_menu, "Loan In", "Loan In")
     movie_menu.add_command(label="Loans...", command=self.manage_loans)
     movie_menu.add_command(label="Loan History...", command=self.show_loan_history)
+    movie_menu.add_command(label="Extra Values...", command=lambda: ExtraValuesDialog(self))
     movie_menu.add_separator()
     add_action(movie_menu, "Set Pictures...", "Set Pictures")
     add_action(movie_menu, "Assign Pictures...", "Assign Pictures")

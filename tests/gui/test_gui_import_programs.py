@@ -167,7 +167,7 @@ def test_jellyfin_asks_once_and_never_saves_the_key(window, real_root):  # noqa:
                 break
     assert read.call_args.args[:2] == ("https://media.example.org", "secretkey1")
     assert read.call_args.kwargs["pictures"] is True
-    assert "do not show them" in "".join(map(str, shown[0].notes))
+    assert "Movie → Extra Values shows them" in "".join(map(str, shown[0].notes))
     assert "secretkey1" not in Path(window.preferences_path).read_text(encoding="utf-8")
     again = JellyfinDialog(window)
     assert again.server.get() == "https://media.example.org" and not again.token.get()

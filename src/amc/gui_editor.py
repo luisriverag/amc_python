@@ -19,7 +19,9 @@ from PIL import Image, UnidentifiedImageError
 
 from .accessibility import choose, describe
 from .custom_fields import shown_custom_fields, with_custom_values
+from .extra_values import extra_values
 from .gui_backups import saved_elsewhere
+from .gui_color_tag import ColorTagButton
 from .gui_common import _IMAGE_FILETYPES, _SERVICE_ERRORS, make_modal
 from .gui_custom_values import build_custom_field
 from .gui_folders import pick
@@ -423,7 +425,10 @@ class MovieEditor:
         self.picture_file = path
 
     def _build_canvas(self) -> None:
-        self.canvas = tk.Canvas(self.dialog, highlightthickness=0, width=760, height=600)
+        # Larger text needs more room, up to the width of the screen.
+        width = max(760, round(570 * float(self.dialog.tk.call("tk", "scaling"))))
+        width = min(width, max(760, self.dialog.winfo_screenwidth() - 40))
+        self.canvas = tk.Canvas(self.dialog, highlightthickness=0, width=width, height=600)
         scrollbar = ttk.Scrollbar(self.dialog, orient="vertical", command=self.canvas.yview)
         self.fields_frame = ttk.Frame(self.canvas)
         self.fields_frame.bind(
@@ -493,6 +498,21 @@ class MovieEditor:
             summary.insert("1.0", "\n".join(lines))
             summary.configure(state="disabled")
             self.section_targets["Extras and Loan"] = (related_group, summary)
+        if values := extra_values(self.movie, self.metadata):
+            group = ttk.LabelFrame(self.fields_frame, text=local(self.dialog, "Extra Values"))
+            group.pack(fill="x", padx=8, pady=(4, 8))
+            ttk.Label(
+                group,
+                text=local(self.dialog, "To edit one, make a custom field of it: {menu}").format(
+                    menu=f"{local(self.dialog, 'Movie')} → {local(self.dialog, 'Extra Values...')}"
+                ),
+                wraplength=560,
+            ).pack(anchor="w", padx=8, pady=(4, 0))
+            text = tk.Text(group, height=min(6, len(values) + 1), width=30, wrap="word")
+            text.pack(fill="x", padx=8, pady=4)
+            text.insert("1.0", "\n".join(f"{item.name}: {item.value}" for item in values))
+            text.configure(state="disabled")
+            self.section_targets["Extra Values"] = (group, text)
 
     def _start_layout(self) -> None:
         self.is_wide: bool | None = None
@@ -591,6 +611,9 @@ class MovieEditor:
                 continue
             if name == "picture":
                 self.field_widgets[name] = self.build_picture(row_frame)
+                continue
+            if name == "color_tag":
+                self.field_widgets[name] = ColorTagButton(self.window, row_frame, value)
                 continue
             if name in SUGGESTED_FIELDS:
                 self.field_widgets[name] = list_box(

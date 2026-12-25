@@ -2194,7 +2194,9 @@ def test_movie_editor_section_jump_keeps_unsaved_fields(real_root: tk.Tk, tmp_pa
     title = _labeled_entry(dialog, "Title")
     title.insert(0, "New ")
     navigation = next(
-        widget for widget in _descendants(dialog) if isinstance(widget, ttk.Menubutton)
+        widget
+        for widget in _descendants(dialog)
+        if isinstance(widget, ttk.Menubutton) and widget.cget("text") == "Go to section"
     )
     menu = dialog.nametowidget(navigation.cget("menu"))
     canvas = next(widget for widget in dialog.winfo_children() if isinstance(widget, tk.Canvas))
@@ -4639,7 +4641,13 @@ def test_default_values_prefill_the_add_forms(real_root, tmp_path):
     window.edit_new_record_defaults()
     real_root.update()
     dialog = next(item for item in _toplevels(real_root) if item.title() == "Default Values")
-    groups = [w for w in _descendants(dialog) if isinstance(w, ttk.LabelFrame)]
+    pages = next(w for w in _descendants(dialog) if isinstance(w, ttk.Notebook))
+    assert [pages.tab(tab, "text") for tab in pages.tabs()] == [
+        "New movies",
+        "More movie fields",
+        "New Extras",
+    ]
+    groups = [dialog.nametowidget(pages.tabs()[index]) for index in (0, 2)]
     _labeled_entry(groups[0], "Country").insert(0, "Spain")
     count = _labeled_entry(groups[0], "Media Count")
     count.insert(0, "many")

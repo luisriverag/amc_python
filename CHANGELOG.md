@@ -80,6 +80,18 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 - Wrong reader accounts at the start give a readable message without the secrets.
 - A test tries every address of the web server as guest, reader and editor.
 
+### Display
+
+- Thumbnails show group headings that open and close, check boxes and a size slider, and can hide the titles.
+- Sort movies on the desktop by any number of fields. Show Extras in another order without changing the catalog.
+- See values that an import kept without a field, in **Movie → Extra Values**, on the web and with `amc custom-fields extra-values`. Copy them, or make a custom field of one.
+- The movie editor shows the name and color of a color tag, not its number.
+- Default values cover the remaining movie fields, such as titles and people, and every text field of an Extra.
+- Web: rows and posters have the color of the tag. Preferences has row, poster, rating and number choices for each browser.
+- Web: Extras as thumbnails, with groups and display settings. Change several fields of several Extras in one step.
+- Web: a list of template tags beside the template preview, and saved templates.
+- The movie editor is wider when the text is larger, so no field is cut off.
+
 ### Fixed
 
 - The date of a movie in an AMC catalog can be cleared. Before, saving failed with a message about JSON.

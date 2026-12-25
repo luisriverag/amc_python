@@ -43,6 +43,7 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 - **Changed:** the web server refuses forms when a proxy does not pass on the name of the website. See [Behind a proxy](docs/deployment.md#behind-a-proxy).
 - An old page for default values, catalog properties, custom fields, loans, renumbering, pictures or Undo no longer overwrites newer changes.
 - Editors can block one reader without a restart. A reader can no longer end the sessions of others by signing in many times.
+- A reader can no longer use the session cookie to try editor secrets on another computer.
 - Wrong secrets slow down only the address they come from. Cookies are limited to HTTPS behind an HTTPS proxy.
 - Wrong reader accounts at the start give a readable message without the secrets.
 - A test tries every address of the web server as guest, reader and editor.

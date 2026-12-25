@@ -76,7 +76,7 @@ def test_a_disk_can_have_two_names_for_one_folder(folders, monkeypatch):
     catalog = folders / "catalog"
     access = PictureAccess(catalog / "movies.json")
     monkeypatch.setattr(PictureAccess, "roots", lambda self: (folders / "CATALOG",))
-    assert not access.allows(catalog / "catalog.png")
+    assert access.allows(catalog / "catalog.png") is (folders / "CATALOG").exists()
     real = picture_access._mark
     monkeypatch.setattr(picture_access, "_mark", lambda path: real(Path(str(path).lower())))
     if str(folders) == str(folders).lower():

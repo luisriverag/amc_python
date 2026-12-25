@@ -13,6 +13,7 @@ These files are planning snapshots. Save both in the same folder and open the HT
 | Install or upgrade | [Desktop packages](packages.md) · [First catalog](getting-started.md) · [macOS launch checks](packages.md#macos-troubleshooting) |
 | Bring an existing collection | [AMC, XML, CSV or JSON](getting-started.md#import-an-existing-collection) · [DVD Profiler, GCstar, Kodi or Jellyfin](workflows.md#import-from-another-application) |
 | Select, edit or undo | [Desktop shortcuts](gui.md#selection-and-catalog-shortcuts) · [Selective rollback and sync](workflows.md#restore-a-field-without-discarding-later-work) |
+| Find movies with conditions | [Search expressions](search.md) |
 | Track copies, purchases or loans | [Collection profiles](workflows.md#manage-copies-and-personal-information) · [Loans and viewing history](workflows.md#lend-movies-and-record-viewings) |
 | Customize the desktop or print | [Workspaces](workflows.md#personalize-the-desktop) · [Print preview](gui.md#printing-and-language) |
 | Move or recover a library | [Choose a backup](getting-started.md#back-up-and-restore) · [Recover a snapshot](cli.md#recovering-an-automatic-snapshot) |
@@ -27,6 +28,7 @@ These files are planning snapshots. Save both in the same folder and open the HT
   and safety-sensitive operations.
 - [Desktop interface](gui.md) — Tk setup, supported workflows, and limitations.
 - [Web interface and REST API](web.md) — browsing, authenticated editing, and API routes.
+- [Search expressions](search.md) — fields, operators, functions and examples for every interface.
 - [MCP server](mcp.md) — agent setup, catalog tools, and transport options.
 - [Deployment](deployment.md) — run and maintain the web service on a host or with Docker.
 

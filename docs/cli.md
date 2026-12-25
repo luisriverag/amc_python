@@ -175,8 +175,12 @@ field set: `--field NAME` restricts matching to one `Movie` field,
 substring, and `--reverse` returns movies that do *not* match instead of ones
 that do. An unknown `--field` returns status 2. Without `--field`, matching
 checks the same broad default set as before (`amc.catalog.
-DEFAULT_SEARCH_FIELDS`). Upstream's expression-evaluation search mode and its
-distinct "Find Next" (jump-to-match) vs. live-filter modes are not
+DEFAULT_SEARCH_FIELDS`). `--expression` adds a condition such as
+`'[Year] >= 2000 and [Director] <-- "Scott"'`, with or without `QUERY`. Without
+`QUERY`, `--reverse` returns the movies that do not match the condition.
+`list`, `groups`, `stats`, the `export-` commands, `sort-extras` and `run-script`
+have the same option. `search-help` lists the fields, operators and functions,
+also as `--json`. See the [search guide](search.md). Upstream's distinct "Find Next" (jump-to-match) vs. live-filter modes are not
 implemented — this command always filters, matching the desktop's own search
 bar.
 

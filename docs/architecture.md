@@ -45,7 +45,8 @@
 | `sync_build.py`, `sync.py` | Work out the result of the choices, and replace both files or none | Windows and commands |
 | `gui_sync.py`, `cli_sync.py`, `translations_sync.py` | The sync windows, the `sync` commands and their texts | Comparison and write rules |
 | `gui_jellyfin.py`, `cli_import.py` | The Jellyfin window and the import commands | Format-specific rules |
-| `advanced_search.py`, `workspace.py`, `translations.py` | Filter rules, desktop customization and translated strings | File format policy |
+| `expression.py`, `expression_tokens.py`, `expression_values.py`, `advanced_search.py` | [Search expressions](search.md): reading, calculating, and the fields of a movie | Running Python code from text |
+| `workspace.py`, `translations.py` | Desktop customization and translated strings | File format policy |
 | `grouping.py`, `web_grouping.py` | How movies form groups, and the group controls of the web catalog | Widgets and catalog changes |
 | `search_sites.py` | The list of web search addresses, its checks, and filling in the fields | Opening a website |
 | `library_tools.py`, `template_editor.py` | Media tools, printable HTML and movie template editing | Native FreeReport compatibility |

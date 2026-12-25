@@ -53,7 +53,9 @@ group by Year in steps of 10 and round down. Links keep these choices when you
 turn the page, sort, or edit a movie. **Preferences** can store them too.
 
 **Field names and operators**, under **Advanced search**, lists the exact text to
-use. With JavaScript, select an item to insert it at the cursor.
+use, with examples. With JavaScript, select an item to insert it at the cursor. A
+mistake is marked in the expression. The [search guide](search.md) explains every
+part. The API accepts the same text: `/api/v1/movies?expression=…`.
 
 A movie page has **Search on the web** links to look up the movie on other
 websites. A link sends the fields in its address to that website. To choose the

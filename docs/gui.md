@@ -115,10 +115,12 @@ catalog. Search and text controls keep their own editing keys.
   returns to single-column sorting. The desktop remembers the sort order.
 
 - **Advanced Search** combines built-in fields and custom-field tags with
-  comparisons, contains (`<--`), parentheses, and `not`, `and`, `or`.
+  comparisons, contains (`<--`), regular expressions, calculations and dates.
   For example, `[Year] >= 2000 and [Director] <-- "Scott"` narrows the current
   search results. **Insert field** and **Insert operator** put the exact text at
-  the cursor. The fields include your custom fields, but not Extras. Use **Clear filters** to reset both search modes.
+  the cursor. The window checks the text while you type and shows examples. The
+  fields include your custom fields and Extras. The [search guide](search.md)
+  explains every part. Use **Clear filters** to reset both search modes.
 - In **Edit movie**, use **Go to section** to reach pictures and custom fields
   while keeping unsaved changes. If a movie has extras or is on loan, the
   **Extras and Loan** section shows the extra titles and current borrower.

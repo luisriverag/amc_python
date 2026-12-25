@@ -5,6 +5,16 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ## [Unreleased]
 
+### Search expressions
+
+- Advanced Search reads the expressions of the original program: regular expressions (`<==`), calculations, joined text, casts, dates, `? :` and `(eval)`. See the [search guide](docs/search.md).
+- Search Extras: `[ETitle] <-- "trailer"`, or `any`, `all`, `none` and `count` for exact questions.
+- Search loans, pictures, favorites, viewings and other collection details.
+- The window checks the expression while you type, and says what is wrong and where. Examples can be inserted.
+- The command line, the HTTP API and MCP accept the same expressions. `amc search-help` lists every part.
+- An expression that would run too long stops with a readable message.
+- **Changed:** dates such as `"20/09/2014"` now compare as dates with a date field. Full Windows paths need no doubled backslashes. Sizes such as `700+699` can be searched. Other saved filters give the same results.
+
 ### Backups and recovery
 
 - See all backups of a catalog in **File → Backups**, on the web page **Backups** and with `amc backups`: date, size, movies and whether each can be read. The last good one is named.

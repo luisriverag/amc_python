@@ -235,7 +235,12 @@ def properties_form(catalog: Catalog, csrf: str, path: Path) -> str:
         f"<dt>{label}</dt><dd>{html.escape(value)}</dd>"
         for label, value in file_details(path, catalog.metadata).items()
     )
-    form = post_form("/manage/properties", csrf, fields + "<button>Save</button>")
+    form = post_form(
+        "/manage/properties",
+        csrf,
+        fields + "<button>Save</button>",
+        attributes="class='editor-form'",
+    )
     return form + f"<h2>Catalog file</h2><dl>{details}</dl>"
 
 
@@ -276,6 +281,7 @@ def defaults_form(catalog: Catalog, csrf: str, lists: SuggestionLists = NO_LISTS
         f"{box('date_today', 'Set the date to today')}</fieldset>"
         f"<fieldset><legend>New Extras</legend>{extras}{box('extra_checked', 'Checked')}</fieldset>"
         "<button>Save</button>",
+        attributes="class='editor-form'",
     ) + suggestion_lists(
         {
             **{

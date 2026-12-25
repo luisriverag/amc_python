@@ -682,8 +682,9 @@ installer scripts and representative revisions as runtime regression tests.
 - [ ] **Finish tree picker presentation.** Verify heading display and
   group sorting against original AMC. Offline tests cover alphabetic sorting
   with headings and preservation of the original result IDs.
-- [ ] **Verify text and numeric helpers.** Compare `UTF8Encode`, `Ord`,
-  `FloatToStr` and `StringReplace2` in 0.7.0 with original AMC. Bounded regex
+- [ ] **Verify text and numeric helpers.** A table of tests now compares text,
+  number, list and loop behaviour with the source code of the original. Repeat it
+  with the original program. Bounded regex
   search, captures and replacement now follow the TRegExpr dialect. Compare
   their results with original AMC.
 - [ ] **Verify field enumeration and batch state.** Compare `GetFieldCount`,
@@ -691,8 +692,8 @@ installer scripts and representative revisions as runtime regression tests.
   and the lifetime of static values across movies and script runs. Variables
   now persist within a batch, as inferred from original scripts. Plan
   preview and confirmation for scripts that queue new movies.
-- [ ] **Extend provider request support.** Cover request headers,
-  referers, cookies, and redirects where the core importers need them.
+- [ ] **Extend provider request support.** Request headers, referers and
+  cookies now work in live runs. Cover redirects where the core importers need them.
   Verify recording fidelity and retain explicit destination approval and
   request limits for live HTTPS.
 - [ ] **Cover remaining picture and file operations.** Prioritize picture

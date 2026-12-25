@@ -24,20 +24,35 @@ The [integration tests](../tests/integration/test_release_workflows.py) cover pr
 
 ## Installer script audit
 
-The December 24, 2026 Linux sweep covered all 242 upstream entries. It returned
-84 previews, reached 137 unrecorded requests, and stopped at 21 other blockers.
+The December 25, 2026 Linux sweep covered all 242 upstream entries. It returned
+105 previews, reached 116 unrecorded requests, and stopped at 21 other blockers.
 The remaining blockers are prompts and files that the unattended sweep does not
 supply, placeholder answers a script rejects, and one invalid option default.
 The December 22 Windows sweep, before these runtime additions, returned 82, 132 and 28.
 The parser accepted 233 unmodified originals and all 242 entries after nine
 [hash-bound temporary source corrections](../tools/script-revisions.json).
-The sweep used those corrections, 93 synthetic response files and first-result
+The sweep used those corrections, 115 synthetic response files and first-result
 selection. Empty previews can represent valid no-ops. The sweep
 supplies no local file allowances or script-specific option overrides. The
 [per-script ledger](script-results-v1.tsv) records those focused cases separately.
-Of the 137 unmatched requests, 116 used HTTP and 21 used HTTPS. The ledger
+Of the 116 unmatched requests, 97 used HTTP and 19 used HTTPS. The ledger
 records the scheme, method, and response type. Live script requests require
 HTTPS with an explicitly allowed host.
+
+A [second set of tests](../tests/compatibility/test_script_synthetic_providers.py)
+runs 24 original scripts from search to saved movie. Its pages are short and
+invented. They fit the parsing of each script and are marked `"synthetic": true`.
+They cover search lists, two-page searches, alphabet lists, posted forms, JSON
+in a page, Windows-1250, 1251 and 1252 scripts, shared units and posters. Each run
+checks the preview, a failed save, the save, reopen and Undo. These tests say
+nothing about the live sites. Many of those sites have closed or changed.
+Three scripts need a second choice, so the first-result sweep still
+stops them at a request.
+
+[Behaviour tests](../tests/compatibility/test_script_original_behaviour.py) compare
+the script language and its functions with the source code of the original.
+They also run hostile scripts: endless loops, huge text, deep recursion and
+slow patterns. Each one stops with a readable error.
 
 The [focused tests](../tests/compatibility/test_installer_script_workflows.py)
 check the original installer source hash for each of 154 scripts across 172
@@ -45,7 +60,7 @@ cases. They cover 16 local workflows, 93 recorded lookups, ten declined
 prompts and 53 synthetic no-match or retry cancellation cases. Four cases were
 added on December 24 and have run on Linux only. This includes
 109 originals that completed a local workflow or returned a useful recorded
-lookup. Two additional workflows passed with the hash-bound temporary
+lookup. With the second set, the numbers are 174 scripts and 130 originals. Two additional workflows passed with the hash-bound temporary
 revisions of Cine5x and HKcinemagic.
 Catalog edits go through preview, an injected write failure, retry, reopen and
 Undo in a scratch AMC file. The Windows CLI also passed 16 recorded lookups,
@@ -71,7 +86,7 @@ To repeat the full sweep and focused checks with an extracted installer:
 ```powershell
 $env:AMC_INSTALLER_SCRIPTS_DIR = 'C:\path\to\Scripts'
 python tools/audit_scripts.py $env:AMC_INSTALLER_SCRIPTS_DIR --revisions --pick-first --recordings tests/fixtures/script-replays --json
-python -m pytest -q tests/compatibility/test_installer_script_workflows.py
+python -m pytest -q tests/compatibility/test_installer_script_workflows.py tests/compatibility/test_script_synthetic_providers.py
 ```
 
 Without the installer directory, the focused suite uses the retained package

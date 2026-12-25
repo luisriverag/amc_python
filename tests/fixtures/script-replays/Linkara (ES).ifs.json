@@ -1,0 +1,20 @@
+[
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.google.es/search?num=100&hl=es&as_qdr=all&q=Example+site%3Acine.linkara.com&btnG=B%C3%BAsqueda&meta=",
+    "response": "en el dominio <b>cine.linkara.com</b>\n<h2><a href=\"http://cine.linkara.com/pelicula/7\" class=\"l\" onclick=\"r()\">Año de prueba</a></h2>\n<h2><a href=\"http://cine.linkara.com/pelicula/8\" class=\"l\" onclick=\"r()\">Otra película</a></h2>\n</body>\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://cine.linkara.com/pelicula/7",
+    "response": "<title>Año de prueba</title>\n<strong>T&iacute;tulo Original:</strong> Example Film, 2004, 2004, EE.UU<br />\n<img src=\"web/es/img/estrella_on.gif\">&nbsp;<span class=\"gris11\">(7/10)</span>\n<strong>Direcci&oacute;n:</strong> <a href=\"d.html\">Ana Muestra</a>\n<strong>Int&eacute;rpretes:</strong> <a href=\"a.html\">Luis Muestra</a>, <a href=\"b.html\">Eva Muestra</a></td>\n<h2>Argumento de Año de prueba</h2><div class=\"gris\"><p>Una historia inventada.</p></div>\n<img src=\"/pub/peliculas/7.jpg\">\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://cine.linkara.com//pub/peliculas/7.jpg",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

@@ -1,0 +1,20 @@
+[
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.wuz.it/catalogo/video/cerca.aspx?ty=KW&x=Example",
+    "response": "<td valign=\"bottom\"><span id=\"ThisPage_mod_CERCAV_lblRisultati\" class=\"ricCampo\">Trovati 2</span></td>\n<a id=\"x_RisultatoRicerca_hlTitolo\" class=\"ricTitolo\" href=\"http://www.wuz.it/video/7\">Film di prova</a>\n<a id=\"y_RisultatoRicerca_hlTitolo\" class=\"ricTitolo\" href=\"http://www.wuz.it/video/8\">Altro film</a>\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.wuz.it/video/7",
+    "response": "<span id=\"ThisPage_mod_VIDEO_lblTitolo\" class=\"schTitolo\">Film di prova: perch&eacute;</span>\n<span id=\"ThisPage_mod_VIDEO_lblTitoloOriginale\" class=\"schTitoloOriginale\">Example Film</span>\n<a class=\"schRegia\">Anna Prova</a>\n<span class=\"schAttori\">Bruno Esempio; Carla Esempio</span>\n<span id=\"ThisPage_mod_VIDEO_lblGenere\" class=\"schGenere\">Commedia</span>\n<span id=\"ThisPage_mod_VIDEO_lblPaeseAnno\" class=\"schPaeseAnno\">Italia, 2004</span>\n<span id=\"ThisPage_mod_VIDEO_lblDatiTecnici\" class=\"schDatiTecnici\">95 min.<br>singolo lato (schermo 16:9)<br></span>\n<span id=\"ThisPage_mod_VIDEO_lblNumeroDischi\" class=\"schNumeroDischi\">2</span>\n<span id=\"ThisPage_mod_VIDEO_lblAudio\" class=\"schAudio\"><SPAN class=schAudioSup>Italiano</SPAN></span>\n<span id=\"ThisPage_mod_VIDEO_lblSottotitoli\" class=\"schSottotitoli\">Inglese</span>\n<span id=\"ThisPage_mod_VIDEO_lblDescrizione\" class=\"schTesto\">Una trama inventata.</span>\n<img id=\"ThisPage_mod_VIDEO_imgCopertina\" src=\"http://www.wuz.it/img?a=1&amp;b=2\">\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.wuz.it/img?a=1&b=2",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

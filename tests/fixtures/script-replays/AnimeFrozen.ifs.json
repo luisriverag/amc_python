@@ -1,0 +1,20 @@
+[
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.frozen-layer.com/buscar/anime/Example",
+    "response": "<a href=\"/animes/7-ejemplo\">Ejemplo animado</a> <a href=\"/animes/7-ejemplo\" class=\"busqueda_titulo_alt\">Otro nombre</a>\n<a href=\"/animes/8-otro\">Otro ejemplo</a>\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.frozen-layer.com/animes/7-ejemplo",
+    "response": "<h1 class='head'>Ejemplo animado</h1>\n<h2 class='titulo_alt'>Example</h2>\n<div id=\"ani_img\"><a href=\"http://www.frozen-layer.com/img/7.png\" title=\"x\"></a></div>\n<p class='desc' id='sinopsis'>Una sinopsis inventada &amp; corta.</p>\n<li><strong>Año:</strong> 2004</li>\n<li><strong>Tipo:</strong> Serie</li>\n<li><strong>Numero de episodios:</strong> 12</li>\n<li><strong>Estudio:</strong> Estudio Muestra</li>\n<li><strong>Genero:</strong> aventura, comedia</li>\n<a href=\"/users/1/lista\">Ana</a><a name=\"c1\"></a><p>Muy buena.</p>\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.frozen-layer.com/img/7.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

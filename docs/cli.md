@@ -281,6 +281,10 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
   Legacy XML scripts can read elements and attributes from bounded response
   strings using the `TJvSimpleXml` API subset.
 
+  A script file is read with the Windows code page of its language, for example
+  1251 for Russian. Names in another alphabet do not fit into an `.amc` file.
+  Use a JSON catalog for them.
+
   Use [script file inputs and exports](#script-file-inputs-and-exports)
   when the script reads or produces local files.
   For live `GetPage` and supported `PostPage` calls, pass one
@@ -293,8 +297,9 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
   and response text in `response`. A GET entry can instead provide a base64
   image in `picture_base64` for a script that downloads a movie or Extra
   picture. Script images are capped at 2 MiB and 8 megapixels. Extended
-  `GetPage2` through `GetPage5` calls replay by URL. Custom referer, cookies,
-  and headers require a recording. Use the original AMC workflow below for
+  `GetPage2` through `GetPage5` calls replay by URL. In a live run, a referer,
+  cookies and headers go only to the host you allowed. Headers that control the
+  connection or a proxy are refused. Use the original AMC workflow below for
   website scripts that need unsupported syntax or host operations.
 
 - For a legacy website script, use the original Ant Movie Catalog runtime

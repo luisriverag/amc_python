@@ -1,0 +1,20 @@
+[
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.exler.ru/films/a.htm",
+    "response": "<b>Фильмы на букву А</b>\n<p>\n<A href=\"film6.htm\">Другой пример</A><br>\n<A href=\"film7.htm\">Пробный\n фильм</A><br>\n</DIV>\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.exler.ru/films/film7.htm",
+    "response": "<p ALIGN=\"center\"><b>Комедия \"Пробный фильм\" (Example &amp; Film)</b></p>\nРежиссер <i>– <a href=\"d\">Анна Пример</a>.</i>\nВ роляx <i>– <a href=\"a\">Борис Образец</a>. Россия. 2004. 90 мин.\n<img src=\"7.png\" align=\"left\"> Придуманный отзыв. ***Да***\n<div align=\"center\">\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.exler.ru/films/7.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

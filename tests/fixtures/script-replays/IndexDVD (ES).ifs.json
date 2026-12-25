@@ -8,7 +8,7 @@
   {
     "synthetic": true,
     "method": "GET",
-    "url": "http://www.index-dvd.com/ficha-7.html",
+    "url": "http://www.index-dvd.com//ficha-7.html",
     "response": "<html>\n<img src=\"http://www.index-dvd.com/covers/300/muestra.jpg\">\n"
   },
   {

@@ -1,0 +1,20 @@
+[
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.blockbuster.com.mx/bbListing.asp?nParam2=1&Cursor=1&stParam2=Example&Page=8",
+    "response": "<TD CLASS=\"TituloPeliculas\"><A HREF=\"BBFILMDesc.asp?Page=8001&nParam1=7\">Película de prueba</A></TD>\n<!-- Termina Footer -->"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.blockbuster.com.mx/BBFILMDesc.asp?Page=8001&nParam1=7",
+    "response": "<html>\n<FONT CLASS=\"TituloPeliculas\">Pel&iacute;cula de prueba</FONT>\n<P CLASS=\"T\">Título Original: Example Film<BR>\n<P CLASS=\"T\">Estudio: </FONT>Estudio Muestra<BR>\n<P CLASS=\"T\">Año de Producción: </FONT>2004<BR>\n<P CLASS=\"T\">Duración: </FONT>95 MIN<BR>\n<P CLASS=\"T\">Director: </FONT><A HREF=\"d\">Ana Muestra</A><BR>\n<P>Con: <A HREF=\"a\">Luis Muestra</A><BR><FONT x>\n<P CLASS=\"TextoNegritas\">Producción: </FONT>México<BR>\n<P CLASS=\"T\">Categoría: </FONT>Drama<BR>\n<P CLASS=\"T\">Sinopsis</P>\n<FONT size=\"1\">Una historia inventada.</FONT></TD>\n<IMG SRC=\"covers/7.png\" WIDTH=2>\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.blockbuster.com.mx/covers/7.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

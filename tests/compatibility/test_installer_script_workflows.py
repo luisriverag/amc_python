@@ -402,7 +402,7 @@ def test_original_export_stages_exact_file_without_catalog_changes(
                 "original_title": "Example Film",
                 "year": 2004,
                 "length": 92,
-                "description": "Sinopse ficticia.",
+                "description": "Sinopse fictícia.",
             },
         ),
         (

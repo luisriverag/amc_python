@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import configparser
+import errno
 import math
 import os
 import shutil
@@ -23,6 +24,10 @@ if TYPE_CHECKING:
 from .errors import CorruptCatalogError, UnsupportedFormatError, UnsupportedVersionError
 from .write_guard import check_destination
 
+_NO_FOLDER_SYNC = {
+    getattr(errno, name, errno.EINVAL)
+    for name in ("EINVAL", "ENOTSUP", "EOPNOTSUPP", "ENOSYS", "EACCES", "EPERM", "EBADF")
+}
 _AMC_DATE_EPOCH = date(1899, 12, 30)
 
 
@@ -1075,12 +1080,18 @@ def replace_and_sync_directory(source: Path, destination: Path) -> None:
         source.replace(destination)
         return
     source.replace(destination)
-    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
-    descriptor = os.open(destination.parent, flags)
     try:
-        os.fsync(descriptor)
-    finally:
-        os.close(descriptor)
+        flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+        descriptor = os.open(destination.parent, flags)
+        try:
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+    except OSError as error:
+        # The new file is in place. Many network and USB drives cannot sync a folder,
+        # and an error here would report a failed save although the file has changed.
+        if error.errno not in _NO_FOLDER_SYNC:
+            raise
 
 
 def unique_temporary_path(destination: Path) -> Path:

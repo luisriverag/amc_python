@@ -222,6 +222,15 @@ def render_individual_template(
     )
 
 
+class FilesExistError(ValueError):
+    """An export would replace files that a person may still need."""
+
+    def __init__(self, paths: list[Path]) -> None:
+        self.paths = paths
+        names = ", ".join(path.name for path in paths[:5]) + (", …" if len(paths) > 5 else "")
+        super().__init__(f"This export would replace {len(paths)} existing file(s): {names}")
+
+
 def export_html_template(
     catalog: Catalog,
     destination: str | Path,
@@ -244,6 +253,7 @@ def export_html_template(
     max_height: int | None = None,
     unresized: list[str] | None = None,
     all_movies: Iterable[Movie] | None = None,
+    replace_files: bool = True,
 ) -> list[Path]:
     """Render a full-catalog page and/or one page per movie, atomically.
 
@@ -262,6 +272,9 @@ def export_html_template(
     cannot be resized is copied as it is and described in *unresized*. The
     catalog's own picture files are never replaced. Give *all_movies* when
     *catalog* holds only some of the movies, so that every file is protected.
+
+    Without *replace_files*, existing files with other content raise FilesExistError
+    before anything is written.
     """
     if full_template is None and individual_template is None:
         raise ValueError("at least one of full_template or individual_template is required")
@@ -402,6 +415,12 @@ def export_html_template(
     if catalog_path is not None:
         for path in (*output_keys.values(), *(item for item, _ in picture_writes)):
             check_export_target(path, catalog_path)
+    if not replace_files:
+        existing = [path for path, document in writes if not _free(path, document.encode())]
+        if not pictures_only_if_missing:
+            existing += [path for path, data in picture_writes if not _free(path, data)]
+        if existing:
+            raise FilesExistError(existing)
     written: list[Path] = []
     for path, document in writes:
         with _atomic_text(path) as stream:
@@ -440,6 +459,17 @@ def _protect_catalog_pictures(
                     f"The export would change the catalog's own picture {found.name}. "
                     "Choose another picture folder."
                 )
+
+
+def _free(path: Path, data: bytes) -> bool:
+    """Tell whether writing these data loses nothing."""
+    if not os.path.lexists(path):
+        return True
+    try:
+        # Text files get the line ends of the system.
+        return _same_content(path, data) or path.read_bytes().replace(b"\r\n", b"\n") == data
+    except OSError:
+        return False
 
 
 def _same_content(path: Path, data: bytes) -> bool:

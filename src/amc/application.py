@@ -16,6 +16,21 @@ from typing import TypeVar
 
 from PIL import Image, UnidentifiedImageError
 
+from .backups import (
+    automatic_copies,
+    check_copy,
+    check_folder,
+    keep_previous,
+    keep_snapshot,
+    keep_whole,
+    list_copies,
+    named_folder,
+    protect,
+    remember,
+    restored_file,
+    stamp,
+    writes_native,
+)
 from .catalog import Catalog, CatalogProperties
 from .csv_export import CsvLayout, write_csv
 from .csv_format import STANDARD_CSV, CsvFormat
@@ -27,7 +42,6 @@ from .custom_fields import (
     learn_choices,
     update_custom_field_definition,
 )
-from .errors import CatalogError
 from .extras_view import SortKeys, SortResult
 from .extras_view import sort_movies as sort_movie_extras
 from .field_options import FieldOptions
@@ -61,6 +75,7 @@ from .media_import import MediaChoices, new_movies
 from .model import Movie
 from .native import NativeReadLimits, NativeWriteLimits
 from .new_records import defaults_from_form, store_defaults
+from .picture_access import PictureAccess
 from .picture_names import PictureNaming
 from .picture_tools import (
     STORAGE,
@@ -78,6 +93,7 @@ from .picture_tools import (
 )
 from .presentation import FolderNames, linked_picture_path
 from .rescan import Link, apply_links
+from .restore_preview import RestorePreview, preview_restore
 from .sorting import SortKey, check_sort, parse_sort, sort_by_keys, sort_choices
 from .sql_export import SqlLayout, write_sql
 from .storage import (
@@ -98,7 +114,7 @@ from .supplementary import (
     supplementary_rows,
     update_extras,
 )
-from .write_guard import Revision, revision, writing
+from .write_guard import CatalogChanged, Revision, explain, revision, writing
 
 _Result = TypeVar("_Result")
 _HISTORY_LIMIT = 100
@@ -124,6 +140,8 @@ class CatalogService:
         self._undo: list[Catalog] = []
         self._redo: list[Catalog] = []
         self.backup_limit = 0
+        # The file that the last restore replaced.
+        self.kept_file: Path | None = None
         # New pictures that are stored or copied follow this job. None keeps them as they are.
         self.picture_job: PictureJob | None = None
         # Folders outside the catalog folder that the web server may read pictures from.
@@ -143,24 +161,11 @@ class CatalogService:
 
     @staticmethod
     def snapshots(path: Path) -> list[Path]:
-        directory = path.parent / ".amc-backups" / path.name
-        if not directory.is_dir():
-            return []
-        return sorted(
-            item
-            for item in directory.iterdir()
-            if item.suffix == path.suffix
-            and item.is_file()
-            and not item.is_symlink()
-            and len(item.stem) == 22
-            and item.stem[8:9] == "-"
-            and item.stem[15:16] == "-"
-            and item.stem.replace("-", "").isdigit()
-        )
+        return automatic_copies(path)
 
     @classmethod
     def recover_latest(cls, path: Path, destination: Path) -> Path:
-        """Restore the newest readable snapshot to a new file, even if the original is corrupt."""
+        """Restore the newest readable nearby copy to a new file, even if the original is corrupt."""
         if (
             destination.exists()
             or destination.is_symlink()
@@ -169,30 +174,24 @@ class CatalogService:
             raise ValueError("Choose a new file for the recovered catalog.")
         if path.suffix.casefold() != destination.suffix.casefold():
             raise ValueError("Use the original catalog extension for recovery.")
+        copies = list_copies(path, nearby_only=True)
+        if not copies:
+            raise ValueError("No readable automatic snapshot found.")
         with writing(destination, None):
-            for snapshot in reversed(cls.snapshots(path)):
-                try:
-                    load(snapshot)
-                except (CatalogError, ValueError, TypeError, OSError):
-                    continue
-                copy_catalog(snapshot, destination)
-                return snapshot
+            for copy in copies:
+                if check_copy(path, copy).state == "good":
+                    copy_catalog(copy.path, destination)
+                    return copy.path
         raise ValueError("No readable automatic snapshot found.")
 
     def _before_write(self, *, bulk: bool = False) -> None:
-        if self._revision is None or (not bulk and self.backup_limit <= 0):
+        """Keep the version on disk, which is the one that this service read."""
+        if self._revision is None:
             return
-        directory = self.path.parent / ".amc-backups" / self.path.name
-        from .maintenance import verified_backup
-
-        if not self.backup_limit:
-            verified_backup(self.path, directory / ("before-batch" + self.path.suffix))
-            return
-        stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-        verified_backup(self.path, directory / f"{stamp}{self.path.suffix}")
-        backups = self.snapshots(self.path)
-        for old in backups[: -self.backup_limit]:
-            old.unlink()
+        if bulk or self.backup_limit > 0:
+            keep_snapshot(self.path, len(self.catalog), self.backup_limit)
+        elif not writes_native(self.path):
+            keep_previous(self.path)
 
     def _write(self, catalog: Catalog) -> Catalog:
         with writing(self.path, self._revision):
@@ -224,6 +223,12 @@ class CatalogService:
 
     def reload(self) -> None:
         """Discard in-memory changes and reopen the configured catalog."""
+        if self._revision is not None and revision(self.path) is None:
+            # An empty catalog here would hide that a file or its drive is gone.
+            raise CatalogChanged(
+                "This catalog is not in its folder any more. It was moved or deleted, or its "
+                "drive is disconnected. The movies are still here: use Save As to keep them."
+            )
         self.catalog, self._revision = self._read(self.path, missing_ok=True)
         self.dirty = False
         self._clear_history()
@@ -243,9 +248,13 @@ class CatalogService:
         candidate_path = Path(path)
         self._require_working_format(candidate_path)
         if candidate_path.resolve() == self.path.resolve():
+            if revision(self.path) is None and self.path.parent.is_dir():
+                self._revision = None  # The file was deleted, so nothing can be lost.
             self.save()
             return
+        check_folder(candidate_path.parent, self.path)
         with writing(candidate_path, revision(candidate_path)):
+            protect(candidate_path)
             self.catalog = save_working_catalog(self.catalog, candidate_path)
             self._revision = revision(candidate_path)
         if candidate_path.suffix.casefold() == ".amc":
@@ -1568,21 +1577,60 @@ class CatalogService:
 
     def backup(self, destination: str | Path) -> None:
         """Copy the persisted catalog bytes to a validated backup."""
-        copy_catalog(self.path, destination)
+        target = Path(destination)
+        check_folder(target.parent, self.path)
+        try:
+            copy_catalog(self.path, target)
+        except OSError as error:
+            problem = explain(error, target)
+            if problem is None:
+                raise
+            raise problem from error
+        remember(self.path, target, len(self.catalog))
 
-    def restore(self, source: str | Path) -> None:
-        """Atomically restore persisted bytes, then publish the restored catalog."""
-        with writing(self.path, self._revision):
-            self._before_write()
-            copy_catalog(source, self.path)
-            self.reload()
+    def back_up_now(self) -> Path:
+        """Make a dated backup beside the catalog."""
+        target = named_folder(self.path) / f"{stamp()}{self.path.suffix}"
+        self.backup(target)
+        return target
+
+    def preview_restore(
+        self, source: str | Path, *, access: PictureAccess | None = None
+    ) -> RestorePreview:
+        """Say what a restore would change. Nothing is written.
+
+        A server gives the *access* that says which linked pictures it may look for.
+        """
+        return preview_restore(self.path, Path(source), self.catalog, self._revision, access)
+
+    def restore(self, source: str | Path, *, seen: RestorePreview | None = None) -> None:
+        """Replace the catalog with a backup. The current file is kept, and Undo goes back.
+
+        The preview that a person has *seen* allows a restore over a file that another
+        program changed, damaged or deleted.
+        """
+        self._require_working_format(self.path)
+        with writing(self.path, self._revision if seen is None else seen.revision):
+            kept = keep_whole(self.path) if self.path.exists() else None
+            restored_file(Path(source), self.path)
+            catalog, current = self._read(self.path)
+        self._undo.append(self._clone(self.catalog))
+        del self._undo[: -self.history_limit]
+        self._redo.clear()
+        self.catalog, self._revision, self.kept_file = catalog, current, kept
+        self.dirty = False
 
     @classmethod
     def restore_to(cls, source: str | Path, destination: str | Path) -> CatalogService:
-        """Restore a path that may currently be missing or unreadable."""
-        with writing(Path(destination), revision(Path(destination))):
-            copy_catalog(source, destination)
-            return cls(destination)
+        """Restore a path that may currently be missing or unreadable. Its file is kept."""
+        target = Path(destination)
+        cls._require_working_format(target)
+        with writing(target, revision(target)):
+            kept = keep_whole(target) if target.exists() else None
+            restored_file(Path(source), target)
+            service = cls(target)
+        service.kept_file = kept
+        return service
 
     @classmethod
     def convert_to(
@@ -1598,6 +1646,7 @@ class CatalogService:
         catalog = load(source, max_bytes=max_bytes)
         cls._require_working_format(target)
         with writing(target, expected):
+            protect(target)
             save_working_catalog(catalog, target)
             return cls(destination)
 
@@ -1751,6 +1800,8 @@ class CatalogService:
         reports any that could not be read.
         """
         check_export_target(destination, self.path)
+        if format == "amc":
+            protect(Path(destination))
         export_catalog = self._scoped_export_catalog(movies, sort_by, sort_reverse)
         if pictures is not None:
             if pictures.action == "store" and format not in {"json", "amc"}:
@@ -1871,6 +1922,7 @@ class CatalogService:
         max_width: int | None = None,
         max_height: int | None = None,
         unresized: list[str] | None = None,
+        replace_files: bool = True,
     ) -> list[Path]:
         """Render Ant Movie Catalog's own `$$TAG_NAME` HTML templates.
 
@@ -1902,6 +1954,7 @@ class CatalogService:
             max_height=max_height,
             unresized=unresized,
             all_movies=self.catalog,
+            replace_files=replace_files,
         )
 
     def _persist(self, mutation: Callable[[Catalog], _Result]) -> _Result:

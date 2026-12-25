@@ -92,7 +92,7 @@ def _replace_files(
     try:
         with ExitStack() as stack:
             for file in files:
-                stack.enter_context(writing(file.path, file.expected))
+                stack.enter_context(writing(file.path, file.expected, explained=False))
             # The last step is only a rename, so the new files wait beside the old ones.
             folders = [
                 Path(

@@ -152,6 +152,14 @@ def load(
             )
     except RecursionError as error:
         raise ValueError("catalog JSON is nested too deeply") from error
+    except json.JSONDecodeError as error:
+        raise json.JSONDecodeError(
+            f"This is not a complete JSON catalog. It may be damaged or cut off. {error.msg}",
+            error.doc,
+            error.pos,
+        ) from error
+    except UnicodeDecodeError as error:
+        raise ValueError(f"This is not a readable catalog. ({error})") from error
     if isinstance(document, dict):
         format_name = document.get("format", "amc-python")
         if not isinstance(format_name, str) or format_name != "amc-python":
@@ -547,6 +555,14 @@ def _xml_true(value: str) -> bool:
     return value.casefold() in {"true", "yes", "1"}
 
 
+def is_working_file(path: Path) -> bool:
+    """Tell whether a file holds an AMC or JSON catalog, whatever its name is."""
+    prefix = _read_prefix(path)
+    if prefix[:NATIVE_HEADER_SIZE] in NATIVE_HEADERS or path.suffix.casefold() == ".amc":
+        return True
+    return path.suffix.casefold() not in XML_SUFFIXES and not reads_as_csv(path)
+
+
 def copy_catalog(
     source: str | Path, destination: str | Path, *, verify: Callable[[Path], None] | None = None
 ) -> None:
@@ -555,8 +571,14 @@ def copy_catalog(
     destination = Path(destination)
     if source.resolve() == destination.resolve():
         raise ValueError("source and destination catalog paths must differ")
+    working = is_working_file(source)
+    if not working and source.suffix.casefold() != destination.suffix.casefold():
+        raise ValueError(f"Keep the ending {source.suffix} for a copy of this file.")
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = unique_temporary_path(destination)
+    if not working:
+        # XML and CSV files are recognized by their ending.
+        temporary = temporary.with_suffix(source.suffix)
     created = False
     try:
         with source.open("rb") as incoming, temporary.open("xb") as outgoing:

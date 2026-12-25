@@ -64,10 +64,10 @@ def setup(tmp_path):
 
 
 def _files(service) -> set[str]:
-    """Return every file except the lock file and the automatic recovery copies."""
+    """Return every file except the lock file and the recovery copies."""
     root = service.path.parent
     names = {path.relative_to(root).as_posix() for path in root.rglob("*") if path.is_file()}
-    return {name for name in names if not name.startswith(".")}
+    return {name for name in names if not name.startswith(".") and not name.endswith(".bak")}
 
 
 def test_plain_import_keeps_working_links_of_movies_and_extras(setup):

@@ -10,7 +10,13 @@ from unittest.mock import patch
 
 import pytest
 from PIL import Image
-from test_gui_display import _buttons, _descendants, _open_window, _toplevels, real_root  # noqa: F401
+from test_gui_display import (  # noqa: F401
+    _buttons,
+    _descendants,
+    _open_window,
+    _toplevels,
+    real_root,
+)
 from test_gui_entry import _rules, fits, open_page
 
 from amc.catalog import Catalog

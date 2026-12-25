@@ -1503,7 +1503,7 @@ input[type=checkbox],input[type=radio] {{accent-color:var(--accent)}}
 .row-actions[open] {{min-width:12rem}}
 .editor-form {{grid-template-columns:minmax(0,1fr)}}
 .editor-form legend {{font-weight:700;color:var(--accent);padding:0 .4rem}}
-.editor-form label {{min-width:0;overflow-wrap:anywhere}}
+.editor-form label {{min-width:0;overflow-wrap:anywhere;align-content:start}}
 .editor-form :is(input,textarea,select) {{min-width:0;scroll-margin-block:6rem}}
 .editor-actions {{position:sticky;top:0;z-index:1;display:flex;gap:.65rem;align-items:center;justify-content:space-between;padding:.6rem;box-shadow:0 3px 8px #18283512}}
 .editor-actions label {{flex:1;max-width:21rem}}

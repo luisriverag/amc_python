@@ -13,8 +13,10 @@ from typing import overload
 
 from . import proxy
 from .application import CatalogService
+from .backups import list_copies
 from .catalog import Catalog
 from .charts import CHARTS, export_bytes
+from .cli_backups import BACKUP_COMMANDS, add_backup_commands, run_backup_command
 from .cli_fields import add_fields_command, run_fields_command
 from .cli_import import (
     add_jellyfin_command,
@@ -797,6 +799,9 @@ def parser() -> argparse.ArgumentParser:
     ant_html_export.add_argument(
         "--max-height", type=int, help="largest height of copied pictures, in pixels"
     )
+    ant_html_export.add_argument(
+        "--replace", action="store_true", help="replace existing files, which stops it otherwise"
+    )
     _add_export_scope_arguments(ant_html_export)
     native_export = commands.add_parser(
         "export-amc",
@@ -879,27 +884,7 @@ def parser() -> argparse.ArgumentParser:
     _add_naming_arguments(convert)
     convert.add_argument("--preview", action="store_true", help="count changes without saving")
     commands.add_parser("diagnostics", help="print anonymous catalog counts and runtime versions")
-    portable = commands.add_parser(
-        "portable",
-        help="verify a portable backup, restore to a fresh folder or rotate scheduled backups",
-    )
-    portable.add_argument("action", choices=("pack", "restore", "rotate"))
-    portable.add_argument("destination", type=Path)
-    portable.add_argument("--template", action="append", type=Path, default=[])
-    portable.add_argument(
-        "--recover-legacy-extras",
-        action="store_true",
-        help="restore trusted 0.8.1 backups and report missing Extra links",
-    )
-    portable.add_argument("--keep", type=int, default=7)
-    backup = commands.add_parser("backup", help="copy the catalog to a validated backup")
-    backup.add_argument("destination", type=Path)
-    recover = commands.add_parser(
-        "recover-latest", help="copy the newest readable automatic snapshot to a new file"
-    )
-    recover.add_argument("destination", type=Path)
-    restore = commands.add_parser("restore", help="replace the catalog from a validated backup")
-    restore.add_argument("source", type=Path)
+    add_backup_commands(commands)
     stats = commands.add_parser("stats", help="show catalog statistics")
     stats.add_argument("--json", action="store_true", dest="as_json")
     stats.add_argument(
@@ -1133,6 +1118,16 @@ def _start_proxy(option: str | None) -> None:
         proxy.set_password(getpass.getpass("Proxy password: "))
 
 
+def _open_catalog(path: Path) -> CatalogService:
+    """Open the catalog. A damaged one names the command that finds its backups."""
+    try:
+        return CatalogService(path)
+    except (CatalogError, TypeError, ValueError) as error:
+        if not list_copies(path):
+            raise
+        raise ValueError(f"{error} Find an earlier copy with the backups command.") from error
+
+
 def _run(args: argparse.Namespace) -> int:
     if args.proxy or args.command in {"run-script", "imdb-lookup", "update-script"}:
         _start_proxy(args.proxy)
@@ -1205,37 +1200,9 @@ def _run(args: argparse.Namespace) -> int:
 
         print(json.dumps(catalog_diagnostics(Path(args.catalog))))
         return EXIT_SUCCESS
-    if args.command == "portable":
-        from .portable import pack_archive, restore_archive, scheduled_backup
-
-        if args.recover_legacy_extras and args.action != "restore":
-            raise ValueError("--recover-legacy-extras requires portable restore")
-        if args.action == "pack":
-            pack_archive(Path(args.catalog), args.destination, tuple(args.template))
-        elif args.action == "restore":
-            print(
-                restore_archive(
-                    Path(args.catalog),
-                    args.destination,
-                    recover_legacy_extras=args.recover_legacy_extras,
-                )
-            )
-            report = args.destination / "missing-extra-pictures.json"
-            if report.exists():
-                print(f"Removed missing Extra links. See {report}", file=sys.stderr)
-        else:
-            print(scheduled_backup(Path(args.catalog), args.destination, args.keep))
-        return EXIT_SUCCESS
-    if args.command == "backup":
-        CatalogService(args.catalog).backup(args.destination)
-        return EXIT_SUCCESS
-    if args.command == "recover-latest":
-        print(CatalogService.recover_latest(Path(args.catalog), args.destination))
-        return EXIT_SUCCESS
-    if args.command == "restore":
-        CatalogService.restore_to(args.source, args.catalog)
-        return EXIT_SUCCESS
-    service = CatalogService(args.catalog)
+    if args.command in BACKUP_COMMANDS:
+        return run_backup_command(args)
+    service = _open_catalog(Path(args.catalog))
     catalog = service.catalog
     if args.command == "run-script":
         from .script_files import load_script_inputs, write_script_export
@@ -1839,6 +1806,7 @@ def _run(args: argparse.Namespace) -> int:
             max_width=args.max_width,
             max_height=args.max_height,
             unresized=unresized,
+            replace_files=args.replace,
         )
         print(f"Wrote {len(written)} file(s)")
         for problem in unresized:

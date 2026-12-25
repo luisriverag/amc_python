@@ -2829,4 +2829,8 @@ ERROR_TEXTS = {
         "{label} debe ser 10 o menos.",
         "{label} doit être de 10 ou moins.",
     ),
+    "a pattern cannot call itself": (
+        "un patrón no puede llamarse a sí mismo",
+        "un motif ne peut pas s’appeler lui-même",
+    ),
 }

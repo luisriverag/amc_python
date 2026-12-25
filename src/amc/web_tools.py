@@ -10,7 +10,6 @@ from urllib.parse import parse_qs, urlencode
 
 from . import __version__, updates
 from . import web_html as html
-from .advanced_search import SEARCH_EXAMPLE, SEARCH_OPERATORS, insertion_point, search_fields
 from .custom_fields import (
     CUSTOM_FIELD_TYPES,
     CustomFieldDefinition,
@@ -543,27 +542,6 @@ def structure_summary(
         "Saved filters and templates are not rewritten.",
     ]
     return "<ul>" + "".join(f"<li>{line}</li>" for line in lines) + "</ul>"
-
-
-def search_help(metadata: dict[str, object]) -> str:
-    """List the exact text for fields and operators. The page script makes it clickable."""
-
-    known = {f"[{item.tag}]" for item in custom_field_definitions(metadata)}
-
-    def items(choices: Iterable[tuple[str, str]]) -> str:
-        return "".join(
-            f"<li><code data-insert='{html.escape(text, quote=True)}' "
-            f"data-cursor='{insertion_point(text)}'>{html.escape(text.strip())}</code> "
-            f"{html.escape(name) if text in known else html.shown(name)}</li>"
-            for name, text in choices
-        )
-
-    return (
-        "<details class='search-help'><summary>Field names and operators</summary>"
-        f"<p>Example: <code>{html.escape(SEARCH_EXAMPLE)}</code></p>"
-        f"<h2>Fields</h2><ul>{items(search_fields(metadata))}</ul>"
-        f"<h2>Operators</h2><ul>{items(SEARCH_OPERATORS)}</ul></details>"
-    )
 
 
 def search_list(sites: Iterable[SearchSite], movie: Movie, metadata: dict[str, object]) -> str:

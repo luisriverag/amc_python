@@ -247,7 +247,7 @@ def group_movies(
     order = sorted(members, key=lambda key: _order(names[key]))
     if options.by_count:
         order.sort(key=lambda key: -len(members[key]))
-    translate = field.kind == "choice"
+    translate = field.kind == "choice" or field.key == "decade"
     groups = [
         MovieGroup(names[key], tuple(movies[index] for index in members[key]), translate=translate)
         for key in order

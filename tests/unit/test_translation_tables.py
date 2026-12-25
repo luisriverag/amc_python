@@ -10,7 +10,7 @@ import pytest
 
 import amc
 from amc.texts import error_text, find, message, shape, translate
-from amc.translations import _COMMANDS
+from amc.translations import _COMMANDS, command_label
 
 SOURCE = Path(amc.__file__).parent
 TABLES = sorted(SOURCE.glob("translations*.py"))
@@ -210,3 +210,9 @@ def test_errors_of_the_computer_have_a_readable_text():
 def test_values_are_never_read_as_fields():
     assert translate("es", "Loaned to {name}", name="{0} {name}") == "Prestada a {0} {name}"
     assert message("fr", "borrower already exists: {name} {0}").endswith(": {name} {0}")
+
+
+def test_a_decade_has_a_name_in_each_language():
+    assert command_label("es", "1990s") == "Años 1990"
+    assert command_label("fr", "1990s") == "Années 1990"
+    assert command_label("en", "1990s") == "1990s"

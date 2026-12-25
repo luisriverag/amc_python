@@ -135,6 +135,7 @@ def test_the_mcp_server_keeps_paths_and_private_values(tmp_path, monkeypatch):
                 "list_borrowers": {},
                 "get_stats": {},
                 "export_catalog": {"format": "json"},
+                "search_help": {},
             }.items()
         ]
         assert not [answer for answer in answers if answer.isError]
@@ -196,7 +197,8 @@ def test_every_mcp_tool_and_resource_is_known(tmp_path):
     import asyncio
 
     server = mcp_server.create_server(tmp_path / "movies.json")
-    reads = {"search_movies", "get_movie", "list_borrowers", "get_stats", "export_catalog"}
+    reads = {"search_movies", "search_help", "get_movie", "list_borrowers"}
+    reads |= {"get_stats", "export_catalog"}
     tools = {tool.name for tool in asyncio.run(server.list_tools())}
     assert tools == reads | WRITES.keys()
     templates = asyncio.run(server.list_resource_templates())

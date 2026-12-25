@@ -43,8 +43,8 @@ Use these smaller deliverables for implementation and repeatable local or CI che
 | Script management | Done: review and install a script with its shared units as one step, undo an interrupted update, and go back to an older version. Next: expand browser visibility of supported scripts and unsupported operations. | An interrupted update leaves the earlier runnable revision in place. |
 | Native catalog and recovery | Expand genuine fixture checks for raw dates, encodings, unknown sections, Extras, and artwork. Exercise long paths, case and normalization clashes, damaged archives, backup retention, and supported conversion warnings. | Compare reopened values and picture bytes and show the original survives each failure. |
 | Catalog sync | Done on the desktop and command line: settle deletion versus edit, copy new movies, pair by hand with custom fields and retired IDs, compare loans, pictures, Extras and settings, save the common copy, and undo. Next: a sync in the browser, from an upload to a download of both files. | A confirmed mapping changes only selected fields. Retry after a stale comparison or a failed second write leaves both catalogs recoverable. |
-| Desktop polish | Exercise browsing, editor shortcuts, filtered selection and Undo at large fonts and narrow sizes. Extend Spanish and French dynamic prompts, error text, menu commands, and focus labels. | Verify keyboard paths and layout with real Tk widgets at several scales and with both languages. |
-| Web and mobile | Cover all layouts, phone keyboard space, filtered return, paging, batch actions and media workflows in browser emulation. Add Spanish and French for the highest-use workflows. | Test the same actions at desktop and narrow widths, including repeat submission, session expiry and lost selection. |
+| Desktop polish | Exercise browsing, editor shortcuts, filtered selection and Undo at large fonts and narrow sizes. Ask native speakers to review the Spanish and French texts. | Verify keyboard paths and layout with real Tk widgets at several scales and with both languages. |
+| Web and mobile | Cover all layouts, phone keyboard space, filtered return, paging, batch actions and media workflows in browser emulation. Done: Spanish and French on every page. | Test the same actions at desktop and narrow widths, including repeat submission, session expiry and lost selection. |
 | Reports and templates | Add print fixtures for long titles, missing artwork, custom tags, page breaks and old template inputs. Render in grayscale and compare the selected movie IDs, page settings and content. | Preview is read-only and the offline output contains the intended scope. |
 | External imports and media | Synthetic cases for DVD Profiler, GCstar, Kodi, CSV and Jellyfin exist. Compare them with genuine exports. Exercise moved drives, multi-disc editions and ambiguous matches with disposable media trees. | Rerunning the import avoids duplicates and ambiguous relinks require a review. |
 | Web access and integrations | Expand role, permission and revocation tests across web, API and MCP. Exercise CLI exit codes, pagination, repeat writes, and safe failure on unreadable input. | Responses and saved state agree across supported entry points and rejected actions leave the catalog unchanged. |
@@ -72,8 +72,8 @@ the review began, 422 were missing on the desktop. Work through these areas in o
 | 6 | Loans and statistics | Done: manage loans and the borrower list, and lend or return groups. Done: show statistics as charts, with custom and Extra fields, and save them as PNG, SVG or CSV. Done: copy the numbers, remember the chart options, and copy the chart picture on Linux. |
 | 7 | Web | Done: edit catalog properties. Done: renumber movies. Done: a preferences page, About and Help. Done: delete custom fields and change their type, position and default. Done: choose selected movies for exports and reports. Done: accept dropped pictures, copy pictures with HTML exports, and show any field as a table column. |
 | 8 | Scripts | Done: skip one movie and exclude single changes in the preview. Done: filter by language. Done: search in the desktop editor. Done: edit script properties in a form. Done: restore default options. Done: run on all, checked or shown movies, leave out single changes of Extras, lock fields from a list, start new scripts and list recent ones. Done: windows for the questions of a script, and safe updates with older versions. Next: a debugger. |
-| 9 | Search and grouping | Done: group by any field, first letters, date part and number range, with group options, on the desktop, web and command line. Done: insert field names and operators in Advanced Search. Done: edit the list of web search addresses. Done: group headings in thumbnails, and any number of sort fields on the desktop. Next: search Extras in expressions. |
-| 10 | Preferences | Done: change shortcuts, file window folders, the number of recent catalogs, the proxy, startup, questions, double-click and new movie choices in Preferences pages. Export choices are saved too. Media import choices are saved too. Done: set a default color tag and picture for new movies. Done: set how to keep script pictures. Done: check boxes in thumbnails, and display choices for each browser on the web. Windows appearance settings without a Tk counterpart are marked N/A. |
+| 9 | Search and grouping | Done: group by any field, first letters, date part and number range, with group options, on the desktop, web and command line. Done: insert field names and operators in Advanced Search. Done: edit the list of web search addresses. Done: group headings in thumbnails, and any number of sort fields on the desktop. Done: [search expressions](search.md) of the original program, with Extras. |
+| 10 | Preferences | Done: change shortcuts, file window folders, the number of recent catalogs, the proxy, startup, questions, double-click and new movie choices in Preferences pages. Export choices are saved too. Media import choices are saved too. Done: set a default color tag and picture for new movies. Done: set how to keep script pictures. Done: check boxes in thumbnails, and display choices for each browser on the web. Done: Spanish and French in every window and on every web page, with common error messages. Windows appearance settings without a Tk counterpart are marked N/A. |
 | 11 | Templates and printing | Done: list recent templates, and add New and Save to the editor. Done: show movie lists, Extra lists and pictures in the web preview, and stored Extra pictures in print layouts. Done: sort web reports. Done: list the template tags and save templates on the web. Export RTF only if collectors ask for it. |
 
 Compare the riskiest rows with the original program on Windows. The review read
@@ -83,8 +83,7 @@ source code only.
 
 The most useful work comes first. The checklist names the exact controls.
 
-1. **Script Manager:** stop at each script message on the web, translate the web
-   pages of the Script Manager, and keep recent scripts on the web between sessions.
+1. **Script Manager:** stop at each script message on the web, and keep recent scripts on the web between sessions.
 2. **Pictures from media files:** turn the pictures of a media import into Extras.
 3. **Media details:** read languages, subtitles and channels of AVI files and discs.
 4. **Import review:** import from a database, and read a folder of NFO files.
@@ -118,6 +117,9 @@ problems come first.
 Backup and recovery of batch 6 are done: a list of all backups, a preview of each restore, and
 readable messages for failed saves. Still open: make portable archives in the browser, choose
 automatic dated copies for the web server, and test real removable drives and other computers.
+
+The Spanish and French part of batch 7 is done. Still open: 386 rare technical messages,
+the guides and exported HTML files are in English, and native speakers have not reviewed the texts.
 
 The access rights of batch 6 are done. `web_access.py` lists every web address with the rights it
 needs, and a test tries each one. Still open: hide single fields from readers, and keep reader
@@ -253,7 +255,7 @@ The physical display and Monterey checks remain open.
 - **P0** Build an HTML template editor with live preview and custom-field
   insertion. Keep preview separate from catalog writes.
 - **P1** Add editable print layouts, page setup and import and export settings.
-  Complete Spanish and French translations beyond menus and reports.
+  Done: Spanish and French in every window and on every web page.
 - **Verify** save, reopen and print a template with accented text, empty
   fields and special characters. Compare catalog contents before and after.
 
@@ -480,8 +482,8 @@ All eight workspace workflows shipped in v0.6.5.
   Show counts and include empty values and comma-separated categories,
   following the original AMC grouping options.
 - [x] Add field-based advanced search for comparisons, Boolean operators
-  and custom fields alongside basic search. Remaining expression operators
-  are in the [original-interface inventory](#original-amc-42-interface-parity).
+  and custom fields alongside basic search. The [search guide](search.md)
+  lists every part and the differences from the original.
 - [x] Add editor navigation for pictures, custom fields, extras and current
   loan details. Keep draft fields intact when moving between sections.
 - [x] Preview desktop catalog merges with additions, replacements, and
@@ -545,14 +547,14 @@ record the expected behavior, including selection, cancellation, and saves.
 | Main window and toolbars | Table, Details, Poster, HTML and Thumbnails layouts, resizable split, independent toolbars and status bar, saved toolbar commands, icon themes, thumbnail sizing, keyboard shortcuts | Stretch-list modes, remembered pane geometry, custom bitmap icon sets, and menu and context-menu parity. |
 | Browse and select | Previous/next, random and direct movie-number navigation, select current results, check or uncheck selection, saved sorting on up to three fields with independent directions, saved visible columns, checked filters, selected-field paste and title-prefix navigation | Compare additional sort and list fields, custom-field ordering and selection behavior after reordering. |
 | Group and format titles | Groups by any field with headings, counts, order, and a place for empty values | Error group placement and configurable formatted title order and styles. |
-| Search | Live basic search, field filter, whole-field and inverse results, field expressions, F3 and Shift+F3, saved filters and search history | Compare field and operator lists, search defaults and history access with original AMC. Complete AMC expression parity for regular expressions, arithmetic, concatenation, types and casts, dates and locale formats, conditional expressions, and bounded nested evaluation. |
+| Search | Live basic search, field filter, whole-field and inverse results, field expressions, F3 and Shift+F3, saved filters and search history | Compare field and operator lists, search defaults and history access with original AMC. [Expressions](search.md) cover the operators and casts of AMC. Compare a sample of them with the original program on Windows. |
 | Edit movies and Extras | Grouped editor, custom values, pictures, one-save movie edits, separate Extras editing and loans | Easier transitions between movie fields, extra records and loans; original information layouts, input defaults and dropdown lists, linked URL/file commands, and custom-field removal, type conversion and defaults. Verify different Extra view, group and sort settings. |
 | Pictures | Linked and embedded posters, choose, crop, clear, assign in batches and export images, clipboard, detached viewer, image drop and link repair | Original picture toolbar and management options, storage and naming policies, and original import rules for resizing, compression, and links. |
 | Loans, media and web links | Checkout and return, loan history, file/folder import, open movie URL, play media and show folder | Match original loan-dialog grouping and borrower choices, optical-disc import and media-label options, metadata extraction preferences, and the original configurable Internet lookup shortcuts and URL copy/browser/file commands. |
 | Data exchange | AMC, JSON, XML, CSV, media and image workflows, HTML templates and import preview | Verify the 0.8.1 DVD Profiler XML and GCstar adapters with genuine collections. Compare CSV mapping and import policies, HTML templates, image naming and export preferences. Assess Access import and SQL export separately. |
 | Printing and reports | Statistics, HTML export, three printable reports, desktop scope and sort, browser PDF output | Match original templates and page setup. Evaluate template editing against the original reports. |
 | Scripting | Script Manager discovery, source editing with validation and backups, selected-script updates from the AMC publisher, cancellable selection previews, per-movie results, shared batch state, atomic apply and Undo | Multi-script update discovery and companion-unit downloads, original script editor features, remaining dialogs and per-script option defaults. Runtime coverage is tracked under [Full script compatibility](#full-script-compatibility). |
-| Preferences, help and localization | Per-user desktop settings, help links, update check, Spanish and French command and report labels | Translate remaining labels, help topics from commands, path/folder preferences, and remaining display, drop-down, picture, export and script options. Track Narrator, keyboard and screen-reader testing under [keyboard and layout verification](#now-keyboard-and-layout-verification). |
+| Preferences, help and localization | Per-user desktop settings, help links, update check, Spanish and French windows, web pages and common errors | Translate rare technical messages, help topics from commands, path/folder preferences, and remaining display, drop-down, picture, export and script options. Track Narrator, keyboard and screen-reader testing under [keyboard and layout verification](#now-keyboard-and-layout-verification). |
 
 ### Original desktop display details
 

@@ -14,6 +14,7 @@ from test_gui_display import _open_window, real_root  # noqa: F401
 
 from amc import workspace
 from amc.gui import CatalogWindow
+from amc.gui_extra_values import ExtraValuesDialog
 from amc.preferences import GuiPreferences, save_preferences
 from amc.translations import local
 
@@ -75,10 +76,22 @@ def opened(window: CatalogWindow) -> tk.Toplevel:
 
 
 @pytest.mark.parametrize(
-    "command", ["edit_new_record_defaults", "add", "assign_pictures", "import_media"]
+    "command",
+    [
+        "edit_new_record_defaults",
+        "add",
+        "assign_pictures",
+        "import_media",
+        "open_advanced_search",
+        "_sort_movies_dialog",
+        "extra_values",
+    ],
 )
 def test_large_text_leaves_every_control_in_view(window: CatalogWindow, command: str) -> None:
-    getattr(window, command)()
+    if command == "extra_values":
+        ExtraValuesDialog(window)
+    else:
+        getattr(window, command)()
     dialog = opened(window)
     try:
         assert cut_off(dialog) == []
@@ -112,3 +125,22 @@ def test_question_windows_and_summary_fields_use_the_language(window: CatalogWin
     next(b for b in widgets(dialog) if "text" in b.keys() and b.cget("text") == apply).invoke()
     # The preferences file keeps the English names.
     assert set(window._preferences.detail_fields) <= set(workspace.DETAILS)
+
+
+def test_thumbnails_and_wrong_expressions_use_the_language(window: CatalogWindow) -> None:
+    french = window._preferences.language == "fr"
+    window.layout.set("Thumbnails")
+    window._layout_changed()
+    window.winfo_toplevel().update()
+    assert cut_off(window) == []
+    texts = {item.cget("text") for item in widgets(window) if isinstance(item, ttk.Checkbutton)}
+    assert ("Cases à cocher" if french else "Casillas") in texts
+    window.open_advanced_search()
+    dialog = opened(window)
+    entry = next(item for item in widgets(dialog) if type(item) is ttk.Entry)
+    entry.insert(0, "[Fields] = 1")
+    dialog.update()
+    messages = [item.cget("text") for item in widgets(dialog) if isinstance(item, ttk.Label)]
+    dialog.destroy()
+    start = "Champ de recherche inconnu" if french else "Campo de búsqueda desconocido"
+    assert any(text.startswith(start) and "[Fields]" in text for text in messages)

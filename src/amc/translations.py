@@ -1,9 +1,12 @@
 """Desktop command translations. Untranslated labels retain their English wording."""
 
+import re
+
 from .translations_desktop import DESKTOP_TEXTS
 from .translations_display import DISPLAY_TEXTS
 from .translations_errors import ERROR_TEXTS
 from .translations_manage import MANAGE_TEXTS
+from .translations_search import SEARCH_TEXTS
 from .translations_sync import SYNC_TEXTS
 from .translations_web import WEB_TEXTS
 
@@ -327,10 +330,6 @@ _COMMANDS = {
     "Enable persistent movie IDs in this catalog to record future script changes? This saves the catalog.": (
         "¿Activar identificadores permanentes para registrar los futuros cambios de guiones? Se guardará el catálogo.",
         "Activer les identifiants permanents pour enregistrer les prochaines modifications des scripts ? Le catalogue sera enregistré.",
-    ),
-    'Example: [Year] >= 2000 and [Director] <-- "Scott"': (
-        'Ejemplo: [Year] >= 2000 and [Director] <-- "Scott"',
-        'Exemple : [Year] >= 2000 and [Director] <-- "Scott"',
     ),
     "Extraction mode must be full, defer, or skip.": (
         "El modo de extracción debe ser full, defer o skip.",
@@ -3082,6 +3081,7 @@ for _texts in (
     ERROR_TEXTS,
     DESKTOP_TEXTS,
     DISPLAY_TEXTS,
+    SEARCH_TEXTS,
 ):
     _COMMANDS.update(_texts)
 _LOOKUP = {k.casefold(): v for k, v in _COMMANDS.items()}
@@ -3095,6 +3095,8 @@ def command_label(language: str, label: str) -> str:
     if item is not None:
         return item[int(language == "fr")]
     item = _LOOKUP.get(label.removesuffix(suffix).casefold())
+    if item is None and re.fullmatch(r"[0-9]{4}s", label):  # A decade, such as 1990s.
+        return _LOOKUP["{year}s"][int(language == "fr")].format(year=label[:-1])
     return item[int(language == "fr")] + suffix if item else label
 
 

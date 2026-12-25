@@ -127,4 +127,5 @@ DESKTOP_TEXTS = {
     ),
     "{count} movies checked in.": ("Películas devueltas: {count}.", "Films rendus : {count}."),
     "Check boxes": ("Casillas", "Cases à cocher"),
+    "AMC Python Updates": ("Actualizaciones de AMC Python", "Mises à jour d’AMC Python"),
 }

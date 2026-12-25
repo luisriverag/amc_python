@@ -58,7 +58,9 @@ group by Year in steps of 10 and round down. Links keep these choices when you
 turn the page, sort, or edit a movie. **Preferences** can store them too.
 
 **Field names and operators**, under **Advanced search**, lists the exact text to
-use. With JavaScript, select an item to insert it at the cursor.
+use, with examples. With JavaScript, select an item to insert it at the cursor. A
+mistake is marked in the expression. The [search guide](search.md) explains every
+part. The API accepts the same text: `/api/v1/movies?expression=…`.
 
 A movie page has **Search on the web** links to look up the movie on other
 websites. A link sends the fields in its address to that website. To choose the
@@ -369,7 +371,7 @@ websites for a script. Use the desktop or the command line for that.
 When a script asks something, the page shows the question. Lists have their headings,
 and the address of an entry is a link when it is a web page. **Skip this movie** leaves out
 one movie, and **Cancel preview** stops the run. The web editor does not stop at each
-message of a script. It lists the messages with the results. These pages are in English.
+message of a script. It lists the messages with the results.
 
 **New pictures** chooses how to keep the pictures that a script adds. Approved changes save together and can be undone together.
 Script variables carry across the movies in one preview, and a script can
@@ -422,10 +424,11 @@ count even when collapsed. Open **Actions** on a row for check and loan
 controls. These disclosures leave more space for movies.
 
 In the movie editor, select a name under **Find a field** and choose **Go**.
-The movie form and its draft recovery pages use English, Spanish, or French
-according to the browser’s preferred languages, or the language chosen in
-[Preferences](#preferences-help-and-updates). Catalog browsing and
-secondary management actions are still in English.
+Every page uses English, Spanish or French, according to the browser’s preferred
+languages or the language chosen in [Preferences](#preferences-help-and-updates). This
+includes notices, common error messages and the names that screen readers say. Values of
+the catalog are never translated. The [HTTP API](#http-api), addresses and exported files
+do not change with the language. Some rare technical messages are still in English.
 **Save movie** stays near the top while scrolling on taller screens. When
 you edit from results, saving returns to that filtered page. The movie link
 receives focus if it remains on the page. A direct editor URL without
@@ -476,7 +479,7 @@ overlap or are too small, and controls without a visible focus.
 ## Preferences, Help and updates
 
 **Preferences** sets the layout, rows, sorting, groups, table columns and widths that the
-catalog page starts with, and the language of the movie editor and reports. The
+catalog page starts with, and the language of every page and report. The
 settings stay in a cookie in this browser for a year and need no account. **Displayed title**
 chooses the title to show and what to do with articles such as The. It never changes a movie. Display
 choices made on the catalog page take priority.

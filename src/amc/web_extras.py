@@ -158,7 +158,7 @@ def _view_links(path: str, view: ExtrasView, groups: Sequence[ExtraGroup]) -> st
         f"<form action='{path}'>"
         + _choice("group", "Group by", {"": "None", **EXTRA_GROUP_FIELDS}, field)
         + _choice("show", "Layout", LAYOUTS, "thumbs" if view.thumbnails else "list")
-        + "<button>Show</button> <a href='/preferences#extras-display'>More display settings</a>"
+        + "<button>Show</button> <a class='row-link' href='/preferences#extras-display'>More display settings</a>"
         "</form>"
         f"<nav aria-label='Select Extras' class='catalog-links'>Select: {' '.join(links)}</nav>{whole}"
     )

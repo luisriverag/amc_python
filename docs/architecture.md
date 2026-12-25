@@ -45,7 +45,8 @@
 | `sync_build.py`, `sync.py` | Work out the result of the choices, and replace both files or none | Windows and commands |
 | `gui_sync.py`, `cli_sync.py`, `translations_sync.py` | The sync windows, the `sync` commands and their texts | Comparison and write rules |
 | `gui_jellyfin.py`, `cli_import.py` | The Jellyfin window and the import commands | Format-specific rules |
-| `advanced_search.py`, `workspace.py`, `translations.py` | Filter rules, desktop customization and translated strings | File format policy |
+| `expression.py`, `expression_tokens.py`, `expression_values.py`, `advanced_search.py` | [Search expressions](search.md): reading, calculating, and the fields of a movie | Running Python code from text |
+| `workspace.py`, `translations.py` | Desktop customization and translated strings | File format policy |
 | `grouping.py`, `web_grouping.py` | How movies form groups, and the group controls of the web catalog | Widgets and catalog changes |
 | `search_sites.py` | The list of web search addresses, its checks, and filling in the fields | Opening a website |
 | `library_tools.py`, `template_editor.py` | Media tools, printable HTML and movie template editing | Native FreeReport compatibility |
@@ -247,8 +248,19 @@ whether redistribution is permitted. Synthetic fixtures must be clearly labeled.
   supplementary-record loop, most notably.
 - `storage.py` remains too broad; codec separation should follow genuine fixture
   contracts rather than moving unverified behavior between modules prematurely.
-- Desktop translations use Python-owned Spanish and French strings. Several
-  prompts still use English. The app does not load Delphi `.lng` resources.
+- Spanish and French texts are in `translations.py` and in one module for each area,
+  such as `translations_web.py` and `translations_errors.py`. The English text is the key.
+  The app does not load Delphi `.lng` resources.
+- Web modules import `web_html` under the name `html`. `html.escape` marks a value as data.
+  `html.finish` translates the finished page and leaves marked text alone, so a value of
+  the catalog cannot change. Use `html.shown` for an error or a label in a variable, and
+  `html.raw` for finished markup of the owner.
+- Errors are raised in English. `texts.py` finds the translation of the finished sentence
+  for windows (`local_error`) and pages. Logs, the API and the command line stay in English.
+- To add a text, write it in English and add its translations to the table of its area.
+  `test_web_languages.py` opens every address of `web_access.py` in both languages, and
+  `test_translation_tables.py` checks the tables. Its number `STILL_ENGLISH` counts the
+  error messages without a translation and may only go down.
 - [Printing](gui.md#printing-and-language) produces HTML for browser printing
   or PDF output. The desktop editor works on a single movie template. The
   original binary FreeReport designer remains outside the port scope.

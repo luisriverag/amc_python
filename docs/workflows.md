@@ -190,9 +190,9 @@ Choose a matching filename extension. Export NFO writes movie metadata.
 - Save and load named `.workspace` files for layouts and CSV presets. After
   a successful CSV preview the separator and encoding become defaults.
   Workspaces omit player paths, catalog names and search history.
-- Select Spanish or French in Preferences and restart. Menu, editor and
-  dialog coverage has expanded. Some options, errors and generated text
-  remain in English. Catalog field keys stay unchanged.
+- Select Spanish or French in Preferences and restart. Menus, windows and common
+  error messages are translated. Rare technical messages stay in English. Catalog
+  field keys stay unchanged.
 
 ## Import from another application
 

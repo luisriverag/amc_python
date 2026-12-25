@@ -720,7 +720,8 @@ def insights_window(parent: CatalogWindow) -> None:
         peak = max((len(v) for v in data.values()), default=0)
         for label, numbers in data.items():
             bar = "█" * max(1, round(20 * len(numbers) / peak)) if numbers else ""
-            item = tree.insert("", "end", values=(len(numbers), label, bar))
+            shown = local(parent, label) if selector.get() == "Decade" else label
+            item = tree.insert("", "end", values=(len(numbers), shown, bar))
             groups[item] = numbers
         totals.configure(
             text="  ".join(f"{k} {v:.2f}" for k, v in sorted(summary.items())), wraplength=280

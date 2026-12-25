@@ -116,10 +116,12 @@ catalog. Search and text controls keep their own editing keys.
   returns to single-column sorting. The desktop remembers the sort order.
 
 - **Advanced Search** combines built-in fields and custom-field tags with
-  comparisons, contains (`<--`), parentheses, and `not`, `and`, `or`.
+  comparisons, contains (`<--`), regular expressions, calculations and dates.
   For example, `[Year] >= 2000 and [Director] <-- "Scott"` narrows the current
   search results. **Insert field** and **Insert operator** put the exact text at
-  the cursor. The fields include your custom fields, but not Extras. Use **Clear filters** to reset both search modes.
+  the cursor. The window checks the text while you type and shows examples. The
+  fields include your custom fields and Extras. The [search guide](search.md)
+  explains every part. Use **Clear filters** to reset both search modes.
 - In **Edit movie**, use **Go to section** to reach pictures and custom fields
   while keeping unsaved changes. If a movie has extras or is on loan, the
   **Extras and Loan** section shows the extra titles and current borrower.
@@ -923,9 +925,11 @@ For a **Details** report, select **Include artwork in Details reports** to
 embed thumbnails of linked and embedded posters and Extra pictures. Missing
 or unreadable images are omitted. The resulting HTML can be opened offline.
 
-Choose English, Spanish or French in Preferences and restart. Translation
-coverage includes menus, the editor and some dialogs. Some messages remain
-in English. In Script Manager, approve only the HTTPS
+Choose English, Spanish or French in Preferences and restart. Menus, windows,
+questions, reports and common error messages use that language. Rare technical messages,
+such as those about damaged files or the code of a script, stay in English. Values of your
+catalog are never translated. Exported HTML files keep the language of their template.
+In Script Manager, approve only the HTTPS
 hosts needed by the selected script. Numeric options and shared state
 apply to the preview batch. Some original scripts still require unsupported
 Pascal functions or dialogs.
@@ -950,8 +954,6 @@ Use the browser to print or save PDF. Use trusted templates for the separate
 legacy HTML export and HTML layout commands, which support richer markup.
 
 Print Preview also offers A4, A5 and Letter with configurable margins.
-Spanish and French cover the editor and more headings and filter controls.
-Some dialogs, options and errors remain in English.
 
 ## Catalog maintenance
 
@@ -1063,6 +1065,8 @@ After a save, the status bar confirms the change and points to Undo. If a
 save fails, the editor stays open with your changes. Backup and restore
 confirm the file path used. These messages and the movie editor’s field
 labels and numeric validation prompts are available in Spanish and French.
+With long labels or large text, a field that does not fit beside the others gets a line of
+its own.
 
 **Fewer filters** hides the additional search options without resetting them.
 The toolbar reports active options, an empty catalog or no matches.

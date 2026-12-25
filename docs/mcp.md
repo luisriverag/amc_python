@@ -23,7 +23,7 @@ path to the `amc-mcp` executable if its environment cannot find the command.
 }
 ```
 
-- Search and inspect with `search_movies`, `get_movie`, `get_stats`, and `list_borrowers`.
+- Search and inspect with `search_movies` (words, or an [expression](search.md) that `search_help` explains), `get_movie`, `get_stats`, and `list_borrowers`.
 - Edit with `add_movie`, `edit_movie`, `remove_movie`, `loan_out`, and `loan_in`.
   Movie inputs use the catalog's field types. Loan changes can cover multiple movies.
 - Set `OMDB_API_KEY` in the server environment to preview changes with `imdb_lookup`.

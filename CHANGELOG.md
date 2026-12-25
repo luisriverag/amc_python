@@ -5,6 +5,24 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ## [Unreleased]
 
+### Spanish and French
+
+- Every web page is available in Spanish and French: catalog, forms, import, export, backups, scripts, loans, statistics, Preferences and error pages. Pages follow the browser, or the language you choose in **Preferences**.
+- The last English texts of the desktop windows are translated, with the answers and reports they show.
+- Common error messages are translated on the desktop and the web. The command line, the API and logs stay in English. Some rare technical messages are still in English.
+- Titles, names and other values of your catalog are never translated.
+- Long labels and large text no longer push fields, arrows and buttons out of a window. The movie form puts a field on its own line when a row does not fit.
+
+### Search expressions
+
+- Advanced Search reads the expressions of the original program: regular expressions (`<==`), calculations, joined text, casts, dates, `? :` and `(eval)`. See the [search guide](docs/search.md).
+- Search Extras: `[ETitle] <-- "trailer"`, or `any`, `all`, `none` and `count` for exact questions.
+- Search loans, pictures, favorites, viewings and other collection details.
+- The window checks the expression while you type, and says what is wrong and where. Examples can be inserted.
+- The command line, the HTTP API and MCP accept the same expressions. `amc search-help` lists every part.
+- An expression that would run too long stops with a readable message.
+- **Changed:** dates such as `"20/09/2014"` now compare as dates with a date field. Full Windows paths need no doubled backslashes. Sizes such as `700+699` can be searched. Other saved filters give the same results.
+
 ### Backups and recovery
 
 - See all backups of a catalog in **File → Backups**, on the web page **Backups** and with `amc backups`: date, size, movies and whether each can be read. The last good one is named.

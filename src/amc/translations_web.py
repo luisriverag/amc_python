@@ -36,12 +36,6 @@ WEB_TEXTS = {
         "Descendente (nivel {number})",
         "Décroissant (niveau {number})",
     ),
-    "Field names and operators": (
-        "Nombres de campos y operadores",
-        "Noms de champs et opérateurs",
-    ),
-    "Fields": ("Campos", "Champs"),
-    "Operators": ("Operadores", "Opérateurs"),
     "Table columns": ("Columnas de la tabla", "Colonnes du tableau"),
     "More columns": ("Más columnas", "Plus de colonnes"),
     "Order": ("Orden", "Ordre"),

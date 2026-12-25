@@ -11,6 +11,7 @@ import errno
 import re
 from functools import lru_cache
 
+from .expression_tokens import SearchError
 from .translations import _COMMANDS, _LOOKUP, owner_language
 from .write_guard import SaveProblem
 
@@ -186,6 +187,9 @@ def error_text(language: str, error: object) -> str:
         return text
     if isinstance(error, KeyError) and error.args and isinstance(error.args[0], str):
         return message(language, error.args[0])
+    if isinstance(error, SearchError):
+        # Its parts can hold what somebody typed, so only the sentences are translated.
+        return error.text(lambda sentence: translate(language, sentence))
     if isinstance(error, SaveProblem):
         return message(language, text)  # It already says what happened to the file.
     if isinstance(error, OSError) and error.errno in _SYSTEM and error.strerror:

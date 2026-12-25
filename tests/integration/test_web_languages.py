@@ -16,6 +16,7 @@ from test_access_table import ACCOUNT, png, sign_in, web_server
 from amc import __version__, updates
 from amc.application import CatalogService
 from amc.custom_fields import custom_field_definitions, with_custom_values
+from amc.expression_help import FUNCTIONS, OPERATORS
 from amc.model import Movie
 from amc.supplementary import paste_extras
 from amc.texts import find, translate_parts
@@ -40,7 +41,8 @@ SAME = {
     *("SQLite", "PostgreSQL", "AMC", "AlloCiné", "DuckDuckGo", "FilmAffinity", "Wikipedia"),
     *("Python",),
 }
-EXAMPLE = "title:300,year:80"
+# Search expressions and column lists are the same in every language.
+EXAMPLES = {"title:300,year:80", *(item.example for item in (*OPERATORS, *FUNCTIONS))}
 VALUE = re.compile(rf"\S*[Qq]x\S*|{re.escape(ACCOUNT)}|{re.escape(__version__)}")
 
 
@@ -86,7 +88,7 @@ def untranslated(english, page, language):
     before = set(Texts(english).found)
     left = []
     for text in Texts(page).found:
-        if text not in before or text == EXAMPLE or not words_of(text):
+        if text not in before or text in EXAMPLES or not words_of(text):
             continue
         # Some words are the same in both languages. The table says so.
         if find(language, re.sub(r" \(\d+\)$", "", text)) is not None:
@@ -184,6 +186,10 @@ PAGES = (
     *("/?group=Director", "/?group=Checked&group_collapsed=1", "/?group=custom:Qxlist"),
     *("/?columns=title,checked,color_tag,custom:Qxlist", "/?expression=nonsense", "/?jump=99"),
     *("/?expression=%5BYear%5D+%3E", "/?navigation=jump&jump=99", "/?size=25&sort2=title"),
+    # Wrong expressions. What somebody typed stays as it is.
+    *("/?expression=%5BQxone%5D+%3D+1", "/?expression=%5BYear%5D+%3E+Qxname"),
+    *("/?expression=%22Qxopen", "/?expression=%28%5BYear%5D+%3E+1", "/?expression=Qxf%281%29"),
+    *("/?expression=%5BTitle%5D+matches+%22%28Qx%22", "/?expression=%5BYear%5D+Qx+1"),
     *("/?expression=%5BNothing%5D+%3D+1", "/movie/2", "/movie/1?movie_view=template"),
     *("/statistics?by=year", "/statistics?by=checked", "/statistics?by=custom:Qxlist"),
     *("/statistics?by=nothing", "/statistics?by=date&chart=share", "/loans?borrower=Qxborrower"),
@@ -498,3 +504,13 @@ def test_values_of_the_catalog_are_never_translated(tmp_path, no_update, languag
         if found != expected:
             changed[name] = (found - expected, expected - found)
     assert not changed
+
+
+def test_a_wrong_expression_stays_as_it_was_typed(tmp_path):
+    """Names such as ``Fields`` and ``Year`` in an expression are texts of the program too."""
+    service = build(tmp_path / "words")
+    with web_server(service.path) as (_state, request):
+        page = request("/?expression=%5BFields%5D+%3D+%22Year%22", Accept_Language="fr")[2]
+    problem = re.search(r"<p class='warning search-problem'.*?</p>", page.decode("utf-8"))[0]
+    assert "Champ de recherche inconnu : [Fields]. (Caractère 1)" in problem
+    assert "<mark>[Fields]</mark> = &quot;Year&quot;</code>" in problem

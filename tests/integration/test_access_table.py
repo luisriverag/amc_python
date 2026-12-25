@@ -78,7 +78,7 @@ def web_server(path, *, auth=True, private=False, secure=False, **options):
     if auth:
         state.auth.limit.free = 100_000  # The limit has its own tests.
     with ThreadingHTTPServer(("127.0.0.1", 0), handler_for(state)) as server:
-        thread = threading.Thread(target=server.serve_forever)
+        thread = threading.Thread(target=server.serve_forever, args=(0.02,))
         thread.start()
 
         def request(address, *, method="", form=None, cookie="", body=None, **headers):

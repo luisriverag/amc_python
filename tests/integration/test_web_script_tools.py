@@ -208,6 +208,7 @@ def test_shared_update_is_reviewed_installed_and_taken_back(service, folder, mon
 
         page = review()
         assert b"Also used by: b.ifs" in page and b"new &lt;b&gt;" in page
+        assert str(folder).encode() not in page
         assert b"Added or changed on the server" in page and b"Checksum (SHA-256)" in page
         assert now() == files
         form = {"preview": field(page, "preview"), "unit_helper": "shared"}

@@ -284,6 +284,11 @@ def _unit_row(unit: UnitReview) -> str:
 def update_page(review: UpdateReview, token: str, csrf: str) -> str:
     """Return everything that an update changes, with one button to install it."""
     old, new = review.versions()
+    # The folder of the server is not for the page.
+    found = [
+        (name, text.replace(review.compared_with, review.name, 1))
+        for name, text in differences(review)
+    ]
     units = "".join(_unit_row(unit) for unit in review.units)
     own = [review.name] if review.origin[0] in {"changed", "own"} else []
     own += [
@@ -317,7 +322,7 @@ def update_page(review: UpdateReview, token: str, csrf: str) -> str:
             + "<p>Installing does not run the script. All files change together, and the copies "
             "of now are kept as an older version.</p><button>Install update</button>",
         )
-        + f"<h3>Differences</h3>{_difference_blocks(differences(review))}"
+        + f"<h3>Differences</h3>{_difference_blocks(found)}"
     )
 
 

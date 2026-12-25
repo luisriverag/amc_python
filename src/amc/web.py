@@ -1499,7 +1499,7 @@ def _page(title: str, body: str, *, lang: str = "en") -> str:
 .script-values {{margin-left:1.6rem;white-space:pre-line;overflow-wrap:anywhere}}
 .script-difference {{overflow-x:auto;max-width:100%}}.script-difference ins,.script-difference del {{text-decoration:none}}
 .script-difference ins {{background:#dff3df;color:#1a1a1a}}.script-difference del {{background:#f9dede;color:#1a1a1a}}
-.script-offer {{display:block}}.script-offer li {{overflow-wrap:anywhere}}
+.script-offer {{display:block;flex:1 1 100%;min-width:0}}.script-offer li {{overflow-wrap:anywhere}}
 .script-source {{display:block;width:min(78vw,62rem);max-width:100%;font-family:monospace}}
 .catalog-filters button {{background:var(--accent);border:1px solid var(--accent);border-radius:.4rem;color:white;cursor:pointer}}
 .catalog-count {{color:#45515d}}

@@ -393,7 +393,8 @@ when the window closes to keep its final size.
 A missing, corrupt, or invalid preferences file — or a failed write — is never
 treated as an error: the desktop falls back to built-in defaults (view All,
 layout Details, 1100×720, 100-entry history) rather than failing to start or
-blocking a close.
+blocking a close. A file that cannot be read is first copied to
+`gui-preferences.damaged.json` in the same folder. An older copy there is kept.
 
 The **Preferences** button opens a window with a list of pages. Use the arrow keys in
 the list, or Ctrl+PageDown and Ctrl+PageUp anywhere. Escape cancels. **Save** keeps

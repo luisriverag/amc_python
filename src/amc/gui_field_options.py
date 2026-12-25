@@ -352,7 +352,7 @@ class FieldDefinitionsDialog:
         if not name:
             return
         try:
-            count = export_definitions(self.catalog, name)
+            count = export_definitions(self.catalog, name, self.window.path)
         except _SERVICE_ERRORS as error:
             messagebox.showerror(title, self.say(str(error)), parent=self.dialog)
             return

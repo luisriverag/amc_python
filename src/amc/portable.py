@@ -14,13 +14,12 @@ from datetime import datetime, timezone
 from functools import partial
 from pathlib import Path
 
-from defusedxml.ElementTree import fromstring
-
 from .model import Movie
 from .presentation import linked_picture_path
 from .storage import _atomic_binary, load, save
 from .translations import local
 from .write_guard import revision
+from .xml_text import read_fragment, write_fragment
 
 LIMIT = 4 * 1024**3
 MEMBER = re.compile(
@@ -138,7 +137,7 @@ def _pack_extra_pictures(movie: Movie, include: Callable[[str], str]) -> None:
             if not isinstance(text, str) or "EPicture" not in text:
                 continue
             try:
-                section = fromstring(text)
+                section = read_fragment(text)
             except ET.ParseError as exc:
                 raise ValueError(f"Invalid Extra XML for movie {movie.number}") from exc
             if section.tag != "Extras":
@@ -149,7 +148,7 @@ def _pack_extra_pictures(movie: Movie, include: Callable[[str], str]) -> None:
                     extra.set("EPicture", include(picture))
                     changed = True
             if changed:
-                sections[i] = ET.tostring(section, encoding="unicode")
+                sections[i] = write_fragment(section)
 
 
 def pack_archive(source: Path, destination: Path, templates: tuple[Path, ...] = ()) -> None:

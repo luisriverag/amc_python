@@ -92,6 +92,20 @@ class ExtraGroup:
     indexes: tuple[int, ...]
 
 
+def _without_notes(text: str) -> str:
+    """Replace each closed pair of parentheses and its text with a space."""
+    kept: list[str] = []
+    starts: list[int] = []
+    for char in text:
+        if char == "(":
+            starts.append(len(kept))
+        elif char == ")" and starts:
+            del kept[starts.pop() :]
+            char = " "
+        kept.append(char)
+    return "".join(kept)
+
+
 def _split_values(text: str, view: ExtrasView) -> list[str]:
     """Split a list of values. Separators between parentheses do not count."""
     if text.count("(") != text.count(")"):
@@ -106,8 +120,7 @@ def _split_values(text: str, view: ExtrasView) -> list[str]:
             part += char
     parts.append(part)
     if view.strip_parentheses:
-        for _ in range(text.count("(")):
-            parts = [re.sub(r"\([^()]*\)", " ", item) for item in parts]
+        parts = [_without_notes(item) for item in parts]
     return [" ".join(item.split()) for item in parts]
 
 

@@ -11,6 +11,7 @@ from pathlib import Path
 from PIL import Image, UnidentifiedImageError
 
 from .model import Movie
+from .timed_regex import compile_timed, replace_timed
 
 MAX_MEDIA_FILES = 100_000
 DEFAULT_DISK_TAG_PATTERN = r"(?i)(cd)[0-9]{1,3}"
@@ -769,12 +770,12 @@ def merge_media_parts(
             f"disk tag pattern must contain 1 to {MAX_DISK_TAG_PATTERN_LENGTH} characters"
         )
     try:
-        disk_tag = re.compile(disk_tag_pattern)
-    except re.error as error:
+        disk_tag = compile_timed(disk_tag_pattern)
+    except ValueError as error:
         raise ValueError(f"invalid disk tag pattern: {error}") from error
 
     def key(path: Path) -> tuple[Path, str] | None:
-        stripped, count = disk_tag.subn("", path.stem)
+        stripped, count = replace_timed(disk_tag, "", path.stem)
         return (path.parent, stripped.casefold()) if count else None
 
     merged: list[Movie] = []

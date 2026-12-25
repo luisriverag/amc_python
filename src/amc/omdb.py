@@ -184,6 +184,9 @@ def fetch_poster(
     """
     if not url:
         raise ValueError("poster URL must not be empty")
+    if not url.lower().startswith(("http://", "https://")):
+        # The address comes from a server, which must not name a local file.
+        raise ValueError("poster URL must start with http:// or https://")
     if timeout <= 0:
         raise ValueError("timeout must be positive")
     if max_bytes <= 0:

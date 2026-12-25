@@ -242,6 +242,12 @@ def plan_review(plan: DefinitionsPlan, token: str, csrf: str) -> str:
     )
 
 
+def fields_revision(fields: Iterable[CustomField]) -> str:
+    """Identify the order of the fields, because the names in the movie form count them."""
+    names = [(field.tag, field.kind) for field in fields if field.kind != "ftVirtual"]
+    return hashlib.sha256(json.dumps(names).encode()).hexdigest()
+
+
 def movie_inputs(
     movie: Movie,
     metadata: dict[str, object],
@@ -252,6 +258,10 @@ def movie_inputs(
     """Return the custom fields of the movie form. The names count the editable fields."""
     fields = shown_custom_fields(movie, metadata)
     known = list_choices(fields, movies, metadata)
+    revision = fields_revision(fields)
+    if values.get("custom_revision", revision) != revision:
+        # The names of this draft belong to other fields now.
+        values = {name: text for name, text in values.items() if not name.startswith("custom_")}
     parts, lists, index = [], {}, 0
     for field in fields:
         label = field.label
@@ -302,6 +312,7 @@ def movie_inputs(
             )
     if not parts:
         return ""
+    parts.append(f"<input type='hidden' name='custom_revision' value='{revision}'>")
     body = "".join(parts) + suggestion_lists(lists)
     return f"<fieldset><legend>{caption('Custom fields')}</legend>{body}</fieldset>"
 

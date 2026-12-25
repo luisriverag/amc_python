@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -22,6 +21,7 @@ from .media import (
 )
 from .media_fields import fill_media_fields
 from .model import Movie
+from .timed_regex import compile_timed
 
 MEDIA_FIELDS = {
     "title": "Title from the file name",
@@ -108,8 +108,8 @@ def _disk_tag(text: str) -> str:
     if not text or len(text) > MAX_DISK_TAG_PATTERN_LENGTH:
         raise ValueError(f"Enter a disk tag of 1 to {MAX_DISK_TAG_PATTERN_LENGTH} characters.")
     try:
-        re.compile(text)
-    except (re.error, OverflowError) as error:
+        compile_timed(text)
+    except ValueError as error:
         raise ValueError(f"The disk tag is not a valid expression: {error}") from error
     return text
 

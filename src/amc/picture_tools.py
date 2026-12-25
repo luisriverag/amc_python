@@ -196,9 +196,12 @@ class _Files:
         used, stem = self._names[folder], _safe_stem(name)
         target, count = f"{stem}{suffix}", 2
         # An identical file can be shared, so repeated exports do not pile up copies.
-        while target.casefold() in used and not _same_file(folder / target, data):
+        # Another program can add a file after the first look at the folder.
+        while (target.casefold() in used or os.path.lexists(folder / target)) and not _same_file(
+            folder / target, data
+        ):
             target, count = f"{stem}_{count}{suffix}", count + 1
-        if target.casefold() not in used:
+        if not os.path.lexists(folder / target):
             used.add(target.casefold())
             self.created.append(folder / target)
             with _atomic_binary(folder / target) as stream:

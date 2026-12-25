@@ -17,6 +17,7 @@ import re
 import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import Any, TypeGuard
 
 from .desktop_options import DesktopOptions, option_record, stored_options
 from .export_settings import (
@@ -35,7 +36,7 @@ from .presentation import VIEW_FILTERS as VALID_VIEW_FILTERS
 from .proxy import ProxySettings, proxy_record, stored_proxy
 from .search_sites import DEFAULT_SITES, SearchSite, site_records, stored_sites
 from .shortcuts import stored_keys
-from .storage import _atomic_text
+from .storage import _atomic_binary, _atomic_text
 from .suggestion_lists import SuggestionLists, lists_from_record, lists_record
 from .title_display import TitleStyle, stored_style, style_record
 
@@ -285,6 +286,26 @@ def default_preferences_path() -> Path:
     return root / "amc-python" / "gui-preferences.json"
 
 
+def _is_preferences(document: object) -> TypeGuard[dict[str, Any]]:
+    return (
+        isinstance(document, dict)
+        and document.get("format") == _FORMAT
+        and document.get("version") == _VERSION
+    )
+
+
+def _keep_unreadable(path: Path) -> None:
+    """Copy a file that did not load, because the next save replaces it."""
+    copy = path.with_name(f"{path.stem}.damaged{path.suffix}")
+    try:
+        data = path.read_bytes()
+        if data.strip() and not copy.exists():
+            with _atomic_binary(copy) as stream:
+                stream.write(data)
+    except OSError:
+        return
+
+
 def load_preferences(path: str | Path) -> GuiPreferences:
     """Load saved preferences, falling back to defaults for any problem.
 
@@ -298,13 +319,12 @@ def load_preferences(path: str | Path) -> GuiPreferences:
     try:
         with path.open(encoding="utf-8") as stream:
             document = json.load(stream)
-    except (OSError, ValueError):
+    except OSError:
         return defaults
-    if (
-        not isinstance(document, dict)
-        or document.get("format") != _FORMAT
-        or document.get("version") != _VERSION
-    ):
+    except (RecursionError, ValueError):
+        document = None
+    if not _is_preferences(document):
+        _keep_unreadable(path)
         return defaults
     view_filter = document.get("view_filter")
     layout = document.get("layout")
@@ -566,6 +586,11 @@ def save_preferences(preferences: GuiPreferences, path: str | Path) -> None:
         "recent_catalogs": preferences.recent_catalogs,
         "recent_templates": preferences.recent_templates,
     }
+    text = json.dumps(document, ensure_ascii=False, indent=2)
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        # A Linux path can hold bytes that are not UTF-8.
+        text = json.dumps(document, indent=2)
     with _atomic_text(Path(path)) as stream:
-        json.dump(document, stream, ensure_ascii=False, indent=2)
-        stream.write("\n")
+        stream.write(text + "\n")

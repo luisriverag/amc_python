@@ -268,12 +268,12 @@ def test_three_way_review_never_syncs_unmatched_or_changed_inputs(copies, tmp_pa
     right = CatalogService(other)
     right.add(Movie(title="Another"))
     plan = SyncReview(copies, other, base)
-    assert {row.status for row in plan.rows} == {"Deleted locally", "Unmatched"}
+    assert {row.status for row in plan.rows} == {"Deleted locally", "New in incoming"}
     original = copies.path.read_bytes()
     for choices in [{}, {0: "Incoming"}, {1: "Local"}]:
         with pytest.raises(ValueError):
             plan.apply(choices)
     right.add(Movie(title="Later"))
     with pytest.raises(ValueError, match="changed"):
-        plan.apply({0: "Local"})
+        plan.apply({0: "Delete"})
     assert copies.path.read_bytes() == original and len(load(other)) == 4

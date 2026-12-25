@@ -334,7 +334,7 @@ def test_three_way_sync_propagates_only_explicit_unchanged_deletions(tmp_path, m
     with pytest.raises(ValueError, match="existing synchronization row"):
         plan.apply({-1: "Incoming"})
     assert (a.read_bytes(), b.read_bytes(), base.path.read_bytes()) == before
-    choices = {indices["Deleted locally"]: "Local", indices["Deleted in incoming"]: "Incoming"}
+    choices = {indices["Deleted locally"]: "Delete", indices["Deleted in incoming"]: "Delete"}
     install = sync.replace_and_sync_directory
 
     def fail(source, destination):
@@ -373,7 +373,7 @@ def test_three_way_manual_pair_is_review_only_and_preserves_ids(tmp_path, ext):
     before = tuple(s.path.read_bytes() for s in (left, right, base))
     ids = tuple(s.catalog.movie_id(n) for s, n in ((left, 3), (right, 8), (base, 1)))
     plan = SyncReview(left, right.path, base.path, allow_manual=True)
-    assert plan.can_pair and all(row.status == "Unmatched" for row in plan.rows)
+    assert plan.can_pair and [r.status for r in plan.rows] == ["New locally", "New in incoming"]
     plan.pair_movies(1, 3, 8)
     assert not plan.can_pair
     with pytest.raises(ValueError, match="already in a manual pair"):

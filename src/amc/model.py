@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import math
-from dataclasses import asdict, dataclass, field, fields
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
 _STRING_FIELDS = {
@@ -142,7 +142,7 @@ class Movie:
     def from_dict(cls, value: dict[str, Any]) -> "Movie":
         if not isinstance(value, dict):
             raise TypeError("movie data must be an object")
-        known = {item.name for item in fields(cls)}
+        known = cls.__dataclass_fields__
         data = {key: val for key, val in value.items() if key in known}
         raw_extras = data.get("extras")
         if raw_extras is not None and not isinstance(raw_extras, dict):

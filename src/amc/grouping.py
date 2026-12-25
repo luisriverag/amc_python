@@ -186,7 +186,7 @@ def _order(text: str) -> tuple[bool, Decimal, str]:
 
 def _value_reader(
     metadata: dict[str, object], field: StatField, options: GroupOptions, catalog_name: str
-) -> Callable[[Movie], dict[str, str]]:
+) -> Callable[[Movie], Mapping[str, str]]:
     if field.kind == "list" and not field.key.startswith("custom:"):
         separators = {"": field.separators, "none": "\0"}.get(options.separator, options.separator)
         field = replace(field, separators=separators)
@@ -196,7 +196,7 @@ def _value_reader(
 
     custom = CustomFieldReader(metadata)
 
-    def read(movie: Movie) -> dict[str, str]:
+    def read(movie: Movie) -> Mapping[str, str]:
         if field.key == "picture_status":
             embedded = movie.extras.get("native_picture_base64")
             text = PICTURE_STATUS[picture_status(embedded, movie.picture, catalog_name)]

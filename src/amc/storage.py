@@ -722,7 +722,7 @@ def load_csv(
         aliases[name.strip().casefold()] = target
         if not target:
             ignored.add(name.strip().casefold())
-    catalog = Catalog()
+    movies: list[Movie] = []
     with path.open(encoding=encoding, newline="") as stream:
         quoting = _csv_quoting(delimiter, layout.quote)
         names = None if layout.headings else _numbered_headers(stream, quoting)
@@ -774,10 +774,10 @@ def load_csv(
                 extras["native_supplementary_records"] = records
             values["extras"] = extras
             try:
-                catalog.add(custom.filled(Movie.from_dict(values), own), renumber=False)
+                movies.append(custom.filled(Movie.from_dict(values), own))
             except (TypeError, ValueError) as error:
                 raise ValueError(f"invalid CSV row {row_number}: {error}") from error
-    return catalog
+    return Catalog(movies)
 
 
 def save_csv(catalog: Catalog, path: str | Path, *, amc_compatible: bool = False) -> None:
@@ -1176,7 +1176,7 @@ def load_xml(path: str | Path, *, max_bytes: int | None = None) -> Catalog:
             )
             root = ET.fromstring(source)
     metadata = _read_xml_metadata(root)
-    catalog = Catalog(metadata={"amc_xml": metadata} if metadata else {})
+    movies: list[Movie] = []
     for node in root.findall(".//Movie"):
         values: dict[str, object] = {
             "number": int(_number(node.get("Number"), int) or 0),
@@ -1219,8 +1219,8 @@ def load_xml(path: str | Path, *, max_bytes: int | None = None) -> Catalog:
         # mypy cannot check a dict[str, object] **-unpack against Movie's
         # per-field-typed constructor; values only ever holds known Movie
         # field names built above.
-        catalog.add(Movie(**values), renumber=False)  # type: ignore[arg-type]
-    return catalog
+        movies.append(Movie(**values))  # type: ignore[arg-type]
+    return Catalog(movies, metadata={"amc_xml": metadata} if metadata else {})
 
 
 def _read_xml_metadata(root: ET.Element) -> dict[str, object]:

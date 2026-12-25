@@ -83,7 +83,7 @@ from .supplementary import (
     EXTRA_DETAILS,
     supplementary_rows,
 )
-from .title_display import STANDARD, shown_title, sort_title, use_request_style
+from .title_display import STANDARD, current_style, shown_title, sort_title, use_request_style
 from .translations import command_label
 from .web_api import MAX_BATCH_MOVIES, MOVIE_PATH, decode_json, movie_input
 from .web_edit import (
@@ -472,18 +472,21 @@ def _ordered_movies(
     if sort not in SORT_FIELDS:
         raise ValueError(f"unknown web sort field: {sort}")
     if sort == "title":
+        style = current_style()
 
         def key(movie: Movie) -> str | int | bool:
-            return (sort_title(movie) or "(untitled)").casefold()
+            return (sort_title(movie, style) or "(untitled)").casefold()
     else:
 
         def key(movie: Movie) -> str | int | bool:
             value = getattr(movie, sort)
             return value.casefold() if isinstance(value, str) else value
 
-    present = [movie for movie in movies if key(movie) is not None]
-    missing = [movie for movie in movies if key(movie) is None]
-    return sorted(present, key=key, reverse=descending) + missing
+    keys = [key(movie) for movie in movies]
+    present = [index for index, value in enumerate(keys) if value is not None]
+    present.sort(key=keys.__getitem__, reverse=descending)
+    missing = [movie for movie, value in zip(movies, keys, strict=True) if value is None]
+    return [movies[index] for index in present] + missing
 
 
 def _reload_notice(error: str | None) -> str:

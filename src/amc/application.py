@@ -395,12 +395,12 @@ class CatalogService:
 
         def add_all(catalog: Catalog) -> list[Movie]:
             if not fill_gaps:
-                return [catalog.add(movie) for movie in isolated]
+                return catalog.add_many(isolated)
             used = {movie.number for movie in catalog}
             free = (number for number in itertools.count(1) if number not in used)
             for movie, number in zip(isolated, free):
                 movie.number = number
-            return [catalog.add(movie, renumber=False) for movie in isolated]
+            return catalog.add_many(isolated, renumber=False)
 
         return self._persist(add_all)
 

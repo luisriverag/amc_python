@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import csv
+import functools
 import io
 import re
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, InvalidOperation
@@ -206,6 +207,9 @@ def split_values(
             drop_numerals=drop_numerals,
         )
         return [part.replace("\0", "(") for part in hidden]
+    if separators and "(" not in text and ")" not in text:
+        parts = re.split(f"[{re.escape(separators)}]", text)
+        return [" ".join(part.split()) for part in parts]
     depth = 0
     for character in text:
         depth += {"(": 1, ")": -1}.get(character, 0)
@@ -261,11 +265,17 @@ def _raw_values(movie: Movie, field: StatField, custom: CustomFieldReader) -> li
     return [getattr(movie, "year" if field.key == "decade" else field.key)]
 
 
-def _texts(field: StatField, values: Iterable[object]) -> dict[str, str]:
+def _texts(field: StatField, values: Iterable[object]) -> Mapping[str, str]:
     """Return the distinct values of one movie. The keys ignore upper and lower case."""
+    return _split_texts(field, tuple("" if value is None else str(value) for value in values))
+
+
+@functools.lru_cache(maxsize=2048)
+def _split_texts(field: StatField, values: tuple[str, ...]) -> Mapping[str, str]:
+    # Many movies have the same category, country or language, so results are kept.
     found: dict[str, str] = {}
     for value in values:
-        text = "" if value is None else str(value).strip().removesuffix(".")
+        text = value.strip().removesuffix(".")
         if field.kind == "choice":
             text = _choice_text(text)
         parts = (

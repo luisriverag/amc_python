@@ -321,17 +321,30 @@ Manager**. Put any companion Pascal units beside the scripts.
 Choose a **Script language** and **Show scripts** to list only scripts for that site
 language.
 
-Open a script and enter movie numbers, or choose **Run script on selection**
-from the catalog. Review the proposed changes before applying them. A preview
-covers up to 25 movies. Website scripts can replay an uploaded recording.
-Browser runs may require scripts that can operate without desktop picker
-dialogs. Approved changes save together and can be undone together.
+Open a script and choose its movies: all, the checked ones, the ones that your last
+search shows, or movie numbers. **Run script on selection** and **Run script on shown
+movies** in the catalog do this for you. Review the proposed changes before applying them.
+A preview covers up to 25 movies. A longer run goes on with the next 25 movies after
+each part. You apply each part separately, and each part is one Undo step.
+
+Website scripts can replay an uploaded recording. The web editor does not contact movie
+websites for a script. Use the desktop or the command line for that.
+
+When a script asks something, the page shows the question. Lists have their headings,
+and the address of an entry is a link when it is a web page. **Skip this movie** leaves out
+one movie, and **Cancel preview** stops the run. The web editor does not stop at each
+message of a script. It lists the messages with the results. These pages are in English.
+
+**New pictures** chooses how to keep the pictures that a script adds. Approved changes save together and can be undone together.
 Script variables carry across the movies in one preview, and a script can
 propose new movie numbers. Messages from the script appear in the results.
 
 Clear a check box in the preview to leave out a movie or a single change, then
-choose **Apply changes**. What you leave out stays as it was. All Extras of a
-movie count as one change. This works without JavaScript.
+choose **Apply changes**. What you leave out stays as it was. Each change of an Extra
+has its own box. This works without JavaScript.
+
+**Lock fields** lists the fields that scripts must not change. **New script** makes a small
+script to start from. **Recent scripts** lists the scripts of this session.
 
 **Restore default values** sets the options and parameters back to the defaults in
 the script, and forgets the options remembered for this session.
@@ -345,13 +358,17 @@ parameters. Clear a name to remove an entry, and use the order numbers to move i
 The program below the header stays the same. The previous copy is kept as
 `.ifs.bak`. Saved passwords and keys are not shown.
 
-**Edit script** opens the server copy. Checking the publisher loads its
-revision for review. **Validate and save** replaces the source and keeps the
-previous copy as `.ifs.bak`. Script source and updates use the same sign-in
-and form-token checks as catalog editing.
-If an update needs companion units that the server lacks, the review names them.
-Saving installs them privately for that revision and leaves existing shared units
-unchanged. Keep `.amc-script-units` beside the scripts when moving the folder.
+**Edit script** opens the server copy. **Validate and save** replaces the source and
+keeps the previous copy as `.ifs.bak`.
+
+Checking the publisher opens a review of the script and its shared units. It shows the
+differences, the origin of each file and the other scripts that use a unit. Choose what
+to do with each new unit, then install all files as one step. **Previous versions** shows
+older versions and goes back to one. This works as [on the desktop](gui.md#update-a-script).
+An update that was interrupted is undone when you open the Script Manager.
+Script source and updates use the same sign-in and form-token checks as catalog editing.
+Keep `.amc-script-units` and `.amc-script-versions` beside the scripts when you move the
+folder.
 Use the [CLI](cli.md#script-file-inputs-and-exports) for runs that need more
 than four input files.
 

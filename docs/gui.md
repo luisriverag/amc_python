@@ -486,11 +486,16 @@ remembers the template choice.
 
 ## AMC Script Manager
 
-Select one or more movies, then choose **Movie → AMC Script Manager…**. The manager
+Choose **Movie → AMC Script Manager…**. You do not need to select movies first.
+**Movies** chooses the selected, shown, checked or all movies, with their count. The manager
 lists bundled scripts and scripts in the `Scripts` folder next to your
 desktop preferences. Use **Open Script…** or **Open Folder…** to add files
 from elsewhere for the current session. **Language** limits the list to scripts
-for one site language. The program remembers it.
+for one site language. The program remembers it. **Recent Scripts** lists the last
+eight scripts that you used.
+
+**New Script…** asks for a file name and opens a small script to start from.
+**Save As…** in the editor saves the text under another name.
 
 Select a script to check its syntax and shared units. **Preview** collects
 options, parameters, picker choices, and confirmations, then displays the
@@ -503,7 +508,7 @@ options carry over from one movie to the next within that run.
 The preview lists each movie and its changes with check boxes. Click a box, or
 select rows and press Space, to leave out a movie or a single change. **Check all**
 and **Check none** set every box. Select a row to see its full values below the
-list. What you leave out stays as it was. All Extras of a movie count as one change.
+list. What you leave out stays as it was. Each change of an Extra has its own box.
 A picture and its file name also count as one change.
 
 **Default Values** sets the options and parameters back to the defaults in the
@@ -513,8 +518,25 @@ A script can propose a new movie number. The preview shows it, and **Apply**
 renumbers all affected movies together. A number must be unused, unless its
 movie moves in the same run. Lock the `number` field to prevent this.
 
-When a script shows a message, choose **OK** to continue or **Cancel** to stop
-the preview.
+**New pictures** chooses how to keep the pictures that a script adds: in the catalog, in
+the catalog's picture folder, in your pictures folder, or there with a link. The program
+remembers it. Pictures that were in the catalog before stay as they are.
+**Close after Apply** closes the window when the changes are saved.
+
+### Questions from a script
+
+A script can show a list, ask for text or show a message.
+
+- Move in a list with the arrow keys, or type the first letters of an entry. Press
+  Enter or double-click to choose it.
+- Lists keep the order and the headings of the script. The full text of the entry, its
+  group and its address are below the list.
+- **View Page** opens the address of an entry in your browser before you choose it.
+  This works when the address is a web page. Your browser contacts that website.
+- **Find More** asks the script for more results, if it offers them.
+- **Skip This Movie** leaves out one movie and continues with the next. Escape does the
+  same when there are several movies.
+- **Stop the Run** ends the whole preview. Nothing is saved.
 
 Choose **Script Files…** if a script reads or creates files. Add each file it may
 read with the path the script uses for it, and list the files it may create.
@@ -538,16 +560,35 @@ encoding and header lines that AMC Python does not know stay the same. A script 
 the Windows-1252 encoding cannot hold other letters, such as `Ł`.
 
 Save a bundled script as a user
-copy, or save an editable script in place. **Check for Update…** checks the
+copy, or save an editable script in place.
+
+### Update a script
+
+**Check for Update…** checks the
 [AMC publisher's feed](https://update.antp.be/amc/scripts/) for the selected
-filename and asks before installing a different revision in your Scripts
-folder. All three validate syntax and shared units before saving and
-keep a `.ifs.bak` copy when replacing a file. Place any additional `.pas`
-dependencies beside the user script. Bundled units are also available.
-When the publisher has a missing companion unit, the desktop updater
-validates it during review and keeps it with that revision under
-`.amc-script-units`. It does not replace existing shared units. Keep this
-directory beside your scripts when moving or restoring your script folder.
+filename. It also checks the shared units that the script uses. One window shows the
+differences, the checksum, where each installed file came from, and which other scripts
+use a shared unit. For each new shared unit, choose one:
+
+- **Use the new copy only for this script.** Other scripts keep the old copy. The new
+  copy is in `.amc-script-units`.
+- **Use the new copy for all scripts.** This is refused if another script could no longer
+  be read.
+- **Keep the copy that is installed.**
+
+The script and its units are installed as one step. If the update fails, the old files
+stay. If the program stops in the middle, the old files come back the next time you open
+the Script Manager. The program asks before it replaces a file that you added or changed.
+
+**Previous Versions…** lists the versions from before each update or edit. Select one to
+see what going back changes, then choose **Go Back to This Version**. You can undo this
+the same way. The program keeps the last ten versions of a script in
+`.amc-script-versions`.
+
+Saving an edit also checks the script and its shared units, and keeps a `.ifs.bak` copy.
+Place any additional `.pas` files beside the script. Bundled units are also available.
+Keep `.amc-script-units` and `.amc-script-versions` beside your scripts when you move the
+folder.
 
 Use **Open Recording…** to preview a website script offline. The
 [CLI guide](cli.md#safety-sensitive-commands) covers live HTTPS requests and
@@ -1013,9 +1054,8 @@ into a new folder. Choose optional templates, then a new ZIP filename.
 Restore opens the JSON working copy. See the [CLI guide](cli.md#portable-collections)
 for limits and scheduled backups.
 
-In AMC Script Manager, choose Lock Fields and enter comma-separated model
-names such as `original_title, rating, picture, custom_fields.Shelf`.
-Use `extras` for supplementary records. Leave the input empty to clear
-locks. These catalog-wide locks apply to built-in Pascal script previews
+In AMC Script Manager, choose **Lock Fields** and check the fields that scripts must not
+change. The list includes your custom fields and the Extras. These catalog-wide locks
+apply to built-in Pascal script previews
 and saves. Manual edits, external programs and separate import tools
 remain independent.

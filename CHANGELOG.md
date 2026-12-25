@@ -13,6 +13,13 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 - A script that finds nothing says so, instead of showing an empty list.
 - A script that never ends, or fills memory, stops with a readable message.
 - 24 more original scripts pass from search to Undo with invented pages, IMDb and FilmAffinity among them. This does not prove that a website still works.
+- Run a script on all, checked, shown or selected movies. The web goes on in parts of 25 movies. The command line has `--all` and `--checked`.
+- Questions from a script have headings, details, typing to find an entry, and a link to the page of a result. Skip one movie, or stop the run.
+- Leave out a single change of an Extra in the preview.
+- Choose how to keep the pictures that a script adds, on the desktop, web and command line.
+- Choose locked fields from a list. Start a new script, save a script under another name, and open recent scripts.
+- Update a script and its shared units as one step. The review shows the differences, the origin of each file and the other scripts that use a unit. The old files stay if an update fails or is interrupted, and AMC Python asks before it replaces a file you changed.
+- Go back to one of the last ten versions of a script. The command line has `update-script` and `script-versions`.
 
 ## [0.9.5rc1] - 2026-12-25
 

@@ -262,7 +262,10 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
   the output lists the changes per movie. If any movie fails, nothing is saved.
   Pass
   `--apply` to save a successful preview
-  to a writable AMC or JSON catalog. For example, with the original `SwapFields.ifs`:
+  to a writable AMC or JSON catalog.
+  Use `--all` or `--checked` in place of the numbers to run on every movie or on the
+  checked movies. `--pictures` chooses how to keep new pictures: `store` (in the catalog,
+  the default), `catalog_folder`, `pictures_folder` or `link`. For example, with the original `SwapFields.ifs`:
 
   ```console
   amc -c movies.json run-script SwapFields.ifs 1 --field director --field producer
@@ -302,6 +305,16 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
   connection or a proxy are refused. Use the original AMC workflow below for
   website scripts that need unsupported syntax or host operations.
 
+- `update-script SCRIPT` compares a script with the publisher's copy. It prints the
+  differences, the checksum, the origin of each file and the other scripts that use a
+  shared unit. Nothing changes until you add `--install`, which installs the script and
+  its units as one step. `--sha256 SUM` installs only the copy that you reviewed.
+  `--unit NAME=CHOICE` says what to do with a new shared unit: `private` (only for this
+  script, the default), `shared` (for all scripts) or `keep`. Files that you added or
+  changed are replaced only with `--replace-changed`. This command contacts the publisher's
+  website.
+- `script-versions SCRIPT` lists the older versions of a script. Add `--compare ID` to see
+  what going back changes, or `--restore ID` to go back.
 - For a legacy website script, use the original Ant Movie Catalog runtime
   with a working copy. These commands create an isolated workspace for the
   chosen movie numbers and show the result before updating your JSON:

@@ -696,6 +696,11 @@ def parser() -> argparse.ArgumentParser:
     )
     csv_export.add_argument("--no-titles", action="store_true", help="leave out the title row")
     csv_export.add_argument("--quote-all", action="store_true", help="quote every value")
+    csv_export.add_argument(
+        "--protect-formulas",
+        action="store_true",
+        help="put an apostrophe before text that a spreadsheet could run as a formula",
+    )
     csv_export.add_argument("--line-break", help="text that replaces line breaks inside values")
     _add_export_scope_arguments(csv_export)
     sql_export = commands.add_parser("export-sql", help="write SQL commands for a database")
@@ -1681,6 +1686,7 @@ def _run(args: argparse.Namespace) -> int:
             or args.extra_separator != EXTRA_SEPARATOR
             or args.no_titles
             or args.quote_all
+            or args.protect_formulas
             or args.line_break is not None
         ):
             layout = layout_from_text(
@@ -1691,6 +1697,7 @@ def _run(args: argparse.Namespace) -> int:
                 extra_separator=args.extra_separator,
                 titles=not args.no_titles,
                 quote_all=args.quote_all,
+                protect_formulas=args.protect_formulas,
                 line_break=args.line_break,
             )
         if args.preflight:

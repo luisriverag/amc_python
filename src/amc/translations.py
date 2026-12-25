@@ -1509,6 +1509,10 @@ _COMMANDS = {
     "Check Extras": ("Marcar extras", "Cocher les suppléments"),
     "Open the exported file": ("Abrir el archivo exportado", "Ouvrir le fichier exporté"),
     "Write a title row": ("Escribir una fila de títulos", "Écrire une ligne de titres"),
+    "Stop spreadsheet formulas": (
+        "Evitar fórmulas en hojas de cálculo",
+        "Bloquer les formules des tableurs",
+    ),
     "Quote every value": (
         "Poner comillas en todos los valores",
         "Mettre toutes les valeurs entre guillemets",

@@ -8,7 +8,7 @@ import test_gui_display as display
 from test_gui_display import _buttons, _comboboxes, _descendants, _labeled_widget, _toplevels
 
 from amc.csv_export import CsvLayout
-from amc.gui_export import ColumnsDialog, ExportDialog
+from amc.gui_export import ColumnsDialog, CsvControls, ExportDialog
 from amc.gui_export_html import HtmlTemplateDialog
 from amc.gui_import import ColumnMapDialog, CsvReading, ImportReview
 from amc.gui_saved_choices import remember_map
@@ -141,6 +141,9 @@ def test_columns_dialog_checks_characters_and_adds_extras(window, tmp_path, real
         assert window.errors.call_count == 1 and dialog.winfo_exists()
         separator.set("Tab")
         _labeled_widget(dialog, "Between Extras").set("<&>")
+        for box in _descendants(dialog):
+            if isinstance(box, ttk.Checkbutton) and "formulas" in box.cget("text"):
+                box.invoke()
         _buttons(dialog)["Apply"].invoke()
 
     parent = tk.Toplevel(window)
@@ -148,6 +151,13 @@ def test_columns_dialog_checks_characters_and_adds_extras(window, tmp_path, real
     layout = ColumnsDialog(window, parent, None).result
     assert layout.separator == "\t" and layout.extra_separator == "<&>"
     assert layout.columns[0] == "number" and layout.columns[-1] == "extra:picture"
+    assert layout.protect_formulas
+    controls = CsvControls(window, parent, ttk.Frame(parent), 0)
+    controls.layout = layout
+    stored = controls.values()
+    controls.layout = None
+    controls.apply(stored)
+    assert controls.layout == layout
     target = tmp_path / "out.csv"
     window.service.export(target, format="csv", csv_layout=layout)
     read = load(target, csv_delimiter="\t", csv_format=layout.reading)

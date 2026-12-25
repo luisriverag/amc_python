@@ -58,3 +58,25 @@ def test_service_checks_layout_use_and_previews_it(tmp_path):
     for options in ({"format": "xml"}, {"format": "csv", "csv_amc_compatible": True}):
         with pytest.raises(ValueError):
             service.export(tmp_path / "x", csv_layout=layout, **options)
+
+
+def test_formulas_are_only_changed_on_request(tmp_path):
+    texts = ["=1+1", "+34 600", "-x", "@SUM(A1)", " =1", "＝1", "\r=1"]
+    plain = ["-5", "+1.5", "a=b", "'=1", "", "-", "7"]
+    changed = [*texts, "-"]
+    catalog = Catalog(
+        [Movie(n, title=text, rating=1.5) for n, text in enumerate(texts + plain, start=1)]
+    )
+    path = tmp_path / "out.csv"
+    for protect in (False, True):
+        layout = CsvLayout(("title", "rating"), titles=False, protect_formulas=protect)
+        write_csv(catalog, path, layout)
+        with path.open(encoding="utf-8-sig", newline="") as stream:
+            found = [row for row in csv.reader(stream)]
+        assert [row[1] for row in found] == ["1.5"] * len(found)
+        expected = ["'" + text if protect and text in changed else text for text in texts + plain]
+        assert [row[0] for row in found] == expected
+    # A text that replaces a line break at the start counts too.
+    broken = Catalog([Movie(1, title="\nx")])
+    write_csv(broken, path, layout_from_text("title", line_break="=", protect_formulas=True))
+    assert path.read_text(encoding="utf-8-sig").splitlines()[1] == "'=x"

@@ -18,6 +18,7 @@ from .csv_format import (
     parse_extra_separator,
     parse_quote,
     parse_separator,
+    without_formula,
 )
 from .csv_format import SEPARATORS as SEPARATORS
 from .custom_fields import shown_custom_fields
@@ -43,6 +44,8 @@ class CsvLayout:
     quote: str = '"'
     # Text between the values of several Extras in one cell.
     extra_separator: str = EXTRA_SEPARATOR
+    # Put an apostrophe before text that a spreadsheet could run as a formula.
+    protect_formulas: bool = False
 
     @property
     def reading(self) -> CsvFormat:
@@ -70,6 +73,7 @@ def layout_from_text(
     quote: str = '"',
     extras: bool = False,
     extra_separator: str = "",
+    protect_formulas: bool = False,
 ) -> CsvLayout:
     """Read comma-separated column names. Empty text means every movie field.
 
@@ -90,6 +94,7 @@ def layout_from_text(
         line_break,
         parse_quote(quote),
         parse_extra_separator(extra_separator),
+        protect_formulas,
     )
 
 
@@ -116,9 +121,12 @@ def write_csv(catalog: Catalog, path: str | Path, layout: CsvLayout) -> None:
     has_extras = any(name in EXTRA_COLUMNS for name in layout.columns)
 
     def clean(value: object) -> object:
-        if layout.line_break is None or not isinstance(value, str):
+        if not isinstance(value, str):
             return value
-        return value.replace("\r\n", "\n").replace("\r", "\n").replace("\n", layout.line_break)
+        if layout.line_break is not None:
+            value = value.replace("\r\n", "\n").replace("\r", "\n")
+            value = value.replace("\n", layout.line_break)
+        return without_formula(value) if layout.protect_formulas else value
 
     def reader(movie: Movie) -> Callable[[str], object]:
         custom = (

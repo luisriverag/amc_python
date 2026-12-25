@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
@@ -10,6 +11,9 @@ from .supplementary import SupplementaryRow
 SEPARATORS = {"Comma": ",", "Semicolon": ";", "Tab": "\t"}
 EXTRA_SEPARATOR = "<+>"
 _EXTRA_SEPARATOR_LIMIT = 20
+# Spreadsheets also accept the full-width signs of Asian keyboards.
+_FORMULA_STARTS = "=+-@＝＋－＠"
+_NUMBER = re.compile(r"[+-]?[0-9]+(?:[.,][0-9]+)?")
 _TABS = {"tab", "[tab]", "\\t"}
 # Each column holds one field of all Extras of a movie. The headings are the original ones.
 EXTRA_COLUMNS = {
@@ -67,6 +71,17 @@ def parse_extra_separator(text: str) -> str:
             f"Use up to {_EXTRA_SEPARATOR_LIMIT} characters on one line to separate Extras."
         )
     return value
+
+
+def without_formula(text: str) -> str:
+    """Put an apostrophe before text that a spreadsheet could run as a formula.
+
+    Plain numbers, such as -5, stay as they are.
+    """
+    start = text.lstrip()[:1]
+    if not start or start not in _FORMULA_STARTS or _NUMBER.fullmatch(text.strip()):
+        return text
+    return "'" + text
 
 
 def check_characters(separator: str, quote: str) -> None:

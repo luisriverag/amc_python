@@ -95,6 +95,7 @@ KINDS: dict[str, dict[str, _Check]] = {
         "separator": parse_separator,
         "titles": _FLAG,
         "quote_all": _FLAG,
+        "protect_formulas": _FLAG,
         "amc_tags": _FLAG,
     },
     "sql": {

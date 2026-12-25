@@ -87,6 +87,9 @@ To update movies you already have, run
 `--separator`, `--quote`, `--no-titles`, `--quote-all` and `--line-break` set the layout. Separators and
 quotes can be any single character. `--extras` adds a column for each field of the Extras, and
 `--extra-separator` sets the text between them. An export stops when its values could not be read back.
+`--protect-formulas` puts an apostrophe before text that starts with `=`, `+`, `-` or `@`, so that a
+spreadsheet does not run it as a formula. Plain numbers do not change. If you import the file again,
+the apostrophes stay in the text, so leave the option out of files that you want to import.
 Without these options, a CSV export writes common movie fields as comma-separated UTF-8.
 
 To sort the Extras inside each movie, run

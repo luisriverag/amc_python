@@ -20,6 +20,7 @@ REMEMBERED = {
     "export": (
         *("format", *_SORT, "encoding", "csv_dialect", "csv_fields", "csv_separator"),
         *("csv_quote_character", "csv_titles", "csv_quote", "csv_line_break", "csv_extras"),
+        "csv_protect",
         *("csv_extra_separator", "sql_fields", "sql_table", "sql_extras_table", "sql_database"),
         *("sql_extras", "sql_action", "sql_line_break", "sql_date_format", "pictures", "include"),
         *("picture_source", "name_prefix", "prefix_separator", "name_movie", "name_extra"),

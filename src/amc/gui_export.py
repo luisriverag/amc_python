@@ -247,8 +247,13 @@ class ColumnsDialog:
         self.line_break.grid(row=3, column=1, sticky="w", padx=6, pady=3)
         self.titles = tk.BooleanVar(self.dialog, value=current.titles)
         self.quote_all = tk.BooleanVar(self.dialog, value=current.quote_all)
+        self.protect_formulas = tk.BooleanVar(self.dialog, value=current.protect_formulas)
         for row, (label, variable) in enumerate(
-            (("Write a title row", self.titles), ("Quote every value", self.quote_all))
+            (
+                ("Write a title row", self.titles),
+                ("Quote every value", self.quote_all),
+                ("Stop spreadsheet formulas", self.protect_formulas),
+            )
         ):
             ttk.Checkbutton(options, text=local(window, label), variable=variable).grid(
                 row=row, column=2, sticky="w", padx=6
@@ -303,6 +308,7 @@ class ColumnsDialog:
             self.line_break.get() or None,
             quote,
             parse_extra_separator(self.extra_separator.get()),
+            self.protect_formulas.get(),
         )
 
     def accept(self) -> None:
@@ -370,6 +376,7 @@ class CsvControls:
                 "line_break": layout.line_break or "",
                 "quote": layout.quote,
                 "extra_separator": layout.extra_separator,
+                "protect_formulas": flag_text(layout.protect_formulas),
             }
         return values
 
@@ -388,6 +395,7 @@ class CsvControls:
             values.get("line_break") or None,
             parse_quote(values.get("quote", '"')),
             parse_extra_separator(values.get("extra_separator", "")),
+            values.get("protect_formulas") == "1",
         )
         return missing
 

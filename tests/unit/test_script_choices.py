@@ -36,7 +36,8 @@ def test_every_subset_keeps_what_was_not_chosen(staged):
     movie, metadata, preview = staged
     choices = script_choices(preview)
     names = [choice.label for choice in choices]
-    assert sorted(names) == ["Director", "Extras", "Number", "Year"]
+    extra = "Extra 1 “Old”: Title"
+    assert sorted(names) == ["Director", extra, "Number", "Year"]
     before, after = movie.to_dict(), preview.movie.to_dict()
     for mask in range(1, 1 << len(choices)):
         chosen = {index for index in range(len(choices)) if mask >> index & 1}
@@ -45,7 +46,8 @@ def test_every_subset_keeps_what_was_not_chosen(staged):
         kept = {names[index] for index in chosen}
         values = result.movie.to_dict()
         for key in before:
-            source = after if key.title() in kept else before
+            name = extra if key == "extras" else key.title()
+            source = after if name in kept else before
             assert values[key] == source[key], (key, kept)
         assert result.number == (7 if "Number" in kept else None)
         assert len(result.changes) == len(chosen)

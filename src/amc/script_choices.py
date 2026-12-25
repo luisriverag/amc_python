@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, replace
+from typing import Any
 
 from .custom_fields import with_custom_values
 from .model import Movie
@@ -12,6 +13,7 @@ from .scripts import ScriptFieldChange, ScriptMergePreview
 _PICTURE = "extras.native_picture_base64"
 _EXTRAS = "extras.native_supplementary_records"
 _CUSTOM = "custom_fields."
+_EXTRA_PICTURE = ("picture_base64", "picture_path")
 
 
 @dataclass(frozen=True, slots=True)
@@ -22,13 +24,14 @@ class Choice:
     fields: tuple[str, ...]
     before: str
     after: str
+    # The part of an Extras change: ("add" or "remove", position), ("order", 0) or
+    # ("change", position, names of the changed values).
+    extra: tuple[str, int, tuple[str, ...]] | None = None
 
 
 def _label(field: str) -> str:
     if field in ("picture", _PICTURE):
         return "Picture"
-    if field == _EXTRAS:
-        return "Extras"
     if field.startswith(_CUSTOM):
         return field.removeprefix(_CUSTOM)
     return field.replace("_", " ").title()
@@ -47,25 +50,104 @@ def _record_text(record: object) -> str:
     return f"{title} ({details})" if details else title
 
 
-def _records_text(records: object, others: object) -> str:
-    rows = records if isinstance(records, list) else []
-    known = others if isinstance(others, list) else []
-    changed = [_record_text(row) for row in rows if row not in known]
-    count = f"{len(rows)} Extra{'' if len(rows) == 1 else 's'}"
-    return "\n".join((count, *changed))
+def _records(value: object) -> list[dict[str, Any]]:
+    return [row for row in value if isinstance(row, dict)] if isinstance(value, list) else []
+
+
+def _value_text(record: Mapping[str, Any], names: tuple[str, ...]) -> str:
+    if names == _EXTRA_PICTURE:
+        if data := record.get("picture_base64"):
+            return _stored_text(data)
+        return str(record.get("picture_path") or "")
+    value = record.get(names[0], "")
+    return ("Yes" if value else "No") if isinstance(value, bool) else str(value or "")
+
+
+def _extra_choices(preview: ScriptMergePreview, change: ScriptFieldChange) -> list[Choice]:
+    """List every added, removed and changed Extra on its own."""
+    before, after = _records(change.before), _records(change.after)
+    origins = preview.extra_origins
+    choices = []
+
+    def add(label: str, old: str, new: str, extra: tuple[str, int, tuple[str, ...]]) -> None:
+        choices.append(Choice(label, (_EXTRAS,), old, new, extra))
+
+    def name(position: int, record: Mapping[str, Any]) -> str:
+        title = str(record.get("title") or "")
+        return f"Extra {position + 1}" + (f" “{title[:60]}”" if title else "")
+
+    for position in range(len(before)):
+        if position not in origins:
+            text = _record_text(before[position])
+            add(f"Remove {name(position, before[position])}", text, "", ("remove", position, ()))
+    kept = [origin for origin in origins if origin is not None]
+    if kept != sorted(kept):
+        add("Order of Extras", "", "", ("order", 0, ()))
+    for position, origin in enumerate(origins):
+        new = after[position]
+        if origin is None:
+            text = _record_text(new)
+            add(f"Add {name(position, new)}", "", text, ("add", position, ()))
+            continue
+        old = before[origin]
+        changed = [key for key in dict.fromkeys((*old, *new)) if old.get(key) != new.get(key)]
+        groups = [(key,) for key in changed if key not in _EXTRA_PICTURE]
+        if len(groups) != len(changed):
+            groups.append(_EXTRA_PICTURE)
+        for names in groups:
+            label = "Picture" if names == _EXTRA_PICTURE else _label(names[0])
+            add(
+                f"{name(origin, old)}: {label}",
+                _value_text(old, names),
+                _value_text(new, names),
+                ("change", position, names),
+            )
+    return choices
+
+
+def _keep_extras(
+    preview: ScriptMergePreview, change: ScriptFieldChange, chosen: Iterable[Choice]
+) -> list[dict[str, Any]]:
+    """Return the Extras of the catalog with only the chosen changes."""
+    before, after = _records(change.before), _records(change.after)
+    origins = preview.extra_origins
+    parts = [choice.extra for choice in chosen if choice.extra is not None]
+    removed = {position for kind, position, _ in parts if kind == "remove"}
+    added = {position for kind, position, _ in parts if kind == "add"}
+    records = {origin: dict(record) for origin, record in enumerate(before)}
+    for kind, position, names in parts:
+        origin = origins[position] if kind == "change" else None
+        if origin is None:
+            continue
+        for name in names:
+            if name in after[position]:
+                records[origin][name] = after[position][name]
+            else:
+                records[origin].pop(name, None)
+    keep = [origin for origin in records if origin not in removed]
+    if any(kind == "order" for kind, _, _ in parts):
+        moved = [origin for origin in origins if origin is not None]
+        # Extras that the script removed, but the person keeps, stay behind the others.
+        keep = moved + [origin for origin in keep if origin not in moved]
+    result = [records[origin] for origin in keep]
+    for position in sorted(added):
+        previous = [origin for origin in origins[:position] if origin is not None]
+        place = len(result)
+        if len(previous) < sum(origin is not None for origin in origins):
+            # The script moved this new Extra before one that was there already.
+            place = min(position, len(result))
+        result.insert(place, dict(after[position]))
+    return result
+
+
+def _stored_text(data: object) -> str:
+    return f"Stored picture, {max(1, len(str(data)) * 3 // 4 // 1024)} KB"
 
 
 def _texts(change: ScriptFieldChange) -> tuple[str, str]:
-    if change.field == _EXTRAS:
-        return (
-            _records_text(change.before, change.after),
-            _records_text(change.after, change.before),
-        )
     if change.field == _PICTURE:
         sizes = [
-            f"Stored picture, {max(1, len(str(value)) * 3 // 4 // 1024)} KB"
-            if value
-            else "No stored picture"
+            _stored_text(value) if value else "No stored picture"
             for value in (change.before, change.after)
         ]
         return sizes[0], sizes[1]
@@ -82,7 +164,10 @@ def script_choices(preview: ScriptMergePreview) -> tuple[Choice, ...]:
         key = "picture" if change.field in ("picture", _PICTURE) else change.field
         grouped.setdefault(key, []).append(change)
     result = []
-    for changes in grouped.values():
+    for key, changes in grouped.items():
+        if key == _EXTRAS:
+            result += _extra_choices(preview, changes[0])
+            continue
         texts = [_texts(change) for change in changes]
         result.append(
             Choice(
@@ -118,6 +203,7 @@ def keep_choices(
     values = movie.to_dict()
     proposed = preview.movie.to_dict()
     custom: dict[str, str] = {}
+    extras_change: ScriptFieldChange | None = None
     for change in preview.changes:
         if change.field not in kept or change.field == "number":
             continue
@@ -125,7 +211,11 @@ def keep_choices(
             custom[change.field.removeprefix(_CUSTOM)] = str(change.after)
         elif change.field.startswith("extras."):
             name = change.field.removeprefix("extras.")
-            if name in proposed["extras"]:
+            if change.field == _EXTRAS:
+                records = _keep_extras(preview, change, (choices[index] for index in chosen))
+                values["extras"][name] = records
+                extras_change = replace(change, after=records)
+            elif name in proposed["extras"]:
                 values["extras"][name] = proposed["extras"][name]
             else:
                 values["extras"].pop(name, None)
@@ -134,7 +224,12 @@ def keep_choices(
     return replace(
         preview,
         movie=with_custom_values(Movie.from_dict(values), metadata, custom),
-        changes=tuple(change for change in preview.changes if change.field in kept),
+        changes=tuple(
+            extras_change if extras_change is not None and change.field == _EXTRAS else change
+            for change in preview.changes
+            if change.field in kept
+        ),
+        extra_origins=(),
         number=preview.number if "number" in kept else None,
     )
 

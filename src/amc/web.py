@@ -1750,6 +1750,8 @@ for (const code of document.querySelectorAll(".search-help code[data-insert]")) 
   const target = document.getElementById(code.closest(".search-help").dataset.insertInto)
     || document.querySelector("input[name=expression]");
   if (!target) continue;
+  // A text area starts with the cursor before its text.
+  if (target.selectionEnd === 0) target.setSelectionRange(target.value.length, target.value.length);
   const button = document.createElement("button");
   button.type = "button";
   button.textContent = code.textContent;

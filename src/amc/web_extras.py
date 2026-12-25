@@ -260,7 +260,14 @@ def extras_page(
         name = html.escape(rows[index].title or f"Extra {index + 1}", quote=True)
         link = f"<a href='{path}/{index + 1}' aria-label='Open {name}'>Open</a>"
         found = extra_poster(movie, rows[index], pictures) is not None
-        return extra_tile(movie, rows[index], index, view, found, tick(index, name) + link)
+        return extra_tile(
+            movie,
+            rows[index],
+            index,
+            view,
+            found,
+            tick(index, f"<span class='sr-only'>{name}</span>") + link,
+        )
 
     if view.thumbnails:
         sections = sections_markup(groups, view, tile, grid=True)

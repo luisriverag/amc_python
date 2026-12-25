@@ -152,7 +152,7 @@ def current_extras_view() -> ExtrasView:
 def _options(choices: Mapping[str, str], chosen: str) -> str:
     return "".join(
         f"<option value='{html.escape(value, quote=True)}'{' selected' if value == chosen else ''}>"
-        f"{html.escape(label)}</option>"
+        f"{label}</option>"
         for value, label in choices.items()
     )
 
@@ -288,6 +288,10 @@ DISPLAY_CSS = "\n".join(
         ".extra-group>summary{color:var(--accent);padding:.4rem 0}.extra-group h3{display:inline;margin:0}",
         ".change-fields{display:grid;gap:.5rem .75rem;"
         "grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));flex-basis:100%}",
-        ".change-fields>div{display:grid;gap:.2rem;align-content:start}",
+        ".change-fields>fieldset{display:grid;gap:.3rem;align-content:start;min-width:0;margin:0;"
+        "border:1px solid var(--line);border-radius:.6rem;background:var(--paper)}",
+        ".change-fields>fieldset label:last-child{display:grid;gap:.2rem}",
+        ".change-fields :is(input:not([type=checkbox]),textarea){width:100%;box-sizing:border-box}",
+        ".back-000000 .cover{color:#fff}.back-808080 .cover{color:#000}",
     ]
 )

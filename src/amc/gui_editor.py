@@ -425,7 +425,10 @@ class MovieEditor:
         self.picture_file = path
 
     def _build_canvas(self) -> None:
-        self.canvas = tk.Canvas(self.dialog, highlightthickness=0, width=760, height=600)
+        # Larger text needs more room, up to the width of the screen.
+        width = max(760, round(570 * float(self.dialog.tk.call("tk", "scaling"))))
+        width = min(width, max(760, self.dialog.winfo_screenwidth() - 40))
+        self.canvas = tk.Canvas(self.dialog, highlightthickness=0, width=width, height=600)
         scrollbar = ttk.Scrollbar(self.dialog, orient="vertical", command=self.canvas.yview)
         self.fields_frame = ttk.Frame(self.canvas)
         self.fields_frame.bind(

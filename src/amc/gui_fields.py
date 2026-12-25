@@ -144,11 +144,12 @@ def edit_new_record_defaults(self: CatalogWindow) -> None:
     ) -> ttk.Frame:
         group = ttk.Frame(pages, padding=6)
         pages.add(group, text=local(self, title))
+        group.columnconfigure((1, 3), weight=1, minsize=200)
         for slot, name in enumerate(names):
             row, column = divmod(slot, 2)
             label = local(self, name.replace("_", " ").title())
             ttk.Label(group, text=label).grid(row=row, column=column * 2, sticky="w", padx=6)
-            field = list_box(self, group, lists + name, width=26)
+            field = list_box(self, group, lists + name, width=18)
             field.insert(0, str(stored.get(prefix + name, "")))
             field.grid(row=row, column=column * 2 + 1, sticky="ew", padx=6, pady=3)
             fields[prefix + name] = field
@@ -169,7 +170,7 @@ def edit_new_record_defaults(self: CatalogWindow) -> None:
     )
     tags = [local(self, label) for label, _ in COLOR_TAGS]
     ttk.Label(movies, text=local(self, "Color Tag")).grid(row=9, column=0, sticky="w", padx=6)
-    color = ttk.Combobox(movies, values=tags, state="readonly", width=26)
+    color = ttk.Combobox(movies, values=tags, state="readonly", width=18)
     tag = stored.get("color_tag", 0)
     color.current(tag if isinstance(tag, int) and 0 <= tag < len(tags) else 0)
     color.grid(row=9, column=1, sticky="ew", padx=6, pady=3)

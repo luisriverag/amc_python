@@ -90,7 +90,7 @@ def view_query(view: ExtrasView) -> dict[str, str]:
 
 def group_heading(group: ExtraGroup, view: ExtrasView) -> str:
     count = f" ({len(group.indexes)})" if view.group_count else ""
-    return f"{html.escape(group.name or 'No value')}{count}"
+    return f"{html.escape(group.name) if group.name else 'No value'}{count}"
 
 
 def sections_markup(
@@ -203,19 +203,18 @@ def movie_extras(movie: Movie, stored: Movie, pictures: PictureAccess, *, editor
 
 def change_fields() -> str:
     """Return a box and a value for each field. Only ticked fields change."""
-    parts = []
-    for name, label in CHANGED.items():
-        parts.append(
-            f"<div><label><input type='checkbox' name='change_{name}' value='1'> Change "
-            f"{label.lower() if label != 'URL' else label}</label>"
-            + text_input(
-                f"new_{name}",
-                f"New {label.lower() if label != 'URL' else label}",
-                kind="textarea" if name in {"description", "comments"} else "text",
-                suggestions=f"suggest-{name}" if name in SUGGESTED_EXTRA_FIELDS else "",
-            )
-            + "</div>"
+    parts = [
+        f"<fieldset><legend>{label}</legend>"
+        f"<label><input type='checkbox' name='change_{name}' value='1'> Change this field</label>"
+        + text_input(
+            f"new_{name}",
+            "New value",
+            kind="textarea" if name in {"description", "comments"} else "text",
+            suggestions=f"suggest-{name}" if name in SUGGESTED_EXTRA_FIELDS else "",
         )
+        + "</fieldset>"
+        for name, label in CHANGED.items()
+    ]
     return (
         "<details class='more-columns'><summary>Change several fields</summary>"
         "<p>Only the fields with a tick change. An empty value clears the field.</p>"

@@ -28,8 +28,8 @@ _GROUPS = (
     ("Movie list", ("$$ITEM_BEGIN", "$$ITEM_END", "$$ITEM_RECNR")),
     ("Extras", "$$ITEM_EXTRA_"),
     ("Custom fields", ("$$ITEM_CF_", "$$LABEL_CF_")),
-    ("Labels", "$$LABEL_"),
     ("Movie", "$$ITEM_"),
+    ("Labels", "$$LABEL_"),
 )
 
 

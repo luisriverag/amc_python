@@ -1,0 +1,21 @@
+[
+  {
+    "synthetic": true,
+    "method": "POST",
+    "url": "http://www.sdg-es.org/foro/sdge.php",
+    "body": "do=buscando&busquedarapida=1&cadena=Example",
+    "response": "<html>\n<strong><a href=\"sdge.php?do=verelink&id=7\">Example Film</a></strong>\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.sdg-es.org/foro/sdge.php?do=verelink&id=7",
+    "response": "<html>\n<a href=\"x\">Detalles del Elink Película de ejemplo</a>\n<td>Información</td>\n1\n2\n3\n4\n5\n6\n7\n<img src=\"imagenes/elinks/muestra.jpg\">\n<b>Descripción:</b>\n<br>Una historia inventada.\n<b>Dirección:</b> Ana Muestra.\n<b>Interpretación:</b> Luis Muestra, Eva Muestra.\n<b>Género:</b> Comedia.\n<b>Duración:</b> 95 min\n<b>País:</b> España.\n<b>Año:</b> 2004.\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.sdg-es.org/imagenes/elinks/muestra.jpg",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

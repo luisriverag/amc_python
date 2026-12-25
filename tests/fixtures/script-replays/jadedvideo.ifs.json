@@ -1,0 +1,20 @@
+[
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://jadedvideo.com/search_result.asp?Image_Path=dvd&DESCRIPTION=Example",
+    "response": "<title>Search Results</title>\n<big><strong><font color=\"#000FF\">\">Example Film One</font></strong></big>\n<br>\n<br>\n<br>\n<br>\n<br>\n<br>\n<br>\n<br>\n<br>\n<br>\n<br>\n<br>\n<a href=\"cart.asp?PRODUCT_ID=ABC123&Quantity=1\">Order</a>\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://jadedvideo.com/search_result.asp?PRODUCT_ID=ABC123",
+    "response": "<a href=\"y_result.asp?PRODUCT_ID=ABC123\">large picture</a>\n<font color=\"#000FF\">Example Film (DVD)</font>\n<a href=\"list.asp?Manufacturer=Sample Studio>more</a><font color=#000000>Ann Sample, Bob Sample<br>\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://jadedvideo.com/images/ABC/front/ABC123.jpg",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

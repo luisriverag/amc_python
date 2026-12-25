@@ -1,0 +1,20 @@
+[
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.manga-distribution.com/md/index.php?&option_recherche=3&script=recherche&x=11&y=10+&recherche=Example",
+    "response": "<a href=\"index.php?script=produit&ref=7\"><img src=\"../images/7.jpg\"></a><div class=\"titre\">Film d'essai<a href=\"x\">voir</a></div>\n<a href=\"index.php?script=produit&ref=8\"><img src=\"../images/8.jpg\"></a><div class=\"titre\">Autre essai<a href=\"y\">voir</a></div>\n<!-- -------------------------------------- FIN CORPS -->\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.manga-distribution.com/md/index.php?script=produit&ref=7",
+    "response": "<!-- Fiche Produit -->\n<td class=\"titre_prod\" align=left width=\"10\">Film d'essai</td>\n<b>Référence :</b> ESSAI7<br>\n<b>Durée :</b> 95 min<br>\n<div class=\"info_prod\">Une note inventée.</div>\n<div class=\"text\">Résumé<br>Une histoire inventée.</div>\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.manga-distribution.com/images/jaquette/grande/ESSAI7.jpg",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

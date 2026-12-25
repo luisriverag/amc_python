@@ -22,6 +22,7 @@
 | `html_template.py` | Renders upstream's own `$$TAG_NAME` HTML export template syntax against `Movie`/`Catalog` | Reading/writing files (done via `storage._atomic_text`) |
 | `scripts.py` | Bounded legacy script metadata inspection | Script execution or network access |
 | `script_runtime.py` | Interpret AMC Pascal source and local units into a movie change preview | Catalog persistence or arbitrary file access |
+| `script_text.py`, `script_objects.py` | Text, code pages, numbers, string lists and XML for scripts, as in the original | Running scripts |
 | `script_properties.py` | Script languages, defaults and safe header edits | The program after the header |
 | `script_choices.py` | Keep chosen changes of a script preview | Catalog persistence |
 | `script_web.py` | Bounded HTTPS for explicitly allowed script hosts | Offline fixture replay or catalog changes |

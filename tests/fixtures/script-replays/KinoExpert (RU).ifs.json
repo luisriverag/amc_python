@@ -1,0 +1,20 @@
+[
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://search.kinoexpert.ru/searchrpc/results/?string=Example&colvo=50&start=0&type=1&id=1",
+    "response": "<input name=\"colvo_all\" value=\"2\">\n<input name=\"name1\" value=\"Пробный фильм\"><input name=\"id1\" value=\"7\">\n<input name=\"name2\" value=\"Другой пример\"><input name=\"id2\" value=\"8\">\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.kinoexpert.ru/index.asp?comm=4&num=7#1",
+    "response": "<html>\n<h1>Пробный фильм<font size=2>|</font>Example Film</font><br>\n<b>Россия</b></font><BR><a href=\"i.asp?x=1&year=2004\"><font color=\"#000080\">2004</font></a>\n<b>Режиссер:</b> <a title=\"\">Анна Пример</a>\n<b>В ролях:</b> <a href=\"actor.asp?1\" title=\"12345678901234567890123\">Борис Образец</a> <a title=\"\">Вера Образец</a><b>\n<b>Краткое содержание:</b><br>Придуманное описание.</div><BR>\n<b>Награды и примечания:</b><br>Придуманная заметка.</div><br>\n<b>Жанр</b></td><td>008000</td>                                  <font color=\"#008000\">драма&nbsp;</font><font color=\"#000080\">90</font>\n<b>Купить этот фильм:</b><img src=\"http://mmedia.kinoexpert.ru/small/7.png\">\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://mmedia.kinoexpert.ru/7.jpg",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

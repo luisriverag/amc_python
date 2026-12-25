@@ -2,12 +2,12 @@
   {
     "method": "GET",
     "url": "http://www.dvdspecial.ru/search.phtml?keywords=Example&target=all&logic=AND",
-    "response": "<html>\n<B>\u00d4\u00c8\u00cb\u00dc\u00cc\u00db</B>\n<A HREF=\"film.phtml?film_id=12\" >&nbsp;&nbsp;Example Film</A></TD>"
+    "response": "<html>\n<B>\u0424\u0418\u041b\u042c\u041c\u042b</B>\n<A HREF=\"film.phtml?film_id=12\" >&nbsp;&nbsp;Example Film</A></TD>"
   },
   {
     "method": "GET",
     "url": "http://www.dvdspecial.ru/film.phtml?film_id=12",
-    "response": "<font class=titul>&nbsp;Primer</font>\n<td>\u00ce\u00f0\u00e8\u00e3\u00e8\u00ed\u00e0\u00eb:</td>\n<b>Example Film</b><br>\n<td>\u00c2\u00fb\u00ef\u00f3\u00f9\u00e5\u00ed:</td>\n<b>2004</b><br>\n<center><img src=\"/fixture.png\" width=2>"
+    "response": "<font class=titul>&nbsp;Primer</font>\n<td>\u041e\u0440\u0438\u0433\u0438\u043d\u0430\u043b:</td>\n<b>Example Film</b><br>\n<td>\u0412\u044b\u043f\u0443\u0449\u0435\u043d:</td>\n<b>2004</b><br>\n<center><img src=\"/fixture.png\" width=2>"
   },
   {
     "method": "GET",

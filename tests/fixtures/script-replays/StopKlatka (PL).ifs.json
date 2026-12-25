@@ -1,0 +1,26 @@
+[
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.stopklatka.pl/szukaj/szukaj.asp?szukaj=Example&kategoria=film&submit=Szukaj",
+    "response": "<a href=\"/film/film.asp?fi=7\">Próbny film</a> <i>(Example Film)</i> (2004)</font>\n<a href=\"/film/film.asp?fi=8\">Inny przykład</a> (2001)</font>\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.stopklatka.pl/film/film.asp?fi=7",
+    "response": "<h1>Próbny film</h1>\n<h2>(Example Film)</h2>\n<tr><td>rok produkcji:</td><td><b>2004</b></td></tr>\n<tr><td>kraj:</td><td><b>Polska / Czechy</b></td></tr>\n<tr><td>reżyseria:</td><td><b>Żaneta Wzór</b></td></tr>\n<tr><td>gatunek:</td><td><b>komedia</b></td></tr>\n<font  size=2 class=\"text2\">Zmyślona treść.</font>\n<tr><td>obsada:</td><td><b>Łucja Próba, Jan Wzór</b></td></tr>\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.amazon.com/exec/obidos/search-handle-url/index=dvd&field-title=(Example%20Film)",
+    "response": "<html>\n<title>Amazon.com: DVD: Example Film</title>\n<input type=\"hidden\" name=\"asin.B00SAMPLE1\" value=\"1\">\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://images.amazon.com/images/P/B00SAMPLE1.01.LZZZZZZZ.jpg",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

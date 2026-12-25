@@ -2,7 +2,7 @@
   {
     "method": "GET",
     "url": "http://www.animator.ru/db/index.phtml?cPage=&p=search&SearchMask=1&text=Example",
-    "response": "\u00ee\u00c1\u00ca\u00c4\u00c5\u00ce\u00cf 1<a href=\"index.phtml?p=show_film&fid=12\">Example Film</a></td>"
+    "response": "\u043e\u0411\u041a\u0414\u0415\u041e\u041f 1<a href=\"index.phtml?p=show_film&fid=12\">Example Film</a></td>"
   },
   {
     "method": "GET",

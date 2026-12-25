@@ -1,7 +1,33 @@
 [
   {
+    "synthetic": true,
     "method": "GET",
     "url": "https://www.kultvideo.com/article.aspx?film=5&adtst=1",
     "response": "<td align=\"left\" valign=\"top\" class=\"article_sheet_filmtitle\">Film Esempio</td>\n<span class=\"article_sheet_filmsubtitle\">Example Film</span>\n<td>Francia (2004) - Colore</td>"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.kultvideo.com/search/AdvancedSearch.aspx?__lang=it-IT",
+    "response": "<input id=\"__VIEWSTATE\" value=\"abc=\" />\n<input id=\"__VIEWSTATEGENERATOR\" value=\"0A\" />\n"
+  },
+  {
+    "synthetic": true,
+    "method": "POST",
+    "url": "http://www.kultvideo.com/search/AdvancedSearch.aspx?__lang=it-IT",
+    "body": "__EVENTTARGET=&__EVENTARGUMENT=&__VIEWSTATE=abc%3d&__VIEWSTATEGENERATOR=0A&__lang=&ctl00%24tbSearchField=&ctl00%24MainContent%24tbCritTitle=Example&ctl00%24MainContent%24tbCritDirector=&ctl00%24MainContent%24tbCritCast=&ctl00%24MainContent%24cbxlArticleType%240=on&ctl00%24MainContent%24cbxlArticleType%241=on&ctl00%24MainContent%24cbxlArticleType%242=on&ctl00%24MainContent%24cbxlArticleType%243=on&ctl00%24MainContent%24cbxlArticleType%244=on&ctl00%24MainContent%24btnAdvSearch=Trova&ctl00%24tbLoginUsername=&ctl00%24tbLoginPassword=",
+    "response": "<html>\n<div class=\"artlist_artpicture\">\n<a href=\"/film/7?x=1\" alt=\"FILM DI PROVA\">\n<img src=\"../img/entities/articletype/1_1a.jpg\">\n<td class=\"artlist_arttitle\">\n<a href=\"x\">FILM DI PROVA</a>\n<div class=\"artlist_artpicture\">\n<a href=\"/film/8?x=1\" alt=\"ALTRO FILM\">\n<img src=\"../img/entities/articletype/2_1a.jpg\">\n<td class=\"artlist_arttitle\">\n<a href=\"x\">ALTRO FILM</a>\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.kultvideo.com/film/7?x=1&adtst=1",
+    "response": "<html>\n<div id=\"article_sheet_picture\">\n<img src=\"img/7.png\" width=\"90\">\n</div>\n<td align=\"left\" valign=\"top\" class=\"article_sheet_filmtitle\">FILM DI PROVA\n<br><span class=\"article_sheet_filmsubtitle\">EXAMPLE FILM</span></td>\n<td class=\"i\">ITALIA (2004) - Colore</td>\n<td><span class=\"article_sheet_datalabel\">Genere:</span> COMMEDIA</td>\n<td><span class=\"article_sheet_datalabel\">Regia:</span> ANNA PROVA</td>\n<td><span class=\"article_sheet_datalabel\">Cast:</span> CARLA ESEMPIO, BRUNO ESEMPIO</td>\n<td><span class=\"article_sheet_datalabel\">Produttore:</span> Studio Prova</td>\n<td><span class=\"article_sheet_datalabel\">Durata:</span> 95</td>\n<td><span class=\"article_sheet_datalabel\">Trama:</span> Una città inventata.</td>\n<td><span class=\"article_sheet_datalabel\">Descrizione articolo:</span> Una nota inventata.</td>\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.kultvideo.com/img/7.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
   }
 ]

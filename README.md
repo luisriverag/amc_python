@@ -11,6 +11,8 @@ or automate catalog work with the CLI, REST API or optional MCP server.
 
 ## Download packages
 
+For testing on copies, see the [0.9.5 RC 1 guide](docs/rc-0.9.5.md).
+
 Before upgrading, back up your catalog and pictures. The [upgrade and rollback steps](docs/rc-0.9.3.md#upgrade-and-rollback) show how.
 
 Download the desktop installers from the [v0.9.3 release](https://github.com/luisriverag/amc_python/releases/tag/v0.9.3).
@@ -68,9 +70,9 @@ references.
   interchange. [Native fixture results](tests/fixtures/README.md#amc-4232-fixture-capture-and-reopen-test)
   cover specific files, encodings and versions.
 - The [installer script sweep](docs/v1-native-and-scripts.md#installer-script-audit)
-  covered all 242 scripts. Eighty-four returned previews, 137 reached unrecorded
-  requests, and 21 stopped elsewhere. Focused offline tests exercised 154
-  original scripts, including 109 successful local workflows or recorded lookups.
+  covered all 242 scripts. It returned 105 previews, reached 116 unrecorded
+  requests, and stopped at 21 other places. Focused offline tests ran 174
+  original scripts, including 130 successful local workflows or recorded lookups.
   The [per-script ledger](docs/script-results-v1.tsv) records
   the tested workflows, no-match cases, and dated live results.
   See the [verified v1 script set](docs/v1-native-and-scripts.md#verified-v1-script-set)

@@ -1,0 +1,20 @@
+[
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.index-dvd.com/calendar_ult.php?tema=&order=tit&busqueda=Example&Submit.x=0&Submit.y=0",
+    "response": "2 ficha(s) encontrada(s)\n<td class='texto3'>&nbsp;<a href='http://www.index-dvd.com/ficha-7.html' title=\"Example Film DVD Video\" class='texto3'>x</a></td>\n<td class='texto3'>&nbsp;<a href='http://www.index-dvd.com/ficha-8.html' title=\"Otra película Blu-Ray\" class='texto3'>y</a></td>\n</body>"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.index-dvd.com//ficha-7.html",
+    "response": "<html>\n<img src=\"http://www.index-dvd.com/covers/300/muestra.jpg\">\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.index-dvd.com/covers/600/muestra.jpg",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

@@ -1,0 +1,15 @@
+[
+  {
+    "synthetic": true,
+    "method": "POST",
+    "url": "http://www.datacd.ru/search.php",
+    "body": "search=Example&go.x=7&go.y=6",
+    "response": "<html>\n<b>Результат поиска</b>\n<tr>\n<td><a href='about.php?id=7'>Пробный&nbsp;фильм</a></td>\n\n\n\n\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.datacd.ru/about.php?id=7",
+    "response": "<legend>Рейтинг фильма</legend>\n<b>8.5</b>/10\n<div><b>Название:</b> Пробный фильм</div>\n<div><b>Оригинальное название:</b> Example Film</div>\n<div><b>Год выхода:</b> 2004</div>\n<div><b>Режиссер:</b> Анна Пример</div>\n<div><b>Продюсер:</b> Глеб Проба</div>\n<div><b>Жанр:</b> драма</div>\n<div><b>Продолжительность:</b> 90 мин</div>\n<div><b>Страна:</b> Россия</div>\n<div><b>Краткое содержание:</b> Придуманное описание. <b>В главных ролях:</b> Борис Образец <b>Затраты:</b> 1</div>\n"
+  }
+]

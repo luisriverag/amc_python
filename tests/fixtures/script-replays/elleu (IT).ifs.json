@@ -1,0 +1,20 @@
+[
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.elleu.com/customer/search.php?substring=Example&vers=DVD&showhow=simple&catebig%5B%5D=DVD&catebig%5B%5D=VHS&catebig%5B%5D=LIBRI&catebig%5B%5D=CD&ordersearch=add_date&typesearch=minisearch",
+    "response": "<b>Prodotti trovati: 2</b>\n<b>Titolo</b> <span>Titolo</span><a href=product.php?productid=7 class=\"testo\">Film di prova (Dvd)</a>\nx\n<b>Regista:</b></span> Anna Prova\nx\n<b>Titolo</b><a href=product.php?productid=8 class=\"testo\">Altro film (Dvd)</a>\n<b>Regista:</b></span> Bruno Prova\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.elleu.com/customer/product.php?productid=7",
+    "response": "<img src=/images/cover/fascette/7.png width=\"90\"><span>Titolo:</span>Film di prova (Dvd)<br><span>Attori:</span>Carla Esempio<br><span>Regia:</span> Anna Prova<br><span>Genere:</span>Commedia<br><span>Durata:</span>95 min<br><span>Anno di produzione:</span>&nbsp;   2004<br><b>Trama</b> <td class=\"testo\" align=\"left\" >x  <i>Una trama inventata.</i></td>\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.elleu.com/images/cover/fascette/7.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

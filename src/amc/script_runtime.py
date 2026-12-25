@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import base64
 import hashlib
-import html
 import io
 import json
 import math
@@ -12,7 +11,6 @@ import ntpath
 import re
 import shutil
 import time
-import xml.etree.ElementTree as ET
 from collections import deque
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
@@ -21,8 +19,6 @@ from pathlib import Path, PureWindowsPath
 from typing import Any
 from urllib.parse import quote, unquote
 
-from defusedxml.common import DefusedXmlException
-from defusedxml.ElementTree import fromstring as safe_xml
 from PIL import Image
 
 from .application import CatalogService
@@ -31,9 +27,24 @@ from .model import Movie
 from .presentation import PICTURE_STATUS, picture_status
 from .script_files import MAX_FILE_BYTES, ScriptFiles
 from .script_functions import CATALOG_DIR, DIRECTORIES, NOT_HANDLED, expand, pure_function
+from .script_objects import MAX_LIST_ITEMS as _MAX_LIST_ITEMS
+from .script_objects import MAX_VALUE as _MAX_VALUE
+from .script_objects import XML_OBJECTS, StringList, XmlDocument, xml_call
 from .script_questions import Offer
 from .script_regex import TIME_LIMIT as _REGEX_SECONDS
 from .script_regex import ScriptRegex
+from .script_text import (
+    DEFAULT_CODE_PAGE,
+    character,
+    code_page,
+    html_decode,
+    integer,
+    line_breaks,
+    literal,
+    ordinal,
+    real,
+    recode,
+)
 from .script_web import ScriptConnectionError, ScriptWeb
 from .scripts import (
     ScriptFieldChange,
@@ -48,11 +59,9 @@ from .storage import _atomic_binary
 
 _DATE_EPOCH = date(1899, 12, 30)
 _MAX_SOURCE = 128 * 1024
-_MAX_VALUE = 256 * 1024
 _MAX_RECORDING = 2 * 1024 * 1024
 _MAX_UNITS = 16
 _MAX_UNIT_BUNDLE = 8 * 1024 * 1024
-_MAX_LIST_ITEMS = 10_000
 _MAX_ARRAY_SIZE = 1_000_000
 _MAX_STEPS = 500_000
 _MAX_NOTICES = 100
@@ -87,6 +96,7 @@ end."""
 _XML_TYPES = {
     "tjvsimplexml",
     "tjvsimplexmlelem",
+    "tjvsimplexmlelemclassic",
     "tjvsimplexmlelems",
     "tjvsimplexmlprop",
     "tjvsimplexmlprops",
@@ -98,8 +108,8 @@ _URL_PARAM_SAFE = "".join(
 )
 _TOKEN = re.compile(
     r"(?P<skip>\s+|\(\*[\s\S]*?\*\)|\{[^}]*\}|//[^\r\n]*)"
-    r"|(?P<string>'(?:''|[^'\r\n])*')|(?P<char>#[0-9]{1,7})"
-    r"|(?P<real>[0-9]{1,10}\.[0-9]{1,15})|(?P<hex>\$[0-9A-Fa-f]{1,8})|(?P<int>[0-9]{1,10})"
+    r"|(?P<string>'(?:''|[^'\r\n])*')|(?P<char>#(?:[0-9]{1,7}|\$[0-9A-Fa-f]{1,5}))"
+    r"|(?P<real>[0-9]{1,10}(?:\.[0-9]{1,15}(?:[eE][+-]?[0-9]{1,3})?|[eE][+-]?[0-9]{1,3}))|(?P<hex>\$[0-9A-Fa-f]{1,8})|(?P<int>[0-9]{1,10})"
     r"|(?P<word>[a-zA-Z_][a-zA-Z_0-9]*)|(?P<symbol>:=|\.\.|<>|<=|>=|[\[\](),;:.=+<>*/\-])"
 )
 # IDs from the upstream fields.pas runtime contract.
@@ -354,27 +364,6 @@ class _Array:
         return index - self.kind.low
 
 
-@dataclass(eq=False)
-class _XmlDocument:
-    root: ET.Element | None = None
-    freed: bool = False
-
-
-@dataclass(frozen=True)
-class _XmlProperty:
-    name: str
-    value: str
-
-
-@dataclass(frozen=True)
-class _XmlItems:
-    items: tuple[ET.Element | _XmlProperty, ...]
-
-
-# Delphi treats unquoted spaces and control characters as separators.
-_COMMA_TEXT_TOKEN = re.compile(r'"(?:""|[^"])*"|,|[\x00-\x20]+|[^,\x00-\x20]+')
-
-
 @dataclass(frozen=True)
 class _TreeChoice:
     label: str
@@ -383,58 +372,13 @@ class _TreeChoice:
     heading: int
 
 
-@dataclass(eq=False)
-class _StringList:
-    items: list[str]
-    freed: bool = False
-
-    def set_text(self, value: str) -> None:
-        if len(value) > _MAX_VALUE:
-            raise ValueError("script list text size limit reached")
-        lines = value.replace("\r\n", "\n").replace("\r", "\n").removesuffix("\n")
-        items = lines.split("\n") if value else []
-        if len(items) > _MAX_LIST_ITEMS:
-            raise ValueError("script list item limit reached")
-        self.items = items
-
-    def set_comma_text(self, value: str) -> None:
-        if len(value) > _MAX_VALUE:
-            raise ValueError("script list text size limit reached")
-        items = []
-        needs_item = True
-        trailing_comma = False
-        for match in _COMMA_TEXT_TOKEN.finditer(value):
-            token = match.group()
-            if token[0] <= " ":
-                continue
-            trailing_comma = token == ","
-            if trailing_comma:
-                if needs_item:
-                    items.append("")
-                needs_item = True
-            else:
-                if len(token) >= 2 and token.startswith('"') and token.endswith('"'):
-                    token = token[1:-1].replace('""', '"')
-                items.append(token)
-                needs_item = False
-            if len(items) > _MAX_LIST_ITEMS:
-                raise ValueError("script list item limit reached")
-        if trailing_comma:
-            items.append("")
-        if len(items) > _MAX_LIST_ITEMS:
-            raise ValueError("script list item limit reached")
-        self.items = items
-
-    def check_size(self, value: str, *, replacing: str = "") -> None:
-        if len(value) + sum(map(len, self.items)) - len(replacing) > _MAX_VALUE:
-            raise ValueError("script list text size limit reached")
-
-
 class _Parser:
-    def __init__(self, source: str) -> None:
+    def __init__(self, source: str, page: str = DEFAULT_CODE_PAGE) -> None:
+        self.page = page
         self.tokens = self._tokens(source)
         self.next_token, self.next_line = next(self.tokens, ("", 1))
         self.previous_line = 1
+        self.ending = ""
 
     @staticmethod
     def _tokens(source: str) -> Iterator[tuple[str, int]]:
@@ -484,6 +428,8 @@ class _Parser:
             "char": "",
             "integer": 0,
             "longint": 0,
+            "cardinal": 0,
+            "shortint": 0,
             "smallint": 0,
             "word": 0,
             "byte": 0,
@@ -571,8 +517,8 @@ class _Parser:
                 return -value
         if kind == "call" and parts[0] == "chr" and len(parts[1]) == 1:
             code = self.constant_value(parts[1][0], available)
-            if type(code) is int and 0 <= code <= 0x10FFFF and not 0xD800 <= code <= 0xDFFF:
-                return chr(code)
+            if type(code) is int:
+                return character(code, self.page)
         raise ValueError("unsupported script constant expression")
 
     def constants(self, available: dict[str, Any]) -> dict[str, Any]:
@@ -618,6 +564,7 @@ class _Parser:
         globals_: dict[str, Any] = {}
         constants: dict[str, Any] = {}
         routines: dict[str, Any] = {}
+        forwards: set[str] = set()
         while self.peek() in {"uses", "var", "const", "function", "procedure"}:
             section = self.take()
             if section == "uses":
@@ -647,6 +594,10 @@ class _Parser:
                 self.expect(":")
                 result_default = self.type_default()
             self.expect(";")
+            if self.accept("forward"):
+                self.expect(";")
+                forwards.add(name)
+                continue
             locals_ = self.declarations() if self.accept("var") else {}
             if name in (routines.keys() | globals_.keys() | constants.keys()) or (
                 arguments.keys() & locals_.keys()
@@ -661,6 +612,8 @@ class _Parser:
                 self.block(),
             )
             self.expect(";")
+        if missing := forwards - routines.keys():
+            raise ValueError(f"script routine is announced but missing: {min(missing)}")
         body = [] if unit and self.accept("end") else self.block()
         if not (unit and self.accept(";")):
             self.expect(".")
@@ -676,20 +629,22 @@ class _Parser:
         self.expect("begin")
         return self.statements_until("end")
 
-    def statements_until(self, terminator: str) -> list[Any]:
+    def statements_until(self, *terminators: str) -> list[Any]:
+        """Read statements and the word that ends them, which `ending` then holds."""
         statements = []
-        while not self.accept(terminator):
+        while self.peek() not in terminators:
             if self.accept(";"):
                 continue
             statement = self.statement()
             statements.append(statement)
-            if not self.accept(";") and self.peek() != terminator:
+            if not self.accept(";") and self.peek() not in terminators:
                 # Some distributed scripts omit the separator after a complete
                 # statement when the next statement starts on another line.
                 if self.next_line <= self.previous_line or not re.fullmatch(
                     r"[a-z_][a-z_0-9]*", self.peek()
                 ):
                     self.expect(";")
+        self.ending = self.take()
         return statements
 
     def statement(self) -> Any:
@@ -706,8 +661,9 @@ class _Parser:
                 fallback = ("block", []) if self.peek() == "end" else self.statement()
             return "if", condition, branch, fallback
         if self.accept("try"):
-            body = self.statements_until("finally")
-            return "try_finally", body, self.statements_until("end")
+            body = self.statements_until("finally", "except")
+            kind = f"try_{self.ending}"
+            return kind, body, self.statements_until("end")
         if self.accept("case"):
             value = self.expression()
             self.expect("of")
@@ -783,9 +739,11 @@ class _Parser:
         if token.startswith(("'", "#")):
             parts = []
             while True:
-                parts.append(
-                    chr(int(token[1:])) if token.startswith("#") else token[1:-1].replace("''", "'")
-                )
+                if token.startswith("#"):
+                    code = int(token[2:], 16) if token[1] == "$" else int(token[1:])
+                    parts.append(character(code, self.page))
+                else:
+                    parts.append(literal(token[1:-1].replace("''", "'"), self.page))
                 if not self.peek().startswith(("'", "#")):
                     break
                 token = self.take()
@@ -794,8 +752,11 @@ class _Parser:
             result = ("literal", int(token))
         elif token.startswith("$"):
             result = ("literal", int(token[1:], 16))
-        elif re.fullmatch(r"[0-9]+\.[0-9]+", token):
-            result = ("literal", float(token))
+        elif token[0].isdigit():
+            number = float(token)
+            if not math.isfinite(number):
+                raise ValueError("script real number is too large")
+            result = ("literal", number)
         elif token == "(":
             result = self.expression()
             self.expect(")")
@@ -869,6 +830,7 @@ def _load_program(
     pinned_units: dict[str, str] | None = None,
     fetch_unit: Callable[[str], str] | None = None,
 ) -> tuple[_ScriptScope, list[_ScriptScope]]:
+    page = code_page(source) or DEFAULT_CODE_PAGE
     active: set[str] = set()
     loaded: dict[str, _ScriptScope] = {}
     available: dict[str, list[Path]] | None = None
@@ -917,7 +879,8 @@ def _load_program(
 
     def parse(text: str, *, unit: str | None = None) -> _ScriptScope:
         scope = _ScriptScope({}, {}, {}, [])
-        parser = _Parser(text)
+        # Chr and #nnn follow the main script. A unit may name its own language.
+        parser = _Parser(recode(text, code_page(text) or page), page)
         parser.header(unit=unit)
 
         def include(name: str) -> None:
@@ -996,10 +959,13 @@ class _Host:
         self.excluded_fields = {_normalized(name) for name in script.excluded_fields}
         self.extra_excluded = {_normalized(name) for name in script.excluded_extra_fields}
         self.responses = responses
-        self.web = web
-        self.options = {option.name.casefold(): option.value for option in script.options}
-        self.option_sizes = {o.name.casefold(): len(o.values) for o in script.options}
-        self.parameters = {param.name.casefold(): param.value for param in script.parameters}
+        # The program is read in its own code page, so its option names are too.
+        self.page = page = code_page(source) or DEFAULT_CODE_PAGE
+        self.options = {recode(o.name, page).casefold(): o.value for o in script.options}
+        self.option_sizes = {recode(o.name, page).casefold(): len(o.values) for o in script.options}
+        self.parameters = {recode(p.name, page).casefold(): p.value for p in script.parameters}
+        self.selected = True
+        self.use_web(web)
         self.static: dict[str, str] = {}
         self.iteration = 0
         self.iteration_count = 1
@@ -1052,8 +1018,14 @@ class _Host:
         if self.retained_characters > 64 * _MAX_VALUE:
             raise ValueError("script batch text limit reached")
         self.set_movie(movie, metadata)
-        self.web = web
+        self.selected = True
+        self.use_web(web)
         self.regex.remaining = _REGEX_SECONDS
+
+    def use_web(self, web: ScriptWeb | None) -> None:
+        self.web = web
+        if web is not None:
+            web.code_page = self.page
 
     def run(self) -> None:
         main = self.scope
@@ -1145,6 +1117,12 @@ class _Host:
                 try:
                     self.execute(args[0], local)
                 finally:
+                    self.execute(args[1], local)
+            elif kind == "try_except":
+                try:
+                    self.execute(args[0], local)
+                except ValueError:
+                    # Used-up allowances stay used up, so a limit still ends the run.
                     self.execute(args[1], local)
             elif kind == "if":
                 branch = args[1] if self.evaluate(args[0], local) else args[2]
@@ -1254,11 +1232,12 @@ class _Host:
             if type(mask) is not int:
                 raise ValueError(f"script {op} requires two booleans or two integers")
             return (a & mask) if op == "and" else (a | mask)
-        if op == "and":
-            return bool(a and self.evaluate(right, local))
-        if op == "or":
-            return bool(a or self.evaluate(right, local))
+        # AMC always evaluates both sides, so a call on the right side always runs.
         b = self.evaluate(right, local)
+        if op == "and":
+            return bool(a) and bool(b)
+        if op == "or":
+            return bool(a) or bool(b)
         if op == "xor":
             if type(a) is type(b) and type(a) in (bool, int):
                 return a ^ b
@@ -1272,9 +1251,9 @@ class _Host:
         if op == "+":
             if isinstance(a, str) and isinstance(b, str) and len(a) + len(b) > _MAX_VALUE:
                 raise ValueError("script string size limit reached")
-            return a + b
+            return _wrapped(a + b)
         if op == "-":
-            return a - b
+            return _wrapped(a - b)
         if op == "/" or (op == "*" and (type(a) is float or type(b) is float)):
             if type(a) not in (int, float) or type(b) not in (int, float):
                 raise ValueError(f"{op} requires numeric operands")
@@ -1447,8 +1426,7 @@ class _Host:
         if not self.script.extra_picture or not editable:
             return False
         if name in {"getextrapicture", "getextrapicture2"}:
-            self._check_picture_metadata(values[1] if len(values) > 1 else "")
-            picture = self.download_picture(values[0])
+            picture = self.download_picture(*values)
         elif name in {"importextrapicture", "importextrapicture2"}:
             picture = self._read_picture(values[0])
         elif name == "convertextrapicture":
@@ -1507,10 +1485,6 @@ class _Host:
         converted.save(output, "JPEG", quality=90)
         return output.getvalue()
 
-    def _check_picture_metadata(self, referer: str = "", content: str = "") -> None:
-        if self.web is not None and (referer or content not in {"", "*/*"}):
-            raise ValueError("script picture request metadata requires a response recording")
-
     def movie_picture(self) -> tuple[object, object]:
         """Return the embedded data and the link as this run would leave them."""
         if self.picture_data is not None:
@@ -1548,8 +1522,7 @@ class _Host:
             if name in arity:
                 if not all(isinstance(value, str) for value in values):
                     raise ValueError("script GetPicture arguments must be strings")
-                self._check_picture_metadata(*values[1:])
-                picture = self.download_picture(values[0])
+                picture = self.download_picture(*values[:2])
             elif name == "convertpicture":
                 picture = self._converted_picture(embedded, linked, *values)
             else:
@@ -1660,11 +1633,14 @@ class _Host:
         self.picture_data = base64.b64encode(picture).decode("ascii")
         return True
 
-    def download_picture(self, url: str) -> bytes | None:
-        if not isinstance(url, str):
+    def download_picture(self, url: str, referer: str = "") -> bytes | None:
+        if not isinstance(url, str) or not isinstance(referer, str):
             raise ValueError("script picture URL must be a string")
         try:
-            payload = self.web.picture(url) if self.web else self.responses.get(("GET", url, ""))
+            if self.web is None:
+                payload = self.responses.get(("GET", url, ""))
+            else:
+                payload = self.web.picture(url, **({"referer": referer} if referer else {}))
         except ScriptConnectionError:
             if self.raise_connection_errors:
                 raise
@@ -1673,12 +1649,15 @@ class _Host:
             raise ValueError("no recorded script picture for GET request")
         return CatalogService._prepare_picture(payload, max_pixels=8_000_000, crop=None)
 
-    def web_response(self, method: str, url: str, body: str, content: str = _FORM) -> str:
+    def web_response(
+        self, method: str, url: str, body: str, content: str = _FORM, **extra: str
+    ) -> str:
+        """Return a page with Windows line breaks, as AMC gives it to scripts."""
         if not isinstance(url, str) or not isinstance(body, str):
             raise ValueError("script request URL and body must be strings")
         if self.web is not None:
             try:
-                return self.web.request(method, url, body, content)
+                return line_breaks(self.web.request(method, url, body, content, **extra))
             except ScriptConnectionError:
                 if self.raise_connection_errors:
                     raise
@@ -1689,7 +1668,7 @@ class _Host:
             raise ValueError(f"no recorded script response for {method} request") from error
         if not isinstance(response, str):
             raise ValueError(f"recorded script response for {method} must contain text")
-        return response
+        return line_breaks(response)
 
     def member_call(
         self, receiver: Any, member: str, arguments: list[Any], local: dict[str, Any]
@@ -1697,213 +1676,24 @@ class _Host:
         if receiver in (("name", "tstringlist"), ("name", "tstringlistex")) and (
             member == "create" and not arguments
         ):
-            return _StringList([])
+            return StringList([], extended=receiver[1] == "tstringlistex")
         if (
             receiver == ("name", "tjvsimplexml")
             and member == "create"
             and (len(arguments) == 1 and self.evaluate(arguments[0], local) is None)
         ):
-            return _XmlDocument()
+            return XmlDocument()
         instance = self.evaluate(receiver, local)
         if instance is None and member == "free" and not arguments:
             return None
         values = [self.evaluate(arg, local) for arg in arguments]
-        if isinstance(instance, (_XmlDocument, ET.Element, _XmlItems, _XmlProperty)):
-            return self.xml_call(instance, member, values)
-        if not isinstance(instance, _StringList) or instance.freed:
-            raise ValueError("member access requires an active script object")
-        items = instance.items
-        if (member, len(values)) in {("getvalue", 1), ("setvalue", 2)} and all(
-            isinstance(value, str) for value in values
-        ):
-            key = values[0]
-            for index, item in enumerate(items):
-                name, separator, value = item.partition("=")
-                if separator and name.casefold() == key.casefold():
-                    if member == "getvalue":
-                        return value
-                    if values[1]:
-                        replacement = f"{key}={values[1]}"
-                        instance.check_size(replacement, replacing=item)
-                        self.charge_list_text(replacement)
-                        items[index] = replacement
-                    else:
-                        del items[index]
-                    return None
-            if member == "getvalue":
-                return ""
-            if values[1]:
-                replacement = f"{key}={values[1]}"
-                if len(items) >= _MAX_LIST_ITEMS:
-                    raise ValueError("script list item limit reached")
-                instance.check_size(replacement)
-                self.charge_list_text(replacement)
-                items.append(replacement)
-            return None
-        if not values:
-            if member == "count":
-                return len(items)
-            if member == "text":
-                return "".join(line + "\r\n" for line in items)
-            if member == "sort":
-                items.sort(key=str.casefold)
-                return None
-            if member in {"free", "clear"}:
-                items.clear()
-                instance.freed = member == "free"
-                return None
-        if len(values) == 1 and isinstance(values[0], str):
-            text = values[0]
-            if member == "loadfromfile":
-                raw = self.files.read(text)
-                try:
-                    text = raw.decode("utf-8-sig")
-                except UnicodeDecodeError:
-                    text = raw.decode("cp1252", errors="replace")
-                self.charge_list_text(text)
-                instance.set_text(text)
-                return None
-            if member == "savetofile":
-                payload = "".join(line + "\r\n" for line in items).encode("utf-8")
-                self.files.write(text, payload)
-                return None
-            if member == "set_text":
-                self.charge_list_text(text)
-                instance.set_text(text)
-                return None
-            if member == "set_commatext":
-                self.charge_list_text(text)
-                instance.set_comma_text(text)
-                return None
-            if member in {"add", "append"}:
-                if len(items) >= _MAX_LIST_ITEMS:
-                    raise ValueError("script list item limit reached")
-                instance.check_size(text)
-                self.charge_list_text(text)
-                items.append(text)
-                return len(items) - 1 if member == "add" else None
-            if member == "indexofname":
-                return next(
-                    (
-                        i
-                        for i, item in enumerate(items)
-                        if "=" in item and item.partition("=")[0].casefold() == text.casefold()
-                    ),
-                    -1,
-                )
-            if member == "indexof":
-                return next(
-                    (i for i, item in enumerate(items) if item.casefold() == text.casefold()), -1
-                )
-        if values and type(values[0]) is int:
-            index = values[0]
-            valid = 0 <= index < len(items)
-            if len(values) == 1 and member == "getname":
-                return items[index].split("=", 1)[0] if valid and "=" in items[index] else ""
-            if len(values) == 1 and member == "getstring":
-                return items[index] if valid else ""
-            if len(values) == 2 and member == "setstring" and isinstance(values[1], str):
-                if valid:
-                    instance.check_size(values[1], replacing=items[index])
-                    self.charge_list_text(values[1])
-                    items[index] = values[1]
-                return None
-            if len(values) == 2 and member == "insert" and isinstance(values[1], str):
-                if not 0 <= index <= len(items):
-                    raise ValueError("Script list index out of range.")
-                if len(items) >= _MAX_LIST_ITEMS:
-                    raise ValueError("script list item limit reached")
-                instance.check_size(values[1])
-                self.charge_list_text(values[1])
-                items.insert(index, values[1])
-                return None
-            if len(values) == 1 and member == "delete" and valid:
-                del items[index]
-                return None
-            if (
-                len(values) == 2
-                and member == "exchange"
-                and valid
-                and type(values[1]) is int
-                and 0 <= values[1] < len(items)
-            ):
-                other = values[1]
-                items[index], items[other] = items[other], items[index]
-                return None
-        raise ValueError(f"unsupported AMC script string list operation: {member}")
-
-    def xml_call(
-        self,
-        instance: _XmlDocument | ET.Element | _XmlItems | _XmlProperty,
-        member: str,
-        values: list[Any],
-    ) -> Any:
-        if isinstance(instance, _XmlDocument) and not instance.freed:
-            if member == "root" and not values:
-                return instance.root
-            if member == "free" and not values:
-                instance.root = None
-                instance.freed = True
-                return None
-            if member == "savetofile" and len(values) == 1 and isinstance(values[0], str):
-                if instance.root is None:
-                    raise ValueError("Script XML has no document to save.")
-                document = ET.tostring(instance.root, encoding="utf-8", xml_declaration=True)
-                self.files.write(values[0], document)
-                return None
-            if (
-                member in {"loadfromstring", "loadfromfile"}
-                and len(values) == 1
-                and isinstance(values[0], str)
-            ):
-                text = self.files.read(values[0]) if member == "loadfromfile" else values[0]
-                if len(text) > _MAX_VALUE:
-                    raise ValueError("script XML exceeds limits or contains a document type")
-                self.charge_list_text(text if isinstance(text, str) else text.decode("latin-1"))
-                try:
-                    instance.root = safe_xml(text, forbid_dtd=True)
-                except DefusedXmlException as error:
-                    raise ValueError(
-                        "script XML exceeds limits or contains a document type"
-                    ) from error
-                except ET.ParseError as error:
-                    instance.root = None
-                    return str(error)
-                return ""
-        if isinstance(instance, ET.Element) and not values:
-            if member == "name":
-                return instance.tag
-            if member == "value":
-                return instance.text or ""
-            if member == "items":
-                return _XmlItems(tuple(instance))
-            if member == "properties":
-                return _XmlItems(
-                    tuple(_XmlProperty(key, value) for key, value in instance.attrib.items())
-                )
-        if isinstance(instance, _XmlProperty) and not values:
-            if member == "name":
-                return instance.name
-            if member == "value":
-                return instance.value
-        if isinstance(instance, _XmlItems):
-            if member == "count" and not values:
-                return len(instance.items)
-            if member == "getitem" and len(values) == 1 and type(values[0]) is int:
-                index = values[0]
-                return instance.items[index] if 0 <= index < len(instance.items) else None
-            if member == "getitemnamed" and len(values) == 1 and isinstance(values[0], str):
-                name = values[0].casefold()
-                return next(
-                    (
-                        item
-                        for item in instance.items
-                        if (item.tag if isinstance(item, ET.Element) else item.name).casefold()
-                        == name
-                    ),
-                    None,
-                )
-        raise ValueError(f"unsupported AMC script XML operation: {member}")
+        if isinstance(instance, XML_OBJECTS):
+            return xml_call(self, instance, member, values)
+        if isinstance(instance, StringList):
+            # Joining a long list costs time, so it uses the step allowance faster.
+            self.steps += len(instance.items) // 256
+            return instance.call(self, member, values)
+        raise ValueError("member access requires an active script object")
 
     def charge_list_text(self, text: str) -> None:
         self.list_characters += len(text)
@@ -1969,6 +1759,10 @@ class _Host:
                 index = item.identifier
             else:
                 raise ValueError("invalid script tree choice index")
+        elif self.tree_title == "Select a result":
+            self.tell("No movie found!")
+        else:
+            self.tell("No value found!")
         address.scope[address.name] = selected
         if identifier is not None:
             identifier.scope[identifier.name] = index
@@ -1993,6 +1787,11 @@ class _Host:
             target = self.reference(arguments[0], local)
             array = target.scope[target.name]
             size = self.evaluate(arguments[1], local)
+            if name == "setlength" and isinstance(array, str):
+                if type(size) is not int or not 0 <= size <= _MAX_VALUE:
+                    raise ValueError("script string size limit reached")
+                target.scope[target.name] = array[:size].ljust(size)
+                return None
             if not isinstance(array, _Array) or array.kind.size is not None:
                 raise ValueError("script SetLength requires a dynamic array")
             if type(size) is not int or not 0 <= size <= _MAX_ARRAY_SIZE:
@@ -2093,9 +1892,7 @@ class _Host:
             if not isinstance(value, str):
                 raise ValueError(f"{name} requires a script string variable")
             transformed = (
-                html.unescape(value)
-                if name == "htmldecode"
-                else re.sub(r"<[^>]*(?:>|$)", "", value)
+                html_decode(value) if name == "htmldecode" else re.sub(r"<[^>]*(?:>|$)", "", value)
             )
             self.assign(local, arguments[0][1], transformed)
             return None
@@ -2118,10 +1915,8 @@ class _Host:
             self.scope = owner
             try:
                 self.execute(body, frame)
-            except _ExitRoutine:
-                pass
-            except _LoopControl as error:
-                raise ValueError(f"{error} must be inside a loop") from error
+            except (_ExitRoutine, _LoopControl):
+                pass  # In AMC, a break outside a loop ends the routine.
             finally:
                 self.scope = previous_scope
             return frame.get("result")
@@ -2131,12 +1926,15 @@ class _Host:
         if name in _GET_ARITIES and len(values) == _GET_ARITIES[name]:
             if not all(isinstance(value, str) for value in values):
                 raise ValueError("script GetPage arguments must be strings")
-            url, referer, cookies, accept, headers = [*values, "", "", "", ""][:5]
-            if self.web is not None and (
-                referer or cookies or headers or accept not in {"", "*/*"}
-            ):
-                raise ValueError("script GET request metadata requires a response recording")
-            return self.web_response("GET", url, "")
+            url, referer, cookies, _content, headers = [*values, "", "", "", ""][:5]
+            extra = {"referer": referer, "cookies": cookies, "headers": headers}
+            return self.web_response("GET", url, "", **{k: v for k, v in extra.items() if v})
+        if name in {"addcookie", "setcookies"} and len(values) == 2:
+            if not all(isinstance(value, str) for value in values):
+                raise ValueError("script cookie arguments must be strings")
+            if self.web is not None:
+                self.web.add_cookies(values[0], values[1])
+            return None
         if name in DIRECTORIES and not values:
             return DIRECTORIES[name]
         if name in {"dircurrentcatalog", "filecurrentcatalog"} and not values:
@@ -2160,9 +1958,7 @@ class _Host:
         if name == "urldecode" and len(values) == 1 and isinstance(values[0], str):
             return unquote(values[0])
         if name == "chr" and len(values) == 1 and type(values[0]) is int:
-            if not 0 <= values[0] <= 0x10FFFF or 0xD800 <= values[0] <= 0xDFFF:
-                raise ValueError("invalid script character code")
-            return chr(values[0])
+            return character(values[0], self.page)
         if name == "picklisttitle" and len(values) == 1 and isinstance(values[0], str):
             self.pick_title = values[0]
             return None
@@ -2182,19 +1978,15 @@ class _Host:
             arity = {"postpage": 2, "postpage2": 6, "postpage3": 7}[name]
             if len(values) == arity:
                 content = values[2] if arity > 2 else _FORM
-                if self.web is not None and arity > 2:
-                    header = values[6] if arity == 7 else ""
-                    if not isinstance(header, str):
-                        raise ValueError("script POST headers must be a string")
-                    if (
-                        values[3]
-                        or values[5]
-                        or (header and header.strip().lower() != f"content-type={content}".lower())
-                    ):
-                        raise ValueError(
-                            "live script POST only supports a matching Content-Type header"
-                        )
-                return self.web_response("POST", values[0], values[1], content)
+                referer, headers = (
+                    (values[3] if arity > 2 else ""),
+                    (values[6] if arity > 6 else ""),
+                )
+                if not all(isinstance(value, str) for value in (content, referer, headers)):
+                    raise ValueError("script PostPage arguments must be strings")
+                extra = {"referer": referer, "headers": headers}
+                extra = {key: value for key, value in extra.items() if value}
+                return self.web_response("POST", values[0], values[1], content, **extra)
         if name == "getoption" and len(values) == 1:
             return self.options.get(str(values[0]).casefold(), -1)
         if name == "getparam" and len(values) == 1:
@@ -2218,6 +2010,13 @@ class _Host:
                 return filename if detail == "filename" else DIRECTORIES["dirscripts"] + filename
             if detail in _SCRIPT_DETAILS:
                 return getattr(self.script, detail)
+        if name == "assigned" and len(values) == 1:
+            return values[0] is not None and not getattr(values[0], "freed", False)
+        if name == "isselected" and not values:
+            return self.selected
+        if name == "setselected" and len(values) == 1:
+            self.selected = bool(values[0])
+            return None
         if name == "setstatic" and len(values) == 2:
             key, value = str(values[0]).casefold(), str(values[1])
             if (
@@ -2252,13 +2051,13 @@ class _Host:
             if type(values[0]) in (int, bool):
                 return int(values[0])
             if isinstance(values[0], str) and len(values[0]) == 1:
-                return ord(values[0])
+                return ordinal(values[0], self.page)
             raise ValueError("Ord expects a single character or ordinal")
         if name in {"findline", "findfullline"} and len(values) == 3:
             pattern, strings, start = values
             if (
                 not isinstance(pattern, str)
-                or not isinstance(strings, _StringList)
+                or not isinstance(strings, StringList)
                 or strings.freed
                 or type(start) is not int
             ):
@@ -2271,19 +2070,6 @@ class _Host:
                 if line == pattern if name == "findfullline" else bool(pattern) and pattern in line:
                     return index
             return -1
-        if name == "strtofloat" and len(values) == 1 and isinstance(values[0], str):
-            text = values[0].strip()
-            if not re.fullmatch(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", text):
-                return 0.0
-            value = float(text)
-            return value if math.isfinite(value) else 0.0
-        if name == "round" and len(values) == 1:
-            number = values[0]
-            if type(number) not in {int, float} or not -(2**63) <= number < 2**63:
-                raise ValueError("script Round expects a number within the integer range")
-            return round(number)
-        if name == "floattostr" and len(values) == 1:
-            return format(float(values[0]), ".15g")
         if name == "date" and not values:
             return (date.today() - _DATE_EPOCH).days
         if name == "datetostr" and len(values) == 1:
@@ -2321,6 +2107,8 @@ class _Host:
             index = values[0]
             fields = tuple(self.custom_fields.values())
             return fields[index].tag if type(index) is int and 0 <= index < len(fields) else ""
+        if name == "getcustomfieldls":
+            name = "getcustomfield"
         if name in {
             "getcustomfield",
             "getcustomfieldname",
@@ -2390,11 +2178,11 @@ class _Host:
             if not isinstance(value, str) or len(value) > _MAX_VALUE:
                 raise ValueError("SetField requires a string within the script size limit")
             if field == "number":
-                self.number = int(value) if re.fullmatch(r"\s*[0-9]{1,9}\s*", value) else 0
+                self.number = integer(value, 0)
             elif field == "checked":
                 self.fields[field] = value.casefold() not in {"", "0", "false"}
             elif field == "color_tag":
-                color = int(value) if re.fullmatch(r"\s*[0-9]{1,9}\s*", value) else 0
+                color = max(integer(value, 0), 0)
                 current = self.movie.color_tag
                 # An unset tag reads back as 0, so writing 0 again is not a change.
                 self.fields[field] = color % _COLOR_TAGS or (0 if current else current)
@@ -2406,16 +2194,13 @@ class _Host:
                 "file_size",
                 "media_count",
             }:
-                try:
-                    integer = int(value)
-                except ValueError:
-                    integer = -1
-                self.fields[field] = None if integer == -1 else integer
+                number = integer(value, -1)
+                self.fields[field] = None if number == -1 else number
+            elif field in {"date", "date_watched"}:
+                self.fields[field] = _stored_date(value)
             elif field in {"rating", "user_rating", "framerate"}:
-                try:
-                    rating = float(value.replace(",", "."))
-                except ValueError:
-                    rating = -1.0
+                parsed = real(value.strip().replace(",", "."))
+                rating = -1.0 if parsed is None else parsed
                 self.fields[field] = (
                     None if rating == -1 else rating if field == "framerate" else round(rating, 1)
                 )
@@ -2473,16 +2258,6 @@ class _Host:
             return None
         if name == "inttostr" and len(values) == 1:
             return str(values[0])
-        if name == "strtoint" and len(values) == 2:
-            try:
-                value = values[0]
-                return (
-                    int(value[1:], 16)
-                    if isinstance(value, str) and value.startswith("$")
-                    else int(value)
-                )
-            except ValueError:
-                return values[1]
         if name == "length" and len(values) == 1:
             if isinstance(values[0], _Array):
                 return values[0].size
@@ -2492,8 +2267,6 @@ class _Host:
         if name in {"low", "high"} and len(values) == 1 and isinstance(values[0], _Array):
             array = values[0]
             return array.kind.low if name == "low" else array.kind.low + array.size - 1
-        if name == "pos" and len(values) == 2:
-            return values[1].find(values[0]) + 1 if values[0] else 0
         if name == "lastpos" and len(values) == 2:
             pattern, text = values
             if not isinstance(pattern, str) or not isinstance(text, str):
@@ -2504,23 +2277,6 @@ class _Host:
                 for match in re.finditer(re.escape(pattern), text):
                     position = match.start() + 1
             return position
-        if name == "strget" and len(values) == 2:
-            text, position = values
-            return text[position - 1 : position] if position > 0 else ""
-        if name == "stringofchar" and len(values) == 2:
-            char, count = values
-            if not isinstance(char, str) or len(char) != 1 or type(count) is not int:
-                raise ValueError("StringOfChar requires one character and an integer count")
-            if count > _MAX_VALUE:
-                raise ValueError("script string size limit reached")
-            return char * max(0, count)
-        if name == "copy" and len(values) == 3:
-            text, position, count = values
-            start = max(position - 1, 0)
-            return text[start : start + max(count, 0)]
-        if name == "left" and len(values) == 2:
-            text, count = values
-            return text[: max(count, 0)]
         if name == "stringreplace2" and len(values) == 5:
             text, old, new, ignore_case, replace_all = values
             if not old:
@@ -2572,24 +2328,29 @@ class _Host:
                 return ""
         if name == "checkversion" and len(values) == 3:
             return tuple(values) <= (4, 2, 3)
-        if name == "fulltrim" and len(values) == 1 and isinstance(values[0], str):
-            return values[0].strip(" \t\n\r")
-        if name == "trim" and len(values) == 1:
-            return str.strip(values[0])
-        if name in {"uppercase", "ansiuppercase"} and len(values) == 1:
-            return str.upper(values[0])
-        if name == "ansiupfirstletter" and len(values) == 1:
-            text = values[0]
-            return text[:1].upper()[:1] + text[1:]
         if name == "ansimixedcase" and len(values) == 2:
             text, separators = values
             return "".join(
                 char.upper()[:1] if index == 0 or text[index - 1] in separators else char
                 for index, char in enumerate(text)
             )
-        if name in {"lowercase", "ansilowercase"} and len(values) == 1:
-            return str.lower(values[0])
         raise ValueError(f"unsupported AMC script operation: {name}")
+
+
+def _stored_date(value: str) -> str:
+    """Return a script date in the catalog form, or nothing when it is not a date."""
+    match = re.fullmatch(r"\s*([0-9]{4})[-/]([0-9]{1,2})[-/]([0-9]{1,2})\s*", value)
+    try:
+        return date(*map(int, match.groups())).isoformat() if match else ""
+    except ValueError:
+        return ""
+
+
+def _wrapped(value: Any) -> Any:
+    """Keep whole numbers in the 32 bits of a Pascal integer."""
+    if type(value) is int and not -(2**31) <= value < 2**31:
+        return (value + 2**31) % 2**32 - 2**31
+    return value
 
 
 def _normalized(name: str) -> str:
@@ -2897,12 +2658,13 @@ def preview_catalog_script(
             host.static = batch_static.copy()
         try:
             host.run()
-        except _ExitRoutine:
+        except (_ExitRoutine, _LoopControl):
             pass
-    except _LoopControl as error:
-        raise ValueError(f"{error} must be inside a loop") from error
     except RecursionError as error:
         raise ValueError("script nesting limit reached") from error
+    except (TypeError, AttributeError, OverflowError) as error:
+        # Pascal reports these as a type mismatch. The run ends without a change.
+        raise ValueError("The script used a value of the wrong type.") from error
     preview = preview_script_merge(script, movie, fields=host.fields)
     if host.number is not None and host.number != movie.number:
         if host.number < 1:

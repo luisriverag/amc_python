@@ -1,0 +1,20 @@
+[
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://film.kfilmu.net/uzivatele.php?PHPSESSID=5aac567e3e98994452a187e2ae3a74a1&akce=megasearch&PHPSESSID=&tema=premiery&co=Example",
+    "response": "<a href=\"filmy.php?tema=premiery&akce=podrobnosti&film=7\">Ukázkový film</a>\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://film.kfilmu.net/filmy.php?tema=premiery&akce=podrobnosti&film=filmy.php?tema=premiery&akce=podrobnosti&film=7",
+    "response": "<html>\nČeský název: <i> Ukázkový film</i>\nOriginální název: <i> Example Film</i>\nRežie: <a href=\"x\">Jiří Příklad</a>\nDistributor: <a href=\"x\">Vzorový Distributor</a>\nDélka: <i>95 minut</i>\nŽánr: <i>komedie/drama</i>\nHrají: <a href=\"1\">Žofie Ukázková</a>, <a href=\"2\">Řehoř Vzor</a>\nNatočeno:<i> Česko 2004</i>\n<img src=\"obrazky/plakaty/muestra.jpg\" align=left>\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "obrazky/plakaty/muestra.jpg",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

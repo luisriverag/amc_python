@@ -628,7 +628,7 @@ def test_recorded_html_import_sets_typed_fields_and_cleans_description(tmp_path:
     assert result.movie.length == 90
     assert result.movie.description == "Story & sequel"
     assert result.movie.category == "Some-Word Example"
-    with pytest.raises(ValueError, match="GET request metadata requires a response recording"):
+    with pytest.raises(ValueError, match="web request destination is not allowed"):
         preview_catalog_script(script, movie, web_hosts=("example.test",))
     assert movie.year is None and movie.rating is None and movie.description == ""
 

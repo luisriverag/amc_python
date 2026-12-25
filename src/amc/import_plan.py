@@ -6,6 +6,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, fields
 from typing import Any
 
+from . import identity
 from .catalog import Catalog
 from .csv_custom import PREFIX, filled_columns, is_custom
 from .custom_fields import CustomFieldReader, editable_custom_fields, with_custom_values
@@ -308,5 +309,9 @@ def apply_plan(
     catalog.replace_each(result.changed)
     # Updates never read definitions from the file, so its metadata can stay behind.
     if result.added or (plan.mode == "replace" and result.changed):
-        catalog.merge(Catalog(result.added, metadata=incoming.metadata), metadata=metadata)
+        if identity.KEY in incoming.metadata and identity.KEY not in catalog.metadata:
+            raise ValueError("Enable movie identities on the destination before importing IDs")
+        # Only some movies are added, so the identities of the file no longer fit.
+        kept = identity.without_identities(incoming.metadata)
+        catalog.merge(Catalog(result.added, metadata=kept), metadata=metadata)
     return len(result.changed) + len(result.added)

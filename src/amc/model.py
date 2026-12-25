@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import json
 import math
-from dataclasses import asdict, dataclass, field
+from copy import deepcopy
+from dataclasses import dataclass, field
 from typing import Any
 
 _STRING_FIELDS = {
@@ -136,7 +137,9 @@ class Movie:
         return self.title or self.translated_title or self.original_title or "(untitled)"
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        values = {name: getattr(self, name) for name in self.__dataclass_fields__}
+        values["extras"] = deepcopy(self.extras)
+        return values
 
     @classmethod
     def from_dict(cls, value: dict[str, Any]) -> "Movie":

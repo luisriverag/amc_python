@@ -63,6 +63,11 @@ def validate_identities(metadata: dict[str, object], numbers: Iterable[int]) -> 
         raise ValueError("Invalid merged movie identity")
 
 
+def without_identities(metadata: dict[str, object]) -> dict[str, object]:
+    """Return the metadata for a copy that has other movies, or other numbers."""
+    return {key: value for key, value in metadata.items() if key != KEY}
+
+
 def forget(metadata: dict[str, object], number: int, *, survivor: int | None = None) -> None:
     if KEY not in metadata:
         return

@@ -991,9 +991,11 @@ class CatalogWindow(ttk.Frame):
             keys = ((self.sort_field, self.sort_reverse), *self._preferences.movie_secondary_sort)
             movies = sort_by_keys(movies, metadata, keys, reverse=self.search_reverse.get())
         movies = self._filter_movie_group(movies)
-        rows: dict[str, tuple[list[object], tuple[str, ...]]] = {}
         custom_fields = CustomFieldReader(metadata)
-        for movie in movies:
+        shown = {str(movie.number): movie for movie in movies}
+
+        def row(number: str) -> tuple[list[object], tuple[str, ...]]:
+            movie = shown[number]
             tags = (
                 (f"color-{movie.color_tag}",)
                 if self._preferences.show_color_tags and movie.color_tag
@@ -1004,19 +1006,19 @@ class CatalogWindow(ttk.Frame):
             if self._custom_columns:
                 custom = {field.tag: field.value for field in custom_fields.fields(movie)}
                 values.extend(custom.get(tag, "") for tag in self._custom_columns.values())
-            rows[str(movie.number)] = (values, tags)
+            return values, tags
+
         grouping = (self._group_name(), self._preferences.group_options)
         self.table.show_rows(
-            rows,
-            rows,
+            shown,
+            row,
             self._group_headings,
             opened=not self._preferences.group_options.collapsed,
             keep=grouping == self._shown_grouping,
             stripes=self._preferences.stripes,
         )
         self._shown_grouping = grouping
-        visible = {str(movie.number) for movie in movies}
-        retained = [item for item in selection if item in visible]
+        retained = [item for item in selection if item in shown]
         if retained:
             self.table.selection_set(retained)
             self.table.focus(focused if focused in retained else retained[0])

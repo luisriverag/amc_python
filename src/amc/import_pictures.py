@@ -7,6 +7,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from .catalog import Catalog
+from .identity import without_identities
 from .model import Movie
 from .picture_tools import PictureJob, PictureResult, convert_pictures
 from .supplementary import supplementary_rows
@@ -87,7 +88,7 @@ def place_pictures(
 
         if action:
             result = convert_pictures(
-                Catalog(current, metadata=incoming.metadata),
+                Catalog(current, metadata=without_identities(incoming.metadata)),
                 path,
                 [position + 1 for position in sorted(positions)],
                 _job(action, include, choice.inside_only),

@@ -25,6 +25,7 @@ from .field_options import (
     fitted_options,
     write_options,
 )
+from .identity import KEY, without_identities
 from .model import Movie
 from .schema_review import DEFAULTS, current_default, drop_old_default
 from .storage import load, save_xml
@@ -184,7 +185,7 @@ def plan_definitions(catalog: Catalog, incoming: Catalog, path: Path) -> Definit
         raise ValueError("Resolve duplicate or incomplete definitions before editing.")
     source_space = working_namespace(incoming, Path("fields.xml"))
     # A catalog copies its metadata, so the source stays as it is.
-    result = Catalog(metadata=catalog.metadata)
+    result = Catalog(metadata=without_identities(catalog.metadata))
     section = result.metadata.setdefault(namespace, {})
     assert isinstance(section, dict)
     entries: list[dict[str, Any]] = section.setdefault("custom_fields", [])
@@ -237,7 +238,8 @@ def plan_definitions(catalog: Catalog, incoming: Catalog, path: Path) -> Definit
             kinds[old.tag] = kind
     added = [entry["tag"] for entry in entries[len(current) :]]
     movies, counts = _convert_values(catalog, namespace, current, added, kinds)
-    result = Catalog(movies, metadata=result.metadata)
+    identities = {KEY: catalog.metadata[KEY]} if KEY in catalog.metadata else {}
+    result = Catalog(movies, metadata={**result.metadata, **identities})
     rows = []
     for definition in custom_field_definitions(result.metadata):
         if definition.namespace == namespace:

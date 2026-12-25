@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import tkinter as tk
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from tkinter import ttk
 from typing import Any
@@ -28,7 +28,8 @@ class MovieTable(ttk.Treeview):
 
     def __init__(self, master: tk.Misc, **options: Any) -> None:
         super().__init__(master, **options)
-        self._copies: dict[str, list[str]] = {}
+        # The rows after the first one, by movie number.
+        self._copies: dict[str, tuple[str, ...]] = {}
         self._headings: dict[str, Heading] = {}
         self._near = ""  # The row that was used last, when a movie has several.
         self.bind("<<TreeviewOpen>>", lambda _event: self._mark_focused(True))
@@ -39,14 +40,17 @@ class MovieTable(ttk.Treeview):
     def show_rows(
         self,
         order: Iterable[str],
-        rows: Mapping[str, tuple[Sequence[object], tuple[str, ...]]],
+        row: Callable[[str], tuple[Sequence[object], tuple[str, ...]]],
         headings: Sequence[Heading] | None = None,
         *,
         opened: bool = True,
         keep: bool = False,
         stripes: bool = False,
     ) -> None:
-        """Replace the list. With *keep*, headings stay open or closed as they are."""
+        """Replace the list. *row* returns the values and tags of a movie number.
+
+        With *keep*, headings stay open or closed as they are.
+        """
         state = self.heading_states() if keep else {}
         chosen = self._headings.get(super().focus())
         near = super().focus() or self._near
@@ -56,13 +60,16 @@ class MovieTable(ttk.Treeview):
 
         def add(parent: str, number: str) -> None:
             nonlocal count
-            values, tags = rows[number]
-            copies = self._copies.setdefault(number, [])
-            iid = f"{number}:{len(copies) + 1}" if copies else number
+            values, tags = row(number)
+            iid = number
+            if (copies := self._copies.get(number)) is None:
+                self._copies[number] = ()
+            else:
+                iid = f"{number}:{len(copies) + 2}"
+                self._copies[number] = (*copies, iid)
             if stripes and not tags and count % 2:
                 tags = ("stripe",)
             count += 1
-            copies.append(iid)
             self.insert(parent, "end", iid=iid, values=list(values), tags=tags)
 
         if headings is None:
@@ -146,7 +153,10 @@ class MovieTable(ttk.Treeview):
         super().selection_add(self._rows(items))
 
     def selection_remove(self, *items: Any) -> None:
-        rows = [copy for row in self._rows(items) for copy in self._copies[self._number(row)]]
+        rows = []
+        for row in self._rows(items):
+            number = self._number(row)
+            rows += [number, *self._copies[number]]
         super().selection_remove(rows)
 
     def selection_toggle(self, *items: Any) -> None:

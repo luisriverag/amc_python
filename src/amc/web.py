@@ -40,6 +40,7 @@ from .errors import CatalogError, ConflictError
 from .field_definitions import DefinitionsPlan, plan_clear
 from .grouping import GroupOptions, MovieGroup
 from .html_template import render_movie_card
+from .identity import without_identities
 from .library_tools import render_report
 from .media_import import new_movies
 from .model import Movie
@@ -3024,7 +3025,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 )
                 if not kept:
                     raise ValueError("The catalog already has every movie in this folder.")
-                incoming = Catalog(kept, metadata=service.catalog.metadata)
+                incoming = Catalog(kept, metadata=without_identities(service.catalog.metadata))
                 token = state.stage(session, "media", incoming, {"choices": choices})
                 summary = f"Add {len(incoming)} movies from media."
                 if left_out:

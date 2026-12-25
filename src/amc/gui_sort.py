@@ -86,14 +86,13 @@ class SortRows:
             self.rows, text=local(self.window, "Descending"), variable=descending
         )
         check.grid(row=place, column=2, sticky="w", padx=(0, 8))
-        up = ttk.Button(
-            self.rows,
-            text=local(self.window, "Move up"),
-            command=functools.partial(self.move_up, place),
-        )
+        widgets: list[tk.Widget] = [box, check]
         if place:
+            move = functools.partial(self.move_up, place)
+            up = ttk.Button(self.rows, text=local(self.window, "Move up"), command=move)
             up.grid(row=place, column=3, sticky="w")
-        for widget in (box, check, up):
+            widgets.append(up)
+        for widget in widgets:
             widget.bind("<FocusIn>", lambda event: self._reveal(event.widget))
         self.controls.append((box, descending))
 

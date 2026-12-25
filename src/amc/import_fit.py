@@ -303,8 +303,8 @@ def import_notes(
     elif any(loose_values(movie, tags) for movie in incoming):
         result.append(
             note(
-                "The catalog file keeps extra values, but the movie windows do not show them. To "
-                "see one, add a custom field with the same name before the import."
+                "The catalog file keeps extra values outside the movie fields. Movie → Extra "
+                "Values shows them, and can make a custom field of one."
             )
         )
     if any(loose_values(movie, field_tags(incoming.metadata)) for movie in before):

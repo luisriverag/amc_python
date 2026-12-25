@@ -26,7 +26,7 @@ from urllib.parse import parse_qs, urlencode, urlparse
 
 from PIL import Image
 
-from . import proxy, web_backups
+from . import proxy, web_backups, web_extra_values
 from .advanced_search import compile_search
 from .application import CatalogService
 from .catalog import SEARCH_FIELDS, Catalog, CatalogProperties, sort_movies
@@ -2150,11 +2150,15 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 len(parts) not in {2, 3, 4}
                 or not parts[1].isascii()
                 or not parts[1].isdecimal()
-                or (len(parts) > 2 and parts[2] != "extras")
+                or (len(parts) > 2 and parts[2] not in {"extras", web_extra_values.NAME})
             ):
                 self.send_error(404)
                 return
             movie = service.catalog.get(int(parts[1]))
+            if parts[2:] == [web_extra_values.NAME]:
+                body = web_extra_values.values_page(movie, service, csrf, lang)
+                self._editor_page("Extra Values", body, lang=lang)
+                return
             if len(parts) == 3:
                 query = urlparse(self.path).query
                 self._editor_page(
@@ -2170,7 +2174,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 )
                 return
             revision = f"<input type='hidden' name='revision' value='{movie_revision(movie)}'>"
-            actions = f"<p><a href='/edit/{movie.number}/extras'>Manage Extras</a></p>" + post_form(
+            links = f"<p><a href='/edit/{movie.number}/extras'>Manage Extras</a></p>"
+            links += web_extra_values.values_link(movie, service.catalog.metadata)
+            actions = links + post_form(
                 f"/edit/{movie.number}/checked",
                 csrf,
                 revision + f"<button>{'Uncheck' if movie.checked else 'Check'}</button>",
@@ -4205,6 +4211,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         {f"extra:{name}": [form.get(name, "")] for name in SUGGESTED_EXTRA_FIELDS}
                     )
                 return back
+            elif action == web_extra_values.NAME:
+                return web_extra_values.move_value(service, movie, form)
             elif action == "remove":
                 if form.get("confirm") != "yes":
                     raise ValueError("Confirm removal before continuing.")

@@ -63,7 +63,7 @@ def test_values_without_a_place_are_kept_and_undone(tmp_path, suffix):
     source = tmp_path / "rain.nfo"
     source.write_text(NFO, encoding="utf-8")
     incoming = service.prepare_import(source)
-    assert ("do not show them" in messages(incoming)) == (suffix == ".json")
+    assert ("Movie → Extra Values shows them" in messages(incoming)) == (suffix == ".json")
     assert "Updates of existing movies do not take" in messages(incoming)
     assert "Tagline (1)" in messages(incoming) and "Shelf (1)" in messages(incoming)
     assert ("comments of new movies" in messages(incoming)) == (suffix == ".amc")

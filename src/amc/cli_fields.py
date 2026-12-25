@@ -6,7 +6,8 @@ import argparse
 from typing import TYPE_CHECKING
 
 from .application import CatalogService
-from .custom_fields import custom_field_definitions
+from .custom_fields import CUSTOM_FIELD_TYPES, custom_field_definitions
+from .extra_values import suggested_tag, suggested_type, value_counts
 from .field_definitions import (
     KIND_LABELS,
     DefinitionsPlan,
@@ -32,6 +33,19 @@ def add_fields_command(commands: _SubParsersAction[argparse.ArgumentParser]) -> 
         "import", help="show what a definition file changes, or apply it with --apply"
     )
     imported.add_argument("source")
+    actions.add_parser(
+        "extra-values", help="list the values that an import kept without a field for them"
+    )
+    adopt = actions.add_parser("adopt", help="make a custom field of an extra value")
+    adopt.add_argument("name", help="the name that extra-values shows")
+    adopt.add_argument("--tag", help="the tag of the new field")
+    adopt.add_argument("--label", help="the display name of the new field")
+    adopt.add_argument(
+        "--type",
+        dest="kind",
+        choices=[label for label in CUSTOM_FIELD_TYPES if label != "Virtual"],
+        help="the type of the new field",
+    )
     clear = actions.add_parser(
         "clear", help="show what deleting every custom field removes, or do it with --apply"
     )
@@ -46,6 +60,17 @@ def run_fields_command(args: argparse.Namespace, service: CatalogService) -> int
     if args.action == "list":
         for field in custom_field_definitions(service.catalog.metadata):
             print(f"{field.tag}\t{field.label}\t{KIND_LABELS.get(field.kind, field.kind)}")
+    elif args.action == "extra-values":
+        for name, count in value_counts(service.catalog, service.catalog.metadata).items():
+            print(f"{name}\tmovies: {count}")
+    elif args.action == "adopt":
+        catalog = service.catalog
+        kind = args.kind or suggested_type(args.name, catalog, catalog.metadata)
+        tag = args.tag or suggested_tag(args.name, catalog.metadata)
+        count = service.extra_value_to_field(
+            args.name, tag=tag, label=args.label or args.name, field_type=CUSTOM_FIELD_TYPES[kind]
+        )
+        print(f"Added the field {tag} ({kind}). Moved the value of {count} movie(s).")
     elif args.action == "export":
         count = export_definitions(service.catalog, args.destination, service.path)
         print(f"Exported {count} field definition(s)")

@@ -72,6 +72,10 @@ _LANGUAGES = {
 }
 _CODES = {code: name for name, codes in _LANGUAGES.items() for code in codes.split()}
 _NO_LANGUAGE = {"", "und", "zxx", "mis", "mul", "qaa"}
+# Old QuickTime files number their languages. 0 is English, but also "not set" in many files.
+_QUICKTIME = dict(
+    enumerate("fr de it nl sv es da pt no he ja ar fi el is".split(), start=1),
+)
 _CHANNELS = {1: "1.0", 2: "2.0", 3: "2.1", 6: "5.1", 7: "6.1", 8: "7.1"}
 _MATROSKA_CODECS = {
     "V_MPEG4/ISO/AVC": "AVC",
@@ -288,8 +292,13 @@ def _mp4_track(track: bytes) -> Track | None:
     header = _box(media, b"mdhd")
     place = 32 if header[:1] == b"\1" else 20
     packed = int.from_bytes(header[place : place + 2], "big")
-    letters = [((packed >> shift) & 31) + 0x60 for shift in (10, 5, 0)]
-    language = "".join(map(chr, letters)) if packed >= 0x400 else ""
+    letters = [((packed >> shift) & 31) for shift in (10, 5, 0)]
+    if packed < 0x400:
+        language = _QUICKTIME.get(packed, "")
+    else:
+        # 0x7FFF means that the language is not known.
+        known = all(1 <= letter <= 26 for letter in letters)
+        language = "".join(chr(letter + 0x60) for letter in letters) if known else ""
     entry = _box(media, b"minf", b"stbl", b"stsd")[8:]
     codec, channels = "", 0
     if kind == "audio" and len(entry) >= 26:

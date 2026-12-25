@@ -111,6 +111,7 @@ A second candidate for testing on copies. It adds the security fixes under [Acce
 - An old or damaged copy could push out a good backup, and a wrong clock could delete the newest one.
 - A damaged catalog stopped the desktop from starting. It now offers the backups.
 - Reload showed an empty catalog when the file was gone.
+- When the web server refused a form, some browsers showed a connection error and not the message, most of all with a server on Windows.
 
 ## [0.9.5rc1] - 2026-12-25
 

@@ -12,11 +12,13 @@ import json
 import os
 import re
 import secrets
+import socket
 import time
 from collections import Counter
 from collections.abc import Callable, Mapping
 from contextvars import copy_context
 from dataclasses import asdict, dataclass, fields
+from email.message import Message
 from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -2007,12 +2009,44 @@ for (const form of document.querySelectorAll("[data-picture-form]")) {
 """
 
 
+_REST_LIMIT, _REST_SECONDS = 1024**2, 1.0
+
+
+def read_rest(connection: socket.socket, headers: Message | None) -> None:
+    """Take in the form of a request that is answered already.
+
+    Closing a connection with unread data makes the system reset it, most of all on Windows.
+    The visitor then sees a connection error and not the answer. The limits keep a visitor who
+    sends a lot, or slowly, from using the server.
+    """
+    text = (headers.get("Content-Length") or "") if headers is not None else ""
+    if not (text.isascii() and text.isdecimal() and 0 < int(text[:20]) <= _REST_LIMIT):
+        return
+    # The start of the form can be in a buffer already, so the end may never come from here.
+    # The visitor closes the connection after the answer, and that ends the wait.
+    end = time.monotonic() + _REST_SECONDS
+    try:
+        connection.shutdown(socket.SHUT_WR)
+        while (left := end - time.monotonic()) > 0:
+            connection.settimeout(left)
+            if not connection.recv(65536):
+                return
+    except OSError:
+        return
+
+
 def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
         # A visitor who stops reading or sending must not hold up the others.
         timeout = 60
         _sent: frozenset[str] = frozenset()
         _token_valid: bool | None = None
+        _body_read = False
+
+        def finish(self) -> None:
+            super().finish()
+            if not self._body_read:
+                read_rest(self.connection, getattr(self, "headers", None))
 
         def version_string(self) -> str:
             # The version of Python is nobody's business.
@@ -2127,6 +2161,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             limit = UPLOAD_LIMIT if multipart else FORM_LIMIT
             if not 0 < length <= limit:
                 raise ValueError("invalid form size")
+            self._body_read = True
             body = self.rfile.read(length)
             if len(body) != length:
                 raise ValueError("incomplete form")
@@ -3639,6 +3674,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             length = int(self.headers.get("Content-Length", "0"))
             if not 0 < length <= FORM_LIMIT:
                 raise ValueError("invalid JSON body size")
+            self._body_read = True
             raw = self.rfile.read(length)
             if len(raw) != length:
                 raise ValueError("incomplete JSON body")

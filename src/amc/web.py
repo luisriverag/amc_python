@@ -26,7 +26,7 @@ from urllib.parse import parse_qs, urlencode, urlparse
 
 from PIL import Image
 
-from . import proxy
+from . import proxy, web_backups
 from .advanced_search import compile_search
 from .application import CatalogService
 from .catalog import SEARCH_FIELDS, Catalog, CatalogProperties, sort_movies
@@ -224,7 +224,6 @@ from .web_workflows import (
     UPLOAD_STORAGE,
     Upload,
     apply_catalog_import,
-    backup_form,
     backup_names,
     backup_path,
     convert_pictures_form,
@@ -244,7 +243,7 @@ from .web_workflows import (
     preview_catalog_import,
     upload_storage,
 )
-from .write_guard import Revision
+from .write_guard import Revision, SaveProblem
 from .write_guard import revision as disk_revision
 
 HOST = "0.0.0.0"
@@ -498,7 +497,11 @@ class CatalogWebState:
 
     def current(self) -> CatalogService:
         with self._lock:
-            version = self._file_version()
+            try:
+                version = self._file_version()
+            except OSError as error:
+                self.reload_error = str(error)
+                return self.service
             if version != self._version:
                 try:
                     self.service.reload()
@@ -1675,6 +1678,15 @@ main form>:is(h2,h3) {{flex-basis:100%;margin-bottom:0}}
   .card {{padding:.55rem}}
 }}
 @media(max-height:400px) {{.editor-actions {{position:static}}}}
+@media(max-width:650px) {{
+.backup-list thead {{display:none}}
+.backup-list tr {{display:flex;flex-wrap:wrap;gap:.2rem 1rem;padding:.75rem;border-bottom:1px solid var(--line)}}
+.backup-list td {{border:0;padding:0}}
+.backup-list td:empty {{display:none}}
+.backup-list td:nth-child(2),.backup-list td:nth-child(5),.backup-list td:nth-child(6) {{flex:1 1 100%}}
+.backup-list td:nth-child(3):not(:empty)::after {{content:" movies"}}
+.backup-list td:nth-child(6) a {{display:inline-block;margin-right:1rem}}
+}}
 @media(forced-colors:active) {{:focus-visible {{outline:3px solid Highlight!important}}}}
 </style><script src='/catalog-keys.js' defer></script></head><body>{body}</body></html>"""
 
@@ -2308,7 +2320,13 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     ),
                 )
             elif path == "/manage/backup":
-                self._editor_page("Backups", backup_form(service, csrf))
+                self._editor_page("Backups", web_backups.backups_page(service, csrf, query))
+            elif path == "/manage/restore":
+                self._editor_page("Restore backup", web_backups.restore_page(service, csrf, query))
+            elif path == "/manage/backup/report":
+                self._editor_page("Archive report", web_backups.report_page(service))
+            elif path == "/manage/backup/download":
+                self._download(*web_backups.download(service, query))
             elif path == "/manage/pictures":
                 self._editor_page(
                     "Clear pictures",
@@ -3324,19 +3342,15 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 service.redo()
                 return "/manage"
             if path == "/manage/backup":
-                destination = backup_path(service, form.get("name", ""))
-                if destination.exists():
-                    raise ValueError("That backup name already exists.")
-                service.backup(destination)
+                web_backups.make_backup(service, form)
                 return "/manage/backup"
             if path == "/manage/restore":
-                if form.get("confirm") != "yes":
-                    raise ValueError("Confirm the restore before continuing.")
-                source = backup_path(service, form.get("name", ""))
-                if not source.is_file():
-                    raise KeyError("backup")
-                service.restore(source)
+                web_backups.restore_backup(service, form)
+                state.reload_error = None
                 return "/manage/backup"
+            if path == "/manage/restore/copy":
+                self._editor_page("Restore backup", web_backups.restore_copy(service, form))
+                return None
             if path == "/manage/pictures":
                 service.clear_picture_many(
                     int(item.strip()) for item in form.get("numbers", "").split(",")
@@ -3954,7 +3968,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     self.send_error(404)
                     return
                 service = state.current()
-                if not service.is_writable or state.reload_error:
+                # A damaged file on the disk can be restored, and the last movies exported.
+                rescue = state.reload_error and path in {"/manage/restore", "/manage/export"}
+                if not service.is_writable or (state.reload_error and not rescue):
                     if re.fullmatch(r"/edit/(?:new|[0-9]+)", path):
                         query = urlencode(_catalog_query_values(urlparse(self.path).query))
                         lang = self._language()
@@ -3993,10 +4009,18 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         status=422,
                     )
                     return
-                except OSError:
-                    self.send_error(500, "Catalog could not be saved")
+                except OSError as error:
+                    # Other system errors can name folders of the server.
+                    known = isinstance(error, SaveProblem)
+                    message = str(error) if known else "The catalog could not be saved."
+                    self._editor_page(
+                        "Could not save changes",
+                        f"<p role='alert'>{html.escape(message)}</p><p>Use your browser’s Back button to return to the form.</p>",
+                        status=500,
+                    )
                     return
-                state._version = service.file_revision
+                if not state.reload_error:
+                    state._version = service.file_revision
             if location is not None:
                 cookie = None
                 if path.endswith("/picture") and form.get("remember") == "1":
@@ -4039,11 +4063,13 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     message = (
                         "The catalog changed during the save. Review your draft and try again."
                     )
-                except OSError:
+                except OSError as error:
                     status = 500
                     message = (
                         "The catalog could not be written. Your draft is still here. Try again."
                     )
+                    if isinstance(error, SaveProblem):
+                        message = f"{command_label(lang, message)} {error}"
                 else:
                     if query:
                         return f"/?{query}#movie-{movie.number}"

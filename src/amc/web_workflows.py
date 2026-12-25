@@ -987,7 +987,10 @@ def backup_path(service: CatalogService, name: str) -> Path:
             "Use a backup name containing letters, digits, dots, underscores or hyphens."
         )
     root = service.path.parent / f".{service.path.name}-backups"
-    path = root / f"{name}.json"
+    path = root / f"{name}{service.path.suffix}"
+    older = root / f"{name}.json"  # Older versions gave every backup this ending.
+    if older.is_file() and not path.exists():
+        path = older
     if root.resolve().parent != service.path.parent.resolve() or path.is_symlink():
         raise ValueError("Backup must be a regular file in the catalog backup directory.")
     return path
@@ -995,26 +998,17 @@ def backup_path(service: CatalogService, name: str) -> Path:
 
 def backup_names(service: CatalogService) -> list[str]:
     root = backup_path(service, "backup").parent
-    return [
-        path.stem
-        for path in sorted(root.glob("*.json"))
-        if path.is_file() and not path.is_symlink() and SAFE_NAME.fullmatch(path.stem)
-    ]
+    found = {*root.glob("*.json"), *root.glob(f"*{service.path.suffix}")}
+    return sorted(
+        {
+            path.stem
+            for path in found
+            if path.is_file() and not path.is_symlink() and SAFE_NAME.fullmatch(path.stem)
+        }
+    )
 
 
 def backup_form(service: CatalogService, csrf: str) -> str:
-    create = post_form(
-        "/manage/backup", csrf, text_input("name", "Backup name") + "<button>Create backup</button>"
-    )
-    rows = []
-    for name in backup_names(service):
-        rows.append(
-            post_form(
-                "/manage/restore",
-                csrf,
-                f"<input type='hidden' name='name' value='{name}'>"
-                f"<p>{html.escape(name)}</p><label><input type='checkbox' name='confirm' value='yes' required> "
-                "Replace current catalog with this backup</label><button>Restore</button>",
-            )
-        )
-    return create + "<h2>Saved backups</h2>" + ("".join(rows) if rows else "<p>No backups yet.</p>")
+    from .web_backups import backups_page
+
+    return backups_page(service, csrf)

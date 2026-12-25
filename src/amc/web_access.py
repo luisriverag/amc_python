@@ -73,6 +73,7 @@ ROUTES: tuple[Route, ...] = (
     *_routes("GET", EDIT, "/manage", "/edit/new", "/edit/{number}", "/edit/{number}/extras"),
     *_routes("GET", EDIT, "/edit/{number}/extras/{position}"),
     *_routes("GET", EDIT, *(f"/manage/{name}" for name in _BOTH)),
+    *_routes("GET", EDIT, "/manage/backup/report", "/manage/backup/download", "/manage/restore"),
     *_routes("GET", EDIT, _SCRIPTS, f"{_SCRIPTS}/versions", f"{_SCRIPTS}/edit"),
     *_routes("POST", OPEN, "/login"),
     *_routes("POST", SESSION, "/logout"),
@@ -90,7 +91,7 @@ ROUTES: tuple[Route, ...] = (
     *_routes("POST", EDIT, "/edit/{number}/picture", "/edit/{number}/clear-picture"),
     *_routes("POST", EDIT, *(f"/manage/{name}" for name in _BOTH)),
     *_routes("POST", EDIT, "/manage/undo", "/manage/redo", "/manage/restore", "/manage/loans"),
-    *_routes("POST", EDIT, "/manage/selection", "/manage/apply"),
+    *_routes("POST", EDIT, "/manage/restore/copy", "/manage/selection", "/manage/apply"),
     *_routes(
         "POST",
         EDIT,

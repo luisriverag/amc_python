@@ -798,14 +798,13 @@ def test_catalog_import_media_export_backup_and_restore(tmp_path):
             },
         )
         assert rejected == 422
-        assert (
-            request(
-                "/manage/restore",
-                cookie=cookie,
-                form={"csrf": csrf, "name": "before", "confirm": "yes"},
-            )[0]
-            == 303
-        )
+        restore = {"csrf": csrf, "copy": "named:before.json", "confirm": "yes"}
+        assert request("/manage/restore", cookie=cookie, form=restore)[0] == 422
+        preview = request("/manage/restore?copy=named:before.json", cookie=cookie)[2].decode()
+        restore["catalog_revision"] = re.search(
+            "name='catalog_revision' value='([0-9a-f]+)'", preview
+        )[1]
+        assert request("/manage/restore", cookie=cookie, form=restore)[0] == 303
         assert [movie.title for movie in load(service.path)] == ["Original"]
 
 

@@ -255,6 +255,7 @@ def expected(route, visitor, private):
 @pytest.mark.parametrize("private", [False, True])
 def test_every_address_for_every_visitor(tmp_path, monkeypatch, private):
     service = private_catalog(tmp_path / "catalog")
+    backup = service.back_up_now().name
     scripts = tmp_path / "scripts"
     scripts.mkdir()
     (scripts / "One.ifs").write_text(SCRIPT, encoding="utf-8")
@@ -269,8 +270,11 @@ def test_every_address_for_every_visitor(tmp_path, monkeypatch, private):
                 wanted = expected(route, visitor, private)
                 if route.method == "GET":
                     query = "?script=One.ifs" if "/scripts/" in path else ""
+                    if path in {"/manage/backup/download", "/manage/restore"}:
+                        query = f"?copy=named:{backup}"
                     status, headers, body = request(path + query, cookie=cookie)
                     assert status == (wanted or 200), case
+                    assert visitor == "editor" or backup.encode() not in body, case
                     for link in re.findall(rb"(?:href|src|action)='(/[^'?#]*)", body):
                         assert _known(link.decode()), (*case, link)
                     if status == 303:

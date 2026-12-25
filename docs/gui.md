@@ -487,7 +487,7 @@ remembers the template choice.
 ## AMC Script Manager
 
 Choose **Movie → AMC Script Manager…**. You do not need to select movies first.
-**Movies** chooses the selected, shown, checked or all movies, with their count. The manager
+**Movies to include** chooses the selected, shown, checked or all movies, with their count. The manager
 lists bundled scripts and scripts in the `Scripts` folder next to your
 desktop preferences. Use **Open Script…** or **Open Folder…** to add files
 from elsewhere for the current session. **Language** limits the list to scripts
@@ -521,7 +521,7 @@ movie moves in the same run. Lock the `number` field to prevent this.
 **New pictures** chooses how to keep the pictures that a script adds: in the catalog, in
 the catalog's picture folder, in your pictures folder, or there with a link. The program
 remembers it. Pictures that were in the catalog before stay as they are.
-**Close after Apply** closes the window when the changes are saved.
+**Close after Apply** closes the window when the changes are saved. It is on at first.
 
 ### Questions from a script
 

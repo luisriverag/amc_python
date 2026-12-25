@@ -240,11 +240,11 @@ def _difference_blocks(found: Sequence[tuple[str, str]]) -> str:
         rest = "<p>The rest is not shown here.</p>" if len(text) > len(shown) else ""
         lines = "".join(
             f"<ins>{html.escape(line)}\n</ins>"
-            if line.startswith("+")
+            if number > 1 and line.startswith("+")
             else f"<del>{html.escape(line)}\n</del>"
-            if line.startswith("-")
+            if number > 1 and line.startswith("-")
             else f"{html.escape(line)}\n"
-            for line in shown.splitlines()
+            for number, line in enumerate(shown.splitlines())
         )
         blocks.append(
             f"<details open><summary>{html.escape(name)}</summary>"

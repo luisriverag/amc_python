@@ -8,7 +8,7 @@ import pytest
 from test_gui_display import real_root
 
 from amc.catalog import Catalog
-from amc.dialog_keys import ask_before_close, descendants, field_label, keep_tab
+from amc.dialog_keys import ask_before_close, children, descendants, field_label, keep_tab
 from amc.gui import CatalogWindow
 from amc.gui_common import translate_choices
 from amc.gui_export import ExportDialog
@@ -34,7 +34,7 @@ def opened(root) -> tk.Toplevel:
 
 def all_windows(widget):
     found = []
-    for child in widget.winfo_children():
+    for child in children(widget):
         if isinstance(child, tk.Toplevel):
             found.append(child)
         found += all_windows(child)
@@ -142,6 +142,16 @@ def test_fields_have_names(real_root, window, monkeypatch):
     ]
     press(real_root, fields[1], "<F1>")
     assert shown == ["Email"]
+    dialog.destroy()
+
+
+def test_a_child_without_a_name_does_not_repeat_the_main_window(real_root, monkeypatch):
+    dialog = tk.Toplevel(real_root)
+    frame = ttk.Frame(dialog)
+    entry = ttk.Entry(frame)
+    monkeypatch.setattr(frame, "winfo_children", lambda: [real_root.nametowidget(""), entry])
+    assert frame.winfo_children()[0] is real_root
+    assert descendants(dialog) == [frame, entry]
     dialog.destroy()
 
 

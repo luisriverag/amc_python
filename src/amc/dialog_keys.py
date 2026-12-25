@@ -209,10 +209,19 @@ def focus_first(dialog: tk.Toplevel, tries: int = 10) -> None:
 def descendants(widget: tk.Misc) -> list[tk.Misc]:
     """Return the controls of one window, without those of windows that it opened."""
     found: list[tk.Misc] = []
-    for child in widget.winfo_children():
+    for child in children(widget):
         if not isinstance(child, tk.Toplevel):
             found += [child, *descendants(child)]
     return found
+
+
+def children(widget: tk.Misc) -> list[tk.Misc]:
+    """Return the controls directly inside a control.
+
+    On Windows, Tk can list a child without a name. tkinter then returns the main window,
+    and a search through all levels would never end.
+    """
+    return [child for child in widget.winfo_children() if child.master is widget]
 
 
 def _text(widget: tk.Misc) -> str:

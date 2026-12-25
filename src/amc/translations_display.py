@@ -13,6 +13,7 @@ DISPLAY_TEXTS = {
         "El catálogo conserva su orden. Se aplica a todas las películas.",
         "Le catalogue garde son ordre. Cela s’applique à tous les films.",
     ),
+    "More movie fields": ("Más campos de la película", "Plus de champs du film"),
     # Extra values.
     "Select a movie first.": ("Elija antes una película.", "Choisissez d’abord un film."),
     "Back to movie editor": ("Volver al editor de la película", "Retour à l’éditeur du film"),

@@ -225,6 +225,12 @@ COLOR_TAGS = (
 )
 
 
+def tag_name(movie: Movie) -> str:
+    """Return the name of the color tag, or its number when the program has no name for it."""
+    tag = movie.color_tag or 0
+    return COLOR_TAGS[tag][0] if 0 < tag < len(COLOR_TAGS) else str(tag) if tag else ""
+
+
 def color_tint(color: str) -> str:
     """Return a light version of a tag color, which dark text can be read on."""
     rgb = [int(color[start : start + 2], 16) for start in (1, 3, 5)]

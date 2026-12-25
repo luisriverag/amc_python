@@ -21,6 +21,7 @@ from .accessibility import choose, describe
 from .custom_fields import shown_custom_fields, with_custom_values
 from .extra_values import extra_values
 from .gui_backups import saved_elsewhere
+from .gui_color_tag import ColorTagButton
 from .gui_common import _IMAGE_FILETYPES, _SERVICE_ERRORS, make_modal
 from .gui_custom_values import build_custom_field
 from .gui_folders import pick
@@ -607,6 +608,9 @@ class MovieEditor:
                 continue
             if name == "picture":
                 self.field_widgets[name] = self.build_picture(row_frame)
+                continue
+            if name == "color_tag":
+                self.field_widgets[name] = ColorTagButton(self.window, row_frame, value)
                 continue
             if name in SUGGESTED_FIELDS:
                 self.field_widgets[name] = list_box(

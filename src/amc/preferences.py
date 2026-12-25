@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any, TypeGuard
 
 from .desktop_options import DesktopOptions, option_record, stored_options
+from .entry_file import web_values
 from .export_settings import (
     ColumnMap,
     ExportSetting,
@@ -593,6 +594,7 @@ def save_preferences(preferences: GuiPreferences, path: str | Path) -> None:
         "recent_catalogs": preferences.recent_catalogs,
         "recent_templates": preferences.recent_templates,
         "recent_scripts": preferences.recent_scripts,
+        **web_values(Path(path)),
     }
     text = json.dumps(document, ensure_ascii=False, indent=2)
     try:

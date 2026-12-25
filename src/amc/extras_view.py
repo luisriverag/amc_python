@@ -31,6 +31,25 @@ SEPARATORS = (",", ";", "|", "/", "\\")
 SORT_KEY_LIMIT = len(EXTRA_ORDER_FIELDS)
 MIN_TILE, MAX_TILE = 64, 256
 _NAME_LIMIT = 128
+# The check boxes of the display settings.
+VIEW_LABELS = {
+    "Thumbnails": {
+        "title": "Show the title",
+        "info": "Show information under the picture",
+        "number_with_title": "Show the Extra number with the title",
+        "info_without_picture": "Show information in place of a missing picture",
+        "borders": "Show borders around thumbnails",
+    },
+    "List and thumbnails": {"checkboxes": "Show check boxes"},
+    "Groups": {
+        "group_count": "Show the number of Extras in each group",
+        "group_expand": "Open groups at first",
+        "groups_by_count": "Sort groups by size",
+        "empty_last": "Put Extras without a value last",
+        "group_multi": "Split categories into several groups",
+        "strip_parentheses": "Leave out text between parentheses when splitting",
+    },
+}
 
 
 @dataclass(frozen=True, slots=True)

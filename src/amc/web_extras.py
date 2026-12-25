@@ -5,17 +5,18 @@ from __future__ import annotations
 import html
 import re
 from collections.abc import Mapping, Sequence
-from urllib.parse import parse_qs, quote, urlencode, urlparse
+from urllib.parse import parse_qs, urlencode
 
 from .application import CatalogService
 from .extras_view import (
     EXTRA_GROUP_FIELDS,
     EXTRA_ORDER_FIELDS,
+    SORT_KEY_LIMIT,
     ExtraGroup,
     ExtrasView,
     extras_order,
-    group_extras,
     keys_from_form,
+    shown_groups,
 )
 from .model import Movie
 from .new_records import apply_extra_defaults
@@ -36,46 +37,22 @@ from .supplementary import (
 )
 from .title_display import shown_title
 from .web_edit import movie_revision, post_form, suggestion_lists, text_input
+from .web_extra_view import (
+    LAYOUTS,
+    change_fields,
+    changed_fields,
+    extra_poster,
+    extra_tile,
+    group_heading,
+    page_view,
+    sections_markup,
+    view_query,
+)
 from .web_tools import SCOPES, UPLOAD_STORAGE, _box, _choice
 from .web_workflows import Upload, _file, upload_storage
 
 _MAX_FILES = 100
-# A checkbox can be in the form once, so each Extra is in one group here.
-_WEB_VIEW = ExtrasView(group_multi=False, empty_last=True)
-
-
-def web_link(value: str) -> str:
-    """Show an address as a link when a browser can open it safely."""
-    shown = html.escape(value, quote=True)
-    try:
-        parsed = urlparse(value.strip())
-    except ValueError:
-        return shown
-    if parsed.scheme.casefold() not in {"http", "https"} or not parsed.netloc:
-        return shown
-    target = html.escape(value.strip(), quote=True)
-    return f"<a href='{target}' rel='noopener noreferrer'>{shown}</a>"
-
-
-def extra_poster(movie: Movie, row: SupplementaryRow, pictures: PictureAccess) -> Movie | None:
-    """Return a stand-in movie for an Extra's picture, or None when it cannot be shown."""
-    picture = extra_picture(movie, row)
-    return None if pictures.source(picture) is None else picture
-
-
-def extra_image(
-    movie: Movie, row: SupplementaryRow, number: int, pictures: PictureAccess, *, editor: bool
-) -> str:
-    """Return the picture of an Extra. Editors learn why one is not shown."""
-    if extra_poster(movie, row, pictures) is None:
-        refused = editor and pictures.refuses(extra_picture(movie, row))
-        return f"<dd>{html.escape(OUTSIDE)}</dd>" if refused else ""
-    label = html.escape(row.title or f"Extra {number}", quote=True)
-    source = f"/poster/{movie.number}/extra/{number}"
-    return (
-        f"<dd><a href='{source}'><img class='poster-thumb' src='{source}' "
-        f"alt='Picture for {label}' loading='lazy'></a></dd>"
-    )
+_SORT_LINES = 3
 
 
 def extra_position(text: str, movie: Movie) -> int:
@@ -112,27 +89,24 @@ def _sort_inputs() -> str:
     ]
     lines += [
         _choice(f"sort{place}", "Then by", optional) + _box(f"reverse{place}", "Descending")
-        for place in (2, 3)
+        for place in range(2, SORT_KEY_LIMIT + 1)
     ]
-    return "".join(f"<p>{line}</p>" for line in lines)
+    more = "".join(f"<p>{line}</p>" for line in lines[_SORT_LINES:])
+    return "".join(f"<p>{line}</p>" for line in lines[:_SORT_LINES]) + (
+        f"<details><summary>More sort fields</summary>{more}</details>"
+    )
 
 
 def _selection_form(path: str, csrf: str, hidden: str) -> str:
     """Return the actions for the Extras ticked in the list above it."""
-    fields = {
-        key: label
-        for key, label in EXTRA_ORDER_FIELDS.items()
-        if key not in {"number", "checked", "picture"}
-    }
     return "<h2>Selected Extras</h2>" + post_form(
         path,
         csrf,
         hidden
         + "<p><button name='action' value='check'>Check</button> "
-        + "<button name='action' value='uncheck'>Uncheck</button></p><p>"
-        + _choice("field", "Field", fields)
-        + text_input("value", "New value")
-        + "<button name='action' value='set'>Change field</button></p><p>"
+        + "<button name='action' value='uncheck'>Uncheck</button></p>"
+        + change_fields()
+        + "<p>"
         + text_input("target", "Movie number", inputmode="numeric")
         + "<button name='action' value='copy'>Copy to movie</button></p>"
         + "<p><label><input type='checkbox' name='confirm' value='yes'> Confirm removal</label>"
@@ -149,15 +123,12 @@ def _storage_choice(*, stored: bool = True) -> str:
     return _choice("storage", "Picture storage", choices)
 
 
-def _group_heading(group: ExtraGroup) -> str:
-    return f"{html.escape(group.name or 'No value')} ({len(group.indexes)})"
-
-
-def _view_links(path: str, field: str, groups: Sequence[ExtraGroup]) -> str:
+def _view_links(path: str, view: ExtrasView, groups: Sequence[ExtraGroup]) -> str:
     """Return the links that tick boxes, and the form that groups the list."""
+    field = view.group
 
     def link(select: str, label: str, place: int | None = None) -> str:
-        values = {"group": field, "select": select, "place": "" if place is None else place}
+        values = {**view_query(view), "select": select, "place": "" if place is None else place}
         query = urlencode({key: value for key, value in values.items() if value != ""})
         return (
             f"<a href='{path}{html.escape('?' + query if query else '', quote=True)}'>{label}</a>"
@@ -177,14 +148,17 @@ def _view_links(path: str, field: str, groups: Sequence[ExtraGroup]) -> str:
         whole = (
             "<nav aria-label='Select a whole group' class='catalog-links'>Whole group: "
             + " ".join(
-                link("group", _group_heading(group), place) for place, group in enumerate(groups)
+                link("group", group_heading(group, view), place)
+                for place, group in enumerate(groups)
             )
         )
         whole += "</nav>"
     return (
         f"<form action='{path}'>"
         + _choice("group", "Group by", {"": "None", **EXTRA_GROUP_FIELDS}, field)
-        + "<button>Group</button></form>"
+        + _choice("show", "Layout", LAYOUTS, "thumbs" if view.thumbnails else "list")
+        + "<button>Show</button> <a href='/preferences#extras-display'>More display settings</a>"
+        "</form>"
         f"<nav aria-label='Select Extras' class='catalog-links'>Select: {' '.join(links)}</nav>{whole}"
     )
 
@@ -247,14 +221,25 @@ def extras_page(
     path = f"/edit/{movie.number}/extras"
     revision = _revision(movie)
     rows = supplementary_rows(movie)
-    field = parse_qs(query).get("group", [""])[0]
-    if field not in EXTRA_GROUP_FIELDS:
-        field = ""
-    groups = (
-        group_extras(rows, field, _WEB_VIEW) if field else [ExtraGroup("", tuple(range(len(rows))))]
-    )
+    view = page_view(query)
+    groups = shown_groups(rows, view)
     ticked = _ticked(rows, groups, query)
-    hidden = revision + (f"<input type='hidden' name='group' value='{field}'>" if field else "")
+    hidden = revision + "".join(
+        f"<input type='hidden' name='{key}' value='{value}'>"
+        for key, value in view_query(view).items()
+    )
+    boxed: set[int] = set()
+
+    def tick(index: int, name: str) -> str:
+        """Return the box of an Extra. A form can hold it once, so a second group has none."""
+        if index in boxed:
+            return ""
+        boxed.add(index)
+        checked = " checked" if index in ticked else ""
+        return (
+            f"<label><input type='checkbox' form='extras-selection' "
+            f"name='extra-{index}' value='1'{checked}> Select {name}</label> "
+        )
 
     def entry(index: int) -> str:
         row = rows[index]
@@ -265,19 +250,22 @@ def extras_page(
             + _edit_fields(row, _moves(rows, index)),
         )
         name = html.escape(row.title or f"Extra {index + 1}", quote=True)
-        checked = " checked" if index in ticked else ""
         return (
-            f"<label><input type='checkbox' form='extras-selection' "
-            f"name='extra-{index}' value='1'{checked}> Select {name}</label> "
-            f"<a href='{path}/{index + 1}' aria-label='Open {name}'>Open</a>"
+            f"{tick(index, name)}<a href='{path}/{index + 1}' aria-label='Open {name}'>Open</a>"
             f"<details><summary>{index + 1}. {html.escape(row.title or 'Untitled extra')}</summary>"
             f"{form}</details>"
         )
 
-    sections = ""
-    for group in groups:
-        sections += f"<h3>{_group_heading(group)}</h3>" if field and group.indexes else ""
-        sections += "".join(map(entry, group.indexes))
+    def tile(index: int) -> str:
+        name = html.escape(rows[index].title or f"Extra {index + 1}", quote=True)
+        link = f"<a href='{path}/{index + 1}' aria-label='Open {name}'>Open</a>"
+        found = extra_poster(movie, rows[index], pictures) is not None
+        return extra_tile(movie, rows[index], index, view, found, tick(index, name) + link)
+
+    if view.thumbnails:
+        sections = sections_markup(groups, view, tile, grid=True)
+    else:
+        sections = sections_markup(groups, view, entry)
     new = apply_extra_defaults(
         new_supplementary_row(movie, xml=False),
         service.catalog.metadata,
@@ -288,8 +276,8 @@ def extras_page(
         path,
         csrf,
         hidden
-        + text_input("title", "Title")
-        + text_input("description", "Description", kind="textarea")
+        + text_input("title", "Title", new.title)
+        + text_input("description", "Description", new.description, kind="textarea")
         + text_input("picture", "Picture path", new.picture)
         + _extra_inputs(new)
         + "<button name='action' value='add'>Add extra</button>",
@@ -307,7 +295,7 @@ def extras_page(
     return (
         f"<p><a href='/edit/{movie.number}'>Back to movie editor</a></p>"
         f"<h2>{html.escape(shown_title(movie))}</h2>"
-        + (_view_links(path, field, groups) if rows else "<p>No extras.</p>")
+        + (_view_links(path, view, groups) if rows else "<p>No extras.</p>")
         + sections
         + (_selection_form(path, csrf, hidden) if rows else "")
         + f"<h2>Add extra</h2>{add}<h2>Create Extras from pictures</h2>{upload}"
@@ -425,12 +413,14 @@ def _updated(movie: Movie, service: CatalogService, form: Mapping[str, str]) -> 
         )
     if action == "sort":
         return reorder_extras(movie, extras_order(rows, keys_from_form(form)))
-    if action in {"check", "uncheck", "set", "remove-selected"}:
+    if action in {"check", "uncheck", "set", "change", "remove-selected"}:
         chosen = _chosen(rows, form)
         if action == "remove-selected":
             if form.get("confirm") != "yes":
                 raise ValueError("Confirm removal before continuing.")
             return remove_extras(movie, chosen)
+        if action == "change":
+            return update_extras(movie, chosen, changed_fields(form))
         if action == "set":
             field = form.get("field", "")
             if field not in {"title", "description", *EXTRA_DETAILS}:
@@ -498,8 +488,8 @@ def change_extras(
     else:
         service.replace(movie.number, _updated(movie, service, form))
     if position is None:
-        field = form.get("group", "")
-        return f"{path}?group={quote(field)}" if field in EXTRA_GROUP_FIELDS else path
+        found = urlencode(view_query(page_view(urlencode(form))))
+        return f"{path}?{found}" if found else path
     if action == "remove":
         return path
     return f"{path}/{position + 1 + {'up': -1, 'down': 1}.get(action, 0)}"

@@ -548,8 +548,8 @@ def search_help(metadata: dict[str, object]) -> str:
     return (
         "<details class='search-help'><summary>Field names and operators</summary>"
         f"<p>Example: <code>{html.escape(SEARCH_EXAMPLE)}</code></p>"
-        f"<h3>Fields</h3><ul>{items(search_fields(metadata))}</ul>"
-        f"<h3>Operators</h3><ul>{items(SEARCH_OPERATORS)}</ul></details>"
+        f"<h2>Fields</h2><ul>{items(search_fields(metadata))}</ul>"
+        f"<h2>Operators</h2><ul>{items(SEARCH_OPERATORS)}</ul></details>"
     )
 
 

@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import html
 import json
+import re
 import secrets
 import time
 from collections.abc import Iterable, Mapping
@@ -180,6 +181,24 @@ def post_form(action: str, csrf: str, body: str, *, attributes: str = "") -> str
         f"<form method='post' action='{html.escape(action, quote=True)}' {attributes}>"
         f"<input type='hidden' name='csrf' value='{csrf}'>{body}</form>"
     )
+
+
+def translated_markup(markup: str, lang: str) -> str:
+    """Translate the texts of our own forms. Choices keep their English value.
+
+    Use it only for markup that shows no text of the catalog.
+    """
+    if lang == "en":
+        return markup
+
+    def caption(match: re.Match[str]) -> str:
+        tag, text = match[1], html.unescape(match[2])
+        shown = html.escape(command_label(lang, text.strip()))
+        if tag.startswith("<option") and "value=" not in tag:
+            tag = f"{tag[:-1]} value='{html.escape(text, quote=True)}'>"
+        return tag + text[: len(text) - len(text.lstrip())] + shown + text[len(text.rstrip()) :]
+
+    return re.sub(r"(<[^<>]+>)([^<>]*[^<>\s][^<>]*)(?=<)", caption, markup)
 
 
 def text_input(

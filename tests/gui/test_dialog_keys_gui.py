@@ -9,6 +9,7 @@ from test_gui_display import real_root
 from amc.catalog import Catalog
 from amc.dialog_keys import ask_before_close, descendants, field_label, keep_tab
 from amc.gui import CatalogWindow
+from amc.gui_common import translate_choices
 from amc.model import Movie
 from amc.storage import save
 
@@ -131,7 +132,50 @@ def test_fields_have_names(real_root, window, monkeypatch):
     window.edit_catalog_properties()
     dialog = opened(real_root)
     fields = [c for c in descendants(dialog) if isinstance(c, (ttk.Entry, tk.Text))]
-    assert [field_label(field) for field in fields] == ["Owner", "Email", "Website", "Description"]
+    assert [field_label(field) for field in fields[:4]] == [
+        "Owner",
+        "Email",
+        "Website",
+        "Description",
+    ]
     press(real_root, fields[1], "<F1>")
     assert shown == ["Email"]
     dialog.destroy()
+
+
+def test_control_a_selects_the_text_of_a_field(real_root, window):
+    dialog = tk.Toplevel(real_root)
+    entry = ttk.Entry(dialog)
+    entry.insert(0, "Alien")
+    text = tk.Text(dialog, height=2)
+    text.insert("1.0", "Heat")
+    for field in (entry, text):
+        field.pack()
+    press(real_root, entry, "<<SelectAll>>")
+    assert entry.selection_get() == "Alien"
+    if real_root.tk.call("tk", "windowingsystem") == "x11":
+        press(real_root, entry, "<Home>")
+        assert not entry.selection_present()
+        press(real_root, entry, "<Control-a>")
+        assert entry.selection_present()
+        press(real_root, text, "<Control-a>")
+        assert text.get("sel.first", "sel.last").strip() == "Heat"
+    dialog.destroy()
+
+
+@pytest.mark.parametrize("language, caption", [("es", "Tabla"), ("fr", "Tableau")])
+def test_translated_choices_keep_their_english_value(real_root, window, language, caption):
+    from dataclasses import replace
+
+    window._preferences = replace(window._preferences, language=language)
+    chosen = tk.StringVar(real_root, value="Details")
+    box = ttk.Combobox(real_root, textvariable=chosen, values=("Table", "Details"))
+    translate_choices(window, box, chosen)
+    real_root.update()
+    assert box["values"][0] == caption
+    box.current(0)
+    assert (chosen.get(), box.get(), box.shown_choice.get()) == ("Table", "Table", caption)
+    chosen.set("Details")
+    assert box.shown_choice.get() != "Details" and box.get() == "Details"
+    box.destroy()
+    chosen.set("Table")  # The variable can outlive the box.

@@ -2602,6 +2602,37 @@ _COMMANDS = {
     "Size in bytes": ("Tamaño en bytes", "Taille en octets"),
     "Format": ("Formato", "Format"),
     "User Guide": ("Guía de uso", "Guide d’utilisation"),
+    "Manage Extras": ("Gestionar extras", "Gérer les suppléments"),
+    "Swap if another movie has this number": (
+        "Intercambiar si otra película tiene este número",
+        "Échanger si un autre film porte ce numéro",
+    ),
+    "Confirm removal": ("Confirmar la eliminación", "Confirmer la suppression"),
+    "Picture file": ("Archivo de imagen", "Fichier image"),
+    "Picture storage": ("Almacenamiento de la imagen", "Stockage de l’image"),
+    "Embedded": ("En el catálogo", "Dans le catalogue"),
+    "Crop rectangle (optional, in pixels)": (
+        "Recorte (opcional, en píxeles)",
+        "Recadrage (facultatif, en pixels)",
+    ),
+    "Left": ("Izquierda", "Gauche"),
+    "Top": ("Arriba", "Haut"),
+    "Left slider": ("Control de izquierda", "Curseur gauche"),
+    "Top slider": ("Control de arriba", "Curseur haut"),
+    "Width slider": ("Control de ancho", "Curseur de largeur"),
+    "Height slider": ("Control de alto", "Curseur de hauteur"),
+    "Adjust crop on preview": (
+        "Ajustar el recorte en la vista previa",
+        "Ajuster le recadrage sur l’aperçu",
+    ),
+    "Save picture": ("Guardar imagen", "Enregistrer l’image"),
+    "Clear picture": ("Quitar imagen", "Retirer l’image"),
+    "Run a script": ("Ejecutar un guion", "Exécuter un script"),
+    "IMDb ID or URL": ("ID o URL de IMDb", "Identifiant ou URL IMDb"),
+    "Preview IMDb update": (
+        "Vista previa de la actualización de IMDb",
+        "Aperçu de la mise à jour IMDb",
+    ),
 }
 
 

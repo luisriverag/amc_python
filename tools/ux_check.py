@@ -1,16 +1,28 @@
-"""Measure a repeatable keyboard edit on an isolated local collection."""
+"""Check keyboard use, windows and web pages on an isolated local collection.
+
+Without options it measures a keyboard edit. ``--web`` reads the web pages, as a visitor
+and as an editor. ``--layout`` also measures them in Chromium at 390 and 1280 pixels, and
+needs Node with Playwright.
+"""
 
 from __future__ import annotations
 
 import argparse
 import json
 import platform
+import re
+import subprocess
 import tempfile
+import threading
 import tkinter as tk
 from dataclasses import replace
+from html.parser import HTMLParser
+from http.client import HTTPConnection
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 from time import perf_counter
 from tkinter import ttk
+from urllib.parse import urlencode
 
 from amc import Catalog, Movie, __version__
 from amc.getting_started import create_sample
@@ -18,6 +30,8 @@ from amc.gui import CatalogWindow
 from amc.portable import restore_archive
 from amc.preferences import GuiPreferences, save_preferences
 from amc.storage import load, save
+from amc.web import CatalogWebState, handler_for
+from amc.web_edit import EditorAuth
 
 
 def measure() -> dict[str, object]:
@@ -162,6 +176,163 @@ def measure_restore(size: int) -> dict[str, object]:
             root.destroy()
 
 
+VISITOR_PAGES = (
+    *("/", "/?q=glass", "/?layout=Details", "/?layout=Posters", "/?q=nothing"),
+    *("/?layout=HTML", "/?group=Director", "/?q=year%3E%3D1950", "/movie/1", "/movie/3"),
+    *("/statistics", "/loans", "/loan-history", "/reports"),
+    *("/preferences", "/help", "/shortcuts", "/login"),
+)
+EDITOR_PAGES = (
+    *("/", "/movie/1", "/loans", "/about", "/edit/new", "/edit/1", "/edit/1/extras"),
+    "/edit/1/extras/1",
+    *("/manage", "/manage/import", "/manage/media", "/manage/template", "/manage/export"),
+    *("/manage/backup", "/manage/pictures", "/manage/convert-pictures?numbers=1"),
+    *("/manage/assign-pictures?numbers=1", "/manage/duplicates", "/manage/custom-fields"),
+    *("/manage/defaults", "/manage/lists", "/manage/name-rules", "/manage/properties"),
+    *("/manage/renumber", "/manage/sort-extras?numbers=1", "/manage/scripts"),
+)
+_FIELDS = {"input", "select", "textarea"}
+
+
+class _Page(HTMLParser):
+    """Collect what a screen reader needs from one page."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.headings: list[int] = []
+        self.ids: list[str] = []
+        self.label_for: set[str] = set()
+        self.fields: list[tuple[str, str]] = []  # The id and name of each field without a label.
+        self.language = ""
+        self.pictures = 0
+        self._labels = 0
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        values = dict(attrs)
+        if tag == "html":
+            self.language = values.get("lang") or ""
+        if "id" in values:
+            self.ids.append(values["id"] or "")
+        if re.fullmatch("h[1-6]", tag):
+            self.headings.append(int(tag[1]))
+        elif tag == "label":
+            self._labels += 1
+            self.label_for.add(values.get("for") or "")
+        elif tag == "img" and "alt" not in values:
+            self.pictures += 1
+        elif tag in _FIELDS and values.get("type") not in {"hidden", "submit"}:
+            if "hidden" in values:
+                return
+            if not self._labels and not values.get("aria-label"):
+                if not values.get("aria-labelledby"):
+                    self.fields.append((values.get("id") or "", values.get("name") or tag))
+
+    def handle_endtag(self, tag: str) -> None:
+        self._labels -= tag == "label"
+
+    def problems(self) -> list[str]:
+        found = [
+            f"no label for {name}"
+            for identity, name in self.fields
+            if not identity or identity not in self.label_for
+        ]
+        if self.headings.count(1) != 1:
+            found.append(f"{self.headings.count(1)} main headings")
+        for before, after in zip(self.headings, self.headings[1:]):
+            if after > before + 1:
+                found.append(f"heading {after} follows heading {before}")
+        found += [f"id {item} is used twice" for item in {*self.ids} if self.ids.count(item) > 1]
+        if self.pictures:
+            found.append(f"{self.pictures} pictures without alt text")
+        if not self.language:
+            found.append("no page language")
+        return found
+
+
+def _quiet_handler(state: CatalogWebState) -> type:
+    return type("QuietHandler", (handler_for(state),), {"log_message": lambda *_args: None})
+
+
+def check_web(language: str = "en", layout: bool = False, shots: str = "") -> dict[str, object]:
+    """Check every page as a visitor and as an editor."""
+    with tempfile.TemporaryDirectory() as directory:
+        path = create_sample(Path(directory) / "Playground")
+        media = Path(directory) / "Media"
+        scripts = Path(directory) / "Scripts"
+        media.mkdir()
+        scripts.mkdir()
+        (media / "A film.mkv").write_bytes(b"film")
+        script = {
+            "format": "amc-python",
+            "version": 1,
+            "name": "Example",
+            "changes": {"category": "Drama"},
+        }
+        (scripts / "Example.json").write_text(json.dumps(script), encoding="utf-8")
+        secret = "local-check-only"
+        state = CatalogWebState(
+            path, auth=EditorAuth(secret), media_root=media, scripts_dir=scripts, lists=None
+        )
+        problems: list[str] = []
+        checked = 0
+        with ThreadingHTTPServer(("127.0.0.1", 0), _quiet_handler(state)) as server:
+            thread = threading.Thread(target=server.serve_forever)
+            thread.start()
+            try:
+                connection = HTTPConnection("127.0.0.1", server.server_port, timeout=30)
+                connection.request(
+                    "POST",
+                    "/login",
+                    urlencode({"secret": secret}),
+                    {"Content-Type": "application/x-www-form-urlencoded"},
+                )
+                answer = connection.getresponse()
+                answer.read()
+                cookie = str(answer.getheader("Set-Cookie")).split(";", 1)[0]
+                for who, pages, header in (
+                    ("visitor", VISITOR_PAGES, ""),
+                    ("editor", EDITOR_PAGES, cookie),
+                ):
+                    for page in pages:
+                        connection.request(
+                            "GET", page, headers={"Cookie": header, "Accept-Language": language}
+                        )
+                        answer = connection.getresponse()
+                        text = answer.read().decode("utf-8")
+                        checked += 1
+                        if answer.status != 200:
+                            problems.append(f"{who} {page}: status {answer.status}")
+                            continue
+                        reader = _Page()
+                        reader.feed(text)
+                        problems += [f"{who} {page}: {item}" for item in reader.problems()]
+                    if layout:
+                        job = {
+                            "base": f"http://127.0.0.1:{server.server_port}",
+                            "cookies": [header.split("=", 1)] if header else [],
+                            "pages": pages,
+                            "lang": language,
+                            "shots": f"{shots}/{who}" if shots else "",
+                        }
+                        result = subprocess.run(
+                            ["node", str(Path(__file__).with_name("ux_layout.mjs"))],
+                            input=json.dumps(job),
+                            capture_output=True,
+                            text=True,
+                            encoding="utf-8",
+                            check=False,
+                        )
+                        if result.returncode and not result.stdout.strip():
+                            raise RuntimeError(result.stderr.strip()[-2000:])
+                        lines = result.stdout.splitlines()
+                        problems += [f"{who} {line}" for line in lines[:-1]]
+                connection.close()
+            finally:
+                server.shutdown()
+                thread.join()
+        return {"pages": checked, "language": language, "layout": layout, "problems": problems}
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -170,5 +341,14 @@ if __name__ == "__main__":
         choices=(100, 10000, 50000, 100000),
         help="verify saved views and time a catalog switch",
     )
-    count = parser.parse_args().restore
+    parser.add_argument("--web", action="store_true", help="check labels and headings of web pages")
+    parser.add_argument("--layout", action="store_true", help="also measure them in Chromium")
+    parser.add_argument("--language", choices=("en", "es", "fr"), default="en")
+    parser.add_argument("--screenshots", default="", help="save pictures of the pages here")
+    options = parser.parse_args()
+    if options.web or options.layout:
+        report = check_web(options.language, options.layout, options.screenshots)
+        print(json.dumps(report, indent=1, ensure_ascii=False))
+        raise SystemExit(1 if report["problems"] else 0)
+    count = options.restore
     print(json.dumps(measure_restore(count) if count else measure()))

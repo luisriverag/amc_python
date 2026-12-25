@@ -100,6 +100,7 @@ from .web_edit import (
     post_form,
     properties_form,
     text_input,
+    translated_markup,
 )
 from .web_entry import lists_page, rules_page, save_list, save_rules, title_style_from
 from .web_extras import (
@@ -1442,7 +1443,7 @@ def _page(title: str, body: str, *, lang: str = "en") -> str:
 .catalog-split [aria-current=true] {{font-weight:700}}
 .group-options label:has(>input[type=checkbox]) {{display:flex;align-items:center;gap:.35rem;font-weight:400}}
 .search-help {{flex-basis:100%}}.search-help ul {{list-style:none;margin:.25rem 0 .75rem;padding:0;columns:15rem}}
-.search-help li {{break-inside:avoid;padding:.15rem 0}}.search-help h3 {{margin:.5rem 0 0;font-size:1rem}}
+.search-help li {{break-inside:avoid;padding:.15rem 0}}.search-help h2 {{margin:.5rem 0 0;font-size:1rem}}
 .search-help button {{padding:.2rem .5rem;font-family:monospace}}
 .group-options>div {{align-items:end;padding:.35rem 0}}
 .group-row th {{background:#e7edf2;padding:.35rem .65rem}}
@@ -1519,7 +1520,18 @@ input[form=batch-selection] {{width:24px;height:24px;vertical-align:middle}}
 .table-scroll td:has(a[id^=movie-]) {{min-width:10rem}}
 .table-scroll tr:focus-within,.card:focus-within {{background:#e8f1fb}}
 .card a {{display:block}}
+main form>p:has(>label,>button) {{display:flex;flex-wrap:wrap;align-items:end;gap:.5rem 1rem;margin:.25rem 0}}
+main form label:has(>textarea) {{display:grid;gap:.25rem}}
+main form+form,main form button+button {{margin-top:.75rem}}
+main form>:is(h2,h3) {{flex-basis:100%;margin-bottom:0}}
+.table-scroll th {{overflow-wrap:normal}}
 @media(max-width:650px) {{
+  main summary {{padding-block:.65rem}}
+  main form label:has(>:is(input,select,textarea):not([type=checkbox],[type=radio])) {{display:grid;gap:.25rem}}
+  main form label>:is(input,select,textarea):not([type=checkbox],[type=radio]) {{width:100%}}
+  main label:has(>:is([type=checkbox],[type=radio])) {{display:flex;align-items:center;gap:.4rem;min-height:2.25rem}}
+  label>:is([type=checkbox],[type=radio]) {{flex:none}}
+  .table-scroll td input[type=checkbox] {{width:1.75rem;height:1.75rem}}
   header,main {{padding:.75rem}}
   .catalog-header h1 {{font-size:1.35rem}}
   .catalog-header p {{margin-bottom:.4rem}}
@@ -2052,7 +2064,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     catalog=service.catalog,
                     lists=state.entry.lists(),
                 )
-                + (actions if lang == "en" else f"<div lang='en'>{actions}</div>"),
+                + translated_markup(actions, lang),
                 back=f"/?{query}#movie-{movie.number}" if query else f"/#movie-{movie.number}",
                 lang=lang,
             )

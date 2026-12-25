@@ -27,6 +27,11 @@ def install(window: CatalogWindow) -> None:
         except tk.TclError:
             pass  # Only X11 knows ISO_Left_Tab.
     window.bind_class("TButton", "<Return>", _press)
+    if window.tk.call("tk", "windowingsystem") == "x11":
+        # Tk uses Control+A for the start of the line here, as Emacs does. Other programs
+        # and the movie list select everything with it. Home still goes to the start.
+        window.event_delete("<<LineStart>>", "<Control-a>")
+        window.event_add("<<SelectAll>>", "<Control-a>")
     window.bind_all("<Escape>", _close, add="+")
     window.bind_all("<Return>", _default, add="+")
     window.bind_all("<F1>", lambda event: _describe(window, event), add="+")

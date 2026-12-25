@@ -179,3 +179,30 @@ def test_translated_choices_keep_their_english_value(real_root, window, language
     assert box.shown_choice.get() != "Details" and box.get() == "Details"
     box.destroy()
     chosen.set("Table")  # The variable can outlive the box.
+
+
+def test_a_window_with_large_text_stays_inside_the_screen(real_root, window):
+    dialog = tk.Toplevel(real_root)
+    dialog.columnconfigure(1, weight=1)
+    ttk.Label(dialog, text="Name").grid(row=0, column=0)
+    ttk.Entry(dialog, width=900).grid(row=0, column=1, sticky="ew")
+    button = ttk.Button(dialog, text="Save")
+    button.grid(row=1, column=1, sticky="e")
+    real_root.update()
+    real_root.update()
+    assert dialog.winfo_width() <= dialog.winfo_screenwidth()
+    assert button.winfo_x() + button.winfo_width() <= dialog.winfo_width()
+    dialog.destroy()
+
+
+def test_the_about_link_opens_with_a_key(real_root, window, monkeypatch):
+    opened = []
+    monkeypatch.setattr("amc.gui.webbrowser.open", opened.append)
+    window.show_about()
+    real_root.update()
+    dialog = [c for c in window.winfo_children() if isinstance(c, tk.Toplevel)][-1]
+    link = next(c for c in dialog.winfo_children() if "github.com" in str(c.cget("text")))
+    press(real_root, link, "<Return>")
+    assert opened == ["https://github.com/luisriverag/amc_python"] and dialog.winfo_exists()
+    press(real_root, link, "<Escape>")
+    assert not dialog.winfo_exists()

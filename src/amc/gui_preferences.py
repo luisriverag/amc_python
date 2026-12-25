@@ -399,6 +399,7 @@ class PreferencesWindow:
             dialog, exportselection=False, activestyle="dotbox", width=20, height=10
         )
         self.page_list.grid(row=0, column=0, sticky="ns", padx=(10, 6), pady=10)
+        dialog.columnconfigure(1, weight=1)
         self.pages = []
         for kind in PAGES:
             frame = ttk.Frame(dialog, padding=(6, 10, 12, 0))

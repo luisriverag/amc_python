@@ -1809,16 +1809,19 @@ class CatalogWindow(ttk.Frame):
             text="github.com/luisriverag/amc_python",
             foreground="blue",
             cursor="hand2",
+            takefocus=True,
         )
         link.grid(row=4, column=0, sticky="w", padx=12, pady=(0, 12))
-        link.bind(
-            "<Button-1>",
-            lambda _event: webbrowser.open("https://github.com/luisriverag/amc_python"),
-        )
-        ttk.Button(dialog, text="Close", command=dialog.destroy).grid(
-            row=5, column=0, sticky="e", padx=12, pady=(0, 12)
-        )
-        make_modal(dialog, focus=link)
+        # Show which control has the focus, as buttons do.
+        link.bind("<FocusIn>", lambda _event: link.configure(relief="solid"))
+        link.bind("<FocusOut>", lambda _event: link.configure(relief="flat"))
+        for key in ("<Button-1>", "<Return>", "<space>"):
+            link.bind(
+                key, lambda _event: webbrowser.open("https://github.com/luisriverag/amc_python")
+            )
+        close = ttk.Button(dialog, text="Close", command=dialog.destroy)
+        close.grid(row=5, column=0, sticky="e", padx=12, pady=(0, 12))
+        make_modal(dialog, focus=close)
 
     def change_number(self) -> None:
         """Ask for the selected movie's new number, and offer to swap when it is taken."""

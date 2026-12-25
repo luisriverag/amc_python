@@ -112,7 +112,7 @@ def health_window(parent: CatalogWindow) -> None:
             parent,
             local(parent, "Catalog Health — {count} findings").format(count=len(rows)),
             ("Movie", "Finding", "Details"),
-            rows,
+            [(number, local(parent, finding), details) for number, finding, details in rows],
         )
 
         def select(event=None):

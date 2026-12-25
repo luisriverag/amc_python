@@ -49,7 +49,7 @@ class StatisticsWindow:
         self.dialog = dialog = tk.Toplevel(window)
         dialog.title(self.say("Catalog statistics"))
         dialog.transient(window.winfo_toplevel())
-        dialog.geometry("1040x680")
+        dialog.geometry("1000x680")
         dialog.minsize(640, 420)
         buttons = ttk.Frame(dialog, padding=8)
         buttons.pack(side="bottom", fill="x")

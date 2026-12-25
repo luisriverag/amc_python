@@ -660,7 +660,7 @@ def _arrange_movie_columns(self: CatalogWindow) -> None:
     body = ttk.Frame(dialog, padding=12)
     body.pack(fill="both", expand=True)
     order = list(self._preferences.movie_column_order)
-    labels = {name: label for name, label, _ in MOVIE_TABLE_COLUMNS}
+    labels = {name: local(self, label) for name, label, _ in MOVIE_TABLE_COLUMNS}
     columns = tk.Listbox(body, exportselection=False, height=len(order))
     columns.pack(fill="x")
     columns.insert("end", *(labels[name] for name in order))

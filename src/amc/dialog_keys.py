@@ -36,6 +36,20 @@ def install(window: CatalogWindow) -> None:
     window.bind_all("<Return>", _default, add="+")
     window.bind_all("<F1>", lambda event: _describe(window, event), add="+")
     window.bind_class("Toplevel", "<Map>", _give_focus, add="+")
+    window.bind_class("Toplevel", "<Map>", _fit_screen, add="+")
+
+
+def _fit_screen(event: tk.Event) -> None:
+    """Keep a window with large text inside the screen. Its wide fields get smaller."""
+    dialog = event.widget
+    if not isinstance(dialog, tk.Toplevel) or dialog.wm_overrideredirect():
+        return
+    dialog.update_idletasks()
+    screen = dialog.winfo_screenwidth(), dialog.winfo_screenheight()
+    wide = max(dialog.winfo_width(), dialog.winfo_reqwidth()) > screen[0]
+    if wide or max(dialog.winfo_height(), dialog.winfo_reqheight()) > screen[1]:
+        dialog.maxsize(*screen)
+        dialog.geometry("+0+0")
 
 
 def keep_tab(text: tk.Text) -> None:

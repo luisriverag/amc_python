@@ -9,7 +9,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 from typing import TYPE_CHECKING
 
-from .gui_common import _SERVICE_ERRORS, make_modal
+from .gui_common import _SERVICE_ERRORS, make_modal, translate_choices
 from .gui_folders import pick
 from .library_tools import LABELS, REPORTS, render_report
 from .model import Movie
@@ -50,7 +50,7 @@ def print_preview(self: CatalogWindow) -> None:
         box.grid(row=index, column=1, pady=4)
         return box
 
-    template = picker("Template", REPORTS, row)
+    template = translate_choices(self, picker("Template", REPORTS, row))
     language = picker("Language", tuple(LABELS), row + 1)
     language.set(self._preferences.language)
     orientation = picker(

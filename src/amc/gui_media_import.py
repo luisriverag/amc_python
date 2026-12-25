@@ -116,7 +116,7 @@ class MediaImportDialog:
     def _build_source(self, body: ttk.Frame) -> None:
         group = ttk.LabelFrame(body, text=self.say("Files"), padding=6)
         group.grid(row=1, column=0, sticky="nsew")
-        group.columnconfigure(1, weight=1)
+        group.columnconfigure(1, weight=1, minsize=40)
         self.folder = tk.StringVar(self.dialog)
         self.chosen = ttk.Entry(group, textvariable=self.folder)
         self.chosen.grid(row=0, column=0, columnspan=3, sticky="ew")

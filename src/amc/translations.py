@@ -2637,6 +2637,25 @@ _COMMANDS = {
         "Vista previa de la actualización de IMDb",
         "Aperçu de la mise à jour IMDb",
     ),
+    "Missing director": ("Falta la dirección", "Réalisateur manquant"),
+    "Missing category": ("Falta la categoría", "Catégorie manquante"),
+    "Check picture": ("Comprobar la imagen", "Vérifier l’image"),
+    "Check file_path": ("Comprobar la ruta del archivo", "Vérifier le chemin du fichier"),
+    "Inconsistent director": (
+        "Dirección con varias grafías",
+        "Réalisateur écrit de plusieurs façons",
+    ),
+    "Inconsistent actors": ("Reparto con varias grafías", "Acteurs écrits de plusieurs façons"),
+    "Inconsistent category": (
+        "Categoría con varias grafías",
+        "Catégorie écrite de plusieurs façons",
+    ),
+    "Checked out": ("Prestada", "Prêté"),
+    "Checked in": ("Devuelta", "Rendu"),
+    "Choose three distinct working files.": (
+        "Elija tres archivos de trabajo distintos.",
+        "Choisissez trois fichiers de travail différents.",
+    ),
 }
 
 

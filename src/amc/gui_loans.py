@@ -139,10 +139,11 @@ def show_loan_history(self: CatalogWindow) -> None:
         ("title", "Movie", 300),
         ("borrower", "Borrower", 180),
     ):
-        table.heading(name, text=label)
+        table.heading(name, text=local(self, label))
         table.column(name, width=width, anchor="e" if name == "number" else "w")
     for event in reversed(events):
-        table.insert("", "end", values=loan_event_row(event))
+        when, action, *details = loan_event_row(event)
+        table.insert("", "end", values=(when, local(self, str(action)), *details))
     scrollbar = ttk.Scrollbar(frame, orient="vertical", command=table.yview)
     table.configure(yscrollcommand=scrollbar.set)
     table.pack(side="left", fill="both", expand=True)

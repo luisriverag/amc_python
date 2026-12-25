@@ -399,7 +399,7 @@ class ScriptManager:
             "scripts",
             filedialog.askopenfilename,
             parent=self.dialog,
-            title=local(self.dialog, "Open AMC script"),
+            title=local(self.window, "Open AMC script"),
             filetypes=[("AMC scripts", "*.ifs")],
         )
         if picked:
@@ -411,7 +411,7 @@ class ScriptManager:
             "scripts",
             filedialog.askdirectory,
             parent=self.dialog,
-            title=local(self.dialog, "Open scripts folder"),
+            title=local(self.window, "Open scripts folder"),
         )
         if not picked:
             return
@@ -487,7 +487,7 @@ class ScriptManager:
     def confirm_update(self, explanation: str, difference: str) -> bool:
         """Show the changes in a downloaded script. Return whether to install it."""
         review = tk.Toplevel(self.dialog)
-        review.title(local(self.dialog, "Install Script Revision"))
+        review.title(local(self.window, "Install Script Revision"))
         review.transient(self.dialog)
         ttk.Label(review, text=explanation, wraplength=620, padding=6).pack()
         diff = tk.Text(review, width=84, height=24, wrap="word")
@@ -501,9 +501,9 @@ class ScriptManager:
             confirmed = True
             review.destroy()
 
-        cancel = ttk.Button(review, text=local(self.dialog, "Cancel"), command=review.destroy)
+        cancel = ttk.Button(review, text=local(self.window, "Cancel"), command=review.destroy)
         cancel.pack(side="left")
-        ttk.Button(review, text=local(self.dialog, "Install Script Revision"), command=accept).pack(
+        ttk.Button(review, text=local(self.window, "Install Script Revision"), command=accept).pack(
             side="right"
         )
         review.bind("<Escape>", lambda event: review.destroy())
@@ -516,8 +516,8 @@ class ScriptManager:
         if path is None:
             return
         if not messagebox.askyesno(
-            local(self.dialog, "Check for Script Update"),
-            local(self.dialog, "Check the AMC publisher for {name}?").format(name=path.name),
+            local(self.window, "Check for Script Update"),
+            local(self.window, "Check the AMC publisher for {name}?").format(name=path.name),
             parent=self.dialog,
         ) or not proxy_ready(self.window, self.dialog):
             return
@@ -576,7 +576,7 @@ class ScriptManager:
                 )
         except _SERVICE_ERRORS as error:
             messagebox.showerror(
-                local(self.dialog, "Could not install script update"),
+                local(self.window, "Could not install script update"),
                 str(error),
                 parent=self.dialog,
             )
@@ -589,7 +589,7 @@ class ScriptManager:
             "scripts",
             filedialog.askopenfilename,
             parent=self.dialog,
-            title=local(self.dialog, "Open response recording"),
+            title=local(self.window, "Open response recording"),
             filetypes=[("JSON recordings", "*.json")],
         )
         if picked:
@@ -622,9 +622,9 @@ class ScriptManager:
 
     def choose_hosts(self) -> None:
         raw = simpledialog.askstring(
-            local(self.dialog, "Live HTTPS"),
+            local(self.window, "Live HTTPS"),
             local(
-                self.dialog,
+                self.window,
                 "Approved hostnames for this preview, separated by commas. Scripts can send movie data to these hosts. Leave blank for offline use.",
             ),
             parent=self.dialog,
@@ -637,13 +637,13 @@ class ScriptManager:
     def choose_files(self) -> None:
         """Approve the files a script may read, and name those it may create."""
         window = tk.Toplevel(self.dialog)
-        window.title(local(self.dialog, "Script Files"))
+        window.title(local(self.window, "Script Files"))
         window.transient(self.dialog)
         window.columnconfigure(0, weight=1)
         body = ttk.Frame(window, padding=12)
         body.grid(sticky="nsew")
         chosen = dict(self.input_files)
-        ttk.Label(body, text=local(self.dialog, "Files the script may read")).grid(sticky="w")
+        ttk.Label(body, text=local(self.window, "Files the script may read")).grid(sticky="w")
         listing = tk.Listbox(body, width=70, height=5)
         listing.grid(sticky="ew")
 
@@ -654,13 +654,13 @@ class ScriptManager:
 
         def add_file() -> None:
             picked = filedialog.askopenfilename(
-                parent=window, title=local(self.dialog, "Add a file for the script")
+                parent=window, title=local(self.window, "Add a file for the script")
             )
             if not picked:
                 return
             name = simpledialog.askstring(
-                local(self.dialog, "Script Files"),
-                local(self.dialog, "Path the script uses for this file."),
+                local(self.window, "Script Files"),
+                local(self.window, "Path the script uses for this file."),
                 initialvalue=Path(picked).name,
                 parent=window,
             )
@@ -675,13 +675,13 @@ class ScriptManager:
 
         buttons = ttk.Frame(body)
         buttons.grid(sticky="w", pady=6)
-        add_button = ttk.Button(buttons, text=local(self.dialog, "Add File…"), command=add_file)
+        add_button = ttk.Button(buttons, text=local(self.window, "Add File…"), command=add_file)
         add_button.pack(side="left")
-        ttk.Button(buttons, text=local(self.dialog, "Remove"), command=remove_file).pack(
+        ttk.Button(buttons, text=local(self.window, "Remove"), command=remove_file).pack(
             side="left", padx=6
         )
         ttk.Label(
-            body, text=local(self.dialog, "Files the script may create, one path per line")
+            body, text=local(self.window, "Files the script may create, one path per line")
         ).grid(sticky="w")
         outputs = tk.Text(body, width=70, height=4)
         outputs.grid(sticky="ew")
@@ -699,7 +699,7 @@ class ScriptManager:
             try:
                 ScriptFiles(load_script_inputs(chosen.items()), names)
             except _SERVICE_ERRORS as error:
-                messagebox.showerror(local(self.dialog, "Script Files"), str(error), parent=window)
+                messagebox.showerror(local(self.window, "Script Files"), str(error), parent=window)
                 return
             self.input_files.clear()
             self.input_files.update(chosen)
@@ -713,8 +713,8 @@ class ScriptManager:
 
         footer = ttk.Frame(body)
         footer.grid(sticky="e")
-        ttk.Button(footer, text=local(self.dialog, "Cancel"), command=close).pack(side="left")
-        ttk.Button(footer, text=local(self.dialog, "Use These Files"), command=accept).pack(
+        ttk.Button(footer, text=local(self.window, "Cancel"), command=close).pack(side="left")
+        ttk.Button(footer, text=local(self.window, "Use These Files"), command=accept).pack(
             side="left", padx=6
         )
         window.protocol("WM_DELETE_WINDOW", close)
@@ -728,7 +728,7 @@ class ScriptManager:
             "export",
             filedialog.asksaveasfilename,
             parent=self.dialog,
-            title=local(self.dialog, "Save script files"),
+            title=local(self.window, "Save script files"),
             defaultextension=".zip",
             filetypes=[("ZIP", "*.zip")],
         )
@@ -738,7 +738,7 @@ class ScriptManager:
             write_script_export(Path(picked), self.script_exports)
         except _SERVICE_ERRORS as error:
             messagebox.showerror(
-                local(self.dialog, "Save script files"), str(error), parent=self.dialog
+                local(self.window, "Save script files"), str(error), parent=self.dialog
             )
 
     def ask_options(self, info: ScriptInfo) -> dict[str, int] | None:
@@ -816,9 +816,9 @@ class ScriptManager:
             if self.approved_hosts and (
                 self.response_file
                 or not messagebox.askyesno(
-                    local(self.dialog, "Live HTTPS"),
+                    local(self.window, "Live HTTPS"),
                     local(
-                        self.dialog, "Allow {name} to send requests for {count} movies to {hosts}?"
+                        self.window, "Allow {name} to send requests for {count} movies to {hosts}?"
                     ).format(
                         name=path.name, count=len(self.movies), hosts=", ".join(self.approved_hosts)
                     ),
@@ -1005,7 +1005,7 @@ class ScriptManager:
             )
         except _SERVICE_ERRORS as error:
             messagebox.showerror(
-                local(self.dialog, "Could not save script changes"), str(error), parent=self.dialog
+                local(self.window, "Could not save script changes"), str(error), parent=self.dialog
             )
             return
         self.dialog.destroy()
@@ -1024,9 +1024,9 @@ class ScriptManager:
     def lock_fields(self) -> None:
         old = self.window.service.catalog.metadata.get("script_field_locks", [])
         fields = simpledialog.askstring(
-            local(self.dialog, "Catalog script locks"),
+            local(self.window, "Catalog script locks"),
             local(
-                self.dialog,
+                self.window,
                 "Comma-separated field names, e.g. original_title, rating, picture, extras. Empty clears locks.",
             ),
             initialvalue=", ".join(old) if isinstance(old, list) else "",
@@ -1039,5 +1039,5 @@ class ScriptManager:
                 self.show("Locks saved. Preview the script again.")
             except _SERVICE_ERRORS as error:
                 messagebox.showerror(
-                    local(self.dialog, "Catalog script locks"), str(error), parent=self.dialog
+                    local(self.window, "Catalog script locks"), str(error), parent=self.dialog
                 )

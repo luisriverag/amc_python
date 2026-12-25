@@ -123,14 +123,26 @@ def test_a_failed_rollback_says_where_the_backup_is(review, monkeypatch, capsys)
     assert left.read_bytes() == before[left]
 
 
-def test_a_drive_that_disappears(review, monkeypatch, tmp_path):
+# Windows cannot move a folder with an open file, so there only the other files disappear.
+@pytest.mark.parametrize("whole", [False] if os.name == "nt" else [False, True])
+def test_a_drive_that_disappears(review, monkeypatch, tmp_path, whole):
     before = files(review)
     left, right = review.left.path, review.right.path
     install = sync.replace_and_sync_directory
+    away = tmp_path / "unplugged"
+
+    def move(source, target):
+        if whole:
+            shutil.move(source, target)
+            return
+        target.mkdir(exist_ok=True)
+        for path in list(source.iterdir()):
+            if not path.name.endswith(".amc-lock"):
+                shutil.move(path, target / path.name)
 
     def unplug(source, target):
         if target == right:
-            shutil.move(right.parent, tmp_path / "unplugged")
+            move(right.parent, away)
         install(source, target)
 
     with monkeypatch.context() as patch:
@@ -138,7 +150,8 @@ def test_a_drive_that_disappears(review, monkeypatch, tmp_path):
         with pytest.raises(SyncError, match="cannot be reached now"):
             review.apply(choose(review))
     assert left.read_bytes() == before[left]
-    shutil.move(tmp_path / "unplugged", right.parent)
+    assert not right.exists()
+    move(away, right.parent)
     assert right.read_bytes() == before[right]
     again = SyncReview(CatalogService(left), right, review.base.path)
     again.apply(choose(again))

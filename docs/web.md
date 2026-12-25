@@ -265,7 +265,9 @@ records under `amc_python_duplicate_archive` in JSON metadata.
 Exports can be sorted by up to three fields, each with its own direction. You can
 choose fields for CSV and SQL. The other formats always have every field they can
 hold. CSV exports take any single character as separator or quote, and **Add the
-Extras** writes a column for each field of the Extras. SQL exports take a date
+Extras** writes a column for each field of the Extras. **Stop spreadsheet formulas** puts an
+apostrophe before text that a spreadsheet could run. Leave it off for files that you
+want to import again. SQL exports take a date
 format such as `dd/mm/yyyy`.
 
 **Remember these choices in this browser** fills in your last export and import

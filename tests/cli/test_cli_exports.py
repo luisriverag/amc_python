@@ -1,5 +1,6 @@
 import pytest
 
+from amc.application import CatalogService
 from amc.catalog import Catalog
 from amc.cli import main
 from amc.model import Movie
@@ -59,3 +60,13 @@ def test_sql_date_format(tmp_path):
     assert main([*base, "export-sql", str(target), "--date-format", "dd/mm/yyyy"]) == 0
     assert "'09/03/2024'" in target.read_text(encoding="utf-8")
     assert main([*base, "export-sql", str(target), "--date-format", "nope"]) == 2
+
+
+def test_csv_export_can_stop_formulas(tmp_path):
+    catalog, target = tmp_path / "m.json", tmp_path / "out.csv"
+    CatalogService(catalog).add(Movie(title="=1+1"))
+    command = ["-c", str(catalog), "export-csv", str(target)]
+    for extra, expected in (([], "=1+1"), (["--protect-formulas"], "'=1+1")):
+        assert main([*command, *extra]) == 0
+        assert load(target).get(1).title == expected
+    assert main([*command, "--protect-formulas", "--amc-compatible"]) != 0

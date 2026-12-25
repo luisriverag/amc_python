@@ -70,6 +70,7 @@ These changes are planned for 0.9.5. **Before upgrading**, back up your catalog,
 - Choose the fields to fill in a media import, the size unit, the numbers, and what to do with duplicates and pictures. Save choices under names on the desktop. The web and command line have these choices too.
 - Turn file names into titles with a list of replacements you can edit, order and test.
 - Choose and order CSV export columns, including custom fields and Extras. Set the separator, title row, quotes and line breaks. Any single character can be a separator or quote. Available on the desktop, web and command line.
+- Stop spreadsheets from running CSV text as formulas, with an option for CSV exports on the desktop, web and command line (`--protect-formulas`). It is off by default, because it adds an apostrophe that stays when you import the file again.
 - Export SQL commands for MySQL, MariaDB, SQLite or PostgreSQL. Choose the columns, table names and date format, and add or update rows. Available on the desktop, web and command line.
 - Choose what an export does with pictures: keep the links, copy the files beside the export or into its pictures folder, store them in AMC and JSON files, or leave them out. Limit this to movies, Extras, or stored, copied or linked pictures. Available on the desktop, web and command line.
 - Sort exports and printed reports by up to three fields, each with its own direction, on the desktop, web and command line.

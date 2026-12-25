@@ -139,3 +139,17 @@ def test_choice_cookies_are_limited():
     cookie = choices_cookie("export", {"remember": "1", "sort": "title", "csrf": "s"}, secure=True)
     assert cookie.endswith("; Secure") and "csrf" not in cookie
     assert read_choices(cookie.partition(";")[0], "export")["sort"] == "title"
+
+
+def test_web_csv_export_can_stop_formulas_and_remembers_it(tmp_path):
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(Movie(title="=1+1"))
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+        form = {"csrf": csrf, "format": "csv", "remember": "1"}
+        assert b",=1+1," in request("/manage/export", cookie=cookie, form=form)[2]
+        form["csv_protect"] = "1"
+        _, headers, body = request("/manage/export", cookie=cookie, form=form)
+        assert b",'=1+1," in body
+        both = f"{cookie}; {headers['Set-Cookie'].partition(';')[0]}"
+        assert b"name='csv_protect' value='1' checked" in request("/manage/export", cookie=both)[2]

@@ -791,6 +791,9 @@ The separator and the quote can be any single character. **Check Extras** adds a
 column for each field of the Extras. One cell then holds the values of all Extras of
 a movie, with `<+>` between them. AMC Python and the original can both read them back.
 Pictures stored in the catalog do not fit in a CSV file, so their cell stays blank.
+**Stop spreadsheet formulas** puts an apostrophe before text that starts with `=`, `+`,
+`-` or `@`, so that a spreadsheet does not run it. Plain numbers do not change. Leave it
+off for files that you want to import again, because the apostrophes stay in the text.
 **Columns** does not apply to the AMC layout. JSON export is also available.
 
 You can choose fields for CSV and SQL. The other formats always have every field

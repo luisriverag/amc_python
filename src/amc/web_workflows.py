@@ -436,6 +436,7 @@ def export_form(
         + text("csv_quote_character", "Quote character, or None", '"', suggestions="quotes")
         + select("csv_titles", "Title row", ("Yes", "No"))
         + _tick("csv_quote", "Quote every value", chosen)
+        + _tick("csv_protect", "Stop spreadsheet formulas", chosen)
         + _tick("csv_extras", "Add the Extras", chosen)
         + text("csv_extra_separator", "Text between Extras", EXTRA_SEPARATOR)
         + text("csv_line_break", "Replace line breaks with (blank to keep them)")
@@ -778,6 +779,7 @@ def csv_layout(form: dict[str, str]) -> CsvLayout | None:
     separator = form.get("csv_separator", "Comma")
     titles = form.get("csv_titles", "Yes") != "No"
     quote_all = form.get("csv_quote") == "1"
+    protect = form.get("csv_protect") == "1"
     line_break = form.get("csv_line_break") or None
     quote = form.get("csv_quote_character", '"')
     extras = form.get("csv_extras") == "1"
@@ -786,6 +788,7 @@ def csv_layout(form: dict[str, str]) -> CsvLayout | None:
         and separator == "Comma"
         and titles
         and not quote_all
+        and not protect
         and not extras
         and quote.strip() == '"'
         and line_break is None
@@ -796,6 +799,7 @@ def csv_layout(form: dict[str, str]) -> CsvLayout | None:
         separator=separator,
         titles=titles,
         quote_all=quote_all,
+        protect_formulas=protect,
         line_break=line_break,
         quote=quote,
         extras=extras,

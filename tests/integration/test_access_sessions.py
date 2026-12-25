@@ -2,6 +2,7 @@
 
 import threading
 import time
+from types import SimpleNamespace
 
 import pytest
 from test_access_table import (
@@ -108,16 +109,21 @@ def test_secrets_of_all_lengths_are_compared():
         assert not same("abc", wrong)
 
 
-def test_wrong_secrets_slow_down_only_the_same_visitor(path):
+def test_wrong_secrets_slow_down_only_the_same_visitor(path, monkeypatch):
+    # The clock of some computers is too coarse to measure a wait, so the waits are recorded.
+    waits = []
+    clock = SimpleNamespace(sleep=waits.append, monotonic=time.monotonic)
+    monkeypatch.setattr("amc.web_access.time", clock)
     with web_server(path) as (state, request):
         limit = state.auth.limit = SignInLimit(free=3, wait=0.3)
         known = request("/login", form={"secret": EDITOR})[1].get_all("Set-Cookie")
         known = next(item.split(";")[0] for item in known if item.startswith("amc_known"))
 
         def attempt(secret, **headers):
-            start = time.monotonic()
+            waits.clear()
             status = request("/login", form={"secret": secret}, **headers)[0]
-            return status, time.monotonic() - start >= limit.wait
+            assert waits in ([], [limit.wait])
+            return status, bool(waits)
 
         assert [attempt("no", X_Forwarded_For="x, 9.9.9.9")[1] for _ in range(5)] == [
             *(False, False, False),
@@ -129,10 +135,10 @@ def test_wrong_secrets_slow_down_only_the_same_visitor(path):
         assert attempt(EDITOR, X_Forwarded_For="8.8.8.8") == (303, False)
         assert attempt("no", X_Forwarded_For="9.9.9.9", cookie="amc_known=x.y")[1]
         # Bearer secrets have the same limit.
-        start = time.monotonic()
+        waits.clear()
         headers = {"Authorization": "Bearer no", "X-Forwarded-For": "9.9.9.9"}
         assert request("/api/v1/backups", **headers)[0] == 401
-        assert time.monotonic() - start >= limit.wait
+        assert waits == [limit.wait]
 
 
 def test_a_reader_has_one_mark_for_all_sign_ins():
@@ -258,9 +264,10 @@ def test_browsers_may_name_the_origin_of_our_forms(path):
 
 def test_large_forms_need_a_session(path):
     with web_server(path) as (_, request):
-        body = "secret=" + "x" * 3_000_000
+        # Only the size is sent. The server must refuse it without waiting for the form.
         kind = "application/x-www-form-urlencoded"
-        assert request("/login", body=body, Content_Type=kind)[0] in {400, 413}
+        size = {"Content_Type": kind, "Content_Length": "3000000"}
+        assert request("/login", body="", **size)[0] == 400
 
 
 def test_previews_belong_to_one_session(path):

@@ -140,7 +140,7 @@ writes the definitions for this program or the original. `custom-fields import F
 if the change deletes values.
 
 `custom-fields extra-values` lists the values that an import kept without a field.
-`custom-fields adopt Price --type integer` moves one to a new custom field in every movie that
+`custom-fields adopt Price --type Integer` moves one to a new custom field in every movie that
 has it. `--tag` and `--label` choose other names.
 
 To count movies by a field, run `amc -c movies.json stats --by country`.

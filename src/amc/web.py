@@ -4612,7 +4612,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 "Content-Security-Policy",
                 "default-src 'none'; manifest-src 'self'; img-src 'self' blob:; script-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
             )
-            self.send_header("Referrer-Policy", "no-referrer")
+            # With "no-referrer", browsers also hide the origin of our own forms.
+            self.send_header("Referrer-Policy", "same-origin")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()

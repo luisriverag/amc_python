@@ -288,7 +288,8 @@ def check_web(language: str = "en", layout: bool = False, shots: str = "") -> di
                 )
                 answer = connection.getresponse()
                 answer.read()
-                cookie = str(answer.getheader("Set-Cookie")).split(";", 1)[0]
+                sent = answer.headers.get_all("Set-Cookie") or [""]
+                cookie = "; ".join(item.split(";", 1)[0] for item in sent)
                 for who, pages, header in (
                     ("visitor", VISITOR_PAGES, ""),
                     ("editor", EDITOR_PAGES, cookie),

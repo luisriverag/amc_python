@@ -29,6 +29,7 @@ Copy `.env.example` to `.env` to override the defaults.
 | `AMC_HOST` | `0.0.0.0` | Container listen address. Leave this at the default for port forwarding. |
 | `AMC_PORT` | `6910` | Internal listener and health check port. |
 | `AMC_PUBLISHED_PORT` | `6910` | Port on the host's loopback interface. |
+| `AMC_WEB_PICTURE_FOLDERS` | none | More folders inside the container with [linked pictures](web.md#pictures-in-other-folders), separated by `:`. |
 
 `docker compose ps` shows health status. The probe checks whether
 `GET /api/v1/catalog` responds successfully, including when the server is
@@ -59,6 +60,21 @@ access at the proxy or network. A Python server with an editor secret
 can require [reader sign-in](web.md#private-catalogs-and-reader-accounts)
 with `--private`. Keep that server on loopback and use `--secure-cookies`
 behind the HTTPS proxy. Readers can see loan information.
+
+### Behind a proxy
+
+Caddy needs no settings. For other proxies:
+
+- Pass on the `Host` header, or send `X-Forwarded-Host`. Otherwise the server refuses forms
+  with "This form came from another address".
+- Add the address of the visitor at the end of `X-Forwarded-For`. In nginx, use
+  `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`. Without it, all visitors
+  share one limit for wrong secrets.
+- Send `X-Forwarded-Proto: https`, or start the server with `--secure-cookies`. Both limit the
+  cookies to HTTPS.
+- Let the proxy listen on another port than the server. On `127.0.0.1`, the server refuses a
+  request that uses another name with its own port. This stops websites that point their
+  own name at your computer.
 
 ## Backups and upgrades
 

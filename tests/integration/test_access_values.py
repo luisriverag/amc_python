@@ -87,7 +87,8 @@ def test_hidden_values_cannot_sort_or_group():
     metadata = {}
     names = set(group_fields(metadata))
     for known in (CATALOG_COLUMNS, SORT_FIELDS, set(sort_choices(metadata)), names):
-        assert "borrower" in known and not {"picture", "extras", "media_path"} & set(known)
+        known = {name.casefold() for name in known}
+        assert "borrower" in known and not {"picture", "extras", "media_path"} & known
 
 
 def test_what_readers_see_on_public_and_private_servers(service):

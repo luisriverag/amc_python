@@ -132,8 +132,8 @@ Invalid list parameters return a JSON 400 error. A page beyond the result set
 returns an empty array with the matching row count.
 
 By default, public read endpoints are available without signing in. The authenticated write endpoints
-are documented below. Linked poster files are
-served only after the same catalog-relative resolution used by the desktop UI.
+are documented below. Linked poster files are served only from
+[allowed folders](#pictures-in-other-folders).
 Responses include a restrictive content-security policy, referrer protection, and
 content-sniffing protection. Posters are decoded before serving and receive their
 detected image MIME type rather than trusting the catalog filename. Poster responses
@@ -145,6 +145,8 @@ or consuming unbounded decode memory.
 
 Enable editing using the setup below. API clients send
 `Authorization: Bearer <AMC_WEB_EDITOR_SECRET>` with each write request.
+Send it with reads too. Without it, an answer has [no private values](#what-each-person-can-see).
+If you send back a movie that you read without the secret, the hidden values stay in the catalog.
 The API uses the bearer header independently of browser cookies.
 
 | Endpoint | Request and result |
@@ -157,7 +159,8 @@ The API uses the bearer header independently of browser cookies.
 | `POST /api/v1/movies/{number}/picture` | Upload a multipart `picture` file with `storage` set to `embedded`, `linked`, `catalog_folder` or `pictures_folder`. Supply `left`, `top`, `width` and `height` together for cropping. |
 | `DELETE /api/v1/movies/{number}/picture` | Clear the linked or embedded picture and return 204. |
 
-Movie write errors return JSON. Missing or invalid credentials return 401.
+Movie write errors return JSON. Missing or invalid credentials return 401. A wrong secret on a
+read also returns 401. Too many wrong secrets return 429.
 Disabled editing returns 405, read-only catalogs return 409, and invalid
 payloads return 422.
 
@@ -187,8 +190,8 @@ amc-web movies.json --host 127.0.0.1
 
 In a private PowerShell window you can read the generated value with
 `$env:AMC_WEB_EDITOR_SECRET` before starting the server. Keep it out of logs
-and screenshots. Open `http://127.0.0.1:6910/` and select **Sign in to edit**. Signed cookies
-expire after eight hours. Anonymous visitors retain read-only access by default.
+and screenshots. Open `http://127.0.0.1:6910/` and select **Sign in to edit**. A session
+ends after eight hours. Anonymous visitors retain read-only access by default.
 
 For access from another machine, keep AMC Python on loopback, add
 `--secure-cookies`, and use an HTTPS reverse proxy on the same host.
@@ -219,8 +222,8 @@ Upload a picture there, save it as a file, or remove it. Uploads have the same s
 limits and storage choices as movie pictures. XML catalogs link to the uploaded file.
 **Create Extras from pictures** adds an Extra for each file, up to 100 at a time.
 The movie detail page
-links web addresses and shows Extra pictures. It shows a linked picture only when
-the file is inside the catalog's folder.
+links web addresses and shows Extra pictures. It shows a linked picture only from
+[allowed folders](#pictures-in-other-folders).
 Check or uncheck a selection in one undoable save. **Select page** selects the
 displayed page. With JavaScript, the current tab remembers selection across
 pages of the same search. Invert page affects just this page. Select none
@@ -229,13 +232,16 @@ matches. Script previews accept 25 movies. Duplicate selection assigns new
 numbers. Edit selection replaces one shared field with a nonempty value.
 Export selection and Print selection open the export and report pages with
 the chosen movie numbers filled in.
-The server checks each source revision before writing. Without JavaScript,
+The server checks each source revision before writing. Forms for default values, catalog
+properties, custom fields, loans, renumbering, pictures and Undo also notice an old page. They
+then ask you to open the page again. Without JavaScript,
 use individual checkboxes on the current page.
 Setting `OMDB_API_KEY` adds an IMDb preview with checkboxes for which fields
 to apply.
 
 **Manage catalog** also has **Default values** for new movies and Extras. They include a
-picture, which must be a file inside the catalog folder, and a color tag for movies.
+picture, which must be a file in an [allowed folder](#pictures-in-other-folders), and a color tag
+for movies.
 **Catalog properties** shows the name, size and format of the file, and changes the owner,
 email, website and description. **Renumber movies** gives
 every movie a new number, from any first number. It can sort the catalog by up to three fields first.
@@ -243,7 +249,7 @@ every movie a new number, from any first number. It can sort the catalog by up t
 imports use.
 
 **Manage pictures** stores, copies, resizes, relinks or removes the pictures of many movies.
-It reads linked pictures only from inside the catalog folder. It can also give copied pictures new
+It reads linked pictures only from [allowed folders](#pictures-in-other-folders). It can also give copied pictures new
 names. The **pictures** export format downloads a ZIP of pictures under names you choose.
 
 Use **Manage catalog** for imports, exports, backups, batch picture assignment and clearing,
@@ -251,7 +257,7 @@ duplicate review, and undo/redo for recent editor changes. Media imports use
 a folder within `--media-root`
 (defaulting to the catalog directory). Choose the fields to fill, the picture storage, numbers and
 duplicates. Catalog imports can store, copy, link or leave out pictures, and add or replace
-Extras. Copies never replace a file. The server reads linked pictures only inside the catalog folder,
+Extras. Copies never replace a file. The server reads linked pictures only from allowed folders,
 or inside `--media-root` for a media import. The browser can remember these choices. Catalog and media previews must be
 confirmed before saving. The preview has notes about values that were kept, left out or changed. Files of DVD Profiler, GCstar
 and Kodi [work too](workflows.md#import-from-another-application). Jellyfin is on the desktop and command line only.
@@ -289,8 +295,8 @@ too. Use simple formatting tags without attributes, and close each tag inside th
 list where it starts. Styles, links and scripts are refused.
 
 **Pictures** on the export page copies, stores or leaves out artwork. Copied
-pictures arrive with the catalog in a ZIP. Only linked files inside the catalog
-folder are used. `picture-problems.txt` in the ZIP lists any that were skipped.
+pictures arrive with the catalog in a ZIP. Only linked files in
+[allowed folders](#pictures-in-other-folders) are used. `picture-problems.txt` in the ZIP lists any that were skipped.
 
 Choose **Assign pictures** after selecting movies, or enter their numbers
 from **Manage catalog → Assign pictures**. Upload one picture for all selected
@@ -463,6 +469,49 @@ Under **Movies**, choose checked movies, the filter you came from, or movies by
 number. Choose up to three sort fields if needed, each with its own direction. Landscape changes the print orientation. Use the
 preview's print button to print or save a PDF through the browser.
 
+## Pictures in other folders
+
+A catalog can link to a picture anywhere on the computer. The web server shows a linked
+picture only when the file is inside the catalog folder. Links on the disk and `..` are followed
+first. This keeps other pictures on the server private.
+
+If your pictures are in another folder, the person who runs the server can allow it:
+
+```console
+amc-web movies.json --picture-folder /srv/covers --picture-folder "/srv/more covers"
+```
+
+The `AMC_WEB_PICTURE_FOLDERS` environment variable adds more folders. Separate them with `:`, or
+with `;` on Windows. The server does not start if a folder is missing. Nobody can change
+the folders in the browser.
+
+The start message, **Manage catalog** and the movie page tell editors about pictures that are
+not shown. Readers only see that there is no picture. The desktop program shows all pictures as
+before. `--media-root` does not allow pictures by itself.
+
+## What each person can see
+
+| | Guest | Reader | Editor |
+| --- | --- | --- | --- |
+| Movies, search, statistics, reports | Yes, but not with `--private` | Yes | Yes |
+| Borrowers and loan history | Yes, but not with `--private` | Yes | Yes |
+| Comments, custom fields, the **File path** field | Yes, but not with `--private` | Yes | Yes |
+| Folders of pictures and media files | No | No | Yes |
+| Email address of the owner | No | No | Yes |
+| Archives, defaults and other data of AMC Python | No | No | Yes |
+| Reasons for a file that cannot be read | No | No | Yes |
+| Changes, imports, exports, backups, scripts | No | No | Yes |
+
+A guest is anyone who can reach the server. If borrowers, comments or paths in **File path** must
+stay private, use `--private`. There is no setting that hides single fields. For an open
+list, make a copy of the catalog without those values.
+
+A picture link outside the catalog folder shows only its file name to readers. A search
+cannot find a hidden value. Programs with the editor secret see the same as editors.
+
+Pages and pictures of a server with an editor secret are never stored by the browser. Files
+that somebody has downloaded or printed stay on that computer after you sign out.
+
 ## Private catalogs and reader accounts
 
 Stop any previous server on this port. Keep the editor secret from
@@ -484,9 +533,19 @@ secret. Readers see the full browsing data,
 including loan details. Only the editor can change the catalog. API clients
 can use the editor bearer token. A reader secret cannot authorize API writes.
 Sign out ends this session. **Sign out all browsers** ends all sessions.
-The server retains up to 1,024 sessions in memory and clears them on restart.
-Remove or rotate a compromised secret and restart to prevent new logins.
-Use HTTPS and secure cookies when proxying remote access.
+The server keeps up to 1,024 sessions in memory, and 256 for each account. A restart ends them all.
+
+To stop one reader at once, open **Manage catalog → Reader accounts** and choose **Block
+reader**. This ends the sessions of that person and refuses the secret until the server
+restarts. Then remove the account from `AMC_WEB_READERS`, or change its secret there.
+
+After ten wrong secrets in five minutes, more attempts from the same address wait a second. If
+several wait already, the answer is **Too many attempts**. Other addresses do not wait, and a
+browser that signed in before does not wait for the mistakes of others. Behind a proxy, the server
+uses the last address in `X-Forwarded-For`.
+
+Use HTTPS and secure cookies when proxying remote access. See
+[Behind a proxy](deployment.md#behind-a-proxy).
 
 ## Install and share
 

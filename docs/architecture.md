@@ -64,6 +64,8 @@
 | `web_api.py` | HTTP API mutation dispatch and input validation | Catalog persistence |
 | `web_scripts.py` | Browser Script Manager pages and form checks | Running scripts |
 | `web_edit.py` and `web_workflows.py` | Browser editor forms and shared catalog import/export handling | Tk widgets or storage internals |
+| `web_access.py`, `web_readers.py` | The table of all web addresses with the rights they need, limits for wrong secrets, checks of other websites, and blocking a reader | Pages of the catalog |
+| `reader_view.py`, `picture_access.py` | The catalog without private values, and the picture files that a server may read | Changes of the catalog and desktop windows |
 | `web_remember.py` | Cookies with the last export and import choices | Trust in stored values |
 | `mcp_server.py` | Typed catalog tools, resources, and transport setup | Catalog persistence |
 | `custom_fields.py`, `field_options.py` | Editable view of retained AMC custom-field definitions, options and values | Catalog persistence or widget layout |

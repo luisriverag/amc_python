@@ -250,6 +250,12 @@ def test_forms_need_the_same_origin(headers, foreign):
     assert foreign_form(headers) is foreign
 
 
+def test_browsers_may_name_the_origin_of_our_forms(path):
+    """With ``no-referrer``, a browser sends ``Origin: null`` for every form."""
+    with web_server(path) as (_, request):
+        assert request("/login")[1]["Referrer-Policy"] == "same-origin"
+
+
 def test_large_forms_need_a_session(path):
     with web_server(path) as (_, request):
         body = "secret=" + "x" * 3_000_000

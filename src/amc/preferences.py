@@ -36,6 +36,7 @@ from .presentation import VIEW_FILTERS as VALID_VIEW_FILTERS
 from .proxy import ProxySettings, proxy_record, stored_proxy
 from .search_sites import DEFAULT_SITES, SearchSite, site_records, stored_sites
 from .shortcuts import stored_keys
+from .sorting import sort_choices
 from .storage import _atomic_binary, _atomic_text
 from .suggestion_lists import SuggestionLists, lists_from_record, lists_record
 from .title_display import TitleStyle, stored_style, style_record
@@ -90,6 +91,9 @@ MAX_HISTORY_LIMIT = 1000
 RECENT_CATALOG_LIMIT = 8
 RECENT_TEMPLATE_LIMIT = 8
 RECENT_SCRIPT_LIMIT = 8
+# Older versions keep the first three fields.
+MOVIE_SORT_LIMIT = 64
+_SORT_FIELDS = frozenset(sort_choices({}))
 PRINT_PAPERS = ("A4", "Letter", "A5")
 PRINT_MARGINS = (14, 5, 10, 20, 25)
 PRINT_PRESET_LIMIT = 24
@@ -340,7 +344,7 @@ def load_preferences(path: str | Path) -> GuiPreferences:
 
     def sortable(name: object) -> bool:
         return isinstance(name, str) and (
-            name in MOVIE_COLUMN_NAMES or bool(re.fullmatch(r"custom_[^\W\d][\w.-]*", name))
+            name in _SORT_FIELDS or bool(re.fullmatch(r"custom_[^\W\d][\w.-]*", name))
         )
 
     sort_field = document.get("movie_sort_field")
@@ -476,7 +480,7 @@ def load_preferences(path: str | Path) -> GuiPreferences:
                 (name, reverse)
                 for name, reverse in secondary.items()
                 if sortable(name) and name != sort_field and isinstance(reverse, bool)
-            )[:2]
+            )[: MOVIE_SORT_LIMIT - 1]
             if isinstance(secondary, dict) and sortable(sort_field)
             else ()
         ),

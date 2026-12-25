@@ -65,12 +65,15 @@ def test_each_sort_field_has_its_own_direction():
     assert extras_order(rows, [("number", True)]) == [2, 1, 0]
     # Empty values stay last in both directions.
     assert extras_order(rows, [("category", True)])[-1] == 2
+    assert extras_order(
+        rows, [("category", False), ("tag", False), ("url", False), ("title", True)]
+    ) == [1, 0, 2]
     for bad in (
         ["title", "title"],
         [],
         ["unknown"],
         ["title:up"],
-        ["title", "tag", "url", "number"],
+        ["title", "tag", "url", "number", "title"],
     ):
         with pytest.raises(ValueError):
             keys_from_text(bad)

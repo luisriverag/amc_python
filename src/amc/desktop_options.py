@@ -33,6 +33,7 @@ PICTURE_BACKGROUNDS = {
 SCRIPT_PICTURE_PLACES = ("store", "catalog_folder", "pictures_folder", "link")
 MAX_RECENT = 20
 MAX_PICTURE_SIDE = 10_000
+MIN_THUMBNAIL, MAX_THUMBNAIL = 60, 240
 _TEXT_LIMIT = 4096
 _CHOICES = {
     "start_with": START_WITH,
@@ -44,6 +45,7 @@ _LIMITS = {
     "recent_catalogs": MAX_RECENT,
     "picture_width": MAX_PICTURE_SIDE,
     "picture_height": MAX_PICTURE_SIDE,
+    "thumbnail_width": MAX_THUMBNAIL,
 }
 
 
@@ -79,6 +81,10 @@ class DesktopOptions:
     chart_kind: str = ""
     chart_group: bool = True
     chart_empty_months: bool = True
+    # The thumbnails of movies. A width of 0 uses the size of the Grid Settings.
+    thumbnail_width: int = 0
+    thumbnail_titles: bool = True
+    thumbnail_checks: bool = False
 
 
 def stored_options(record: object) -> DesktopOptions:

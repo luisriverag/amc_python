@@ -28,7 +28,7 @@ EXTRA_GROUP_FIELDS = {
     )
 }
 SEPARATORS = (",", ";", "|", "/", "\\")
-SORT_KEY_LIMIT = 3
+SORT_KEY_LIMIT = len(EXTRA_ORDER_FIELDS)
 MIN_TILE, MAX_TILE = 64, 256
 _NAME_LIMIT = 128
 
@@ -56,6 +56,8 @@ class ExtrasView:
     empty_last: bool = False
     # The last choice in the Sort Extras window.
     sort_keys: tuple[tuple[str, bool], ...] = (("title", False),)
+    # The order on the screen only. Empty shows the order of the catalog.
+    shown_order: tuple[tuple[str, bool], ...] = ()
 
 
 def view_from_record(record: object) -> ExtrasView:
@@ -75,12 +77,13 @@ def view_from_record(record: object) -> ExtrasView:
         value = record.get(name)
         if isinstance(value, str) and value in allowed:
             values[name] = value
-    keys = record.get("sort_keys")
-    if isinstance(keys, (list, tuple)):
-        try:
-            values["sort_keys"] = checked_keys([tuple(key) for key in keys])
-        except (TypeError, ValueError):
-            pass
+    for name in ("sort_keys", "shown_order"):
+        keys = record.get(name)
+        if isinstance(keys, (list, tuple)) and keys:
+            try:
+                values[name] = checked_keys([tuple(key) for key in keys])
+            except (TypeError, ValueError):
+                pass
     return replace(view, **values)  # type: ignore[arg-type]
 
 
@@ -198,6 +201,20 @@ def extras_order(rows: Sequence[SupplementaryRow], keys: SortKeys) -> list[int]:
     return order
 
 
+def shown_groups(rows: Sequence[SupplementaryRow], view: ExtrasView) -> list[ExtraGroup]:
+    """Return the groups, or one group without a name, in the order of the screen."""
+    groups = [ExtraGroup("", tuple(range(len(rows))))]
+    if view.group:
+        groups = group_extras(rows, view.group, view)
+    if not view.shown_order:
+        return groups
+    rank = {index: place for place, index in enumerate(extras_order(rows, view.shown_order))}
+    return [
+        replace(group, indexes=tuple(sorted(group.indexes, key=rank.__getitem__)))
+        for group in groups
+    ]
+
+
 @dataclass
 class SortResult:
     movies: list[Movie]
@@ -232,10 +249,10 @@ def sort_movies(catalog: Catalog, numbers: Iterable[int], keys: SortKeys) -> Sor
 
 
 def keys_from_form(form: Mapping[str, str]) -> tuple[tuple[str, bool], ...]:
-    """Read sort, sort2, sort3 and their reverse boxes."""
+    """Read sort, sort2 and so on, with their reverse boxes."""
     return checked_keys(
         (form[f"sort{end}"], f"reverse{end}" in form)
-        for end in ("", "2", "3")
+        for end in ("", *map(str, range(2, SORT_KEY_LIMIT + 1)))
         if form.get(f"sort{end}")
     )
 

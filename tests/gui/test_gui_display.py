@@ -4187,9 +4187,11 @@ def test_selection_identity_reload_move_replace_and_partial_batch(real_root, tmp
     w._open_catalog_path(str(second))
     moved = first.with_name("Moved.json")
     first.rename(moved)
-    with patch("tkinter.messagebox.showerror") as error:
+    # The earlier versions beside the moved file are offered together with the reason.
+    with patch("tkinter.messagebox.askyesno", return_value=False) as error:
         w._open_catalog_path(str(first))
         error.assert_called_once()
+        assert "Could not open catalog" in error.call_args.args[0]
     assert w.path == second
     w._open_catalog_path(str(moved))
     assert not w.table.selection() and not w.search_text.get()
@@ -5242,8 +5244,12 @@ def test_html_template_export_offers_recent_templates_and_sizes(real_root, tmp_p
         with (
             patch("amc.gui_transfer.messagebox.showerror") as error,
             patch("amc.gui_transfer.messagebox.showinfo"),
+            patch("tkinter.messagebox.askyesno", return_value=True) as ask,
         ):
             _buttons(dialog)["Export..."].invoke()
+        # Another size replaces the picture of the last export, after a question.
+        assert ask.call_count == (width == "20")
+        assert not ask.called or "cover.png" in ask.call_args.args[1]
         message = error.call_args.args[1] if error.called else ""
         if message:
             dialog.destroy()

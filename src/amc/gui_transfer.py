@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 from .application import CatalogService
 from .catalog import Catalog
 from .csv_sources import inspect_csv
+from .gui_backups import ask_restore
 from .gui_common import _SERVICE_ERRORS, make_modal
 from .gui_folders import pick
 from .gui_import import (
@@ -346,14 +347,14 @@ def restore_catalog(self: CatalogWindow) -> None:
     )
     if not selected:
         return
-    if not messagebox.askyesno(
-        local(self, "Restore catalog"),
-        local(self, "Replace the current catalog with this validated backup?"),
-        parent=self,
-    ):
-        return
     try:
-        self.service.restore(selected)
+        preview = self.service.preview_restore(selected)
+        if not ask_restore(self, self, preview):
+            return
+        if preview.disk_changed is True:
+            self.service.restore(selected, seen=preview)
+        else:
+            self.service.restore(selected)
     except _SERVICE_ERRORS as error:
         messagebox.showerror(local(self, "Could not restore catalog"), str(error), parent=self)
         return

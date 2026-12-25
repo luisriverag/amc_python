@@ -816,6 +816,7 @@ def test_window_html_export_with_ant_template_renders_full_and_individual():
         max_height=None,
         line_break="<br>",
         unresized=[],
+        replace_files=False,
     )
     showinfo.assert_called_once()
 

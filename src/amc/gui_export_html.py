@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import tkinter as tk
 from collections.abc import Mapping
+from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 from typing import TYPE_CHECKING
 
@@ -12,6 +13,7 @@ from .gui_common import _SERVICE_ERRORS, make_modal
 from .gui_export import flag_text, open_exported
 from .gui_folders import pick
 from .gui_saved_choices import SettingsBar
+from .html_template import FilesExistError
 from .template_files import recent_templates, remember_templates
 from .translations import local
 
@@ -264,6 +266,27 @@ class HtmlTemplateDialog:
             parent=self.dialog,
         )
 
+    def _may_replace(self, paths: list[Path]) -> bool:
+        """Name the files that would be lost. The save window already asked about the page."""
+        page = Path(self.destination).absolute()
+        paths = [path for path in paths if path.absolute() != page]
+        if not paths:
+            return True
+        names = [str(path) for path in paths[:8]]
+        if len(paths) > len(names):
+            names.append(f"(+{len(paths) - len(names)})")
+        return messagebox.askyesno(
+            local(self.dialog, "Replace files?"),
+            local(self.window, "This export replaces {count} existing files:").format(
+                count=len(paths)
+            )
+            + "\n"
+            + "\n".join(names),
+            parent=self.dialog,
+            default=messagebox.NO,
+            icon=messagebox.WARNING,
+        )
+
     def accept(self) -> None:
         full, individual = self.full.get(), self.individual.get()
         if not full and not individual:
@@ -281,8 +304,10 @@ class HtmlTemplateDialog:
             return
         unresized: list[str] = []
         copying = self.copy_pictures.get()
-        try:
-            written = self.window.service.export_html_template(
+
+        def export(replace_files: bool) -> list[Path]:
+            unresized.clear()
+            return self.window.service.export_html_template(
                 self.destination,
                 full_template=self.full_template.get() if full else None,
                 individual_template=self.individual_template.get() if individual else None,
@@ -298,7 +323,16 @@ class HtmlTemplateDialog:
                 max_width=_pixels(self.max_width.get()) if copying else None,
                 max_height=_pixels(self.max_height.get()) if copying else None,
                 unresized=unresized,
+                replace_files=replace_files,
             )
+
+        try:
+            try:
+                written = export(False)
+            except FilesExistError as existing:
+                if not self._may_replace(existing.paths):
+                    return
+                written = export(True)
         except _SERVICE_ERRORS as error:
             messagebox.showerror(
                 local(self.dialog, "Could not export catalog"), str(error), parent=self.dialog

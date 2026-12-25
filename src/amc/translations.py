@@ -2907,6 +2907,170 @@ _COMMANDS = {
         "Las actualizaciones de películas existentes no toman los valores extra.",
         "Les mises à jour de films existants ne prennent pas les valeurs supplémentaires.",
     ),
+    # Backups and recovery.
+    "Result of check": ("Comprobación", "Vérification"),
+    "Kind": ("Clase", "Type"),
+    "Checking…": ("Comprobando…", "Vérification…"),
+    "Good": ("Correcta", "Correcte"),
+    "Cannot be read": ("No se puede leer", "Illisible"),
+    "Automatic, before a change": (
+        "Automática, antes de un cambio",
+        "Automatique, avant un changement",
+    ),
+    "Before the last large change": (
+        "Antes del último cambio grande",
+        "Avant le dernier grand changement",
+    ),
+    "Previous version of the file": (
+        "Versión anterior del archivo",
+        "Version précédente du fichier",
+    ),
+    "Kept before a restore": ("Guardada antes de restaurar", "Gardée avant une restauration"),
+    "Kept before a sync": (
+        "Guardada antes de sincronizar",
+        "Gardée avant une synchronisation",
+    ),
+    "Made by a person": ("Hecha por una persona", "Faite par une personne"),
+    "Copy in another folder": ("Copia en otra carpeta", "Copie dans un autre dossier"),
+    "Portable archive": ("Archivo portátil", "Archive portable"),
+    "Back Up Now": ("Hacer copia ahora", "Sauvegarder maintenant"),
+    "Look in Folder...": ("Buscar en una carpeta...", "Chercher dans un dossier..."),
+    "Look for backups in a folder": (
+        "Buscar copias de seguridad en una carpeta",
+        "Chercher des sauvegardes dans un dossier",
+    ),
+    "Show Folder": ("Mostrar carpeta", "Afficher le dossier"),
+    "Archive Report...": ("Informe del archivo...", "Rapport de l’archive..."),
+    "Archive Report": ("Informe del archivo", "Rapport de l’archive"),
+    "Preview and Restore...": ("Ver cambios y restaurar...", "Aperçu et restauration..."),
+    "Restore as New File...": (
+        "Restaurar como archivo nuevo...",
+        "Restaurer dans un nouveau fichier...",
+    ),
+    "Save as Text...": ("Guardar como texto...", "Enregistrer en texte..."),
+    "Checking the backups…": ("Comprobando las copias…", "Vérification des sauvegardes…"),
+    "There are no backups yet.": (
+        "Todavía no hay copias de seguridad.",
+        "Il n’y a pas encore de sauvegarde.",
+    ),
+    "None of these backups can be read.": (
+        "No se puede leer ninguna de estas copias.",
+        "Aucune de ces sauvegardes n’est lisible.",
+    ),
+    "Last good backup: {date}, {count} movies.": (
+        "Última copia correcta: {date}, {count} películas.",
+        "Dernière sauvegarde correcte : {date}, {count} films.",
+    ),
+    "Not reachable now: {folders}": (
+        "Sin acceso ahora: {folders}",
+        "Inaccessible pour le moment : {folders}",
+    ),
+    "There are backups of this catalog. Show them?": (
+        "Hay copias de seguridad de este catálogo. ¿Mostrarlas?",
+        "Il existe des sauvegardes de ce catalogue. Les afficher ?",
+    ),
+    "Save the catalog under another name now, together with these edits?": (
+        "¿Guardar ahora el catálogo con otro nombre, junto con estos cambios?",
+        "Enregistrer maintenant le catalogue sous un autre nom, avec ces modifications ?",
+    ),
+    "Undo goes back. The earlier file is also in the list of backups.": (
+        "Deshacer vuelve atrás. El archivo anterior también está en la lista de copias.",
+        "Annuler revient en arrière. L’ancien fichier est aussi dans la liste des sauvegardes.",
+    ),
+    "The backup has {count} movies.": (
+        "La copia tiene {count} películas.",
+        "La sauvegarde contient {count} films.",
+    ),
+    "The current file is missing or cannot be read.": (
+        "El archivo actual falta o no se puede leer.",
+        "Le fichier actuel est absent ou illisible.",
+    ),
+    "The current catalog has {count} movies.": (
+        "El catálogo actual tiene {count} películas.",
+        "Le catalogue actuel contient {count} films.",
+    ),
+    "Movies that would be removed: {count}.": (
+        "Películas que se quitarían: {count}.",
+        "Films qui seraient supprimés : {count}.",
+    ),
+    "Movies that would come back: {count}.": (
+        "Películas que volverían: {count}.",
+        "Films qui reviendraient : {count}.",
+    ),
+    "Movies that would change: {count}.": (
+        "Películas que cambiarían: {count}.",
+        "Films qui changeraient : {count}.",
+    ),
+    "Other catalog data, such as fields or loans, would change.": (
+        "Cambiarían otros datos del catálogo, como campos o préstamos.",
+        "D’autres données du catalogue changeraient, comme les champs ou les prêts.",
+    ),
+    "The backup has the same content as the current catalog.": (
+        "La copia tiene el mismo contenido que el catálogo actual.",
+        "La sauvegarde a le même contenu que le catalogue actuel.",
+    ),
+    "Another program changed the current file after it was opened.": (
+        "Otro programa cambió el archivo actual después de abrirlo.",
+        "Un autre programme a modifié le fichier actuel après son ouverture.",
+    ),
+    "Picture files that are not found: {count}.": (
+        "Archivos de imagen que no se encuentran: {count}.",
+        "Fichiers d’image introuvables : {count}.",
+    ),
+    "The current file is kept as a backup first.": (
+        "Antes se guarda una copia del archivo actual.",
+        "Le fichier actuel est d’abord gardé comme sauvegarde.",
+    ),
+    "In the archive: {movies} movies with their loans, fields and history.": (
+        "En el archivo: {movies} películas con sus préstamos, campos e historial.",
+        "Dans l’archive : {movies} films avec leurs prêts, champs et historique.",
+    ),
+    "Pictures: {linked} linked, {stored} stored in the catalog.": (
+        "Imágenes: {linked} enlazadas, {stored} guardadas en el catálogo.",
+        "Images : {linked} liées, {stored} stockées dans le catalogue.",
+    ),
+    "HTML templates: {templates}. Scripts: {scripts}.": (
+        "Plantillas HTML: {templates}. Guiones: {scripts}.",
+        "Modèles HTML : {templates}. Scripts : {scripts}.",
+    ),
+    "Pictures that were not found or cannot be read: {count}.": (
+        "Imágenes que no se encuentran o no se pueden leer: {count}.",
+        "Images introuvables ou illisibles : {count}.",
+    ),
+    "Media files to copy yourself: {count}.": (
+        "Archivos multimedia que debes copiar tú: {count}.",
+        "Fichiers multimédias à copier vous-même : {count}.",
+    ),
+    "Not in the archive: preferences, the Undo list and automatic backups.": (
+        "No están en el archivo: las preferencias, la lista de Deshacer y las copias automáticas.",
+        "Absents de l’archive : les préférences, la liste d’annulation et les sauvegardes automatiques.",
+    ),
+    "Pictures that are not in the archive": (
+        "Imágenes que no están en el archivo",
+        "Images absentes de l’archive",
+    ),
+    "Media files that are not in the archive": (
+        "Archivos multimedia que no están en el archivo",
+        "Fichiers multimédias absents de l’archive",
+    ),
+    "not found": ("no encontrado", "introuvable"),
+    "Also put your own scripts in the archive?": (
+        "¿Incluir también tus guiones en el archivo?",
+        "Mettre aussi vos scripts dans l’archive ?",
+    ),
+    "The archive cannot hold {count} pictures. Make it without them?": (
+        "El archivo no puede incluir {count} imágenes. ¿Crearlo sin ellas?",
+        "L’archive ne peut pas contenir {count} images. La créer sans elles ?",
+    ),
+    "Some files must be copied separately. They are listed in {path}.": (
+        "Algunos archivos deben copiarse aparte. Están en la lista {path}.",
+        "Certains fichiers doivent être copiés séparément. Leur liste est dans {path}.",
+    ),
+    "Replace files?": ("¿Reemplazar archivos?", "Remplacer des fichiers ?"),
+    "This export replaces {count} existing files:": (
+        "Esta exportación reemplaza {count} archivos existentes:",
+        "Cette exportation remplace {count} fichiers existants :",
+    ),
 }
 
 

@@ -19,6 +19,7 @@ from PIL import Image, UnidentifiedImageError
 
 from .accessibility import choose, describe
 from .custom_fields import shown_custom_fields, with_custom_values
+from .gui_backups import saved_elsewhere
 from .gui_common import _IMAGE_FILETYPES, _SERVICE_ERRORS, make_modal
 from .gui_custom_values import build_custom_field
 from .gui_folders import pick
@@ -935,12 +936,9 @@ class MovieEditor:
         except _SERVICE_ERRORS as error:
             if copies is not None:
                 copies.discard()
-            messagebox.showerror(
-                local(self.dialog, "Could not save movie"),
-                local(self.dialog, "Your edits are still in the editor.") + "\n\n" + str(error),
-                parent=self.dialog,
-            )
-            return False
+            title = local(self.dialog, "Could not save movie")
+            # With another place for the catalog, the same edits can be saved again.
+            return saved_elsewhere(self.window, self.dialog, title, error) and self.persist()
         note_used_values(
             self.window, {name: [getattr(replacement, name)] for name in SUGGESTED_FIELDS}
         )

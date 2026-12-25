@@ -129,6 +129,7 @@ def _file_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
     file_menu.add_command(label="Export...", command=self.export_catalog)
     file_menu.add_command(label="Export HTML Template...", command=self.export_html_template_dialog)
     file_menu.add_separator()
+    file_menu.add_command(label="Backups...", command=self.open_backups)
     file_menu.add_command(label="Backup...", command=self.backup_catalog)
     from .portable import migration_wizard
 

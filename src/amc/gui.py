@@ -24,6 +24,7 @@ from tkinterweb import HtmlFrame
 
 from . import (
     __version__,
+    gui_backups,
     gui_editor,
     gui_export,
     gui_export_html,
@@ -78,7 +79,7 @@ from .library_tools import (
     media_file,
 )
 from .model import Movie
-from .new_catalogs import startup_path, with_fields_of
+from .new_catalogs import startup_path, unused_path, with_fields_of
 from .preferences import (
     DEFAULT_TOOLBAR_COMMANDS,
     MAX_HISTORY_LIMIT,
@@ -268,6 +269,7 @@ class CatalogWindow(ttk.Frame):
     backup_catalog = gui_transfer.backup_catalog
     restore_catalog = gui_transfer.restore_catalog
     recover_snapshot = gui_transfer.recover_snapshot
+    open_backups = gui_backups.open_backups
     update_from_imdb = gui_transfer.update_from_imdb
     export_nfo = gui_transfer.export_nfo
 
@@ -1455,7 +1457,8 @@ class CatalogWindow(ttk.Frame):
         try:
             self.service.open(selected)
         except _SERVICE_ERRORS as error:
-            messagebox.showerror(local(self, "Could not open catalog"), str(error), parent=self)
+            title = local(self, "Could not open catalog")
+            gui_backups.offer_backups(self, Path(selected), title, error)
             return
         self._path_changed()
         if not self.service.is_writable:
@@ -1469,7 +1472,8 @@ class CatalogWindow(ttk.Frame):
         try:
             self.service.reload()
         except _SERVICE_ERRORS as error:
-            messagebox.showerror(local(self, "Could not reload catalog"), str(error), parent=self)
+            title = local(self, "Could not reload catalog")
+            gui_backups.offer_backups(self, self.service.path, title, error)
             return
         self._discard_untracked_selection()
         self.refresh()
@@ -1887,6 +1891,20 @@ def set_app_icon(root: tk.Tk) -> None:
     root.iconphoto(True, icon)
 
 
+def _first_window(root: tk.Tk, path: Path) -> CatalogWindow:
+    """Open the main window. A damaged catalog opens an empty one, with its backups."""
+    try:
+        return CatalogWindow(root, path)
+    except _SERVICE_ERRORS as error:
+        problem = error
+    for child in root.winfo_children():
+        child.destroy()
+    window = CatalogWindow(root, unused_path(path))
+    title = local(window, "Could not open catalog")
+    root.after_idle(lambda: gui_backups.offer_backups(window, path, title, problem))
+    return window
+
+
 def run(path: Path) -> None:
     root = tk.Tk()
     try:
@@ -1898,7 +1916,7 @@ def run(path: Path) -> None:
     set_app_icon(root)
     root.title(f"AMC Python — {path.name}")
     root.minsize(760, 480)
-    window = CatalogWindow(root, path)
+    window = _first_window(root, path)
     if (
         path in (default_catalog_path(), default_catalog_path(default_preferences_path().parent))
         and not path.exists()

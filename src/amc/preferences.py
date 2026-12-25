@@ -295,20 +295,15 @@ def _is_preferences(document: object) -> TypeGuard[dict[str, Any]]:
 
 
 def _keep_unreadable(path: Path) -> None:
-    """Copy a file that did not load, because the next save would replace it."""
+    """Copy a file that did not load, because the next save replaces it."""
+    copy = path.with_name(f"{path.stem}.damaged{path.suffix}")
     try:
         data = path.read_bytes()
+        if data.strip() and not copy.exists():
+            with _atomic_binary(copy) as stream:
+                stream.write(data)
     except OSError:
         return
-    try:
-        if not data.strip() or _is_preferences(json.loads(data.decode("utf-8"))):
-            return
-    except (RecursionError, ValueError):
-        pass
-    copy = path.with_name(f"{path.stem}.damaged{path.suffix}")
-    if not copy.exists():
-        with _atomic_binary(copy) as stream:
-            stream.write(data)
 
 
 def load_preferences(path: str | Path) -> GuiPreferences:
@@ -324,9 +319,12 @@ def load_preferences(path: str | Path) -> GuiPreferences:
     try:
         with path.open(encoding="utf-8") as stream:
             document = json.load(stream)
-    except (OSError, RecursionError, ValueError):
+    except OSError:
         return defaults
+    except (RecursionError, ValueError):
+        document = None
     if not _is_preferences(document):
+        _keep_unreadable(path)
         return defaults
     view_filter = document.get("view_filter")
     layout = document.get("layout")
@@ -594,6 +592,5 @@ def save_preferences(preferences: GuiPreferences, path: str | Path) -> None:
     except UnicodeEncodeError:
         # A Linux path can hold bytes that are not UTF-8.
         text = json.dumps(document, indent=2)
-    _keep_unreadable(Path(path))
     with _atomic_text(Path(path)) as stream:
         stream.write(text + "\n")

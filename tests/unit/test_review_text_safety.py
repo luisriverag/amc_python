@@ -21,6 +21,7 @@ from amc.filename_rules import FilenameRule, clean_filename
 from amc.folders import FolderSettings
 from amc.media import merge_media_parts
 from amc.model import Movie
+from amc.omdb import fetch_poster
 from amc.picture_tools import PictureJob, _Files
 from amc.preferences import GuiPreferences, load_preferences, save_preferences
 from amc.storage import _original_field_order, load, save, save_xml
@@ -190,3 +191,10 @@ def test_preferences_can_hold_a_path_that_is_not_utf8(tmp_path):
     save_preferences(GuiPreferences(last_catalog=name, player="é"), path)
     loaded = load_preferences(path)
     assert (loaded.last_catalog, loaded.player) == (name, "é")
+
+
+def test_a_poster_address_cannot_name_a_local_file(tmp_path):
+    path = tmp_path / "secret.txt"
+    path.write_text("secret", encoding="utf-8")
+    with pytest.raises(ValueError, match="http"):
+        fetch_poster(path.as_uri())

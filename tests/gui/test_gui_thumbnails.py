@@ -40,6 +40,8 @@ def _window(real_root, tmp_path: Path, movies, group: str = "", **options) -> Ca
     if group:
         window.group_field_picker.set(group)
         window.group_field_picker.event_generate("<<ComboboxSelected>>")
+    # Windows does not give the focus to a new window by itself when nobody is there.
+    real_root.focus_force()
     real_root.update()
     return window
 

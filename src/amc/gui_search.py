@@ -7,19 +7,13 @@ import json
 import random
 import tkinter as tk
 from dataclasses import asdict, replace
-from tkinter import messagebox, simpledialog, ttk
+from tkinter import messagebox, simpledialog
 from typing import TYPE_CHECKING
 
-from .advanced_search import (
-    SEARCH_EXAMPLE,
-    SEARCH_OPERATORS,
-    compile_search,
-    insertion_point,
-    search_fields,
-)
 from .catalog import SEARCH_FIELDS
 from .grouping import stored_group_options
-from .gui_common import _SEARCH_FIELD_BY_LABEL, make_modal
+from .gui_advanced_search import _compiled, error_text
+from .gui_common import _SEARCH_FIELD_BY_LABEL
 from .gui_grouping import is_group_name
 from .preferences import VALID_VIEW_FILTERS
 from .translations import local
@@ -134,14 +128,12 @@ def _load_filter(
     restoring: bool = False,
 ) -> None:
     try:
-        predicate = (
-            compile_search(expression, self.service.catalog.metadata) if expression else None
-        )
-    except (ValueError, RecursionError) as error:
+        predicate = _compiled(self, expression)
+    except ValueError as error:
         if restoring:
             self._load_filter("", SEARCH_FIELDS[0][0], "All", False, False, "", "None", None)
             return
-        messagebox.showerror(local(self, "Saved Filter"), str(error), parent=self)
+        messagebox.showerror(local(self, "Saved Filter"), error_text(self, error), parent=self)
         return
     self._setting_filters = True
     try:
@@ -203,67 +195,6 @@ def clear_filters(self: CatalogWindow) -> None:
     self._load_filter("", SEARCH_FIELDS[0][0], "All", False, False, "", "None", None)
     self._save_preferences()
     self._focus_catalog_results()
-
-
-def open_advanced_search(self: CatalogWindow) -> None:
-    dialog = tk.Toplevel(self)
-    dialog.title("Advanced Search")
-    dialog.transient(self.winfo_toplevel())
-    body = ttk.Frame(dialog, padding=12)
-    body.pack(fill="both", expand=True)
-    ttk.Label(body, text="Search expression").pack(anchor="w")
-    expression = tk.StringVar(dialog, value=self._advanced_search)
-    entry = ttk.Entry(body, textvariable=expression, width=48)
-    entry.pack(fill="x", pady=(4, 6))
-    insertions = ttk.Frame(body)
-    insertions.pack(fill="x", pady=4)
-
-    def add_picker(caption: str, choices: list[tuple[str, str]]) -> None:
-        """Add a list that puts text at the cursor. Its caption stays in view."""
-        texts = {f"{local(self, name)}   {text.strip()}": text for name, text in choices}
-        picker = ttk.Combobox(insertions, values=list(texts), state="readonly", width=34)
-
-        def insert(_event: tk.Event) -> None:
-            text = texts[picker.get()]
-            picker.set(local(self, caption))
-            picker.selection_clear()
-            start = entry.index("insert")
-            entry.insert(start, text)
-            entry.focus_set()
-            entry.selection_clear()
-            entry.icursor(start + insertion_point(text))
-
-        picker.set(local(self, caption))
-        picker.bind("<<ComboboxSelected>>", insert)
-        picker.pack(side="left", expand=True, fill="x", padx=(0, 4))
-
-    add_picker("Insert field", search_fields(self.service.catalog.metadata))
-    add_picker("Insert operator", list(SEARCH_OPERATORS))
-    ttk.Label(body, text=f"{local(self, 'Example:')} {SEARCH_EXAMPLE}").pack(anchor="w")
-    error_text = tk.StringVar(dialog)
-    ttk.Label(body, textvariable=error_text, wraplength=320).pack(anchor="w")
-
-    def apply() -> None:
-        text = expression.get().strip()
-        try:
-            predicate = compile_search(text, self.service.catalog.metadata) if text else None
-        except ValueError as error:
-            error_text.set(str(error))
-            entry.focus_set()
-            return
-        self._advanced_search = text
-        self._advanced_predicate = predicate
-        dialog.destroy()
-        self.refresh()
-        self._focus_catalog_results()
-
-    actions = ttk.Frame(body)
-    actions.pack(fill="x", pady=(8, 0))
-    ttk.Button(actions, text="Apply", command=apply).pack(side="right")
-    ttk.Button(actions, text="Cancel", command=dialog.destroy).pack(side="right", padx=4)
-    dialog.bind("<Escape>", lambda _event: dialog.destroy())
-    dialog.bind("<Return>", lambda _event: apply())
-    make_modal(dialog, focus=entry)
 
 
 def go_to_movie_number(self: CatalogWindow) -> None:

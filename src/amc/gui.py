@@ -24,6 +24,7 @@ from tkinterweb import HtmlFrame
 
 from . import (
     __version__,
+    gui_advanced_search,
     gui_backups,
     gui_editor,
     gui_export,
@@ -200,7 +201,8 @@ class CatalogWindow(ttk.Frame):
     clear_search = gui_search.clear_search
     _focus_catalog_results = gui_search._focus_catalog_results
     clear_filters = gui_search.clear_filters
-    open_advanced_search = gui_search.open_advanced_search
+    open_advanced_search = gui_advanced_search.open_advanced_search
+    _advanced_matches = gui_advanced_search._advanced_matches
     _change_movie_group_field = gui_grouping._change_movie_group_field
     _change_movie_group = gui_grouping._change_movie_group
     _filter_movie_group = gui_grouping._filter_movie_group
@@ -995,8 +997,7 @@ class CatalogWindow(ttk.Frame):
                 for m in movies
                 if matches(self.service.catalog.metadata, m.number, self._collection_rule)
             ]
-        if self._advanced_predicate is not None:
-            movies = [movie for movie in movies if self._advanced_predicate(movie)]
+        movies = self._advanced_matches(movies)
         if self.sort_field:
             keys = ((self.sort_field, self.sort_reverse), *self._preferences.movie_secondary_sort)
             movies = sort_by_keys(movies, metadata, keys, reverse=self.search_reverse.get())

@@ -56,6 +56,7 @@ _MAX_STEPS = 60
 _MAX_MONTHS = 120
 _MAX_LABEL = 128
 _LARGEST_NUMBER = Decimal(10) ** 15
+_MAX_DECIMALS = 40
 _ROMAN = re.compile(r"\s*[IVX]{1,4}\s*")
 
 
@@ -331,7 +332,10 @@ def _number(value: object) -> Decimal | None:
         number = Decimal(str(value).strip().replace(",", "."))
     except InvalidOperation:
         return None
-    return number if number.is_finite() and abs(number) < _LARGEST_NUMBER else None
+    if not number.is_finite() or abs(number) >= _LARGEST_NUMBER:
+        return None
+    # A tiny number such as 1e-999999 would fill the page with zeros.
+    return number if number == 0 or number.adjusted() > -_MAX_DECIMALS else None
 
 
 def _plain(number: Decimal) -> str:

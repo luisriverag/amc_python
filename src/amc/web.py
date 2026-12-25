@@ -1847,6 +1847,9 @@ for (const form of document.querySelectorAll("[data-picture-form]")) {
 
 def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
+        # A visitor who stops reading or sending must not hold up the others.
+        timeout = 60
+
         def log_request(self, code="-", size="-"):
             # URLs can contain catalog searches, movie names and preview tokens.
             self.log_message("HTTP %s %s", code, size)
@@ -3669,7 +3672,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             if location is not None:
                 cookie = None
                 if path.endswith("/picture") and form.get("remember") == "1":
-                    storage = UPLOAD_STORAGE[form["storage"]]
+                    storage = UPLOAD_STORAGE[form.get("storage", "Embedded")]
                     cookie = preferences_cookie(
                         with_drop_choice(self._preferences(), storage), secure=auth.secure
                     )
@@ -3744,7 +3747,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             draft = "\n\n".join(
                 f"{command_label(lang, name.replace('_', ' ').capitalize())}\n{value}"
                 for name, value in form.items()
-                if name not in {"csrf", "revision"}
+                if name not in {"csrf", "revision", "custom_revision"}
             )
             return (
                 f"<label>{html.escape(command_label(lang, 'Submitted draft'))} "

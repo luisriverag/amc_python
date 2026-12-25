@@ -57,7 +57,7 @@ def stored_folders(record: object) -> FolderSettings:
         if (kind and kind not in KINDS) or not isinstance(item, Mapping):
             continue
         mode, fixed, last = item.get("mode"), _folder(item.get("fixed")), _folder(item.get("last"))
-        if mode not in MODES or (mode == "fixed" and not fixed):
+        if not isinstance(mode, str) or mode not in MODES or (mode == "fixed" and not fixed):
             mode = "standard"
         rules.append((kind, FolderRule(mode, fixed, last)))
     return FolderSettings(tuple(rules), record.get("same_for_all") is True)

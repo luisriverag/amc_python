@@ -88,6 +88,13 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 - Import CSV files without a heading row.
 - Renumber by up to three fields on the desktop, web and command line.
 - Fill a new movie from a media file on the desktop. Turn this on in Preferences.
+- **Fixed:** An export can no longer replace the open catalog. Exports, saved pictures and field definition files now refuse its name. Before, the command line could lose the whole catalog this way.
+- **Fixed:** Control characters, for example from pasted text, no longer hide the Extras or custom fields of a movie in catalogs that came from XML. Extras and values that were hidden this way show again. They also no longer make an XML export unreadable, and such files open now.
+- **Fixed:** XML exports with CSV columns such as `My Column` can be opened again. The name becomes `My_Column`.
+- **Fixed:** The web movie form no longer puts values in the wrong custom field when the fields changed after the form was opened. An old Loans page no longer returns a newer loan.
+- **Fixed:** Expressions for file names and disk marks stop after two seconds instead of blocking the program or the web server. The web server also disconnects visitors who stop sending for a minute.
+- **Fixed:** A preferences file that cannot be read is copied to `gui-preferences.damaged.json` before new preferences replace it. Preferences are saved also when a folder name is not valid UTF-8.
+- **Fixed:** A CSV import keeps text in URL fields that is not a full address, such as `www.example.com`.
 
 ## [0.9.3] - 2026-12-24
 

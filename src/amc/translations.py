@@ -702,6 +702,12 @@ _COMMANDS = {
         "¿Cerrar el editor y descartar los cambios sin guardar?",
         "Fermer l’éditeur et abandonner les modifications non enregistrées ?",
     ),
+    "The custom fields of this catalog changed. Enter their values again and save.": (
+        "Los campos personalizados de este catálogo cambiaron. Escribe sus valores otra vez "
+        "y guarda.",
+        "Les champs personnalisés de ce catalogue ont changé. Saisissez de nouveau leurs "
+        "valeurs, puis enregistrez.",
+    ),
     "A title is required.": ("Se requiere un título.", "Un titre est obligatoire."),
     "Choose a poster before enabling Embed.": (
         "Elige un cartel antes de activar Incrustar.",

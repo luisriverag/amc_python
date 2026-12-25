@@ -53,9 +53,14 @@ class CustomColumns:
 
     def filled(self, movie: Movie, cells: Mapping[str, str]) -> Movie:
         """Return the movie with the text of its custom columns."""
-        changes = {}
+        changes: dict[str, str] = {}
         for name, text in cells.items():
             field = self.fields[name]
+            if field.kind == "ftUrl":
+                # The original keeps any text here, such as www.example.com, and so does the
+                # export. One such value must not stop the whole import.
+                changes |= {field.tag: text} if text else {}
+                continue
             value = convert_value(text, field.kind)
             if value is None:
                 # The message of the form names the field and its type.

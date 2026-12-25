@@ -2753,6 +2753,202 @@ _COMMANDS = {
         "El archivo del catálogo conserva los valores extra, pero las ventanas de películas no los muestran. Para ver uno, añada antes de importar un campo personalizado con el mismo nombre.",
         "Le fichier du catalogue garde les valeurs supplémentaires, mais les fenêtres des films ne les montrent pas. Pour en voir une, ajoutez un champ personnalisé du même nom avant l’importation.",
     ),
+    "View Page": ("Ver página", "Voir la page"),
+    "Find More": ("Buscar más", "Chercher plus"),
+    "Skip This Movie": ("Omitir esta película", "Passer ce film"),
+    "Stop the Run": ("Detener la ejecución", "Arrêter l’exécution"),
+    "Locks saved. Preview the script again.": (
+        "Protecciones guardadas. Vuelve a previsualizar el guion.",
+        "Protection enregistrée. Prévisualisez de nouveau le script.",
+    ),
+    "Save Locks": ("Guardar protecciones", "Enregistrer la protection"),
+    "Clear Recent Scripts": ("Borrar guiones recientes", "Effacer les scripts récents"),
+    "No recent scripts": ("No hay guiones recientes", "Aucun script récent"),
+    "Recent Scripts": ("Guiones recientes", "Scripts récents"),
+    "Locked": ("Protegido", "Protégé"),
+    "Scripts cannot change the fields with a check mark. This choice is saved in the catalog.": (
+        "Los guiones no pueden cambiar los campos marcados. Esta elección se guarda en el catálogo.",
+        "Les scripts ne peuvent pas modifier les champs cochés. Ce choix est enregistré dans le catalogue.",
+    ),
+    "Custom field": ("Campo personalizado", "Champ personnalisé"),
+    "File name of the script": ("Nombre del archivo del guion", "Nom du fichier du script"),
+    "New Script": ("Nuevo guion", "Nouveau script"),
+    "Save Script As": ("Guardar guion como", "Enregistrer le script sous"),
+    "The files have no differences.": (
+        "Los archivos no tienen diferencias.",
+        "Les fichiers n’ont aucune différence.",
+    ),
+    "Replace changed files": ("Reemplazar archivos modificados", "Remplacer les fichiers modifiés"),
+    "Previous Versions": ("Versiones anteriores", "Versions précédentes"),
+    "The copy in use: {origin}": ("La copia en uso: {origin}", "La copie utilisée : {origin}"),
+    "Checksum (SHA-256): {sum}": (
+        "Suma de control (SHA-256): {sum}",
+        "Somme de contrôle (SHA-256) : {sum}",
+    ),
+    "Installing does not run the script or allow web access. All files change together, and you can go back with Previous Versions.": (
+        "La instalación no ejecuta el guion ni permite el acceso web. Todos los archivos cambian juntos y puedes volver atrás con Versiones anteriores.",
+        "L’installation n’exécute pas le script et n’autorise pas l’accès au web. Tous les fichiers changent ensemble, et vous pouvez revenir en arrière avec Versions précédentes.",
+    ),
+    "{name} from {source}": ("{name} de {source}", "{name} de {source}"),
+    "Shared units": ("Unidades compartidas", "Unités partagées"),
+    "No change: {names}": ("Sin cambios: {names}", "Aucun changement : {names}"),
+    "Not checked, the installed copy stays: {names}": (
+        "Sin comprobar, se conserva la copia instalada: {names}",
+        "Non vérifié, la copie installée reste : {names}",
+    ),
+    "Used only by this script": ("Solo la usa este guion", "Utilisée seulement par ce script"),
+    " and {count} more": (" y {count} más", " et {count} de plus"),
+    "Also used by: {names}": ("También la usan: {names}", "Aussi utilisée par : {names}"),
+    "No other script uses it": ("Ningún otro guion la usa", "Aucun autre script ne l’utilise"),
+    "These files were added or changed on this computer:\n{names}\n\nReplace them? The copies you have now are kept as an older version.": (
+        "Estos archivos se añadieron o cambiaron en este equipo:\n{names}\n\n¿Reemplazarlos? Las copias que tienes ahora se guardan como versión anterior.",
+        "Ces fichiers ont été ajoutés ou modifiés sur cet ordinateur :\n{names}\n\nLes remplacer ? Les copies actuelles sont gardées comme version précédente.",
+    ),
+    "The publisher's copy matches the local script.": (
+        "La copia del editor es igual al guion local.",
+        "La copie de l’éditeur est identique au script local.",
+    ),
+    "Go Back to This Version": ("Volver a esta versión", "Revenir à cette version"),
+    "There is no older version of {name}.": (
+        "No hay ninguna versión anterior de {name}.",
+        "Il n’y a pas de version précédente de {name}.",
+    ),
+    "Could not go back": ("No se pudo volver atrás", "Impossible de revenir en arrière"),
+    "Going back makes these changes:": (
+        "Volver atrás hace estos cambios:",
+        "Le retour fait ces changements :",
+    ),
+    "Replace the file {name} that is there now?": (
+        "¿Reemplazar el archivo {name} que hay ahora?",
+        "Remplacer le fichier {name} qui s’y trouve ?",
+    ),
+    "An update of {name} was interrupted. The files from before the update are back.": (
+        "Se interrumpió una actualización de {name}. Se han restaurado los archivos anteriores a la actualización.",
+        "Une mise à jour de {name} a été interrompue. Les fichiers d’avant la mise à jour sont rétablis.",
+    ),
+    "Some pictures stay in the catalog:": (
+        "Algunas imágenes se quedan en el catálogo:",
+        "Certaines images restent dans le catalogue :",
+    ),
+    "Close after Apply": ("Cerrar después de aplicar", "Fermer après l’application"),
+    "There are no movies for this choice.": (
+        "No hay películas para esta opción.",
+        "Il n’y a aucun film pour ce choix.",
+    ),
+    "The file {name} is not there any more.": (
+        "El archivo {name} ya no existe.",
+        "Le fichier {name} n’existe plus.",
+    ),
+    "A script with the name {name} already exists.": (
+        "Ya existe un guion con el nombre {name}.",
+        "Un script nommé {name} existe déjà.",
+    ),
+    "Changes saved in {count} movies.": (
+        "Cambios guardados en {count} películas.",
+        "Changements enregistrés dans {count} films.",
+    ),
+    "Skipped. No changes.": ("Omitida. Sin cambios.", "Passé. Aucun changement."),
+    "New pictures:": ("Imágenes nuevas:", "Nouvelles images :"),
+    "Selected movies": ("Películas seleccionadas", "Films sélectionnés"),
+    "Shown movies": ("Películas mostradas", "Films affichés"),
+    "Checked movies": ("Películas marcadas", "Films cochés"),
+    "All movies": ("Todas las películas", "Tous les films"),
+    "Copy to the pictures folder and link with a full path": (
+        "Copiar a la carpeta de imágenes y enlazar con ruta completa",
+        "Copier dans le dossier d’images et lier avec un chemin complet",
+    ),
+    "Use the new copy only for this script": (
+        "Usar la copia nueva solo en este guion",
+        "Nouvelle copie pour ce script seulement",
+    ),
+    "Use the new copy for all scripts": (
+        "Usar la copia nueva en todos los guiones",
+        "Nouvelle copie pour tous les scripts",
+    ),
+    "Keep the copy that is installed": (
+        "Conservar la copia instalada",
+        "Garder la copie installée",
+    ),
+    "Supplied with AMC Python": ("Incluido con AMC Python", "Fourni avec AMC Python"),
+    "Installed from the publisher": ("Instalado desde el editor", "Installé depuis l’éditeur"),
+    "Changed on this computer": ("Modificado en este equipo", "Modifié sur cet ordinateur"),
+    "Added or changed on this computer": (
+        "Añadido o modificado en este equipo",
+        "Ajouté ou modifié sur cet ordinateur",
+    ),
+    "Not installed": ("No instalado", "Non installé"),
+    "Before the update from the publisher": (
+        "Antes de la actualización del editor",
+        "Avant la mise à jour de l’éditeur",
+    ),
+    "Before going back": ("Antes de volver atrás", "Avant le retour"),
+    "Before the last edit": ("Antes de la última edición", "Avant la dernière modification"),
+    "The selected movies changed. Reopen the Script Manager and preview again.": (
+        "Las películas han cambiado. Vuelve a abrir el gestor de guiones y repita la vista previa.",
+        "Les films ont changé. Rouvrez le gestionnaire de scripts et refaites l’aperçu.",
+    ),
+    "The selected movies changed. Reopen the Script Manager before applying.": (
+        "Las películas han cambiado. Vuelve a abrir el gestor de guiones antes de aplicar.",
+        "Les films ont changé. Rouvrez le gestionnaire de scripts avant d’appliquer.",
+    ),
+    "Clear the recording before using live HTTPS.": (
+        "Borra la grabación antes de usar HTTPS en directo.",
+        "Effacez l’enregistrement avant d’utiliser HTTPS en direct.",
+    ),
+    "Preview cancelled. The catalog has not changed.": (
+        "Vista previa cancelada. El catálogo no ha cambiado.",
+        "Aperçu annulé. Le catalogue n’a pas changé.",
+    ),
+    "Script could not be loaded.": (
+        "No se pudo cargar el guion.",
+        "Impossible de charger le script.",
+    ),
+    "Syntax and shared units loaded.": (
+        "Sintaxis y unidades compartidas cargadas.",
+        "Syntaxe et unités partagées chargées.",
+    ),
+    "No provider verification for this copy.": (
+        "Esta copia no se ha comprobado con el sitio web.",
+        "Cette copie n’a pas été vérifiée avec le site web.",
+    ),
+    "Offline field swap tested.": (
+        "Intercambio de campos probado sin conexión.",
+        "Échange de champs testé hors ligne.",
+    ),
+    "Offline actor example tested.": (
+        "Ejemplo de actores probado sin conexión.",
+        "Exemple d’acteurs testé hors ligne.",
+    ),
+    "Compatibility revision tested with a recording. Live provider unverified.": (
+        "Revisión compatible probada con una grabación. Sitio web sin comprobar.",
+        "Révision compatible testée avec un enregistrement. Site web non vérifié.",
+    ),
+    "Bundled for discovery. Provider and apply behavior unverified.": (
+        "Incluido para probarlo. Ni el sitio web ni los cambios están comprobados.",
+        "Fourni pour essai. Le site web et les changements ne sont pas vérifiés.",
+    ),
+    "Failed: {error}": ("Error: {error}", "Échec : {error}"),
+    "Previewing {index} of {total}": (
+        "Vista previa {index} de {total}",
+        "Aperçu {index} sur {total}",
+    ),
+    "Open a response recording for this script.": (
+        "Abre una grabación de respuestas para este guion.",
+        "Ouvrez un enregistrement de réponses pour ce script.",
+    ),
+    "The script made no changes.": (
+        "El guion no hizo cambios.",
+        "Le script n’a fait aucun changement.",
+    ),
+    "Files to save: {names}": (
+        "Archivos para guardar: {names}",
+        "Fichiers à enregistrer : {names}",
+    ),
+    "{changed} to change · {unchanged} unchanged · {failed} failed": (
+        "{changed} con cambios · {unchanged} sin cambios · {failed} con error",
+        "{changed} à modifier · {unchanged} sans changement · {failed} en échec",
+    ),
+    " · {count} skipped": (" · {count} omitidas", " · {count} passés"),
 }
 
 

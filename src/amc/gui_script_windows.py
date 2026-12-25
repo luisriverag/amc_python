@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 from .dialog_keys import keep_tab
 from .gui_common import _SERVICE_ERRORS, make_modal, suggestion_box
+from .gui_script_tools import ask_script_name
 from .script_choices import script_choices
 from .script_properties import (
     FLAG_PROPERTIES,
@@ -46,8 +47,13 @@ class ScriptChoiceList:
     """The changes of a script preview, with a check box for each movie and change."""
 
     def __init__(
-        self, parent: tk.Misc, changed: Callable[[], None], shown: Callable[[int, str], None]
+        self,
+        parent: tk.Misc,
+        changed: Callable[[], None],
+        shown: Callable[[int, str], None],
+        owner: tk.Misc,
     ) -> None:
+        self.owner = owner
         self.changed = changed
         self.shown = shown
         self.checked: dict[int, set[int]] = {}
@@ -68,7 +74,7 @@ class ScriptChoiceList:
             ("before", "Before", 150),
             ("after", "After", 150),
         ):
-            self.table.heading(key, text=local(parent, label), anchor="w")
+            self.table.heading(key, text=local(owner, label), anchor="w")
             self.table.column(key, width=width, stretch=key != "use")
         self.table.grid(row=0, column=0, sticky="nsew")
         scroll = ttk.Scrollbar(self.frame, command=self.table.yview)
@@ -80,10 +86,10 @@ class ScriptChoiceList:
         actions = ttk.Frame(self.frame)
         actions.grid(row=1, column=0, columnspan=2, sticky="ew", pady=4)
         ttk.Button(
-            actions, text=local(parent, "Check all"), command=lambda: self.check_all(True)
+            actions, text=local(owner, "Check all"), command=lambda: self.check_all(True)
         ).pack(side="left")
         ttk.Button(
-            actions, text=local(parent, "Check none"), command=lambda: self.check_all(False)
+            actions, text=local(owner, "Check none"), command=lambda: self.check_all(False)
         ).pack(side="left", padx=4)
         self.counts = ttk.Label(actions)
         self.counts.pack(side="left", padx=6)
@@ -123,7 +129,7 @@ class ScriptChoiceList:
         count = sum(map(len, self.checked.values()))
         movies = sum(1 for chosen in self.checked.values() if chosen)
         self.counts.configure(
-            text=local(self, "{count} of {total} changes · {movies} movies").format(
+            text=local(self.owner, "{count} of {total} changes · {movies} movies").format(
                 count=count, total=total, movies=movies
             )
         )
@@ -168,11 +174,13 @@ class ScriptChoiceList:
 class ScriptEditor:
     """Edit the source of a script, with a search bar."""
 
-    def __init__(self, manager: ScriptManager, path: Path) -> None:
+    def __init__(self, manager: ScriptManager, path: Path, new: str | None = None) -> None:
+        """Open a script. *new* is the first text of a script that has no file yet."""
         self.manager = manager
         self.window = manager.window
         self.path = path
-        source = _read_source(path)
+        source = _read_source(path) if new is None else new
+        self.on_disk = read_script(path) if new is None else None
         # An edited revision keeps the private companions of the one it started from.
         self.units = _pinned_units(path, source)
         self.dialog: tk.Toplevel = tk.Toplevel(manager.dialog)
@@ -240,6 +248,9 @@ class ScriptEditor:
             text=local(self.window, label),
             command=self.save,
         ).pack(side="right", padx=4)
+        ttk.Button(actions, text=local(self.window, "Save As…"), command=self.save_as).pack(
+            side="right"
+        )
         self.dialog.protocol("WM_DELETE_WINDOW", self.cancel)
         self.dialog.bind("<Escape>", lambda _event: self.cancel())
 
@@ -302,10 +313,33 @@ class ScriptEditor:
         self.manager.dialog.grab_set()
 
     def save(self) -> None:
+        if not self.manager.is_bundled(self.path):
+            now = read_script(self.path) if self.path.is_file() else None
+            if now not in (None, self.on_disk) and not self.replace_file(self.path.name):
+                return
+        self.write(self.path)
+
+    def save_as(self) -> None:
+        """Save under another name, in the folder for your own scripts."""
+        name = ask_script_name(self.window, self.dialog, "Save Script As", self.path.stem)
+        if name is None:
+            return
+        path = self.manager.user_scripts / name
+        if not path.exists() or self.replace_file(name):
+            self.write(path)
+
+    def replace_file(self, name: str) -> bool:
+        return messagebox.askyesno(
+            self.dialog.title(),
+            local(self.window, "Replace the file {name} that is there now?").format(name=name),
+            parent=self.dialog,
+        )
+
+    def write(self, path: Path) -> None:
         payload = self.code.get("1.0", "end-1c").encode("utf-8")
-        if self.manager.save_copy(self.path, payload, self.units, self.dialog):
+        if self.manager.save_copy(path, payload, self.units, self.dialog):
             self.close()
-            self.manager.add_paths([self.manager.copy_path(self.path)])
+            self.manager.add_paths([self.manager.copy_path(path)])
 
 
 @dataclass(slots=True)

@@ -1,0 +1,380 @@
+"""Browser pages for script questions, updates, older versions, locks and new scripts."""
+
+from __future__ import annotations
+
+import html
+from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+from urllib.parse import urlencode
+
+from .model import Movie
+from .script_locks import lockable_fields, locked_fields
+from .script_new import new_script, script_filename
+from .script_pictures import SCRIPT_PICTURES, new_pictures
+from .script_questions import Offer, page_address
+from .script_runtime import save_catalog_script
+from .script_updates import (
+    ORIGINS,
+    PUBLISHER,
+    UNIT_CHOICES,
+    BackReview,
+    UnitReview,
+    UpdateReview,
+    back_differences,
+    differences,
+    go_back,
+    install_update,
+    review_back,
+)
+from .script_versions import script_versions
+from .scripts import ScriptMergePreview
+from .web_edit import post_form, text_input
+from .web_tools import _box, _choice
+
+if TYPE_CHECKING:
+    from .application import CatalogService
+
+SCRIPT_SCOPES = {
+    "Selected": "The movie numbers below",
+    "Filtered": "Shown movies (the filter of the catalog page)",
+    "Checked": "Checked movies",
+    "All": "All movies",
+}
+_RECENT = 8
+_SESSIONS = 128
+_DIFFERENCE_LIMIT = 200_000
+_KINDS = {
+    "update": "Before the update from the publisher",
+    "back": "Before going back",
+    "edit": "Before the last edit",
+}
+
+
+def _hidden(**values: str) -> str:
+    return "".join(
+        f"<input type='hidden' name='{name}' value='{html.escape(value, quote=True)}'>"
+        for name, value in values.items()
+    )
+
+
+# Movies
+
+
+def scope_fields(scope: str, numbers: str, after: str, catalog_query: str) -> str:
+    """Return the choice of movies. *after* is the last movie of the part before."""
+    scope = scope if scope in SCRIPT_SCOPES else "Selected"
+    note = ""
+    if after.isdecimal():
+        note = f"<p>This part starts after movie {after}.</p>" + _hidden(after=after)
+    return (
+        "<label>Movies <select name='scope'>"
+        + "".join(
+            f"<option value='{key}'{' selected' if key == scope else ''}>{text}</option>"
+            for key, text in SCRIPT_SCOPES.items()
+        )
+        + "</select></label>"
+        + text_input("numbers", "Movie numbers (comma-separated)", numbers)
+        + _hidden(catalog_query=catalog_query)
+        + note
+    )
+
+
+def movie_part(movies: Sequence[Movie], after: str, limit: int) -> tuple[list[Movie], int]:
+    """Return the next movies by number, and how many come after them."""
+    if after and not (after.isascii() and after.isdecimal() and len(after) <= 10):
+        raise ValueError("Start the script preview again.")
+    left = sorted(movies, key=lambda movie: movie.number)
+    if after:
+        left = [movie for movie in left if movie.number > int(after)]
+    if not left:
+        raise ValueError("There are no movies for this choice.")
+    return left[:limit], max(0, len(left) - limit)
+
+
+def next_page(script: str, scope: str, last: int, catalog_query: str) -> str:
+    """Return the address for the next part of a long run."""
+    values = {"script": script, "scope": scope, "after": str(last)}
+    if catalog_query:
+        values["catalog_query"] = catalog_query
+    return f"/manage/scripts?{urlencode(values)}"
+
+
+def next_part(address: str, left: int) -> str:
+    if not address:
+        return ""
+    return (
+        f"<p><a href='{html.escape(address, quote=True)}'>Leave these movies as they are and "
+        f"continue</a> ({left} more). Apply changes also opens the next part.</p>"
+    )
+
+
+def picture_choice(service: CatalogService, previews: Sequence[ScriptMergePreview]) -> str:
+    """Return the choice for new pictures, when the preview has any."""
+    if any(new_pictures(service.catalog.get(p.movie.number), p.movie) for p in previews):
+        return "<p>" + _choice("pictures", "New pictures", SCRIPT_PICTURES, "store") + "</p>"
+    return ""
+
+
+# Questions
+
+
+def offer_control(offer: Offer) -> str:
+    """Return the entries of a script with headings and the full text of each entry."""
+    parts = []
+    first = True
+    for heading, members in offer.groups():
+        entries = ""
+        for index in members:
+            address = offer.address(index)
+            link = html.escape(address)
+            if page_address(address):
+                link = (
+                    f"<a href='{html.escape(page_address(address), quote=True)}' target='_blank' "
+                    f"rel='noreferrer noopener'>{link}</a>"
+                )
+            entries += (
+                f"<li><label><input type='radio' name='answer' value='{index}'"
+                f"{' checked' if first else ''}> {html.escape(offer[index])}</label>"
+                + (f"<div class='script-values'>{link}</div>" if address else "")
+                + "</li>"
+            )
+            first = False
+        legend = f"<legend>{html.escape(heading)}</legend>" if heading else ""
+        label = "" if heading else " aria-label='Answer'"
+        parts.append(
+            f"<fieldset class='script-offer'{label}>{legend}"
+            f"<ul class='script-changes'>{entries}</ul></fieldset>"
+        )
+    if offer.more:
+        last = len(offer) - 1
+        parts.append(
+            f"<p><label><input type='radio' name='answer' value='{last}'"
+            f"{' checked' if first else ''}> {html.escape(offer[last])}</label></p>"
+        )
+    return "".join(parts)
+
+
+# Recent and new scripts
+
+
+def remember_recent(recent: dict[str, tuple[str, ...]], session: str, name: str) -> None:
+    """Keep the last scripts of a session. The list is gone when the server stops."""
+    known = tuple(dict.fromkeys((name, *recent.pop(session, ()))))[:_RECENT]
+    if len(recent) >= _SESSIONS:
+        recent.pop(next(iter(recent)))
+    recent[session] = known
+
+
+def manager_tools(names: Sequence[str], scripts: Mapping[str, Path], csrf: str) -> str:
+    """Return the links and the form above the script list."""
+    links = " · ".join(
+        f"<a href='/manage/scripts?{html.escape(urlencode({'script': name}), quote=True)}'>"
+        f"{html.escape(name)}</a>"
+        for name in names
+        if name in scripts
+    )
+    return (
+        (f"<p>Recent scripts: {links}</p>" if links else "")
+        + "<p><a href='/manage/scripts/locks'>Lock fields</a></p>"
+        + "<details><summary>New script</summary>"
+        + post_form(
+            "/manage/scripts/new",
+            csrf,
+            text_input("name", "File name of the script") + "<button>Make script</button>",
+        )
+        + "</details>"
+    )
+
+
+def make_script(folder: Path, form: Mapping[str, str]) -> str:
+    """Write a new script that does nothing yet. Return its name."""
+    name = script_filename(form.get("name", ""))
+    if any(path.name.casefold() == name.casefold() for path in folder.iterdir()):
+        raise ValueError(f"A script with the name {name} already exists.")
+    save_catalog_script(folder / name, new_script(name).encode("utf-8"))
+    return name
+
+
+# Locks
+
+
+def locks_page(metadata: dict[str, object], csrf: str) -> str:
+    locked = set(locked_fields(metadata))
+    boxes = "".join(
+        "<li>"
+        + _box(
+            f"lock_{html.escape(key, quote=True)}",
+            html.escape(name) + (" (custom field)" if custom else ""),
+            key in locked,
+        )
+        + "</li>"
+        for key, name, custom in lockable_fields(metadata)
+    )
+    return "<p>Scripts cannot change the fields with a check mark.</p>" + post_form(
+        "/manage/scripts/locks",
+        csrf,
+        _hidden(before=",".join(sorted(locked)))
+        + f"<ul class='script-changes'>{boxes}</ul><button>Save locks</button>",
+    )
+
+
+def save_locks(service: CatalogService, form: Mapping[str, str]) -> None:
+    now = ",".join(sorted(locked_fields(service.catalog.metadata)))
+    if form.get("before") != now:
+        raise ValueError("The locks changed after this form was opened. Open it again.")
+    service.set_script_locks(
+        name.removeprefix("lock_")
+        for name, value in form.items()
+        if name.startswith("lock_") and value == "1"
+    )
+
+
+# Updates and older versions
+
+
+def _difference_blocks(found: Sequence[tuple[str, str]]) -> str:
+    blocks = []
+    for name, text in found:
+        shown = text[:_DIFFERENCE_LIMIT]
+        rest = "<p>The rest is not shown here.</p>" if len(text) > len(shown) else ""
+        lines = "".join(
+            f"<ins>{html.escape(line)}\n</ins>"
+            if number > 1 and line.startswith("+")
+            else f"<del>{html.escape(line)}\n</del>"
+            if number > 1 and line.startswith("-")
+            else f"{html.escape(line)}\n"
+            for number, line in enumerate(shown.splitlines())
+        )
+        blocks.append(
+            f"<details open><summary>{html.escape(name)}</summary>"
+            f"<pre class='script-difference'>{lines}</pre>{rest}</details>"
+        )
+    return "".join(blocks) or "<p>The files have no differences.</p>"
+
+
+def _origin(origin: tuple[str, str]) -> str:
+    text = ORIGINS[origin[0]].replace("this computer", "the server")
+    return html.escape(f"{text}, {_time(origin[1])}" if origin[1] else text)
+
+
+def _time(value: str) -> str:
+    return value[:16].replace("T", " ") + " UTC" if value.endswith("+00:00") else value
+
+
+def _unit_row(unit: UnitReview) -> str:
+    users = (
+        f"Also used by: {html.escape(', '.join(unit.users))}"
+        if unit.users
+        else "No other script uses it"
+    )
+    if unit.new is None:
+        state = "No change"
+        if unit.note:
+            state = f"Not checked, the installed copy stays: {html.escape(unit.note)}"
+    else:
+        choices = {key: UNIT_CHOICES[key] for key in unit.choices}
+        state = _choice(f"unit_{unit.name}", "Install", choices, unit.choices[0])
+    return (
+        f"<fieldset><legend>{html.escape(unit.filename)}</legend>"
+        f"<p>{_origin(unit.origin)}. {users}.</p><p>{state}</p></fieldset>"
+    )
+
+
+def update_page(review: UpdateReview, token: str, csrf: str) -> str:
+    """Return everything that an update changes, with one button to install it."""
+    old, new = review.versions()
+    # The folder of the server is not for the page.
+    found = [
+        (name, text.replace(review.compared_with, review.name, 1))
+        for name, text in differences(review)
+    ]
+    units = "".join(_unit_row(unit) for unit in review.units)
+    own = [review.name] if review.origin[0] in {"changed", "own"} else []
+    own += [
+        unit.filename
+        for unit in review.units
+        if unit.new is not None and unit.origin[0] in {"changed", "own"}
+    ]
+    versions = f"<p>Version: {html.escape(old or '–')} → {html.escape(new or '–')}</p>"
+    return (
+        f"<h2>{html.escape(review.name)}</h2>"
+        f"<p role='status'>Publisher revision loaded. Nothing is installed yet.</p>"
+        f"<p>From {PUBLISHER}. The copy in use: {_origin(review.origin)}.</p>"
+        + (versions if old or new else "")
+        + f"<p class='script-values'>Checksum (SHA-256): {review.sha256}</p>"
+        + post_form(
+            "/manage/scripts/install",
+            csrf,
+            _hidden(script=review.name, preview=token)
+            + (f"<h3>Shared units</h3>{units}" if units else "")
+            + (
+                "<p>"
+                + _box(
+                    "replace",
+                    "Replace files that were added or changed on the server: "
+                    + html.escape(", ".join(own)),
+                )
+                + "</p>"
+                if own
+                else ""
+            )
+            + "<p>Installing does not run the script. All files change together, and the copies "
+            "of now are kept as an older version.</p><button>Install update</button>",
+        )
+        + f"<h3>Differences</h3>{_difference_blocks(found)}"
+    )
+
+
+def install(review: UpdateReview, form: Mapping[str, str]) -> None:
+    choices = {
+        name.removeprefix("unit_"): value
+        for name, value in form.items()
+        if name.startswith("unit_")
+    }
+    install_update(review, choices, replace_changed=form.get("replace") == "1")
+
+
+def versions_page(
+    folder: Path, name: str, chosen: str, csrf: str, stage: Callable[[dict[str, Any]], str]
+) -> str:
+    """Return the older versions. For the chosen one, show what going back changes."""
+    versions = script_versions(folder, name)
+    title = f"<h2>{html.escape(name)}</h2>"
+    if not versions:
+        return f"{title}<p>There is no older version of this script.</p>"
+    rows = ""
+    for version in versions:
+        query = urlencode({"script": name, "version": version.id})
+        files = [f.name for f in version.files if not f.name.endswith((".json", ".bak"))]
+        kind = _KINDS.get(version.kind, version.kind)
+        rows += (
+            f"<li><a href='/manage/scripts/versions?{html.escape(query, quote=True)}'"
+            f"{' aria-current=true' if version.id == chosen else ''}>"
+            f"{html.escape(_time(version.time))}</a> — {html.escape(kind)}: "
+            f"{html.escape(', '.join(files))}</li>"
+        )
+    body = f"{title}<ul>{rows}</ul>"
+    if not chosen:
+        return body
+    review = review_back(folder, name, chosen)
+    later = html.escape(", ".join(review.changed_later))
+    form = post_form(
+        "/manage/scripts/back",
+        csrf,
+        _hidden(script=name, preview=stage({"review": review}))
+        + (
+            f"<p>{_box('replace', f'Replace files that changed later: {later}')}</p>"
+            if later
+            else ""
+        )
+        + "<button>Go back to this version</button>",
+    )
+    return (
+        f"{body}<h3>Going back makes these changes</h3>{form}"
+        f"{_difference_blocks(back_differences(review))}"
+    )
+
+
+def back(folder: Path, name: str, review: BackReview, form: Mapping[str, str]) -> None:
+    go_back(folder, name, review, replace_changed=form.get("replace") == "1")

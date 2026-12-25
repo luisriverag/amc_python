@@ -78,6 +78,8 @@ class PictureJob:
     inside_only: bool = False
     # Names for copied files. None keeps the current names.
     naming: PictureNaming | None = None
+    # Only these movie numbers and Extra positions. None as a position is the movie itself.
+    only: frozenset[tuple[int, int | None]] | None = None
 
     def check(self) -> None:
         if self.action not in ACTIONS:
@@ -129,6 +131,8 @@ def _items(movie: Movie, stem: str, job: PictureJob) -> Iterator[_Item]:
         rows = supplementary_rows(movie)
         holders += [(index, extra_picture(movie, row)) for index, row in enumerate(rows)]
     for index, holder in holders:
+        if job.only is not None and (movie.number, index) not in job.only:
+            continue
         embedded = holder.extras.get("native_picture_base64")
         status = picture_status(embedded, holder.picture, stem)
         if status != 6:

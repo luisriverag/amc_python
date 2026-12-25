@@ -30,6 +30,7 @@ from .script_functions import CATALOG_DIR, DIRECTORIES, NOT_HANDLED, expand, pur
 from .script_objects import MAX_LIST_ITEMS as _MAX_LIST_ITEMS
 from .script_objects import MAX_VALUE as _MAX_VALUE
 from .script_objects import XML_OBJECTS, StringList, XmlDocument, xml_call
+from .script_questions import Offer
 from .script_regex import TIME_LIMIT as _REGEX_SECONDS
 from .script_regex import ScriptRegex
 from .script_text import (
@@ -332,6 +333,8 @@ class _Extra:
     values: dict[str, Any]
     added: bool = False
     selected: bool = False
+    # The position in the catalog, for a record that the script did not add.
+    origin: int | None = None
 
 
 @dataclass(frozen=True)
@@ -1002,7 +1005,7 @@ class _Host:
         records = movie.to_dict()["extras"].get(_EXTRA_KEY, [])
         if not isinstance(records, list) or not all(isinstance(item, dict) for item in records):
             raise ValueError("invalid supplementary records")
-        self.extras = [_Extra(record) for record in records]
+        self.extras = [_Extra(record, origin=index) for index, record in enumerate(records)]
         self.sleep_ms = 0
         self.steps = 0
         self.list_characters = 0
@@ -1729,9 +1732,15 @@ class _Host:
             elif self.pick_indices:
                 index = self.pick_indices.popleft()
             elif self.choose_tree is not None or self.choose_field is not None:
-                labels = tuple(item.label for item in self.choices)
-                if self.tree_more:
-                    labels += ("More results…",)
+                labels = Offer(
+                    [item.label for item in self.choices]
+                    + ["More results…"] * bool(self.tree_more),
+                    kind="tree",
+                    headings=self.tree_headings,
+                    places=(item.heading for item in self.choices),
+                    addresses=(item.address for item in self.choices),
+                    more=bool(self.tree_more),
+                )
                 if self.choose_tree is not None:
                     choice = self.choose_tree(self.tree_title, message, labels)
                 else:
@@ -1833,7 +1842,7 @@ class _Host:
                 if self.pick_indices:
                     list_index = self.pick_indices.popleft()
                 elif self.choose_field is not None or self.choose_tree is not None:
-                    offered = tuple(self.pick_list)
+                    offered = Offer(self.pick_list)
                     list_choice = (
                         self.choose_tree(self.pick_title, prompt, offered)
                         if self.choose_tree is not None
@@ -2700,7 +2709,10 @@ def preview_catalog_script(
         candidate["extras"][_EXTRA_KEY] = records
         change = ScriptFieldChange(f"extras.{_EXTRA_KEY}", before, records)
         preview = replace(
-            preview, movie=Movie.from_dict(candidate), changes=(*preview.changes, change)
+            preview,
+            movie=Movie.from_dict(candidate),
+            changes=(*preview.changes, change),
+            extra_origins=tuple(record.origin for record in host.extras),
         )
     return replace(
         preview, script_name=path.name, source_hash=host.source_hash, exports=host.files.exports()

@@ -40,7 +40,7 @@ Use these smaller deliverables for implementation and repeatable local or CI che
 | Area | Pending work that can proceed with synthetic fixtures or available runners | Completion check |
 | --- | --- | --- |
 | Script compatibility | Add recorded no-match, multiple-result, detail, and artwork responses for priority bundled importers. Fix the Pascal and host operations these expose. Exercise cancellation, locked fields, preview, apply, reopen, and Undo. Keep per-script status and original bytes visible. | Run without provider access and report the 242-script sweep with the exact recordings and source revisions. |
-| Script management | Review publisher revisions that require replacing an existing shared unit. Expand browser visibility of supported scripts and unsupported operations. | An interrupted update leaves the earlier runnable revision in place. |
+| Script management | Done: review and install a script with its shared units as one step, undo an interrupted update, and go back to an older version. Next: expand browser visibility of supported scripts and unsupported operations. | An interrupted update leaves the earlier runnable revision in place. |
 | Native catalog and recovery | Expand genuine fixture checks for raw dates, encodings, unknown sections, Extras, and artwork. Exercise long paths, case and normalization clashes, damaged archives, backup retention, and supported conversion warnings. | Compare reopened values and picture bytes and show the original survives each failure. |
 | Catalog sync | Add a review path for deletion versus edit. Exercise explicit one-to-one pairing with broader schemas and catalogs containing retired IDs. | A confirmed mapping changes only selected fields. Retry after a stale comparison or a failed second write leaves both catalogs recoverable. |
 | Desktop polish | Exercise browsing, editor shortcuts, filtered selection and Undo at large fonts and narrow sizes. Extend Spanish and French dynamic prompts, error text, menu commands, and focus labels. | Verify keyboard paths and layout with real Tk widgets at several scales and with both languages. |
@@ -59,7 +59,7 @@ browser-downloaded macOS package remain separate acceptance checks.
 
 The [interface checklist](upstream/interface-checklist.tsv) compares every original
 control with the desktop and web. After batch 4,
-65 of 940 distinct controls are missing on the desktop and 125 on the web. When
+57 of 940 distinct controls are missing on the desktop and 113 on the web. When
 the review began, 422 were missing on the desktop. Work through these areas in order. Update the matching checklist rows and add tests with each change.
 
 | Order | Area | Work to do |
@@ -71,9 +71,9 @@ the review began, 422 were missing on the desktop. Work through these areas in o
 | 5 | Pictures | Done: convert, resize, relink and remove pictures across a selection or a catalog, with a preview and Undo. Done: show picture size, format and path in the viewer. Done: choose storage when setting, dropping or pasting a picture. Done: rename copied pictures and export many pictures under chosen names. |
 | 6 | Loans and statistics | Done: manage loans and the borrower list, and lend or return groups. Done: show statistics as charts, with custom and Extra fields, and save them as PNG, SVG or CSV. Done: copy the numbers, remember the chart options, and copy the chart picture on Linux. |
 | 7 | Web | Done: edit catalog properties. Done: renumber movies. Done: a preferences page, About and Help. Done: delete custom fields and change their type, position and default. Done: choose selected movies for exports and reports. Done: accept dropped pictures, copy pictures with HTML exports, and show any field as a table column. |
-| 8 | Scripts | Done: skip one movie and exclude single changes in the preview. Done: filter by language. Done: search in the desktop editor. Done: edit script properties in a form. Done: restore default options. Next: leave out single Extras in the preview. Consider a debugger last. |
+| 8 | Scripts | Done: skip one movie and exclude single changes in the preview. Done: filter by language. Done: search in the desktop editor. Done: edit script properties in a form. Done: restore default options. Done: run on all, checked or shown movies, leave out single changes of Extras, lock fields from a list, start new scripts and list recent ones. Done: windows for the questions of a script, and safe updates with older versions. Next: a debugger. |
 | 9 | Search and grouping | Done: group by any field, first letters, date part and number range, with group options, on the desktop, web and command line. Done: insert field names and operators in Advanced Search. Done: edit the list of web search addresses. Next: show group headings in desktop thumbnails, and search Extras in expressions. |
-| 10 | Preferences | Done: change shortcuts, file window folders, the number of recent catalogs, the proxy, startup, questions, double-click and new movie choices in Preferences pages. Export choices are saved too. Media import choices are saved too. Done: set a default color tag and picture for new movies. Next: set how to keep script pictures, and show check boxes in thumbnails. Windows appearance settings without a Tk counterpart are marked N/A. |
+| 10 | Preferences | Done: change shortcuts, file window folders, the number of recent catalogs, the proxy, startup, questions, double-click and new movie choices in Preferences pages. Export choices are saved too. Media import choices are saved too. Done: set a default color tag and picture for new movies. Done: set how to keep script pictures. Next: show check boxes in thumbnails. Windows appearance settings without a Tk counterpart are marked N/A. |
 | 11 | Templates and printing | Done: list recent templates, and add New and Save to the editor. Done: show movie lists, Extra lists and pictures in the web preview, and stored Extra pictures in print layouts. Done: sort web reports. Next: list the template tags on the web. Export RTF only if collectors ask for it. |
 
 Compare the riskiest rows with the original program on Windows. The review read
@@ -85,11 +85,9 @@ The most useful work comes first. The checklist names the exact controls.
 
 1. **Web Extras:** thumbnails, display settings, and changing several fields of
    several Extras at once.
-2. **Script Manager:** run a script on all, checked or shown movies without
-   selecting them first. Leave out a single Extra in the preview. Choose locked
-   fields from a list. Start a new script and list recent ones.
-3. **Pictures from scripts and media files:** choose how to keep pictures that a
-   script adds, and turn the pictures of a media import into Extras.
+2. **Script Manager:** stop at each script message on the web, translate the web
+   pages of the Script Manager, and keep recent scripts on the web between sessions.
+3. **Pictures from media files:** turn the pictures of a media import into Extras.
 4. **Media details:** read languages, subtitles and audio channels.
 5. **Default values:** the remaining movie fields, such as titles and people.
 6. **Movie list:** group headings and check boxes in thumbnails, and hiding the

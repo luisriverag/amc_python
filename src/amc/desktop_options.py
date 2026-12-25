@@ -29,6 +29,8 @@ PICTURE_BACKGROUNDS = {
     "#808080": "Gray",
     "#ffffff": "White",
 }
+# The places that script_pictures.SCRIPT_PICTURES offers.
+SCRIPT_PICTURE_PLACES = ("store", "catalog_folder", "pictures_folder", "link")
 MAX_RECENT = 20
 MAX_PICTURE_SIDE = 10_000
 _TEXT_LIMIT = 4096
@@ -36,6 +38,7 @@ _CHOICES = {
     "start_with": START_WITH,
     "double_click": DOUBLE_CLICK,
     "picture_background": PICTURE_BACKGROUNDS,
+    "script_pictures": SCRIPT_PICTURE_PLACES,
 }
 _LIMITS = {
     "recent_catalogs": MAX_RECENT,
@@ -68,6 +71,9 @@ class DesktopOptions:
     # Open the Script Manager with the last script, and preview it.
     run_last_script: bool = False
     last_script: str = ""
+    # How pictures that a script adds are kept, and whether Apply closes the Script Manager.
+    script_pictures: str = "store"
+    script_close: bool = True
     # The last choices of the Statistics window.
     chart_field: str = ""
     chart_kind: str = ""

@@ -5,7 +5,6 @@ from __future__ import annotations
 import tkinter as tk
 import webbrowser
 from dataclasses import replace
-from difflib import unified_diff
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 from typing import TYPE_CHECKING
@@ -14,10 +13,15 @@ from .gui_common import _SERVICE_ERRORS, BUNDLED_SCRIPTS, make_modal
 from .gui_folders import pick
 from .gui_layout import _wrap_toolbar
 from .gui_preferences import proxy_ready
+from .gui_script_questions import ScriptInput, ScriptMessage, ScriptPicker
+from .gui_script_tools import LockFields, ask_script_name, fill_recent, remember_script
+from .gui_script_updates import check_for_update, show_versions
 from .gui_script_windows import ScriptChoiceList, ScriptEditor, ScriptPropertiesForm
 from .model import Movie
 from .script_choices import keep_previews, script_choices
 from .script_files import ScriptFiles, load_script_inputs, write_script_export
+from .script_new import new_script
+from .script_pictures import SCRIPT_PICTURES, apply_previews
 from .script_properties import (
     NO_LANGUAGE,
     language_names,
@@ -25,16 +29,15 @@ from .script_properties import (
     speaks,
     with_default_values,
 )
+from .script_questions import ScriptMovieSkipped
 from .script_runtime import (
     ScriptCancelled,
     ScriptSession,
-    _read_source,
-    decode_script_source,
     preview_catalog_script,
-    review_script_update,
     save_catalog_script,
     validate_catalog_script,
 )
+from .script_versions import recover
 from .script_web import SCRIPT_UPDATE_URL, PublisherUnits, download_script_update
 from .scripts import (
     ScriptInfo,
@@ -47,30 +50,30 @@ from .scripts import (
 )
 from .title_display import shown_title
 from .translations import local
-from .write_guard import revision, writing
 
 if TYPE_CHECKING:
     from .gui import CatalogWindow
 
 
 _TITLE = "AMC Script Manager"
+_SCOPES = {
+    "selected": "Selected movies",
+    "visible": "Shown movies",
+    "checked": "Checked movies",
+    "all": "All movies",
+}
 
 
 def run_catalog_script(self: CatalogWindow) -> None:
-    movies = self.selected_movies()
-    if movies:
-        ScriptManager(self, movies)
-        return
-    parent = self.winfo_toplevel()
-    messagebox.showinfo(_TITLE, local(parent, "Select one or more movies first."), parent=parent)
+    ScriptManager(self)
 
 
 class ScriptManager:
-    """The Script Manager for the movies that were selected when it opened."""
+    """Choose a script and the movies for it, preview the changes and apply them."""
 
-    def __init__(self, window: CatalogWindow, movies: list[Movie]) -> None:
+    def __init__(self, window: CatalogWindow) -> None:
         self.window = window
-        self.movies = movies
+        self.movies = window.selected_movies()
         self.paths: list[Path] = []
         # The scripts in the list, after the language filter.
         self.listed: list[Path] = []
@@ -94,13 +97,6 @@ class ScriptManager:
         self.dialog.transient(self.window.winfo_toplevel())
         self.dialog.columnconfigure(0, weight=1)
         self.dialog.rowconfigure(5, weight=1)
-        scope = (
-            shown_title(self.movies[0])
-            if len(self.movies) == 1
-            else f"{len(self.movies)} selected movies"
-        )
-        ttk.Label(self.dialog, text=scope).grid(row=0, column=0, sticky="w", padx=12, pady=4)
-
         chooser = ttk.Frame(self.dialog)
         chooser.grid(row=1, column=0, sticky="ew", padx=12, pady=4)
         chooser.columnconfigure(0, weight=1)
@@ -109,6 +105,7 @@ class ScriptManager:
         ttk.Label(chooser, text=local(self.window, "Language")).grid(row=0, column=1, padx=6)
         self.language_choice = ttk.Combobox(chooser, width=14, state="readonly")
         self.language_choice.grid(row=0, column=2)
+        self._build_scope()
         self.sources = ttk.Frame(self.dialog)
         self.sources.grid(row=2, column=0, sticky="ew", padx=12, pady=4)
         self.details = tk.StringVar()
@@ -120,8 +117,74 @@ class ScriptManager:
         self._build_actions()
         self._open()
 
+    def _build_scope(self) -> None:
+        """Build the choices for the movies, and for the pictures that a script adds."""
+        self.scope_bar = ttk.Frame(self.dialog)
+        self.scope_bar.grid(row=0, column=0, sticky="ew", padx=12, pady=(8, 4))
+        movies = ttk.Frame(self.scope_bar)
+        ttk.Label(movies, text=local(self.window, "Movies to include:")).pack(side="left")
+        self.scope_choice = ttk.Combobox(movies, state="readonly", width=24)
+        self.scope_choice.pack(side="left", padx=(6, 0))
+        self.fill_scopes("selected" if self.movies else "visible")
+        self.scope_choice.bind("<<ComboboxSelected>>", self.choose_scope)
+        self.scope_title = ttk.Label(movies)
+        self.scope_title.pack(side="left", padx=(6, 0))
+        pictures = ttk.Frame(self.scope_bar)
+        ttk.Label(pictures, text=local(self.window, "New pictures:")).pack(side="left")
+        labels = [local(self.window, text) for text in SCRIPT_PICTURES.values()]
+        self.picture_choice = ttk.Combobox(pictures, values=labels, state="readonly", width=30)
+        self.picture_choice.current(
+            tuple(SCRIPT_PICTURES).index(self.window._preferences.options.script_pictures)
+        )
+        self.picture_choice.bind("<<ComboboxSelected>>", self.choose_pictures)
+        self.picture_choice.pack(side="left", padx=(6, 0))
+        self.close_after = tk.BooleanVar(
+            self.dialog, value=self.window._preferences.options.script_close
+        )
+        close = ttk.Checkbutton(
+            self.scope_bar,
+            text=local(self.window, "Close after Apply"),
+            variable=self.close_after,
+            command=lambda: self.window._set_options(script_close=self.close_after.get()),
+        )
+        self.arrange_scope = _wrap_toolbar(self.scope_bar, [movies, pictures, close])
+        self.show_scope()
+
+    def scope_movies(self, scope: str) -> list[Movie]:
+        movies = self.window._movies_by_scope(scope)
+        return list(self.window.service.catalog) if movies is None else movies
+
+    def fill_scopes(self, scope: str) -> None:
+        self.scope_choice.configure(
+            values=[
+                f"{local(self.window, text)} ({len(self.scope_movies(key))})"
+                for key, text in _SCOPES.items()
+            ]
+        )
+        self.scope_choice.current(tuple(_SCOPES).index(scope))
+
+    def scope(self) -> str:
+        return tuple(_SCOPES)[self.scope_choice.current()]
+
+    def show_scope(self) -> None:
+        """Read the movies of the choice. One movie is shown with its title."""
+        self.movies = self.scope_movies(self.scope())
+        title = shown_title(self.movies[0]) if len(self.movies) == 1 else ""
+        self.scope_title.configure(text=title if len(title) <= 40 else title[:39] + "…")
+
+    def choose_scope(self, _event: tk.Event | None = None) -> None:
+        self.show_scope()
+        self.arrange_scope()
+        self.clear_preview()
+
+    def choose_pictures(self, _event: tk.Event | None = None) -> None:
+        self.window._set_options(script_pictures=self.picture_storage())
+
+    def picture_storage(self) -> str:
+        return tuple(SCRIPT_PICTURES)[self.picture_choice.current()]
+
     def _build_results(self) -> None:
-        self.recording_label = tk.StringVar(value="Local execution")
+        self.recording_label = tk.StringVar(value=local(self.window, "Local execution"))
         self.recording = ttk.Frame(self.dialog)
         self.recording.grid(row=4, column=0, sticky="ew", padx=12, pady=4)
         self.execution = ttk.Label(
@@ -143,6 +206,10 @@ class ScriptManager:
         self.open_button = ttk.Button(
             self.sources, text=local(self.window, "Open Script…"), command=self.open_script
         )
+        recent = ttk.Menubutton(self.sources, text=local(self.window, "Recent Scripts"))
+        menu = tk.Menu(recent, tearoff=False)
+        menu.configure(postcommand=lambda: fill_recent(self, menu))
+        recent.configure(menu=menu)
         self.arrange_sources = _wrap_toolbar(
             self.sources,
             [
@@ -150,6 +217,10 @@ class ScriptManager:
                     self.sources,
                     text=local(self.window, "Remember options"),
                     variable=self.remember_options,
+                ),
+                recent,
+                ttk.Button(
+                    self.sources, text=local(self.window, "New Script…"), command=self.new_script
                 ),
                 ttk.Button(
                     self.sources, text=local(self.window, "Lock Fields…"), command=self.lock_fields
@@ -175,6 +246,11 @@ class ScriptManager:
                     self.sources,
                     text=local(self.window, "Check for Update…"),
                     command=self.get_script_update,
+                ),
+                ttk.Button(
+                    self.sources,
+                    text=local(self.window, "Previous Versions…"),
+                    command=self.show_versions,
                 ),
                 ttk.Button(
                     self.sources,
@@ -233,6 +309,7 @@ class ScriptManager:
         self.dialog.protocol("WM_DELETE_WINDOW", self.cancel_or_close)
 
     def _open(self) -> None:
+        self.finish_update()
         self.add_paths(
             [*sorted(BUNDLED_SCRIPTS.glob("*.ifs")), *sorted(self.user_scripts.glob("*.ifs"))]
         )
@@ -243,12 +320,36 @@ class ScriptManager:
             max(380, self.dialog.winfo_screenheight() - 80),
         )
         make_modal(self.dialog, focus=self.script_choice if self.paths else self.open_button)
+        self.arrange_scope()
         self.arrange_sources()
         self.arrange_recording()
         last = Path(self.window._preferences.options.last_script)
         if self.window._preferences.options.run_last_script and last in self.paths:
             self.list_scripts([last], self.window._preferences.script_language)
-            self.dialog.after_idle(self.preview_script)
+            if self.scope() == "selected":
+                self.dialog.after_idle(self.preview_script)
+
+    def finish_update(self) -> None:
+        """Take back an update that was interrupted, so the old files work again."""
+        try:
+            name = recover(self.user_scripts)
+        except _SERVICE_ERRORS as error:
+            messagebox.showerror(_TITLE, str(error), parent=self.dialog)
+            return
+        if name:
+            text = local(
+                self.window,
+                "An update of {name} was interrupted. The files from before the update are back.",
+            )
+            messagebox.showinfo(_TITLE, text.format(name=name), parent=self.dialog)
+
+    def say(self, text: str, **values: object) -> str:
+        return local(self.window, text).format(**values)
+
+    def take_grab(self) -> None:
+        """Keep the main window locked after a window over this one closes."""
+        if self.dialog.winfo_exists():
+            self.dialog.grab_set()
 
     def cancel_or_close(self) -> None:
         if self.preview_running:
@@ -289,7 +390,7 @@ class ScriptManager:
         path = self.selected_path()
         self.preview_button.configure(state="disabled")
         if path is None:
-            self.details.set("Open a script file or folder to get started.")
+            self.details.set(local(self.window, "Open a script file or folder to get started."))
             self.show("")
             return
         try:
@@ -297,7 +398,7 @@ class ScriptManager:
             validate_catalog_script(path, fallback_units_dir=BUNDLED_SCRIPTS)
         except _SERVICE_ERRORS as error:
             self.details.set(path.name)
-            self.show(f"Script could not be loaded.\n{error}")
+            self.show(f"{self.say('Script could not be loaded.')}\n{error}")
             return
         self.details.set(
             " · ".join(item for item in (info.title, info.version, info.description) if item)
@@ -310,8 +411,8 @@ class ScriptManager:
                 "omdb.ifs": "Compatibility revision tested with a recording. Live provider unverified.",
             }.get(path.name, "Bundled for discovery. Provider and apply behavior unverified.")
         notes = [
-            "Syntax and shared units loaded.",
-            evidence,
+            self.say("Syntax and shared units loaded."),
+            self.say(evidence),
             *(f"Option {option.name} = {option.value}" for option in info.options),
             *(f"Parameter {item.name}: {item.description}" for item in info.parameters),
             *info.metadata_warnings,
@@ -403,7 +504,55 @@ class ScriptManager:
             filetypes=[("AMC scripts", "*.ifs")],
         )
         if picked:
-            self.add_paths([Path(picked)])
+            self.open_recent(Path(picked))
+
+    def open_recent(self, path: Path) -> None:
+        if not path.is_file():
+            messagebox.showerror(
+                _TITLE,
+                local(self.window, "The file {name} is not there any more.").format(name=path),
+                parent=self.dialog,
+            )
+            return
+        self.add_paths([path])
+        remember_script(self.window, path)
+
+    def new_script(self) -> None:
+        """Ask for a name, then open the editor. The file is made when you save."""
+        name = ask_script_name(self.window, self.dialog, "New Script")
+        if name is None:
+            return
+        path = self.user_scripts / name
+        if path.exists():
+            messagebox.showerror(
+                _TITLE,
+                local(self.window, "A script with the name {name} already exists.").format(
+                    name=name
+                ),
+                parent=self.dialog,
+            )
+            return
+        ScriptEditor(self, path, new_script(name))
+
+    def show_versions(self) -> None:
+        path = self.selected_path()
+        if path is None:
+            return
+        try:
+            show_versions(self, path.name)
+        except _SERVICE_ERRORS as error:
+            messagebox.showerror(_TITLE, str(error), parent=self.dialog)
+
+    def files_changed(self, name: str) -> None:
+        """Read a script again after its files changed. It can be gone now."""
+        path = self.user_scripts / name
+        if not path.is_file() and path in self.paths:
+            self.paths.remove(path)
+            path = BUNDLED_SCRIPTS / name
+        if path in self.paths or path.is_file():
+            self.add_paths([path])
+        else:
+            self.list_scripts([], self.window._preferences.script_language)
 
     def open_folder(self) -> None:
         picked = pick(
@@ -452,8 +601,10 @@ class ScriptManager:
             self.is_bundled(path)
             and destination.exists()
             and not messagebox.askyesno(
-                local(parent, "Save User Copy"),
-                local(parent, "Replace the existing user copy of {name}?").format(name=path.name),
+                local(self.window, "Save User Copy"),
+                local(self.window, "Replace the existing user copy of {name}?").format(
+                    name=path.name
+                ),
                 parent=parent,
             )
         ):
@@ -461,7 +612,9 @@ class ScriptManager:
         try:
             self.save_script(destination, payload, units)
         except _SERVICE_ERRORS as error:
-            messagebox.showerror(local(parent, "Could not save script"), str(error), parent=parent)
+            messagebox.showerror(
+                local(self.window, "Could not save script"), str(error), parent=parent
+            )
             return False
         return True
 
@@ -484,33 +637,6 @@ class ScriptManager:
         except _SERVICE_ERRORS as error:
             messagebox.showerror(_TITLE, str(error), parent=self.dialog)
 
-    def confirm_update(self, explanation: str, difference: str) -> bool:
-        """Show the changes in a downloaded script. Return whether to install it."""
-        review = tk.Toplevel(self.dialog)
-        review.title(local(self.window, "Install Script Revision"))
-        review.transient(self.dialog)
-        ttk.Label(review, text=explanation, wraplength=620, padding=6).pack()
-        diff = tk.Text(review, width=84, height=24, wrap="word")
-        diff.pack(fill="both", expand=True)
-        diff.insert("1.0", difference)
-        diff.configure(state="disabled")
-        confirmed = False
-
-        def accept() -> None:
-            nonlocal confirmed
-            confirmed = True
-            review.destroy()
-
-        cancel = ttk.Button(review, text=local(self.window, "Cancel"), command=review.destroy)
-        cancel.pack(side="left")
-        ttk.Button(review, text=local(self.window, "Install Script Revision"), command=accept).pack(
-            side="right"
-        )
-        review.bind("<Escape>", lambda event: review.destroy())
-        make_modal(review, focus=cancel)
-        review.wait_window()
-        return confirmed
-
     def get_script_update(self) -> None:
         path = self.selected_path()
         if path is None:
@@ -521,67 +647,9 @@ class ScriptManager:
             parent=self.dialog,
         ) or not proxy_ready(self.window, self.dialog):
             return
-        destination = self.user_scripts / path.name
-        try:
-            expected = revision(destination)
-            payload = download_script_update(path.name)
-            comparison = destination if destination.exists() else path
-            previous = _read_source(comparison)
-            downloaded: dict[str, str] = {}
-            publisher = PublisherUnits()
-
-            def fetch_unit(name: str) -> str:
-                source = decode_script_source(publisher.download(name))
-                downloaded[name] = source
-                return source
-
-            updated, units = review_script_update(
-                destination, payload, BUNDLED_SCRIPTS, fetch_unit=fetch_unit
-            )
-            if previous == updated and not downloaded:
-                self.show("The publisher's copy matches the local script.")
-                return
-            local_units = ", ".join(sorted(units.keys() - downloaded.keys())) or "none"
-            bundled_units = ", ".join(sorted(downloaded)) or "none"
-            explanation = (
-                f"Publisher: update.antp.be • Destination: {destination}\n"
-                f"Existing units: {local_units}\nPrivate companions for this revision: {bundled_units}\n"
-                "Installing does not run code or grant network access. "
-                "The previous user copy is saved as .ifs.bak."
-            )
-            difference = "\n".join(
-                unified_diff(
-                    previous.splitlines(),
-                    updated.splitlines(),
-                    fromfile=str(comparison),
-                    tofile=path.name,
-                    lineterm="",
-                )
-            )
-            if not self.confirm_update(explanation, difference):
-                return
-            with writing(destination, expected):
-                if (
-                    review_script_update(
-                        destination, payload, BUNDLED_SCRIPTS, pinned_units=downloaded or None
-                    )[1]
-                    != units
-                ):
-                    raise ValueError("Shared units changed. Review the update again.")
-                save_catalog_script(
-                    destination,
-                    payload,
-                    fallback_units_dir=BUNDLED_SCRIPTS,
-                    pinned_units=downloaded or None,
-                )
-        except _SERVICE_ERRORS as error:
-            messagebox.showerror(
-                local(self.window, "Could not install script update"),
-                str(error),
-                parent=self.dialog,
-            )
-            return
-        self.add_paths([destination])
+        installed = check_for_update(self, path, download_script_update, PublisherUnits().download)
+        if installed is not None:
+            self.add_paths([installed])
 
     def open_recording(self) -> None:
         picked = pick(
@@ -599,7 +667,7 @@ class ScriptManager:
 
     def clear_recording(self) -> None:
         self.response_file = None
-        self.recording_label.set("Local execution")
+        self.recording_label.set(local(self.window, "Local execution"))
         self.select_script()
 
     def choose_field(
@@ -609,16 +677,30 @@ class ScriptManager:
         caption: str = _TITLE,
         message: str = "",
     ) -> int | None:
-        options = "\n".join(f"{i}. {label}" for i, label in enumerate(labels, 1))
-        index = simpledialog.askinteger(
+        """Let the person choose one entry. None stops the run."""
+        return ScriptPicker(
+            self.window,
+            self.dialog,
             caption,
-            f"{message}\n\n{options}" if message else options,
-            initialvalue=default + 1,
-            minvalue=1,
-            maxvalue=len(labels),
-            parent=self.dialog,
-        )
-        return index - 1 if index is not None else None
+            message,
+            labels,
+            default=default,
+            several=self.preview_running and len(self.movies) > 1,
+            running=self.preview_running,
+        ).ask()
+
+    def tell(self, caption: str, message: str, *, question: bool = False) -> bool | None:
+        """Show a message of the script. None stops the run."""
+        several = len(self.movies) > 1
+        return ScriptMessage(
+            self.window, self.dialog, caption, message, question=question, several=several
+        ).ask()
+
+    def ask_text(self, caption: str, message: str, default: str) -> str | None:
+        several = len(self.movies) > 1
+        return ScriptInput(
+            self.window, self.dialog, caption, message, default, several=several
+        ).ask()
 
     def choose_hosts(self) -> None:
         raw = simpledialog.askstring(
@@ -632,7 +714,9 @@ class ScriptManager:
         if raw is not None:
             self.clear_preview()
             self.approved_hosts = tuple(h.strip() for h in raw.split(",") if h.strip())
-            self.recording_label.set("Live HTTPS" if self.approved_hosts else "Local execution")
+            self.recording_label.set(
+                local(self.window, "Live HTTPS" if self.approved_hosts else "Local execution")
+            )
 
     def choose_files(self) -> None:
         """Approve the files a script may read, and name those it may create."""
@@ -792,10 +876,10 @@ class ScriptManager:
             *self.recording.winfo_children(),
             self.preview_button,
         ):
-            if isinstance(control, ttk.Button):
+            if isinstance(control, (ttk.Button, ttk.Menubutton)):
                 control.state([state])
-        self.script_choice.state([state])
-        self.language_choice.state([state])
+        for box in (self.script_choice, self.language_choice, self.scope_choice):
+            box.state([state])
         self.close_button.configure(
             text=local(self.window, "Cancel Preview") if running else local(self.window, "Close")
         )
@@ -804,6 +888,10 @@ class ScriptManager:
         self.clear_preview()
         path = self.selected_path()
         if path is None:
+            return
+        self.show_scope()
+        if not self.movies:
+            self.show(local(self.window, "There are no movies for this choice."))
             return
         try:
             info = self.script_info(path)
@@ -826,7 +914,7 @@ class ScriptManager:
                 )
             ):
                 if self.response_file:
-                    self.show("Clear the recording before using live HTTPS.")
+                    self.show(local(self.window, "Clear the recording before using live HTTPS."))
                 return
             settings = self.settings_path(path)
             if self.remember_options.get() and settings.is_file():
@@ -843,20 +931,24 @@ class ScriptManager:
                 return
             if any(self.window.service.catalog.get(movie.number) != movie for movie in self.movies):
                 self.show(
-                    "The selected movies changed. Reopen the Script Manager and preview again."
+                    local(
+                        self.window,
+                        "The selected movies changed. Reopen the Script Manager and preview again.",
+                    )
                 )
                 return
         except _SERVICE_ERRORS as error:
             self.show(str(error))
             return
         self.window._set_options(last_script=str(path))
+        remember_script(self.window, path)
         self.set_running(True)
         try:
             self.preview_batch(path, options, parameters)
         finally:
             self.approved_hosts = ()
             if not self.response_file:
-                self.recording_label.set("Local execution")
+                self.recording_label.set(local(self.window, "Local execution"))
             self.set_running(False)
 
     def preview_movie(
@@ -883,18 +975,14 @@ class ScriptManager:
             choose_tree=lambda caption, message, labels: self.choose_field(
                 labels, caption=caption, message=message
             ),
-            prompt_input=lambda caption, message, default: simpledialog.askstring(
-                caption, message, initialvalue=default, parent=self.dialog
-            ),
+            prompt_input=self.ask_text,
             options=options,
             parameters=parameters,
             responses=self.response_file,
             metadata=self.window.service.catalog.metadata,
-            confirm=lambda caption, message: messagebox.askyesnocancel(
-                caption, message, parent=self.dialog
-            ),
+            confirm=lambda caption, message: self.tell(caption, message, question=True),
             # Cancel stops the run, like Abort in AMC's own message window.
-            notify=lambda message: messagebox.askokcancel(_TITLE, message, parent=self.dialog),
+            notify=lambda message: self.tell(_TITLE, message) is not None,
             cancelled=self.poll_cancel,
             fallback_units_dir=BUNDLED_SCRIPTS,
         )
@@ -903,16 +991,20 @@ class ScriptManager:
         self, path: Path, options: dict[str, int], parameters: dict[str, str]
     ) -> None:
         outcomes = []
-        failures = 0
+        before, after = self.say("Before"), self.say("After")
+        failures = skipped = 0
         script_session = ScriptSession()
         try:
             file_inputs = load_script_inputs(self.input_files.items())
         except _SERVICE_ERRORS as error:
-            self.show(f"Failed: {error}")
+            self.show(self.say("Failed: {error}", error=error))
             return
         for index, movie in enumerate(self.movies, 1):
             heading = f"#{movie.number} {shown_title(movie)}"
-            self.show(f"Previewing {index} of {len(self.movies)}\n{heading}")
+            progress = self.say(
+                "Previewing {index} of {total}", index=index, total=len(self.movies)
+            )
+            self.show(f"{progress}\n{heading}")
             self.dialog.update_idletasks()
             try:
                 preview = self.preview_movie(
@@ -920,39 +1012,50 @@ class ScriptManager:
                 )
             except ScriptCancelled:
                 self.clear_preview()
-                self.show("Preview cancelled. The catalog has not changed.")
+                self.show(local(self.window, "Preview cancelled. The catalog has not changed."))
                 return
+            except ScriptMovieSkipped:
+                skipped += 1
+                outcomes.append(f"{heading}\n{local(self.window, 'Skipped. No changes.')}")
+                continue
             except _SERVICE_ERRORS as error:
                 failures += 1
                 error_text = str(error)
                 if error_text.startswith("no recorded script"):
-                    error_text += "\nOpen a response recording for this script."
-                outcomes.append(f"{heading}\nFailed: {error_text}")
+                    error_text += "\n" + self.say("Open a response recording for this script.")
+                outcomes.append(heading + "\n" + self.say("Failed: {error}", error=error_text))
                 continue
             if preview.changes:
                 self.current_previews.append(preview)
                 changes = "\n\n".join(
-                    f"{item.label}\nBefore: {item.before[:1200]}\nAfter: {item.after[:1200]}"
+                    f"{item.label}\n{before}: {item.before[:1200]}\n{after}: {item.after[:1200]}"
                     for item in script_choices(preview)
                 )
                 outcomes.append(f"{heading}\n{changes}")
             else:
-                outcomes.append(f"{heading}\nThe script made no changes.")
+                outcomes.append(heading + "\n" + self.say("The script made no changes."))
         if len(self.movies) > 1:
-            unchanged = len(self.movies) - len(self.current_previews) - failures
-            outcomes.insert(
-                0,
-                f"{len(self.current_previews)} to change · {unchanged} unchanged · {failures} failed",
+            unchanged = len(self.movies) - len(self.current_previews) - failures - skipped
+            counts = self.say(
+                "{changed} to change · {unchanged} unchanged · {failed} failed",
+                changed=len(self.current_previews),
+                unchanged=unchanged,
+                failed=failures,
             )
+            if skipped:
+                counts += self.say(" · {count} skipped", count=skipped)
+            outcomes.insert(0, counts)
         if self.poll_cancel():
             self.clear_preview()
-            self.show("Preview cancelled. The catalog has not changed.")
+            self.show(local(self.window, "Preview cancelled. The catalog has not changed."))
             return
         self.script_exports = script_session.exports
         if self.script_exports:
             self.save_files_button.configure(state="normal")
             outcomes.append(
-                "Files to save: " + ", ".join(name for name, _data in self.script_exports)
+                self.say(
+                    "Files to save: {names}", names=", ".join(n for n, _data in self.script_exports)
+                )
             )
         self.show("\n\n".join(outcomes))
         if self.current_previews and self.window.service.is_writable:
@@ -960,7 +1063,9 @@ class ScriptManager:
 
     def show_choices(self) -> None:
         """List the changes of the preview with check boxes, above the full text."""
-        self.choices = ScriptChoiceList(self.results_panel, self.choices_changed, self.show_change)
+        self.choices = ScriptChoiceList(
+            self.results_panel, self.choices_changed, self.show_change, self.window
+        )
         self.choices.load(
             self.current_previews, {movie.number: shown_title(movie) for movie in self.movies}
         )
@@ -985,7 +1090,12 @@ class ScriptManager:
         try:
             if any(self.window.service.catalog.get(movie.number) != movie for movie in self.movies):
                 self.clear_preview()
-                self.show("The selected movies changed. Reopen the Script Manager before applying.")
+                self.show(
+                    local(
+                        self.window,
+                        "The selected movies changed. Reopen the Script Manager before applying.",
+                    )
+                )
                 return
             first = self.current_previews[0]
             if any(p.source_hash != first.source_hash for p in self.current_previews):
@@ -997,18 +1107,15 @@ class ScriptManager:
                 self.window.service.catalog.metadata,
             )
             numbers = ScriptSession.new_numbers(kept)
-            self.window.service.apply_script_movies(
-                (preview.movie for preview in kept),
-                script_name=first.script_name,
-                source_hash=first.source_hash,
-                numbers=numbers,
-            )
+            result = apply_previews(self.window.service, kept, self.picture_storage())
         except _SERVICE_ERRORS as error:
             messagebox.showerror(
                 local(self.window, "Could not save script changes"), str(error), parent=self.dialog
             )
             return
-        self.dialog.destroy()
+        total = len(self.movies)
+        if self.close_after.get():
+            self.dialog.destroy()
         self.window.refresh(reveal=numbers.get(self.movies[0].number, self.movies[0].number))
         if numbers:
             # Row IDs are movie numbers, so follow the same movies to their new rows.
@@ -1018,26 +1125,24 @@ class ScriptManager:
             if rows:
                 self.window.table.focus(rows[0])
                 self.window.table.see(rows[0])
-        if len(self.movies) > 1:
-            self.window._report_batch(len(kept), len(self.movies))
+        if total > 1:
+            self.window._report_batch(len(kept), total)
+        if self.dialog.winfo_exists():
+            self.fill_scopes(self.scope())
+            self.show_scope()
+            self.clear_preview()
+            self.show(
+                local(self.window, "Changes saved in {count} movies.").format(count=len(kept))
+            )
+        if result.problems:
+            owner = self.dialog if self.dialog.winfo_exists() else self.window.winfo_toplevel()
+            messagebox.showwarning(
+                _TITLE,
+                local(self.window, "Some pictures stay in the catalog:")
+                + "\n"
+                + "\n".join(result.problems[:10]),
+                parent=owner,
+            )
 
     def lock_fields(self) -> None:
-        old = self.window.service.catalog.metadata.get("script_field_locks", [])
-        fields = simpledialog.askstring(
-            local(self.window, "Catalog script locks"),
-            local(
-                self.window,
-                "Comma-separated field names, e.g. original_title, rating, picture, extras. Empty clears locks.",
-            ),
-            initialvalue=", ".join(old) if isinstance(old, list) else "",
-            parent=self.dialog,
-        )
-        if fields is not None:
-            try:
-                self.window.service.set_script_locks(fields.split(","))
-                self.clear_preview()
-                self.show("Locks saved. Preview the script again.")
-            except _SERVICE_ERRORS as error:
-                messagebox.showerror(
-                    local(self.window, "Catalog script locks"), str(error), parent=self.dialog
-                )
+        LockFields(self)

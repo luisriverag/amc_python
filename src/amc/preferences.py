@@ -89,6 +89,7 @@ MIN_HISTORY_LIMIT = 1
 MAX_HISTORY_LIMIT = 1000
 RECENT_CATALOG_LIMIT = 8
 RECENT_TEMPLATE_LIMIT = 8
+RECENT_SCRIPT_LIMIT = 8
 PRINT_PAPERS = ("A4", "Letter", "A5")
 PRINT_MARGINS = (14, 5, 10, 20, 25)
 PRINT_PRESET_LIMIT = 24
@@ -244,6 +245,7 @@ class GuiPreferences:
     search_history: tuple[str, ...] = ()
     recent_catalogs: tuple[str, ...] = ()
     recent_templates: tuple[str, ...] = ()
+    recent_scripts: tuple[str, ...] = ()
     print_presets: tuple[PrintPreset, ...] = ()
     # Last and named choices of the export dialogs, and CSV column maps.
     export_settings: tuple[ExportSetting, ...] = ()
@@ -412,6 +414,7 @@ def load_preferences(path: str | Path) -> GuiPreferences:
         saved_filters=strings("saved_filters"),
         search_history=strings("search_history"),
         recent_templates=tuple(dict.fromkeys(strings("recent_templates")))[:RECENT_TEMPLATE_LIMIT],
+        recent_scripts=tuple(dict.fromkeys(strings("recent_scripts")))[:RECENT_SCRIPT_LIMIT],
         view_filter=(view_filter if view_filter in VALID_VIEW_FILTERS else defaults.view_filter),
         layout=layout if layout in VALID_LAYOUTS else defaults.layout,
         window_width=(
@@ -585,6 +588,7 @@ def save_preferences(preferences: GuiPreferences, path: str | Path) -> None:
         "search_history": preferences.search_history,
         "recent_catalogs": preferences.recent_catalogs,
         "recent_templates": preferences.recent_templates,
+        "recent_scripts": preferences.recent_scripts,
     }
     text = json.dumps(document, ensure_ascii=False, indent=2)
     try:

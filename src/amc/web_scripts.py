@@ -10,7 +10,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from urllib.parse import urlencode
 
+from .picture_tools import PictureResult
 from .script_choices import keep_previews, script_choices
+from .script_pictures import apply_previews
 from .script_properties import (
     ENTRY_LIMIT,
     FLAG_PROPERTIES,
@@ -29,7 +31,6 @@ from .script_properties import (
     speaks,
 )
 from .script_runtime import (
-    ScriptSession,
     _pinned_units,
     decode_script_source,
     save_catalog_script,
@@ -48,7 +49,9 @@ def language_label(name: str) -> str:
     return "Not stated" if name == NO_LANGUAGE else name
 
 
-def browse_forms(scripts: dict[str, Path], selected: str, numbers: str, wanted: str) -> str:
+def browse_forms(
+    scripts: dict[str, Path], selected: str, numbers: str, wanted: str, kept_values: dict[str, str]
+) -> str:
     """Return the language filter and the script list. Only listed languages filter."""
     languages = languages_of(scripts.values())
     names = language_names(languages.values())
@@ -64,7 +67,11 @@ def browse_forms(scripts: dict[str, Path], selected: str, numbers: str, wanted: 
         for name, path in scripts.items()
         if speaks(languages[path], wanted) or name == selected
     )
-    kept = f"<input type='hidden' name='numbers' value='{html.escape(numbers, quote=True)}'>"
+    kept = "".join(
+        f"<input type='hidden' name='{name}' value='{html.escape(value, quote=True)}'>"
+        for name, value in {"numbers": numbers, **kept_values}.items()
+        if value or name == "numbers"
+    )
     return (
         "<form method='get' action='/manage/scripts' class='script-browse'>"
         f"<label>Script language <select name='language'>{options}</select></label>{kept}"
@@ -98,7 +105,7 @@ def movie_result(heading: str, preview: ScriptMergePreview) -> str:
     )
 
 
-def result_form(token: str, csrf: str, results: Collection[str]) -> str:
+def result_form(token: str, csrf: str, results: Collection[str], extra: str = "") -> str:
     """Return the preview as a form that applies the ticked changes."""
     return post_form(
         "/manage/apply",
@@ -106,7 +113,7 @@ def result_form(token: str, csrf: str, results: Collection[str]) -> str:
         f"<input type='hidden' name='preview' value='{token}'>"
         "<input type='hidden' name='choose' value='1'>"
         "<p>Clear a check box to leave out a movie or a single change.</p>"
-        f"{''.join(results)}<button>Apply changes</button>",
+        f"{''.join(results)}{extra}<button>Apply changes</button>",
         # A long preview has more fields than a URL-encoded form accepts.
         attributes="enctype='multipart/form-data' class='script-preview'",
     )
@@ -120,7 +127,7 @@ def _chosen(previews: Sequence[ScriptMergePreview], form: dict[str, str]) -> dic
     movies = set()
     changes: dict[int, set[int]] = {}
     for name, value in form.items():
-        if name in {"csrf", "preview", "choose"}:
+        if name in {"csrf", "preview", "choose", "pictures"}:
             continue
         found = re.fullmatch(r"movie_([0-9]{1,19})|change_([0-9]{1,19})_([0-9]{1,6})", name)
         if found is None or value != "1":
@@ -137,17 +144,12 @@ def _chosen(previews: Sequence[ScriptMergePreview], form: dict[str, str]) -> dic
 
 def apply_choices(
     service: CatalogService, previews: Sequence[ScriptMergePreview], form: dict[str, str]
-) -> None:
+) -> PictureResult:
     """Save the ticked changes of a staged preview as one change."""
     kept = keep_previews(
         service.catalog.get, previews, _chosen(previews, form), service.catalog.metadata
     )
-    service.apply_script_movies(
-        (preview.movie for preview in kept),
-        script_name=kept[0].script_name,
-        source_hash=kept[0].source_hash,
-        numbers=ScriptSession.new_numbers(kept),
-    )
+    return apply_previews(service, kept, form.get("pictures", "store"))
 
 
 def _row(kind: str, index: int, count: int, fields: str) -> str:

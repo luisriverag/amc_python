@@ -24,6 +24,13 @@ from .cli_import import (
     run_jellyfin,
     show_preview,
 )
+from .cli_scripts import (
+    SCRIPT_COMMANDS,
+    add_scope_options,
+    add_script_commands,
+    chosen_numbers,
+    run_script_command,
+)
 from .collection_stats import count_by, find_field, rows_text, table_rows
 from .csv_export import layout_from_text
 from .csv_format import DATE_ORDERS, EXTRA_SEPARATOR, csv_format_from_text, parse_separator
@@ -81,6 +88,8 @@ from .picture_tools import (
     PictureJob,
     PictureResult,
 )
+from .script_pictures import SCRIPT_PICTURES, apply_previews
+from .script_versions import recover
 from .scripts import (
     ScriptMergePreview,
     configure_script,
@@ -980,9 +989,16 @@ def parser() -> argparse.ArgumentParser:
     run_script.add_argument(
         "numbers",
         type=int,
-        nargs="+",
+        nargs="*",
         metavar="number",
         help="movie number; several numbers run as one batch and share script variables",
+    )
+    add_scope_options(run_script)
+    run_script.add_argument(
+        "--pictures",
+        choices=tuple(SCRIPT_PICTURES),
+        default="store",
+        help="how to keep new pictures with --apply (default: store)",
     )
     run_script.add_argument(
         "--field", action="append", default=[], help="supply a script field choice"
@@ -1032,6 +1048,7 @@ def parser() -> argparse.ArgumentParser:
         help="write the staged outputs to a new ZIP archive",
     )
     run_script.add_argument("--apply", action="store_true", help="save the validated changes")
+    add_script_commands(commands)
     script_workspace = commands.add_parser(
         "prepare-script-run", help="make an isolated AMC catalog for an original AMC script run"
     )
@@ -1115,8 +1132,10 @@ def _start_proxy(option: str | None) -> None:
 
 
 def _run(args: argparse.Namespace) -> int:
-    if args.proxy or args.command in {"run-script", "imdb-lookup"}:
+    if args.proxy or args.command in {"run-script", "imdb-lookup", "update-script"}:
         _start_proxy(args.proxy)
+    if args.command in SCRIPT_COMMANDS:
+        return run_script_command(args)
     if args.command == "inspect-script":
         print(json.dumps(inspect_script(args.path).to_dict(), ensure_ascii=False, sort_keys=True))
         return EXIT_SUCCESS
@@ -1228,8 +1247,15 @@ def _run(args: argparse.Namespace) -> int:
         parameters = dict(_assignments(args.parameter, "script parameter"))
         for parameter, account in _assignments(args.keyring, "keyring parameter"):
             parameters[parameter] = keyring_parameter(account)
+        args.numbers = chosen_numbers(catalog, args)
         if len(set(args.numbers)) != len(args.numbers):
             raise ValueError("Choose each movie number once.")
+        if interrupted := recover(args.path.parent):
+            print(
+                f"An update of {interrupted} was interrupted. "
+                "The files from before the update are back.",
+                file=sys.stderr,
+            )
         script_session = ScriptSession(repeat_answers=False)
         file_inputs = load_script_inputs(_assignments(args.input_file, "script input file"))
 
@@ -1265,12 +1291,8 @@ def _run(args: argparse.Namespace) -> int:
         ]
         changed = [preview for preview in previews if preview.changes]
         if args.apply and changed:
-            service.apply_script_movies(
-                [preview.movie for preview in changed],
-                script_name=changed[0].script_name,
-                source_hash=changed[0].source_hash,
-                numbers=ScriptSession.new_numbers(changed),
-            )
+            for problem in apply_previews(service, changed, args.pictures).problems:
+                print(f"Picture not changed: {problem}", file=sys.stderr)
         if args.export_zip:
             write_script_export(args.export_zip, script_session.exports)
         exports = [

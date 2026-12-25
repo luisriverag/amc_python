@@ -190,7 +190,7 @@ def test_many_missing_pictures_do_not_take_long(tmp_path):
     (source / "list.csv").write_text("Title,Picture\n" + rows, encoding="utf-8")
     start = time.monotonic()
     incoming = service_for(tmp_path).prepare_import(source / "list.csv")
-    assert "not found: 2000" in messages(incoming) and time.monotonic() - start < 15
+    assert "not found: 2000" in messages(incoming) and time.monotonic() - start < 5
 
 
 def test_media_files_can_be_added_to_an_amc_catalog(tmp_path):

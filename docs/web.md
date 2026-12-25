@@ -265,10 +265,22 @@ File import can also match movies by title and year or any single field, take ch
 rows, and update chosen fields of existing movies, including custom fields. **CSV columns** sets the movie
 field for a column, such as `Film name=title`. For a file without headings, use `1=title`. For CSV files, set the separator, quote character,
 text between Extras, line break text, date order and encoding. `Auto` recognizes the separator and encoding. AMC and XML files take another encoding too. To reload a file, choose it again. For XML exports with generated image sidecars,
-the browser downloads a ZIP containing the catalog and its sidecars. Restore
-requires selecting a named backup and confirming replacement. Duplicate
+the browser downloads a ZIP containing the catalog and its sidecars. Duplicate
 merges fill blank scalar fields in the selected record and preserve removed
 records under `amc_python_duplicate_archive` in JSON metadata.
+
+**Backups** lists the copies beside the catalog with their date, size, number of movies and
+check, and names the last good one. Editors can make a backup, download one, or open
+**Restore**. That page first shows what changes. Then restore in place, or save the backup as a
+new catalog beside the current one. A restore in place keeps the current file as a backup, and
+**Undo last change** goes back. If the catalog file itself is damaged, the Backups page still opens
+for editors. Readers and visitors cannot see or download backups. A portable archive is made on
+the server with [`portable pack`](cli.md#portable-collections).
+The page lists only copies beside the catalog, not those in other folders. It does not look for
+pictures outside the [folders the server may read](#pictures-in-other-folders), and says so. A restore refuses a
+page that was opened before the last change.
+
+When a save fails, for example because the disk is full, the page says why and keeps your draft.
 
 Exports can be sorted by up to three fields, each with its own direction. You can
 choose fields for CSV and SQL. The other formats always have every field they can

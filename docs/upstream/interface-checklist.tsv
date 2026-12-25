@@ -1291,7 +1291,7 @@ options.dfm	373	LRecentFiles	TLabel			N/A	-	-	N/A	N/A	-	-	-	Label for the settin
 options.dfm	381	LHHistory	TLabel			N/A	-	-	N/A	N/A	-	-	-	Label for the setting next to it.
 options.dfm	390	Bevel32	TBevel			N/A	-	-	N/A	N/A	-	-	-	Visual divider. Check spacing with the surrounding controls.
 options.dfm	398	LHHTMLTemplate	TLabel			N/A	-	-	N/A	N/A	-	-	-	Label for the setting next to it.
-options.dfm	407	CBBackup	TCheckBox			Available	-	Automatic backups per catalog	Available	Different	-	-	tests/gui/test_gui_display.py::test_preferences_dialog_opens_over_a_real_window	Web makes backups on request.
+options.dfm	407	CBBackup	TCheckBox			Available	-	Automatic backups per catalog	Available	Different	-	-	tests/gui/test_gui_display.py::test_preferences_dialog_opens_over_a_real_window | tests/integration/test_web_backups.py::test_a_damaged_catalog_is_restored_from_the_browser	The previous version is always kept. The number is for extra dated copies. The web has no option.
 options.dfm	416	BtnRepairAssoc	TCorelButton	BtnRepairAssocClick		N/A	-	-	N/A	N/A	-	-	-	The operating system and the installer set file types.
 options.dfm	425	CBHistory	TCheckBox	CBHistoryClick		Different	-	Loan History	Different	Different	-	-	tests/gui/test_gui_display.py::test_loan_history_dialog_shows_a_real_checkout_event	History is always kept in the catalog. It can be exported.
 options.dfm	437	CBAutoLoad	TCheckBox	CBAutoLoadClick		Available	-	Preferences → Catalogs	Available	N/A	-	-	tests/unit/test_preferences_options.py::test_startup_choices_fall_back_to_the_standard_catalog	The web server works on one configured catalog.

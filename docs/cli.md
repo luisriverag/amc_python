@@ -209,6 +209,8 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
   an existing destination under the sibling `.bak` name. Keep the JSON source.
 - `backup` and `restore` copy to a same-directory temporary file, fsync it,
   validate the copied bytes, and replace the destination only after validation.
+  `backup` refuses an existing file unless you add `--replace`. See
+  [Backups](#backups).
 - `import-media` fully discovers and inspects its bounded input set before saving;
   directory recursion is opt-in and extension filters are explicit. Use
   `--max-depth N` to include at most N subfolder levels (`0` scans only each
@@ -377,6 +379,8 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
   `pictures`), and `--pictures-only-if-missing` preserves existing files.
   `--max-width` and `--max-height` limit the size of the copies. The export
   stops if a copy would replace one of the catalog's own picture files.
+  It also stops, and names the files, if it would replace existing files with
+  other content. Add `--replace` to allow that.
   Rating-icon images remain template-owned assets and are not copied. [Extra
   text loops](verification-0.9.2.md#printable-catalog-templates) take optional
   category, checked-state and range filters.
@@ -503,9 +507,30 @@ The original help documents AMC's API. AMC Python implements a subset of
 that API. Its [compatibility matrix](compatibility.md) records the current
 support and verification status.
 
+## Backups
+
+```console
+amc -c movies.json backup
+amc -c movies.json backups
+amc -c movies.json restore --latest --preview
+amc -c movies.json restore --latest --as recovered.json
+amc -c movies.json restore --latest
+```
+
+`backup` without a name saves a dated copy beside the catalog. `backups` lists the copies with
+their date, size, number of movies and whether they can be read. Add `--folder DIR` to look in
+another folder, `--no-check` to skip reading them, or `--json`. `restore` takes a file, or
+`--latest` for the newest copy that can be read. `--preview` shows the changes and writes
+nothing. `--as NEW` saves a new file and never replaces one. A restore in place first keeps the
+current file under `.amc-backups/<catalog filename>/before-restore-<date>`. These copies, and
+the `sync-<date>` copies made before a sync, are never deleted automatically.
+
+Every save also keeps the previous version beside the catalog, as `movies.json.bak` or
+`movies.bak`.
+
 ## Recovering an automatic snapshot
 
-If the desktop previously created snapshots, recover into a new file
+If the catalog cannot be read, recover the newest good copy into a new file
 with the same extension. The source catalog may be unreadable or missing.
 
 ```console
@@ -513,8 +538,9 @@ amc -c movies.amc recover-latest recovered.amc
 amc validate recovered.amc
 ```
 
-The command searches `.amc-backups/movies.amc/` newest first, skips
-unreadable snapshots and prints the source it copied. It refuses to
+The command searches the dated copies, the copies made before batches and the
+previous version, newest first. It skips
+unreadable copies and prints the source it copied. It refuses to
 overwrite an existing destination. Check the movie count, Extras and
 linked pictures before using the recovered copy. Snapshots contain
 catalog bytes and exclude externally linked media.
@@ -529,7 +555,8 @@ that do not implement local file locking semantics.
 ## Portable collections
 
 ```console
-amc -c movies.amc portable pack collection.zip --template report.html
+amc -c movies.amc portable report
+amc -c movies.amc portable pack collection.zip --template report.html --script mine.ifs
 amc -c collection.zip portable restore NewCollection
 # Only for trusted 0.8.1 backups with missing Extra artwork
 amc -c legacy.zip portable restore Recovered --recover-legacy-extras
@@ -542,9 +569,18 @@ cron. It keeps seven verified copies per source path by default. Templates
 are optional for pack. Rotation includes the catalog and movie pictures.
 Restoration creates a new folder with catalog.json and numbered relative
 picture and template files. Copy videos, template dependencies,
-preferences and custom scripts separately. Reconnect videos using Rescan Media. Supported linked picture
+and preferences separately. `portable report` lists the files that an archive
+does not hold. Add your own scripts with `--script`. Reconnect videos using Rescan Media. Supported linked picture
 extensions are jpg, jpeg, png, gif, bmp and webp. Templates use html, htm
-or tpl. Missing artwork stops the backup. The uncompressed limit is 4 GiB.
+or tpl. Missing artwork stops the backup. `--leave-out-missing` makes the archive
+anyway and lists those pictures. After a restore the list is in `not-in-archive.txt`.
+Archives with scripts or left out pictures need this version or later to restore.
+The uncompressed limit is 4 GiB.
+
+`rotate` stops if the backup drive is not connected, or if the folder has lost its earlier
+backups. Use `--new-folder` to start again in an empty folder. Older archives are deleted
+only after the new one was read back.
+
 Use trusted archives only. Checksums detect corruption. ZIP contents are
 unencrypted. Diagnostics prints version, platform, aggregate counts and
 an identity flag, excluding names, paths, settings and field contents.

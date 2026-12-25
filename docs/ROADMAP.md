@@ -120,6 +120,10 @@ problems come first.
 | 6 | Backup and recovery. Catalog sync. Access rights on the web, API and MCP. |
 | 7 | Spanish and French text. Original search expressions. Display options. |
 
+Backup and recovery of batch 6 are done: a list of all backups, a preview of each restore, and
+readable messages for failed saves. Still open: make portable archives in the browser, choose
+automatic dated copies for the web server, and test real removable drives and other computers.
+
 The access rights of batch 6 are done. `web_access.py` lists every web address with the rights it
 needs, and a test tries each one. Still open: hide single fields from readers, and keep reader
 accounts outside environment variables.

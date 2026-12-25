@@ -91,7 +91,8 @@ catalog. Search and text controls keep their own editing keys.
   Closing the window records its position, last selection and scroll offset.
 - **Preferences** can keep up to 100 timestamped copies of each catalog
   before edits under `.amc-backups/<catalog filename>/` beside the file.
-  Zero disables automatic copies. These snapshots exclude external media.
+  Zero disables the dated copies. The previous version of the file is always kept
+  beside it, as `<name>.json.bak` or `<name>.bak`. These copies exclude external media.
   If another program replaces or modifies a catalog, reload before editing
   or use Save As to preserve a separate copy. AMC Python coordinates writes using a sibling lock file. Other programs
   may ignore it. See [recovery instructions](cli.md#recovering-an-automatic-snapshot).
@@ -185,7 +186,7 @@ catalog. Search and text controls keep their own editing keys.
   copy linked and stored pictures into a folder, and can keep files that are
   already there. The `amc.html_template` module lists the supported tags. The
   command line has the same export as `export-html-template`.
-- Create and restore validated, atomically replaced backups.
+- Create, check, compare and restore backups in [one window](#backups).
 - Add and edit all modeled scalar movie fields in a scrollable validated form;
   remove one movie or an extended table selection in a single atomic operation,
   sort, and renumber movies. The Picture row includes Browse, Crop, and Clear
@@ -773,6 +774,7 @@ opens its directory.
 
 Use **File → Recover from Snapshot** to open a backup and save the recovered
 catalog under a new filename. Keep the original until you verify the copy.
+The [Backups window](#backups) does the same with a list of all copies.
 CSV import first asks how to read the file: the separator, the encoding, the quote
 character, the text between Extras, text that stands for a line break, and the order of
 dates such as 03/04/2020. The separator and encoding are recognized. The other
@@ -955,9 +957,8 @@ searches and replacements as `.cleanup` presets.
 Undo reverts the entire confirmed batch. Writes changing multiple movies
 and duplicate merges verify a readable SHA-256 matching backup before
 commit. With automatic rotation disabled, the last safety copy is
-`.amc-backups/<catalog filename>/before-batch.<extension>`. Use Recover
-from Snapshot for that copy. The CLI recover-latest command searches
-timestamped snapshots only.
+`.amc-backups/<catalog filename>/before-batch.<extension>`. The Backups window
+and the CLI recover-latest command find that copy too.
 
 ## Media maintenance
 
@@ -1055,10 +1056,36 @@ labels and numeric validation prompts are available in Spanish and French.
 The toolbar reports active options, an empty catalog or no matches.
 **Clear filters** resets the search and grouping in one refresh.
 
+## Backups
+
+**File → Backups** lists every copy of the open catalog that AMC Python knows: dated copies,
+the previous version, copies made before a batch, a restore or a sync, your own backups and portable
+archives. Each row has the date, kind, size, number of movies and whether the copy can be read.
+The top line names the last good backup.
+
+- **Back Up Now** saves a dated copy beside the catalog.
+- **Look in Folder** also lists copies in another folder. Folders with earlier backups are
+  remembered. The window says so when one cannot be reached, such as a drive that is not connected.
+- **Preview and Restore** first shows how many movies come back, change or go away, and which
+  pictures are missing. The current file is kept as a backup first. **Edit → Undo** goes back.
+- **Restore as New File** leaves the current catalog alone. It never replaces a file.
+- **Archive Report** lists what a portable archive would not hold, such as videos, pictures that
+  cannot be found, and files that templates use.
+
+Copies beside the catalog do not help when the drive fails. Keep a portable archive on another drive.
+
+If a catalog cannot be read when you open it, AMC Python offers these copies. If a save fails,
+your edits stay in the window. The message says why, for example a full disk, a read-only file
+or a missing drive. Try again, or use **Save As** to save somewhere else.
+
+An HTML export with a page for each movie asks before it replaces files, and names them.
+
 ## Portable collections and script protection
 
 File → Portable Collection guides you through saving a ZIP or restoring
-into a new folder. Choose optional templates, then a new ZIP filename.
+into a new folder. Choose optional templates and scripts, then a new ZIP filename.
+If pictures cannot be found, you can stop or make the archive without them. The restored
+folder then has a list, `not-in-archive.txt`. Undo history is not in the archive.
 Restore opens the JSON working copy. See the [CLI guide](cli.md#portable-collections)
 for limits and scheduled backups.
 

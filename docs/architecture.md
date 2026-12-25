@@ -34,6 +34,8 @@
 | `identity.py`, `insights.py` | Persistent IDs, activity, copy profiles and collection reports | Display layout |
 | `review.py`, `maintenance.py`, `rescan.py` | Health and duplicate review, field comparisons, cleanup and media matching | Confirmation dialogs |
 | `write_guard.py`, `portable.py` | Cooperative write protection and collection archives respectively | UI selection state |
+| `backups.py`, `restore_preview.py`, `archive_report.py` | Where copies are, their checks and retention, what a restore changes, and what an archive leaves out | Widgets and pages |
+| `gui_backups.py`, `web_backups.py`, `cli_backups.py` | The Backups window, web pages and commands | Rules for copies |
 | `connectors.py` | Reading movies from a Jellyfin server | Applying a merge to the working catalog |
 | `import_xml.py`, `import_dvdprofiler.py`, `import_gcstar.py`, `import_kodi.py`, `import_values.py` | Safe XML reading, the files of other programs, and their numbers, dates and lists | Applying a merge to the working catalog |
 | `csv_reader.py`, `csv_sources.py` | Reading CSV files, and recognizing their encoding, separator and headings | Widgets and pages |

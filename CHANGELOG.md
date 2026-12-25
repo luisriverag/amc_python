@@ -5,6 +5,17 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ## [Unreleased]
 
+### Backups and recovery
+
+- See all backups of a catalog in **File → Backups**, on the web page **Backups** and with `amc backups`: date, size, movies and whether each can be read. The last good one is named.
+- Preview a restore before it happens. Restore in place or as a new file. The current file is always kept first, and Undo goes back.
+- JSON catalogs keep the previous version beside them at every save, as AMC catalogs already did.
+- A failed save says why, such as a full disk, a read-only file or a missing drive. Your edits stay, and Save As works.
+- Portable archives can hold your scripts. A report lists the files outside the archive. One missing picture no longer has to block it.
+- Damaged or hostile archives are refused with a readable message, and nothing is left behind.
+- An HTML export with a page for each movie asks before it replaces files. **Changed:** on the command line it stops unless you add `--replace`.
+- **Changed:** `amc backup` stops if the file exists, unless you add `--replace`.
+
 ### Scripts
 
 - Scripts read their own language. Russian, Ukrainian, Bulgarian, Greek, Turkish, Czech and Polish scripts find their words on a page.
@@ -62,6 +73,10 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 ### Fixed
 
 - The date of a movie in an AMC catalog can be cleared. Before, saving failed with a message about JSON.
+- A backup to a drive that is not connected reported success and wrote to the internal disk.
+- An old or damaged copy could push out a good backup, and a wrong clock could delete the newest one.
+- A damaged catalog stopped the desktop from starting. It now offers the backups.
+- Reload showed an empty catalog when the file was gone.
 
 ## [0.9.5rc1] - 2026-12-25
 

@@ -162,12 +162,12 @@ Main posters and checksums must still pass validation.
 | Need | Choose | What to keep separately |
 | --- | --- | --- |
 | Undo a recent field edit | [Selective Rollback](workflows.md#restore-a-field-without-discarding-later-work) within the current session | A backup for changes outside undo history |
-| Recover after a failed edit | **File → Recover from Snapshot** or [recover-latest](cli.md#recovering-an-automatic-snapshot) if snapshots exist | Linked pictures and media |
+| Recover after a failed edit | [**File → Backups**](gui.md#backups) or [recover-latest](cli.md#recovering-an-automatic-snapshot) | Linked pictures and media |
 | Preserve the exact catalog file | **File → Backup** or the commands below | All external files |
-| Move to another computer | **File → Portable Collection** or [portable pack](cli.md#portable-collections) | Video files, separately linked Extra artwork [in 0.8.1](cli.md#portable-archive-changes-in-082), template dependencies, scripts and preferences |
+| Move to another computer | **File → Portable Collection** or [portable pack](cli.md#portable-collections) | Video files, separately linked Extra artwork [in 0.8.1](cli.md#portable-archive-changes-in-082), template dependencies, scripts you did not add, and preferences |
 
 A portable ZIP contains a JSON working copy, movie and Extra pictures and any selected
-templates. Restore to a new folder. Check the restored titles, pictures,
+templates and scripts. Restore to a new folder. Check the restored titles, pictures,
 loans and custom fields with the old drive disconnected. Keep the ZIP
 private because it is unencrypted and can contain personal details.
 
@@ -179,7 +179,7 @@ amc -c recovery.json restore movies.backup.json
 amc validate recovery.json
 ```
 
-`restore` replaces the selected catalog. Restore to a new file first and open it
+`restore` replaces the selected catalog and first keeps the current file. Restore to a new file first and open it
 before replacing the working copy. Backup and restore copy the catalog bytes.
 Keep separately dated copies of the original source, JSON and linked files
 outside the project directory.

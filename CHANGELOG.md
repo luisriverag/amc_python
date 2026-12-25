@@ -18,6 +18,7 @@ These changes are planned for 0.9.5. **Before upgrading**, back up your catalog,
 - **Web sorting:** Text sorting ignores upper and lower case.
 - **Preferences:** The desktop window now has pages.
 - **Media import:** Import Media has one window with every choice, and remembers the last ones.
+- **Speed:** Sorting, searching and showing custom fields, and reading catalogs for an import, take less time in large catalogs.
 - **HTML template exports:** An export stops if it would replace one of the catalog's own picture files.
 
 ### Added: movies and lists
@@ -117,6 +118,8 @@ These changes are planned for 0.9.5. **Before upgrading**, back up your catalog,
 - Choose what a double-click does, when to ask before removing or undoing, the number of new movies, the largest size of new pictures, and more, in Preferences.
 - Choose a proxy for scripts, OMDb, picture downloads and update checks, on the desktop or with `--proxy` on the command line, web and MCP servers. The password is never saved.
 - Choose the layout, rows, sorting, table columns and language each browser starts with, on a web Preferences page. It needs no account.
+- Use the same keys in every desktop window: Escape closes, Return presses the main button, Tab leaves text boxes and F1 names the field. Windows with changes ask before Escape closes them. On Linux, Ctrl+A now selects all text in a field.
+- Show the desktop's newer windows, choices and messages in Spanish and French. The web movie page is translated too.
 - Add Help and About pages to the web. Editors can check for updates there. **Help → User Guide** opens the guide from the desktop.
 
 ### Fixed
@@ -134,6 +137,8 @@ Fixes that prevent lost data:
 
 Other fixes:
 
+- Imported movies, media files and field definitions get their own permanent identities. Before, some of these imports were refused or could repeat an identity.
+- Web forms fit on phones: hints no longer touch the fields, and check boxes and links are easier to tap. Desktop windows stay inside the screen with large text.
 - Expressions for file names and disk marks stop after two seconds instead of blocking the program or the web server. The web server also disconnects visitors who stop sending for a minute.
 - Returning a group no longer fails when some of its movies are at home, and leaves other people's loans alone.
 - The desktop Script Manager shows every button. Some were cut off, and **Remember options** was hidden behind another button.

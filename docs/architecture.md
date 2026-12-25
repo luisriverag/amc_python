@@ -52,6 +52,7 @@
 | `gui_media_import.py`, `gui_titles.py`, `gui_suggestions.py`, `web_entry.py` | Windows and pages for media imports, titles, renumbering and suggestion lists | Rules for these choices |
 | `media_import.py`, `filename_rules.py`, `title_display.py`, `suggestion_lists.py`, `import_pictures.py`, `entry_file.py` | Rules for media imports, file names, shown titles, suggested values and pictures of an import | Widgets and pages |
 | `gui_common.py` | Helpers the desktop modules share. It imports none of them | Window state |
+| `dialog_keys.py` | Escape, Return, Tab, F1, first focus and size of every desktop window | Settings of one window |
 | `web.py` | HTTP routing, HTML rendering, editor sessions, and security headers | Persistence or Tk widgets |
 | `web_schema.py` | OpenAPI contract for REST API v1 | Request handling or storage access |
 | `web_api.py` | HTTP API mutation dispatch and input validation | Catalog persistence |

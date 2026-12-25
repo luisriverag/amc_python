@@ -107,6 +107,9 @@ selection, keyboard focus, active tab, row count and scroll position.
 The JSON timings include loading the file and rendering the table.
 The regular Ubuntu Python 3.12 CI run logs both desktop checks.
 
+For the web pages run `python tools/ux_check.py --web`, or `--layout` to measure
+them in Chromium. See [Browser accessibility check](web.md#browser-accessibility-check).
+
 ## Proposed improvements
 
 Use observations from the checks above to prioritize these proposals. The

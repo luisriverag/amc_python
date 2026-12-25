@@ -970,6 +970,21 @@ including the poster grid. Enter edits a selected row. F11 toggles full screen. 
 dialog naming the focused control or movie field. The window title also
 identifies search, table and poster focus.
 
+### Keys in every window
+
+- **Tab** moves to the next control, also from a text box with several lines. In
+  the script and HTML template editors Tab writes a tab. Press Ctrl+Tab to leave them.
+- **Return** presses the button that has the focus. In a field it presses the
+  window's main button, if it has one.
+- **Escape** closes the window. Windows where you edit settings, fields or lists
+  ask before they discard your changes. **Cancel** closes them at once.
+- **F1** names the field or button that has the focus.
+- **Ctrl+A** selects all text in a field on Windows and Linux. Use Command+A on a
+  Mac. In the movie list it selects all movies.
+
+A window that is larger than the screen, for example with large text, is made as
+large as the screen.
+
 ### Finding fields and filters
 
 In the movie editor, select **Find a field** or press Ctrl+F (Command+F on

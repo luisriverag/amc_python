@@ -399,7 +399,6 @@ class PreferencesWindow:
             dialog, exportselection=False, activestyle="dotbox", width=20, height=10
         )
         self.page_list.grid(row=0, column=0, sticky="ns", padx=(10, 6), pady=10)
-        dialog.columnconfigure(1, weight=1)
         self.pages = []
         for kind in PAGES:
             frame = ttk.Frame(dialog, padding=(6, 10, 12, 0))
@@ -409,7 +408,9 @@ class PreferencesWindow:
         # The window keeps one size, whichever page is shown.
         dialog.update_idletasks()
         frames = [page.frame for page in self.pages]
-        dialog.columnconfigure(1, minsize=max(frame.winfo_reqwidth() for frame in frames))
+        width = max(frame.winfo_reqwidth() for frame in frames)
+        room = dialog.winfo_screenwidth() - self.page_list.winfo_reqwidth() - 16
+        dialog.columnconfigure(1, minsize=min(width, room))
         dialog.rowconfigure(0, minsize=max(frame.winfo_reqheight() for frame in frames))
         buttons = ttk.Frame(dialog, padding=10)
         buttons.grid(row=1, column=0, columnspan=2, sticky="e")

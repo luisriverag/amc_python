@@ -413,6 +413,13 @@ background. The checks cover these workflows and criteria.
 Use Tab to focus the catalog region and press **/** for Search, **S** for
 Statistics, **L** for Loan history, or **N** to add a movie when signed in.
 
+Run `python tools/ux_check.py --web` to check every page as a reader and as an
+editor. It looks for fields without a label, headings out of order and repeated
+IDs. Add `--layout` to open the pages in Chromium at 390 and 1280 pixels. This
+needs Node.js and Playwright. It also looks for sideways scrolling, controls that
+overlap or are too small, and controls without a visible focus.
+`--language es` or `fr` picks a language, and `--screenshots FOLDER` saves pictures.
+
 ## Preferences, Help and updates
 
 **Preferences** sets the layout, rows, sorting, groups, table columns and widths that the

@@ -15,8 +15,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, ParamSpec, TypeVar, get_type_hints
 
 from . import proxy
+from .advanced_search import expression_fields
+from .advanced_search import search_movies as matching_movies
 from .application import CatalogService
 from .catalog import Catalog
+from .expression_help import help_record
 from .model import Movie
 from .omdb import fetch_omdb_record, preview_omdb_update
 from .web import CatalogWebState, _catalog_statistics, _catalog_summary, _movie_detail
@@ -124,19 +127,35 @@ def create_server(
         reverse: bool = False,
         offset: int = 0,
         limit: int = 25,
+        expression: str = "",
+        editor_token: str = "",
     ) -> dict[str, object]:
-        """Search movie summaries. Reverse returns the movies that do not match."""
+        """Search movie summaries. Reverse returns the movies that do not match the query.
+
+        The expression is a condition such as [Year] >= 2000 and [Director] <-- "Scott".
+        Both must match when both are given. The tool search_help lists the parts.
+        """
         if len(query) > 500 or not 1 <= limit <= PAGE_SIZE or offset < 0:
             raise ValueError(
                 "Use a query up to 500 characters, a nonnegative offset and a limit of 1–100."
             )
-        results = readable().catalog.search(
-            query, field=field, whole_field=whole_field, reverse=reverse
+        catalog = readable(editor_token).catalog
+        results = matching_movies(
+            catalog.search(query, field=field, whole_field=whole_field, reverse=reverse),
+            expression,
+            catalog.metadata,
+            catalog_name=path.stem,
         )
         return {
             "total": len(results),
             "movies": [summary(item) for item in results[offset : offset + limit]],
         }
+
+    @server.tool()
+    @without_paths
+    def search_help() -> dict[str, list[dict[str, str]]]:
+        """List the fields, operators and functions of search expressions, with examples."""
+        return help_record(expression_fields(readable().catalog.metadata))
 
     @server.tool()
     @without_paths

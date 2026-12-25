@@ -27,7 +27,7 @@ from urllib.parse import parse_qs, urlencode, urlparse
 from PIL import Image
 
 from . import proxy, web_backups
-from .advanced_search import compile_search
+from .advanced_search import search_movies
 from .application import CatalogService
 from .catalog import SEARCH_FIELDS, Catalog, CatalogProperties, sort_movies
 from .custom_fields import (
@@ -37,6 +37,7 @@ from .custom_fields import (
 )
 from .entry_file import EntryFile
 from .errors import CatalogError, ConflictError
+from .expression_tokens import LENGTH_LIMIT, SearchError
 from .field_definitions import DefinitionsPlan, plan_clear
 from .grouping import GroupOptions, MovieGroup
 from .html_template import render_movie_card
@@ -181,6 +182,7 @@ from .web_scripts import (
     script_page,
     script_revision,
 )
+from .web_search import search_help, search_problem
 from .web_statistics import (
     DOWNLOADS,
     extra_figures,
@@ -210,7 +212,6 @@ from .web_tools import (
     read_preferences,
     renumber_form,
     reports_form,
-    search_help,
     search_list,
     sort_keys,
     structure_summary,
@@ -668,14 +669,13 @@ def render_catalog(
     # A saved column can outlive its custom field.
     columns = tuple(name for name in columns if name in CATALOG_COLUMNS or name in custom)
     sizes_by_column = column_widths(widths)
-    if expression.strip():
-        try:
-            predicate = compile_search(expression, service.catalog.metadata)
-        except ValueError as error:
-            query_error = f"<p class='warning' role='alert'>{html.escape(str(error))}</p>"
-            movies = []
-        else:
-            movies = [movie for movie in movies if predicate(movie)]
+    try:
+        movies = search_movies(
+            movies, expression, service.catalog.metadata, catalog_name=service.path.stem
+        )
+    except SearchError as error:
+        query_error = search_problem(error, expression)
+        movies = []
     sort_keys = [sort, *(name for name, _ in secondary_sort)]
     if any(name not in SORT_FIELDS for name in sort_keys) or len(secondary_sort) > 2:
         raise ValueError("invalid secondary sort field")
@@ -1136,7 +1136,7 @@ def render_catalog(
 <label><span id='filter-size'>Rows</span> <select name='size' aria-labelledby='filter-size'>{sizes}</select></label>
 {field_picker(service.catalog.metadata, grouped.name)}{group_picker}{option_controls(grouped.options)}</div>
 <div>{"".join(sort_controls)}</div><div><label class='catalog-search'>Advanced search
-<input name='expression' maxlength='1024' value='{html.escape(expression, quote=True)}'></label>{search_help(service.catalog.metadata)}</div>
+<input name='expression' maxlength='{LENGTH_LIMIT}' value='{html.escape(expression, quote=True)}'></label>{search_help(service.catalog.metadata)}</div>
 <fieldset><legend>Table columns</legend><input type='hidden' name='choose_columns' value='1'>
 {column_controls}<label>Order <input name='order' value='{",".join(columns)}'></label>
 <label>Widths in pixels <input name='widths' placeholder='title:300,year:80' value='{html.escape(widths, quote=True)}'></label></fieldset>
@@ -1478,7 +1478,7 @@ def _search_options(params: dict[str, list[str]]) -> tuple[str | None, bool, boo
     return field, whole_field == "1", reverse == "1"
 
 
-def _movie_list(catalog: Catalog, query_string: str) -> dict[str, object]:
+def _movie_list(catalog: Catalog, query_string: str, catalog_name: str = "") -> dict[str, object]:
     params = parse_qs(query_string, keep_blank_values=True)
     query = params.get("q", [""])[0]
     page = int(params.get("page", ["1"])[0])
@@ -1501,6 +1501,9 @@ def _movie_list(catalog: Catalog, query_string: str) -> dict[str, object]:
         field=field,
         whole_field=whole_field,
         reverse=reverse,
+    )
+    movies = search_movies(
+        movies, params.get("expression", [""])[0], catalog.metadata, catalog_name=catalog_name
     )
     start = (page - 1) * size
     return {
@@ -1558,7 +1561,9 @@ def _page(title: str, body: str, *, lang: str = "en") -> str:
 .group-options label:has(>input[type=checkbox]) {{display:flex;align-items:center;gap:.35rem;font-weight:400}}
 .search-help {{flex-basis:100%}}.search-help ul {{list-style:none;margin:.25rem 0 .75rem;padding:0;columns:15rem}}
 .search-help li {{break-inside:avoid;padding:.15rem 0}}.search-help h2 {{margin:.5rem 0 0;font-size:1rem}}
-.search-help button {{padding:.2rem .5rem;font-family:monospace}}
+.search-help button {{padding:.2rem .5rem;font-family:monospace;text-align:left}}
+.search-help .search-examples {{columns:22rem}}.search-help code,.search-problem code {{overflow-wrap:anywhere}}.search-help small {{color:#45515d;font-variant-ligatures:none}}
+.search-problem mark {{background:#ffd7d7;outline:2px solid #a33}}
 .group-options>div {{align-items:end;padding:.35rem 0}}
 .group-row th {{background:#e7edf2;padding:.35rem .65rem}}
 .group-row a,.group-heading a,.group-list a {{color:var(--accent);font-weight:700;overflow-wrap:anywhere}}
@@ -3233,9 +3238,12 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     whole_field=form.get("query_whole_field") == "1",
                     reverse=form.get("query_reverse") == "1",
                 )
-                if expression := form.get("query_expression", "").strip():
-                    predicate = compile_search(expression, service.catalog.metadata)
-                    movies = [movie for movie in movies if predicate(movie)]
+                movies = search_movies(
+                    movies,
+                    form.get("query_expression", ""),
+                    service.catalog.metadata,
+                    catalog_name=service.path.stem,
+                )
                 values = {key: form.get(f"query_{key}", "") for key in GROUP_KEYS}
                 chosen = group_view(
                     service,
@@ -4430,7 +4438,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     self._json(_catalog_statistics(service.catalog))
                 elif parsed.path == "/api/v1/movies":
                     try:
-                        payload = _movie_list(service.catalog, parsed.query)
+                        payload = _movie_list(service.catalog, parsed.query, service.path.stem)
                     except ValueError as error:
                         self._json({"error": str(error)}, status=400)
                     else:

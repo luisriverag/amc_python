@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import get_type_hints
 
+from .expression_tokens import LENGTH_LIMIT
 from .import_pictures import IMPORT_PICTURES
 from .model import Movie
 from .web_api import MAX_BATCH_MOVIES
@@ -202,6 +203,12 @@ def openapi_document(
             "enum": ["0", "1"],
             "default": "0",
             "description": "Exclude matching movies.",
+        },
+        "expression": {
+            **string,
+            "maxLength": LENGTH_LIMIT,
+            "default": "",
+            "description": "A condition that movies must also match, such as [Year] >= 2000.",
         },
         "view": {**string, "enum": list(views), "default": "All"},
         "sort": {**string, "enum": sorted(sort_fields), "default": "number"},

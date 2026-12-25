@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from .catalog import Catalog
+from .cli_search import add_expression_argument, matching_movies
 from .script_updates import (
     ORIGINS,
     PUBLISHER,
@@ -62,17 +63,19 @@ def add_scope_options(command: argparse.ArgumentParser) -> None:
     scope = command.add_mutually_exclusive_group()
     scope.add_argument("--all", action="store_true", help="run on every movie")
     scope.add_argument("--checked", action="store_true", help="run on the checked movies")
+    add_expression_argument(scope, "run on the movies that match, such as '[Year] >= 2000'")
 
 
 def chosen_numbers(catalog: Catalog, args: argparse.Namespace) -> list[int]:
     """Return the movie numbers of a run."""
-    if not (args.all or args.checked):
+    if not (args.all or args.checked or args.expression):
         if not args.numbers:
-            raise ValueError("Give movie numbers, --all or --checked.")
+            raise ValueError("Give movie numbers, --all, --checked or --expression.")
         return list(args.numbers)
     if args.numbers:
-        raise ValueError("Give movie numbers, or --all or --checked, but not both.")
-    numbers = [movie.number for movie in catalog if args.all or movie.checked]
+        raise ValueError("Give movie numbers, or --all, --checked or --expression, but not both.")
+    movies = [movie for movie in catalog if not args.checked or movie.checked]
+    numbers = [movie.number for movie in matching_movies(args, catalog, movies)]
     if not numbers:
         raise ValueError("There are no movies for this choice.")
     return numbers

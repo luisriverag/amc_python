@@ -33,6 +33,12 @@ from .cli_scripts import (
     chosen_numbers,
     run_script_command,
 )
+from .cli_search import (
+    add_expression_argument,
+    add_search_help,
+    matching_movies,
+    print_search_help,
+)
 from .cli_sync import add_sync_commands, run_sync, run_sync_start
 from .collection_stats import count_by, find_field, rows_text, table_rows
 from .csv_export import layout_from_text
@@ -178,7 +184,7 @@ def _add_export_scope_arguments(export_parser: argparse.ArgumentParser) -> None:
     Matches upstream's Export dialog (`docs/IMPLEMENTATION_PLAN.md` D6):
     "checked" scopes to checked movies the same way the desktop's Checked
     view filter does; "selected"/"visible" have no CLI equivalent since
-    there is no interactive selection or search here.
+    there is no interactive selection here. ``--expression`` narrows the scope.
     """
     export_parser.add_argument(
         "--scope",
@@ -186,6 +192,7 @@ def _add_export_scope_arguments(export_parser: argparse.ArgumentParser) -> None:
         default="all",
         help="movies to include: all movies, or only checked ones (default: all)",
     )
+    add_expression_argument(export_parser)
     export_parser.add_argument(
         "--sort-by",
         metavar="FIELDS",
@@ -244,11 +251,12 @@ def _report_pictures(result: PictureResult | None) -> None:
             print(problem, file=sys.stderr)
 
 
-def _export_scope_movies(catalog: Catalog, scope: str) -> list[Movie] | None:
-    """Resolve ``--scope`` to an explicit movie list, or None for the whole catalog."""
-    if scope == "all":
+def _export_scope_movies(catalog: Catalog, args: argparse.Namespace) -> list[Movie] | None:
+    """Return the movies of ``--scope`` and ``--expression``, or None for the whole catalog."""
+    if args.scope == "all" and not args.expression:
         return None
-    return [movie for movie in catalog if movie.checked]
+    movies = [movie for movie in catalog if args.scope == "all" or movie.checked]
+    return matching_movies(args, catalog, movies)
 
 
 def _export_sort(args: argparse.Namespace) -> tuple[SortKey, ...] | None:
@@ -309,7 +317,8 @@ def _print_groups(args: argparse.Namespace, catalog: Catalog) -> int:
             "gather_singles": args.join_single,
         }
     )
-    found = group_movies(catalog, catalog.metadata, field, options, catalog_name=args.catalog.stem)
+    movies = matching_movies(args, catalog, catalog)
+    found = group_movies(movies, catalog.metadata, field, options, catalog_name=args.catalog.stem)
     if args.as_json:
         rows = [
             {
@@ -373,9 +382,13 @@ def parser() -> argparse.ArgumentParser:
     result.add_argument("--proxy", metavar="PROXY", help=proxy.OPTION_HELP)
     commands = result.add_subparsers(dest="command", required=True)
     listing = commands.add_parser("list", help="list movies")
+    add_expression_argument(listing)
     listing.add_argument("--json", action="store_true", dest="as_json")
     find = commands.add_parser("search", help="search movie metadata")
-    find.add_argument("query")
+    find.add_argument("query", nargs="?")
+    add_expression_argument(
+        find, "an expression, such as '[Year] >= 2000'. The search-help command lists the parts"
+    )
     find.add_argument(
         "--field", help="restrict the search to one movie field (default: several common fields)"
     )
@@ -390,6 +403,7 @@ def parser() -> argparse.ArgumentParser:
         help="return movies that do NOT match instead of ones that do",
     )
     find.add_argument("--json", action="store_true", dest="as_json")
+    add_search_help(commands)
     add = commands.add_parser("add", help="add a movie")
     add.add_argument("title")
     add.add_argument("--year", type=int)
@@ -865,6 +879,7 @@ def parser() -> argparse.ArgumentParser:
         "--number", type=int, action="append", help="movie number (default: all in --scope)"
     )
     sort_extras.add_argument("--scope", choices=("all", "checked"), default="all")
+    add_expression_argument(sort_extras)
     sort_extras.add_argument("--preview", action="store_true", help="count movies without saving")
     convert = commands.add_parser("convert-pictures", help="move, resize or relink pictures")
     convert.add_argument("action", choices=[name.replace("_", "-") for name in ACTIONS])
@@ -895,6 +910,7 @@ def parser() -> argparse.ArgumentParser:
     )
     stats.add_argument("--chart", choices=tuple(CHARTS), help="chart to save (default: auto)")
     stats.add_argument("--scope", choices=("all", "checked"), default="all")
+    add_expression_argument(stats)
     stats.add_argument(
         "--every-value", action="store_true", help="do not merge rare values or use ranges"
     )
@@ -925,6 +941,7 @@ def parser() -> argparse.ArgumentParser:
     groups.add_argument(
         "--join-single", action="store_true", help="put groups of one movie together"
     )
+    add_expression_argument(groups)
     groups.add_argument("--json", action="store_true", dest="as_json")
     links = commands.add_parser("search-links", help="print web search addresses for a movie")
     links.add_argument("number", type=int)
@@ -1693,7 +1710,7 @@ def _run(args: argparse.Namespace) -> int:
                     else args.max_total_extras
                 ),
             )
-        export_movies = _export_scope_movies(service.catalog, args.scope)
+        export_movies = _export_scope_movies(service.catalog, args)
         native_encoding = args.encoding if kind == "amc" else "cp1252"
         xml_encoding = args.encoding if kind == "xml" else "utf-8"
         compatible = kind == "csv" and args.amc_compatible
@@ -1759,7 +1776,7 @@ def _run(args: argparse.Namespace) -> int:
         pictures = service.export(
             args.destination,
             format="sql",
-            movies=_export_scope_movies(service.catalog, args.scope),
+            movies=_export_scope_movies(service.catalog, args),
             sort_by=_export_sort(args),
             sort_reverse=args.sort_reverse,
             sql_layout=sql_layout_from_text(
@@ -1783,7 +1800,7 @@ def _run(args: argparse.Namespace) -> int:
             format="html",
             template=args.template,
             row_template=args.row_template,
-            movies=_export_scope_movies(service.catalog, args.scope),
+            movies=_export_scope_movies(service.catalog, args),
             sort_by=_export_sort(args),
             sort_reverse=args.sort_reverse,
         )
@@ -1796,7 +1813,7 @@ def _run(args: argparse.Namespace) -> int:
             individual_dir=args.individual_dir,
             individual_filename=args.individual_filename,
             line_break=args.line_break,
-            movies=_export_scope_movies(service.catalog, args.scope),
+            movies=_export_scope_movies(service.catalog, args),
             sort_by=_export_sort(args),
             sort_reverse=args.sort_reverse,
             copy_pictures=args.copy_pictures,
@@ -1840,17 +1857,17 @@ def _run(args: argparse.Namespace) -> int:
     elif args.command == "renumber":
         service.renumber(args.start, order=args.order, reverse=args.descending)
     elif args.command == "sort-extras":
-        scoped = _export_scope_movies(catalog, args.scope)
+        scoped = _export_scope_movies(catalog, args)
         numbers = args.number or [m.number for m in (catalog if scoped is None else scoped)]
-        if args.number and args.scope != "all":
-            raise ValueError("Use --number or --scope, not both.")
+        if args.number and (args.scope != "all" or args.expression):
+            raise ValueError("Use --number, or --scope and --expression, not both.")
         sort_work = service.preview_extras_sort if args.preview else service.sort_extras
         sort_outcome = sort_work(list(dict.fromkeys(numbers)), keys_from_text(args.by))
         print(sort_outcome.summary(done=not args.preview))
         for problem in sort_outcome.problems:
             print(problem, file=sys.stderr)
     elif args.command == "stats":
-        movies_in_scope = _export_scope_movies(catalog, args.scope)
+        movies_in_scope = _export_scope_movies(catalog, args)
         if args.by is not None:
             return _field_statistics(args, catalog, movies_in_scope)
         if args.output or args.chart or args.every_value or args.hide_empty_months:
@@ -1870,6 +1887,8 @@ def _run(args: argparse.Namespace) -> int:
         return run_sync(args, service)
     elif args.command == "sync-start":
         return run_sync_start(args, service)
+    elif args.command == "search-help":
+        return print_search_help(args, catalog)
     elif args.command == "groups":
         return _print_groups(args, catalog)
     elif args.command == "search-links":
@@ -1887,11 +1906,21 @@ def _run(args: argparse.Namespace) -> int:
                 print(", ".join(f"#{movie.number} {shown_title(movie)}" for movie in group))
     else:
         if args.command == "search":
+            if args.query is None and not args.expression:
+                raise ValueError("Give a text to search for, or --expression.")
             movies = catalog.search(
-                args.query, field=args.field, whole_field=args.whole_field, reverse=args.reverse
+                args.query or "",
+                field=args.field,
+                whole_field=args.whole_field,
+                reverse=args.reverse and args.query is not None,
             )
         else:
             movies = list(catalog)
+        found = matching_movies(args, catalog, movies)
+        if args.command == "search" and args.reverse and args.query is None:
+            kept = {movie.number for movie in found}
+            found = [movie for movie in movies if movie.number not in kept]
+        movies = found
         if args.as_json:
             print(json.dumps([movie.to_dict() for movie in movies], ensure_ascii=False))
         else:

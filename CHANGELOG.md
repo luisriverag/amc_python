@@ -5,96 +5,145 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ## [Unreleased]
 
-- Audit dependencies for known CVEs: Pillow 13.0.0 carries CVE-2026-137940 (ImageMath integer divide/modulo overflow on `INT32_MIN / -1`); no fixed version is available yet (13.0.0 is the latest), so the bump is deferred and tracked in docs/ROADMAP.md. AMC Python does not use ImageMath, so catalogs and pictures do not reach the affected code.
-- Group movies by any movie field, custom field or Extra field, on the desktop, web and command line. Group by first letters, year or month, or number steps.
-- Show group headings in the desktop and web table. Set the order, the separator, the counts and where movies without a value go. Lists of people now split at commas too when they have no semicolon.
-- Insert field names and operators in Advanced Search on the desktop and web.
-- Look up a movie on websites with addresses you can edit and order. The web movie page has the links too, and `amc-web --search-sites` sets the list.
-- Ask before closing the script source editor with unsaved changes.
-- Manage loans in one place on the desktop and web: see each borrower's movies, lend and return them, and add or delete borrowers. Deleting a borrower can check in their movies.
-- Lend or return movies with the same media label or the same original number together, on the desktop and web.
-- Returning a group no longer fails when some of its movies are at home, and leaves other people's loans alone.
-- Select, edit, check, move, sort and remove several Extras at once in the desktop. Copy them between movies, import files as Extras, and open their links and pictures.
+These changes are planned for 0.9.5. **Before upgrading**, back up your catalog, pictures, scripts and templates together.
+
+### Changed
+
+- **CSV Extras:** CSV imports turn Extra columns, such as `ETitle`, into Extras. Before, they were kept as plain extra values.
+- **Blank values:** A blank value in an imported file no longer clears an existing one unless you ask.
+- **Replaced movies:** A movie replaced by an import keeps its place in the catalog order.
+- **Lists of people:** Groups split them at commas too, when they have no semicolon.
+- **Custom field lists:** A list custom field accepts any text in the movie form, as in the original. Grouping by a custom field that removes parentheses now also removes numerals such as `(II)`.
+- **Reverse sorting:** `--sort-reverse` without `--sort-by` turns the catalog order around.
+- **Web sorting:** Text sorting ignores upper and lower case.
+- **Preferences:** The desktop window now has pages.
+- **Media import:** Import Media has one window with every choice, and remembers the last ones.
+- **HTML template exports:** An export stops if it would replace one of the catalog's own picture files.
+
+### Added: movies and lists
+
+- Set default values for new movies and Extras, including a picture and a color tag, on the desktop and web.
+- Suggest values already used in the catalog for category, country, media type and similar fields, on the desktop and web. Edit these lists, let them grow when a movie is saved, and finish values while you type. On the web, start the server with `--lists FILE` to edit them.
+- Choose the displayed title: original, translated, media label, two titles, or your own text with fields. Ignore articles such as The when sorting, or show them at the end. Available on the desktop, web and command line. Movies are not changed.
+- Change one movie's number, or swap it with another movie, on the desktop and web.
+- Renumber movies on the web. Sort by up to three fields first and start from any number, on the desktop, web and command line.
+- Fill a new movie from a media file on the desktop, including its custom fields. Turn this on in Preferences.
+- Choose the media file with **Choose File…** beside File Path in the desktop movie form.
+- Edit catalog properties on the web. The desktop and web also show the file's name, size and format.
+
+### Added: custom fields
+
+- Edit every option of a custom field on the desktop and web: several values and their separator, list behaviour, text after the value, media property and script protection. The files keep the original's format.
+- Suggest list values in the movie form. Add or remove one value at a time in fields with several values. New values can join the list, with one Undo.
+- Add virtual fields. A template such as `[OriginalTitle] ([Year])` fills them.
+- Rename, convert, move, fill and delete custom fields on the web, with a preview and Undo. Set the default for new movies.
+- Export, import and delete all definitions, on the desktop, web and command line (`custom-fields`). A preview shows what changes and which values are lost.
+- Copy the custom fields of a chosen catalog or definition file into new catalogs.
+- Fill custom fields from CSV columns and from media files. Updates from a file can change custom fields too.
+
+### Added: Extras
+
+- Select, edit, check, move, sort and remove several Extras at once on the desktop. Copy them between movies, import files as Extras, and open their links and pictures.
 - Check, change, remove, copy and sort several Extras at once in the web editor. The movie page shows Extra links and pictures.
-- Show Extras as thumbnails in the desktop. Choose their size and what appears under each picture.
+- Show Extras as thumbnails on the desktop. Choose their size and what appears under each picture.
 - Group Extras by category, tag, checked state or another field, on the desktop and web. Select a whole group at once.
 - Sort Extras by up to three fields in one movie or many, with one Undo. Available on the desktop, web and command line (`sort-extras`).
-- Upload pictures for Extras on the web, or create an Extra from each picture file. Open the previous or next Extra.
-- Choose a file for an Extra's link in the desktop, and open the folder of a linked file.
-- Edit every option of a custom field on the desktop and web: several values and their separator, list behaviour, text after the value, media property and script protection. The files keep the original's format.
-- Suggest list values for custom fields in the movie form. Add or remove one value at a time in fields with several values. New values can join the list, with one Undo.
-- Add virtual custom fields. A template such as `[OriginalTitle] ([Year])` fills them.
-- Export, import and delete all custom field definitions, on the desktop, web and command line (`custom-fields`). A preview shows what changes and which values are lost.
-- Fill custom fields from CSV columns and from media files. Updates from a file can change custom fields too.
-- **Changed:** A list custom field accepts any text in the movie form, as in the original. Grouping by a custom field that removes parentheses now also removes numerals such as `(II)`.
-- **Fixed:** Native `.amc` files list custom fields in the order the original program expects. Before, the original could show values under the wrong field.
-- Suggest values already used in the catalog for category, country, media type and similar fields, on the desktop and web.
-- Change one movie's number, or swap it with another movie, on the desktop and web.
-- Set default values for new movies and Extras, on the desktop and web.
-- Edit catalog properties on the web.
-- Renumber movies on the web. The web and command line can sort them first and start from any number.
-- Choose the layout, rows, sorting, table columns and language each browser starts with, on a web Preferences page. It needs no account.
-- Add Help and About pages to the web. Editors can check for updates there.
-- Rename, convert, move, fill and delete custom fields on the web, with a preview and Undo. Set the default for new movies.
-- Drop a picture file on a movie in the web catalog, or on any upload form. Choose how to keep it, or let the browser remember.
-- Show any movie field or custom field as a column in the web table, and sort by any movie field. Text sorting ignores upper and lower case.
-- Copy movie and Extra pictures with web HTML exports, as a ZIP.
-- Make copied pictures smaller in HTML template exports, with a maximum width and height. Available on the desktop, web and command line. An export never replaces the catalog's own picture files.
+- Upload pictures for Extras on the web, or create an Extra from each picture file.
+- Move to the previous or next Extra in the desktop and web editors. The desktop asks before it discards changes.
+- Choose a file for an Extra's link on the desktop, and open the folder of a linked file.
+
+### Added: pictures
+
+- Choose how a new picture is kept: stored in the catalog, copied to the catalog or pictures folder, or linked with a full or relative path. The desktop remembers the last choice. The web and command line can copy too.
+- Manage the pictures a catalog already has: store them, copy them out, resize or convert them to JPEG, change link types, or remove them. Works on a selection or the whole catalog, with a preview and Undo, on the desktop, web and command line. Existing picture files are never changed or deleted.
+- Give copied pictures new names. The old files stay, so Undo works.
+- Export the pictures of several movies to a folder, or as a ZIP on the web. Build the file names from movie numbers, titles, media labels, custom fields and Extra details. Files already in the folder are never replaced.
+- Drop a picture file on a movie in the web catalog, or on any upload form.
+- Show picture size, format and location in the picture viewer.
+- Paste a picture copied from the desktop into other programs on Linux.
+
+### Added: import and export
+
+- Review imports row by row. Match movies by number, title and year, or web address. Update only existing movies or chosen fields. Click a heading on the desktop to sort the rows.
+- Choose what a catalog import does with pictures and Extras. Copies never replace a file, and a failed import leaves no new files.
+- Choose the movie field for each CSV column, and save these maps under names. The import review offers them for files with the same headings. Files without a heading row work too.
+- Choose the fields to fill in a media import, the size unit, the numbers, and what to do with duplicates and pictures. Save choices under names on the desktop. The web and command line have these choices too.
+- Turn file names into titles with a list of replacements you can edit, order and test.
+- Choose and order CSV export columns, including custom fields and Extras. Set the separator, title row, quotes and line breaks. Any single character can be a separator or quote. Available on the desktop, web and command line.
+- Export SQL commands for MySQL, MariaDB, SQLite or PostgreSQL. Choose the columns, table names and date format, and add or update rows. Available on the desktop, web and command line.
+- Choose what an export does with pictures: keep the links, copy the files beside the export or into its pictures folder, store them in AMC and JSON files, or leave them out. Limit this to movies, Extras, or stored, copied or linked pictures. Available on the desktop, web and command line.
+- Sort exports and printed reports by up to three fields, each with its own direction, on the desktop, web and command line.
+- Remember the last choices of each kind of export on the desktop, and save them under names. File names are never remembered. The web remembers the last export and import choices in the browser if you want.
+- Open an exported file afterwards on the desktop. This is off at first.
+
+### Added: templates and printing
+
+- Copy movie and Extra pictures with HTML template exports, and fill the Extra picture and picture status tags. The web sends them as a ZIP.
+- Make copied pictures smaller, with a maximum width and height. Available on the desktop, web and command line.
+- Set the text for line breaks in the desktop HTML template export.
 - Start a new template, save to the open file, and reopen recent templates in the HTML Template Editor. The export dialog offers recent templates too.
 - Show movie lists, Extra lists and pictures in the web template preview.
 - Show stored Extra pictures in print layouts.
-- Export or print selected movies from the web. Reports can also use the current filter and a sort order.
-- Choose and order CSV export columns, including custom fields. Set the separator, title row, quotes and line breaks. Available on the desktop, web and command line.
-- Manage the pictures a catalog already has: store them, copy them out, resize or convert them to JPEG, change link types, or remove them. Works on a selection or the whole catalog, with a preview and Undo, on the desktop, web and command line. Existing picture files are never changed or deleted.
-- Choose what an export does with pictures: keep the links, copy the files beside the export or into its pictures folder, store them in AMC and JSON files, or leave them out. Limit this to movies, Extras, or stored, copied or linked pictures. Available on the desktop, web and command line.
-- Copy Extra pictures with HTML template exports, and fill the Extra picture and picture status tags.
-- Choose how a new picture is kept: stored in the catalog, copied to the catalog or pictures folder, or linked with a full or relative path. Works when setting, assigning, dropping or pasting an image file, and in the movie and Extra editors. The desktop remembers the last choice. The web and command line can copy too.
-- Export the pictures of several movies to a folder, or as a ZIP on the web. Build the file names from movie numbers, titles, media labels, custom fields and Extra details. Files already in the folder are never replaced.
-- Give copied pictures new names. The old files stay, so Undo works.
-- Show statistics as charts. Count all, selected, checked or visible movies by any listed movie field, custom field or Extra field. Save the chart as PNG or SVG and the numbers as CSV, on the desktop, web and command line. The desktop can copy the numbers.
-- Show picture size, format and location in the picture viewer.
-- Export SQL commands for MySQL, MariaDB, SQLite or PostgreSQL. Choose the columns and table names, and add or update rows. Available on the desktop, web and command line.
-- Review imports row by row. Match movies by number, title and year, or web address. Update only existing movies or chosen fields. Blank values no longer clear existing ones unless you ask.
-- Choose the movie field for each CSV column on import.
-- Keep a replaced movie in its place in the catalog order when importing.
-- Move between Extras in the editor. Closing it asks before discarding changes.
-- Keep Extras with a stored picture when an XML catalog is exported to AMC.
+- Export or print selected movies from the web. Reports can also use the current filter.
+
+### Added: search, groups and statistics
+
+- Group movies by any movie field, custom field or Extra field, on the desktop, web and command line. Group by first letters, year or month, or number steps.
+- Show group headings in the desktop and web table. Set the order, the separator, the counts and where movies without a value go. Select a whole group on the desktop.
+- Insert field names and operators in Advanced Search on the desktop and web.
+- Show any movie field or custom field as a column in the web table, and sort by any movie field.
+- Look up a movie on websites with addresses you can edit and order. The web movie page has the links too, and `amc-web --search-sites` sets the list.
+- Show statistics as charts. Count all, selected, checked or visible movies by any listed movie field, custom field or Extra field. Save the chart as PNG or SVG and the numbers as CSV, on the desktop, web and command line. The desktop remembers the last chart and can copy the numbers. On Linux it can copy the chart too.
+
+### Added: loans
+
+- Manage loans in one place on the desktop and web: see each borrower's movies, lend and return them, and add or delete borrowers. Deleting a borrower can check in their movies.
+- Lend or return movies with the same media label or the same original number together, on the desktop and web.
+
+### Added: scripts
+
 - Leave out movies or single changes in a script preview before applying it, on the desktop and web.
 - Show only scripts for one site language, on the desktop and web. The desktop remembers the choice.
-- Search the script source in the desktop editor with Ctrl+F, F3 and Shift+F3.
 - Edit script properties, options and parameters in a form, on the desktop and web. Only the changed header lines are rewritten.
 - Restore the default options and parameters of a script, on the desktop and web.
-- Show every button of the desktop Script Manager. Some were cut off, and **Remember options** was hidden behind another button.
-- Remember the last choices of each kind of export on the desktop, and save them under names. File names are never remembered. The web remembers the last export and import choices in the browser if you want.
-- Save CSV column maps under names. The import review offers them for files with the same headings.
-- Export Extras to CSV and read them back. Use any single character as separator or quote.
-- **Changed:** CSV imports now turn Extra columns, such as `ETitle`, into Extras. Before, they were kept as plain extra values.
-- Sort exports and printed reports by up to three fields, each with its own direction, on the desktop, web and command line. `--sort-reverse` without `--sort-by` now turns the catalog order around.
-- Choose the date format of SQL exports.
-- Open an exported file afterwards on the desktop. This is off at first.
+- Search the script source in the desktop editor with Ctrl+F, F3 and Shift+F3. The editor asks before closing with unsaved changes.
+
+### Added: settings and help
+
 - Change the desktop's keyboard shortcuts in Preferences. The menus show your keys. A key belongs to one command only, and all standard keys can be restored.
 - Choose the folder where file windows start: the last one used or a fixed one, for each kind of file.
-- Choose a proxy for scripts, OMDb, picture downloads and update checks, on the desktop or with `--proxy` on the command line, web and MCP servers. The password is never saved.
 - Start the desktop with the standard, last, chosen or a new catalog. Set the number of recent catalogs, and clear the list.
-- Choose what a double-click does, when to ask before removing or undoing, the number of new movies, the largest size of new pictures, and more, in Preferences. The window now has pages.
-- Copy the custom fields of a chosen catalog or definition file into new catalogs, with every option.
-- Set the text for line breaks in the desktop HTML template export.
-- Statistics opens with the last chart you used.
-- Choose the displayed title: original, translated, media label, two titles, or your own text with fields. Ignore articles such as The when sorting, or show them at the end. Available on the desktop, web and command line. Movies are not changed.
-- Edit the suggestion lists of the movie and Extra forms. Lists can use the catalog, grow when a movie is saved, and finish values while you type. On the web, start the server with `--lists FILE`.
-- Import Media has one window with every choice, and remembers the last ones. Choose the fields to fill, the size unit, the numbers, and what to do with duplicates and pictures. Save choices under names. The web and command line have these choices too.
-- Turn file names into titles with a list of replacements you can edit, order and test.
-- Choose what a catalog import does with pictures and Extras. Copies never replace a file, and a failed import leaves no new files.
-- Import CSV files without a heading row.
-- Renumber by up to three fields on the desktop, web and command line.
-- Fill a new movie from a media file on the desktop. Turn this on in Preferences.
-- **Fixed:** An export can no longer replace the open catalog. Exports, saved pictures and field definition files now refuse its name. Before, the command line could lose the whole catalog this way.
-- **Fixed:** Control characters, for example from pasted text, no longer hide the Extras or custom fields of a movie in catalogs that came from XML. Extras and values that were hidden this way show again. They also no longer make an XML export unreadable, and such files open now.
-- **Fixed:** XML exports with CSV columns such as `My Column` can be opened again. The name becomes `My_Column`.
-- **Fixed:** The web movie form no longer puts values in the wrong custom field when the fields changed after the form was opened. An old Loans page no longer returns a newer loan.
-- **Fixed:** Expressions for file names and disk marks stop after two seconds instead of blocking the program or the web server. The web server also disconnects visitors who stop sending for a minute.
-- **Fixed:** A preferences file that cannot be read is copied to `gui-preferences.damaged.json` before new preferences replace it. Preferences are saved also when a folder name is not valid UTF-8.
-- **Fixed:** A CSV import keeps text in URL fields that is not a full address, such as `www.example.com`.
+- Choose what a double-click does, when to ask before removing or undoing, the number of new movies, the largest size of new pictures, and more, in Preferences.
+- Choose a proxy for scripts, OMDb, picture downloads and update checks, on the desktop or with `--proxy` on the command line, web and MCP servers. The password is never saved.
+- Choose the layout, rows, sorting, table columns and language each browser starts with, on a web Preferences page. It needs no account.
+- Add Help and About pages to the web. Editors can check for updates there. **Help → User Guide** opens the guide from the desktop.
+
+### Fixed
+
+Fixes that prevent lost data:
+
+- An export can no longer replace the open catalog. Exports, saved pictures and field definition files now refuse its name. Before, the command line could lose the whole catalog this way.
+- Native `.amc` files list custom fields in the order the original program expects. Before, the original could show values under the wrong field.
+- Control characters, for example from pasted text, no longer hide the Extras or custom fields of a movie in catalogs that came from XML. Extras and values that were hidden this way show again. They also no longer make an XML export unreadable, and such files open now.
+- The web movie form no longer puts values in the wrong custom field when the fields changed after the form was opened. An old Loans page no longer returns a newer loan.
+- Extras with a stored picture are kept when an XML catalog is exported to AMC.
+- XML exports with CSV columns such as `My Column` can be opened again. The name becomes `My_Column`.
+- A CSV import keeps text in URL fields that is not a full address, such as `www.example.com`.
+- A preferences file that cannot be read is copied to `gui-preferences.damaged.json` before new preferences replace it. Preferences are saved also when a folder name is not valid UTF-8.
+
+Other fixes:
+
+- Expressions for file names and disk marks stop after two seconds instead of blocking the program or the web server. The web server also disconnects visitors who stop sending for a minute.
+- Returning a group no longer fails when some of its movies are at home, and leaves other people's loans alone.
+- The desktop Script Manager shows every button. Some were cut off, and **Remember options** was hidden behind another button.
+
+### Security
+
+- Audit dependencies for known CVEs: Pillow 13.0.0 carries CVE-2026-137940 (ImageMath integer divide/modulo overflow on `INT32_MIN / -1`); no fixed version is available yet (13.0.0 is the latest), so the bump is deferred and tracked in docs/ROADMAP.md. AMC Python does not use ImageMath, so catalogs and pictures do not reach the affected code.
+
+### Project
+
+- Correct the [interface checklist](docs/upstream/interface-checklist.tsv) against the program. Tests now check its numbers, statuses, named tests and menu commands.
 
 ## [0.9.3] - 2026-12-24
 

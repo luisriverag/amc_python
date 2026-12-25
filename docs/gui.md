@@ -1,11 +1,9 @@
 # Desktop interface
 
-For features added since 0.8.2, see [how to test the changes](verification-0.9.2.md#how-to-test-the-changes).
-
 **New to the desktop?** Start with [your first catalog](getting-started.md#first-launch-on-desktop).
 Press Ctrl+Shift+P (Command+Shift+P on macOS) to find a command by name.
 
-On the development branch after RC 1, **Help → Where is this feature?**
+**Help → User Guide** opens this page in the browser. **Help → Where is this feature?**
 maps original English AMC captions to current controls. Try **Grid fields**,
 **From script** or **Manage fields** in the command finder. Only available
 commands appear. For example, **Display picture** needs a selected movie
@@ -71,6 +69,8 @@ catalog. Search and text controls keep their own editing keys.
   new movie numbers. Undo reverses each change separately. Paste before
   closing the window. Copying movies does not transfer catalog-level field
   definitions, file contents of linked posters or loan history.
+- With **Group by** active, choose a movie and **Edit → Select Whole Group** to
+  select all movies of its group.
 - **Edit Selected Movies** replaces one shared field on the selected rows.
   Check the selected and affected
   counts, then enter a value and press Enter or choose **Apply**. To remove
@@ -110,7 +110,7 @@ catalog. Search and text controls keep their own editing keys.
   **Uncheck Selection**.
 - **View → Sort Movies…** remembers up to three sort fields, each with its
   own direction. This dialog sorts the view. Clicking a column heading
-  returns to single-column sorting.
+  returns to single-column sorting. The desktop remembers the sort order.
 
 - **Advanced Search** combines built-in fields and custom-field tags with
   comparisons, contains (`<--`), parentheses, and `not`, `and`, `or`.
@@ -167,35 +167,23 @@ catalog. Search and text controls keep their own editing keys.
   `http://` or `https://`. A name that starts with `-` is a line in the menu.
   Opening a search sends the fields in its address to that website.
 
-- **Import Catalog** previews how many movies the merge will add, replace,
-  or skip. When two movies have the same number, choose to keep both by
-  renumbering the incoming movie, skip the incoming movie, or replace the
-  current movie. Choose **Import** to save the merge or **Cancel** to leave
-  the catalog as it was.
-
+- **Import Catalog** shows every movie of the other catalog before anything is
+  saved. See [Import choices](#import-choices).
 - Open an existing JSON, XML, CSV, or native AMC catalog.
-- Save the active catalog under a new JSON path.
-- Merge another catalog using safe default collision policies.
+- **Save As** writes the active catalog to a new AMC or JSON file and opens it.
 - **Import Media** adds a movie for each media file. One window has every choice. See
   [Import media files](#import-media-files).
-- Export XML, CSV, static HTML, or native AMC 4.2 output.
-  For AMC templates, choose **File → Export HTML Template...** directly:
-  first choose the destination filename for the full catalog page, then use
-  **Browse...** beside **Full catalog page** to load its template. Enable
-  **Individual movie pages**, use its separate **Browse...** button to load
-  the individual template, and choose the page folder/filename pattern.
-  Choosing an `.html` destination asks whether to render an Ant Movie
-  Catalog `$$TAG_NAME` template (a real template file, or two — one for the
-  full catalog listing, one for individual movie pages — from real AMC's own
-  HTML export) instead of AMC Python's own default table export. See
-  `amc.html_template` and the CLI's `export-html-template` for the same
-  capability and its documented scope. The template dialog can also copy
-  linked or embedded posters into a chosen relative folder and optionally
-  preserve files already present there. Either path then opens an **Export
-  options** dialog matching upstream's own Export screen: "Movies to
-  include" (All/Selected/Checked/Visible, each showing a live count) and an
-  sort order of up to three fields, each with its own direction. The order
-  in the catalog does not change.
+- Export JSON, XML, CSV, HTML, SQL or native AMC 4.2. **Movies to include** takes
+  all, selected, checked or visible movies and shows the count of each. Choose up
+  to three sort fields, each with its own direction. The order in the catalog
+  does not change.
+- For original AMC templates, choose **File → Export HTML Template...**. Choose
+  the file for the full catalog page first. Then use **Browse...** beside **Full
+  catalog page** to load its template. Turn on **Individual movie pages** to load
+  a second template and choose the page folder and file names. The export can
+  copy linked and stored pictures into a folder, and can keep files that are
+  already there. The `amc.html_template` module lists the supported tags. The
+  command line has the same export as `export-html-template`.
 - Create and restore validated, atomically replaced backups.
 - Add and edit all modeled scalar movie fields in a scrollable validated form;
   remove one movie or an extended table selection in a single atomic operation,
@@ -207,9 +195,9 @@ catalog. Search and text controls keep their own editing keys.
   bytes with the cropped, re-encoded image (same source format) before the
   movie is saved — no numeric coordinates required, unlike the CLI's `--crop
   X,Y,WIDTH,HEIGHT`. Clearing a picture removes both its link and embedded
-  bytes when the movie is saved. The toolbar **Set Pictures**, **Assign
+  bytes when the movie is saved. The menu commands **Set Pictures**, **Assign
   Pictures**, and **Clear
-  Pictures** actions apply to one movie or an extended table selection in a
+  Pictures** apply to one movie or an extended table selection in a
   single atomic write, mirroring the batch Remove, Loan, and Toggle Checked
   actions: **Set Pictures** prompts for one image file and how to keep it,
   then applies that same picture to every selected movie (for a shared cover
@@ -235,11 +223,9 @@ catalog. Search and text controls keep their own editing keys.
   includes borrower and checked status and retains a visible selection across
   refreshes. Clicking a column heading sorts ascending; clicking it again sorts
   descending. An arrow shows the active direction, and missing numeric values
-  remain at the end in either direction. The active view filter, layout, and
-  window size are remembered across restarts (see **Preferences** below); this
-  does not affect sorting, which always starts unsorted for a freshly opened
-  catalog, nor the search-field/whole-field/reverse controls, which — like the
-  search text itself — reset each session.
+  remain at the end in either direction. The view filter, sort order, layout, and
+  window size are remembered across restarts. The search text and its options
+  start empty each time.
 - Use Ctrl+F to move directly to search and Escape to clear the current query and
   return to the movie table. Selection-dependent actions are disabled until they
   can succeed, and mutation controls remain disabled while an interchange catalog
@@ -282,12 +268,13 @@ catalog. Search and text controls keep their own editing keys.
   toolbar or Space. A mixed selection becomes checked; an entirely checked
   selection becomes unchecked. The complete selection is persisted atomically.
 - Review statistics and normalized title/year duplicate groups.
-  **Statistics** opens with the totals. Choose a field under **Count by** to see a
-  chart and its numbers. Custom fields and Extra fields are at the end of the list.
+  **Statistics** opens with the totals, or with the last chart you used. Choose a
+  field under **Count by** to see a chart and its numbers. Custom fields and Extra fields are at the end of the list.
   Choose all, selected, checked or visible movies. **Group values** counts numbers in
   ranges and merges rare values into **Others**. Dates count by month, or by year when
   they cover more than ten years. **Save As** writes PNG, SVG or CSV. **Copy** copies
-  the numbers as text for a spreadsheet.
+  the numbers as text for a spreadsheet. On Linux, **Copy Chart** copies the
+  picture for other programs. On Windows and macOS, use **Save As**.
 - Open the selected movie's absolute HTTP or HTTPS URL in the system browser with
   **Open URL** or Ctrl+U. Empty, relative, `file:`, and other non-web URLs are
   rejected rather than passed to the operating system, and the action remains
@@ -299,20 +286,19 @@ catalog. Search and text controls keep their own editing keys.
   configurable history limit (100 by default; see **Preferences** below); opening
   or reloading a catalog starts new history.
 
-A **File / Edit / Movie / Tools / Help** menu bar groups every action, alongside
-File, search/view, and catalog-action toolbar rows so controls remain reachable
-at the supported 760-pixel minimum window width. The desktop opens at 1100×720
-by default and remains resizable down to 760×480.
+The menu bar holds every action. The File, search and catalog toolbars hold the
+ones used most, so controls stay within reach at the smallest window size of
+760×480. The desktop opens at 1100×720.
 
-- **File**: Open Catalog, Reload, Save As, Catalog Properties, Add Custom Field, Custom Field Definitions, Import Catalog, Import Media,
-  Export, Backup, Restore, Preferences, Exit.
-- **Edit**: Add/Edit/Remove Movie, Undo, Redo, Toggle Checked, Find, Clear
-  Search.
-- **Movie**: Previous/Next Movie, Loan Out, Loan In, Loans, Loan History,
-  Set/Assign/Clear Pictures, Open URL, Renumber.
-- **Tools**: Statistics, Duplicates, Choose HTML Preview Template.
-- **Help**: About AMC Python (version, license, and a link to this
-  project's own repository).
+- **File**: open, save, import, export, print, back up and restore catalogs. It
+  also has Catalog Properties, Default Values, custom fields and Preferences.
+- **Edit**: add, edit, remove, copy and select movies, undo, find, and saved filters.
+- **Movie**: move between movies, color tags, loans, pictures, web links, media
+  files, NFO export, IMDb, scripts and movie numbers.
+- **Tools**: statistics, duplicates, catalog health, cleanup, sync, media rescan,
+  Smart Collections and the HTML preview template.
+- **View**: columns, sorting, groups, toolbars, workspaces and quick commands.
+- **Help**: find a command, this guide, update check and version.
 
 **Previous Movie**/**Next Movie** (`Ctrl+PageUp`/`Ctrl+PageDown`) step the
 table's current selection by one row, matching upstream's own
@@ -322,16 +308,15 @@ end — stepping out of range clears the selection instead.
 
 Only the tightest add/edit/remove/toggle/undo/redo loop — the actions clicked
 over and over while browsing a catalog — stays on the toolbar as a one-click
-button; every other action (loans, pictures, statistics, duplicates,
-renumber, and every file operation) lives in the menu bar instead of a flat,
-ungrouped row of buttons. A menu entry calls exactly the same method a
+button; other actions are in the menu bar, and you can add many of them with **View →
+Customize Toolbars**. A menu entry calls exactly the same method a
 toolbar button or keyboard shortcut would, and every entry tied to selection
 or catalog-writability is grayed out in step with its toolbar button —
 disabling **Remove Movie** because nothing is selected disables it in the
 **Edit** menu too, not just the toolbar.
 
-Right-clicking a table row opens a context menu (Add/Edit/Remove Movie, Toggle
-Checked, Loan Out, Loan In, Open URL) at the pointer, matching common
+Right-clicking a table row opens a menu to add, edit, remove, check, lend, select
+and copy movies, and to open or copy their links. It opens at the pointer, matching common
 file-manager UX: right-clicking a row outside the current selection selects
 just that row first; right-clicking within an existing multi-row selection, or
 on empty space below the last row, leaves the selection unchanged. Its entries
@@ -389,15 +374,13 @@ Drag the divider between the movie list and preview or resize it with
 Use the scrollbars to reach more rows or columns, or switch to **Table** to
 use the whole workspace for browsing.
 
-Use **View → Movie Columns** to show or hide movie number, year, director,
-checked status, and borrower. The title stays visible, and the app remembers
+Use **View → Movie Columns** to show or hide a column. The title stays visible, and the app remembers
 your choices between sessions. Drag table header boundaries to resize
 columns, use **View → Arrange Movie Columns…** to change their order, and
 click a heading to sort. The app remembers all three settings.
 
-The desktop remembers the last-used view filter, layout, window size,
-undo/redo history depth, and chosen HTML preview template path across
-restarts. This is an AMC Python convenience with
+The desktop remembers your settings, such as the view filter, layout and window
+size, across restarts. This is an AMC Python convenience with
 no upstream counterpart, so it is deliberately stored outside any catalog file —
 never in the JSON catalog, and never confused with a retained Ant Movie Catalog
 property — in a small per-user JSON file (`amc.preferences`):
@@ -405,10 +388,8 @@ property — in a small per-user JSON file (`amc.preferences`):
 `~/Library/Application Support/amc-python/gui-preferences.json` on macOS, and
 `$XDG_CONFIG_HOME/amc-python/gui-preferences.json` (or `~/.config/amc-python/...`)
 elsewhere. Set `AMC_PYTHON_CONFIG_DIR` to use a different location, such as in
-tests or portable installs. Preferences are written atomically whenever the view
-filter or layout changes, once when the **Preferences** toolbar button's history
-limit is saved, once when a new HTML preview template is chosen, and once more
-when the window closes to capture its final size.
+tests or portable installs. Changes are saved as you make them, and once more
+when the window closes to keep its final size.
 A missing, corrupt, or invalid preferences file — or a failed write — is never
 treated as an error: the desktop falls back to built-in defaults (view All,
 layout Details, 1100×720, 100-entry history) rather than failing to start or
@@ -433,7 +414,8 @@ all pages at once. If a value is wrong, its page opens and nothing is saved.
 - **Displayed title**: which title lists, pages and reports show. See below.
 - **Suggestion lists**: the values that text fields offer. See below.
 - **Media files**: choose a media file after adding a movie, and edit the replacements that
-  turn file names into titles. The file fills empty fields only.
+  turn file names into titles. The file fills empty fields only, including custom
+  fields that have **Fill from media file**.
 - **Folders**: where file windows start. Choose the system's folder, the last one you
   used, or a fixed folder, for each kind of window or for all. If a folder is gone, the
   system chooses one.
@@ -447,7 +429,7 @@ all pages at once. If a value is wrong, its page opens and nothing is saved.
 **Preferences → Displayed title** chooses the title in lists, searches, pages, templates and
 printed reports. Show the original title, the translated title, the title, the media label,
 or two titles together. If the chosen title is empty, another one is shown. **Custom title** takes
-fields in brackets, such as `[OriginalTitle] - [Year]`.
+fields in brackets, such as `[OriginalTitle] - [Year]`. **Insert field** lists the names.
 
 **Articles at the start** treats words such as The, Le and L'. Keep them, ignore them when
 sorting, or show them at the end, as in `Matrix, The`. You can change the list of
@@ -619,17 +601,21 @@ the All view and clears search options. In the movie form, **Cancel** or Escape
 discards unsaved edits.
 
 **File → Catalog Properties** shows the owner, email, website, and
-description stored in an AMC catalog. Edit them in a writable JSON catalog.
+description stored in a catalog, and the name, folder, size and format of its
+file. Edit the first four in a writable AMC or JSON catalog.
 Changes can be undone and carry through native AMC and XML export.
 
 **Movie → Change Number** gives the selected movie another number. If a movie
 already has it, the two can swap. Undo restores both.
 
-**File → Default Values** sets what new movies and Extras start with. The values
+**File → Default Values** sets what new movies and Extras start with, including a
+picture and, for movies, a color tag. A default picture that is missing is left out. The values
 are saved in the catalog. Imports, scripts and copies do not use them.
 
 Fields such as **Category**, **Country** and **Media Type** list the values other
 movies already use. You can still type anything else.
+
+**Choose File…** beside **File Path** in the movie form chooses the media file.
 
 The movie form scrolls to the focused control during keyboard navigation.
 If a title, number, watched date, or custom field fails validation, the
@@ -681,15 +667,13 @@ the movie form cannot be dragged or resized.
 ## Known limitations
 
 The GUI remains a prototype. Mutations currently save immediately, so there is no
-unsaved dirty state to prompt about. Import Media has cancellable progress
-reporting. Bulk `merge` and batch picture operations run without progress
-reporting, and localization is partial. On Windows 10 22H2, Narrator tracked
+unsaved dirty state to prompt about. Localization is partial. On Windows 10 22H2, Narrator tracked
 focus visually. Windows UI Automation exposed named menus and reported an
 unnamed pane during search, movie-list and toolbar traversal and in the Add
 Movie dialog. A listener heard Narrator say “pane” during the pass. The
 announcement could not be tied to a specific control, so per-control spoken
 label verification remains open. The
-batch **Set Pictures**, **Assign Pictures**, and **Clear Pictures** toolbar
+batch **Set Pictures**, **Assign Pictures**, and **Clear Pictures**
 actions cover sharing one picture, assigning a distinct picture per movie, and
 clearing pictures across an extended selection; the edit dialog's **Crop**
 button and each row's **Crop** button in **Assign Pictures** provide
@@ -735,7 +719,8 @@ editable value for the selected field.
 
 Double-click the poster or use **Movie → Picture → View Picture** to zoom,
 pan or rotate the view. Rotation leaves the stored image unchanged. Copy
-Picture and Paste Picture share an image within AMC. Paste System Image
+Picture and Paste Picture share an image within AMC. On Linux, other programs
+can paste the copied picture too. Paste System Image
 uses the operating system clipboard where supported. With TkDND available,
 drop an image file on the poster or a movie row and choose how to keep it.
 
@@ -758,7 +743,10 @@ Uncheck rows to leave them out. **Match by** compares the movie number, the titl
 and year, or the web address. If several existing movies share a title and year,
 none of them matches. Matching movies can be kept, skipped, replaced or updated.
 An update changes only the selected fields, and ignores blank values unless you
-turn that off. It never changes custom fields, Extras or the borrower.
+turn that off. The list includes the custom fields that the file has values for. It
+never changes the borrower. Click a heading to sort the incoming movies. This does not
+change the order in which they are added.
+
 **Movie → Picture → Manage Pictures** changes how many movies keep their
 pictures. It can store linked pictures in the catalog, copy pictures to the
 catalog or pictures folder, resize or convert them, change link types, and remove
@@ -823,7 +811,8 @@ Tick **Open the exported file** to open it in its usual program afterwards.
 subfolders and file types to include. Then choose:
 
 - **Clean up file names**: turns `The.Matrix.1999.1080p.mkv` into `The Matrix`. **Edit
-  Replacements** changes the list, its order, and tests it on a name. You can save the
+  Replacements** changes the list, its order, and tests it on a name. **Remove all** empties
+  it. You can save the
   list to a text file and open it again.
 - **Join the parts of one movie**: makes one movie from files such as `CD1` and `CD2`.
 - **Media details**: read them now, later, or not at all.
@@ -978,7 +967,7 @@ including the poster grid. Enter edits a selected row. F11 toggles full screen. 
 dialog naming the focused control or movie field. The window title also
 identifies search, table and poster focus.
 
-### Finding fields and filters after RC 1
+### Finding fields and filters
 
 In the movie editor, select **Find a field** or press Ctrl+F (Command+F on
 macOS). Type part of a field name, select a match with the arrow keys and

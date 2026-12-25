@@ -4,15 +4,19 @@ from __future__ import annotations
 
 import tkinter as tk
 from collections.abc import Mapping, Sequence
-from tkinter import messagebox, ttk
+from pathlib import Path
+from tkinter import filedialog, messagebox, ttk
 from typing import TYPE_CHECKING
 
 from .catalog import CatalogProperties
 from .custom_fields import CUSTOM_FIELD_TYPES
 from .dialog_keys import ask_before_close
-from .gui_common import _SERVICE_ERRORS, make_modal, translate_choices
+from .gui_common import _IMAGE_FILETYPES, _SERVICE_ERRORS, make_modal, translate_choices
+from .gui_folders import pick
 from .gui_suggestions import list_box
 from .new_records import EXTRA_FIELDS, MOVIE_TEXT_FIELDS, default_values
+from .presentation import COLOR_TAGS, file_details
+from .supplementary import file_link
 from .translations import local
 
 if TYPE_CHECKING:
@@ -47,6 +51,16 @@ def edit_catalog_properties(self: CatalogWindow) -> None:
     if not editable:
         description.configure(state="disabled")
 
+    details = file_details(self.service.path, self.service.catalog.metadata)
+    details["Folder"] = str(self.service.path.resolve().parent)
+    for row, (label, value) in enumerate(details.items(), start=4):
+        ttk.Label(dialog, text=local(self, label)).grid(row=row, column=0, sticky="w", padx=8)
+        shown = ttk.Entry(dialog, width=48)
+        shown.insert(0, value)
+        # Read-only, so that the text can still be copied.
+        shown.configure(state="readonly")
+        shown.grid(row=row, column=1, sticky="ew", padx=8, pady=2)
+
     def save_edit() -> None:
         owner, mail, site = (entry.get() for entry in entries)
         replacement = CatalogProperties(owner, mail, site, description.get("1.0", "end-1c"))
@@ -62,7 +76,7 @@ def edit_catalog_properties(self: CatalogWindow) -> None:
         dialog.destroy()
 
     buttons = ttk.Frame(dialog)
-    buttons.grid(row=4, column=0, columnspan=2, sticky="e", padx=8, pady=8)
+    buttons.grid(row=8, column=0, columnspan=2, sticky="e", padx=8, pady=8)
     close = ttk.Button(buttons, text="Cancel" if editable else "Close", command=dialog.destroy)
     close.pack(side="left")
     if editable:
@@ -88,13 +102,36 @@ def edit_new_record_defaults(self: CatalogWindow) -> None:
     fields: dict[str, ttk.Entry] = {}
     checks: dict[str, tk.BooleanVar] = {}
 
+    def add_picture(group: ttk.LabelFrame, row: int, name: str) -> None:
+        def browse() -> None:
+            chosen = pick(
+                self,
+                "pictures",
+                filedialog.askopenfilename,
+                parent=dialog,
+                title=local(self, "Choose poster"),
+                filetypes=_IMAGE_FILETYPES,
+            )
+            if chosen:
+                entry.delete(0, "end")
+                entry.insert(0, file_link(Path(chosen), self.service.path))
+
+        ttk.Label(group, text=local(self, "Picture")).grid(row=row, column=0, sticky="w", padx=6)
+        entry = ttk.Entry(group)
+        entry.insert(0, str(stored.get(name, "")))
+        entry.grid(row=row, column=1, columnspan=2, sticky="ew", padx=6, pady=3)
+        ttk.Button(group, text=local(self, "Browse"), command=browse).grid(
+            row=row, column=3, sticky="w", padx=6
+        )
+        fields[name] = entry
+
     def add_group(
         title: str,
         names: Sequence[str],
         boxes: Mapping[str, str],
         lists: str = "",
         prefix: str = "",
-    ) -> None:
+    ) -> ttk.LabelFrame:
         group = ttk.LabelFrame(dialog, text=local(self, title), padding=6)
         group.pack(fill="x", padx=8, pady=6)
         for slot, name in enumerate(names):
@@ -109,14 +146,22 @@ def edit_new_record_defaults(self: CatalogWindow) -> None:
         for slot, (name, label) in enumerate(boxes.items()):
             checks[name] = tk.BooleanVar(dialog, value=bool(stored.get(name)))
             ttk.Checkbutton(group, text=local(self, label), variable=checks[name]).grid(
-                row=last, column=slot * 2, columnspan=2, sticky="w", padx=6
+                row=last + 1, column=slot * 2, columnspan=2, sticky="w", padx=6
             )
+        add_picture(group, last, f"{prefix}picture")
+        return group
 
-    add_group(
+    movies = add_group(
         "New movies",
         (*MOVIE_TEXT_FIELDS, "media_count", "framerate"),
         {"checked": "Checked", "date_today": "Set the date to today"},
     )
+    tags = [local(self, label) for label, _ in COLOR_TAGS]
+    ttk.Label(movies, text=local(self, "Color Tag")).grid(row=9, column=0, sticky="w", padx=6)
+    color = ttk.Combobox(movies, values=tags, state="readonly", width=26)
+    tag = stored.get("color_tag", 0)
+    color.current(tag if isinstance(tag, int) and 0 <= tag < len(tags) else 0)
+    color.grid(row=9, column=1, sticky="ew", padx=6, pady=3)
     add_group(
         "New Extras",
         EXTRA_FIELDS,
@@ -128,6 +173,7 @@ def edit_new_record_defaults(self: CatalogWindow) -> None:
     def accept() -> None:
         form = {name: field.get() for name, field in fields.items()}
         form.update({name: "1" for name, value in checks.items() if value.get()})
+        form["color_tag"] = str(color.current())
         try:
             self.service.set_new_record_defaults(form)
         except _SERVICE_ERRORS as error:

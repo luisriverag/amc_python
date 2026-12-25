@@ -5,6 +5,7 @@ from __future__ import annotations
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, replace
 from datetime import date
+from pathlib import Path
 
 from .catalog import Catalog
 from .custom_fields import (
@@ -54,9 +55,9 @@ def drop_old_default(metadata: dict[str, object], namespace: str, tag: str) -> N
             del metadata[DEFAULTS]
 
 
-def new_movie(metadata: dict[str, object]) -> Movie:
+def new_movie(metadata: dict[str, object], catalog: Path | None = None) -> Movie:
     """Prefill the interactive Add form only. Never rewrite imports or copies."""
-    movie = apply_movie_defaults(Movie(), metadata)
+    movie = apply_movie_defaults(Movie(), metadata, catalog)
     defaults = field_defaults(metadata, _namespace(movie, metadata))
     changes = {}
     for item in editable_custom_fields(movie, metadata):

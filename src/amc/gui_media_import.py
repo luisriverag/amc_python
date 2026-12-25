@@ -366,8 +366,11 @@ def fill_from_file(window: CatalogWindow, number: int) -> None:
     try:
         movie = window.service.catalog.get(number)
         found = movie_from_media(path, extraction=choices.extraction)
-        [found] = finished_movies([path], [found], choices, window._preferences.filename_rules)
-        window.service.replace(number, filled(movie, found))
+        metadata = window.service.catalog.metadata
+        [found] = finished_movies(
+            [path], [found], choices, window._preferences.filename_rules, metadata
+        )
+        window.service.replace(number, filled(movie, found, metadata))
     except _SERVICE_ERRORS as error:
         messagebox.showerror(local(window, "Could not import media"), str(error), parent=window)
         return
@@ -453,6 +456,7 @@ class RuleEditor:
             ("Remove", self.remove),
             ("Move up", lambda: self.move(-1)),
             ("Move down", lambda: self.move(1)),
+            ("Remove all", self.clear),
         ):
             ttk.Button(buttons, text=self.say(text), command=command).pack(fill="x", pady=(0, 4))
         self.table = ttk.Treeview(
@@ -540,6 +544,10 @@ class RuleEditor:
         if index is not None:
             del self.rules[index]
             self.fill(index)
+
+    def clear(self) -> None:
+        self.rules = []
+        self.fill(0)
 
     def move(self, step: int) -> None:
         index = self.index()

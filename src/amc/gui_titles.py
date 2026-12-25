@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import functools
 import tkinter as tk
 from dataclasses import replace
 from tkinter import messagebox, ttk
 from typing import TYPE_CHECKING
 
+from .custom_fields import template_tags
 from .export_settings import find_setting, make_setting, with_setting
 from .gui_common import _SERVICE_ERRORS, make_modal
 from .gui_preference_page import Page
@@ -39,6 +41,18 @@ class TitlesPage(Page):
         self.heading("Displayed title")
         self.show = self.choice("Show", TITLE_CHOICES, style.show)
         self.template, self.template_entry = self._entry("Custom title", style.template)
+        self.insert_tag = ttk.Menubutton(self.template_entry.master, text=self.say("Insert field"))
+        menu = tk.Menu(self.insert_tag, tearoff=False)
+        for index, (tag, label) in enumerate(
+            template_tags(self.window.service.catalog.metadata).items()
+        ):
+            menu.add_command(
+                label=self.say(label),
+                columnbreak=index > 0 and index % 20 == 0,
+                command=functools.partial(self.insert_field, tag),
+            )
+        self.insert_tag.configure(menu=menu)
+        self.insert_tag.pack(side="left", padx=(4, 0))
         self.note("Write fields in brackets, such as [OriginalTitle] - [Year].")
         self.heading("Articles at the start")
         self.article = self.choice("", ARTICLE_CHOICES, style.articles)
@@ -58,6 +72,9 @@ class TitlesPage(Page):
         entry.pack(side="left", fill="x", expand=True)
         return variable, entry
 
+    def insert_field(self, tag: str) -> None:
+        self.template_entry.insert(tk.INSERT, f"[{tag}]")
+
     def read(self) -> TitleStyle:
         return check_style(
             TitleStyle(
@@ -70,7 +87,8 @@ class TitlesPage(Page):
 
     def preview(self) -> None:
         custom = self.show.value() == "template"
-        self.template_entry.state(["!disabled" if custom else "disabled"])
+        for control in (self.template_entry, self.insert_tag):
+            control.state(["!disabled" if custom else "disabled"])
         self.words_entry.state(["!disabled" if self.article.value() else "disabled"])
         movie = self.window.selected() or _EXAMPLE
         try:

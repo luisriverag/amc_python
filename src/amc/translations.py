@@ -2594,6 +2594,14 @@ _COMMANDS = {
     "Comma": ("Coma", "Virgule"),
     "Semicolon": ("Punto y coma", "Point-virgule"),
     "Tab": ("Tabulador", "Tabulation"),
+    "Remove all": ("Quitar todo", "Tout retirer"),
+    "Copy Chart": ("Copiar gráfico", "Copier le graphique"),
+    "Chart copied": ("Gráfico copiado", "Graphique copié"),
+    "Picture copied": ("Imagen copiada", "Image copiée"),
+    "Folder": ("Carpeta", "Dossier"),
+    "Size in bytes": ("Tamaño en bytes", "Taille en octets"),
+    "Format": ("Formato", "Format"),
+    "User Guide": ("Guía de uso", "Guide d’utilisation"),
 }
 
 

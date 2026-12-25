@@ -51,3 +51,26 @@ def test_invalid_defaults_are_refused(form):
 def test_damaged_defaults_are_reported():
     with pytest.raises(ValueError):
         new_movie({"amc_python_new_records": []})
+
+
+def test_default_pictures_and_the_color_tag_are_used(tmp_path):
+    service = CatalogService(tmp_path / "movies.json")
+    (tmp_path / "blank.png").write_bytes(b"picture")
+    form = {"picture": "blank.png", "extra_picture": "blank.png", "color_tag": "3"}
+    service.set_new_record_defaults(form)
+    service.reload()
+    metadata = service.catalog.metadata
+    movie = new_movie(metadata, service.path)
+    assert (movie.picture, movie.color_tag) == ("blank.png", 3)
+    row = new_supplementary_row(movie, xml=False)
+    assert apply_extra_defaults(row, metadata, service.path).picture == "blank.png"
+    # A picture that is gone is left out.
+    (tmp_path / "blank.png").unlink()
+    assert new_movie(metadata, service.path) == Movie(color_tag=3)
+    assert apply_extra_defaults(row, metadata, service.path).picture == ""
+
+
+@pytest.mark.parametrize("tag", ["13", "red", "-1", "9" * 5000])
+def test_an_unknown_default_color_tag_is_refused(tag):
+    with pytest.raises(ValueError, match="color tags"):
+        defaults_from_form({"color_tag": tag})

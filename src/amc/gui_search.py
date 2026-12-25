@@ -298,11 +298,15 @@ def select_current_results(self: CatalogWindow) -> None:
 
 def select_results(self: CatalogWindow, mode: str) -> None:
     rows = self.table.get_children()
+    group = self.table.group_rows() if mode == "group" else set()
+    if mode == "group" and not group:
+        return
     old = set(self.table.selection())
     checked = {str(m.number) for m in self.service.catalog if m.checked}
     match = {
         "all": lambda row: True,
         "none": lambda row: False,
+        "group": lambda row: row in group,
         "invert": lambda row: row not in old,
         "checked": lambda row: row in checked,
         "unchecked": lambda row: row not in checked,

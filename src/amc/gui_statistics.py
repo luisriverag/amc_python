@@ -18,7 +18,7 @@ from .collection_stats import (
     stat_fields,
     table_rows,
 )
-from .gui_common import _SERVICE_ERRORS, _tk_photo, make_modal
+from .gui_common import _SERVICE_ERRORS, _tk_photo, copy_png, make_modal
 from .gui_folders import pick
 from .gui_picture_files import movie_scopes
 from .model import Movie
@@ -60,6 +60,12 @@ class StatisticsWindow:
             ttk.Button(buttons, text=self.say(label), command=command).pack(
                 side="right", padx=(0, 4)
             )
+        self.copy_picture = ttk.Button(
+            buttons, text=self.say("Copy Chart"), command=self.copy_chart
+        )
+        # Tk can give a picture to other programs only on X11. Save As works everywhere.
+        if dialog.tk.call("tk", "windowingsystem") == "x11":
+            self.copy_picture.pack(side="right", padx=(0, 4))
         self._build_choices()
         self._build_results()
         dialog.bind("<Control-s>", lambda _event: self.save())
@@ -175,6 +181,7 @@ class StatisticsWindow:
                 self.dialog.update_idletasks()
             self.draw()
         self._enable(self.chart, field is not None)
+        self._enable(self.copy_picture, field is not None)
         self._enable(self.group_box, field is not None and field.kind != "date")
         self._enable(self.months_box, field is not None and field.kind == "date")
         self.status.configure(text="")
@@ -195,7 +202,8 @@ class StatisticsWindow:
     def draw(self) -> None:
         """Draw the chart as wide as its pane."""
         self.redraw = None
-        if self.breakdown is None:
+        # The window can close while a redraw waits.
+        if self.breakdown is None or not self.canvas.winfo_exists():
             return
         self.drawn_width = self.canvas.winfo_width()
         self.drawing = draw_chart(
@@ -284,6 +292,12 @@ class StatisticsWindow:
             )
             return
         self.status.configure(text=self.say("Saved: {path}").format(path=path))
+
+    def copy_chart(self) -> None:
+        """Copy the chart as a picture. The main window keeps it after this one closes."""
+        if self.drawing is not None:
+            if copy_png(self.window, render_image(self.drawing)):
+                self.status.configure(text=self.say("Chart copied"))
 
     def copy(self) -> None:
         """Copy the numbers as text that a spreadsheet can read."""

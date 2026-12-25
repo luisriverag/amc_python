@@ -1,7 +1,5 @@
 # Web interface
 
-For features added since 0.8.2, see [how to test the changes](verification-0.9.2.md#how-to-test-the-changes).
-
 For local browsing, start the server and open `http://127.0.0.1:6910/`.
 
 ```console
@@ -236,8 +234,10 @@ use individual checkboxes on the current page.
 Setting `OMDB_API_KEY` adds an IMDb preview with checkboxes for which fields
 to apply.
 
-**Manage catalog** also has **Default values** for new movies and Extras, and
-**Catalog properties** for the owner and description. **Renumber movies** gives
+**Manage catalog** also has **Default values** for new movies and Extras. They include a
+picture, which must be a file inside the catalog folder, and a color tag for movies.
+**Catalog properties** shows the name, size and format of the file, and changes the owner,
+email, website and description. **Renumber movies** gives
 every movie a new number, from any first number. It can sort the catalog by up to three fields first.
 **Suggestion lists** and **File name replacements** edit the lists that the movie form and media
 imports use.
@@ -254,7 +254,7 @@ duplicates. Catalog imports can store, copy, link or leave out pictures, and add
 Extras. Copies never replace a file. The server reads linked pictures only inside the catalog folder,
 or inside `--media-root` for a media import. The browser can remember these choices. Catalog and media previews must be
 confirmed before saving. File import can also match movies by title and year or web address, take chosen
-rows, and update chosen fields of existing movies. **CSV columns** sets the movie
+rows, and update chosen fields of existing movies, including custom fields. **CSV columns** sets the movie
 field for a column, such as `Film name=title`. For a file without headings, use `1=title`. For CSV files, set the separator, quote character,
 text between Extras, line break text and encoding. AMC files take a native codec. For XML exports with generated image sidecars,
 the browser downloads a ZIP containing the catalog and its sidecars. Restore
@@ -353,7 +353,7 @@ unchanged. Keep `.amc-script-units` beside the scripts when moving the folder.
 Use the [CLI](cli.md#script-file-inputs-and-exports) for runs that need more
 than four input files.
 
-## Catalog navigation after RC 1
+## Catalog navigation
 
 Use **Skip to results** at the start of the page, or press Down in the
 search box to focus the first displayed movie. **Clear filters** resets

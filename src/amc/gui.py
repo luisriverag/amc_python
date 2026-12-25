@@ -1522,7 +1522,7 @@ class CatalogWindow(ttk.Frame):
         from .schema_review import new_movie
 
         try:
-            movie = new_movie(self.service.catalog.metadata)
+            movie = new_movie(self.service.catalog.metadata, self.path)
         except ValueError as exc:
             messagebox.showerror(local(self, "Add movie"), str(exc), parent=self)
             return

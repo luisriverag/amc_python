@@ -201,7 +201,8 @@ HTML export produces a dependency-free, self-contained table and escapes all
 catalog text. A bounded UTF-8 template may contain exactly one `{{MOVIES}}` marker;
 a bounded row template supports escaped uppercase modeled-field markers such as
 `{{NUMBER}}`, `{{ORIGINAL_TITLE}}`, and `{{DESCRIPTION}}`, plus
-`{{DISPLAY_TITLE}}`. Upstream AMC's full template/tag compatibility remains pending.
+`{{DISPLAY_TITLE}}`. The desktop, web catalog and `export-html-template` also
+fill original AMC templates. CSV and SQL exports can include chosen fields.
 `import-media` records portable path/name/extension/size facts. PCM WAV,
 FLAC, AIFF/AIFF-C, MP3, MP4/M4A/MOV, and OGG Vorbis files also provide
 duration and bitrate using only Python's standard library — WAV and
@@ -209,11 +210,12 @@ uncompressed AIFF bitrate come from the PCM format; FLAC, compressed
 AIFF-C, and MP3 without a parsed Xing/VBRI header use an average bitrate
 computed from file size and duration; MP3 duration comes from its first
 MPEG frame header; MP4 duration comes from the ISOBMFF `moov`/`mvhd` box
-(movie-level only); OGG comes from the Vorbis identification header and
+(movie-level only), and MP4 video tracks also give resolution, frame rate
+and codec; OGG comes from the Vorbis identification header and
 the stream's last granule position. AIFF's sample rate is decoded from
 its 80-bit extended float without the deprecated, Python-3.13-removed
-`aifc` module. Video-track resolution, framerate, and a real codec name
-remain an optional-provider gap. Directory expansion is deterministic,
+`aifc` module. For other video
+formats, **Tools → Rescan Media** on the desktop can use FFprobe. Directory expansion is deterministic,
 opt-in recursive with an optional `--max-depth` level cap, optionally
 extension-filtered (`--extensions default` selects a shared common-video
 set), and bounded to 100,000 files per invocation. `--merge-parts`
@@ -234,7 +236,7 @@ new scripts and updated versions without rebuilding AMC Python. A script can
 run when its Pascal syntax, AMC host calls, and provider workflow are supported.
 The installer scripts are the compatibility test baseline. The runner can replay
 recorded web responses or use opt-in HTTPS access to explicitly allowed hosts.
-The development CLI supports [selected file inputs and ZIP exports](docs/cli.md#script-file-inputs-and-exports)
+The CLI, desktop and web catalog support [selected file inputs and ZIP exports](docs/cli.md#script-file-inputs-and-exports)
 for supported XML, text and artwork workflows. Desktop publisher updates can
 install [missing companion units](docs/gui.md#amc-script-manager)
 privately for the reviewed revision. The installers include the maintenance
@@ -250,7 +252,7 @@ default; `--field NAME` restricts matching to one field, `--whole-field`
 requires an exact match instead of a substring, and `--reverse` returns
 movies that do *not* match. Every `export-*` command accepts
 `--scope {all,checked}` (default `all`) and `--sort-by FIELD
-[--sort-reverse]` to select and order which movies are written without
+[--sort-reverse]` (up to three fields) to select and order which movies are written without
 changing the catalog's own saved order.
 The output shapes and stable exit statuses are documented in the
 [`command-line contract`](docs/cli.md).
@@ -267,19 +269,19 @@ Python cannot obtain an equivalent directory handle on Windows.
 applies the same type/range validation as JSON loading before saving.
 
 The optional desktop interface uses Python's built-in Tk toolkit. It provides a
-field-scoped searchable, sortable movie list (Table/Details/Poster/HTML
+searchable, sortable and grouped movie list (Table/Details/Poster/Thumbnails/HTML
 layouts — HTML renders the selected movie live through a chosen Ant Movie
 Catalog template, via the `tkinterweb` dependency), file import/export with
-an Export-options "movies to include"/sort dialog, open/save-as, validated
-backup/restore, loan controls, Previous/Next movie navigation, and catalog
-review tools. Setup, supported workflows, and explicit limitations are
+saved export settings, row-by-row import review, validated backup/restore, loans,
+statistics charts, pictures, Extras, custom fields, scripts, changeable shortcuts
+and catalog review tools. Setup, supported workflows, and explicit limitations are
 documented in the [desktop guide](docs/gui.md).
 
 ## Web, API, MCP, and Docker
 
 | Use | Current support |
 | --- | --- |
-| [Web catalog](docs/web.md) | Start with `amc-web movies.json --host 127.0.0.1`. Anonymous browsing includes search, filters, table and posters. Optional authenticated editing covers movies, loans, pictures, imports, exports, backups, duplicates, and selective OMDb updates. |
+| [Web catalog](docs/web.md) | Start with `amc-web movies.json --host 127.0.0.1`. Anonymous browsing includes search, filters, groups, table, posters and statistics charts. Optional authenticated editing covers movies, Extras, custom fields, loans, pictures, imports, exports, scripts, backups, duplicates, and selective OMDb updates. |
 | [REST API v1](docs/web.md#http-api) | Discover routes at `/api/v1/openapi.json`. Reads are public by default. [Private mode](docs/web.md#private-catalogs-and-reader-accounts) requires sign-in. Use the editor bearer token for movie and picture writes, import previews and commits, scoped exports, and backup management. |
 | [MCP](docs/mcp.md) | Install the `mcp` extra and run `amc-mcp` over stdio or loopback HTTP SSE. Clients can search, edit, record loans, preview OMDb changes, and export catalogs. |
 | [Docker](docs/deployment.md) | Compose serves a read-only catalog on the host's loopback interface and mounts catalog files read-only. Use the [Cosign-verified release image](docs/deployment.md#tagged-container-images) or build from source. |
@@ -290,14 +292,14 @@ See the [development verification report](docs/verification-0.9.2.md) for
 what has been tested and the [unattended backlog](docs/ROADMAP.md#work-that-can-proceed-unattended)
 for open implementation tasks.
 
-The [1.0 delivery plan](docs/V1_PLAN.md) starts from
-[0.8.1](docs/workflows.md). First prove that catalog edits, backups and
+The [1.0 delivery plan](docs/V1_PLAN.md) sets the order. First prove that catalog edits, backups and
 recovery preserve user data. In parallel, reproduce performance and script
 results and check the most important desktop and web commands.
 
 The [proposed sequence](docs/V1_PLAN.md#sequence-and-dependencies) groups
 short milestones into fewer public builds. The [roadmap](docs/ROADMAP.md)
-retains the original workflow and script inventories.
+lists [what is still missing](docs/ROADMAP.md#what-is-still-missing)
+and keeps the workflow and script inventories.
 
 See the [changelog](CHANGELOG.md) for shipped features and the
 [UI/UX audit](docs/ui-ux-audit.md) for outstanding platform checks.

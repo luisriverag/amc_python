@@ -969,7 +969,8 @@ def test_window_shows_service_statistics_and_duplicate_count():
     view.scope = Mock(get=Mock(return_value="All (3)"))
     view.field_list = Mock(curselection=Mock(return_value=(0,)))
     view.panes = Mock(panes=Mock(return_value=()))
-    for name in ("chart_frame", "chart", "group_box", "months_box", "status", "_fill_table"):
+    names = ("chart_frame", "chart", "copy_picture", "group_box", "months_box", "status")
+    for name in (*names, "_fill_table"):
         setattr(view, name, Mock())
     view.show()
 

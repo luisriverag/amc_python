@@ -3127,10 +3127,32 @@ def test_sample_restore_and_more_tools(real_root, tmp_path):
     assert load(original).get(1).title == "Alien"
 
 
+def _start_sync(real_root, window, *paths):
+    """Choose the other copy and the common copy, and compare. Return the open dialogs."""
+    from amc.gui_sync import sync_window
+
+    with patch("tkinter.filedialog.askopenfilename", side_effect=[str(path) for path in paths]):
+        sync_window(window)
+        for button in _descendants(_toplevels(real_root)[0]):
+            if isinstance(button, ttk.Button) and button.cget("text") == "Browse...":
+                button.invoke()
+    _buttons(_toplevels(real_root)[0])["Compare"].invoke()
+    return _toplevels(real_root)
+
+
+def _finish_sync(real_root, dialog):
+    """Synchronize, and close the last window without a new common copy."""
+    _buttons(dialog)["Synchronize..."].invoke()
+    _buttons(_toplevels(dialog)[0])["Synchronize"].invoke()
+    (finished,) = _toplevels(real_root)
+    with patch("tkinter.messagebox.askyesno", return_value=True):
+        _buttons(finished)["Close"].invoke()
+
+
 def test_sync_conflict_cancellation_confirmation_and_reopen(real_root, tmp_path):
     from dataclasses import replace
 
-    from amc.review import sync_window
+    from amc.gui_sync import sync_window
 
     w = _open_window(real_root, tmp_path)
     w.service.enable_identities()
@@ -3142,26 +3164,33 @@ def test_sync_conflict_cancellation_confirmation_and_reopen(real_root, tmp_path)
     right.replace(1, replace(right.catalog.get(1), title="New", year=1980))
     w.service.replace(1, replace(w.service.catalog.get(1), title="Local", producer="Test"))
     original = (w.path.read_bytes(), other.read_bytes())
-    with (
-        patch("tkinter.filedialog.askopenfilename", side_effect=["", str(other), str(base)]),
-        patch("tkinter.messagebox.askyesnocancel", side_effect=[None, False, True]),
-        patch("tkinter.messagebox.askokcancel", side_effect=[False, True]),
-        patch("tkinter.messagebox.showinfo") as info,
-        patch("tkinter.messagebox.showerror") as error,
-    ):
+    with patch("tkinter.messagebox.showinfo") as info:
         sync_window(w)
-        assert not _toplevels(real_root)
-        sync_window(w)
-        dialog = _toplevels(real_root)[0]
-        tree = next(c for c in _descendants(dialog) if isinstance(c, ttk.Treeview))
-        tree.selection_set(*tree.get_children())
-        apply = _buttons(dialog)["Synchronize Selected"]
-        for _ in range(2):
-            apply.invoke()
-            assert (w.path.read_bytes(), other.read_bytes()) == original
-        apply.invoke()
-        error.assert_not_called()
+        (start,) = _toplevels(real_root)
+        _buttons(start)["Compare"].invoke()
         info.assert_called_once()
+        _buttons(start)["Close"].invoke()
+        assert not _toplevels(real_root)
+    with patch("tkinter.messagebox.showerror") as error:
+        (dialog,) = _start_sync(real_root, w, other, base)
+        buttons = _buttons(dialog)
+        tree = next(c for c in _descendants(dialog) if isinstance(c, ttk.Treeview))
+        fields = {tree.set(row, "field"): row for row in tree.get_children()}
+        assert set(fields) == {"Title", "Year", "Producer"}
+        # Nothing is chosen at first, also not the changes of one copy.
+        assert {tree.set(row, "choice") for row in fields.values()} == {"—"}
+        assert buttons["Synchronize..."].instate(["disabled"])
+        buttons["Choose All One-Sided Changes"].invoke()
+        assert tree.set(fields["Title"], "choice") == "—"
+        tree.selection_set(fields["Title"])
+        buttons["Use Other Copy"].invoke()
+        assert tree.set(fields["Title"], "choice") == "Other copy"
+        buttons["Synchronize..."].invoke()
+        (summary,) = _toplevels(dialog)
+        _buttons(summary)["Cancel"].invoke()
+        assert (w.path.read_bytes(), other.read_bytes()) == original
+        _finish_sync(real_root, dialog)
+        error.assert_not_called()
     for path in (w.path, other):
         movie = load(path).get(1)
         assert (movie.title, movie.year, movie.producer) == ("New", 1980, "Test")
@@ -3169,8 +3198,6 @@ def test_sync_conflict_cancellation_confirmation_and_reopen(real_root, tmp_path)
 
 
 def test_three_way_sync_confirms_deletion_before_writing(real_root, tmp_path):
-    from amc.review import sync_window
-
     window = _open_window(real_root, tmp_path)
     window.service.add(Movie(title="Remove example"))
     window.service.enable_identities()
@@ -3180,32 +3207,30 @@ def test_three_way_sync_confirms_deletion_before_writing(real_root, tmp_path):
         path.write_bytes(window.path.read_bytes())
     CatalogService(other).remove(2)
     original = window.path.read_bytes()
-    with (
-        patch("tkinter.filedialog.askopenfilename", side_effect=[str(other), str(base)]),
-        patch(
-            "tkinter.messagebox.askyesnocancel", side_effect=[None, False, True, True]
-        ) as confirm,
-        patch("tkinter.messagebox.askokcancel", side_effect=[False, True]) as summary,
-        patch("tkinter.messagebox.showinfo"),
-    ):
-        sync_window(window)
-        dialog = _toplevels(real_root)[0]
-        tree = next(widget for widget in _descendants(dialog) if isinstance(widget, ttk.Treeview))
-        tree.selection_set(*tree.get_children())
-        apply = _buttons(dialog)["Synchronize Selected"]
-        for _ in range(3):
-            apply.invoke()
-            assert window.path.read_bytes() == original
-        apply.invoke()
-    assert "Remove movie 2" in confirm.call_args.args[1]
-    assert "Deletions 1" in summary.call_args.args[1]
+    (dialog,) = _start_sync(real_root, window, other, base)
+    buttons = _buttons(dialog)
+    tree = next(widget for widget in _descendants(dialog) if isinstance(widget, ttk.Treeview))
+    (row,) = tree.get_children()
+    assert tree.set(row, "status") == "Deleted in other copy"
+    # Choosing all changes at once asks about the deletion. Cancel leaves it open.
+    with patch("tkinter.messagebox.askokcancel", side_effect=[False, True]) as confirm:
+        buttons["Choose All One-Sided Changes"].invoke()
+        assert tree.set(row, "choice") == "—"
+        buttons["Choose All One-Sided Changes"].invoke()
+    assert "1 deletion(s)" in confirm.call_args.args[1]
+    assert tree.set(row, "choice") == "Delete"
+    buttons["Synchronize..."].invoke()
+    (summary,) = _toplevels(dialog)
+    text = next(widget for widget in _descendants(summary) if isinstance(widget, tk.Text))
+    assert "1 movie(s) deleted" in text.get("1.0", "end")
+    _buttons(summary)["Cancel"].invoke()
+    assert window.path.read_bytes() == original
+    _finish_sync(real_root, dialog)
     assert len(load(window.path)) == 1
     assert len(load(base)) == 2
 
 
 def test_three_way_sync_manually_pairs_and_reviews_fields(real_root, tmp_path):
-    from amc.review import sync_window
-
     window = _open_window(real_root, tmp_path)
     window.service.enable_identities()
     base = CatalogService(tmp_path / "base.json")
@@ -3215,24 +3240,34 @@ def test_three_way_sync_manually_pairs_and_reviews_fields(real_root, tmp_path):
     base.enable_identities()
     other.enable_identities()
     original = window.path.read_bytes()
-    with (
-        patch("tkinter.filedialog.askopenfilename", side_effect=[str(other.path), str(base.path)]),
-        patch("tkinter.simpledialog.askinteger", side_effect=[1, 1, 1, 1, 1, 1]),
-        patch("tkinter.messagebox.askokcancel", side_effect=[False, True, True]),
-        patch("tkinter.messagebox.showinfo"),
-    ):
-        sync_window(window)
-        dialog = _toplevels(real_root)[0]
-        tree = next(widget for widget in _descendants(dialog) if isinstance(widget, ttk.Treeview))
-        buttons = _buttons(dialog)
-        buttons["Pair Movies"].invoke()
-        assert all(tree.item(row, "values")[0] == "Unmatched" for row in tree.get_children())
-        buttons["Pair Movies"].invoke()
-        (row,) = tree.get_children()
-        assert tree.item(row, "values")[3] == "year"
-        assert window.path.read_bytes() == original
-        tree.selection_set(row)
-        buttons["Synchronize Selected"].invoke()
+    (dialog,) = _start_sync(real_root, window, other.path, base.path)
+    tree = next(widget for widget in _descendants(dialog) if isinstance(widget, ttk.Treeview))
+    buttons = _buttons(dialog)
+
+    def statuses():
+        return {tree.set(row, "status") for row in tree.get_children()}
+
+    buttons["Pair Movies..."].invoke()
+    (pairs,) = _toplevels(dialog)
+    _buttons(pairs)["Cancel"].invoke()
+    assert statuses() == {"New in this copy", "New in other copy"}
+    buttons["Pair Movies..."].invoke()
+    (pairs,) = _toplevels(dialog)
+    with patch("tkinter.messagebox.showinfo") as info:
+        _buttons(pairs)["Pair"].invoke()
+        info.assert_called_once()
+    for table in _treeviews(pairs):
+        table.selection_set("1")
+    _buttons(pairs)["Pair"].invoke()
+    fields = {tree.set(row, "field"): row for row in tree.get_children()}
+    assert set(fields) == {"Year", "Same movie"} and statuses() == {
+        "Changed in other copy",
+        "Can be combined",
+    }
+    assert window.path.read_bytes() == original
+    tree.selection_set(fields["Year"])
+    buttons["Use Other Copy"].invoke()
+    _finish_sync(real_root, dialog)
     assert load(window.path).get(1).year == 1980
 
 
@@ -3937,30 +3972,32 @@ def test_grid_settings_validation_and_focus_help(real_root, tmp_path):
 
 
 def test_three_way_sync_no_changes_and_unmatched_movie(real_root, tmp_path):
-    from amc.review import sync_window
-
     w = _open_window(real_root, tmp_path)
     base = tmp_path / "base.json"
     right = tmp_path / "right.json"
     with (
-        patch("tkinter.filedialog.askopenfilename", side_effect=[str(right), str(base)] * 3),
         patch("tkinter.messagebox.showinfo") as info,
         patch("tkinter.messagebox.showerror") as error,
     ):
-        sync_window(w)
+        (start,) = _start_sync(real_root, w, right, base)
         error.assert_called_once()
+        start.destroy()
         w.service.enable_identities()
         for path in (base, right):
             path.write_bytes(w.path.read_bytes())
-        sync_window(w)
+        (start,) = _start_sync(real_root, w, right, base)
         info.assert_called_once()
+        assert "nothing to synchronize" in info.call_args.args[1]
+        start.destroy()
         CatalogService(right).add(Movie(title="Other"))
-        sync_window(w)
-        dialog = _toplevels(real_root)[0]
+        (dialog,) = _start_sync(real_root, w, right, base)
         tree = _treeviews(dialog)[0]
-        tree.selection_set("0")
-        _buttons(dialog)["Synchronize Selected"].invoke()
-        assert "unmatched" in info.call_args.args[1]
+        tree.selection_set(tree.get_children())
+        # A new movie has no value to choose from, and nothing happens without a choice.
+        _buttons(dialog)["Use Other Copy"].invoke()
+        assert "does not fit" in info.call_args.args[1]
+        assert _buttons(dialog)["Synchronize..."].instate(["disabled"])
+        _buttons(dialog)["Close"].invoke()
         assert len(load(w.path)) == 1 and len(load(right)) == 2
 
 

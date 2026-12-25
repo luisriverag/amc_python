@@ -170,6 +170,10 @@ class Comparison:
         mixed = len({side.native for side in self.sides}) > 1
         for side in self.sides:
             side.mixed = mixed
+        if left.path.name == right.path.name:
+            for side in (left, right):
+                folder = side.path.resolve().parent.name
+                side.label = f"{folder}/{side.path.name}" if folder else str(side.path)
         self._names: dict[Path, FolderNames] = {}
         self._shared_base = bool(left.movies.keys() & right.movies.keys() & base.movies.keys())
         if not self._shared_base and not allow_manual:
@@ -475,6 +479,24 @@ class Comparison:
         """Return the movies that can be paired by hand, for each copy."""
         ours, theirs = self._unmatched()
         return list(ours.values()), list(theirs.values())
+
+    def common_records(self) -> list[Movie]:
+        """Return the movies of the common copy that neither copy has by its ID."""
+        left, right, base = self.sides
+        used = {pair.base for pair in self._pairs}
+        return [
+            movie
+            for key, movie in base.movies.items()
+            if key not in left.movies and key not in right.movies and key not in used
+        ]
+
+    def common_number(self, local: int, incoming: int) -> int | None:
+        """Return the common record that one of two movies already belongs to."""
+        left, right, base = self.sides
+        for movie_id in (left.ids[str(local)], right.ids[str(incoming)]):
+            if movie_id in base.movies:
+                return base.movies[movie_id].number
+        return None
 
     @property
     def pairs(self) -> list[tuple[int | None, int, int]]:

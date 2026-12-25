@@ -1,5 +1,7 @@
 """Desktop command translations. Untranslated labels retain their English wording."""
 
+from .translations_sync import SYNC_TEXTS
+
 _COMMANDS = {
     "Language": ("Idioma", "Langue"),
     "All languages": ("Todos los idiomas", "Toutes les langues"),
@@ -2956,6 +2958,7 @@ _COMMANDS = {
 }
 
 
+_COMMANDS.update(SYNC_TEXTS)
 _LOOKUP = {k.casefold(): v for k, v in _COMMANDS.items()}
 
 

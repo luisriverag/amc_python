@@ -34,6 +34,7 @@ from .sync_records import (
     Side,
     extra_records,
     field_caption,
+    history_key,
     other_sections,
     plain_values,
     title_values,
@@ -442,15 +443,23 @@ class Target:
         except (TypeError, ValueError):
             return  # The review says that it does not compare such a history.
         own = self.metadata.get(METADATA_KEY, own)
-        if number is not None:
-            events = [event for event in events if event["movie_number"] == number]
-        if not (new := new_events(events, own)):
-            return
         here = {
             movie_id: int(text)
             for text, movie_id in (*self.side.ids.items(), *self.ids.items())
             if int(text) in self.movies
         }
+        if number is not None:
+            events = [event for event in events if event["movie_number"] == number]
+            movie_id = source.ids.get(str(number), "")
+            current = here.get(self.partners.get(movie_id, movie_id))
+            known = {history_key(event) for event in events}
+            for event in own:
+                # A movie that comes back can have another number than before.
+                if current and event["movie_number"] != current and history_key(event) in known:
+                    event["movie_number"] = current
+                    self.dirty = True
+        if not (new := new_events(events, own)):
+            return
         for event in new:
             movie_id = source.ids.get(str(event["movie_number"]), "")
             movie_id = self.partners.get(movie_id, movie_id)

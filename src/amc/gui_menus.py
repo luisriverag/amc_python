@@ -237,6 +237,7 @@ def _movie_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
 
 
 def _tools_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
+    from .gui_sync import sync_window
     from .review import (
         clean_window,
         collection_window,
@@ -246,7 +247,6 @@ def _tools_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
         insights_window,
         media_window,
         script_sources_window,
-        sync_window,
     )
 
     tools_menu = tk.Menu(menubar, tearoff=False)

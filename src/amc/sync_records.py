@@ -142,6 +142,8 @@ class Side:
 
     def __init__(self, path: Path, catalog: Catalog, *, native: bool | None = None) -> None:
         self.path = path
+        # A longer name, for two copies whose files have the same name.
+        self.label = ""
         self.catalog = catalog
         self.metadata = catalog.metadata
         self.native = is_native(path) if native is None else native
@@ -222,7 +224,7 @@ class Side:
         return found
 
     def name(self) -> str:
-        return self.path.name
+        return self.label or self.path.name
 
 
 def title_values(movie: Movie) -> dict[str, str]:

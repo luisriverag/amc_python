@@ -122,7 +122,11 @@ class ScriptChoiceList:
         total = sum(map(len, self.labels.values()))
         count = sum(map(len, self.checked.values()))
         movies = sum(1 for chosen in self.checked.values() if chosen)
-        self.counts.configure(text=f"{count} of {total} changes · {movies} movies")
+        self.counts.configure(
+            text=local(self, "{count} of {total} changes · {movies} movies").format(
+                count=count, total=total, movies=movies
+            )
+        )
         self.changed()
 
     def set_rows(self, rows: Iterable[str], wanted: bool) -> None:

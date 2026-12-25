@@ -11,10 +11,12 @@ from tkinter import messagebox, ttk
 from typing import TYPE_CHECKING
 
 from .errors import CatalogError
+from .gui_common import translate_choices
 from .translations import local
 
 if TYPE_CHECKING:
     from .gui import CatalogWindow
+    from .model import Movie
 
 from .maintenance import PROTECTED, merge_preview, scan_health
 
@@ -51,7 +53,7 @@ def run_scan(parent: CatalogWindow, title: str, work, done) -> None:
             while True:
                 kind, data = responses.get_nowait()
                 if kind == "progress":
-                    label.configure(text=f"Scanned {data:,}")
+                    label.configure(text=local(parent, "Scanned {data:,}").format(data=data))
                     continue
                 dialog.destroy()
                 if kind == "error":
@@ -64,6 +66,13 @@ def run_scan(parent: CatalogWindow, title: str, work, done) -> None:
 
     Thread(target=worker, daemon=True).start()
     parent.after(60, poll)
+
+
+def field_title(owner: tk.Misc, name: str) -> str:
+    """Return the translated caption of a movie field. English shows the field name."""
+    caption = name.replace("_", " ").capitalize()
+    shown = local(owner, caption)
+    return name if shown == caption or not name.islower() else shown
 
 
 def review_table(
@@ -80,10 +89,14 @@ def review_table(
     scroll.pack(side="right", fill="y")
     tree.pack(fill="both", expand=True)
     for i, name in enumerate(columns):
-        tree.heading(name, text=name)
+        tree.heading(name, text=local(parent, name))
         tree.column(name, width=100 if i == 0 else 210)
+    names = [i for i, name in enumerate(columns) if name == "Field"]
     for i, row in enumerate(rows):
-        tree.insert("", "end", iid=str(i), values=row)
+        cells = list(row)
+        for column in names:
+            cells[column] = field_title(parent, cells[column])
+        tree.insert("", "end", iid=str(i), values=cells)
     dialog.bind("<Escape>", lambda event: dialog.destroy())
     dialog.transient(parent.winfo_toplevel())
     dialog.grab_set()
@@ -96,7 +109,10 @@ def health_window(parent: CatalogWindow) -> None:
 
     def display(rows):
         dialog, tree = review_table(
-            parent, f"Catalog Health — {len(rows)} findings", ("Movie", "Finding", "Details"), rows
+            parent,
+            local(parent, "Catalog Health — {count} findings").format(count=len(rows)),
+            ("Movie", "Finding", "Details"),
+            rows,
         )
 
         def select(event=None):
@@ -120,7 +136,7 @@ def health_window(parent: CatalogWindow) -> None:
 
     run_scan(
         parent,
-        "Catalog Health",
+        local(parent, "Catalog Health"),
         lambda cancel, progress: scan_health(catalog, path, cancel, progress),
         display,
     )
@@ -136,7 +152,7 @@ def duplicate_window(parent: CatalogWindow) -> None:
         return
     dialog, tree = review_table(
         parent,
-        "Review Duplicates",
+        local(parent, "Review Duplicates"),
         ("Copies", "Title", "Movie numbers"),
         [(len(g), g[0].display_title(), ", ".join(str(m.number) for m in g)) for g in groups],
     )
@@ -153,7 +169,9 @@ def duplicate_window(parent: CatalogWindow) -> None:
             for f in group[0].to_dict()
             if f not in PROTECTED and len({getattr(m, f) for m in group}) > 1
         ]
-        view, grid = review_table(parent, "Choose values", ("Field", "Keep", "Other", "Result"), [])
+        view, grid = review_table(
+            parent, local(parent, "Choose values"), ("Field", "Keep", "Other", "Result"), []
+        )
         keep = ttk.Combobox(view, state="readonly", values=numbers, width=7)
         other = ttk.Combobox(view, state="readonly", values=numbers, width=7)
         keep.current(0)
@@ -171,7 +189,10 @@ def duplicate_window(parent: CatalogWindow) -> None:
                     "",
                     "end",
                     iid=field,
-                    values=(field, *(getattr(m, field) or "" for m in (left, right, result))),
+                    values=(
+                        field_title(view, field),
+                        *(getattr(m, field) or "" for m in (left, right, result)),
+                    ),
                 )
 
         def choose(source):
@@ -184,7 +205,10 @@ def duplicate_window(parent: CatalogWindow) -> None:
         def apply():
             if not messagebox.askyesno(
                 local(view, "Merge duplicates"),
-                f"Keep #{keep.get()} and archive {len(group) - 1} other records? Pictures, Extras, custom values and loan state stay with the retained record.",
+                local(
+                    view,
+                    "Keep #{number} and archive {count} other records? Pictures, Extras, custom values and loan state stay with the retained record.",
+                ).format(number=keep.get(), count=len(group) - 1),
                 parent=view,
             ):
                 return
@@ -199,9 +223,9 @@ def duplicate_window(parent: CatalogWindow) -> None:
         for name, box in (("Keep", keep), ("Other", other)):
             box.bind("<<ComboboxSelected>>", refresh)
             box.pack(side="left", padx=4)
-            ttk.Button(view, text="Use " + name, command=lambda source=box: choose(source)).pack(
-                side="left"
-            )
+            ttk.Button(
+                view, text=local(view, "Use " + name), command=lambda source=box: choose(source)
+            ).pack(side="left")
         ttk.Button(view, text="Merge...", command=apply).pack(side="right", pady=8)
         ttk.Button(view, text="Cancel", command=view.destroy).pack(side="right")
         refresh()
@@ -227,17 +251,22 @@ def clean_window(parent: CatalogWindow) -> None:
     dialog.title("Clean Selection")
     dialog.grab_set()
     ttk.Label(
-        dialog, text=f"Apply to {len(movies)} selected movies. First movie is #{movies[0].number}."
+        dialog,
+        text=local(dialog, "Apply to {count} selected movies. First movie is #{number}.").format(
+            count=len(movies), number=movies[0].number
+        ),
     ).pack(padx=10, pady=5)
     fields = tk.Listbox(dialog, selectmode="multiple", exportselection=False, width=42)
     fields.pack()
-    fields.insert("end", *TEXT_FIELDS)
+    fields.insert("end", *(field_title(parent, name) for name in TEXT_FIELDS))
     mode = ttk.Combobox(
         dialog,
         state="readonly",
         values=("Trim spaces", "Title case", "Replace", "Regular expression", "Copy from first"),
     )
     mode.current(0)
+    modes = tuple(mode["values"])
+    translate_choices(dialog, mode)
     mode.pack(pady=5)
     entries = []
     for label in ("Find", "Replace with"):
@@ -263,7 +292,10 @@ def clean_window(parent: CatalogWindow) -> None:
                 if getattr(originals[m.number], f) != getattr(m, f)
             ]
             check, _ = review_table(
-                parent, "Confirm changes", ("Movie", "Field", "Before", "After"), rows
+                parent,
+                local(parent, "Confirm changes"),
+                ("Movie", "Field", "Before", "After"),
+                rows,
             )
 
             def apply():
@@ -283,9 +315,11 @@ def clean_window(parent: CatalogWindow) -> None:
             check.protocol("WM_DELETE_WINDOW", back)
             check.bind("<Escape>", lambda event: back())
             ttk.Button(check, text="Cancel", command=back).pack(side="left")
-            ttk.Button(check, text=f"Apply to {len(updates)} movies", command=apply).pack(
-                side="right"
-            )
+            ttk.Button(
+                check,
+                text=local(dialog, "Apply to {count} movies").format(count=len(updates)),
+                command=apply,
+            ).pack(side="right")
         except ValueError as exc:
             messagebox.showerror(local(dialog, "Clean Selection"), str(exc), parent=dialog)
 
@@ -322,7 +356,7 @@ def clean_window(parent: CatalogWindow) -> None:
                 if (
                     not isinstance(names, list)
                     or set(names) - set(TEXT_FIELDS)
-                    or action not in mode["values"]
+                    or action not in modes
                     or not all(isinstance(v, str) for v in (find, repl))
                 ):
                     raise ValueError("Invalid preset")
@@ -355,7 +389,7 @@ def media_window(parent: CatalogWindow) -> None:
         return
     old = simpledialog.askstring(
         local(parent, "Map media root"),
-        "Previous folder on the other computer (optional)",
+        local(parent, "Previous folder on the other computer (optional)"),
         parent=parent,
     )
     if old is None:
@@ -373,9 +407,12 @@ def media_window(parent: CatalogWindow) -> None:
     def display(items):
         dialog, tree = review_table(
             parent,
-            f"Media scan — {len(items)} findings",
+            local(parent, "Media scan — {count} findings").format(count=len(items)),
             ("Action", "Movie", "File"),
-            [(item.action, item.number or "New", item.path) for item in items],
+            [
+                (local(parent, item.action), item.number or local(parent, "New"), item.path)
+                for item in items
+            ],
         )
         tree.configure(selectmode="extended")
         ttk.Label(
@@ -396,7 +433,7 @@ def media_window(parent: CatalogWindow) -> None:
                 return
             if not messagebox.askyesno(
                 local(dialog, "Media scan"),
-                f"Apply {len(selected)} selected changes?",
+                local(dialog, "Apply {count} selected changes?").format(count=len(selected)),
                 parent=dialog,
             ):
                 return
@@ -413,7 +450,7 @@ def media_window(parent: CatalogWindow) -> None:
 
     run_scan(
         parent,
-        "Scan media folder",
+        local(parent, "Scan media folder"),
         lambda cancel, progress: media_scan(
             catalog, service.path, Path(path), old, cancel, progress, probe
         ),
@@ -443,12 +480,18 @@ def collection_window(parent: CatalogWindow) -> None:
     )
     ttk.Label(
         body,
-        text="Viewings by year • "
-        + (", ".join(f"{year} ({years[year]})" for year in sorted(years, reverse=True)) or "None"),
+        text=local(parent, "Viewings by year • ")
+        + (
+            ", ".join(f"{year} ({years[year]})" for year in sorted(years, reverse=True))
+            or local(parent, "None")
+        ),
         wraplength=460,
     ).pack(anchor="w")
     ttk.Label(
-        body, text=f"{len(selected)} selected • Changes enable persistent IDs in this catalog"
+        body,
+        text=local(
+            dialog, "{count} selected • Changes enable persistent IDs in this catalog"
+        ).format(count=len(selected)),
     ).pack(anchor="w", pady=6)
     if selected:
         history = tk.Listbox(body, width=65, height=5)
@@ -456,10 +499,12 @@ def collection_window(parent: CatalogWindow) -> None:
         for movie in selected:
             data = activity(catalog.metadata, movie.number)
             views = data.get("views", [])
-            status = "Overdue" if matches(catalog.metadata, movie.number, "overdue") else "Due"
+            overdue = matches(catalog.metadata, movie.number, "overdue")
+            status = local(parent, "Overdue" if overdue else "Due")
             history.insert(
                 "end",
-                f"{movie.number} • {movie.display_title()} • {len(views)} viewings"
+                f"{movie.number} • {movie.display_title()} • "
+                + local(parent, "{count} viewings").format(count=len(views))
                 + (f" • {status} {data['due']}" if data.get("due") else ""),
             )
             for day in sorted(views, reverse=True):
@@ -469,8 +514,12 @@ def collection_window(parent: CatalogWindow) -> None:
         value = ""
         if action in ("view", "due"):
             value = simpledialog.askstring(
-                "Viewing date" if action == "view" else "Loan due date",
-                "YYYY-MM-DD" + (" (empty clears due date)" if action == "due" else ""),
+                local(dialog, "Viewing date")
+                if action == "view"
+                else local(dialog, "Loan due date"),
+                local(dialog, "YYYY-MM-DD (empty clears due date)")
+                if action == "due"
+                else "YYYY-MM-DD",
                 initialvalue=date.today().isoformat(),
                 parent=dialog,
             )
@@ -536,6 +585,10 @@ def collection_window(parent: CatalogWindow) -> None:
     dialog.grab_set()
 
 
+def _copy_line(movie: Movie) -> str:
+    return f"{movie.display_title()} ({movie.year or '?'}) — {movie.director}"
+
+
 def compare_window(parent: CatalogWindow, history: bool) -> None:
     from tkinter import filedialog, simpledialog
 
@@ -544,7 +597,7 @@ def compare_window(parent: CatalogWindow, history: bool) -> None:
     from .write_guard import Revision, revision
 
     service = parent.service
-    title = "Selective rollback" if history else "Sync from catalog"
+    title = local(parent, "Selective rollback" if history else "Sync from catalog")
     baseline = service.catalog
     source_path = None
     source_revision: Revision = None
@@ -555,7 +608,9 @@ def compare_window(parent: CatalogWindow, history: bool) -> None:
                 raise ValueError("No changes in this session.")
             step = simpledialog.askinteger(
                 title,
-                f"Steps back (1 = latest, up to {service.history_count})",
+                local(parent, "Steps back (1 = latest, up to {history_count})").format(
+                    history_count=service.history_count
+                ),
                 parent=parent,
                 minvalue=1,
                 maxvalue=service.history_count,
@@ -566,7 +621,7 @@ def compare_window(parent: CatalogWindow, history: bool) -> None:
             rows = service.history_changes(step)
         else:
             source = filedialog.askopenfilename(
-                parent=parent, title=title, filetypes=[("Catalogs", "*.amc *.json")]
+                parent=parent, title=title, filetypes=[(local(parent, "Catalogs"), "*.amc *.json")]
             )
             if not source:
                 return
@@ -578,7 +633,7 @@ def compare_window(parent: CatalogWindow, history: bool) -> None:
             rows = differences(baseline, other)
             uncertain = uncertain_number_matches(baseline, other)
             if not all("amc_python_identity" in c.metadata for c in (baseline, other)):
-                title += " • matched by movie number"
+                title += " • " + local(parent, "matched by movie number")
         if not rows:
             raise ValueError("No eligible field differences.")
     except (OSError, CatalogError, ValueError, TypeError) as exc:
@@ -590,7 +645,9 @@ def compare_window(parent: CatalogWindow, history: bool) -> None:
     def apply():
         selected = [rows[int(i)] for i in tree.selection()]
         if not selected or not messagebox.askyesno(
-            title, f"Apply {len(selected)} selected field changes?", parent=dialog
+            title,
+            local(dialog, "Apply {count} selected field changes?").format(count=len(selected)),
+            parent=dialog,
         ):
             return
         try:
@@ -600,10 +657,14 @@ def compare_window(parent: CatalogWindow, history: bool) -> None:
                 current, incoming = uncertain[number]
                 if not messagebox.askokcancel(
                     title,
-                    f"Movie #{number} matched by number alone. Check that these are the same copy.\n\n"
-                    f"Current: {current.display_title()} ({current.year or '?'}) — {current.director}\n"
-                    f"Source: {incoming.display_title()} ({incoming.year or '?'}) — {incoming.director}\n\n"
-                    "Use the selected fields from this source? Cancel stops the entire batch.",
+                    local(
+                        dialog,
+                        "Movie #{number} matched by number alone. Check that these are the same copy.\n\nCurrent: {current}\nSource: {source}\n\nUse the selected fields from this source? Cancel stops the entire batch.",
+                    ).format(
+                        number=number,
+                        current=_copy_line(current),
+                        source=_copy_line(incoming),
+                    ),
                     default="cancel",
                     parent=dialog,
                 ):
@@ -628,11 +689,12 @@ def insights_window(parent: CatalogWindow) -> None:
 
     service = parent.service
     dialog, tree = review_table(
-        parent, "Collection insights", ("Movies", "Group", "Distribution"), []
+        parent, local(parent, "Collection insights"), ("Movies", "Group", "Distribution"), []
     )
     tree.column("Group", width=350)
     selector = ttk.Combobox(dialog, state="readonly", values=REPORTS)
     selector.current(0)
+    translate_choices(parent, selector)
     selector.pack(side="left", padx=6, pady=8)
     totals = ttk.Label(dialog)
     totals.pack(side="left")
@@ -723,7 +785,7 @@ def script_sources_window(parent: CatalogWindow) -> None:
     service = parent.service
     if KEY not in service.catalog.metadata:
         if not messagebox.askyesno(
-            "Script Sources",
+            local(parent, "Script Sources"),
             local(
                 parent,
                 "Enable persistent movie IDs in this catalog to record future script changes? This saves the catalog.",
@@ -735,7 +797,7 @@ def script_sources_window(parent: CatalogWindow) -> None:
         try:
             service.enable_identities()
         except (CatalogError, ValueError, OSError) as exc:
-            messagebox.showerror("Script Sources", str(exc), parent=parent)
+            messagebox.showerror(local(parent, "Script Sources"), str(exc), parent=parent)
             return
         parent.refresh()
     rows = [
@@ -744,7 +806,7 @@ def script_sources_window(parent: CatalogWindow) -> None:
             key,
             record["script"],
             record["applied"],
-            "Edited" if record.get("edited") else "Applied",
+            local(parent, "Edited" if record.get("edited") else "Applied"),
             record["sha256"],
         )
         for m in parent.selected_movies() or service.catalog
@@ -754,7 +816,7 @@ def script_sources_window(parent: CatalogWindow) -> None:
     ]
     review_table(
         parent,
-        f"Script Sources — {len(rows)} fields",
+        local(parent, "Script Sources — {count} fields").format(count=len(rows)),
         ("Movie", "Field", "Script", "UTC", "Status", "SHA-256"),
         rows,
     )
@@ -779,6 +841,7 @@ def structure_window(parent: CatalogWindow, editor: tk.Toplevel, field) -> None:
     tag.insert(0, field.tag)
     kind = ttk.Combobox(dialog, values=list(CUSTOM_FIELD_TYPES), state="readonly")
     kind.set(KIND_LABELS.get(field.kind, field.kind))
+    translate_choices(parent, kind)
     position = ttk.Spinbox(dialog, from_=1, to=len(definitions))
     position.set(str(field.index + 1))
     fill = ttk.Entry(dialog)
@@ -886,7 +949,7 @@ def paste_fields_window(parent: CatalogWindow) -> None:
     ]
     dialog, tree = review_table(
         parent,
-        f"Paste Selected Fields — {len(rows)} differences",
+        local(parent, "Paste Selected Fields — {count} differences").format(count=len(rows)),
         ("Movie", "Field", "Current", "Copied"),
         rows,
     )
@@ -895,8 +958,10 @@ def paste_fields_window(parent: CatalogWindow) -> None:
     def apply():
         selected = [rows[int(i)] for i in tree.selection()]
         if not selected or not messagebox.askokcancel(
-            "Paste Selected Fields",
-            f"Replace {len(selected)} values, including any selected blanks?",
+            local(dialog, "Paste Selected Fields"),
+            local(dialog, "Replace {count} values, including any selected blanks?").format(
+                count=len(selected)
+            ),
             parent=dialog,
             default="cancel",
         ):
@@ -904,7 +969,7 @@ def paste_fields_window(parent: CatalogWindow) -> None:
         try:
             parent.service.replace_many(apply_differences(parent.service.catalog, selected))
         except (CatalogError, ValueError, OSError) as exc:
-            messagebox.showerror("Paste Selected Fields", str(exc), parent=dialog)
+            messagebox.showerror(local(dialog, "Paste Selected Fields"), str(exc), parent=dialog)
             return
         dialog.destroy()
         parent.refresh()
@@ -1015,7 +1080,12 @@ def sync_window(parent: CatalogWindow) -> None:
             if row.status == "Conflict":
                 incoming = messagebox.askyesnocancel(
                     title,
-                    f"Movie {row.left}, {row.field}\nUse incoming value {row.incoming!r}?\nNo keeps {row.current!r} in both files. Cancel stops the batch.",
+                    local(
+                        dialog,
+                        "Movie {left}, {field}\nUse incoming value {incoming!r}?\nNo keeps {current!r} in both files. Cancel stops the batch.",
+                    ).format(
+                        left=row.left, field=row.field, incoming=row.incoming, current=row.current
+                    ),
                     parent=dialog,
                     default="cancel",
                 )

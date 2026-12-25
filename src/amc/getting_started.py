@@ -323,7 +323,10 @@ def assistant(window) -> None:
                 _open_copy(window, result)
                 messagebox.showinfo(
                     local(window, "Migration complete"),
-                    f"{result}\n\nReport: {result.parents[1] / 'migration.json'}\n\nTo roll back, reopen the original catalog. Scripts and templates remain separate for review.",
+                    local(
+                        window,
+                        "{result}\n\nReport: {path}\n\nTo roll back, reopen the original catalog. Scripts and templates remain separate for review.",
+                    ).format(result=result, path=result.parents[1] / "migration.json"),
                     parent=window,
                 )
 

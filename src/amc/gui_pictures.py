@@ -221,7 +221,7 @@ def copy_picture(self: CatalogWindow) -> None:
         image.save(data, format="PNG")
         self._picture_clipboard = data.getvalue()
         self.update_action_states()
-        self.status.configure(text="Picture copied to AMC clipboard")
+        self.status.configure(text=local(self, "Picture copied to AMC clipboard"))
     except (*_SERVICE_ERRORS, Image.DecompressionBombError) as error:
         messagebox.showerror(local(self, "Copy Picture"), str(error), parent=self)
 
@@ -345,7 +345,7 @@ def repair_links(self: CatalogWindow) -> None:
             self,
             "pictures",
             filedialog.askdirectory,
-            title=f"Find {len(missing)} missing pictures",
+            title=local(self, "Find {count} missing pictures").format(count=len(missing)),
             parent=self,
         )
         if not directory:
@@ -360,7 +360,10 @@ def repair_links(self: CatalogWindow) -> None:
             return
         if messagebox.askyesno(
             local(self, "Repair Picture Links"),
-            f"Relink {len(matches)} of {len(missing)} pictures? Ambiguous names will be skipped.\n"
+            local(
+                self, "Relink {count} of {total} pictures? Ambiguous names will be skipped."
+            ).format(count=len(matches), total=len(missing))
+            + "\n"
             + "\n".join(f"#{n} → {path}" for n, path in list(matches.items())[:8]),
             parent=self,
         ):
@@ -405,9 +408,16 @@ def set_pictures(self: CatalogWindow) -> None:
     if not selected:
         return
     description = (
-        shown_title(movies[0]) if len(movies) == 1 else f"these {len(movies)} selected movies"
+        shown_title(movies[0])
+        if len(movies) == 1
+        else local(self, "these {count} selected movies").format(count=len(movies))
     )
-    storage = ask_storage(self, f"Use {Path(selected).name} for {description}?")
+    storage = ask_storage(
+        self,
+        local(self, "Use {name} for {description}?").format(
+            name=Path(selected).name, description=description
+        ),
+    )
     if storage is None:
         return
     try:
@@ -466,7 +476,11 @@ def assign_pictures(self: CatalogWindow) -> None:
 
         def describe(number: int, status: ttk.Label = status) -> None:
             name = Path(assignments[number]).name
-            status.configure(text=f"{name} (cropped)" if number in crops else name)
+            status.configure(
+                text=local(dialog, "{name} (cropped)").format(name=name)
+                if number in crops
+                else name
+            )
 
         def choose(number: int = movie.number, status: ttk.Label = status) -> None:
             selected = pick(
@@ -545,9 +559,14 @@ def clear_pictures(self: CatalogWindow) -> None:
     if not movies:
         return
     description = (
-        shown_title(movies[0]) if len(movies) == 1 else f"these {len(movies)} selected movies"
+        shown_title(movies[0])
+        if len(movies) == 1
+        else local(self, "these {count} selected movies").format(count=len(movies))
     )
-    if not messagebox.askyesno("Clear pictures", f"Remove the picture for {description}?"):
+    if not messagebox.askyesno(
+        local(self, "Clear pictures"),
+        local(self, "Remove the picture for {description}?").format(description=description),
+    ):
         return
     try:
         self.service.clear_picture_many(movie.number for movie in movies)

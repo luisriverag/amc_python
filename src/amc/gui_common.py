@@ -21,6 +21,7 @@ from .loans import LoanEvent
 from .model import Movie
 from .preferences import MAX_HISTORY_LIMIT, MIN_HISTORY_LIMIT
 from .title_display import shown_title
+from .translations import local
 
 _SEARCH_FIELD_BY_LABEL = dict(SEARCH_FIELDS)
 
@@ -113,6 +114,44 @@ def make_modal(dialog: tk.Toplevel, *, focus: tk.Widget | None = None) -> None:
     if focus is not None:
         focus.focus_set()
     dialog.grab_set()
+
+
+def translate_choices(
+    owner: tk.Misc, box: ttk.Combobox, variable: tk.StringVar | None = None
+) -> ttk.Combobox:
+    """Show fixed choices in the interface language. Code still reads the English names.
+
+    *variable* is the variable of the box, which keeps its English value.
+    """
+    names = tuple(map(str, box["values"]))
+    captions = tuple(local(owner, name) for name in names)
+    if captions == names:
+        return box
+    chosen = variable or tk.StringVar(box, value=box.get())
+    shown = tk.StringVar(box)
+    to_caption = dict(zip(names, captions))
+    to_name = dict(zip(captions, names))
+
+    def show(*_args: str) -> None:
+        caption = to_caption.get(chosen.get(), chosen.get())
+        if shown.get() != caption:
+            shown.set(caption)
+
+    def choose(*_args: str) -> None:
+        name = to_name.get(shown.get(), shown.get())
+        if chosen.get() != name:
+            chosen.set(name)
+
+    show()
+    trace = chosen.trace_add("write", show)
+    box.bind("<Destroy>", lambda _event: chosen.trace_remove("write", trace), add="+")
+    shown.trace_add("write", choose)
+    width = min(24, max(map(len, captions)))
+    box.configure(textvariable=shown, values=captions, width=max(int(box["width"]), width))
+    box.get = chosen.get  # type: ignore[method-assign]
+    box.set = chosen.set  # type: ignore[method-assign]
+    box.shown_choice = shown  # type: ignore[attr-defined]
+    return box
 
 
 def _tk_photo(image: Image.Image, *, master: tk.Misc) -> ImageTk.PhotoImage | tk.PhotoImage:

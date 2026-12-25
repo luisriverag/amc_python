@@ -269,7 +269,7 @@ def open_advanced_search(self: CatalogWindow) -> None:
 def go_to_movie_number(self: CatalogWindow) -> None:
     number = simpledialog.askinteger(
         local(self, "Go to Movie Number"),
-        "Movie number in the current results:",
+        local(self, "Movie number in the current results:"),
         minvalue=1,
         parent=self,
     )
@@ -279,7 +279,7 @@ def go_to_movie_number(self: CatalogWindow) -> None:
     if not self.table.exists(target):
         messagebox.showinfo(
             local(self, "Go to Movie Number"),
-            f"Movie {number} is outside the current results.",
+            local(self, "Movie {number} is outside the current results.").format(number=number),
             parent=self,
         )
         return

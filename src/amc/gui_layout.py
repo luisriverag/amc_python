@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 from PIL import Image, ImageDraw
 
 from .custom_fields import custom_field_definitions
-from .gui_common import _tk_photo, make_modal
+from .gui_common import _tk_photo, make_modal, translate_choices
 from .preferences import (
     AVAILABLE_TOOLBAR_COMMANDS,
     DEFAULT_TOOLBAR_COMMANDS,
@@ -205,10 +205,12 @@ def _customize_toolbars(self: CatalogWindow) -> None:
     area = ttk.Combobox(body, state="readonly", values=tuple(DEFAULT_TOOLBAR_COMMANDS))
     area.pack(fill="x")
     area.current(0)
+    translate_choices(self, area)
     order = tk.Listbox(body, exportselection=False, height=8)
     order.pack(fill="both", expand=True, pady=6)
     available = ttk.Combobox(body, state="readonly")
     available.pack(fill="x")
+    free: list[str] = []
     entries = {
         name: list(labels)
         for name, labels in {
@@ -221,18 +223,21 @@ def _customize_toolbars(self: CatalogWindow) -> None:
         name = area.get()
         commands = entries[name]
         order.delete(0, "end")
-        order.insert("end", *commands)
+        order.insert("end", *(local(self, command) for command in commands))
         if index is not None and 0 <= index < len(commands):
             order.selection_set(index)
         choices = tuple(
             label for label in AVAILABLE_TOOLBAR_COMMANDS[name] if label not in commands
         )
-        available.configure(values=choices)
-        available.set(choices[0] if choices else "")
+        free[:] = choices
+        available.configure(values=[local(self, command) for command in choices])
+        available.set("")
+        if choices:
+            available.current(0)
 
     def add() -> None:
-        if available.get():
-            entries[area.get()].append(available.get())
+        if available.current() >= 0:
+            entries[area.get()].append(free[available.current()])
             display(len(entries[area.get()]) - 1)
 
     def remove() -> None:
@@ -298,7 +303,8 @@ def _grid_settings_dialog(self: CatalogWindow) -> None:
         )
     ):
         ttk.Label(body, text=label).grid(row=row, column=0, sticky="w", pady=4)
-        ttk.Combobox(body, textvariable=variable, values=choices, state="readonly").grid(
+        box = ttk.Combobox(body, textvariable=variable, values=choices, state="readonly")
+        translate_choices(self, box, variable).grid(
             row=row,
             column=1,
             padx=(8, 0),
@@ -407,7 +413,11 @@ def _render_thumbnails(self: CatalogWindow, *, follow_selection: bool = True) ->
     pages = max(1, math.ceil(len(rows) / _THUMBNAIL_PAGE_SIZE))
     self._thumbnail_page = max(0, min(self._thumbnail_page, pages - 1))
     self.thumbnail_count.configure(
-        text=f"Page {self._thumbnail_page + 1} of {pages}" if rows else "No movies to display"
+        text=local(self, "Page {page} of {pages}").format(
+            page=self._thumbnail_page + 1, pages=pages
+        )
+        if rows
+        else local(self, "No movies to display")
     )
     self.thumbnail_previous.configure(state="normal" if self._thumbnail_page else "disabled")
     self.thumbnail_next.configure(
@@ -436,7 +446,7 @@ def _render_thumbnails(self: CatalogWindow, *, follow_selection: bool = True) ->
         button = tk.Button(
             self.thumbnail_tiles,
             image=photo,
-            text=label if has_picture else f"{label}\nNo poster",
+            text=label if has_picture else f"{label}\n{local(self, 'No poster')}",
             compound="top",
             wraplength=width,
             relief="sunken" if item in selection else "raised",
@@ -767,7 +777,7 @@ def _sort_movies_dialog(self: CatalogWindow) -> None:
         field.set(labels.get(name, "None" if index else labels["title"]))
         descending = tk.BooleanVar(dialog, value=reverse)
         ttk.Checkbutton(row, text="Descending", variable=descending).pack(side="left")
-        controls.append((field, descending))
+        controls.append((translate_choices(self, field), descending))
 
     def apply() -> None:
         keys = [

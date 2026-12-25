@@ -206,7 +206,9 @@ class FieldDefinitionsDialog:
             for key in populated_custom_fields(movie, self.catalog.metadata)
         )[field.namespace, field.tag]
         self.usage.configure(
-            text=f"Movies with a value — {count}. Editing the label keeps the stored tag."
+            text=self.say(
+                "Movies with a value — {count}. Editing the label keeps the stored tag."
+            ).format(count=count)
         )
         self.kind.configure(text=self.say(KIND_LABELS.get(field.kind, field.kind)))
         for widget, text in (

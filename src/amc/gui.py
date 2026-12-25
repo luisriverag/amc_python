@@ -66,6 +66,7 @@ from .gui_common import (
     movie_row,
     movie_web_url,
     open_with_default,
+    translate_choices,
 )
 from .gui_extra_view import ExtraTiles
 from .gui_folders import pick
@@ -428,7 +429,7 @@ class CatalogWindow(ttk.Frame):
             state="readonly",
             width=10,
         )
-        view.pack(side="left", padx=(0, 6))
+        translate_choices(self, view, self.view_filter).pack(side="left", padx=(0, 6))
         view.bind("<<ComboboxSelected>>", lambda _event: self._view_filter_changed())
         ttk.Label(bar, text="Layout:").pack(side="left")
         layout = ttk.Combobox(
@@ -438,7 +439,7 @@ class CatalogWindow(ttk.Frame):
             state="readonly",
             width=8,
         )
-        layout.pack(side="left", padx=(0, 6))
+        translate_choices(self, layout, self.layout).pack(side="left", padx=(0, 6))
         layout.bind("<<ComboboxSelected>>", lambda _event: self._layout_changed())
 
         self._build_filters()
@@ -462,7 +463,7 @@ class CatalogWindow(ttk.Frame):
             state="readonly",
             width=16,
         )
-        field_combo.pack(side="left")
+        translate_choices(self, field_combo, self.search_field).pack(side="left")
         self.search_field.trace_add("write", self._search_changed)
         self.search_whole_field = tk.BooleanVar(value=False)
         whole_field_check = ttk.Checkbutton(
@@ -689,7 +690,9 @@ class CatalogWindow(ttk.Frame):
         self._thumbnail_images: list[ImageTk.PhotoImage | tk.PhotoImage] = []
 
     def _build_details(self, master: tk.Tk) -> None:
-        details_frame = ttk.LabelFrame(self.catalog_panes, text="Movie details", padding=6)
+        details_frame = ttk.LabelFrame(
+            self.catalog_panes, text=local(self, "Movie details"), padding=6
+        )
         self.details_frame = details_frame
         self.poster = ttk.Label(details_frame, text="No poster", anchor="center")
         self.poster.bind("<Double-1>", lambda _: self.view_picture())
@@ -704,8 +707,8 @@ class CatalogWindow(ttk.Frame):
         self.details = tk.Text(self.details_tabs, height=6, wrap="word", state="disabled")
         self.custom_details = tk.Text(self.details_tabs, height=6, wrap="word", state="disabled")
         extra_tab = self._build_extras_tab()
-        self.details_tabs.add(self.details, text="Overview")
-        self.details_tabs.add(self.custom_details, text="Custom Fields")
+        self.details_tabs.add(self.details, text=local(self, "Overview"))
+        self.details_tabs.add(self.custom_details, text=local(self, "Custom Fields"))
         self.details_tabs.add(extra_tab, text=local(self, "Extras"))
         self.details_tabs.enable_traversal()
         self.html_view = HtmlFrame(details_frame, messages_enabled=False)
@@ -769,7 +772,9 @@ class CatalogWindow(ttk.Frame):
                     translated = command_label(language, original)
                     if translated != original:
                         child.configure(text=translated)
-                if isinstance(child, (ttk.Frame, ttk.LabelFrame, tk.Frame, ttk.Panedwindow)):
+                if isinstance(
+                    child, (ttk.Frame, ttk.LabelFrame, tk.Frame, ttk.Panedwindow, ttk.Notebook)
+                ):
                     localize_controls(child)
 
         localize_controls(self)
@@ -942,7 +947,9 @@ class CatalogWindow(ttk.Frame):
         try:
             self.clipboard_clear()
             self.clipboard_append(text)
-            self.status.configure(text="File path copied" if file_path else "URL copied")
+            self.status.configure(
+                text=local(self, "File path copied") if file_path else local(self, "URL copied")
+            )
         except tk.TclError as error:
             messagebox.showerror(local(self, "Clipboard"), str(error), parent=self)
 
@@ -1116,7 +1123,10 @@ class CatalogWindow(ttk.Frame):
             or not self.service.is_writable
             or not messagebox.askyesno(
                 local(self, "Cut Movies"),
-                f"Remove {len(movies)} movies and keep them in the AMC clipboard until you copy again or close AMC?",
+                local(
+                    self,
+                    "Remove {count} movies and keep them in the AMC clipboard until you copy again or close AMC?",
+                ).format(count=len(movies)),
                 parent=self,
             )
         ):
@@ -1305,13 +1315,15 @@ class CatalogWindow(ttk.Frame):
         self._show_extras(movie)
         self.custom_details.configure(state="normal")
         self.custom_details.delete("1.0", tk.END)
-        self.custom_details.insert("1.0", "\n".join(custom) or "No custom fields to display.")
+        self.custom_details.insert(
+            "1.0", "\n".join(custom) or local(self, "No custom fields to display.")
+        )
         self.custom_details.configure(state="disabled")
 
     def _show_poster(self, movie: Movie | None) -> None:
         source = poster_source(movie, self.service.path) if movie is not None else None
         image = None
-        status = "No poster assigned"
+        status = local(self, "No poster assigned")
         if source is not None:
             try:
                 raw = (
@@ -1324,9 +1336,9 @@ class CatalogWindow(ttk.Frame):
                     image = _tk_photo(opened.copy(), master=self)
             except (OSError, ValueError, UnidentifiedImageError, tk.TclError) as error:
                 image = None
-                status = f"Poster could not be displayed: {error}"
+                status = local(self, "Poster could not be displayed: {error}").format(error=error)
         elif movie is not None and movie.picture:
-            status = f"Poster file not found: {movie.picture}"
+            status = local(self, "Poster file not found: {name}").format(name=movie.picture)
         self.poster_image = image
         self.poster.configure(image=image or "", text="" if image is not None else status)
 
@@ -1567,10 +1579,13 @@ class CatalogWindow(ttk.Frame):
         if not movies:
             return
         description = (
-            shown_title(movies[0]) if len(movies) == 1 else f"these {len(movies)} selected movies"
+            shown_title(movies[0])
+            if len(movies) == 1
+            else local(self, "these {count} selected movies").format(count=len(movies))
         )
         if not self._preferences.options.confirm_remove or messagebox.askyesno(
-            "Remove movie", f"Remove {description}?"
+            local(self, "Remove movie"),
+            local(self, "Remove {description}?").format(description=description),
         ):
             try:
                 self.service.remove_many(movie.number for movie in movies)
@@ -1633,7 +1648,9 @@ class CatalogWindow(ttk.Frame):
                 path = path.parent
             elif not messagebox.askyesno(
                 local(self, "Play Media"),
-                f"Open {path} with {player or 'the default player'}?",
+                local(self, "Open {path} with {player}?").format(
+                    path=path, player=player or local(self, "the default player")
+                ),
                 parent=self,
             ):
                 return
@@ -1740,7 +1757,11 @@ class CatalogWindow(ttk.Frame):
                 )
             if update is None:
                 messagebox.showinfo(
-                    title, f"No newer stable release is available for {__version__}.", parent=parent
+                    title,
+                    local(parent, "No newer stable release is available for {version}.").format(
+                        version=__version__
+                    ),
+                    parent=parent,
                 )
                 return
             else:
@@ -1753,7 +1774,9 @@ class CatalogWindow(ttk.Frame):
                 if not opened:
                     messagebox.showwarning(
                         title,
-                        f"Could not open your browser. Visit {target}",
+                        local(parent, "Could not open your browser. Visit {target}").format(
+                            target=target
+                        ),
                         parent=parent,
                     )
 
@@ -1770,10 +1793,12 @@ class CatalogWindow(ttk.Frame):
         ttk.Label(dialog, text="AMC Python", font=("TkDefaultFont", 12, "bold")).grid(
             row=0, column=0, sticky="w", padx=12, pady=(12, 0)
         )
-        ttk.Label(dialog, text=f"Version {__version__}").grid(row=1, column=0, sticky="w", padx=12)
+        ttk.Label(dialog, text=local(self, "Version {version}").format(version=__version__)).grid(
+            row=1, column=0, sticky="w", padx=12
+        )
         ttk.Label(
             dialog,
-            text="A portable Python port of Ant Movie Catalog.",
+            text=local(self, "A portable Python port of Ant Movie Catalog."),
             wraplength=320,
         ).grid(row=2, column=0, sticky="w", padx=12, pady=(4, 0))
         ttk.Label(dialog, text=local(self, "License: GPL-2.0-or-later")).grid(
@@ -1813,7 +1838,9 @@ class CatalogWindow(ttk.Frame):
         taken = next((item for item in self.service.catalog if item.number == number), None)
         if taken is not None and not messagebox.askyesno(
             title,
-            f"{shown_title(taken)} has number {number}. Swap the two numbers?",
+            local(self, "{title} has number {number}. Swap the two numbers?").format(
+                title=shown_title(taken), number=number
+            ),
             parent=self,
         ):
             return

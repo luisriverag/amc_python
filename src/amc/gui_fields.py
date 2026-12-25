@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 from .catalog import CatalogProperties
 from .custom_fields import CUSTOM_FIELD_TYPES
 from .dialog_keys import ask_before_close
-from .gui_common import _SERVICE_ERRORS, make_modal
+from .gui_common import _SERVICE_ERRORS, make_modal, translate_choices
 from .gui_suggestions import list_box
 from .new_records import EXTRA_FIELDS, MOVIE_TEXT_FIELDS, default_values
 from .translations import local
@@ -161,6 +161,7 @@ def add_custom_field_definition(self: CatalogWindow) -> None:
     ttk.Label(dialog, text=local(self, "Type")).grid(row=2, column=0, sticky="w", padx=8, pady=4)
     kind = ttk.Combobox(dialog, state="readonly", values=tuple(CUSTOM_FIELD_TYPES))
     kind.current(0)
+    translate_choices(self, kind)
     kind.grid(row=2, column=1, sticky="ew", padx=8, pady=4)
 
     names = {"Native": "native", "XML": "amc_xml"}

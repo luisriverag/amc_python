@@ -453,7 +453,7 @@ class ScriptManager:
             and destination.exists()
             and not messagebox.askyesno(
                 local(parent, "Save User Copy"),
-                f"Replace the existing user copy of {path.name}?",
+                local(parent, "Replace the existing user copy of {name}?").format(name=path.name),
                 parent=parent,
             )
         ):
@@ -517,7 +517,7 @@ class ScriptManager:
             return
         if not messagebox.askyesno(
             local(self.dialog, "Check for Script Update"),
-            f"Check the AMC publisher for {path.name}?",
+            local(self.dialog, "Check the AMC publisher for {name}?").format(name=path.name),
             parent=self.dialog,
         ) or not proxy_ready(self.window, self.dialog):
             return
@@ -623,7 +623,10 @@ class ScriptManager:
     def choose_hosts(self) -> None:
         raw = simpledialog.askstring(
             local(self.dialog, "Live HTTPS"),
-            "Approved hostnames for this preview, separated by commas. Scripts can send movie data to these hosts. Leave blank for offline use.",
+            local(
+                self.dialog,
+                "Approved hostnames for this preview, separated by commas. Scripts can send movie data to these hosts. Leave blank for offline use.",
+            ),
             parent=self.dialog,
         )
         if raw is not None:
@@ -657,7 +660,7 @@ class ScriptManager:
                 return
             name = simpledialog.askstring(
                 local(self.dialog, "Script Files"),
-                "Path the script uses for this file.",
+                local(self.dialog, "Path the script uses for this file."),
                 initialvalue=Path(picked).name,
                 parent=window,
             )
@@ -793,7 +796,9 @@ class ScriptManager:
                 control.state([state])
         self.script_choice.state([state])
         self.language_choice.state([state])
-        self.close_button.configure(text="Cancel Preview" if running else "Close")
+        self.close_button.configure(
+            text=local(self.window, "Cancel Preview") if running else local(self.window, "Close")
+        )
 
     def preview_script(self) -> None:
         self.clear_preview()
@@ -812,7 +817,11 @@ class ScriptManager:
                 self.response_file
                 or not messagebox.askyesno(
                     local(self.dialog, "Live HTTPS"),
-                    f"Allow {path.name} to send requests for {len(self.movies)} movies to {', '.join(self.approved_hosts)}?",
+                    local(
+                        self.dialog, "Allow {name} to send requests for {count} movies to {hosts}?"
+                    ).format(
+                        name=path.name, count=len(self.movies), hosts=", ".join(self.approved_hosts)
+                    ),
                     parent=self.dialog,
                 )
             ):
@@ -1016,7 +1025,10 @@ class ScriptManager:
         old = self.window.service.catalog.metadata.get("script_field_locks", [])
         fields = simpledialog.askstring(
             local(self.dialog, "Catalog script locks"),
-            "Comma-separated field names, e.g. original_title, rating, picture, extras. Empty clears locks.",
+            local(
+                self.dialog,
+                "Comma-separated field names, e.g. original_title, rating, picture, extras. Empty clears locks.",
+            ),
             initialvalue=", ".join(old) if isinstance(old, list) else "",
             parent=self.dialog,
         )

@@ -10,6 +10,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 from typing import TYPE_CHECKING
 
+from .gui_common import translate_choices
 from .gui_shortcuts import bind_shortcuts, refuse_used_key
 from .preferences import GuiPreferences, load_preferences, save_preferences
 from .title_display import shown_title
@@ -164,8 +165,8 @@ def bind_keys(window: CatalogWindow) -> None:
         if i < len(window._preferences.shortcuts):
             name = window._preferences.shortcuts[i]
             if name in actions:
-                menu.add_command(label=name, command=actions[name], accelerator=key)
-    menu.add_command(label="Customize...", command=partial(customize, window))
+                menu.add_command(label=local(window, name), command=actions[name], accelerator=key)
+    menu.add_command(label=local(window, "Customize..."), command=partial(customize, window))
     bind_shortcuts(window)
 
 
@@ -179,7 +180,7 @@ def customize(window: CatalogWindow) -> None:
     ttk.Label(body, text="Theme").grid(row=0, column=0)
     choice = ttk.Combobox(body, values=("System", "Light", "Dark"), state="readonly")
     choice.set(window._preferences.desktop_theme)
-    choice.grid(row=0, column=1)
+    translate_choices(window, choice).grid(row=0, column=1)
     ttk.Label(body, text="Quick commands").grid(row=1, columnspan=2, pady=8)
     bindings = []
     for i, key in enumerate(KEYS):
@@ -188,7 +189,7 @@ def customize(window: CatalogWindow) -> None:
         box.set(
             window._preferences.shortcuts[i] if i < len(window._preferences.shortcuts) else "Unused"
         )
-        box.grid(row=i + 2, column=1)
+        translate_choices(window, box).grid(row=i + 2, column=1)
         bindings.append(box)
     ttk.Label(body, text="Overview • drag to reorder").grid(row=0, column=2, padx=10)
     fields = tk.Listbox(
@@ -309,7 +310,7 @@ def recent(window: CatalogWindow) -> None:
     movies = window.service.recent_edits()
     dialog, tree = review_table(
         window,
-        "Recently edited",
+        local(window, "Recently edited"),
         ("Number", "Title"),
         [(m.number, shown_title(m)) for m in movies],
     )

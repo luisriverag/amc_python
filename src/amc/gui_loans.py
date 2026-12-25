@@ -148,7 +148,7 @@ def show_loan_history(self: CatalogWindow) -> None:
     table.pack(side="left", fill="both", expand=True)
     scrollbar.pack(side="right", fill="y")
     if not events:
-        self.status.configure(text="No loan history has been recorded.")
+        self.status.configure(text=local(self, "No loan history has been recorded."))
     dialog.bind("<Escape>", lambda _event: dialog.destroy())
     table.focus_set()
 
@@ -173,5 +173,7 @@ def export_loan_history(self: CatalogWindow) -> None:
         messagebox.showerror(local(self, "Could not export loan history"), str(error), parent=self)
         return
     messagebox.showinfo(
-        local(self, "Loan history exported"), f"Exported to {selected}.", parent=self
+        local(self, "Loan history exported"),
+        local(self, "Exported to {selected}.").format(selected=selected),
+        parent=self,
     )

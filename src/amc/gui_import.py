@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import tkinter as tk
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
@@ -23,7 +24,7 @@ from .csv_format import (
     separator_name,
 )
 from .export_settings import find_setting, make_setting, matching_map, with_setting
-from .gui_common import _SERVICE_ERRORS, make_modal
+from .gui_common import _SERVICE_ERRORS, make_modal, translate_choices
 from .gui_saved_choices import ColumnMapBar, remember_map, saved_map_name
 from .import_pictures import IMPORT_PICTURES, ImportPictures
 from .import_plan import (
@@ -298,15 +299,19 @@ class ImportReview:
             state="readonly",
             width=34,
         )
+        translate_choices(self.window, self.policy_box, self.policy)
         self.policy_box.grid(row=1, column=1, sticky="w", padx=6, pady=(8, 0))
         ttk.Label(self.body, text=local(self.window, "Match by")).grid(row=2, column=0, sticky="w")
-        ttk.Combobox(
+        match = ttk.Combobox(
             self.body,
             textvariable=self.match,
             values=tuple(MATCH_KEYS.values()),
             state="readonly",
             width=34,
-        ).grid(row=2, column=1, sticky="w", padx=6, pady=4)
+        )
+        translate_choices(self.window, match, self.match).grid(
+            row=2, column=1, sticky="w", padx=6, pady=4
+        )
 
     def _build_rows(self) -> None:
         holder = ttk.Frame(self.body)
@@ -481,10 +486,11 @@ class ImportReview:
             self.accept.state(["disabled"])
             return
         verb = "Update" if updating else "Replace"
-        text = f"Add {len(result.added)}  ·  {verb} {len(result.changed)}  ·  Skip {result.skipped}"
+        counts = [("Add", len(result.added)), (verb, len(result.changed)), ("Skip", result.skipped)]
         if result.unchanged:
-            text += f"  ·  Unchanged {result.unchanged}"
-        self.counts.configure(text=text)
+            counts.append(("Unchanged", result.unchanged))
+        say = functools.partial(local, self.window)
+        self.counts.configure(text="  ·  ".join(f"{say(word)} {count}" for word, count in counts))
         self.accept.state(["!disabled" if result.added or result.changed else "disabled"])
 
     def set_checked(self, indexes: set[int]) -> None:
@@ -580,6 +586,7 @@ class ImportReview:
         self.window.refresh()
         messagebox.showinfo(
             local(self.window, "Import complete"),
-            f"Imported {count} movie(s)." + picture_report(self.window, result),
+            local(self.window, "Imported {count} movie(s).").format(count=count)
+            + picture_report(self.window, result),
             parent=self.window,
         )

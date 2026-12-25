@@ -328,7 +328,9 @@ def _extra_selection_changed(self: CatalogWindow) -> None:
             if getattr(row, key)
         ]
         summaries.append("\n".join(line for line in lines if line))
-    text = "\n\n".join(summaries) or ("" if rows else "No supplementary records to display.")
+    text = "\n\n".join(summaries) or (
+        "" if rows else local(self, "No supplementary records to display.")
+    )
     self.extra_details.configure(state="normal")
     self.extra_details.delete("1.0", tk.END)
     self.extra_details.insert("1.0", text)
@@ -416,7 +418,9 @@ def remove_extra(self: CatalogWindow) -> None:
     title = supplementary_rows(movie)[chosen[0]].title or "this supplementary record"
     if not self._preferences.options.confirm_remove or messagebox.askyesno(
         local(self, "Remove supplementary record"),
-        f"Remove {title}?" if len(chosen) == 1 else f"Remove {len(chosen)} Extras?",
+        local(self, "Remove {title}?").format(title=title)
+        if len(chosen) == 1
+        else local(self, "Remove {count} Extras?").format(count=len(chosen)),
         parent=self,
     ):
         replacement = remove_extras(movie, chosen)
@@ -461,7 +465,9 @@ def copy_extra(self: CatalogWindow) -> str:
     if movie is not None and chosen:
         self._extra_clipboard = copy_extras(movie, chosen)
         self._extra_clipboard_dir = self.path.resolve().parent
-        self.status.configure(text=f"{len(chosen)} Extras copied to AMC clipboard")
+        self.status.configure(
+            text=local(self, "{count} Extras copied to AMC clipboard").format(count=len(chosen))
+        )
     return "break"
 
 
@@ -536,7 +542,9 @@ def open_extra_link(self: CatalogWindow) -> None:
             return
         path = _linked_file(self, link)
         if messagebox.askyesno(
-            local(self, "Open Link"), f"Open {path} with its default program?", parent=self
+            local(self, "Open Link"),
+            local(self, "Open {path} with its default program?").format(path=path),
+            parent=self,
         ):
             open_with_default(path)
     except _SERVICE_ERRORS as error:
@@ -592,7 +600,7 @@ def copy_extra_link(self: CatalogWindow) -> None:
         _movie, _index, row = _one_extra(self)
         self.clipboard_clear()
         self.clipboard_append(row.url)
-        self.status.configure(text="URL copied")
+        self.status.configure(text=local(self, "URL copied"))
     except (ValueError, tk.TclError) as error:
         messagebox.showerror(local(self, "Clipboard"), str(error), parent=self)
 
@@ -618,7 +626,7 @@ def copy_extra_picture(self: CatalogWindow) -> None:
         _extra_image(self)[1].save(data, format="PNG")
         self._picture_clipboard = data.getvalue()
         self.update_action_states()
-        self.status.configure(text="Picture copied to AMC clipboard")
+        self.status.configure(text=local(self, "Picture copied to AMC clipboard"))
     except (*_SERVICE_ERRORS, Image.DecompressionBombError) as error:
         messagebox.showerror(local(self, "Copy Picture"), str(error), parent=self)
 
@@ -676,7 +684,7 @@ class ExtraEditor:
         self.dialog.title(
             "Add supplementary record"
             if adding
-            else f"Edit {len(self.indexes)} Extras"
+            else local(window, "Edit {count} Extras").format(count=len(self.indexes))
             if self.several
             else "Edit supplementary record"
         )

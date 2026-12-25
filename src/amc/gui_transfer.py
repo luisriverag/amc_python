@@ -52,15 +52,20 @@ def import_jellyfin(self: CatalogWindow) -> None:
     from .review import run_scan
 
     server = simpledialog.askstring(
-        "Jellyfin", local(self, "HTTPS address of your trusted server"), parent=self
+        local(self, "Jellyfin"), local(self, "HTTPS address of your trusted server"), parent=self
     )
     if not server:
         return
-    token = simpledialog.askstring("Jellyfin", f"API key for {server}", show="*", parent=self)
+    token = simpledialog.askstring(
+        local(self, "Jellyfin"),
+        local(self, "API key for {server}").format(server=server),
+        show="*",
+        parent=self,
+    )
     if token:
         run_scan(
             self,
-            "Jellyfin",
+            local(self, "Jellyfin"),
             lambda cancel, progress: jellyfin_movies(server, token, cancel),
             self._show_import_preview,
         )
@@ -140,7 +145,7 @@ def _import_media_paths(
     dialog.transient(self.winfo_toplevel())
     status = ttk.Label(
         dialog,
-        text=f"Ready to inspect {total} file(s).",
+        text=local(self, "Ready to inspect {total} file(s).").format(total=total),
         width=48,
         anchor="w",
     )
@@ -157,7 +162,11 @@ def _import_media_paths(
         for index, path in enumerate(paths, start=1):
             if cancelled["value"]:
                 break
-            status.configure(text=f"Inspecting {index}/{total}: {path.name}")
+            status.configure(
+                text=local(self, "Inspecting {index}/{total}: {name}").format(
+                    index=index, total=total, name=path.name
+                )
+            )
             dialog.update()
             movies.append(movie_from_media(path, extraction=choices.extraction))
         if cancelled["value"]:
@@ -179,10 +188,11 @@ def _import_media_paths(
     if count:
         self.refresh()
     summary = (
-        f"Imported {count} movie(s) from {len(movies)} media file(s)."
+        "Imported {count} movie(s) from {total} media file(s)."
         if choices.merge_parts
-        else f"Imported {count} media file(s)."
+        else "Imported {count} media file(s)."
     )
+    summary = local(self, summary).format(count=count, total=len(movies))
     if left_out:
         summary += " " + local(self, "Left out as duplicates: {count}.").format(count=left_out)
     summary += picture_report(self, result)
@@ -253,10 +263,10 @@ def export_catalog(self: CatalogWindow) -> None:
         )
         if not messagebox.askyesno(
             local(self, "Export AMC 4.2 catalog?"),
-            "Windows-1252 export was verified with AMC 4.2.3.2 beta. "
-            "Keep your AMC Python JSON catalog and test the exported file "
-            f"in your AMC version before relying on it.{backup_note}\n\n"
-            "Continue?",
+            local(
+                self,
+                "Windows-1252 export was verified with AMC 4.2.3.2 beta. Keep your AMC Python JSON catalog and test the exported file in your AMC version before relying on it.{backup_note}\n\nContinue?",
+            ).format(backup_note=backup_note),
             parent=self,
         ):
             return
@@ -430,8 +440,9 @@ def update_from_imdb(self: CatalogWindow) -> None:
     id_entry.grid(row=1, column=1, padx=8, pady=4)
     ttk.Label(
         dialog,
-        text=f'Falls back to a title/year search for "{movie.display_title()}" '
-        "when no IMDb ID is given.",
+        text=local(
+            dialog, 'Falls back to a title/year search for "{title}" when no IMDb ID is given.'
+        ).format(title=movie.display_title()),
         wraplength=420,
         justify="left",
         foreground="gray",

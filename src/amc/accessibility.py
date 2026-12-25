@@ -112,18 +112,16 @@ def legacy_reference(window: CatalogWindow) -> None:
         )
     rows = [
         (old, " → ".join(local(window, part) for part in (*menu.split(" → "), label)))
-        for old, menu, label in LEGACY
+        for old, menu, label in (
+            *LEGACY,
+            ("Display as thumbnails", "Layout", "Thumbnails"),
+            ("Display as a grid", "Layout", "Table"),
+            ("Display HTML", "Layout", "HTML"),
+            ("Group movies", "More filters", "Group by"),
+        )
     ]
-    rows.extend(
-        [
-            ("Display as thumbnails", "Layout → Thumbnails"),
-            ("Display as a grid", "Layout → Table"),
-            ("Display HTML", "Layout → HTML"),
-            ("Group movies", "More filters → Group by"),
-        ]
-    )
     for index, (old, new) in enumerate(rows, 1):
-        ttk.Label(body, text=old, wraplength=width // 3).grid(
+        ttk.Label(body, text=local(window, old), wraplength=width // 3).grid(
             row=index, column=0, padx=(0, 18), sticky="nw", pady=2
         )
         ttk.Label(body, text=new, wraplength=width * 2 // 3 - 48).grid(

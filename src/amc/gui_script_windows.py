@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 from .dialog_keys import keep_tab
 from .gui_common import _SERVICE_ERRORS, make_modal, suggestion_box
+from .gui_script_tools import ask_script_name
 from .script_choices import script_choices
 from .script_properties import (
     FLAG_PROPERTIES,
@@ -168,11 +169,13 @@ class ScriptChoiceList:
 class ScriptEditor:
     """Edit the source of a script, with a search bar."""
 
-    def __init__(self, manager: ScriptManager, path: Path) -> None:
+    def __init__(self, manager: ScriptManager, path: Path, new: str | None = None) -> None:
+        """Open a script. *new* is the first text of a script that has no file yet."""
         self.manager = manager
         self.window = manager.window
         self.path = path
-        source = _read_source(path)
+        source = _read_source(path) if new is None else new
+        self.on_disk = read_script(path) if new is None else None
         # An edited revision keeps the private companions of the one it started from.
         self.units = _pinned_units(path, source)
         self.dialog: tk.Toplevel = tk.Toplevel(manager.dialog)
@@ -240,6 +243,9 @@ class ScriptEditor:
             text=local(self.window, label),
             command=self.save,
         ).pack(side="right", padx=4)
+        ttk.Button(actions, text=local(self.window, "Save As…"), command=self.save_as).pack(
+            side="right"
+        )
         self.dialog.protocol("WM_DELETE_WINDOW", self.cancel)
         self.dialog.bind("<Escape>", lambda _event: self.cancel())
 
@@ -302,10 +308,33 @@ class ScriptEditor:
         self.manager.dialog.grab_set()
 
     def save(self) -> None:
+        if not self.manager.is_bundled(self.path):
+            now = read_script(self.path) if self.path.is_file() else None
+            if now not in (None, self.on_disk) and not self.replace_file(self.path.name):
+                return
+        self.write(self.path)
+
+    def save_as(self) -> None:
+        """Save under another name, in the folder for your own scripts."""
+        name = ask_script_name(self.window, self.dialog, "Save Script As", self.path.stem)
+        if name is None:
+            return
+        path = self.manager.user_scripts / name
+        if not path.exists() or self.replace_file(name):
+            self.write(path)
+
+    def replace_file(self, name: str) -> bool:
+        return messagebox.askyesno(
+            self.dialog.title(),
+            local(self.window, "Replace the file {name} that is there now?").format(name=name),
+            parent=self.dialog,
+        )
+
+    def write(self, path: Path) -> None:
         payload = self.code.get("1.0", "end-1c").encode("utf-8")
-        if self.manager.save_copy(self.path, payload, self.units, self.dialog):
+        if self.manager.save_copy(path, payload, self.units, self.dialog):
             self.close()
-            self.manager.add_paths([self.manager.copy_path(self.path)])
+            self.manager.add_paths([self.manager.copy_path(path)])
 
 
 @dataclass(slots=True)

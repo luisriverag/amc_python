@@ -91,7 +91,7 @@ def _extra_choices(preview: ScriptMergePreview, change: ScriptFieldChange) -> li
             continue
         old = before[origin]
         changed = [key for key in dict.fromkeys((*old, *new)) if old.get(key) != new.get(key)]
-        groups = [(key,) for key in changed if key not in _EXTRA_PICTURE]
+        groups: list[tuple[str, ...]] = [(key,) for key in changed if key not in _EXTRA_PICTURE]
         if len(groups) != len(changed):
             groups.append(_EXTRA_PICTURE)
         for names in groups:

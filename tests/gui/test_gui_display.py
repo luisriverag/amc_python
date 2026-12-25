@@ -3689,6 +3689,31 @@ def test_migration_browse_invalid_source_and_cancel(real_root, tmp_path):
     assert not dialog.winfo_exists() and w.path == tmp_path / "catalog.json"
 
 
+def _answer_pickers(choose):
+    """Answer each choice window of a script. *choose* gets the entries and returns one.
+
+    Windows for text keep the text that the script suggests.
+    """
+
+    def answer(dialog):
+        if not _treeviews(dialog):
+            _buttons(dialog)["OK"].invoke()
+            return
+        table = _treeviews(dialog)[0]
+        rows = [row for top in table.get_children() for row in (top, *table.get_children(top))]
+        labels = {table.item(row, "text"): row for row in rows if not row.startswith("h")}
+        chosen = choose(list(labels))
+        if chosen is None:
+            dialog.destroy()
+            return
+        if chosen:
+            table.selection_set(labels[chosen])
+        dialog.update()
+        _buttons(dialog)["OK"].invoke()
+
+    return patch.object(tk.Toplevel, "wait_window", answer)
+
+
 def test_script_folder_options_lock_and_offline_preview(real_root, tmp_path, monkeypatch):
     folder = tmp_path / "Legacy"
     folder.mkdir()
@@ -3717,14 +3742,23 @@ Actor=Default name|Default name|Sample
 *)
 begin SetField(fieldComments, GetParam('Actor') + IntToStr(GetOption('Count'))); end.""")
         buttons["Open Folder…"].invoke()
+    with pytest.raises(ValueError, match="Unknown script fields: wrong"):
+        w.service.set_script_locks(["wrong"])
+    buttons["Lock Fields…"].invoke()
+    locks = next(d for d in _toplevels(dialog) if d.title() == "Catalog script locks")
+    table = _treeviews(locks)[0]
+    table.selection_set("director")
+    table.focus_force()
+    real_root.update()
+    table.event_generate("<space>")
     with (
-        patch("tkinter.simpledialog.askstring", side_effect=["wrong", "director"]),
+        patch.object(w.service, "set_script_locks", side_effect=ValueError("not saved")),
         patch("tkinter.messagebox.showerror") as error,
     ):
-        buttons["Lock Fields…"].invoke()
+        _buttons(locks)["Save Locks"].invoke()
         error.assert_called_once()
-        buttons["Lock Fields…"].invoke()
-        assert load(w.path).metadata["script_field_locks"] == ["director"]
+    _buttons(locks)["Save Locks"].invoke()
+    assert load(w.path).metadata["script_field_locks"] == ["director"]
     remember = next(
         c
         for c in _descendants(dialog)
@@ -3732,9 +3766,10 @@ begin SetField(fieldComments, GetParam('Actor') + IntToStr(GetOption('Count')));
     )
     remember.invoke()
     with (
-        patch("tkinter.simpledialog.askinteger", side_effect=[None, 2, 2]),
+        _answer_pickers(lambda labels: answers.pop(0)),
         patch("tkinter.simpledialog.askstring", side_effect=[None, "Example"]),
     ):
+        answers = [None, "Two", "Two"]
         for _ in range(3):
             buttons["Preview"].invoke()
         assert "Example2" in result.get("1.0", "end")
@@ -4253,14 +4288,11 @@ def test_desktop_manager_previews_and_applies_original_bundled_script(
         with patch("tkinter.filedialog.askopenfilename", return_value=str(recording)):
             buttons["Open Recording…"].invoke()
 
-    def choose(_title, message, **kwargs):
-        for line in message.splitlines():
-            if "/Director" in line:
-                return int(line.split(".", 1)[0])
-        return kwargs["initialvalue"]
+    def choose(labels):
+        return next((label for label in labels if "/Director" in label), "")
 
     with (
-        patch("tkinter.simpledialog.askinteger", side_effect=choose),
+        _answer_pickers(choose),
         patch("tkinter.simpledialog.askstring", side_effect=lambda *a, **k: k.get("initialvalue")),
     ):
         before = path.read_bytes()
@@ -4322,13 +4354,23 @@ def test_desktop_script_batch_uses_approved_files_and_renumbers(real_root, tmp_p
     controls["Use These Files"].invoke()
 
     before = path.read_bytes()
-    with patch("tkinter.messagebox.askokcancel", return_value=False) as ask:
+    shown = []
+
+    def answer(button):
+        def press(message):
+            shown.append(texts(message)[0].get("1.0", "end-1c"))
+            _buttons(message)[button].invoke()
+
+        return patch.object(tk.Toplevel, "wait_window", press)
+
+    with answer("Stop the Run"):
         buttons["Preview"].invoke()
-    ask.assert_called_once()
+    assert shown == ["Movie 1"]
     assert buttons["Apply"].instate(("disabled",))
-    with patch("tkinter.messagebox.askokcancel", return_value=True) as ask:
+    shown.clear()
+    with answer("OK"):
         buttons["Preview"].invoke()
-    assert ask.call_count == 2 and path.read_bytes() == before
+    assert shown == ["Movie 1", "Movie 2"] and path.read_bytes() == before
 
     archive = tmp_path / "files.zip"
     with patch("tkinter.filedialog.asksaveasfilename", return_value=str(archive)):
@@ -5461,13 +5503,17 @@ def test_script_default_values_replace_file_and_remembered_values(real_root, tmp
     remember.invoke()
 
     def preview(answer=None):
-        def option(*_args, **kwargs):
-            shown.append(kwargs["initialvalue"])
-            return answer or kwargs["initialvalue"]
+        def option(dialog):
+            table = _treeviews(dialog)[0]
+            shown.append(table.index(table.selection()[0]) + 1)
+            if answer:
+                table.selection_set(table.get_children()[answer - 1])
+            dialog.update()
+            _buttons(dialog)["OK"].invoke()
 
         shown = []
         with (
-            patch("tkinter.simpledialog.askinteger", side_effect=option),
+            patch.object(tk.Toplevel, "wait_window", option),
             patch("tkinter.simpledialog.askstring", side_effect=lambda *a, **k: k["initialvalue"]),
         ):
             buttons["Preview"].invoke()

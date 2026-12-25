@@ -12,15 +12,16 @@ from amc.model import Movie
 from amc.script_runtime import preview_catalog_script, save_catalog_script
 from amc.script_updates import (
     ChangedFilesError,
+    back_differences,
     differences,
     go_back,
     install_update,
-    back_differences,
     plan_update,
     review_back,
     review_update,
 )
-from amc.script_versions import VERSIONS, recover, script_versions as older
+from amc.script_versions import VERSIONS, recover
+from amc.script_versions import script_versions as older
 
 OLD = b"uses Helper;\nbegin SetField(fieldComments, Text); end."
 NEW = b"uses Helper, Extra;\nbegin SetField(fieldComments, Text + More); end."

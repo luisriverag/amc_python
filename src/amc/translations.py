@@ -2656,6 +2656,136 @@ _COMMANDS = {
         "Elija tres archivos de trabajo distintos.",
         "Choisissez trois fichiers de travail différents.",
     ),
+    "View Page": ("Ver página", "Voir la page"),
+    "Find More": ("Buscar más", "Chercher plus"),
+    "Skip This Movie": ("Omitir esta película", "Passer ce film"),
+    "Stop the Run": ("Detener la ejecución", "Arrêter l’exécution"),
+    "Locks saved. Preview the script again.": (
+        "Bloqueos guardados. Vuelva a previsualizar el script.",
+        "Verrous enregistrés. Prévisualisez de nouveau le script.",
+    ),
+    "Save Locks": ("Guardar bloqueos", "Enregistrer les verrous"),
+    "Clear Recent Scripts": ("Borrar scripts recientes", "Effacer les scripts récents"),
+    "No recent scripts": ("No hay scripts recientes", "Aucun script récent"),
+    "Recent Scripts": ("Scripts recientes", "Scripts récents"),
+    "Locked": ("Bloqueado", "Verrouillé"),
+    "Scripts cannot change the fields with a check mark. This choice is saved in the catalog.": (
+        "Los scripts no pueden cambiar los campos marcados. Esta elección se guarda en el catálogo.",
+        "Les scripts ne peuvent pas modifier les champs cochés. Ce choix est enregistré dans le catalogue.",
+    ),
+    "Custom field": ("Campo personalizado", "Champ personnalisé"),
+    "File name of the script": ("Nombre del archivo del script", "Nom du fichier du script"),
+    "New Script": ("Nuevo script", "Nouveau script"),
+    "Save Script As": ("Guardar script como", "Enregistrer le script sous"),
+    "The files have no differences.": (
+        "Los archivos no tienen diferencias.",
+        "Les fichiers n’ont aucune différence.",
+    ),
+    "Replace changed files": ("Reemplazar archivos modificados", "Remplacer les fichiers modifiés"),
+    "Previous Versions": ("Versiones anteriores", "Versions précédentes"),
+    "The copy in use: {origin}": ("La copia en uso: {origin}", "La copie utilisée : {origin}"),
+    "Checksum (SHA-256): {sum}": (
+        "Suma de control (SHA-256): {sum}",
+        "Somme de contrôle (SHA-256) : {sum}",
+    ),
+    "Installing does not run the script or allow web access. All files change together, and you can go back with Previous Versions.": (
+        "La instalación no ejecuta el script ni permite el acceso web. Todos los archivos cambian juntos y puede volver atrás con Versiones anteriores.",
+        "L’installation n’exécute pas le script et n’autorise pas l’accès au web. Tous les fichiers changent ensemble, et vous pouvez revenir en arrière avec Versions précédentes.",
+    ),
+    "{name} from {source}": ("{name} de {source}", "{name} de {source}"),
+    "Shared units": ("Unidades compartidas", "Unités partagées"),
+    "No change: {names}": ("Sin cambios: {names}", "Aucun changement : {names}"),
+    "Not checked, the installed copy stays: {names}": (
+        "Sin comprobar, se conserva la copia instalada: {names}",
+        "Non vérifié, la copie installée reste : {names}",
+    ),
+    "Used only by this script": ("Solo la usa este script", "Utilisée seulement par ce script"),
+    " and {count} more": (" y {count} más", " et {count} de plus"),
+    "Also used by: {names}": ("También la usan: {names}", "Aussi utilisée par : {names}"),
+    "No other script uses it": ("Ningún otro script la usa", "Aucun autre script ne l’utilise"),
+    "These files were added or changed on this computer:\n{names}\n\nReplace them? The copies you have now are kept as an older version.": (
+        "Estos archivos se añadieron o cambiaron en este equipo:\n{names}\n\n¿Reemplazarlos? Las copias que tiene ahora se guardan como versión anterior.",
+        "Ces fichiers ont été ajoutés ou modifiés sur cet ordinateur :\n{names}\n\nLes remplacer ? Les copies actuelles sont gardées comme version précédente.",
+    ),
+    "The publisher's copy matches the local script.": (
+        "La copia del editor es igual al script local.",
+        "La copie de l’éditeur est identique au script local.",
+    ),
+    "Go Back to This Version": ("Volver a esta versión", "Revenir à cette version"),
+    "There is no older version of {name}.": (
+        "No hay ninguna versión anterior de {name}.",
+        "Il n’y a pas de version précédente de {name}.",
+    ),
+    "Could not go back": ("No se pudo volver atrás", "Impossible de revenir en arrière"),
+    "Going back makes these changes:": (
+        "Volver atrás hace estos cambios:",
+        "Le retour fait ces changements :",
+    ),
+    "Replace the file {name} that is there now?": (
+        "¿Reemplazar el archivo {name} que hay ahora?",
+        "Remplacer le fichier {name} qui s’y trouve ?",
+    ),
+    "An update of {name} was interrupted. The files from before the update are back.": (
+        "Se interrumpió una actualización de {name}. Se han restaurado los archivos anteriores a la actualización.",
+        "Une mise à jour de {name} a été interrompue. Les fichiers d’avant la mise à jour sont rétablis.",
+    ),
+    "Some pictures stay in the catalog:": (
+        "Algunas imágenes se quedan en el catálogo:",
+        "Certaines images restent dans le catalogue :",
+    ),
+    "Close after Apply": ("Cerrar después de aplicar", "Fermer après l’application"),
+    "There are no movies for this choice.": (
+        "No hay películas para esta opción.",
+        "Il n’y a aucun film pour ce choix.",
+    ),
+    "The file {name} is not there any more.": (
+        "El archivo {name} ya no existe.",
+        "Le fichier {name} n’existe plus.",
+    ),
+    "A script with the name {name} already exists.": (
+        "Ya existe un script con el nombre {name}.",
+        "Un script nommé {name} existe déjà.",
+    ),
+    "Changes saved in {count} movies.": (
+        "Cambios guardados en {count} películas.",
+        "Changements enregistrés dans {count} films.",
+    ),
+    "Skipped. No changes.": ("Omitida. Sin cambios.", "Passé. Aucun changement."),
+    "New pictures:": ("Imágenes nuevas:", "Nouvelles images :"),
+    "Selected movies": ("Películas seleccionadas", "Films sélectionnés"),
+    "Shown movies": ("Películas mostradas", "Films affichés"),
+    "Checked movies": ("Películas marcadas", "Films cochés"),
+    "All movies": ("Todas las películas", "Tous les films"),
+    "Copy to the pictures folder and link with a full path": (
+        "Copiar a la carpeta de imágenes y enlazar con ruta completa",
+        "Copier dans le dossier d’images et lier avec un chemin complet",
+    ),
+    "Use the new copy only for this script": (
+        "Usar la copia nueva solo en este script",
+        "Nouvelle copie pour ce script seulement",
+    ),
+    "Use the new copy for all scripts": (
+        "Usar la copia nueva en todos los scripts",
+        "Nouvelle copie pour tous les scripts",
+    ),
+    "Keep the copy that is installed": (
+        "Conservar la copia instalada",
+        "Garder la copie installée",
+    ),
+    "Supplied with AMC Python": ("Incluido con AMC Python", "Fourni avec AMC Python"),
+    "Installed from the publisher": ("Instalado desde el editor", "Installé depuis l’éditeur"),
+    "Changed on this computer": ("Modificado en este equipo", "Modifié sur cet ordinateur"),
+    "Added or changed on this computer": (
+        "Añadido o modificado en este equipo",
+        "Ajouté ou modifié sur cet ordinateur",
+    ),
+    "Not installed": ("No instalado", "Non installé"),
+    "Before the update from the publisher": (
+        "Antes de la actualización del editor",
+        "Avant la mise à jour de l’éditeur",
+    ),
+    "Before going back": ("Antes de volver atrás", "Avant le retour"),
+    "Before the last edit": ("Antes de la última edición", "Avant la dernière modification"),
 }
 
 

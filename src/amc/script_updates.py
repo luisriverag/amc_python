@@ -364,8 +364,8 @@ def plan_update(review: UpdateReview, choices: Mapping[str, str]) -> list[FileCh
         if review.current is not None:
             backup = str(Path(name).with_suffix(".ifs.bak"))
             changes.append(FileChange(backup, read_file(folder, backup), review.current))
-        own = review.current is not None and review.origin[0] in {"changed", "own"}
-        changes.append(FileChange(name, review.current, review.new, own))
+        mine = review.current is not None and review.origin[0] in {"changed", "own"}
+        changes.append(FileChange(name, review.current, review.new, mine))
     return changes
 
 

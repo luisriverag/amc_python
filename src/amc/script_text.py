@@ -67,6 +67,23 @@ def recode(text: str, page: str) -> str:
     )
 
 
+def literal(text: str, page: str) -> str:
+    """Read script text that was written as the raw bytes of a UTF-8 page.
+
+    Older scripts search for `AÃ±o`, because AMC did not decode the page. The Python
+    host always decodes it, so the same bytes must stand for `Año` here.
+    """
+    if text.isascii():
+        return text
+    values = [ord(char) if char.isascii() else _byte(char, page) for char in text]
+    if None in values:
+        return text
+    try:
+        return bytes(value for value in values if value is not None).decode("utf-8")
+    except UnicodeDecodeError:
+        return text
+
+
 def line_breaks(text: str) -> str:
     """Use Windows line breaks, as AMC does for every page it downloads."""
     return text.replace("\r\n", "\n").replace("\r", "\n").replace("\n", "\r\n")

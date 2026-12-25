@@ -1,0 +1,20 @@
+[
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.cineman.ru/cgi/search.pl?WORD=Example&TYPE=name",
+    "response": "<p>найдено позиций : 1</p>\n<td width=29% height= 10><font size=2 color=#1B5188><strong><a href=film.pl?id=7 target=_blank>Пробный фильм</a><strong></td>\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.cineman.ru/cgi/film.pl?id=7",
+    "response": "<img src=\"/covers/7.png width=2>\n<big><strong>\n\nПробный фильм&amp;nbsp;\n(Example Film)\n<b>Год</b>\n<td>2004</td>\n<b>Режиссёр:</b>\n<td>Анна Пример</td>\n<b>В ролях:</b>\n<td>Борис Образец, Вера Образец</td>\n<b>Страна:</b>\n<td>Россия</td>\n<b>Жанр:</b>\n<td>драма</td>\n<b>Комментарии:</b>\n<td>Придуманное описание.</td>\n<b>Время:</b>\n<td>90</td>\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.cineman.ru/covers/7.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

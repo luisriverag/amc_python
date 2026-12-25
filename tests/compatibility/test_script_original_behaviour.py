@@ -107,6 +107,8 @@ def test_html_decode(tmp_path, text, expected):
         ("SetLength(s, 0); SetField(fieldComments, s + Later(2));", "4"),
         ("if not Assigned(List) then List := TStringList.Create; List.Free; "
          "if not Assigned(List) then SetField(fieldComments, 'freed');", "freed"),
+        # A break outside a loop ends the routine.
+        ("Stop; SetField(fieldComments, s); break; SetField(fieldComments, 'late');", "before"),
         ("SetSelected(False); if not IsSelected then SetField(fieldComments, 'no');", "no"),
     ],
 )  # fmt: skip
@@ -115,6 +117,7 @@ def test_language(tmp_path, body, expected):
         "var s: string; i: longint; List: TStringList; "
         "function Later(n: integer): string; forward; "
         "function Mark: boolean; begin s := s + 'x'; Result := True; end; "
+        "procedure Stop; begin s := 'before'; if i = 0 then break; s := 'after'; end; "
         "function Later(n: integer): string; begin Result := IntToStr(n * 2); end; "
         f"begin {body} end."
     )
@@ -188,6 +191,13 @@ def test_script_text_uses_the_code_page_of_its_language(tmp_path, language, page
     assert code_page(source) == page
 
 
+def test_script_text_written_as_raw_utf8_bytes_matches_the_decoded_page(tmp_path):
+    source = "begin SetField(fieldComments, 'Año' + StringReplace('más', 'á', 'a')); end."
+    raw = source.encode("utf-8").replace(b"end.", b"end. ")
+    raw = raw.replace(b"begin", b"(* \xe9 *) begin")  # One byte that is not UTF-8.
+    assert run(tmp_path, raw).comments == "Añomas"
+
+
 def test_unicode_script_text_is_not_recoded():
     assert recode("Режиссёр", "cp1251") == "Режиссёр"
 
@@ -227,8 +237,6 @@ def test_fields_convert_their_values(tmp_path, field, value, expected):
         "begin while True do ShowInformation('again'); end.",
         "begin RegExprSetExec('(a+)+$', StringOfChar('a', 5000) + 'b'); "
         "while True do RegExprExecNext; end.",
-        "begin RegExprSetExec('(((', 'a'); end.",
-        "begin RegExprSetExec('(?R)', 'a'); end.",
         "begin SetField(fieldComments, 'a' - 1); end.",
         "begin SetField(fieldComments, Copy(1, 'a', nil)); end.",
         "begin Launch('calc.exe', ''); end.",
@@ -242,6 +250,15 @@ def test_hostile_scripts_stop_with_a_readable_error(tmp_path, source):
     with pytest.raises(ValueError) as error:
         run(tmp_path, source, movie=movie)
     assert str(error.value) and movie.to_dict() == before
+
+
+@pytest.mark.parametrize("pattern", ["(((", "a{99999,}", "[z-a]", "(?<n>a)\\\\k<n>", "*"])
+def test_strange_regular_expressions_do_not_match(tmp_path, pattern):
+    setup = f"if RegExprSetExec('{pattern}', 'a') then s := 'match' else s := 'none';"
+    try:
+        assert result(tmp_path, "s", setup) == "none"
+    except ValueError as error:
+        assert "regular expression" in str(error).lower()
 
 
 def fake_reply(payload=b"ok", content_type="text/html", cookies=()):

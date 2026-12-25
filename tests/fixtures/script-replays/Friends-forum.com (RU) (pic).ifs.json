@@ -1,0 +1,20 @@
+[
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.friends-forum.com/modules.php?name=Movie_News&file=index&orderfield=&direct=&pagenum=&searchterm=Example&category=%C2%F1%E5&vlang=&let=&rezhiser=&artist=&format=%C2%F1%E5&kachestvo=%C2%F1%E5&storynum=100",
+    "response": "<html>\n<TH bgcolor=\"#738FBF\"><font class=A_white>О Фильме</font></TH></tr>\n<td align=center><A HREF=\"modules.php?name=Movie_News&sid=7\"><center><b>Пробный&nbsp;фильм</b></A><br>\n<table border=0><tr><td></td></tr></table><br>\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.friends-forum.com/modules.php?name=Movie_News&sid=7",
+    "response": "<html>\n<b>> &raquo; Информация о фильме</b>\n<IMG SRC=\"/images/7.png\" ALT=\"x\">\n<B>Название:</B> Пробный фильм </TD></TR>\n<B>Оригинальное название:</B> Example Film </TD></TR>\n<B>Год выхода:</B> 2004 </TD></TR>\n<B>Жанр:</B> драма </TD></TR>\n<B>Режиссер:</B> Анна Пример </TD></TR>\n<B>В ролях:</B> Борис Образец </TD></TR>\n<B>О фильме:</B> Придуманное описание. </TD></TR>\n<B>Выпущено:</B> Россия </TD></TR>\n<B>Язык:</B> русский </TD></TR>\n<B>Примечания:</B> нет</td></tr>\n<a>Рейтинг пользователей</a>:</B> 8.5 / 10 (3)\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.friends-forum.com//images/7.png",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

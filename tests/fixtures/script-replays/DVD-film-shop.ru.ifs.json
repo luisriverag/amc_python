@@ -1,0 +1,20 @@
+[
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://dvd-film-shop.ru/cgi-bin/search.cgi?text=example",
+    "response": "<p>Найденные фильмы:<ul><li><a href='/dvd/7/page.html'>Пробный фильм</a></li></ul>\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://dvd-film-shop.ru/dvd/7/page.html",
+    "response": "<center><H3><b>Пробный фильм (Example Film)</b></H3>\n<i>Коротко о фильме:</i>\n<p>Придуманное&nbsp;описание.</p>\n<b>Жанр:</b> драма\n<b>Звуковые дорожки:</b> русский, английский\n<b>Субтитры:</b> русские\n<b>Производитель:</b> Пример Фильм\n<b>Вес:</b>\n2004 г., <a href='/c/1'>Россия</a>, <b>90 мин</b>\n<b> Режиссер </b>\n<td>\n<td>\n<a title='Анна Пример'>x</a>\n\n\n<b> В ролях </b>\n<td>\n<td>\n<a title='Борис Образец'>x</a>\n<td>\n<td>\n<a title='Вера Образец'>x</a>\n\n\n<b> Сценарист </b>\n<td>\n<td>\n<a title='Глеб Проба'>x</a>\n\n\n\n<html>\n"
+  },
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://dvd-film-shop.ru/dvd/7/i.jpg",
+    "picture_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGhgYGBgYmBgYGBgAAALqgEE5z0TngAAAABJRU5ErkJggg=="
+  }
+]

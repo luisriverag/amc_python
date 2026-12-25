@@ -39,6 +39,7 @@ from .script_text import (
     html_decode,
     integer,
     line_breaks,
+    literal,
     ordinal,
     real,
     recode,
@@ -739,7 +740,7 @@ class _Parser:
                     code = int(token[2:], 16) if token[1] == "$" else int(token[1:])
                     parts.append(character(code, self.page))
                 else:
-                    parts.append(token[1:-1].replace("''", "'"))
+                    parts.append(literal(token[1:-1].replace("''", "'"), self.page))
                 if not self.peek().startswith(("'", "#")):
                     break
                 token = self.take()
@@ -1905,10 +1906,8 @@ class _Host:
             self.scope = owner
             try:
                 self.execute(body, frame)
-            except _ExitRoutine:
-                pass
-            except _LoopControl as error:
-                raise ValueError(f"{error} must be inside a loop") from error
+            except (_ExitRoutine, _LoopControl):
+                pass  # In AMC, a break outside a loop ends the routine.
             finally:
                 self.scope = previous_scope
             return frame.get("result")
@@ -2650,10 +2649,8 @@ def preview_catalog_script(
             host.static = batch_static.copy()
         try:
             host.run()
-        except _ExitRoutine:
+        except (_ExitRoutine, _LoopControl):
             pass
-    except _LoopControl as error:
-        raise ValueError(f"{error} must be inside a loop") from error
     except RecursionError as error:
         raise ValueError("script nesting limit reached") from error
     except (TypeError, AttributeError, OverflowError) as error:

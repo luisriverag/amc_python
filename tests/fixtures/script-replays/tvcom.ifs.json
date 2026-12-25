@@ -1,0 +1,8 @@
+[
+  {
+    "synthetic": true,
+    "method": "GET",
+    "url": "http://www.tv.com/search.php?qs=Sample%20Show&type=11&stype=all&tag=search%3Bbutton",
+    "response": "<table id=\"search-results\">\n<a href=\"http://www.tv.com/sample-show/show/7/summary.html?q=x\">Sample Show</a>\n</table>\n"
+  }
+]

@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import tkinter as tk
-from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
 from tkinter import ttk
 
 import pytest
 from PIL import Image
+from test_gui_display import _descendants as widgets
 from test_gui_display import _open_window, real_root  # noqa: F401
 
 from amc import workspace
@@ -19,12 +19,6 @@ from amc.preferences import GuiPreferences, save_preferences
 from amc.translations import local
 
 SCREEN = (1024, 768)
-
-
-def widgets(parent: tk.Misc) -> Iterator[tk.Misc]:
-    for child in parent.winfo_children():
-        yield child
-        yield from widgets(child)
 
 
 def cut_off(dialog: tk.Misc) -> list[str]:

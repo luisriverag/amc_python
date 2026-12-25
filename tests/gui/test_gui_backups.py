@@ -240,6 +240,9 @@ def test_a_damaged_catalog_does_not_stop_the_start(window, real_root, tmp_path, 
     window.destroy()
     preferences = tmp_path / "prefs.json"
     monkeypatch.setattr(gui, "default_preferences_path", lambda: preferences)
+    # Windows can list the main window among its own children. It must stay open.
+    listed = real_root.winfo_children
+    monkeypatch.setattr(real_root, "winfo_children", lambda: [*listed(), real_root])
     with patch.object(gui_backups, "offer_backups") as offered:
         started = gui._first_window(real_root, path)
         real_root.update()

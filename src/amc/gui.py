@@ -64,6 +64,7 @@ from .custom_fields import (
     CustomFieldReader,
     shown_custom_fields,
 )
+from .dialog_keys import children as dialog_children
 from .gui_common import (
     _SEARCH_FIELD_BY_LABEL,
     _SERVICE_ERRORS,
@@ -1906,7 +1907,7 @@ def _first_window(root: tk.Tk, path: Path) -> CatalogWindow:
         return CatalogWindow(root, path)
     except _SERVICE_ERRORS as error:
         problem = error
-    for child in root.winfo_children():
+    for child in dialog_children(root):
         child.destroy()
     window = CatalogWindow(root, unused_path(path))
     title = local(window, "Could not open catalog")

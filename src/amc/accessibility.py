@@ -274,7 +274,7 @@ def localize_dialogs(window: CatalogWindow) -> None:
         widget.title(command_label(language, widget.title()))
 
         def visit(container):
-            for child in container.winfo_children():
+            for child in dialog_keys.children(container):
                 if isinstance(
                     child,
                     (

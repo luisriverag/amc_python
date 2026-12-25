@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import html
 import io
 import re
 import tempfile
@@ -14,6 +13,7 @@ from email.parser import BytesParser
 from pathlib import Path
 from typing import Any
 
+from . import web_html as html
 from .application import CatalogService
 from .catalog import Catalog
 from .csv_custom import PREFIX, CustomColumns, filled_columns
@@ -115,7 +115,7 @@ def parse_upload(content_type: str, data: bytes) -> tuple[dict[str, str], dict[s
 
 def _select(name: str, label: str, choices: tuple[str, ...], chosen: str = "") -> str:
     options = "".join(
-        f"<option{' selected' if value == chosen else ''}>{html.escape(value)}</option>"
+        f"<option{' selected' if value == chosen else ''}>{html.literal(value)}</option>"
         for value in choices
     )
     return f"<label>{label} <select name='{name}'>{options}</select></label>"
@@ -133,7 +133,7 @@ def _labeled(
     start = chosen.get(name, start)
     options = "".join(
         f"<option value='{html.escape(key, quote=True)}'{' selected' if key == start else ''}>"
-        f"{html.escape(text)}</option>"
+        f"{html.shown(text)}</option>"
         for key, text in choices.items()
     )
     return f"<label>{label} <select name='{name}'>{options}</select></label>"
@@ -155,7 +155,7 @@ def _match_choices(metadata: dict[str, object]) -> dict[str, str]:
     return (
         MATCH_KEYS
         | {name: label for name, label in fields.items() if name not in MATCH_KEYS}
-        | {name: f"{item.label} [{item.tag}]" for name, item in custom.items()}
+        | {name: html.Value(f"{item.label} [{item.tag}]") for name, item in custom.items()}
     )
 
 
@@ -180,7 +180,7 @@ def import_form(
         + "<label>Match by <select name='match'>"
         + "".join(
             f"<option value='{key}'{' selected' if key == match else ''}>"
-            f"{html.escape(label)}</option>"
+            f"{html.shown(label)}</option>"
             for key, label in _match_choices(metadata or {}).items()
         )
         + "</select></label>"
@@ -347,7 +347,7 @@ def naming_fields(
         start = chosen.get(name, start)
         options = "".join(
             f"<option value='{html.escape(key, quote=True)}'{' selected' if key == start else ''}>"
-            f"{html.escape(text)}</option>"
+            f"{html.shown(text)}</option>"
             for key, text in choices.items()
         )
         return f"<label>{label} <select name='{name}'>{options}</select></label>"
@@ -359,7 +359,7 @@ def naming_fields(
         + text_input(
             "prefix_separator", "Separator after the start", chosen.get("prefix_separator", "_")
         )
-        + choose("name_movie", "Movie part", movie_parts(metadata), "number")
+        + choose("name_movie", "Movie part", html.labels(movie_parts(metadata)), "number")
         + choose("name_extra", "Extra part", EXTRA_PARTS, "number")
         + text_input(
             "extra_separator", "Separator before the Extra part", chosen.get("extra_separator", "_")

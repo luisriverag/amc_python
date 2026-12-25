@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import html
 from collections.abc import Mapping
 from urllib.parse import urlencode
 
+from . import web_html as html
 from .application import CatalogService
 from .model import Movie
 from .title_display import shown_title

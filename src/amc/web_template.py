@@ -12,6 +12,7 @@ import html
 import re
 from collections.abc import Callable
 
+from . import web_html
 from .catalog import Catalog
 from .html_template import layout_fragment, layout_general_text
 from .model import Movie
@@ -93,7 +94,8 @@ class _Pictures:
         if not self.checked.get(key):
             return ""
         source = f"/poster/{int(movie.number)}" + (f"/extra/{int(extra)}" if extra else "")
-        return f"<img src='{source}' alt='Picture for {html.escape(title, quote=True)}'>"
+        name = html.escape(web_html.translated("Picture for {title}", title=title), quote=True)
+        return f"<img src='{source}' alt='{name}'>"
 
     def fill(self, markup: str, catalog: Catalog, movie: Movie, position: int) -> str:
         rows = supplementary_rows(movie) if "$$ITEM_EXTRA_PICTURE" in markup else []
@@ -105,7 +107,9 @@ class _Pictures:
             source_name=self.source_name,
             poster=self.tag(movie, 0, shown_title(movie)) if _PICTURE.search(markup) else "",
             extra_image=lambda index: self.tag(
-                movie, index + 1, rows[index].title or f"Extra {index + 1}"
+                movie,
+                index + 1,
+                rows[index].title or web_html.translated("Extra {number}", number=index + 1),
             ),
         )
 
@@ -131,7 +135,8 @@ def preview_template(
     start = numbers.index(movie.number) if movie.number in numbers else 0
     before, begin, rest = markup.partition("$$ITEM_BEGIN")
     if not begin:
-        return pictures.fill(markup, catalog, movie, start + 1) + _notes(0, 0, pictures)
+        page = pictures.fill(markup, catalog, movie, start + 1)
+        return web_html.raw(page) + _notes(0, 0, pictures)
     body, _end, after = rest.partition("$$ITEM_END")
     shown = list(catalog)[start : start + MOVIE_LIMIT]
     parts = [layout_general_text(before, catalog, source_name)]
@@ -142,7 +147,7 @@ def preview_template(
         if size > _SIZE_LIMIT:
             raise ValueError("The preview is too large. Use fewer placeholders.")
     parts.append(layout_general_text(after, catalog, source_name))
-    return "".join(parts) + _notes(len(shown), len(numbers), pictures)
+    return web_html.raw("".join(parts)) + _notes(len(shown), len(numbers), pictures)
 
 
 def _notes(shown: int, total: int, pictures: _Pictures) -> str:

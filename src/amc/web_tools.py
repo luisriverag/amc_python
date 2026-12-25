@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import html
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import fields
@@ -10,6 +9,7 @@ from http.cookies import CookieError, SimpleCookie
 from urllib.parse import parse_qs, urlencode
 
 from . import __version__, updates
+from . import web_html as html
 from .advanced_search import SEARCH_EXAMPLE, SEARCH_OPERATORS, insertion_point, search_fields
 from .custom_fields import (
     CUSTOM_FIELD_TYPES,
@@ -85,7 +85,7 @@ def _options(choices: Mapping[str, str] | Iterable[str], chosen: str) -> str:
     items = choices if isinstance(choices, Mapping) else {item: item for item in choices}
     return "".join(
         f"<option value='{html.escape(value, quote=True)}'{' selected' if value == chosen else ''}>"
-        f"{html.escape(label)}</option>"
+        f"{html.shown(label)}</option>"
         for value, label in items.items()
     )
 
@@ -109,7 +109,9 @@ def is_column(name: str) -> bool:
 
 def custom_columns(metadata: dict[str, object]) -> dict[str, str]:
     """Name the custom fields of a catalog as columns."""
-    labels = {f"custom:{item.tag}": item.label for item in custom_field_definitions(metadata)}
+    labels = {
+        f"custom:{item.tag}": html.Value(item.label) for item in custom_field_definitions(metadata)
+    }
     return {name: label for name, label in labels.items() if CUSTOM_COLUMN.fullmatch(name)}
 
 
@@ -128,9 +130,9 @@ def column_cells(
             value = getattr(movie, name, "")
         if name == "color_tag":
             tag = movie.color_tag or 0
-            text = COLOR_TAGS[tag][0] if 0 < tag < len(COLOR_TAGS) else ""
+            text = html.translated(COLOR_TAGS[tag][0]) if 0 < tag < len(COLOR_TAGS) else ""
         elif isinstance(value, bool):
-            text = "Yes" if value else ""
+            text = html.translated("Yes") if value else ""
         else:
             text = "" if value is None else str(value)
         if len(text) > _CELL_LIMIT:
@@ -147,7 +149,7 @@ def column_boxes(columns: Iterable[str], custom: Mapping[str, str]) -> str:
         return (
             f"<label><input type='checkbox' name='column' value='{html.escape(name, quote=True)}'"
             f"{' checked' if name in chosen else ''}> "
-            f"{html.escape('Movie number' if name == 'number' else label)}</label>"
+            f"{html.shown('Movie number' if name == 'number' else label)}</label>"
         )
 
     names = list(CATALOG_COLUMNS)
@@ -385,9 +387,9 @@ def update_notice() -> str:
     try:
         found = updates.check_for_update(__version__)
     except updates.UpdateCheckError as error:
-        return f"<p role='alert'>{html.escape(str(error))}</p><p>{link}</p>"
+        return f"<p role='alert'>{html.shown(error)}</p><p>{link}</p>"
     if found is None:
-        return f"<p role='status'>No newer stable release is available for {__version__}.</p>"
+        return f"<p role='status'>No newer stable release is available for {html.escape(__version__)}.</p>"
     address = html.escape(found.release_url, quote=True)
     return (
         f"<p role='status'>AMC Python {html.escape(found.tag)} is available. "
@@ -494,7 +496,7 @@ def structure_form(
     try:
         default = current_default(metadata, field)
     except ValueError as error:
-        return f"<p role='alert'>{html.escape(str(error))}</p>"
+        return f"<p role='alert'>{html.shown(error)}</p>"
     kinds = {value: label for label, value in CUSTOM_FIELD_TYPES.items()}
     if kind not in kinds:
         kinds = {kind: kind.removeprefix("ft") or "Unknown", **kinds}
@@ -520,12 +522,14 @@ def structure_summary(
     kinds = {value: label for label, value in CUSTOM_FIELD_TYPES.items()}
     kind = form.get("field_type", "")
     if form.get("remove") == "1":
-        lines = [f"Delete {field.tag} and its values"]
+        lines = [html.shown("Delete {name} and its values", name=field.tag)]
     else:
         lines = [
-            f"{field.tag} → {form.get('tag', '')} ({kinds.get(kind, kind)}, "
-            f"position {form.get('position', '')})",
-            f"Default for new movies: {form.get('default') or '—'}",
+            html.escape(f"{field.tag} → {form.get('tag', '')}")
+            + f" ({html.shown(kinds.get(kind, kind))}, "
+            + html.shown("position {number}", number=form.get("position", ""))
+            + ")",
+            html.shown("Default for new movies: {value}", value=form.get("default") or "—"),
         ]
         if field.choices and kind != "ftList":
             lines.append(f"List choices removed: {len(field.choices)}")
@@ -535,17 +539,19 @@ def structure_summary(
         f"Blanks filled: {plan.filled}",
         "Saved filters and templates are not rewritten.",
     ]
-    return "<ul>" + "".join(f"<li>{html.escape(line)}</li>" for line in lines) + "</ul>"
+    return "<ul>" + "".join(f"<li>{line}</li>" for line in lines) + "</ul>"
 
 
 def search_help(metadata: dict[str, object]) -> str:
     """List the exact text for fields and operators. The page script makes it clickable."""
 
+    known = {f"[{item.tag}]" for item in custom_field_definitions(metadata)}
+
     def items(choices: Iterable[tuple[str, str]]) -> str:
         return "".join(
             f"<li><code data-insert='{html.escape(text, quote=True)}' "
             f"data-cursor='{insertion_point(text)}'>{html.escape(text.strip())}</code> "
-            f"{html.escape(name)}</li>"
+            f"{html.escape(name) if text in known else html.shown(name)}</li>"
             for name, text in choices
         )
 

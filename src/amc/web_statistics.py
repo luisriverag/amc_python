@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import html
 from collections.abc import Mapping
 from urllib.parse import urlencode
 
+from . import web_html as html
 from .catalog import Catalog
 from .charts import CHARTS, chart_kind, draw_chart, export_bytes, render_svg
 from .collection_stats import (
@@ -47,7 +47,7 @@ def statistics_download(
     suffix, content_type = DOWNLOADS[path]
     breakdown = _count(catalog, form)
     kind = chart_kind(breakdown, form.get("chart") or "auto")
-    data = export_bytes(breakdown, suffix, kind, source=source)
+    data = export_bytes(breakdown, suffix, kind, source=source, say=html.translated)
     return f"statistics{suffix}", content_type, data
 
 
@@ -57,10 +57,13 @@ def extra_figures(catalog: Catalog) -> str:
         *("Average length", "Total size of movie files", "Total number of discs"),
         "Duplicate groups",
     }
+    figures = general_figures(catalog)
     return "".join(
         f"<div><dt>{html.escape(label)}</dt><dd>{html.escape(value)}</dd></div>"
-        for label, value in figure_rows(general_figures(catalog))
-        if label in shown
+        for (name, _), (label, value) in zip(
+            figure_rows(figures), figure_rows(figures, html.translated), strict=True
+        )
+        if name in shown
     )
 
 
@@ -68,7 +71,10 @@ def statistics_form(
     catalog: Catalog, form: Mapping[str, str], catalog_query: Mapping[str, str]
 ) -> str:
     """Return the choices. They work without JavaScript."""
-    fields = {key: field.name() for key, field in stat_fields(catalog.metadata).items()}
+    fields = {
+        key: html.Value(field.name(html.translated))
+        for key, field in stat_fields(catalog.metadata).items()
+    }
     chosen = find_field(catalog.metadata, form.get("by") or DEFAULT_FIELD).key
     hidden = "".join(
         f"<input type='hidden' name='{html.escape(key, quote=True)}' "
@@ -92,8 +98,8 @@ def statistics_chart(
 ) -> str:
     """Return the chart, its downloads and its numbers."""
     breakdown = _count(catalog, form)
-    drawing = draw_chart(breakdown, form.get("chart") or "auto", source=source)
-    header, *rows = table_rows(breakdown)
+    drawing = draw_chart(breakdown, form.get("chart") or "auto", source=source, say=html.translated)
+    header, *rows = table_rows(breakdown, html.translated)
     values = {**catalog_query, **{key: form[key] for key in _CHOICES if form.get(key)}}
     query = html.escape(urlencode(values), quote=True)
     links = " ".join(
@@ -115,7 +121,7 @@ def statistics_chart(
         f"<section style='margin-bottom:1rem'><h2>{title}</h2>"
         "<div class='table-scroll' style='background:#fff' tabindex='0' role='region' "
         "aria-label='Scrollable chart'>"
-        f"{render_svg(drawing)}</div>"
+        f"{html.raw(render_svg(drawing))}</div>"
         f"<p>Download: {links}</p>"
         "<div class='table-scroll' tabindex='0' role='region' aria-label='Scrollable table'>"
         f"<table><caption class='sr-only'>{title}</caption><thead><tr>{headings}</tr></thead>"

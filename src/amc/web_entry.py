@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import hashlib
-import html
 from collections.abc import Mapping
 from dataclasses import replace
 from urllib.parse import urlencode
 
+from . import web_html as html
 from .catalog import Catalog
 from .entry_file import EntryFile
 from .filename_rules import STANDARD_RULES, clean_filename, format_rules, parse_rules
@@ -66,7 +66,7 @@ def lists_page(file: EntryFile, catalog: Catalog, csrf: str, name: str = "") -> 
     chosen = file.lists().get(name)
     options = "".join(
         f"<option value='{html.escape(key, quote=True)}'{' selected' if key == name else ''}>"
-        f"{html.escape(_label(key))}</option>"
+        f"{html.shown(_label(key))}</option>"
         for key in LIST_NAMES
     )
     picker = (
@@ -74,7 +74,7 @@ def lists_page(file: EntryFile, catalog: Catalog, csrf: str, name: str = "") -> 
         f"<label>Field <select name='list'>{options}</select></label>"
         "<button>Open list</button></form>"
     )
-    heading = f"<h2>{html.escape(_label(name))}</h2>"
+    heading = f"<h2>{html.shown(_label(name))}</h2>"
     used = catalog_values(catalog, name)
     shown = "".join(f"<li>{html.escape(value)}</li>" for value in used)
     catalog_part = (
@@ -138,14 +138,14 @@ def rules_page(file: EntryFile, csrf: str, form: Mapping[str, str] | None = None
     try:
         text = format_rules(rules)
     except ValueError as error:
-        text, message = "", f"<p role='alert'>{html.escape(str(error))}</p>"
+        text, message = "", f"<p role='alert'>{html.shown(error)}</p>"
     if form:
         text = form.get("rules", "")
         try:
             result = clean_filename(example, parse_rules(text))
             message = f"<p role='status'>Result: {html.escape(result)}</p>"
         except ValueError as error:
-            message = f"<p role='alert'>{html.escape(str(error))}</p>"
+            message = f"<p role='alert'>{html.shown(error)}</p>"
     save = (
         "<button name='action' value='save'>Save replacements</button> "
         "<button name='action' value='reset'>Use the standard list</button>"
@@ -222,7 +222,7 @@ def title_fields(preferences: Mapping[str, str]) -> str:
     def choice(name: str, label: str, choices: Mapping[str, str]) -> str:
         options = "".join(
             f"<option value='{key}'{' selected' if key == preferences.get(name, '') else ''}>"
-            f"{html.escape(text)}</option>"
+            f"{html.shown(text)}</option>"
             for key, text in choices.items()
         )
         return f"<label>{label} <select name='{name}'>{options}</select></label>"

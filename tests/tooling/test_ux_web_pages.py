@@ -4,10 +4,11 @@ import json
 import re
 import runpy
 import sys
+from contextvars import ContextVar
 
 import pytest
 
-from amc.web_edit import translated_markup
+from amc import web_html
 
 
 @pytest.mark.parametrize("language", ["en", "es", "fr"])
@@ -20,14 +21,15 @@ def test_web_pages_have_labels_and_ordered_headings(monkeypatch, capsys, languag
     assert report["pages"] >= 40
 
 
-def test_translated_forms_send_the_same_values():
+def test_translated_forms_send_the_same_values(monkeypatch):
     form = (
         "<label>Picture storage <select name='storage'><option>Embedded</option>"
         "<option value='x' selected>Linked</option></select></label>"
         "<button name='action' value='check'>Check</button><b>Tom &amp; Ann</b>"
     )
-    assert translated_markup(form, "en") == form
-    spanish = translated_markup(form, "es")
+    assert web_html.finish(form) == form
+    monkeypatch.setattr(web_html, "_language", ContextVar("language", default="es"))
+    spanish = web_html.finish(form)
     assert "<option value='Embedded'>En el catálogo</option>" in spanish
     assert "<button name='action' value='check'>Marcar</button>" in spanish
     assert "<b>Tom &amp; Ann</b>" in spanish

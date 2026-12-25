@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-import html
 from collections.abc import Mapping
 
+from . import web_html as html
 from .web_edit import EditorAuth, post_form
 
 PATH = "/manage/readers"

@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import html
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, fields, replace
 
+from . import web_html as html
 from .application import CatalogService
 from .grouping import (
     GROUP_FORMATS,
@@ -128,7 +128,7 @@ class GroupView:
         choices = "".join(
             f"<option value='{html.escape(self.value(group), quote=True)}'"
             f"{' selected' if group is self.selected else ''}>"
-            f"{html.escape(group.text(self.options))}</option>"
+            f"{html.escape(group.text(self.options, html.translated))}</option>"
             for group in self.groups
         )
         total = "" if self.options.hide_counts else f" ({count})"
@@ -139,7 +139,7 @@ class GroupView:
 
     def heading(self, group: MovieGroup, link: Callable[[str], str]) -> str:
         target = html.escape(link(self.value(group)), quote=True)
-        return f"<a href='{target}'>{html.escape(group.text(self.options))}</a>"
+        return f"<a href='{target}'>{html.escape(group.text(self.options, html.translated))}</a>"
 
 
 def group_view(
@@ -168,10 +168,14 @@ def field_picker(metadata: dict[str, object], chosen: str) -> str:
     """Return the Group by list, with movie fields, custom fields and Extras."""
     sections: dict[str, list[str]] = {}
     for name, item in group_fields(metadata).items():
-        text = item.label if item.group != "Custom" else f"{item.label} [{item.key[7:]}]"
+        text = (
+            html.shown(item.label)
+            if item.group != "Custom"
+            else html.escape(f"{item.label} [{item.key[7:]}]")
+        )
         sections.setdefault(item.group or "Movie", []).append(
             f"<option value='{html.escape(name, quote=True)}'"
-            f"{' selected' if name == chosen else ''}>{html.escape(text)}</option>"
+            f"{' selected' if name == chosen else ''}>{text}</option>"
         )
     return (
         "<label>Group by <select name='group'><option value=''>None</option>"
@@ -188,12 +192,12 @@ def option_controls(options: GroupOptions) -> str:
 
     def choice(name: str, label: str, choices: Mapping[str, str], chosen: str) -> str:
         if chosen not in choices:
-            choices = {**choices, chosen: chosen}
+            choices = {**choices, chosen: html.Value(chosen)}
         return (
             f"<label>{label} <select name='{name}'>"
             + "".join(
                 f"<option value='{html.escape(value, quote=True)}'"
-                f"{' selected' if value == chosen else ''}>{html.escape(text)}</option>"
+                f"{' selected' if value == chosen else ''}>{html.shown(text)}</option>"
                 for value, text in choices.items()
             )
             + "</select></label>"

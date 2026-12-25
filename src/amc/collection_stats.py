@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import dataclasses
 import functools
 import io
 import re
@@ -76,7 +77,9 @@ class StatField:
     patch: bool = False
 
     def name(self, say: Say = str) -> str:
-        return f"{say(self.label)} ({say(self.group)})" if self.group else say(self.label)
+        # The label of a custom field belongs to the catalog.
+        label = self.label if self.key.startswith("custom:") else say(self.label)
+        return f"{label} ({say(self.group)})" if self.group else label
 
     @property
     def ordered(self) -> bool:
@@ -92,13 +95,15 @@ class StatRow:
     kind: str = "value"
     short: str = ""
     merged: int = 0
+    # The label is a text of this program, such as Yes, and not a value of the catalog.
+    fixed: bool = dataclasses.field(default=False, compare=False)
 
     def name(self, say: Say = str) -> str:
         if self.kind == "empty":
             return say("No value")
         if self.kind == "others":
             return f"{say('Others')} ({self.merged:,})"
-        return say(self.label)
+        return say(self.label) if self.fixed else self.label
 
 
 @dataclass(frozen=True)
@@ -317,7 +322,9 @@ def _count_texts(
         kept = min(max(large, _KEPT_VALUES), _GROUPED_ROWS, kept)
         if len(order) - kept == 1:
             kept += 1
-    rows = [StatRow(names[key], len(members[key])) for key in order[:kept]]
+    rows = [
+        StatRow(names[key], len(members[key]), fixed=field.kind == "choice") for key in order[:kept]
+    ]
     if rest := order[kept:]:
         # A movie with several of these values still counts once.
         covered = {index for key in rest for index in members[key]}
@@ -379,7 +386,12 @@ def _count_numbers(
         if (max(grouped) - min(grouped)) // step >= _MAX_STEPS:
             starts = sorted(grouped)  # Too many empty ranges to list.
         rows = [
-            StatRow(_range_label(field, start, step), grouped.get(start, 0), short=str(start))
+            StatRow(
+                _range_label(field, start, step),
+                grouped.get(start, 0),
+                short=str(start),
+                fixed=step == 10,
+            )
             for start in starts
         ]
     if empty:

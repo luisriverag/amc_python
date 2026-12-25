@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import hashlib
-import html
 import json
 import tempfile
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import asdict, replace
 from pathlib import Path
 
+from . import web_html as html
 from .application import CatalogService
 from .custom_fields import (
     CUSTOM_FIELD_TYPES,
@@ -61,13 +61,22 @@ def _group(title: str, body: str) -> str:
     return f"<fieldset><legend>{title}</legend>{body}</fieldset>"
 
 
+def _tag_names(metadata: dict[str, object]) -> list[tuple[str, str]]:
+    """Return each template tag with its escaped name."""
+    custom = {item.tag.casefold() for item in custom_field_definitions(metadata)}
+    return [
+        (tag, html.escape(label) if tag.casefold() in custom else html.shown(label))
+        for tag, label in template_tags(metadata).items()
+    ]
+
+
 def option_inputs(field: CustomFieldDefinition, metadata: dict[str, object]) -> str:
     """Return the controls for the options that this type can have."""
     options = field.options
     try:
         default = current_default(metadata, field)
     except ValueError as error:
-        return f"<p role='alert'>{html.escape(str(error))}</p>"
+        return f"<p role='alert'>{html.shown(error)}</p>"
 
     def boxes(names: Iterable[str]) -> str:
         return "".join(_box(name, OPTION_LABELS[name], getattr(options, name)) for name in names)
@@ -82,12 +91,12 @@ def option_inputs(field: CustomFieldDefinition, metadata: dict[str, object]) -> 
     ]
     if virtual:
         tags = " ".join(
-            f"<code title='{html.escape(label, quote=True)}'>[{html.escape(tag)}]</code>"
-            for tag, label in template_tags(metadata).items()
+            f"<code title='{label}'>[{html.escape(tag)}]</code>"
+            for tag, label in _tag_names(metadata)
         )
         parts.append(f"<details><summary>Fields for the template</summary><p>{tags}</p></details>")
     else:
-        names = {options.media_info: options.media_info, **MEDIA_PROPERTIES}
+        names = {options.media_info: html.Value(options.media_info), **MEDIA_PROPERTIES}
         parts.append(_choice("media_info", OPTION_LABELS["media_info"], names, options.media_info))
     if field.kind in MULTI_KINDS:
         separator = text_input("multi_value_separator", "Separator", options.multi_value_separator)
@@ -146,10 +155,11 @@ def definitions_page(service: CatalogService, csrf: str) -> str:
             + "<button name='action' value='edit'>Save definition</button>",
             attributes="class='editor-form'",
         )
-        kind = html.escape(KIND_LABELS.get(field.kind, field.kind))
+        kind = html.shown(KIND_LABELS.get(field.kind, field.kind))
+        origin = "Native" if field.namespace == "native" else "XML"
         entries.append(
             f"<details><summary>{html.escape(field.label)} ({html.escape(field.tag)}, "
-            f"{'Native' if field.namespace == 'native' else 'XML'}, {kind})</summary>{form}"
+            f"{html.shown(origin)}, {kind})</summary>{form}"
             f"{structure_form(csrf, revision, field, metadata)}</details>"
         )
     namespaces = [key for key in ("native", "amc_xml") if key in metadata] or [
@@ -213,16 +223,16 @@ def plan_review(plan: DefinitionsPlan, token: str, csrf: str) -> str:
 
     rows = []
     for change in plan.changes:
-        counts = [f"Values: {change.values}"]
+        counts = [html.shown("Values: {count}", count=change.values)]
         if change.converted:
-            counts.append(f"converted: {change.converted}")
+            counts.append(html.shown("converted: {count}", count=change.converted))
         if change.lost:
-            counts.append(f"deleted: {change.lost}")
-        lines = [", ".join(counts), *change.details]
-        lines += [f"Deleted: {text}" for text in change.examples]
+            counts.append(html.shown("deleted: {count}", count=change.lost))
+        lines = [", ".join(counts), *map(html.shown, change.details)]
+        lines += [html.shown("Deleted: {text}", text=text) for text in change.examples]
         rows.append(
-            f"<li><strong>{change.action}: {html.escape(change.label)}</strong> "
-            f"[{html.escape(change.tag)}]<br>{'<br>'.join(map(html.escape, lines))}</li>"
+            f"<li><strong>{html.shown(change.action)}: {html.escape(change.label)}</strong> "
+            f"[{html.escape(change.tag)}]<br>{'<br>'.join(lines)}</li>"
         )
     warning = (
         f"<p role='alert'><strong>Values that will be deleted: {plan.lost}.</strong></p>"
@@ -259,7 +269,6 @@ def movie_inputs(
     metadata: dict[str, object],
     values: Mapping[str, str],
     movies: Iterable[Movie],
-    caption: Callable[[str], str],
 ) -> str:
     """Return the custom fields of the movie form. The names count the editable fields."""
     fields = shown_custom_fields(movie, metadata)
@@ -276,7 +285,7 @@ def movie_inputs(
         if field.kind == "ftVirtual":
             parts.append(
                 f"<div>{html.escape(label)}<br><output>{html.escape(field.value) or '—'}</output>"
-                f"<br><small>{caption('Filled from other fields')}</small></div>"
+                f"<br><small>Filled from other fields</small></div>"
             )
             continue
         name = f"custom_{index}"
@@ -290,7 +299,8 @@ def movie_inputs(
             choices = dict.fromkeys(("", "True", "False", field.value, value))
             options = "".join(
                 f"<option value='{html.escape(choice, quote=True)}'"
-                f"{' selected' if choice == value else ''}>{html.escape(choice)}</option>"
+                f"{' selected' if choice == value else ''}>"
+                f"{html.shown(choice) if choice in ('True', 'False') else html.escape(choice)}</option>"
                 for choice in choices
             )
             parts.append(
@@ -301,7 +311,7 @@ def movie_inputs(
         parts.append(
             text_input(
                 name,
-                label,
+                html.Value(label),
                 value,
                 kind="textarea" if field.kind == "ftText" else "text",
                 suggestions="" if several else listed,
@@ -311,7 +321,7 @@ def movie_inputs(
             parts.append(
                 text_input(
                     f"{name}_add",
-                    html.unescape(caption("Add a value to {field}")).format(field=field.label),
+                    html.Value(html.translated("Add a value to {field}", field=field.label)),
                     values.get(f"{name}_add", ""),
                     suggestions=listed,
                 )
@@ -320,7 +330,7 @@ def movie_inputs(
         return ""
     parts.append(f"<input type='hidden' name='custom_revision' value='{revision}'>")
     body = "".join(parts) + suggestion_lists(lists)
-    return f"<fieldset><legend>{caption('Custom fields')}</legend>{body}</fieldset>"
+    return f"<fieldset><legend>Custom fields</legend>{body}</fieldset>"
 
 
 def posted_value(field: CustomField, value: str, added: str) -> str:

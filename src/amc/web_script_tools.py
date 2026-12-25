@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import html
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlencode
 
+from . import web_html as html
 from .model import Movie
 from .script_locks import lockable_fields, locked_fields
 from .script_new import new_script, script_filename
@@ -205,7 +205,7 @@ def locks_page(metadata: dict[str, object], csrf: str) -> str:
         "<li>"
         + _box(
             f"lock_{html.escape(key, quote=True)}",
-            html.escape(name) + (" (custom field)" if custom else ""),
+            f"{html.escape(name)} (custom field)" if custom else html.shown(name),
             key in locked,
         )
         + "</li>"
@@ -254,8 +254,8 @@ def _difference_blocks(found: Sequence[tuple[str, str]]) -> str:
 
 
 def _origin(origin: tuple[str, str]) -> str:
-    text = ORIGINS[origin[0]].replace("this computer", "the server")
-    return html.escape(f"{text}, {_time(origin[1])}" if origin[1] else text)
+    text = html.shown(ORIGINS[origin[0]].replace("this computer", "the server"))
+    return f"{text}, {html.escape(_time(origin[1]))}" if origin[1] else text
 
 
 def _time(value: str) -> str:
@@ -264,14 +264,14 @@ def _time(value: str) -> str:
 
 def _unit_row(unit: UnitReview) -> str:
     users = (
-        f"Also used by: {html.escape(', '.join(unit.users))}"
+        html.shown("Also used by: {names}", names=", ".join(unit.users))
         if unit.users
-        else "No other script uses it"
+        else html.shown("No other script uses it")
     )
     if unit.new is None:
         state = "No change"
         if unit.note:
-            state = f"Not checked, the installed copy stays: {html.escape(unit.note)}"
+            state = f"Not checked, the installed copy stays: {html.shown(unit.note)}"
     else:
         choices = {key: UNIT_CHOICES[key] for key in unit.choices}
         state = _choice(f"unit_{unit.name}", "Install", choices, unit.choices[0])
@@ -300,7 +300,7 @@ def update_page(review: UpdateReview, token: str, csrf: str) -> str:
     return (
         f"<h2>{html.escape(review.name)}</h2>"
         f"<p role='status'>Publisher revision loaded. Nothing is installed yet.</p>"
-        f"<p>From {PUBLISHER}. The copy in use: {_origin(review.origin)}.</p>"
+        f"<p>From {html.escape(PUBLISHER)}. The copy in use: {_origin(review.origin)}.</p>"
         + (versions if old or new else "")
         + f"<p class='script-values'>Checksum (SHA-256): {review.sha256}</p>"
         + post_form(
@@ -351,7 +351,7 @@ def versions_page(
         rows += (
             f"<li><a href='/manage/scripts/versions?{html.escape(query, quote=True)}'"
             f"{' aria-current=true' if version.id == chosen else ''}>"
-            f"{html.escape(_time(version.time))}</a> — {html.escape(kind)}: "
+            f"{html.escape(_time(version.time))}</a> — {html.shown(kind)}: "
             f"{html.escape(', '.join(files))}</li>"
         )
     body = f"{title}<ul>{rows}</ul>"

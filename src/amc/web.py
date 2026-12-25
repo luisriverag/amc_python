@@ -7,7 +7,6 @@ import base64
 import binascii
 import hashlib
 import hmac
-import html
 import io
 import json
 import os
@@ -16,6 +15,7 @@ import secrets
 import time
 from collections import Counter
 from collections.abc import Callable, Mapping
+from contextvars import copy_context
 from dataclasses import asdict, dataclass, fields
 from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 from pathlib import Path
@@ -27,6 +27,7 @@ from urllib.parse import parse_qs, urlencode, urlparse
 from PIL import Image
 
 from . import proxy, web_backups
+from . import web_html as html
 from .advanced_search import compile_search
 from .application import CatalogService
 from .catalog import SEARCH_FIELDS, Catalog, CatalogProperties, sort_movies
@@ -93,7 +94,6 @@ from .supplementary import (
     supplementary_rows,
 )
 from .title_display import STANDARD, current_style, shown_title, sort_title, use_request_style
-from .translations import command_label
 from .web_access import (
     OPEN,
     client_name,
@@ -120,12 +120,12 @@ from .web_edit import (
     post_form,
     properties_form,
     text_input,
-    translated_markup,
 )
 from .web_entry import lists_page, rules_page, save_list, save_rules, title_style_from
 from .web_extras import (
     change_extras,
     extra_image,
+    extra_name,
     extra_page,
     extra_position,
     extra_poster,
@@ -349,7 +349,9 @@ def app_asset(path: str) -> tuple[bytes, str]:
             "application/javascript",
         )
     if path == "/catalog-keys.js":
-        return _KEYBOARD_SCRIPT.encode(), "application/javascript; charset=utf-8"
+        texts = {text: html.translated(text) for text in _SCRIPT_TEXTS}
+        script = f"const texts = {json.dumps(texts, ensure_ascii=False)};{_KEYBOARD_SCRIPT}"
+        return script.encode(), "application/javascript; charset=utf-8"
     icon = Path(__file__).with_name("assets") / "amc-python.png"
     if path == "/favicon.png":
         return icon.read_bytes(), "image/png"
@@ -360,10 +362,18 @@ def app_asset(path: str) -> tuple[bytes, str]:
     return data.getvalue(), "image/png"
 
 
+_YES_NO = ("No", "Yes")
+
+
 def _script_notices(messages: list[str]) -> str:
     return "".join(
         f"<p>Script message: {html.escape(message[:1200])}</p>" for message in messages[:20]
     )
+
+
+def _answer(label: str, choices: tuple[str, ...]) -> str:
+    """Return an answer. Only the buttons of this program are translated."""
+    return html.shown(label) if choices == _YES_NO else html.escape(label)
 
 
 class ScriptJob:
@@ -407,7 +417,7 @@ class ScriptJob:
                 control = (
                     "<select name='answer' aria-label='Answer'>"
                     + "".join(
-                        f"<option value='{i}'>{html.escape(label)}</option>"
+                        f"<option value='{i}'>{_answer(label, choices)}</option>"
                         for i, label in enumerate(choices)
                     )
                     + "</select>"
@@ -595,7 +605,7 @@ def _reload_notice(error: str | None) -> str:
         return ""
     return (
         "<p class='warning' role='alert'>Catalog reload failed; showing the last valid snapshot: "
-        f"{html.escape(error)}</p>"
+        f"{html.shown(error)}</p>"
     )
 
 
@@ -672,7 +682,7 @@ def render_catalog(
         try:
             predicate = compile_search(expression, service.catalog.metadata)
         except ValueError as error:
-            query_error = f"<p class='warning' role='alert'>{html.escape(str(error))}</p>"
+            query_error = f"<p class='warning' role='alert'>{html.shown(error)}</p>"
             movies = []
         else:
             movies = [movie for movie in movies if predicate(movie)]
@@ -935,7 +945,7 @@ def render_catalog(
         searchable[field.replace("_", " ").capitalize()] = field
     field_options = "".join(
         f"<option value='{html.escape(key or '', quote=True)}'{' selected' if key == field else ''}>"
-        f"{html.escape(label)}</option>"
+        f"{html.shown(label)}</option>"
         for label, key in searchable.items()
     )
     borrower_options = "".join(
@@ -1083,7 +1093,7 @@ def render_catalog(
     if preview is not None:
         name = html.escape(shown_title(preview))
         if layout == "HTML":
-            content = render_movie_card(preview)
+            content = html.raw(render_movie_card(preview))
         else:
             poster = (
                 f"<img src='/poster/{preview.number}' alt='Poster for {html.escape(shown_title(preview), quote=True)}'>"
@@ -1210,13 +1220,11 @@ def render_movie(
         ("Comments", movie.comments),
     )
     details = "".join(
-        f"<dt>{html.escape(label)}</dt><dd>{html.escape(str(value))}</dd>"
-        for label, value in fields
-        if value
+        f"<dt>{label}</dt><dd>{html.escape(str(value))}</dd>" for label, value in fields if value
     )
     query = _catalog_query_values(catalog_query)
     if parse_qs(catalog_query).get("movie_view") == ["template"]:
-        details = render_movie_card(movie)
+        details = html.raw(render_movie_card(movie))
         switch_label = "Full details"
     else:
         details = f"<dl>{details}</dl>"
@@ -1230,7 +1238,7 @@ def render_movie(
         extras = supplementary_rows(movie)
         if extras:
             records = "".join(
-                f"<dt>{html.escape(row.title or f'Extra {index}')}</dt>"
+                f"<dt>{extra_name(row, index)}</dt>"
                 f"<dd>{html.escape(row.description)}</dd>"
                 + (f"<dd>Picture: {html.escape(row.picture)}</dd>" if row.picture else "")
                 + extra_image(
@@ -1254,7 +1262,7 @@ def render_movie(
     view_url = html.escape(urlencode(query), quote=True)
     view_link = f"<p><a href='/movie/{movie.number}?{view_url}'>{switch_label}</a></p>"
     poster = pictures.source(stored)
-    missing = html.escape(OUTSIDE) if editor and pictures.refuses(stored) else "No poster assigned"
+    missing = html.shown(OUTSIDE) if editor and pictures.refuses(stored) else "No poster assigned"
     image = (
         f"<img src='/poster/{movie.number}' alt='Poster for {html.escape(shown_title(movie), quote=True)}'>"
         if poster
@@ -1266,7 +1274,7 @@ def render_movie(
         safe_url = html.escape(movie.url.strip(), quote=True)
         link = f"<p><a href='{safe_url}' rel='noopener noreferrer'>Open movie URL</a></p>"
     return _page(
-        shown_title(movie),
+        html.Value(shown_title(movie)),
         f"<header><a href='{back}'>← Catalog</a> {editor}<h1>{html.escape(shown_title(movie))}</h1></header><main class='details'>{image}<section>{view_link}{details}{link}{search_list(search_sites, movie, service.catalog.metadata)}</section></main>",
     )
 
@@ -1445,7 +1453,11 @@ def render_loan_history(
             event.title,
             event.borrower,
         )
-        rows.append("<tr>" + "".join(f"<td>{html.escape(value)}</td>" for value in cells) + "</tr>")
+        shown = [
+            html.shown(value) if index == 1 else html.escape(value)
+            for index, value in enumerate(cells)
+        ]
+        rows.append("<tr>" + "".join(f"<td>{value}</td>" for value in shown) + "</tr>")
     content = "<p>No loan history has been recorded.</p>"
     if rows:
         headings = "".join(
@@ -1530,8 +1542,8 @@ def _movie_detail(movie: Movie) -> dict[str, object]:
     return data
 
 
-def _page(title: str, body: str, *, lang: str = "en") -> str:
-    return f"""<!doctype html><html lang='{html.escape(lang, quote=True)}'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width'><link rel='manifest' href='/manifest.webmanifest'><link rel='icon' type='image/png' href='/favicon.png'><title>{html.escape(title)} — AMC Python</title><style>
+def _page(title: str, body: str) -> str:
+    return html.finish(f"""<!doctype html><html lang='{html.language()}'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width'><link rel='manifest' href='/manifest.webmanifest'><link rel='icon' type='image/png' href='/favicon.png'><title>{html.shown(title)} — AMC Python</title><style>
 :root{{--accent:#234f78;--line:#c8d2dc;--paper:#fff;--bg:#edf1f5}}*{{box-sizing:border-box}}body{{margin:0;background:var(--bg);font:16px system-ui;color:#17212b}}header,main{{max-width:1100px;margin:auto;padding:1rem}}header{{background:var(--accent);color:white}}header a{{color:white}}form{{display:flex;gap:1rem;align-items:end;flex-wrap:wrap}}input,select,button{{font:inherit;padding:.5rem}}.warning{{padding:.75rem;border-left:5px solid #a33;background:#fff0f0}}.table-scroll{{overflow-x:auto}}table{{width:100%;border-collapse:collapse;background:var(--paper)}}th,td{{padding:.65rem;border:1px solid var(--line);text-align:left}}th{{background:#dce6ef}}th a{{color:#17212b}}tbody tr:hover{{background:#f4f8fb}}.poster-cell{{width:76px;text-align:center;padding:.3rem}}.poster-thumb{{display:block;width:56px;height:78px;object-fit:cover;margin:auto;background:#dce6ef}}.poster-placeholder{{display:grid;place-items:center;width:56px;height:78px;margin:auto;background:#e7edf2;color:#48586a}}nav{{display:flex;justify-content:center;align-items:center;gap:1.5rem;padding:1rem}}.poster-grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:1rem}}.card{{background:white;border:1px solid var(--line);padding:.75rem}}.card a{{color:inherit;text-decoration:none}}.card h2{{font-size:1.05rem;margin:.65rem 0}}.card p{{margin:.35rem 0;color:#45515d}}.cover{{height:250px;display:grid;place-items:center;background:#dce6ef;color:#48586a}}.cover img{{width:100%;height:100%;object-fit:contain}}.details{{display:grid;grid-template-columns:minmax(220px,320px) 1fr;gap:2rem;background:white}}.details img{{max-width:100%;max-height:420px}}dt{{font-weight:700;margin-top:.8rem}}dd{{margin:.2rem 0;overflow-wrap:anywhere;white-space:pre-wrap}}.sr-only{{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}}a:focus-visible,input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-visible,main:focus-visible{{outline:3px solid #234f78;outline-offset:2px}}header a:focus-visible,header button:focus-visible{{outline-color:white}}@media(max-width:650px){{.details{{grid-template-columns:1fr}}table{{font-size:.85rem}}}}
 .catalog-links{{justify-content:flex-start;flex-wrap:wrap;padding:0}}.stat-summary,.stat-tables{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:1rem}}.stat-summary{{margin:0 0 1rem}}.stat-summary div,.stat-tables section{{background:var(--paper);border:1px solid var(--line);padding:1rem}}.stat-summary dt,.stat-tables h2{{margin:0 0 .5rem}}.stat-summary dd{{font-size:1.75rem;font-weight:650}}
 .editor-form{{display:grid;align-items:start}}.editor-form fieldset{{min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:.75rem}}[data-drop-over]{{outline:3px dashed var(--accent);outline-offset:-3px}}dialog{{border:1px solid var(--line);border-radius:.85rem;max-width:min(92vw,28rem)}}.more-columns{{flex-basis:100%;grid-column:1/-1}}.more-columns>div{{display:flex;flex-wrap:wrap;gap:.35rem 1rem}}.editor-form label{{display:grid;gap:.2rem}}.editor-form label:has(>input[type=checkbox]){{display:flex;align-items:center}}.editor-form textarea{{font:inherit;width:100%}}.editor-form button{{justify-self:start}}.workflow-form{{align-items:start}}.workflow-form fieldset{{max-width:100%;min-width:0}}.workflow-form fieldset label{{display:inline-block;max-width:100%;margin:.15rem 1rem .35rem 0}}input,select{{max-width:100%}}
@@ -1688,10 +1700,20 @@ main form>:is(h2,h3) {{flex-basis:100%;margin-bottom:0}}
 .backup-list td:nth-child(6) a {{display:inline-block;margin-right:1rem}}
 }}
 @media(forced-colors:active) {{:focus-visible {{outline:3px solid Highlight!important}}}}
-</style><script src='/catalog-keys.js' defer></script></head><body>{body}</body></html>"""
+</style><script src='/catalog-keys.js' defer></script></head><body>{body}</body></html>""")
 
 
+# The texts of the page script. The server sends their translations with it.
+_SCRIPT_TEXTS = (
+    "{count} selected",
+    "{count} selected (limit {limit})",
+    "Select up to {count} movies at once.",
+    "Apply this change to {count} selected movies?",
+    "Drop a picture file.",
+)
 _KEYBOARD_SCRIPT = """
+const say = (text, values = {}) =>
+  (texts[text] ?? text).replace(/\\{(\\w+)\\}/g, (_, name) => values[name]);
 if (window.isSecureContext && "serviceWorker" in navigator) {
   navigator.serviceWorker.register("/worker.js").catch(() => {});
 }
@@ -1793,8 +1815,8 @@ if (batch) {
   }
   function sync() {
     for (const c of page) c.checked = selected.has(c.name);
-    document.getElementById("batch-count").textContent = selected.size + " selected";
-    document.getElementById("selection-count").textContent = selected.size + " selected (limit " + max + ")";
+    document.getElementById("batch-count").textContent = say("{count} selected", {count: selected.size});
+    document.getElementById("selection-count").textContent = say("{count} selected (limit {limit})", {count: selected.size, limit: max});
     for (const button of batch.querySelectorAll("button[name=action]"))
       button.disabled = !selected.size || (button.value === "script" && selected.size > Number(batch.dataset.scripts));
     try {
@@ -1808,7 +1830,7 @@ if (batch) {
       if (choose(c)) next.set(c.name, c.value);
       else next.delete(c.name);
     }
-    if (next.size > max) window.alert("Select up to " + max + " movies at once.");
+    if (next.size > max) window.alert(say("Select up to {count} movies at once.", {count: max}));
     else {
       selected.clear();
       for (const [name, revision] of next) selected.set(name, revision);
@@ -1825,7 +1847,7 @@ if (batch) {
   });
   batch.addEventListener("submit", event => {
     if (["bulk", "duplicate"].includes(event.submitter?.value) &&
-        !confirm("Apply this change to " + selected.size + " selected movies?")) {
+        !confirm(say("Apply this change to {count} selected movies?", {count: selected.size}))) {
       event.preventDefault();
       return;
     }
@@ -1914,7 +1936,7 @@ if (document.querySelector(dropZones)) {
     const input = (onMovie ? dialog : zone).querySelector("input[type=file]");
     const files = input.multiple ? [...event.dataTransfer.files] : [file];
     if (input.accept.startsWith("image/") && files.some(item => !item.type.startsWith("image/"))) {
-      window.alert("Drop a picture file.");
+      window.alert(say("Drop a picture file."));
       return;
     }
     const kept = new DataTransfer();
@@ -2043,7 +2065,32 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             valid = super().parse_request()
             # Each visitor chooses the title that pages show.
             use_request_style(title_style_from(self._preferences()) if valid else STANDARD)
+            html.use_language(self._language() if valid else "en")
             return valid
+
+        def send_error(
+            self, code: int, message: str | None = None, explain: str | None = None
+        ) -> None:
+            """Answer with an error page in the language of the visitor."""
+            if html.language() == "en" or getattr(self, "path", "").startswith("/api/"):
+                super().send_error(code, message, explain)
+                return
+            title, standard = self.responses.get(code, ("Error", ""))
+            data = html.finish(
+                f"<!doctype html><html lang='{html.language()}'><head><meta charset='utf-8'>"
+                "<meta name='viewport' content='width=device-width'>"
+                f"<title>{html.shown(message or title)}</title></head><body>"
+                f"<h1>{html.shown(message or title)}</h1><p>{html.shown(explain or standard)}</p>"
+                f"<p>Error {code}</p></body></html>"
+            ).encode()
+            self.log_error("code %d, message %s", code, message or title)
+            self.send_response(code, message)
+            self.send_header("Connection", "close")
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(data)
 
         def _session(self) -> str | None:
             return state.auth.session(self.headers.get("Cookie", "")) if state.auth else None
@@ -2110,16 +2157,12 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             *,
             status: int = 200,
             back: str = "/",
-            lang: str = "en",
             cookie: str | None = None,
         ) -> None:
-            title = command_label(lang, title)
-            catalog = html.escape(command_label(lang, "Catalog"))
             self._html(
                 _page(
                     title,
-                    f"<header><h1>{html.escape(title)}</h1><a href='{html.escape(back, quote=True)}'>{catalog}</a></header><main>{body}</main>",
-                    lang=lang,
+                    f"<header><h1>{html.shown(title)}</h1><a href='{html.escape(back, quote=True)}'>Catalog</a></header><main>{body}</main>",
                 ),
                 no_store=True,
                 status=status,
@@ -2127,7 +2170,6 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             )
 
         def _editor_get(self, path: str, service: CatalogService, csrf: str) -> None:
-            lang = self._language()
             parts = path.strip("/").split("/")
             if path == "/edit/new":
                 from .schema_review import new_movie
@@ -2139,11 +2181,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         service.catalog.metadata,
                         csrf=csrf,
                         adding=True,
-                        lang=lang,
                         catalog=service.catalog,
                         lists=state.entry.lists(),
                     ),
-                    lang=lang,
                 )
                 return
             if (
@@ -2233,13 +2273,11 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     csrf=csrf,
                     adding=False,
                     catalog_query=query,
-                    lang=lang,
                     catalog=service.catalog,
                     lists=state.entry.lists(),
                 )
-                + translated_markup(actions, lang),
+                + actions,
                 back=f"/?{query}#movie-{movie.number}" if query else f"/#movie-{movie.number}",
-                lang=lang,
             )
 
         def _manage_get(self, path: str, query: str, service: CatalogService, csrf: str) -> None:
@@ -2396,7 +2434,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     source = _read_source(scripts[selected])
                 except (OSError, ValueError) as error:
                     self._editor_page(
-                        "Edit Script", f"<p role='alert'>{html.escape(str(error))}</p>", status=422
+                        "Edit Script", f"<p role='alert'>{html.shown(error)}</p>", status=422
                     )
                     return
                 self._script_editor(selected, source, source, csrf)
@@ -2427,7 +2465,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 movies = [service.catalog.get(number) for number in requested]
             except (KeyError, ValueError) as error:
                 self._editor_page(
-                    "Assign pictures", f"<p role='alert'>{html.escape(str(error))}</p>", status=422
+                    "Assign pictures", f"<p role='alert'>{html.shown(error)}</p>", status=422
                 )
                 return
             rows = "".join(
@@ -2472,10 +2510,10 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             preview = form.get("preflight") == "1"
             work = service.preview_pictures if preview else service.convert_pictures
             result = work(numbers, picture_job(form, service.picture_folders))
-            problems = "".join(f"<li>{html.escape(item)}</li>" for item in result.problems[:100])
+            problems = "".join(f"<li>{html.shown(item)}</li>" for item in result.problems[:100])
             self._editor_page(
                 "Manage pictures",
-                f"<p role='status'>{html.escape(result.summary(done=not preview))}</p>"
+                f"<p role='status'>{html.shown(result.summary(done=not preview))}</p>"
                 + (f"<ul>{problems}</ul>" if problems else "")
                 + "<p><a href='/manage/convert-pictures'>Back to Manage pictures</a></p>",
             )
@@ -2639,7 +2677,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             selected = params.get("script", [""])[0]
             numbers = params.get("numbers", [""])[0]
             notice, state.script_notice = state.script_notice, ""
-            tools = f"<p role='alert'>{html.escape(notice)}</p>" if notice else ""
+            tools = f"<p role='alert'>{html.shown(notice)}</p>" if notice else ""
             tools += manager_tools(state.recent_scripts.get(session or "", ()), scripts, csrf)
             if not scripts:
                 self._editor_page(
@@ -2668,7 +2706,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             except (OSError, ValueError, TypeError) as error:
                 self._editor_page(
                     "Script Manager",
-                    f"{browse}<p role='alert'>{html.escape(str(error))}</p>{edit_link}",
+                    f"{browse}<p role='alert'>{html.shown(error)}</p>{edit_link}",
                 )
                 return
             defaults = params.get("defaults") == ["1"]
@@ -2692,7 +2730,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     controls.append(
                         text_input(
                             f"option_{html.escape(option.name, quote=True)}",
-                            option.name,
+                            html.Value(option.name),
                             selected_value,
                             kind="number",
                         )
@@ -2702,7 +2740,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 controls.append(
                     text_input(
                         f"parameter_{html.escape(parameter.name, quote=True)}",
-                        parameter.description or parameter.name,
+                        html.Value(parameter.description or parameter.name),
                         "" if secret else parameter.value,
                         kind="password" if secret else "text",
                     )
@@ -2765,7 +2803,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             except (OSError, ValueError) as error:
                 self._editor_page(
                     "Previous versions",
-                    f"<p role='alert'>{html.escape(str(error))}</p>",
+                    f"<p role='alert'>{html.shown(error)}</p>",
                     status=422,
                 )
                 return
@@ -2788,7 +2826,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             except (OSError, ValueError) as error:
                 self._editor_page(
                     "Script properties",
-                    f"<p role='alert'>{html.escape(str(error))}</p>",
+                    f"<p role='alert'>{html.shown(error)}</p>",
                     status=422,
                 )
                 return
@@ -2836,7 +2874,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 csrf,
                 hidden + "<button>Check publisher for update</button>",
             )
-            message = f"<p role='status'>{html.escape(notice)}</p>" if notice else ""
+            message = f"<p role='status'>{html.shown(notice)}</p>" if notice else ""
             self._editor_page("Edit Script", f"<h2>{html.escape(name)}</h2>{message}{edit}{update}")
 
         def _script_source_post(
@@ -3001,13 +3039,15 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                                 )
                                 if job
                                 else None,
-                                choose_field=(lambda items: int(job.ask("Choose field", "", items)))
+                                choose_field=(
+                                    lambda items: int(
+                                        job.ask(html.translated("Choose field"), "", items)
+                                    )
+                                )
                                 if job
                                 else None,
                                 confirm=(
-                                    lambda title, prompt: (
-                                        job.ask(title, prompt, ("No", "Yes")) == "1"
-                                    )
+                                    lambda title, prompt: job.ask(title, prompt, _YES_NO) == "1"
                                 )
                                 if job
                                 else None,
@@ -3022,7 +3062,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                             )
                             results.append(
                                 f"{heading}{_script_notices(notices)}"
-                                f"<p>Failed: {html.escape(message)}</p>"
+                                f"<p>Failed: {html.shown(message)}</p>"
                             )
                             continue
                         heading += _script_notices(notices)
@@ -3055,7 +3095,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 except Exception:
                     job.error = "Preview failed. Check the script and recording."
 
-            Thread(target=worker, daemon=True).start()
+            # The questions of the script are in the language of this request.
+            Thread(target=copy_context().run, args=(worker,), daemon=True).start()
             self._job_page(token, job, csrf)
 
         def _job_page(self, token: str, job: ScriptJob, csrf: str) -> None:
@@ -3180,7 +3221,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             *,
             cookie: str | None = None,
         ) -> None:
-            notes = "".join(f"<li>{html.escape(str(note))}</li>" for note in incoming.notes)
+            notes = "".join(
+                f"<li>{html.shown(note.text, **dict(note.values))}</li>" for note in incoming.notes
+            )
             if notes:
                 notes = f"<section><h2>Notes about this file</h2><ul>{notes}</ul></section>"
             rows = "".join(
@@ -3531,7 +3574,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 del state.pending[token]
                 if pictures is not None and pictures.problems:
                     lines = "".join(
-                        f"<li>{html.escape(problem)}</li>" for problem in pictures.problems[:100]
+                        f"<li>{html.shown(problem)}</li>" for problem in pictures.problems[:100]
                     )
                     self._editor_page(
                         "Import complete",
@@ -3575,7 +3618,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             )
             rows = "".join(
                 f"<label><input type='checkbox' name='field_{change.field}' value='1' checked> "
-                f"{html.escape(change.field)}: {html.escape(str(change.before))} → {html.escape(str(change.after))}</label>"
+                f"{html.shown(change.field.replace('_', ' ').capitalize())}: {html.escape(str(change.before))} → {html.escape(str(change.after))}</label>"
                 for change in preview.changes
             )
             self._editor_page(
@@ -3912,20 +3955,14 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 or not hmac.compare_digest(auth.csrf(session), submitted)
             ):
                 if same_origin_movie_form and re.fullmatch(r"[a-f0-9]{64}", submitted):
-                    lang = self._language()
-                    message = command_label(
-                        lang,
-                        "Your editor session ended or changed. Copy your edits, then sign in again to continue.",
-                    )
-                    sign_in = command_label(lang, "Sign in in a new tab")
                     self._editor_page(
                         "Editor session ended",
-                        f"<p role='alert'>{html.escape(message)}</p>"
-                        f"<p><a href='/login' target='_blank' rel='noopener'>{html.escape(sign_in)}</a></p>"
-                        + self._submitted_movie_draft(form, lang),
+                        "<p role='alert'>Your editor session ended or changed. "
+                        "Copy your edits, then sign in again to continue.</p>"
+                        "<p><a href='/login' target='_blank' rel='noopener'>Sign in in a new tab</a></p>"
+                        + self._submitted_movie_draft(form),
                         status=403,
                         back="/",
-                        lang=lang,
                     )
                 else:
                     self.send_error(403, "Invalid form token")
@@ -3973,18 +4010,13 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 if not service.is_writable or (state.reload_error and not rescue):
                     if re.fullmatch(r"/edit/(?:new|[0-9]+)", path):
                         query = urlencode(_catalog_query_values(urlparse(self.path).query))
-                        lang = self._language()
-                        message = command_label(
-                            lang,
-                            "The catalog is unavailable for editing. Copy your edits and try again when the catalog is available.",
-                        )
                         self._editor_page(
                             "Catalog unavailable",
-                            f"<p role='alert'>{html.escape(message)}</p>"
-                            + self._submitted_movie_draft(form, lang),
+                            "<p role='alert'>The catalog is unavailable for editing. Copy your "
+                            "edits and try again when the catalog is available.</p>"
+                            + self._submitted_movie_draft(form),
                             status=409,
                             back=f"/?{query}" if query else "/",
-                            lang=lang,
                         )
                     else:
                         self.send_error(409, "Catalog is unavailable for editing")
@@ -4005,7 +4037,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 except (CatalogError, LookupError, TypeError, ValueError) as error:
                     self._editor_page(
                         "Could not save changes",
-                        f"<p role='alert'>{html.escape(str(error))}</p><p>Use your browser’s Back button to return to the form.</p>",
+                        f"<p role='alert'>{html.shown(error)}</p><p>Use your browser’s Back button to return to the form.</p>",
                         status=422,
                     )
                     return
@@ -4015,7 +4047,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     message = str(error) if known else "The catalog could not be saved."
                     self._editor_page(
                         "Could not save changes",
-                        f"<p role='alert'>{html.escape(message)}</p><p>Use your browser’s Back button to return to the form.</p>",
+                        f"<p role='alert'>{html.shown(message)}</p><p>Use your browser’s Back button to return to the form.</p>",
                         status=500,
                     )
                     return
@@ -4038,9 +4070,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             metadata = service.catalog.metadata
             query = urlencode(_catalog_query_values(urlparse(self.path).query))
             back = f"/?{query}" if query else "/"
-            lang = self._language()
+            reason = ""
             try:
-                replacement = movie_from_post(movie, metadata, form, lang=lang)
+                replacement = movie_from_post(movie, metadata, form)
             except (TypeError, ValueError) as error:
                 status = 422
                 message = str(error)
@@ -4069,7 +4101,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         "The catalog could not be written. Your draft is still here. Try again."
                     )
                     if isinstance(error, SaveProblem):
-                        message = f"{command_label(lang, message)} {error}"
+                        reason = f" {html.shown(error)}"
                 else:
                     if query:
                         return f"/?{query}#movie-{movie.number}"
@@ -4077,8 +4109,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
 
             self._editor_page(
                 "Add movie" if adding else "Edit movie",
-                f"<p role='alert'>{html.escape(command_label(lang, 'Could not save movie'))}. "
-                f"{html.escape(command_label(lang, message))}</p>"
+                f"<p role='alert'>{html.shown('Could not save movie')}. "
+                f"{html.shown(message)}{reason}</p>"
                 + movie_form(
                     movie,
                     metadata,
@@ -4086,25 +4118,23 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     adding=adding,
                     catalog_query=query,
                     draft=form,
-                    lang=lang,
                     catalog=service.catalog,
                     lists=state.entry.lists(),
                 ),
                 status=status,
                 back=back if adding else f"{back}#movie-{movie.number}",
-                lang=lang,
             )
             return None
 
         @staticmethod
-        def _submitted_movie_draft(form: dict[str, str], lang: str) -> str:
+        def _submitted_movie_draft(form: dict[str, str]) -> str:
             draft = "\n\n".join(
-                f"{command_label(lang, name.replace('_', ' ').capitalize())}\n{value}"
+                f"{html.translated(name.replace('_', ' ').capitalize())}\n{value}"
                 for name, value in form.items()
                 if name not in {"csrf", "revision", "custom_revision"}
             )
             return (
-                f"<label>{html.escape(command_label(lang, 'Submitted draft'))} "
+                "<label>Submitted draft "
                 f"<textarea rows='12' readonly>\n{html.escape(draft)}</textarea></label>"
             )
 
@@ -4113,22 +4143,22 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
         ) -> None:
             current = f"/edit/{number}" + (f"?{query}" if query else "")
             back = f"/?{query}" if query else "/"
-            lang = self._language()
             message = (
                 "This movie is no longer in the catalog. You can copy your edits from the submitted draft."
                 if missing
                 else "This movie changed after the form was opened. Copy the edits you want to keep, then apply them to the current movie."
             )
-            guidance = f"<p role='alert'>{html.escape(command_label(lang, message))}</p>"
+            guidance = f"<p role='alert'>{message}</p>"
             if not missing:
-                link = html.escape(command_label(lang, "Open current movie in a new tab"))
-                guidance += f"<p><a href='{html.escape(current, quote=True)}' target='_blank' rel='noopener'>{link}</a></p>"
+                guidance += (
+                    f"<p><a href='{html.escape(current, quote=True)}' target='_blank' "
+                    "rel='noopener'>Open current movie in a new tab</a></p>"
+                )
             self._editor_page(
                 "Movie unavailable" if missing else "Movie changed",
-                guidance + self._submitted_movie_draft(form, lang),
+                guidance + self._submitted_movie_draft(form),
                 status=404 if missing else 422,
                 back=back if missing else f"{back}#movie-{number}",
-                lang=lang,
             )
 
         def _mutate(
@@ -4231,7 +4261,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             except ValueError as error:
                 self._editor_page(
                     "Preferences",
-                    f"<p role='alert'>{html.escape(str(error))}</p>"
+                    f"<p role='alert'>{html.shown(error)}</p>"
                     + preferences_page(self._preferences(), service.catalog.metadata),
                     status=422,
                 )
@@ -4265,7 +4295,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             except ValueError as error:
                 self._editor_page(
                     "Print reports",
-                    f"<p role='alert'>{html.escape(str(error))}</p>",
+                    f"<p role='alert'>{html.shown(error)}</p>",
                     status=422,
                     back="/reports",
                 )
@@ -4300,7 +4330,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             except ValueError as error:
                 self._editor_page(
                     "Statistics",
-                    f"<p role='alert'>{html.escape(str(error))}</p>",
+                    f"<p role='alert'>{html.shown(error)}</p>",
                     status=422,
                     back="/statistics",
                 )

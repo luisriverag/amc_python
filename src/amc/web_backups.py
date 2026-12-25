@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import html
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode
 
+from . import web_html as html
 from .application import CatalogService
 from .archive_report import archive_report
 from .backups import (
@@ -37,7 +37,11 @@ def backups_page(service: CatalogService, csrf: str, query: str = "") -> str:
     copies = [check_copy(service.path, copy) for copy in copies[:limit]] + copies[limit:]
     good = newest_good(service.path, [copy for copy in copies if copy.state != "unchecked"])
     if good is not None:
-        text = f"Last good backup: {good.made:%Y-%m-%d %H:%M}, {good.movies} movies."
+        text = html.shown(
+            "Last good backup: {date}, {count} movies.",
+            date=f"{good.made:%Y-%m-%d %H:%M}",
+            count=good.movies,
+        )
         body = f"<p role='status'><strong>{text}</strong></p>"
     elif copies:
         body = "<p role='alert'>None of these backups can be read.</p>"
@@ -77,7 +81,7 @@ def _folder(path: Path) -> str:
     parent = path.parent
     if parent.parent.name == ".amc-backups":
         return f"{parent.parent.name}/{parent.name}"
-    return parent.name if parent.name.startswith(".") else "the catalog folder"
+    return parent.name if parent.name.startswith(".") else html.translated("the catalog folder")
 
 
 def _row(copy: BackupCopy) -> str:
@@ -85,7 +89,7 @@ def _row(copy: BackupCopy) -> str:
     name = html.escape(copy.path.stem if copy.kind == "named" else copy.path.name)
     state = {"good": "Good", "damaged": "Cannot be read", "unchecked": "Not checked"}[copy.state]
     if copy.problem:
-        state += f"<br><small>{html.escape(copy.problem)}</small>"
+        state += f"<br><small>{html.shown(copy.problem)}</small>"
     movies = "" if copy.movies is None else copy.movies
     restore = "" if copy.state == "damaged" else f"<a href='/manage/restore?{link}'>Restore…</a> "
     return (
@@ -104,7 +108,9 @@ def restore_page(service: CatalogService, csrf: str, query: str) -> str:
     copy = _copy(service, query)
     lines = "".join(
         f"<li>{html.escape(line)}</li>"
-        for line in service.preview_restore(copy.path, access=_access(service)).lines()
+        for line in service.preview_restore(copy.path, access=_access(service)).lines(
+            html.translated
+        )
     )
     hidden = f"<input type='hidden' name='copy' value='{html.escape(copy.key, quote=True)}'>"
     return (
@@ -131,7 +137,8 @@ def restore_page(service: CatalogService, csrf: str, query: str) -> str:
 
 
 def report_page(service: CatalogService) -> str:
-    text = archive_report(service.path, catalog=service.catalog, access=_access(service)).text()
+    report = archive_report(service.path, catalog=service.catalog, access=_access(service))
+    text = report.text(html.translated)
     return (
         "<p>A portable archive takes the catalog to another computer. Make it on the server with "
         "the command <code>portable pack</code>, or with the desktop program.</p>"

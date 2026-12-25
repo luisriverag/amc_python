@@ -3,15 +3,15 @@
 from __future__ import annotations
 
 import hashlib
-import html
 import re
 from collections.abc import Collection, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 from urllib.parse import urlencode
 
+from . import web_html as html
 from .picture_tools import PictureResult
-from .script_choices import keep_previews, script_choices
+from .script_choices import Choice, keep_previews, script_choices
 from .script_pictures import apply_previews
 from .script_properties import (
     ENTRY_LIMIT,
@@ -46,7 +46,8 @@ _SHOWN = 1200
 
 
 def language_label(name: str) -> str:
-    return "Not stated" if name == NO_LANGUAGE else name
+    """Return the escaped name of a script language."""
+    return html.shown("Not stated") if name == NO_LANGUAGE else html.escape(name)
 
 
 def browse_forms(
@@ -58,7 +59,7 @@ def browse_forms(
     wanted = next((name for name in names if name.casefold() == wanted.casefold()), "")
     options = "<option value=''>All languages</option>" + "".join(
         f"<option value='{html.escape(name, quote=True)}'{' selected' if name == wanted else ''}>"
-        f"{html.escape(language_label(name))}</option>"
+        f"{language_label(name)}</option>"
         for name in names
     )
     choices = "".join(
@@ -92,11 +93,16 @@ def script_page(name: str, **values: str) -> str:
 def movie_result(heading: str, preview: ScriptMergePreview) -> str:
     """Return one movie of a preview with a check box for it and for each change."""
     number = preview.movie.number
+
+    def value(choice: Choice, text: str) -> str:
+        # A picture is described by a text of this program.
+        return (html.shown if "picture" in choice.fields[0] else html.escape)(text[:_SHOWN])
+
     rows = "".join(
         f"<li><label><input type='checkbox' name='change_{number}_{index}' value='1' checked> "
-        f"{html.escape(choice.label)}</label>"
-        f"<div class='script-values'>Before: {html.escape(choice.before[:_SHOWN])}<br>"
-        f"After: {html.escape(choice.after[:_SHOWN])}</div></li>"
+        f"{html.shown(choice.label)}</label>"
+        f"<div class='script-values'>Before: {value(choice, choice.before)}<br>"
+        f"After: {value(choice, choice.after)}</div></li>"
         for index, choice in enumerate(script_choices(preview))
     )
     return (

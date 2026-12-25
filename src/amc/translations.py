@@ -682,13 +682,13 @@ _COMMANDS = {
         "Deja la fecha de visionado en blanco para borrarla. AMC reserva 1899-12-30.",
         "Laissez la date de visionnage vide pour l’effacer. AMC réserve le 1899-12-30.",
     ),
-    "{field} must be an integer": (
-        "El campo {field} debe contener un número entero",
-        "Le champ {field} doit contenir un nombre entier",
+    "{label} must be an integer": (
+        "El campo {label} debe contener un número entero",
+        "Le champ {label} doit contenir un nombre entier",
     ),
-    "{field} must be a number": (
-        "El campo {field} debe contener un número",
-        "Le champ {field} doit contenir un nombre",
+    "{label} must be a number": (
+        "El campo {label} debe contener un número",
+        "Le champ {label} doit contenir un nombre",
     ),
     "{field} must be a finite number": (
         "El campo {field} debe contener un número finito",

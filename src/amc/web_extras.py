@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import html
 import re
 from collections.abc import Mapping, Sequence
 from urllib.parse import parse_qs, quote, urlencode, urlparse
 
+from . import web_html as html
 from .application import CatalogService
 from .extras_view import (
     EXTRA_GROUP_FIELDS,
@@ -57,6 +57,11 @@ def web_link(value: str) -> str:
     return f"<a href='{target}' rel='noopener noreferrer'>{shown}</a>"
 
 
+def extra_name(row: SupplementaryRow, number: int) -> str:
+    """Return the escaped title of an Extra, or its number."""
+    return html.escape(row.title) if row.title else html.shown("Extra {number}", number=number)
+
+
 def extra_poster(movie: Movie, row: SupplementaryRow, pictures: PictureAccess) -> Movie | None:
     """Return a stand-in movie for an Extra's picture, or None when it cannot be shown."""
     picture = extra_picture(movie, row)
@@ -69,8 +74,8 @@ def extra_image(
     """Return the picture of an Extra. Editors learn why one is not shown."""
     if extra_poster(movie, row, pictures) is None:
         refused = editor and pictures.refuses(extra_picture(movie, row))
-        return f"<dd>{html.escape(OUTSIDE)}</dd>" if refused else ""
-    label = html.escape(row.title or f"Extra {number}", quote=True)
+        return f"<dd>{html.shown(OUTSIDE)}</dd>" if refused else ""
+    label = extra_name(row, number)
     source = f"/poster/{movie.number}/extra/{number}"
     return (
         f"<dd><a href='{source}'><img class='poster-thumb' src='{source}' "
@@ -150,7 +155,8 @@ def _storage_choice(*, stored: bool = True) -> str:
 
 
 def _group_heading(group: ExtraGroup) -> str:
-    return f"{html.escape(group.name or 'No value')} ({len(group.indexes)})"
+    name = html.escape(group.name) if group.name else html.shown("No value")
+    return f"{name} ({len(group.indexes)})"
 
 
 def _view_links(path: str, field: str, groups: Sequence[ExtraGroup]) -> str:
@@ -264,13 +270,14 @@ def extras_page(
             f"{hidden}<input type='hidden' name='index' value='{index}'>"
             + _edit_fields(row, _moves(rows, index)),
         )
-        name = html.escape(row.title or f"Extra {index + 1}", quote=True)
+        name = extra_name(row, index + 1)
+        title = html.escape(row.title) if row.title else html.shown("Untitled extra")
         checked = " checked" if index in ticked else ""
         return (
             f"<label><input type='checkbox' form='extras-selection' "
             f"name='extra-{index}' value='1'{checked}> Select {name}</label> "
             f"<a href='{path}/{index + 1}' aria-label='Open {name}'>Open</a>"
-            f"<details><summary>{index + 1}. {html.escape(row.title or 'Untitled extra')}</summary>"
+            f"<details><summary>{index + 1}. {title}</summary>"
             f"{form}</details>"
         )
 
@@ -341,11 +348,11 @@ def extra_page(
         saved = html.escape(saved + (suffix.group().lower() if suffix else ""), quote=True)
         picture = (
             f"<p><a href='{source}'><img src='{source}' alt='Picture for "
-            f"{html.escape(name, quote=True)}'></a></p>"
+            f"{extra_name(row, index + 1)}'></a></p>"
             f"<p><a href='{source}' download='{saved}'>Save picture as a file</a></p>"
         )
     elif pictures.refuses(extra_picture(movie, row)):
-        picture = f"<p>{html.escape(OUTSIDE)}</p>"
+        picture = f"<p>{html.shown(OUTSIDE)}</p>"
     elif row.picture:
         picture = "<p>The picture cannot be shown here. Check its path.</p>"
     if row.picture or "native_picture_base64" in extra_picture(movie, row).extras:
@@ -374,7 +381,7 @@ def extra_page(
         f"<p><a href='{path}'>All Extras</a> · {html.escape(shown_title(movie))} · "
         f"{index + 1} of {len(rows)}</p>"
         f"<nav aria-label='Extras' class='catalog-links'>{neighbors}</nav>"
-        f"<h2>{html.escape(name)}</h2><section class='catalog-preview'><h3>Picture</h3>"
+        f"<h2>{extra_name(row, index + 1)}</h2><section class='catalog-preview'><h3>Picture</h3>"
         f"{picture or '<p>No picture.</p>'}{upload}</section>{edit}{_suggestions(service, lists)}"
     )
 
@@ -534,9 +541,9 @@ def sort_result(
     if not chosen:
         raise ValueError("No movies match that scope.")
     result = service.sort_extras([movie.number for movie in chosen], keys_from_form(form))
-    problems = "".join(f"<li>{html.escape(item)}</li>" for item in result.problems[:50])
+    problems = "".join(f"<li>{html.shown(item)}</li>" for item in result.problems[:50])
     return (
-        f"<p role='status'>{html.escape(result.summary())}</p>"
+        f"<p role='status'>{html.shown(result.summary())}</p>"
         + (f"<ul>{problems}</ul>" if problems else "")
         + "<p><a href='/manage'>Manage catalog</a></p>"
     )

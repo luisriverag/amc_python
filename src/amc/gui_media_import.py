@@ -9,6 +9,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 from typing import TYPE_CHECKING
 
+from .dialog_keys import ask_before_close
 from .export_settings import find_setting
 from .filename_rules import (
     STANDARD_RULES,
@@ -399,7 +400,7 @@ class RuleEditor:
             variable.trace_add("write", lambda *_args: self.change())
         self.example.trace_add("write", lambda *_args: self.test())
         self.fill(0)
-        dialog.bind("<Escape>", lambda _event: dialog.destroy())
+        ask_before_close(window, dialog, lambda: list(self.rules))
         make_modal(dialog, focus=self.table)
         parent.wait_window(dialog)
 

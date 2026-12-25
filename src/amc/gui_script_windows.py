@@ -10,6 +10,7 @@ from pathlib import Path
 from tkinter import messagebox, ttk
 from typing import TYPE_CHECKING
 
+from .dialog_keys import keep_tab
 from .gui_common import _SERVICE_ERRORS, make_modal, suggestion_box
 from .script_choices import script_choices
 from .script_properties import (
@@ -178,6 +179,7 @@ class ScriptEditor:
         self.code = tk.Text(self.dialog, width=78, height=22, wrap="none", undo=True)
         self.code.configure(inactiveselectbackground=self.code.cget("selectbackground"))
         self.code.grid(row=1, column=0, sticky="nsew")
+        keep_tab(self.code)
         self.code.insert("1.0", source)
         self.code.edit_reset()
         self.code.mark_set("insert", "1.0")

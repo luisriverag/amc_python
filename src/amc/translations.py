@@ -694,6 +694,10 @@ _COMMANDS = {
         "Tus cambios siguen en el editor.",
         "Vos modifications sont toujours dans l’éditeur.",
     ),
+    "Close this window and discard your unsaved changes?": (
+        "¿Cerrar la ventana y descartar los cambios sin guardar?",
+        "Fermer la fenêtre et abandonner les modifications non enregistrées ?",
+    ),
     "Close this editor and discard your unsaved changes?": (
         "¿Cerrar el editor y descartar los cambios sin guardar?",
         "Fermer l’éditeur et abandonner les modifications non enregistrées ?",

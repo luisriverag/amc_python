@@ -7,6 +7,7 @@ from functools import partial
 from tkinter import messagebox, ttk
 from typing import TYPE_CHECKING
 
+from . import dialog_keys
 from .translations import local
 
 if TYPE_CHECKING:
@@ -26,6 +27,7 @@ def describe(window: tk.Misc, names: dict) -> str:
 
 def install(window: CatalogWindow) -> None:
     localize_dialogs(window)
+    dialog_keys.install(window)
     window.table.configure(style="Catalog.Treeview")
     names: dict[tk.Widget, str] = {
         **window.search_controls,

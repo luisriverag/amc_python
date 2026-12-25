@@ -9,6 +9,7 @@ from tkinter import messagebox, ttk
 from typing import TYPE_CHECKING
 
 from .custom_fields import CustomField, field_parts, list_choices
+from .dialog_keys import ask_before_close
 from .field_options import add_part, join_parts, split_parts
 from .gui_common import make_modal, suggestion_box
 from .translations import local
@@ -169,7 +170,7 @@ class ValuesDialog:
         ttk.Button(buttons, text=local(dialog, "OK"), command=self.accept).pack(
             side="left", padx=(4, 0)
         )
-        dialog.bind("<Escape>", lambda _event: self.close())
+        ask_before_close(dialog, dialog, self.values, self.close)
         make_modal(dialog, focus=self.lines)
 
     def values(self) -> list[str]:

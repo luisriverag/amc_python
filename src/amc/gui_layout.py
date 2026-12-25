@@ -274,7 +274,7 @@ def _customize_toolbars(self: CatalogWindow) -> None:
         ("Restore defaults", reset),
     ):
         ttk.Button(actions, text=text, command=command).pack(side="left", padx=(0, 4))
-    ttk.Button(body, text="Apply", command=apply).pack(side="right")
+    ttk.Button(body, text="Apply", command=apply, default="active").pack(side="right")
     ttk.Button(body, text="Cancel", command=dialog.destroy).pack(side="right", padx=4)
     area.bind("<<ComboboxSelected>>", lambda _event: display(0))
     dialog.bind("<Escape>", lambda _event: dialog.destroy())
@@ -351,7 +351,7 @@ def _grid_settings_dialog(self: CatalogWindow) -> None:
     actions = ttk.Frame(body)
     actions.grid(row=6, column=0, columnspan=2, sticky="e")
     ttk.Button(actions, text="Cancel", command=dialog.destroy).pack(side="left", padx=4)
-    ttk.Button(actions, text="Apply", command=apply).pack(side="left")
+    ttk.Button(actions, text="Apply", command=apply, default="active").pack(side="left")
     dialog.bind("<Escape>", lambda _event: dialog.destroy())
     make_modal(dialog)
 
@@ -678,7 +678,7 @@ def _arrange_movie_columns(self: CatalogWindow) -> None:
     actions.pack(fill="x", pady=(8, 0))
     ttk.Button(actions, text="Move up", command=lambda: move(-1)).pack(side="left")
     ttk.Button(actions, text="Move down", command=lambda: move(1)).pack(side="left", padx=4)
-    ttk.Button(actions, text="Apply", command=apply_order).pack(side="right")
+    ttk.Button(actions, text="Apply", command=apply_order, default="active").pack(side="right")
     ttk.Button(actions, text="Cancel", command=dialog.destroy).pack(side="right", padx=4)
     dialog.bind("<Escape>", lambda _event: dialog.destroy())
     make_modal(dialog, focus=columns)
@@ -796,7 +796,7 @@ def _sort_movies_dialog(self: CatalogWindow) -> None:
 
     actions = ttk.Frame(body)
     actions.pack(fill="x", pady=(8, 0))
-    ttk.Button(actions, text="Apply", command=apply).pack(side="right")
+    ttk.Button(actions, text="Apply", command=apply, default="active").pack(side="right")
     ttk.Button(actions, text="Cancel", command=dialog.destroy).pack(side="right", padx=4)
     dialog.bind("<Escape>", lambda _event: dialog.destroy())
     make_modal(dialog, focus=controls[0][0])

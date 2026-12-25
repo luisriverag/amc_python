@@ -14,6 +14,7 @@ from .custom_fields import (
     populated_custom_fields,
     template_tags,
 )
+from .dialog_keys import ask_before_close
 from .field_definitions import (
     KIND_LABELS,
     DefinitionsPlan,
@@ -77,7 +78,7 @@ class FieldDefinitionsDialog:
             )
             for widget in self._controls:
                 widget["state"] = "disabled"
-        dialog.bind("<Escape>", lambda _event: dialog.destroy())
+        ask_before_close(window, dialog, self.is_changed)
         make_modal(dialog, focus=self.picker)
 
     def say(self, text: str) -> str:

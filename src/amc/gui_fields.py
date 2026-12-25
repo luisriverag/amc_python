@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 from .catalog import CatalogProperties
 from .custom_fields import CUSTOM_FIELD_TYPES
+from .dialog_keys import ask_before_close
 from .gui_common import _SERVICE_ERRORS, make_modal
 from .gui_suggestions import list_box
 from .new_records import EXTRA_FIELDS, MOVIE_TEXT_FIELDS, default_values
@@ -65,8 +66,10 @@ def edit_catalog_properties(self: CatalogWindow) -> None:
     close = ttk.Button(buttons, text="Cancel" if editable else "Close", command=dialog.destroy)
     close.pack(side="left")
     if editable:
-        ttk.Button(buttons, text="Save", command=save_edit).pack(side="left", padx=(4, 0))
-    dialog.bind("<Escape>", lambda _event: dialog.destroy())
+        ttk.Button(buttons, text="Save", command=save_edit, default="active").pack(
+            side="left", padx=(4, 0)
+        )
+    ask_before_close(self, dialog)
     make_modal(dialog, focus=entries[0] if editable else close)
 
 
@@ -136,8 +139,10 @@ def edit_new_record_defaults(self: CatalogWindow) -> None:
     buttons = ttk.Frame(dialog)
     buttons.pack(anchor="e", padx=8, pady=8)
     ttk.Button(buttons, text=local(self, "Cancel"), command=dialog.destroy).pack(side="left")
-    ttk.Button(buttons, text=local(self, "Save"), command=accept).pack(side="left", padx=(4, 0))
-    dialog.bind("<Escape>", lambda _event: dialog.destroy())
+    ttk.Button(buttons, text=local(self, "Save"), command=accept, default="active").pack(
+        side="left", padx=(4, 0)
+    )
+    ask_before_close(self, dialog)
     make_modal(dialog, focus=fields["category"])
 
 
@@ -190,6 +195,6 @@ def add_custom_field_definition(self: CatalogWindow) -> None:
     buttons = ttk.Frame(dialog)
     buttons.grid(row=4, column=0, columnspan=2, sticky="e", padx=8, pady=8)
     ttk.Button(buttons, text="Cancel", command=dialog.destroy).pack(side="left")
-    ttk.Button(buttons, text="Add", command=accept).pack(side="left", padx=(4, 0))
-    dialog.bind("<Escape>", lambda _event: dialog.destroy())
+    ttk.Button(buttons, text="Add", command=accept, default="active").pack(side="left", padx=(4, 0))
+    ask_before_close(self, dialog)
     make_modal(dialog, focus=fields["Tag"])

@@ -9,6 +9,7 @@ from dataclasses import replace
 from tkinter import messagebox, ttk
 from typing import TYPE_CHECKING
 
+from .dialog_keys import ask_before_close
 from .gui_common import make_modal
 from .search_sites import (
     DEFAULT_SITES,
@@ -83,7 +84,7 @@ class SearchSitesDialog:
         for variable in (self.name, self.address):
             variable.trace_add("write", lambda *_args: self.change())
         self.fill(0)
-        self.dialog.bind("<Escape>", lambda _event: self.dialog.destroy())
+        ask_before_close(window, self.dialog, lambda: list(self.sites))
         make_modal(self.dialog, focus=self.table)
 
     def say(self, text: str) -> str:

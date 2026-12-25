@@ -18,6 +18,7 @@ from tkinterweb import HtmlFrame
 
 from .catalog import Catalog
 from .custom_fields import custom_field_definitions
+from .dialog_keys import keep_tab
 from .gui_folders import pick
 from .html_template import (
     _Layout,
@@ -162,6 +163,7 @@ class TemplateEditor:
         # The preview asks for more room than the text, so start with equal halves. A pane
         # that gets no width is hidden and cannot take the focus.
         split.bind("<Configure>", partial(self._start_with_halves, split))
+        keep_tab(self.source)
         self.source.bind("<<Modified>>", self._modified)
         self._bind_keys()
         self._show(DEFAULT, None)

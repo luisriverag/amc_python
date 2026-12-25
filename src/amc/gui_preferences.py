@@ -22,6 +22,7 @@ from .desktop_options import (
     PICTURE_BACKGROUNDS,
     START_WITH,
 )
+from .dialog_keys import ask_before_close
 from .folders import KINDS, MODES, FolderRule, FolderSettings
 from .gui_common import make_modal, parse_history_limit
 from .gui_media_import import MediaPage
@@ -419,7 +420,7 @@ class PreferencesWindow:
         self.page_list.bind("<<ListboxSelect>>", lambda _event: self.show())
         dialog.bind("<Control-Next>", lambda _event: self.step(1))
         dialog.bind("<Control-Prior>", lambda _event: self.step(-1))
-        dialog.bind("<Escape>", lambda _event: dialog.destroy())
+        ask_before_close(window, dialog)
         dialog.bind("<Return>", self.pressed_return)
         self.open([kind.title for kind in PAGES].index(page) if page else 0)
         dialog.resizable(False, False)

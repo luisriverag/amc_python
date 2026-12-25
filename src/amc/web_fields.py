@@ -47,8 +47,14 @@ _MULTI_FLAGS = ("multi_values", "remove_parentheses", "patch_values")
 _LISTED_VALUES = 1000
 
 
-def definition_revision(definition: CustomFieldDefinition) -> str:
-    return hashlib.sha256(json.dumps(asdict(definition), sort_keys=True).encode()).hexdigest()
+def definition_revision(definition: CustomFieldDefinition, metadata: dict[str, object]) -> str:
+    """Identify all that the form of a definition shows. Older defaults are stored elsewhere."""
+    try:
+        default = current_default(metadata, definition)
+    except ValueError:
+        default = ""
+    values = [asdict(definition), default]
+    return hashlib.sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()
 
 
 def _group(title: str, body: str) -> str:
@@ -122,7 +128,7 @@ def definitions_page(service: CatalogService, csrf: str) -> str:
     definitions = custom_field_definitions(metadata)
     entries = []
     for field in definitions:
-        revision = definition_revision(field)
+        revision = definition_revision(field, metadata)
         choices = (
             text_input(
                 "choices", "List choices (one per line)", "\n".join(field.choices), kind="textarea"

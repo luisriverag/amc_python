@@ -397,12 +397,16 @@ def update_notice() -> str:
 
 
 def renumber_form(
-    csrf: str, count: int, metadata: dict[str, object], chosen: Mapping[str, str] | None = None
+    csrf: str,
+    count: int,
+    metadata: dict[str, object],
+    chosen: Mapping[str, str] | None = None,
+    mark: str = "",
 ) -> str:
     return post_form(
         "/manage/renumber",
         csrf,
-        f"<p>Give all {count} movies new, consecutive numbers. "
+        mark + f"<p>Give all {count} movies new, consecutive numbers. "
         "You can undo this on the Manage catalog page.</p>"
         + sort_fields(metadata, chosen)
         + "<label>First number <input type='number' name='start' min='1' value='1' required></label>"

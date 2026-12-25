@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from datetime import date
 from pathlib import Path
@@ -83,15 +83,26 @@ def store_defaults(metadata: dict[str, object], values: Mapping[str, Any]) -> No
 
 
 def default_picture(
-    metadata: Mapping[str, object], catalog: Path | None, name: str = "picture"
+    metadata: Mapping[str, object],
+    catalog: Path | None,
+    name: str = "picture",
+    keeps: Callable[[str], bool] | None = None,
 ) -> str:
-    """Return the link of a default picture. A file that is gone is left out."""
+    """Return the link of a default picture. A file that is gone is left out.
+
+    *keeps* decides this in place of a look at the disk.
+    """
     link = str(default_values(metadata).get(name, ""))
-    return link if catalog is not None and link and linked_picture_path(link, catalog) else ""
+    if catalog is None or not link:
+        return ""
+    return link if (keeps(link) if keeps else linked_picture_path(link, catalog)) else ""
 
 
 def apply_movie_defaults(
-    movie: Movie, metadata: Mapping[str, object], catalog: Path | None = None
+    movie: Movie,
+    metadata: Mapping[str, object],
+    catalog: Path | None = None,
+    keeps: Callable[[str], bool] | None = None,
 ) -> Movie:
     """Fill a new, empty movie. *catalog* is the file that a picture link starts from."""
     values = default_values(metadata)
@@ -99,19 +110,22 @@ def apply_movie_defaults(
     data = {name: values[name] for name in names if name in values}
     if values.get("date_today"):
         data["date"] = date.today().isoformat()
-    if picture := default_picture(metadata, catalog):
+    if picture := default_picture(metadata, catalog, keeps=keeps):
         data["picture"] = picture
     return Movie.from_dict({**movie.to_dict(), **data}) if data else movie
 
 
 def apply_extra_defaults(
-    row: SupplementaryRow, metadata: Mapping[str, object], catalog: Path | None = None
+    row: SupplementaryRow,
+    metadata: Mapping[str, object],
+    catalog: Path | None = None,
+    keeps: Callable[[str], bool] | None = None,
 ) -> SupplementaryRow:
     """Fill a new, empty Extra."""
     values = default_values(metadata)
     return replace(
         row,
-        picture=default_picture(metadata, catalog, "extra_picture"),
+        picture=default_picture(metadata, catalog, "extra_picture", keeps),
         category=str(values.get("extra_category", "")),
         tag=str(values.get("extra_tag", "")),
         created_by=str(values.get("extra_created_by", "")),

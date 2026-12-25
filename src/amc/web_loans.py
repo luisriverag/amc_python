@@ -9,7 +9,7 @@ from urllib.parse import urlencode
 from .application import CatalogService
 from .model import Movie
 from .title_display import shown_title
-from .web_edit import movie_revision, post_form, text_input
+from .web_edit import check_file_mark, file_mark, movie_revision, post_form, text_input
 from .web_tools import _box, movie_numbers
 
 _ROWS = 500
@@ -83,16 +83,19 @@ def loans_page(
     else:
         body += "<p>No movies are on loan.</p>"
     if csrf:
-        body += _edit_forms(csrf, counts, borrower, numbers)
+        body += _edit_forms(csrf, counts, borrower, numbers, file_mark(service.file_revision))
     return body + "<p><a href='/loan-history'>Loan history</a></p>"
 
 
-def _edit_forms(csrf: str, counts: list[tuple[str, int]], borrower: str, numbers: str) -> str:
+def _edit_forms(
+    csrf: str, counts: list[tuple[str, int]], borrower: str, numbers: str, mark: str
+) -> str:
     options = "".join(f"<option value='{html.escape(name, quote=True)}'>" for name, _ in counts)
     check_out = post_form(
         "/manage/loans",
         csrf,
         _hidden(borrower)
+        + mark
         + text_input("numbers", "Movie numbers, such as 1, 4, 7", numbers)
         + text_input("borrower", "Borrower", borrower, suggestions="loan-borrowers")
         + f"<datalist id='loan-borrowers'>{options}</datalist>"
@@ -115,7 +118,7 @@ def _edit_forms(csrf: str, counts: list[tuple[str, int]], borrower: str, numbers
         result += f"<h2>Delete {html.escape(borrower)}</h2>" + post_form(
             "/manage/loans",
             csrf,
-            f"<input type='hidden' name='name' value='{html.escape(borrower, quote=True)}'>"
+            f"<input type='hidden' name='name' value='{html.escape(borrower, quote=True)}'>{mark}"
             f"<label><input type='checkbox' name='confirm' value='{count}' required> "
             f"{confirm}</label><button name='action' value='remove'>Delete borrower</button>",
         )
@@ -129,6 +132,8 @@ def change_loans(service: CatalogService, form: Mapping[str, str]) -> str:
         "include_media_label": form.get("same_label") == "1",
         "include_native_number": form.get("same_number") == "1",
     }
+    if action in {"out", "remove"}:
+        check_file_mark(form, service.file_revision)
     if action == "in":
         names = [name.removeprefix("in_") for name in form if name.startswith("in_")]
         if not names:

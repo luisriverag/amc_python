@@ -8,6 +8,7 @@ from dataclasses import fields
 from typing import Any
 
 from .model import Movie
+from .reader_view import with_private_values
 
 MOVIE_PATH = re.compile(r"/api/v1/movies/([1-9][0-9]{0,18})(/picture)?")
 MAX_BATCH_MOVIES = 250
@@ -52,6 +53,7 @@ def movie_input(body: object, *, current: Movie | None = None, patch: bool = Fal
     data["number"] = current.number
     if patch and "extras" in body:
         data["extras"] = {**current.extras, **body["extras"]}
+    with_private_values(data, current)
     if data["picture"] != current.picture:
         data["extras"] = dict(data["extras"])
         data["extras"].pop("native_picture_base64", None)

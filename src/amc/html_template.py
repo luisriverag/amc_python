@@ -48,10 +48,12 @@ from pathlib import Path, PureWindowsPath
 from .catalog import Catalog
 from .custom_fields import shown_custom_fields
 from .model import Movie
+from .picture_access import OUTSIDE, PictureAccess, leaves_folder
 from .picture_tools import check_picture_size, picture_suffix, shrink_picture
 from .presentation import (
     COLOR_TAGS,
     PICTURE_STATUS,
+    FolderNames,
     linked_picture_path,
     picture_status,
     poster_source,
@@ -236,6 +238,7 @@ def export_html_template(
     pictures_only_if_missing: bool = False,
     extra_pictures: bool = False,
     picture_problems: list[str] | None = None,
+    picture_folders: tuple[Path, ...] = (),
     catalog_path: str | Path | None = None,
     max_width: int | None = None,
     max_height: int | None = None,
@@ -251,8 +254,8 @@ def export_html_template(
     every path written. Nothing is written until every template has rendered
     successfully — a partially-written export is worse than none.
 
-    With *picture_problems*, only verified pictures from the catalog's folder are
-    copied. The others are skipped and described in that list. The web server
+    With *picture_problems*, only verified pictures from the catalog's folder and
+    *picture_folders* are copied. The others are skipped and described in that list. The web server
     uses this, because an editor there can link any path.
 
     *max_width* and *max_height* limit the size of the copies. A picture that
@@ -278,12 +281,19 @@ def export_html_template(
         if catalog_path is None:
             raise ValueError("catalog_path is required when copying pictures")
         seen: dict[str, tuple[Path, bytes]] = {}
+        names: FolderNames = {}
 
         def add(holder: Movie, fallback: str, *, extra: bool) -> Path | None:
-            poster = poster_source(holder, Path(catalog_path))
+            if picture_problems is None:
+                poster = poster_source(holder, Path(catalog_path))
+            else:
+                access = PictureAccess(Path(catalog_path), picture_folders)
+                poster = access.source(holder, names)
+                if poster is None and leaves_folder(holder.picture):
+                    picture_problems.append(f"{fallback}: {OUTSIDE}")
             if poster is None:
                 return None
-            data = _picture_data(poster, Path(catalog_path), fallback, picture_problems)
+            data = _picture_data(poster, fallback, picture_problems)
             if data is None:
                 return None
             if resize:
@@ -439,20 +449,13 @@ def _same_content(path: Path, data: bytes) -> bool:
         return False
 
 
-def _picture_data(
-    source: tuple[str, str], catalog_path: Path, label: str, problems: list[str] | None
-) -> bytes | None:
-    """Read a picture. With *problems*, note and skip one that is outside or damaged."""
+def _picture_data(source: tuple[str, str], label: str, problems: list[str] | None) -> bytes | None:
+    """Read a picture. With *problems*, note and skip one that is damaged."""
     kind, value = source
     if problems is None:
         return base64.b64decode(value) if kind == "data" else Path(value).read_bytes()
     try:
-        if kind == "data":
-            data = base64.b64decode(value)
-        elif Path(value).resolve().is_relative_to(catalog_path.resolve().parent):
-            data = Path(value).read_bytes()
-        else:
-            raise ValueError("The picture is outside the catalog folder.")
+        data = base64.b64decode(value) if kind == "data" else Path(value).read_bytes()
         picture_suffix(data)
     except (OSError, ValueError) as error:
         reason = "The file could not be read." if isinstance(error, OSError) else error

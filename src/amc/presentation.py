@@ -6,7 +6,7 @@ import base64
 import ntpath
 import os
 import unicodedata
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path, PureWindowsPath
 
 from .model import Movie
@@ -80,8 +80,18 @@ def poster_source(movie: Movie, catalog_path: Path) -> tuple[str, str] | None:
 FolderNames = dict[Path, "dict[str, Path | None]"]
 
 
+def _is_file(path: Path) -> bool:
+    try:
+        return path.is_file()
+    except (OSError, ValueError):  # Such as a link that is longer than a path can be.
+        return False
+
+
 def linked_picture_path(
-    picture: str, catalog_path: Path, names: FolderNames | None = None
+    picture: str,
+    catalog_path: Path,
+    names: FolderNames | None = None,
+    allowed: Callable[[Path], bool] | None = None,
 ) -> Path | None:
     """Resolve an AMC picture link relative to its catalog, including Windows case.
 
@@ -91,6 +101,7 @@ def linked_picture_path(
     when the catalog and picture folder are opened on Linux.
 
     *names* remembers the files of the folder while many links are resolved.
+    *allowed* says which files may be used. No other file is looked for on the disk.
     """
     picture = picture.strip().strip('"')
     if not picture:
@@ -111,7 +122,9 @@ def linked_picture_path(
                     break
     candidates.extend(root / windows_path.name for root in catalog_roots)
     for candidate in candidates:
-        if candidate.is_file():
+        if allowed is not None and not allowed(candidate):
+            continue
+        if _is_file(candidate):
             return candidate
         for root in catalog_roots:
             try:
@@ -119,7 +132,9 @@ def linked_picture_path(
             except ValueError:
                 continue
             recovered = _case_insensitive_path(root, relative)
-            if recovered is not None and recovered.is_file():
+            if recovered is None or not _is_file(recovered):
+                continue
+            if allowed is None or allowed(recovered):
                 return recovered
     # Some AMC catalogs retain a stale relative folder after the catalog and
     # its picture directory are moved together. As a final bounded fallback,
@@ -133,7 +148,7 @@ def linked_picture_path(
         else:
             found = names[root]
         recovered = found.get(_fold(windows_path.name))
-        if recovered is not None:
+        if recovered is not None and (allowed is None or allowed(recovered)):
             return recovered
     return None
 

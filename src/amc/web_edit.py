@@ -10,6 +10,7 @@ import re
 import secrets
 import time
 from collections.abc import Iterable, Mapping
+from dataclasses import asdict
 from datetime import date
 from http.cookies import CookieError, SimpleCookie
 from pathlib import Path
@@ -19,14 +20,18 @@ from .catalog import Catalog
 from .custom_fields import editable_custom_fields, with_custom_values
 from .model import Movie
 from .new_records import EXTRA_FIELDS, MOVIE_TEXT_FIELDS, PICTURES, default_values
-from .presentation import COLOR_TAGS, file_details, linked_picture_path
+from .picture_access import PictureAccess
+from .presentation import COLOR_TAGS, file_details
 from .schema_review import new_movie
 from .suggestion_lists import NO_LISTS, SuggestionLists, suggested_values
 from .suggestions import SUGGESTED_EXTRA_FIELDS, SUGGESTED_FIELDS
 from .translations import command_label
+from .web_access import KNOWN_COOKIE, SignInLimit, same
+from .write_guard import Revision
 
 COOKIE = "amc_editor"
 SESSION_SECONDS = 8 * 60 * 60
+ACCOUNT_SESSIONS = 256
 GROUPS = {
     "Identification": (
         "title",
@@ -76,6 +81,15 @@ INTEGER_FIELDS = (
 DECIMAL_FIELDS = ("rating", "user_rating", "framerate")
 
 
+def _cookie(header: str, name: str) -> str:
+    cookies: SimpleCookie = SimpleCookie()
+    try:
+        cookies.load(header)
+    except CookieError:
+        return ""
+    return cookies[name].value if name in cookies else ""
+
+
 class EditorAuth:
     def __init__(
         self,
@@ -100,16 +114,63 @@ class EditorAuth:
             or len(set(self.readers.values())) != len(self.readers)
         ):
             raise ValueError("Reader accounts require unique names and distinct non-empty secrets")
+        # Readers get signed values, so the editor secret must not be the key.
+        self._key = secrets.token_bytes(32)
         self._active: dict[str, str | None] = {}
         self._lock = Lock()
+        self.limit = SignInLimit()
 
     def authenticate(self, candidate: str) -> str | None:
+        """Return a new session, or None for a wrong secret."""
+        # Compare with every secret, so that the time does not tell which one is close.
+        reader = [name for name, key in dict(self.readers).items() if same(key, candidate)]
         if self.verify_secret(candidate):
             return self.issue()
-        for name, key in self.readers.items():
-            if hmac.compare_digest(key.encode(), candidate.encode()):
-                return self.issue(name)
-        return None
+        return self.issue(reader[0]) if reader else None
+
+    def reader_sessions(self) -> dict[str, int]:
+        """Count the open sessions of each reader account."""
+        with self._lock:
+            self._prune()
+            names = list(self._active.values())
+            return {name: names.count(name) for name in self.readers}
+
+    def block_reader(self, name: str) -> set[str]:
+        """End the sessions of one reader, and refuse the secret until the server restarts."""
+        with self._lock:
+            if name not in self.readers:
+                raise ValueError("This reader account is blocked already or does not exist.")
+            self.readers = {key: item for key, item in self.readers.items() if key != name}
+            ended = {token for token, reader in self._active.items() if reader == name}
+            for token in ended:
+                del self._active[token]
+            return ended
+
+    def _prune(self) -> None:
+        """Forget the sessions that are over."""
+        now = time.time()
+        for token in list(self._active):
+            if not 0 <= now - int(token.partition(".")[0]) < SESSION_SECONDS:
+                del self._active[token]
+
+    def known_cookie(self, token: str, *, secure: bool = False) -> str:
+        """Return a cookie that names the account of a new session. It gives no rights.
+
+        All browsers of one account share the mark, so a reader cannot collect several.
+        """
+        with self._lock:
+            reader = self._active.get(token)
+        value = self._sign("account", "editor" if reader is None else f"reader {reader}")[:24]
+        return (
+            f"{KNOWN_COOKIE}={value}.{self._sign('known', value)}; Path=/login; "
+            f"Max-Age={365 * 24 * 3600}; HttpOnly; SameSite=Strict"
+            f"{'; Secure' if self.secure or secure else ''}"
+        )
+
+    def known(self, header: str) -> str:
+        """Return the mark of a browser that has signed in before, or nothing."""
+        value, _, signature = _cookie(header, KNOWN_COOKIE).rpartition(".")
+        return value if value and same(self._sign("known", value), signature) else ""
 
     def editor(self, token: str) -> bool:
         with self._lock:
@@ -123,29 +184,30 @@ class EditorAuth:
                 self._active.pop(token, None)
 
     def _sign(self, context: str, value: str) -> str:
-        return hmac.digest(self.secret, f"{context}:{value}".encode(), "sha256").hex()
+        return hmac.digest(self._key, f"{context}:{value}".encode(), "sha256").hex()
 
     def verify_secret(self, candidate: str) -> bool:
-        return hmac.compare_digest(self.secret, candidate.encode())
+        return same(self.secret.decode(), candidate)
 
     def issue(self, reader: str | None = None) -> str:
         payload = f"{int(time.time())}.{secrets.token_urlsafe(24)}"
         token = f"{payload}.{self._sign('session', payload)}"
         with self._lock:
-            if len(self._active) >= 1024:
-                self._active.pop(next(iter(self._active)))
+            self._prune()
+            # Many sessions of one account must not end the sessions of the others.
+            own = [key for key, name in self._active.items() if name == reader]
+            others = [key for key, name in self._active.items() if name is not None]
+            if len(own) >= ACCOUNT_SESSIONS:
+                del self._active[own[0]]
+            elif len(self._active) >= 1024:
+                del self._active[(others or own)[0]]
             self._active[token] = reader
         return token
 
     def session(self, header: str) -> str | None:
-        cookies: SimpleCookie = SimpleCookie()
-        try:
-            cookies.load(header)
-        except CookieError:
+        token = _cookie(header, COOKIE)
+        if not token:
             return None
-        if COOKIE not in cookies:
-            return None
-        token = cookies[COOKIE].value
         with self._lock:
             if token not in self._active:
                 return None
@@ -162,10 +224,10 @@ class EditorAuth:
         payload = ".".join(parts[:2])
         return token if hmac.compare_digest(self._sign("session", payload), parts[-1]) else None
 
-    def cookie(self, token: str = "") -> str:
+    def cookie(self, token: str = "", *, secure: bool = False) -> str:
         max_age = SESSION_SECONDS if token else 0
-        secure = "; Secure" if self.secure else ""
-        return f"{COOKIE}={token}; Path=/; Max-Age={max_age}; HttpOnly; SameSite=Strict{secure}"
+        flag = "; Secure" if self.secure or secure else ""
+        return f"{COOKIE}={token}; Path=/; Max-Age={max_age}; HttpOnly; SameSite=Strict{flag}"
 
     def csrf(self, token: str) -> str:
         return self._sign("csrf", token)
@@ -231,6 +293,36 @@ def suggestion_lists(values: dict[str, list[str]]) -> str:
     )
 
 
+def form_revision(value: object) -> str:
+    """Identify what a form shows, to notice a change by someone else before it is saved."""
+    text = json.dumps(value, sort_keys=True, ensure_ascii=True, default=str)
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def check_form(form: Mapping[str, str], value: object) -> None:
+    if form.get("revision", "") != form_revision(value):
+        raise ValueError(
+            "These values changed after the form was opened. Open the page again and compare."
+        )
+
+
+def file_mark(version: Revision) -> str:
+    """Return the hidden field of a form that changes the whole catalog."""
+    return f"<input type='hidden' name='catalog_revision' value='{form_revision(version)}'>"
+
+
+def check_file_mark(form: Mapping[str, str], version: Revision) -> None:
+    """Refuse a page that was opened before the last change of the catalog."""
+    if form.get("catalog_revision", form_revision(version)) != form_revision(version):
+        raise ValueError(
+            "The catalog changed after this page was opened. Open the page again and check it."
+        )
+
+
+def _revision_field(value: object) -> str:
+    return f"<input type='hidden' name='revision' value='{form_revision(value)}'>"
+
+
 PROPERTY_LABELS = {
     "owner": "Owner",
     "mail": "Email",
@@ -257,7 +349,7 @@ def properties_form(catalog: Catalog, csrf: str, path: Path) -> str:
     form = post_form(
         "/manage/properties",
         csrf,
-        fields + "<button>Save</button>",
+        _revision_field(asdict(catalog.properties)) + fields + "<button>Save</button>",
         attributes="class='editor-form'",
     )
     return form + f"<h2>Catalog file</h2><dl>{details}</dl>"
@@ -296,7 +388,8 @@ def defaults_form(catalog: Catalog, csrf: str, lists: SuggestionLists = NO_LISTS
     return post_form(
         "/manage/defaults",
         csrf,
-        f"<fieldset><legend>New movies</legend>{movies}{box('checked', 'Checked')}"
+        _revision_field(stored)
+        + f"<fieldset><legend>New movies</legend>{movies}{box('checked', 'Checked')}"
         f"{box('date_today', 'Set the date to today')}</fieldset>"
         f"<fieldset><legend>New Extras</legend>{extras}{box('extra_checked', 'Checked')}</fieldset>"
         "<button>Save</button>",
@@ -315,21 +408,22 @@ def defaults_form(catalog: Catalog, csrf: str, lists: SuggestionLists = NO_LISTS
     )
 
 
-def check_default_pictures(catalog: Catalog, path: Path, form: Mapping[str, str]) -> None:
-    """Allow a default picture from the web only inside the catalog's folder."""
+def check_default_pictures(
+    catalog: Catalog, pictures: PictureAccess, form: Mapping[str, str]
+) -> None:
+    """Allow a default picture from the web only where the server may read pictures."""
     stored = default_values(catalog.metadata)
     for name in PICTURES:
         link = form.get(name, "").strip()
         if not link or link == stored.get(name):
             continue
-        found = linked_picture_path(link, path)
-        if found is None or not found.resolve().is_relative_to(path.resolve().parent):
+        if pictures.find(link) is None:
             raise ValueError("Enter a picture file that is inside the catalog's folder.")
 
 
-def movie_to_add(metadata: dict[str, object], path: Path) -> Movie:
+def movie_to_add(metadata: dict[str, object], pictures: PictureAccess) -> Movie:
     """Return the start of a new movie: the defaults that the form does not show."""
-    movie = new_movie(metadata, path)
+    movie = new_movie(metadata, pictures.catalog, pictures.keeps)
     return Movie(checked=movie.checked, picture=movie.picture)
 
 

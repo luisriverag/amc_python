@@ -126,6 +126,8 @@ class CatalogService:
         self.backup_limit = 0
         # New pictures that are stored or copied follow this job. None keeps them as they are.
         self.picture_job: PictureJob | None = None
+        # Folders outside the catalog folder that the web server may read pictures from.
+        self.picture_folders: tuple[Path, ...] = ()
 
     @property
     def file_revision(self) -> Revision:
@@ -1407,6 +1409,7 @@ class CatalogService:
             "catalog_folder",
             include=include,
             inside_only=inside_only,
+            folders=self.picture_folders,
             naming=naming or PictureNaming(),
         )
         return export_pictures(
@@ -1893,6 +1896,7 @@ class CatalogService:
             pictures_only_if_missing=pictures_only_if_missing,
             extra_pictures=extra_pictures,
             picture_problems=picture_problems,
+            picture_folders=self.picture_folders,
             catalog_path=self.path,
             max_width=max_width,
             max_height=max_height,

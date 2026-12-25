@@ -9,7 +9,7 @@ from urllib.parse import urlencode
 from .application import CatalogService
 from .model import Movie
 from .title_display import shown_title
-from .web_edit import post_form, text_input
+from .web_edit import movie_revision, post_form, text_input
 from .web_tools import _box, movie_numbers
 
 _ROWS = 500
@@ -46,7 +46,8 @@ def loans_page(
     rows = "".join(
         "<tr>"
         + (
-            f"<td><label><input type='checkbox' name='in_{movie.number}' value='1'>"
+            f"<td><label><input type='checkbox' name='in_{movie.number}' "
+            f"value='{movie_revision(movie)}'>"
             f"<span class='sr-only'>Select {_title(movie)}</span></label></td>"
             if csrf
             else ""
@@ -132,7 +133,13 @@ def change_loans(service: CatalogService, form: Mapping[str, str]) -> str:
         names = [name.removeprefix("in_") for name in form if name.startswith("in_")]
         if not names:
             raise ValueError("Select the movies to check in.")
-        service.check_in_many(movie_numbers(",".join(names)), **groups)
+        returned = movie_numbers(",".join(names))
+        shown_as = {movie.number: movie_revision(movie) for movie in service.movies_lent_to("")}
+        for number in returned:
+            # A number can belong to another movie or borrower since the page was opened.
+            if form.get(f"in_{number}") not in {"1", shown_as.get(number)}:
+                raise ValueError("A movie changed. Reload the page and select the movies again.")
+        service.check_in_many(returned, **groups)
     elif action == "out":
         numbers = movie_numbers(form.get("numbers", ""))
         known = {movie.number for movie in service.catalog}

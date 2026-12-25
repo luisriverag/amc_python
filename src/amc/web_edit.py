@@ -369,7 +369,7 @@ def _form_text(raw: str, previous: str) -> str:
 def movie_from_post(
     movie: Movie, metadata: dict[str, object], values: dict[str, str], *, lang: str = "en"
 ) -> Movie:
-    from .web_fields import posted_value
+    from .web_fields import fields_revision, posted_value
 
     data = movie.to_dict()
     for names in GROUPS.values():
@@ -406,7 +406,13 @@ def movie_from_post(
         raise ValueError("A title is required.")
     replacement = Movie.from_dict(data)
     changes = {}
-    for index, field in enumerate(editable_custom_fields(movie, metadata)):
+    fields = editable_custom_fields(movie, metadata)
+    revision = fields_revision(fields)
+    if values.get("custom_revision", revision) != revision:
+        raise ValueError(
+            "The custom fields of this catalog changed. Enter their values again and save."
+        )
+    for index, field in enumerate(fields):
         value = values.get(f"custom_{index}", field.value)
         if field.kind == "ftText":
             value = _form_text(value, field.value)

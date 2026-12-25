@@ -27,7 +27,7 @@ from .field_options import (
 )
 from .model import Movie
 from .schema_review import DEFAULTS, current_default, drop_old_default
-from .storage import load, save_xml
+from .storage import check_export_target, load, save_xml
 
 KIND_LABELS = {kind: label for label, kind in CUSTOM_FIELD_TYPES.items()}
 _LAYOUT = ("column_settings", "gui_properties", "other_properties")
@@ -65,8 +65,13 @@ class DefinitionsPlan:
         return any(change.action != "Keep" for change in self.changes)
 
 
-def export_definitions(catalog: Catalog, path: str | Path) -> int:
-    """Write the definitions as the original field manager does: a catalog without movies."""
+def export_definitions(catalog: Catalog, path: str | Path, source: Path | None = None) -> int:
+    """Write the definitions as the original field manager does: a catalog without movies.
+
+    *source* is the catalog's own file, which the export must not replace.
+    """
+    if source is not None:
+        check_export_target(path, source)
     if not custom_field_definitions(catalog.metadata):
         raise ValueError("This catalog has no custom fields.")
     target = Path(path)

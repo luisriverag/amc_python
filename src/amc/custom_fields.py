@@ -24,6 +24,7 @@ from .field_options import (
 )
 from .model import Movie
 from .storage import _XML_FIELDS
+from .xml_text import read_fragment, write_fragment
 
 CUSTOM_FIELD_TYPES = {
     "String": "ftString",
@@ -289,7 +290,7 @@ def _xml_sections(movie: Movie) -> list[tuple[int, ET.Element]]:
     sections = []
     for index, fragment in enumerate(fragments):
         try:
-            node = ET.fromstring(fragment)
+            node = read_fragment(fragment)
         except (ET.ParseError, TypeError):
             continue
         if node.tag == "CustomFields":
@@ -499,7 +500,7 @@ def with_custom_values(movie: Movie, metadata: dict[str, object], changes: dict[
                 section.set(tag, value)
             else:
                 section.attrib.pop(tag, None)
-            fragments[index] = ET.tostring(section, encoding="unicode")
+            fragments[index] = write_fragment(section)
         extras["xml_movie_sections"] = fragments
     return replace(movie, extras=extras)
 

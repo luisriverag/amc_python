@@ -27,7 +27,10 @@ class EntryFile:
             return {}
         if self.path.stat().st_size > _FILE_LIMIT:
             raise ValueError("The file with suggestion lists is too large.")
-        document = json.loads(self.path.read_text(encoding="utf-8"))
+        try:
+            document = json.loads(self.path.read_text(encoding="utf-8"))
+        except RecursionError as error:
+            raise ValueError("The file with suggestion lists is not valid.") from error
         if not isinstance(document, dict):
             raise ValueError("The file with suggestion lists is not valid.")
         return document

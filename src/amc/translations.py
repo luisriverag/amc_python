@@ -792,7 +792,7 @@ _COMMANDS = {
     "Description": ("Descripción", "Description"),
     "Discard changes?": ("¿Descartar cambios?", "Abandonner les modifications ?"),
     "Display name": ("Nombre visible", "Nom affiché"),
-    "Drag to pan": ("Arrastrar para desplazar", "Faire glisser pour déplacer"),
+    "Drag to pan": ("Arrastrar para desplazar", "Glisser pour déplacer"),
     "Edit Script": ("Editar guion", "Modifier le script"),
     "Producer": ("Productor", "Production"),
     "Media type": ("Tipo de soporte", "Type de support"),
@@ -1924,7 +1924,7 @@ _COMMANDS = {
     "Choose Files": ("Elegir archivos", "Choisir des fichiers"),
     "{count} file(s) chosen": ("{count} archivo(s) elegido(s)", "{count} fichier(s) choisi(s)"),
     "Include subfolders": ("Incluir subcarpetas", "Inclure les sous-dossiers"),
-    "Common Video Types": ("Tipos de vídeo comunes", "Types de vidéo courants"),
+    "Common Video Types": ("Tipos comunes", "Types courants"),
     "Fields to fill": ("Campos que rellenar", "Champs à remplir"),
     "Choose a folder or files first.": (
         "Elige primero una carpeta o archivos.",
@@ -1934,7 +1934,7 @@ _COMMANDS = {
     "Blank has no limit.": ("Vacío: sin límite.", "Vide : sans limite."),
     "File extensions": ("Extensiones de archivo", "Extensions de fichier"),
     "Clean up file names": ("Limpiar los nombres de archivo", "Nettoyer les noms de fichiers"),
-    "Edit Replacements": ("Editar sustituciones", "Modifier les remplacements"),
+    "Edit Replacements": ("Sustituciones", "Remplacements"),
     "Join the parts of one movie (CD1, CD2)": (
         "Unir las partes de una película (CD1, CD2)",
         "Réunir les parties d’un film (CD1, CD2)",
@@ -2496,7 +2496,7 @@ _COMMANDS = {
         "Guardar las imágenes en el catálogo",
         "Enregistrer les images dans le catalogue",
     ),
-    "Stored in the catalog": ("Guardadas en el catálogo", "Enregistrées dans le catalogue"),
+    "Stored in the catalog": ("En el catálogo", "Dans le catalogue"),
     "Local execution": ("Ejecución local", "Exécution locale"),
     "Open a script file or folder to get started.": (
         "Abre un archivo o una carpeta de guiones para empezar.",

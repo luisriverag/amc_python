@@ -99,7 +99,7 @@ class FieldDefinitionsDialog:
             state="readonly",
             width=32,
             values=[
-                f"{item.label} ({item.tag}, {_NAMESPACES[item.namespace]} #{item.index + 1})"
+                f"{item.label} ({item.tag}, {self.say(_NAMESPACES[item.namespace])} #{item.index + 1})"
                 for item in self.definitions
             ],
         )

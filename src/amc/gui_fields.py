@@ -137,6 +137,8 @@ def edit_new_record_defaults(self: CatalogWindow) -> None:
     ) -> ttk.LabelFrame:
         group = ttk.LabelFrame(dialog, text=local(self, title), padding=6)
         group.pack(fill="x", padx=8, pady=6)
+        # The fields give way when the labels of a language are long.
+        group.columnconfigure((1, 3), weight=1)
         for slot, name in enumerate(names):
             row, column = divmod(slot, 2)
             label = local(self, name.replace("_", " ").title())

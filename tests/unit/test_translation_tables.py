@@ -148,7 +148,9 @@ def test_sentences_in_window_modules_are_translated():
             if not (isinstance(node, ast.Constant) and isinstance(node.value, str)):
                 continue
             text = node.value
-            if not re.match(r"[A-Z][a-z]+[ .…:]", text) or NAMES.fullmatch(text):
+            if not re.match(r"([A-Z][a-z]+[ .…:]|\{\w+\} .*[a-z]{4})", text) or NAMES.fullmatch(
+                text
+            ):
                 continue
             if isinstance(parents[node], (ast.Expr, ast.JoinedStr)):
                 continue  # A docstring, or a part of a longer text.

@@ -168,7 +168,7 @@ def palette(window: CatalogWindow) -> None:
         ("Display as a grid", "Table"),
         ("Display HTML", "HTML"),
     ):
-        commands.append((f"{old} → {mode}", partial(layout, mode)))
+        commands.append((f"{local(window, old)} → {local(window, mode)}", partial(layout, mode)))
     choose(window, "Find a command", commands)
 
 
@@ -284,6 +284,9 @@ def localize_dialogs(window: CatalogWindow) -> None:
                         ttk.Button,
                         ttk.Radiobutton,
                         ttk.Menubutton,
+                        # Tk builds its small question windows with these.
+                        tk.Label,
+                        tk.Button,
                     ),
                 ):
                     if "textvariable" in child.keys() and child.cget("textvariable"):

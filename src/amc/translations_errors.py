@@ -2769,4 +2769,37 @@ ERROR_TEXTS = {
         "Elige cómo conservar las imágenes del guion.",
         "Choisissez comment garder les images du script.",
     ),
+    "Could not save {name}. {reason} ({detail})": (
+        "No se pudo guardar {name}. {reason} ({detail})",
+        "Impossible d’enregistrer {name}. {reason} ({detail})",
+    ),
+    "Could not save {name}. {reason} ({detail}) {problem}": (
+        "No se pudo guardar {name}. {reason} ({detail}) {problem}",
+        "Impossible d’enregistrer {name}. {reason} ({detail}) {problem}",
+    ),
+    "The file or its folder is read-only, or another program uses it.": (
+        "El archivo o su carpeta son de solo lectura, o los usa otro programa.",
+        "Le fichier ou son dossier est en lecture seule, ou un autre programme l’utilise.",
+    ),
+    "The folder is not there. A drive may be disconnected.": (
+        "La carpeta no está. Puede que haya una unidad desconectada.",
+        "Le dossier n’est pas là. Un lecteur est peut-être déconnecté.",
+    ),
+    "The system reported a problem.": (
+        "El sistema indicó un problema.",
+        "Le système a signalé un problème.",
+    ),
+    "No backup was made.": (
+        "No se hizo ninguna copia de seguridad.",
+        "Aucune sauvegarde n’a été faite.",
+    ),
+    "Nothing was restored.": ("No se restauró nada.", "Rien n’a été restauré."),
+    "The last saved file is unchanged.": (
+        "El último archivo guardado no ha cambiado.",
+        "Le dernier fichier enregistré n’a pas changé.",
+    ),
+    "The file may already have the new version. Reload it to see.": (
+        "Puede que el archivo ya tenga la versión nueva. Recárgalo para verlo.",
+        "Le fichier contient peut-être déjà la nouvelle version. Rechargez-le pour le voir.",
+    ),
 }

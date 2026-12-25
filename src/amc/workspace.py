@@ -198,7 +198,8 @@ def customize(window: CatalogWindow) -> None:
     )
     fields.grid(row=1, column=2, rowspan=9, padx=12)
     visible = window._preferences.detail_fields or DETAILS[:10]
-    fields.insert("end", *dict.fromkeys((*visible, *DETAILS)))
+    names = {local(window, name): name for name in dict.fromkeys((*visible, *DETAILS))}
+    fields.insert("end", *names)
     fields.selection_set(0, len(visible) - 1)
     start = [0]
 
@@ -243,7 +244,7 @@ def customize(window: CatalogWindow) -> None:
             window._preferences,
             desktop_theme=choice.get(),
             shortcuts=tuple(b.get() for b in bindings),
-            detail_fields=tuple(fields.get(i) for i in sorted(selected)),
+            detail_fields=tuple(names[fields.get(i)] for i in sorted(selected)),
         )
         dialog.destroy()
         theme(window)

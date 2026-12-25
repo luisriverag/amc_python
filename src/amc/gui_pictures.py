@@ -290,7 +290,7 @@ def view_picture(self: CatalogWindow) -> None:
     try:
         movie = self._single_movie()
         original = picture_image(movie, self.path)
-        details = picture_details(movie, self.path)
+        details = picture_details(movie, self.path, stored=local(self, "Stored in the catalog"))
     except (*_SERVICE_ERRORS, Image.DecompressionBombError) as error:
         messagebox.showerror(local(self, "View Picture"), local_error(self, error), parent=self)
         return
@@ -339,7 +339,10 @@ def show_picture(self: CatalogWindow, title: str, original: Image.Image, details
         canvas.configure(scrollregion=canvas.bbox("all"))
 
     for label in ("Fit", "100%", "−", "+", "Rotate"):
-        ttk.Button(bar, text=label, command=functools.partial(draw, label)).pack(side="left")
+        button = ttk.Button(bar, text=label, command=functools.partial(draw, label))
+        if len(label) == 1:
+            button.configure(width=3)
+        button.pack(side="left")
     ttk.Label(bar, text="Drag to pan").pack(side="right")
     canvas.bind("<Configure>", lambda _: draw(""))
     canvas.bind("<ButtonPress-1>", lambda e: canvas.scan_mark(e.x, e.y))
@@ -471,10 +474,13 @@ def assign_pictures(self: CatalogWindow) -> None:
     )
     scrollbar = ttk.Scrollbar(dialog, orient="vertical", command=canvas.yview)
     rows_frame = ttk.Frame(canvas)
-    rows_frame.bind(
-        "<Configure>",
-        lambda _event: canvas.configure(scrollregion=canvas.bbox("all")),
-    )
+
+    def fit_rows(_event: tk.Event) -> None:
+        # The buttons at the end of each row stay in view with large text too.
+        width = min(rows_frame.winfo_reqwidth(), dialog.winfo_screenwidth() - 40)
+        canvas.configure(scrollregion=canvas.bbox("all"), width=max(520, width))
+
+    rows_frame.bind("<Configure>", fit_rows)
     canvas.create_window((0, 0), window=rows_frame, anchor="nw")
     canvas.configure(yscrollcommand=scrollbar.set)
     canvas.grid(row=1, column=0, sticky="nsew", padx=(8, 0), pady=4)

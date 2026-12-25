@@ -5,6 +5,7 @@ from __future__ import annotations
 import tkinter as tk
 from collections.abc import Callable
 from dataclasses import replace
+from tkinter import font as tk_font
 from tkinter import messagebox, simpledialog, ttk
 from typing import TYPE_CHECKING, Any
 
@@ -106,6 +107,7 @@ class LoanManager:
         table = ttk.Treeview(
             frame, columns=[name for name, _, _ in columns], show="headings", **options
         )
+        heading_font = tk_font.nametofont("TkHeadingFont", root=table)
         for name, label, width in columns:
             table.heading(
                 name,
@@ -113,6 +115,7 @@ class LoanManager:
                 command=lambda name=name: self.sort(table, name),  # type: ignore[misc]
             )
             anchor: Any = "e" if name in {"number", "count"} else "w"
+            width = max(width, heading_font.measure(f" {local(self.window, label)} ") + 8)
             table.column(name, width=width, anchor=anchor, stretch=name in {"title", "name"})
         scrollbar = ttk.Scrollbar(frame, orient="vertical", command=table.yview)
         table.configure(yscrollcommand=scrollbar.set)

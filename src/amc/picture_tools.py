@@ -587,12 +587,15 @@ def _run(
     return result
 
 
-def picture_details(movie: Movie, path: Path) -> str:
-    """Describe a picture's size, format and place in one line."""
+def picture_details(movie: Movie, path: Path, *, stored: str = "Stored in the catalog") -> str:
+    """Describe a picture's size, format and place in one line.
+
+    *stored* names the place of a picture that is inside the catalog file.
+    """
     files = _Files(path, PictureJob("store"))
     status = picture_status(movie.extras.get("native_picture_base64"), movie.picture, path.stem)
     data, _suffix = _read(_Item(movie.number, movie, None, status, movie), files)
     with Image.open(io.BytesIO(data)) as image:
         size = f"{image.width} × {image.height}  ·  {image.format}"
-    place = "Stored in the catalog" if status == 1 else str(files.find(movie.picture))
+    place = stored if status == 1 else str(files.find(movie.picture))
     return f"{size}  ·  {max(1, round(len(data) / 1024)):,} KB  ·  {place}"

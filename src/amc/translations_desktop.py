@@ -116,4 +116,14 @@ DESKTOP_TEXTS = {
         "Images hors des dossiers de ce serveur : {count}.",
     ),
     "Picture address": ("Dirección de la imagen", "Adresse de l’image"),
+    "{shown} of {total} movies": ("{shown} de {total} películas", "{shown} films sur {total}"),
+    "{shown} of {total} movies. Use Find to see the others.": (
+        "{shown} de {total} películas. Usa Buscar para ver las demás.",
+        "{shown} films sur {total}. Utilisez Rechercher pour voir les autres.",
+    ),
+    "{count} movies checked out to {name}.": (
+        "Películas prestadas a {name}: {count}.",
+        "Films prêtés à {name} : {count}.",
+    ),
+    "{count} movies checked in.": ("Películas devueltas: {count}.", "Films rendus : {count}."),
 }

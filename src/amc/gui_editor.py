@@ -91,10 +91,11 @@ _EDIT_FLOAT_FIELDS = ("rating", "user_rating", "framerate")
 # grid (see _dialog), so nothing otherwise keeps every row's label column
 # the same width; a fixed Label width keeps entries vertically aligned
 # across rows without depending on shared grid state.
-_EDIT_LABEL_WIDTH = max(
-    len(name.replace("_", " ").title())
+_EDIT_LABELS = [
+    name.replace("_", " ").title()
     for name in _EDIT_TEXT_FIELDS + _EDIT_INTEGER_FIELDS + _EDIT_FLOAT_FIELDS
-)
+]
+_EDIT_LABEL_WIDTH = max(map(len, _EDIT_LABELS))
 
 # The Add/Edit dialog groups common movie fields first, followed by media,
 # credits and technical fields. Each group is a tuple of rows. A row naming
@@ -188,6 +189,7 @@ _EDIT_FIELD_FULL_WIDTH = 40
 # Canvas width (pixels) at or above which a multi-field row packs side by
 # side (landscape); narrower reflows every field to its own row (portrait).
 _EDIT_WIDE_LAYOUT_MIN_WIDTH = 640
+_EDIT_ROW_MARGIN = 24  # The border and the space around a group of rows.
 
 
 class MovieFormError(ValueError):
@@ -453,6 +455,7 @@ class MovieEditor:
         # its column width. Scoping each row to its own Frame keeps that
         # widening local to the row that actually needs it.
         self.rows: list[tuple[ttk.Frame, tuple[str, ...]]] = []
+        self.label_width = max(len(local(self.dialog, label)) for label in _EDIT_LABELS)
 
         for group_title, group_rows in _EDIT_FIELD_GROUPS:
             group = ttk.LabelFrame(self.fields_frame, text=local(self.dialog, group_title))
@@ -505,7 +508,9 @@ class MovieEditor:
             self.section_targets["Extras and Loan"] = (related_group, summary)
 
     def _start_layout(self) -> None:
-        self.is_wide: bool | None = None
+        # The width that each row needs side by side, and whether it is laid out so.
+        self.row_widths: list[int] = []
+        self.wide_rows: list[bool] = []
         self.canvas.bind("<Configure>", self.on_canvas_configure)
         self.relayout(760)
         self.error_label: ttk.Label | None = None
@@ -584,14 +589,12 @@ class MovieEditor:
     def build_row(self, group: ttk.LabelFrame, row_fields: tuple[str, ...]) -> None:
         row_frame = ttk.Frame(group)
         row_frame.pack(fill="x")
-        if any(name in _EDIT_STRETCH_FIELDS for name in row_fields):
-            row_frame.columnconfigure(1, weight=1)
         for name in row_fields:
             value = self.values[name]
             self.field_labels[name] = ttk.Label(
                 row_frame,
                 text=local(self.dialog, name.replace("_", " ").title()),
-                width=_EDIT_LABEL_WIDTH,
+                width=self.label_width,
             )
             if name in _EDIT_MULTILINE_FIELDS:
                 text = tk.Text(row_frame, width=_EDIT_FIELD_FULL_WIDTH, height=5, wrap="word")
@@ -738,7 +741,7 @@ class MovieEditor:
             # advance, and one row risks the same
             # pack-order overflow this replaces.
             browse_button.grid(row=0, column=0)
-            crop_button.grid(row=0, column=1, padx=4)
+            crop_button.grid(row=0, column=1, padx=4, sticky="w")
             clear_button.grid(row=1, column=0, pady=(4, 0))
             keep_box.grid(row=1, column=1, padx=4, pady=(4, 0))
             self.poster_entry.pack(side="top", fill="x")
@@ -753,8 +756,15 @@ class MovieEditor:
             self.field_labels[name].grid_forget()
             self.field_widgets[name].grid_forget()
         paired = wide and len(row_fields) > 1
+        # In a narrow window the fields take the width that the labels leave.
+        stretch = not wide or any(name in _EDIT_STRETCH_FIELDS for name in row_fields)
+        row_frame.columnconfigure(1, weight=int(stretch))
         for slot, name in enumerate(row_fields):
             column = slot * 2 if paired else 0
+            label = self.field_labels[name]
+            # Long labels leave less space, so the labels after the first one get no extra width.
+            roomy = not column or self.label_width <= _EDIT_LABEL_WIDTH
+            label["width"] = self.label_width if roomy else 0
             current_row = 0 if paired else slot
             if name == "picture" and not wide:
                 # Picture's own buttons need more width than a narrow
@@ -789,7 +799,7 @@ class MovieEditor:
                 column=column + 1,
                 padx=8,
                 pady=4,
-                sticky="ew" if name in _EDIT_STRETCH_FIELDS else "",
+                sticky="ew" if not wide or name in _EDIT_STRETCH_FIELDS else "",
             )
             if name == "picture":
                 self.layout_picture(wide)
@@ -804,12 +814,21 @@ class MovieEditor:
                 )
 
     def relayout(self, width: int) -> None:
+        if not self.row_widths:
+            for row_frame, row_fields in self.rows:
+                self.layout_row(row_frame, row_fields, True)
+            self.fields_frame.update_idletasks()
+            self.row_widths = [row_frame.winfo_reqwidth() for row_frame, _ in self.rows]
+            self.wide_rows = [True] * len(self.rows)
+        # Long labels or large text can need more than a window that is wide otherwise.
         wide = width >= _EDIT_WIDE_LAYOUT_MIN_WIDTH
-        if wide == self.is_wide:
+        wide_rows = [wide and need <= width - _EDIT_ROW_MARGIN for need in self.row_widths]
+        if wide_rows == self.wide_rows:
             return
-        self.is_wide = wide
-        for row_frame, row_fields in self.rows:
-            self.layout_row(row_frame, row_fields, wide)
+        for (row_frame, row_fields), now, before in zip(self.rows, wide_rows, self.wide_rows):
+            if now != before:
+                self.layout_row(row_frame, row_fields, now)
+        self.wide_rows = wide_rows
         self.fields_frame.update_idletasks()
         self.canvas.configure(scrollregion=self.canvas.bbox("all"))
 

@@ -35,6 +35,7 @@ _LAYOUT = ("column_settings", "gui_properties", "other_properties")
 _EXAMPLES = 5
 # A media import keeps these names next to the custom values.
 _MEDIA_KEYS = {"media_path", "media_parts", "media_analysis"}
+_MEDIA_KEYS |= {"media_audio_codec", "media_audio_channels"}
 
 
 @dataclass(frozen=True)

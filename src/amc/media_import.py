@@ -37,6 +37,8 @@ MEDIA_FIELDS = {
     "video_bitrate": "Video bitrate",
     "audio_format": "Audio format",
     "audio_bitrate": "Audio bitrate",
+    "languages": "Languages",
+    "subtitles": "Subtitles",
 }
 STANDARD_FIELDS = tuple(name for name in MEDIA_FIELDS if name not in {"file_path", "url"})
 SIZE_UNITS = {"B": "Bytes", "KB": "Kilobytes", "MB": "Megabytes", "GB": "Gigabytes"}

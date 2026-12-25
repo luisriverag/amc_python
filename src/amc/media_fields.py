@@ -27,7 +27,7 @@ def media_properties(movie: Movie, title_filter: TitleFilter = None) -> dict[str
     """Return what an imported movie says about its files, by the original's property names.
 
     The first file gives the names. A property that the import did not find is blank.
-    Volume labels and audio channels are never known.
+    Volume labels are never known.
     """
     stored = movie.extras.get("media_path")
     if not isinstance(stored, str) or not stored:
@@ -66,7 +66,8 @@ def media_properties(movie: Movie, title_filter: TitleFilter = None) -> dict[str
         "Framerate": None if movie.framerate is None else f"{movie.framerate:.3f}",
         "VideoCodec": movie.video_format,
         "VideoBitrate": movie.video_bitrate,
-        "AudioCodec": movie.audio_format,
+        "AudioCodec": movie.extras.get("media_audio_codec") or movie.audio_format,
+        "AudioChannels": movie.extras.get("media_audio_channels"),
         "AudioCodecAndChannels": movie.audio_format,
         "AudioBitrate": movie.audio_bitrate,
         "Languages": movie.languages,

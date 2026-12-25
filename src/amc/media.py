@@ -10,6 +10,7 @@ from pathlib import Path
 
 from PIL import Image, UnidentifiedImageError
 
+from .media_tracks import Tracks, read_matroska, read_mp4
 from .model import Movie
 from .timed_regex import compile_timed, replace_timed
 
@@ -52,8 +53,14 @@ class MediaInfo:
     video_bitrate: int | None = None
     resolution: str = ""
     framerate: float | None = None
+    languages: str = ""
+    subtitles: str = ""
+    # The parts of audio_format for video files: AC-3 5.1 is AC-3 and 5.1.
+    audio_codec: str = ""
+    audio_channels: str = ""
 
 
+_MATROSKA_SUFFIXES = {".mkv", ".webm", ".mk3d"}
 _MP4_VIDEO_SUFFIXES = {".mp4", ".m4v", ".mov"}
 _MP4_AUDIO_SUFFIXES = {".m4a"}
 _OGG_AUDIO_SUFFIXES = {".ogg", ".oga"}
@@ -73,6 +80,7 @@ def inspect_media(path: str | Path, *, max_file_bytes: int = 1024**4) -> MediaIn
     video_bitrate = None
     resolution = ""
     framerate = None
+    tracks = Tracks()
     suffix = path.suffix.casefold()
     label = path.suffix.upper().lstrip(".")
     if suffix == ".wav":
@@ -103,18 +111,34 @@ def inspect_media(path: str | Path, *, max_file_bytes: int = 1024**4) -> MediaIn
     elif suffix in _MP4_VIDEO_SUFFIXES:
         length, video_bitrate, resolution, framerate = _inspect_mp4_video(path, size)
         video_format = label
+        tracks = read_mp4(_mp4_movie_box(path, size))
+    elif suffix in _MATROSKA_SUFFIXES:
+        try:
+            tracks = read_matroska(path)
+        except (IndexError, ValueError):
+            pass  # The file is still worth an entry. Its details stay blank.
+        if tracks.seconds:
+            length = round(tracks.seconds)
+            video_bitrate = round(size * 8 / tracks.seconds / 1000)
+        if video := tracks.of("video"):
+            video_format, resolution = video[0].codec, video[0].resolution
+            framerate = video[0].framerate
     return MediaInfo(
         str(path),
         path.stem,
         path.suffix,
         size,
         length,
-        audio_format,
+        audio_format or tracks.audio,
         bitrate,
         video_format,
         video_bitrate,
         resolution,
         framerate,
+        tracks.languages("audio"),
+        tracks.languages("subtitles"),
+        tracks.codecs,
+        tracks.channels,
     )
 
 
@@ -621,13 +645,8 @@ def _mp4_trak_video_info(trak: bytes) -> tuple[str, str, float | None]:
     return resolution, codec, framerate
 
 
-def _inspect_mp4_video(path: Path, size: int) -> tuple[int | None, int | None, str, float | None]:
-    """Read an MP4/MOV/M4V and return (length, bitrate, resolution, framerate).
-
-    Duration and bitrate come from ``moov/mvhd``; resolution and framerate
-    come from the first video ``trak`` found in ``moov``.  All four degrade
-    gracefully to None/"" when the relevant box is absent.
-    """
+def _mp4_movie_box(path: Path, size: int) -> bytes:
+    """Return the ``moov`` part of a file, which describes its tracks."""
     with path.open("rb") as stream:
         moov_payload = None
         for _ in range(_MP4_MAX_TOP_LEVEL_BOXES):
@@ -648,6 +667,17 @@ def _inspect_mp4_video(path: Path, size: int) -> tuple[int | None, int | None, s
             stream.seek(position + header_size + payload_size)
     if moov_payload is None:
         raise ValueError("invalid MP4 media file: missing moov box")
+    return moov_payload
+
+
+def _inspect_mp4_video(path: Path, size: int) -> tuple[int | None, int | None, str, float | None]:
+    """Read an MP4/MOV/M4V and return (length, bitrate, resolution, framerate).
+
+    Duration and bitrate come from ``moov/mvhd``; resolution and framerate
+    come from the first video ``trak`` found in ``moov``.  All four degrade
+    gracefully to None/"" when the relevant box is absent.
+    """
+    moov_payload = _mp4_movie_box(path, size)
     # Duration + movie-level bitrate from mvhd
     mvhd = _find_child_box(moov_payload, b"mvhd")
     if mvhd is None:
@@ -733,6 +763,9 @@ def movie_from_media(
     extras = {"media_path": info.path}
     if extraction != "full":
         extras["media_analysis"] = "pending" if extraction == "defer" else "skipped"
+    if info.audio_channels:
+        extras["media_audio_codec"] = info.audio_codec
+        extras["media_audio_channels"] = info.audio_channels
     title = info.name
     if title_filter is not None:
         title = " ".join(title_filter.sub(" ", title).split()).strip(" ._-")
@@ -741,6 +774,8 @@ def movie_from_media(
         media_label=Path(info.path).name,
         media_type=info.extension.lstrip(".").upper(),
         length=length_minutes,
+        languages=info.languages,
+        subtitles=info.subtitles,
         audio_format=info.audio_format,
         audio_bitrate=info.audio_bitrate,
         video_format=info.video_format,

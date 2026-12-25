@@ -19,6 +19,7 @@ from PIL import Image, UnidentifiedImageError
 from .catalog import Catalog, CatalogProperties
 from .csv_export import CsvLayout, write_csv
 from .csv_format import STANDARD_CSV, CsvFormat
+from .csv_sources import CSV_SUFFIXES
 from .custom_fields import (
     CustomFieldDefinition,
     add_custom_field_definition,
@@ -31,8 +32,19 @@ from .extras_view import SortKeys, SortResult
 from .extras_view import sort_movies as sort_movie_extras
 from .field_options import FieldOptions
 from .html_template import export_html_template
+from .import_fit import (
+    field_tags,
+    fit_values,
+    fitted_catalog,
+    import_notes,
+    into_comments,
+    is_native,
+    replacement,
+)
+from .import_notes import note, short
 from .import_pictures import ImportPictures, move_links, place_pictures
-from .import_plan import ImportPlan, apply_plan, picture_rows, without_known_extras
+from .import_plan import ImportPlan, apply_plan, merge_catalog, picture_rows, without_known_extras
+from .import_xml import XML_SUFFIXES
 from .loans import (
     LoanEvent,
     add_borrower,
@@ -64,7 +76,7 @@ from .picture_tools import (
     preview_pictures,
     relative_link,
 )
-from .presentation import linked_picture_path
+from .presentation import FolderNames, linked_picture_path
 from .rescan import Link, apply_links
 from .sorting import SortKey, check_sort, parse_sort, sort_by_keys, sort_choices
 from .sql_export import SqlLayout, write_sql
@@ -92,7 +104,7 @@ _Result = TypeVar("_Result")
 _HISTORY_LIMIT = 100
 _MAX_PICTURE_BYTES = 64 * 1024 * 1024
 _MAX_PICTURE_PIXELS = 40_000_000
-_READ_ONLY_INTERCHANGE_SUFFIXES = {".xml", ".csv"}
+_READ_ONLY_INTERCHANGE_SUFFIXES = XML_SUFFIXES | CSV_SUFFIXES
 
 
 class CatalogService:
@@ -514,18 +526,25 @@ class CatalogService:
         collision: str = "renumber",
         metadata: str = "error",
     ) -> int:
-        """Merge a catalog and persist only the complete successful result."""
+        """Merge a catalog and persist only the complete successful result.
+
+        The *metadata* policy ``add`` also gives every value a place that this file can hold.
+        """
         isolated = Catalog(
             (Movie.from_dict(movie.to_dict()) for movie in incoming),
             metadata=incoming.metadata,
         )
         return self._persist(
-            lambda catalog: catalog.merge(isolated, collision=collision, metadata=metadata)
+            lambda catalog: merge_catalog(
+                catalog, isolated, collision=collision, metadata=metadata, path=self.path
+            )
         )
 
     def apply_import(self, incoming: Catalog, plan: ImportPlan, *, metadata: str = "error") -> int:
         """Import the chosen movies and fields as one undoable change."""
-        return self._persist(lambda catalog: apply_plan(catalog, incoming, plan, metadata=metadata))
+        return self._persist(
+            lambda catalog: apply_plan(catalog, incoming, plan, metadata=metadata, path=self.path)
+        )
 
     def import_with_pictures(
         self,
@@ -560,6 +579,9 @@ class CatalogService:
             return 0, left_out, PictureResult()
 
         def save(ready: Iterable[Movie]) -> None:
+            if is_native(self.path):
+                tags = field_tags(self.catalog.metadata)
+                ready = [into_comments(fit_values(movie), tags) for movie in ready]
             self.add_many(ready, fill_gaps=choices.numbering == "gaps")
 
         if not choices.pictures:
@@ -584,6 +606,12 @@ class CatalogService:
         self._require_working_format(self.path)
         rows = range(len(incoming))
         return place_pictures(self.path, incoming, pictures, rows, rows, save)
+
+    def replace_with_import(
+        self, incoming: Catalog, pictures: ImportPictures | None = None
+    ) -> PictureResult:
+        """Replace the catalog with an imported file. Every value gets a place."""
+        return self.replace_catalog(replacement(incoming, self.path), pictures)
 
     def import_from(
         self,
@@ -619,8 +647,12 @@ class CatalogService:
         csv_columns: Mapping[str, str] | None = None,
         csv_format: CsvFormat = STANDARD_CSV,
         max_bytes: int | None = None,
+        xml_encoding: str = "",
     ) -> Catalog:
-        """Load an incoming catalog and resolve pictures for this destination."""
+        """Load an incoming catalog and resolve pictures for this destination.
+
+        The ``notes`` of the result say what has no place, for the review.
+        """
         source_path = Path(source)
         incoming = load(
             source_path,
@@ -632,15 +664,28 @@ class CatalogService:
             csv_format=csv_format,
             csv_metadata=self.catalog.metadata,
             max_bytes=max_bytes,
+            xml_encoding=xml_encoding,
         )
+        return self.for_review(self._relinked(incoming, source_path))
+
+    def for_review(self, incoming: Catalog) -> Catalog:
+        """Fit the values to this catalog, and note what the import does to them."""
+        ready = fitted_catalog(incoming, self.path)
+        ready.notes = [*incoming.notes, *import_notes(incoming, ready, self.path)]
+        return ready
+
+    def _relinked(self, incoming: Catalog, source_path: Path) -> Catalog:
+        """Point the picture links to the same files from the folder of this catalog."""
         destination = self.path.resolve().parent
         picture_links: dict[str, str] = {}
+        lost: set[str] = set()
+        names: FolderNames = {}
 
         def relink(picture: str) -> str:
             if picture not in picture_links:
                 # Relative links from AMC are based on the source catalog.
                 # Resolve them before merging into a catalog in another folder.
-                resolved = linked_picture_path(picture, source_path)
+                resolved = linked_picture_path(picture, source_path, names)
                 normalized = picture.replace("\\", "/")
                 if resolved is not None:
                     try:
@@ -649,18 +694,28 @@ class CatalogService:
                         ).as_posix()
                     except ValueError:
                         normalized = resolved.resolve().as_posix()
+                else:
+                    lost.add(picture)
                 picture_links[picture] = normalized
             return picture_links[picture]
 
-        moved = {}
+        movies = []
         for movie in incoming:
             if movie.picture and not movie.extras.get("native_picture_base64"):
                 movie.picture = relink(movie.picture)
-            if (changed := move_links(movie, relink)) is not movie:
-                moved[movie.number] = changed
-        if moved:
-            incoming.replace_each(moved)
-        return incoming
+            movies.append(move_links(movie, relink))
+        # Movies of a file can share a number, so all of them are put back in their order.
+        result = Catalog(movies, metadata=incoming.metadata)
+        result.notes = incoming.notes
+        if lost:
+            result.notes.append(
+                note(
+                    "Pictures that were not found: {count}, such as {name}. The links stay.",
+                    count=len(lost),
+                    name=short(min(lost)),
+                )
+            )
+        return result
 
     def renumber(self, start: int = 1, *, order: str = "", reverse: bool = False) -> None:
         """Renumber all movies as one change, after sorting them by *order* if it is given.

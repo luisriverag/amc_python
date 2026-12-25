@@ -76,13 +76,21 @@ def poster_source(movie: Movie, catalog_path: Path) -> tuple[str, str] | None:
     return ("file", str(resolved)) if resolved is not None else None
 
 
-def linked_picture_path(picture: str, catalog_path: Path) -> Path | None:
+# The files below a folder by name. None marks a name that several files have.
+FolderNames = dict[Path, "dict[str, Path | None]"]
+
+
+def linked_picture_path(
+    picture: str, catalog_path: Path, names: FolderNames | None = None
+) -> Path | None:
     """Resolve an AMC picture link relative to its catalog, including Windows case.
 
     Native AMC catalogs commonly contain backslash-separated links created on
     case-insensitive Windows filesystems. Preserve their subdirectory instead
     of falling straight back to the basename, and recover component casing
     when the catalog and picture folder are opened on Linux.
+
+    *names* remembers the files of the folder while many links are resolved.
     """
     picture = picture.strip().strip('"')
     if not picture:
@@ -118,7 +126,13 @@ def linked_picture_path(picture: str, catalog_path: Path) -> Path | None:
     # locate the stored basename below the catalog directory. Never guess when
     # more than one matching file exists.
     for root in catalog_roots:
-        recovered = _find_unique_descendant(root, windows_path.name)
+        if names is None or root not in names:
+            found = _descendant_names(root)
+            if names is not None:
+                names[root] = found
+        else:
+            found = names[root]
+        recovered = found.get(_fold(windows_path.name))
         if recovered is not None:
             return recovered
     return None
@@ -141,12 +155,11 @@ def _case_insensitive_path(root: Path, relative: Path) -> Path | None:
     return current
 
 
-def _find_unique_descendant(
-    root: Path, basename: str, *, max_depth: int = 4, max_entries: int = 10_000
-) -> Path | None:
-    """Find one case/Unicode-insensitive basename under *root*, within bounds."""
-    wanted = _fold(basename)
-    match: Path | None = None
+def _descendant_names(
+    root: Path, *, max_depth: int = 4, max_entries: int = 10_000
+) -> dict[str, Path | None]:
+    """Return the files under *root* by case/Unicode-insensitive basename, within bounds."""
+    found: dict[str, Path | None] = {}
     entries = 0
     try:
         for directory, subdirectories, filenames in os.walk(root, followlinks=False):
@@ -155,17 +168,13 @@ def _find_unique_descendant(
                 subdirectories.clear()
             entries += len(subdirectories) + len(filenames)
             if entries > max_entries:
-                return None
+                return {}
             for filename in filenames:
-                if _fold(filename) != wanted:
-                    continue
-                candidate = Path(directory) / filename
-                if match is not None and candidate != match:
-                    return None
-                match = candidate
+                name = _fold(filename)
+                found[name] = None if name in found else Path(directory) / filename
     except OSError:
-        return None
-    return match
+        return {}
+    return found
 
 
 def _fold(value: str) -> str:

@@ -4,6 +4,7 @@ from amc.application import CatalogService
 from amc.catalog import Catalog
 from amc.csv_export import CsvLayout, layout_from_text, write_csv
 from amc.csv_format import CsvFormat, parse_quote, parse_separator
+from amc.csv_sources import CELL_LIMIT
 from amc.model import Movie
 from amc.storage import load
 from amc.supplementary import supplementary_rows
@@ -102,6 +103,8 @@ def test_the_standard_export_has_no_extras_columns(tmp_path):
 
 def test_a_broken_csv_file_gives_a_readable_error(tmp_path):
     path = tmp_path / "bad.csv"
-    path.write_text('title\n"' + "x" * 200_000 + '"\n')
-    with pytest.raises(ValueError):
+    path.write_text('title\n"' + "x" * 200_000 + '"\n', encoding="utf-8")
+    assert len(load(path).get(1).title) == 200_000
+    path.write_text('title\n"' + "x" * (CELL_LIMIT + 1) + '"\n', encoding="utf-8")
+    with pytest.raises(ValueError, match="invalid CSV file near line 2"):
         load(path)

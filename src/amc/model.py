@@ -48,6 +48,55 @@ _OPTIONAL_INTEGER_FIELDS = {
 }
 _OPTIONAL_NUMBER_FIELDS = {"rating", "user_rating", "framerate"}
 
+# The names of the fields in AMC XML and CSV files.
+_XML_FIELDS = {
+    "OriginalTitle": "original_title",
+    "TranslatedTitle": "translated_title",
+    "FormattedTitle": "title",
+    "Director": "director",
+    "Producer": "producer",
+    "Writer": "writer",
+    "Composer": "composer",
+    "Country": "country",
+    "Category": "category",
+    "Certification": "certification",
+    "Year": "year",
+    "Length": "length",
+    "FilePath": "file_path",
+    "Rating": "rating",
+    "UserRating": "user_rating",
+    "ColorTag": "color_tag",
+    "Date": "date",
+    "DateWatched": "date_watched",
+    "Borrower": "borrower",
+    # "Disks" and "Size" match Ant Movie Catalog's own field-tag table
+    # (Movie Catalog/fields.pas: strTagFields), confirmed against a genuine
+    # AMC 4.2.2 XML export: every movie in that file used these
+    # two exact attribute names. AMC Python previously used the invented
+    # names "MediaCount" and "FileSize" here, which do not appear anywhere
+    # in the upstream Delphi source and silently routed every real AMC XML
+    # catalog's disk-count and file-size data into `extras` instead of the
+    # typed `media_count`/`file_size` fields.
+    "MediaLabel": "media_label",
+    "MediaType": "media_type",
+    "Disks": "media_count",
+    "Source": "source",
+    "URL": "url",
+    "Description": "description",
+    "Comments": "comments",
+    "Actors": "actors",
+    "Languages": "languages",
+    "Subtitles": "subtitles",
+    "VideoFormat": "video_format",
+    "VideoBitrate": "video_bitrate",
+    "AudioFormat": "audio_format",
+    "AudioBitrate": "audio_bitrate",
+    "Resolution": "resolution",
+    "Framerate": "framerate",
+    "Size": "file_size",
+    "Picture": "picture",
+}
+
 
 @dataclass(slots=True)
 class Movie:

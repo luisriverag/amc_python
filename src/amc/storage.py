@@ -13,23 +13,24 @@ import re
 import shutil
 import xml.etree.ElementTree as ET
 from collections import Counter
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Mapping
 from contextlib import contextmanager
 from dataclasses import asdict, fields, replace
 from pathlib import Path
-from typing import Any, TextIO
 
 from PIL import Image, UnidentifiedImageError
 
 from .catalog import Catalog
 from .csv_format import (
-    EXTRA_COLUMNS,
-    MULTILINE,
     STANDARD_CSV,
     CsvFormat,
-    check_characters,
-    extra_records,
 )
+from .csv_reader import csv_headers as csv_headers
+from .csv_reader import read_csv
+from .csv_sources import CSV_SUFFIXES
+from .import_notes import Keeper
+from .import_xml import XML_SUFFIXES, decode_text, foreign_catalog, parse_xml, read_document
+from .model import _XML_FIELDS as _XML_FIELDS
 from .model import Movie
 from .native import (
     NATIVE_HEADER_SIZE,
@@ -44,55 +45,8 @@ from .native import (
     write_native_catalog,
 )
 from .title_display import shown_title
-from .xml_text import CleanXmlStream, clean_xml, element_name, read_fragment, write_fragment
+from .xml_text import CleanXmlStream, element_name, read_fragment, write_fragment
 
-_XML_FIELDS = {
-    "OriginalTitle": "original_title",
-    "TranslatedTitle": "translated_title",
-    "FormattedTitle": "title",
-    "Director": "director",
-    "Producer": "producer",
-    "Writer": "writer",
-    "Composer": "composer",
-    "Country": "country",
-    "Category": "category",
-    "Certification": "certification",
-    "Year": "year",
-    "Length": "length",
-    "FilePath": "file_path",
-    "Rating": "rating",
-    "UserRating": "user_rating",
-    "ColorTag": "color_tag",
-    "Date": "date",
-    "DateWatched": "date_watched",
-    "Borrower": "borrower",
-    # "Disks" and "Size" match Ant Movie Catalog's own field-tag table
-    # (Movie Catalog/fields.pas: strTagFields), confirmed against a genuine
-    # AMC 4.2.2 XML export: every movie in that file used these
-    # two exact attribute names. AMC Python previously used the invented
-    # names "MediaCount" and "FileSize" here, which do not appear anywhere
-    # in the upstream Delphi source and silently routed every real AMC XML
-    # catalog's disk-count and file-size data into `extras` instead of the
-    # typed `media_count`/`file_size` fields.
-    "MediaLabel": "media_label",
-    "MediaType": "media_type",
-    "Disks": "media_count",
-    "Source": "source",
-    "URL": "url",
-    "Description": "description",
-    "Comments": "comments",
-    "Actors": "actors",
-    "Languages": "languages",
-    "Subtitles": "subtitles",
-    "VideoFormat": "video_format",
-    "VideoBitrate": "video_bitrate",
-    "AudioFormat": "audio_format",
-    "AudioBitrate": "audio_bitrate",
-    "Resolution": "resolution",
-    "Framerate": "framerate",
-    "Size": "file_size",
-    "Picture": "picture",
-}
 _NATIVE_APP_METADATA_MARKER = ":amcpy1="
 _FIELD_ORDER = "amc_python_field_order"
 _PYTHON_TO_XML = {value: key for key, value in _XML_FIELDS.items()}
@@ -155,7 +109,12 @@ def load(
     csv_format: CsvFormat = STANDARD_CSV,
     csv_metadata: Mapping[str, object] | None = None,
     max_bytes: int | None = None,
+    xml_encoding: str = "",
 ) -> Catalog:
+    """Read a catalog. *xml_encoding* replaces the encoding that an XML file declares.
+
+    Files of other programs are read too. ``notes`` then says what had no place.
+    """
     path = Path(path)
     prefix = _read_prefix(path)
     if prefix[:NATIVE_HEADER_SIZE] in NATIVE_HEADERS:
@@ -165,9 +124,10 @@ def load(
         # while retaining compatibility with JSON catalogs that older releases
         # allowed users to save with an .amc filename.
         return _load_native(path, native_encoding, native_limits)
-    if path.suffix.casefold() == ".xml":
-        return load_xml(path, max_bytes=max_bytes)
-    if path.suffix.casefold() == ".csv":
+    if path.suffix.casefold() in XML_SUFFIXES:
+        return load_xml(path, max_bytes=max_bytes, encoding=xml_encoding, metadata=csv_metadata)
+    suffix = path.suffix.casefold()
+    if suffix == ".csv" or (suffix in CSV_SUFFIXES and not _looks_like_json(prefix)):
         return load_csv(
             path,
             encoding=csv_encoding,
@@ -609,98 +569,6 @@ def copy_catalog(
             temporary.unlink(missing_ok=True)
 
 
-def _reject_duplicate_csv_headers(
-    fieldnames: Sequence[str] | None, aliases: dict[str, str], known: set[str]
-) -> None:
-    """Fail loudly instead of silently discarding a column's data.
-
-    csv.DictReader collapses same-named columns into a single dict key,
-    keeping only the last column's value; two headers that resolve to the
-    same known field, or repeat the same extras key verbatim, have the same
-    silent-data-loss effect. Detect both before any row is read.
-    """
-    seen: dict[str, str] = {}
-    for header in fieldnames or ():
-        if header is None:
-            continue
-        stripped = header.strip()
-        if not stripped:
-            continue
-        field = aliases.get(stripped.casefold(), stripped.casefold().replace(" ", "_"))
-        key = field if field in known and field != "extras" else stripped
-        if key in seen:
-            raise ValueError(f"duplicate CSV header {stripped!r} collides with {seen[key]!r}")
-        seen[key] = stripped
-
-
-def _csv_aliases() -> dict[str, str]:
-    return {key.casefold(): value for key, value in _XML_FIELDS.items()} | {
-        heading.casefold(): name for name, heading in EXTRA_COLUMNS.items()
-    }
-
-
-def _csv_targets() -> set[str]:
-    return {item.name for item in fields(Movie)} | EXTRA_COLUMNS.keys()
-
-
-def _csv_quoting(delimiter: str, quote: str) -> dict[str, Any]:
-    check_characters(delimiter, quote)
-    return {
-        "delimiter": delimiter,
-        "quotechar": quote or None,
-        "quoting": csv.QUOTE_MINIMAL if quote else csv.QUOTE_NONE,
-    }
-
-
-def _numbered_headers(stream: TextIO, quoting: dict[str, Any]) -> list[str]:
-    """Name the columns of a file without headings 1, 2, 3. The longest row counts."""
-    try:
-        width = max(map(len, csv.reader(stream, **quoting)), default=0)
-    except csv.Error as error:
-        raise ValueError(f"invalid CSV file: {error}") from error
-    stream.seek(0)
-    return [str(number) for number in range(1, width + 1)]
-
-
-def csv_headers(
-    path: str | Path,
-    *,
-    encoding: str,
-    delimiter: str,
-    quote: str = '"',
-    headings: bool = True,
-    metadata: Mapping[str, object] | None = None,
-) -> dict[str, str]:
-    """Return each CSV header with the movie field it fills, or ``extras``.
-
-    Without *headings*, the columns are numbered from 1 and fill no field.
-    *metadata* has the custom fields that columns can fill.
-    """
-    from .csv_custom import CustomColumns
-
-    quoting = _csv_quoting(delimiter, quote)
-    with Path(path).open(encoding=encoding, newline="") as stream:
-        if not headings:
-            return dict.fromkeys(_numbered_headers(stream, quoting), "")
-        headers = next(csv.reader(stream, **quoting), [])
-    aliases = _csv_aliases()
-    known = _csv_targets()
-    custom = CustomColumns(metadata).headings
-    result = {}
-    for header in map(str.strip, headers):
-        field = aliases.get(header.casefold(), header.casefold().replace(" ", "_"))
-        if header:
-            result[header] = field if field in known else custom.get(header.casefold(), "extras")
-    return result
-
-
-def _csv_rows(reader: csv.DictReader) -> Iterator[dict[str | Any, Any]]:
-    try:
-        yield from reader
-    except csv.Error as error:
-        raise ValueError(f"invalid CSV file near line {reader.line_num}: {error}") from error
-
-
 def load_csv(
     path: str | Path,
     *,
@@ -711,91 +579,20 @@ def load_csv(
     layout: CsvFormat = STANDARD_CSV,
     metadata: Mapping[str, object] | None = None,
 ) -> Catalog:
-    """Load a CSV file whose headers use Python or AMC field names.
-
-    *columns* gives the movie field for a header. ``extras`` keeps the column as an
-    extra value, and an empty field leaves it out. *metadata* has the custom fields
-    that columns can fill. A target such as ``custom:Shelf`` names one. In a file
-    without headings, the columns are named 1, 2, 3, and one without a field is left out.
-    """
-    from .csv_custom import CustomColumns
-
+    """Load a CSV file. ``auto`` finds the encoding or the separator. See ``read_csv``."""
     path = Path(path)
     if max_bytes is not None:
         size = path.stat().st_size
         if size > max_bytes:
             raise ValueError(f"CSV file exceeds size limit: {size} > {max_bytes}")
-    aliases = _csv_aliases()
-    known = _csv_targets()
-    custom = CustomColumns(metadata)
-    for heading, target in custom.headings.items():
-        if heading not in aliases and heading.replace(" ", "_") not in known:
-            aliases[heading] = target
-    known |= custom.fields.keys()
-    ignored = set()
-    for name, target in (columns or {}).items():
-        target = custom.target(target)
-        if target and target not in known:
-            raise ValueError(f"unknown movie field: {target}")
-        aliases[name.strip().casefold()] = target
-        if not target:
-            ignored.add(name.strip().casefold())
-    movies: list[Movie] = []
-    with path.open(encoding=encoding, newline="") as stream:
-        quoting = _csv_quoting(delimiter, layout.quote)
-        names = None if layout.headings else _numbered_headers(stream, quoting)
-        if names is not None:
-            ignored.update(name for name in names if name not in aliases)
-            if unknown := set(columns or {}) - set(names):
-                raise ValueError(f"The file has no column {min(unknown)}.")
-        reader = csv.DictReader(stream, names, **quoting)
-        _reject_duplicate_csv_headers(
-            [name for name in reader.fieldnames or () if name.strip().casefold() not in ignored],
-            aliases,
-            known,
-        )
-        for row_number, row in enumerate(_csv_rows(reader), start=2 if names is None else 1):
-            if None in row:
-                raise ValueError(f"invalid CSV row {row_number}: more values than headers")
-            values: dict[str, object] = {}
-            extras: dict[str, Any] = {}
-            cells: dict[str, str] = {}
-            own: dict[str, str] = {}
-            for header, text in row.items():
-                if header is None or header.strip().casefold() in ignored:
-                    continue
-                field = aliases.get(
-                    header.strip().casefold(), header.strip().casefold().replace(" ", "_")
-                )
-                text = text or ""
-                if field in _INTEGER_FIELDS or field == "number":
-                    values[field] = _number(text, int)
-                elif field in _FLOAT_FIELDS:
-                    values[field] = _number(text, float)
-                elif field == "checked":
-                    values[field] = text.casefold() in {"true", "yes", "1", "x"}
-                elif field in EXTRA_COLUMNS:
-                    cells[field] = text
-                elif field in custom.fields:
-                    if layout.line_break and custom.fields[field].kind == "ftText":
-                        text = text.replace(layout.line_break, "\n")
-                    own[field] = text
-                elif field in known and field != "extras":
-                    if layout.line_break and field in MULTILINE:
-                        text = text.replace(layout.line_break, "\n")
-                    values[field] = text
-                elif header.strip():
-                    extras[header.strip()] = text
-            raw_number = values.get("number")
-            values["number"] = int(raw_number) if isinstance(raw_number, (int, float)) else 0
-            if records := extra_records(cells, layout):
-                extras["native_supplementary_records"] = records
-            values["extras"] = extras
-            try:
-                movies.append(custom.filled(Movie.from_dict(values), own))
-            except (TypeError, ValueError) as error:
-                raise ValueError(f"invalid CSV row {row_number}: {error}") from error
-    return Catalog(movies)
+    return read_csv(
+        path,
+        encoding=encoding,
+        delimiter=delimiter,
+        columns=columns,
+        layout=layout,
+        metadata=metadata,
+    )
 
 
 def save_csv(catalog: Catalog, path: str | Path, *, amc_compatible: bool = False) -> None:
@@ -1135,68 +932,72 @@ def _strict_int(value: str) -> int | None:
         return None
 
 
-_XML_DECLARED_ENCODING = re.compile(rb'encoding\s*=\s*["\']([^"\']+)["\']')
-_XML_QUOTED_VALUE = rb"\"[^\"]*\"|'[^']*'"
+_XML_QUOTED_VALUE = r"\"[^\"]*\"|'[^']*'"
 _AMC_XML_CUSTOM_TAGS = re.compile(
-    rb"<!--.*?-->|<!\[CDATA\[.*?\]\]>|<\?.*?\?>|"
-    rb"(?P<custom><CustomFields(?=[\s/>])(?:[^\"'<>]|" + _XML_QUOTED_VALUE + rb")*>)",
+    r"<!--.*?-->|<!\[CDATA\[.*?\]\]>|<\?.*?\?>|"
+    r"(?P<custom><CustomFields(?=[\s/>])(?:[^\"'<>]|" + _XML_QUOTED_VALUE + r")*>)",
     re.DOTALL,
 )
 _XML_ATTRIBUTE_VALUE = re.compile(_XML_QUOTED_VALUE)
 
 
-def _escape_amc_custom_line_breaks(raw: bytes) -> bytes:
+def _escape_amc_custom_line_breaks(text: str) -> str:
     """Protect literal line breaks emitted by AMC from XML attribute normalization."""
 
-    def escape_tag(match: re.Match[bytes]) -> bytes:
+    def escape_tag(match: re.Match[str]) -> str:
         if match.group("custom") is None:
             return match[0]
         return _XML_ATTRIBUTE_VALUE.sub(
-            lambda value: re.sub(rb"\r\n?|\n", b"&#10;", value[0]), match[0]
+            lambda value: re.sub(r"\r\n?|\n", "&#10;", value[0]), match[0]
         )
 
-    return _AMC_XML_CUSTOM_TAGS.sub(escape_tag, raw)
+    return _AMC_XML_CUSTOM_TAGS.sub(escape_tag, text)
 
 
-def load_xml(path: str | Path, *, max_bytes: int | None = None) -> Catalog:
-    """Read the XML export produced by Ant Movie Catalog 3.x/4.x."""
+_XML_ROOTS = {"AntMovieCatalog", "Catalog", "Contents"}
+
+
+def load_xml(
+    path: str | Path,
+    *,
+    max_bytes: int | None = None,
+    encoding: str = "",
+    metadata: Mapping[str, object] | None = None,
+) -> Catalog:
+    """Read the XML export of Ant Movie Catalog 3.x/4.x, or a file of another program.
+
+    *encoding* replaces the declared one. *metadata* has custom fields that can take values.
+    """
     path = Path(path)
     if max_bytes is not None:
         size = path.stat().st_size
         if size > max_bytes:
             raise ValueError(f"XML file exceeds size limit: {size} > {max_bytes}")
-    raw: bytes | None = None
-    fallback_encoding: str | None = None
-    try:
-        root = ET.parse(path).getroot()
-    except ET.ParseError as strict_error:
-        # A genuine AMC 4.2.2 export was observed with raw multi-byte UTF-8
-        # (a pasted emoji) inside a file declared as single-byte
-        # windows-1252 — a real-world encoding mismatch in the source data,
-        # not something this reader produces. Retry once, tolerantly:
-        # decode the declared encoding with errors="replace" so a handful
-        # of corrupted characters become U+FFFD instead of the whole,
-        # otherwise-valid catalog failing to load.
-        raw = path.read_bytes()
-        match = _XML_DECLARED_ENCODING.search(raw[:200])
-        declared_encoding = match.group(1).decode("ascii") if match else "utf-8"
+    raw = path.read_bytes()
+    keeper = Keeper()
+    if not raw.strip():
+        raise ValueError("invalid catalog XML: the file is empty")
+    if b"<AntMovieCatalog" in raw[:4096].replace(b"\0", b""):
+        text = decode_text(raw, encoding, keeper)
         try:
-            text = raw.decode(declared_encoding, errors="replace")
-            root = ET.fromstring(clean_xml(text))
-            fallback_encoding = declared_encoding
-        except (LookupError, ET.ParseError):
-            raise ValueError(f"invalid catalog XML: {strict_error}") from strict_error
-    if root.tag == "AntMovieCatalog" and root.get("Format") == "42" and root.get("Version"):
-        raw = path.read_bytes() if raw is None else raw
-        escaped = _escape_amc_custom_line_breaks(raw)
-        if escaped != raw:
-            source = (
-                escaped.decode(fallback_encoding, errors="replace")
-                if fallback_encoding
-                else escaped
-            )
-            root = ET.fromstring(clean_xml(source) if isinstance(source, str) else source)
-    metadata = _read_xml_metadata(root)
+            document = parse_xml(text)
+            version = document.roots[0]
+            if version.get("Format") == "42" and version.get("Version"):
+                document = parse_xml(_escape_amc_custom_line_breaks(text))
+        except ValueError as error:
+            raise ValueError(f"invalid catalog XML: {error}") from error
+    else:
+        document = read_document(raw, encoding)
+        keeper = document.keeper
+        if (found := foreign_catalog(document, path, metadata)) is not None:
+            return found
+    root = document.roots[0]
+    if root.tag not in _XML_ROOTS and not root.findall(".//Movie"):
+        raise ValueError(
+            "This XML file is not from a program that AMC Python knows. It reads Ant Movie "
+            "Catalog, DVD Profiler, GCstar and Kodi files."
+        )
+    own_metadata = _read_xml_metadata(root)
     movies: list[Movie] = []
     for node in root.findall(".//Movie"):
         values: dict[str, object] = {
@@ -1241,7 +1042,9 @@ def load_xml(path: str | Path, *, max_bytes: int | None = None) -> Catalog:
         # per-field-typed constructor; values only ever holds known Movie
         # field names built above.
         movies.append(Movie(**values))  # type: ignore[arg-type]
-    return Catalog(movies, metadata={"amc_xml": metadata} if metadata else {})
+    catalog = Catalog(movies, metadata={"amc_xml": own_metadata} if own_metadata else {})
+    catalog.notes = keeper.notes()
+    return catalog
 
 
 def _read_xml_metadata(root: ET.Element) -> dict[str, object]:

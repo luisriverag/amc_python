@@ -7,6 +7,7 @@ from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import asdict, dataclass
 
 from . import identity
+from .import_notes import ImportNote
 from .model import Movie
 from .title_display import current_style, shown_title, sort_title
 
@@ -68,6 +69,8 @@ class Catalog:
         self._keys: dict[int, int] = {}  # Keys by movie number. It can be out of date.
         loaded: list[Movie] = []
         self.metadata = _copy_metadata(metadata)
+        # What a reader could not place. Only the review of an import shows it.
+        self.notes: list[ImportNote] = []
         # Preserve add(..., renumber=False) semantics without rescanning all
         # previous rows on each load or history snapshot.
         used: set[int] = set()

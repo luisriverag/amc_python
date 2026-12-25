@@ -48,12 +48,12 @@ class Keeper:
 
     def keep(self, extras: dict[str, object], name: str, text: str) -> None:
         """Store a value under its name. A second value gets a line of its own."""
-        text = text.strip()
-        if not text:
+        if not text.strip():
             return
         old = extras.get(name)
         extras[name] = f"{old}\n{text}" if isinstance(old, str) and old != text else text
-        self.kept[name] += 1
+        # Names such as native_date come from an export of this program.
+        self.kept[name] += not name.startswith(("native_", "xml_", "media_", "amc_"))
 
     def not_read(self, extras: dict[str, object], name: str, text: str) -> None:
         """Store a value that is not a usable number or date."""

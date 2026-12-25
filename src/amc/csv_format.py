@@ -103,16 +103,31 @@ class CsvFormat:
     line_break: str | None = None
     # Without a heading row, the columns are named 1, 2, 3 and so on.
     headings: bool = True
+    # Whether 03/04/2020 is 3 April. None works it out from the column.
+    day_first: bool | None = None
 
 
 STANDARD_CSV = CsvFormat()
 
 
+DATE_ORDERS = {"auto": "Automatic", "day": "Day first", "month": "Month first"}
+
+
 def csv_format_from_text(
-    quote: str = '"', extra_separator: str = "", line_break: str = "", headings: bool = True
+    quote: str = '"',
+    extra_separator: str = "",
+    line_break: str = "",
+    headings: bool = True,
+    dates: str = "auto",
 ) -> CsvFormat:
+    if dates not in DATE_ORDERS:
+        raise ValueError("Choose the order of day and month: auto, day or month.")
     return CsvFormat(
-        parse_quote(quote), parse_extra_separator(extra_separator), line_break or None, headings
+        parse_quote(quote),
+        parse_extra_separator(extra_separator),
+        line_break or None,
+        headings,
+        None if dates == "auto" else dates == "day",
     )
 
 

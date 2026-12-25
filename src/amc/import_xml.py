@@ -12,6 +12,7 @@ from pathlib import Path
 from defusedxml.common import DefusedXmlException
 from defusedxml.ElementTree import fromstring
 
+from .catalog import Catalog
 from .import_notes import Keeper, note
 from .import_values import is_blank, iso_date, minutes, no_date, rating, whole, year
 from .model import Movie
@@ -143,7 +144,7 @@ class Entry:
             self.values[name] = text.strip()
 
     def keep(self, name: str, text: str) -> None:
-        self.keeper.keep(self.extras, name, text)
+        self.keeper.keep(self.extras, name, text.strip())
 
     def flag(self, name: str, text: str) -> None:
         """Keep a mark. Programs also write one for every movie that does not have it."""
@@ -190,7 +191,9 @@ class Entry:
 
     def near(self, *stems: str) -> str:
         """Return the first picture next to the file with one of these names."""
-        for stem in stems if self.folder else ():
+        if self.folder is None:
+            return ""
+        for stem in stems:
             # A name from the file must not lead to another folder.
             name = re.sub("^(?:Images|movies)/", "", stem)
             if not name or len(name) > 200 or re.search(r"[/\\:\x00]", name):
@@ -235,6 +238,37 @@ def reader_for(document: XmlDocument) -> Reader | None:
     if names[0] == "dvd":  # One profile that was exported alone.
         return read_dvdprofiler
     return None
+
+
+def read_document(raw: bytes, encoding: str = "") -> XmlDocument:
+    if len(raw) > XML_LIMIT:
+        raise ValueError(f"The file is larger than {XML_LIMIT // 1024**2} MiB.")
+    keeper = Keeper()
+    if not raw.strip():
+        raise ValueError("The file is empty.")
+    document = parse_xml(decode_text(raw, encoding, keeper))
+    document.keeper = keeper
+    return document
+
+
+def foreign_catalog(
+    document: XmlDocument, source: Path | None, metadata: Mapping[str, object] | None = None
+) -> Catalog | None:
+    """Return the movies of another program, or None when no adapter knows the file.
+
+    *source* finds pictures next to the file. *metadata* has the custom fields of the catalog.
+    """
+    reader = reader_for(document)
+    if reader is None:
+        return None
+    movies = reader(document, source)
+    if not movies:
+        raise ValueError("The file has no movies.")
+    missing_titles(movies, document.keeper)
+    movies = into_custom_fields(movies, document.keeper, metadata)
+    catalog = Catalog(movies)
+    catalog.notes = document.keeper.notes()
+    return catalog
 
 
 def missing_titles(movies: list[Movie], keeper: Keeper) -> None:

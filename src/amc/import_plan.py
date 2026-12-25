@@ -2,14 +2,26 @@
 
 from __future__ import annotations
 
+import functools
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, fields
+from pathlib import Path
 from typing import Any
 
 from . import identity
 from .catalog import Catalog
 from .csv_custom import PREFIX, filled_columns, is_custom
 from .custom_fields import CustomFieldReader, editable_custom_fields, with_custom_values
+from .field_options import convert_value
+from .import_fit import (
+    adopt_definitions,
+    check_letters,
+    field_tags,
+    fitted_catalog,
+    into_comments,
+    is_native,
+    needs_definitions,
+)
 from .model import Movie
 from .supplementary import (
     EXTRA_DETAILS,
@@ -24,6 +36,14 @@ MATCH_KEYS = {
     "number": "Movie number",
     "title_year": "Title and year",
     "url": "Web address",
+}
+# What happens to the custom fields and other settings of the file.
+METADATA = {
+    "add": "Add new custom fields, keep the other settings",
+    "error": "Stop when settings differ",
+    "keep": "Keep the settings of the catalog",
+    "replace": "Use the settings of the file",
+    "namespace": "Keep both settings",
 }
 MODES = {
     "renumber": "Keep both (renumber incoming)",
@@ -63,7 +83,7 @@ class ImportPlan:
             raise ValueError("Choose what to do with the Extras of existing movies.")
         if self.mode not in MODES:
             raise ValueError("Choose what to do with matching movies.")
-        if self.match not in MATCH_KEYS:
+        if self.match not in (*MATCH_KEYS, *UPDATE_FIELDS) and not is_custom(self.match):
             raise ValueError("Choose how to match movies.")
         if unknown := [
             name for name in self.fields if name not in UPDATE_FIELDS and not is_custom(name)
@@ -83,14 +103,32 @@ class PlannedImport:
     unchanged: int
 
 
-def _key(match: str) -> Callable[[Movie], object]:
+def _key(match: str, metadata: dict[str, object]) -> Callable[[Movie], object]:
     if match == "number":
         return lambda movie: movie.number if movie.number > 0 else None
     if match == "url":
         return lambda movie: movie.url.strip().rstrip("/").casefold() or None
-    return lambda movie: (
-        (title, movie.year) if (title := movie.display_title().strip().casefold()) else None
-    )
+    if match == "title_year":
+        return lambda movie: (
+            (title, movie.year) if (title := movie.display_title().strip().casefold()) else None
+        )
+    if is_custom(match):
+        reader = CustomFieldReader(metadata)
+        tag = match.removeprefix(PREFIX).casefold()
+
+        def custom(movie: Movie) -> object:
+            values = (f.value for f in reader.fields(movie) if f.tag.casefold() == tag)
+            return next(values, "").strip().casefold() or None
+
+        return custom
+    return lambda movie: _plain(getattr(movie, match))
+
+
+def _plain(value: object) -> object:
+    """Return a value to compare. Blank text and a mark that is not set match nothing."""
+    if isinstance(value, str):
+        return " ".join(value.split()).casefold() or None
+    return value or None
 
 
 def find_matches(current: Iterable[Movie], incoming: Iterable[Movie], match: str) -> list[int]:
@@ -98,25 +136,31 @@ def find_matches(current: Iterable[Movie], incoming: Iterable[Movie], match: str
 
     A key that several existing movies share matches none of them.
     """
-    key = _key(match)
+    own = current.metadata if isinstance(current, Catalog) else {}
+    if is_custom(match) and match.casefold() not in {
+        (PREFIX + item.tag).casefold() for item in CustomFieldReader(own).fields(Movie())
+    }:
+        raise ValueError(f"This catalog does not have the field {match}.")
+    key = _key(match, own)
     numbers: dict[object, int] = {}
     for movie in current:
         value = key(movie)
         if value is not None:
             numbers[value] = 0 if value in numbers else movie.number
+    key = _key(match, _definitions_of(own, incoming))
     return [numbers.get(key(movie), 0) for movie in incoming]
 
 
-def _definitions_of(current: Catalog, incoming: Iterable[Movie]) -> dict[str, object]:
+def _definitions_of(own: dict[str, object], incoming: Iterable[Movie]) -> dict[str, object]:
     """Return the metadata that names the custom fields of the incoming movies."""
     if isinstance(incoming, Catalog) and {"native", "amc_xml"} & incoming.metadata.keys():
         return incoming.metadata
-    return current.metadata
+    return own
 
 
 def update_fields(current: Catalog, incoming: Catalog) -> tuple[str, ...]:
     """Return the fields that an update can change: movie fields, then custom fields in use."""
-    found = filled_columns(incoming, _definitions_of(current, incoming))
+    found = filled_columns(incoming, _definitions_of(current.metadata, incoming))
     folded = {name.casefold() for name in found}
     return (
         *UPDATE_FIELDS,
@@ -151,7 +195,9 @@ def _with_custom_updates(
         if name not in wanted or field.kind == "ftVirtual":
             continue
         wanted.discard(name)
-        value = field.validate(values.get(name, ""))
+        text = values.get(name, "")
+        # A field of another type can still hold the value. If not, the check names the field.
+        value = field.validate(convert_value(text, field.kind) or text)
         if value != field.value and (value or not plan.keep_blank):
             changes[field.tag] = value
     if wanted:
@@ -262,23 +308,34 @@ def reject_collisions(current: Iterable[Movie], incoming: Iterable[Movie]) -> No
             raise ValueError(f"duplicate movie number: {movie.number}")
 
 
-def plan_import(current: Catalog, incoming: Iterable[Movie], plan: ImportPlan) -> PlannedImport:
-    """Work out an import without changing either catalog."""
+def plan_import(
+    current: Catalog,
+    incoming: Iterable[Movie],
+    plan: ImportPlan,
+    place: Callable[[Movie], Movie] | None = None,
+) -> PlannedImport:
+    """Work out an import without changing either catalog.
+
+    *place* finds a place for the extra values of movies that are added or replaced.
+    """
     own = CustomFieldReader(current.metadata)
-    source = CustomFieldReader(_definitions_of(current, incoming))
+    source = CustomFieldReader(_definitions_of(current.metadata, incoming))
+    matches = find_matches(current, incoming, plan.match)
     chosen = [
-        movie for index, movie in enumerate(incoming) if plan.rows is None or index in plan.rows
+        (movie, number)
+        for index, (movie, number) in enumerate(zip(incoming, matches, strict=True))
+        if plan.rows is None or index in plan.rows
     ]
     existing = {movie.number: movie for movie in current}
     changed: dict[int, Movie] = {}
     added: list[Movie] = []
     skipped = unchanged = 0
-    for movie, number in zip(chosen, find_matches(current, chosen, plan.match), strict=True):
+    for movie, number in chosen:
         if not number or plan.mode == "renumber":
             if plan.mode == "update":
                 skipped += 1
                 continue
-            new = Movie.from_dict(movie.to_dict())
+            new = Movie.from_dict((place(movie) if place else movie).to_dict())
             if not plan.extras_new:
                 new = remove_extras(new, range(len(supplementary_rows(new))))
             added.append(new)
@@ -288,7 +345,8 @@ def plan_import(current: Catalog, incoming: Iterable[Movie], plan: ImportPlan) -
             continue
         before = changed.get(number, existing[number])
         if plan.mode == "replace":
-            after = Movie.from_dict({**movie.to_dict(), "number": number})
+            new = place(movie) if place else movie
+            after = Movie.from_dict({**new.to_dict(), "number": number})
         else:
             after = _with_custom_updates(
                 _updated(before, movie, plan), movie, plan, current.metadata, own, source
@@ -302,10 +360,23 @@ def plan_import(current: Catalog, incoming: Iterable[Movie], plan: ImportPlan) -
 
 
 def apply_plan(
-    catalog: Catalog, incoming: Catalog, plan: ImportPlan, *, metadata: str = "error"
+    catalog: Catalog,
+    incoming: Catalog,
+    plan: ImportPlan,
+    *,
+    metadata: str = "error",
+    path: Path | None = None,
 ) -> int:
-    """Change *catalog* and return the number of movies changed or added."""
-    result = plan_import(catalog, incoming, plan)
+    """Change *catalog* and return the number of movies changed or added.
+
+    *path* is the file of the catalog. The policy ``add`` needs it.
+    """
+    incoming, metadata, place = ready_import(
+        catalog, incoming, metadata, path, add=plan.mode != "update"
+    )
+    result = plan_import(catalog, incoming, plan, place)
+    if place:
+        check_letters([*result.changed.values(), *result.added])
     catalog.replace_each(result.changed)
     # Updates never read definitions from the file, so its metadata can stay behind.
     if result.added or (plan.mode == "replace" and result.changed):
@@ -315,3 +386,34 @@ def apply_plan(
         kept = identity.without_identities(incoming.metadata)
         catalog.merge(Catalog(result.added, metadata=kept), metadata=metadata)
     return len(result.changed) + len(result.added)
+
+
+def ready_import(
+    catalog: Catalog, incoming: Catalog, metadata: str, path: Path | None, *, add: bool = True
+) -> tuple[Catalog, str, Callable[[Movie], Movie] | None]:
+    """Return the movies, the policy for a merge, and what gives extra values a place.
+
+    The policy ``add`` can add custom fields to *catalog*. Other policies change nothing here.
+    """
+    if metadata != "add":
+        return incoming, metadata, None
+    if path is None:
+        raise ValueError("The policy add needs the file of the catalog.")
+    incoming = fitted_catalog(incoming, path)
+    if needs_definitions(catalog, incoming, path):
+        incoming = adopt_definitions(catalog, incoming, path, add=add)
+    if not is_native(path):
+        return incoming, "keep", None
+    tags = field_tags({**incoming.metadata, **catalog.metadata})
+    return incoming, "keep", functools.partial(into_comments, tags=tags)
+
+
+def merge_catalog(
+    catalog: Catalog, incoming: Catalog, *, collision: str, metadata: str, path: Path
+) -> int:
+    """Add all movies of a file with one policy for numbers that are in use."""
+    incoming, metadata, place = ready_import(catalog, incoming, metadata, path)
+    if place:
+        incoming = Catalog(map(place, incoming), metadata=incoming.metadata)
+        check_letters(incoming)
+    return catalog.merge(incoming, collision=collision, metadata=metadata)

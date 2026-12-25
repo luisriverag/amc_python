@@ -19,7 +19,7 @@ from .csv_format import (
     parse_separator,
     separator_name,
 )
-from .gui_common import _SERVICE_ERRORS, make_modal, open_with_default
+from .gui_common import _SERVICE_ERRORS, make_modal, open_with_default, translate_choices
 from .gui_picture_files import result_text
 from .gui_saved_choices import SettingsBar
 from .picture_tools import ACTIONS, EXPORT_ACTIONS, INCLUDE, SOURCES, PictureJob, PictureResult
@@ -228,7 +228,7 @@ class ColumnsDialog:
             box = ttk.Combobox(options, values=values, width=12)
             box.set(start)
             box.grid(row=row, column=1, sticky="w", padx=6, pady=3)
-            return box
+            return translate_choices(window, box)
 
         self.separator = choice(
             0, "Separator", tuple(SEPARATORS), separator_name(current.separator)
@@ -413,6 +413,7 @@ class SqlControls:
         self.columns: CsvLayout | None = None
         frame = ttk.LabelFrame(parent, text="SQL")
         frame.grid(row=row, column=0, columnspan=3, sticky="ew", padx=8, pady=8)
+        frame.columnconfigure(1, weight=1)
         self.entries: dict[str, ttk.Entry] = {}
         for line, (key, label, value) in enumerate(
             (
@@ -424,7 +425,7 @@ class SqlControls:
             ttk.Label(frame, text=local(window, label)).grid(row=line, column=0, sticky="w", padx=6)
             self.entries[key] = ttk.Entry(frame, width=20)
             self.entries[key].insert(0, value)
-            self.entries[key].grid(row=line, column=1, sticky="w", padx=6, pady=2)
+            self.entries[key].grid(row=line, column=1, sticky="ew", padx=6, pady=2)
         ttk.Label(frame, text=local(window, "Date format")).grid(
             row=3, column=0, sticky="w", padx=6
         )
@@ -432,13 +433,13 @@ class SqlControls:
             frame, values=("yyyy-mm-dd", "yyyymmdd", "dd/mm/yyyy", "mm/dd/yyyy"), width=20
         )
         self.date_format.set("yyyy-mm-dd")
-        self.date_format.grid(row=3, column=1, sticky="w", padx=6, pady=2)
+        self.date_format.grid(row=3, column=1, sticky="ew", padx=6, pady=2)
         ttk.Label(frame, text=local(window, "Database")).grid(row=4, column=0, sticky="w", padx=6)
         self.database = ttk.Combobox(
             frame, values=tuple(self._DATABASES), state="readonly", width=20
         )
         self.database.current(0)
-        self.database.grid(row=4, column=1, sticky="w", padx=6, pady=2)
+        self.database.grid(row=4, column=1, sticky="ew", padx=6, pady=2)
         self.flags: dict[str, tk.BooleanVar] = {}
         for line, (key, label, checked) in enumerate(
             (
@@ -529,7 +530,7 @@ class PictureControls:
         self.include = ttk.Combobox(frame, values=tuple(self.includes), state="readonly", width=38)
         for box in (self.action, self.include):
             box.current(0)
-            box.pack(anchor="w", padx=6, pady=2)
+            box.pack(anchor="w", fill="x", padx=6, pady=2)
         self.sources: dict[str, tk.BooleanVar] = {}
         self.checks = []
         for key, label in SOURCES.items():
@@ -600,7 +601,9 @@ class ExportDialog:
         dialog.transient(window.winfo_toplevel())
         left, right = ttk.Frame(dialog), ttk.Frame(dialog)
         left.grid(row=0, column=0, sticky="nw")
-        right.grid(row=0, column=1, sticky="nw")
+        right.grid(row=0, column=1, sticky="new")
+        right.columnconfigure(0, weight=1)
+        dialog.columnconfigure(1, weight=1)  # Only the fields here can get smaller.
         self.scope, self.sort, row = window._build_export_scope_controls(left, 0)
         self.details: CsvControls | SqlControls | None = None
         if format_name == "csv":

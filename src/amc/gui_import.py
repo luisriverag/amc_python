@@ -96,7 +96,7 @@ def ask_csv_reading(window: CatalogWindow, name: str) -> CsvReading | None:
         box = ttk.Combobox(dialog, values=tuple(values), width=18)
         box.set(start)
         box.grid(row=row, column=1, sticky="w", padx=(0, 12), pady=3)
-        return box
+        return translate_choices(window, box)
 
     try:
         start = separator_name(parse_separator(preferences.csv_delimiter))

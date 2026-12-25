@@ -168,10 +168,24 @@ def _describe(window: CatalogWindow, event: tk.Event) -> None:
 def _give_focus(event: tk.Event) -> None:
     dialog = event.widget
     if isinstance(dialog, tk.Toplevel):
-        dialog.after_idle(lambda: focus_first(dialog))
+        _main(dialog).after_idle(_focus_later, dialog, 10)
 
 
-def focus_first(dialog: tk.Toplevel) -> None:
+def _main(dialog: tk.Toplevel) -> tk.Misc:
+    """Return the main window, for calls that may run after the dialog has closed.
+
+    A timer of a closed window stays in Tk, but its command name becomes free. A new
+    button can get the same name, and the timer would then press it.
+    """
+    return dialog.nametowidget(".")
+
+
+def _focus_later(dialog: tk.Toplevel, tries: int) -> None:
+    if dialog.winfo_exists():
+        focus_first(dialog, tries)
+
+
+def focus_first(dialog: tk.Toplevel, tries: int = 10) -> None:
     """Focus the first control, unless the window has chosen one."""
     try:
         if not dialog.winfo_viewable() or dialog.overrideredirect():
@@ -180,9 +194,14 @@ def focus_first(dialog: tk.Toplevel) -> None:
         inside = focus is not None and focus.winfo_toplevel() is dialog
         if inside and focus is not dialog:
             return
+        if focus is not None and str(focus).startswith(f"{dialog}.") and not inside:
+            return  # A window that this one opened has the focus.
         target = dialog.tk_focusNext()
-        if target is not None:
+        if target is not None and target is not dialog:
             target.focus_set()
+        elif tries and dialog.grab_current() in (None, dialog):
+            # The controls are not on the screen yet.
+            _main(dialog).after(20, _focus_later, dialog, tries - 1)
     except (KeyError, tk.TclError):
         pass  # The window closed at once, or a list of a field has the focus.
 

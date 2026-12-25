@@ -1,5 +1,6 @@
 """Escape, Return, Tab, F1 and first focus in the desktop windows."""
 
+import time
 import tkinter as tk
 from tkinter import messagebox, ttk
 
@@ -10,6 +11,7 @@ from amc.catalog import Catalog
 from amc.dialog_keys import ask_before_close, descendants, field_label, keep_tab
 from amc.gui import CatalogWindow
 from amc.gui_common import translate_choices
+from amc.gui_export import ExportDialog
 from amc.model import Movie
 from amc.storage import save
 
@@ -206,3 +208,40 @@ def test_the_about_link_opens_with_a_key(real_root, window, monkeypatch):
     assert opened == ["https://github.com/luisriverag/amc_python"] and dialog.winfo_exists()
     press(real_root, link, "<Escape>")
     assert not dialog.winfo_exists()
+
+
+def test_export_options_take_the_focus_and_close_with_escape(real_root, window, tmp_path):
+    seen = []
+
+    def look():
+        dialog = [c for c in window.winfo_children() if isinstance(c, tk.Toplevel)][-1]
+        focus = dialog.focus_get()
+        seen.append(focus.winfo_class())
+        press(real_root, focus, "<Escape>")
+        seen.append(dialog.winfo_exists())
+
+    real_root.update()
+    real_root.focus_force()
+    real_root.update()
+    ExportDialog(window, str(tmp_path / "out.csv"), "csv", destination_exists=False)
+    real_root.after(400, look)
+    end = time.monotonic() + 5
+    while len(seen) < 2 and time.monotonic() < end:
+        real_root.update()
+        time.sleep(0.01)
+    assert seen == ["TRadiobutton", 0]
+
+
+def test_a_closed_window_leaves_no_timer(real_root, window):
+    before = set(real_root.tk.splitlist(real_root.tk.call("after", "info")))
+    dialog = tk.Toplevel(real_root)  # It has no control that can take the focus.
+    dialog.wait_visibility()
+    real_root.update_idletasks()
+    dialog.destroy()
+    names = set(real_root.tk.splitlist(real_root.tk.call("after", "info"))) - before
+    assert names
+    for name in names:
+        script = real_root.tk.splitlist(real_root.tk.call("after", "info", name))[0]
+        command = real_root.tk.splitlist(script)[0]
+        assert real_root.tk.call("info", "commands", command), "the command name is free again"
+    real_root.update()

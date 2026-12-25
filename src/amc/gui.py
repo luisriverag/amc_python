@@ -13,6 +13,7 @@ import tkinter as tk
 import webbrowser
 from collections.abc import Callable
 from dataclasses import replace
+from html import escape
 from pathlib import Path
 from queue import Empty, Queue
 from threading import Thread
@@ -96,6 +97,7 @@ from .presentation import COLOR_TAGS as _COLOR_TAGS
 from .presentation import filter_movies, poster_source
 from .sorting import sort_by_keys
 from .storage import default_catalog_path
+from .texts import local_error
 from .title_display import shown_title
 from .translations import local
 
@@ -954,7 +956,7 @@ class CatalogWindow(ttk.Frame):
                 text=local(self, "File path copied") if file_path else local(self, "URL copied")
             )
         except tk.TclError as error:
-            messagebox.showerror(local(self, "Clipboard"), str(error), parent=self)
+            messagebox.showerror(local(self, "Clipboard"), local_error(self, error), parent=self)
 
     def selection_changed(self) -> None:
         """Refresh selection-dependent details and action availability."""
@@ -1138,7 +1140,9 @@ class CatalogWindow(ttk.Frame):
         try:
             self.service.remove_many(m.number for m in movies)
         except _SERVICE_ERRORS as error:
-            messagebox.showerror(local(self, "Could not cut movies"), str(error), parent=self)
+            messagebox.showerror(
+                local(self, "Could not cut movies"), local_error(self, error), parent=self
+            )
             return
         self._clipboard = copies
         self._clipboard_dir = self.path.resolve().parent
@@ -1165,7 +1169,9 @@ class CatalogWindow(ttk.Frame):
         try:
             added = self.service.add_many(movies)
         except _SERVICE_ERRORS as error:
-            messagebox.showerror(local(self, "Could not add movies"), str(error), parent=self)
+            messagebox.showerror(
+                local(self, "Could not add movies"), local_error(self, error), parent=self
+            )
             return
         self.refresh()
         visible = [str(m.number) for m in added if self.table.exists(str(m.number))]
@@ -1218,7 +1224,9 @@ class CatalogWindow(ttk.Frame):
         try:
             self.service.replace_many(replacements)
         except _SERVICE_ERRORS as error:
-            messagebox.showerror(local(self, "Could not save color tags"), str(error), parent=self)
+            messagebox.showerror(
+                local(self, "Could not save color tags"), local_error(self, error), parent=self
+            )
             return
         self.refresh()
 
@@ -1339,7 +1347,9 @@ class CatalogWindow(ttk.Frame):
                     image = _tk_photo(opened.copy(), master=self)
             except (OSError, ValueError, UnidentifiedImageError, tk.TclError) as error:
                 image = None
-                status = local(self, "Poster could not be displayed: {error}").format(error=error)
+                status = local(self, "Poster could not be displayed: {error}").format(
+                    error=local_error(self, error)
+                )
         elif movie is not None and movie.picture:
             status = local(self, "Poster file not found: {name}").format(name=movie.picture)
         self.poster_image = image
@@ -1354,7 +1364,7 @@ class CatalogWindow(ttk.Frame):
         resolve the same way they would in a real HTML export.
         """
         if movie is None:
-            self.html_view.load_html("<p>No movie selected.</p>")
+            self.html_view.load_html(f"<p>{local(self, 'No movie selected.')}</p>")
             return
         if not self.html_preview_template:
             self.html_view.load_html(render_movie_card(movie))
@@ -1363,7 +1373,12 @@ class CatalogWindow(ttk.Frame):
         try:
             source = _read_template(template_path, 1024 * 1024)
         except (OSError, ValueError, UnicodeDecodeError) as error:
-            self.html_view.load_html(f"<p>Could not read template: {error}</p>")
+            reason = escape(local_error(self, error))
+            self.html_view.load_html(
+                "<p>"
+                + local(self, "Could not read template: {error}").format(error=reason)
+                + "</p>"
+            )
             return
         record_number = next(
             (
@@ -1432,7 +1447,9 @@ class CatalogWindow(ttk.Frame):
                 service.catalog = with_fields_of(Path(source), target)
             service.save()
         except _SERVICE_ERRORS as error:
-            messagebox.showerror(local(self, "Could not create catalog"), str(error), parent=self)
+            messagebox.showerror(
+                local(self, "Could not create catalog"), local_error(self, error), parent=self
+            )
             return
         self.service = service
         self._use_preferences()
@@ -1497,7 +1514,9 @@ class CatalogWindow(ttk.Frame):
         try:
             self.service.save_as(selected)
         except _SERVICE_ERRORS as error:
-            messagebox.showerror(local(self, "Could not save catalog"), str(error), parent=self)
+            messagebox.showerror(
+                local(self, "Could not save catalog"), local_error(self, error), parent=self
+            )
             return
         self._path_changed()
 
@@ -1529,7 +1548,7 @@ class CatalogWindow(ttk.Frame):
         try:
             movie = new_movie(self.service.catalog.metadata, self.path)
         except ValueError as exc:
-            messagebox.showerror(local(self, "Add movie"), str(exc), parent=self)
+            messagebox.showerror(local(self, "Add movie"), local_error(self, exc), parent=self)
             return
         number = self._number_for_new_movie()
         if number is not None:
@@ -1595,7 +1614,9 @@ class CatalogWindow(ttk.Frame):
             try:
                 self.service.remove_many(movie.number for movie in movies)
             except _SERVICE_ERRORS as error:
-                messagebox.showerror(local(self, "Could not remove movie"), str(error), parent=self)
+                messagebox.showerror(
+                    local(self, "Could not remove movie"), local_error(self, error), parent=self
+                )
                 return
             self.refresh()
 
@@ -1616,7 +1637,7 @@ class CatalogWindow(ttk.Frame):
             self.service.set_checked_many((movie.number for movie in movies), checked)
         except _SERVICE_ERRORS as error:
             messagebox.showerror(
-                local(self, "Could not update checked state"), str(error), parent=self
+                local(self, "Could not update checked state"), local_error(self, error), parent=self
             )
             return
         self.refresh()
@@ -1666,7 +1687,7 @@ class CatalogWindow(ttk.Frame):
             else:
                 open_with_default(path)
         except _SERVICE_ERRORS as error:
-            messagebox.showerror(local(self, "Media"), str(error), parent=self)
+            messagebox.showerror(local(self, "Media"), local_error(self, error), parent=self)
 
     def undo(self) -> None:
         if self._preferences.options.confirm_undo and not messagebox.askyesno(
@@ -1676,7 +1697,9 @@ class CatalogWindow(ttk.Frame):
         try:
             self.service.undo()
         except _SERVICE_ERRORS as error:
-            messagebox.showerror(local(self, "Could not undo change"), str(error), parent=self)
+            messagebox.showerror(
+                local(self, "Could not undo change"), local_error(self, error), parent=self
+            )
             return
         self.refresh()
         self._report_catalog_action("Last change undone.")
@@ -1685,7 +1708,9 @@ class CatalogWindow(ttk.Frame):
         try:
             self.service.redo()
         except _SERVICE_ERRORS as error:
-            messagebox.showerror(local(self, "Could not redo change"), str(error), parent=self)
+            messagebox.showerror(
+                local(self, "Could not redo change"), local_error(self, error), parent=self
+            )
             return
         self.refresh()
         self._report_catalog_action("Last change reapplied.")
@@ -1700,7 +1725,9 @@ class CatalogWindow(ttk.Frame):
             if not opened:
                 raise OSError("no web browser accepted the movie URL")
         except (OSError, ValueError) as error:
-            messagebox.showerror(local(self, "Could not open movie URL"), str(error), parent=self)
+            messagebox.showerror(
+                local(self, "Could not open movie URL"), local_error(self, error), parent=self
+            )
 
     def show_duplicates(self) -> None:
         groups = self.service.duplicates()
@@ -1749,11 +1776,13 @@ class CatalogWindow(ttk.Frame):
             self._checking_updates = False
             title = "AMC Python Updates"
             if isinstance(update, updates.UpdateCheckError):
-                notice = str(update)
+                notice = local_error(parent, update)
                 target = updates.RELEASES_URL
                 prompt = "Open GitHub Releases in your browser?"
             elif update is not None:
-                notice = f"AMC Python {update.tag} is available."
+                notice = local(parent, "AMC Python {version} is available.").format(
+                    version=update.tag
+                )
                 target = update.download_url or update.release_url
                 prompt = (
                     "Download the installer from GitHub in your browser?"
@@ -1770,7 +1799,9 @@ class CatalogWindow(ttk.Frame):
                 )
                 return
             else:
-                if not messagebox.askyesno(title, f"{notice}\n\n{prompt}", parent=parent):
+                if not messagebox.askyesno(
+                    title, f"{notice}\n\n{local(parent, prompt)}", parent=parent
+                ):
                     return
                 try:
                     opened = webbrowser.open(target)
@@ -1855,7 +1886,7 @@ class CatalogWindow(ttk.Frame):
         try:
             self.service.change_number(movie.number, number, swap=taken is not None)
         except _SERVICE_ERRORS as error:
-            messagebox.showerror(title, str(error), parent=self)
+            messagebox.showerror(title, local_error(self, error), parent=self)
             return
         self._discard_untracked_selection()
         self.refresh()
@@ -1868,7 +1899,9 @@ class CatalogWindow(ttk.Frame):
             if self.service.is_writable and not field.startswith("custom_"):
                 self.service.sort(field, reverse=reverse)
         except _SERVICE_ERRORS as error:
-            messagebox.showerror(local(self, "Could not sort movies"), str(error), parent=self)
+            messagebox.showerror(
+                local(self, "Could not sort movies"), local_error(self, error), parent=self
+            )
             return
         self.sort_field = field
         self.sort_reverse = reverse

@@ -59,6 +59,7 @@ from .supplementary import (
     supplementary_rows,
     update_extras,
 )
+from .texts import local_error
 from .translations import local
 
 if TYPE_CHECKING:
@@ -317,11 +318,12 @@ def _extra_selection_changed(self: CatalogWindow) -> None:
     movie = self.selected()
     rows = supplementary_rows(movie) if movie is not None else []
     summaries = []
+    untitled = local(self, "Extra {number}")
     for index in self.selected_extras():
         if index >= len(rows):
             continue
         row = rows[index]
-        lines = [f"{'☑ ' if row.checked else ''}{row.title or f'Extra {index + 1}'}"]
+        lines = [f"{'☑ ' if row.checked else ''}{row.title or untitled.format(number=index + 1)}"]
         lines += [row.description, row.picture]
         lines += [
             f"{local(self, label)}: {getattr(row, key)}"
@@ -382,7 +384,9 @@ def _save_extras(
         self.service.replace(replacement.number, replacement)
     except _SERVICE_ERRORS as error:
         messagebox.showerror(
-            local(parent, "Could not save supplementary record"), str(error), parent=parent
+            local(parent, "Could not save supplementary record"),
+            local_error(parent, error),
+            parent=parent,
         )
         return False
     self.refresh(reveal=replacement.number)
@@ -456,7 +460,7 @@ def sort_extras(self: CatalogWindow, field: str, *, reverse: bool = False) -> No
     try:
         replacement = reorder_extras(movie, order)
     except ValueError as error:
-        messagebox.showerror(local(self, "Sort Extras"), str(error), parent=self)
+        messagebox.showerror(local(self, "Sort Extras"), local_error(self, error), parent=self)
         return
     self._save_extras(replacement, [order.index(index) for index in chosen])
 
@@ -549,7 +553,7 @@ def open_extra_link(self: CatalogWindow) -> None:
         ):
             open_with_default(path)
     except _SERVICE_ERRORS as error:
-        messagebox.showerror(local(self, "Open Link"), str(error), parent=self)
+        messagebox.showerror(local(self, "Open Link"), local_error(self, error), parent=self)
 
 
 def _open_link_folder(self: CatalogWindow, link: str, parent: tk.Misc) -> None:
@@ -562,14 +566,14 @@ def _open_link_folder(self: CatalogWindow, link: str, parent: tk.Misc) -> None:
         else:
             open_with_default(path.resolve().parent)
     except _SERVICE_ERRORS as error:
-        messagebox.showerror(local(self, "Open Folder"), str(error), parent=parent)
+        messagebox.showerror(local(self, "Open Folder"), local_error(parent, error), parent=parent)
 
 
 def open_extra_folder(self: CatalogWindow) -> None:
     try:
         link = _one_extra(self)[2].url
     except ValueError as error:
-        messagebox.showerror(local(self, "Open Folder"), str(error), parent=self)
+        messagebox.showerror(local(self, "Open Folder"), local_error(self, error), parent=self)
         return
     _open_link_folder(self, link, self)
 
@@ -603,7 +607,7 @@ def copy_extra_link(self: CatalogWindow) -> None:
         self.clipboard_append(row.url)
         self.status.configure(text=local(self, "URL copied"))
     except (ValueError, tk.TclError) as error:
-        messagebox.showerror(local(self, "Clipboard"), str(error), parent=self)
+        messagebox.showerror(local(self, "Clipboard"), local_error(self, error), parent=self)
 
 
 def _extra_image(self: CatalogWindow) -> tuple[Movie, Image.Image]:
@@ -616,7 +620,7 @@ def view_extra_picture(self: CatalogWindow) -> None:
     try:
         picture, image = _extra_image(self)
     except (*_SERVICE_ERRORS, Image.DecompressionBombError) as error:
-        messagebox.showerror(local(self, "View Picture"), str(error), parent=self)
+        messagebox.showerror(local(self, "View Picture"), local_error(self, error), parent=self)
         return
     self.show_picture(picture.title, image)
 
@@ -631,7 +635,7 @@ def copy_extra_picture(self: CatalogWindow) -> None:
         text = "Picture copied" if shared else "Picture copied to AMC clipboard"
         self.status.configure(text=local(self, text))
     except (*_SERVICE_ERRORS, Image.DecompressionBombError) as error:
-        messagebox.showerror(local(self, "Copy Picture"), str(error), parent=self)
+        messagebox.showerror(local(self, "Copy Picture"), local_error(self, error), parent=self)
 
 
 def paste_extra_picture(self: CatalogWindow) -> None:
@@ -643,7 +647,7 @@ def paste_extra_picture(self: CatalogWindow) -> None:
         data = base64.b64encode(self._picture_clipboard).decode("ascii")
         self._save_extras(store_extra_picture(movie, row, data), [index])
     except _SERVICE_ERRORS as error:
-        messagebox.showerror(local(self, "Paste Picture"), str(error), parent=self)
+        messagebox.showerror(local(self, "Paste Picture"), local_error(self, error), parent=self)
 
 
 def save_extra_picture(self: CatalogWindow) -> None:
@@ -662,7 +666,7 @@ def save_extra_picture(self: CatalogWindow) -> None:
             jpeg = Path(picked).suffix.casefold() in {".jpg", ".jpeg"}
             (image.convert("RGB") if jpeg else image).save(picked, "JPEG" if jpeg else "PNG")
     except (*_SERVICE_ERRORS, Image.DecompressionBombError) as error:
-        messagebox.showerror(local(self, "Save Picture As…"), str(error), parent=self)
+        messagebox.showerror(local(self, "Save Picture As…"), local_error(self, error), parent=self)
 
 
 class ExtraEditor:
@@ -828,7 +832,9 @@ class ExtraEditor:
         if not selected:
             return
         storage = ask_storage(
-            self.window, f"Use {Path(selected).name} for the Extra?", parent=self.dialog
+            self.window,
+            local(self.window, "Use {name} for the Extra?").format(name=Path(selected).name),
+            parent=self.dialog,
         )
         if storage is None:
             return
@@ -836,7 +842,11 @@ class ExtraEditor:
             if storage == "relative":
                 selected = relative_link(Path(selected), self.window.service.path)
         except ValueError as error:
-            messagebox.showerror(local(self.window, "Set Picture"), str(error), parent=self.dialog)
+            messagebox.showerror(
+                local(self.window, "Set Picture"),
+                local_error(self.dialog, error),
+                parent=self.dialog,
+            )
             return
         self.set_picture(selected)
         self.chosen = (selected, storage) if storage not in {"link", "relative"} else None
@@ -889,7 +899,11 @@ class ExtraEditor:
         except _SERVICE_ERRORS as error:
             if copies is not None:
                 copies.discard()
-            messagebox.showerror(local(self.window, "Set Picture"), str(error), parent=self.dialog)
+            messagebox.showerror(
+                local(self.window, "Set Picture"),
+                local_error(self.dialog, error),
+                parent=self.dialog,
+            )
             return False
         saved = self.window._save_extras(updated, self.indexes, parent=self.dialog)
         if not saved and copies is not None:

@@ -4,22 +4,21 @@ The catalogs here have invented values that start with ``Qx``. A text that is th
 English page and on the translated page, and that is not such a value, was forgotten.
 """
 
-import csv
-import io
 import json
 import re
+from collections import Counter
 from dataclasses import replace
 from html.parser import HTMLParser
 
 import pytest
 from test_access_table import ACCOUNT, png, sign_in, web_server
 
-from amc import updates, web_html
+from amc import __version__, updates
 from amc.application import CatalogService
 from amc.custom_fields import custom_field_definitions, with_custom_values
 from amc.model import Movie
 from amc.supplementary import paste_extras
-from amc.texts import find
+from amc.texts import find, translate_parts
 from amc.web_access import ROUTES, find_route
 
 LANGUAGES = ("es", "fr")
@@ -38,8 +37,10 @@ SAME = {
     *("AMC Python", "English", "Español", "Français", "GitHub", "HTML", "SQL", "XML", "CSV"),
     *("SVG", "PNG", "JPEG", "ID", "IMDb", "TMDB", "UTC", "KB", "MB", "GB", "cp", "utf", "JSON"),
     *("json", "xml", "csv", "html", "sql", "amc", "movies", "extras", "MySQL", "MariaDB"),
-    *("SQLite", "PostgreSQL", "AMC", "vs", "SHA", "CD", "DVD", "movies.json", "qx.test"),
+    *("SQLite", "PostgreSQL", "AMC", "AlloCiné", "DuckDuckGo", "FilmAffinity", "Wikipedia"),
+    *("title", "year", "Python"),
 }
+VALUE = re.compile(rf"\S*[Qq]x\S*|{re.escape(ACCOUNT)}|{re.escape(__version__)}")
 
 
 class Texts(HTMLParser):
@@ -73,7 +74,9 @@ class Texts(HTMLParser):
 
 def words_of(text):
     """Return the words of a text that are not invented and not a file name or address."""
-    text = re.sub(r"\S*[Qq]x\S*|\S+\.(?:json|ifs|png|pas|xml|amc|bak|csv|zip|mkv)\b", " ", text)
+    text = re.sub(
+        rf"{VALUE.pattern}|\S+\.(?:json|ifs|png|pas|xml|amc|bak|csv|zip|mkv)\b", " ", text
+    )
     return [word for word in re.findall(r"[^\W\d_]{2,}", text) if word not in SAME]
 
 
@@ -85,8 +88,10 @@ def untranslated(english, page, language):
         if text not in before or not words_of(text):
             continue
         # Some words are the same in both languages. The table says so.
-        shape = re.sub(r"\S*[Qq]x\S*", "{}", text)
-        if find(language, text) is None and find(language, shape) is None:
+        if find(language, re.sub(r" \(\d+\)$", "", text)) is not None:
+            continue
+        parts = VALUE.split(text)
+        if translate_parts(language, parts, [""] * (len(parts) - 1)) is None:
             left.append(text)
     return left
 
@@ -159,9 +164,7 @@ def build(folder, word="Qx{}"):
         options=replace(both.options, default_value="[Qxlist]"),
     )
     values = {"Qxlist": word.format("red"), "Qxflag": "True", "Qxtext": word.format("note")}
-    service.replace(
-        1, with_custom_values(service.catalog.get(1), service.catalog.metadata, values)
-    )
+    service.replace(1, with_custom_values(service.catalog.get(1), service.catalog.metadata, values))
     service.check_in(1)
     service.check_out(1, word.format("borrower"))
     service.back_up_now()
@@ -186,7 +189,10 @@ PAGES = (
     *("/edit/1/extras?group=category&select=all", "/edit/1/extras/2", "/edit/2/extras"),
     *("/manage/backup?all=1", "/manage/export?numbers=1", "/reports?numbers=1"),
     *("/manage/scripts?script=One.ifs", "/manage/scripts?script=One.ifs&defaults=1"),
-    *("/manage/scripts?script=One.ifs&scope=All&after=1", "/manage/scripts/properties?script=One.ifs"),
+    *(
+        "/manage/scripts?script=One.ifs&scope=All&after=1",
+        "/manage/scripts/properties?script=One.ifs",
+    ),
     *("/manage/scripts/edit?script=One.ifs", "/manage/scripts/versions?script=One.ifs"),
     *("/manage/assign-pictures?numbers=1,2", "/manage/assign-pictures?numbers=1,x"),
     *("/manage/lists?list=category", "/manage/lists?list=extra:category"),
@@ -214,9 +220,19 @@ def posts(csrf, state, request, cookie):
     template = "<p>$$ITEM_ORIGINALTITLE Qx</p>"
     yield "template", "/manage/template", {"number": "1", "template": template}, {}
     yield "bad template", "/manage/template", {"number": "1", "template": "<p>Qx"}, {}
-    yield "export preview", "/manage/export", {"format": "xml", "scope": "All", "preflight": "1"}, {}
+    yield (
+        "export preview",
+        "/manage/export",
+        {"format": "xml", "scope": "All", "preflight": "1"},
+        {},
+    )
     yield "bad export", "/manage/export", {"format": "csv", "scope": "Selected", "numbers": ""}, {}
-    yield "bad numbers", "/manage/export", {"format": "csv", "scope": "Selected", "numbers": "9"}, {}
+    yield (
+        "bad numbers",
+        "/manage/export",
+        {"format": "csv", "scope": "Selected", "numbers": "9"},
+        {},
+    )
     yield "bad backup name", "/manage/backup", {"name": "/Qx"}, {}
     yield "no confirmation", "/manage/restore", {}, {}
     yield "no movie numbers", "/manage/convert-pictures", {"numbers": "99"}, {}
@@ -244,7 +260,13 @@ def posts(csrf, state, request, cookie):
     yield "change field", "/manage/custom-fields", structure, {}
     yield "delete field", "/manage/custom-fields", structure | {"remove": "1"}, {}
     yield "bad field place", "/manage/custom-fields", structure | {"position": "Qx"}, {}
-    bad = {"action": "add", "namespace": "native", "tag": "Qx 1", "label": "", "field_type": "ftList"}
+    bad = {
+        "action": "add",
+        "namespace": "native",
+        "tag": "Qx 1",
+        "label": "",
+        "field_type": "ftList",
+    }
     yield "bad field", "/manage/custom-fields", bad, {}
     yield "same field", "/manage/custom-fields", bad | {"tag": "Qxlist", "label": "Qx"}, {}
     yield "no definitions", "/manage/custom-fields", {"action": "import"}, {}
@@ -252,11 +274,22 @@ def posts(csrf, state, request, cookie):
     yield "script preview", "/manage/scripts/preview", script, {}
     yield "failed script", "/manage/scripts/preview", script | {"script": "Bad.ifs"}, {}
     yield "no script movies", "/manage/scripts/preview", script | {"numbers": "77"}, {}
-    page = yield "script progress", "/manage/scripts/preview", script | {
-        "background": "1",
-        "script": "Ask.ifs",
-    }, {}
-    yield "script stopped", "/manage/scripts/progress", {"job": field(page, "job"), "cancel": "1"}, {}
+    page = yield (
+        "script progress",
+        "/manage/scripts/preview",
+        script
+        | {
+            "background": "1",
+            "script": "Ask.ifs",
+        },
+        {},
+    )
+    yield (
+        "script stopped",
+        "/manage/scripts/progress",
+        {"job": field(page, "job"), "cancel": "1"},
+        {},
+    )
     yield "new script", "/manage/scripts/new", {"name": "One"}, {}
     yield "old locks", "/manage/scripts/locks", {"before": "Qx"}, {}
     loans = {"action": "out", "numbers": "99", "borrower": "Qxborrower"}
@@ -275,15 +308,24 @@ def posts(csrf, state, request, cookie):
     revision = {"revision": field(page, "revision")}
     yield "wrong number", "/edit/1/number", revision | {"number": "2"}, {}
     yield "remove unconfirmed", "/edit/1/remove", revision, {}
-    yield "bad picture", "/edit/1/picture", revision | {"storage": "Embedded"}, {
-        "picture": ("Qx.png", b"Qx")
-    }
+    yield (
+        "bad picture",
+        "/edit/1/picture",
+        revision | {"storage": "Embedded"},
+        {"picture": ("Qx.png", b"Qx")},
+    )
     yield "no extra", "/edit/1/extras", revision | {"action": "check"}, {}
-    yield "copy to nothing", "/edit/1/extras", revision | {
-        "action": "copy",
-        "extra-0": "1",
-        "target": "Qx",
-    }, {}
+    yield (
+        "copy to nothing",
+        "/edit/1/extras",
+        revision
+        | {
+            "action": "copy",
+            "extra-0": "1",
+            "target": "Qx",
+        },
+        {},
+    )
     yield "wrong token", "/manage/undo", {"csrf": "wrong"}, {}
     yield "about", "/about", {}, {}
     yield "block a reader", "/manage/readers", {"reader": ACCOUNT, "confirm": "yes"}, {}
@@ -296,7 +338,9 @@ def multipart(form, files):
     ]
     parts += [
         f'--qx\r\nContent-Disposition: form-data; name="{name}"; filename="{file}"\r\n'
-        "Content-Type: application/octet-stream\r\n\r\n".encode() + data + b"\r\n"
+        "Content-Type: application/octet-stream\r\n\r\n".encode()
+        + data
+        + b"\r\n"
         for name, (file, data) in files.items()
     ]
     return b"".join(parts) + b"--qx--\r\n"
@@ -405,3 +449,23 @@ def test_every_page_is_translated(tmp_path, no_update, language):
             missing.setdefault(text, name)
     listed = "\n".join(f"{name}: {text!r}" for text, name in missing.items())
     assert not missing, f"Add these to the tables of texts:\n{listed}"
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_values_of_the_catalog_are_never_translated(tmp_path, no_update, language):
+    """A director with the name ``Director`` keeps that name. So do titles, lists and loans."""
+    pages = all_pages(tmp_path / "words", language, word="{}", forms=False)
+    marked = all_pages(tmp_path / "marked", language, word="Zz{}", forms=False)
+    assert pages.keys() == marked.keys()
+
+    def texts(page):
+        # Checksums, times and sizes of files differ between two catalogs.
+        return Counter(re.sub(r"\d+|[0-9a-f]{16,}", "", text) for text in Texts(page).found)
+
+    changed = {}
+    for name, page in marked.items():
+        expected = texts(page.replace("Zz", "").replace("zz", ""))
+        found = texts(pages[name])
+        if found != expected:
+            changed[name] = (found - expected, expected - found)
+    assert not changed

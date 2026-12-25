@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 from .gui_common import _SERVICE_ERRORS, make_modal
 from .model import Movie
+from .texts import local_error
 from .title_display import shown_title
 from .translations import local
 
@@ -360,6 +361,6 @@ def manage_loans(self: CatalogWindow) -> None:
     try:
         self.service.borrower_counts()
     except (TypeError, ValueError) as error:
-        messagebox.showerror(local(self, "Loans"), str(error), parent=self)
+        messagebox.showerror(local(self, "Loans"), local_error(self, error), parent=self)
         return
     LoanManager(self)

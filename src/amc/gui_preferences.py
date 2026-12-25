@@ -32,6 +32,7 @@ from .gui_suggestions import SuggestionsPage
 from .gui_titles import TitlesPage
 from .picture_tools import STORAGE, PictureJob
 from .preferences import MAX_HISTORY_LIMIT, MIN_HISTORY_LIMIT, GuiPreferences
+from .texts import local_error
 from .title_display import use_title_style
 from .translations import local
 
@@ -467,7 +468,9 @@ class PreferencesWindow:
             except ValueError as error:
                 self.open(index)
                 messagebox.showerror(
-                    local(window, "Preferences"), local(window, str(error)), parent=self.dialog
+                    local(window, "Preferences"),
+                    local_error(self.dialog, error),
+                    parent=self.dialog,
                 )
                 return
         title_changed = preferences.title_style != window._preferences.title_style
@@ -541,7 +544,7 @@ def proxy_ready(window: CatalogWindow, parent: tk.Misc | None = None) -> bool:
             return False
         proxy.set_password(answer)
     except ValueError as error:
-        messagebox.showerror(title, str(error), parent=parent)
+        messagebox.showerror(title, local_error(parent, error), parent=parent)
         return False
     return True
 

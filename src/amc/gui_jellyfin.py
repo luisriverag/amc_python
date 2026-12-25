@@ -12,6 +12,7 @@ from .catalog import Catalog
 from .dialog_keys import ask_before_close
 from .export_settings import find_setting, make_setting, with_setting
 from .gui_common import _SERVICE_ERRORS, make_modal
+from .texts import local_error
 from .translations import local
 
 if TYPE_CHECKING:
@@ -81,7 +82,9 @@ class JellyfinDialog:
         try:
             check_server(server, token)
         except ValueError as error:
-            messagebox.showerror(local(window, "Jellyfin"), str(error), parent=self.dialog)
+            messagebox.showerror(
+                local(window, "Jellyfin"), local_error(self.dialog, error), parent=self.dialog
+            )
             return
         window._preferences = replace(
             window._preferences,
@@ -106,4 +109,4 @@ def _show(window: CatalogWindow, incoming: Catalog) -> None:
     try:
         window._show_import_preview(window.service.for_review(incoming))
     except _SERVICE_ERRORS as error:
-        messagebox.showerror(local(window, "Jellyfin"), str(error), parent=window)
+        messagebox.showerror(local(window, "Jellyfin"), local_error(window, error), parent=window)

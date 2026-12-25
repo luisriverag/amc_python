@@ -24,6 +24,7 @@ from .shortcuts import (
     restore_command,
     tk_sequences,
 )
+from .texts import local_error
 from .translations import command_label, local
 
 if TYPE_CHECKING:
@@ -296,7 +297,7 @@ class ShortcutEditor:
         try:
             action()
         except ValueError as error:
-            self.note.configure(text=self.say(str(error)))
+            self.note.configure(text=local_error(self.window, error))
             return
         self.note.configure(text="")
         self.fill()
@@ -380,7 +381,7 @@ class KeyQuestion:
         except ValueError as error:
             self.key = ""
             self.shown.set("")
-            self.message.configure(text=self.editor.say(str(error)))
+            self.message.configure(text=local_error(self.editor.window, error))
             self.accept_button.state(["disabled"])
             return "break"
         if key:
@@ -403,7 +404,7 @@ class KeyQuestion:
         try:
             self.editor.use(self.name, (*self.keep, self.key))
         except ValueError as error:
-            self.message.configure(text=self.editor.say(str(error)))
+            self.message.configure(text=local_error(self.editor.window, error))
             return
         self.close()
 

@@ -22,6 +22,7 @@ from .grouping import (
 from .gui_common import make_modal
 from .gui_movie_table import Heading
 from .model import Movie
+from .texts import local_error
 from .translations import local
 
 if TYPE_CHECKING:
@@ -219,7 +220,7 @@ class GroupOptionsDialog:
             options = self.options()
         except ValueError as error:
             messagebox.showerror(
-                self.say("Group Options"), self.say(str(error)), parent=self.dialog
+                self.say("Group Options"), local_error(self.dialog, error), parent=self.dialog
             )
             self.separator.focus_set()
             return

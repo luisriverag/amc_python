@@ -20,6 +20,7 @@ from .suggestion_lists import (
     suggested_values,
     with_used_values,
 )
+from .texts import local_error
 
 if TYPE_CHECKING:
     from .gui import CatalogWindow
@@ -197,7 +198,9 @@ class SuggestionsPage(Page):
             changed = replace(self.current(), values=tuple(values))
             self.lists = self.lists.with_list(self.name(), changed)
         except ValueError as error:
-            messagebox.showerror(self.say("Suggestion Lists"), str(error), parent=self.frame)
+            messagebox.showerror(
+                self.say("Suggestion Lists"), local_error(self.frame, error), parent=self.frame
+            )
             return
         self.show(select)
 

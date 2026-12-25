@@ -15,6 +15,7 @@ from .gui_folders import pick
 from .gui_saved_choices import SettingsBar
 from .html_template import FilesExistError
 from .template_files import recent_templates, remember_templates
+from .texts import local_error
 from .translations import local
 
 if TYPE_CHECKING:
@@ -335,7 +336,9 @@ class HtmlTemplateDialog:
                 written = export(True)
         except _SERVICE_ERRORS as error:
             messagebox.showerror(
-                local(self.dialog, "Could not export catalog"), str(error), parent=self.dialog
+                local(self.dialog, "Could not export catalog"),
+                local_error(self.dialog, error),
+                parent=self.dialog,
             )
             return
         self.saved.remember()
@@ -343,7 +346,12 @@ class HtmlTemplateDialog:
         self.dialog.destroy()
         used = ((full, self.full_template), (individual, self.individual_template))
         remember_templates(self.window, *(path.get() for enabled, path in used if enabled))
-        message = "\n".join([f"Wrote {len(written)} file(s).", *unresized[:10]])
+        message = "\n".join(
+            [
+                local(self.window, "Wrote {count} file(s).").format(count=len(written)),
+                *unresized[:10],
+            ]
+        )
         if len(unresized) > 10:
             message += f"\n(+{len(unresized) - 10})"
         messagebox.showinfo(local(self.window, "Export complete"), message, parent=self.window)

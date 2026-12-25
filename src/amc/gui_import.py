@@ -41,6 +41,7 @@ from .import_plan import (
     update_fields,
 )
 from .picture_tools import PictureResult
+from .texts import local_error
 from .title_display import shown_title
 from .translations import local
 
@@ -176,7 +177,9 @@ def ask_csv_reading(
                 quote.get(), extras.get(), breaks.get(), headings.get(), order
             )
         except ValueError as error:
-            messagebox.showerror(local(window, "CSV import"), str(error), parent=dialog)
+            messagebox.showerror(
+                local(window, "CSV import"), local_error(dialog, error), parent=dialog
+            )
             return
         chosen.append(CsvReading(character, _ENCODINGS[encoding.get()], layout))
         dialog.destroy()
@@ -600,7 +603,7 @@ class ImportReview:
         try:
             result = plan_import(self.window.service.catalog, self.incoming, self.plan())
         except ValueError as error:
-            self.counts.configure(text=str(error))
+            self.counts.configure(text=local_error(self.dialog, error))
             self.accept.state(["disabled"])
             return
         verb = "Update" if updating else "Replace"
@@ -678,7 +681,9 @@ class ImportReview:
             incoming = self.reload(headers)
         except _SERVICE_ERRORS as error:
             messagebox.showerror(
-                local(self.window, "Could not import catalog"), str(error), parent=parent
+                local(self.window, "Could not import catalog"),
+                local_error(parent, error),
+                parent=parent,
             )
             return False
         self.headers = headers
@@ -703,7 +708,9 @@ class ImportReview:
             incoming = self.reread.read(chosen)
         except _SERVICE_ERRORS as error:
             messagebox.showerror(
-                local(self.window, "Could not import catalog"), str(error), parent=self.dialog
+                local(self.window, "Could not import catalog"),
+                local_error(self.dialog, error),
+                parent=self.dialog,
             )
             return
         self.show_file(incoming)
@@ -739,7 +746,9 @@ class ImportReview:
             )
         except _SERVICE_ERRORS as error:
             messagebox.showerror(
-                local(self.dialog, "Could not import catalog"), str(error), parent=self.dialog
+                local(self.dialog, "Could not import catalog"),
+                local_error(self.dialog, error),
+                parent=self.dialog,
             )
             return
         if self.reload is not None and (

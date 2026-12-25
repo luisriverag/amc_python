@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 from .gui_common import translate_choices
 from .gui_shortcuts import bind_shortcuts, refuse_used_key
 from .preferences import GuiPreferences, load_preferences, save_preferences
+from .texts import local_error
 from .title_display import shown_title
 from .translations import local
 
@@ -301,7 +302,7 @@ def workspace(window: CatalogWindow, save: bool) -> None:
         window.refresh()
         window._save_preferences()
     except (OSError, ValueError, tk.TclError) as error:
-        messagebox.showerror(local(window, "Workspace"), str(error), parent=window)
+        messagebox.showerror(local(window, "Workspace"), local_error(window, error), parent=window)
 
 
 def recent(window: CatalogWindow) -> None:

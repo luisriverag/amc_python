@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from .model import Movie
 
 from .maintenance import PROTECTED, merge_preview, scan_health
+from .texts import local_error
 
 
 def run_scan(parent: CatalogWindow, title: str, work, done) -> None:
@@ -44,7 +45,7 @@ def run_scan(parent: CatalogWindow, title: str, work, done) -> None:
             result = work(cancel, lambda n: responses.put(("progress", n)))
             responses.put(("done", result))
         except Exception as error:
-            responses.put(("error", str(error)))
+            responses.put(("error", local_error(parent, error)))
 
     def poll():
         if cancel.is_set() or not dialog.winfo_exists():
@@ -215,7 +216,9 @@ def duplicate_window(parent: CatalogWindow) -> None:
             try:
                 service.review_duplicate_group(key, keep=int(keep.get()), choices=choices)
             except (CatalogError, ValueError, TypeError, OSError) as exc:
-                messagebox.showerror(local(view, "Merge duplicates"), str(exc), parent=view)
+                messagebox.showerror(
+                    local(view, "Merge duplicates"), local_error(view, exc), parent=view
+                )
                 return
             view.destroy()
             parent.refresh()
@@ -302,7 +305,9 @@ def clean_window(parent: CatalogWindow) -> None:
                 try:
                     parent.service.replace_many(updates)
                 except (ValueError, OSError, TypeError, CatalogError) as error:
-                    messagebox.showerror(local(check, "Clean Selection"), str(error), parent=check)
+                    messagebox.showerror(
+                        local(check, "Clean Selection"), local_error(check, error), parent=check
+                    )
                     return
                 check.destroy()
                 dialog.destroy()
@@ -321,7 +326,9 @@ def clean_window(parent: CatalogWindow) -> None:
                 command=apply,
             ).pack(side="right")
         except ValueError as exc:
-            messagebox.showerror(local(dialog, "Clean Selection"), str(exc), parent=dialog)
+            messagebox.showerror(
+                local(dialog, "Clean Selection"), local_error(dialog, exc), parent=dialog
+            )
 
     def preset(save):
         import json
@@ -368,7 +375,9 @@ def clean_window(parent: CatalogWindow) -> None:
                     entry.delete(0, "end")
                     entry.insert(0, value)
         except (OSError, ValueError, TypeError) as exc:
-            messagebox.showerror(local(dialog, "Cleanup preset"), str(exc), parent=dialog)
+            messagebox.showerror(
+                local(dialog, "Cleanup preset"), local_error(dialog, exc), parent=dialog
+            )
 
     buttons = ttk.Frame(dialog)
     buttons.pack()
@@ -440,7 +449,9 @@ def media_window(parent: CatalogWindow) -> None:
             try:
                 service.apply_media_scan(catalog, selected)
             except (ValueError, OSError, TypeError, CatalogError) as error:
-                messagebox.showerror(local(dialog, "Media scan"), str(error), parent=dialog)
+                messagebox.showerror(
+                    local(dialog, "Media scan"), local_error(dialog, error), parent=dialog
+                )
                 return
             dialog.destroy()
             parent.refresh()
@@ -528,7 +539,9 @@ def collection_window(parent: CatalogWindow) -> None:
         try:
             parent.service.record_activity([m.number for m in selected], action, value)
         except (CatalogError, ValueError, OSError) as exc:
-            messagebox.showerror(local(dialog, "Smart Collections"), str(exc), parent=dialog)
+            messagebox.showerror(
+                local(dialog, "Smart Collections"), local_error(dialog, exc), parent=dialog
+            )
             return
         dialog.destroy()
         parent.refresh()
@@ -637,7 +650,7 @@ def compare_window(parent: CatalogWindow, history: bool) -> None:
         if not rows:
             raise ValueError("No eligible field differences.")
     except (OSError, CatalogError, ValueError, TypeError) as exc:
-        messagebox.showinfo(title, str(exc), parent=parent)
+        messagebox.showinfo(title, local_error(parent, exc), parent=parent)
         return
     dialog, tree = review_table(parent, title, ("Movie", "Field", "Current", "Proposed"), rows)
     tree.configure(selectmode="extended")
@@ -675,7 +688,7 @@ def compare_window(parent: CatalogWindow, history: bool) -> None:
                 raise ValueError("Catalog changed. Compare again.")
             service.replace_many(apply_differences(baseline, selected))
         except (CatalogError, ValueError, OSError, TypeError) as exc:
-            messagebox.showerror(title, str(exc), parent=dialog)
+            messagebox.showerror(title, local_error(dialog, exc), parent=dialog)
             return
         dialog.destroy()
         parent.refresh()
@@ -754,7 +767,9 @@ def insights_window(parent: CatalogWindow) -> None:
             try:
                 service.set_profile(movie.number, {k: v.get() for k, v in inputs.items()})
             except (CatalogError, ValueError, OSError) as exc:
-                messagebox.showerror(local(form, "Collection details"), str(exc), parent=form)
+                messagebox.showerror(
+                    local(form, "Collection details"), local_error(form, exc), parent=form
+                )
                 return
             form.destroy()
             dialog.grab_set()
@@ -797,7 +812,9 @@ def script_sources_window(parent: CatalogWindow) -> None:
         try:
             service.enable_identities()
         except (CatalogError, ValueError, OSError) as exc:
-            messagebox.showerror(local(parent, "Script Sources"), str(exc), parent=parent)
+            messagebox.showerror(
+                local(parent, "Script Sources"), local_error(parent, exc), parent=parent
+            )
             return
         parent.refresh()
     rows = [
@@ -832,7 +849,9 @@ def structure_window(parent: CatalogWindow, editor: tk.Toplevel, field) -> None:
     try:
         initial = current_default(source.metadata, field)
     except ValueError as exc:
-        messagebox.showerror(local(parent, "Change Field Structure"), str(exc), parent=editor)
+        messagebox.showerror(
+            local(parent, "Change Field Structure"), local_error(editor, exc), parent=editor
+        )
         return
     definitions = _definitions(source.metadata, field.namespace)
     dialog = tk.Toplevel(editor)
@@ -919,7 +938,7 @@ def structure_window(parent: CatalogWindow, editor: tk.Toplevel, field) -> None:
             parent.service.replace_catalog(plan.catalog)
         except (CatalogError, ValueError, OSError) as exc:
             messagebox.showerror(
-                local(dialog, "Change Field Structure"), local(dialog, str(exc)), parent=dialog
+                local(dialog, "Change Field Structure"), local_error(dialog, exc), parent=dialog
             )
             return
         editor.destroy()
@@ -969,7 +988,9 @@ def paste_fields_window(parent: CatalogWindow) -> None:
         try:
             parent.service.replace_many(apply_differences(parent.service.catalog, selected))
         except (CatalogError, ValueError, OSError) as exc:
-            messagebox.showerror(local(dialog, "Paste Selected Fields"), str(exc), parent=dialog)
+            messagebox.showerror(
+                local(dialog, "Paste Selected Fields"), local_error(dialog, exc), parent=dialog
+            )
             return
         dialog.destroy()
         parent.refresh()

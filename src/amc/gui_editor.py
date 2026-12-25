@@ -31,6 +31,7 @@ from .picture_tools import STORAGE, PictureCopies, relative_link
 from .presentation import linked_picture_path
 from .suggestions import SUGGESTED_FIELDS
 from .supplementary import supplementary_rows
+from .texts import local_error
 from .title_display import shown_title
 from .translations import local
 
@@ -331,7 +332,9 @@ def edit_selection(self: CatalogWindow) -> None:
             )
         except _SERVICE_ERRORS as error:
             messagebox.showerror(
-                local(dialog, "Could not update selection"), str(error), parent=dialog
+                local(dialog, "Could not update selection"),
+                local_error(dialog, error),
+                parent=dialog,
             )
             hint.configure(
                 text=local(self, "Edit not applied. Your draft is here. Retry or cancel.")
@@ -488,8 +491,15 @@ class MovieEditor:
             related_group.pack(fill="x", padx=8, pady=(4, 8))
             summary = tk.Text(related_group, height=4, width=30, wrap="word")
             summary.pack(fill="x", padx=8, pady=4)
-            lines = [f"Loaned to {self.movie.borrower}" if self.movie.borrower else "Available"]
-            lines.extend(row.title or f"Extra {index}" for index, row in enumerate(extras, 1))
+            lines = [
+                local(self.dialog, "Loaned to {name}").format(name=self.movie.borrower)
+                if self.movie.borrower
+                else local(self.dialog, "Available")
+            ]
+            extra = local(self.dialog, "Extra {number}")
+            lines.extend(
+                row.title or extra.format(number=index) for index, row in enumerate(extras, 1)
+            )
             summary.insert("1.0", "\n".join(lines))
             summary.configure(state="disabled")
             self.section_targets["Extras and Loan"] = (related_group, summary)
@@ -636,7 +646,9 @@ class MovieEditor:
             self.picture_file = Path(selected)
         except (OSError, UnidentifiedImageError) as error:
             messagebox.showerror(
-                local(self.dialog, "Invalid poster"), str(error), parent=self.dialog
+                local(self.dialog, "Invalid poster"),
+                local_error(self.dialog, error),
+                parent=self.dialog,
             )
             return
         selected_path = Path(selected)
@@ -670,7 +682,11 @@ class MovieEditor:
         try:
             open_crop_dialog(self.dialog, self.picture_bytes, on_apply=apply_crop)
         except (OSError, UnidentifiedImageError) as error:
-            messagebox.showerror(local(self.dialog, "Crop picture"), str(error), parent=self.dialog)
+            messagebox.showerror(
+                local(self.dialog, "Crop picture"),
+                local_error(self.dialog, error),
+                parent=self.dialog,
+            )
 
     def build_picture(self, row_frame: ttk.Frame) -> ttk.Frame:
         # A single composite widget (Entry + its buttons),
@@ -872,14 +888,16 @@ class MovieEditor:
             template = local(self.dialog, error.message)
             self.show_field_error(
                 self.field_widgets[error.field],
-                str(error)
+                local_error(self.dialog, error)
                 if template == error.message
                 else template.format(field=self.field_labels[error.field].cget("text")),
             )
             return None
         except (TypeError, ValueError) as error:
             messagebox.showerror(
-                local(self.dialog, "Invalid movie"), str(error), parent=self.dialog
+                local(self.dialog, "Invalid movie"),
+                local_error(self.dialog, error),
+                parent=self.dialog,
             )
             return None
         changes = {}
@@ -889,13 +907,17 @@ class MovieEditor:
                 try:
                     changes[field.tag] = field.stored(value)
                 except ValueError as error:
-                    self.show_field_error(self.custom_widgets[field.tag], str(error))
+                    self.show_field_error(
+                        self.custom_widgets[field.tag], local_error(self.dialog, error)
+                    )
                     return None
         try:
             replacement = with_custom_values(replacement, self.metadata, changes)
         except (TypeError, ValueError) as error:
             messagebox.showerror(
-                local(self.dialog, "Invalid movie"), str(error), parent=self.dialog
+                local(self.dialog, "Invalid movie"),
+                local_error(self.dialog, error),
+                parent=self.dialog,
             )
             return None
         return replacement

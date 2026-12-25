@@ -400,14 +400,6 @@ MANAGE_TEXTS = {
         "Remplir une fois les vides avec",
     ),
     "Preview change": ("Vista previa del cambio", "Aperçu de la modification"),
-    "Delete {name} and its values": (
-        "Eliminar {name} y sus valores",
-        "Supprimer {name} et ses valeurs",
-    ),
-    "Default for new movies: {value}": (
-        "Valor para nuevas películas: {value}",
-        "Valeur par défaut des nouveaux films : {value}",
-    ),
     "Movies with a value: {count}": (
         "Películas con un valor: {count}",
         "Films avec une valeur : {count}",
@@ -647,10 +639,6 @@ MANAGE_TEXTS = {
         "Ajouté ou modifié sur le serveur",
     ),
     "No change": ("Sin cambios", "Aucune modification"),
-    "Not checked, the installed copy stays: {reason}": (
-        "Sin comprobar, se conserva la copia instalada: {reason}",
-        "Non vérifié, la copie installée est gardée : {reason}",
-    ),
     "Review script update": (
         "Revisar la actualización del guion",
         "Vérifier la mise à jour du script",

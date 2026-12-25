@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from .gui_common import _SERVICE_ERRORS, loan_event_row, make_modal
 from .gui_folders import pick
 from .gui_loan_manager import group_options, remember_options
+from .texts import local_error
 from .translations import local
 
 if TYPE_CHECKING:
@@ -57,7 +58,9 @@ def loan_out(self: CatalogWindow) -> None:
             )
         except _SERVICE_ERRORS as error:
             messagebox.showerror(
-                local(dialog, "Could not check out movie"), str(error), parent=dialog
+                local(dialog, "Could not check out movie"),
+                local_error(dialog, error),
+                parent=dialog,
             )
             return
         remember_options(self, options())
@@ -95,7 +98,9 @@ def loan_in(self: CatalogWindow) -> None:
             include_native_number=preferences.loan_same_number,
         )
     except _SERVICE_ERRORS as error:
-        messagebox.showerror(local(self, "Could not check in movie"), str(error), parent=self)
+        messagebox.showerror(
+            local(self, "Could not check in movie"), local_error(self, error), parent=self
+        )
         return
     self.refresh()
     if len(returned) > len(movies):
@@ -115,7 +120,9 @@ def show_loan_history(self: CatalogWindow) -> None:
     try:
         events = self.service.loan_history()
     except (TypeError, ValueError) as error:
-        messagebox.showerror(local(self, "Could not read loan history"), str(error), parent=self)
+        messagebox.showerror(
+            local(self, "Could not read loan history"), local_error(self, error), parent=self
+        )
         return
     dialog = tk.Toplevel(self)
     dialog.title("Loan history")
@@ -171,7 +178,9 @@ def export_loan_history(self: CatalogWindow) -> None:
     try:
         self.service.export_loan_history(selected)
     except (OSError, TypeError, ValueError) as error:
-        messagebox.showerror(local(self, "Could not export loan history"), str(error), parent=self)
+        messagebox.showerror(
+            local(self, "Could not export loan history"), local_error(self, error), parent=self
+        )
         return
     messagebox.showinfo(
         local(self, "Loan history exported"),

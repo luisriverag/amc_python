@@ -26,6 +26,7 @@ from .gui_common import _SERVICE_ERRORS, make_modal, open_with_default
 from .gui_folders import pick
 from .restore_preview import RestorePreview, preview_restore
 from .storage import _atomic_text
+from .texts import local_error
 from .translations import local
 from .write_guard import CatalogChanged, SaveProblem
 
@@ -50,10 +51,11 @@ def open_backups(self: CatalogWindow, catalog: Path | None = None) -> None:
 def offer_backups(window: CatalogWindow, path: Path, title: str, error: Exception) -> None:
     """Say why a catalog cannot be opened, and offer its backups when there are any."""
     if not isinstance(path, Path) or not list_copies(path):
-        messagebox.showerror(title, str(error), parent=window)
+        messagebox.showerror(title, local_error(window, error), parent=window)
     elif messagebox.askyesno(
         title,
-        f"{error}\n\n" + local(window, "There are backups of this catalog. Show them?"),
+        f"{local_error(window, error)}\n\n"
+        + local(window, "There are backups of this catalog. Show them?"),
         parent=window,
     ):
         BackupsWindow(window, path)
@@ -64,7 +66,9 @@ def saved_elsewhere(window: CatalogWindow, parent: tk.Misc, title: str, error: E
 
     Returns True when the catalog has a new place, so that the caller can save again.
     """
-    kept = local(window, "Your edits are still in the editor.") + "\n\n" + str(error)
+    kept = (
+        local(window, "Your edits are still in the editor.") + "\n\n" + local_error(window, error)
+    )
     if not isinstance(error, (SaveProblem, CatalogChanged)):
         messagebox.showerror(title, kept, parent=parent)
         return False
@@ -251,7 +255,9 @@ class BackupsWindow:
         self.buttons["Show Folder"].state(["disabled" if copy is None else "!disabled"])
 
     def _error(self, error: Exception) -> None:
-        messagebox.showerror(self.say("Backups"), str(error), parent=self.dialog)
+        messagebox.showerror(
+            self.say("Backups"), local_error(self.dialog, error), parent=self.dialog
+        )
 
     def back_up(self) -> None:
         try:
@@ -430,5 +436,7 @@ class ReportWindow:
                 stream.write(self.text + "\n")
         except OSError as error:
             messagebox.showerror(
-                local(self.window, "Archive Report"), str(error), parent=self.dialog
+                local(self.window, "Archive Report"),
+                local_error(self.dialog, error),
+                parent=self.dialog,
             )

@@ -35,6 +35,7 @@ from .scripts import (
     script_metadata,
     sensitive_parameter,
 )
+from .texts import local_error
 from .translations import local
 
 if TYPE_CHECKING:
@@ -500,7 +501,9 @@ class _ItemList:
                 if result.name.casefold() in others:
                     raise ValueError(f"Another {self.kind} is already named {result.name}.")
             except ValueError as error:
-                messagebox.showerror(local(owner, "Script Properties"), str(error), parent=dialog)
+                messagebox.showerror(
+                    local(owner, "Script Properties"), local_error(dialog, error), parent=dialog
+                )
                 return
             if item is not None and index is not None:
                 item.value = result
@@ -631,7 +634,9 @@ class ScriptPropertiesForm:
             units = _pinned_units(self.path, decode_script_source(self.raw))
         except _SERVICE_ERRORS as error:
             messagebox.showerror(
-                local(self.window, "Could not save script"), str(error), parent=self.dialog
+                local(self.window, "Could not save script"),
+                local_error(self.dialog, error),
+                parent=self.dialog,
             )
             return
         if payload == self.raw:

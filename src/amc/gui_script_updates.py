@@ -26,6 +26,7 @@ from .script_updates import (
     review_update,
 )
 from .script_versions import Version, script_versions
+from .texts import local_error
 from .translations import local
 
 if TYPE_CHECKING:
@@ -212,7 +213,7 @@ class UpdateWindow:
 
 def _problem(window: CatalogWindow, parent: tk.Misc, error: BaseException) -> None:
     messagebox.showerror(
-        local(window, "Could not install script update"), str(error), parent=parent
+        local(window, "Could not install script update"), local_error(parent, error), parent=parent
     )
 
 
@@ -326,7 +327,7 @@ class VersionsWindow:
         try:
             review = review_back(self.manager.user_scripts, self.name, version.id)
         except _SERVICE_ERRORS as error:
-            self.text.show([("", str(error))])
+            self.text.show([("", local_error(self.window, error))])
             return
         self.text.show(back_differences(review))
         self.back.state(["!disabled"])
@@ -355,7 +356,9 @@ class VersionsWindow:
                         return
         except _SERVICE_ERRORS as error:
             messagebox.showerror(
-                local(self.window, "Could not go back"), str(error), parent=self.dialog
+                local(self.window, "Could not go back"),
+                local_error(self.dialog, error),
+                parent=self.dialog,
             )
             return
         self.close()

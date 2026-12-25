@@ -23,6 +23,7 @@ from .gui_folders import pick
 from .gui_picture_files import movie_scopes
 from .model import Movie
 from .storage import _atomic_binary
+from .texts import local_error
 from .translations import local
 
 if TYPE_CHECKING:
@@ -288,7 +289,9 @@ class StatisticsWindow:
                 stream.write(data)
         except _SERVICE_ERRORS as error:
             messagebox.showerror(
-                self.say("Could not save statistics"), str(error), parent=self.dialog
+                self.say("Could not save statistics"),
+                local_error(self.dialog, error),
+                parent=self.dialog,
             )
             return
         self.status.configure(text=self.say("Saved: {path}").format(path=path))

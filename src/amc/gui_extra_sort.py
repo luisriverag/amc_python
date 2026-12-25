@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 from .extras_view import EXTRA_ORDER_FIELDS, SORT_KEY_LIMIT, checked_keys
 from .gui_common import _SERVICE_ERRORS, make_modal
 from .gui_picture_files import movie_scopes, scope_numbers
+from .texts import local_error
 from .translations import local
 
 if TYPE_CHECKING:
@@ -89,7 +90,9 @@ class ExtrasSorter:
                 numbers = scope_numbers(window, scope)
             result = window.service.sort_extras(numbers, keys)
         except _SERVICE_ERRORS as error:
-            messagebox.showerror(local(window, "Sort Extras"), str(error), parent=self.dialog)
+            messagebox.showerror(
+                local(window, "Sort Extras"), local_error(self.dialog, error), parent=self.dialog
+            )
             return
         window._preferences = replace(
             window._preferences,
@@ -108,5 +111,7 @@ class ExtrasSorter:
         if result.problems:
             shown = "\n".join(result.problems[:10])
             messagebox.showwarning(
-                local(window, "Sort Extras"), f"{result.summary()}\n\n{shown}", parent=window
+                local(window, "Sort Extras"),
+                local_error(window, f"{result.summary()}\n\n{shown}"),
+                parent=window,
             )

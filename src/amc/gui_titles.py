@@ -15,6 +15,7 @@ from .gui_preference_page import Page
 from .model import Movie
 from .preferences import GuiPreferences
 from .sorting import format_sort, parse_sort, sort_choices
+from .texts import local_error
 from .title_display import (
     ARTICLE_CHOICES,
     TITLE_CHOICES,
@@ -94,7 +95,7 @@ class TitlesPage(Page):
         try:
             text = shown_title(movie, self.read())
         except ValueError as error:
-            text = str(error)
+            text = local_error(self.window, error)
         self.example.configure(text=text if len(text) <= 200 else text[:199] + "…")
 
     def save(self, preferences: GuiPreferences) -> GuiPreferences:
@@ -181,7 +182,9 @@ class RenumberDialog:
             window.service.renumber(int(start), order=order)
         except _SERVICE_ERRORS as error:
             messagebox.showerror(
-                self.say("Could not renumber movies"), str(error), parent=self.dialog
+                self.say("Could not renumber movies"),
+                local_error(self.dialog, error),
+                parent=self.dialog,
             )
             return
         window._preferences = replace(

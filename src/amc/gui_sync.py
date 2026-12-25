@@ -18,6 +18,7 @@ from .model import Movie
 from .sync import SyncError, SyncReview, prepare_copies
 from .sync_records import describe
 from .sync_review import Difference, Suggestion
+from .texts import local_error
 from .title_display import shown_title
 from .translations import local
 
@@ -95,9 +96,7 @@ def say_note(owner: tk.Misc, item: ImportNote | str) -> str:
 def error_text(owner: tk.Misc, error: Exception) -> str:
     if isinstance(error, SyncError):
         return "\n\n".join(say_note(owner, item) for item in error.notes)
-    if isinstance(error, KeyError) and error.args:
-        return str(error.args[0])
-    return str(error)
+    return local_error(owner, error)
 
 
 def run_work(parent: tk.Misc, text: str, work: Callable[[], _Result]) -> _Result:

@@ -25,6 +25,7 @@ from .gui_saved_choices import SettingsBar
 from .picture_tools import ACTIONS, EXPORT_ACTIONS, INCLUDE, SOURCES, PictureJob, PictureResult
 from .sorting import SortKey, check_sort, format_sort, parse_sort, sort_choices
 from .sql_export import SqlLayout, date_writer
+from .texts import local_error
 from .translations import local
 
 if TYPE_CHECKING:
@@ -140,7 +141,9 @@ def open_exported(window: CatalogWindow, path: str | Path) -> None:
     try:
         open_with_default(target.resolve())
     except OSError as error:
-        messagebox.showerror(local(window, "Open the exported file"), str(error), parent=window)
+        messagebox.showerror(
+            local(window, "Open the exported file"), local_error(window, error), parent=window
+        )
 
 
 class ColumnsDialog:
@@ -315,7 +318,9 @@ class ColumnsDialog:
         try:
             self.result = self.read()
         except ValueError as error:
-            messagebox.showerror(local(self.window, self.title), str(error), parent=self.dialog)
+            messagebox.showerror(
+                local(self.window, self.title), local_error(self.dialog, error), parent=self.dialog
+            )
             return
         self.dialog.destroy()
 
@@ -689,10 +694,16 @@ class ExportDialog:
             )
         except _SERVICE_ERRORS as error:
             messagebox.showerror(
-                local(self.dialog, "Export options"), str(error), parent=self.dialog
+                local(self.dialog, "Export options"),
+                local_error(self.dialog, error),
+                parent=self.dialog,
             )
             return
-        messagebox.showinfo(local(self.dialog, "Preview Export"), report, parent=self.dialog)
+        messagebox.showinfo(
+            local(self.dialog, "Preview Export"),
+            local_error(self.dialog, report),
+            parent=self.dialog,
+        )
 
     def accept(self) -> None:
         movies = self.window._movies_by_scope(self.scope.get())
@@ -709,7 +720,9 @@ class ExportDialog:
             )
         except _SERVICE_ERRORS as error:
             messagebox.showerror(
-                local(self.dialog, "Could not export catalog"), str(error), parent=self.dialog
+                local(self.dialog, "Could not export catalog"),
+                local_error(self.dialog, error),
+                parent=self.dialog,
             )
             return
         self.saved.remember()
@@ -720,6 +733,10 @@ class ExportDialog:
             completion += f"\nPrevious file: {Path(self.destination).with_suffix('.bak')}"
         if isinstance(pictures, PictureResult):
             completion += "\n\n" + result_text(pictures, done=True)
-        messagebox.showinfo(local(self.window, "Export complete"), completion, parent=self.window)
+        messagebox.showinfo(
+            local(self.window, "Export complete"),
+            local_error(self.window, completion),
+            parent=self.window,
+        )
         if open_after:
             open_exported(self.window, self.destination)

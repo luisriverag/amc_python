@@ -31,6 +31,7 @@ from .model import Movie
 from .storage import _atomic_text
 from .supplementary import SupplementaryRow, extra_picture, supplementary_rows
 from .template_files import clear_templates, recent_templates, remember_templates
+from .texts import local_error
 from .title_display import shown_title
 from .translations import local
 
@@ -272,7 +273,7 @@ class TemplateEditor:
             self.preview.load_html(self.render())
             self.status.configure(text="   ·   ".join(parts))
         except (ValueError, tk.TclError) as error:
-            self.status.configure(text=str(error))
+            self.status.configure(text=local_error(self.window, error))
 
     def changed(self) -> None:
         if self.pending:
@@ -290,7 +291,9 @@ class TemplateEditor:
         )
 
     def _error(self, error: Exception) -> None:
-        messagebox.showerror(self.dialog.title(), str(error), parent=self.dialog)
+        messagebox.showerror(
+            self.dialog.title(), local_error(self.dialog, error), parent=self.dialog
+        )
 
     def _show(self, text: str, path: Path | None) -> None:
         self.source.delete("1.0", "end")

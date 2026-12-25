@@ -19,6 +19,7 @@ from .search_sites import (
     fill_address,
     tag_choices,
 )
+from .texts import local_error
 from .translations import local
 
 if TYPE_CHECKING:
@@ -57,7 +58,9 @@ def search_site(self: CatalogWindow, site: SearchSite) -> None:
         if not webbrowser.open(fill_address(site, movie, self.service.catalog.metadata)):
             raise OSError(local(self, "No web browser opened the address."))
     except (OSError, ValueError, webbrowser.Error) as error:
-        messagebox.showerror(local(self, "Search on the Web"), str(error), parent=self)
+        messagebox.showerror(
+            local(self, "Search on the Web"), local_error(self, error), parent=self
+        )
 
 
 def edit_search_sites(self: CatalogWindow) -> None:
@@ -189,7 +192,7 @@ class SearchSitesDialog:
                 if movie is not None:
                     text = f"{self.say('Selected movie:')} {fill_address(site, movie, metadata)}"
             except ValueError as error:
-                text = str(error)
+                text = local_error(self.window, error)
         self.preview.configure(text=text if len(text) <= 240 else text[:239] + "…")
 
     def change(self) -> None:
@@ -234,7 +237,9 @@ class SearchSitesDialog:
         try:
             sites = check_sites(self.sites)
         except ValueError as error:
-            messagebox.showerror(self.say("Search Addresses"), str(error), parent=self.dialog)
+            messagebox.showerror(
+                self.say("Search Addresses"), local_error(self.dialog, error), parent=self.dialog
+            )
             return
         self.window._preferences = replace(self.window._preferences, search_sites=sites)
         self.window._save_preferences()

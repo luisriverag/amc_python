@@ -42,6 +42,7 @@ from .picture_tools import (
     PictureWorkCancelled,
     picture_details,
 )
+from .texts import local_error
 from .title_display import shown_title
 from .translations import local
 
@@ -177,7 +178,9 @@ def open_crop_dialog(
                 (rect_x1, rect_y1, rect_x2, rect_y2), display_size, image_size
             )
         except ValueError as error:
-            messagebox.showerror(local(dialog, "Crop picture"), str(error), parent=dialog)
+            messagebox.showerror(
+                local(dialog, "Crop picture"), local_error(dialog, error), parent=dialog
+            )
             return
         dialog.destroy()
         on_apply(box)
@@ -211,13 +214,15 @@ def _drop_picture(self: CatalogWindow, event) -> str:
             else ""
         )
         movie = self.service.catalog.get(int(row)) if row else self._single_movie()
-        question = f"Use {path.name} for {shown_title(movie)}?"
+        question = local(self, "Use {name} for {description}?").format(
+            name=path.name, description=shown_title(movie)
+        )
         if storage := ask_storage(self, question, dropped=True):
             self.service.set_picture(movie.number, path, storage=storage)
             self.refresh(reveal=movie.number)
             return "copy"
     except _SERVICE_ERRORS as error:
-        messagebox.showerror(local(self, "Set Picture"), str(error), parent=self)
+        messagebox.showerror(local(self, "Set Picture"), local_error(self, error), parent=self)
     return "refuse_drop"
 
 
@@ -232,7 +237,7 @@ def copy_picture(self: CatalogWindow) -> None:
         text = "Picture copied" if shared else "Picture copied to AMC clipboard"
         self.status.configure(text=local(self, text))
     except (*_SERVICE_ERRORS, Image.DecompressionBombError) as error:
-        messagebox.showerror(local(self, "Copy Picture"), str(error), parent=self)
+        messagebox.showerror(local(self, "Copy Picture"), local_error(self, error), parent=self)
 
 
 def paste_picture(self: CatalogWindow, *, system: bool = False) -> None:
@@ -252,7 +257,9 @@ def paste_picture(self: CatalogWindow, *, system: bool = False) -> None:
                     ".bmp",
                 }:
                     raise ValueError("Copy one supported image file.")
-                question = f"Use {file.name} for {shown_title(movie)}?"
+                question = local(self, "Use {name} for {description}?").format(
+                    name=file.name, description=shown_title(movie)
+                )
                 storage = ask_storage(self, question)
                 if storage is None:
                     return
@@ -276,7 +283,7 @@ def paste_picture(self: CatalogWindow, *, system: bool = False) -> None:
         NotImplementedError,
         subprocess.SubprocessError,
     ) as error:
-        messagebox.showerror(local(self, "Paste Picture"), str(error), parent=self)
+        messagebox.showerror(local(self, "Paste Picture"), local_error(self, error), parent=self)
 
 
 def view_picture(self: CatalogWindow) -> None:
@@ -285,7 +292,7 @@ def view_picture(self: CatalogWindow) -> None:
         original = picture_image(movie, self.path)
         details = picture_details(movie, self.path)
     except (*_SERVICE_ERRORS, Image.DecompressionBombError) as error:
-        messagebox.showerror(local(self, "View Picture"), str(error), parent=self)
+        messagebox.showerror(local(self, "View Picture"), local_error(self, error), parent=self)
         return
     self.show_picture(shown_title(movie), original, details)
 
@@ -379,7 +386,7 @@ def repair_links(self: CatalogWindow) -> None:
             self.service.set_picture_many(matches.items())
             self.refresh()
     except (*_SERVICE_ERRORS, Image.DecompressionBombError, SyntaxError) as error:
-        messagebox.showerror(local(self, "Picture Links"), str(error), parent=self)
+        messagebox.showerror(local(self, "Picture Links"), local_error(self, error), parent=self)
 
 
 def export_artwork(self: CatalogWindow) -> None:
@@ -398,7 +405,7 @@ def export_artwork(self: CatalogWindow) -> None:
                 raise ValueError("Choose a separate file for the artwork.")
             self.service.export_picture(movie.number, target)
     except _SERVICE_ERRORS as exc:
-        messagebox.showerror(local(self, "Artwork"), str(exc), parent=self)
+        messagebox.showerror(local(self, "Artwork"), local_error(self, exc), parent=self)
 
 
 def set_pictures(self: CatalogWindow) -> None:
@@ -434,7 +441,9 @@ def set_pictures(self: CatalogWindow) -> None:
             [(movie.number, selected) for movie in movies], storage=storage
         )
     except _SERVICE_ERRORS as error:
-        messagebox.showerror(local(self, "Could not set pictures"), str(error), parent=self)
+        messagebox.showerror(
+            local(self, "Could not set pictures"), local_error(self, error), parent=self
+        )
         return
     self.refresh()
 
@@ -523,7 +532,9 @@ def assign_pictures(self: CatalogWindow) -> None:
                 image_bytes = Path(assignments[number]).read_bytes()
                 open_crop_dialog(dialog, image_bytes, on_apply=apply_crop)
             except (OSError, UnidentifiedImageError) as error:
-                messagebox.showerror(local(dialog, "Crop picture"), str(error), parent=dialog)
+                messagebox.showerror(
+                    local(dialog, "Crop picture"), local_error(dialog, error), parent=dialog
+                )
 
         browse_button = ttk.Button(rows_frame, text="Browse", command=choose)
         browse_button.grid(row=row, column=2, padx=(0, 4))
@@ -549,7 +560,9 @@ def assign_pictures(self: CatalogWindow) -> None:
             self.service.set_picture_many(assignments.items(), storage=read_storage(), crops=crops)
         except _SERVICE_ERRORS as error:
             messagebox.showerror(
-                local(dialog, "Could not assign pictures"), str(error), parent=dialog
+                local(dialog, "Could not assign pictures"),
+                local_error(dialog, error),
+                parent=dialog,
             )
             return
         dialog.destroy()
@@ -580,7 +593,9 @@ def clear_pictures(self: CatalogWindow) -> None:
     try:
         self.service.clear_picture_many(movie.number for movie in movies)
     except _SERVICE_ERRORS as error:
-        messagebox.showerror(local(self, "Could not clear pictures"), str(error), parent=self)
+        messagebox.showerror(
+            local(self, "Could not clear pictures"), local_error(self, error), parent=self
+        )
         return
     self.refresh()
 
@@ -720,7 +735,7 @@ class PictureManager:
         )
 
     def show(self, result: PictureResult, *, done: bool = False) -> None:
-        self.status.configure(text=result_text(result, done=done))
+        self.status.configure(text=local_error(self.window, result_text(result, done=done)))
 
     def preview(self) -> PictureResult | None:
         try:
@@ -732,7 +747,11 @@ class PictureManager:
         return result
 
     def failed(self, error: BaseException) -> None:
-        messagebox.showerror(local(self.window, "Manage Pictures"), str(error), parent=self.dialog)
+        messagebox.showerror(
+            local(self.window, "Manage Pictures"),
+            local_error(self.dialog, error),
+            parent=self.dialog,
+        )
 
     def progress(self, done: int, total: int) -> bool:
         if done % 5 == 0:
@@ -746,7 +765,7 @@ class PictureManager:
             return
         if not messagebox.askyesno(
             local(self.window, "Manage Pictures"),
-            f"{self.action.get()}?\n\n{result.summary()}",
+            f"{self.action.get()}?\n\n{local_error(self.window, result.summary())}",
             parent=self.dialog,
         ):
             return

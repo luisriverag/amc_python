@@ -34,6 +34,7 @@ from .omdb import DEFAULT_TIMEOUT as DEFAULT_OMDB_TIMEOUT
 from .omdb import fetch_omdb_record, imdb_id_from_url, preview_omdb_update
 from .scripts import ScriptMergePreview
 from .storage import csv_headers, reads_as_csv
+from .texts import local_error
 from .translations import local
 
 if TYPE_CHECKING:
@@ -97,7 +98,9 @@ def _review_file(self: CatalogWindow, selected: str) -> None:
         else:
             incoming = self.service.prepare_import(selected)
     except _SERVICE_ERRORS as error:
-        messagebox.showerror(local(self, "Could not import catalog"), str(error), parent=self)
+        messagebox.showerror(
+            local(self, "Could not import catalog"), local_error(self, error), parent=self
+        )
         return
     if reload is None:
         self._show_import_preview(incoming, reread=_reread(self.service, selected))
@@ -185,7 +188,9 @@ def _import_media_paths(
         )
         count, left_out, result = self.service.import_media(ready, choices)
     except _SERVICE_ERRORS as error:
-        messagebox.showerror(local(dialog, "Could not import media"), str(error), parent=dialog)
+        messagebox.showerror(
+            local(dialog, "Could not import media"), local_error(dialog, error), parent=dialog
+        )
         dialog.destroy()
         return
     dialog.destroy()
@@ -261,7 +266,10 @@ def export_catalog(self: CatalogWindow) -> None:
         return
     if format_name == "amc":
         backup_note = (
-            f"\n\nThe existing file will be preserved as {Path(selected).with_suffix('.bak')}."
+            "\n\n"
+            + local(self, "The existing file will be preserved as {name}.").format(
+                name=Path(selected).with_suffix(".bak")
+            )
             if destination_exists
             else ""
         )
@@ -323,7 +331,9 @@ def backup_catalog(self: CatalogWindow) -> None:
     try:
         self.service.backup(selected)
     except _SERVICE_ERRORS as error:
-        messagebox.showerror(local(self, "Could not back up catalog"), str(error), parent=self)
+        messagebox.showerror(
+            local(self, "Could not back up catalog"), local_error(self, error), parent=self
+        )
         return
     self._report_catalog_action("Backed up to {path}.", path=selected)
     messagebox.showinfo(
@@ -356,7 +366,9 @@ def restore_catalog(self: CatalogWindow) -> None:
         else:
             self.service.restore(selected)
     except _SERVICE_ERRORS as error:
-        messagebox.showerror(local(self, "Could not restore catalog"), str(error), parent=self)
+        messagebox.showerror(
+            local(self, "Could not restore catalog"), local_error(self, error), parent=self
+        )
         return
     self._discard_untracked_selection()
     self.refresh()
@@ -386,7 +398,7 @@ def export_nfo(self: CatalogWindow) -> None:
             raise ValueError("Choose a separate file.")
         write_nfo(self._single_movie(), Path(target))
     except _SERVICE_ERRORS as exc:
-        messagebox.showerror(local(self, "Export NFO"), str(exc), parent=self)
+        messagebox.showerror(local(self, "Export NFO"), local_error(self, exc), parent=self)
 
 
 def recover_snapshot(self: CatalogWindow) -> None:
@@ -413,7 +425,7 @@ def recover_snapshot(self: CatalogWindow) -> None:
         snapshot.save_as(target)
         self._open_catalog_path(target)
     except _SERVICE_ERRORS as error:
-        messagebox.showerror(local(self, "Recovery"), str(error), parent=self)
+        messagebox.showerror(local(self, "Recovery"), local_error(self, error), parent=self)
 
 
 def update_from_imdb(self: CatalogWindow) -> None:
@@ -480,7 +492,9 @@ def update_from_imdb(self: CatalogWindow) -> None:
             preview = preview_omdb_update(movie, record)
         except (OSError, ValueError) as error:
             messagebox.showerror(
-                local(dialog, "Could not fetch IMDb metadata"), str(error), parent=dialog
+                local(dialog, "Could not fetch IMDb metadata"),
+                local_error(dialog, error),
+                parent=dialog,
             )
             show_lines([])
             return
@@ -498,7 +512,9 @@ def update_from_imdb(self: CatalogWindow) -> None:
             self.service.replace(movie.number, preview.movie)
         except _SERVICE_ERRORS as error:
             messagebox.showerror(
-                local(dialog, "Could not apply IMDb update"), str(error), parent=dialog
+                local(dialog, "Could not apply IMDb update"),
+                local_error(dialog, error),
+                parent=dialog,
             )
             return
         dialog.destroy()

@@ -19,6 +19,7 @@ from .export_settings import (
     with_map,
     with_setting,
 )
+from .texts import local_error
 from .translations import local
 
 if TYPE_CHECKING:
@@ -86,7 +87,9 @@ class _NamedChoices(Generic[_Item]):
         self.use(item)
 
     def _error(self, error: ValueError) -> None:
-        messagebox.showerror(local(self.window, self.label), str(error), parent=self.dialog)
+        messagebox.showerror(
+            local(self.window, self.label), local_error(self.dialog, error), parent=self.dialog
+        )
 
     def _ask_name(self, title: str, start: str) -> str | None:
         name = simpledialog.askstring(

@@ -34,6 +34,7 @@ from .field_options import (
 from .gui_common import _SERVICE_ERRORS, make_modal
 from .gui_folders import pick
 from .schema_review import current_default
+from .texts import local_error
 from .translations import local
 
 if TYPE_CHECKING:
@@ -318,7 +319,7 @@ class FieldDefinitionsDialog:
         except _SERVICE_ERRORS as error:
             messagebox.showerror(
                 self.say("Could not save custom field"),
-                self.say(str(error)),
+                local_error(self.dialog, error),
                 parent=self.dialog,
             )
             return
@@ -357,7 +358,7 @@ class FieldDefinitionsDialog:
         try:
             count = export_definitions(self.catalog, name, self.window.path)
         except _SERVICE_ERRORS as error:
-            messagebox.showerror(title, self.say(str(error)), parent=self.dialog)
+            messagebox.showerror(title, local_error(self.dialog, error), parent=self.dialog)
             return
         self.usage.configure(
             text=self.say("Field definitions exported: {count}.").format(count=count)
@@ -382,7 +383,7 @@ class FieldDefinitionsDialog:
                 self.catalog, read_definitions(Path(name)), self.window.service.path
             )
         except _SERVICE_ERRORS as error:
-            messagebox.showerror(title, self.say(str(error)), parent=self.dialog)
+            messagebox.showerror(title, local_error(self.dialog, error), parent=self.dialog)
             return
         if not plan.changed:
             messagebox.showinfo(
@@ -398,7 +399,7 @@ class FieldDefinitionsDialog:
         try:
             plan = plan_clear(self.catalog)
         except _SERVICE_ERRORS as error:
-            messagebox.showerror(title, self.say(str(error)), parent=self.dialog)
+            messagebox.showerror(title, local_error(self.dialog, error), parent=self.dialog)
             return
         DefinitionsReview(self, plan, title)
 
@@ -492,7 +493,9 @@ class DefinitionsReview:
                 raise ValueError("Catalog changed. Reopen this dialog.")
             window.service.replace_catalog(self.plan.catalog)
         except _SERVICE_ERRORS as error:
-            messagebox.showerror(self.dialog.title(), self.say(str(error)), parent=self.dialog)
+            messagebox.showerror(
+                self.dialog.title(), local_error(self.dialog, error), parent=self.dialog
+            )
             return
         self.dialog.destroy()
         self.owner.finish()

@@ -23,6 +23,7 @@ from .preferences import (
 )
 from .sorting import sort_by_keys
 from .storage import _atomic_text
+from .texts import local_error
 from .translations import local
 
 if TYPE_CHECKING:
@@ -91,7 +92,9 @@ def print_preview(self: CatalogWindow) -> None:
             save_preferences(preferences, self.preferences_path)
         except OSError as error:
             messagebox.showerror(
-                local(dialog, "Could not save print presets"), str(error), parent=dialog
+                local(dialog, "Could not save print presets"),
+                local_error(dialog, error),
+                parent=dialog,
             )
             return
         self._preferences = preferences
@@ -182,7 +185,7 @@ def print_preview(self: CatalogWindow) -> None:
             webbrowser.open(dest.resolve().as_uri())
             dialog.destroy()
         except _SERVICE_ERRORS as error:
-            messagebox.showerror(local(dialog, "Report"), str(error), parent=dialog)
+            messagebox.showerror(local(dialog, "Report"), local_error(dialog, error), parent=dialog)
 
     ttk.Button(dialog, text=local(dialog, "Save and Preview"), command=render).grid(
         row=row + 8, column=1, pady=8

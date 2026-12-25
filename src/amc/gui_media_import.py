@@ -41,6 +41,7 @@ from .media_import import (
 )
 from .preferences import GuiPreferences
 from .storage import _atomic_text, check_export_target
+from .texts import local_error
 from .translations import local
 
 if TYPE_CHECKING:
@@ -287,7 +288,11 @@ class MediaImportDialog:
                 raise ValueError(self.say("Choose a folder or files first."))
             paths = self.files or find_files(Path(folder), choices)
         except ValueError as error:
-            messagebox.showerror(self.say("Could not import media"), str(error), parent=self.dialog)
+            messagebox.showerror(
+                self.say("Could not import media"),
+                local_error(self.dialog, error),
+                parent=self.dialog,
+            )
             return
         if not paths:
             messagebox.showinfo(
@@ -372,7 +377,9 @@ def fill_from_file(window: CatalogWindow, number: int) -> None:
         )
         window.service.replace(number, filled(movie, found, metadata))
     except _SERVICE_ERRORS as error:
-        messagebox.showerror(local(window, "Could not import media"), str(error), parent=window)
+        messagebox.showerror(
+            local(window, "Could not import media"), local_error(window, error), parent=window
+        )
         return
     window.refresh(reveal=number)
 
@@ -529,7 +536,7 @@ class RuleEditor:
         try:
             text = clean_filename(self.example.get(), self.rules)
         except ValueError as error:
-            text = str(error)
+            text = local_error(self.window, error)
         self.result.configure(text=text if len(text) <= 300 else text[:299] + "…")
 
     def add(self) -> None:
@@ -560,7 +567,9 @@ class RuleEditor:
         self.fill(0)
 
     def _error(self, error: Exception) -> None:
-        messagebox.showerror(self.say("File Name Replacements"), str(error), parent=self.dialog)
+        messagebox.showerror(
+            self.say("File Name Replacements"), local_error(self.dialog, error), parent=self.dialog
+        )
 
     def open_list(self) -> None:
         selected = pick(

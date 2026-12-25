@@ -1,5 +1,7 @@
 """Desktop command translations. Untranslated labels retain their English wording."""
 
+from .translations_desktop import DESKTOP_TEXTS
+from .translations_errors import ERROR_TEXTS
 from .translations_manage import MANAGE_TEXTS
 from .translations_sync import SYNC_TEXTS
 from .translations_web import WEB_TEXTS
@@ -200,7 +202,7 @@ _COMMANDS = {
     ),
     "Keep": ("Conservar", "Garder"),
     "Keep scripts from changing this field": (
-        "Impedir que los scripts cambien este campo",
+        "Impedir que los guiones cambien este campo",
         "Empêcher les scripts de modifier ce champ",
     ),
     "Known values": ("Valores conocidos", "Valeurs connues"),
@@ -225,7 +227,7 @@ _COMMANDS = {
         "Guarda o deshaz antes los cambios de este campo.",
         "Enregistrez ou annulez d’abord les modifications de ce champ.",
     ),
-    "Scripts": ("Scripts", "Scripts"),
+    "Scripts": ("Guiones", "Scripts"),
     "Several values": ("Varios valores", "Plusieurs valeurs"),
     "Several values in one field": (
         "Varios valores en un campo",
@@ -322,7 +324,7 @@ _COMMANDS = {
         "Intégrer les affiches trouvées au catalogue ? Choisissez Non pour conserver les liens vers les fichiers.",
     ),
     "Enable persistent movie IDs in this catalog to record future script changes? This saves the catalog.": (
-        "¿Activar identificadores permanentes para registrar los futuros cambios de scripts? Se guardará el catálogo.",
+        "¿Activar identificadores permanentes para registrar los futuros cambios de guiones? Se guardará el catálogo.",
         "Activer les identifiants permanents pour enregistrer les prochaines modifications des scripts ? Le catalogue sera enregistré.",
     ),
     'Example: [Year] >= 2000 and [Director] <-- "Scott"': (
@@ -347,7 +349,7 @@ _COMMANDS = {
         "Regrouper les fichiers consécutifs de type CD1/CD2 en un seul film ?",
     ),
     "No .ifs scripts found in this folder.": (
-        "No hay scripts .ifs en esta carpeta.",
+        "No hay guiones .ifs en esta carpeta.",
         "Aucun script .ifs dans ce dossier.",
     ),
     "No broken picture links.": ("No hay enlaces rotos a imágenes.", "Aucun lien d’image rompu."),
@@ -400,7 +402,7 @@ _COMMANDS = {
     "Deleted in incoming": ("Eliminada en el otro catálogo", "Supprimé de l’autre catalogue"),
     "Deletion conflict": ("Conflicto de eliminación", "Conflit de suppression"),
     "Paste Selected Fields": ("Pegar campos seleccionados", "Coller les champs sélectionnés"),
-    "Script Sources": ("Origen de los datos de scripts", "Sources des scripts"),
+    "Script Sources": ("Origen de los datos de guiones", "Sources des scripts"),
     "Structure": ("Estructura", "Structure"),
     "Change Field Structure": ("Cambiar estructura del campo", "Modifier la structure du champ"),
     "Insert operator": ("Insertar operador", "Insérer un opérateur"),
@@ -459,7 +461,7 @@ _COMMANDS = {
     "Restore portable backup": ("Restaurar copia portátil", "Restaurer une sauvegarde portable"),
     "Original catalog": ("Catálogo original", "Catalogue d’origine"),
     "Optional AMC data folder for scripts, templates and display settings": (
-        "Carpeta opcional de AMC con scripts, plantillas y ajustes",
+        "Carpeta opcional de AMC con guiones, plantillas y ajustes",
         "Dossier AMC facultatif pour les scripts, modèles et réglages",
     ),
     "Use trusted local files. The original stays unchanged.": (
@@ -1485,7 +1487,7 @@ _COMMANDS = {
         "Mettre toutes les valeurs entre guillemets",
     ),
     "Choose at least one column.": (
-        "Elija al menos una columna.",
+        "Elige al menos una columna.",
         "Choisissez au moins une colonne.",
     ),
     "Movies table": ("Tabla de películas", "Table des films"),
@@ -1510,7 +1512,7 @@ _COMMANDS = {
     "Rename": ("Cambiar nombre", "Renommer"),
     "Delete": ("Eliminar", "Supprimer"),
     "This format always has every field it can hold. Choose fields with CSV or SQL.": (
-        "Este formato siempre lleva todos los campos posibles. Elija campos con CSV o SQL.",
+        "Este formato siempre lleva todos los campos posibles. Elige campos con CSV o SQL.",
         "Ce format contient toujours tous les champs possibles. Choisissez les champs avec CSV ou SQL.",
     ),
     "The template decides which fields appear.": (
@@ -1626,7 +1628,7 @@ _COMMANDS = {
     "Movies and pictures": ("Películas e imágenes", "Films et images"),
     "Folders": ("Carpetas", "Dossiers"),
     "Shortcuts": ("Atajos de teclado", "Raccourcis clavier"),
-    "Network and scripts": ("Red y scripts", "Réseau et scripts"),
+    "Network and scripts": ("Red y guiones", "Réseau et scripts"),
     "Enter a proxy port from 1 to 65535.": (
         "Indique un puerto del proxy de 1 a 65535.",
         "Saisissez un port de proxy de 1 à 65535.",
@@ -1664,9 +1666,9 @@ _COMMANDS = {
         "Vacío: sin campos personalizados. No se copian películas.",
         "Vide : sans champs personnalisés. Aucun film n'est copié.",
     ),
-    "Choose 0 to 100 backups.": ("Elija de 0 a 100 copias.", "Choisissez de 0 à 100 sauvegardes."),
+    "Choose 0 to 100 backups.": ("Elige de 0 a 100 copias.", "Choisissez de 0 à 100 sauvegardes."),
     "Choose 0 to 20 recent catalogs.": (
-        "Elija de 0 a 20 catálogos recientes.",
+        "Elige de 0 a 20 catálogos recientes.",
         "Choisissez de 0 à 20 catalogues récents.",
     ),
     "history limit must be between 1 and 1000": (
@@ -1680,7 +1682,7 @@ _COMMANDS = {
     ),
     "Ask for the number": ("Preguntar el número", "Demander le numéro"),
     "Open the Script Manager after adding a movie": (
-        "Abrir el gestor de scripts al añadir una película",
+        "Abrir el gestor de guiones al añadir una película",
         "Ouvrir le gestionnaire de scripts après l'ajout d'un film",
     ),
     "Set default values for new movies in File → Default Values.": (
@@ -1716,7 +1718,7 @@ _COMMANDS = {
         "Si un dossier n'existe plus, le système en choisit un.",
     ),
     "Proxy for scripts, OMDb, pictures and updates": (
-        "Proxy para scripts, OMDb, imágenes y actualizaciones",
+        "Proxy para guiones, OMDb, imágenes y actualizaciones",
         "Proxy pour les scripts, OMDb, les images et les mises à jour",
     ),
     "The password is never saved. You can also set AMC_PYTHON_PROXY_PASSWORD, or save it in the system keyring as amc-python, account proxy.": (
@@ -1724,15 +1726,15 @@ _COMMANDS = {
         "Le mot de passe n'est jamais enregistré. Vous pouvez aussi définir AMC_PYTHON_PROXY_PASSWORD, ou le garder dans le trousseau du système sous amc-python, compte proxy.",
     ),
     "Select and preview the last script when the Script Manager opens": (
-        "Elegir y previsualizar el último script al abrir el gestor",
+        "Elegir y previsualizar el último guion al abrir el gestor",
         "Choisir et prévisualiser le dernier script à l'ouverture du gestionnaire",
     ),
     "Choose an existing catalog to open at startup.": (
-        "Elija un catálogo existente para abrirlo al iniciar.",
+        "Elige un catálogo existente para abrirlo al iniciar.",
         "Choisissez un catalogue existant à ouvrir au démarrage.",
     ),
     "Choose an existing catalog to copy custom fields from.": (
-        "Elija un catálogo existente para copiar sus campos.",
+        "Elige un catálogo existente para copiar sus campos.",
         "Choisissez un catalogue existant dont copier les champs.",
     ),
     "Clear the List": ("Vaciar la lista", "Vider la liste"),
@@ -1742,7 +1744,7 @@ _COMMANDS = {
     "Password for this session": ("Contraseña para esta sesión", "Mot de passe pour cette session"),
     "All windows": ("Todas las ventanas", "Toutes les fenêtres"),
     "Choose an existing folder for every “Always this folder”.": (
-        "Elija una carpeta existente para cada «Siempre esta carpeta».",
+        "Elige una carpeta existente para cada «Siempre esta carpeta».",
         "Choisissez un dossier existant pour chaque « Toujours ce dossier ».",
     ),
     "Password of {user} for {server}. It is not saved.": (
@@ -1760,13 +1762,13 @@ _COMMANDS = {
     "Change...": ("Cambiar...", "Modifier..."),
     "Add a Key...": ("Añadir tecla...", "Ajouter une touche..."),
     "Standard Key": ("Tecla estándar", "Touche standard"),
-    "Press the new key": ("Pulse la nueva tecla", "Appuyez sur la nouvelle touche"),
+    "Press the new key": ("Pulsa la nueva tecla", "Appuyez sur la nouvelle touche"),
     "All commands have their standard keys again.": (
         "Todos los comandos vuelven a tener sus teclas estándar.",
         "Toutes les commandes ont retrouvé leurs touches standard.",
     ),
     "Press a key such as Ctrl+K or F9. Tab moves to the buttons.": (
-        "Pulse una tecla como Ctrl+K o F9. Tab lleva a los botones.",
+        "Pulsa una tecla como Ctrl+K o F9. Tab lleva a los botones.",
         "Appuyez sur une touche comme Ctrl+K ou F9. Tab mène aux boutons.",
     ),
     "Use This Key": ("Usar esta tecla", "Utiliser cette touche"),
@@ -1810,7 +1812,7 @@ _COMMANDS = {
     "Last used folder": ("Última carpeta usada", "Dernier dossier utilisé"),
     "Always this folder": ("Siempre esta carpeta", "Toujours ce dossier"),
     "Standard: use the system proxy, but connect scripts directly": (
-        "Estándar: proxy del sistema, pero scripts sin proxy",
+        "Estándar: proxy del sistema, pero guiones sin proxy",
         "Standard : proxy du système, mais scripts en direct",
     ),
     "Use the system proxy for everything": (
@@ -1826,7 +1828,7 @@ _COMMANDS = {
     ),
     "Full screen": ("Pantalla completa", "Plein écran"),
     "Table": ("Tabla", "Tableau"),
-    "Poster": ("Póster", "Affiche"),
+    "Poster": ("Cartel", "Affiche"),
     "Store in the catalog": ("Guardar en el catálogo", "Enregistrer dans le catalogue"),
     "Copy to the catalog folder": (
         "Copiar a la carpeta del catálogo",
@@ -1869,11 +1871,11 @@ _COMMANDS = {
         "Toutes les listes ont maintenant ces options.",
     ),
     "These are the values that the catalog uses. Turn the first option off to edit your own list.": (
-        "Estos son los valores que usa el catálogo. Desactive la primera opción para editar su propia lista.",
+        "Estos son los valores que usa el catálogo. Desactiva la primera opción para editar tu propia lista.",
         "Voici les valeurs du catalogue. Désactivez la première option pour modifier votre propre liste.",
     ),
     "This is your own list. Changing it does not change any movie.": (
-        "Esta es su propia lista. Cambiarla no cambia ninguna película.",
+        "Esta es tu propia lista. Cambiarla no cambia ninguna película.",
         "Ceci est votre propre liste. La modifier ne change aucun film.",
     ),
     "Reset This List": ("Restablecer esta lista", "Réinitialiser cette liste"),
@@ -1884,13 +1886,13 @@ _COMMANDS = {
     "Extra": ("Extra", "Supplément"),
     "Show": ("Mostrar", "Afficher"),
     "Write fields in brackets, such as [OriginalTitle] - [Year].": (
-        "Escriba los campos entre corchetes, como [OriginalTitle] - [Year].",
+        "Escribe los campos entre corchetes, como [OriginalTitle] - [Year].",
         "Écrivez les champs entre crochets, par exemple [OriginalTitle] - [Year].",
     ),
     "Articles at the start": ("Artículos al principio", "Articles au début"),
     "Articles": ("Artículos", "Articles"),
     "This changes lists, pages and reports. It never changes your movies.": (
-        "Esto cambia las listas, páginas e informes. Nunca cambia sus películas.",
+        "Esto cambia las listas, páginas e informes. Nunca cambia tus películas.",
         "Ceci change les listes, les pages et les rapports. Vos films ne changent jamais.",
     ),
     "Catalog order": ("Orden del catálogo", "Ordre du catalogue"),
@@ -1925,7 +1927,7 @@ _COMMANDS = {
     "Common Video Types": ("Tipos de vídeo comunes", "Types de vidéo courants"),
     "Fields to fill": ("Campos que rellenar", "Champs à remplir"),
     "Choose a folder or files first.": (
-        "Elija primero una carpeta o archivos.",
+        "Elige primero una carpeta o archivos.",
         "Choisissez d’abord un dossier ou des fichiers.",
     ),
     "Subfolder levels": ("Niveles de subcarpetas", "Niveaux de sous-dossiers"),
@@ -1964,7 +1966,7 @@ _COMMANDS = {
         "La première ligne contient les en-têtes",
     ),
     "Without headings, the columns are 1, 2, 3. Choose their fields next.": (
-        "Sin encabezados, las columnas son 1, 2, 3. Elija después sus campos.",
+        "Sin encabezados, las columnas son 1, 2, 3. Elige después sus campos.",
         "Sans en-têtes, les colonnes sont 1, 2, 3. Choisissez ensuite leurs champs.",
     ),
     "Left out as duplicates: {count}.": (
@@ -1973,7 +1975,7 @@ _COMMANDS = {
     ),
     "Link to the file": ("Enlazar al archivo", "Lier au fichier"),
     "Add Ctrl or Alt. Letters and digits alone are for typing.": (
-        "Añada Ctrl o Alt. Las letras y cifras solas sirven para escribir.",
+        "Añade Ctrl o Alt. Las letras y cifras solas sirven para escribir.",
         "Ajoutez Ctrl ou Alt. Les lettres et chiffres seuls servent à écrire.",
     ),
     "This key already moves in the movie list.": (
@@ -1981,7 +1983,7 @@ _COMMANDS = {
         "Cette touche sert déjà à se déplacer dans la liste.",
     ),
     "Use Shift only with letters and with keys such as F3 or Delete.": (
-        "Use Mayús solo con letras y con teclas como F3 o Supr.",
+        "Usa Mayús solo con letras y con teclas como F3 o Supr.",
         "Utilisez Maj seulement avec des lettres et des touches comme F3 ou Suppr.",
     ),
     "This key already selects in the movie list.": (
@@ -2023,7 +2025,7 @@ _COMMANDS = {
     ),
     "New number": ("Número nuevo", "Nouveau numéro"),
     "Undo the last change?": ("¿Deshacer el último cambio?", "Annuler la dernière modification ?"),
-    "Save Script": ("Guardar script", "Enregistrer le script"),
+    "Save Script": ("Guardar guion", "Enregistrer le script"),
     "Media files": ("Archivos multimedia", "Fichiers multimédias"),
     "Suggested values": ("Valores sugeridos", "Valeurs suggérées"),
     "Choose a media file after adding a movie": (
@@ -2048,14 +2050,14 @@ _COMMANDS = {
         "L’importation de médias garde les choix de la dernière importation, comme les champs, les images et les types de fichiers. Vous pouvez les y enregistrer sous un nom.",
     ),
     "Choose a media file for this movie": (
-        "Elija un archivo multimedia para esta película",
+        "Elige un archivo multimedia para esta película",
         "Choisissez un fichier multimédia pour ce film",
     ),
     "{result}\n\nReport: {path}\n\nTo roll back, reopen the original catalog. Scripts and templates remain separate for review.": (
         "{result}\n\nInforme: {path}\n\nPara volver atrás, abre de nuevo el catálogo original. Los guiones y las plantillas quedan aparte para revisarlos.",
         "{result}\n\nRapport : {path}\n\nPour revenir en arrière, rouvrez le catalogue d’origine. Les scripts et les modèles restent à part pour vérification.",
     ),
-    "No poster assigned": ("Sin póster", "Aucune affiche"),
+    "No poster assigned": ("Sin cartel", "Aucune affiche"),
     "Change Number": ("Cambiar número", "Changer le numéro"),
     "File path copied": ("Ruta del archivo copiada", "Chemin du fichier copié"),
     "URL copied": ("URL copiada", "URL copiée"),
@@ -2068,11 +2070,11 @@ _COMMANDS = {
         "ces {count} films sélectionnés",
     ),
     "Poster file not found: {name}": (
-        "No se encuentra el archivo del póster: {name}",
+        "No se encuentra el archivo del cartel: {name}",
         "Fichier de l’affiche introuvable : {name}",
     ),
     "Poster could not be displayed: {error}": (
-        "No se pudo mostrar el póster: {error}",
+        "No se pudo mostrar el cartel: {error}",
         "Impossible d’afficher l’affiche : {error}",
     ),
     "Remove {description}?": ("¿Eliminar {description}?", "Supprimer {description} ?"),
@@ -2149,8 +2151,8 @@ _COMMANDS = {
         "Fichiers multimédias importés : {count}.",
     ),
     "Imported {count} movie(s) from {total} media file(s).": (
-        "Películas importadas: {count}, de {total} archivos multimedia.",
-        "Films importés : {count}, à partir de {total} fichiers multimédias.",
+        "Películas importadas: {count}, de {total} archivo(s) multimedia.",
+        "Films importés : {count}, à partir de {total} fichier(s) multimédia(s).",
     ),
     "Fields to update": ("Campos que se actualizan", "Champs à mettre à jour"),
     "Ignore blank values": ("Ignorar valores vacíos", "Ignorer les valeurs vides"),
@@ -2287,8 +2289,8 @@ _COMMANDS = {
         "Choisissez une destination .json, .xml, .csv, .html, .sql ou .amc.",
     ),
     "Ready to inspect {total} file(s).": (
-        "Listo para examinar {total} archivos.",
-        "Prêt à examiner {total} fichiers.",
+        "Listo para examinar {total} archivo(s).",
+        "Prêt à examiner {total} fichier(s).",
     ),
     "Inspecting {index}/{total}: {name}": (
         "Examinando {index}/{total}: {name}",
@@ -2332,7 +2334,7 @@ _COMMANDS = {
     "Applied": ("Aplicado", "Appliqué"),
     "Confirm changes": ("Confirmar cambios", "Confirmer les modifications"),
     "Script Sources — {count} fields": (
-        "Origen de los datos de scripts — {count} campos",
+        "Origen de los datos de guiones — {count} campos",
         "Sources des scripts — {count} champs",
     ),
     "Paste Selected Fields — {count} differences": (
@@ -2395,7 +2397,7 @@ _COMMANDS = {
     "Outline": ("Contorno", "Contour"),
     "Text only": ("Solo texto", "Texte seul"),
     "Missing description": ("Sin descripción", "Sans description"),
-    "Missing poster": ("Sin póster", "Sans affiche"),
+    "Missing poster": ("Sin cartel", "Sans affiche"),
     "Missing rating": ("Sin valoración", "Sans note"),
     "Missing year": ("Sin año", "Sans année"),
     "Missing picture": ("Falta la imagen", "Image manquante"),
@@ -2609,7 +2611,7 @@ _COMMANDS = {
     "Checked out": ("Prestada", "Prêté"),
     "Checked in": ("Devuelta", "Rendu"),
     "Choose three distinct working files.": (
-        "Elija tres archivos de trabajo distintos.",
+        "Elige tres archivos de trabajo distintos.",
         "Choisissez trois fichiers de travail différents.",
     ),
     "API key": ("Clave de API", "Clé d’API"),
@@ -2698,7 +2700,7 @@ _COMMANDS = {
         "Films sans titre : {count}",
     ),
     "Some characters do not fit the encoding {name}. Check the accents, or choose another text encoding.": (
-        "Algunos caracteres no corresponden a la codificación {name}. Revise los acentos o elija otra codificación del texto.",
+        "Algunos caracteres no corresponden a la codificación {name}. Revisa los acentos o elige otra codificación del texto.",
         "Certains caractères ne correspondent pas à l’encodage {name}. Vérifiez les accents ou choisissez un autre encodage du texte.",
     ),
     "These settings of the file do not replace the ones of the catalog: {names}": (
@@ -3076,7 +3078,7 @@ _COMMANDS = {
 }
 
 
-for _texts in (SYNC_TEXTS, WEB_TEXTS, MANAGE_TEXTS):
+for _texts in (SYNC_TEXTS, WEB_TEXTS, MANAGE_TEXTS, ERROR_TEXTS, DESKTOP_TEXTS):
     _COMMANDS.update(_texts)
 _LOOKUP = {k.casefold(): v for k, v in _COMMANDS.items()}
 
@@ -3092,11 +3094,16 @@ def command_label(language: str, label: str) -> str:
     return item[int(language == "fr")] + suffix if item else label
 
 
-def local(owner, caption: str) -> str:
-    """Translate a static prompt using its owning catalog window."""
+def owner_language(owner) -> str:
+    """Return the language of the catalog window that owns a widget."""
     while owner is not None:
         prefs = getattr(owner, "_preferences", None)
         if prefs is not None:
-            return command_label(prefs.language, caption)
+            return str(prefs.language)
         owner = getattr(owner, "master", None)
-    return caption
+    return "en"
+
+
+def local(owner, caption: str) -> str:
+    """Translate a static prompt using its owning catalog window."""
+    return command_label(owner_language(owner), caption)

@@ -22,6 +22,7 @@ from .grouping import stored_group_options
 from .gui_common import _SEARCH_FIELD_BY_LABEL, make_modal
 from .gui_grouping import is_group_name
 from .preferences import VALID_VIEW_FILTERS
+from .texts import local_error
 from .translations import local
 
 if TYPE_CHECKING:
@@ -141,7 +142,7 @@ def _load_filter(
         if restoring:
             self._load_filter("", SEARCH_FIELDS[0][0], "All", False, False, "", "None", None)
             return
-        messagebox.showerror(local(self, "Saved Filter"), str(error), parent=self)
+        messagebox.showerror(local(self, "Saved Filter"), local_error(self, error), parent=self)
         return
     self._setting_filters = True
     try:
@@ -248,7 +249,7 @@ def open_advanced_search(self: CatalogWindow) -> None:
         try:
             predicate = compile_search(text, self.service.catalog.metadata) if text else None
         except ValueError as error:
-            error_text.set(str(error))
+            error_text.set(local_error(self, error))
             entry.focus_set()
             return
         self._advanced_search = text

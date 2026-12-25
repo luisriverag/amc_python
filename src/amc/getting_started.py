@@ -20,6 +20,7 @@ from .migration import Preview, common_folders, discover, migrate, preview
 from .model import Movie
 from .portable import migration_wizard, pack_archive, restore_with_prompt
 from .supplementary import new_supplementary_row
+from .texts import local_error
 from .translations import local
 
 
@@ -122,7 +123,9 @@ def sample(window) -> None:
         try:
             path = create_sample(target)
         except (CatalogError, OSError, ValueError, TypeError) as error:
-            messagebox.showerror(local(window, "Sample collection"), str(error), parent=window)
+            messagebox.showerror(
+                local(window, "Sample collection"), local_error(window, error), parent=window
+            )
             return
         _open_copy(window, path)
 
@@ -142,7 +145,9 @@ def restore(window) -> None:
             if path is None:
                 return
         except (CatalogError, OSError, ValueError, TypeError) as error:
-            messagebox.showerror(local(window, "Restore"), str(error), parent=window)
+            messagebox.showerror(
+                local(window, "Restore"), local_error(window, error), parent=window
+            )
             return
         _open_copy(window, path)
 

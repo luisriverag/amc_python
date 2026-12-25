@@ -11,7 +11,7 @@ import errno
 import re
 from functools import lru_cache
 
-from .translations import _COMMANDS, _LOOKUP
+from .translations import _COMMANDS, _LOOKUP, owner_language
 
 LANGUAGES = ("es", "fr")
 FIELD = re.compile(r"\{(\w*)\}")
@@ -79,6 +79,8 @@ def find(language: str, text: str) -> str | None:
     for end in ("...", "…", ":"):
         if text.endswith(end) and (found := _whole(language, text.removesuffix(end))) is not None:
             return found + (" :" if end == ":" and language == "fr" else end)
+    if text.endswith(": {}") and (found := _whole(language, text[:-4])) is not None:
+        return found + (" : {0}" if language == "fr" else ": {0}")
     core = text.strip(_EDGE)
     if not core or core == text:
         return None
@@ -146,21 +148,33 @@ def _filled(text: str, values: dict[str, str]) -> str:
     return FIELD.sub(lambda field: values[field[1]], text)
 
 
+def _part(language: str, text: str) -> str:
+    """Translate a value that is a text of this program. A field name can have underscores."""
+    found = message(language, text)
+    return message(language, text.replace("_", " ")) if found == text else found
+
+
 def message(language: str, text: str) -> str:
     """Translate a finished English message, with the values that are in it."""
     if language not in LANGUAGES or not text.strip():
         return text
-    if (found := find(language, text)) is not None and "{" not in found:
+    if (found := translate_parts(language, [text], [])) is not None:
         return found
     for pattern, key in _patterns():
         if match := pattern.fullmatch(text):
             values = {
-                name: message(language, value) if name in _MESSAGES else value
+                name: _part(language, value) if name in _MESSAGES else value
                 for name, value in match.groupdict().items()
             }
             return _filled(_COMMANDS[key][language == "fr"], values)
     if "\n" in text:
         return "\n".join(message(language, line) for line in text.split("\n"))
+    if text.startswith("#"):
+        # A line about one movie, such as ``#3 Alien: The picture is too large.``
+        for match in re.finditer(": ", text):
+            rest = text[match.end() :]
+            if (found := message(language, rest)) != rest:
+                return text[: match.end()] + found
     return text
 
 
@@ -176,3 +190,8 @@ def error_text(language: str, error: object) -> str:
         found = translate(language, _SYSTEM[error.errno])
         return f"{found}\n{error.filename}" if error.filename else found
     return message(language, text)
+
+
+def local_error(owner: object, error: object) -> str:
+    """Return an error, or a finished English report, in the language of its catalog window."""
+    return error_text(owner_language(owner), error)

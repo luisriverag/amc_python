@@ -13,6 +13,7 @@ from .gui_folders import pick
 from .gui_saved_choices import SettingsBar
 from .picture_names import EXTRA_PARTS, PREFIXES, PictureNaming, movie_parts
 from .picture_tools import INCLUDE, STORAGE, PictureResult, PictureWorkCancelled
+from .texts import local_error
 from .translations import local
 
 if TYPE_CHECKING:
@@ -287,7 +288,9 @@ class PictureExporter:
         except _SERVICE_ERRORS as error:
             self.status.configure(text="")
             messagebox.showerror(
-                local(self.window, "Export Pictures"), str(error), parent=self.dialog
+                local(self.window, "Export Pictures"),
+                local_error(self.dialog, error),
+                parent=self.dialog,
             )
             return
         finally:
@@ -295,7 +298,7 @@ class PictureExporter:
             self.export_button.state(["!disabled"])
         self.saved.remember()
         text = result_text(result, done=True).replace("Changed:", "Exported:", 1)
-        self.status.configure(text=text)
+        self.status.configure(text=local_error(self.window, text))
         self.close_button.configure(text=local(self.window, "Close"))
 
     def close(self) -> None:

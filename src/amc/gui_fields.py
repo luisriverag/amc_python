@@ -17,6 +17,7 @@ from .gui_suggestions import list_box
 from .new_records import EXTRA_FIELDS, MOVIE_TEXT_FIELDS, default_values
 from .presentation import COLOR_TAGS, file_details
 from .supplementary import file_link
+from .texts import local_error
 from .translations import local
 
 if TYPE_CHECKING:
@@ -69,7 +70,9 @@ def edit_catalog_properties(self: CatalogWindow) -> None:
                 self.service.set_catalog_properties(replacement)
         except _SERVICE_ERRORS as error:
             messagebox.showerror(
-                local(dialog, "Could not save catalog properties"), str(error), parent=dialog
+                local(dialog, "Could not save catalog properties"),
+                local_error(dialog, error),
+                parent=dialog,
             )
             return
         self.update_action_states()
@@ -94,7 +97,7 @@ def edit_new_record_defaults(self: CatalogWindow) -> None:
     try:
         stored = default_values(self.service.catalog.metadata)
     except ValueError as error:
-        messagebox.showerror(local(self, "Default Values"), str(error), parent=self)
+        messagebox.showerror(local(self, "Default Values"), local_error(self, error), parent=self)
         return
     dialog = tk.Toplevel(self)
     dialog.title(local(self, "Default Values"))
@@ -177,7 +180,9 @@ def edit_new_record_defaults(self: CatalogWindow) -> None:
         try:
             self.service.set_new_record_defaults(form)
         except _SERVICE_ERRORS as error:
-            messagebox.showerror(local(self, "Default Values"), str(error), parent=dialog)
+            messagebox.showerror(
+                local(self, "Default Values"), local_error(dialog, error), parent=dialog
+            )
             return
         self.update_action_states()
         dialog.destroy()
@@ -232,7 +237,9 @@ def add_custom_field_definition(self: CatalogWindow) -> None:
             )
         except _SERVICE_ERRORS as error:
             messagebox.showerror(
-                local(dialog, "Could not add custom field"), str(error), parent=dialog
+                local(dialog, "Could not add custom field"),
+                local_error(dialog, error),
+                parent=dialog,
             )
             return
         dialog.destroy()

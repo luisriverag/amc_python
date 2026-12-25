@@ -373,7 +373,7 @@ def _script_notices(messages: list[str]) -> str:
 
 def _answer(label: str, choices: tuple[str, ...]) -> str:
     """Return an answer. Only the buttons of this program are translated."""
-    return html.shown(label) if choices == _YES_NO else html.escape(label)
+    return html.literal(label) if choices == _YES_NO else html.escape(label)
 
 
 class ScriptJob:
@@ -409,23 +409,25 @@ class ScriptJob:
                 raise ScriptCancelled()
             self.ready.clear()
             self.nonce = secrets.token_urlsafe(16)
-            control = text_input("answer", "Answer", default)
             self.entries, self.skip = len(choices), False
-            if isinstance(choices, Offer) and choices:
-                control = offer_control(choices)
-            elif choices:
-                control = (
-                    "<select name='answer' aria-label='Answer'>"
-                    + "".join(
-                        f"<option value='{i}'>{_answer(label, choices)}</option>"
-                        for i, label in enumerate(choices)
+            # The question is shown by later requests, maybe in another language.
+            with html.marked():
+                control = text_input("answer", "Answer", default)
+                if isinstance(choices, Offer) and choices:
+                    control = offer_control(choices)
+                elif choices:
+                    control = (
+                        "<select name='answer' aria-label='Answer'>"
+                        + "".join(
+                            f"<option value='{i}'>{_answer(label, choices)}</option>"
+                            for i, label in enumerate(choices)
+                        )
+                        + "</select>"
                     )
-                    + "</select>"
+                self.question = (
+                    f"<p>{html.escape(title)} — {html.escape(prompt)}</p>"
+                    f"<input type='hidden' name='nonce' value='{self.nonce}'>" + control
                 )
-            self.question = (
-                f"<p>{html.escape(title)} — {html.escape(prompt)}</p><input type='hidden' name='nonce' value='{self.nonce}'>"
-                + control
-            )
         if not self.ready.wait(max(0, self.expires - time.monotonic())) or self.cancelled():
             raise ScriptCancelled()
         if self.skip:
@@ -3371,7 +3373,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         csv_layout=csv_layout(form),
                         pictures=export_pictures(form, service.picture_folders),
                     )
-                    self._editor_page("Preview Export", "<pre>" + html.escape(report) + "</pre>")
+                    self._editor_page("Preview Export", "<pre>" + html.shown(report) + "</pre>")
                     return None
                 self._download(
                     *export_bytes(service, form, movies=movies, template=uploads.get("template")),

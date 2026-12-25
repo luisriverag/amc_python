@@ -15,6 +15,7 @@ from .gui_common import _SERVICE_ERRORS, make_modal
 from .preferences import RECENT_SCRIPT_LIMIT
 from .script_locks import lockable_fields, locked_fields
 from .script_new import script_filename
+from .texts import local_error
 from .translations import local
 
 if TYPE_CHECKING:
@@ -127,7 +128,9 @@ class LockFields:
             self.window.service.set_script_locks(key for key, on in self.locked.items() if on)
         except _SERVICE_ERRORS as error:
             messagebox.showerror(
-                local(self.window, "Catalog script locks"), str(error), parent=self.dialog
+                local(self.window, "Catalog script locks"),
+                local_error(self.dialog, error),
+                parent=self.dialog,
             )
             return
         self.close()
@@ -168,7 +171,7 @@ class _NameWindow:
         try:
             self.answer = script_filename(self.value.get())
         except ValueError as error:
-            self.problem.set(str(error))
+            self.problem.set(local_error(self.window, error))
             self.entry.focus_set()
             return
         self.dialog.destroy()

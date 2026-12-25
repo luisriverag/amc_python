@@ -146,7 +146,6 @@ WEB_TEXTS = {
         "Ejecutar un guion con las películas mostradas",
         "Exécuter un script sur les films affichés",
     ),
-    "(up to {count})": ("(hasta {count})", "({count} au maximum)"),
     "Select up to {count} movies at once.": (
         "Selecciona hasta {count} películas a la vez.",
         "Sélectionnez au plus {count} films à la fois.",
@@ -263,7 +262,6 @@ WEB_TEXTS = {
         "Se muestran {first}–{last} de {count} movimientos",
         "Événements {first}–{last} sur {count}",
     ),
-    "Page {number} of {count}": ("Página {number} de {count}", "Page {number} sur {count}"),
     "Download TSV": ("Descargar TSV", "Télécharger en TSV"),
     # Statistics.
     "Top directors": ("Directores más frecuentes", "Réalisateurs les plus fréquents"),
@@ -400,7 +398,6 @@ WEB_TEXTS = {
         "Passer d’Ant Movie Catalog",
     ),
     "Project page": ("Página del proyecto", "Page du projet"),
-    "Version {number}": ("Versión {number}", "Version {number}"),
     "All releases": ("Todas las versiones", "Toutes les versions"),
     "AMC Python {version} is available.": (
         "AMC Python {version} está disponible.",
@@ -489,4 +486,5 @@ WEB_TEXTS = {
         "Ouvrez ce serveur avec l’adresse 127.0.0.1 ou localhost. Derrière un proxy, celui-ci "
         "doit utiliser un autre port.",
     ),
+    "(up to {count}) ·": ("(hasta {count}) ·", "({count} au maximum) ·"),
 }

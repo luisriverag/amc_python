@@ -48,6 +48,7 @@ from .scripts import (
     save_script_configuration,
     sensitive_parameter,
 )
+from .texts import local_error
 from .title_display import shown_title
 from .translations import local
 
@@ -334,7 +335,7 @@ class ScriptManager:
         try:
             name = recover(self.user_scripts)
         except _SERVICE_ERRORS as error:
-            messagebox.showerror(_TITLE, str(error), parent=self.dialog)
+            messagebox.showerror(_TITLE, local_error(self.dialog, error), parent=self.dialog)
             return
         if name:
             text = local(
@@ -398,7 +399,9 @@ class ScriptManager:
             validate_catalog_script(path, fallback_units_dir=BUNDLED_SCRIPTS)
         except _SERVICE_ERRORS as error:
             self.details.set(path.name)
-            self.show(f"{self.say('Script could not be loaded.')}\n{error}")
+            self.show(
+                f"{self.say('Script could not be loaded.')}\n{local_error(self.window, error)}"
+            )
             return
         self.details.set(
             " · ".join(item for item in (info.title, info.version, info.description) if item)
@@ -413,8 +416,16 @@ class ScriptManager:
         notes = [
             self.say("Syntax and shared units loaded."),
             self.say(evidence),
-            *(f"Option {option.name} = {option.value}" for option in info.options),
-            *(f"Parameter {item.name}: {item.description}" for item in info.parameters),
+            *(
+                self.say("Option {name} = {value}", name=option.name, value=option.value)
+                for option in info.options
+            ),
+            *(
+                self.say(
+                    "Parameter {name}: {description}", name=item.name, description=item.description
+                )
+                for item in info.parameters
+            ),
             *info.metadata_warnings,
         ]
         self.show("\n".join(notes))
@@ -481,7 +492,7 @@ class ScriptManager:
             if settings.is_file():
                 save_script_configuration(replace(info, parameters=()), settings)
         except _SERVICE_ERRORS as error:
-            messagebox.showerror(_TITLE, str(error), parent=self.dialog)
+            messagebox.showerror(_TITLE, local_error(self.dialog, error), parent=self.dialog)
             return
         self.restored.add(path)
         self.select_script()
@@ -541,7 +552,7 @@ class ScriptManager:
         try:
             show_versions(self, path.name)
         except _SERVICE_ERRORS as error:
-            messagebox.showerror(_TITLE, str(error), parent=self.dialog)
+            messagebox.showerror(_TITLE, local_error(self.dialog, error), parent=self.dialog)
 
     def files_changed(self, name: str) -> None:
         """Read a script again after its files changed. It can be gone now."""
@@ -575,7 +586,7 @@ class ScriptManager:
                 return
             self.add_paths(candidates)
         except OSError as error:
-            messagebox.showerror(_TITLE, str(error), parent=self.dialog)
+            messagebox.showerror(_TITLE, local_error(self.dialog, error), parent=self.dialog)
 
     def save_script(self, destination: Path, payload: bytes, units: dict[str, str]) -> None:
         save_catalog_script(
@@ -613,7 +624,9 @@ class ScriptManager:
             self.save_script(destination, payload, units)
         except _SERVICE_ERRORS as error:
             messagebox.showerror(
-                local(self.window, "Could not save script"), str(error), parent=parent
+                local(self.window, "Could not save script"),
+                local_error(parent, error),
+                parent=parent,
             )
             return False
         return True
@@ -625,7 +638,7 @@ class ScriptManager:
         try:
             ScriptEditor(self, path)
         except _SERVICE_ERRORS as error:
-            messagebox.showerror(_TITLE, str(error), parent=self.dialog)
+            messagebox.showerror(_TITLE, local_error(self.dialog, error), parent=self.dialog)
 
     def edit_properties(self) -> None:
         path = self.selected_path()
@@ -635,7 +648,7 @@ class ScriptManager:
         try:
             ScriptPropertiesForm(self, path, names)
         except _SERVICE_ERRORS as error:
-            messagebox.showerror(_TITLE, str(error), parent=self.dialog)
+            messagebox.showerror(_TITLE, local_error(self.dialog, error), parent=self.dialog)
 
     def get_script_update(self) -> None:
         path = self.selected_path()
@@ -783,7 +796,9 @@ class ScriptManager:
             try:
                 ScriptFiles(load_script_inputs(chosen.items()), names)
             except _SERVICE_ERRORS as error:
-                messagebox.showerror(local(self.window, "Script Files"), str(error), parent=window)
+                messagebox.showerror(
+                    local(self.window, "Script Files"), local_error(window, error), parent=window
+                )
                 return
             self.input_files.clear()
             self.input_files.update(chosen)
@@ -822,7 +837,9 @@ class ScriptManager:
             write_script_export(Path(picked), self.script_exports)
         except _SERVICE_ERRORS as error:
             messagebox.showerror(
-                local(self.window, "Save script files"), str(error), parent=self.dialog
+                local(self.window, "Save script files"),
+                local_error(self.dialog, error),
+                parent=self.dialog,
             )
 
     def ask_options(self, info: ScriptInfo) -> dict[str, int] | None:
@@ -938,7 +955,7 @@ class ScriptManager:
                 )
                 return
         except _SERVICE_ERRORS as error:
-            self.show(str(error))
+            self.show(local_error(self.window, error))
             return
         self.window._set_options(last_script=str(path))
         remember_script(self.window, path)
@@ -997,7 +1014,7 @@ class ScriptManager:
         try:
             file_inputs = load_script_inputs(self.input_files.items())
         except _SERVICE_ERRORS as error:
-            self.show(self.say("Failed: {error}", error=error))
+            self.show(self.say("Failed: {error}", error=local_error(self.window, error)))
             return
         for index, movie in enumerate(self.movies, 1):
             heading = f"#{movie.number} {shown_title(movie)}"
@@ -1020,7 +1037,7 @@ class ScriptManager:
                 continue
             except _SERVICE_ERRORS as error:
                 failures += 1
-                error_text = str(error)
+                error_text = local_error(self.window, error)
                 if error_text.startswith("no recorded script"):
                     error_text += "\n" + self.say("Open a response recording for this script.")
                 outcomes.append(heading + "\n" + self.say("Failed: {error}", error=error_text))
@@ -1110,7 +1127,9 @@ class ScriptManager:
             result = apply_previews(self.window.service, kept, self.picture_storage())
         except _SERVICE_ERRORS as error:
             messagebox.showerror(
-                local(self.window, "Could not save script changes"), str(error), parent=self.dialog
+                local(self.window, "Could not save script changes"),
+                local_error(self.dialog, error),
+                parent=self.dialog,
             )
             return
         total = len(self.movies)

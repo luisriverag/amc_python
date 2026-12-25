@@ -118,16 +118,18 @@ def copy_png(window: Any, image: Image.Image | bytes) -> bool:
         return False
     if isinstance(image, bytes):
         try:
-            with Image.open(io.BytesIO(image)) as opened:
-                image = opened.copy()
+            picture: Image.Image = Image.open(io.BytesIO(image))
+            picture.load()
         except (OSError, ValueError, Image.DecompressionBombError):
             return False
-    if image.mode not in ("1", "L", "LA", "P", "RGB", "RGBA"):
-        image = image.convert("RGB")
+    else:
+        picture = image
+    if picture.mode not in ("1", "L", "LA", "P", "RGB", "RGBA"):
+        picture = picture.convert("RGB")
     notes = PngInfo()
     notes.add_text("Comment", _PNG_PADDING)
     data = io.BytesIO()
-    image.save(data, format="PNG", pnginfo=notes)
+    picture.save(data, format="PNG", pnginfo=notes)
     new = not hasattr(window, "_copied_png")
     window._copied_png = data.getvalue().decode("latin-1")
     if new:

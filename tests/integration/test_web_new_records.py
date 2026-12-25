@@ -46,13 +46,13 @@ def test_new_movies_start_with_the_default_picture_flag_and_color(tmp_path):
 
 
 def test_catalog_properties_show_the_file_without_its_folder(tmp_path):
-    service = CatalogService(tmp_path / "<movies>.json")
+    service = CatalogService(tmp_path / "movies & more.json")
     service.add(Movie(title="One"))
     with editor_server(service) as request:
         assert request("/manage/properties")[0] == 403
         cookie, _ = login(request)
         page = request("/manage/properties", cookie=cookie)[2].decode()
         size = f"{service.path.stat().st_size:,}"
-        assert "<dd>&lt;movies&gt;.json</dd>" in page and f"<dd>{size}</dd>" in page
+        assert "<dd>movies &amp; more.json</dd>" in page and f"<dd>{size}</dd>" in page
         assert "<dt>Format</dt><dd>JSON</dd>" in page
         assert str(tmp_path) not in page

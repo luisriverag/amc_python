@@ -1019,7 +1019,7 @@ def render_catalog(
             "<button name='action' value='bulk'>Apply to selected movies</button></details>"
             + (
                 f"<button name='action' value='script'>Run script on selection</button> (up to {SCRIPT_BATCH_LIMIT})"
-                f" · <a href='/manage/scripts?{shown_scope}'>Run script on shown movies</a>"
+                f" · <a class='row-link' href='/manage/scripts?{shown_scope}'>Run script on shown movies</a>"
                 if scripts_enabled
                 else ""
             ),
@@ -1647,7 +1647,7 @@ input[type=checkbox],input[type=radio] {{accent-color:var(--accent)}}
 .editor-footer {{display:none}}
 #field-go {{background:white;color:var(--accent)}}
 input[form=batch-selection] {{width:24px;height:24px;vertical-align:middle}}
-.table-scroll a {{display:inline-flex;align-items:center;min-height:28px;min-width:28px}}
+.table-scroll a,.row-link {{display:inline-flex;align-items:center;min-height:28px;min-width:28px}}
 .table-scroll td:has(a[id^=movie-]) {{min-width:10rem}}
 .table-scroll tr:focus-within,.card:focus-within {{background:#e8f1fb}}
 .card a {{display:block}}
@@ -1692,13 +1692,14 @@ main form>:is(h2,h3) {{flex-basis:100%;margin-bottom:0}}
   .card {{padding:.55rem}}
 }}
 @media(max-height:400px) {{.editor-actions {{position:static}}}}
+.backup-list .unit {{display:none}}
 @media(max-width:650px) {{
 .backup-list thead {{display:none}}
 .backup-list tr {{display:flex;flex-wrap:wrap;gap:.2rem 1rem;padding:.75rem;border-bottom:1px solid var(--line)}}
 .backup-list td {{border:0;padding:0}}
 .backup-list td:empty {{display:none}}
 .backup-list td:nth-child(2),.backup-list td:nth-child(5),.backup-list td:nth-child(6) {{flex:1 1 100%}}
-.backup-list td:nth-child(3):not(:empty)::after {{content:" movies"}}
+.backup-list .unit {{display:inline}}
 .backup-list td:nth-child(6) a {{display:inline-block;margin-right:1rem}}
 }}
 @media(forced-colors:active) {{:focus-visible {{outline:3px solid Highlight!important}}}}

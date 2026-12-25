@@ -194,7 +194,7 @@ class MovieFormError(ValueError):
     """Validation failure that belongs to a specific movie form field."""
 
     def __init__(self, field: str, message: str) -> None:
-        super().__init__(message.format(field=field.replace("_", " ")))
+        super().__init__(message.format(label=field.replace("_", " ")))
         self.field = field
         self.message = message
 
@@ -221,18 +221,18 @@ def movie_from_form(movie: Movie, values: dict[str, str], *, checked: bool) -> M
         try:
             data[name] = int(raw) if raw else None
         except ValueError as error:
-            raise MovieFormError(name, "{field} must be an integer") from error
+            raise MovieFormError(name, "{label} must be an integer") from error
     for name in _EDIT_FLOAT_FIELDS:
         raw = values[name].strip()
         try:
             number = float(raw) if raw else None
         except ValueError as error:
-            raise MovieFormError(name, "{field} must be a number") from error
+            raise MovieFormError(name, "{label} must be a number") from error
         if number is not None:
             if not math.isfinite(number):
-                raise MovieFormError(name, "{field} must be a finite number")
+                raise MovieFormError(name, "{label} must be a finite number")
             if name in {"rating", "user_rating"} and not 0 <= number <= 10:
-                raise MovieFormError(name, "{field} must be between 0 and 10")
+                raise MovieFormError(name, "{label} must be between 0 and 10")
         data[name] = number
     data["checked"] = checked
     return Movie.from_dict(data)
@@ -890,7 +890,7 @@ class MovieEditor:
                 self.field_widgets[error.field],
                 local_error(self.dialog, error)
                 if template == error.message
-                else template.format(field=self.field_labels[error.field].cget("text")),
+                else template.format(label=self.field_labels[error.field].cget("text")),
             )
             return None
         except (TypeError, ValueError) as error:

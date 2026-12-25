@@ -694,13 +694,13 @@ _COMMANDS = {
         "El campo {label} debe contener un número",
         "Le champ {label} doit contenir un nombre",
     ),
-    "{field} must be a finite number": (
-        "El campo {field} debe contener un número finito",
-        "Le champ {field} doit contenir un nombre fini",
+    "{label} must be a finite number": (
+        "El campo {label} debe contener un número finito",
+        "Le champ {label} doit contenir un nombre fini",
     ),
-    "{field} must be between 0 and 10": (
-        "El campo {field} debe estar entre 0 y 10",
-        "Le champ {field} doit être compris entre 0 et 10",
+    "{label} must be between 0 and 10": (
+        "El campo {label} debe estar entre 0 y 10",
+        "Le champ {label} doit être compris entre 0 et 10",
     ),
     "Use Tab or Shift+Tab to move between controls.": (
         "Usa Tab o Mayús+Tab para desplazarte entre los controles.",

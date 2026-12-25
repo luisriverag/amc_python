@@ -309,7 +309,7 @@ MANAGE_TEXTS = {
         "Dossiers avec d’autres sauvegardes, inaccessibles pour l’instant : {count}.",
     ),
     "Files that a portable archive does not hold": (
-        "Archivos que no caben en un archivo portátil",
+        "Archivos que un archivo portátil no incluye",
         "Fichiers absents d’une archive portable",
     ),
     "Check all backups": ("Comprobar todas las copias", "Vérifier toutes les sauvegardes"),

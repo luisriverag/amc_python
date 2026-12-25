@@ -90,7 +90,7 @@ def _row(copy: BackupCopy) -> str:
     state = {"good": "Good", "damaged": "Cannot be read", "unchecked": "Not checked"}[copy.state]
     if copy.problem:
         state += f"<br><small>{html.shown(copy.problem)}</small>"
-    movies = "" if copy.movies is None else copy.movies
+    movies = "" if copy.movies is None else f"{copy.movies}<span class='unit'> movies</span>"
     restore = "" if copy.state == "damaged" else f"<a href='/manage/restore?{link}'>Restore…</a> "
     return (
         f"<tr><td>{copy.made:%Y-%m-%d %H:%M}</td><td>{name}<br><small>{KINDS[copy.kind]}</small>"

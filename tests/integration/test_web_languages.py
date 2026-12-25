@@ -36,10 +36,11 @@ BODY = "program One;\nbegin SetField(fieldComments, 'Qxdone'); end.\n"
 SAME = {
     *("AMC Python", "English", "Español", "Français", "GitHub", "HTML", "SQL", "XML", "CSV"),
     *("SVG", "PNG", "JPEG", "ID", "IMDb", "TMDB", "UTC", "KB", "MB", "GB", "cp", "utf", "JSON"),
-    *("json", "xml", "csv", "html", "sql", "amc", "movies", "extras", "MySQL", "MariaDB"),
+    *("json", "xml", "csv", "html", "sql", "amc", "MySQL", "MariaDB"),
     *("SQLite", "PostgreSQL", "AMC", "AlloCiné", "DuckDuckGo", "FilmAffinity", "Wikipedia"),
-    *("title", "year", "Python"),
+    *("Python",),
 }
+EXAMPLE = "title:300,year:80"
 VALUE = re.compile(rf"\S*[Qq]x\S*|{re.escape(ACCOUNT)}|{re.escape(__version__)}")
 
 
@@ -85,7 +86,7 @@ def untranslated(english, page, language):
     before = set(Texts(english).found)
     left = []
     for text in Texts(page).found:
-        if text not in before or not words_of(text):
+        if text not in before or text == EXAMPLE or not words_of(text):
             continue
         # Some words are the same in both languages. The table says so.
         if find(language, re.sub(r" \(\d+\)$", "", text)) is not None:

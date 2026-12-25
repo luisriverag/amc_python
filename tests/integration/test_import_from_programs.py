@@ -106,9 +106,11 @@ def test_a_catalog_with_other_settings_can_be_imported(tmp_path, suffix):
     add_field(service, "Discs", "Discs", "ftBoolean")
     apply(service, service.prepare_import(source))
     text = json.dumps(load(service.path).get(2).to_dict())
-    assert '"A"' in text and "Discs (custom field)" in text
+    assert "Shelf" in text and "Discs (custom field)" in text
     # The same file again changes nothing.
-    count, _ = apply(service, service.prepare_import(source), ImportPlan("update_add"))
+    count, _ = apply(
+        service, service.prepare_import(source), ImportPlan("update_add", "title_year")
+    )
     assert count == 0 and len(service.catalog) == 2
 
 

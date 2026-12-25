@@ -160,8 +160,7 @@ def test_the_file_is_recognized_before_it_is_read(tmp_path):
     path.write_text("Title\nRain\nSun\n", encoding="utf-8")
     assert inspect_csv(path).separator == ""
     path.write_text("Name,Rating,Release Year\nRain,8,2001\n", encoding="utf-8")
-    assert csv_headers(path, encoding="utf-8", delimiter=",") == {
-        "Name": "title",
-        "Rating": "rating",
-        "Release Year": "year",
-    }
+    # The columns stay in the order of the file.
+    assert list(csv_headers(path, encoding="utf-8", delimiter=",").items()) == [
+        *(("Name", "title"), ("Rating", "rating"), ("Release Year", "year"))
+    ]

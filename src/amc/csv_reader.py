@@ -127,7 +127,7 @@ class Columns:
                 target = aliases.get(heading.casefold(), heading.casefold().replace(" ", "_"))
                 free = target in known and target not in found.values()
                 found[heading] = target if free else "extras"
-        self.fields = found
+        self.fields = {heading: found[heading] for heading in headings}
 
     def notes(self) -> list:
         result = []

@@ -14,6 +14,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from PIL import Image, ImageTk
+from PIL.PngImagePlugin import PngInfo
 
 from .catalog import SEARCH_FIELDS
 from .errors import CatalogError
@@ -104,6 +105,38 @@ def open_with_default(path: Path) -> None:
         os.startfile(str(path))
     else:
         subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(path)])
+
+
+# Tk cuts a selection of fewer than 4,000 bytes at its first zero byte.
+_PNG_PADDING = " " * 4_000
+
+
+def copy_png(window: Any, image: Image.Image | bytes) -> bool:
+    """Offer a picture to other programs as PNG. Tk can do this on X11 only."""
+    if window.tk.call("tk", "windowingsystem") != "x11":
+        return False
+    if isinstance(image, bytes):
+        try:
+            with Image.open(io.BytesIO(image)) as opened:
+                image = opened.copy()
+        except (OSError, ValueError, Image.DecompressionBombError):
+            return False
+    if image.mode not in ("1", "L", "LA", "P", "RGB", "RGBA"):
+        image = image.convert("RGB")
+    notes = PngInfo()
+    notes.add_text("Comment", _PNG_PADDING)
+    data = io.BytesIO()
+    image.save(data, format="PNG", pnginfo=notes)
+    new = not hasattr(window, "_copied_png")
+    window._copied_png = data.getvalue().decode("latin-1")
+    if new:
+
+        def part(offset: str, size: str) -> str:
+            return window._copied_png[int(offset) : int(offset) + int(size)]
+
+        window.selection_handle(part, selection="CLIPBOARD", type="image/png")
+    window.selection_own(selection="CLIPBOARD")
+    return True
 
 
 def make_modal(dialog: tk.Toplevel, *, focus: tk.Widget | None = None) -> None:

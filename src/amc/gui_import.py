@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import tkinter as tk
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
@@ -318,6 +319,8 @@ class ImportReview:
             ("year", "Year", 60),
             ("match", "Matches", 80),
         ]
+        self.headings: dict[str, str] = {}
+        self.sorted_by = ("", False)
         self.table = ttk.Treeview(
             holder,
             columns=[key for key, _, _ in columns],
@@ -327,7 +330,10 @@ class ImportReview:
             style="Catalog.Treeview",
         )
         for key, label, width in columns:
-            self.table.heading(key, text=local(self.window, label))
+            self.headings[key] = local(self.window, label)
+            self.table.heading(
+                key, text=self.headings[key], command=functools.partial(self.sort_rows, key)
+            )
             self.table.column(key, width=width, stretch=key == "title")
         scroll = ttk.Scrollbar(holder, command=self.table.yview)
         self.table.configure(yscrollcommand=scroll.set)
@@ -437,6 +443,7 @@ class ImportReview:
     def fill_rows(self) -> None:
         self.checked = set(range(len(self.incoming)))
         self.table.delete(*self.table.get_children())
+        self.show_sorting("", False)
         for index, movie in enumerate(self.incoming):
             values = ("☑", movie.number or "", shown_title(movie), movie.year or "", "")
             self.table.insert("", "end", iid=str(index), values=values)
@@ -486,6 +493,32 @@ class ImportReview:
             text += f"  ·  Unchanged {result.unchanged}"
         self.counts.configure(text=text)
         self.accept.state(["!disabled" if result.added or result.changed else "disabled"])
+
+    def sort_rows(self, column: str) -> None:
+        """Sort the list, or turn it around. The movies are still imported in file order."""
+        reverse = self.sorted_by == (column, False)
+        self.show_sorting(column, reverse)
+        movies = list(self.incoming)
+
+        def key(item: str) -> str | int:
+            index = int(item)
+            if column == "use":
+                return 0 if index in self.checked else 1
+            if column == "title":
+                return shown_title(movies[index]).casefold()
+            return int(self.table.set(item, column) or 0)
+
+        rows = self.table.get_children()
+        blank = [] if column == "use" else [row for row in rows if not self.table.set(row, column)]
+        found = sorted((row for row in rows if row not in set(blank)), key=key, reverse=reverse)
+        for position, item in enumerate((*found, *blank)):
+            self.table.move(item, "", position)
+
+    def show_sorting(self, column: str, reverse: bool) -> None:
+        self.sorted_by = (column, reverse)
+        for name, text in self.headings.items():
+            arrow = (" ▼" if reverse else " ▲") if name == column else ""
+            self.table.heading(name, text=text + arrow)
 
     def set_checked(self, indexes: set[int]) -> None:
         for index in self.checked ^ indexes:

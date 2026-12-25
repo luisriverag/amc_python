@@ -6,7 +6,7 @@ saves confirmed edits immediately.
 
 ## Try the desktop changes after RC 1
 
-On the development branch, a fresh profile opening a missing default catalog
+A fresh profile opening a missing default catalog
 shows **Get started** once. Reopen it from **File → Get started**. Choose
 **Explore a sample collection** and select a parent folder. AMC creates a
 new **AMC Sample** folder. Try searching for Glass, editing its title and

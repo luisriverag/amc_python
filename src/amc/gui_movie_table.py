@@ -109,6 +109,16 @@ class MovieTable(ttk.Treeview):
         super().focus(iid)
         super().selection_set(iid)
 
+    def group_rows(self) -> set[str]:
+        """Return the movies in every group that has a selected row."""
+        chosen = {iid if iid in self._headings else self.parent(iid) for iid in super().selection()}
+        return {
+            number
+            for iid, heading in self._headings.items()
+            if iid in chosen
+            for number in heading.rows
+        }
+
     def _mark(self, iid: str, opened: bool) -> None:
         if heading := self._headings.get(iid):
             self.set(iid, "title", f"{'▾' if opened else '▸'} {heading.text}")

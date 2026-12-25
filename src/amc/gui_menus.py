@@ -5,6 +5,7 @@ from __future__ import annotations
 import functools
 import time
 import tkinter as tk
+import webbrowser
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
@@ -12,6 +13,7 @@ from .gui_common import movie_web_url
 from .gui_shortcuts import use_list_keys
 from .preferences import ICON_THEMES, MOVIE_TABLE_COLUMNS
 from .presentation import COLOR_TAGS as _COLOR_TAGS
+from .updates import GUIDE_URL
 
 if TYPE_CHECKING:
     from .gui import CatalogWindow
@@ -69,6 +71,9 @@ def _selection_menu(self: CatalogWindow, menu: tk.Menu) -> None:
             label=label,
             command=functools.partial(self.select_results, mode),
         )
+    self._add_tracked_menu_command(
+        menu, "Select Whole Group", "Select Whole Group", lambda: self.select_results("group")
+    )
     for label, value in (("Check All Results", True), ("Uncheck All Results", False)):
         self._add_tracked_menu_command(
             menu, label, label, functools.partial(self._check_results, value)
@@ -352,6 +357,7 @@ def _help_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
 
     help_menu.add_command(label="Find a Command...", command=lambda: palette(self))
     help_menu.add_command(label="Where is this feature?", command=lambda: legacy_reference(self))
+    help_menu.add_command(label="User Guide", command=lambda: webbrowser.open(GUIDE_URL))
     help_menu.add_command(label="Check for Updates...", command=self.check_for_updates)
     help_menu.add_command(label="About AMC Python...", command=self.show_about)
     return help_menu
@@ -518,6 +524,7 @@ def update_action_states(self: CatalogWindow) -> None:
     self._set_menu_state("Repair Missing Links...", writable)
     self._set_menu_state("Manage Pictures...", writable)
     self._set_menu_state("Copy Movies", bool(selected))
+    self._set_menu_state("Select Whole Group", bool(self.table.group_rows()))
     for name in ("Cut Movies", "Duplicate Movies", "Edit Selected Movies..."):
         self._set_menu_state(name, writable and bool(selected))
     self._set_menu_state(

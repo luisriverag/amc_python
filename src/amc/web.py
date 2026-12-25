@@ -89,11 +89,13 @@ from .web_api import MAX_BATCH_MOVIES, MOVIE_PATH, decode_json, movie_input
 from .web_edit import (
     PROPERTY_LABELS,
     EditorAuth,
+    check_default_pictures,
     defaults_form,
     editor_language,
     movie_form,
     movie_from_post,
     movie_revision,
+    movie_to_add,
     post_form,
     properties_form,
     text_input,
@@ -1501,7 +1503,7 @@ input[type=checkbox],input[type=radio] {{accent-color:var(--accent)}}
 .row-actions[open] {{min-width:12rem}}
 .editor-form {{grid-template-columns:minmax(0,1fr)}}
 .editor-form legend {{font-weight:700;color:var(--accent);padding:0 .4rem}}
-.editor-form label {{min-width:0;overflow-wrap:anywhere}}
+.editor-form label {{min-width:0;overflow-wrap:anywhere;align-content:start}}
 .editor-form :is(input,textarea,select) {{min-width:0;scroll-margin-block:6rem}}
 .editor-actions {{position:sticky;top:0;z-index:1;display:flex;gap:.65rem;align-items:center;justify-content:space-between;padding:.6rem;box-shadow:0 3px 8px #18283512}}
 .editor-actions label {{flex:1;max-width:21rem}}
@@ -1946,7 +1948,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 self._editor_page(
                     "Add movie",
                     movie_form(
-                        new_movie(service.catalog.metadata),
+                        new_movie(service.catalog.metadata, service.path),
                         service.catalog.metadata,
                         csrf=csrf,
                         adding=True,
@@ -2155,7 +2157,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             elif path == "/manage/name-rules":
                 self._editor_page("File name replacements", rules_page(state.entry, csrf))
             elif path == "/manage/properties":
-                self._editor_page("Catalog properties", properties_form(service.catalog, csrf))
+                self._editor_page(
+                    "Catalog properties", properties_form(service.catalog, csrf, service.path)
+                )
             elif path == "/manage/renumber":
                 self._editor_page(
                     "Renumber movies",
@@ -3083,6 +3087,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             if path == "/manage/assign-pictures":
                 return self._assign_pictures(service, form, uploads)
             if path == "/manage/defaults":
+                check_default_pictures(service.catalog, service.path, form)
                 service.set_new_record_defaults(form)
                 return path
             if path == "/manage/lists":
@@ -3781,7 +3786,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             uploads: dict[str, Upload],
         ) -> str | None:
             if path == "/edit/new":
-                return self._movie_form_post(Movie(), service, form, adding=True)
+                movie = movie_to_add(service.catalog.metadata, service.path)
+                return self._movie_form_post(movie, service, form, adding=True)
             parts = path.strip("/").split("/")
             if (
                 len(parts) not in {2, 3, 4}

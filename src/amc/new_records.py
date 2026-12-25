@@ -6,9 +6,11 @@ import math
 from collections.abc import Mapping
 from dataclasses import replace
 from datetime import date
+from pathlib import Path
 from typing import Any
 
 from .model import Movie
+from .presentation import COLOR_TAGS, linked_picture_path
 from .supplementary import SupplementaryRow
 
 KEY = "amc_python_new_records"
@@ -27,6 +29,7 @@ MOVIE_TEXT_FIELDS = (
     "comments",
 )
 EXTRA_FIELDS = ("category", "tag", "created_by", "comments")
+PICTURES = ("picture", "extra_picture")
 _LIMIT = 4000
 
 
@@ -41,7 +44,7 @@ def default_values(metadata: Mapping[str, object]) -> dict[str, Any]:
 def defaults_from_form(form: Mapping[str, str]) -> dict[str, Any]:
     """Validate form text. Extra fields start with ``extra_``."""
     values: dict[str, Any] = {}
-    for name in (*MOVIE_TEXT_FIELDS, *(f"extra_{field}" for field in EXTRA_FIELDS)):
+    for name in (*MOVIE_TEXT_FIELDS, *(f"extra_{field}" for field in EXTRA_FIELDS), *PICTURES):
         text = form.get(name, "").strip()
         if len(text) > _LIMIT:
             raise ValueError(f"Default values can hold up to {_LIMIT} characters.")
@@ -61,6 +64,11 @@ def defaults_from_form(form: Mapping[str, str]) -> dict[str, Any]:
         if not math.isfinite(number) or number < 0:
             raise ValueError(f"{label} must be zero or more.")
         values[name] = number
+    tag = form.get("color_tag", "").strip() or "0"
+    if not (tag.isascii() and tag.isdecimal()) or int(tag[:4]) >= len(COLOR_TAGS):
+        raise ValueError("Choose one of the listed color tags.")
+    if int(tag):
+        values["color_tag"] = int(tag)
     for name in ("checked", "date_today", "extra_checked"):
         if form.get(name) == "1":
             values[name] = True
@@ -74,21 +82,36 @@ def store_defaults(metadata: dict[str, object], values: Mapping[str, Any]) -> No
         metadata.pop(KEY, None)
 
 
-def apply_movie_defaults(movie: Movie, metadata: Mapping[str, object]) -> Movie:
-    """Fill a new, empty movie."""
+def default_picture(
+    metadata: Mapping[str, object], catalog: Path | None, name: str = "picture"
+) -> str:
+    """Return the link of a default picture. A file that is gone is left out."""
+    link = str(default_values(metadata).get(name, ""))
+    return link if catalog is not None and link and linked_picture_path(link, catalog) else ""
+
+
+def apply_movie_defaults(
+    movie: Movie, metadata: Mapping[str, object], catalog: Path | None = None
+) -> Movie:
+    """Fill a new, empty movie. *catalog* is the file that a picture link starts from."""
     values = default_values(metadata)
-    names = (*MOVIE_TEXT_FIELDS, "media_count", "framerate", "checked")
+    names = (*MOVIE_TEXT_FIELDS, "media_count", "framerate", "checked", "color_tag")
     data = {name: values[name] for name in names if name in values}
     if values.get("date_today"):
         data["date"] = date.today().isoformat()
+    if picture := default_picture(metadata, catalog):
+        data["picture"] = picture
     return Movie.from_dict({**movie.to_dict(), **data}) if data else movie
 
 
-def apply_extra_defaults(row: SupplementaryRow, metadata: Mapping[str, object]) -> SupplementaryRow:
+def apply_extra_defaults(
+    row: SupplementaryRow, metadata: Mapping[str, object], catalog: Path | None = None
+) -> SupplementaryRow:
     """Fill a new, empty Extra."""
     values = default_values(metadata)
     return replace(
         row,
+        picture=default_picture(metadata, catalog, "extra_picture"),
         category=str(values.get("extra_category", "")),
         tag=str(values.get("extra_tag", "")),
         created_by=str(values.get("extra_created_by", "")),

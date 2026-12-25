@@ -15,7 +15,14 @@ from typing import TYPE_CHECKING
 
 from PIL import Image, ImageGrab, ImageTk, UnidentifiedImageError
 
-from .gui_common import _IMAGE_FILETYPES, _SERVICE_ERRORS, _tk_photo, make_modal, poster_size
+from .gui_common import (
+    _IMAGE_FILETYPES,
+    _SERVICE_ERRORS,
+    _tk_photo,
+    copy_png,
+    make_modal,
+    poster_size,
+)
 from .gui_folders import pick
 from .gui_picture_files import (
     NamingFields,
@@ -221,7 +228,9 @@ def copy_picture(self: CatalogWindow) -> None:
         image.save(data, format="PNG")
         self._picture_clipboard = data.getvalue()
         self.update_action_states()
-        self.status.configure(text="Picture copied to AMC clipboard")
+        shared = copy_png(self, self._picture_clipboard)
+        text = "Picture copied" if shared else "Picture copied to AMC clipboard"
+        self.status.configure(text=local(self, text))
     except (*_SERVICE_ERRORS, Image.DecompressionBombError) as error:
         messagebox.showerror(local(self, "Copy Picture"), str(error), parent=self)
 

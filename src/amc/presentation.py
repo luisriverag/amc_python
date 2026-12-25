@@ -6,6 +6,7 @@ import base64
 import ntpath
 import os
 import unicodedata
+from collections.abc import Mapping
 from pathlib import Path, PureWindowsPath
 
 from .model import Movie
@@ -42,6 +43,22 @@ def filter_movies(movies: list[Movie], mode: str) -> list[Movie]:
     except KeyError as error:
         raise ValueError(f"unknown movie view filter: {mode}") from error
     return [movie for movie in movies if predicate(movie)]
+
+
+def file_details(path: Path, metadata: Mapping[str, object]) -> dict[str, str]:
+    """Describe a catalog file by name, size and format."""
+    kind = path.suffix.casefold().removeprefix(".")
+    native = metadata.get("native")
+    version = native.get("version", "4.2") if isinstance(native, Mapping) else "4.2"
+    try:
+        size = f"{path.stat().st_size:,}"
+    except OSError:
+        size = "-"
+    return {
+        "File": path.name,
+        "Size in bytes": size,
+        "Format": f"AMC {version}" if kind == "amc" else kind.upper(),
+    }
 
 
 def poster_source(movie: Movie, catalog_path: Path) -> tuple[str, str] | None:

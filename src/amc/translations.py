@@ -2080,6 +2080,14 @@ _COMMANDS = {
         "Elija un archivo multimedia para esta película",
         "Choisissez un fichier multimédia pour ce film",
     ),
+    "Remove all": ("Quitar todo", "Tout retirer"),
+    "Copy Chart": ("Copiar gráfico", "Copier le graphique"),
+    "Chart copied": ("Gráfico copiado", "Graphique copié"),
+    "Picture copied": ("Imagen copiada", "Image copiée"),
+    "Folder": ("Carpeta", "Dossier"),
+    "Size in bytes": ("Tamaño en bytes", "Taille en octets"),
+    "Format": ("Formato", "Format"),
+    "User Guide": ("Guía de uso", "Guide d’utilisation"),
 }
 
 

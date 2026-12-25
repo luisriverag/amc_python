@@ -6,7 +6,7 @@ standard error. `inspect --json`, `validate --json`, `list --json`, `search
 --json`, `stats --json`, and `duplicates --json` each emit one complete JSON value
 followed by a newline.
 
-On the development branch, run `amc -c movies.json export-amc preview.amc --preflight` to report conversion and metadata changes without touching the destination. The same option works for XML and CSV. See [the test conditions](verification-0.9.2.md#reading-the-results).
+Run `amc -c movies.json export-amc preview.amc --preflight` to report conversion and metadata changes without touching the destination. The same option works for XML and CSV. See [the test conditions](verification-0.9.2.md#reading-the-results).
 
 ## Exit statuses
 
@@ -39,6 +39,8 @@ the referenced `amc-image-*` files with the catalog when moving it. XML
 export reuses sidecars with identical bytes. A failed export can leave
 completed sidecars in place for reuse on retry.
 
+### Import CSV files and place pictures
+
 To import legacy AMC CSV with Windows-1252 and semicolon separators, run
 `amc -c movies.json import catalog.csv --csv-encoding windows-1252 --csv-delimiter semicolon`.
 The default remains comma-separated UTF-8 with optional BOM. The import
@@ -47,7 +49,9 @@ unknown columns as extra values. A column named like a custom field's
 tag or name fills that field. Use `--column "Place=custom:Shelf"` for another heading.
 CSV does not reconstruct custom-field definitions, or picture links from picture-status labels.
 `--csv-delimiter` and `--csv-quote` take any single character. `--csv-extra-separator`
-sets the text between Extras (`<+>`). `--csv-line-break` names text to turn into line breaks. To move or resize pictures, run `amc -c movies.json convert-pictures store --preview`, then repeat it
+sets the text between Extras (`<+>`). `--csv-line-break` names text to turn into line breaks.
+
+To move or resize pictures, run `amc -c movies.json convert-pictures store --preview`, then repeat it
 without `--preview`. Other actions are `catalog-folder`, `pictures-folder`, `resize`, `relative`,
 `absolute`, `rename` and `remove`. Existing picture files are never changed or deleted.
 
@@ -58,6 +62,8 @@ For a CSV file without headings, add `--csv-no-headings` and name the columns by
 `catalog-folder`, `pictures-folder`, `absolute`, `relative` and `remove`. `--extra-pictures` does the same for
 Extras. `--no-extras` leaves out the Extras of new movies. With `--collision update`,
 `--existing-extras add` or `replace` changes those of existing movies. No picture file is replaced.
+
+### Titles, exports and sorting
 
 To show another title, put `--show-title translated` before the command. `--show-title template`
 takes `--show-title-template "[OriginalTitle] - [Year]"`. `--articles sort` ignores articles such as The
@@ -80,12 +86,14 @@ To update movies you already have, run
 `amc -c movies.json export-csv movies.csv --fields number,title,custom:Shelf`.
 `--separator`, `--quote`, `--no-titles`, `--quote-all` and `--line-break` set the layout. Separators and
 quotes can be any single character. `--extras` adds a column for each field of the Extras, and
-`--extra-separator` sets the text between them. An export stops when its values could not be read back. Python's CSV export
-writes its common metadata fields as comma-separated UTF-8.
+`--extra-separator` sets the text between them. An export stops when its values could not be read back.
+Without these options, a CSV export writes common movie fields as comma-separated UTF-8.
+
 To sort the Extras inside each movie, run
 `amc -c movies.json sort-extras --by category --by title:desc --preview`, then repeat it without
 `--preview`. Give up to three fields. `--number 4` limits it to one movie and can be repeated.
 `--scope checked` uses the checked movies.
+
 To take pictures along, run `amc -c movies.json export-amc out/movies.amc --pictures pictures-folder`.
 Use `catalog-folder` to copy them beside the export, `store` to put them in an AMC catalog, or `remove`
 to leave them out. `--picture-source {stored,copied,linked}` and `--picture-include {all,movies,extras}`
@@ -100,6 +108,8 @@ semicolon and the text block delimiter to double quote, and enable the
 header row and automatic column assignment. This mode exports flat movie
 fields with AMC headers. AMC computes the formatted title. Picture paths,
 custom fields and supplementary records require native or XML interchange.
+
+### Groups, custom fields and statistics
 
 To list movies in groups, run `amc -c movies.json groups year --by 10 --round down`.
 `--by` accepts `letters1` to `letters5`, `year`, `month`, or a number step from
@@ -119,6 +129,8 @@ Use names such as `media_type`, `decade`, `custom:Shelf` or `extra:category`.
 Add `--output chart.svg` to save a chart. Use `.png` for a picture or `.csv` for the numbers.
 `--chart {bars,columns,share}` sets the kind of chart. `--scope checked` counts checked movies only.
 `--every-value` does not merge rare values or use ranges. `--hide-empty-months` leaves out months without movies.
+
+### Working catalogs and JSON output
 
 New working catalogs default to native AMC 4.2 at `catalog.amc`. If only
 `catalog.json` already exists at the default location, it stays active.
@@ -330,13 +342,12 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
   `pictures`), and `--pictures-only-if-missing` preserves existing files.
   `--max-width` and `--max-height` limit the size of the copies. The export
   stops if a copy would replace one of the catalog's own picture files.
-  Rating-icon images remain template-owned assets and are not copied. The
-  development build expands [Extra text loops](verification-0.9.2.md#printable-catalog-templates)
-  with optional category, checked-state and range filters. The published
-  0.8.2 build drops these blocks.
+  Rating-icon images remain template-owned assets and are not copied. [Extra
+  text loops](verification-0.9.2.md#printable-catalog-templates) take optional
+  category, checked-state and range filters.
 - `export-amc` atomically writes the source-derived AMC 4.2 layout. It preserves
-  supported native metadata retained during import, but remains fixture-unverified
-  and does not modify the JSON catalog unless explicitly requested.
+  supported native metadata retained during import. The [compatibility matrix](compatibility.md)
+  lists what was checked with the original program. The command does not modify the JSON catalog unless explicitly requested.
   `--encoding` selects the native string codec (default `cp1252`).
   `--max-output-bytes`, `--max-string-bytes`, `--max-picture-bytes`, and
   `--max-total-picture-bytes` lower the writer's byte budgets. `--max-movies`,

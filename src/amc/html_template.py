@@ -20,8 +20,8 @@ scope and documented at the point they would apply:
   (including a retained XML FormattedTitle), then falls back to AMC's
   default "Original (Translated)" pattern. Native catalogs store the
   source titles and AMC's desktop preferences determine other patterns.
-- `$$ITEM_COLORHTML` (a user-configured color-tag palette) is not modeled
-  and always renders empty.
+- `$$ITEM_COLORHTML` uses AMC Python's fixed color-tag palette. The original
+  lets users change these colors.
 - `$$ITEM_DATEWATCHED`/`$$LABEL_DATEWATCHED` read `movie.date_watched`
   — a first-class typed field on Movie; real AMC catalog values are mapped
   directly into this field on load.

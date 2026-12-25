@@ -349,10 +349,6 @@ _COMMANDS = {
         "Aucun script .ifs dans ce dossier.",
     ),
     "No broken picture links.": ("No hay enlaces rotos a imágenes.", "Aucun lien d’image rompu."),
-    "No differences in eligible fields.": (
-        "No hay diferencias en los campos admitidos.",
-        "Aucune différence dans les champs pris en charge.",
-    ),
     "No duplicate title/year groups found.": (
         "No se encontraron títulos duplicados del mismo año.",
         "Aucun doublon de titre pour la même année.",
@@ -390,22 +386,6 @@ _COMMANDS = {
     "Print entire catalog": ("Imprimir catálogo completo", "Imprimer tout le catalogue"),
     "Three-Way Sync": ("Sincronización a tres bandas", "Synchronisation à trois versions"),
     "Pair Movies": ("Emparejar películas", "Associer les films"),
-    "Movie number in the common base": (
-        "Número de película en la base común",
-        "Numéro du film dans la base commune",
-    ),
-    "Movie number in the local catalog": (
-        "Número de película en el catálogo local",
-        "Numéro du film dans le catalogue local",
-    ),
-    "Movie number in the incoming catalog": (
-        "Número de película en el otro catálogo",
-        "Numéro du film dans l’autre catalogue",
-    ),
-    "Pair these records for this comparison?": (
-        "¿Emparejar estos registros para esta comparación?",
-        "Associer ces fiches pour cette comparaison ?",
-    ),
     "Choose the other working catalog": (
         "Elige el otro catálogo de trabajo",
         "Choisissez l’autre catalogue de travail",
@@ -417,31 +397,10 @@ _COMMANDS = {
     "Deleted locally": ("Eliminada en el catálogo local", "Supprimé du catalogue local"),
     "Deleted in incoming": ("Eliminada en el otro catálogo", "Supprimé de l’autre catalogue"),
     "Deletion conflict": ("Conflicto de eliminación", "Conflit de suppression"),
-    "Unmatched": ("Sin coincidencia", "Sans correspondance"),
-    "Remove movie {number}, {movie}, from {path}? Choose No to skip this deletion.": (
-        "¿Eliminar la película {number}, {movie}, de {path}? Elige No para omitir esta eliminación.",
-        "Supprimer le film {number}, {movie}, de {path} ? Choisissez Non pour ignorer cette suppression.",
-    ),
-    "Deletion conflicts and unmatched movies require manual review. Deselect them to continue.": (
-        "Revisa manualmente las películas sin coincidencia y los conflictos de eliminación. Desmárcalos para continuar.",
-        "Vérifiez manuellement les films sans correspondance et les conflits de suppression. Désélectionnez-les pour continuer.",
-    ),
-    "Synchronize\n{left}\nand\n{right}?\nField changes {fields} · Deletions {deletions}\n"
-    "Both files will be backed up. This clears session Undo.": (
-        "¿Sincronizar\n{left}\ny\n{right}?\nCambios de campos {fields} · Eliminaciones {deletions}\n"
-        "Se guardará una copia de ambos archivos y se borrará el historial de Deshacer.",
-        "Synchroniser\n{left}\net\n{right} ?\nModifications de champs {fields} · Suppressions {deletions}\n"
-        "Les deux fichiers seront sauvegardés et l’historique d’annulation sera effacé.",
-    ),
-    "Backups saved to\n{left}\n{right}": (
-        "Copias guardadas en\n{left}\n{right}",
-        "Sauvegardes enregistrées dans\n{left}\n{right}",
-    ),
     "Paste Selected Fields": ("Pegar campos seleccionados", "Coller les champs sélectionnés"),
     "Script Sources": ("Origen de los datos de scripts", "Sources des scripts"),
     "Structure": ("Estructura", "Structure"),
     "Change Field Structure": ("Cambiar estructura del campo", "Modifier la structure du champ"),
-    "Synchronize Selected": ("Sincronizar selección", "Synchroniser la sélection"),
     "Insert operator": ("Insertar operador", "Insérer un opérateur"),
     "Fill blanks once": ("Rellenar espacios vacíos una vez", "Remplir les champs vides une fois"),
     "Delete field and all values": (
@@ -2349,9 +2308,6 @@ _COMMANDS = {
     "Distribution": ("Distribución", "Répartition"),
     "Status": ("Estado", "État"),
     "Copied": ("Copiado", "Copié"),
-    "Local #": ("N.º local", "N° local"),
-    "Other #": ("N.º del otro", "N° de l’autre"),
-    "Base": ("Base", "Base"),
     "Local": ("Local", "Local"),
     "Incoming": ("Entrante", "Entrant"),
     "Finding": ("Resultado", "Constat"),
@@ -2419,10 +2375,6 @@ _COMMANDS = {
     "Replace {count} values, including any selected blanks?": (
         "¿Reemplazar {count} valores, incluidos los vacíos seleccionados?",
         "Remplacer {count} valeurs, y compris les vides sélectionnés ?",
-    ),
-    "Movie {left}, {field}\nUse incoming value {incoming!r}?\nNo keeps {current!r} in both files. Cancel stops the batch.": (
-        "Película {left}, {field}\n¿Usar el valor entrante {incoming!r}?\nNo conserva {current!r} en los dos archivos. Cancelar detiene todo.",
-        "Film {left}, {field}\nUtiliser la valeur entrante {incoming!r} ?\nNon garde {current!r} dans les deux fichiers. Annuler arrête tout.",
     ),
     "{count} viewings": ("{count} visionados", "{count} visionnages"),
     "Movie #{number} matched by number alone. Check that these are the same copy.\n\nCurrent: {current}\nSource: {source}\n\nUse the selected fields from this source? Cancel stops the entire batch.": (

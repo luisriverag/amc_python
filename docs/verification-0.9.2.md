@@ -133,11 +133,11 @@ for a catalog with accents, linked artwork and Extras.
    working copy and the unchanged base, in that order. Select the changes
    to propagate. Each conflict requires a choice. Verify both backup paths
    and reopen both files. Sync clears session Undo. Keep the two backups
-   until both copies have been checked. A power loss between file replacements
-   requires manual recovery. No filesystem transaction spans both paths.
-   If a record was deleted in one copy and stayed unchanged in the other,
-   select its deletion to propagate it. The review asks for confirmation
-   for each movie and backs up both files before removing anything.
+   until both copies have been checked. After a power loss between the two file
+   replacements, both files are complete. Compare again and repeat the sync.
+   Delete one movie in the first copy and edit it in the second. Keep it once
+   and delete it once. [Synchronize two copies](workflows.md#synchronize-two-copies)
+   has every step of the newer windows.
    Unmatched, loaned, and changed records require manual review.
    If three known copies of a movie have different IDs, choose **Pair
    Movies**, enter the record number from the base, local, and incoming
@@ -224,7 +224,7 @@ A test in this table establishes only the behavior it exercises.
 | C2 | Keep a Python working copy. Interchange exports can lose IDs, locks and activity. Preflight the destination | Check original settings rewrites, aliases and extension data before relaxing this restriction |
 | C3 | [All nine transfers](https://github.com/luisriverag/amc_python/actions/runs/50190048378) and [failure tests](../tests/integration/test_portable_recovery.py) | Test actual external drives, OS case collisions and installed recovery |
 | C4 | [Schema tests](../tests/integration/test_release_workflows.py) cover invalid values, reorder, rename, delete, backup, restore via Undo and original lists | Saved-filter migration and broader imported schemas |
-| C5 | ID-based and explicitly paired base comparison, both backups verified, staged writes, stale rejection and second-write recovery. Explicit one-sided deletions of unchanged records | Conflicts between deletion and edits. Protected fields stay outside field sync |
+| C5 | ID-based and explicitly paired base comparison, both backups verified, staged writes, stale rejection and second-write recovery. Deletion conflicts, new movies, loans, pictures, Extras, custom fields and settings. Failures at every step and random edits | Browser sync. Movie numbers, table columns and replaced picture files are not compared |
 | C6 | [Import scope](workflows.md#import-from-another-application) | Authorized Jellyfin server and authentic external catalog samples |
 | C7 | [Media](../tests/unit/test_media.py) and [picture tests](../tests/integration/test_pictures.py) | Real player, codec, HDR, subtitle, moved-drive and clipboard combinations |
 | D1 | [70 routes to 23 priority commands](upstream/interface-checklist.tsv) have a desktop and web disposition | Original side-by-side verification and remaining review rows. Individual routes still need manual tests |

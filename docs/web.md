@@ -488,6 +488,12 @@ The server retains up to 1,024 sessions in memory and clears them on restart.
 Remove or rotate a compromised secret and restart to prevent new logins.
 Use HTTPS and secure cookies when proxying remote access.
 
+## Synchronize two copies
+
+The browser has no sync of two copies yet. Use **Tools → Three-Way Sync…** on
+the desktop or `amc sync` on the
+[command line](cli.md#synchronize-two-copies).
+
 ## Install and share
 
 Open the catalog over HTTPS and use the browser’s Install or Add to Home

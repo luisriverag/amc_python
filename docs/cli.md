@@ -13,7 +13,7 @@ Run `amc -c movies.json export-amc preview.amc --preflight` to report conversion
 | Status | Meaning |
 |---:|---|
 | `0` | The command completed. Validation warnings, including unverified native structure, do not make validation fail. |
-| `1` | `validate` recognized an invalid catalog and emitted one or more error diagnostics. |
+| `1` | `validate` recognized an invalid catalog and emitted one or more error diagnostics. `sync` found or left differences. |
 | `2` | Command-line usage was invalid, or an operational/catalog error prevented the requested command. |
 
 Import policy failures use status 2 and do not save the destination. Output files
@@ -435,6 +435,48 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
   writes embedded bytes or copies a linked picture, resolving relative links beside
   the catalog. `picture-clear NUMBER [NUMBER ...]` removes both linked and embedded
   state for one or more distinct movie numbers in a single atomic write.
+
+## Synchronize two copies
+
+Read [how a sync works](workflows.md#synchronize-two-copies) first. Prepare the
+files once, then compare and synchronize as often as you like:
+
+```bash
+amc -c desktop.json sync-start common.json laptop.json
+amc -c desktop.json sync laptop.json common.json
+amc -c desktop.json sync laptop.json common.json --one-sided \
+    --choose conflict=local --movie 12=keep --apply --update-common
+```
+
+`sync-start` gives every movie a persistent ID and makes the common copy. The
+second working copy is optional. Existing files are never replaced.
+
+`sync` writes nothing without `--apply`. The catalog of `--catalog` is the
+local copy, and the first argument is the incoming one.
+
+| Option | Meaning |
+| --- | --- |
+| `--one-sided` | Choose every change, new movie and deletion that only one copy has |
+| `--choose STATUS=CHOICE` | One choice for all rows with a status |
+| `--movie NUMBER[.FIELD]=CHOICE` | A choice for one movie. `--other-movie` uses the number in the other copy |
+| `--row KEY=CHOICE` | A choice for one row, with its key from `--json` |
+| `--choices FILE` | A JSON object with row keys and choices |
+| `--pair COMMON:LOCAL:INCOMING` | Compare these movie numbers as one movie. `COMMON` can be empty |
+| `--status STATUS` | Show only these rows |
+| `--skip-problems` | Leave out choices that one of the files cannot hold |
+| `--update-common` | Save the new common copy after the sync |
+| `--json` | Write the report as JSON |
+
+Statuses are `conflict`, `deletion-conflict`, `local`, `incoming`, `combine`,
+`new-local`, `new-incoming`, `deleted-local` and `deleted-incoming`. Choices are
+`local`, `incoming`, `both`, `keep`, `delete` and `copy`. A closer choice wins:
+a movie before a status, and a row before a movie. `delete` for a whole status
+leaves out movies on loan. Name each of them with `--movie`.
+
+The exit code is 0 when no differences are left, 1 when some are left, and 2
+after an error. After `--apply`, the command prints both restore commands. The
+`undo` list of the JSON report has them too. If one file cannot be written, both
+stay as they were.
 
 ## Writing and testing scripts
 

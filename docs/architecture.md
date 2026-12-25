@@ -39,6 +39,9 @@
 | `csv_reader.py`, `csv_sources.py` | Reading CSV files, and recognizing their encoding, separator and headings | Widgets and pages |
 | `import_fit.py`, `import_notes.py` | Fitting incoming movies to the catalog file, and the notes of the review | Saving |
 | `media_tracks.py` | Sound and subtitle tracks of Matroska and MP4 files | Movie fields |
+| `sync_records.py`, `sync_review.py` | Compare two copies with their common copy, in one form for AMC and JSON | Writing files |
+| `sync_build.py`, `sync.py` | Work out the result of the choices, and replace both files or none | Windows and commands |
+| `gui_sync.py`, `cli_sync.py`, `translations_sync.py` | The sync windows, the `sync` commands and their texts | Comparison and write rules |
 | `gui_jellyfin.py`, `cli_import.py` | The Jellyfin window and the import commands | Format-specific rules |
 | `advanced_search.py`, `workspace.py`, `translations.py` | Filter rules, desktop customization and translated strings | File format policy |
 | `grouping.py`, `web_grouping.py` | How movies form groups, and the group controls of the web catalog | Widgets and catalog changes |

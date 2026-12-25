@@ -12,6 +12,7 @@ with a picture. See [migration and sample data](getting-started.md#try-the-deskt
 | Task | Where to go |
 | --- | --- |
 | Select all filtered movies or change checked flags | [Selection and shortcuts](#selection-and-catalog-shortcuts) |
+| Synchronize two copies, such as on a desktop and a laptop | [Synchronize two copies](workflows.md#synchronize-two-copies) |
 | Preview changes from another catalog or undo a single field | [Selective Rollback and Sync from Catalog](workflows.md#restore-a-field-without-discarding-later-work) |
 | Find duplicates or clean a batch | [Catalog maintenance](#catalog-maintenance) |
 | Record a viewing, watchlist entry or loan due date | [Smart Collections](#smart-collections) |

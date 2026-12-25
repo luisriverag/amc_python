@@ -34,6 +34,17 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 - Media import reads languages, subtitles and audio channels of MKV, WebM, MP4, M4V and MOV files. It can add movies to AMC catalogs.
 - XML files with entities are refused. An unknown XML file gives a message, not an empty catalog.
 
+### Sync of two copies
+
+- **Tools → Three-Way Sync** has new windows. **Prepare Copies** makes the common copy and the second working copy.
+- A movie that one copy deleted and the other changed can be kept or deleted in both. The review shows what changed, and warns about movies on loan.
+- New movies go to the other copy with their persistent ID. A used movie number is never replaced.
+- Loans, color tags, pictures, Extras, custom fields, collection details, viewings and catalog settings are compared too. The review lists what is not compared.
+- The review suggests movies that are probably the same. Pairs work with custom fields and merged movies, and can be separated again.
+- Filter the rows by kind, search them, and choose for a whole list. Values that an AMC file cannot hold are listed before anything is written.
+- Save the new common copy after a sync, or undo the sync in all files. If one file cannot be written, both stay as they were.
+- `amc sync-start` and `amc sync` do the same on the command line, with text or JSON output.
+
 ## [0.9.5rc1] - 2026-12-25
 
 A candidate for testing on copies. **Before upgrading**, back up your catalog, pictures, scripts and templates together. See [what to try and how to go back](docs/rc-0.9.5.md). Stable updates stay on 0.9.3.

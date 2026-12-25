@@ -56,6 +56,89 @@ extension data and file contents require separate import or migration.
 “Ang Lee”. Inspect the preview. Save named `.cleanup` presets for repeated
 tasks. Presets include the search and replacement text.
 
+## Synchronize two copies
+
+Use this when you change the same catalog in two places, such as on a desktop
+and a laptop. A sync needs three files: both working copies, and the
+**common copy**. The common copy is the catalog as it was before both copies
+changed. Without it, nobody can tell a new movie from a deleted one.
+
+**The first time**
+
+1. Open the catalog and choose **Tools → Three-Way Sync… → Prepare Copies…**
+2. Save the common copy, then the second working copy. Every movie gets a
+   persistent ID first. Existing files are never replaced.
+3. Take the second copy to the other computer. Copy the picture folder as well.
+   Do not change the common copy.
+
+**To synchronize**
+
+1. Bring both working copies and the common copy together on one computer.
+   Close them in other programs.
+2. Open one copy and choose **Tools → Three-Way Sync…** Choose the other copy
+   and the common copy, then **Compare**. Nothing is written yet.
+3. Choose what happens with each row. Nothing is chosen for you.
+   **Choose All One-Sided Changes** takes every change that only one copy has.
+4. Choose **Synchronize…**, read the summary, and confirm.
+5. Choose **Save Common Copy**. The next sync starts from it.
+
+| Row | What you can choose |
+| --- | --- |
+| Changed in both | The value of this copy or of the other copy. Extras can also be combined. |
+| Changed in one copy | Copy the value to the other copy. |
+| Can be combined | Viewings, borrower names and locked fields of both copies. |
+| Deletion conflict | One copy deleted the movie, and the other copy changed it or lent it. Keep it in both, or delete it in both. |
+| Deleted in one copy | Delete it in both, or keep it in both. |
+| New in one copy | Copy the movie to the other copy. |
+
+**Deleted or changed.** Select a deletion conflict to see what changed since the
+common copy. A movie that you keep comes back with the same persistent ID and
+all its fields, custom fields, Extras, pictures, loans and history. A movie on
+loan has a warning. A choice for many rows never deletes it. It needs an answer
+of its own.
+
+**Movie numbers.** Movies are matched by persistent ID, not by number. A new
+movie keeps its number when that number is free. Otherwise it gets the next one,
+and the summary says so.
+
+**Pairs.** Movies that were added to both copies by hand have different IDs. The
+**Pairs** page suggests movies with the same title and year, or the same web
+address. Pair them there, or choose **Pair Movies…** One movie can be in one
+pair only, and **Separate Pair** takes it apart. Choose **Combine** in the “Same
+movie” row to give the pair one ID, so that the next sync knows it.
+
+**What is compared.** All movie fields, loans, color tags, pictures, Extras,
+custom fields and their settings, extra values, viewings, favorites, lists and
+collection details. For the catalog: its owner, address, site and description,
+default values, borrower names, locked fields, loan history and the archive of
+merged movies. The **Not compared** page lists the rest: movie numbers and order,
+table columns, dismissed duplicates, and pictures on disk that have the same
+link in both copies.
+
+**Pictures.** A stored picture is copied with the movie. A linked picture inside
+the catalog folder is copied to the same place beside the other catalog. If
+another file is there, the copy gets a new name. Links to other folders are
+copied without the file, and the summary counts them.
+
+**AMC and JSON files.** Any combination works. An AMC file holds Western European
+letters only, ratings with one decimal, and no extra values. The summary lists
+such choices before anything is written. Leave them out, or save that copy as
+JSON first.
+
+**If something goes wrong**
+
+- Both files get a verified backup in `.amc-backups` before a file changes.
+- A file that changed after the comparison stops the sync. Compare again.
+- If the second file cannot be written, the first one is put back. If that is
+  not possible, the message names the backup and the command to restore it.
+- If the computer stops between the two files, both are still complete. Compare
+  again and repeat the sync.
+- **Undo This Sync** puts both files and the common copy back. Later, use
+  **File → Restore** with the backups that the last window showed. The Undo list
+  of the open catalog starts again after a sync.
+
+The [command line](cli.md#synchronize-two-copies) can do the same.
+
 ## Manage copies and personal information
 
 Select a movie and open **Tools → Collection Insights → Edit selected movie**.

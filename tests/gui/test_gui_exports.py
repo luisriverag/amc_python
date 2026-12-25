@@ -199,7 +199,7 @@ def test_picture_export_remembers_its_names(window):
 
 def test_a_saved_column_map_is_suggested_for_the_same_headings(window, tmp_path):
     source = tmp_path / "films.csv"
-    source.write_text("title,Regisseur\nSolaris,Tarkovsky\n", encoding="utf-8")
+    source.write_text("title,Spielleiter\nSolaris,Tarkovsky\n", encoding="utf-8")
 
     def review() -> ImportReview:
         incoming = load(source)
@@ -216,7 +216,7 @@ def test_a_saved_column_map_is_suggested_for_the_same_headings(window, tmp_path)
 
     def change():
         dialog = next(item for item in _toplevels(window) if item.title() == "CSV Columns")
-        _labeled_widget(dialog, "Regisseur").set("Director")
+        _labeled_widget(dialog, "Spielleiter").set("Director")
         with patch("tkinter.simpledialog.askstring", return_value="German list"):
             _buttons(dialog)["Save..."].invoke()
         _buttons(dialog)["Apply"].invoke()
@@ -230,9 +230,9 @@ def test_a_saved_column_map_is_suggested_for_the_same_headings(window, tmp_path)
     second = review()
     labels = [item.cget("text") for item in _descendants(second.dialog) if type(item) is ttk.Label]
     assert "Saved columns fit this file: German list" in labels
-    assert second.headers["Regisseur"] != "director"  # Nothing changes until it is chosen.
+    assert second.headers["Spielleiter"] != "director"  # Nothing changes until it is chosen.
     _buttons(second.dialog)["Use saved columns"].invoke()
-    assert second.headers["Regisseur"] == "director"
+    assert second.headers["Spielleiter"] == "director"
     assert "Use saved columns" not in _buttons(second.dialog)
     remember_map(window, {"Other": "title"})
     assert len(window._preferences.column_maps) == 3

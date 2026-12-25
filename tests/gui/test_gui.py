@@ -477,7 +477,11 @@ def test_window_loads_import_for_review():
     with patch("amc.gui.filedialog.askopenfilename", return_value="incoming.xml"):
         window.import_catalog()
     window.service.prepare_import.assert_called_once_with("incoming.xml")
-    window._show_import_preview.assert_called_once_with(window.service.prepare_import.return_value)
+    window._show_import_preview.assert_called_once()
+    call = window._show_import_preview.call_args
+    assert call.args == (window.service.prepare_import.return_value,)
+    call.kwargs["reread"].read("cp1252")
+    window.service.prepare_import.assert_called_with("incoming.xml", xml_encoding="cp1252")
     window.service.merge.assert_not_called()
     window.refresh.assert_not_called()
 

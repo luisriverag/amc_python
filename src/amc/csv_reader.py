@@ -352,6 +352,8 @@ def _reject_repeated_headings(headings: list[str], fields_of: Mapping[str, str])
     seen: dict[str, str] = {}
     for heading in headings:
         target = fields_of[heading]
+        if not target:
+            continue
         key = heading if target == "extras" else target
         if key in seen:
             raise ValueError(f"duplicate CSV header {heading!r} collides with {seen[key]!r}")

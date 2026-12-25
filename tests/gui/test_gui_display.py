@@ -3433,7 +3433,7 @@ def test_csv_import_cancel_invalid_settings_and_cut_failure(real_root, tmp_path)
             (lambda: refused_then_cancelled(Separator="pipe"), 1),
             (lambda: refused_then_cancelled(Separator="'", Quote_character="'"), 2),
             # The file is not UTF-8.
-            (lambda: answer("Continue", Separator="Semicolon"), 3),
+            (lambda: answer("Continue", Separator="Semicolon", Text_encoding="UTF-8"), 3),
         ):
             real_root.after(50, step)
             w.import_catalog()

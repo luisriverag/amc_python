@@ -1244,6 +1244,8 @@ def _write_movie_42(
         # Older JSON imports used native_date for the unconverted legacy word.
         if source_version in ("2.1", "3.0"):
             date_added = _legacy_date_days(date_added, str(source_version))
+        elif _native_date_text(date_added):
+            date_added = 0  # The user cleared this date.
     integers = (
         _retained_int(extras, "native_movie_number", movie.number),
         date_added,

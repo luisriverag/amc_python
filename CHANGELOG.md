@@ -59,6 +59,10 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 - Wrong reader accounts at the start give a readable message without the secrets.
 - A test tries every address of the web server as guest, reader and editor.
 
+### Fixed
+
+- The date of a movie in an AMC catalog can be cleared. Before, saving failed with a message about JSON.
+
 ## [0.9.5rc1] - 2026-12-25
 
 A candidate for testing on copies. **Before upgrading**, back up your catalog, pictures, scripts and templates together. See [what to try and how to go back](docs/rc-0.9.5.md). Stable updates stay on 0.9.3.

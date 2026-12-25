@@ -471,7 +471,7 @@ class CatalogWebState:
         """Count the movies whose picture this server does not show because of its folder."""
         catalog = self.service.catalog
         if self._outside is None or self._outside[0] is not catalog:
-            names: FolderNames = {}
+            names = FolderNames()
             count = sum(self.pictures.refuses(movie, names) for movie in catalog)
             self._outside = (catalog, count)
         return self._outside[1]
@@ -639,7 +639,7 @@ def render_catalog(
         reverse=reverse,
     )
     pictures = _pictures(service)
-    names: FolderNames = {}
+    names = FolderNames()
     outside: set[int] = set()
 
     def has_poster(movie: Movie) -> bool:

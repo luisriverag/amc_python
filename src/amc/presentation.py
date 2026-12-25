@@ -7,6 +7,7 @@ import ntpath
 import os
 import unicodedata
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
 from pathlib import Path, PureWindowsPath
 
 from .model import Movie
@@ -76,8 +77,12 @@ def poster_source(movie: Movie, catalog_path: Path) -> tuple[str, str] | None:
     return ("file", str(resolved)) if resolved is not None else None
 
 
-# The files below a folder by name. None marks a name that several files have.
-FolderNames = dict[Path, "dict[str, Path | None]"]
+@dataclass
+class FolderNames:
+    """Names found in folders by their folded spelling. None marks a name that several have."""
+
+    below: dict[Path, dict[str, Path | None]] = field(default_factory=dict)
+    inside: dict[Path, dict[str, Path | None]] = field(default_factory=dict)
 
 
 def _is_file(path: Path) -> bool:
@@ -100,9 +105,10 @@ def linked_picture_path(
     of falling straight back to the basename, and recover component casing
     when the catalog and picture folder are opened on Linux.
 
-    *names* remembers the files of the folder while many links are resolved.
+    *names* remembers the files of the folders while many links are resolved.
     *allowed* says which files may be used. No other file is looked for on the disk.
     """
+    names = names or FolderNames()
     picture = picture.strip().strip('"')
     if not picture:
         return None
@@ -131,7 +137,7 @@ def linked_picture_path(
                 relative = candidate.relative_to(root)
             except ValueError:
                 continue
-            recovered = _case_insensitive_path(root, relative)
+            recovered = _case_insensitive_path(root, relative, names)
             if recovered is None or not _is_file(recovered):
                 continue
             if allowed is None or allowed(recovered):
@@ -141,33 +147,39 @@ def linked_picture_path(
     # locate the stored basename below the catalog directory. Never guess when
     # more than one matching file exists.
     for root in catalog_roots:
-        if names is None or root not in names:
-            found = _descendant_names(root)
-            if names is not None:
-                names[root] = found
-        else:
-            found = names[root]
-        recovered = found.get(_fold(windows_path.name))
+        if root not in names.below:
+            names.below[root] = _descendant_names(root)
+        recovered = names.below[root].get(_fold(windows_path.name))
         if recovered is not None and (allowed is None or allowed(recovered)):
             return recovered
     return None
 
 
-def _case_insensitive_path(root: Path, relative: Path) -> Path | None:
+def _case_insensitive_path(root: Path, relative: Path, names: FolderNames) -> Path | None:
     current = root
     for part in relative.parts:
         if part in ("", "."):
             continue
         if part == ".." or not current.is_dir():
             return None
-        try:
-            matches = [child for child in current.iterdir() if _fold(child.name) == _fold(part)]
-        except OSError:
+        if current not in names.inside:
+            try:
+                names.inside[current] = _child_names(current)
+            except OSError:
+                return None
+        match = names.inside[current].get(_fold(part))
+        if match is None:
             return None
-        if len(matches) != 1:
-            return None
-        current = matches[0]
+        current = match
     return current
+
+
+def _child_names(folder: Path) -> dict[str, Path | None]:
+    found: dict[str, Path | None] = {}
+    for name in os.listdir(folder):
+        folded = _fold(name)
+        found[folded] = None if folded in found else folder / name
+    return found
 
 
 def _descendant_names(

@@ -681,7 +681,7 @@ class CatalogService:
         destination = self.path.resolve().parent
         picture_links: dict[str, str] = {}
         lost: set[str] = set()
-        names: FolderNames = {}
+        names = FolderNames()
 
         def relink(picture: str) -> str:
             if picture not in picture_links:

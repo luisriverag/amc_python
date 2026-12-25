@@ -174,7 +174,7 @@ class _Files:
         self.writing = False
         self._found: dict[str, Path | None] = {}
         self._names: dict[Path, set[str]] = {}
-        self._listed: FolderNames = {}
+        self._listed = FolderNames()
 
     def find(self, link: str) -> Path:
         inside = self.job.inside_only

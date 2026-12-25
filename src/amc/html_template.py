@@ -281,7 +281,7 @@ def export_html_template(
         if catalog_path is None:
             raise ValueError("catalog_path is required when copying pictures")
         seen: dict[str, tuple[Path, bytes]] = {}
-        names: FolderNames = {}
+        names = FolderNames()
 
         def add(holder: Movie, fallback: str, *, extra: bool) -> Path | None:
             if picture_problems is None:

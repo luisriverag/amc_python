@@ -102,6 +102,25 @@ def test_an_xml_value_leaves_its_old_place():
     assert dict(section.attrib) == {"b": "1", "New": "x"}
 
 
+def test_different_values_with_one_name_are_shown_and_kept():
+    sections = ["<CustomFields Shelf='two' b='1'/>", "<CustomFields Shelf='three'/>"]
+    movie = Movie(1, title="Rain", extras={"Shelf": "one", "xml_movie_sections": sections})
+    catalog = Catalog([movie])
+    before = catalog.get(1).to_dict()
+    shown = [item.value for item in extra_values(movie, {}) if item.name == "Shelf"]
+    assert shown == ["one", "two", "three"]
+    assert value_counts(catalog, {})["Shelf"] == 1
+    with pytest.raises(ValueError, match="several different values"):
+        value_to_field(catalog, "Shelf", tag="New", label="New", field_type="ftString")
+    assert catalog.get(1).to_dict() == before
+    assert not catalog.metadata
+
+    same = Movie(1, title="Rain", extras={"Shelf": "two", "xml_movie_sections": sections[:1]})
+    catalog = Catalog([same])
+    assert value_to_field(catalog, "Shelf", tag="New", label="New", field_type="ftString") == 1
+    assert "Shelf" not in str(catalog.get(1).extras)
+
+
 def test_values_are_never_changed_or_lost():
     def convert(value, kind="ftInteger", tag="New", name="a"):
         catalog = Catalog([Movie(1, title="x", extras={"a": value, "media_parts": ["b"]})])

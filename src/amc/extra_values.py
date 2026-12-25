@@ -46,17 +46,21 @@ def extra_values(movie: Movie, metadata: Mapping[str, object]) -> list[ExtraValu
 
 
 def _values(movie: Movie, tags: frozenset[str]) -> list[ExtraValue]:
-    found = {
-        name: value
-        if isinstance(value := movie.extras[name], str)
-        else json.dumps(value, ensure_ascii=False)
+    # A name can have several values, because XML files keep them in more than one place.
+    found = [
+        ExtraValue(
+            name,
+            value
+            if isinstance(value := movie.extras[name], str)
+            else json.dumps(value, ensure_ascii=False),
+        )
         for name in loose_values(movie, tags)
-    }
+    ]
     for _, section in _xml_sections(movie):
         for name, text in section.attrib.items():
             if name not in tags and text:
-                found.setdefault(name, text)
-    return [ExtraValue(name, value) for name, value in found.items()]
+                found.append(ExtraValue(name, text))
+    return list(dict.fromkeys(found))
 
 
 def value_counts(movies: Iterable[Movie], metadata: Mapping[str, object]) -> dict[str, int]:
@@ -64,8 +68,8 @@ def value_counts(movies: Iterable[Movie], metadata: Mapping[str, object]) -> dic
     tags = field_tags(metadata)
     counts: dict[str, int] = {}
     for movie in movies:
-        for item in _values(movie, tags):
-            counts[item.name] = counts.get(item.name, 0) + 1
+        for name in {item.name: None for item in _values(movie, tags)}:
+            counts[name] = counts.get(name, 0) + 1
     return counts
 
 
@@ -122,11 +126,17 @@ def value_to_field(catalog: Catalog, name: str, *, tag: str, label: str, field_t
     tags = field_tags(catalog.metadata)
     found: dict[int, str] = {}
     for movie in catalog:
-        item = next((item for item in _values(movie, tags) if item.name == name), None)
-        if item is None:
+        items = [item for item in _values(movie, tags) if item.name == name]
+        if not items:
             continue
+        item = items[0]
         if not item.movable:
             raise ValueError("The program uses this value for media files. It cannot be a field.")
+        if len(items) > 1:
+            raise ValueError(
+                f"Movie {movie.number} has several different values with this name. "
+                "A field can hold only one, so nothing was changed."
+            )
         value = _fitted(name, field_type, item.value)
         if value is None:
             raise ValueError(

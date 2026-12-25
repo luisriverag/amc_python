@@ -54,6 +54,10 @@
 | `cli.py` | Argument parsing and terminal presentation | Domain policy |
 | `gui.py` | Main window, startup, refresh and movie details | Format-specific rules |
 | `gui_menus.py`, `gui_layout.py`, `gui_movie_table.py`, `gui_search.py`, `gui_grouping.py`, `gui_search_sites.py` | Menus, toolbars, columns, thumbnails, search, groups and filters of the main window | Catalog changes outside `CatalogService` |
+| `gui_thumbnails.py`, `gui_sort.py` | Thumbnails with headings and check boxes, and the Sort Movies window | How groups and sort orders are made |
+| `extra_values.py`, `gui_extra_values.py`, `web_extra_values.py` | Values that an import kept without a field, and the window and page that show them | Import rules |
+| `gui_color_tag.py`, `translations_display.py` | The color tag button of the movie editor, and the texts of the display options | Catalog changes |
+| `web_display.py`, `web_extra_view.py`, `web_templates.py` | Display choices of one browser, Extras as lists and thumbnails, and saved templates | Catalog changes outside `CatalogService` |
 | `gui_editor.py`, `gui_extras.py`, `gui_fields.py`, `gui_loans.py`, `gui_pictures.py` | Dialogs for movies, Extras, custom fields, loans and pictures | Persistence |
 | `collection_stats.py`, `charts.py` | Totals and counts by field, and SVG and PNG charts | Widgets, pages and catalog changes |
 | `gui_statistics.py`, `web_statistics.py` | The Statistics window and web page | Counting rules |

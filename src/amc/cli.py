@@ -852,7 +852,7 @@ def parser() -> argparse.ArgumentParser:
     )
     renumber.add_argument("--descending", action="store_true", help="reverse the --order sort")
     sort_extras = commands.add_parser(
-        "sort-extras", help="sort the Extras inside each movie by up to three fields"
+        "sort-extras", help="sort the Extras inside each movie by one or more fields"
     )
     sort_extras.add_argument(
         "--by",

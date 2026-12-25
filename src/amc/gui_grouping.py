@@ -245,3 +245,5 @@ def open_group_options(self: CatalogWindow) -> None:
 
 def open_movie_groups(self: CatalogWindow, opened: bool) -> None:
     self.table.open_headings(opened)
+    if self.layout.get() == "Thumbnails":
+        self._render_thumbnails()

@@ -28,7 +28,26 @@ MOVIE_TEXT_FIELDS = (
     "resolution",
     "comments",
 )
-EXTRA_FIELDS = ("category", "tag", "created_by", "comments")
+# The desktop shows these on a page of their own.
+MORE_TEXT_FIELDS = (
+    *("title", "original_title", "translated_title", "director", "producer", "writer"),
+    *("composer", "actors", "url", "description"),
+)
+NUMBER_FIELDS: dict[str, Callable[[str], float]] = {
+    "media_count": int,
+    "framerate": float,
+    "year": int,
+    "length": int,
+    "rating": float,
+    "user_rating": float,
+    "video_bitrate": int,
+    "audio_bitrate": int,
+    "file_size": int,
+}
+MORE_NUMBER_FIELDS = tuple(
+    name for name in NUMBER_FIELDS if name not in {"media_count", "framerate"}
+)
+EXTRA_FIELDS = ("title", "category", "tag", "created_by", "url", "description", "comments")
 PICTURES = ("picture", "extra_picture")
 _LIMIT = 4000
 
@@ -44,16 +63,15 @@ def default_values(metadata: Mapping[str, object]) -> dict[str, Any]:
 def defaults_from_form(form: Mapping[str, str]) -> dict[str, Any]:
     """Validate form text. Extra fields start with ``extra_``."""
     values: dict[str, Any] = {}
-    for name in (*MOVIE_TEXT_FIELDS, *(f"extra_{field}" for field in EXTRA_FIELDS), *PICTURES):
+    extras = (f"extra_{field}" for field in EXTRA_FIELDS)
+    for name in (*MOVIE_TEXT_FIELDS, *MORE_TEXT_FIELDS, *extras, *PICTURES):
         text = form.get(name, "").strip()
         if len(text) > _LIMIT:
             raise ValueError(f"Default values can hold up to {_LIMIT} characters.")
         if text:
             values[name] = text
-    for name, convert, label in (
-        ("media_count", int, "Media count"),
-        ("framerate", float, "Framerate"),
-    ):
+    for name, convert in NUMBER_FIELDS.items():
+        label = name.replace("_", " ").capitalize()
         text = form.get(name, "").strip()
         if not text:
             continue
@@ -63,6 +81,8 @@ def defaults_from_form(form: Mapping[str, str]) -> dict[str, Any]:
             raise ValueError(f"{label} must be a number.") from error
         if not math.isfinite(number) or number < 0:
             raise ValueError(f"{label} must be zero or more.")
+        if name in {"rating", "user_rating"} and number > 10:
+            raise ValueError(f"{label} must be 10 or less.")
         values[name] = number
     tag = form.get("color_tag", "").strip() or "0"
     if not (tag.isascii() and tag.isdecimal()) or int(tag[:4]) >= len(COLOR_TAGS):
@@ -106,7 +126,7 @@ def apply_movie_defaults(
 ) -> Movie:
     """Fill a new, empty movie. *catalog* is the file that a picture link starts from."""
     values = default_values(metadata)
-    names = (*MOVIE_TEXT_FIELDS, "media_count", "framerate", "checked", "color_tag")
+    names = (*MOVIE_TEXT_FIELDS, *MORE_TEXT_FIELDS, *NUMBER_FIELDS, "checked", "color_tag")
     data = {name: values[name] for name in names if name in values}
     if values.get("date_today"):
         data["date"] = date.today().isoformat()
@@ -126,9 +146,6 @@ def apply_extra_defaults(
     return replace(
         row,
         picture=default_picture(metadata, catalog, "extra_picture", keeps),
-        category=str(values.get("extra_category", "")),
-        tag=str(values.get("extra_tag", "")),
-        created_by=str(values.get("extra_created_by", "")),
-        comments=str(values.get("extra_comments", "")),
+        **{name: str(values.get(f"extra_{name}", "")) for name in EXTRA_FIELDS},  # type: ignore[arg-type]
         checked=bool(values.get("extra_checked")),
     )

@@ -17,7 +17,7 @@ from .write_guard import SaveProblem
 LANGUAGES = ("es", "fr")
 FIELD = re.compile(r"\{(\w*)\}")
 _NUMBER = re.compile(r"\d+(?:[.,:/-]\d+)*")
-_EDGE = ' \t▲▼←→↑↓·•—–-|,;:.()[]“”"+×✓✗*#…'
+_EDGE = ' \t▲▼←→↑↓·•—–-|,;:.()[]“”"+×✓✗☐☑*#…'
 # Values that are texts of this program themselves.
 _MESSAGES = {"error", "reason", "problem", "message", "detail", "label"}
 _SYSTEM = {

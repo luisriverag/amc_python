@@ -129,6 +129,7 @@ def build(folder, word="Qx{}"):
         framerate=25.0,
         file_size=700,
         picture="inside.png",
+        extras={word.format("Director"): word.format("Year"), "Qxzone": "9"},
     )
     records = [
         {
@@ -187,6 +188,8 @@ PAGES = (
     *("/statistics?by=year", "/statistics?by=checked", "/statistics?by=custom:Qxlist"),
     *("/statistics?by=nothing", "/statistics?by=date&chart=share", "/loans?borrower=Qxborrower"),
     *("/print?scope=Selected&numbers=77", "/print?sort=nothing", "/preferences?save=1&size=7"),
+    *("/edit/1/extras?group=tag&show=thumbs", "/edit/1/extras?show=thumbs&select=checked"),
+    *("/preferences?save=1&extras_size=7", "/preferences?save=1&show_back=Qx"),
     *("/edit/1/extras?group=category&select=all", "/edit/1/extras/2", "/edit/2/extras"),
     *("/manage/backup?all=1", "/manage/export?numbers=1", "/reports?numbers=1"),
     *("/manage/scripts?script=One.ifs", "/manage/scripts?script=One.ifs&defaults=1"),
@@ -220,6 +223,16 @@ def posts(csrf, state, request, cookie):
     )
     template = "<p>$$ITEM_ORIGINALTITLE Qx</p>"
     yield "template", "/manage/template", {"number": "1", "template": template}, {}
+    saved = {"number": "1", "name": "Qxkept", "action": "save"}
+    yield "save template", "/manage/template", saved | {"template": template}, {}
+    yield "same template name", "/manage/template", saved | {"template": "Qx"}, {}
+    yield "unnamed template", "/manage/template", saved | {"template": "Qx", "name": ""}, {}
+    yield "empty template", "/manage/template", saved | {"template": ""}, {}
+    yield "no such template", "/manage/template", saved | {"action": "delete", "name": "Qx"}, {}
+    yield "no such action", "/manage/template", saved | {"action": "Qx"}, {}
+    page = (yield "saved templates", "/manage/template?template=Qxkept", None, None) or ""
+    seen = saved | {"action": "delete", "revision": field(page, "revision")}
+    yield "delete template", "/manage/template", seen, {}
     yield "bad template", "/manage/template", {"number": "1", "template": "<p>Qx"}, {}
     yield (
         "export preview",
@@ -315,6 +328,11 @@ def posts(csrf, state, request, cookie):
         revision | {"storage": "Embedded"},
         {"picture": ("Qx.png", b"Qx")},
     )
+    yield "no extra field", "/edit/1/extras", revision | {"action": "change", "extra-0": "1"}, {}
+    value = revision | {"name": "QxDirector", "tag": "Qxone", "label": "Qx", "type": "Integer"}
+    yield "value of another type", "/edit/1/extra-values", value, {}
+    yield "value without type", "/edit/1/extra-values", value | {"type": "Qx"}, {}
+    yield "value that is gone", "/edit/1/extra-values", value | {"name": "Qx"}, {}
     yield "no extra", "/edit/1/extras", revision | {"action": "check"}, {}
     yield (
         "copy to nothing",
@@ -373,6 +391,16 @@ def all_pages(folder, language, *, word="Qx{}", forms=True):
                 pages[f"{'editor' if cookie else 'guest'} {path}"] = body.decode("utf-8")
             return body.decode("utf-8", "replace")
 
+        csrf_form = {"csrf": csrf, "number": "1", "template": "Qx", "action": "save"}
+        request("/manage/template", cookie=editor, form=csrf_form | {"name": word.format("Movie")})
+        chosen = "extras_thumbnails=1&extras_group=category&extras_order=title"
+        chosen += "&show_size=large&show_whole=1&show_free=1"
+        _, headers, _ = request(f"/preferences?save=1&{chosen}")
+        choices = "; ".join(item.split(";")[0] for item in headers.get_all("Set-Cookie"))
+        for path in ("/", "/movie/1", "/movie/2", "/preferences", "/edit/1/extras"):
+            _, _, body = request(path, cookie=f"{editor}; {choices}", Accept_Language=language)
+            pages[f"other display {path}"] = body.decode("utf-8")
+        assert "extra-tile" in pages["other display /movie/1"]
         # The table lists every address, so a new page is tested without a change here.
         paths = [
             re.sub(r"\{\w+\}", "1", route.path)

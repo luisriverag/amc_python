@@ -1801,10 +1801,6 @@ ERROR_TEXTS = {
         "La búsqueda, la página o el orden no es válido",
         "La recherche, la page ou l’ordre est incorrect",
     ),
-    "Choose one of the listed preferences.": (
-        "Elige una de las preferencias de la lista.",
-        "Choisissez une des préférences de la liste.",
-    ),
     "Choose one of the listed page sizes.": (
         "Elige uno de los tamaños de página de la lista.",
         "Choisissez une des tailles de page de la liste.",
@@ -2801,5 +2797,36 @@ ERROR_TEXTS = {
     "The file may already have the new version. Reload it to see.": (
         "Puede que el archivo ya tenga la versión nueva. Recárgalo para verlo.",
         "Le fichier contient peut-être déjà la nouvelle version. Rechargez-le pour le voir.",
+    ),
+    "Movie {number} has several different values with this name. A field can hold only one, so "
+    "nothing was changed.": (
+        "La película {number} tiene varios valores distintos con este nombre. Un campo solo "
+        "puede tener uno, así que no se cambió nada.",
+        "Le film {number} a plusieurs valeurs différentes portant ce nom. Un champ ne peut en "
+        "contenir qu’une, donc rien n’a été modifié.",
+    ),
+    "Movie {number} has a value that does not fit this type. Choose String.": (
+        "La película {number} tiene un valor que no se ajusta a este tipo. Elige «Texto corto».",
+        "Le film {number} a une valeur qui ne convient pas à ce type. Choisissez « Texte court ».",
+    ),
+    "Enter a thumbnail size from {low} to {high}.": (
+        "Escribe un tamaño de miniatura de {low} a {high}.",
+        "Saisissez une taille de miniature de {low} à {high}.",
+    ),
+    "A template needs 1 to {limit} characters.": (
+        "Una plantilla necesita de 1 a {limit} caracteres.",
+        "Un modèle doit avoir de 1 à {limit} caractères.",
+    ),
+    "Enter a template name of up to {limit} characters.": (
+        "Escribe un nombre de plantilla de hasta {limit} caracteres.",
+        "Saisissez un nom de modèle de {limit} caractères au plus.",
+    ),
+    "The server keeps up to {limit} templates. Delete one first.": (
+        "El servidor guarda hasta {limit} plantillas. Elimina una primero.",
+        "Le serveur garde jusqu’à {limit} modèles. Supprimez-en un d’abord.",
+    ),
+    "{label} must be 10 or less.": (
+        "{label} debe ser 10 o menos.",
+        "{label} doit être de 10 ou moins.",
     ),
 }

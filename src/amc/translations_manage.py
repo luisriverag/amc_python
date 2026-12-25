@@ -235,10 +235,6 @@ MANAGE_TEXTS = {
         "Vista previa de los cambios de datos (excepto HTML, SQL e imágenes)",
         "Aperçu des changements de données (sauf HTML, SQL et images)",
     ),
-    "AMC template (basic formatting without attributes)": (
-        "Plantilla de AMC (formato básico sin atributos)",
-        "Modèle AMC (mise en forme simple sans attributs)",
-    ),
     "A movie list between $$ITEM_BEGIN and $$ITEM_END shows up to {count} movies, starting with "
     "the chosen movie. Use $$ITEM_PICTURE to show pictures.": (
         "Una lista entre $$ITEM_BEGIN y $$ITEM_END muestra hasta {count} películas, empezando "

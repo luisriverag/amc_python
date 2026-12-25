@@ -344,6 +344,16 @@ class CatalogService:
             )
         )
 
+    def extra_value_to_field(self, name: str, *, tag: str, label: str, field_type: str) -> int:
+        """Make a custom field of an extra value in every movie, as one undoable change."""
+        from .extra_values import value_to_field
+
+        return self._persist(
+            lambda catalog: value_to_field(
+                catalog, name, tag=tag, label=label, field_type=field_type
+            )
+        )
+
     def edit_custom_field_definition(
         self,
         definition: CustomFieldDefinition,

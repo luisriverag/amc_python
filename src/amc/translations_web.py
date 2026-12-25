@@ -177,7 +177,6 @@ WEB_TEXTS = {
     ),
     "Selected picture preview": ("Vista previa de la imagen elegida", "Aperçu de l’image choisie"),
     # Extras.
-    "Back to movie editor": ("Volver al editor de la película", "Retour à l’éditeur du film"),
     "Back to catalog": ("Volver al catálogo", "Retour au catalogue"),
     "All Extras": ("Todos los extras", "Tous les suppléments"),
     "Selected Extras": ("Extras seleccionados", "Suppléments sélectionnés"),
@@ -188,7 +187,6 @@ WEB_TEXTS = {
     "Open {title}": ("Abrir {title}", "Ouvrir {title}"),
     "Untitled extra": ("Extra sin título", "Supplément sans titre"),
     "No extras.": ("No hay extras.", "Aucun supplément."),
-    "New value": ("Valor nuevo", "Nouvelle valeur"),
     "Change field": ("Cambiar el campo", "Modifier le champ"),
     "Copy to movie": ("Copiar a la película", "Copier dans le film"),
     "Remove selected": ("Quitar los seleccionados", "Supprimer la sélection"),

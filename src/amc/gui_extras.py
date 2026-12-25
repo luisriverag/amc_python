@@ -191,7 +191,7 @@ def _build_extra_menu(self: CatalogWindow) -> tk.Menu:
                 sort_menu,
             )
         menu.add_cascade(label=local(self, label), menu=sort_menu)
-    add("Sort by Several Fields…", functools.partial(sort_extras_dialog, self), "write")
+    add("Sort by Several Fields…", functools.partial(sort_extras_dialog, self), "movie")
     menu.add_separator()
     add("Open Link", self.open_extra_link, "link")
     add("Open Folder", self.open_extra_folder, "file")
@@ -212,6 +212,7 @@ def _update_extra_menu(self: CatalogWindow) -> None:
     rows = supplementary_rows(movie) if movie is not None else []
     only = rows[chosen[0]] if len(chosen) == 1 else None
     ready = {
+        "movie": movie is not None,
         "write": movie is not None and self.service.is_writable,
         "any": bool(rows),
         "some": bool(chosen),
@@ -347,12 +348,14 @@ def _update_extra_actions(self: CatalogWindow) -> None:
     writable = movie is not None and self.service.is_writable
     rows = supplementary_rows(movie) if movie is not None else []
     chosen = self.selected_extras()
+    # Moving changes the order of the catalog, which another order on the screen hides.
+    movable = writable and not self._preferences.extras_view.shown_order
     for button, enabled in (
         (self.add_extra_button, writable),
         (self.edit_extra_button, writable and bool(chosen)),
         (self.remove_extra_button, writable and bool(chosen)),
-        (self.move_extra_up, writable and _moved_order(rows, chosen, -1) is not None),
-        (self.move_extra_down, writable and _moved_order(rows, chosen, 1) is not None),
+        (self.move_extra_up, movable and _moved_order(rows, chosen, -1) is not None),
+        (self.move_extra_down, movable and _moved_order(rows, chosen, 1) is not None),
     ):
         button.configure(state="normal" if enabled else "disabled")
 

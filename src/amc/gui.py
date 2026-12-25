@@ -48,7 +48,9 @@ from . import (
     gui_search,
     gui_search_sites,
     gui_shortcuts,
+    gui_sort,
     gui_statistics,
+    gui_thumbnails,
     gui_titles,
     gui_transfer,
     identity,
@@ -94,7 +96,8 @@ from .preferences import (
     save_preferences,
 )
 from .presentation import COLOR_TAGS as _COLOR_TAGS
-from .presentation import filter_movies, poster_source
+from .presentation import color_tint, filter_movies, poster_source
+from .rescan import ThumbnailCache
 from .sorting import sort_by_keys
 from .storage import default_catalog_path
 from .texts import local_error
@@ -108,6 +111,21 @@ class CatalogWindow(ttk.Frame):
     # These are set while the menus and the layout are built.
     _key_entries: dict[str, list[tuple[tk.Menu, int]]]
     _focus_names: dict[tk.Widget, str]
+    _reflow_thumbnail_bar: Callable[[], None]
+    _thumbnail_buttons: dict[str, tk.Button]
+    _thumbnail_cache: ThumbnailCache
+    _thumbnail_page: int
+    _thumbnail_state: gui_thumbnails.ThumbnailState
+    _thumbnail_window: int
+    thumbnail_boxes: dict[str, tk.BooleanVar]
+    thumbnail_canvas: tk.Canvas
+    thumbnail_count: ttk.Label
+    thumbnail_next: ttk.Button
+    thumbnail_previous: ttk.Button
+    thumbnail_scale: ttk.Scale
+    thumbnail_size: tk.IntVar
+    thumbnail_tiles: ttk.Frame
+    thumbnail_view: ttk.Frame
     _menu_entries: dict[str, list[tuple[tk.Menu, int]]]
     _resize_menu_indices: tuple[int | None, int | None]
     _show_custom: tk.BooleanVar
@@ -134,6 +152,8 @@ class CatalogWindow(ttk.Frame):
     _extra_groups_open: dict[tuple[str, str], bool]
     _extra_view_choice: tk.StringVar
     _extra_group_choice: tk.StringVar
+    _extra_order_choice: tk.StringVar
+    _extra_order_reverse: tk.BooleanVar
     _extra_clipboard: list[dict[str, object]]
     _extra_clipboard_dir: Path
 
@@ -163,14 +183,12 @@ class CatalogWindow(ttk.Frame):
     _change_icon_theme = gui_layout._change_icon_theme
     _customize_toolbars = gui_layout._customize_toolbars
     _grid_settings_dialog = gui_layout._grid_settings_dialog
-    _scroll_thumbnails = gui_layout._scroll_thumbnails
-    _reflow_thumbnails = gui_layout._reflow_thumbnails
-    _thumbnail_step = gui_layout._thumbnail_step
-    _select_thumbnail = gui_layout._select_thumbnail
-    _toggle_thumbnail = gui_layout._toggle_thumbnail
-    _edit_thumbnail = gui_layout._edit_thumbnail
-    _render_thumbnails = gui_layout._render_thumbnails
-    _sync_thumbnail_selection = gui_layout._sync_thumbnail_selection
+    _build_thumbnails = gui_thumbnails._build_thumbnails
+    _build_thumbnail_bar = gui_thumbnails._build_thumbnail_bar
+    _render_thumbnails = gui_thumbnails._render_thumbnails
+    _sync_thumbnail_selection = gui_thumbnails._sync_thumbnail_selection
+    _thumbnail_step = gui_thumbnails._thumbnail_step
+    _thumbnail_button = gui_thumbnails._thumbnail_button
     apply_layout = gui_layout.apply_layout
     _view_filter_changed = gui_layout._view_filter_changed
     _keep_results_visible = gui_layout._keep_results_visible
@@ -188,7 +206,7 @@ class CatalogWindow(ttk.Frame):
     _apply_toolbar_visibility = gui_layout._apply_toolbar_visibility
     _toolbar_visibility_changed = gui_layout._toolbar_visibility_changed
     _update_movie_sort_headings = gui_layout._update_movie_sort_headings
-    _sort_movies_dialog = gui_layout._sort_movies_dialog
+    _sort_movies_dialog = gui_sort._sort_movies_dialog
 
     _remember_search = gui_search._remember_search
     _filter_record = gui_search._filter_record
@@ -652,48 +670,6 @@ class CatalogWindow(ttk.Frame):
         self.table.bind("<Return>", lambda _: self.edit() if self.table.selection() else None)
         self.table.bind("<<TreeviewSelect>>", lambda _event: self.selection_changed())
 
-    def _build_thumbnails(self, table_frame: ttk.Frame) -> None:
-        self.thumbnail_view = ttk.Frame(table_frame)
-        self.thumbnail_view.columnconfigure(0, weight=1)
-        self.thumbnail_view.rowconfigure(0, weight=1)
-        self.thumbnail_canvas = tk.Canvas(self.thumbnail_view, highlightthickness=0, takefocus=True)
-        self.thumbnail_canvas.grid(row=0, column=0, sticky="nsew")
-        thumbnail_scroll = ttk.Scrollbar(
-            self.thumbnail_view, orient="vertical", command=self.thumbnail_canvas.yview
-        )
-        thumbnail_scroll.grid(row=0, column=1, sticky="ns")
-        self.thumbnail_canvas.configure(yscrollcommand=thumbnail_scroll.set)
-        self.thumbnail_tiles = ttk.Frame(self.thumbnail_canvas)
-        self._thumbnail_window = self.thumbnail_canvas.create_window(
-            0, 0, window=self.thumbnail_tiles, anchor="nw"
-        )
-        self.thumbnail_tiles.bind(
-            "<Configure>",
-            lambda _event: self.thumbnail_canvas.configure(
-                scrollregion=self.thumbnail_canvas.bbox("all")
-            ),
-        )
-        self.thumbnail_canvas.bind("<Configure>", self._reflow_thumbnails)
-        self.thumbnail_canvas.bind("<MouseWheel>", self._scroll_thumbnails)
-        navigation = ttk.Frame(self.thumbnail_view)
-        navigation.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(4, 0))
-        self.thumbnail_previous = ttk.Button(
-            navigation, text="Previous page", command=lambda: self._thumbnail_step(-1)
-        )
-        self.thumbnail_previous.pack(side="left")
-        self.thumbnail_count = ttk.Label(navigation)
-        self.thumbnail_count.pack(side="left", padx=8)
-        self.thumbnail_next = ttk.Button(
-            navigation, text="Next page", command=lambda: self._thumbnail_step(1)
-        )
-        self.thumbnail_next.pack(side="left")
-        self._thumbnail_page = 0
-        self._thumbnail_buttons: dict[str, tk.Button] = {}
-        from .rescan import ThumbnailCache
-
-        self._thumbnail_cache = ThumbnailCache()
-        self._thumbnail_images: list[ImageTk.PhotoImage | tk.PhotoImage] = []
-
     def _build_details(self, master: tk.Tk) -> None:
         details_frame = ttk.LabelFrame(
             self.catalog_panes, text=local(self, "Movie details"), padding=6
@@ -790,8 +766,7 @@ class CatalogWindow(ttk.Frame):
 
     @staticmethod
     def _color_tag_tint(color: str) -> str:
-        rgb = [int(color[start : start + 2], 16) for start in (1, 3, 5)]
-        return "#" + "".join(f"{round(255 * 0.76 + channel * 0.24):02x}" for channel in rgb)
+        return color_tint(color)
 
     def _save_preferences(self) -> None:
         """Persist the current view/layout and window size, best-effort.
@@ -1207,7 +1182,7 @@ class CatalogWindow(ttk.Frame):
         self.table.see(target)
         if self.layout.get() == "Thumbnails":
             self._sync_thumbnail_selection()
-            self._thumbnail_buttons[target].focus_set()
+            gui_thumbnails.show_movie(self, target)
         else:
             self.table.focus_set()
 

@@ -126,4 +126,5 @@ DESKTOP_TEXTS = {
         "Films prêtés à {name} : {count}.",
     ),
     "{count} movies checked in.": ("Películas devueltas: {count}.", "Films rendus : {count}."),
+    "Check boxes": ("Casillas", "Cases à cocher"),
 }

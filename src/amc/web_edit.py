@@ -18,7 +18,14 @@ from . import web_html as html
 from .catalog import Catalog
 from .custom_fields import editable_custom_fields, with_custom_values
 from .model import Movie
-from .new_records import EXTRA_FIELDS, MOVIE_TEXT_FIELDS, PICTURES, default_values
+from .new_records import (
+    EXTRA_FIELDS,
+    MORE_TEXT_FIELDS,
+    MOVIE_TEXT_FIELDS,
+    NUMBER_FIELDS,
+    PICTURES,
+    default_values,
+)
 from .picture_access import PictureAccess
 from .presentation import COLOR_TAGS, file_details
 from .schema_review import new_movie
@@ -273,6 +280,21 @@ def suggestion_lists(values: dict[str, list[str]]) -> str:
     )
 
 
+def tag_choice(value: object) -> str:
+    """Return the list of color tags. A number that the program does not know stays."""
+    chosen = "" if value is None else str(value)
+    tags = {str(index): name for index, (name, _color) in enumerate(COLOR_TAGS)}
+    if not chosen:
+        tags = {"": tags.pop("0"), **tags}
+    else:
+        tags.setdefault(chosen, chosen)
+    options = "".join(
+        f"<option value='{html.escape(key, quote=True)}'{' selected' if key == chosen else ''}>{html.escape(name) if key == name else html.shown(name)}</option>"
+        for key, name in tags.items()
+    )
+    return f"<label>Color tag <select name='color_tag'>{options}</select></label>"
+
+
 def form_revision(value: object) -> str:
     """Identify what a form shows, to notice a change by someone else before it is saved."""
     text = json.dumps(value, sort_keys=True, ensure_ascii=True, default=str)
@@ -341,25 +363,20 @@ def defaults_form(catalog: Catalog, csrf: str, lists: SuggestionLists = NO_LISTS
 
     def field(name: str, listed: str = "") -> str:
         label = name.removeprefix("extra_").replace("_", " ").capitalize()
-        kind = "textarea" if name.endswith("comments") else "text"
+        kind = "textarea" if name.endswith(("comments", "description")) else "text"
         return text_input(name, label, stored.get(name, ""), kind=kind, suggestions=listed)
 
     def box(name: str, label: str) -> str:
         checked = " checked" if stored.get(name) else ""
         return f"<label><input type='checkbox' name='{name}' value='1'{checked}> {label}</label>"
 
-    tag = stored.get("color_tag", 0)
-    tags = "".join(
-        f"<option value='{index}'{' selected' if index == tag else ''}>{label}</option>"
-        for index, (label, _color) in enumerate(COLOR_TAGS)
-    )
     picture = "Picture file in the catalog folder"
     movies = "".join(
         field(name, f"suggest-{name}" if name in SUGGESTED_FIELDS else "")
-        for name in (*MOVIE_TEXT_FIELDS, "media_count", "framerate")
+        for name in (*MORE_TEXT_FIELDS, *MOVIE_TEXT_FIELDS, *NUMBER_FIELDS)
     )
     movies += text_input("picture", picture, stored.get("picture", ""))
-    movies += f"<label>Color tag <select name='color_tag'>{tags}</select></label>"
+    movies += tag_choice(stored.get("color_tag", 0))
     extras = "".join(
         field(f"extra_{name}", f"suggest-extra_{name}" if name in SUGGESTED_EXTRA_FIELDS else "")
         for name in EXTRA_FIELDS
@@ -449,7 +466,9 @@ def movie_form(
     sections = []
     for label, names in GROUPS.items():
         fields = "".join(
-            text_input(
+            tag_choice(values.get(name, movie.color_tag))
+            if name == "color_tag"
+            else text_input(
                 name,
                 name.replace("_", " ").capitalize(),
                 values.get(name, getattr(movie, name)),

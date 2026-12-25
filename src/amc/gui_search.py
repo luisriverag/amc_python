@@ -194,7 +194,7 @@ def clear_search(self: CatalogWindow) -> None:
 
 def _focus_catalog_results(self: CatalogWindow) -> None:
     if self.layout.get() == "Thumbnails":
-        focused = self._thumbnail_buttons.get(self.table.focus())
+        focused = self._thumbnail_button(self.table.focus())
         (focused if focused is not None else self.thumbnail_canvas).focus_set()
     else:
         self.table.focus_set()

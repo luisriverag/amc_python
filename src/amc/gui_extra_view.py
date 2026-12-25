@@ -14,12 +14,13 @@ from PIL import ImageTk
 
 from .extras_view import (
     EXTRA_GROUP_FIELDS,
+    EXTRA_ORDER_FIELDS,
     MAX_TILE,
     MIN_TILE,
     SEPARATORS,
-    ExtraGroup,
+    VIEW_LABELS,
     ExtrasView,
-    group_extras,
+    shown_groups,
 )
 from .gui_common import _tk_photo, make_modal
 from .model import Movie
@@ -51,9 +52,7 @@ def fill_extra_list(self: CatalogWindow, rows: Sequence[SupplementaryRow]) -> No
         displaycolumns=("checked", *columns) if view.checkboxes else columns,
     )
     tree.delete(*tree.get_children())
-    groups = [ExtraGroup("", tuple(range(len(rows))))]
-    if view.group:
-        groups = group_extras(rows, view.group, view)
+    groups = shown_groups(rows, view)
     self._extra_group_names = [group.name for group in groups]
     for place, group in enumerate(groups):
         parent = ""
@@ -143,13 +142,41 @@ def add_view_menus(self: CatalogWindow, menu: tk.Menu) -> None:
             command=functools.partial(change_extras_view, self, group=field),
         )
     menu.add_cascade(label=local(self, "Group Extras"), menu=groups)
+    self._extra_order_choice = tk.StringVar(self)
+    self._extra_order_reverse = tk.BooleanVar(self)
+    order = tk.Menu(menu, tearoff=False)
+    for field, label in {"": "Catalog order", **EXTRA_ORDER_FIELDS}.items():
+        order.add_radiobutton(
+            label=local(self, label),
+            value=field,
+            variable=self._extra_order_choice,
+            command=functools.partial(_choose_order, self),
+        )
+    order.add_separator()
+    order.add_checkbutton(
+        label=local(self, "Descending"),
+        variable=self._extra_order_reverse,
+        command=functools.partial(_choose_order, self),
+    )
+    menu.add_cascade(label=local(self, "Show Extras Sorted By"), menu=order)
     menu.add_command(
         label=local(self, "Extras Display…"), command=functools.partial(ExtrasDisplay, self)
     )
 
 
+def _choose_order(self: CatalogWindow) -> None:
+    """Change the order on the screen. The catalog keeps its own."""
+    field = self._extra_order_choice.get()
+    keys = ((field, self._extra_order_reverse.get()),) if field else ()
+    change_extras_view(self, shown_order=keys)
+
+
 def update_view_menus(self: CatalogWindow) -> None:
     view = self._preferences.extras_view
+    field, reverse = view.shown_order[0] if view.shown_order else ("", False)
+    # A choice of several fields has no entry of its own.
+    self._extra_order_choice.set(field if len(view.shown_order) < 2 else "*")
+    self._extra_order_reverse.set(reverse)
     self._extra_view_choice.set(str(int(view.thumbnails)))
     self._extra_group_choice.set(view.group)
 
@@ -614,25 +641,6 @@ class ExtraTiles:
 
 _MAC = int(sys.platform == "darwin")
 
-_BOXES = {
-    "Thumbnails": {
-        "title": "Show the title",
-        "info": "Show information under the picture",
-        "number_with_title": "Show the Extra number with the title",
-        "info_without_picture": "Show information in place of a missing picture",
-        "borders": "Show borders around thumbnails",
-    },
-    "List and thumbnails": {"checkboxes": "Show check boxes"},
-    "Groups": {
-        "group_count": "Show the number of Extras in each group",
-        "group_expand": "Open groups at first",
-        "groups_by_count": "Sort groups by size",
-        "empty_last": "Put Extras without a value last",
-        "group_multi": "Split categories into several groups",
-        "strip_parentheses": "Leave out text between parentheses when splitting",
-    },
-}
-
 
 class ExtrasDisplay:
     """The window for the display and group settings."""
@@ -645,7 +653,7 @@ class ExtrasDisplay:
         dialog.transient(window.winfo_toplevel())
         self.values: dict[str, tk.BooleanVar] = {}
         boxes = []
-        for legend, labels in _BOXES.items():
+        for legend, labels in VIEW_LABELS.items():
             frame = ttk.LabelFrame(dialog, text=local(window, legend))
             frame.pack(fill="x", padx=12, pady=(8, 0))
             for key, label in labels.items():

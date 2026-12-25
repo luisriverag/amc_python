@@ -600,7 +600,7 @@ class MovieEditor:
             self.field_widgets[name] = entry
             if name == "file_path":
                 self.file_button = ttk.Button(
-                    row_frame, text=local(self.dialog, "Browse"), command=self.choose_file
+                    row_frame, text=local(self.dialog, "Choose File…"), command=self.choose_file
                 )
         self.rows.append((row_frame, row_fields))
 

@@ -614,7 +614,7 @@ are saved in the catalog. Imports, scripts and copies do not use them.
 Fields such as **Category**, **Country** and **Media Type** list the values other
 movies already use. You can still type anything else.
 
-**Browse** beside **File Path** in the movie form chooses the media file.
+**Choose File…** beside **File Path** in the movie form chooses the media file.
 
 The movie form scrolls to the focused control during keyboard navigation.
 If a title, number, watched date, or custom field fails validation, the

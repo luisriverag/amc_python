@@ -152,7 +152,7 @@ when an edit or Undo leaves the same movies on the page.
 - [x] Reduce phone navigation clutter and enlarge touch targets. Exercise all four layouts at 320 and 390 CSS pixels.
 - [x] Test keyboard field selection, focus return, skip navigation and automated browser accessibility. See the [UX audit](ui-ux-audit.md#development-after-rc-1).
 
-The [installed desktop checks](#now--keyboard-and-layout-verification), physical
+The [installed desktop checks](#now-keyboard-and-layout-verification), physical
 phone tests, screen-reader speech and wider dialog reviews remain open.
 
 ### Familiarity priorities
@@ -245,7 +245,7 @@ The physical display and Monterey checks remain open.
   support, custom fields and loans. Check cancellation and Undo.
 - **Verify** renumbering preserves identity, a duplicate gets a new ID and
   a stale editor cannot overwrite another save. Test Command shortcuts on
-  Intel Monterey and Windows scaling using the [keyboard checks](#now--keyboard-and-layout-verification).
+  Intel Monterey and Windows scaling using the [keyboard checks](#now-keyboard-and-layout-verification).
 
 ### 0.7.2 Templates and language
 
@@ -441,7 +441,7 @@ The disabled “No recent file” placeholder already has a counterpart.
 The original `ActionMovieImportCDExecute` handler is empty, so the media
 inspection work in 0.7.4 is an enhancement.
 
-## Now — keyboard and layout verification
+## Now: keyboard and layout verification
 
 - [ ] **Verify the installed macOS app.** Copy the app from the DMG to
   Applications on Intel Monterey and Apple Silicon. Verify the copied
@@ -551,7 +551,7 @@ record the expected behavior, including selection, cancellation, and saves.
 | Data exchange | AMC, JSON, XML, CSV, media and image workflows, HTML templates and import preview | Verify the 0.8.1 DVD Profiler XML and GCstar adapters with genuine collections. Compare CSV mapping and import policies, HTML templates, image naming and export preferences. Assess Access import and SQL export separately. |
 | Printing and reports | Statistics, HTML export, three printable reports, desktop scope and sort, browser PDF output | Match original templates and page setup. Evaluate template editing against the original reports. |
 | Scripting | Script Manager discovery, source editing with validation and backups, selected-script updates from the AMC publisher, cancellable selection previews, per-movie results, shared batch state, atomic apply and Undo | Multi-script update discovery and companion-unit downloads, original script editor features, remaining dialogs and per-script option defaults. Runtime coverage is tracked under [Full script compatibility](#full-script-compatibility). |
-| Preferences, help and localization | Per-user desktop settings, help links, update check, Spanish and French command and report labels | Translate remaining labels, help topics from commands, path/folder preferences, and remaining display, drop-down, picture, export and script options. Track Narrator, keyboard and screen-reader testing under [keyboard and layout verification](#now--keyboard-and-layout-verification). |
+| Preferences, help and localization | Per-user desktop settings, help links, update check, Spanish and French command and report labels | Translate remaining labels, help topics from commands, path/folder preferences, and remaining display, drop-down, picture, export and script options. Track Narrator, keyboard and screen-reader testing under [keyboard and layout verification](#now-keyboard-and-layout-verification). |
 
 ### Original desktop display details
 

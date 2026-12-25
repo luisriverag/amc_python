@@ -262,12 +262,12 @@ def test_the_editor_browses_for_the_media_file(window, tmp_path):
 
 
 def _browse_beside(entry):
-    """Return the Browse button in the same row of the form, but not the picture's."""
+    """Return the Choose File button in the same row of the form, but not the picture's."""
     return next(
         (
             widget
             for widget in entry.master.winfo_children()
-            if widget.winfo_class() == "TButton" and widget.cget("text") == "Browse"
+            if widget.winfo_class() == "TButton" and widget.cget("text") == "Choose File…"
         ),
         None,
     )

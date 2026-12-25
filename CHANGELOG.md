@@ -28,7 +28,7 @@ These changes are planned for 0.9.5. **Before upgrading**, back up your catalog,
 - Change one movie's number, or swap it with another movie, on the desktop and web.
 - Renumber movies on the web. Sort by up to three fields first and start from any number, on the desktop, web and command line.
 - Fill a new movie from a media file on the desktop, including its custom fields. Turn this on in Preferences.
-- Choose the media file with **Browse** beside File Path in the desktop movie form.
+- Choose the media file with **Choose File…** beside File Path in the desktop movie form.
 - Edit catalog properties on the web. The desktop and web also show the file's name, size and format.
 
 ### Added: custom fields

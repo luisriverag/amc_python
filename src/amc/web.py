@@ -4288,7 +4288,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 report = render_report(
                     movies,
                     form.get("template", "Catalog"),
-                    form.get("lang", "en"),
+                    form.get("lang") or html.language(),
                     landscape=form.get("landscape") == "1",
                     online=True,
                 )
@@ -4404,7 +4404,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         reports_form(
                             _catalog_query_values(parsed.query),
                             parse_qs(parsed.query).get("numbers", [""])[0],
-                            self._preferences().get("lang") or "en",
+                            html.language(),
                             service.catalog.metadata,
                         ),
                     )

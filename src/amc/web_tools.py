@@ -306,7 +306,7 @@ def preferences_page(preferences: Mapping[str, str], metadata: dict[str, object]
         + "</fieldset><fieldset><legend>Language</legend>"
         + _choice(
             "lang",
-            "Movie editor and reports",
+            "Pages and reports",
             {"": "Same as the browser", **LANGUAGES},
             preferences.get("lang", ""),
         )

@@ -1,0 +1,700 @@
+"""Spanish and French texts of the web pages for editors."""
+
+MANAGE_TEXTS = {
+    # Manage catalog, imports and media.
+    "Import or merge catalog": (
+        "Importar o fusionar un catálogo",
+        "Importer ou fusionner un catalogue",
+    ),
+    "Import media folder": ("Importar una carpeta multimedia", "Importer un dossier multimédia"),
+    "Preview HTML template": ("Vista previa de una plantilla HTML", "Aperçu d’un modèle HTML"),
+    "HTML template preview": ("Vista previa de la plantilla HTML", "Aperçu du modèle HTML"),
+    "Undo last change": ("Deshacer el último cambio", "Annuler la dernière modification"),
+    "Redo last change": ("Rehacer el último cambio", "Rétablir la dernière modification"),
+    "Catalog file": ("Archivo del catálogo", "Fichier du catalogue"),
+    "Operation": ("Operación", "Opération"),
+    "Movie number collisions": ("Números de película repetidos", "Numéros de films déjà utilisés"),
+    "error": ("detener con un error", "arrêter avec une erreur"),
+    "update_add": ("actualizar o añadir", "mettre à jour ou ajouter"),
+    "Matching and updates": ("Coincidencias y actualizaciones", "Correspondances et mises à jour"),
+    "Rows to import, such as 1-20, 25 (blank for all)": (
+        "Filas que se importan, como 1-20, 25 (vacío para todas)",
+        "Lignes à importer, par exemple 1-20, 25 (vide pour toutes)",
+    ),
+    "Fields to update, such as director, custom:Shelf (blank for all)": (
+        "Campos que se actualizan, como director, custom:Shelf (vacío para todos)",
+        "Champs à mettre à jour, par exemple director, custom:Shelf (vide pour tous)",
+    ),
+    "Let blank values clear existing ones": (
+        "Los valores vacíos borran los existentes",
+        "Les valeurs vides effacent les valeurs existantes",
+    ),
+    "Settings and custom fields of the file": (
+        "Ajustes y campos personalizados del archivo",
+        "Réglages et champs personnalisés du fichier",
+    ),
+    "Add new custom fields, keep the other settings": (
+        "Añadir los campos nuevos y conservar los demás ajustes",
+        "Ajouter les nouveaux champs, garder les autres réglages",
+    ),
+    "Keep the settings of the catalog": (
+        "Conservar los ajustes del catálogo",
+        "Garder les réglages du catalogue",
+    ),
+    "Use the settings of the file": (
+        "Usar los ajustes del archivo",
+        "Utiliser les réglages du fichier",
+    ),
+    "Keep both settings": ("Conservar ambos ajustes", "Garder les deux réglages"),
+    "Stop when settings differ": (
+        "Detenerse si los ajustes difieren",
+        "S’arrêter si les réglages diffèrent",
+    ),
+    "CSV files": ("Archivos CSV", "Fichiers CSV"),
+    "Separator: Auto, Comma, Semicolon, Tab or one character": (
+        "Separador: Auto, Comma (coma), Semicolon (punto y coma), Tab o un carácter",
+        "Séparateur : Auto, Comma (virgule), Semicolon (point-virgule), Tab ou un caractère",
+    ),
+    "Separator: Comma, Semicolon, Tab or one character": (
+        "Separador: Comma (coma), Semicolon (punto y coma), Tab o un carácter",
+        "Séparateur : Comma (virgule), Semicolon (point-virgule), Tab ou un caractère",
+    ),
+    "Quote character, or None": (
+        "Carácter de comillas, o None (ninguno)",
+        "Caractère de guillemet, ou None (aucun)",
+    ),
+    "Text between Extras": ("Texto entre los extras", "Texte entre les suppléments"),
+    "Text that stands for a line break (blank for none)": (
+        "Texto que representa un salto de línea (vacío si no hay)",
+        "Texte qui représente un saut de ligne (vide s’il n’y en a pas)",
+    ),
+    "Replace line breaks with (blank to keep them)": (
+        "Sustituir los saltos de línea por (vacío para conservarlos)",
+        "Remplacer les sauts de ligne par (vide pour les garder)",
+    ),
+    "The first row is a movie, not headings": (
+        "La primera fila es una película, no los encabezados",
+        "La première ligne est un film, pas les en-têtes",
+    ),
+    "Encoding, such as auto, utf-8, utf-16 or cp1252": (
+        "Codificación, como auto, utf-8, utf-16 o cp1252",
+        "Encodage, par exemple auto, utf-8, utf-16 ou cp1252",
+    ),
+    "Columns, one per line, such as Film name=title or Place=custom:Shelf (blank field leaves it "
+    "out). Without headings, use 1=title, 2=year": (
+        "Columnas, una por línea, como Film name=title o Place=custom:Shelf (sin campo, se "
+        "omite). Si no hay encabezados, usa 1=title, 2=year",
+        "Colonnes, une par ligne, par exemple Film name=title ou Place=custom:Shelf (sans champ, "
+        "elle est ignorée). Sans en-têtes, utilisez 1=title, 2=year",
+    ),
+    "Linked pictures can be read only inside the catalog's folder.": (
+        "Las imágenes enlazadas solo se pueden leer dentro de la carpeta del catálogo.",
+        "Les images liées ne peuvent être lues que dans le dossier du catalogue.",
+    ),
+    "Leave out the Extras of new movies": (
+        "Omitir los extras de las películas nuevas",
+        "Ignorer les suppléments des nouveaux films",
+    ),
+    "Extras of updated movies": (
+        "Extras de las películas actualizadas",
+        "Suppléments des films mis à jour",
+    ),
+    "Native AMC encoding": ("Codificación de los archivos AMC", "Encodage des fichiers AMC"),
+    "XML encoding": ("Codificación XML", "Encodage XML"),
+    "XML encoding, such as cp1252 (blank for the one in the file)": (
+        "Codificación XML, como cp1252 (vacío para la del archivo)",
+        "Encodage XML, par exemple cp1252 (vide pour celui du fichier)",
+    ),
+    "Remember these choices in this browser": (
+        "Recordar estas elecciones en este navegador",
+        "Retenir ces choix dans ce navigateur",
+    ),
+    "Preview import": ("Vista previa de la importación", "Aperçu de l’importation"),
+    "Preview media import": ("Vista previa de la importación", "Aperçu de l’importation"),
+    "Preview catalog changes": ("Vista previa de los cambios", "Aperçu des modifications"),
+    "Preview movies": ("Películas de la vista previa", "Films de l’aperçu"),
+    "Path": ("Ruta", "Chemin"),
+    "{count} more movies": ("{count} película(s) más", "{count} autre(s) film(s)"),
+    "{found} of {count} incoming movies will be imported or replaced.": (
+        "Se importarán o reemplazarán {found} de {count} película(s) del archivo.",
+        "{found} film(s) du fichier sur {count} seront importés ou remplacés.",
+    ),
+    "Replace the current catalog with {count} movies.": (
+        "Reemplazar el catálogo actual por {count} película(s).",
+        "Remplacer le catalogue actuel par {count} film(s).",
+    ),
+    "Add {count} movies from media.": (
+        "Añadir {count} película(s) de los archivos multimedia.",
+        "Ajouter {count} film(s) à partir des médias.",
+    ),
+    "Add {count} movies from media. Leave out {skipped} duplicates.": (
+        "Añadir {count} película(s) de los archivos multimedia. Se omiten {skipped} duplicado(s).",
+        "Ajouter {count} film(s) à partir des médias. {skipped} doublon(s) ignoré(s).",
+    ),
+    "The movies are in the catalog. These pictures kept their link:": (
+        "Las películas están en el catálogo. Estas imágenes conservaron su enlace:",
+        "Les films sont dans le catalogue. Ces images ont gardé leur lien :",
+    ),
+    "Folder relative to the configured media root": (
+        "Carpeta dentro de la raíz multimedia configurada",
+        "Dossier dans la racine multimédia configurée",
+    ),
+    "This folder is gone: {name}": (
+        "Esta carpeta ya no existe: {name}",
+        "Ce dossier n’existe plus : {name}",
+    ),
+    "Subfolder depth": ("Niveles de subcarpetas", "Niveaux de sous-dossiers"),
+    "Extensions, separated by commas (blank for common video types)": (
+        "Extensiones, separadas por comas (vacío para los tipos de vídeo habituales)",
+        "Extensions, séparées par des virgules (vide pour les types vidéo courants)",
+    ),
+    "Pictures next to the files": ("Imágenes junto a los archivos", "Images à côté des fichiers"),
+    "See or test the replacements": (
+        "Ver o probar las sustituciones",
+        "Voir ou tester les remplacements",
+    ),
+    # Exports and reports.
+    "CSV and SQL let you choose the columns. The other formats always have every field they can "
+    "hold, so that nothing is lost.": (
+        "En CSV y SQL puedes elegir las columnas. Los demás formatos incluyen siempre todos los "
+        "campos que admiten, para no perder nada.",
+        "CSV et SQL permettent de choisir les colonnes. Les autres formats contiennent toujours "
+        "tous les champs possibles, pour ne rien perdre.",
+    ),
+    "CSV format": ("Formato CSV", "Format CSV"),
+    "Spreadsheet": ("Hoja de cálculo", "Tableur"),
+    "CSV columns (Spreadsheet format)": (
+        "Columnas CSV (formato de hoja de cálculo)",
+        "Colonnes CSV (format tableur)",
+    ),
+    "Columns in order, such as number, title (blank for all)": (
+        "Columnas en orden, como number, title (vacío para todas)",
+        "Colonnes dans l’ordre, par exemple number, title (vide pour toutes)",
+    ),
+    "Columns, such as title, year (blank for all)": (
+        "Columnas, como title, year (vacío para todas)",
+        "Colonnes, par exemple title, year (vide pour toutes)",
+    ),
+    "Title row": ("Fila de títulos", "Ligne de titres"),
+    "Add the Extras": ("Añadir los extras", "Ajouter les suppléments"),
+    "Commands": ("Comandos", "Commandes"),
+    "Create tables and add rows": (
+        "Crear las tablas y añadir filas",
+        "Créer les tables et ajouter les lignes",
+    ),
+    "Replace tables and add rows": (
+        "Reemplazar las tablas y añadir filas",
+        "Remplacer les tables et ajouter les lignes",
+    ),
+    "Add rows": ("Añadir filas", "Ajouter les lignes"),
+    "Date format, such as dd/mm/yyyy (blank for yyyy-mm-dd)": (
+        "Formato de fecha, como dd/mm/yyyy (vacío para yyyy-mm-dd)",
+        "Format de date, par exemple dd/mm/yyyy (vide pour yyyy-mm-dd)",
+    ),
+    "Pictures inside a catalog export (except HTML)": (
+        "Imágenes en la exportación del catálogo (excepto HTML)",
+        "Images dans l’exportation du catalogue (sauf HTML)",
+    ),
+    "Which pictures": ("Qué imágenes", "Quelles images"),
+    "Now stored as": ("Guardadas ahora como", "Actuellement enregistrées comme"),
+    "Any": ("Cualquiera", "Toutes"),
+    "Movie and Extra pictures": (
+        "Imágenes de películas y extras",
+        "Images des films et des suppléments",
+    ),
+    "File names for a pictures export": (
+        "Nombres de archivo al exportar imágenes",
+        "Noms de fichiers pour l’exportation d’images",
+    ),
+    "File names, for new names and copies": (
+        "Nombres de archivo, para nombres nuevos y copias",
+        "Noms de fichiers, pour les nouveaux noms et les copies",
+    ),
+    "Movie part": ("Parte de la película", "Partie du film"),
+    "Extra part": ("Parte del extra", "Partie du supplément"),
+    "Separator after the start": ("Separador después del comienzo", "Séparateur après le début"),
+    "Separator before the Extra part": (
+        "Separador antes de la parte del extra",
+        "Séparateur avant la partie du supplément",
+    ),
+    "Optional AMC HTML template": (
+        "Plantilla HTML de AMC (opcional)",
+        "Modèle HTML d’AMC (facultatif)",
+    ),
+    "Copy pictures into the ZIP": ("Copiar las imágenes al ZIP", "Copier les images dans le ZIP"),
+    "Maximum picture width in pixels": (
+        "Ancho máximo de las imágenes en píxeles",
+        "Largeur maximale des images en pixels",
+    ),
+    "Maximum picture height in pixels": (
+        "Alto máximo de las imágenes en píxeles",
+        "Hauteur maximale des images en pixels",
+    ),
+    "Download export": ("Descargar la exportación", "Télécharger l’exportation"),
+    "Preview data changes (except HTML, SQL and pictures)": (
+        "Vista previa de los cambios de datos (excepto HTML, SQL e imágenes)",
+        "Aperçu des changements de données (sauf HTML, SQL et images)",
+    ),
+    "AMC template (basic formatting without attributes)": (
+        "Plantilla de AMC (formato básico sin atributos)",
+        "Modèle AMC (mise en forme simple sans attributs)",
+    ),
+    "A movie list between $$ITEM_BEGIN and $$ITEM_END shows up to {count} movies, starting with "
+    "the chosen movie. Use $$ITEM_PICTURE to show pictures.": (
+        "Una lista entre $$ITEM_BEGIN y $$ITEM_END muestra hasta {count} películas, empezando "
+        "por la elegida. Usa $$ITEM_PICTURE para mostrar imágenes.",
+        "Une liste entre $$ITEM_BEGIN et $$ITEM_END montre jusqu’à {count} films, à partir du "
+        "film choisi. Utilisez $$ITEM_PICTURE pour montrer les images.",
+    ),
+    "The preview shows {shown} of {count} movies.": (
+        "La vista previa muestra {shown} de {count} películas.",
+        "L’aperçu montre {shown} films sur {count}.",
+    ),
+    "The preview shows up to {count} pictures.": (
+        "La vista previa muestra hasta {count} imágenes.",
+        "L’aperçu montre jusqu’à {count} images.",
+    ),
+    # Pictures.
+    "Choose movies": ("Elegir películas", "Choisir les films"),
+    "Movie numbers (comma-separated)": (
+        "Números de película (separados por comas)",
+        "Numéros de films (séparés par des virgules)",
+    ),
+    "Movie numbers, comma-separated (blank for all)": (
+        "Números de película, separados por comas (vacío para todas)",
+        "Numéros de films, séparés par des virgules (vide pour tous)",
+    ),
+    "Crop #{number} in pixels": (
+        "Recortar n.º {number} en píxeles",
+        "Recadrer n° {number} en pixels",
+    ),
+    "Picture for all selected movies": (
+        "Imagen para todas las películas seleccionadas",
+        "Image pour tous les films sélectionnés",
+    ),
+    "Or choose individual pictures": (
+        "O elegir imágenes por separado",
+        "Ou choisir des images séparément",
+    ),
+    "{count} selected. Movies without a chosen picture keep their current picture.": (
+        "{count} seleccionada(s). Las películas sin imagen elegida conservan la actual.",
+        "{count} sélectionné(s). Les films sans image choisie gardent leur image actuelle.",
+    ),
+    "Save pictures": ("Guardar imágenes", "Enregistrer les images"),
+    "Back to Manage pictures": ("Volver a Gestionar imágenes", "Retour à Gérer les images"),
+    "Size, for resizing": ("Tamaño, para redimensionar", "Taille, pour le redimensionnement"),
+    "Maximum width in pixels": ("Ancho máximo en píxeles", "Largeur maximale en pixels"),
+    "Maximum height in pixels": ("Alto máximo en píxeles", "Hauteur maximale en pixels"),
+    "Use these names for copies too": (
+        "Usar estos nombres también para las copias",
+        "Utiliser aussi ces noms pour les copies",
+    ),
+    "Change pictures": ("Cambiar las imágenes", "Modifier les images"),
+    "Linked": ("Enlazada", "Liée"),
+    # Backups.
+    "Create backup": ("Crear copia de seguridad", "Créer une sauvegarde"),
+    "Backup name (blank uses the date)": (
+        "Nombre de la copia (vacío para usar la fecha)",
+        "Nom de la sauvegarde (vide pour utiliser la date)",
+    ),
+    "Saved backups": ("Copias guardadas", "Sauvegardes enregistrées"),
+    "No backups yet.": ("Aún no hay copias.", "Aucune sauvegarde pour l’instant."),
+    "They are beside the catalog on the server, in {names}.": (
+        "Están junto al catálogo en el servidor, en {names}.",
+        "Elles sont à côté du catalogue sur le serveur, dans {names}.",
+    ),
+    "the catalog folder": ("la carpeta del catálogo", "le dossier du catalogue"),
+    "Folders with other backups that cannot be reached now: {count}.": (
+        "Carpetas con otras copias que no están disponibles ahora: {count}.",
+        "Dossiers avec d’autres sauvegardes, inaccessibles pour l’instant : {count}.",
+    ),
+    "Files that a portable archive does not hold": (
+        "Archivos que no caben en un archivo portátil",
+        "Fichiers absents d’une archive portable",
+    ),
+    "Check all backups": ("Comprobar todas las copias", "Vérifier toutes les sauvegardes"),
+    "Replace current catalog with this backup": (
+        "Reemplazar el catálogo actual por esta copia",
+        "Remplacer le catalogue actuel par cette sauvegarde",
+    ),
+    "Restore as a new file": (
+        "Restaurar en un archivo nuevo",
+        "Restaurer dans un nouveau fichier",
+    ),
+    "Restore in place": ("Restaurar en el mismo archivo", "Restaurer sur place"),
+    "“Undo last change” goes back.": (
+        "«Deshacer el último cambio» lo revierte.",
+        "« Annuler la dernière modification » revient en arrière.",
+    ),
+    "Name of the new catalog": ("Nombre del catálogo nuevo", "Nom du nouveau catalogue"),
+    "Save copy": ("Guardar copia", "Enregistrer la copie"),
+    "The new file is beside the catalog on the server. This page keeps the current catalog.": (
+        "El archivo nuevo está junto al catálogo en el servidor. Esta página conserva el "
+        "catálogo actual.",
+        "Le nouveau fichier est à côté du catalogue sur le serveur. Cette page garde le "
+        "catalogue actuel.",
+    ),
+    "Saved {name} beside the catalog.": (
+        "{name} se guardó junto al catálogo.",
+        "{name} est enregistré à côté du catalogue.",
+    ),
+    "A portable archive takes the catalog to another computer. Make it on the server with the "
+    "command": (
+        "Un archivo portátil lleva el catálogo a otro ordenador. Créalo en el servidor con el "
+        "comando",
+        "Une archive portable transporte le catalogue vers un autre ordinateur. Créez-la sur le "
+        "serveur avec la commande",
+    ),
+    ", or with the desktop program.": (
+        ", o con el programa de escritorio.",
+        ", ou avec le programme de bureau.",
+    ),
+    "outside the folders of this server": (
+        "fuera de las carpetas de este servidor",
+        "hors des dossiers de ce serveur",
+    ),
+    # Duplicates, numbers and custom fields.
+    "Merging fills blank fields in the chosen movie and archives the other records.": (
+        "La fusión rellena los campos vacíos de la película elegida y archiva los demás registros.",
+        "La fusion remplit les champs vides du film choisi et archive les autres fiches.",
+    ),
+    "No duplicate groups to review.": (
+        "No hay grupos de duplicados que revisar.",
+        "Aucun groupe de doublons à examiner.",
+    ),
+    "Merge copies": ("Fusionar las copias", "Fusionner les copies"),
+    "Dismiss group": ("Descartar el grupo", "Écarter le groupe"),
+    "Give all {count} movies new, consecutive numbers. You can undo this on the Manage catalog "
+    "page.": (
+        "Da números nuevos y consecutivos a las {count} películas. Puedes deshacerlo en la "
+        "página Gestionar el catálogo.",
+        "Donne de nouveaux numéros consécutifs aux {count} films. Vous pouvez annuler cette "
+        "action sur la page Gérer le catalogue.",
+    ),
+    "No custom fields.": ("No hay campos personalizados.", "Aucun champ personnalisé."),
+    "Definition files": ("Archivos de definiciones", "Fichiers de définitions"),
+    "Field definitions (XML, AMC or JSON)": (
+        "Definiciones de campos (XML, AMC o JSON)",
+        "Définitions de champs (XML, AMC ou JSON)",
+    ),
+    "Export definitions": ("Exportar definiciones", "Exporter les définitions"),
+    "Save definition": ("Guardar definición", "Enregistrer la définition"),
+    "List choices (one per line)": (
+        "Opciones de la lista (una por línea)",
+        "Choix de la liste (un par ligne)",
+    ),
+    "Complete while typing (desktop only)": (
+        "Completar al escribir (solo en el escritorio)",
+        "Compléter pendant la saisie (bureau uniquement)",
+    ),
+    "Fields for the template": ("Campos para la plantilla", "Champs pour le modèle"),
+    "Native": ("Nativo", "Natif"),
+    "True": ("Verdadero", "Vrai"),
+    "False": ("Falso", "Faux"),
+    "Change structure or delete": (
+        "Cambiar la estructura o eliminar",
+        "Modifier la structure ou supprimer",
+    ),
+    "Fill blanks once with": (
+        "Rellenar los vacíos una vez con",
+        "Remplir une fois les vides avec",
+    ),
+    "Preview change": ("Vista previa del cambio", "Aperçu de la modification"),
+    "Delete {name} and its values": (
+        "Eliminar {name} y sus valores",
+        "Supprimer {name} et ses valeurs",
+    ),
+    "Default for new movies: {value}": (
+        "Valor para nuevas películas: {value}",
+        "Valeur par défaut des nouveaux films : {value}",
+    ),
+    "Movies with a value: {count}": (
+        "Películas con un valor: {count}",
+        "Films avec une valeur : {count}",
+    ),
+    "Saved filters and templates are not rewritten.": (
+        "Los filtros y las plantillas guardados no se modifican.",
+        "Les filtres et modèles enregistrés ne sont pas réécrits.",
+    ),
+    "position {number}": ("posición {number}", "position {number}"),
+    "Values: {count}": ("Valores: {count}", "Valeurs : {count}"),
+    "converted: {count}": ("convertidos: {count}", "converties : {count}"),
+    "deleted: {count}": ("eliminados: {count}", "supprimées : {count}"),
+    "{name} (custom field)": ("{name} (campo personalizado)", "{name} (champ personnalisé)"),
+    "Picture file in the catalog folder": (
+        "Archivo de imagen en la carpeta del catálogo",
+        "Fichier image dans le dossier du catalogue",
+    ),
+    # Lists and file name replacements.
+    "Values in the catalog ({count})": (
+        "Valores en el catálogo ({count})",
+        "Valeurs du catalogue ({count})",
+    ),
+    "Your own list is used when the first option is off. It never changes a movie.": (
+        "Tu propia lista se usa cuando la primera opción está desactivada. Nunca cambia una "
+        "película.",
+        "Votre propre liste sert quand la première option est désactivée. Elle ne modifie jamais "
+        "un film.",
+    ),
+    "Values, one per line": ("Valores, uno por línea", "Valeurs, une par ligne"),
+    "Save list": ("Guardar lista", "Enregistrer la liste"),
+    "Save and add the values from the catalog": (
+        "Guardar y añadir los valores del catálogo",
+        "Enregistrer et ajouter les valeurs du catalogue",
+    ),
+    "Save and use these options for all lists": (
+        "Guardar y usar estas opciones en todas las listas",
+        "Enregistrer et utiliser ces options pour toutes les listes",
+    ),
+    "Extra: {label}": ("Extra: {label}", "Supplément : {label}"),
+    "This server does not keep its own lists. Start it with": (
+        "Este servidor no guarda sus propias listas. Inícialo con",
+        "Ce serveur ne garde pas ses propres listes. Démarrez-le avec",
+    ),
+    "to change them here.": ("para cambiarlas aquí.", "pour les modifier ici."),
+    "A media import can turn file names into titles. Each line replaces text, from top to "
+    "bottom, as": (
+        "Una importación multimedia puede convertir los nombres de archivo en títulos. Cada "
+        "línea sustituye texto, de arriba abajo, así:",
+        "Une importation de médias peut transformer les noms de fichiers en titres. Chaque ligne "
+        "remplace du texte, de haut en bas, sous la forme",
+    ),
+    "A line that starts with": ("Una línea que empieza por", "Une ligne qui commence par"),
+    "is a regular expression. A name that would become blank stays as it is.": (
+        "es una expresión regular. Un nombre que quedaría vacío no cambia.",
+        "est une expression régulière. Un nom qui deviendrait vide reste tel quel.",
+    ),
+    "Replacements": ("Sustituciones", "Remplacements"),
+    "Test": ("Probar", "Tester"),
+    "Result: {name}": ("Resultado: {name}", "Résultat : {name}"),
+    "Save replacements": ("Guardar sustituciones", "Enregistrer les remplacements"),
+    # Reader accounts.
+    "Reader accounts": ("Cuentas de lectura", "Comptes de lecture"),
+    "This server has no reader accounts that can sign in.": (
+        "Este servidor no tiene cuentas de lectura que puedan iniciar sesión.",
+        "Ce serveur n’a pas de compte de lecture qui puisse se connecter.",
+    ),
+    "A blocked reader cannot sign in again until the server restarts. To block a reader for "
+    "good, remove the account from AMC_WEB_READERS or change its secret there. Then restart the "
+    "server.": (
+        "Un lector bloqueado no puede volver a iniciar sesión hasta que el servidor se reinicie. "
+        "Para bloquearlo definitivamente, quita la cuenta de AMC_WEB_READERS o cambia allí su "
+        "clave. Después reinicia el servidor.",
+        "Un lecteur bloqué ne peut plus se connecter avant le redémarrage du serveur. Pour le "
+        "bloquer définitivement, retirez le compte de AMC_WEB_READERS ou changez-y sa clé. "
+        "Redémarrez ensuite le serveur.",
+    ),
+    "Open sessions: {count}": ("Sesiones abiertas: {count}", "Sessions ouvertes : {count}"),
+    "Sign out {name} and refuse the secret": (
+        "Cerrar la sesión de {name} y rechazar la clave",
+        "Déconnecter {name} et refuser la clé",
+    ),
+    "Block reader": ("Bloquear lector", "Bloquer le lecteur"),
+    "{name} is blocked now.": ("{name} está bloqueado ahora.", "{name} est maintenant bloqué."),
+    # Scripts.
+    "Script language": ("Idioma del guion", "Langue du script"),
+    "Show scripts": ("Mostrar guiones", "Afficher les scripts"),
+    "No scripts are installed on this server.": (
+        "No hay guiones instalados en este servidor.",
+        "Aucun script n’est installé sur ce serveur.",
+    ),
+    "Make script": ("Crear guion", "Créer le script"),
+    "Scripts cannot change the fields with a check mark.": (
+        "Los guiones no pueden cambiar los campos marcados.",
+        "Les scripts ne peuvent pas modifier les champs cochés.",
+    ),
+    "The movie numbers below": (
+        "Los números de película de abajo",
+        "Les numéros de films ci-dessous",
+    ),
+    "Shown movies (the filter of the catalog page)": (
+        "Películas mostradas (el filtro de la página del catálogo)",
+        "Films affichés (le filtre de la page du catalogue)",
+    ),
+    "This part starts after movie {number}.": (
+        "Esta parte empieza después de la película {number}.",
+        "Cette partie commence après le film {number}.",
+    ),
+    "Leave these movies as they are and continue": (
+        "Dejar estas películas como están y continuar",
+        "Laisser ces films tels quels et continuer",
+    ),
+    "({count} more). Apply changes also opens the next part.": (
+        "({count} más). Aplicar cambios también abre la parte siguiente.",
+        "({count} de plus). Appliquer les modifications ouvre aussi la partie suivante.",
+    ),
+    "Picker fields (comma-separated field names)": (
+        "Campos para elegir (nombres separados por comas)",
+        "Champs à choisir (noms séparés par des virgules)",
+    ),
+    "Response recording": ("Grabación de respuestas", "Enregistrement de réponses"),
+    "Files for the script": ("Archivos para el guion", "Fichiers pour le script"),
+    "The script reads only the files you add here. It never writes to this server. You can "
+    "download the files it creates after the preview.": (
+        "El guion solo lee los archivos que añadas aquí. Nunca escribe en este servidor. Puedes "
+        "descargar los archivos que cree después de la vista previa.",
+        "Le script lit seulement les fichiers que vous ajoutez ici. Il n’écrit jamais sur ce "
+        "serveur. Vous pouvez télécharger les fichiers qu’il crée après l’aperçu.",
+    ),
+    "File {number}": ("Archivo {number}", "Fichier {number}"),
+    "Path the script uses for file {number} (optional)": (
+        "Ruta que usa el guion para el archivo {number} (opcional)",
+        "Chemin utilisé par le script pour le fichier {number} (facultatif)",
+    ),
+    "Files the script may create, one per line": (
+        "Archivos que el guion puede crear, uno por línea",
+        "Fichiers que le script peut créer, un par ligne",
+    ),
+    "Remember numeric options for this session": (
+        "Recordar las opciones numéricas en esta sesión",
+        "Retenir les options numériques pour cette session",
+    ),
+    "Run in background with interactive prompts": (
+        "Ejecutar en segundo plano con preguntas",
+        "Exécuter en arrière-plan avec des questions",
+    ),
+    "Preview script": ("Vista previa del guion", "Aperçu du script"),
+    "Script preview": ("Vista previa del guion", "Aperçu du script"),
+    "Restore default values": (
+        "Restablecer los valores predeterminados",
+        "Rétablir les valeurs par défaut",
+    ),
+    "Preview up to {count} movies at a time. More movies run in parts. Website scripts use a "
+    "response recording. Messages of the script are shown with the preview.": (
+        "La vista previa admite hasta {count} películas a la vez. Si hay más, se hace por "
+        "partes. Los guiones de sitios web usan una grabación de respuestas. Los mensajes del "
+        "guion se muestran con la vista previa.",
+        "L’aperçu accepte jusqu’à {count} films à la fois. Au-delà, il se fait par parties. Les "
+        "scripts de sites web utilisent un enregistrement de réponses. Les messages du script "
+        "s’affichent avec l’aperçu.",
+    ),
+    "Script progress": ("Progreso del guion", "Progression du script"),
+    "{done} of {count} movies processed.": (
+        "{done} de {count} película(s) procesada(s).",
+        "{done} film(s) traité(s) sur {count}.",
+    ),
+    "{changed} of {count} movies will change.": (
+        "Cambiarán {changed} de {count} película(s).",
+        "{changed} film(s) sur {count} seront modifiés.",
+    ),
+    "Check progress": ("Ver el progreso", "Voir la progression"),
+    "Preview cancelled.": ("Vista previa cancelada.", "Aperçu annulé."),
+    "No changes": ("Sin cambios", "Aucune modification"),
+    "Answer": ("Respuesta", "Réponse"),
+    "Choose field": ("Elegir campo", "Choisir un champ"),
+    "Script message: {text}": ("Mensaje del guion: {text}", "Message du script : {text}"),
+    "Change this movie": ("Cambiar esta película", "Modifier ce film"),
+    "Clear a check box to leave out a movie or a single change.": (
+        "Desmarca una casilla para omitir una película o un solo cambio.",
+        "Décochez une case pour écarter un film ou une seule modification.",
+    ),
+    "Before: {text}": ("Antes: {text}", "Avant : {text}"),
+    "After: {text}": ("Después: {text}", "Après : {text}"),
+    "Remove Extra {number}": ("Quitar el extra {number}", "Supprimer le supplément {number}"),
+    "Remove Extra {number} “{title}”": (
+        "Quitar el extra {number} «{title}»",
+        "Supprimer le supplément {number} « {title} »",
+    ),
+    "Add Extra {number}": ("Añadir el extra {number}", "Ajouter le supplément {number}"),
+    "Add Extra {number} “{title}”": (
+        "Añadir el extra {number} «{title}»",
+        "Ajouter le supplément {number} « {title} »",
+    ),
+    "Extra {number}: {label}": ("Extra {number}: {label}", "Supplément {number} : {label}"),
+    "Extra {number} “{title}”: {label}": (
+        "Extra {number} «{title}»: {label}",
+        "Supplément {number} « {title} » : {label}",
+    ),
+    "Order of Extras": ("Orden de los extras", "Ordre des suppléments"),
+    "No stored picture": ("Sin imagen guardada", "Aucune image enregistrée"),
+    "Download script files": (
+        "Descargar los archivos del guion",
+        "Télécharger les fichiers du script",
+    ),
+    "Script source": ("Código del guion", "Code du script"),
+    "Validate and save": ("Comprobar y guardar", "Vérifier et enregistrer"),
+    "Check publisher for update": (
+        "Buscar una actualización del editor",
+        "Rechercher une mise à jour chez l’éditeur",
+    ),
+    "The publisher’s script matches the local source.": (
+        "El guion del editor es igual que el local.",
+        "Le script de l’éditeur est identique au script local.",
+    ),
+    "There is no older version of this script.": (
+        "No hay ninguna versión anterior de este guion.",
+        "Il n’y a pas de version antérieure de ce script.",
+    ),
+    "Going back makes these changes": (
+        "Volver atrás hace estos cambios",
+        "Le retour en arrière fait ces modifications",
+    ),
+    "Replace files that changed later: {names}": (
+        "Reemplazar archivos que cambiaron después: {names}",
+        "Remplacer les fichiers modifiés depuis : {names}",
+    ),
+    "Replace files that were added or changed on the server: {names}": (
+        "Reemplazar archivos añadidos o cambiados en el servidor: {names}",
+        "Remplacer les fichiers ajoutés ou modifiés sur le serveur : {names}",
+    ),
+    "The rest is not shown here.": (
+        "El resto no se muestra aquí.",
+        "Le reste n’est pas affiché ici.",
+    ),
+    "Changed on the server": ("Cambiado en el servidor", "Modifié sur le serveur"),
+    "Added or changed on the server": (
+        "Añadido o cambiado en el servidor",
+        "Ajouté ou modifié sur le serveur",
+    ),
+    "No change": ("Sin cambios", "Aucune modification"),
+    "Not checked, the installed copy stays: {reason}": (
+        "Sin comprobar, se conserva la copia instalada: {reason}",
+        "Non vérifié, la copie installée est gardée : {reason}",
+    ),
+    "Review script update": (
+        "Revisar la actualización del guion",
+        "Vérifier la mise à jour du script",
+    ),
+    "Publisher revision loaded. Nothing is installed yet.": (
+        "Revisión del editor cargada. Aún no se ha instalado nada.",
+        "Révision de l’éditeur chargée. Rien n’est encore installé.",
+    ),
+    "From {name}. The copy in use: {origin}.": (
+        "De {name}. La copia en uso: {origin}.",
+        "De {name}. La copie utilisée : {origin}.",
+    ),
+    "From {name}. The copy in use: {origin}, {time}.": (
+        "De {name}. La copia en uso: {origin}, {time}.",
+        "De {name}. La copie utilisée : {origin}, {time}.",
+    ),
+    "Version: {old} → {new}": ("Versión: {old} → {new}", "Version : {old} → {new}"),
+    "Install": ("Instalar", "Installer"),
+    "Install update": ("Instalar la actualización", "Installer la mise à jour"),
+    "Installing does not run the script. All files change together, and the copies of now are "
+    "kept as an older version.": (
+        "La instalación no ejecuta el guion. Todos los archivos cambian a la vez, y las copias "
+        "actuales se conservan como versión anterior.",
+        "L’installation n’exécute pas le script. Tous les fichiers changent ensemble, et les "
+        "copies actuelles sont gardées comme version antérieure.",
+    ),
+    "Differences": ("Diferencias", "Différences"),
+    "Option {number}": ("Opción {number}", "Option {number}"),
+    "Parameter {number}": ("Parámetro {number}", "Paramètre {number}"),
+    "New option": ("Opción nueva", "Nouvelle option"),
+    "New parameter": ("Parámetro nuevo", "Nouveau paramètre"),
+    "Clear a name to remove an option or parameter. Order numbers set the sequence.": (
+        "Borra un nombre para quitar una opción o un parámetro. Los números de orden fijan la "
+        "secuencia.",
+        "Effacez un nom pour supprimer une option ou un paramètre. Les numéros d’ordre fixent la "
+        "suite.",
+    ),
+    "Values, one number=description per line": (
+        "Valores, uno por línea: número=descripción",
+        "Valeurs, une par ligne : numéro=description",
+    ),
+    "Default value (hidden, leave empty to keep it)": (
+        "Valor predeterminado (oculto; déjalo vacío para conservarlo)",
+        "Valeur par défaut (masquée ; laissez vide pour la garder)",
+    ),
+    "Save properties": ("Guardar propiedades", "Enregistrer les propriétés"),
+}

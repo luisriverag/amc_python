@@ -39,6 +39,7 @@ from .media_import import (
     finished_movies,
 )
 from .preferences import GuiPreferences
+from .storage import _atomic_text, check_export_target
 from .translations import local
 
 if TYPE_CHECKING:
@@ -582,7 +583,9 @@ class RuleEditor:
             return
         try:
             text = format_rules(check_rules(self.rules))
-            Path(selected).write_text(text, encoding="utf-8")
+            check_export_target(selected, self.window.path)
+            with _atomic_text(Path(selected)) as stream:
+                stream.write(text)
         except (OSError, ValueError) as error:
             self._error(error)
 

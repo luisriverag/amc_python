@@ -70,6 +70,7 @@ from .sorting import SortKey, check_sort, parse_sort, sort_by_keys, sort_choices
 from .sql_export import SqlLayout, write_sql
 from .storage import (
     _atomic_binary,
+    check_export_target,
     copy_catalog,
     load,
     save,
@@ -1359,6 +1360,7 @@ class CatalogService:
 
     def export_picture(self, number: int, destination: str | Path) -> None:
         """Atomically copy an embedded or linked picture to *destination*."""
+        check_export_target(destination, self.path)
         movie = self.catalog.get(number)
         encoded = movie.extras.get("native_picture_base64", "")
         if encoded:
@@ -1690,6 +1692,7 @@ class CatalogService:
         stores or leaves out the pictures of the export, and the result then
         reports any that could not be read.
         """
+        check_export_target(destination, self.path)
         export_catalog = self._scoped_export_catalog(movies, sort_by, sort_reverse)
         if pictures is not None:
             if pictures.action == "store" and format not in {"json", "amc"}:

@@ -177,12 +177,15 @@ def load(
             layout=csv_format,
             metadata=csv_metadata,
         )
-    with path.open(encoding="utf-8-sig") as stream:
-        document = json.load(
-            stream,
-            object_pairs_hook=_json_object,
-            parse_constant=_reject_json_constant,
-        )
+    try:
+        with path.open(encoding="utf-8-sig") as stream:
+            document = json.load(
+                stream,
+                object_pairs_hook=_json_object,
+                parse_constant=_reject_json_constant,
+            )
+    except RecursionError as error:
+        raise ValueError("catalog JSON is nested too deeply") from error
     if isinstance(document, dict):
         format_name = document.get("format", "amc-python")
         if not isinstance(format_name, str) or format_name != "amc-python":
@@ -319,6 +322,17 @@ def _with_field_order(catalog: Catalog, order: list[str]) -> Catalog:
     return Catalog(
         movies, metadata={**catalog.metadata, "native": {**native, "custom_fields": fields}}
     )
+
+
+def check_export_target(target: str | Path, catalog: str | Path) -> None:
+    """Refuse an export that would replace the catalog it comes from."""
+    target, catalog = Path(target), Path(catalog)
+    try:
+        same = target.resolve() == catalog.resolve() or target.samefile(catalog)
+    except OSError:
+        same = False
+    if same:
+        raise ValueError("Choose another name. This file is the open catalog.")
 
 
 def save(catalog: Catalog, path: str | Path) -> None:

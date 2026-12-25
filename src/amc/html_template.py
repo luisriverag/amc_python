@@ -56,7 +56,7 @@ from .presentation import (
     picture_status,
     poster_source,
 )
-from .storage import _atomic_binary, _atomic_text
+from .storage import _atomic_binary, _atomic_text, check_export_target
 from .supplementary import extra_picture, supplementary_rows
 from .title_display import current_style, shown_title
 from .xml_text import read_fragment
@@ -389,6 +389,9 @@ def export_html_template(
         movies = catalog if all_movies is None else all_movies
         _protect_catalog_pictures(picture_writes, movies, Path(catalog_path or destination))
 
+    if catalog_path is not None:
+        for path in (*output_keys.values(), *(item for item, _ in picture_writes)):
+            check_export_target(path, catalog_path)
     written: list[Path] = []
     for path, document in writes:
         with _atomic_text(path) as stream:

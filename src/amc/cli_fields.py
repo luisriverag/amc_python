@@ -47,7 +47,7 @@ def run_fields_command(args: argparse.Namespace, service: CatalogService) -> int
         for field in custom_field_definitions(service.catalog.metadata):
             print(f"{field.tag}\t{field.label}\t{KIND_LABELS.get(field.kind, field.kind)}")
     elif args.action == "export":
-        count = export_definitions(service.catalog, args.destination)
+        count = export_definitions(service.catalog, args.destination, service.path)
         print(f"Exported {count} field definition(s)")
     elif args.action == "import":
         incoming = read_definitions(args.source)

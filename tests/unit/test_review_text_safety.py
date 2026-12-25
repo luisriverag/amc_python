@@ -82,6 +82,13 @@ def test_stored_sections_cannot_declare_entities():
     assert supplementary_rows(Movie(extras={"xml_movie_sections": [text]})) == []
 
 
+def test_deeply_nested_json_gives_a_readable_error(tmp_path):
+    path = tmp_path / "a.json"
+    path.write_text("[" * 100_000, encoding="utf-8")
+    with pytest.raises(ValueError, match="nested too deeply"):
+        load(path)
+
+
 def test_field_order_of_tags_that_amc_cannot_have_stays():
     def catalog(*tags):
         return Catalog(metadata={"native": {"custom_fields": [{"tag": tag} for tag in tags]}})

@@ -47,8 +47,13 @@ class ScriptChoiceList:
     """The changes of a script preview, with a check box for each movie and change."""
 
     def __init__(
-        self, parent: tk.Misc, changed: Callable[[], None], shown: Callable[[int, str], None]
+        self,
+        parent: tk.Misc,
+        changed: Callable[[], None],
+        shown: Callable[[int, str], None],
+        owner: tk.Misc,
     ) -> None:
+        self.owner = owner
         self.changed = changed
         self.shown = shown
         self.checked: dict[int, set[int]] = {}
@@ -69,7 +74,7 @@ class ScriptChoiceList:
             ("before", "Before", 150),
             ("after", "After", 150),
         ):
-            self.table.heading(key, text=local(parent, label), anchor="w")
+            self.table.heading(key, text=local(owner, label), anchor="w")
             self.table.column(key, width=width, stretch=key != "use")
         self.table.grid(row=0, column=0, sticky="nsew")
         scroll = ttk.Scrollbar(self.frame, command=self.table.yview)
@@ -81,10 +86,10 @@ class ScriptChoiceList:
         actions = ttk.Frame(self.frame)
         actions.grid(row=1, column=0, columnspan=2, sticky="ew", pady=4)
         ttk.Button(
-            actions, text=local(parent, "Check all"), command=lambda: self.check_all(True)
+            actions, text=local(owner, "Check all"), command=lambda: self.check_all(True)
         ).pack(side="left")
         ttk.Button(
-            actions, text=local(parent, "Check none"), command=lambda: self.check_all(False)
+            actions, text=local(owner, "Check none"), command=lambda: self.check_all(False)
         ).pack(side="left", padx=4)
         self.counts = ttk.Label(actions)
         self.counts.pack(side="left", padx=6)
@@ -124,7 +129,7 @@ class ScriptChoiceList:
         count = sum(map(len, self.checked.values()))
         movies = sum(1 for chosen in self.checked.values() if chosen)
         self.counts.configure(
-            text=local(self, "{count} of {total} changes · {movies} movies").format(
+            text=local(self.owner, "{count} of {total} changes · {movies} movies").format(
                 count=count, total=total, movies=movies
             )
         )

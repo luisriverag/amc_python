@@ -2745,6 +2745,14 @@ _COMMANDS = {
         "Algunos caracteres no corresponden a la codificación {name}. Revise los acentos o elija otra codificación del texto.",
         "Certains caractères ne correspondent pas à l’encodage {name}. Vérifiez les accents ou choisissez un autre encodage du texte.",
     ),
+    "These settings of the file do not replace the ones of the catalog: {names}": (
+        "Estos ajustes del archivo no sustituyen los del catálogo: {names}",
+        "Ces réglages du fichier ne remplacent pas ceux du catalogue : {names}",
+    ),
+    "The catalog file keeps extra values, but the movie windows do not show them. To see one, add a custom field with the same name before the import.": (
+        "El archivo del catálogo conserva los valores extra, pero las ventanas de películas no los muestran. Para ver uno, añada antes de importar un campo personalizado con el mismo nombre.",
+        "Le fichier du catalogue garde les valeurs supplémentaires, mais les fenêtres des films ne les montrent pas. Pour en voir une, ajoutez un champ personnalisé du même nom avant l’importation.",
+    ),
 }
 
 

@@ -671,7 +671,7 @@ class CatalogService:
     def for_review(self, incoming: Catalog) -> Catalog:
         """Fit the values to this catalog, and note what the import does to them."""
         ready = fitted_catalog(incoming, self.path)
-        ready.notes = [*incoming.notes, *import_notes(incoming, ready, self.path)]
+        ready.notes = [*incoming.notes, *import_notes(self.catalog, incoming, ready, self.path)]
         return ready
 
     def _relinked(self, incoming: Catalog, source_path: Path) -> Catalog:

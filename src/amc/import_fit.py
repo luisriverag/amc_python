@@ -251,11 +251,28 @@ def replacement(incoming: Catalog, path: Path) -> Catalog:
     return Catalog((into_comments(movie, tags) for movie in ready), metadata=ready.metadata)
 
 
-def import_notes(before: Catalog, incoming: Catalog, path: Path) -> list[ImportNote]:
+def _filled_settings(catalog: Catalog) -> list[str]:
+    names = []
+    for section in (catalog.metadata.get(name) for name in _SECTIONS):
+        if isinstance(section, dict):
+            names += [n for n in ("owner", "mail", "site", "description") if section.get(n)]
+    return names
+
+
+def import_notes(
+    current: Catalog, before: Catalog, incoming: Catalog, path: Path
+) -> list[ImportNote]:
     """Tell what the catalog at *path* does to these movies. *before* has the values of the file."""
     result = []
+    if needs_definitions(current, incoming, path) and (names := _filled_settings(incoming)):
+        result.append(
+            note(
+                "These settings of the file do not replace the ones of the catalog: {names}",
+                names=", ".join(names),
+            )
+        )
     if not len(incoming):
-        return [note("The file has no movies.")]
+        result.append(note("The file has no movies."))
     tags = field_tags(incoming.metadata)
     if is_native(path):
         ratings = ("rating", "user_rating")
@@ -283,6 +300,13 @@ def import_notes(before: Catalog, incoming: Catalog, path: Path) -> list[ImportN
                     title=short(wrong[0].display_title()),
                 )
             )
+    elif any(loose_values(movie, tags) for movie in incoming):
+        result.append(
+            note(
+                "The catalog file keeps extra values, but the movie windows do not show them. To "
+                "see one, add a custom field with the same name before the import."
+            )
+        )
     if any(movie.borrower for movie in incoming):
         result.append(note("New movies keep their borrower. Updates never change loans."))
     return result

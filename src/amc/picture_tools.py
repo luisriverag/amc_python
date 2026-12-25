@@ -20,8 +20,9 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from .catalog import Catalog
 from .errors import CatalogError
 from .model import Movie
+from .picture_access import OUTSIDE, PictureAccess, leaves_folder
 from .picture_names import PictureNaming
-from .presentation import linked_picture_path, picture_status
+from .presentation import FolderNames, linked_picture_path, picture_status
 from .storage import _atomic_binary, load
 from .supplementary import (
     SupplementaryRow,
@@ -76,6 +77,8 @@ class PictureJob:
     jpeg: bool = True
     # Read linked files only from the catalog folder. The web server sets this.
     inside_only: bool = False
+    # Other folders that the person who runs the server allows.
+    folders: tuple[Path, ...] = ()
     # Names for copied files. None keeps the current names.
     naming: PictureNaming | None = None
     # Only these movie numbers and Extra positions. None as a position is the movie itself.
@@ -171,15 +174,20 @@ class _Files:
         self.writing = False
         self._found: dict[str, Path | None] = {}
         self._names: dict[Path, set[str]] = {}
+        self._listed = FolderNames()
 
     def find(self, link: str) -> Path:
+        inside = self.job.inside_only
         if link not in self._found:
-            self._found[link] = linked_picture_path(link, self.source)
+            self._found[link] = (
+                PictureAccess(self.source, self.job.folders).find(link, self._listed)
+                if inside
+                else linked_picture_path(link, self.source)
+            )
         path = self._found[link]
         if path is None:
-            raise ValueError("The picture file was not found.")
-        if self.job.inside_only and not path.resolve().is_relative_to(self.source.resolve().parent):
-            raise ValueError("The picture is outside the catalog folder.")
+            missing = "The picture file was not found."
+            raise ValueError(OUTSIDE if inside and leaves_folder(link) else missing)
         return path
 
     def folder(self, pictures: bool) -> Path:

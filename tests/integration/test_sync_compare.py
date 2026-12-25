@@ -140,6 +140,18 @@ def test_an_unchanged_movie_on_loan_is_not_a_plain_deletion(copies):
     assert any("Warning" in str(line) and "Sam" in str(line) for line in outcome.summary())
 
 
+def test_a_cleared_date_reaches_an_amc_file(tmp_path):
+    left = CatalogService(tmp_path / "a.json")
+    left.add(Movie(original_title="One", date="2020-01-01"))
+    prepare_copies(left, tmp_path / "common.json", tmp_path / "b.amc")
+    left = CatalogService(left.path)
+    left.replace(1, replace(left.catalog.get(1), date=""))
+    review = SyncReview(left, tmp_path / "b.amc", tmp_path / "common.json")
+    review.apply(review.choices(one_sided=True))
+    assert load(tmp_path / "b.amc").get(1).date == ""
+    assert not review.again().open_rows
+
+
 def test_new_movies_with_the_same_number_both_stay(copies):
     left, right, base = copies()
     left.add(Movie(original_title="Mine"))

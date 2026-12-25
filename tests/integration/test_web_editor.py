@@ -1738,6 +1738,7 @@ def test_web_edits_default_values_and_catalog_properties(tmp_path, extension):
         cookie, csrf = login(request)
 
         def send(path, **values):
+            values["revision"] = field(request(path, cookie=cookie)[2], "revision")
             return request(path, cookie=cookie, form={"csrf": csrf, **values})[0]
 
         assert send("/manage/defaults", media_count="x") == 422

@@ -4,20 +4,23 @@ from __future__ import annotations
 
 import argparse
 import base64
-import hmac
+import functools
 import json
 import os
 import secrets
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, fields
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, get_type_hints
+from typing import TYPE_CHECKING, Any, ParamSpec, TypeVar, get_type_hints
 
 from . import proxy
+from .application import CatalogService
 from .catalog import Catalog
 from .model import Movie
 from .omdb import fetch_omdb_record, preview_omdb_update
 from .web import CatalogWebState, _catalog_statistics, _catalog_summary, _movie_detail
+from .web_access import same
 from .web_api import movie_input
 from .web_workflows import export_bytes
 
@@ -28,6 +31,23 @@ PAGE_SIZE = 100
 EXPORT_CHUNK = 64 * 1024
 MAX_CACHED_EXPORT = 32 * 1024 * 1024
 PREVIEW_TTL = 600
+WRONG_TOKEN_WAIT = 0.5
+
+_Arguments = ParamSpec("_Arguments")
+_Result = TypeVar("_Result")
+
+
+def without_paths(function: Callable[_Arguments, _Result]) -> Callable[_Arguments, _Result]:
+    """Replace errors about files, because their text holds a path of this computer."""
+
+    @functools.wraps(function)
+    def guarded(*args: _Arguments.args, **kwargs: _Arguments.kwargs) -> _Result:
+        try:
+            return function(*args, **kwargs)
+        except OSError as error:
+            raise ValueError("A file of the catalog could not be read or saved.") from error
+
+    return guarded
 
 
 @dataclass(frozen=True)
@@ -53,15 +73,32 @@ def create_server(
 
     server = FastMCP("AMC Python", host=host, port=port)
     state = CatalogWebState(path)
-    secret = editor_secret.encode()
+    # The person who starts a local program without a secret can already read and edit the file.
+    trusted = allow_local_writes and not editor_secret
     exports: dict[str, CachedExport] = {}
 
-    def authorize(token: str) -> None:
-        if secret:
-            if not hmac.compare_digest(token.encode(), secret):
+    def check_token(token: str) -> None:
+        if editor_secret:
+            if not same(token, editor_secret):
+                if token:
+                    # Requests run one by one, so this limits how fast a program can guess.
+                    time.sleep(WRONG_TOKEN_WAIT)
                 raise ValueError("A valid editor token is required.")
         elif not allow_local_writes:
             raise ValueError("Remote catalog writes require AMC_WEB_EDITOR_SECRET.")
+
+    def readable(token: str = "") -> CatalogService:
+        """Return the catalog. Without editing rights, values that the web hides are missing."""
+        service = state.current()
+        if trusted:
+            return service
+        if token:
+            check_token(token)
+            return service
+        return state.reader()
+
+    def authorize(token: str) -> None:
+        check_token(token)
         if state.reload_error:
             raise ValueError("The catalog must reload successfully before editing.")
 
@@ -79,6 +116,7 @@ def create_server(
         }
 
     @server.tool()
+    @without_paths
     def search_movies(
         query: str = "",
         field: str | None = None,
@@ -92,7 +130,7 @@ def create_server(
             raise ValueError(
                 "Use a query up to 500 characters, a nonnegative offset and a limit of 1–100."
             )
-        results = state.current().catalog.search(
+        results = readable().catalog.search(
             query, field=field, whole_field=whole_field, reverse=reverse
         )
         return {
@@ -101,9 +139,10 @@ def create_server(
         }
 
     @server.tool()
-    def get_movie(number: int) -> dict[str, object]:
-        """Return full movie fields, retained extras, and current borrower."""
-        return _movie_detail(state.current().catalog.get(number))
+    @without_paths
+    def get_movie(number: int, editor_token: str = "") -> dict[str, object]:
+        """Return movie fields, retained extras, and current borrower."""
+        return _movie_detail(readable(editor_token).catalog.get(number))
 
     def add_movie(movie: dict[str, object], editor_token: str = "") -> dict[str, object]:
         """Add a movie and return its assigned number."""
@@ -138,9 +177,10 @@ def create_server(
     movie_fields.__pydantic_config__ = ConfigDict(extra="forbid", strict=True)
     for function in (add_movie, edit_movie):
         function.__annotations__["movie"] = movie_fields
-        server.add_tool(function)
+        server.add_tool(without_paths(function))
 
     @server.tool()
+    @without_paths
     def remove_movie(number: int, editor_token: str = "") -> dict[str, object]:
         """Remove one existing movie from the catalog."""
         with state._lock:
@@ -151,6 +191,7 @@ def create_server(
             return {"number": number, "removed": True}
 
     @server.tool()
+    @without_paths
     def list_borrowers(offset: int = 0, limit: int = 100) -> dict[str, object]:
         """List active loans with borrower, movie title and media label."""
         if not 1 <= limit <= PAGE_SIZE or offset < 0:
@@ -162,12 +203,13 @@ def create_server(
                 "borrower": movie.borrower,
                 "media_label": movie.media_label,
             }
-            for movie in state.current().catalog
+            for movie in readable().catalog
             if movie.borrower
         ]
         return {"total": len(loans), "loans": loans[offset : offset + limit]}
 
     @server.tool()
+    @without_paths
     def loan_out(numbers: list[int], borrower: str, editor_token: str = "") -> dict[str, object]:
         """Check out the specified movies atomically."""
         if not 1 <= len(numbers) <= PAGE_SIZE:
@@ -180,6 +222,7 @@ def create_server(
             return {"movies": [summary(movie) for movie in movies]}
 
     @server.tool()
+    @without_paths
     def loan_in(numbers: list[int], editor_token: str = "") -> dict[str, object]:
         """Check in the specified movies atomically."""
         if not 1 <= len(numbers) <= PAGE_SIZE:
@@ -192,23 +235,31 @@ def create_server(
             return {"movies": [summary(movie) for movie in movies]}
 
     @server.tool()
+    @without_paths
     def get_stats() -> dict[str, object]:
         """Return catalog totals, ratings and top directors, categories and countries."""
-        return _catalog_statistics(state.current().catalog)
+        return _catalog_statistics(readable().catalog)
 
     @server.tool()
-    def imdb_lookup(number: int, imdb_id: str = "") -> dict[str, object]:
+    @without_paths
+    def imdb_lookup(number: int, imdb_id: str = "", editor_token: str = "") -> dict[str, object]:
         """Preview an OMDb update without saving. Requires a server-side OMDB_API_KEY."""
+        # A lookup uses the key and the internet connection of the server.
+        if not trusted:
+            check_token(editor_token)
         api_key = os.environ.get("OMDB_API_KEY", "")
         with state._lock:
             service = state.current()
             movie = service.catalog.get(number)
-            record = fetch_omdb_record(
-                api_key=api_key,
-                imdb_id=imdb_id,
-                title="" if imdb_id else movie.display_title(),
-                year=None if imdb_id else movie.year,
-            )
+            try:
+                record = fetch_omdb_record(
+                    api_key=api_key,
+                    imdb_id=imdb_id,
+                    title="" if imdb_id else movie.display_title(),
+                    year=None if imdb_id else movie.year,
+                )
+            except OSError as error:
+                raise ValueError(str(error)) from error
             preview = preview_omdb_update(movie, record)
             token = state.stage(
                 "mcp",
@@ -228,6 +279,7 @@ def create_server(
         }
 
     @server.tool()
+    @without_paths
     def apply_imdb_update(
         preview: str,
         selected_fields: list[str] | None = None,
@@ -257,11 +309,12 @@ def create_server(
             return _movie_detail(current)
 
     @server.tool()
-    def export_catalog(format: str = "json") -> dict[str, object]:
+    @without_paths
+    def export_catalog(format: str = "json", editor_token: str = "") -> dict[str, object]:
         """Export JSON, XML or CSV. Large or bundled results are available as paged resources."""
         if format not in {"json", "xml", "csv"}:
             raise ValueError("Choose json, xml or csv.")
-        service = state.current()
+        service = readable(editor_token)
         name, mime, data = export_bytes(service, {"format": format}, movies=None, template=None)
         if len(data) <= EXPORT_CHUNK and mime != "application/zip":
             return {"name": name, "mime_type": mime, "text": data.decode("utf-8")}
@@ -281,6 +334,7 @@ def create_server(
         return {"name": name, "mime_type": mime, "uri": f"amc://exports/{key}/1"}
 
     @server.resource("amc://exports/{key}/{page}", mime_type="application/json")
+    @without_paths
     def exported_chunk(key: str, page: int) -> str:
         """Read a base64-encoded byte chunk of a previously exported catalog."""
         with state._lock:
@@ -302,21 +356,24 @@ def create_server(
             )
 
     @server.resource("amc://catalog/metadata", mime_type="application/json")
+    @without_paths
     def catalog_metadata() -> str:
         """Read catalog properties and custom-field definitions."""
-        return json.dumps(_catalog_summary(state.current().catalog), ensure_ascii=False)
+        return json.dumps(_catalog_summary(readable().catalog), ensure_ascii=False)
 
     @server.resource("amc://movies/{number}", mime_type="application/json")
+    @without_paths
     def movie_resource(number: int) -> str:
         """Read one movie and its retained metadata."""
         return json.dumps(get_movie(number), ensure_ascii=False)
 
     @server.resource("amc://catalog/pages/{page}", mime_type="application/json")
+    @without_paths
     def catalog_page(page: int) -> str:
         """Read up to 100 full movie records and the next page URI."""
         if page < 1:
             raise ValueError("Catalog page must be positive.")
-        catalog = state.current().catalog
+        catalog = readable().catalog
         start = (page - 1) * PAGE_SIZE
         end = start + PAGE_SIZE
         return json.dumps(
@@ -329,6 +386,7 @@ def create_server(
         )
 
     @server.resource("amc://catalog/all", mime_type="application/json")
+    @without_paths
     def full_catalog() -> str:
         """Read the first page of the full catalog."""
         return catalog_page(1)

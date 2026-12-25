@@ -5,7 +5,6 @@ from __future__ import annotations
 import html
 import re
 from collections.abc import Mapping, Sequence
-from pathlib import Path
 from urllib.parse import parse_qs, quote, urlencode, urlparse
 
 from .application import CatalogService
@@ -20,7 +19,7 @@ from .extras_view import (
 )
 from .model import Movie
 from .new_records import apply_extra_defaults
-from .presentation import poster_source
+from .picture_access import OUTSIDE, PictureAccess
 from .suggestion_lists import NO_LISTS, SuggestionLists, suggested_values
 from .suggestions import SUGGESTED_EXTRA_FIELDS
 from .supplementary import (
@@ -58,25 +57,19 @@ def web_link(value: str) -> str:
     return f"<a href='{target}' rel='noopener noreferrer'>{shown}</a>"
 
 
-def extra_poster(service: CatalogService, movie: Movie, row: SupplementaryRow) -> Movie | None:
-    """Return a stand-in movie for an Extra's picture, or None when it cannot be shown.
-
-    The web editor accepts any path, so linked files must be in the catalog's folder.
-    """
+def extra_poster(movie: Movie, row: SupplementaryRow, pictures: PictureAccess) -> Movie | None:
+    """Return a stand-in movie for an Extra's picture, or None when it cannot be shown."""
     picture = extra_picture(movie, row)
-    source = poster_source(picture, service.path)
-    if source is None:
-        return None
-    if source[0] == "file":
-        root = service.path.resolve().parent
-        if not Path(source[1]).resolve().is_relative_to(root):
-            return None
-    return picture
+    return None if pictures.source(picture) is None else picture
 
 
-def extra_image(service: CatalogService, movie: Movie, row: SupplementaryRow, number: int) -> str:
-    if extra_poster(service, movie, row) is None:
-        return ""
+def extra_image(
+    movie: Movie, row: SupplementaryRow, number: int, pictures: PictureAccess, *, editor: bool
+) -> str:
+    """Return the picture of an Extra. Editors learn why one is not shown."""
+    if extra_poster(movie, row, pictures) is None:
+        refused = editor and pictures.refuses(extra_picture(movie, row))
+        return f"<dd>{html.escape(OUTSIDE)}</dd>" if refused else ""
     label = html.escape(row.title or f"Extra {number}", quote=True)
     source = f"/poster/{movie.number}/extra/{number}"
     return (
@@ -243,7 +236,12 @@ def _revision(movie: Movie) -> str:
 
 
 def extras_page(
-    movie: Movie, service: CatalogService, csrf: str, query: str, lists: SuggestionLists = NO_LISTS
+    movie: Movie,
+    service: CatalogService,
+    csrf: str,
+    query: str,
+    pictures: PictureAccess,
+    lists: SuggestionLists = NO_LISTS,
 ) -> str:
     """Return the list of a movie's Extras with its forms."""
     path = f"/edit/{movie.number}/extras"
@@ -281,7 +279,10 @@ def extras_page(
         sections += f"<h3>{_group_heading(group)}</h3>" if field and group.indexes else ""
         sections += "".join(map(entry, group.indexes))
     new = apply_extra_defaults(
-        new_supplementary_row(movie, xml=False), service.catalog.metadata, service.path
+        new_supplementary_row(movie, xml=False),
+        service.catalog.metadata,
+        service.path,
+        pictures.keeps,
     )
     add = post_form(
         path,
@@ -315,7 +316,12 @@ def extras_page(
 
 
 def extra_page(
-    movie: Movie, index: int, service: CatalogService, csrf: str, lists: SuggestionLists = NO_LISTS
+    movie: Movie,
+    index: int,
+    service: CatalogService,
+    csrf: str,
+    pictures: PictureAccess,
+    lists: SuggestionLists = NO_LISTS,
 ) -> str:
     """Return the page for one Extra: its picture, fields and neighbors."""
     rows = supplementary_rows(movie)
@@ -328,7 +334,7 @@ def extra_page(
     )
     name = row.title or f"Extra {index + 1}"
     picture = ""
-    if extra_poster(service, movie, row) is not None:
+    if extra_poster(movie, row, pictures) is not None:
         source = f"/poster/{movie.number}/extra/{index + 1}"
         saved = re.sub(r"[^\w .-]+", "_", name)[:80].strip(" .") or "picture"
         suffix = re.search(r"\.[A-Za-z]{3,4}$", row.picture)
@@ -338,6 +344,8 @@ def extra_page(
             f"{html.escape(name, quote=True)}'></a></p>"
             f"<p><a href='{source}' download='{saved}'>Save picture as a file</a></p>"
         )
+    elif pictures.refuses(extra_picture(movie, row)):
+        picture = f"<p>{html.escape(OUTSIDE)}</p>"
     elif row.picture:
         picture = "<p>The picture cannot be shown here. Check its path.</p>"
     if row.picture or "native_picture_base64" in extra_picture(movie, row).extras:
@@ -497,7 +505,7 @@ def change_extras(
     return f"{path}/{position + 1 + {'up': -1, 'down': 1}.get(action, 0)}"
 
 
-def sort_form(csrf: str, catalog_query: Mapping[str, str]) -> str:
+def sort_form(csrf: str, catalog_query: Mapping[str, str], mark: str = "") -> str:
     hidden = "".join(
         f"<input type='hidden' name='query_{key}' value='{html.escape(value, quote=True)}'>"
         for key, value in catalog_query.items()
@@ -508,6 +516,7 @@ def sort_form(csrf: str, catalog_query: Mapping[str, str]) -> str:
         csrf,
         "<p>Sort the Extras inside each movie. Movies keep their places. "
         "You can undo this on the Manage catalog page.</p>"
+        + mark
         + hidden
         + _choice("scope", "Movies", SCOPES)
         + numbers

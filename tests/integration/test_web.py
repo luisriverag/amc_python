@@ -719,7 +719,7 @@ def test_movie_api_lists_details_and_bounded_posters(tmp_path: Path):
                     assert json.load(response)["error"]
             with (
                 patch("amc.web.MAX_POSTER_BYTES", 1),
-                patch("amc.web.poster_source") as resolve_poster,
+                patch("amc.web.PictureAccess.source") as resolve_poster,
                 pytest.raises(HTTPError) as error,
             ):
                 urlopen(f"{base}/{movie.number}/picture", timeout=5)

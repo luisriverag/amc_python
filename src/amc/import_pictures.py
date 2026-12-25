@@ -35,6 +35,7 @@ class ImportPictures:
     extras: str = ""
     # Read linked files only from the catalog folder. The web server sets this.
     inside_only: bool = False
+    folders: tuple[Path, ...] = ()
 
     def __post_init__(self) -> None:
         if self.movies not in IMPORT_PICTURES or self.extras not in IMPORT_PICTURES:
@@ -44,12 +45,12 @@ class ImportPictures:
         return bool(self.movies or self.extras)
 
 
-def _job(choice: str, include: str, inside_only: bool) -> PictureJob:
+def _job(choice: str, include: str, rule: ImportPictures) -> PictureJob:
     sources = frozenset({"stored", "copied", "linked"})
     if choice.endswith(_LINKED):
         choice = choice.removesuffix(_LINKED)
         sources -= {"stored"}
-    return PictureJob(choice, sources, include, inside_only=inside_only)
+    return PictureJob(choice, sources, include, inside_only=rule.inside_only, folders=rule.folders)
 
 
 def place_pictures(
@@ -91,7 +92,7 @@ def place_pictures(
                 Catalog(current, metadata=without_identities(incoming.metadata)),
                 path,
                 [position + 1 for position in sorted(positions)],
-                _job(action, include, choice.inside_only),
+                _job(action, include, choice),
                 next_step,
             )
             total.changed += result.changed

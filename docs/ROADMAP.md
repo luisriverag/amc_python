@@ -120,6 +120,10 @@ problems come first.
 | 6 | Backup and recovery. Catalog sync. Access rights on the web, API and MCP. |
 | 7 | Spanish and French text. Original search expressions. Display options. |
 
+The access rights of batch 6 are done. `web_access.py` lists every web address with the rights it
+needs, and a test tries each one. Still open: hide single fields from readers, and keep reader
+accounts outside environment variables.
+
 Batches 1 to 4 lead to 0.9.5. Comparing with the original on Windows, installed
 apps, physical phones, screen readers and live services still need people.
 

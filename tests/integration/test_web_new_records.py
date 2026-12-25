@@ -1,6 +1,6 @@
 """Default pictures and flags of new movies, and file details, in the web app."""
 
-from test_web_editor import editor_server, login
+from test_web_editor import editor_server, field, login
 
 from amc.application import CatalogService
 from amc.model import Movie
@@ -19,6 +19,8 @@ def test_new_movies_start_with_the_default_picture_flag_and_color(tmp_path):
         cookie, csrf = login(request)
 
         def send(path, **values):
+            if path == "/manage/defaults":
+                values["revision"] = field(request(path, cookie=cookie)[2], "revision")
             return request(path, cookie=cookie, form={"csrf": csrf, **values})
 
         for bad in ("../secret.png", str(tmp_path / "secret.png"), "gone.png"):

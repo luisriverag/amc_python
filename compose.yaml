@@ -5,6 +5,7 @@ services:
       AMC_CATALOG: ${AMC_CATALOG:-/data/catalog.json}
       AMC_HOST: ${AMC_HOST:-0.0.0.0}
       AMC_PORT: ${AMC_PORT:-6910}
+      AMC_WEB_PICTURE_FOLDERS: ${AMC_WEB_PICTURE_FOLDERS:-}
     ports:
       - "127.0.0.1:${AMC_PUBLISHED_PORT:-6910}:${AMC_PORT:-6910}"
     volumes:

@@ -190,6 +190,7 @@ EDITOR_PAGES = (
     *("/manage/assign-pictures?numbers=1", "/manage/duplicates", "/manage/custom-fields"),
     *("/manage/defaults", "/manage/lists", "/manage/name-rules", "/manage/properties"),
     *("/manage/renumber", "/manage/sort-extras?numbers=1", "/manage/scripts"),
+    "/manage/readers",
 )
 _FIELDS = {"input", "select", "textarea"}
 
@@ -288,7 +289,8 @@ def check_web(language: str = "en", layout: bool = False, shots: str = "") -> di
                 )
                 answer = connection.getresponse()
                 answer.read()
-                cookie = str(answer.getheader("Set-Cookie")).split(";", 1)[0]
+                sent = answer.headers.get_all("Set-Cookie") or [""]
+                cookie = next((i.split(";")[0] for i in sent if i.startswith("amc_editor=")), "")
                 for who, pages, header in (
                     ("visitor", VISITOR_PAGES, ""),
                     ("editor", EDITOR_PAGES, cookie),

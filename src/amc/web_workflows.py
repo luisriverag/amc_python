@@ -387,8 +387,8 @@ EXPORT_PICTURES = {
 }
 
 
-def export_pictures(form: dict[str, str]) -> PictureJob | None:
-    """Read the picture choice. Linked files are used only from the catalog folder."""
+def export_pictures(form: dict[str, str], folders: tuple[Path, ...] = ()) -> PictureJob | None:
+    """Read the picture choice. Linked files are used only from the allowed folders."""
     choice = EXPORT_PICTURES.get(form.get("pictures", "Keep pictures as they are"))
     if choice is None:
         raise ValueError("Choose a picture action for the export.")
@@ -399,7 +399,7 @@ def export_pictures(form: dict[str, str]) -> PictureJob | None:
     sources = {label: key for key, label in PICTURE_SOURCES.items()}
     source = form.get("picture_source", "Any")
     chosen = frozenset(PICTURE_SOURCES) if source == "Any" else frozenset({sources.get(source, "")})
-    return PictureJob(choice, chosen, include, inside_only=True)
+    return PictureJob(choice, chosen, include, inside_only=True, folders=folders)
 
 
 SQL_DATABASES = ("MySQL or MariaDB", "SQLite or PostgreSQL")
@@ -515,11 +515,12 @@ def export_form(
     )
 
 
-def convert_pictures_form(csrf: str, metadata: dict[str, object]) -> str:
+def convert_pictures_form(csrf: str, metadata: dict[str, object], mark: str = "") -> str:
     return post_form(
         "/manage/convert-pictures",
         csrf,
-        text_input("numbers", "Movie numbers, comma-separated (blank for all)")
+        mark
+        + text_input("numbers", "Movie numbers, comma-separated (blank for all)")
         + _select("action", "Action", tuple(PICTURE_ACTIONS.values()))
         + _select("include", "Pictures", tuple(PICTURE_INCLUDE.values()))
         + "<fieldset><legend>Change pictures that are</legend>"
@@ -550,8 +551,8 @@ def _picture_limits(form: dict[str, str], prefix: str = "") -> tuple[int | None,
     return width, height
 
 
-def picture_job(form: dict[str, str]) -> PictureJob:
-    """Read the form. Linked files are used only from inside the catalog folder."""
+def picture_job(form: dict[str, str], folders: tuple[Path, ...] = ()) -> PictureJob:
+    """Read the form. Linked files are used only from the allowed folders."""
     actions = {label: key for key, label in PICTURE_ACTIONS.items()}
     includes = {label: key for key, label in PICTURE_INCLUDE.items()}
     max_width, max_height = _picture_limits(form)
@@ -565,6 +566,7 @@ def picture_job(form: dict[str, str]) -> PictureJob:
         max_height=max_height,
         jpeg=form.get("jpeg", "Yes") != "No",
         inside_only=True,
+        folders=folders,
         naming=picture_naming(form) if action == "rename" or copies else None,
     )
 
@@ -683,7 +685,7 @@ def import_plan(
     rows = parse_rows(options.get("rows", ""), total)
     extras_new = options.get("no_extras") != "1"
     # Pictures are placed for the rows that a plan uses.
-    detailed = rows is not None or not extras_new or bool(_import_pictures(options))
+    detailed = rows is not None or not extras_new or bool(_import_pictures(options, ()))
     if mode == "error":
         if match != "number" or rows is not None:
             raise ValueError("Choose what to do with matching movies.")
@@ -706,9 +708,12 @@ def import_plan(
     )
 
 
-def _import_pictures(options: Mapping[str, str]) -> ImportPictures:
+def _import_pictures(options: Mapping[str, str], folders: tuple[Path, ...]) -> ImportPictures:
     return ImportPictures(
-        options.get("pictures", ""), options.get("extra_pictures", ""), inside_only=True
+        options.get("pictures", ""),
+        options.get("extra_pictures", ""),
+        inside_only=True,
+        folders=folders,
     )
 
 
@@ -718,7 +723,7 @@ def preview_catalog_import(
     current, path = service.catalog, service.path
     incoming = service.for_review(read_catalog(upload, options, current.metadata))
     mode = options.get("mode", "merge")
-    pictures = _import_pictures(options)
+    pictures = _import_pictures(options, service.picture_folders)
     policies: dict[str, Any] = {
         "collision": options.get("collision", "renumber"),
         "metadata": options.get("metadata", "add"),

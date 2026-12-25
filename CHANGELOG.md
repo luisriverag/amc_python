@@ -45,6 +45,20 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 - Save the new common copy after a sync, or undo the sync in all files. If one file cannot be written, both stay as they were.
 - `amc sync-start` and `amc sync` do the same on the command line, with text or JSON output.
 
+### Access rights on the web, API and MCP
+
+- **Changed:** the web server shows a linked movie picture only from inside the catalog folder. Before, an editor or an imported catalog could link any picture on the server, and visitors could see it. If your pictures are elsewhere, start the server with `--picture-folder FOLDER` or set `AMC_WEB_PICTURE_FOLDERS`. The start message and the pages for editors tell you when this is needed. The desktop stays as it is.
+- **Changed:** guests and readers no longer see folders of pictures and media files, archives, or the reason why a file cannot be read. A search does not find these values. The web guide has a [table of what each person can see](docs/web.md#what-each-person-can-see).
+- **Changed:** programs that use the API get these values only with the editor secret, also for reads. A wrong secret on a read is refused.
+- **Changed:** when `AMC_WEB_EDITOR_SECRET` is set, or over SSE, the MCP server hides the same values, and `imdb_lookup` needs the token.
+- **Changed:** the web server refuses forms when a proxy does not pass on the name of the website. See [Behind a proxy](docs/deployment.md#behind-a-proxy).
+- An old page for default values, catalog properties, custom fields, loans, renumbering, pictures or Undo no longer overwrites newer changes.
+- Editors can block one reader without a restart. A reader can no longer end the sessions of others by signing in many times.
+- A reader can no longer use the session cookie to try editor secrets on another computer.
+- Wrong secrets slow down only the address they come from. Cookies are limited to HTTPS behind an HTTPS proxy.
+- Wrong reader accounts at the start give a readable message without the secrets.
+- A test tries every address of the web server as guest, reader and editor.
+
 ## [0.9.5rc1] - 2026-12-25
 
 A candidate for testing on copies. **Before upgrading**, back up your catalog, pictures, scripts and templates together. See [what to try and how to go back](docs/rc-0.9.5.md). Stable updates stay on 0.9.3.

@@ -4,12 +4,17 @@ from __future__ import annotations
 
 from typing import get_type_hints
 
+from .import_pictures import IMPORT_PICTURES
 from .model import Movie
 from .web_api import MAX_BATCH_MOVIES
 
 
-def _object(properties: dict[str, object]) -> dict[str, object]:
-    return {"type": "object", "properties": properties, "required": list(properties)}
+def _object(properties: dict[str, object], **optional: object) -> dict[str, object]:
+    return {
+        "type": "object",
+        "properties": {**properties, **optional},
+        "required": list(properties),
+    }
 
 
 def _array(items: dict[str, object]) -> dict[str, object]:
@@ -24,6 +29,24 @@ def _json_response(description: str, schema: dict[str, object]) -> dict[str, obj
     return {"description": description, "content": {"application/json": {"schema": schema}}}
 
 
+_REFUSED = {
+    "401": _json_response("Editor bearer token required.", _ref("Error")),
+    "429": _json_response("Too many attempts with a wrong secret.", _ref("Error")),
+}
+
+
+def _public(path: dict[str, object]) -> None:
+    """Say that a read works without a secret, except on a private server."""
+    operation = path["get"]
+    assert isinstance(operation, dict)
+    operation["description"] = (
+        "A private server needs a session cookie or the editor secret. Without the secret, picture "
+        "links outside the catalog folder show only the file name, and media paths are missing."
+    )
+    operation["security"] = [{}, {"editorBearer": []}]
+    operation["responses"].update(_REFUSED)
+
+
 def _movie_write(
     operation: str,
     *,
@@ -33,7 +56,7 @@ def _movie_write(
     content_type: str = "application/json",
 ) -> dict[str, object]:
     responses: dict[str, dict[str, object]] = {
-        "401": _json_response("Editor bearer token required.", _ref("Error")),
+        **_REFUSED,
         "404": _json_response("Movie or endpoint not found.", _ref("Error")),
         "405": _json_response("API editing is disabled.", _ref("Error")),
         "409": _json_response("Catalog is unavailable for editing.", _ref("Error")),
@@ -157,7 +180,13 @@ def openapi_document(
                     ),
                 }
             ),
-            "CatalogImportResult": _object({"processed": integer, "total": integer}),
+            "CatalogImportResult": _object(
+                {"processed": integer, "total": integer},
+                picture_problems={
+                    **_array({"type": "string"}),
+                    "description": "Pictures that kept their link. Missing when there are none.",
+                },
+            ),
             "Backup": _object({"name": string}),
             "Backups": _object({"backups": _array({"type": "string"})}),
             "RestoreResult": _object({"restored": string, "total": integer}),
@@ -249,6 +278,8 @@ def openapi_document(
             },
         },
     }
+    for path in paths.values():
+        _public(path)
     paths["/api/v1/movies"]["post"] = _movie_write(
         "addMovie", status="201", body=_ref("MovieInput")
     )
@@ -313,7 +344,15 @@ def openapi_document(
                             "rows": string,
                             "update_fields": string,
                             "clear_blank": {**string, "enum": ["1"]},
+                            "no_extras": {**string, "enum": ["1"]},
+                            "extras_existing": string,
+                            "pictures": {**string, "enum": list(IMPORT_PICTURES)},
+                            "extra_pictures": {**string, "enum": list(IMPORT_PICTURES)},
                             "csv_encoding": string,
+                            "csv_quote": string,
+                            "csv_extra_separator": string,
+                            "csv_line_break": string,
+                            "csv_no_headings": {**string, "enum": ["1"]},
                             "csv_columns": string,
                             "native_encoding": string,
                             "xml_encoding": string,

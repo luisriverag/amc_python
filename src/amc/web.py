@@ -16,15 +16,15 @@ import secrets
 import time
 from collections import Counter
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, fields
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from dataclasses import asdict, dataclass, fields
+from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event, RLock, Thread
 from typing import Any, cast
 from urllib.parse import parse_qs, urlencode, urlparse
 
-from PIL import Image, UnidentifiedImageError
+from PIL import Image
 
 from . import proxy
 from .advanced_search import compile_search
@@ -44,12 +44,19 @@ from .identity import without_identities
 from .library_tools import render_report
 from .media_import import new_movies
 from .model import Movie
+from .new_records import default_values
 from .omdb import fetch_omdb_record, imdb_id_from_url, preview_omdb_update
-from .presentation import (
-    VIEW_FILTERS,
-    filter_movies,
-    poster_source,
+from .picture_access import (
+    FOLDER_HELP,
+    OPTION,
+    OUTSIDE,
+    PictureAccess,
+    checked_image,
+    leaves_folder,
+    picture_folders,
 )
+from .presentation import VIEW_FILTERS, FolderNames, filter_movies
+from .reader_view import ReaderView, stored_movie
 from .schema_review import plan_field_change
 from .script_files import ScriptFiles, pack_script_export
 from .script_properties import (
@@ -87,13 +94,25 @@ from .supplementary import (
 )
 from .title_display import STANDARD, current_style, shown_title, sort_title, use_request_style
 from .translations import command_label
+from .web_access import (
+    OPEN,
+    client_name,
+    find_route,
+    foreign_form,
+    is_local_name,
+    needs_editor,
+    rebound_host,
+)
 from .web_api import MAX_BATCH_MOVIES, MOVIE_PATH, decode_json, movie_input
 from .web_edit import (
     PROPERTY_LABELS,
     EditorAuth,
     check_default_pictures,
+    check_file_mark,
+    check_form,
     defaults_form,
     editor_language,
+    file_mark,
     movie_form,
     movie_from_post,
     movie_revision,
@@ -132,6 +151,7 @@ from .web_grouping import (
     read_group_options,
 )
 from .web_loans import change_loans, loans_page
+from .web_readers import block_reader, readers_page
 from .web_remember import choices_cookie, read_choices
 from .web_schema import openapi_document
 from .web_script_tools import (
@@ -279,6 +299,13 @@ _APP_FILES = {
 }
 
 
+# Forms for the whole catalog. A page from before another change must not run them.
+_WHOLE_CATALOG = {
+    *("/manage/undo", "/manage/redo", "/manage/renumber", "/manage/sort-extras"),
+    *("/manage/pictures", "/manage/convert-pictures"),
+}
+
+
 def share_qr(origin: str) -> bytes:
     import qrcode
 
@@ -410,6 +437,7 @@ class CatalogWebState:
         share_origin: str = "",
         search_sites: tuple[SearchSite, ...] = DEFAULT_SITES,
         lists: Path | None = None,
+        picture_folders: tuple[Path, ...] = (),
     ) -> None:
         self.search_sites = search_sites
         self.entry = EntryFile(lists)
@@ -423,9 +451,30 @@ class CatalogWebState:
         self.script_notice = ""
         self.pending: dict[str, PendingChange] = {}
         self.service = CatalogService(path)
+        self.service.picture_folders = picture_folders
+        self.pictures = PictureAccess(self.service.path, picture_folders)
+        self._reader: ReaderView | None = None
+        self._outside: tuple[Catalog, int] | None = None
         self._version = self.service.file_revision
         self._lock = RLock()
         self.reload_error: str | None = None
+
+    def reader(self) -> ReaderView:
+        """Return what people without editing rights may see of the current catalog."""
+        with self._lock:
+            view = self._reader
+            if view is None or view.full_catalog is not self.service.catalog:
+                view = self._reader = ReaderView(self.service)
+            return view
+
+    def outside_pictures(self) -> int:
+        """Count the movies whose picture this server does not show because of its folder."""
+        catalog = self.service.catalog
+        if self._outside is None or self._outside[0] is not catalog:
+            names = FolderNames()
+            count = sum(self.pictures.refuses(movie, names) for movie in catalog)
+            self._outside = (catalog, count)
+        return self._outside[1]
 
     def scripts(self) -> dict[str, Path]:
         directory = self.scripts_dir
@@ -528,6 +577,16 @@ def _ordered_movies(
     return [movies[index] for index in present] + missing
 
 
+def _outside_notice(count: int) -> str:
+    if not count:
+        return ""
+    return (
+        f"<p class='warning'>The pictures of {count} movie(s) are not shown here, because "
+        "they are outside the catalog folder. The person who runs the server can allow their "
+        f"folder with {OPTION} FOLDER.</p>"
+    )
+
+
 def _reload_notice(error: str | None) -> str:
     if error is None:
         return ""
@@ -579,6 +638,17 @@ def render_catalog(
         whole_field=whole_field,
         reverse=reverse,
     )
+    pictures = _pictures(service)
+    names = FolderNames()
+    outside: set[int] = set()
+
+    def has_poster(movie: Movie) -> bool:
+        stored = stored_movie(service, movie)
+        found = pictures.source(stored, names) is not None
+        if not found and leaves_folder(stored.picture):
+            outside.add(movie.number)
+        return found
+
     if page < 1:
         raise ValueError("web page must be positive")
     if page_size not in PAGE_SIZES:
@@ -800,7 +870,7 @@ def render_catalog(
             if column == "poster":
                 poster = (
                     f"<img class='poster-thumb' src='/poster/{movie.number}' alt='' loading='lazy'>"
-                    if poster_source(movie, service.path)
+                    if has_poster(movie)
                     else "<span class='poster-placeholder' aria-hidden='true'>—</span>"
                 )
                 rendered.append(f"<td class='poster-cell'>{poster}</td>")
@@ -816,7 +886,7 @@ def render_catalog(
         shown_numbers.add(movie.number)
         poster = (
             f"<img src='/poster/{movie.number}' alt='' loading='lazy'>"
-            if poster_source(movie, service.path)
+            if has_poster(movie)
             else "<span aria-hidden='true'>No poster</span>"
         )
         separator = " · " if movie.year and movie.director else ""
@@ -1014,7 +1084,7 @@ def render_catalog(
         else:
             poster = (
                 f"<img src='/poster/{preview.number}' alt='Poster for {html.escape(shown_title(preview), quote=True)}'>"
-                if poster_source(preview, service.path)
+                if has_poster(preview)
                 else ""
             )
             preview_fields = (
@@ -1071,7 +1141,7 @@ def render_catalog(
 <button name='navigation' value='jump'>Go to movie</button>
 <button name='navigation' value='random'>Random movie</button></div></details></form>
 {query_error}
-{_reload_notice(reload_error)}{borrower_list}
+{_reload_notice(reload_error)}{_outside_notice(len(outside)) if csrf else ""}{borrower_list}
 <p class='catalog-count' id='results' tabindex='-1' role='status'>{showing} matching movie(s); {len(service.catalog)} total</p>
 {batch}
 {empty or results}<nav aria-label='Catalog pages'>{previous}<span>Page {page} of {total_pages}</span>{following}</nav><p><a href='/shortcuts'>Keyboard shortcuts</a> · <a href='/about'>About</a></p></main>{drop_dialog(csrf, detail_query, drop_storage) if csrf else ""}"""
@@ -1101,6 +1171,8 @@ def render_movie(
 ) -> str:
     """Render one movie using the desktop details/poster vocabulary."""
     back = f"{_catalog_back_link(catalog_query)}#movie-{movie.number}"
+    pictures = _pictures(service)
+    stored = stored_movie(service, movie)
     fields = (
         ("Number", movie.number),
         ("Original title", movie.original_title),
@@ -1158,7 +1230,13 @@ def render_movie(
                 f"<dt>{html.escape(row.title or f'Extra {index}')}</dt>"
                 f"<dd>{html.escape(row.description)}</dd>"
                 + (f"<dd>Picture: {html.escape(row.picture)}</dd>" if row.picture else "")
-                + extra_image(service, movie, row, index)
+                + extra_image(
+                    stored,
+                    supplementary_rows(stored)[index - 1],
+                    index,
+                    pictures,
+                    editor=bool(editor),
+                )
                 + "".join(
                     f"<dd>{label}: {web_link(value) if key == 'url' else html.escape(value)}</dd>"
                     for key, (_, label) in EXTRA_DETAILS.items()
@@ -1172,11 +1250,12 @@ def render_movie(
         switch_label = "HTML movie card"
     view_url = html.escape(urlencode(query), quote=True)
     view_link = f"<p><a href='/movie/{movie.number}?{view_url}'>{switch_label}</a></p>"
-    poster = poster_source(movie, service.path)
+    poster = pictures.source(stored)
+    missing = html.escape(OUTSIDE) if editor and pictures.refuses(stored) else "No poster assigned"
     image = (
         f"<img src='/poster/{movie.number}' alt='Poster for {html.escape(shown_title(movie), quote=True)}'>"
         if poster
-        else "<p>No poster assigned</p>"
+        else f"<p>{missing}</p>"
     )
     link = ""
     parsed = urlparse(movie.url.strip())
@@ -1189,11 +1268,15 @@ def render_movie(
     )
 
 
+def _pictures(service: CatalogService) -> PictureAccess:
+    return PictureAccess(service.path, service.picture_folders)
+
+
 def _serves_picture(service: CatalogService, movie: Movie, extra: int) -> bool:
     """Return whether /poster/N, or /poster/N/extra/M, answers with a picture."""
     try:
         if extra:
-            picture = extra_poster(service, movie, supplementary_rows(movie)[extra - 1])
+            picture = extra_poster(movie, supplementary_rows(movie)[extra - 1], _pictures(service))
             if picture is None:
                 return False
             movie = picture
@@ -1208,7 +1291,7 @@ def poster_response(service: CatalogService, movie: Movie) -> tuple[bytes, str]:
     embedded = movie.extras.get("native_picture_base64")
     if isinstance(embedded, str) and len(embedded) > ((MAX_POSTER_BYTES + 2) // 3) * 4:
         raise ValueError("poster exceeds the web size limit")
-    source = poster_source(movie, service.path)
+    source = _pictures(service).source(movie)
     if source is None:
         raise FileNotFoundError("movie has no readable poster")
 
@@ -1226,18 +1309,7 @@ def poster_response(service: CatalogService, movie: Movie) -> tuple[bytes, str]:
 
     if len(data) > MAX_POSTER_BYTES:
         raise ValueError("poster exceeds the web size limit")
-    try:
-        with Image.open(io.BytesIO(data)) as image:
-            width, height = image.size
-            if width <= 0 or height <= 0 or width * height > MAX_POSTER_PIXELS:
-                raise ValueError("poster exceeds the web pixel limit")
-            content_type = Image.MIME.get(image.format or "")
-            image.verify()
-    except (OSError, UnidentifiedImageError, Image.DecompressionBombError) as error:
-        raise ValueError("poster is not a supported image") from error
-    if content_type is None:
-        raise ValueError("poster image type is unknown")
-    return data, content_type
+    return data, checked_image(data, MAX_POSTER_PIXELS)
 
 
 def _catalog_summary(catalog: Catalog) -> dict[str, object]:
@@ -1905,6 +1977,51 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
         # A visitor who stops reading or sending must not hold up the others.
         timeout = 60
+        _sent: frozenset[str] = frozenset()
+        _token_valid: bool | None = None
+
+        def version_string(self) -> str:
+            # The version of Python is nobody's business.
+            return "AMC-Python"
+
+        def send_header(self, keyword: str, value: str) -> None:
+            self._sent |= {keyword.casefold()}
+            super().send_header(keyword, value)
+
+        def end_headers(self) -> None:
+            for name, value in (
+                ("Cache-Control", "no-store"),
+                ("X-Content-Type-Options", "nosniff"),
+            ):
+                if name.casefold() not in self._sent:
+                    self.send_header(name, value)
+            super().end_headers()
+            self._sent = frozenset()
+
+        def _secure(self) -> bool:
+            """Tell whether cookies need HTTPS: by choice, or because a local proxy uses it."""
+            scheme = self.headers.get("X-Forwarded-Proto", "").rpartition(",")[2].strip()
+            https = scheme.casefold() == "https" and is_local_name(self.client_address[0])
+            return https or (state.auth is not None and state.auth.secure)
+
+        def _host_refused(self) -> bool:
+            """Answer a page of another website that calls this server by its own name."""
+            address = cast(HTTPServer, self.server).server_address
+            if not rebound_host(self.headers, (str(address[0]), int(address[1]))):
+                return False
+            self.send_error(
+                421,
+                "Unknown host name",
+                "Open this server with the address 127.0.0.1 or localhost. Behind a proxy, "
+                "let the proxy listen on another port.",
+            )
+            return True
+
+        def _client(self) -> str:
+            assert state.auth is not None
+            known = state.auth.known(self.headers.get("Cookie", ""))
+            peer, forwarded = self.client_address[0], self.headers.get("X-Forwarded-For", "")
+            return f"known {known}" if known else client_name(peer, forwarded)
 
         def log_request(self, code="-", size="-"):
             # URLs can contain catalog searches, movie names and preview tokens.
@@ -1926,28 +2043,28 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             return read_choices(self.headers.get("Cookie", ""), form_name)
 
         def _choices_cookie(self, form_name: str, form: dict[str, str]) -> str:
-            secure = state.auth is not None and state.auth.secure
-            return choices_cookie(form_name, form, secure=secure)
+            return choices_cookie(form_name, form, secure=self._secure())
 
         def _language(self) -> str:
             chosen = self._preferences().get("lang")
             return chosen or editor_language(self.headers.get("Accept-Language", ""))
 
-        def _redirect(self, location: str, *, cookie: str | None = None) -> None:
+        def _redirect(self, location: str, *, cookie: str | tuple[str, ...] | None = None) -> None:
             self.send_response(303)
             self.send_header("Location", location)
             self.send_header("Cache-Control", "no-store")
-            if cookie is not None:
-                self.send_header("Set-Cookie", cookie)
+            for item in (cookie,) if isinstance(cookie, str) else cookie or ():
+                self.send_header("Set-Cookie", item)
             self.send_header("Content-Length", "0")
             self.end_headers()
 
-        def _form(self) -> tuple[dict[str, str], dict[str, Upload]]:
+        def _form(self, *, files: bool = True) -> tuple[dict[str, str], dict[str, Upload]]:
             content_type = self.headers.get_content_type()
             if content_type not in {"application/x-www-form-urlencoded", "multipart/form-data"}:
                 raise ValueError("unsupported form encoding")
             length = int(self.headers.get("Content-Length", "0"))
-            limit = UPLOAD_LIMIT if content_type == "multipart/form-data" else FORM_LIMIT
+            multipart = files and content_type == "multipart/form-data"
+            limit = UPLOAD_LIMIT if multipart else FORM_LIMIT
             if not 0 < length <= limit:
                 raise ValueError("invalid form size")
             body = self.rfile.read(length)
@@ -2006,7 +2123,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 self._editor_page(
                     "Add movie",
                     movie_form(
-                        new_movie(service.catalog.metadata, service.path),
+                        new_movie(service.catalog.metadata, service.path, state.pictures.keeps),
                         service.catalog.metadata,
                         csrf=csrf,
                         adding=True,
@@ -2029,13 +2146,15 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             if len(parts) == 3:
                 query = urlparse(self.path).query
                 self._editor_page(
-                    "Manage Extras", extras_page(movie, service, csrf, query, state.entry.lists())
+                    "Manage Extras",
+                    extras_page(movie, service, csrf, query, state.pictures, state.entry.lists()),
                 )
                 return
             if len(parts) == 4:
                 position = extra_position(parts[3], movie)
                 self._editor_page(
-                    "Edit Extra", extra_page(movie, position, service, csrf, state.entry.lists())
+                    "Edit Extra",
+                    extra_page(movie, position, service, csrf, state.pictures, state.entry.lists()),
                 )
                 return
             revision = f"<input type='hidden' name='revision' value='{movie_revision(movie)}'>"
@@ -2112,6 +2231,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             )
 
         def _manage_get(self, path: str, query: str, service: CatalogService, csrf: str) -> None:
+            mark = file_mark(service.file_revision)
             if path == "/manage":
                 links = "".join(
                     f"<li><a href='/manage/{key}?{html.escape(query, quote=True)}'>{label}</a></li>"
@@ -2132,6 +2252,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         ("properties", "Catalog properties"),
                         ("renumber", "Renumber movies"),
                         ("sort-extras", "Sort Extras"),
+                        *((("readers", "Reader accounts"),) if self._has_readers() else ()),
                         *(
                             (("scripts", "Script Manager"),)
                             if state.scripts_dir is not None
@@ -2142,13 +2263,17 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 history_actions = ""
                 if service.can_undo:
                     history_actions += post_form(
-                        "/manage/undo", csrf, "<button>Undo last change</button>"
+                        "/manage/undo", csrf, mark + "<button>Undo last change</button>"
                     )
                 if service.can_redo:
                     history_actions += post_form(
-                        "/manage/redo", csrf, "<button>Redo last change</button>"
+                        "/manage/redo", csrf, mark + "<button>Redo last change</button>"
                     )
-                self._editor_page("Manage catalog", f"<ul>{links}</ul>{history_actions}")
+                notice = _outside_notice(state.outside_pictures())
+                self._editor_page("Manage catalog", f"{notice}<ul>{links}</ul>{history_actions}")
+            elif path == "/manage/readers":
+                assert state.auth is not None
+                self._editor_page("Reader accounts", readers_page(state.auth, csrf))
             elif path == "/manage/import":
                 self._editor_page(
                     "Import or merge catalog",
@@ -2190,13 +2315,14 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     post_form(
                         path,
                         csrf,
-                        text_input("numbers", "Movie numbers (comma-separated)")
+                        mark
+                        + text_input("numbers", "Movie numbers (comma-separated)")
                         + "<button>Clear pictures</button>",
                     ),
                 )
             elif path == "/manage/convert-pictures":
                 self._editor_page(
-                    "Manage pictures", convert_pictures_form(csrf, service.catalog.metadata)
+                    "Manage pictures", convert_pictures_form(csrf, service.catalog.metadata, mark)
                 )
             elif path == "/manage/assign-pictures":
                 self._assign_pictures_page(query, service, csrf)
@@ -2227,10 +2353,13 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         len(service.catalog),
                         service.catalog.metadata,
                         self._choices("renumber"),
+                        mark,
                     ),
                 )
             elif path == "/manage/sort-extras":
-                self._editor_page("Sort Extras", sort_form(csrf, _catalog_query_values(query)))
+                self._editor_page(
+                    "Sort Extras", sort_form(csrf, _catalog_query_values(query), mark)
+                )
             elif path == "/manage/scripts" and state.scripts_dir is not None:
                 self._script_manager(query, csrf)
             elif path == "/manage/scripts/properties" and state.scripts_dir is not None:
@@ -2255,6 +2384,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 self._script_editor(selected, source, source, csrf)
             else:
                 self.send_error(404)
+
+        def _has_readers(self) -> bool:
+            return state.auth is not None and bool(state.auth.readers)
 
         def _assign_pictures_page(self, query: str, service: CatalogService, csrf: str) -> None:
             path = "/manage/assign-pictures"
@@ -2321,7 +2453,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             )
             preview = form.get("preflight") == "1"
             work = service.preview_pictures if preview else service.convert_pictures
-            result = work(numbers, picture_job(form))
+            result = work(numbers, picture_job(form, service.picture_folders))
             problems = "".join(f"<li>{html.escape(item)}</li>" for item in result.problems[:100])
             self._editor_page(
                 "Manage pictures",
@@ -2414,7 +2546,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 (
                     item
                     for item in custom_field_definitions(service.catalog.metadata)
-                    if definition_revision(item) == revision
+                    if definition_revision(item, service.catalog.metadata) == revision
                 ),
                 None,
             )
@@ -3109,6 +3241,13 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             session: str,
             csrf: str,
         ) -> str | None:
+            if path in _WHOLE_CATALOG:
+                check_file_mark(form, service.file_revision)
+            if path == "/manage/readers":
+                assert state.auth is not None
+                name = block_reader(state.auth, form)
+                self._editor_page("Reader accounts", readers_page(state.auth, csrf, name))
+                return None
             if path == "/manage/template":
                 from .web_template import preview_template
 
@@ -3169,7 +3308,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         xml_encoding=form.get("encoding", "utf-8") if kind == "xml" else "utf-8",
                         csv_amc_compatible=kind == "csv" and form.get("csv_dialect") == "AMC",
                         csv_layout=csv_layout(form),
-                        pictures=export_pictures(form),
+                        pictures=export_pictures(form, service.picture_folders),
                     )
                     self._editor_page("Preview Export", "<pre>" + html.escape(report) + "</pre>")
                     return None
@@ -3209,7 +3348,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             if path == "/manage/assign-pictures":
                 return self._assign_pictures(service, form, uploads)
             if path == "/manage/defaults":
-                check_default_pictures(service.catalog, service.path, form)
+                check_form(form, default_values(service.catalog.metadata))
+                check_default_pictures(service.catalog, state.pictures, form)
                 service.set_new_record_defaults(form)
                 return path
             if path == "/manage/lists":
@@ -3224,6 +3364,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 values = {name: form.get(name, "") for name in PROPERTY_LABELS}
                 if any(len(value) > 20_000 for value in values.values()):
                     raise ValueError("Catalog properties can hold up to 20,000 characters.")
+                check_form(form, asdict(service.catalog.properties))
                 service.set_catalog_properties(CatalogProperties(**values))
                 return path
             if path == "/manage/duplicates":
@@ -3443,13 +3584,34 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 raise ValueError("incomplete JSON body")
             return decode_json(raw)
 
+        def _bearer(self) -> bool | None:
+            """Tell whether the request has the editor secret. None means: too many attempts."""
+            auth = state.auth
+            scheme, _, secret = self.headers.get("Authorization", "").partition(" ")
+            if auth is None or scheme.casefold() != "bearer":
+                return False
+            if self._token_valid is None:
+                who = self._client()
+                if not auth.limit.enter(who):
+                    return None
+                self._token_valid = auth.verify_secret(secret.strip())
+                if not self._token_valid:
+                    auth.limit.wrong(who)
+            return self._token_valid
+
         def _api_authorized(self) -> bool:
             auth = state.auth
             if auth is None:
                 self._json({"error": "API editing is disabled"}, status=405)
                 return False
-            scheme, _, secret = self.headers.get("Authorization", "").partition(" ")
-            if scheme.casefold() != "bearer" or not auth.verify_secret(secret):
+            if (valid := self._bearer()) is None:
+                self._json(
+                    {"error": "too many attempts with a wrong secret; try again in a moment"},
+                    status=429,
+                    headers={"Retry-After": "5"},
+                )
+                return False
+            if not valid:
                 self._json(
                     {"error": "a valid editor bearer token is required"},
                     status=401,
@@ -3565,6 +3727,11 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             raise KeyError(path)
 
         def _api_write(self, method: str, path: str) -> None:
+            if self._host_refused():
+                return
+            if state.auth is not None and find_route(method, path) is None:
+                self._json({"error": "movie or endpoint not found"}, status=404)
+                return
             if not self._api_authorized():
                 return
             try:
@@ -3667,39 +3834,62 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
 
         def do_POST(self) -> None:
             path = urlparse(self.path).path
-            if path.startswith("/api/v1/"):
+            if path.startswith("/api/"):
                 self._api_write("POST", path)
+                return
+            if self._host_refused():
                 return
             auth = state.auth
             if auth is None:
                 self.send_error(405)
                 return
             session = self._session()
-            fetch_site = self.headers.get("Sec-Fetch-Site")
-            if fetch_site == "cross-site":
-                self.send_error(403)
+            if foreign_form(self.headers):
+                self.send_error(
+                    403,
+                    "This form came from another address",
+                    "Open the page again and retry. Behind a proxy, let the proxy pass on the "
+                    "Host header.",
+                )
                 return
-            same_origin_movie_form = fetch_site == "same-origin" and bool(
+            same_origin_movie_form = self.headers.get("Sec-Fetch-Site") == "same-origin" and bool(
                 re.fullmatch(r"/edit/(?:new|[0-9]+)", path)
             )
             if path != "/login" and session is None and not same_origin_movie_form:
                 self.send_error(403)
                 return
             try:
-                form, uploads = self._form()
+                form, uploads = self._form(files=session is not None and auth.editor(session))
             except (UnicodeError, ValueError):
                 self.send_error(400, "Invalid form submission")
                 return
             if path == "/login":
+                who = self._client()
+                if not auth.limit.enter(who):
+                    self._editor_page(
+                        "Sign in",
+                        "<p role='alert'>Too many attempts with a wrong secret. Wait a moment.</p>"
+                        "<a href='/login'>Try again</a>",
+                        status=429,
+                    )
+                    return
                 token = auth.authenticate(form.get("secret", ""))
                 if not token:
+                    auth.limit.wrong(who)
                     self._editor_page(
                         "Sign in",
                         "<p role='alert'>Incorrect editor secret.</p><a href='/login'>Try again</a>",
                         status=403,
                     )
                 else:
-                    self._redirect("/", cookie=auth.cookie(token))
+                    secure = self._secure()
+                    self._redirect(
+                        "/",
+                        cookie=(
+                            auth.known_cookie(token, secure=secure),
+                            auth.cookie(token, secure=secure),
+                        ),
+                    )
                 return
             submitted = form.get("csrf", "")
             if (
@@ -3748,7 +3938,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         for k, v in state.pending.items()
                         if path != "/revoke" and v.session != session
                     }
-                self._redirect("/", cookie=auth.cookie())
+                self._redirect("/", cookie=auth.cookie(secure=self._secure()))
                 return
 
             if path == "/about" and auth.editor(session):
@@ -3759,6 +3949,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             with state._lock:
                 if not auth.editor(session):
                     self.send_error(403)
+                    return
+                if find_route("POST", path) is None:
+                    self.send_error(404)
                     return
                 service = state.current()
                 if not service.is_writable or state.reload_error:
@@ -3809,7 +4002,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 if path.endswith("/picture") and form.get("remember") == "1":
                     storage = UPLOAD_STORAGE[form.get("storage", "Embedded")]
                     cookie = preferences_cookie(
-                        with_drop_choice(self._preferences(), storage), secure=auth.secure
+                        with_drop_choice(self._preferences(), storage), secure=self._secure()
                     )
                 if path == "/manage/renumber":
                     cookie = self._choices_cookie("renumber", form)
@@ -3920,7 +4113,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             uploads: dict[str, Upload],
         ) -> str | None:
             if path == "/edit/new":
-                movie = movie_to_add(service.catalog.metadata, service.path)
+                movie = movie_to_add(service.catalog.metadata, state.pictures)
                 return self._movie_form_post(movie, service, form, adding=True)
             parts = path.strip("/").split("/")
             if (
@@ -3995,16 +4188,16 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 raise KeyError(path)
             return f"/edit/{number}"
 
-        def _preferences_get(self, query: str) -> None:
+        def _preferences_get(self, service: CatalogService, query: str) -> None:
             params = parse_qs(query, keep_blank_values=True)
             action = params.get("save", [""])[0]
             if not action:
                 self._editor_page(
                     "Preferences",
-                    preferences_page(self._preferences(), state.current().catalog.metadata),
+                    preferences_page(self._preferences(), service.catalog.metadata),
                 )
                 return
-            if self.headers.get("Sec-Fetch-Site") == "cross-site":
+            if foreign_form(self.headers):
                 self.send_error(403)
                 return
             try:
@@ -4013,12 +4206,11 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 self._editor_page(
                     "Preferences",
                     f"<p role='alert'>{html.escape(str(error))}</p>"
-                    + preferences_page(self._preferences(), state.current().catalog.metadata),
+                    + preferences_page(self._preferences(), service.catalog.metadata),
                     status=422,
                 )
                 return
-            secure = state.auth is not None and state.auth.secure
-            self._redirect("/", cookie=preferences_cookie(values, secure=secure))
+            self._redirect("/", cookie=preferences_cookie(values, secure=self._secure()))
 
         def _print_report(self, service: CatalogService, query: str) -> None:
             form = {
@@ -4054,7 +4246,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 return
             self._html(report, no_store=True)
 
-        def _statistics(self, service: CatalogService, path: str, query: str) -> None:
+        def _statistics(
+            self, service: CatalogService, path: str, query: str, reload_error: str | None
+        ) -> None:
             try:
                 params = parse_qs(query, keep_blank_values=True, max_num_fields=50)
                 form = {key: values[0] for key, values in params.items()}
@@ -4073,7 +4267,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 page = render_statistics(
                     catalog,
                     catalog_query=query,
-                    reload_error=state.reload_error,
+                    reload_error=reload_error,
                     form=form,
                     source=service.path.name,
                 )
@@ -4088,18 +4282,16 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             self._html(page)
 
         def do_GET(self) -> None:
+            if self._host_refused():
+                return
             parsed = urlparse(self.path)
-            service = state.current()
+            is_api = parsed.path.startswith("/api/")
+            service: CatalogService = state.current()
             session = self._session()
             auth = state.auth
-            if (
-                auth
-                and auth.private
-                and not session
-                and parsed.path not in _APP_FILES
-                and parsed.path != "/login"
-            ):
-                if parsed.path.startswith("/api/"):
+            route = find_route("GET", parsed.path)
+            if auth and auth.private and not session and (route is None or route.needs != OPEN):
+                if is_api:
                     if not self._api_authorized():
                         return
                 else:
@@ -4111,6 +4303,31 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 if auth and session
                 else ""
             )
+            if needs_editor(parsed.path) and (not csrf or not service.is_writable):
+                self.send_error(403)
+                return
+            if route is None:
+                if is_api:
+                    self._json({"error": "movie resource not found"}, status=404)
+                else:
+                    self.send_error(404)
+                return
+            if (
+                is_api
+                and auth
+                and self.headers.get("Authorization", "")[:7].casefold() == "bearer "
+            ):
+                # A program that sends a secret must know when it is wrong.
+                if not self._api_authorized():
+                    return
+            # The full catalog is only for people and programs that can edit it.
+            full = service
+            if not csrf and not (is_api and self._token_valid):
+                service = state.reader()
+                full = state.service
+            reload_error = state.reload_error
+            if reload_error and not csrf:
+                reload_error = "The person who runs the server can look at the file."
             try:
                 if parsed.path in _APP_FILES or (parsed.path == "/share.png" and state.qr):
                     if parsed.path == "/share.png":
@@ -4138,7 +4355,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 elif parsed.path == "/print":
                     self._print_report(service, parsed.query)
                 elif parsed.path == "/preferences":
-                    self._preferences_get(parsed.query)
+                    self._preferences_get(service, parsed.query)
                 elif parsed.path == "/help":
                     self._editor_page(
                         "Help",
@@ -4164,15 +4381,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         "</label><button>Sign in</button></form>",
                     )
                 elif parsed.path == "/manage" or parsed.path.startswith("/manage/"):
-                    if not csrf or not service.is_writable:
-                        self.send_error(403)
-                    else:
-                        self._manage_get(parsed.path, parsed.query, service, csrf)
+                    self._manage_get(parsed.path, parsed.query, service, csrf)
                 elif parsed.path.startswith("/edit/"):
-                    if not csrf or not service.is_writable:
-                        self.send_error(403)
-                    else:
-                        self._editor_get(parsed.path, service, csrf)
+                    self._editor_get(parsed.path, service, csrf)
                 elif parsed.path == "/api/v1/openapi.json":
                     self._json(
                         openapi_document(
@@ -4215,7 +4426,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         self._json({"error": "movie not found"}, status=404)
                     else:
                         if resource == "picture":
-                            self._poster(service, movie, api=True)
+                            self._poster(full, full.catalog.get(movie.number), api=True)
                         else:
                             self._json(_movie_detail(movie))
                 elif parsed.path == "/":
@@ -4238,7 +4449,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                             view=params.get("view", ["All"])[0],
                             sort=params.get("sort", ["number"])[0],
                             descending=params.get("desc", ["0"])[0] == "1",
-                            reload_error=state.reload_error,
+                            reload_error=reload_error,
                             page=int(params.get("page", ["1"])[0]),
                             page_size=int(params.get("size", ["100"])[0]),
                             layout=params.get("layout", ["Table"])[0],
@@ -4286,12 +4497,12 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     else:
                         self._html(page, no_store=bool(state.auth or preferences))
                 elif parsed.path == "/statistics" or parsed.path in DOWNLOADS:
-                    self._statistics(service, parsed.path, parsed.query)
+                    self._statistics(service, parsed.path, parsed.query, reload_error)
                 elif parsed.path == "/loans":
                     params = parse_qs(parsed.query)
                     self._editor_page(
                         "Loans",
-                        _reload_notice(state.reload_error)
+                        _reload_notice(reload_error)
                         + loans_page(
                             service,
                             csrf=csrf if service.is_writable else "",
@@ -4313,7 +4524,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                             service,
                             catalog_query=parsed.query,
                             page=history_page,
-                            reload_error=state.reload_error,
+                            reload_error=reload_error,
                         )
                     except (TypeError, ValueError):
                         self.send_error(422, "loan history could not be read")
@@ -4349,16 +4560,16 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     )
                 elif parsed.path.startswith("/poster/"):
                     number, _, extra = parsed.path[8:].partition("/extra/")
-                    movie = service.catalog.get(int(number))
+                    movie = full.catalog.get(int(number))
                     if extra:
                         rows = supplementary_rows(movie)
                         if not 1 <= int(extra) <= len(rows):
                             raise KeyError(extra)
-                        picture = extra_poster(service, movie, rows[int(extra) - 1])
+                        picture = extra_poster(movie, rows[int(extra) - 1], state.pictures)
                         if picture is None:
                             raise KeyError(extra)
                         movie = picture
-                    self._poster(service, movie)
+                    self._poster(full, movie)
                 else:
                     self.send_error(404)
             except (KeyError, ValueError):
@@ -4395,13 +4606,14 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             if cookie is not None:
                 self.send_header("Set-Cookie", cookie)
             self.send_header("Content-Type", "text/html; charset=utf-8")
-            if no_store or state.auth:
-                self.send_header("Cache-Control", "no-store")
+            private = no_store or state.auth
+            self.send_header("Cache-Control", "no-store" if private else "private, no-cache")
             self.send_header(
                 "Content-Security-Policy",
                 "default-src 'none'; manifest-src 'self'; img-src 'self' blob:; script-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
             )
-            self.send_header("Referrer-Policy", "no-referrer")
+            # With "no-referrer", browsers also hide the origin of our own forms.
+            self.send_header("Referrer-Policy", "same-origin")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
@@ -4416,11 +4628,11 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 else:
                     self.send_error(404, "poster is not available")
                 return
-            except (OSError, ValueError) as error:
+            except (OSError, ValueError):
                 if api:
                     self._json({"error": "poster could not be served"}, status=422)
                 else:
-                    self.send_error(422, str(error))
+                    self.send_error(422, "poster could not be served")
                 return
             self.send_response(200)
             self.send_header("Content-Type", content_type)
@@ -4444,6 +4656,7 @@ def run(
     share_origin: str = "",
     search_sites: tuple[SearchSite, ...] = DEFAULT_SITES,
     lists: Path | None = None,
+    picture_folders: tuple[Path, ...] = (),
 ) -> None:
     if auth is not None and host not in {"127.0.0.1", "localhost"}:
         raise ValueError(
@@ -4457,8 +4670,14 @@ def run(
         share_origin=share_origin,
         search_sites=search_sites,
         lists=lists,
+        picture_folders=picture_folders,
     )
     server = ThreadingHTTPServer((host, port), handler_for(state))
+    if count := state.outside_pictures():
+        print(
+            f"The pictures of {count} movie(s) are outside the catalog folder and are not shown. "
+            f"To show them, allow their folder with {OPTION} FOLDER."
+        )
     print(f"AMC Python web catalog: http://{host}:{port}/")
     server.serve_forever()
 
@@ -4496,6 +4715,9 @@ def main(argv: list[str] | None = None) -> None:
         help="JSON file that keeps suggestion lists and file name replacements for web editors, "
         "or a desktop preferences file",
     )
+    parser.add_argument(
+        OPTION, type=Path, action="append", metavar="FOLDER", default=[], help=FOLDER_HELP
+    )
     parser.add_argument("--proxy", metavar="PROXY", help=proxy.OPTION_HELP)
     args = parser.parse_args(argv)
     if args.lists:
@@ -4511,8 +4733,17 @@ def main(argv: list[str] | None = None) -> None:
         sites = read_sites(args.search_sites) if args.search_sites else DEFAULT_SITES
     except (OSError, ValueError) as error:
         parser.error(f"--search-sites: {error}")
+    try:
+        folders = picture_folders(args.picture_folder)
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
+    extra: dict[str, Any] = {"picture_folders": folders} if folders else {}
     secret = os.environ.get("AMC_WEB_EDITOR_SECRET")
-    readers = json.loads(os.environ.get("AMC_WEB_READERS", "{}"))
+    # The messages below must not repeat the values, because they hold secrets.
+    try:
+        readers = json.loads(os.environ.get("AMC_WEB_READERS", "").strip() or "{}")
+    except (ValueError, RecursionError):
+        parser.error('AMC_WEB_READERS is not valid JSON. Use {"name": "secret"}.')
     if not isinstance(readers, dict):
         parser.error("AMC_WEB_READERS must be a JSON object")
     if (args.private or readers) and not secret:
@@ -4520,18 +4751,25 @@ def main(argv: list[str] | None = None) -> None:
     if secret:
         if args.host not in {"127.0.0.1", "localhost"}:
             parser.error("AMC_WEB_EDITOR_SECRET requires --host 127.0.0.1")
+        try:
+            auth = EditorAuth(
+                secret, secure=args.secure_cookies, readers=readers, private=args.private
+            )
+        except UnicodeError:
+            parser.error("AMC_WEB_EDITOR_SECRET and AMC_WEB_READERS must be UTF-8 text")
+        except ValueError as error:
+            parser.error(f"AMC_WEB_READERS: {error}")
         run(
             args.catalog,
             host=args.host,
             port=args.port,
-            auth=EditorAuth(
-                secret, secure=args.secure_cookies, readers=readers, private=args.private
-            ),
+            auth=auth,
             media_root=args.media_root,
             scripts_dir=args.scripts_dir,
             share_origin=args.share_origin,
             search_sites=sites,
             **({"lists": args.lists} if args.lists else {}),
+            **extra,
         )
     elif args.share_origin or args.search_sites:
         run(
@@ -4540,9 +4778,10 @@ def main(argv: list[str] | None = None) -> None:
             port=args.port,
             share_origin=args.share_origin,
             search_sites=sites,
+            **extra,
         )
     else:
-        run(args.catalog, host=args.host, port=args.port)
+        run(args.catalog, host=args.host, port=args.port, **extra)
 
 
 if __name__ == "__main__":

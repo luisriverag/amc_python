@@ -37,7 +37,11 @@ path to the `amc-mcp` executable if its environment cannot find the command.
   `amc://catalog/all`. Follow `next` for more catalog pages.
 
 Local stdio clients can edit by default. When `AMC_WEB_EDITOR_SECRET` is set,
-every write requires that secret in its `editor_token` argument. To use
+every write and `imdb_lookup` require that secret in the `editor_token` argument.
+Reads then hide [what web readers cannot see](web.md#what-each-person-can-see): folders of
+pictures and media files, the email address of the owner, and archives. `get_movie` and
+`export_catalog` give everything with the token. Reads over SSE hide the same values.
+Movies, comments, borrowers and loan history are not hidden. To use
 HTTP SSE, run `amc-mcp /path/to/catalog.json --transport sse`. The server binds to
 `127.0.0.1` and uses `http://127.0.0.1:6911/sse` by default. SSE writes require
 `AMC_WEB_EDITOR_SECRET`. For remote clients, put SSE behind a trusted,

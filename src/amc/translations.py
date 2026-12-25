@@ -2949,6 +2949,10 @@ _COMMANDS = {
         "{changed} à modifier · {unchanged} sans changement · {failed} en échec",
     ),
     " · {count} skipped": (" · {count} omitidas", " · {count} passés"),
+    "Updates of existing movies do not take extra values.": (
+        "Las actualizaciones de películas existentes no toman los valores extra.",
+        "Les mises à jour de films existants ne prennent pas les valeurs supplémentaires.",
+    ),
 }
 
 

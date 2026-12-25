@@ -21,6 +21,19 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 - Update a script and its shared units as one step. The review shows the differences, the origin of each file and the other scripts that use a unit. The old files stay if an update fails or is interrupted, and AMC Python asks before it replaces a file you changed.
 - Go back to one of the last ten versions of a script. The command line has `update-script` and `script-versions`.
 
+### Imports from other programs
+
+- Imports of DVD Profiler, GCstar and Kodi files read many more values: people with roles, loans, dates, sound, subtitles, box sets, TV series and episodes, and pictures beside the file.
+- CSV files of Excel, LibreOffice, Letterboxd, IMDb lists, Movie Collector and similar programs need fewer settings. The encoding, separator, date order and common headings in five languages are recognized.
+- The review has notes about the file: which values were kept as extra values, left out, rounded or could not be read. The web, the API and the command line show them too.
+- Values without a movie field are no longer lost in AMC catalogs. They are added to the comments of new movies.
+- A file with other custom fields can be imported. New custom fields are added, and the other settings of your catalog stay. **Changed:** this is now the default. `--metadata error` keeps the former behaviour.
+- **Changed:** the command line and web recognize the CSV encoding and separator, unless you set them.
+- Match movies by any field, including custom fields. Reload the file and choose its text encoding in the desktop review. The command line has `--preview`, `--rows` and `--xml-encoding`.
+- Jellyfin: one window for the address, the key and posters, and `import-jellyfin` on the command line. The key never goes to another address, and slow or cut-off answers end with a readable message.
+- Media import reads languages, subtitles and audio channels of MKV, WebM, MP4, M4V and MOV files. It can add movies to AMC catalogs.
+- XML files with entities are refused. An unknown XML file gives a message, not an empty catalog.
+
 ## [0.9.5rc1] - 2026-12-25
 
 A candidate for testing on copies. **Before upgrading**, back up your catalog, pictures, scripts and templates together. See [what to try and how to go back](docs/rc-0.9.5.md). Stable updates stay on 0.9.3.

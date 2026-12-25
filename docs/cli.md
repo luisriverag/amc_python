@@ -41,9 +41,9 @@ completed sidecars in place for reuse on retry.
 
 ### Import CSV files and place pictures
 
-To import legacy AMC CSV with Windows-1252 and semicolon separators, run
-`amc -c movies.json import catalog.csv --csv-encoding windows-1252 --csv-delimiter semicolon`.
-The default remains comma-separated UTF-8 with optional BOM. The import
+To import a CSV file, run `amc -c movies.json import catalog.csv`. The encoding and separator are
+recognized. To set them, add `--csv-encoding windows-1252 --csv-delimiter semicolon`.
+`--csv-dates day` or `month` reads dates such as 03/04/2020. The import
 turns the Extra columns, such as `ETitle`, into Extras, and keeps other
 unknown columns as extra values. A column named like a custom field's
 tag or name fills that field. Use `--column "Place=custom:Shelf"` for another heading.
@@ -62,6 +62,18 @@ For a CSV file without headings, add `--csv-no-headings` and name the columns by
 `catalog-folder`, `pictures-folder`, `absolute`, `relative` and `remove`. `--extra-pictures` does the same for
 Extras. `--no-extras` leaves out the Extras of new movies. With `--collision update`,
 `--existing-extras add` or `replace` changes those of existing movies. No picture file is replaced.
+
+`import` also reads files of [DVD Profiler, GCstar and Kodi](workflows.md#import-from-another-application).
+Notes about values that were kept, left out or changed appear on standard error. Add `--preview` to see
+the movies and notes without saving. `--rows 1-20,25` takes some movies. `--match` takes any field, such
+as `media_label` or `custom:Shelf`. `--xml-encoding cp1252` reads an XML file with another encoding.
+New custom fields of the file are added and the other settings of your catalog stay. For the
+former behaviour, which stops when they differ, add `--metadata error`.
+
+To see the movies of a Jellyfin server, run
+`amc -c movies.json import-jellyfin https://media.example.org`. Add `--apply` to save them and
+`--posters` to get the posters. The key comes from `JELLYFIN_API_KEY`, or `amc` asks for it. Never put it
+in the command.
 
 ### Titles, exports and sorting
 
@@ -176,9 +188,11 @@ selection of commonly searched or edited fields):
   watched. A first-class typed field; older catalogs that stored it as
   `extras["DateWatched"]` have it automatically promoted on load.
 - `resolution` — video track resolution string, e.g. `"1920x1080"`. Populated
-  automatically for MP4/MOV/M4V media imports via `import-media`.
+  automatically for MKV/WebM/MP4/MOV/M4V media imports via `import-media`.
 - `framerate` — video track frame rate as a floating-point number or null.
-  Populated automatically for MP4/MOV/M4V media imports.
+  Populated automatically for MKV/WebM/MP4/MOV/M4V media imports.
+- `languages`, `subtitles` — languages of the sound and subtitle tracks. Populated
+  automatically for the same files.
 
 `inspect` and `validate` also accept `--max-input-bytes` to reject a file larger
 than the given size before any format-specific parsing starts (default 1 TiB).

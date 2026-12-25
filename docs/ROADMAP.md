@@ -46,7 +46,7 @@ Use these smaller deliverables for implementation and repeatable local or CI che
 | Desktop polish | Exercise browsing, editor shortcuts, filtered selection and Undo at large fonts and narrow sizes. Extend Spanish and French dynamic prompts, error text, menu commands, and focus labels. | Verify keyboard paths and layout with real Tk widgets at several scales and with both languages. |
 | Web and mobile | Cover all layouts, phone keyboard space, filtered return, paging, batch actions and media workflows in browser emulation. Add Spanish and French for the highest-use workflows. | Test the same actions at desktop and narrow widths, including repeat submission, session expiry and lost selection. |
 | Reports and templates | Add print fixtures for long titles, missing artwork, custom tags, page breaks and old template inputs. Render in grayscale and compare the selected movie IDs, page settings and content. | Preview is read-only and the offline output contains the intended scope. |
-| External imports and media | Expand synthetic regression cases for DVD Profiler, GCstar, Kodi, CSV, and Jellyfin paging and duplicates. Exercise moved drives, multi-disc editions and ambiguous matches with disposable media trees. | Rerunning the import avoids duplicates and ambiguous relinks require a review. |
+| External imports and media | Synthetic cases for DVD Profiler, GCstar, Kodi, CSV and Jellyfin exist. Compare them with genuine exports. Exercise moved drives, multi-disc editions and ambiguous matches with disposable media trees. | Rerunning the import avoids duplicates and ambiguous relinks require a review. |
 | Web access and integrations | Expand role, permission and revocation tests across web, API and MCP. Exercise CLI exit codes, pagination, repeat writes, and safe failure on unreadable input. | Responses and saved state agree across supported entry points and rejected actions leave the catalog unchanged. |
 | Performance | Repeat matched benchmarks with desktop refresh, poster browsing, filtered batches and backup rotation. Compare with the accepted baseline at 10k, 50k, and 100k movies. | Record machine, dataset, method, and three-run medians. Investigate repeatable increases above 10%. |
 | Packaging | Verify the wheel, source archive, Windows acceptance kit, and native matrix on the exact candidate. Reconcile shipped dependencies, script inventory, and notices with the artifacts. Run hosted install and rollback when the matching CI artifacts and dispatch access are available. | Identify the tested revision, assets, checksums, and platform-specific results. |
@@ -59,7 +59,7 @@ browser-downloaded macOS package remain separate acceptance checks.
 
 The [interface checklist](upstream/interface-checklist.tsv) compares every original
 control with the desktop and web. After batch 4,
-57 of 940 distinct controls are missing on the desktop and 113 on the web. When
+53 of 940 distinct controls are missing on the desktop and 110 on the web. When
 the review began, 422 were missing on the desktop. Work through these areas in order. Update the matching checklist rows and add tests with each change.
 
 | Order | Area | Work to do |
@@ -67,7 +67,7 @@ the review began, 422 were missing on the desktop. Work through these areas in o
 | 1 | Code structure | Done: `gui.py` is split into [one module for each area](architecture.md). The Script Manager and the movie form are classes, and the main window and its menus are built in sections. The longest function left is the HTML template export. Split the others when their area changes. |
 | 2 | Extras | Done on the desktop: work with several Extras at once, sort, copy, paste, import files, and open links and pictures. Done on the web: change, check, remove, copy and sort several Extras, and show links and pictures. Done: thumbnails on the desktop. Done on the desktop and web: groups, and sorting by several fields in one or many movies. Done on the web: upload pictures, create Extras from pictures, and move to the previous or next Extra. Next: thumbnails on the web, and sorting for display only. |
 | 3 | Movie entry | Done: set default values for new movies and Extras. Done: suggest catalog values for fields such as country, category and media type. Done: edit those lists and their options. Done: list options, several values, templates and media properties for custom fields, with definition files. Done: change a movie's number or swap two. Done: choose the displayed title and how to treat leading articles. Next: drag custom fields in the movie form. |
-| 4 | Import and export | Done: map CSV columns, choose rows and update existing movies only. Done: choose and order CSV export columns, and set quoting, line breaks and column titles. Done: export SQL. Done: choose what exports do with pictures, and copy Extra pictures with HTML templates. Done: resize copied pictures in HTML template exports. Done: remember the last choices of each export, save named settings and column maps, export Extras to CSV, and sort exports and reports by three fields. Done: choose what an import does with pictures and Extras, and import CSV files without headings. Done: replacement lists for file names, and saved media import choices with fields, numbers and duplicates. Done: fill custom fields from CSV and media files. Done: sort the rows of the import review, and empty the replacement list. Next: read languages and audio channels from media files. |
+| 4 | Import and export | Done: map CSV columns, choose rows and update existing movies only. Done: choose and order CSV export columns, and set quoting, line breaks and column titles. Done: export SQL. Done: choose what exports do with pictures, and copy Extra pictures with HTML templates. Done: resize copied pictures in HTML template exports. Done: remember the last choices of each export, save named settings and column maps, export Extras to CSV, and sort exports and reports by three fields. Done: choose what an import does with pictures and Extras, and import CSV files without headings. Done: replacement lists for file names, and saved media import choices with fields, numbers and duplicates. Done: fill custom fields from CSV and media files. Done: sort the rows of the import review, and empty the replacement list. Done: read languages, subtitles and audio channels from media files. Done: notes in the import review, match by any field, reload the file and choose its text encoding. Next: import from a database. |
 | 5 | Pictures | Done: convert, resize, relink and remove pictures across a selection or a catalog, with a preview and Undo. Done: show picture size, format and path in the viewer. Done: choose storage when setting, dropping or pasting a picture. Done: rename copied pictures and export many pictures under chosen names. |
 | 6 | Loans and statistics | Done: manage loans and the borrower list, and lend or return groups. Done: show statistics as charts, with custom and Extra fields, and save them as PNG, SVG or CSV. Done: copy the numbers, remember the chart options, and copy the chart picture on Linux. |
 | 7 | Web | Done: edit catalog properties. Done: renumber movies. Done: a preferences page, About and Help. Done: delete custom fields and change their type, position and default. Done: choose selected movies for exports and reports. Done: accept dropped pictures, copy pictures with HTML exports, and show any field as a table column. |
@@ -88,15 +88,15 @@ The most useful work comes first. The checklist names the exact controls.
 2. **Script Manager:** stop at each script message on the web, translate the web
    pages of the Script Manager, and keep recent scripts on the web between sessions.
 3. **Pictures from media files:** turn the pictures of a media import into Extras.
-4. **Media details:** read languages, subtitles and audio channels.
+4. **Media details:** read languages, subtitles and channels of AVI files and discs.
 5. **Default values:** the remaining movie fields, such as titles and people.
 6. **Movie list:** group headings and check boxes in thumbnails, and hiding the
    titles below them.
 7. **Sorting:** more than three fields, and sorting Extras for display only.
 8. **Web templates and settings:** a list of template tags, saved templates, row
    colors by tag, and the choices that only the desktop Preferences have.
-9. **Import review:** choose any field to match by, set the text encoding of XML
-   files on the desktop, reload the file, and import from a database.
+9. **Import review:** import from a database, read a folder of NFO files, and
+   show extra values in the movie windows.
 10. **Custom fields in the movie form:** drag and resize them.
 11. **Editors:** syntax colors for scripts and templates, and a script debugger.
 12. **Printing:** visual report layouts and RTF.

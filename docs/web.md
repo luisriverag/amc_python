@@ -167,7 +167,7 @@ These endpoints use the same editor bearer header.
 
 | Endpoint | Request and result |
 | --- | --- |
-| `POST /api/v1/import` | Send a multipart `catalog` upload with `mode` set to `merge` or `replace`. Optional `collision`, `metadata`, `delimiter`, `csv_encoding`, `csv_quote`, `csv_extra_separator`, `csv_line_break`, `csv_no_headings`, `pictures`, `extra_pictures`, `no_extras`, `extras_existing`, and `native_encoding` match browser import. Returns a diff and a preview token. |
+| `POST /api/v1/import` | Send a multipart `catalog` upload with `mode` set to `merge` or `replace`. Optional `collision`, `match`, `rows`, `metadata`, `xml_encoding`, `dates`, `delimiter`, `csv_encoding`, `csv_quote`, `csv_extra_separator`, `csv_line_break`, `csv_no_headings`, `pictures`, `extra_pictures`, `no_extras`, `extras_existing`, and `native_encoding` match browser import. Returns a diff, `notes` about the file and a preview token. |
 | `POST /api/v1/import/apply` | Send the token as `{"preview":"..."}`. The token is single-use, expires after ten minutes, and becomes invalid if the catalog changes. |
 | `GET /api/v1/export/{format}` | Download JSON, XML, CSV, HTML, SQL, or native AMC. Use `scope=All`, `Checked`, `Filtered`, or `Selected` with `numbers=1,4`, plus `sort` and `desc`. Add `sort2`, `desc2`, `sort3` and `desc3` to sort by more fields. Filtered downloads accept the movie-list search and view options. |
 | `POST /api/v1/backup` | Send `{"name":"before-import"}` to create a named backup. Existing names return 409. |
@@ -253,10 +253,12 @@ a folder within `--media-root`
 duplicates. Catalog imports can store, copy, link or leave out pictures, and add or replace
 Extras. Copies never replace a file. The server reads linked pictures only inside the catalog folder,
 or inside `--media-root` for a media import. The browser can remember these choices. Catalog and media previews must be
-confirmed before saving. File import can also match movies by title and year or web address, take chosen
+confirmed before saving. The preview has notes about values that were kept, left out or changed. Files of DVD Profiler, GCstar
+and Kodi [work too](workflows.md#import-from-another-application). Jellyfin is on the desktop and command line only.
+File import can also match movies by title and year or any single field, take chosen
 rows, and update chosen fields of existing movies, including custom fields. **CSV columns** sets the movie
 field for a column, such as `Film name=title`. For a file without headings, use `1=title`. For CSV files, set the separator, quote character,
-text between Extras, line break text and encoding. AMC files take a native codec. For XML exports with generated image sidecars,
+text between Extras, line break text, date order and encoding. `Auto` recognizes the separator and encoding. AMC and XML files take another encoding too. To reload a file, choose it again. For XML exports with generated image sidecars,
 the browser downloads a ZIP containing the catalog and its sidecars. Restore
 requires selecting a named backup and confirming replacement. Duplicate
 merges fill blank scalar fields in the selected record and preserve removed

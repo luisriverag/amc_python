@@ -34,7 +34,12 @@
 | `identity.py`, `insights.py` | Persistent IDs, activity, copy profiles and collection reports | Display layout |
 | `review.py`, `maintenance.py`, `rescan.py` | Health and duplicate review, field comparisons, cleanup and media matching | Confirmation dialogs |
 | `write_guard.py`, `portable.py` | Cooperative write protection and collection archives respectively | UI selection state |
-| `connectors.py` | DVD Profiler, GCstar, Kodi and Jellyfin metadata import | Applying a merge to the working catalog |
+| `connectors.py` | Reading movies from a Jellyfin server | Applying a merge to the working catalog |
+| `import_xml.py`, `import_dvdprofiler.py`, `import_gcstar.py`, `import_kodi.py`, `import_values.py` | Safe XML reading, the files of other programs, and their numbers, dates and lists | Applying a merge to the working catalog |
+| `csv_reader.py`, `csv_sources.py` | Reading CSV files, and recognizing their encoding, separator and headings | Widgets and pages |
+| `import_fit.py`, `import_notes.py` | Fitting incoming movies to the catalog file, and the notes of the review | Saving |
+| `media_tracks.py` | Sound and subtitle tracks of Matroska and MP4 files | Movie fields |
+| `gui_jellyfin.py`, `cli_import.py` | The Jellyfin window and the import commands | Format-specific rules |
 | `advanced_search.py`, `workspace.py`, `translations.py` | Filter rules, desktop customization and translated strings | File format policy |
 | `grouping.py`, `web_grouping.py` | How movies form groups, and the group controls of the web catalog | Widgets and catalog changes |
 | `search_sites.py` | The list of web search addresses, its checks, and filling in the fields | Opening a website |

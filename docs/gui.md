@@ -677,7 +677,7 @@ field. Saved movie values stay when you change these options:
 - **Text after the value** shows a unit, such as `cm`, beside the field.
 - **Default for new movies** fills the field in **Add Movie**. A date can be `Today`.
 - **Fill from media file** fills the field during a media import, such as with the
-  folder name or the frame rate. Volume labels and audio channels stay blank.
+  folder name or the frame rate. Volume labels stay blank.
   Text that does not fit the field's type is left out.
 - **Several values** splits the field at one separator for groups and statistics.
   Separators inside parentheses do not count. **Remove text in parentheses** drops notes such as
@@ -773,7 +773,8 @@ opens its directory.
 Use **File → Recover from Snapshot** to open a backup and save the recovered
 catalog under a new filename. Keep the original until you verify the copy.
 CSV import first asks how to read the file: the separator, the encoding, the quote
-character, the text between Extras, and text that stands for a line break. The
+character, the text between Extras, text that stands for a line break, and the order of
+dates such as 03/04/2020. The separator and encoding are recognized. The other
 last answers are offered next time. **Columns** in the review window sets the movie
 field for each CSV column. Use **Save** there to keep the columns under a name.
 When a file has the same headings as a saved map or your last import, the review
@@ -781,8 +782,8 @@ window offers **Use saved columns**. Nothing changes until you choose it.
 
 The review window lists every incoming movie and the existing movie it matches.
 Uncheck rows to leave them out. **Match by** compares the movie number, the title
-and year, or the web address. If several existing movies share a title and year,
-none of them matches. Matching movies can be kept, skipped, replaced or updated.
+and year, or any single field, including custom fields. Upper and lower case do not matter. If several
+existing movies share the value, none of them matches. Matching movies can be kept, skipped, replaced or updated.
 An update changes only the selected fields, and ignores blank values unless you
 turn that off. The list includes the custom fields that the file has values for. It
 never changes the borrower. Click a heading to sort the incoming movies. This does not
@@ -859,7 +860,8 @@ subfolders and file types to include. Then choose:
   it. You can save the
   list to a text file and open it again.
 - **Join the parts of one movie**: makes one movie from files such as `CD1` and `CD2`.
-- **Media details**: read them now, later, or not at all.
+- **Media details**: read them now, later, or not at all. MKV, WebM, MP4, M4V and MOV files give
+  their languages, subtitles and audio channels too.
 - **Pictures**: use a picture with the name of the movie file, or the name `folder`. Link it,
   store it in the catalog, or copy it. A copy never replaces another file.
 - **Numbers**: continue after the highest number, or use free numbers first.
@@ -871,6 +873,11 @@ If a saved folder is gone, the window says so. All movies are added at once, so
 cancelling or a problem adds nothing. One Undo removes them.
 
 ## Import choices
+
+**Notes about this file** says which values were kept as extra values, left out or changed. See
+[Import from another application](workflows.md#import-from-another-application). **Text encoding**
+reads XML and AMC files with another encoding, and **Reload** reads the file again after
+you change it. Your other choices stay.
 
 The import review has **Pictures and Extras**. Keep pictures as they are, store them, copy
 them, link them with a full or relative path, or leave them out. Extra pictures have their

@@ -113,23 +113,70 @@ Choose a matching filename extension. Export NFO writes movie metadata.
 
 ## Import from another application
 
-Use **File → Import DVD Profiler, GCstar or NFO** or **Import Jellyfin**.
-Review movie-number collisions before confirming. Choose Keep both to
-renumber incoming movies. Files are limited to 32 MiB. Imports leave
-the source unchanged and do not download artwork.
+On the desktop, use **File → Import DVD Profiler, GCstar or NFO**, **Import Catalog** or
+**Import Jellyfin**. On the web, use **Manage catalog → Import**. On the command line, use
+`import` or `import-jellyfin`. The source file never changes.
 
-| Source | Direction and fields |
+Every import has a review before anything is saved, and one Undo removes it. The command line
+saves at once, so add `--preview` to look first. `import-jellyfin` previews unless you add
+`--apply`. A failed import changes nothing and leaves no files.
+
+Choose **Keep both** to give incoming movies new numbers. Files from other programs can have
+32 MiB.
+
+| Source | What is read |
 | --- | --- |
-| DVD Profiler XML | Import DVD entries with titles, year, runtime, country, genres, classification, overview and UPC as media label |
-| GCstar movie collection | Import item titles, director, country, year, numeric runtime, format and synopsis |
-| Kodi movie NFO | Import titles, directors, actors, year, runtime, genres, plot and rating. Export omits actors |
-| Jellyfin | Import movie names, original titles, release years, runtime, genres, overview and source ID |
+| DVD Profiler XML | Titles, year, date, runtime, countries, genres, rating system, people with roles, formats, sound, subtitles, discs, box sets, loans, reviews, notes and cover pictures beside the file |
+| GCstar `.gcs` and XML | Films and TV series: titles, people with roles, year, runtime, rating, formats, sound, subtitles, loans, dates and pictures. Other GCstar collections, such as books, are refused |
+| Kodi NFO | Movies, series, episodes and the single-file library export: titles, people with roles, ratings, dates, set, stream details and local artwork |
+| CSV | Files of Excel, LibreOffice, Letterboxd, IMDb lists, Movie Collector and similar programs. See below |
+| Jellyfin | Movies of one server: titles, people, year, runtime, genres, rating, overview, dates, sound, subtitles and, if you ask, posters |
 
-For Jellyfin, enter the HTTPS address of a trusted server and a token for
-that server. The desktop reads paginated [Items results](https://github.com/jellyfin/jellyfin/blob/master/Jellyfin.Api/Controllers/ItemsController.cs)
-and keeps the token out of saved preferences. It follows no redirects. A
-failed page aborts the preview. The adapter has been tested with simulated
-responses. Verify against your server using a scratch catalog.
+### Notes in the review
+
+The review lists what is special about a file under **Notes about this file**. Read them first.
+
+- **Kept as extra values** names values that have no movie field, such as a tagline or a price.
+  The file keeps them, but the movie windows do not show them. Add a custom field with the same name before the
+  import to see and edit one.
+- An AMC catalog has no place for extra values. There they become lines in the comments of new
+  and replaced movies.
+- **Not imported** names what is left out, such as the birth years of actors.
+- A value that cannot be read, such as a runtime of "long", is kept as an extra value too.
+- Pictures that were not found keep their link. Web addresses of pictures are kept as extra
+  values. AMC Python does not download them.
+- An AMC catalog holds Western European letters only. Other letters stop the import. Leave those
+  movies out, or save the catalog as JSON first.
+
+Updates of existing movies change only the fields you choose. They do not add extra values and
+never change loans. Dates of loans are kept as extra values, not as loan history. Every disc
+of a DVD Profiler entry stays in one movie. A box and each movie in it become separate movies.
+
+### CSV files from other programs
+
+The encoding, the separator and the date order are recognized. You can change them. Common
+English, German, French, Spanish and Italian headings are matched to fields, and the notes name
+them. **Columns** in the review changes the choice. Ratings out of 5 or 100 are changed to a
+scale of 10. Runtimes such as `1h 42min` and `1:42` become minutes. In dates such as
+`03/04/2020`, choose whether the day or the month comes first if the file does not show it.
+
+### Text encoding, reload and matching
+
+If accents look wrong, choose **Text encoding** in the desktop review. **Reload** reads the file
+again after you change it. **Match by** can use any field, including custom fields.
+
+### Jellyfin
+
+Enter the HTTPS address of your server and an API key. The key is sent only to that address, is
+not saved, and never follows a redirect. A server with a certificate that your computer does
+not trust is refused. If a page fails or the answer stops, nothing is imported. This import is not
+on the web, because the web server would have to connect to an address from a browser.
+
+### Limits
+
+These readers were tested with invented files and a simulated Jellyfin server. That does not
+prove that every real export works. Test yours with a copy of your catalog. Imports from
+a database, and from a whole folder of NFO files at once, are not possible.
 
 ## Browser installation and remaining checks
 

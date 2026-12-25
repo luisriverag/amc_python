@@ -307,6 +307,8 @@ def import_notes(
                 "see one, add a custom field with the same name before the import."
             )
         )
+    if any(loose_values(movie, field_tags(incoming.metadata)) for movie in before):
+        result.append(note("Updates of existing movies do not take extra values."))
     if any(movie.borrower for movie in incoming):
         result.append(note("New movies keep their borrower. Updates never change loans."))
     return result

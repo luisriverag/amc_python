@@ -11,6 +11,8 @@ or automate catalog work with the CLI, REST API or optional MCP server.
 
 ## Download packages
 
+For testing on copies, see the [0.9.5 RC 1 guide](docs/rc-0.9.5.md).
+
 Before upgrading, back up your catalog and pictures. The [upgrade and rollback steps](docs/rc-0.9.3.md#upgrade-and-rollback) show how.
 
 Download the desktop installers from the [v0.9.3 release](https://github.com/luisriverag/amc_python/releases/tag/v0.9.3).

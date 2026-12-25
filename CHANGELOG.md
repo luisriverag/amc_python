@@ -5,7 +5,9 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ## [Unreleased]
 
-These changes are planned for 0.9.5. **Before upgrading**, back up your catalog, pictures, scripts and templates together.
+## [0.9.5rc1] - 2026-12-25
+
+A candidate for testing on copies. **Before upgrading**, back up your catalog, pictures, scripts and templates together. See [what to try and how to go back](docs/rc-0.9.5.md). Stable updates stay on 0.9.3.
 
 ### Changed
 

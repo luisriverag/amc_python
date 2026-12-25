@@ -57,6 +57,9 @@ def window(
         pytest.skip("needs a screen of 1024x768")
     real_root.tk.call("tk", "scaling", 1.5 * 96 / 72)
     monkeypatch.setattr(tk.Misc, "wait_window", lambda *_: None)
+    # Windows use the space that a screen has, so a larger one must look like the small one.
+    monkeypatch.setattr(tk.Misc, "winfo_screenwidth", lambda *_: SCREEN[0])
+    monkeypatch.setattr(tk.Misc, "winfo_screenheight", lambda *_: SCREEN[1])
     path = tmp_path / "prefs.json"
     save_preferences(replace(GuiPreferences(), language=request.param), path)
     window = _open_window(real_root, tmp_path)

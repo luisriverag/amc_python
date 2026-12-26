@@ -12,12 +12,56 @@ from tkinter import ttk
 import certifi
 from tkinterweb import HtmlFrame
 
+from amc.application import CatalogService
 from amc.gui import CatalogWindow, main, set_app_icon, startup_catalog
 from amc.gui_common import BUNDLED_SCRIPTS
 from amc.model import Movie
 from amc.preferences import default_preferences_path
 from amc.script_runtime import preview_catalog_script, validate_catalog_script
-from amc.storage import default_catalog_path
+from amc.storage import default_catalog_path, load
+
+
+def smoke_test_maintenance_scripts(service: CatalogService, original: Movie) -> None:
+    cases = (
+        ("SwapFields.ifs", {"selected_fields": ("director", "producer")}),
+        (
+            "XMLImport.ifs",
+            {
+                "inputs": ("source.xml", "Example"),
+                "pick_indices": (0,),
+                "file_inputs": {
+                    "source.xml": (
+                        b'<AntMovieCatalog><Catalog><Contents><Movie OriginalTitle="Example" '
+                        b'TranslatedTitle="Example" Year="2001"/></Contents></Catalog></AntMovieCatalog>'
+                    ),
+                },
+            },
+        ),
+        ("Add Actor Extra.ifs", {"parameters": {"Actor": "Example Actor"}}),
+    )
+    for name, options in cases:
+        before = service.path.read_bytes()
+        preview = preview_catalog_script(
+            BUNDLED_SCRIPTS / name, original, metadata=service.catalog.metadata, **options
+        )
+        if not preview.changes or service.path.read_bytes() != before:
+            raise RuntimeError(f"Bundled {name} did not produce a read-only preview")
+        service.apply_script_movies([preview.movie], script_name=name)
+        saved = load(service.path).get(original.number)
+        if name == "SwapFields.ifs" and (saved.director, saved.producer) != (
+            "Producer",
+            "Director",
+        ):
+            raise RuntimeError("Bundled field swap did not persist")
+        if name == "XMLImport.ifs" and saved.year != 2001:
+            raise RuntimeError("Bundled XML import did not persist")
+        if name == "Add Actor Extra.ifs":
+            (actor,) = saved.extras["native_supplementary_records"]
+            if actor["title"] != "Example Actor":
+                raise RuntimeError("Bundled actor Extra did not persist")
+        service.undo()
+        if load(service.path).get(original.number) != original:
+            raise RuntimeError(f"Undo did not restore the catalog after {name}")
 
 
 def smoke_test(directory: Path) -> None:
@@ -33,7 +77,10 @@ def smoke_test(directory: Path) -> None:
         expected = json.loads(
             (BUNDLED_SCRIPTS / "bundled-scripts.json").read_text(encoding="utf-8")
         )
-        if scripts != set(expected) or not {"SwapFields.ifs", "Add Actor Extra.ifs"} <= scripts:
+        if (
+            scripts != set(expected)
+            or not {"SwapFields.ifs", "XMLImport.ifs", "Add Actor Extra.ifs"} <= scripts
+        ):
             raise RuntimeError(f"unexpected bundled scripts: {sorted(scripts)}")
         inventory = json.loads((BUNDLED_SCRIPTS / "inventory.json").read_text(encoding="utf-8"))
         if set(inventory) != scripts | {p.name for p in BUNDLED_SCRIPTS.glob("*.pas")}:
@@ -66,24 +113,13 @@ def smoke_test(directory: Path) -> None:
         )
         if replay.movie.original_title != "Example" or replay.movie.year != 2004:
             raise RuntimeError("Bundled OMDb recording failed")
-        swapped = preview_catalog_script(
-            BUNDLED_SCRIPTS / "SwapFields.ifs",
-            Movie(director="Director", producer="Producer"),
-            selected_fields=("director", "producer"),
-        )
-        actor = preview_catalog_script(
-            BUNDLED_SCRIPTS / "Add Actor Extra.ifs",
-            Movie(title="Example"),
-            parameters={"Actor": "Example Actor"},
-        )
-        if swapped.movie.director != "Producer" or swapped.movie.producer != "Director":
-            raise RuntimeError("bundled field-swap script failed")
-        if actor.movie.extras["native_supplementary_records"][0]["title"] != "Example Actor":
-            raise RuntimeError("bundled actor-extra script failed")
         window = CatalogWindow(
             root, default_catalog_path(directory), preferences_path=directory / "prefs.json"
         )
-        movie = window.service.add(Movie(title="Example"))
+        movie = window.service.add(
+            Movie(original_title="Example", year=1998, director="Director", producer="Producer")
+        )
+        smoke_test_maintenance_scripts(window.service, window.service.catalog.get(movie.number))
         window.refresh(reveal=movie.number)
         window.table.selection_set(str(movie.number))
         root.deiconify()

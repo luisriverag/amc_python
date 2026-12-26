@@ -729,7 +729,9 @@ focus visually. Windows UI Automation exposed named menus and reported an
 unnamed pane during search, movie-list and toolbar traversal and in the Add
 Movie dialog. A listener heard Narrator say “pane” during the pass. The
 announcement could not be tied to a specific control, so per-control spoken
-label verification remains open. The
+label verification remains open. AMC Python puts the current Search, movie
+list, Add Movie, or Edit Movie label in the window title when that control
+has focus. The title uses the selected interface language. The
 batch **Set Pictures**, **Assign Pictures**, and **Clear Pictures**
 actions cover sharing one picture, assigning a distinct picture per movie, and
 clearing pictures across an extended selection; the edit dialog's **Crop**

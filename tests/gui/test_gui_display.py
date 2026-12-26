@@ -2731,6 +2731,8 @@ def test_media_scan_confirms_new_file(real_root, tmp_path):
 
 
 def test_keyboard_palette_and_focus_labels(real_root, tmp_path):
+    from dataclasses import replace
+
     from amc.accessibility import palette
 
     window = _open_window(real_root, tmp_path)
@@ -2740,6 +2742,17 @@ def test_keyboard_palette_and_focus_labels(real_root, tmp_path):
     window.search_entry.event_generate("<F6>")
     real_root.update()
     assert real_root.focus_get() is window.table
+    assert real_root.title().endswith(" — Movies")
+    window.action_buttons["Add"].focus_force()
+    real_root.update()
+    assert real_root.focus_get() is window.action_buttons["Add"]
+    assert real_root.title().endswith(" — Add Movie")
+    window.table.selection_set("1")
+    real_root.update()
+    window.action_buttons["Edit"].focus_force()
+    real_root.update()
+    assert real_root.focus_get() is window.action_buttons["Edit"]
+    assert real_root.title().endswith(" — Edit Movie")
     palette(window)
     real_root.update()
     dialog = next(top for top in _toplevels(real_root) if top.title() == "Find a command")
@@ -2749,6 +2762,19 @@ def test_keyboard_palette_and_focus_labels(real_root, tmp_path):
     assert results.size() == 1
     assert "Smart Collections" in results.get(0)
     dialog.destroy()
+    for language, search, movies, add in (
+        ("es", "Buscar en el catálogo", "Películas", "Añadir película"),
+        ("fr", "Chercher dans le catalogue", "Films", "Ajouter un film"),
+    ):
+        window._preferences = replace(window._preferences, language=language)
+        for control, label in (
+            (window.search_entry, search),
+            (window.table, movies),
+            (window.action_buttons["Add"], add),
+        ):
+            control.focus_force()
+            real_root.update()
+            assert real_root.title().endswith(f" — {label}")
 
 
 def test_workspace_theme_and_shortcuts(real_root, tmp_path, monkeypatch):

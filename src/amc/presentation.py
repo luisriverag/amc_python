@@ -83,6 +83,7 @@ class FolderNames:
 
     below: dict[Path, dict[str, Path | None]] = field(default_factory=dict)
     inside: dict[Path, dict[str, Path | None]] = field(default_factory=dict)
+    roots: dict[Path, tuple[Path, ...]] = field(default_factory=dict)
 
 
 def _is_file(path: Path) -> bool:
@@ -105,7 +106,7 @@ def linked_picture_path(
     of falling straight back to the basename, and recover component casing
     when the catalog and picture folder are opened on Linux.
 
-    *names* remembers the files of the folders while many links are resolved.
+    *names* remembers the catalog roots and folder contents for one operation.
     *allowed* says which files may be used. No other file is looked for on the disk.
     """
     names = names or FolderNames()
@@ -115,7 +116,11 @@ def linked_picture_path(
     windows_path = PureWindowsPath(picture)
     normalized = Path(picture.replace("\\", "/"))
     path = Path(*windows_path.parts[1:]) if windows_path.drive else normalized
-    catalog_roots = list(dict.fromkeys((catalog_path.parent, catalog_path.resolve().parent)))
+    if catalog_path not in names.roots:
+        names.roots[catalog_path] = tuple(
+            dict.fromkeys((catalog_path.parent, catalog_path.resolve().parent))
+        )
+    catalog_roots = names.roots[catalog_path]
     candidates = [path] if path.is_absolute() else [root / path for root in catalog_roots]
     if normalized.is_absolute() and normalized != path:
         candidates.insert(0, normalized)
@@ -160,9 +165,11 @@ def _case_insensitive_path(root: Path, relative: Path, names: FolderNames) -> Pa
     for part in relative.parts:
         if part in ("", "."):
             continue
-        if part == ".." or not current.is_dir():
+        if part == "..":
             return None
         if current not in names.inside:
+            if not current.is_dir():
+                return None
             try:
                 names.inside[current] = _child_names(current)
             except OSError:

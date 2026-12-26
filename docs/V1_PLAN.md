@@ -91,6 +91,38 @@ The proposed first stable release has five commitments.
 | [CI for the release commit](https://github.com/luisriverag/amc_python/actions/runs/50021694589) | All 13 jobs passed. Ubuntu 3.11 reported 956 tests passed, two skipped and 81% coverage. The configured floor is 80%, below the 82% planning target. |
 | [Performance comparison](verification-0.8.0.md#performance) | At 100,000 rows, opening took 3.91 s versus 2.30 s and saving took 3.96 s versus 2.65 s. The CPUs differed. Reproduce on one machine before assigning a cause or setting a new budget. |
 
+### Windows benchmark comparison
+
+On December 26, 2026, 0.7.1, 0.8.1, and the 0.9.5rc3 development snapshot
+were measured on the same Windows 10 22H2 host with an Intel Celeron N4020,
+4 GB of RAM, and Python 3.12.14. Each version generated the same numbered
+synthetic records with the same titles and years. Each size used a fresh
+process and three warm-cache repetitions. Times are medians in seconds and
+memory is the Windows process peak working set. The test uses JSON and a
+two-column Tk table. [Benchmark script](../tools/benchmark_catalog.py)
+
+| Movies | Revision | Open | Search | Save | Populate table | Scroll | Peak MiB |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 10,000 | v0.7.1 | 1.4562 | 0.0182 | 1.4432 | 0.2821 | 0.0843 | 74.0 |
+| 10,000 | v0.8.1 | 1.0575 | 0.0174 | 1.2066 | 0.2205 | 0.0747 | 74.5 |
+| 10,000 | `3290668` | 0.8347 | 0.0143 | 1.1531 | 0.2019 | 0.0738 | 78.5 |
+| 50,000 | v0.7.1 | 4.8972 | 0.0882 | 6.6940 | 0.9513 | 0.0936 | 219.8 |
+| 50,000 | v0.8.1 | 4.6846 | 0.0829 | 6.5579 | 0.9862 | 0.0954 | 220.9 |
+| 50,000 | `3290668` | 4.2881 | 0.0759 | 5.6843 | 0.9237 | 0.0909 | 227.2 |
+| 100,000 | v0.7.1 | 10.4464 | 0.1656 | 12.5899 | 2.2824 | 0.1144 | 400.6 |
+| 100,000 | v0.8.1 | 9.6065 | 0.1691 | 12.9575 | 1.9293 | 0.1067 | 399.0 |
+| 100,000 | `3290668` | 8.4652 | 0.1405 | 11.0008 | 1.8235 | 0.1029 | 405.3 |
+
+No measured increase exceeded the 10% review threshold against either release.
+The full desktop refresh, history, poster browsing, filtered batches and backup
+rotation still need separate measurements.
+
+A separate CSV import with 2,000 missing picture links and 500 unrelated files
+took a median of 3.70 seconds before caching catalog locations and 2.16 seconds
+with the cache. Both used three alternating runs under coverage on the same
+host. The regression test checks that the import resolves the source catalog
+once and reports all 2,000 missing pictures.
+
 ## Sequence and dependencies
 
 Version labels below are **engineering milestones**. Combine short milestones

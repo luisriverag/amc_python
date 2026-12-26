@@ -8,7 +8,24 @@ The source for this check was the genuine [expanded AMC fixture](../tests/fixtur
 - [Hosted transfer run 50190048378](https://github.com/luisriverag/amc_python/actions/runs/50190048378) previously passed all nine combinations of archive production and restoration on Windows, Ubuntu, and macOS. The current development code also downloaded the archives produced on its macOS and Ubuntu runners and restored both in fresh directories on Windows. The verifier checked the records, persistent IDs, embedded picture, linked poster and Extra bytes, and template.
 - Interchange preflight reopened both movies in all three formats. AMC interchange reported omitted or changed persistent identity metadata. XML also reported changed or omitted native metadata and Extras. CSV also reported changes to Extras on both movies and omitted or changed native metadata. Use the AMC Python working copy or portable archive when retaining Python-specific metadata. Interchange preflight does not exercise another app.
 
-The new original application save and comparison is **blocked**. The installed AMC 4.2.3.3 executable did not expose a controllable window after two launch attempts. The pre-save Python file is ready with its original sidecars. The older [original AMC save/reopen evidence](../tests/fixtures/README.md#amc-4232-fixture-capture-and-reopen-test) remains scoped to its files and producer. The new comparison still needs an observed save in original AMC followed by a check of records, IDs, settings, Extras, and artwork in Python.
+On December 26 the current Windows development build repeated the edit and
+interchange preflight. The reopened working copy kept the edited comment,
+both persistent IDs and the ordered custom field definitions. The linked
+image files kept their original hashes. The build also restored a newly
+produced Windows transfer archive and the earlier hosted Ubuntu and macOS
+archives in separate empty folders.
+
+The new original application save and comparison is **blocked**. On December 26,
+2026, passing a fresh scratch copy and its sidecars to installed AMC 4.2.3.3
+at startup produced the window title `Roundtrip.amc - Ant Movie Catalog`.
+The Windows control helper timed out on the first attempt. On a later retry
+it listed windows but did not expose the original AMC window, and launching
+AMC through the helper returned `accessibility window-opened handler did not
+become ready`. Both scratch copies retained the SHA-256 of the pre-save copy.
+The older [original AMC save/reopen evidence](../tests/fixtures/README.md#amc-4232-fixture-capture-and-reopen-test)
+remains scoped to its files and producer. The new comparison still needs an
+observed save in original AMC followed by a check of records, IDs, settings,
+Extras, and artwork in Python.
 
 ## Verified v1 script set
 
@@ -20,12 +37,59 @@ The v1 support set covers three local workflows. These scripts require no live p
 | `XMLImport.ifs` | In the CLI, select an XML input, choose the matching movie and review the imported fields before applying. |
 | `Add Actor Extra.ifs` | Use the bundled AMC Python maintenance script to add an actor credit and role to a movie’s Extras. This script is additional to the 242 upstream entries. |
 
-The [integration tests](../tests/integration/test_release_workflows.py) cover preview without writes, injected save failure, retry, reopen and Undo for all three scripts in AMC and JSON. The text and actor maintenance scripts also have [native package smoke coverage](../tools/packaging/desktop.py). Repeat the package checks on the frozen release candidate.
+The [integration tests](../tests/integration/test_release_workflows.py) cover
+preview without writes, injected save failure, retry, reopen and Undo for all
+three scripts in AMC and JSON. The [native package smoke test](../tools/packaging/desktop.py)
+runs all three on a scratch AMC catalog and checks preview, apply, reopen and
+Undo. The XML input is supplied through an approved virtual filename. Repeat
+the package checks on the frozen release candidate.
+
+## Package verification
+
+On December 26, 2026, the [hosted CI run for `3290668`](https://github.com/luisriverag/amc_python/actions/runs/51834576912)
+passed all 13 jobs, including Windows and Ubuntu tests on Python 3.10 through
+3.13, the four native desktop package jobs, and the container job.
+
+On Windows 10 22H2, the downloaded acceptance kit passed its SHA-256 manifest
+and packaged smoke test. Its executable SHA-256 was
+`7f95c288ba352ce47caa41e4f0d04cb3322322bfc6333dc22481da4780c2c5a2`.
+A local 0.9.5rc3 development build with the expanded maintenance script checks
+also passed the acceptance kit in an isolated profile. Its executable SHA-256
+was `688050799af872bb0cf761e0f9fa058863ddca8ba8cffb469c4c68f49530ced9`.
+The rebuild that includes the picture-link cache passed both the build-time
+packaged smoke test and the extracted Windows acceptance kit. Its executable
+SHA-256 was `601b9c874cc9c0be69ca1791aff1151e6cb900abd89d49e7e328834255510c04`.
+The source archive, wheel build, isolated wheel install and installed entry
+point checks passed on the same machine.
+
+After the picture-link fix, the Windows repository check passed with 3,400
+tests passed, 115 skipped, and 93% coverage. It also validated seven fixture
+manifests, 13 native fixture expectations, and the retained license inventory.
+A separate run against the installed AMC script directory passed all 222
+installer workflow and recorded provider tests.
+
+The hosted Linux and both macOS artifact archives matched the GitHub artifact
+digests and contained the repository's license and third-party notices. The
+Linux package declared Debian version `0.9.5~rc3` and architecture `amd64`.
+Its payload contained 29 runtime license files and the bundled script
+manifest. Screen-reader speech and physical macOS and Linux acceptance remain
+open.
+
+Windows upgrade and rollback were rehearsed in disposable profiles with the
+0.8.1, 0.8.2, and 0.9.3 release executables, each checked against its GitHub
+asset digest. Each release created a scratch catalog, the local 0.9.5rc3
+executable reopened and extended it, and the same earlier release reopened
+and extended it again. The rehearsal checked retention of preferences and
+restored the original catalog byte for byte before reopening it on the earlier
+release. All three paths passed again with the picture-link cache rebuild.
+The Linux and macOS package upgrade workflow remains open for this candidate.
 
 ## Installer script audit
 
 The December 25, 2026 Linux sweep covered all 242 upstream entries. It returned
 105 previews, reached 116 unrecorded requests, and stopped at 21 other blockers.
+Windows reproduced those counts on December 26. All 242 installed script
+hashes matched the ledger, and 174 focused installer workflow tests passed.
 The remaining blockers are prompts and files that the unattended sweep does not
 supply, placeholder answers a script rejects, and one invalid option default.
 The December 22 Windows sweep, before these runtime additions, returned 82, 132 and 28.
@@ -119,7 +183,7 @@ replaces that one unit with its own approved HTTPS request and launches nothing.
 
 ### Dated live checks
 
-On December 22, 2026, the original `Moviecovers (FR).ifs` retrieved metadata for
+On December 22 and 26, 2026, the original `Moviecovers (FR).ifs` retrieved metadata for
 *Casablanca* (1942) and *Metropolis* (1927). Both previews left the scratch AMC
 file untouched. An injected write failure left the catalog unchanged, then
 retry saved the result and Undo restored the original record after reopen.

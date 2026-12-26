@@ -34,6 +34,8 @@ def install(window: CatalogWindow) -> None:
         window.search_entry: "Search catalog",
         window.table: "Movies. Enter edits, Space toggles checked, Control+A selects all results.",
         window.thumbnail_canvas: "Poster results",
+        window.action_buttons["Add"]: "Add Movie",
+        window.action_buttons["Edit"]: "Edit Movie",
     }
     window._focus_names = names
     for widget, name in names.items():
@@ -67,7 +69,7 @@ def full_screen(window: CatalogWindow) -> None:
 
 
 def focus_title(window: CatalogWindow, name: str, event: tk.Event) -> None:
-    suffix = " — " + name.split(".")[0] if name else ""
+    suffix = " — " + local(window, name.split(".", 1)[0]) if name else ""
     window.winfo_toplevel().title(f"AMC Python — {window.path.name}{suffix}")
 
 

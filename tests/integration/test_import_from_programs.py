@@ -2,6 +2,7 @@
 
 import json
 import re
+from pathlib import Path
 
 import pytest
 from PIL import Image
@@ -179,18 +180,28 @@ def test_pictures_of_every_kind(tmp_path):
     assert "Film 3" in result.problems[0] and outside.is_file()
 
 
-def test_many_missing_pictures_do_not_take_long(tmp_path):
-    import time
-
+def test_many_missing_pictures_reuse_the_catalog_location(tmp_path, monkeypatch):
     source = tmp_path / "source"
     source.mkdir()
     for number in range(500):
         (source / f"other{number}.txt").touch()
     rows = "".join(f"Film {number},Images\\{number}.jpg\n" for number in range(2000))
-    (source / "list.csv").write_text("Title,Picture\n" + rows, encoding="utf-8")
-    start = time.monotonic()
-    incoming = service_for(tmp_path).prepare_import(source / "list.csv")
-    assert "not found: 2000" in messages(incoming) and time.monotonic() - start < 5
+    csv_path = source / "list.csv"
+    csv_path.write_text("Title,Picture\n" + rows, encoding="utf-8")
+    service = service_for(tmp_path)
+    resolve = Path.resolve
+    resolutions = 0
+
+    def count_source_resolutions(path, *args, **kwargs):
+        nonlocal resolutions
+        if path == csv_path:
+            resolutions += 1
+        return resolve(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "resolve", count_source_resolutions)
+    incoming = service.prepare_import(csv_path)
+    assert "not found: 2000" in messages(incoming)
+    assert resolutions == 1
 
 
 def test_media_files_can_be_added_to_an_amc_catalog(tmp_path):

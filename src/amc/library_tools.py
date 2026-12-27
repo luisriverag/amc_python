@@ -13,6 +13,7 @@ from PIL import Image, ImageOps
 from .media import DEFAULT_MEDIA_EXTENSIONS, MAX_MEDIA_PICTURE_BYTES, MEDIA_PICTURE_EXTENSIONS
 from .model import Movie
 from .presentation import poster_source
+from .report_rtf import render_rtf
 from .supplementary import extra_picture, supplementary_rows
 from .title_display import shown_title
 
@@ -67,12 +68,16 @@ def render_report(
     paper: str = "",
     margin: int = 14,
     catalog_path: Path | None = None,
+    layout: str = "table",
+    output: str = "html",
 ) -> str:
     """Standalone, escaped, offline report. No catalog markup or linked media runs."""
     if template not in REPORTS or lang not in LABELS:
         raise ValueError("Unknown report template or language")
     if paper not in ("", "A4", "A5", "Letter") or not 5 <= margin <= 40:
         raise ValueError("Invalid page size or margin")
+    if layout not in ("table", "compact", "cards") or output not in ("html", "rtf"):
+        raise ValueError("Invalid report layout or format")
     labels = LABELS[lang]
     heading = labels[REPORTS.index(template)]
     fields = ["title", "year", "director", "borrower", "category"]
@@ -81,18 +86,30 @@ def render_report(
     titles = dict(
         zip(("title", "year", "director", "borrower", "category"), labels[3:8], strict=True)
     )
+    entries = (
+        (m, [shown_title(m) if k == "title" else str(getattr(m, k) or "") for k in fields])
+        for m in movies
+        if template != "Loans" or m.borrower
+    )
+    if output == "rtf":
+        return render_rtf(
+            entries,
+            template,
+            heading,
+            labels[8],
+            {k: titles[k] for k in fields},
+            paper,
+            margin,
+            landscape,
+            layout,
+        )
     heads = "".join(f"<th scope='col'>{titles[k]}</th>" for k in fields)
     rows = []
     count = 0
     artwork_size = 0
-    for m in movies:
-        if template == "Loans" and not m.borrower:
-            continue
+    for m, values in entries:
         count += 1
-        cells = "".join(
-            f"<td>{html.escape(str(shown_title(m) if k == 'title' else getattr(m, k) or ''))}</td>"
-            for k in fields
-        )
+        cells = "".join(f"<td>{html.escape(value)}</td>" for value in values)
         details = ""
         if template == "Details":
             details = html.escape(m.description)
@@ -108,12 +125,31 @@ def render_report(
                         artwork.append(frame)
                 if artwork:
                     details += "<div class='artwork'>" + "".join(artwork) + "</div>"
+        if layout == "cards":
+            metadata = "".join(
+                f"<dt>{titles[key]}</dt><dd>{html.escape(value)}</dd>"
+                for key, value in zip(fields[1:], values[1:], strict=True)
+                if value
+            )
+            rows.append(
+                f"<article><h2>#{m.number} {html.escape(values[0])}</h2><dl>{metadata}</dl>"
+                f"<div class='description'>{details}</div></article>"
+            )
+            continue
         detail_row = (
             f"<tr><td class='description' colspan='{1 + len(fields)}'>{details}</td></tr>"
             if details
             else ""
         )
         rows.append(f"<tbody><tr><th scope='row'>{m.number}</th>{cells}</tr>{detail_row}</tbody>")
+    content = "".join(rows)
+    if layout == "cards":
+        content = f"<main>{content}</main>"
+    else:
+        content = (
+            f"<div class='report-table' role='region' aria-label='{heading}' tabindex='0'>"
+            f"<table><thead><tr><th>#</th>{heads}</tr></thead>{content}</table></div>"
+        )
     printing = (
         """<script src="/catalog-keys.js" defer></script><button id="print-report">"""
         if online
@@ -121,17 +157,24 @@ def render_report(
     )
     orientation = "landscape" if landscape else "portrait"
     orientation = (paper + " " + orientation).strip()
-    return f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><title>{heading} · AMC Python</title>
+    return f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>{heading} · AMC Python</title>
 <style>@page{{size:{orientation};margin:{margin}mm}}body{{font:11pt/1.45 system-ui;color:#162739;margin:4%}}
 h1{{font:700 24pt Georgia}}table{{width:100%;border-collapse:collapse;text-align:left}}thead{{display:table-header-group}}
 td,th{{padding:7px;vertical-align:top;overflow-wrap:anywhere;border-bottom:1px solid #ccc}}
 thead th{{border-bottom:2px solid #176a6a}}.description{{white-space:pre-wrap}}tbody{{break-inside:avoid}}
 .artwork{{display:flex;flex-wrap:wrap;gap:.75rem;white-space:normal}}.artwork figure{{margin:.5rem 0;max-width:160px}}
 .artwork img{{display:block;max-width:100%;height:auto}}
+.compact table{{font-size:9pt;line-height:1.2}}.compact :is(td,th){{padding:2px 4px}}
+article{{border-top:2px solid #176a6a;break-inside:avoid;padding:1em 0;overflow-wrap:anywhere}}
+h2{{margin:0;font:700 15pt Georgia}}dl{{display:grid;grid-template-columns:auto 1fr;gap:.2em 1em}}
+dt{{font-weight:bold}}dd{{margin:0}}
 button{{float:right;background:#176a6a;color:white;font:inherit;padding:.6em 1em;border:0;border-radius:4px}}
+@media screen{{.report-table{{overflow-x:auto}}table{{min-width:36rem}}}}
+@media screen and (max-width:32rem){{button{{float:none;width:100%}}}}
 @media print{{button{{display:none}}body{{margin:0}}}}</style></head>
-<body>{printing}{labels[9]}</button><h1>{heading}</h1>
-<p>AMC Python · {labels[8]} · {count}</p><table><thead><tr><th>#</th>{heads}</tr></thead>{"".join(rows)}</table></body></html>"""
+<body class="{layout}">{printing}{labels[9]}</button><h1>{heading}</h1>
+<p>AMC Python · {labels[8]} · {count}</p>{content}</body></html>"""
 
 
 def picture_image(movie: Movie, path: Path) -> Image.Image:

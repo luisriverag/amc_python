@@ -378,3 +378,49 @@ def versions_page(
 
 def back(folder: Path, name: str, review: BackReview, form: Mapping[str, str]) -> None:
     go_back(folder, name, review, replace_changed=form.get("replace") == "1")
+
+
+# Keep the original text area for editing, composition, copying and form submission.
+# Build a line-numbered companion view from text nodes, including for untrusted HTML.
+SOURCE_COLORS = r"""
+for (const editor of document.querySelectorAll("textarea.script-source, textarea#template")) {
+  const panel = document.createElement("details");
+  const heading = document.createElement("summary");
+  heading.textContent = texts["Syntax colors"];
+  const view = document.createElement("pre");
+  view.tabIndex = 0;
+  view.style.cssText = "background:#fff;color:#17212b;padding:.75rem;max-height:22rem;overflow:auto";
+  panel.style.cssText = "max-width:100%;width:min(78vw,62rem);min-width:0";
+  panel.append(heading, view);
+  editor.closest("label").after(panel);
+  const tokens = editor.id === "template"
+    ? /(<!--.*?-->)|(\$\$[\w]+)|(<\/?[\w:-]+[^<>]*>)/gi
+    : /(\/\/.*|\{[^{}]*\}|\(\*.*?\*\))|('[^']*')|\b(begin|end|if|else|then|case|of|for|to|downto|do|while|repeat|until|try|except|finally|function|procedure|program|uses|unit|const|var|true|false|and|or|not|exit|break|continue)\b|\b\d+\b/gi;
+  function paint() {
+    view.replaceChildren();
+    if (!panel.open) return;
+    const lines = editor.value.split("\n");
+    const width = String(lines.length).length;
+    const content = document.createDocumentFragment();
+    lines.forEach((line, i) => {
+      content.append(String(i + 1).padStart(width) + "  ");
+      let offset = 0;
+      for (const match of line.matchAll(tokens)) {
+        const span = document.createElement("span");
+        span.style.color = match[1] ? "#456345" : match[2] ? "#963520" : "#254cb1";
+        span.textContent = match[0];
+        content.append(line.slice(offset, match.index), span);
+        offset = match.index + match[0].length;
+      }
+      content.append(line.slice(offset) + "\n");
+    });
+    view.append(content);
+  }
+  panel.addEventListener("toggle", paint);
+  let timer;
+  editor.addEventListener("input", () => {
+    clearTimeout(timer);
+    if (panel.open) timer = setTimeout(paint, 150);
+  });
+}
+"""

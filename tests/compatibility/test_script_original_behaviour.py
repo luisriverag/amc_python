@@ -150,6 +150,34 @@ def test_string_lists(tmp_path, body, expected):
     assert run(tmp_path, program).comments == expected
 
 
+@pytest.mark.parametrize("kind", ["TStringList", "TStringListEx"])
+def test_strict_delimiter_preserves_spaces_quotes_and_empty_fields(tmp_path, kind):
+    program = f"""var a: {kind}; s: string; begin
+      a := {kind}.Create;
+      a.Delimiter := ';';
+      if a.StrictDelimiter then Exit;
+      a.StrictDelimiter := True;
+      a.DelimitedText := ' Ann Lee ;"A;B";"C""D";;x'#9'y;';
+      if a.StrictDelimiter and (a.Count = 6) and (a.GetString(3) = '') and
+         (a.GetString(5) = '') then
+        s := a.GetString(1) + '|' + a.GetString(2) + '|' + a.DelimitedText;
+      a.StrictDelimiter := False;
+      a.DelimitedText := 'Ann Lee;Bob';
+      SetField(fieldComments, s + '|' + IntToStr(a.Count));
+      a.Free;
+    end."""
+    assert run(tmp_path, program).comments == 'A;B|C"D| Ann Lee ;"A;B";"C""D";;x\ty;|3'
+
+
+def test_strict_delimiter_enforces_list_limit(tmp_path):
+    with pytest.raises(ValueError, match="list item limit"):
+        run(
+            tmp_path,
+            "var a: TStringList; begin a := TStringList.Create; "
+            "a.StrictDelimiter := True; a.DelimitedText := StringOfChar(',', 10000); end.",
+        )
+
+
 def test_xml_objects_can_be_changed_and_saved(tmp_path):
     program = """var x: TJvSimpleXml; e: TJvSimpleXmlElem; begin
       x := TJvSimpleXml.Create(nil);

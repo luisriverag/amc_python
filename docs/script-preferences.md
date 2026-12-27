@@ -1,0 +1,21 @@
+# Script preferences in the web editor
+
+The [Script Manager](web.md) can remember numeric choices for the current
+sign-in. Web editors can share a login secret, so a new session cannot reliably
+identify the person who made an earlier choice.
+
+| Setting | Who sees it and how long it lasts |
+| --- | --- |
+| Recent scripts | Each session shows its eight most recently previewed scripts first, followed by installed names from server startup. The next restart makes up to 20 recent filenames available to all editors. |
+| Numeric options | Select **Remember numeric options for this session** before previewing. Choices apply only to that script and session. **Restore default values** clears the remembered choices. Signing out, revoking access or restarting ends access to them. |
+| Parameters, including search terms and credentials | Preview inputs are never saved as preferences. Enter them again on the next run. |
+| Pauses and stepping | These apply to the current preview only. |
+| Script defaults | Changes made through **Script properties** or **Edit script** update the shared script file for everyone. |
+
+The server writes only filenames to `web-recent-scripts.json` beside the catalog.
+Catalogs in the same folder share this file. Keep private information out of
+filenames and shared scripts. To clear the history, stop the server, remove that
+file and restart. Signing out leaves this shared history intact.
+
+Use scripts you trust. A script can include inputs in its messages, proposed
+movie changes or exported files. Review the preview before applying changes.

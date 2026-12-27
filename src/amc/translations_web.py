@@ -1,6 +1,137 @@
 """Spanish and French texts of the web pages that everyone can see."""
 
 WEB_TEXTS = {
+    "Edit selection fields": (
+        "Editar campos de la selección",
+        "Modifier les champs de la sélection",
+    ),
+    "Bulk field edit": ("Edición en lote", "Modification groupée"),
+    "Navigation menu": ("Menú de navegación", "Menu de navigation"),
+    "Hide Statistics": ("Ocultar estadísticas", "Masquer les statistiques"),
+    "Hide Print reports": ("Ocultar impresión de informes", "Masquer l’impression des rapports"),
+    "Hide Loans": ("Ocultar préstamos", "Masquer les prêts"),
+    "Hide Loan history": ("Ocultar historial de préstamos", "Masquer l’historique des prêts"),
+    "Tick movies in the table to edit fields, export, print, export NFO files, assign pictures, or run a script on them together.": (
+        "Marca películas para editar campos, exportar, imprimir, exportar NFO, asignar imágenes o ejecutar un script en conjunto.",
+        "Cochez des films pour modifier des champs, exporter, imprimer, exporter des fichiers NFO, associer des images ou exécuter un script sur la sélection.",
+    ),
+    "Import, export, back up, renumber, change pictures, sync, NFO import, health check, portable archive, and HTML site export. Undo and redo are there too.": (
+        "Importación, exportación, copias de seguridad, numeración, imágenes, sincronización, importación NFO, diagnóstico, archivo portátil y sitio HTML. También puedes deshacer y rehacer.",
+        "Import, export, sauvegarde, numérotation, images, synchronisation, import NFO, diagnostic, archive portable et site HTML. Vous pouvez aussi annuler et rétablir.",
+    ),
+    "Export HTML site": ("Exportar sitio HTML", "Exporter un site HTML"),
+    "Pack portable ZIP": ("Crear ZIP portátil", "Créer un ZIP portable"),
+    "Search site links": ("Enlaces de búsqueda", "Liens de recherche"),
+    "Prepare catalog for sync": (
+        "Preparar catálogo para sincronizar",
+        "Préparer le catalogue pour la synchronisation",
+    ),
+    "Catalog sync": ("Sincronización del catálogo", "Synchronisation du catalogue"),
+    "Import NFO folder": ("Importar carpeta NFO", "Importer un dossier NFO"),
+    "Catalog health check": ("Diagnóstico del catálogo", "Diagnostic du catalogue"),
+    "Movie number (leave blank to auto-assign)": (
+        "Número de película (en blanco para asignación automática)",
+        "Numéro du film (laisser vide pour une attribution automatique)",
+    ),
+    "Upload an AMC HTML template": ("Subir plantilla HTML de AMC", "Envoyer un modèle HTML AMC"),
+    "Or use a saved template": (
+        "O usar una plantilla guardada",
+        "Ou utiliser un modèle enregistré",
+    ),
+    "— upload above —": ("— subir arriba —", "— envoyer ci-dessus —"),
+    "Render a multi-page HTML site using AMC-style template files. The folder must contain": (
+        "Genera un sitio HTML de varias páginas con plantillas AMC. La carpeta debe contener",
+        "Créez un site HTML de plusieurs pages avec des modèles AMC. Le dossier doit contenir",
+    ),
+    "(catalog page) and/or": ("(página del catálogo) y/o", "(page du catalogue) et/ou"),
+    "(one page per movie).": ("(una página por película).", "(une page par film)."),
+    "Template folder": ("Carpeta de plantillas", "Dossier des modèles"),
+    "Output folder": ("Carpeta de salida", "Dossier de sortie"),
+    "Individual page filename pattern": (
+        "Patrón de nombre de archivo por página",
+        "Modèle de nom de fichier par page",
+    ),
+    "1 issue found:": ("1 problema encontrado:", "1 problème détecté :"),
+    "Broken link:": ("Enlace roto:", "Lien rompu :"),
+    "Replacement path (relative to catalog folder or absolute)": (
+        "Ruta de sustitución (relativa al catálogo o absoluta)",
+        "Chemin de remplacement (relatif au dossier du catalogue ou absolu)",
+    ),
+    "Or upload a replacement to embed": (
+        "O subir una imagen para incrustarla",
+        "Ou envoyer une image à intégrer",
+    ),
+    "Fix link": ("Reparar enlace", "Réparer le lien"),
+    "No movies selected.": ("No hay películas seleccionadas.", "Aucun film sélectionné."),
+    "Pack the catalog and its pictures into a self-contained ZIP archive that can be opened on any computer with AMC Python.": (
+        "Guarda el catálogo y sus imágenes en un ZIP independiente que se puede abrir en cualquier equipo con AMC Python.",
+        "Regroupez le catalogue et ses images dans un ZIP autonome lisible sur tout ordinateur équipé d’AMC Python.",
+    ),
+    "Destination ZIP path": ("Ruta del ZIP de destino", "Chemin du ZIP de destination"),
+    "Template folder (optional)": (
+        "Carpeta de plantillas (opcional)",
+        "Dossier des modèles (facultatif)",
+    ),
+    "Skip missing picture files (keep link, omit file)": (
+        "Omitir imágenes ausentes (conservar el enlace)",
+        "Ignorer les images manquantes (conserver le lien)",
+    ),
+    "Pack archive": ("Crear archivo", "Créer l’archive"),
+    "These links appear on each movie's detail page. One site per line:": (
+        "Estos enlaces aparecen en la ficha de cada película. Un sitio por línea:",
+        "Ces liens figurent sur la fiche de chaque film. Un site par ligne :",
+    ),
+    ". Use": (". Usa", ". Utilisez"),
+    "for the title,": ("para el título,", "pour le titre,"),
+    ", etc. for other fields. A line starting with": (
+        ", etc. para otros campos. Una línea que empieza por",
+        ", etc. pour les autres champs. Une ligne commençant par",
+    ),
+    "becomes a separator.": ("se convierte en un separador.", "devient un séparateur."),
+    "Sites": ("Sitios", "Sites web"),
+    "Assign persistent IDs to every movie and create the common copy (and optionally a second working copy). Do this once before branching.": (
+        "Asigna identificadores persistentes y crea la copia común y, si quieres, una segunda copia de trabajo. Hazlo una vez antes de separar las copias.",
+        "Attribuez des identifiants persistants et créez la copie commune et, éventuellement, une seconde copie de travail. Faites-le une seule fois avant de séparer les copies.",
+    ),
+    "Common copy path (new file)": (
+        "Ruta de la copia común (archivo nuevo)",
+        "Chemin de la copie commune (nouveau fichier)",
+    ),
+    "Second working copy (optional, new file)": (
+        "Segunda copia de trabajo (opcional, archivo nuevo)",
+        "Seconde copie de travail (facultatif, nouveau fichier)",
+    ),
+    "Prepare copies": ("Preparar copias", "Préparer les copies"),
+    "Compare this catalog against another working copy using the common base. Review the differences and apply choices.": (
+        "Compara este catálogo con otra copia de trabajo usando la base común. Revisa las diferencias y aplica tus decisiones.",
+        "Comparez ce catalogue à une autre copie de travail à partir de la base commune. Examinez les différences et appliquez vos choix.",
+    ),
+    "Other working copy path": (
+        "Ruta de la otra copia de trabajo",
+        "Chemin de l’autre copie de travail",
+    ),
+    "Common copy path": ("Ruta de la copia común", "Chemin de la copie commune"),
+    "Read every": ("Lee cada archivo", "Lire chaque fichier"),
+    "(Kodi) and": ("(Kodi) y", "(Kodi) et"),
+    "(DVD Profiler, GCstar) file from a folder and merge them into the catalog.": (
+        "(DVD Profiler, GCstar) de una carpeta e incorpóralos al catálogo.",
+        "(DVD Profiler, GCstar) d’un dossier et les fusionner avec le catalogue.",
+    ),
+    "Import all": ("Importar todo", "Tout importer"),
+    "Scan barcode": ("Escanear código de barras", "Scanner un code-barres"),
+    "No product barcode found. Try again or type the number.": (
+        "No se encontró el código. Inténtalo de nuevo o escribe el número.",
+        "Aucun code-barres trouvé. Réessayez ou saisissez le numéro.",
+    ),
+    "Download offline catalog": (
+        "Descargar catálogo sin conexión",
+        "Télécharger le catalogue hors ligne",
+    ),
+    "Offline catalog": ("Catálogo sin conexión", "Catalogue hors ligne"),
+    "No issues found. The catalog looks healthy.": (
+        "No se encontraron problemas en el catálogo.",
+        "Aucun problème détecté dans le catalogue.",
+    ),
     # Sign-in and the catalog page.
     "Account secret": ("Clave de la cuenta", "Clé du compte"),
     "Sign in": ("Iniciar sesión", "Se connecter"),
@@ -319,6 +450,13 @@ WEB_TEXTS = {
     "Articles, separated by spaces": (
         "Artículos, separados por espacios",
         "Articles, séparés par des espaces",
+    ),
+    "Report layout": ("Diseño del informe", "Mise en page du rapport"),
+    "Movie cards": ("Fichas de películas", "Fiches de films"),
+    "Download RTF": ("Descargar RTF", "Télécharger le RTF"),
+    "Invalid report layout or format": (
+        "Diseño o formato de informe no válido",
+        "Mise en page ou format du rapport incorrect",
     ),
     "Preview report": ("Vista previa del informe", "Aperçu du rapport"),
     "Filtered": ("Filtradas", "Filtrés"),

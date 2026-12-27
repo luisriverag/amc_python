@@ -228,7 +228,8 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
   `--import-pictures link|embed|relative|catalog-folder|pictures-folder` attaches a same-stem poster (preferred) or a
   `folder` image beside each media file; `--folder-picture-name` changes that
   fallback base name. Embedded images retain the same byte and pixel limits as
-  the catalog picture workflow.
+  the catalog picture workflow. Add `--pictures-as-extras` to make the matched
+  picture an Extra instead of the movie cover. For XML catalogs choose a link or copy mode.
   `--extract full|defer|skip` controls metadata work: `full` performs normal
   codec inspection, `defer` records portable file facts and a pending-analysis
   marker, and `skip` records only naming/path facts and a skipped marker.

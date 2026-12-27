@@ -144,3 +144,57 @@ def test_failed_track_probe_and_bad_cache_entry_leave_catalog_unchanged(tmp_path
     target = tmp_path / "export.nfo"
     write_nfo(movie, target)
     assert target.read_text().count("<genre>") == 2
+
+
+def test_moved_multi_disc_tree_relinks_parts_without_duplicates(tmp_path):
+    from amc.media import merge_media_parts, movie_from_media
+    from amc.storage import load
+
+    service = CatalogService(tmp_path / "movies.json")
+    root = tmp_path / "original"
+    root.mkdir()
+    files = [root / f"Film CD{disc}.mkv" for disc in (1, 2)]
+    for path in files:
+        path.write_bytes(b"movie")
+    service.add_many(merge_media_parts([(path, movie_from_media(path)) for path in files]))
+
+    def scan(folder):
+        return media_scan(service.catalog, service.path, folder, str(root), Event(), lambda _: None)
+
+    assert scan(root) == []
+    moved = root.rename(tmp_path / "moved")
+    changes = scan(moved)
+    assert [row.action for row in changes] == ["Relink", "Relink"]
+    service.apply_media_scan(service.catalog, [changes[1]])
+    partial = load(service.path).get(1)
+    assert partial.extras["media_path"] == str(files[0])
+    assert partial.extras["media_parts"][1] == str(moved / files[1].name)
+    remaining = scan(moved)
+    assert len(remaining) == 1 and remaining[0].path == moved / files[0].name
+    service.apply_media_scan(service.catalog, remaining)
+    saved = load(service.path)
+    assert len(saved) == 1
+    movie = saved.get(1)
+    assert movie.file_path == movie.extras["media_path"] == str(moved / files[0].name)
+    assert movie.extras["media_parts"] == [str(moved / path.name) for path in files]
+    assert scan(moved) == []
+
+
+def test_multi_disc_matching_never_guesses_from_combined_size(tmp_path):
+    service = CatalogService(tmp_path / "movies.json")
+    parts = [r"D:\A\film.mkv", r"D:\B\film.mkv"]
+    service.add(
+        Movie(title="Film", file_path=parts[0], file_size=20, extras={"media_parts": parts})
+    )
+    (tmp_path / "film.mkv").write_bytes(b"x" * 10)
+    (tmp_path / "other.mkv").write_bytes(b"x" * 20)
+
+    def scan():
+        return media_scan(service.catalog, service.path, tmp_path, "", Event(), lambda _: None)
+
+    rows = scan()
+    assert [row.action for row in rows] == ["Ambiguous", "Ambiguous", "Add"]
+    with pytest.raises(ValueError):
+        service.apply_media_scan(service.catalog, rows[:1])
+    (tmp_path / "film.mkv").unlink()
+    assert [row.action for row in scan()] == ["Missing", "Missing", "Add"]

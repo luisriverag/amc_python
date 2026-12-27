@@ -64,6 +64,7 @@ class StringList:
     freed: bool = False
     sorted: bool = False
     case_sensitive: bool = False
+    strict_delimiter: bool = False
     delimiter: str = ","
     quote: str = '"'
 
@@ -149,18 +150,23 @@ class StringList:
 
     def delimited(self, delimiter: str, quote: str) -> str:
         return self._joined(
-            lambda item: any(char <= " " or char in (delimiter, quote) for char in item),
+            lambda item: any(
+                char in (delimiter, quote) or (not self.strict_delimiter and char <= " ")
+                for char in item
+            ),
             delimiter,
             quote,
         )
 
     def set_delimited(self, value: str, delimiter: str, quote: str) -> None:
-        """Split as Delphi does: unquoted spaces and control characters also separate."""
+        """In non-strict mode unquoted spaces and control characters also separate."""
         items: list[str] = []
         position = 0
         size = len(value)
 
         def skip(at: int) -> int:
+            if self.strict_delimiter:
+                return at
             while at < size and value[at] <= " ":
                 at += 1
             return at
@@ -173,7 +179,11 @@ class StringList:
                 item, position = _quoted(value, position, quote)
             else:
                 start = position
-                while position < size and value[position] > " " and value[position] != delimiter:
+                while (
+                    position < size
+                    and value[position] != delimiter
+                    and (self.strict_delimiter or value[position] > " ")
+                ):
                     position += 1
                 item = value[start:position]
             items.append(item)
@@ -260,6 +270,7 @@ class StringList:
                 "commatext": lambda: self.delimited(",", '"'),
                 "delimitedtext": lambda: self.delimited(self.delimiter, self.quote),
                 "delimiter": lambda: self.delimiter,
+                "strictdelimiter": lambda: self.strict_delimiter,
                 "quotechar": lambda: self.quote,
                 "sorted": lambda: self.sorted,
                 "casesensitive": lambda: self.case_sensitive,
@@ -297,6 +308,9 @@ class StringList:
                     host.charge_list_text(item)
                     self.add(item)
                 return None
+        elif member == "set_strictdelimiter" and len(values) == 1 and type(values[0]) is bool:
+            self.strict_delimiter = values[0]
+            return None
         elif member in {"set_sorted", "set_casesensitive"} and type(values[0]) is bool:
             if member == "set_casesensitive":
                 self.case_sensitive = values[0]

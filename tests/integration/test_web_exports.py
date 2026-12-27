@@ -153,3 +153,39 @@ def test_web_csv_export_can_stop_formulas_and_remembers_it(tmp_path):
         assert b",'=1+1," in body
         both = f"{cookie}; {headers['Set-Cookie'].partition(';')[0]}"
         assert b"name='csv_protect' value='1' checked" in request("/manage/export", cookie=both)[2]
+
+
+def test_web_report_layout_and_rtf_download(tmp_path):
+    service = CatalogService(tmp_path / "movies.json")
+    service.add_many(
+        [
+            Movie(title="Café 🎥", description="a\n{\\field HYPERLINK} <b>", borrower="Camille"),
+            Movie(title="Excluded"),
+            Movie(title="Another"),
+        ]
+    )
+    with editor_server(service) as request:
+        page = request("/reports")[2]
+        assert b"Download RTF" in page and page.count(b"name='layout'") == 3
+        path = (
+            "/print?scope=Selected&numbers=1,3&sort=title&template=Details&lang=fr"
+            "&layout=cards&paper=A5&landscape=1&margin=10"
+        )
+        status, _, preview = request(path)
+        assert status == 200 and b"size:A5 landscape;margin:10mm" in preview
+        assert preview.count(b"<article>") == 2 and b"Excluded" not in preview
+        assert b"&lt;b&gt;" in preview and preview.index(b"Another") < preview.index(b"Caf")
+        status, headers, body = request(path + "&format=rtf")
+        assert status == 200 and headers["Content-Type"] == "application/rtf"
+        assert headers["Content-Disposition"] == 'attachment; filename="report.rtf"'
+        assert headers["Cache-Control"] == "no-store"
+        assert body.startswith(rb"{\rtf1") and body.endswith(b"}")
+        assert rb"D\u233?tails" in body and rb"\landscape\paperw11906\paperh8391\margl567" in body
+        assert rb"Caf\u233? \u-10180?\u-8283?" in body
+        assert rb"a\line \{\\field HYPERLINK\}" in body
+        assert b"Excluded" not in body and body.index(b"Another") < body.index(b"Caf")
+        table = request("/print?format=rtf&template=Loans&layout=compact")[2]
+        assert table.count(rb"\trowd") == 2 and rb"\fs18" in table
+        assert b"Camille" in table and b"Another" not in table and b"HYPERLINK" not in table
+        for bad in ("layout=other", "paper=x", "format=bad", "margin=-1", "margin=41"):
+            assert request("/print?" + bad)[0] == 422

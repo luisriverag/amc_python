@@ -1,6 +1,7 @@
 """The browser Script Manager: movies in parts, questions, locks, updates and versions."""
 
 import io
+import json
 import re
 import time
 
@@ -270,3 +271,91 @@ def test_readers_never_see_the_script_pages(service, folder):
             assert request(f"/manage/scripts{page}")[0] == 403
         for page in ("install", "back", "locks", "new"):
             assert request(f"/manage/scripts/{page}", form={"script": "a.ifs"})[0] == 403
+
+
+def test_debugger_steps_and_pauses_at_messages_before_preview(service, folder):
+    service.add(Movie(title="Heat"))
+    (folder / "test.ifs").write_text(
+        "begin\n  if true then\n    ShowMessage('<tag>');\n"
+        "  ShowMessage('again');\n  SetField(fieldComments, 'OK');\nend."
+    )
+    with editor_server(service, scripts_dir=folder) as request:
+        cookie, csrf = login(request)
+        page = request("/manage/scripts?script=test.ifs", cookie=cookie)[2]
+        assert b"name='debug'" in page and b"name='stop_messages'" in page
+        form = {
+            "csrf": csrf,
+            "script": "test.ifs",
+            "numbers": "1",
+            "debug": "1",
+            "stop_messages": "1",
+        }
+        page = request("/manage/scripts/preview", cookie=cookie, form=form)[2]
+        job = {"csrf": csrf, "job": field(page, "job")}
+
+        def progress(**args):
+            return request("/manage/scripts/progress", cookie=cookie, form={**job, **args})
+
+        def wait(needle):
+            for _ in range(100):
+                status, _, page = progress()
+                assert status == 200
+                if needle in page:
+                    return page
+                time.sleep(0.02)
+            pytest.fail(page[-600:].decode())
+
+        page = wait(b"test.ifs:2")
+        assert b"Step" in page and b"Continue" in page
+        assert progress(nonce=field(page, "nonce"), answer="0")[0] == 200
+        page = wait(b"test.ifs:3")
+        assert progress(nonce=field(page, "nonce"), answer="1")[0] == 200
+        page = wait(b"&lt;tag&gt;")
+        assert b"<tag>" not in page
+        assert progress(nonce=field(page, "nonce"), answer="1")[0] == 200
+        page = wait(b"name='preview'")
+        assert b"again" in page and b"1 of 1 movies will change." in page
+        assert not load(service.path).get(1).comments
+
+
+def test_script_preferences_are_scoped_to_the_session_and_script(service, folder):
+    service.add(Movie(title="Heat"))
+    source = (
+        "(*\n[Options]\nMode=1|1|1=One|2=Two\n[Parameters]\n"
+        "Query=Moon|Moon|Title\nApiKey=||Credential\n*)\nbegin end."
+    )
+    for name in ("alpha.ifs", "beta.ifs"):
+        (folder / name).write_text(source)
+    history = folder.parent / "web-recent-scripts.json"
+    previous = [f"old{n}.ifs" for n in range(20)]
+    history.write_text(json.dumps(previous))
+
+    def mode(cookie, name="alpha.ifs"):
+        page = request(f"/manage/scripts?script={name}", cookie=cookie)[2]
+        assert b"private-query" not in page and b"private-key" not in page
+        return re.search(rb"<option value='(\d)' selected>(?:One|Two)", page)[1]
+
+    with editor_server(service, scripts_dir=folder) as request:
+        cookie, csrf = login(request)
+        form = {
+            "csrf": csrf,
+            "script": "alpha.ifs",
+            "numbers": "1",
+            "option_Mode": "2",
+            "parameter_Query": "private-query",
+            "parameter_ApiKey": "private-key",
+            "remember": "1",
+        }
+        assert request("/manage/scripts/preview", cookie=cookie, form=form)[0] == 200
+        assert mode(cookie) == b"2"
+        assert mode(cookie, "beta.ifs") == b"1"
+        assert mode(login(request)[0]) == b"1"
+        assert request("/logout", cookie=cookie, form={"csrf": csrf})[0] == 303
+        assert mode(login(request)[0]) == b"1"
+
+    assert json.loads(history.read_text()) == ["alpha.ifs", *previous[:-1]]
+    assert (folder / "alpha.ifs").read_text() == source
+    with editor_server(service, scripts_dir=folder) as request:
+        cookie, _ = login(request)
+        assert mode(cookie) == b"1"
+        assert b"Recent scripts:" in request("/manage/scripts", cookie=cookie)[2]

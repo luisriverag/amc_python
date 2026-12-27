@@ -90,17 +90,17 @@ The most useful work comes first. The checklist names the exact controls.
 3. ~~**Batch movie editor**~~ — done: `/manage/batch-edit` with per-field inputs for selected movies.
 4. ~~**Catalog health check**~~ — done: `/manage/health`.
 5. ~~**Duplicate review**~~ — done: `/manage/duplicates` already has merge (fills blank fields from the other copy) and dismiss.
-6. ~~**Picture management**~~ — mostly done: `/manage/assign-pictures` (batch folder assign), `/manage/convert-pictures` (move, resize, embed, copy, export to folder). Still open: interactive repair of broken picture links after a health-check scan.
+6. ~~**Picture management**~~ — mostly done: `/manage/assign-pictures` (batch folder assign), `/manage/convert-pictures` (move, resize, embed, copy, export to folder). The health check supports relinking, embedding a replacement upload, and clearing broken links.
 7. ~~**Export NFO**~~ — done: batch selection → Export NFO downloads a ZIP of `.nfo` files.
 8. ~~**Portable collection**~~ — done: `/manage/portable`.
 9. ~~**Catalog sync on the web**~~ — done: `/manage/sync-start` prepares copies; `/manage/sync` shows differences with per-row choice selects and applies them.
 10. ~~**Search site links per movie**~~ — done: detail page already shows links; `/manage/search-sites` lets editors configure them without restarting.
-11. ~~**Script Manager (persist recent scripts)**~~ — done: recent scripts are saved to `web-recent-scripts.json` after each run and loaded on startup; the script manager page merges session-local and global recent lists. Still open: interactive stop-at-message mode (requires a push channel from the server).
-12. **Pictures from media files:** turn the pictures of a media import into Extras.
-13. **Media details:** read languages, subtitles and channels of AVI files and discs.
+11. ~~**Script Manager (persist recent scripts)**~~ — done: recent scripts are saved to `web-recent-scripts.json` after each run and loaded on startup; the script manager page merges session-local and global recent lists. Background previews can pause at messages and step through statements.
+12. ~~**Pictures from media files**~~ — matching pictures can become Extras during media import.
+13. **Media details** — AVI, DVD IFO and Blu-ray CLPI metadata are supported where available. Physical disc verification remains open.
 14. ~~**Import review (NFO folder)**~~ — done: `/manage/import-nfo` scans a folder (optionally recursive) for `.nfo`/`.xml` files, previews the found movies, and merges them. Importing from a database (e.g. IMDB CSV or DVD Profiler XML) already works via the existing `/manage/import` upload form.
-15. **Editors:** syntax colors for scripts and templates, and a script debugger.
-16. **Printing:** visual report layouts and RTF.
+15. **Editors** — live syntax colors for scripts and templates and a statement debugger with Step and Continue.
+16. **Printing** — table, compact and movie card layouts with a text-only RTF download.
 17. ~~**Web sorting**~~ — done: extended from 3 to 5 sort levels (primary + 4 secondary) in the catalog page, export form, and sort_keys parser.
 18. ~~**Web templates**~~ — done: the export form now shows a "saved template" dropdown populated from the template store. The uploaded file still takes priority; the saved template is used as a fallback.
 
@@ -338,7 +338,7 @@ remaining platform-specific verification.
   tablets, including checkout and return. Add account permissions, catalog
   privacy settings, read-only guest access and session revocation.
 - **P1** Offer an installable web app and QR access without embedding credentials.
-- **P2** Add camera barcode scanning and opt-in offline browsing.
+- **P2** Verify camera barcode scanning on physical phones. Public servers offer an opt-in offline HTML copy.
 - **Verify** a guest cannot write through the UI or API. Test logout and
   revocation. If offline mode ships, test cache isolation and reconnection.
 
@@ -643,7 +643,7 @@ menu and toolbar item order.
   apply and Undo, editing, and review of publisher revisions.
 - [x] Add background browser script jobs with progress and cancellation,
   interactive script pickers and prompts, and per-script options for the current session.
-- [ ] Verify which public script preferences should persist across sessions. Keep secrets out of saved settings.
+- [x] Verify [script preferences](script-preferences.md). Only recent filenames persist across sessions.
 - [x] Add, edit, reorder, and remove Extras in the browser. Add custom fields
   and edit their display names and list choices without changing stored values.
 - [x] Assign a shared picture or individual uploads to selected browser

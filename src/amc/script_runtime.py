@@ -372,9 +372,14 @@ class _TreeChoice:
     heading: int
 
 
+# Trace only source locations and identifiers, never parameter values or literals.
+StatementTrace = Callable[[str, int, str], None]
+
+
 class _Parser:
     def __init__(self, source: str, page: str = DEFAULT_CODE_PAGE) -> None:
         self.page = page
+        self.trace_unit: str | None = None
         self.tokens = self._tokens(source)
         self.next_token, self.next_line = next(self.tokens, ("", 1))
         self.previous_line = 1
@@ -648,6 +653,15 @@ class _Parser:
         return statements
 
     def statement(self) -> Any:
+        if self.trace_unit is None:
+            return self._statement()
+        line, token = self.next_line, self.peek()
+        node = self._statement()
+        if node[0] == "block":
+            return node
+        return "located", self.trace_unit, line, token, node
+
+    def _statement(self) -> Any:
         if self.peek() == ";":
             return "block", []
         if self.peek() == "begin":
@@ -829,6 +843,7 @@ def _load_program(
     hashes: dict[str, str] | None = None,
     pinned_units: dict[str, str] | None = None,
     fetch_unit: Callable[[str], str] | None = None,
+    trace_statements: bool = False,
 ) -> tuple[_ScriptScope, list[_ScriptScope]]:
     page = code_page(source) or DEFAULT_CODE_PAGE
     active: set[str] = set()
@@ -881,6 +896,8 @@ def _load_program(
         scope = _ScriptScope({}, {}, {}, [])
         # Chr and #nnn follow the main script. A unit may name its own language.
         parser = _Parser(recode(text, code_page(text) or page), page)
+        if trace_statements:
+            parser.trace_unit = unit or ""
         parser.header(unit=unit)
 
         def include(name: str) -> None:
@@ -939,10 +956,17 @@ class _Host:
         pinned_units: dict[str, str],
         files: ScriptFiles,
         catalog_name: str = "",
+        trace: StatementTrace | None = None,
     ) -> None:
+        self.trace = trace
         hashes: dict[str, str] = {}
         self.scope, self.units = _load_program(
-            source, unit_root, fallback_units_dir, hashes=hashes, pinned_units=pinned_units
+            source,
+            unit_root,
+            fallback_units_dir,
+            hashes=hashes,
+            pinned_units=pinned_units,
+            trace_statements=trace is not None,
         )
         digest = hashlib.sha256(source.encode())
         if hashes:
@@ -1106,6 +1130,10 @@ class _Host:
     def execute(self, statements: list[Any], local: dict[str, Any]) -> None:
         for node in statements:
             self.tick()
+            if node[0] == "located":
+                _, unit, line, token, node = node
+                assert self.trace is not None
+                self.trace(unit, line, token)
             kind, *args = node
             if kind == "exit":
                 raise _ExitRoutine
@@ -2541,7 +2569,8 @@ def save_catalog_script(
 class ScriptSession:
     """Script state that lasts from one movie to the next in a batch."""
 
-    def __init__(self, *, repeat_answers: bool = True) -> None:
+    def __init__(self, *, repeat_answers: bool = True, trace: StatementTrace | None = None) -> None:
+        self.trace = trace
         # Prepared answers start again for each movie, or continue through the batch.
         self.repeat_answers = repeat_answers
         self.host: _Host | None = None
@@ -2647,6 +2676,7 @@ def preview_catalog_script(
                 _pinned_units(path, source),
                 ScriptFiles(file_inputs or {}, file_outputs),
                 catalog_name,
+                session.trace if session is not None else None,
             )
             if session is not None:
                 session.host, session.source = host, source

@@ -10,7 +10,7 @@ With no editor secret, the server provides read-only browsing. Omitting
 `--host` binds to `0.0.0.0` and makes the catalog available to anyone who
 can reach that port. Review [private access](#private-catalogs-and-reader-accounts)
 before sharing. [Installing on a phone](#install-and-share) still requires
-a connection to this server.
+a connection to this server for live data.
 
 For container hosting, follow the [Docker deployment guide](deployment.md).
 
@@ -605,3 +605,34 @@ server command, substituting your public HTTPS origin. The QR image is
 generated locally. It contains only the supplied origin. Paths, usernames,
 passwords, queries and fragments are rejected. Anyone with the URL can
 reach the server. Enable private access to require sign-in.
+
+
+## Barcode search and offline copies
+
+On a secure connection in a browser with BarcodeDetector support, choose **Scan barcode**
+and take a picture of a product code. The browser reads the image locally and fills
+in the search box. Check the digits and choose **Apply filters** to search the
+**Media label** field. You can also enter the number manually and select that
+field under **More filters**. Store product codes as media labels to use this search.
+
+On servers without authentication, **Download offline catalog** saves a standalone
+HTML file with all public movie numbers, titles, years, directors, categories,
+media labels and descriptions. Open the file locally and use the browser’s Find
+command. The copy contains no scripts or linked resources. It stays on the device
+until you delete it. Download a fresh copy for updates. Enabling authentication
+disables new downloads and cannot revoke files already saved.
+
+## Repair, import, debug and print
+
+- In **Catalog health check**, choose a replacement file to embed, enter a link
+  within an allowed picture folder, or clear a missing picture. Refresh the scan
+  after other catalog changes.
+- In media import, select **Use matching pictures as Extras instead of covers**.
+  AVI headers and companion DVD IFO and Blu-ray CLPI files can supply track details.
+  Channel counts are omitted when disc metadata gives only a general multichannel flag.
+- Open **Syntax colors** beside a script or template for a live, numbered view.
+  On script preview, choose **Pause at script messages** or **Step through statements**.
+  Step pauses at the next statement. Continue runs on without further stepping.
+  The debugger shows source locations and identifiers and does not inspect variable values.
+- **Print reports** offers table, compact and movie card layouts with paper,
+  orientation and margin settings. The RTF download contains text only.

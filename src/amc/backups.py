@@ -198,14 +198,24 @@ def keep_snapshot(catalog: Path, movies: int, limit: int) -> None:
         info["copies"][str(target.absolute())] = _record(target, movies)
     # A clock that was wrong can give older copies a later name.
     others = [item for item in automatic_copies(catalog) if item != target]
-    kept = 1
-    for old in reversed(others):
-        if not _whole(old, info["copies"].get(str(old.absolute()))):
-            continue  # A damaged copy does not count, and nothing deletes it.
-        kept += 1
-        if kept > limit:
-            with suppress(OSError):
-                old.unlink()
+    if len(others) >= limit:
+        kept = 1
+        for old in reversed(others):
+            # Damage can leave the length, header and trailer unchanged. Only a
+            # verified copy may count towards the limit or be removed.
+            name = str(old.absolute())
+            try:
+                record = info["copies"].get(name)
+                if record is None:
+                    info["copies"][name] = _record(old, count_movies(old))
+                elif not _matches_record(old, record):
+                    continue
+            except UNREADABLE:
+                continue
+            kept += 1
+            if kept > limit:
+                with suppress(OSError):
+                    old.unlink()
     _write_info(catalog, info)
 
 
@@ -392,11 +402,7 @@ def check_copy(catalog: Path, copy: BackupCopy) -> BackupCopy:
     name = str(copy.path.absolute())
     record = _read_info(catalog)["copies"].get(name)
     try:
-        if (
-            record
-            and _whole(copy.path, record)
-            and fingerprint(copy.path).hex() == record["sha256"]
-        ):
+        if record and _matches_record(copy.path, record):
             return replace(copy, state="good", movies=record["movies"], problem="")
         movies = count_movies(copy.path)
     except UNREADABLE as error:
@@ -430,21 +436,8 @@ def count_movies(path: Path) -> int:
     return len(load(path))
 
 
-def _whole(path: Path, record: dict | None) -> bool:
-    """Look at the size, or the start and the end, of a copy. This does not read it all."""
-    try:
-        size = path.stat().st_size
-        if record is not None:
-            return size == record["size"]
-        prefix = _read_prefix(path)
-        if prefix[:NATIVE_HEADER_SIZE] in NATIVE_HEADERS:
-            return size > NATIVE_HEADER_SIZE
-        with path.open("rb") as stream:
-            stream.seek(max(0, size - 64))
-            end = stream.read().rstrip()
-    except OSError:
-        return False
-    return _looks_like_json(prefix) and end.endswith((b"}", b"]"))
+def _matches_record(path: Path, record: dict) -> bool:
+    return path.stat().st_size == record["size"] and fingerprint(path).hex() == record["sha256"]
 
 
 def newest_good(catalog: Path, copies: Iterable[BackupCopy] | None = None) -> BackupCopy | None:

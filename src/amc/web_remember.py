@@ -36,6 +36,7 @@ REMEMBERED = {
     "media": (
         *("folder", "depth", "extensions", "extraction", "clean_names", "merge_parts"),
         *("disk_tag", "pictures", "size_unit", "numbering", "duplicates", "fields_shown"),
+        "pictures_as_extras",
         *(f"fill_{name}" for name in MEDIA_FIELDS),
     ),
     "renumber": ("sort", "sort2", "sort3", "descending", "descending2", "descending3"),

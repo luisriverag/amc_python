@@ -20,6 +20,7 @@ from amc.backups import (
     backup_folder,
     check_copy,
     find_copy,
+    keep_snapshot,
     list_copies,
     lost_places,
     newest_good,
@@ -400,6 +401,31 @@ def test_automatic_copies_with_damage_a_wrong_clock_and_strange_files(tmp_path):
     assert made[0] in left and future in left and len(left) == 3
     assert other.read_text(encoding="utf-8") == "mine"
     assert newest_good(service.path).path == future
+
+
+@pytest.mark.parametrize("suffix", [".json", ".amc"])
+@pytest.mark.parametrize("with_index", [True, False])
+def test_same_size_damage_does_not_displace_a_good_snapshot(tmp_path, suffix, with_index):
+    catalog = _library(tmp_path, suffix=suffix).path
+    original = catalog.read_bytes()
+    keep_snapshot(catalog, 2, 2)
+    keep_snapshot(catalog, 2, 2)
+    first, damaged = CatalogService.snapshots(catalog)
+    # Keep both the header and the end intact, including the final JSON brace.
+    damaged_bytes = original[:65] + b"\xff" * 8 + original[73:]
+    damaged.write_bytes(damaged_bytes)
+    if not with_index:
+        (tmp_path / ".amc-backups" / f"{catalog.name}.info").unlink()
+
+    keep_snapshot(catalog, 2, 2)
+    assert first.read_bytes() == original
+    assert len(CatalogService.snapshots(catalog)) == 3
+    keep_snapshot(catalog, 2, 2)
+    assert not first.exists()
+    assert damaged.read_bytes() == damaged_bytes
+    assert catalog.read_bytes() == original
+    copies = CatalogService.snapshots(catalog)
+    assert [copy.read_bytes() for copy in copies if copy != damaged] == [original, original]
 
 
 def test_an_old_copy_that_cannot_be_deleted_does_not_stop_a_save(tmp_path, monkeypatch):

@@ -7,7 +7,7 @@ import re
 import tempfile
 import zipfile
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from email import policy
 from email.parser import BytesParser
 from pathlib import Path
@@ -293,6 +293,7 @@ def media_form(csrf: str, chosen: Mapping[str, str] | None = None, root: Path | 
         + text_input("disk_tag", "Disk mark in the name", chosen.get("disk_tag", DISK_TAGS[0]))
         + "</fieldset><fieldset><legend>Movies</legend>"
         + _labeled("pictures", "Pictures next to the files", MEDIA_PICTURES, chosen)
+        + _tick("pictures_as_extras", "Use matching pictures as Extras instead of covers", chosen)
         + _labeled("numbering", "Numbers", NUMBERING, chosen, "next")
         + _labeled("duplicates", "Duplicates", DUPLICATES, chosen, "add")
         + "</fieldset><fieldset><legend>Fields to fill</legend>"
@@ -323,7 +324,12 @@ def media_choices(form: Mapping[str, str]) -> MediaChoices:
     }
     if "fields_shown" in form:
         values["fields"] = ",".join(name for name in MEDIA_FIELDS if form.get(f"fill_{name}"))
-    return choices_from_text(values)
+    choices = choices_from_text(values)
+    if form.get("pictures_as_extras") == "1":
+        if not choices.pictures:
+            raise ValueError("Choose how to handle pictures next to the files.")
+        return replace(choices, pictures_as_extras=True)
+    return choices
 
 
 def upload_storage(name: str) -> dict[str, Any]:
@@ -820,12 +826,24 @@ def discover_movies(
         if not resolved.is_relative_to(root):
             raise ValueError("A media path leaves the configured root.")
         files.append(resolved)
-        movies.append(movie_from_media(resolved, extraction=choices.extraction))
+        movies.append(movie_from_media(resolved, extraction=choices.extraction, media_root=root))
     result = finished_movies(files, movies, choices, rules, metadata)
-    # The pictures are links here. They are read when the import is applied.
-    if any(m.picture and not Path(m.picture).resolve().is_relative_to(root) for m in result):
-        raise ValueError("A picture path leaves the configured root.")
+    check_media_pictures(result, root)
     return result
+
+
+def check_media_pictures(movies: Iterable[Movie], root: Path) -> None:
+    """Check links again on apply because files may have moved since preview."""
+    root = root.resolve(strict=True)
+    for movie in movies:
+        if not movie.picture:
+            continue
+        try:
+            path = Path(movie.picture).resolve(strict=True)
+        except (OSError, RuntimeError) as error:
+            raise ValueError("A media picture is unavailable.") from error
+        if not path.is_relative_to(root) or not path.is_file():
+            raise ValueError("A picture path leaves the configured root.")
 
 
 def csv_layout(form: dict[str, str]) -> CsvLayout | None:

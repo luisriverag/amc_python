@@ -109,6 +109,7 @@ from .storage import (
     save_xml,
 )
 from .supplementary import (
+    new_supplementary_row,
     paste_extras,
     store_extra_picture,
     supplementary_rows,
@@ -610,7 +611,18 @@ class CatalogService:
             return len(kept), left_out, PictureResult()
         rows = range(len(kept))
         pictures = ImportPictures(choices.pictures)
-        result = place_pictures(self.path, Catalog(kept), pictures, rows, (), save)
+        if choices.pictures_as_extras:
+            metadata = self.catalog.metadata
+            xml = "amc_xml" in metadata and "native" not in metadata
+            if xml and choices.pictures == "store":
+                raise ValueError("XML Extras require a linked or copied picture.")
+            for index, movie in enumerate(kept):
+                if movie.picture:
+                    row = new_supplementary_row(movie, xml=xml)
+                    updated = row.update(movie, Path(movie.picture).stem, "", movie.picture)
+                    kept[index] = replace(updated, picture="")
+            pictures = ImportPictures(extras=choices.pictures)
+        result = place_pictures(self.path, Catalog(kept), pictures, rows, rows, save)
         return len(kept), left_out, result
 
     def replace_catalog(

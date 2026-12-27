@@ -82,6 +82,7 @@ class MediaChoices:
     size_unit: str = "B"
     numbering: str = "next"
     duplicates: str = "add"
+    pictures_as_extras: bool = False
 
 
 STANDARD_MEDIA = MediaChoices()

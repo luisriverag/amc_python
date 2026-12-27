@@ -19,6 +19,7 @@ from .custom_fields import (
 )
 from .library_tools import REPORTS
 from .model import Movie
+from .preferences import PRINT_MARGINS, PRINT_PAPERS
 from .presentation import tag_name
 from .schema_review import FieldPlan, current_default
 from .search_sites import SearchSite, search_links
@@ -485,6 +486,11 @@ def reports_form(
         f"<input type='hidden' name='query_{key}' value='{html.escape(value, quote=True)}'>"
         for key, value in catalog_query.items()
     )
+    layouts = "".join(
+        f"<label><input type='radio' name='layout' value='{key}'{' checked' if key == 'table' else ''}>"
+        f"<span><i aria-hidden='true' class='{key}'></i>{label}</span></label>"
+        for key, label in (("table", "Table"), ("compact", "Compact"), ("cards", "Movie cards"))
+    )
     return (
         f"<form action='/print' class='workflow-form'>{hidden}"
         + _choice("template", "Report", REPORTS)
@@ -492,8 +498,12 @@ def reports_form(
         + _choice("scope", "Movies", SCOPES, "Selected" if numbers else "All")
         + text_input("numbers", "Selected movie numbers, such as 1, 4, 7", numbers)
         + sort_fields(metadata)
+        + f"<fieldset class='report-layout'><legend>Report layout</legend>{layouts}</fieldset>"
+        + _choice("paper", "Paper", PRINT_PAPERS)
+        + _choice("margin", "Margin (mm)", map(str, PRINT_MARGINS))
         + _box("landscape", "Landscape")
-        + "<button>Preview report</button></form>"
+        + "<button>Preview report</button>"
+        + "<button name='format' value='rtf'>Download RTF</button></form>"
     )
 
 

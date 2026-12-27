@@ -1,10 +1,12 @@
-"""Read the audio, subtitle and video tracks of Matroska and MP4 files."""
+"""Read the audio, subtitle and video tracks of Matroska, MP4, AVI and optical disc files."""
 
 from __future__ import annotations
 
+import re
 import struct
 from collections.abc import Iterator
 from dataclasses import dataclass
+from locale import windows_locale
 from pathlib import Path
 from typing import BinaryIO
 
@@ -311,3 +313,169 @@ def read_mp4(movie: bytes) -> Tracks:
     """Read the sound and subtitle tracks from the ``moov`` part of an MP4 file."""
     found = (_mp4_track(payload) for kind, payload in _boxes(movie) if kind == b"trak")
     return Tracks(tuple([track for track in found if track][:_MAX_TRACKS]))
+
+
+def _riff(data: bytes) -> Iterator[tuple[bytes, bytes]]:
+    """Walk complete, word-aligned RIFF chunks in a bounded header."""
+    pos = 0
+    for _ in range(_MAX_ELEMENTS):
+        if pos + 8 > len(data):
+            return
+        size = int.from_bytes(data[pos + 4 : pos + 8], "little")
+        end = pos + 8 + size
+        if end > len(data):
+            return
+        yield data[pos : pos + 4], data[pos + 8 : end]
+        pos = end + size % 2
+
+
+def read_avi(path: Path) -> Tracks:
+    """Read AVI stream lists, including Windows language IDs and WAVEFORMAT."""
+    with path.open("rb") as stream:
+        header = stream.read(12)
+        if header[:4] != b"RIFF" or header[8:] != b"AVI ":
+            return Tracks()
+        # Do not fetch movie data when scanning a large library.
+        end = 8 + int.from_bytes(header[4:8], "little")
+        for _ in range(_MAX_ELEMENTS):
+            chunk = stream.read(8)
+            size = int.from_bytes(chunk[4:], "little")
+            if len(chunk) < 8 or stream.tell() + size > end:
+                return Tracks()
+            if chunk[:4] == b"LIST" and size >= 4:
+                size -= 4
+                if stream.read(4) == b"hdrl":
+                    if size > _LIMIT:
+                        return Tracks()
+                    hdrl = stream.read(size)
+                    if len(hdrl) != size:
+                        return Tracks()
+                    break
+            stream.seek(size + size % 2, 1)
+        else:
+            return Tracks()
+    tracks = []
+    for key, body in _riff(hdrl):
+        if key != b"LIST" or body[:4] != b"strl":
+            continue
+        parts = dict(_riff(body[4:]))
+        info = parts.get(b"strh", b"")
+        kind = {b"auds": "audio", b"txts": "subtitles", b"subs": "subtitles"}.get(info[:4])
+        if not kind or len(info) < 16:
+            continue
+        lang_id = int.from_bytes(info[14:16], "little")
+        code = windows_locale.get(lang_id, "")
+        if not code and 0 < lang_id < 1024:
+            code = windows_locale.get(lang_id | 0x400, "")
+        if not code:
+            name = parts.get(b"strn", b"")[:64].split(b"\0")[0].decode("ascii", "ignore").strip()
+            if name.casefold() in _CODES or name.title() in _LANGUAGES:
+                code = name.title() if name.title() in _LANGUAGES else name
+        fmt = parts.get(b"strf", b"")
+        codec, channels = "", 0
+        if kind == "audio" and len(fmt) >= 4:
+            tag, channels = struct.unpack_from("<HH", fmt)
+            codec = {1: "PCM", 85: "MP3", 255: "AAC", 0x2000: "AC-3", 0x2001: "DTS"}.get(tag, "")
+        tracks.append(Track(kind, codec, language_name(code), channels if channels < 64 else 0))
+        if len(tracks) >= _MAX_TRACKS:
+            break
+    return Tracks(tuple(tracks))
+
+
+def _language(data: bytes) -> str:
+    return language_name(data.decode("ascii")) if data.isascii() and data.isalpha() else ""
+
+
+def _dvd(data: bytes) -> Tracks:
+    """DVD-Video VTSI_MAT title audio and subpicture attribute tables."""
+    if not data.startswith(b"DVDVIDEO-VTS") or len(data) < 0x256:
+        return Tracks()
+    tracks = []
+    for i in range(min(data[0x203], 8)):
+        pos = 0x204 + i * 8
+        codec = {0: "AC-3", 2: "MP2", 3: "MPEG-2", 4: "PCM", 6: "DTS"}.get(data[pos] >> 5, "")
+        code = _language(data[pos + 2 : pos + 4])
+        tracks.append(Track("audio", codec, code, (data[pos + 1] & 7) + 1))
+    for i in range(min(data[0x255], 32)):
+        pos = 0x256 + i * 6
+        if pos + 6 <= len(data):
+            tracks.append(Track("subtitles", language=_language(data[pos + 2 : pos + 4])))
+    return Tracks(tuple(tracks))
+
+
+def _bluray(data: bytes) -> Tracks:
+    """Read the ProgramInfo section in a Blu-ray clip information file."""
+    if not data.startswith(b"HDMV"):
+        return Tracks()
+    pos = int.from_bytes(data[12:16], "big")
+    if pos < 28 or pos + 6 > len(data):
+        return Tracks()
+    end = min(len(data), pos + 4 + int.from_bytes(data[pos : pos + 4], "big"))
+    programs = data[pos + 5]
+    pos += 6
+    tracks: list[Track] = []
+    codecs = {
+        128: "PCM",
+        129: "AC-3",
+        130: "DTS",
+        131: "TrueHD",
+        132: "E-AC-3",
+        133: "DTS-HD",
+        134: "DTS-HD MA",
+    }
+    for _ in range(programs):
+        if pos + 8 > end:
+            break
+        count = data[pos + 6]
+        pos += 8
+        for _ in range(count):
+            if pos + 3 > end or len(tracks) >= _MAX_TRACKS:
+                return Tracks(tuple(tracks))
+            size = data[pos + 2]
+            pos += 3
+            if pos + size > end:
+                return Tracks(tuple(tracks))
+            info = data[pos : pos + size]
+            pos += size
+            if size >= 5 and info[0] in codecs:
+                # The multichannel flag alone does not identify a speaker layout.
+                channels = {1: 1, 3: 2}.get(info[1] >> 4, 0)
+                tracks.append(Track("audio", codecs[info[0]], _language(info[2:5]), channels))
+            elif size >= 4 and info[0] == 0x90:
+                tracks.append(Track("subtitles", language=_language(info[1:4])))
+            elif size >= 5 and info[0] == 0x92:
+                tracks.append(Track("subtitles", language=_language(info[2:5])))
+    return Tracks(tuple(tracks))
+
+
+def read_disc(path: Path, root: Path | None) -> Tracks:
+    """Find a DVD title or Blu-ray clip's matching metadata within the media root."""
+    suffix = path.suffix.lower()
+    candidates = [path]
+    if suffix == ".vob":
+        if not re.fullmatch(r"VTS_[0-9]{2}_[1-9]", path.stem, re.I):
+            return Tracks()
+        name = path.stem[:-1] + "0"
+        candidates = [path.with_name(name + ext) for ext in (".IFO", ".ifo")]
+    elif suffix == ".m2ts":
+        if path.parent.name.upper() != "STREAM":
+            return Tracks()
+        candidates = [
+            path.parent.parent / folder / (path.stem + ext)
+            for folder in ("CLIPINF", "clipinf")
+            for ext in (".clpi", ".CLPI")
+        ]
+    for candidate in candidates:
+        try:
+            resolved = candidate.resolve(strict=True)
+            if root is not None and not resolved.is_relative_to(root):
+                continue
+            if not resolved.is_file():
+                continue
+            with resolved.open("rb") as stream:
+                if suffix in {".vob", ".ifo"}:
+                    return _dvd(stream.read(1024))
+                return _bluray(stream.read(1024 * 1024))
+        except (OSError, RuntimeError):
+            continue
+    return Tracks()

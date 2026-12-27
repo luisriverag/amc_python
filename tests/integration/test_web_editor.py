@@ -2571,3 +2571,34 @@ def test_web_script_properties_rewrite_only_the_header(tmp_path):
         )
         assert script.with_suffix(".ifs.bak").read_bytes() == original
         assert request(path, cookie=cookie, form=changed)[0] == 422
+
+
+def test_web_selection_nfo_and_batch_editor(tmp_path):
+    service = CatalogService(tmp_path / "movies.json")
+    first = service.add(Movie(title="Fish & Chips"))
+    service.add(Movie(title="Other"))
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+        form = {"csrf": csrf, "select_1": movie_revision(first)}
+        status, _, data = request(
+            "/manage/selection", cookie=cookie, form={**form, "action": "nfo"}
+        )
+        assert status == 200
+        with ZipFile(io.BytesIO(data)) as archive:
+            assert archive.namelist() == ["1.nfo"]
+            assert b"Fish &amp; Chips" in archive.read("1.nfo")
+        status, headers, _ = request(
+            "/manage/selection", cookie=cookie, form={**form, "action": "batch_edit"}
+        )
+        assert status == 303
+        status, _, page = request(headers["Location"], cookie=cookie)
+        assert status == 200
+        change = {
+            "csrf": csrf,
+            "numbers": field(page, "numbers"),
+            "catalog_revision": field(page, "catalog_revision"),
+            "category": "Drama",
+        }
+        assert request("/manage/batch-edit", cookie=cookie, form=change)[0] == 303
+        assert request("/manage/batch-edit", cookie=cookie, form=change)[0] == 422
+    assert [m.category for m in load(service.path)] == ["Drama", ""]

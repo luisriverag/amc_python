@@ -646,6 +646,11 @@ def parser() -> argparse.ArgumentParser:
         "relative path, or copy them to the catalog folder or the pictures folder",
     )
     media_import.add_argument(
+        "--pictures-as-extras",
+        action="store_true",
+        help="use pictures found by --import-pictures as Extras instead of covers",
+    )
+    media_import.add_argument(
         "--folder-picture-name",
         default="folder",
         help="fallback poster base name used by --import-pictures (default: folder)",
@@ -1445,6 +1450,8 @@ def _run(args: argparse.Namespace) -> int:
         for problem in problems:
             print(problem, file=sys.stderr)
     elif args.command == "import-media":
+        if args.pictures_as_extras and not args.import_pictures:
+            raise ValueError("--pictures-as-extras requires --import-pictures")
         extensions = None
         if args.extensions:
             extensions = (
@@ -1477,13 +1484,15 @@ def _run(args: argparse.Namespace) -> int:
             rules = read_rules(args.name_rules) if args.name_rules else STANDARD_RULES
             for path, movie in zip(paths, movies):
                 movie.title = clean_filename(path.stem, rules)
-        copies = args.import_pictures in _MEDIA_PICTURE_COPIES
+        placement = _MEDIA_PICTURE_COPIES.get(args.import_pictures, "")
+        if args.pictures_as_extras and not placement:
+            placement = "store" if args.import_pictures == "embed" else "absolute"
         if args.import_pictures:
-            # A copy reads the picture again, so it needs the full path.
-            entries = [(path.absolute() if copies else path, m) for path, m in zip(paths, movies)]
+            # Deferred picture placement needs the full path until the movie is saved.
+            entries = [(path.absolute() if placement else path, m) for path, m in zip(paths, movies)]
             movies = attach_media_pictures(
                 entries,
-                embed=args.import_pictures == "embed",
+                embed=args.import_pictures == "embed" and not args.pictures_as_extras,
                 folder_picture_name=args.folder_picture_name,
             )
         if args.merge_parts:
@@ -1491,7 +1500,8 @@ def _run(args: argparse.Namespace) -> int:
                 list(zip(paths, movies)), disk_tag_pattern=args.disk_tag_regex
             )
         media_choices = MediaChoices(
-            pictures=_MEDIA_PICTURE_COPIES[args.import_pictures] if copies else "",
+            pictures=placement,
+            pictures_as_extras=args.pictures_as_extras,
             fields=STANDARD_FIELDS if args.fill is None else parse_fields(args.fill),
             size_unit=args.size_unit,
             numbering=args.numbers,

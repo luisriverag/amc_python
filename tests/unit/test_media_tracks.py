@@ -115,3 +115,57 @@ def test_names():
     names = [language_name(c) for c in ("ger", "deu", "pt-BR", "UND", "", "xx", "Klingon")]
     assert names == ["German", "German", "Portuguese", "", "", "xx", "Klingon"]
     assert [channel_text(c) for c in (0, 1, 6, 8, 12)] == ["", "1.0", "5.1", "7.1", "12 channels"]
+
+
+def test_avi_stream_lists(tmp_path):
+    def chunk(key, data):
+        return key + struct.pack("<I", len(data)) + data + bytes(len(data) % 2)
+
+    def stream(kind, lang, fmt):
+        header = chunk(b"strh", kind + bytes(10) + struct.pack("<H", lang) + bytes(40))
+        return chunk(b"LIST", b"strl" + header + chunk(b"strf", fmt))
+
+    streams = stream(b"auds", 0x0409, struct.pack("<HH", 0x2000, 6)) + stream(b"txts", 0x040C, b"")
+    path = tmp_path / "test.avi"
+    path.write_bytes(
+        chunk(b"RIFF", b"AVI " + chunk(b"JUNK", b"x") + chunk(b"LIST", b"hdrl" + streams))
+    )
+    movie = movie_from_media(path)
+    assert (movie.languages, movie.subtitles, movie.audio_format) == (
+        "English",
+        "French",
+        "AC-3 5.1",
+    )
+    path.write_bytes(path.read_bytes()[:-3])
+    assert not inspect_media(path).languages
+
+
+def test_dvd_title_attributes_respect_media_root(tmp_path):
+    folder = tmp_path / "VIDEO_TS"
+    folder.mkdir()
+    video = folder / "VTS_01_1.VOB"
+    video.touch()
+    data = bytearray(1024)
+    data[:12] = b"DVDVIDEO-VTS"
+    data[0x203:0x208] = b"\x01\x04\x05es"
+    data[0x255:0x25A] = b"\x01\x01\x00fr"
+    sidecar = folder / "VTS_01_0.IFO"
+    sidecar.write_bytes(data)
+    info = inspect_media(video, media_root=folder)
+    assert (info.languages, info.subtitles, info.audio_format) == ("Spanish", "French", "AC-3 5.1")
+    other = sidecar.rename(tmp_path / "elsewhere.IFO")
+    sidecar.symlink_to(other)
+    assert not inspect_media(video, media_root=folder).languages
+
+
+def test_bluray_clip_attributes(tmp_path):
+    (tmp_path / "STREAM").mkdir()
+    (tmp_path / "CLIPINF").mkdir()
+    clip = tmp_path / "STREAM/00001.m2ts"
+    clip.touch()
+    body = bytes([0, 1]) + bytes(6) + bytes([2, 0])
+    body += b"\x11\x00\x05\x81\x31deu\x12\x00\x04\x90ita"
+    header = b"HDMV0200" + bytes(4) + (28).to_bytes(4, "big") + bytes(12)
+    (tmp_path / "CLIPINF/00001.clpi").write_bytes(header + len(body).to_bytes(4, "big") + body)
+    info = inspect_media(clip, media_root=tmp_path)
+    assert (info.languages, info.subtitles, info.audio_format) == ("German", "Italian", "AC-3 2.0")

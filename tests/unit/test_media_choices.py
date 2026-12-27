@@ -235,3 +235,27 @@ def test_custom_fields_get_file_properties_that_the_movie_fields_leave_out(tmp_p
     assert result.title == "Alien 1979" and result.file_size is None
     values = {item.tag: item.value for item in shown_custom_fields(result, metadata)}
     assert values == {"Size": "5", "Clean": "Alien 1979"}
+
+
+@pytest.mark.parametrize("action", ["store", "relative", "catalog_folder"])
+def test_web_media_pictures_as_extras(tmp_path, action):
+    from amc.supplementary import extra_picture, supplementary_rows
+    from amc.web_workflows import discover_movies, media_choices, media_form
+
+    _folder(tmp_path)
+    service = CatalogService(tmp_path / "movies.json")
+    form = {"pictures": action, "pictures_as_extras": "1", "folder": "films"}
+    assert "name='pictures_as_extras' value='1' checked" in media_form("csrf", form)
+    movies = discover_movies(tmp_path, form)
+    count, _, result = service.import_media(movies, media_choices(form))
+    assert count == 3 and not result.problems
+    movie = load(service.path).get(1)
+    assert not movie.picture
+    (row,) = supplementary_rows(movie)
+    assert row.title == "Alien"
+    if action == "store":
+        assert extra_picture(movie, row).extras["native_picture_base64"]
+    else:
+        assert (tmp_path / row.picture).is_file()
+    service.undo()
+    assert not len(service.catalog)

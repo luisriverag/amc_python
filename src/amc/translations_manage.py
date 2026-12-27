@@ -149,6 +149,22 @@ MANAGE_TEXTS = {
         "Extensions, séparées par des virgules (vide pour les types vidéo courants)",
     ),
     "Pictures next to the files": ("Imágenes junto a los archivos", "Images à côté des fichiers"),
+    "A media picture is unavailable.": (
+        "Una imagen multimedia no está disponible.",
+        "Une image multimédia est indisponible.",
+    ),
+    "XML Extras require a linked or copied picture.": (
+        "Los Extras XML requieren una imagen vinculada o copiada.",
+        "Les Extras XML nécessitent une image liée ou copiée.",
+    ),
+    "Use matching pictures as Extras instead of covers": (
+        "Usar las imágenes encontradas como Extras en lugar de carátulas",
+        "Utiliser les images trouvées comme Extras au lieu des affiches",
+    ),
+    "Choose how to handle pictures next to the files.": (
+        "Elige cómo tratar las imágenes junto a los archivos.",
+        "Choisissez comment traiter les images à côté des fichiers.",
+    ),
     "See or test the replacements": (
         "Ver o probar las sustituciones",
         "Voir ou tester les remplacements",
@@ -537,6 +553,19 @@ MANAGE_TEXTS = {
         "Recordar las opciones numéricas en esta sesión",
         "Retenir les options numériques pour cette session",
     ),
+    "Debugger": ("Depurador", "Débogueur"),
+    "Step": ("Paso", "Pas à pas"),
+    "Script message": ("Mensaje del guion", "Message du script"),
+    "Resume without pauses": ("Seguir sin pausas", "Reprendre sans pauses"),
+    "Pause at script messages (background)": (
+        "Pausar en los mensajes del guion (en segundo plano)",
+        "Suspendre aux messages du script (en arrière-plan)",
+    ),
+    "Step through statements (background)": (
+        "Ejecutar paso a paso (en segundo plano)",
+        "Exécuter pas à pas (en arrière-plan)",
+    ),
+    "Syntax colors": ("Colores de sintaxis", "Coloration syntaxique"),
     "Run in background with interactive prompts": (
         "Ejecutar en segundo plano con preguntas",
         "Exécuter en arrière-plan avec des questions",

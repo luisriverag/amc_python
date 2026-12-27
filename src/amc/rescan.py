@@ -6,7 +6,7 @@ import base64
 import hashlib
 import io
 from collections import OrderedDict, defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path, PureWindowsPath
 from threading import Event
@@ -27,6 +27,20 @@ class Link:
     number: int
     version: Revision
     movie: Movie | None = None
+    part: int | None = None
+
+
+def _media_sources(movie: Movie) -> Iterator[tuple[int | None, str]]:
+    """The first part of a merged movie also supplies its primary link."""
+    primary = movie.file_path or movie.extras.get("media_path")
+    parts = movie.extras.get("media_parts")
+    if isinstance(parts, list) and parts:
+        for index, value in enumerate(parts):
+            path = primary if index == 0 and primary else value
+            if isinstance(path, str) and path:
+                yield index, path
+    elif isinstance(primary, str) and primary:
+        yield None, primary
 
 
 def media_scan(
@@ -64,17 +78,15 @@ def media_scan(
     for movie in catalog:
         if cancel.is_set():
             return []
-        raw = movie.file_path or str(movie.extras.get("media_path", ""))
-        if not raw:
-            continue
-        current = base.parent / Path(raw.replace(chr(92), "/"))
-        if not raw.startswith(("//", "\\\\")) and current.is_file():
-            claimed.add(current.resolve())
-        else:
-            missing.append((movie, raw))
-    possible: dict[int, list[Path]] = {}
-    owners: dict[Path, list[int]] = defaultdict(list)
-    for m, raw in missing:
+        for part, raw in _media_sources(movie):
+            current = base.parent / Path(raw.replace(chr(92), "/"))
+            if not raw.startswith(("//", "\\\\")) and current.is_file():
+                claimed.add(current.resolve())
+            else:
+                missing.append((movie, part, raw))
+    possible: list[list[Path]] = []
+    owners: dict[Path, int] = defaultdict(int)
+    for m, part, raw in missing:
         matches = []
         if old.strip():
             source = PureWindowsPath(raw)
@@ -86,26 +98,26 @@ def media_scan(
         if not matches:
             matches = names.get(PureWindowsPath(raw).name.casefold(), [])
         matches = [p for p in matches if p not in claimed]
-        if not matches and m.file_size:
+        # A merged movie stores the sum, never an individual disc's size.
+        if not matches and part is None and m.file_size:
             matches = sizes.get(m.file_size, [])
         matches = [p for p in matches if p not in claimed]
-        possible[m.number] = matches
+        possible.append(matches)
         for match in matches:
-            owners[match].append(m.number)
+            owners[match] += 1
     result = []
-    for m, raw in missing:
-        candidates = possible[m.number]
+    for (m, part, raw), candidates in zip(missing, possible, strict=True):
         if not candidates:
-            result.append(Link("Missing", Path(raw), m.number, None))
+            result.append(Link("Missing", Path(raw), m.number, None, part=part))
         for match in candidates:
             action = "Ambiguous"
-            if len(candidates) == 1 and len(owners[match]) == 1:
+            if len(candidates) == 1 and owners[match] == 1:
                 action = (
                     "Relink"
                     if match.name.casefold() == PureWindowsPath(raw).name.casefold()
                     else "Same size"
                 )
-            result.append(Link(action, match, m.number, revision(match)))
+            result.append(Link(action, match, m.number, revision(match), part=part))
     for i, path in enumerate(sorted(paths - claimed - owners.keys()), 1):
         if cancel.is_set():
             return []
@@ -135,6 +147,12 @@ def apply_links(catalog: Catalog, links: list[Link]) -> None:
             additions.append(link.movie)
         else:
             movie = existing[link.number]
+            if link.part is not None:
+                parts = list(movie.extras["media_parts"])
+                parts[link.part] = str(link.path)
+                movie.extras["media_parts"] = parts
+                if link.part != 0:
+                    continue
             movie.file_path = str(link.path)
             if "media_path" in movie.extras:
                 movie.extras["media_path"] = str(link.path)

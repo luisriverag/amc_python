@@ -14,6 +14,7 @@ from amc.application import CatalogService
 from amc.catalog import Catalog
 from amc.model import Movie
 from amc.storage import load, save
+from amc.supplementary import supplementary_rows
 from amc.web import main
 
 
@@ -184,6 +185,54 @@ def test_media_import_choices_are_used_and_remembered(service, films):
         assert b"This folder is gone: films" in page and b"value='films'" not in page
         for bad in ({"folder": ".."}, {"folder": "films"}, {"depth": "99"}, {"pictures": "x"}):
             assert request("/manage/media", cookie=cookie, form={**form, **bad})[0] == 422
+
+
+@pytest.mark.parametrize("storage", ["store", "catalog_folder"])
+def test_media_import_as_extras_through_editor(service, films, storage):
+    with editor_server(service, media_root=films.parent) as request:
+        cookie, csrf = login(request)
+        form = {
+            "csrf": csrf,
+            "folder": "films",
+            "pictures_as_extras": "1",
+            "duplicates": "title",
+            "remember": "1",
+        }
+        assert request("/manage/media", cookie=cookie, form=form)[0] == 422
+        form["pictures"] = storage
+        status, headers, page = request("/manage/media", cookie=cookie, form=form)
+        assert status == 200 and len(load(service.path)) == 2
+        remembered = f"{cookie}; {_cookie(headers)}"
+        options = request("/manage/media", cookie=remembered)[2]
+        assert b"name='pictures_as_extras' value='1' checked" in options
+        apply = {"csrf": csrf, "preview": field(page, "preview")}
+        assert request("/manage/apply", cookie=cookie, form=apply)[0] == 303
+        assert request("/manage/apply", cookie=cookie, form=apply)[0] == 422
+        movie = load(service.path).get(3)
+        assert not movie.picture
+        assert [row.title for row in supplementary_rows(movie)] == ["Alien.1979.720p"]
+        assert b"/poster/3/extra/1" in request("/movie/3", cookie=cookie)[2]
+        status, _, image = request("/poster/3/extra/1", cookie=cookie)
+        assert status == 200 and Image.open(io.BytesIO(image)).size == (4, 6)
+        assert request("/manage/undo", cookie=cookie, form={"csrf": csrf})[0] == 303
+        assert len(load(service.path)) == 2
+
+
+def test_media_extra_rechecks_picture_before_apply(service, films, tmp_path):
+    with editor_server(service, media_root=films.parent) as request:
+        cookie, csrf = login(request)
+        form = {"csrf": csrf, "folder": "films", "pictures": "store", "pictures_as_extras": "1"}
+        status, _, page = request("/manage/media", cookie=cookie, form=form)
+        assert status == 200
+        picture = films / "Alien.1979.720p.png"
+        moved = picture.rename(tmp_path / "outside.png")
+        try:
+            picture.symlink_to(moved)
+        except OSError:
+            pytest.skip("This system does not allow links.")
+        apply = {"csrf": csrf, "preview": field(page, "preview")}
+        assert request("/manage/apply", cookie=cookie, form=apply)[0] == 422
+        assert len(load(service.path)) == 2
 
 
 def test_media_pictures_cannot_leave_the_root(service, films, tmp_path):

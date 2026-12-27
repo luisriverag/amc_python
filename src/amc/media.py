@@ -10,7 +10,7 @@ from pathlib import Path
 
 from PIL import Image, UnidentifiedImageError
 
-from .media_tracks import Tracks, read_matroska, read_mp4
+from .media_tracks import Tracks, read_avi, read_disc, read_matroska, read_mp4
 from .model import Movie
 from .timed_regex import compile_timed, replace_timed
 
@@ -66,7 +66,9 @@ _MP4_AUDIO_SUFFIXES = {".m4a"}
 _OGG_AUDIO_SUFFIXES = {".ogg", ".oga"}
 
 
-def inspect_media(path: str | Path, *, max_file_bytes: int = 1024**4) -> MediaInfo:
+def inspect_media(
+    path: str | Path, *, max_file_bytes: int = 1024**4, media_root: Path | None = None
+) -> MediaInfo:
     """Inspect safe filesystem facts and WAV/FLAC/AIFF/MP3/MP4/OGG metadata
     when applicable."""
     path = Path(path)
@@ -112,6 +114,10 @@ def inspect_media(path: str | Path, *, max_file_bytes: int = 1024**4) -> MediaIn
         length, video_bitrate, resolution, framerate = _inspect_mp4_video(path, size)
         video_format = label
         tracks = read_mp4(_mp4_movie_box(path, size))
+    elif suffix == ".avi":
+        tracks = read_avi(path)
+    elif suffix in {".vob", ".ifo", ".m2ts", ".clpi"}:
+        tracks = read_disc(path, media_root)
     elif suffix in _MATROSKA_SUFFIXES:
         try:
             tracks = read_matroska(path)
@@ -719,6 +725,7 @@ def movie_from_media(
     path: str | Path,
     *,
     extraction: str = "full",
+    media_root: Path | None = None,
     title_filter_pattern: str | None = None,
 ) -> Movie:
     """Create a movie populated only with facts established by media inspection.
@@ -749,7 +756,7 @@ def movie_from_media(
         except re.error as error:
             raise ValueError(f"invalid title filter pattern: {error}") from error
     if extraction == "full":
-        info = inspect_media(media_path)
+        info = inspect_media(media_path, media_root=media_root)
     else:
         if not media_path.is_file():
             raise ValueError(f"media path is not a file: {media_path}")

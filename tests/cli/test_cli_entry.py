@@ -136,3 +136,22 @@ def test_renumber_by_several_fields(catalog, capsys):
     assert run(catalog, "renumber", "--order", "year:desc,title", "--start", "10") == 0
     assert [(m.number, m.title) for m in load(catalog)] == [(10, "The Matrix"), (11, "Heat")]
     assert run(catalog, "renumber", "--order", "custom:gone") == 2
+
+
+@pytest.mark.parametrize("mode", ["link", "embed", "relative", "catalog-folder", "pictures-folder"])
+def test_import_picture_as_extra_is_repeatable(catalog, films, mode):
+    from amc.supplementary import supplementary_rows
+
+    args = ("import-media", films / "Heat.mkv", "--pictures-as-extras", "--duplicates", "file")
+    original = catalog.read_bytes()
+    assert run(catalog, *args) == 2
+    assert catalog.read_bytes() == original
+    for _ in range(2):
+        assert run(catalog, *args, "--import-pictures", mode) == 0
+    movies = list(load(catalog))
+    assert len(movies) == 3
+    assert not movies[-1].picture
+    (extra,) = supplementary_rows(movies[-1])
+    assert extra.title == "Heat"
+    if mode != "embed":
+        assert (catalog.parent / extra.picture).read_bytes() == (films / "Heat.png").read_bytes()

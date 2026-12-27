@@ -344,13 +344,14 @@ def help_page(*, signed_in: bool, can_sign_in: bool) -> str:
         + entry(
             "",
             "Batch actions",
-            "Tick movies in the table to change, copy, export or print them together.",
+            "Tick movies in the table to edit fields, export, print, export NFO files, "
+            "assign pictures, or run a script on them together.",
         )
         + entry(
             "/manage",
             "Manage catalog",
-            "Import, export, back up, renumber, and change pictures and custom fields. "
-            "Undo and redo are there too.",
+            "Import, export, back up, renumber, change pictures, sync, NFO import, "
+            "health check, portable archive, and HTML site export. Undo and redo are there too.",
         )
         if signed_in
         else entry("/login", "Sign in", "Sign in as an editor to change the catalog.")

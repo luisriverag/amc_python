@@ -241,7 +241,7 @@ def manager_tools(names: Sequence[str], scripts: Mapping[str, Path], csrf: str) 
     )
 
 
-def script_compatibility(info: ScriptInfo, operations: set[str]) -> str:
+def script_compatibility(info: ScriptInfo, operations: set[str], *, live: bool = False) -> str:
     """Show requirements of the selected script without claiming that every branch works."""
     notes = []
     blocked = sorted(operations & {"launch", "addmovie", "newmovie", "deletemovie"})
@@ -266,7 +266,11 @@ def script_compatibility(info: ScriptInfo, operations: set[str]) -> str:
         "getextrapicture",
         "getextrapicture2",
     }:
-        notes.append("<li>Web requests need a response recording, including any pictures.</li>")
+        notes.append(
+            "<li>Choose a recording or approve live websites for this preview.</li>"
+            if live
+            else "<li>Web requests need a response recording, including any pictures.</li>"
+        )
     if operations & {
         ".loadfromfile",
         ".savetofile",

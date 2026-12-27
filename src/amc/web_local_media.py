@@ -6,6 +6,7 @@ from urllib.parse import unquote
 from . import web_html as html
 from .media import DEFAULT_MEDIA_EXTENSIONS
 from .model import Movie
+from .web_media_tracks import TRACK_SCRIPT
 
 
 def local_media(movie: Movie) -> str:
@@ -48,6 +49,27 @@ def local_media(movie: Movie) -> str:
 
 MEDIA_TEXTS = (
     "Apply changes",
+    "Movie URL and files",
+    "Copy File Path",
+    "No URL or media file is available for this movie.",
+    "Clear missing track and video details",
+    "Fields to fill",
+    "Audio channels",
+    "Audio Format",
+    "Video Format",
+    "Title",
+    "File path",
+    "File Size",
+    "Media Count",
+    "Year",
+    "Resolution",
+    "Length",
+    "Languages",
+    "Subtitles",
+    "Framerate",
+    "Fill custom media fields",
+    "Save part sizes as text",
+    "URL",
     "Copy URL",
     "Copied",
     "Read duration, resolution and track languages from a single video",
@@ -70,7 +92,9 @@ MEDIA_CSS = """
 .media-info summary {color:var(--accent);cursor:pointer}
 .media-info input[type=file] {max-width:100%}
 .media-info output {display:block;overflow-wrap:anywhere}
-.media-info label {margin:.45rem 0}
+.media-info label {margin:.45rem 0;display:flex;align-items:center;gap:.45rem}
+.media-info fieldset {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))}
+.media-info input[type=checkbox] {width:1.15rem;flex:none}
 
 #local-media {padding:.75rem;border:1px solid var(--line);border-radius:.5rem}
 #local-media summary {color:var(--accent);cursor:pointer;font-weight:600}
@@ -80,7 +104,9 @@ MEDIA_CSS = """
 #local-media [role=status] {overflow-wrap:anywhere}
 """
 
-MEDIA_SCRIPT = r"""
+MEDIA_SCRIPT = (
+    TRACK_SCRIPT
+    + r"""
 (() => {
   const movieLink = document.getElementById("movie-url");
   if (movieLink) {
@@ -93,6 +119,19 @@ MEDIA_SCRIPT = r"""
       }
     });
     movieLink.after(" ",copy);
+  }
+  const localPanel = document.getElementById("local-media");
+  if (location.hash === "#movie-url") {
+    if (movieLink) movieLink.focus();
+    else if (localPanel) {
+      localPanel.open = true;
+      requestAnimationFrame(() => localPanel.querySelector("summary").focus());
+    } else {
+      const message = document.createElement("p");
+      message.setAttribute("role","status");
+      message.textContent = say("No URL or media file is available for this movie.");
+      document.querySelector("main.details section")?.prepend(message);
+    }
   }
   const edit = document.getElementById("field-finder")?.form;
   if (edit?.elements.namedItem("file_size")) {
@@ -110,14 +149,14 @@ MEDIA_SCRIPT = r"""
     note.textContent = say("Files stay on this device. Review the values before saving.");
     const result = document.createElement("output");
     details.append(note, picker, result);
-    function check(text, key) {
+    function check(text, key, initial=false, parent=details) {
       const label = document.createElement("label");
       const box = document.createElement("input");
       box.type = "checkbox";
-      box.checked = desktopPrefs.read("media-" + key, false) === true;
+      box.checked = desktopPrefs.read("media-" + key, initial) === true;
       box.onchange = () => desktopPrefs.write("media-" + key, box.checked);
       label.append(box, say(text));
-      details.append(label);
+      parent.append(label);
       return box;
     }
     const show = check("Open when adding a movie", "open");
@@ -126,6 +165,27 @@ MEDIA_SCRIPT = r"""
     const replace = check("Replace existing values", "replace");
     const clear = check("Clear year if missing", "clear");
     const probe = check("Read duration, resolution and track languages from a single video", "probe");
+    const clearVideo = check("Clear missing track and video details", "clear-video");
+    clearVideo.disabled = !probe.checked || !replace.checked;
+    for (const control of [probe,replace]) control.addEventListener("change", () => {
+      clearVideo.disabled = !probe.checked || !replace.checked;
+    });
+    const mapped = [...edit.querySelectorAll("label[data-media-source]")];
+    const group = document.createElement("fieldset");
+    const legend = document.createElement("legend");
+    legend.textContent = say("Fields to fill");
+    group.append(legend);
+    details.append(group);
+    const enabled = {};
+    for (const [name,text] of Object.entries({
+      title:"Title",year:"Year",file_path:"File path",url:"URL",file_size:"File Size",
+      media_count:"Media Count",length:"Length",resolution:"Resolution",framerate:"Framerate",
+      languages:"Languages",subtitles:"Subtitles",audio_format:"Audio Format",
+      video_format:"Video Format",audio_channels:"Audio channels"
+    })) enabled[name] = check(text,"field-"+name,name!=="url",group);
+    const custom = mapped.length && check("Fill custom media fields","mapped",true,group);
+    const asText = mapped.some(label => label.dataset.mediaSource === "SizeStr")
+      && check("Save part sizes as text","size-str",true,group);
     function videoDetails(file) {
       return new Promise(resolve => {
         const video = document.createElement("video");
@@ -167,23 +227,54 @@ MEDIA_SCRIPT = r"""
       const title = files[0].name.replace(/\.[^.]+$/, "");
       const year = title.match(/\b(19\d{2}|20\d{2})\b/);
       const fields = {
-        file_path:files[0].name, file_size:files.reduce((n,f) => n + f.size,0),
+        file_path:files[0].name, url:files[0].name, file_size:files.reduce((n,f) => n + f.size,0),
         media_count:files.length, title:title.replace(/[._]+/g, " ").trim()
       };
       if (probe.checked && files.length === 1) {
         picker.disabled = apply.disabled = true;
         apply.textContent = say("Working…");
         let data;
-        try { data = await videoDetails(files[0]); }
+        try {
+          const [video,tracks] = await Promise.all([
+            videoDetails(files[0]), localTracks(files[0]).catch(() => ({}))
+          ]);
+          if (video || Object.keys(tracks).length) data = {...video,...tracks};
+        }
         finally {
           picker.disabled = apply.disabled = false;
           apply.textContent = say("Apply changes");
         }
         if (!data && !confirm(say("Video details unavailable. Use filename and size only?"))) return;
-        if (data) Object.assign(fields,data);
+        if (data) {
+          if (clearVideo.checked && replace.checked) {
+            for (const name of ["length","resolution","framerate","languages","subtitles",
+              "audio_format","audio_channels","audio_codec","video_format"]) fields[name] = "";
+          }
+          Object.assign(fields,data);
+        }
       }
       if (year || clear.checked) fields.year = year?.[0] || "";
+      if (!enabled.audio_channels.checked && fields.audio_format)
+        fields.audio_format = fields.audio_codec || "";
+      if (custom && custom.checked) {
+        const size = fields.resolution?.split("x") || [];
+        const sources = {
+          Name:title, NameFiltered:fields.title, NameExt:fields.file_path,
+          Ext:files[0].name.slice(title.length), ExtWithoutDot:files[0].name.slice(title.length+1),
+          Size:fields.file_size, SizeStr:asText.checked ? files.map(f=>f.size).join("+") : undefined,
+          Disks:fields.media_count, Length:fields.length, Resolution:fields.resolution,
+          ResWidth:size[0], ResHeight:size[1], Framerate:fields.framerate,
+          VideoCodec:fields.video_format, AudioCodec:fields.audio_codec,
+          AudioChannels:enabled.audio_channels.checked ? fields.audio_channels : undefined,
+          AudioCodecAndChannels:fields.audio_format, Languages:fields.languages, Subtitles:fields.subtitles
+        };
+        for (const label of mapped) {
+          const key = label.dataset.mediaSource;
+          if (Object.hasOwn(sources,key) && sources[key] != null) fields[label.control.name] = sources[key];
+        }
+      }
       for (const [name,value] of Object.entries(fields)) {
+        if (enabled[name] && !enabled[name].checked) continue;
         const input = edit.elements.namedItem(name);
         if (!input || input.value && !replace.checked) continue;
         input.value = value;
@@ -220,6 +311,20 @@ MEDIA_SCRIPT = r"""
     label.textContent = say("Browse") + " · " + say("Only the file name is inserted. No file is uploaded.");
     label.append(picker);
     field.closest("label").after(label);
+    const title = field.name === "url" ? "Copy URL" : "Copy File Path";
+    const copy = desktopButton(say(title), async () => {
+      if (!field.value) return field.focus();
+      try {
+        await navigator.clipboard.writeText(field.value);
+        copy.textContent = say("Copied");
+      } catch {
+        field.focus();
+        field.select();
+        window.prompt(say(title),field.value);
+      }
+    });
+    field.addEventListener("input", () => { copy.textContent = say(title); });
+    label.after(copy);
     picker.onchange = () => {
       const file = picker.files[0];
       if (!file) return;
@@ -289,3 +394,4 @@ MEDIA_SCRIPT = r"""
   panel.hidden = false;
 })();
 """
+)

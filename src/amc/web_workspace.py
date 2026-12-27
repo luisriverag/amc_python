@@ -245,6 +245,8 @@ function setupWorkspace(bar, add) {
   if (workspace.querySelector(".catalog-tools")) {
     setting("Show catalog tools", "tools", true, on => workspace.classList.toggle("tools-off", !on));
   }
+  setting("Keep menus in view", "pin", true, on => document.body.classList.toggle("pinned-menu",on));
+  setting("Show grid lines", "lines", true, on => workspace.classList.toggle("grid-lines",on));
   setting("Compact rows", "compact", compact, on => document.body.classList.toggle("compact", on));
   setting("Show Movie Toolbar", "movie", true, on => workspace.classList.toggle("movie-off", !on));
   setting("Show Status Bar", "status", true, on => workspace.classList.toggle("status-off", !on));
@@ -319,6 +321,9 @@ function setupWorkspace(bar, add) {
     if (!label) { name.focus(); return; }
     const fields = new FormData(form);
     const profile = {
+      sorting:[...form.querySelectorAll("select[name^=sort]")].map(select =>
+        [select.value,fields.get(select.name.replace("sort","desc")) === "1"]),
+      allSort:fields.has("sort_all"),
       name:label, prefs:{...prefs, compact:document.body.classList.contains("compact")},
       layout:fields.get("layout"), size:fields.get("size"),
       order:fields.get("order"), widths:fields.get("widths"), columns:fields.getAll("column"),
@@ -346,6 +351,10 @@ function setupWorkspace(bar, add) {
       const size = Number(pair.slice(at+1));
       return allowed.has(pair.slice(0,at)) && Number.isInteger(size) && size >= 48 && size <= 800;
     }).join(",");
+    if (profile.sorting && form.restoreSort) {
+      form.restoreSort(profile.sorting);
+      elements.sort_all.checked = profile.allSort === true;
+    }
     prefs = {...profile.prefs};
     save();
     options.close();

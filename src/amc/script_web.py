@@ -10,9 +10,10 @@ from http.client import HTTPException
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, unquote, urlsplit
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from . import proxy
+from .script_public_https import PublicHTTPS
 
 _HOST = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*")
 _MAX_REQUESTS = 12
@@ -132,14 +133,19 @@ def script_headers(text: str) -> dict[str, str]:
 
 
 class ScriptWeb:
-    def __init__(self, hosts: tuple[str, ...]) -> None:
+    def __init__(self, hosts: tuple[str, ...], *, public_only: bool = False) -> None:
+        self.public_only = public_only
         self.hosts = {host.lower() for host in hosts}
         if any(
             not _HOST.fullmatch(host) or host.endswith((".localhost", ".local"))
             for host in self.hosts
         ):
             raise ValueError("script web access requires explicit DNS hostnames")
-        self.opener = build_opener(*proxy.handlers(scripts=True), _NoRedirect())
+        self.opener = (
+            build_opener(ProxyHandler({}), PublicHTTPS(), _NoRedirect())
+            if public_only
+            else build_opener(*proxy.handlers(scripts=True), _NoRedirect())
+        )
         self.requests = 0
         # Windows text without a declared encoding uses the code page of the script.
         self.code_page = "cp1252"
@@ -206,6 +212,11 @@ class ScriptWeb:
         limit: int,
         extra: Mapping[str, str] | None = None,
     ) -> tuple[bytes, str | None]:
+        if self.public_only:
+            if method != "GET" or body:
+                raise ValueError("Website previews only allow HTTPS GET requests.")
+            # No script headers, credentials, cookies or referrers go out.
+            extra = None
         parsed = urlsplit(url)
         if (
             parsed.scheme != "https"
@@ -228,7 +239,7 @@ class ScriptWeb:
             elif data is not None and value.lower() != content_type.lower():
                 raise ValueError("script POST headers name a different content type")
         jar = self.cookies.get(parsed.hostname)
-        if jar:
+        if jar and not self.public_only:
             headers["Cookie"] = "; ".join(f"{name}={value}" for name, value in jar.items())
         if self.requests >= _MAX_REQUESTS:
             raise ValueError("script web request limit reached")

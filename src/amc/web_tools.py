@@ -6,6 +6,7 @@ import platform
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import fields
+from html import escape as escape_markup
 from http.cookies import CookieError, SimpleCookie
 from urllib.parse import parse_qs, urlencode
 
@@ -202,6 +203,13 @@ def column_widths(widths: str) -> dict[str, int]:
     return sizes
 
 
+def html_separator(choice: str) -> str:
+    """A custom separator is plain text, even inside a downloaded site."""
+    if choice.startswith("text:"):
+        return escape_markup(choice[5:])
+    return {"space": " ", "keep": ""}.get(choice, "<br>")
+
+
 def preferences_from(params: dict[str, list[str]]) -> dict[str, str]:
     """Validate submitted or stored preferences."""
 
@@ -231,10 +239,15 @@ def preferences_from(params: dict[str, list[str]]) -> dict[str, str]:
         if not re.fullmatch("full|[a-f0-9]{64}", card):
             raise ValueError("Choose one of the listed preferences.")
         extras["card"] = card
-    if first("after_add", "") in {"scripts", "recent", "preview"}:
+    if first("after_add", "") in {"scripts", "recent", "preview", "configured"}:
         extras["after_add"] = first("after_add", "")
     if first("breaks", "") in {"space", "keep"}:
         extras["breaks"] = first("breaks", "")
+    elif first("breaks", "") == "custom" or first("breaks", "").startswith("text:"):
+        text = first("break_text", first("breaks", "")[5:])
+        if not text or len(text) > 64 or not text.isprintable():
+            raise ValueError("Enter 1 to 64 printable characters.")
+        extras["breaks"] = "text:" + text
     nav_values = {key: "1" for key in _NAV_KEYS if first(key, "0") == "1"}
     values = {
         "layout": layout,
@@ -320,8 +333,17 @@ def preferences_page(
             + _choice(
                 "breaks",
                 "HTML export line breaks",
-                {"": "<br>", "space": "Space", "keep": "Keep original"},
-                preferences.get("breaks", ""),
+                {"": "<br>", "space": "Space", "keep": "Keep original", "custom": "Custom text"},
+                "custom"
+                if preferences.get("breaks", "").startswith("text:")
+                else preferences.get("breaks", ""),
+            )
+            + text_input(
+                "break_text",
+                "Custom line separator",
+                preferences.get("breaks", "").removeprefix("text:")
+                if preferences.get("breaks", "").startswith("text:")
+                else "",
             )
             + "</fieldset><fieldset><legend>Add movie</legend>"
             + _choice(
@@ -332,6 +354,7 @@ def preferences_page(
                     "scripts": "Script Manager",
                     "recent": "Open last script",
                     "preview": "Preview last script automatically",
+                    "configured": "Preview configured script",
                 },
                 preferences.get("after_add", ""),
             )

@@ -611,12 +611,12 @@ MANAGE_TEXTS = {
         "Restablecer los valores predeterminados",
         "Rétablir les valeurs par défaut",
     ),
-    "Preview up to {count} movies at a time. More movies run in parts. Website scripts use a "
+    "Preview up to {count} movies at a time. More movies run in parts. By default, website scripts use a "
     "response recording. Messages of the script are shown with the preview.": (
         "La vista previa admite hasta {count} películas a la vez. Si hay más, se hace por "
-        "partes. Los guiones de sitios web usan una grabación de respuestas. Los mensajes del "
+        "partes. De forma predeterminada, los guiones de sitios web usan una grabación de respuestas. Los mensajes del "
         "guion se muestran con la vista previa.",
-        "L’aperçu accepte jusqu’à {count} films à la fois. Au-delà, il se fait par parties. Les "
+        "L’aperçu accepte jusqu’à {count} films à la fois. Au-delà, il se fait par parties. Par défaut, les "
         "scripts de sites web utilisent un enregistrement de réponses. Les messages du script "
         "s’affichent avec l’aperçu.",
     ),
@@ -888,4 +888,93 @@ MANAGE_TEXTS = {
     "Search rows": ("Buscar filas", "Rechercher des lignes"),
     "Check matches": ("Marcar coincidencias", "Cocher les résultats"),
     "Uncheck matches": ("Desmarcar coincidencias", "Décocher les résultats"),
+    "SQLite database": ("Base de datos SQLite", "Base de données SQLite"),
+    "SQLite table": ("Tabla SQLite", "Table SQLite"),
+    "List tables": ("Mostrar tablas", "Lister les tables"),
+    "Choose a closed database file. Tables use the CSV column map. Binary data, views and generated columns are skipped.": (
+        "Selecciona un archivo de base de datos cerrado. Se usa el mapa de columnas CSV y se omiten los datos binarios, las vistas y las columnas generadas.",
+        "Choisissez une base de données fermée. Les tables utilisent la correspondance des colonnes CSV. Les données binaires, les vues et les colonnes générées sont ignorées.",
+    ),
+    "Choose a valid SQLite database up to 32 MB.": (
+        "Elige una base de datos SQLite válida de hasta 32 MB.",
+        "Choisissez une base de données SQLite valide de 32 Mo maximum.",
+    ),
+    "Cannot read this SQLite database.": (
+        "No se puede leer esta base de datos SQLite.",
+        "Impossible de lire cette base de données SQLite.",
+    ),
+    "Too many SQLite tables or columns.": (
+        "Demasiadas tablas o columnas SQLite.",
+        "Trop de tables ou de colonnes SQLite.",
+    ),
+    "No readable SQLite tables.": (
+        "No hay tablas SQLite legibles.",
+        "Aucune table SQLite lisible.",
+    ),
+    "Choose a listed SQLite table.": (
+        "Elige una tabla SQLite de la lista.",
+        "Choisissez une table SQLite dans la liste.",
+    ),
+    "The SQLite table exceeds 50,000 rows or 32 MB.": (
+        "La tabla SQLite supera las 50.000 filas o los 32 MB.",
+        "La table SQLite dépasse 50 000 lignes ou 32 Mo.",
+    ),
+    "Preview configured script": (
+        "Vista previa del guion configurado",
+        "Aperçu du script configuré",
+    ),
+    "Configure automatic preview": (
+        "Configurar vista previa automática",
+        "Configurer l’aperçu automatique",
+    ),
+    "Forget automatic preview settings": (
+        "Olvidar configuración de vista previa automática",
+        "Oublier les réglages de l’aperçu automatique",
+    ),
+    "Use this script, its numeric options and public parameters for this session. Keep secrets out of these fields.": (
+        "Usar este guion, sus opciones numéricas y parámetros públicos en esta sesión. No introduzcas secretos en estos campos.",
+        "Utiliser ce script, ses options numériques et paramètres publics pour cette session. Ne saisissez aucun secret dans ces champs.",
+    ),
+    "Configured for automatic preview. Select Preview configured script in Preferences.": (
+        "Vista previa automática configurada. Elige Vista previa del guion configurado en Preferencias.",
+        "Aperçu automatique configuré. Sélectionnez Aperçu du script configuré dans Préférences.",
+    ),
+    "Choose a script for automatic preview in this session.": (
+        "Elige un guion para la vista previa automática en esta sesión.",
+        "Choisissez un script pour l’aperçu automatique pendant cette session.",
+    ),
+    "The script changed. Configure automatic preview again.": (
+        "El guion ha cambiado. Vuelve a configurar la vista previa automática.",
+        "Le script a changé. Reconfigurez l’aperçu automatique.",
+    ),
+    "This script requires manual parameter entry.": (
+        "Este guion requiere introducir los parámetros manualmente.",
+        "Ce script exige la saisie manuelle des paramètres.",
+    ),
+    "Script parameters exceed 8192 characters.": (
+        "Los parámetros del guion superan los 8192 caracteres.",
+        "Les paramètres du script dépassent 8192 caractères.",
+    ),
+    "Live website preview": ("Vista previa con acceso web", "Aperçu avec accès web"),
+    "Choose a recording or approve live websites for this preview.": (
+        "Elige una grabación o autoriza sitios web para esta vista previa.",
+        "Choisissez un enregistrement ou autorisez des sites web pour cet aperçu.",
+    ),
+    "Allow one background preview to send data from this movie to the selected websites. Only HTTPS GET requests are allowed.": (
+        "Permite que una vista previa en segundo plano envíe datos de esta película a los sitios elegidos. Solo se admiten solicitudes GET por HTTPS.",
+        "Autorisez un aperçu en arrière-plan à envoyer des données de ce film aux sites choisis. Seules les requêtes GET en HTTPS sont autorisées.",
+    ),
+    "Choose one movie and approved websites for a manual background preview without uploaded files.": (
+        "Elige una película y sitios autorizados para una vista previa manual en segundo plano sin archivos adjuntos.",
+        "Choisissez un film et des sites autorisés pour un aperçu manuel en arrière-plan sans fichiers joints.",
+    ),
+    "Website previews only allow HTTPS GET requests.": (
+        "Las vistas previas web solo admiten solicitudes GET por HTTPS.",
+        "Les aperçus web n’autorisent que les requêtes GET en HTTPS.",
+    ),
+    "Page": ("Página", "Page"),
+    "SQLite imports require SQLite 3.37 or later.": (
+        "Las importaciones de SQLite requieren SQLite 3.37 o posterior.",
+        "L’importation de SQLite nécessite SQLite 3.37 ou une version ultérieure.",
+    ),
 }

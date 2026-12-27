@@ -58,6 +58,90 @@ LABELS = {
 }
 
 
+_PREVIEW = {
+    "en": (
+        "Print settings",
+        "Previous page",
+        "Page",
+        "Next page",
+        "Zoom out",
+        "Fit width",
+        "Zoom in",
+        "Download RTF",
+    ),
+    "es": (
+        "Ajustes de impresión",
+        "Página anterior",
+        "Página",
+        "Página siguiente",
+        "Alejar",
+        "Ajustar al ancho",
+        "Acercar",
+        "Descargar RTF",
+    ),
+    "fr": (
+        "Options d’impression",
+        "Page précédente",
+        "Page",
+        "Page suivante",
+        "Réduire",
+        "Ajuster à la largeur",
+        "Agrandir",
+        "Télécharger le RTF",
+    ),
+}
+
+
+def _preview_bar(lang: str) -> str:
+    settings, previous, page, following, out, fit, zoom, rtf = _PREVIEW[lang]
+    return (
+        '<script src="/catalog-keys.js" defer></script><nav id="preview-bar">'
+        f'<a href="/reports">{settings}</a>'
+        '<span hidden id="preview-paging">'
+        f'<button id="preview-prev" aria-label="{previous}">‹</button>'
+        f'<label>{page} <input id="preview-page" type="number" min="1" value="1"></label>'
+        '<output id="preview-count"></output>'
+        f'<button id="preview-next" aria-label="{following}">›</button>'
+        f'<button id="preview-smaller" aria-label="{out}">−</button>'
+        '<output id="preview-scale"></output>'
+        f'<button id="preview-larger" aria-label="{zoom}">+</button>'
+        f'<button id="preview-fit">{fit}</button><a id="preview-rtf">{rtf}</a></span>'
+        '<button id="print-report">'
+    )
+
+
+_PREVIEW_STYLE = """
+#preview-bar {position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;justify-content:center;
+ align-items:center;gap:.45rem;background:#fff;border-bottom:1px solid #bdc9cb;padding:.6rem;font:15px system-ui}
+#preview-bar span:not([hidden]) {display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;justify-content:center}
+#preview-bar button {float:none;width:auto;padding:.45em .7em;cursor:pointer;min-width:2.2em}
+#preview-paging button {border:1px solid #cbd7df;background:#edf3f9;color:#165976}
+#preview-paging button:hover:not(:disabled) {background:#dce7f1}
+#preview-bar output {font-variant-numeric:tabular-nums}
+@media(max-width:600px) {
+ #preview-bar {gap:.25rem;font-size:14px;padding:.35rem}
+ #preview-bar span:not([hidden]) {order:1;gap:.22rem}
+ #preview-bar button {min-height:36px}
+}
+#preview-bar button:disabled {opacity:.5;cursor:default}
+#preview-bar a {color:#135f63;padding:.35rem}
+#preview-page {font:inherit;width:4em}
+@media screen {
+ body.preview {margin:0;background:#e4eaed;padding-bottom:var(--preview-tail,0)}
+ .sheet {background:white;box-sizing:border-box;margin:1rem auto;box-shadow:0 2px 8px #12263126;
+ width:var(--paper-width);min-height:var(--paper-height);padding:var(--edge)}
+ .sheet table {min-width:0;table-layout:fixed}
+ .sheet table th:first-child {width:8%}
+ .sheet h1 {margin-top:0;overflow-wrap:anywhere}
+}
+@media print {
+ #preview-bar {display:none}
+ .sheet {zoom:1!important;break-after:page}
+ .sheet:last-child {break-after:auto}
+}
+"""
+
+
 def render_report(
     movies: Iterable[Movie],
     template: str = "Catalog",
@@ -163,10 +247,20 @@ def render_report(
             f"<table><thead><tr><th>#</th>{heads}</tr></thead>{content}</table></div>"
         )
     printing = (
-        """<script src="/catalog-keys.js" defer></script><button id="print-report">"""
-        if online
-        else """<button onclick="window.print()">"""
+        (_preview_bar(lang) if online else '<button onclick="window.print()">')
+        + labels[9]
+        + "</button>"
     )
+    if online:
+        printing += "</nav>"
+    width, height = {"A5": (148, 210), "Letter": (216, 279)}.get(paper, (210, 297))
+    if landscape:
+        width, height = height, width
+    preview_style = _PREVIEW_STYLE if online else ""
+    if online:
+        preview_style += (
+            f":root{{--paper-width:{width}mm;--paper-height:{height}mm;--edge:{margin}mm}}"
+        )
     orientation = "landscape" if landscape else "portrait"
     orientation = (paper + " " + orientation).strip()
     return f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8">
@@ -184,8 +278,8 @@ dt{{font-weight:bold}}dd{{margin:0}}
 button{{float:right;background:#176a6a;color:white;font:inherit;padding:.6em 1em;border:0;border-radius:4px}}
 @media screen{{.report-table{{overflow-x:auto}}table{{min-width:36rem}}}}
 @media screen and (max-width:32rem){{button{{float:none;width:100%}}}}
-@media print{{button{{display:none}}body{{margin:0}}}}</style></head>
-<body class="{layout}">{printing}{labels[9]}</button><h1>{heading}</h1>
+@media print{{button{{display:none}}body{{margin:0}}}}{preview_style}</style></head>
+<body class="{layout}">{printing}<h1>{heading}</h1>
 <p>AMC Python · {labels[8]} · {count}</p>{content}</body></html>"""
 
 

@@ -143,6 +143,22 @@ Environment variables must be supplied again for future Compose commands.
 Use the same Compose project and file to recreate the editor after pulling updates.
 Running the default Compose file again switches back to the read-only service.
 
+### Optional HTTPS access for website scripts
+
+Website previews use uploaded response recordings by default. To allow direct
+requests, set `AMC_WEB_SCRIPT_HOSTS=movies.example,images.example` in the
+editor's private `.env`, replacing the examples with trusted public DNS names.
+Use exact hostnames without schemes, ports or wildcards. Recreate the editor
+container after changing the list. Leave the variable empty to disable access.
+
+Editors select permitted hosts for one manual, single-movie background preview.
+A trusted script can place movie data or parameters in request URLs, so keep
+credentials out of the inputs. Live previews accept no file uploads. Requests
+use HTTPS GET on port 443, connect directly to a checked public address and
+verify the site's certificate. They do not follow redirects, forward cookies
+or custom headers, or use the proxy. Use recordings if your deployment requires
+a proxy. Automatic previews stay offline.
+
 ## Jellyfin import for web editors
 
 The server operator can enable import from one Jellyfin library. Set

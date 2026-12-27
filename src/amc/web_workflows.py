@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from . import web_html as html
+from . import web_sqlite
 from .advanced_search import search_movies
 from .application import CatalogService
 from .catalog import Catalog
@@ -76,7 +77,7 @@ from .web_edit import post_form, suggestion_lists, text_input
 from .web_presets import presets
 from .web_remember import remember_box
 from .web_template import preview_template as preview_template
-from .web_tools import SCOPES, UPLOAD_STORAGE, sort_fields, sort_keys
+from .web_tools import SCOPES, UPLOAD_STORAGE, html_separator, sort_fields, sort_keys
 
 UPLOAD_LIMIT = 32 * 1024 * 1024
 FORM_LIMIT = 512 * 1024
@@ -150,7 +151,7 @@ def _file(name: str, label: str, accept: str, *, required: bool = False) -> str:
     return f"<label>{label} <input type='file' name='{name}' accept='{accept}'{' required' if required else ''}></label>"
 
 
-IMPORT_SUFFIXES = frozenset({".amc", ".json", *XML_SUFFIXES, *CSV_SUFFIXES})
+IMPORT_SUFFIXES = frozenset({".amc", ".json", *XML_SUFFIXES, *CSV_SUFFIXES, *web_sqlite.SUFFIXES})
 _CSV_LISTS = suggestion_lists({"separators": [*SEPARATORS, "|"], "quotes": ['"', "'", "`", "None"]})
 
 
@@ -210,6 +211,11 @@ def import_form(
     match = chosen.get("match", "")
     fields = (
         _file("catalog", "Catalog file", ",".join(sorted(IMPORT_SUFFIXES)), required=True)
+        + f"<details data-sqlite data-error='{html.escape(html.translated('Cannot read this SQLite database.'))}'><summary>SQLite database</summary>"
+        + "<p>Choose a closed database file. Tables use the CSV column map. Binary data, views and generated columns are skipped.</p>"
+        + text_input("sqlite_table", "SQLite table", suggestions="sqlite-tables")
+        + "<datalist id='sqlite-tables'></datalist><button hidden type='button' data-inspect>List tables</button>"
+        + "<output role='status'></output></details>"
         + _select("mode", "Operation", ("merge", "replace"), chosen.get("mode", ""))
         + _labeled(
             "collision",
@@ -775,8 +781,20 @@ def read_catalog(
 ) -> Catalog:
     """Read an uploaded catalog. *metadata* has the custom fields that CSV columns can fill."""
     suffix = Path(upload.name).suffix.casefold()
+    if suffix in web_sqlite.SUFFIXES:
+        upload = Upload(
+            "table.csv", web_sqlite.table_csv(upload.data, options.get("sqlite_table", ""))
+        )
+        suffix = ".csv"
+        options = {
+            **options,
+            "csv_quote": '"',
+            "csv_encoding": "utf-8",
+            "delimiter": "Comma",
+            "csv_no_headings": "0",
+        }
     if suffix not in IMPORT_SUFFIXES:
-        raise ValueError("Choose an AMC, XML, NFO, GCstar, CSV, text or JSON file.")
+        raise ValueError("Choose an AMC, XML, NFO, GCstar, SQLite, CSV, text or JSON file.")
     with tempfile.TemporaryDirectory(prefix="amc-web-import-") as directory:
         path = Path(directory) / f"catalog{suffix}"
         path.write_bytes(upload.data)
@@ -1111,7 +1129,7 @@ def _write_html(
         full_template=source,
         individual_template=individual,
         individual_filename=pattern,
-        line_break={"space": " ", "keep": ""}.get(form.get("html_breaks", ""), "<br>"),
+        line_break=html_separator(form.get("html_breaks", "")),
         movies=movies,
         **export_order(form, service.catalog.metadata),
         copy_pictures=pictures != "No",

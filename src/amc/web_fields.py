@@ -315,6 +315,12 @@ def movie_inputs(
                 value,
                 kind="textarea" if field.kind == "ftText" else "text",
                 suggestions="" if several else listed,
+            ).replace(
+                "<label>",
+                f"<label data-media-source='{html.escape(field.options.media_info, quote=True)}'>"
+                if field.options.media_info
+                else "<label>",
+                1,
             )
         )
         if several:

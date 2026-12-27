@@ -2664,6 +2664,7 @@ def preview_catalog_script(
     responses: Path | None = None,
     units_dir: Path | None = None,
     web_hosts: tuple[str, ...] = (),
+    public_web_only: bool = False,
     metadata: dict[str, object] | None = None,
     inputs: tuple[str, ...] = (),
     prompt_input: Callable[[str, str, str], str | None] | None = None,
@@ -2704,7 +2705,11 @@ def preview_catalog_script(
     script = configure_script(script, options=options, parameters=parameters)
     if metadata is None:
         metadata = {}
-    web = ScriptWeb(web_hosts) if web_hosts else None
+    web = (
+        ScriptWeb(web_hosts, public_only=True)
+        if web_hosts and public_web_only
+        else (ScriptWeb(web_hosts) if web_hosts else None)
+    )
     try:
         host = session.host if session is not None else None
         if host is not None:

@@ -90,7 +90,10 @@ def test_restore_named_workspace_without_saving_search(tmp_path):
         browser = driver.chromium.launch(executable_path=shutil.which("chromium"))
         page = browser.new_page()
         page.set_default_timeout(5000)
-        page.goto(base + "/?q=Private&layout=Details&columns=title,year&widths=year:150")
+        page.goto(
+            base
+            + "/?q=Private&layout=Details&columns=title,year&widths=year:150&sort=year&sort2=director&sort3=country&sort4=writer&sort5=producer&sort6=title&desc6=1"
+        )
         open_settings = page.get_by_role("button", name="Workspace", exact=True)
         open_settings.click()
         panel = page.locator(".workspace-options")
@@ -106,4 +109,6 @@ def test_restore_named_workspace_without_saving_search(tmp_path):
         assert page.locator("input[name=widths]").input_value() == "year:150"
         assert page.locator("input[name=q]").input_value() == ""
         assert page.locator("body.compact").count()
+        assert page.locator("[name=sort6]").input_value() == "title"
+        assert page.locator("[name=desc6]").is_checked()
         browser.close()

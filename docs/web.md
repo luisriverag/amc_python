@@ -20,11 +20,20 @@ The header keeps the same navigation on catalog, movie and tool pages. Select
 **AMC Python** to return to the catalog. At small widths use **Catalog menu**.
 Preferences controls which optional links appear, the keyboard movement keys,
 checkbox color, undo confirmation and number focus when adding a movie.
+Use **Search preferences** to narrow the sections. Escape restores all sections.
+On wide screens the section index stays beside the settings. **Workspace**
+can pin the menu bar and show grid lines.
+
+Use **View → Sort by Several Fields…** for multi-level catalog sorting.
+Choose built-in or custom fields, move priorities with the arrows and choose a
+direction for each field. **Add priority** extends the five initial slots.
+Saved workspaces include the sort order. Movie navigation follows the same order.
 
 In Preferences, editors can select a saved movie card or a file from the
 catalog’s Template folder. Automatic selection resumes if the file disappears.
 HTML exports can preserve line breaks or replace them with a space or a break
-tag. Remembering export settings also remembers a saved template name.
+tag. Choose **Custom text** for a separator of up to 64 printable characters.
+The exporter escapes markup in the separator. Remembering export settings also remembers a saved template name.
 
 In the movie editor, choose **Custom fields → Arrange fields** to reorder
 fields by dragging or using the arrows, stretch a field across the grid,
@@ -35,8 +44,13 @@ order. The layout applies to this browser and matching field definitions.
 It can fill the first filename, title, year, total bytes and part count.
 Choose whether to overwrite values, clear an absent year, or append individual
 part sizes to Comments. With one video selected, you can also read its duration,
-resolution and any audio or subtitle languages the browser exposes. The files
-stay on the device. Use **Copy URL** on a movie’s full details page to copy
+resolution, codecs, audio channels and available track languages. The browser
+examines up to 8 MiB of headers for MP4, MOV, M4V, MKV, WebM and AVI.
+Choose the fields to fill. Clearing missing track data requires enabling both
+metadata reading and replacement. Custom fields mapped to `SizeStr` can hold
+the individual byte sizes joined with a plus sign. File size keeps the total.
+Use **Movie → Movie URL and files** for a web link or local playback.
+Local video files stay on the device. Use **Copy URL** on a movie’s full details page to copy
 its web link. If clipboard access is unavailable, copy from the prompt.
 
 Choose Automatic, Light or Dark under Workspace or Preferences. Quick Commands
@@ -378,6 +392,15 @@ to reuse it. Export settings can include the template source. Print layouts
 can include a heading, selected columns and poster thumbnails in HTML or RTF.
 Native FreeReport files are unsupported.
 
+For a **SQLite database**, upload a closed, self-contained database under
+**Import or merge catalog**. Select **List tables**, choose a table, then
+use the CSV column map and preview the changes. The server reads an isolated
+copy. It accepts ordinary tables and skips views, generated columns and binary
+data. Limits are 32 MiB, 50,000 rows, 100 tables and 200 columns per table.
+The server needs SQLite 3.37 or newer. Remote connections and SQL queries
+are unsupported. **Cancel preview** discards the staged catalog or media
+import, so an old tab cannot apply it.
+
 **Manage pictures** stores, copies, resizes, relinks or removes the pictures of many movies.
 It reads linked pictures only from [allowed folders](#pictures-in-other-folders). It can also give copied pictures new
 names. The **pictures** export format downloads a ZIP of pictures under names you choose.
@@ -500,8 +523,17 @@ movies** in the catalog do this for you. Review the proposed changes before appl
 A preview covers up to 25 movies. A longer run goes on with the next 25 movies after
 each part. You apply each part separately, and each part is one Undo step.
 
-Website scripts can replay an uploaded recording. The web editor does not contact movie
-websites for a script. Use the desktop or the command line for that.
+Website scripts can replay uploaded recordings. Network access is off by default.
+If an operator [allows specific websites](deployment.md#optional-https-access-for-website-scripts),
+select trusted hosts in **Live website preview** for one movie in a manual
+background preview. The script can send movie details to those hosts. Only
+HTTPS GET requests are allowed. Automatic previews stay offline.
+
+Background previews display a progress bar and refresh automatically while
+the tab is visible. Refresh pauses at questions and debugger stops.
+Turn off **Refresh automatically** to check manually. **Cancel preview**
+stops the job. A Cancel button on a slow read stops browser navigation.
+Writes already submitted to the server cannot be interrupted this way.
 
 When a script asks something, the page shows the question. Lists have their headings,
 and the address of an entry is a link when it is a web page. **Skip this movie** leaves out
@@ -665,7 +697,10 @@ Open **Print reports** from the catalog. Choose Catalog, Loans or Details,
 then English, Spanish or French. The report starts with the whole catalog.
 Under **Movies**, choose checked movies, the filter you came from, or movies by
 number. Choose up to five sort fields if needed, each with its own direction. Landscape changes the print orientation. Use the
-preview's print button to print or save a PDF through the browser.
+preview toolbar to jump between pages, zoom, fit the paper to the window
+or download RTF. Page Up and Page Down move one sheet at a time. Home and End
+jump to the first and last sheets. Print or save a PDF through the browser. The browser’s
+print settings can change page breaks.
 
 ## Pictures in other folders
 
@@ -813,8 +848,11 @@ disables new downloads and cannot revoke files already saved.
   names are excluded. Run to cursor uses saved source. For long scripts above
   250,000 characters, the editor switches to plain text.
 - **After adding a movie** can open Script Manager or opt into one automatic
-  preview of the last script used in this session. Scripts with parameters
-  require manual review. Applying changes always requires confirmation.
+  preview of the last script used in this session. For a named script, open
+  **After adding a movie → Configure automatic preview** in Script Manager.
+  Then choose **Preview configured script** in Preferences. Public parameters
+  and options stay in this session. Sensitive parameters require manual entry.
+  Applying changes always requires confirmation.
 - The import preview sorts and sizes columns independently of source order.
   Filter uploaded movies with a search expression. Change the selected rows
   and preview again for merges up to 500 movies without strict duplicate rejection.

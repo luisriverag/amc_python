@@ -1055,9 +1055,9 @@ ERROR_TEXTS = {
         "Elige un archivo de catálogo.",
         "Choisissez un fichier de catalogue.",
     ),
-    "Choose an AMC, XML, NFO, GCstar, CSV, text or JSON file.": (
-        "Elige un archivo AMC, XML, NFO, GCstar, CSV, de texto o JSON.",
-        "Choisissez un fichier AMC, XML, NFO, GCstar, CSV, texte ou JSON.",
+    "Choose an AMC, XML, NFO, GCstar, SQLite, CSV, text or JSON file.": (
+        "Elige un archivo AMC, XML, NFO, GCstar, SQLite, CSV, de texto o JSON.",
+        "Choisissez un fichier AMC, XML, NFO, GCstar, SQLite, CSV, texte ou JSON.",
     ),
     "Enter CSV columns as Header=field, one per line.": (
         "Escribe las columnas CSV como Encabezado=campo, una por línea.",

@@ -1,6 +1,24 @@
 """Spanish and French texts of the web pages that everyone can see."""
 
 WEB_TEXTS = {
+    "Custom text": ("Texto personalizado", "Texte personnalisé"),
+    "Custom line separator": (
+        "Separador de líneas personalizado",
+        "Séparateur de lignes personnalisé",
+    ),
+    "Enter 1 to 64 printable characters.": (
+        "Introduce entre 1 y 64 caracteres imprimibles.",
+        "Saisissez de 1 à 64 caractères imprimables.",
+    ),
+    "Keep menus in view": ("Mantener los menús visibles", "Garder les menus visibles"),
+    "Show grid lines": ("Mostrar cuadrícula", "Afficher le quadrillage"),
+    "No matching preferences": (
+        "No hay preferencias coincidentes",
+        "Aucune préférence correspondante",
+    ),
+    "Refresh automatically": ("Actualizar automáticamente", "Actualiser automatiquement"),
+    "Search preferences": ("Buscar preferencias", "Rechercher dans les préférences"),
+    "Add priority": ("Añadir prioridad", "Ajouter une priorité"),
     "Read duration, resolution and track languages from a single video": (
         "Leer duración, resolución e idiomas de las pistas de un solo vídeo",
         "Lire la durée, la résolution et les langues des pistes d’une seule vidéo",
@@ -941,4 +959,21 @@ WEB_TEXTS = {
     "Link picture": ("Vincular imagen", "Lier l’image"),
     "Field width": ("Ancho del campo", "Largeur du champ"),
     "Field height": ("Altura del campo", "Hauteur du champ"),
+    "Movie URL and files": ("URL y archivos de la película", "URL et fichiers du film"),
+    "No URL or media file is available for this movie.": (
+        "No hay URL ni archivo multimedia disponible para esta película.",
+        "Aucune URL ni aucun fichier multimédia disponible pour ce film.",
+    ),
+    "Clear missing track and video details": (
+        "Borrar datos de pistas y vídeo ausentes",
+        "Effacer les informations de piste et de vidéo manquantes",
+    ),
+    "Fill custom media fields": (
+        "Rellenar campos multimedia personalizados",
+        "Remplir les champs multimédias personnalisés",
+    ),
+    "Save part sizes as text": (
+        "Guardar tamaños de las partes como texto",
+        "Enregistrer les tailles des parties en texte",
+    ),
 }

@@ -42,7 +42,9 @@ def test_individual_movie_pages_and_designed_reports(tmp_path):
                 == 422
             )
         report = "/print?heading=My%20%3Cfilms%3E&covers=1&omit_year=1"
-        html = request(report, cookie=cookie)[2]
+        _, headers, html = request(report, cookie=cookie)
+        assert "img-src 'self' blob: data:;" in headers["Content-Security-Policy"]
+        assert "data:" not in request("/print", cookie=cookie)[1]["Content-Security-Policy"]
         assert b"My &lt;films&gt;" in html and b"1981" not in html
         assert b"data:image/jpeg;base64," in html
         rtf = request(report + "&format=rtf", cookie=cookie)[2]

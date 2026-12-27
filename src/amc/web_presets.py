@@ -154,6 +154,50 @@ for (const panel of document.querySelectorAll("[data-presets]")) {
   }
   if (kind !== "columns") continue;
   const upload=input("catalog");
+  const database = form.querySelector("[data-sqlite]");
+  const inspectButton = database.querySelector("[data-inspect]");
+  const message = database.querySelector("output");
+  const namesList = database.querySelector("datalist");
+  const tableName = input("sqlite_table");
+  let tables = new Map();
+  inspectButton.hidden = false;
+  inspectButton.onclick = async () => {
+    const file = upload.files[0];
+    if (!file) {upload.focus();return;}
+    const body = new FormData();
+    body.append("csrf", input("csrf").value);
+    body.append("inspect_tables", "1");
+    body.append("catalog", file);
+    inspectButton.disabled = true;
+    try {
+      const response = await fetch(form.action,{method:"POST",body});
+      if (!response.ok) throw Error();
+      const result = await response.json();
+      if (upload.files[0] !== file) return;
+      tables = new Map(Object.entries(result.tables));
+      namesList.replaceChildren();
+      for (const name of tables.keys()) namesList.append(new Option(name,name));
+      if (!tables.has(tableName.value))
+        tableName.value = [...tables.keys()].find(name => name.toLowerCase() === "movies")
+                        || (tables.size === 1 ? tables.keys().next().value : "");
+      showColumns();
+      if (!tableName.value) tableName.focus();
+    } catch { message.textContent=database.dataset.error; }
+    finally { inspectButton.disabled=false; }
+  };
+  function showColumns() {
+    headings=tables.get(tableName.value) || [];
+    message.textContent = headings.length ? headings.join(", ") : [...tables.keys()].join(", ");
+    recallMap();
+  }
+  tableName.addEventListener("input",showColumns);
+  upload.addEventListener("change", () => {
+    tables.clear();
+    namesList.replaceChildren();
+    message.textContent="";
+    tableName.value="";
+    database.open=/\.(db3?|sqlite3?)$/i.test(upload.files[0]?.name || "");
+  });
   async function inspect() {
     const file=upload.files[0];
     headings=[];
@@ -178,6 +222,9 @@ for (const panel of document.querySelectorAll("[data-presets]")) {
     headers.push(value.trim());
     if (quoted || headers.length>200) return;
     headings=input("csv_no_headings").checked ? headers.map((_,i)=>String(i+1)) : headers;
+    recallMap();
+  }
+  function recallMap() {
     for (const [name,item] of read()) {
       if (JSON.stringify(item.headings)===JSON.stringify(headings)) {
         choices.value=title.value=name;
@@ -191,4 +238,107 @@ for (const panel of document.querySelectorAll("[data-presets]")) {
     input(name).addEventListener("change",inspect);
   input("csv_columns").addEventListener("change",drawMap);
 }
+const previewBar=document.getElementById("preview-bar");
+if (previewBar) window.addEventListener("load", () => {
+  const part = name => document.getElementById("preview-"+name);
+  const download = new URL(location.href);
+  download.searchParams.set("format","rtf");
+  part("rtf").href = download.href;
+  const pages = [];
+  function newSheet() {
+    const sheet=document.createElement("section");
+    sheet.className="sheet";
+    document.body.append(sheet);
+    pages.push(sheet);
+    return sheet;
+  }
+  document.body.classList.add("preview");
+  const first=newSheet();
+  const content=document.querySelector(".report-table,main");
+  first.append(document.querySelector("h1"), document.querySelector("body > p"), content);
+  const table=content.querySelector("table");
+  const header=table?.tHead;
+  const rows=Array.from(content.querySelectorAll("tbody, article"));
+  const css=getComputedStyle(first);
+  const height=parseFloat(css.minHeight)-2*parseFloat(css.paddingTop);
+  const width=first.offsetWidth;
+  const headHeight=header?.getBoundingClientRect().height || 0;
+  let used=content.offsetTop-first.offsetTop-parseFloat(css.paddingTop)+headHeight;
+  const sizes=rows.map(row=>row.getBoundingClientRect().height);
+  let holder=table || content;
+  // Measure once, then move whole movies. The heading and images stay with their movie.
+  let onPage=0;
+  rows.forEach((row,index)=>{
+    if (onPage && used+sizes[index]>height) {
+      const sheet=newSheet();
+      holder=content.cloneNode(false);
+      sheet.append(holder);
+      if (table) {
+        const child=table.cloneNode(false);
+        child.append(header.cloneNode(true));
+        holder.append(child);
+        holder=child;
+      }
+      onPage=0;
+      used=headHeight;
+    }
+    if (pages.length>1) holder.append(row);
+    used+=sizes[index];
+    onPage++;
+  });
+  const page=part("page");
+  page.max=String(pages.length);
+  part("count").textContent="/ "+pages.length;
+  part("paging").hidden=false;
+  let current=0, scale=1, fitting=true;
+  function show(index) {
+    current=Math.min(pages.length-1,Math.max(0,index));
+    if (document.activeElement!==page) page.value=String(current+1);
+    part("prev").disabled=current===0;
+    part("next").disabled=current===pages.length-1;
+  }
+  function jump(index) {
+    show(index);
+    page.value=String(current+1);
+    window.scrollTo(0,scrollY+pages[current].getBoundingClientRect().top-previewBar.offsetHeight-8);
+  }
+  function zoom(value) {
+    fitting=value===null;
+    scale=fitting ? Math.min(1,(document.documentElement.clientWidth-16)/width)
+                  : Math.min(2,Math.max(.25,value));
+    for (const sheet of pages) sheet.style.zoom=String(scale);
+    // Leave enough scroll room for the last sheet to reach the toolbar at low zoom.
+    const extra = innerHeight - previewBar.offsetHeight - pages.at(-1).getBoundingClientRect().height;
+    document.body.style.setProperty("--preview-tail", Math.max(0,extra)+"px");
+    part("scale").textContent=Math.round(scale*100)+"%";
+    jump(current);
+  }
+  document.addEventListener("keydown",event => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+        event.target.closest("input,textarea,select") || event.defaultPrevented) return;
+    const target = {Home:0,End:pages.length-1,PageUp:current-1,PageDown:current+1}[event.key];
+    if (typeof target === "number") {
+      event.preventDefault();
+      jump(target);
+    }
+  });
+  part("prev").onclick=()=>jump(current-1);
+  part("next").onclick=()=>jump(current+1);
+  page.onchange=()=>jump(Math.round(Number(page.value)||1)-1);
+  part("smaller").onclick=()=>zoom(scale-.1);
+  part("larger").onclick=()=>zoom(scale+.1);
+  part("fit").onclick=()=>zoom(null);
+  window.addEventListener("resize",()=>zoom(fitting ? null : scale));
+  window.addEventListener("scroll",()=>{
+    let low=0, high=pages.length;
+    const edge=previewBar.offsetHeight+16;
+    while (low+1<high) {
+      const mid=(low+high)>>1;
+      if (pages[mid].getBoundingClientRect().top<=edge) low=mid;
+      else high=mid;
+    }
+    show(low);
+  },{passive:true});
+  zoom(null);
+});
 """

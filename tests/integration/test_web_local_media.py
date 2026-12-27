@@ -142,3 +142,135 @@ def test_local_media_browse_uses_only_filename(tmp_path):
         assert "private media contents" not in posted.value.post_data
         assert str(tmp_path) not in posted.value.post_data
         browser.close()
+
+
+@pytest.mark.skipif(not shutil.which("chromium"), reason="requires system Chromium")
+def test_local_track_fields_and_size_string(tmp_path):
+    from dataclasses import replace
+
+    from amc.custom_fields import custom_field_definitions
+    from amc.storage import load
+
+    playwright = pytest.importorskip("playwright.sync_api")
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(Movie(title="Original", subtitles="Italian", languages="French"))
+    for tag, key in [("Channels", "AudioChannels"), ("Sizes", "SizeStr")]:
+        service.add_custom_field_definition(
+            namespace="native", tag=tag, label=tag, field_type="ftString"
+        )
+        item = next(f for f in custom_field_definitions(service.catalog.metadata) if f.tag == tag)
+        service.edit_custom_field_definition(
+            item, label=tag, choices=item.choices, options=replace(item.options, media_info=key)
+        )
+
+    def box(name, data):
+        return (len(data) + 8).to_bytes(4, "big") + name + data
+
+    def track(kind, lang):
+        packed = sum((ord(c) - 96) << shift for c, shift in zip(lang, (10, 5, 0), strict=True))
+        header = box(b"mdhd", bytes(20) + packed.to_bytes(2, "big") + bytes(2))
+        handler = box(b"hdlr", bytes(8) + kind + bytes(12))
+        sample = box(b"ac-3", bytes(16) + b"\x00\x06" + bytes(10))
+        table = box(b"minf", box(b"stbl", box(b"stsd", bytes(8) + sample)))
+        return box(b"trak", box(b"mdia", header + handler + table))
+
+    clip = tmp_path / "Movie.mp4"
+    clip.write_bytes(
+        box(b"ftyp", b"isom" + bytes(4))
+        + box(b"mdat", bytes(1024))
+        + box(b"moov", track(b"soun", "eng") + track(b"sbtl", "spa"))
+    )
+    with web_server(service.path) as (_, request), playwright.sync_playwright() as driver:
+        base = f"http://127.0.0.1:{request.port}"
+        browser = driver.chromium.launch(executable_path=shutil.which("chromium"))
+        page = browser.new_page()
+        page.set_default_timeout(6000)
+        page.goto(base + "/login")
+        page.locator("[name=secret]").fill("test-editor-secret")
+        page.locator("[name=secret]").press("Enter")
+        page.wait_for_url(base + "/")
+        page.goto(base + "/edit/1")
+        requests = []
+        page.on("request", lambda r: requests.append(r) if r.method != "GET" else None)
+        panel = page.locator(".media-info")
+        panel.locator("summary").click()
+        panel.get_by_label("Read duration", exact=False).check()
+        panel.get_by_label("Replace existing values").check()
+        panel.get_by_label("Clear missing track and video details").check()
+        panel.get_by_label("Title", exact=True).uncheck()
+        picker = panel.locator("input[type=file]")
+        picker.set_input_files(clip)
+        panel.locator("button").click()
+        page.wait_for_function("document.querySelector('[name=languages]').value === 'English'")
+        assert page.locator("[name=title]").input_value() == "Original"
+        assert page.locator("[name=subtitles]").input_value() == "Spanish"
+        assert page.locator("[name=audio_format]").input_value() == "AC-3 5.1"
+        assert page.locator("[name=custom_0]").input_value() == "5.1"
+        panel.locator("summary").click()
+        clip.write_bytes(box(b"moov", track(b"soun", "deu")))
+        picker.set_input_files(clip)
+        panel.locator("button").click()
+        page.wait_for_function("document.querySelector('[name=languages]').value === 'German'")
+        assert page.locator("[name=subtitles]").input_value() == ""
+        panel.locator("summary").click()
+        clip2 = tmp_path / "Part.mp4"
+        clip2.write_bytes(b"abc")
+        picker.set_input_files([clip, clip2])
+        panel.locator("button").click()
+        expected = str(clip.stat().st_size) + "+3"
+        assert page.locator("[name=custom_1]").input_value() == expected
+        assert not requests
+        with page.expect_navigation():
+            page.locator(".editor-actions button:not([type=button])").click()
+        movie = load(service.path).get(1)
+        assert movie.extras["Sizes"] == expected and movie.extras["Channels"] == "5.1"
+        browser.close()
+
+
+@pytest.mark.skipif(not shutil.which("chromium"), reason="requires system Chromium")
+def test_local_avi_and_matroska_tracks_and_url_command(tmp_path):
+    import struct
+
+    playwright = pytest.importorskip("playwright.sync_api")
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(Movie(title="Film", url="https://example.test/film"))
+
+    def element(identifier, payload):
+        return bytes.fromhex(identifier) + bytes([128 + len(payload)]) + payload
+
+    audio = (
+        element("83", b"\x02")
+        + element("86", b"A_OPUS")
+        + element("22b59c", b"deu")
+        + element("e1", element("9f", b"\x02"))
+    )
+    sub = element("83", b"\x11") + element("22b59c", b"fra")
+    mkv = element("1a45dfa3", b"") + element(
+        "18538067", element("1654ae6b", element("ae", audio) + element("ae", sub))
+    )
+
+    def chunk(identifier, payload):
+        return identifier + struct.pack("<I", len(payload)) + payload + bytes(len(payload) % 2)
+
+    stream = chunk(b"strh", b"auds" + bytes(10) + struct.pack("<H", 0x0409))
+    stream += chunk(b"strf", struct.pack("<HH", 0x2000, 6))
+    avi = chunk(b"RIFF", b"AVI " + chunk(b"LIST", b"hdrl" + chunk(b"LIST", b"strl" + stream)))
+    with web_server(service.path) as (_, request), playwright.sync_playwright() as driver:
+        base = f"http://127.0.0.1:{request.port}"
+        browser = driver.chromium.launch(executable_path=shutil.which("chromium"))
+        page = browser.new_page()
+        page.set_default_timeout(6000)
+        page.goto(base + "/")
+        page.locator(".command-bar summary", has_text="Movie").click()
+        page.locator(".command-bar details[open] button", has_text="Movie URL and files").click()
+        page.wait_for_url("**#movie-url")
+        assert "movie_view=template" not in page.url
+        assert page.locator("#movie-url:focus").get_attribute("href") == "https://example.test/film"
+        read = "bytes => localTracks(new File([new Uint8Array(bytes)], 'film'))"
+        tracks = page.evaluate(read, list(mkv))
+        assert tracks["languages"] == "German" and tracks["subtitles"] == "French"
+        assert tracks["audio_format"] == "Opus 2.0"
+        tracks = page.evaluate(read, list(avi))
+        assert tracks["languages"] == "English" and tracks["audio_format"] == "AC-3 5.1"
+        assert page.evaluate(read, list(avi[:-2])) == {}
+        browser.close()

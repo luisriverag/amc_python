@@ -101,6 +101,7 @@ COMMAND_TEXTS = (
     "Get information",
     "Picture",
     "Download picture",
+    "Sort by Several Fields…",
     "Select movies",
     "Select Checked",
     "Select Unchecked",
@@ -197,6 +198,8 @@ function setupCommands(bar) {
       add("Help", say(label), () => location.assign(path), "path:" + path);
     }
   }
+  const priorityMenu = document.querySelector("#sort-priorities");
+  if (priorityMenu) add("View",say("Sort by Several Fields…"), () => reveal(priorityMenu.querySelector("select")));
   function reveal(target) {
     for (let node = target; node; node = node.parentElement) {
       if (node.tagName === "DETAILS") node.open = true;
@@ -261,6 +264,12 @@ function setupCommands(bar) {
       if (link.hash === "#catalog-preview") location.assign("/movie/" + movieId() + link.search);
       else link.click();
     });
+    movieCommand(say("Movie URL and files"), () => {
+      const current = active.querySelector(titleSelector);
+      const query = new URLSearchParams(current.search);
+      query.delete("movie_view");
+      location.assign("/movie/" + movieId() + "?" + query + "#movie-url");
+    });
     const selection = document.getElementById("batch-selection");
     function movieId() {
       const link = active.querySelector(titleSelector);
@@ -304,6 +313,7 @@ function setupCommands(bar) {
       });
     }
     const movieIcons = new Map([
+      [say("Movie URL and files"),"M8 12h8 M10 7H7a5 5 0 0 0 0 10h3 M14 7h3a5 5 0 0 1 0 10h-3"],
       [say("Open movie"),"M4 3h16v18H4z M10 8l6 4-6 4z"],
       [say("Toggle selection"),"M3 3h18v18H3z M7 12l4 4 6-8"],
       [say("Edit"),"M4 16L17 3l4 4L8 20l-5 1z M14 6l4 4"]

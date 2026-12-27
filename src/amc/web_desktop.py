@@ -1,6 +1,13 @@
 """Browser-local desktop preferences and navigation for the web catalog."""
 
 DESKTOP_TEXTS = (
+    "Add priority",
+    "Move down",
+    "No matching preferences",
+    "Search preferences",
+    "Show grid lines",
+    "Keep menus in view",
+    "Refresh automatically",
     "Open List",
     "Save List As",
     "Could not read the file. Choose a UTF-8 text file.",
@@ -187,7 +194,57 @@ if (personalForm) {
     link.textContent = section.querySelector("legend").textContent;
     menu.append(link);
   }
-  personalForm.prepend(menu);
+  const search = document.createElement("input");
+  search.type = "search";
+  search.placeholder = say("Search preferences");
+  search.setAttribute("aria-label", search.placeholder);
+  const sections = [...personalForm.querySelectorAll(":scope > fieldset")];
+  const noMatches = document.createElement("p");
+  noMatches.textContent = say("No matching preferences");
+  noMatches.hidden = true;
+  search.oninput = () => {
+    const term = search.value.trim().toLocaleLowerCase();
+    sections.forEach((section,i) => {
+      section.hidden = !section.textContent.toLocaleLowerCase().includes(term);
+      menu.children[i].hidden = section.hidden;
+    });
+    noMatches.hidden = sections.some(section => !section.hidden);
+  };
+  search.onkeydown = event => {
+    if (event.key === "Enter") event.preventDefault();
+    if (event.key === "Escape") { search.value = ""; search.oninput(); highlight(); }
+  };
+  const pane = document.createElement("aside");
+  pane.className = "preference-index";
+  pane.style.setProperty("--sections",personalForm.children.length);
+  pane.append(search,menu,noMatches);
+  personalForm.prepend(pane);
+  function highlight() {
+    const current = sections.filter(section => !section.hidden && section.getBoundingClientRect().top <= 90).at(-1)
+      || sections.find(section => !section.hidden);
+    for (const link of menu.children) {
+      if (current && link.hash === "#"+current.id) link.setAttribute("aria-current","location");
+      else link.removeAttribute("aria-current");
+    }
+  }
+  search.addEventListener("input",highlight);
+  window.addEventListener("scroll",highlight,{passive:true});
+  highlight();
+  personalForm.addEventListener("invalid", () => {
+    search.value = "";
+    search.oninput();
+  },true);
+  const custom = personalForm.elements.break_text;
+  if (custom) {
+    custom.maxLength = 64;
+    const mode = personalForm.elements.breaks;
+    const update = () => {
+      custom.closest("label").hidden = mode.value !== "custom";
+      custom.required = mode.value === "custom";
+    };
+    mode.addEventListener("change", update);
+    update();
+  }
   personalForm.onsubmit = event => {
     desktopPrefs.write("navigation", event.submitter?.value === "reset" ? {} :
       {keys:keys.value, tint:tint.value, ask:ask.checked, undo:undo.checked});
@@ -382,6 +439,24 @@ function setupQuickCommands(bar, commands) {
   return open;
 }
 
+const poll = document.querySelector("form[data-poll]");
+if (poll) {
+  const box = document.createElement("input");
+  box.type = "checkbox";
+  box.checked = desktopPrefs.read("poll",true) === true;
+  const label = document.createElement("label");
+  label.append(box," ",say("Refresh automatically"));
+  poll.before(label);
+  let timer;
+  function schedule() {
+    clearTimeout(timer);
+    if (box.checked && !document.hidden) timer = setTimeout(() => poll.requestSubmit(),1800);
+  }
+  box.onchange = () => { desktopPrefs.write("poll",box.checked); schedule(); };
+  document.addEventListener("visibilitychange",schedule);
+  document.addEventListener("submit",() => clearTimeout(timer));
+  schedule();
+}
 // Give slow server operations feedback without disabling the submitted button.
 let workingTimer;
 const working = document.createElement("div");
@@ -390,9 +465,11 @@ working.hidden = true;
 working.setAttribute("role", "status");
 working.textContent = say("Working…");
 const cancelLoading = desktopButton(say("Cancel"), () => { window.stop(); stopWorking(); });
-working.append(cancelLoading);
+const elapsed = document.createElement("span");
+working.append(elapsed,cancelLoading);
+let clock;
 document.body.append(working);
-function stopWorking() { clearTimeout(workingTimer); working.hidden = true; }
+function stopWorking() { clearTimeout(workingTimer); clearInterval(clock); working.hidden = true; }
 window.addEventListener("pageshow", stopWorking);
 document.addEventListener("submit", event => {
   if (event.defaultPrevented || event.target.target === "_blank") return;
@@ -402,7 +479,13 @@ document.addEventListener("submit", event => {
     if (event.defaultPrevented) return;
     cancelLoading.hidden = !readOnly;
     working.hidden = false;
-    workingTimer = setTimeout(stopWorking, 15000);
+    const started = Date.now();
+    elapsed.textContent = "";
+    clock = setInterval(() => {
+      elapsed.textContent = " · " + Math.floor((Date.now()-started)/1000) + " s";
+    },1000);
+    // Browser downloads may leave the current document open.
+    if (!readOnly || event.target.action.includes("/print")) workingTimer = setTimeout(stopWorking, 30000);
   }, 400);
 });
 """
@@ -411,8 +494,34 @@ DESKTOP_CSS = """
 .catalog-servers {position:relative}
 .catalog-servers summary {cursor:pointer}
 .catalog-servers div {position:absolute;right:0;display:grid;z-index:20;background:#193749;border-radius:.4rem;padding:.5rem;min-width:12rem}
+.job-status {border:1px solid var(--line);border-radius:.5rem;padding:1rem;background:var(--paper);margin:1rem auto}
+.job-status p {margin:0 0 .45rem;font-weight:600}
+.job-status progress {width:100%;accent-color:var(--action);height:1.2rem}
+main:has(.job-status) form {margin-block:.65rem}
+.discard-preview button,form:has(input[name=cancel]) button {background:var(--paper);color:var(--accent);border:1px solid var(--line)}
+#sort-priorities .sort-priority {align-items:center;background:var(--soft);border:1px solid var(--line);border-radius:.4rem;padding:.45rem;margin:.35rem 0;gap:.45rem}
+#sort-priorities .sort-priority label:first-child {flex:1 1 12rem}
+#sort-priorities .sort-priority button {padding:.35rem .7rem;min-width:2.2rem;background:var(--paper);color:var(--accent);border:1px solid var(--line)}
+#sort-priorities .sort-priority button:disabled {opacity:.45}
+.catalog-workspace.grid-lines .table-scroll :is(td,th):not(:last-child) {border-inline-end:1px solid var(--line)}
+@media(min-width:1050px) and (min-height:580px) {
+  .pinned-menu .command-bar {position:sticky;top:0;z-index:25;box-shadow:0 2px 6px #15293414}
+  .pinned-menu :is(.catalog-workspace,.catalog-workspace *) {scroll-margin-top:4rem}
+}
 .preferences-nav {display:flex;flex-wrap:wrap;gap:.45rem;margin-block:.6rem}
 .preferences-nav a {border:1px solid var(--line);border-radius:.35rem;padding:.45rem .65rem;background:var(--paper);color:var(--accent)}
+form[action="/preferences"] .preference-index input {width:100%}
+form[action="/preferences"] .preferences-nav a:is(:hover,[aria-current]) {background:var(--tint);color:var(--action);text-decoration:none}
+@media(min-width:950px) {
+  form[action="/preferences"]:has(.preference-index) {grid-template-columns:16rem minmax(0,1fr);gap:1rem}
+  form[action="/preferences"]>.preference-index {grid-column:1;grid-row:1 / span var(--sections);position:sticky;top:.8rem;background:var(--paper);border:1px solid var(--line);border-radius:.5rem;padding:.65rem;max-height:calc(100vh - 2rem);overflow:auto}
+  form[action="/preferences"] .preferences-nav {display:grid;gap:.12rem;margin-bottom:0}
+  form[action="/preferences"] .preferences-nav a {border:0;text-decoration:none;padding:.46rem .6rem;font-weight:550;font-size:.95rem}
+  form[action="/preferences"] .preferences-nav a[aria-current] {box-shadow:inset 3px 0 var(--action)}
+  form[action="/preferences"]:has(.preference-index)>:not(aside) {grid-column:2}
+  form[action="/preferences"]>div:last-child button[value="1"] {background:var(--action);color:var(--paper);font-weight:600}
+  form[action="/preferences"]>div:last-child {position:sticky;bottom:0;background:var(--paper);border-top:1px solid var(--line);padding:.7rem;z-index:2}
+}
 .editor-form fieldset:target {outline:2px solid var(--accent);scroll-margin-top:1rem}
 html[style*="--check-color"] body input[type=checkbox] {accent-color:var(--check-color)!important}
 .page-help {margin:.5rem 0;padding:.6rem 1rem;background:var(--paper);border:1px solid var(--line);border-radius:.5rem}

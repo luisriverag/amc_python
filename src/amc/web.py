@@ -2438,30 +2438,54 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             elif path == "/manage/duplicates":
                 self._duplicates_page(service, csrf)
             elif path == "/manage/health":
-                issues = []
+                from .presentation import linked_picture_path
+                import base64 as _b64
+                plain_issues = []
+                repair_rows = []
                 seen_numbers: set[int] = set()
                 for movie in service.catalog:
                     if movie.number in seen_numbers:
-                        issues.append(f"Duplicate number: #{movie.number} {html.escape(shown_title(movie))}")
+                        plain_issues.append(
+                            f"Duplicate number: #{movie.number} {html.escape(shown_title(movie))}"
+                        )
                     seen_numbers.add(movie.number)
                     if movie.picture:
-                        from .presentation import linked_picture_path
                         resolved = linked_picture_path(movie.picture, service.path)
                         if resolved is None:
-                            issues.append(
-                                f"Broken picture link: #{movie.number} {html.escape(shown_title(movie))} — "
-                                f"<code>{html.escape(movie.picture)}</code>"
+                            movie_label = f"#{movie.number} {html.escape(shown_title(movie))}"
+                            repair_rows.append(
+                                post_form(
+                                    "/manage/health",
+                                    csrf,
+                                    mark
+                                    + f"<input type='hidden' name='repair_number' value='{movie.number}'>"
+                                    + f"<p>Broken link: <b>{movie_label}</b> — "
+                                    + f"<code>{html.escape(movie.picture)}</code></p>"
+                                    + text_input(
+                                        "new_picture",
+                                        "Replacement path (relative to catalog folder or absolute)",
+                                        "",
+                                    )
+                                    + "<button>Fix link</button>"
+                                    + f" <button name='clear_picture' value='1'>Clear picture</button>",
+                                )
                             )
                     embedded = movie.extras.get("native_picture_base64")
                     if isinstance(embedded, str) and embedded:
-                        import base64 as _b64
                         try:
                             _b64.b64decode(embedded, validate=True)
                         except Exception:
-                            issues.append(f"Corrupt embedded picture: #{movie.number} {html.escape(shown_title(movie))}")
-                if issues:
-                    items = "".join(f"<li>{issue}</li>" for issue in issues)
-                    body = f"<p>{len(issues)} issue{'s' if len(issues) != 1 else ''} found:</p><ul>{items}</ul>"
+                            plain_issues.append(
+                                f"Corrupt embedded picture: #{movie.number} {html.escape(shown_title(movie))}"
+                            )
+                total = len(plain_issues) + len(repair_rows)
+                if total:
+                    items = "".join(f"<li>{issue}</li>" for issue in plain_issues)
+                    body = (
+                        f"<p>{total} issue{'s' if total != 1 else ''} found:</p>"
+                        + (f"<ul>{items}</ul>" if items else "")
+                        + "".join(repair_rows)
+                    )
                 else:
                     body = "<p>No issues found. The catalog looks healthy.</p>"
                 self._editor_page("Catalog health check", body)
@@ -3820,6 +3844,27 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     + "<p><a href='/manage/portable'>Pack another</a></p>",
                 )
                 return None
+            if path == "/manage/health":
+                repair_num_raw = form.get("repair_number", "").strip()
+                if not repair_num_raw.isdecimal():
+                    raise ValueError("Invalid movie number.")
+                repair_num = int(repair_num_raw)
+                movie = service.catalog.get(repair_num)
+                if form.get("clear_picture") == "1":
+                    service.clear_picture_many([repair_num])
+                else:
+                    new_path_raw = form.get("new_picture", "").strip()
+                    if not new_path_raw:
+                        raise ValueError("Enter a replacement picture path.")
+                    new_path = Path(new_path_raw)
+                    if not new_path.is_absolute():
+                        new_path = service.path.parent / new_path
+                    if not new_path.is_file():
+                        raise ValueError(f"File not found: {new_path}")
+                    rel = new_path.relative_to(service.path.parent) if new_path.is_relative_to(service.path.parent) else new_path
+                    replacement = Movie.from_dict({**movie.to_dict(), "picture": str(rel)})
+                    service.replace(replacement)
+                return "/manage/health"
             if path == "/manage/sync-start":
                 common_raw = form.get("common", "").strip()
                 other_raw = form.get("other", "").strip()

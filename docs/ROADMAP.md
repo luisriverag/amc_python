@@ -89,8 +89,8 @@ The most useful work comes first. The checklist names the exact controls.
 2. ~~**Optional movie number on Add form**~~ — done: number field on the Add form.
 3. ~~**Batch movie editor**~~ — done: `/manage/batch-edit` with per-field inputs for selected movies.
 4. ~~**Catalog health check**~~ — done: `/manage/health`.
-5. **Duplicate review:** side-by-side comparison and merge of duplicate movies. The web can list duplicates but not review or merge them interactively.
-6. **Picture management:** assign pictures from a folder in batch, repair missing links, manage/resize/rename pictures, export all pictures to a folder. The web has single-movie picture upload only.
+5. ~~**Duplicate review**~~ — done: `/manage/duplicates` already has merge (fills blank fields from the other copy) and dismiss.
+6. ~~**Picture management**~~ — mostly done: `/manage/assign-pictures` (batch folder assign), `/manage/convert-pictures` (move, resize, embed, copy, export to folder). Still open: interactive repair of broken picture links after a health-check scan.
 7. ~~**Export NFO**~~ — done: batch selection → Export NFO downloads a ZIP of `.nfo` files.
 8. ~~**Portable collection**~~ — done: `/manage/portable`.
 9. ~~**Catalog sync on the web**~~ — done: `/manage/sync-start` prepares copies; `/manage/sync` shows differences with per-row choice selects and applies them.

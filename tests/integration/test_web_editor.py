@@ -2602,3 +2602,28 @@ def test_web_selection_nfo_and_batch_editor(tmp_path):
         assert request("/manage/batch-edit", cookie=cookie, form=change)[0] == 303
         assert request("/manage/batch-edit", cookie=cookie, form=change)[0] == 422
     assert [m.category for m in load(service.path)] == ["Drama", ""]
+
+
+@pytest.mark.parametrize("layout", ["Table", "Posters"])
+def test_movie_links_prefer_saved_card_with_full_fallback(tmp_path, layout):
+    from html import unescape
+
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(Movie(title="Alien", year=1979, comments="Full record"))
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+        page = request(f"/?layout={layout}&q=Alien", cookie=cookie)[2].decode()
+        href = unescape(re.search(r"href='(/movie/1[^']+)'", page)[1])
+        assert "movie_view=template" in href and "q=Alien" in href
+        assert b"<article" in request(href, cookie=cookie)[2]
+        form = {"csrf": csrf, "name": "Movie", "action": "save", "template": "<b>$$ITEM_FORMATTEDTITLE</b>"}
+        assert request("/manage/template", cookie=cookie, form=form)[0] == 200
+        card = request(href, cookie=cookie)[2]
+        assert b"<b>Alien</b>" in card and b"Full details" in card
+        assert b"<b>Alien</b>" not in request(href)[2]
+        assert b"Full record" in request("/movie/1", cookie=cookie)[2]
+        from amc.web_templates import revision
+        invalid = {**form, "revision":revision(form["template"]), "template":"<script>bad()</script>"}
+        assert request("/manage/template", cookie=cookie, form=invalid)[0] == 200
+        full = request(href, cookie=cookie)[2]
+        assert b"Full record" in full and b"bad()" not in full

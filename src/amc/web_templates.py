@@ -66,6 +66,15 @@ class TemplateStore:
         with self._lock:
             return dict(self._sessions.get(session, {}))
 
+    def movie_card(self, session: str) -> str:
+        """Prefer a saved Movie template, or an unambiguous single-record template."""
+        templates = self.all(session)
+        for name, source in templates.items():
+            if name.casefold() == "movie":
+                return source
+        cards = [source for source in templates.values() if "$$ITEM_BEGIN" not in source]
+        return cards[0] if len(cards) == 1 else ""
+
     def change(self, session: str, name: str, text: str | None, *, seen: str = "") -> None:
         """Save a template, or delete it without a text. *seen* is what the form showed."""
         name = " ".join(name.split())

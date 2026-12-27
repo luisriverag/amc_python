@@ -13,6 +13,7 @@ import time
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from email.message import Message
+from ipaddress import IPv4Address, IPv4Network
 from threading import Lock
 from urllib.parse import urlsplit
 
@@ -137,6 +138,21 @@ def _host_name(value: str) -> str:
 
 def is_local_name(host: str) -> bool:
     return host in {"localhost", "::1"} or re.fullmatch(r"127(\.[0-9]{1,3}){3}", host) is not None
+
+
+def editor_lan_ip(value: str) -> str:
+    """Only opt in to a single RFC 1918 address on the Docker host."""
+    if not value:
+        return ""
+    address = IPv4Address(value)
+    if not any(address in IPv4Network(block) for block in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")):
+        raise ValueError("AMC_LAN_IP must be a private IPv4 address.")
+    return str(address)
+
+
+def editor_host_allowed(host: str, lan_ip: str) -> bool:
+    name = re.sub(r":[0-9]+$", "", host).lower()
+    return name in {"127.0.0.1", "localhost", "[::1]"} or bool(lan_ip and name == lan_ip)
 
 
 def rebound_host(headers: Message | Mapping[str, str], address: tuple[str, int]) -> bool:

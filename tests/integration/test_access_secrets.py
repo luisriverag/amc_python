@@ -230,3 +230,17 @@ def test_container_editor_requires_explicit_private_access(monkeypatch, tmp_path
     assert not calls
     web.main([*args, "--private", "--container-editor"])
     assert calls[0]["container_editor"] and calls[0]["auth"].private
+
+
+def test_container_editor_only_accepts_configured_lan_host():
+    from amc.web_access import editor_host_allowed, editor_lan_ip
+
+    for ip in ("0.0.0.0", "8.8.8.8", "localhost", "172.32.0.1"):
+        with pytest.raises(ValueError):
+            editor_lan_ip(ip)
+    for ip in ("10.0.0.5", "172.16.0.2", "192.168.1.30"):
+        assert not editor_host_allowed(ip, "")
+        assert editor_host_allowed(ip + ":6910", editor_lan_ip(ip))
+        assert not editor_host_allowed(ip + ".example.org", ip)
+        assert not editor_host_allowed("192.168.1.99", ip)
+        assert editor_host_allowed("127.0.0.1:6910", ip)

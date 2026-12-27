@@ -36,10 +36,27 @@ Copy `.env.example` to `.env` to override the defaults.
 serving the last valid snapshot. Use `amc validate` when you need to verify
 the current catalog file.
 
+## Quick start on a trusted LAN
+
+From the repository on Linux, run the following command as the user who owns
+your catalog. Substitute the server’s private IPv4 address and your filename.
+
+```bash
+bash tools/lan-editor.sh 192.168.1.50 movies.amc
+```
+
+Choose a password when prompted and open `http://192.168.1.50:6910` on your LAN.
+The script copies the catalog from the repository root into `data/` once and
+reuses that working copy on later runs. Put linked picture folders in `data/`
+with their relative paths intact. The original stays untouched. The script
+sets `AMC_LAN_IP` for the editor and uses the catalog owner’s UID and GID.
+HTTP sends passwords and catalog data unencrypted. Use a unique password,
+restrict the port to your trusted LAN and do not forward it on your router.
+
 ## Docker Compose editor
 
 Use `compose.editor.yaml` **by itself**. It replaces the read-only service,
-requires sign-in, and publishes only on the Docker host’s loopback interface.
+requires sign-in, and defaults to the Docker host’s loopback interface.
 Do not publish the editor on all network interfaces. Use an SSH tunnel to reach
 it from another machine. Only grant access to trusted editors. They can change
 catalogs, manage files inside the mounted directory and run scripts.
@@ -69,7 +86,7 @@ checks the login page. Verify a save on a test copy before switching to live dat
 
 For remote access, run `ssh -N -L 16910:127.0.0.1:6910 user@docker-host` on
 your computer and open `http://127.0.0.1:16910/` there. Keep the tunnel open.
-The editor accepts local browser hostnames only. Other containers on the same
+The editor accepts loopback names and the configured LAN IP only. Other containers on the same
 Docker network may reach the listener, so keep that network private.
 Environment variables must be supplied again for future Compose commands.
 Use the same Compose project and file to recreate the editor after pulling updates.

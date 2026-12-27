@@ -99,6 +99,8 @@ from .title_display import STANDARD, current_style, shown_title, sort_title, use
 from .web_access import (
     OPEN,
     client_name,
+    editor_host_allowed,
+    editor_lan_ip,
     find_route,
     foreign_form,
     is_local_name,
@@ -200,6 +202,7 @@ from .web_statistics import (
     statistics_form,
 )
 from .web_sync import comparison_form, sync_archive, upload_form, uploaded_review
+from .web_template import preview_template
 from .web_templates import TemplateStore, template_page, template_post
 from .web_tools import (
     CATALOG_COLUMNS,
@@ -472,6 +475,7 @@ class CatalogWebState:
         self.templates = TemplateStore(self.entry)
         self.qr = share_qr(share_origin) if share_origin else None
         self.auth = auth
+        self.lan_ip = ""
         self.media_root = media_root or path.parent
         self.scripts_dir = scripts_dir.resolve() if scripts_dir is not None else None
         self.jobs: dict[str, ScriptJob] = {}
@@ -907,7 +911,7 @@ def render_catalog(
             query = html.escape(urlencode({**catalog_state, "preview": movie.number}), quote=True)
             target = f"/?{query}#catalog-preview"
         else:
-            target = f"/movie/{movie.number}?{detail_query}"
+            target = f"/movie/{movie.number}?{detail_query}&amp;movie_view=template"
         current = (
             " aria-current='true'" if preview is not None and movie.number == preview.number else ""
         )
@@ -948,7 +952,7 @@ def render_catalog(
         status = f"Loaned to {html.escape(movie.borrower)}" if movie.borrower else "Available"
         return (
             f"<article{tag_class(movie, 'card')}{drop_target(movie)}>{selection}"
-            f"<a {anchor}href='/movie/{movie.number}?{detail_query}'{focus}>"
+            f"<a {anchor}href='/movie/{movie.number}?{detail_query}&amp;movie_view=template'{focus}>"
             f"<div class='cover'>{poster}</div><h2>{html.escape(shown_title(movie))}{tag_note(movie)}</h2></a>"
             f"<p>{movie.year or ''}{separator}{html.escape(movie.director)}</p>"
             f"<p>{status}</p></article>"
@@ -1227,6 +1231,7 @@ def render_movie(
     movie: Movie,
     *,
     catalog_query: str = "",
+    movie_template: str = "",
     editor: str = "",
     search_sites: tuple[SearchSite, ...] = DEFAULT_SITES,
 ) -> str:
@@ -1274,8 +1279,21 @@ def render_movie(
         if value
     )
     query = _catalog_query_values(catalog_query)
+    card = ""
     if parse_qs(catalog_query).get("movie_view") == ["template"]:
-        details = html.raw(render_movie_card(movie))
+        if movie_template:
+            try:
+                card = preview_template(
+                    service.catalog, movie, movie_template,
+                    served=lambda item, extra: _serves_picture(service, item, extra),
+                    source_name=service.path.name,
+                )
+            except ValueError:
+                pass  # Keep the full record available when a saved template is invalid.
+        elif any((movie.year, movie.director, movie.category, movie.description, movie.actors)):
+            card = html.raw(render_movie_card(movie))
+    if card:
+        details = card
         switch_label = "Full details"
     else:
         details = f"<dl>{details}</dl>"
@@ -2125,10 +2143,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             """Answer a page of another website that calls this server by its own name."""
             address = cast(HTTPServer, self.server).server_address
             if state.auth and not is_local_name(str(address[0])):
-                # Docker forwards a loopback-only host port to the container bridge.
-                # A browser must still address this editor by a local hostname.
-                host = self.headers.get("Host", "")
-                if re.fullmatch(r"(?:127\.0\.0\.1|localhost|\[::1\])(?::[0-9]+)?", host, re.I):
+                if editor_host_allowed(self.headers.get("Host", ""), state.lan_ip):
                     return False
             elif not rebound_host(self.headers, (str(address[0]), int(address[1]))):
                 return False
@@ -5334,6 +5349,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                             movie,
                             catalog_query=parsed.query,
                             editor=editor,
+                            movie_template=state.templates.movie_card(session or "") if csrf else "",
                             search_sites=state.search_sites,
                         ),
                         no_store=bool(editor),
@@ -5462,6 +5478,8 @@ def run(
         lists=lists,
         picture_folders=picture_folders,
     )
+    if container_editor:
+        state.lan_ip = editor_lan_ip(os.getenv("AMC_LAN_IP", ""))
     server = ThreadingHTTPServer((host, port), handler_for(state))
     if count := state.outside_pictures():
         print(
@@ -5480,7 +5498,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--host", default=HOST)
     parser.add_argument(
         "--container-editor", action="store_true",
-        help="private editor behind a Docker port published only on host loopback",
+        help="private Docker editor on loopback or the configured LAN address",
     )
     parser.add_argument("--port", type=int, default=PORT)
     parser.add_argument(

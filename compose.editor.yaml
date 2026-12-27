@@ -3,12 +3,13 @@ services:
   amc:
     build: .
     ports:
-      - "127.0.0.1:${AMC_PUBLISHED_PORT:-6910}:${AMC_PORT:-6910}"
+      - "${AMC_LAN_IP:-127.0.0.1}:${AMC_PUBLISHED_PORT:-6910}:${AMC_PORT:-6910}"
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     user: "${AMC_UID:-10001}:${AMC_GID:-10001}"
     environment:
+      AMC_LAN_IP: ${AMC_LAN_IP:-}
       AMC_CATALOG: ${AMC_CATALOG:-/data/catalog.json}
       AMC_PORT: ${AMC_PORT:-6910}
       AMC_WEB_PICTURE_FOLDERS: ${AMC_WEB_PICTURE_FOLDERS:-}
@@ -24,6 +25,8 @@ services:
       - "${AMC_PORT:-6910}"
       - --container-editor
       - --private
+      - --lists
+      - /data/web-preferences.json
       - --scripts-dir
       - /data/Scripts
     volumes:

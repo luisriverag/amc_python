@@ -23,6 +23,12 @@ lists every other movie field and the custom fields. Long text is shortened. Eve
 column except custom fields can be sorted. Movie pages show the modeled catalog
 and technical media fields, including a retained native file path when available.
 Column headings toggle ascending/descending sorting and display the active direction.
+Table and poster links open the HTML movie card. For editors, a saved template
+named **Movie** takes priority, followed by a single unambiguous single-movie
+template. Otherwise the built-in card is used when the movie has card details.
+Invalid templates fall back to full details. **Full details** always opens the
+complete record. Docker editor templates persist in `/data/web-preferences.json`.
+
 The Layout selector offers **Table**, **Details**, **Posters**, and **HTML**.
 Details and HTML keep the movie table visible while showing the selected
 movie in an adjacent preview. HTML uses the built-in movie card. On narrow

@@ -46,7 +46,8 @@ bash tools/lan-editor.sh 192.168.1.50 movies.amc
 ```
 
 Choose a password when prompted and open `http://192.168.1.50:6910` on your LAN.
-The script copies the catalog from the repository root into `data/` once and
+Pass a filename in the repository root or a path such as `/home/b/movies.amc`.
+The script copies the catalog into `data/` once and
 reuses that working copy on later runs. Put linked picture folders in `data/`
 with their relative paths intact. The original stays untouched. The script
 sets `AMC_LAN_IP` for the editor and uses the catalog owner’s UID and GID.

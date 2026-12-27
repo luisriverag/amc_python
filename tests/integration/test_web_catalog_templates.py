@@ -109,3 +109,53 @@ def test_insert_export_tags(tmp_path):
             result += "$$ITEM_" + tag.upper()
             assert editor.input_value() == result
         browser.close()
+
+
+def test_template_archive_modes_markup_and_pictures(tmp_path):
+    from io import BytesIO
+    from zipfile import ZipFile
+
+    from PIL import Image
+
+    from amc.supplementary import paste_extras
+
+    service = CatalogService(tmp_path / "movies.json")
+    Image.new("RGB", (4, 4), "blue").save(tmp_path / "poster.png")
+    service.add(
+        paste_extras(
+            Movie(title="<Film>", picture="poster.png"),
+            [{"title": "Test", "picture_path": "poster.png"}],
+            xml=False,
+        )
+    )
+    service.add(Movie(title="Other"))
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+
+        def download(**values):
+            form = {
+                "csrf": csrf,
+                "action": "archive",
+                "template": "<h2>$$FILENAME/$$FILEPATH</h2>$$ITEM_BEGIN<b>$$ITEM_FORMATTEDTITLE</b>$$ITEM_PICTURE $$ITEM_EXTRA_BEGIN$$ITEM_EXTRA_PICFILENAME $$ITEM_EXTRA_PICFILENAME_NP $$ITEM_EXTRA_PICTURE$$ITEM_EXTRA_END$$ITEM_END",
+            }
+            return request("/manage/template", cookie=cookie, form={**form, **values})
+
+        assert download()[0] == 422
+        assert download(catalog_page="1", template="<script>alert()</script>")[0] == 422
+        assert download(catalog_page="1", csrf="invalid")[0] == 403
+        status, headers, data = download(catalog_page="1")
+        assert status == 200 and headers["Content-Type"] == "application/zip"
+        with ZipFile(BytesIO(data)) as archive:
+            page = archive.read("index.html")
+            assert b"movies.json/movies.json" in page and str(tmp_path).encode() not in page
+            assert b"&lt;Film&gt;" in page and b"Other" in page
+            assert b"1-1.png 1-1.png" in page and b"1-0.png" in page
+            assert "1.html" not in archive.namelist()
+            assert archive.read("1-1.png") == (tmp_path / "poster.png").read_bytes()
+        filtered = "$$ITEM_EXTRA_BEGIN(absent)$$ITEM_EXTRA_PICTURE$$ITEM_EXTRA_END"
+        with ZipFile(BytesIO(download(catalog_page="1", template=filtered)[2])) as archive:
+            assert archive.namelist() == ["index.html"]
+        with ZipFile(BytesIO(download(individual_pages="1")[2])) as archive:
+            assert "index.html" not in archive.namelist()
+            assert b"Other" not in archive.read("1.html")
+            assert b"Other" in archive.read("2.html")

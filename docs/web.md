@@ -28,13 +28,16 @@ tag. Remembering export settings also remembers a saved template name.
 
 In the movie editor, choose **Custom fields → Arrange fields** to reorder
 fields by dragging or using the arrows, stretch a field across the grid,
-or fit a text area to its contents. **Reset layout** restores the original
+adjust its width and number of rows, or fit a text area to its contents. **Reset layout** restores the original
 order. The layout applies to this browser and matching field definitions.
 
 **Get information from files** reads filenames and sizes on your device.
 It can fill the first filename, title, year, total bytes and part count.
 Choose whether to overwrite values, clear an absent year, or append individual
-part sizes to Comments. The files stay on the device.
+part sizes to Comments. With one video selected, you can also read its duration,
+resolution and any audio or subtitle languages the browser exposes. The files
+stay on the device. Use **Copy URL** on a movie’s full details page to copy
+its web link. If clipboard access is unavailable, copy from the prompt.
 
 Choose Automatic, Light or Dark under Workspace or Preferences. Quick Commands
 pins up to nine actions to the toolbar. Use Alt+1 through Alt+9 to run them.
@@ -54,8 +57,12 @@ Under Maintenance, preview Clean Selection, Rescan Media or Selective Rollback
 before confirming changes. Rescans use the configured media folder. Rollback
 restores selected values from a backup. Review up to 500 changes at once.
 
-On a wide screen, use **File**, **Edit**, **Movie**, **Tools**, **View** and
-**Help**. **Commands** searches the available actions by name. Press
+On a wide screen, use **File**, **Edit**, **Movie**, **Get information**,
+**Picture**, **Tools**, **View** and **Help**. Available menus depend on access
+and the current movie. Press Down to open a menu and Left or Right to switch
+menus. **View → Grid Settings** changes the table font and size in this browser.
+In Preferences, **Insert Field** adds a field at the cursor in a custom title.
+**Commands** searches the available actions by name. Press
 Ctrl+Shift+P (Command+Shift+P on a Mac) if your browser allows the shortcut.
 Use the arrow keys to choose a result, Enter to run it and Escape to close.
 Editors also have a sidebar for imports, exports, pictures, templates, scripts,
@@ -330,7 +337,11 @@ Check or uncheck a selection in one undoable save. **Select page** selects the
 displayed page. With JavaScript, the current tab remembers selection across
 pages of the same search. Invert page affects just this page. Select none
 clears the entire selection. Select all matches is available for up to 250
-matches. Script previews accept 25 movies. Duplicate selection assigns new
+matches. Shift-click a second checkbox to select or clear a range on the page.
+**Select movies** adds checked or unchecked matches across pages. Use **Select
+Whole Group** beside a group heading to include all its movies. Each movie
+counts once even when it belongs to several groups. Narrow the filter if the
+selection exceeds 250 movies. Script previews process 25 movies at a time. Duplicate selection assigns new
 numbers. **Edit selection fields** opens a form to set multiple fields across all selected
 movies (blank = keep existing). **Bulk field edit** (inline) replaces one shared field with a
 nonempty value. **Export NFO** downloads a ZIP of Kodi `.nfo` files for the selection.
@@ -349,10 +360,23 @@ for movies. Titles, people and most other fields can have a default too.
 **Extra Values** in the movie editor shows values that an import kept without a field. It can
 make a custom field of one. Readers do not see this page.
 **Catalog properties** shows the name, size and format of the file, and changes the owner,
-email, website and description. **Renumber movies** gives
-every movie a new number, from any first number. It can sort the catalog by up to three fields first.
+email, website and description. Choose an XML encoding here to download a copy
+while keeping the original file unchanged. **Renumber movies** gives
+every movie a new number, from any first number. It can sort the catalog by up to five fields first.
 **Suggestion lists** and **File name replacements** edit the lists that the movie form and media
-imports use.
+imports use. **Open List** loads a UTF-8 text file of up to 1 MiB into the
+draft. Save to apply it or choose **Save List As** to download the draft.
+
+**Batch actions** can send the selected movies to **Manage pictures**.
+In Extras, copy selected entries to another movie in the same tab, change
+their order, or add local file names as links. Pasting an image lets you
+review it before saving. Use the file picker when the browser blocks clipboard access.
+
+**Saved settings** stores named CSV column maps, export settings and print
+layouts in this browser. Download a JSON preset and open it on another device
+to reuse it. Export settings can include the template source. Print layouts
+can include a heading, selected columns and poster thumbnails in HTML or RTF.
+Native FreeReport files are unsupported.
 
 **Manage pictures** stores, copies, resizes, relinks or removes the pictures of many movies.
 It reads linked pictures only from [allowed folders](#pictures-in-other-folders). It can also give copied pictures new
@@ -399,7 +423,7 @@ page that was opened before the last change.
 
 When a save fails, for example because the disk is full, the page says why and keeps your draft.
 
-Exports can be sorted by up to three fields, each with its own direction. You can
+Exports can be sorted by up to five fields, each with its own direction. You can
 choose fields for CSV and SQL. The other formats always have every field they can
 hold. CSV exports take any single character as separator or quote, and **Add the
 Extras** writes a column for each field of the Extras. **Stop spreadsheet formulas** puts an
@@ -427,6 +451,8 @@ cursor. Enter a name and choose **Save template** to use the template again. A s
 that was started with `--lists` keeps up to 50 templates in that file for all
 editors. Without it, only you see your templates, until you sign out or the server
 stops. The server refuses to replace a template that somebody changed in the meantime.
+Download the current layout as a ZIP with a catalog page, individual movie
+pages or both. The archive can include allowed pictures used by the layout.
 
 **Pictures** on the export page copies, stores or leaves out artwork. Copied
 pictures arrive with the catalog in a ZIP. Only linked files in
@@ -479,8 +505,7 @@ websites for a script. Use the desktop or the command line for that.
 
 When a script asks something, the page shows the question. Lists have their headings,
 and the address of an entry is a link when it is a web page. **Skip this movie** leaves out
-one movie, and **Cancel preview** stops the run. The web editor does not stop at each
-message of a script. It lists the messages with the results.
+one movie, and **Cancel preview** stops the run. By default the web editor lists messages with the results. Choose **Pause at script messages** to stop at each message.
 
 **New pictures** chooses how to keep the pictures that a script adds. Approved changes save together and can be undone together.
 Script variables carry across the movies in one preview, and a script can
@@ -504,6 +529,10 @@ as a ZIP for up to ten minutes. The script never writes to the server.
 parameters. Clear a name to remove an entry, and use the order numbers to move it.
 The program below the header stays the same. The previous copy is kept as
 `.ifs.bak`. Saved passwords and keys are not shown.
+
+Upload a local `.ifs` script or use **Save As** to create a separate server copy.
+**Lock Fields** protects fields during a preview. **Step over** runs a nested
+procedure until the next statement or a breakpoint.
 
 **Edit script** opens the server copy. **Validate and save** replaces the source and
 keeps the previous copy as `.ifs.bak`.
@@ -635,7 +664,7 @@ If the server needs a proxy to reach the internet, start it with
 Open **Print reports** from the catalog. Choose Catalog, Loans or Details,
 then English, Spanish or French. The report starts with the whole catalog.
 Under **Movies**, choose checked movies, the filter you came from, or movies by
-number. Choose up to three sort fields if needed, each with its own direction. Landscape changes the print orientation. Use the
+number. Choose up to five sort fields if needed, each with its own direction. Landscape changes the print orientation. Use the
 preview's print button to print or save a PDF through the browser.
 
 ## Pictures in other folders

@@ -753,7 +753,7 @@ class CatalogService:
     def renumber(self, start: int = 1, *, order: str = "", reverse: bool = False) -> None:
         """Renumber all movies as one change, after sorting them by *order* if it is given.
 
-        *order* names up to three fields, such as ``year:desc,title``.
+        *order* names up to five fields, such as ``year:desc,title``.
         """
 
         keys = parse_sort(order)

@@ -225,6 +225,10 @@ def template_page(
             f"{html.escape(text)}</textarea></label>"
             + tag_list(catalog)
             + "<div><button name='action' value='preview'>Preview</button></div>"
+            + "<fieldset><legend>Export HTML</legend>"
+            "<label><input type='checkbox' name='catalog_page' value='1' checked> Full catalog page</label>"
+            "<label><input type='checkbox' name='individual_pages' value='1' checked> Individual movie pages</label>"
+            "<button name='action' value='archive'>Download HTML site (ZIP)</button></fieldset>"
             + text_input("name", "Template name", name)
             + "<div><button name='action' value='save'>Save template</button> "
             + f"{delete}</div>",

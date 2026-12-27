@@ -1,6 +1,31 @@
 """Spanish and French texts of the web pages that everyone can see."""
 
 WEB_TEXTS = {
+    "Read duration, resolution and track languages from a single video": (
+        "Leer duración, resolución e idiomas de las pistas de un solo vídeo",
+        "Lire la durée, la résolution et les langues des pistes d’une seule vidéo",
+    ),
+    "Video details unavailable. Use filename and size only?": (
+        "No se pudieron leer los detalles del vídeo. ¿Usar solo el nombre y el tamaño?",
+        "Détails vidéo indisponibles. Utiliser uniquement le nom et la taille du fichier ?",
+    ),
+    "Get information": ("Obtener información", "Obtenir des informations"),
+    "Select movies": ("Seleccionar películas", "Sélectionner des films"),
+    "Narrow the results before selecting this set. Limit: {count} movies.": (
+        "Filtra los resultados antes de seleccionar este conjunto. Límite: {count} películas.",
+        "Filtrez les résultats avant de sélectionner cet ensemble. Limite : {count} films.",
+    ),
+    "Grid font": ("Fuente de tabla", "Police du tableau"),
+    "Text size": ("Tamaño del texto", "Taille du texte"),
+    "Default": ("Predeterminado", "Par défaut"),
+    "Serif": ("Con serifa", "Avec empattement"),
+    "Monospace": ("Monoespaciada", "Chasse fixe"),
+    "Sans serif": ("Sin serifa", "Sans empattement"),
+    "Could not read the file. Choose a UTF-8 text file.": (
+        "No se pudo leer el archivo. Elige un archivo de texto UTF-8.",
+        "Lecture impossible. Choisissez un fichier texte UTF-8.",
+    ),
+    "Component versions": ("Versiones de componentes", "Versions des composants"),
     "Preview last script automatically": (
         "Previsualizar el último script automáticamente",
         "Prévisualiser automatiquement le dernier script",
@@ -894,4 +919,26 @@ WEB_TEXTS = {
     "Picture size and format": ("Tamaño y formato de imagen", "Taille et format de l’image"),
     "Actual size": ("Tamaño real", "Taille réelle"),
     "Picture details": ("Detalles de la imagen", "Détails de l’image"),
+    "Move Extra": ("Mover extra", "Déplacer le supplément"),
+    "Import local files": ("Importar archivos locales", "Importer des fichiers locaux"),
+    "Only file names are saved. Use picture upload for images.": (
+        "Solo se guardan los nombres de archivo. Para imágenes usa la carga de imágenes.",
+        "Seuls les noms des fichiers sont enregistrés. Pour les images, utilisez l’envoi d’images.",
+    ),
+    "Copied Extras": ("Extras copiados", "Suppléments copiés"),
+    "Create Extras from files": (
+        "Crear extras desde archivos",
+        "Créer des suppléments à partir de fichiers",
+    ),
+    "Choose between 1 and 100 files.": (
+        "Elige entre 1 y 100 archivos.",
+        "Choisissez entre 1 et 100 fichiers.",
+    ),
+    "Choose file names without folders.": (
+        "Elige nombres sin carpetas.",
+        "Choisissez des noms sans dossiers.",
+    ),
+    "Link picture": ("Vincular imagen", "Lier l’image"),
+    "Field width": ("Ancho del campo", "Largeur du champ"),
+    "Field height": ("Altura del campo", "Hauteur du champ"),
 }

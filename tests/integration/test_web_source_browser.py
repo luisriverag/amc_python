@@ -198,3 +198,68 @@ def test_after_add_starts_only_a_preview(tmp_path, monkeypatch):
         assert response.value.status == 200
         assert state.service.catalog.get(2).comments == ""
         browser.close()
+
+
+@pytest.mark.skipif(not shutil.which("chromium"), reason="requires system Chromium")
+def test_script_files_selection_and_template_download(tmp_path):
+    from zipfile import ZipFile
+
+    playwright = pytest.importorskip("playwright.sync_api")
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(Movie(title="Heat"))
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    original = tmp_path / "source.ifs"
+    original.write_text("begin SetField(fieldComments,'More'); end.")
+    with (
+        web_server(service.path, scripts_dir=scripts) as (_, request),
+        playwright.sync_playwright() as driver,
+    ):
+        base = f"http://127.0.0.1:{request.port}"
+        browser = driver.chromium.launch(executable_path=shutil.which("chromium"))
+        page = browser.new_page()
+        page.set_default_timeout(6000)
+        page.goto(base + "/login")
+        page.locator("[name=secret]").fill("test-editor-secret")
+        page.locator("[name=secret]").press("Enter")
+        page.wait_for_url(base + "/")
+        page.goto(base + "/manage/scripts")
+        page.get_by_text("Open a local script", exact=True).click()
+        page.locator("[name=open_script]").set_input_files(original)
+        page.get_by_role("button", name="Upload and open").click()
+        editor = page.locator(".script-source")
+        assert editor.input_value() == original.read_text()
+        editor.fill(
+            "var i: integer; begin i:=AddExtra; SetExtraField(i,extraFieldTitle,'New'); SetField(fieldDirector,'A'); end."
+        )
+        page.locator("[name=copy_name]").fill("copy")
+        page.locator("[value=save_as]").click()
+        page.wait_for_url("**/edit?script=copy.ifs")
+        assert (scripts / "source.ifs").read_text() == original.read_text()
+        assert "AddExtra" in (scripts / "copy.ifs").read_text()
+        page.goto(base + "/manage/scripts")
+        assert page.get_by_text("copy.ifs", exact=True).first.is_visible()
+
+        def toggle():
+            for value in ("1", "0", "1"):
+                page.locator(f"[data-script-check='{value}']").click()
+                boxes = page.locator(".script-changes [type=checkbox]")
+                assert boxes.count() >= 2
+                assert boxes.evaluate_all(
+                    "(boxes,on)=>boxes.every(box=>box.checked===on)", value == "1"
+                )
+
+        page.goto(base + "/manage/scripts/locks")
+        toggle()
+        page.goto(base + "/manage/scripts?script=copy.ifs&numbers=1")
+        page.locator("[name=background]").uncheck()
+        page.get_by_role("button", name="Preview script").click()
+        toggle()
+        page.goto(base + "/manage/template")
+        page.locator("#template").fill("<b>$$ITEM_FORMATTEDTITLE</b>")
+        with page.expect_download() as downloaded:
+            page.locator("[value=archive]").click()
+        with ZipFile(downloaded.value.path()) as archive:
+            assert sorted(archive.namelist()) == ["1.html", "index.html"]
+            assert b"<b>Heat</b>" in archive.read("index.html")
+        browser.close()

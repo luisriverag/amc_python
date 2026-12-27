@@ -48,6 +48,10 @@ def local_media(movie: Movie) -> str:
 
 MEDIA_TEXTS = (
     "Apply changes",
+    "Copy URL",
+    "Copied",
+    "Read duration, resolution and track languages from a single video",
+    "Video details unavailable. Use filename and size only?",
     "Get information from files",
     "Files stay on this device. Review the values before saving.",
     "Open when adding a movie",
@@ -78,6 +82,18 @@ MEDIA_CSS = """
 
 MEDIA_SCRIPT = r"""
 (() => {
+  const movieLink = document.getElementById("movie-url");
+  if (movieLink) {
+    const copy = desktopButton(say("Copy URL"), async () => {
+      try {
+        await navigator.clipboard.writeText(movieLink.href);
+        copy.textContent = say("Copied");
+      } catch {
+        window.prompt(say("Copy URL"), movieLink.href);
+      }
+    });
+    movieLink.after(" ",copy);
+  }
   const edit = document.getElementById("field-finder")?.form;
   if (edit?.elements.namedItem("file_size")) {
     const details = document.createElement("details");
@@ -109,7 +125,43 @@ MEDIA_SCRIPT = r"""
     const parts = check("Add part sizes to comments", "parts");
     const replace = check("Replace existing values", "replace");
     const clear = check("Clear year if missing", "clear");
-    const apply = desktopButton(say("Apply changes"), () => {
+    const probe = check("Read duration, resolution and track languages from a single video", "probe");
+    function videoDetails(file) {
+      return new Promise(resolve => {
+        const video = document.createElement("video");
+        const url = URL.createObjectURL(file);
+        const timer = setTimeout(() => finish(null),5000);
+        function finish(data) {
+          clearTimeout(timer);
+          video.onloadedmetadata = video.onerror = null;
+          video.removeAttribute("src");
+          video.load();
+          URL.revokeObjectURL(url);
+          resolve(data);
+        }
+        video.preload = "metadata";
+        video.onerror = () => finish(null);
+        video.onloadedmetadata = () => {
+          const data = {};
+          if (video.videoWidth && video.videoHeight)
+            data.resolution = video.videoWidth + "x" + video.videoHeight;
+          if (Number.isFinite(video.duration) && video.duration > 0)
+            data.length = Math.max(1,Math.round(video.duration / 60));
+          function languages(tracks) {
+            return [...new Set(Array.from(tracks || [], track => track.language)
+              .filter(language => language && language !== "und"))].join(", ");
+          }
+          const audio = languages(video.audioTracks);
+          const subtitles = languages(Array.from(video.textTracks)
+            .filter(track => ["subtitles","captions"].includes(track.kind)));
+          if (audio) data.languages = audio;
+          if (subtitles) data.subtitles = subtitles;
+          finish(Object.keys(data).length ? data : null);
+        };
+        video.src = url;
+      });
+    }
+    const apply = desktopButton(say("Apply changes"), async () => {
       const files = [...picker.files];
       if (!files.length) return;
       const title = files[0].name.replace(/\.[^.]+$/, "");
@@ -118,6 +170,18 @@ MEDIA_SCRIPT = r"""
         file_path:files[0].name, file_size:files.reduce((n,f) => n + f.size,0),
         media_count:files.length, title:title.replace(/[._]+/g, " ").trim()
       };
+      if (probe.checked && files.length === 1) {
+        picker.disabled = apply.disabled = true;
+        apply.textContent = say("Working…");
+        let data;
+        try { data = await videoDetails(files[0]); }
+        finally {
+          picker.disabled = apply.disabled = false;
+          apply.textContent = say("Apply changes");
+        }
+        if (!data && !confirm(say("Video details unavailable. Use filename and size only?"))) return;
+        if (data) Object.assign(fields,data);
+      }
       if (year || clear.checked) fields.year = year?.[0] || "";
       for (const [name,value] of Object.entries(fields)) {
         const input = edit.elements.namedItem(name);

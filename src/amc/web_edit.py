@@ -354,7 +354,15 @@ def properties_form(catalog: Catalog, csrf: str, path: Path) -> str:
         _revision_field(asdict(catalog.properties)) + fields + "<button>Save</button>",
         attributes="class='editor-form'",
     )
-    return form + f"<h2>Catalog file</h2><dl>{details}</dl>"
+    export = post_form(
+        "/manage/export",
+        csrf,
+        "<input type='hidden' name='format' value='xml'><input type='hidden' name='scope' value='All'>"
+        + text_input("encoding", "XML encoding", "utf-8")
+        + "<button>Export catalog</button>",
+        attributes="class='workflow-form'",
+    )
+    return form + f"<h2>Catalog file</h2><dl>{details}</dl>" + export
 
 
 def defaults_form(catalog: Catalog, csrf: str, lists: SuggestionLists = NO_LISTS) -> str:

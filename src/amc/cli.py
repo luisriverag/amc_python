@@ -196,7 +196,7 @@ def _add_export_scope_arguments(export_parser: argparse.ArgumentParser) -> None:
     export_parser.add_argument(
         "--sort-by",
         metavar="FIELDS",
-        help="up to three fields to sort by, such as year:desc,title or custom:Shelf",
+        help="up to five fields to sort by, such as year:desc,title or custom:Shelf",
     )
     export_parser.add_argument(
         "--sort-reverse", action="store_true", help="reverse the whole sort order"
@@ -867,7 +867,7 @@ def parser() -> argparse.ArgumentParser:
         "--order",
         default="",
         metavar="FIELDS",
-        help="sort by up to three fields first, such as year:desc,title",
+        help="sort by up to five fields first, such as year:desc,title",
     )
     renumber.add_argument("--descending", action="store_true", help="reverse the --order sort")
     sort_extras = commands.add_parser(

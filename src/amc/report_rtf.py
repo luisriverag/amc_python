@@ -1,10 +1,10 @@
-"""Portable, text-only RTF reports. Catalog data never becomes RTF markup."""
+"""Portable RTF reports with optional JPEG thumbnails. Catalog data never becomes RTF markup."""
 
 from __future__ import annotations
 
 import re
 import struct
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 
 from .model import Movie
 
@@ -38,6 +38,8 @@ def render_rtf(
     margin: int,
     landscape: bool,
     layout: str,
+    *,
+    poster: Callable[[Movie], bytes] | None = None,
 ) -> str:
     """Format the same scoped movies and localized columns as the HTML report."""
     width, height = _PAPERS[paper or "A4"]
@@ -81,6 +83,8 @@ def render_rtf(
                     rows.append(rf"{_text(label)}: {_text(value)}\par ")
         else:
             rows.append(row([str(movie.number), *values]))
+        if poster and (image := poster(movie)):
+            rows.append(r"\pard{\pict\jpegblip " + image.hex() + r"}\par ")
         if template == "Details" and movie.description:
             rows.append(rf"\pard\fs{font}\sa120 {_text(movie.description)}\par ")
     return header + rf"\fs22 {_text(count_label)}: {count}\par " + "".join(rows) + "}"

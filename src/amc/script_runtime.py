@@ -960,6 +960,7 @@ class _Host:
     ) -> None:
         self.trace = trace
         self.trace_locals: dict[str, Any] | None = None
+        self.call_depth = 0
         hashes: dict[str, str] = {}
         self.scope, self.units = _load_program(
             source,
@@ -1946,11 +1947,13 @@ class _Host:
                 )
             previous_scope = self.scope
             self.scope = owner
+            self.call_depth += 1
             try:
                 self.execute(body, frame)
             except (_ExitRoutine, _LoopControl):
                 pass  # In AMC, a break outside a loop ends the routine.
             finally:
+                self.call_depth -= 1
                 self.scope = previous_scope
             return frame.get("result")
         values = [self.evaluate(arg, local) for arg in arguments]
@@ -2612,6 +2615,10 @@ class ScriptSession:
         self.repeat_answers = repeat_answers
         self.host: _Host | None = None
         self.source = ""
+
+    @property
+    def call_depth(self) -> int:
+        return self.host.call_depth if self.host else 0
 
     def inspect_variable(self, name: str) -> str | None:
         """Read a scalar at a trace stop. Never resolve a name as a call or property."""

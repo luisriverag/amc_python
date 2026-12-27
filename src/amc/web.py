@@ -35,6 +35,7 @@ from . import (
     web_extra_values,
     web_import_review,
     web_maintenance,
+    web_presets,
 )
 from . import web_html as html
 from .advanced_search import search_movies
@@ -148,6 +149,8 @@ from .web_edit import (
 from .web_entry import lists_page, rules_page, save_list, save_rules, title_style_from
 from .web_extra_view import extra_poster, movie_extras
 from .web_extras import (
+    TRANSFER_SCRIPT,
+    TRANSFER_TEXTS,
     change_extras,
     extra_page,
     extra_position,
@@ -224,6 +227,7 @@ from .web_statistics import (
 )
 from .web_sync import comparison_form, sync_archive, upload_form, uploaded_review
 from .web_template import preview_template
+from .web_template_archive import template_archive
 from .web_templates import TemplateStore, template_page, template_post
 from .web_tools import (
     CATALOG_COLUMNS,
@@ -887,10 +891,28 @@ def render_catalog(
                 total_results = len(movies)
                 break
     selection_data = ""
-    if csrf and len(movies) <= MAX_BATCH_MOVIES:
-        selection_data = html.escape(
-            json.dumps({f"select_{m.number}": movie_revision(m) for m in movies}), quote=True
-        )
+    subsets: dict[str, list[int]] = {}
+    revisions: dict[str, str] = {}
+
+    def remember_subset(key: str, items: list[Movie]) -> None:
+        if len(items) > MAX_BATCH_MOVIES:
+            return
+        names = [f"select_{m.number}" for m in items]
+        # Bound revision data even when a row belongs to many overlapping groups.
+        if len(revisions.keys() | set(names)) > 2 * MAX_BATCH_MOVIES:
+            return
+        for name, movie in zip(names, items, strict=True):
+            if name not in revisions:
+                revisions[name] = movie_revision(movie)
+        subsets[key] = [m.number for m in items]
+
+    if csrf:
+        remember_subset("checked", [m for m in movies if m.checked])
+        remember_subset("unchecked", [m for m in movies if not m.checked])
+        if len(movies) <= MAX_BATCH_MOVIES:
+            selection_data = html.escape(json.dumps(revisions), quote=True)
+            if grouped.selected:
+                remember_subset("group", movies)
     # Each shown row has its group. A movie can be in several groups.
     closed = grouped.headed and grouped.options.collapsed
     row_groups: list[MovieGroup | None] = [None] * len(movies)
@@ -961,9 +983,14 @@ def render_catalog(
             if not found or found[-1][0] is not item:
                 found.append((item, []))
             found[-1][1].append(part)
-        return "".join(
-            wrap(grouped.heading(item, group_link), rows) for item, rows in found if item
-        )
+        result = []
+        for index, (item, rows) in enumerate(found):
+            if item is None:
+                continue
+            if csrf:
+                remember_subset(f"group{index}", list(item.movies))
+            result.append(wrap(grouped.heading(item, group_link), rows))
+        return "".join(result)
 
     def heading(field: str, label: str) -> str:
         reverse = sort == field and not descending
@@ -1163,6 +1190,9 @@ def render_catalog(
             )
         ).encode()
     ).hexdigest()
+    if csrf and closed:
+        for index, item in enumerate(grouped.groups[start : start + page_size]):
+            remember_subset(f"group{index}", list(item.movies))
     select_all = (
         f"<button type='button' id='select-all'>Select all {total_results} matches</button>"
         if selection_data and total_pages > 1
@@ -1180,6 +1210,7 @@ def render_catalog(
             "<button name='action' value='check'>Check selection</button>"
             "<button name='action' value='uncheck'>Uncheck selection</button>"
             "<button name='action' value='pictures'>Assign pictures</button>"
+            "<button name='action' value='manage_pictures'>Manage pictures</button>"
             "<button name='action' value='loan'>Check out selection</button>"
             "<button name='action' value='export'>Export selection</button>"
             "<button name='action' value='report'>Print selection</button>"
@@ -1192,14 +1223,14 @@ def render_catalog(
             "<label>Replacement <input name='bulk_value' maxlength='1024'></label>"
             "<button name='action' value='bulk'>Apply to selected movies</button></details>"
             + (
-                f"<button name='action' value='script'>Run script on selection</button> (up to {SCRIPT_BATCH_LIMIT})"
+                f"<button name='action' value='script'>Run script on selection</button> (up to {MAX_BATCH_MOVIES})"
                 f" · <a class='row-link' href='/manage/scripts?{shown_scope}'>Run script on shown movies</a>"
                 if scripts_enabled
                 else ""
             ),
-            attributes=f"id='batch-selection' data-key='{scope}' data-matches='{selection_data}' data-max='{MAX_BATCH_MOVIES}' data-scripts='{SCRIPT_BATCH_LIMIT}'",
+            attributes=f"id='batch-selection' data-key='{scope}' data-matches='{selection_data}' data-subsets='{html.escape(json.dumps(subsets))}' data-extra='{html.escape(json.dumps(revisions)) if not selection_data else ''}' data-max='{MAX_BATCH_MOVIES}' data-scripts='{MAX_BATCH_MOVIES}'",
         )
-        if csrf and movies
+        if csrf and (movies or (closed and grouped.groups))
         else ""
     )
     if batch:
@@ -1209,7 +1240,11 @@ def render_catalog(
             "<label style='display:flex;align-items:center;min-height:44px;gap:.3rem;cursor:pointer'>"
             "<input type='checkbox' id='select-page' style='width:22px;height:22px'> Select page</label>"
             "<button type='button' id='invert-page'>Invert page</button>"
-            f"{select_all}<button type='button' id='clear-selection'>Select none</button></div>"
+            "<select id='selection-by' aria-label='Select movies'><option value=''>Select movies</option>"
+            "<option value='checked'>Select Checked</option><option value='unchecked'>Select Unchecked</option>"
+            + ("<option value='group'>Select Whole Group</option>" if grouped.name else "")
+            + "</select>"
+            + f"{select_all}<button type='button' id='clear-selection'>Select none</button></div>"
             "<details style='min-width:0;max-width:100%'><summary>Batch actions · "
             "<span id='batch-count' aria-live='polite'>0 selected</span></summary>"
             + batch
@@ -1596,11 +1631,11 @@ def render_movie(
     imdb_id = imdb_id_from_url(raw_url)
     if imdb_id:
         canonical = f"https://www.imdb.com/title/{imdb_id}/"
-        link = f"<p><a href='{html.escape(canonical, quote=True)}' rel='noopener noreferrer'>Open on IMDb ({html.escape(imdb_id)})</a></p>"
+        link = f"<p><a id='movie-url' href='{html.escape(canonical, quote=True)}' rel='noopener noreferrer'>Open on IMDb ({html.escape(imdb_id)})</a></p>"
     else:
         parsed = urlparse(raw_url)
         if parsed.scheme.casefold() in {"http", "https"} and parsed.netloc:
-            link = f"<p><a href='{html.escape(raw_url, quote=True)}' rel='noopener noreferrer'>Open movie URL</a></p>"
+            link = f"<p><a id='movie-url' href='{html.escape(raw_url, quote=True)}' rel='noopener noreferrer'>Open movie URL</a></p>"
     return _page(
         html.Value(shown_title(movie)),
         f"{app_header}<header><a href='{back}'>← Catalog</a><h1>{html.escape(shown_title(movie))}</h1>{editor}</header><main class='details'>{image}<section>{navigation}{view_link}{local_media(movie)}{details}{link}{search_list(search_sites, movie, service.catalog.metadata)}</section></main>",
@@ -2137,12 +2172,18 @@ main .catalog-tools details>div {{display:grid;grid-template-columns:repeat(auto
 
 # The texts of the page script. The server sends their translations with it.
 _SCRIPT_TEXTS = (
+    "Settings loaded",
+    "Settings saved",
+    "Cannot save settings",
+    "Invalid preset",
+    "Do not import this field",
     *COMMAND_TEXTS,
     *DESKTOP_TEXTS,
     *MOVIE_EDITOR_TEXTS,
     "Search template tags",
     *INLINE_TEXTS,
     *PICTURE_VIEWER_TEXTS,
+    *TRANSFER_TEXTS,
     *MEDIA_TEXTS,
     *WORKSPACE_TEXTS,
     *FILTER_TEXTS,
@@ -2482,6 +2523,7 @@ if (sizing) {
   table.addEventListener("toggle", () => { if (sizes.size) paint(); }, true);
 }
 """
+    + web_presets.SCRIPT
     + web_import_review.REVIEW_SCRIPT
     + DESKTOP_SCRIPT
     + WORKSPACE_SCRIPT
@@ -2618,9 +2660,16 @@ if (batch) {
         selected.set(name, revision);
     }
   } catch { selected.clear(); }
-  for (const c of page) {
+  let anchor = -1;
+  for (const [index, c] of page.entries()) {
     if (selected.get(c.name) !== c.value) selected.delete(c.name);
-    c.addEventListener("change", () => update([c], () => c.checked));
+    c.addEventListener("click", event => {
+      const range = event.shiftKey && anchor >= 0
+        ? page.slice(Math.min(index, anchor), Math.max(index, anchor) + 1) : [c];
+      const checked = c.checked;
+      update(range, () => checked);
+      if (!event.shiftKey || anchor < 0) anchor = index;
+    });
   }
   function sync() {
     for (const c of page) c.checked = selected.has(c.name);
@@ -2650,6 +2699,36 @@ if (batch) {
       for (const [name, revision] of next) selected.set(name, revision);
     }
     sync();
+  }
+  const subset = document.getElementById("selection-by");
+  const subsets = JSON.parse(batch.dataset.subsets);
+  const versions = matches || JSON.parse(batch.dataset.extra);
+  const headings = [...document.querySelectorAll(".group-row,.group-heading,.group-list>li")];
+  function chooseSubset(key) {
+    if (key === "group" && headings.length) {
+      const active = document.querySelector(".active-movie");
+      const at = headings.findLastIndex(h => active && (h.compareDocumentPosition(active) & Node.DOCUMENT_POSITION_FOLLOWING));
+      key += Math.max(0,at);
+    }
+    const numbers = subsets[key];
+    if (!numbers) {
+      window.alert(say("Narrow the results before selecting this set. Limit: {count} movies.", {count:max}));
+      return;
+    }
+    update(numbers.map(n => ({name:"select_"+n,value:versions["select_"+n]})), () => true);
+  }
+  subset.onchange = () => {
+    if (subset.value) chooseSubset(subset.value);
+    subset.value = "";
+  };
+  headings.forEach((heading,index) => {
+    const button = desktopButton(say("Select Whole Group"), () => chooseSubset("group"+index));
+    button.className = "choose-group";
+    (heading.querySelector("th") || heading).append(button);
+  });
+  if (!page.length) {
+    selectPage.closest("label").hidden = true;
+    document.getElementById("invert-page").hidden = true;
   }
   selectPage.onchange = () => update(page, () => selectPage.checked);
   document.getElementById("invert-page").onclick = () => update(page, c => !c.checked);
@@ -2733,6 +2812,7 @@ if (catalog) {
 """
     + INLINE_SCRIPT
     + PICTURE_VIEWER_SCRIPT
+    + TRANSFER_SCRIPT
     + MEDIA_SCRIPT
     + """
 const dropZones = "[data-picture-form],label:has(input[type=file]),[data-drop-number]";
@@ -3146,7 +3226,11 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             )
             if movie.borrower:
                 actions += post_form(
-                    f"/edit/{movie.number}/in", csrf, revision + "<button>Check in</button>"
+                    f"/edit/{movie.number}/in",
+                    csrf,
+                    revision
+                    + f"<label>Borrower <input readonly value='{html.escape(movie.borrower, quote=True)}'></label>"
+                    + "<button>Check in</button>",
                 )
             else:
                 suggestions = "".join(
@@ -3176,6 +3260,13 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 "<button>Remove movie</button>",
             )
             actions += picture_form(movie.number, csrf, revision)
+            actions += post_form(
+                f"/edit/{movie.number}/picture",
+                csrf,
+                revision
+                + text_input("picture_link", "Picture file in the catalog folder")
+                + "<button>Link picture</button>",
+            )
             if state.scripts_dir is not None:
                 actions += (
                     f"<p><a href='/manage/scripts?numbers={movie.number}'>Run a script</a></p>"
@@ -3293,7 +3384,13 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 )
             elif path == "/manage/convert-pictures":
                 self._editor_page(
-                    "Manage pictures", convert_pictures_form(csrf, service.catalog.metadata, mark)
+                    "Manage pictures",
+                    convert_pictures_form(
+                        csrf,
+                        service.catalog.metadata,
+                        mark,
+                        parse_qs(query).get("numbers", [""])[0],
+                    ),
                 )
             elif path == "/manage/assign-pictures":
                 self._assign_pictures_page(query, service, csrf)
@@ -4046,7 +4143,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 "<button type='button' class='script-paste'>Paste script</button>"
                 "<span hidden class='clipboard-help'>Use the keyboard to copy or paste.</span>"
                 "<button type='button' class='cursor-run'>Run to cursor</button>"
-                "<small>Preview uses the saved script.</small>",
+                "<small>Preview uses the saved script.</small>"
+                + text_input("copy_name", "File name of the script")
+                + "<button name='action' value='save_as'>Save As</button>",
             )
             update = post_form(
                 "/manage/scripts/update",
@@ -4080,11 +4179,21 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 return None
             # Edited source keeps the companions installed with its earlier revision.
             companions = _pinned_units(destination, original)
+            if form.get("action") == "save_as":
+                name = make_script(
+                    destination.parent,
+                    {"name": form.get("copy_name", "")},
+                    source=form.get("source", "").encode("utf-8"),
+                    units=companions or None,
+                )
+                remember_recent(state.recent_scripts, session, name)
+                return f"/manage/scripts/edit?{urlencode({'script': name})}"
             save_catalog_script(
                 destination,
                 form.get("source", "").encode("utf-8"),
                 pinned_units=companions or None,
             )
+            remember_recent(state.recent_scripts, session, name)
             return f"/manage/scripts?{urlencode({'script': name})}"
 
         def _script_files_post(self, path: str, form: dict[str, str], session: str) -> str:
@@ -4124,11 +4233,18 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             scope, following = form.get("scope", "Selected"), ("", 0)
             if scope == "Selected":
                 numbers = [int(value.strip()) for value in form.get("numbers", "").split(",")]
-                if not 1 <= len(numbers) <= SCRIPT_BATCH_LIMIT or len(numbers) != len(set(numbers)):
+                if not 1 <= len(numbers) <= MAX_BATCH_MOVIES or len(numbers) != len(set(numbers)):
                     raise ValueError(
-                        f"Choose between 1 and {SCRIPT_BATCH_LIMIT} distinct movie numbers."
+                        f"Choose between 1 and {MAX_BATCH_MOVIES} distinct movie numbers."
                     )
                 movies = [service.catalog.get(number) for number in numbers]
+                if len(movies) > SCRIPT_BATCH_LIMIT:
+                    remaining = numbers[SCRIPT_BATCH_LIMIT:]
+                    address = script_page(
+                        path.name, scope=scope, numbers=",".join(map(str, remaining))
+                    )
+                    following = address, len(remaining)
+                    movies = movies[:SCRIPT_BATCH_LIMIT]
             else:
                 shown = _catalog_query_values(form.get("catalog_query", ""))
                 query = {f"query_{key}": value for key, value in shown.items()}
@@ -4193,12 +4309,15 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     )
                     if debug:
                         job.debug_settings = settings
+                    step_depth = None
                     pausing = stop_messages
 
                     def trace(unit: str, line: int, token: str) -> None:
-                        nonlocal stepping
+                        nonlocal stepping, step_depth
                         current = job.debug_settings
-                        if not stepping and (unit or line not in (*current.lines, current.cursor)):
+                        hit = not unit and line in (*current.lines, current.cursor)
+                        over = step_depth is not None and script_session.call_depth <= step_depth
+                        if not (stepping or over or hit):
                             return
                         if not unit and line == current.cursor:
                             current.cursor = 0
@@ -4210,11 +4329,13 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                                     html.translated("Step"),
                                     html.translated("Continue"),
                                     html.translated("Inspect variables"),
+                                    html.translated("Step over"),
                                 ),
                                 inspection=script_session,
                             )
                             if choice != "2":
                                 stepping = choice == "0"
+                                step_depth = script_session.call_depth if choice == "3" else None
                                 break
 
                     def notify(message: str) -> None:
@@ -4560,6 +4681,34 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 self._editor_page("Reader accounts", readers_page(state.auth, csrf, name))
                 return None
             if path == "/manage/template":
+                if form.get("action") == "archive":
+
+                    def picture(movie: Movie, extra: int) -> tuple[bytes, str]:
+                        if extra:
+                            holder = extra_poster(
+                                movie, supplementary_rows(movie)[extra - 1], _pictures(service)
+                            )
+                            if holder is None:
+                                raise FileNotFoundError
+                            movie = holder
+                        return poster_response(service, movie)
+
+                    full = form.get("catalog_page") == "1"
+                    individual = form.get("individual_pages") == "1"
+                    mode = (
+                        "both"
+                        if full and individual
+                        else "catalog"
+                        if full
+                        else "individual"
+                        if individual
+                        else ""
+                    )
+                    archive = template_archive(
+                        service.catalog, form.get("template", ""), mode, service.path.name, picture
+                    )
+                    self._download("movies.zip", "application/zip", archive)
+                    return None
                 body, status = template_post(
                     state.templates,
                     session,
@@ -5111,11 +5260,17 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 path.removeprefix("/manage/scripts/") in {"install", "back", "locks", "new"}
                 and state.scripts_dir is not None
             ):
+                if path.endswith("/new") and (script := uploads.get("open_script")):
+                    if not script.name.lower().endswith(".ifs"):
+                        raise ValueError("Choose an .ifs script.")
+                    name = make_script(state.scripts_dir, {"name": script.name}, source=script.data)
+                    remember_recent(state.recent_scripts, session, name)
+                    return f"/manage/scripts/edit?{urlencode({'script': name})}"
                 return self._script_files_post(path, form, session)
             if path == "/manage/selection":
                 action = form.get("action", "")
                 if action not in {
-                    *("check", "uncheck", "duplicate", "bulk", "clean"),
+                    *("check", "uncheck", "duplicate", "bulk", "clean", "manage_pictures"),
                     *("script", "pictures", "export", "report", "loan", "batch_edit", "nfo"),
                 }:
                     raise ValueError("Choose a selection action.")
@@ -5134,12 +5289,11 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 if action == "script":
                     if state.scripts_dir is None:
                         raise KeyError("scripts")
-                    if len(selected_movies) > SCRIPT_BATCH_LIMIT:
-                        raise ValueError(
-                            f"Select up to {SCRIPT_BATCH_LIMIT} movies for a script preview."
-                        )
                     numbers = ",".join(str(movie.number) for movie in selected_movies)
                     return f"/manage/scripts?{urlencode({'numbers': numbers})}"
+                if action == "manage_pictures":
+                    numbers = ",".join(str(movie.number) for movie in selected_movies)
+                    return f"/manage/convert-pictures?{urlencode({'numbers': numbers})}"
                 if action == "pictures":
                     numbers = ",".join(str(movie.number) for movie in selected_movies)
                     query = urlencode(_catalog_query_values(form.get("catalog_query", "")))
@@ -5378,7 +5532,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     if (
                         any(
                             params.get(name, "0") not in {"0", "1"}
-                            for name in ("desc", "desc2", "desc3")
+                            for name in ("desc", "desc2", "desc3", "desc4", "desc5")
                         )
                         or len(params.get("q", "")) > QUERY_LIMIT
                     ):
@@ -5951,6 +6105,19 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 service.change_number(number, int(text), swap="swap" in form)
                 return f"/edit/{int(text)}"
             elif action == "picture":
+                if "picture_link" in form:
+                    link = form["picture_link"].strip()
+                    source = _pictures(service).find(link) if link else None
+                    if source is None or not source.is_relative_to(service.path.resolve().parent):
+                        raise ValueError(
+                            "Enter a picture file that is inside the catalog's folder."
+                        )
+                    try:
+                        poster_response(service, Movie(picture=str(source)))
+                    except (ValueError, OSError) as error:
+                        raise ValueError("Picture unavailable") from error
+                    service.set_picture(number, source, storage="relative")
+                    return f"/edit/{number}"
                 if "picture" not in uploads:
                     raise ValueError("Choose a picture file.")
                 with upload_options_for(service, form):
@@ -6030,6 +6197,25 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 if not margin.isdecimal() or len(margin) > 2:
                     raise ValueError("Invalid page size or margin")
                 output = form.get("format", "html")
+                artwork_size = 0
+
+                def thumbnail(movie: Movie) -> bytes:
+                    nonlocal artwork_size
+                    try:
+                        data, _ = poster_response(service, stored_movie(service, movie))
+                        with Image.open(io.BytesIO(data)) as image:
+                            image.thumbnail((128, 160))
+                            output_image = io.BytesIO()
+                            image.convert("RGB").save(output_image, format="JPEG")
+                    except (ValueError, OSError, Image.DecompressionBombError):
+                        return b""
+                    artwork_size += output_image.tell()
+                    if artwork_size > 16 * 1024 * 1024:
+                        raise ValueError(
+                            "Too much report artwork. Select fewer movies or omit pictures."
+                        )
+                    return output_image.getvalue()
+
                 report = render_report(
                     movies,
                     form.get("template", "Catalog"),
@@ -6039,6 +6225,13 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     margin=int(margin),
                     layout=form.get("layout", "table"),
                     output=output,
+                    heading_text=form.get("heading", ""),
+                    omit=tuple(
+                        key[5:]
+                        for key, value in form.items()
+                        if key.startswith("omit_") and value == "1"
+                    ),
+                    poster=thumbnail if form.get("covers") == "1" else None,
                     online=True,
                 )
             except ValueError as error:

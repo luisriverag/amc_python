@@ -252,3 +252,79 @@ def test_upload_options_are_limited_to_one_picture_request(tmp_path):
         assert request("/poster/1/extra/1", cookie=cookie)[1]["Content-Type"] == "image/jpeg"
         assert send(cover, file)[0] == 303
         assert request("/poster/1", cookie=cookie)[2] == _png()
+
+
+def test_desktop_picture_link_and_manager_selection(tmp_path):
+    service = _service(tmp_path, movies=2)
+    (tmp_path / "poster.png").write_bytes(_png())
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+        send = _sender(service, request, cookie, csrf)
+        assert send("/edit/1/picture", picture_link="../private.png")[0] == 422
+        assert send("/edit/1/picture", picture_link="movies.json")[0] == 422
+        assert send("/edit/1/picture", picture_link="poster.png")[0] == 303
+        assert load(service.path).get(1).picture == "poster.png"
+        assert request("/poster/1")[2] == _png()
+        mark = movie_revision(load(service.path).get(1))
+        status, headers, _ = send("/manage/selection", action="manage_pictures", select_1=mark)
+        assert status == 303
+        page = request(headers["Location"], cookie=cookie)[2]
+        assert b"name='numbers' type='text' value='1'" in page
+        assert send("/edit/1/out", borrower="Pat")[0] == 303
+        assert b"readonly value='Pat'" in request("/edit/1", cookie=cookie)[2]
+        assert send("/edit/1/in")[0] == 303
+
+
+def test_desktop_extras_clipboard_and_local_files(tmp_path):
+    import shutil
+
+    from test_access_table import web_server
+
+    if not shutil.which("chromium"):
+        pytest.skip("requires Chromium")
+    playwright = pytest.importorskip("playwright.sync_api")
+    service = _service(tmp_path)
+    service.add(Movie(title="Destination"))
+    file = tmp_path / "Clip.mp4"
+    file.write_bytes(b"private media contents")
+    with web_server(service.path) as (_, request), playwright.sync_playwright() as driver:
+        base = f"http://127.0.0.1:{request.port}"
+        browser = driver.chromium.launch(executable_path=shutil.which("chromium"))
+        page = browser.new_page()
+        page.set_default_timeout(5000)
+        page.goto(base + "/login")
+        page.locator("[name=secret]").fill("test-editor-secret")
+        page.locator("[name=secret]").press("Enter")
+        page.wait_for_url(base + "/")
+        page.goto(base + "/edit/1/extras")
+        page.locator("[name=extra-1]").check()
+        page.locator("[data-copy-extras]").click()
+        page.goto(base + "/edit/2/extras")
+        with page.expect_navigation():
+            page.locator("[value=paste]").click()
+        panel = page.locator("[data-transfer-extras]")
+        panel.locator("input[type=file]").set_input_files(file)
+        with page.expect_navigation(), page.expect_request(lambda r: r.method == "POST") as req:
+            panel.locator("[value=files]").click()
+        assert "private media contents" not in req.value.post_data
+        page.goto(base + "/edit/2/extras/2")
+        assert page.locator("#local-media").get_attribute("data-path") == "Clip.mp4"
+        page.locator("[name=position]").fill("1")
+        with page.expect_navigation():
+            page.locator("[value=position]").click()
+        assert page.url.endswith("/edit/2/extras/1")
+        assert [r.title for r in supplementary_rows(load(service.path).get(2))] == ["Clip", "Alpha"]
+        browser.close()
+
+
+def test_desktop_extra_clipboard_rejects_stale_source_and_unsafe_files(tmp_path):
+    service = _service(tmp_path, movies=2)
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+        send = _sender(service, request, cookie, csrf)
+        before = service.path.read_bytes()
+        path = "/edit/1/extras"
+        assert send(path, action="paste", source="2", indexes="0", source_revision="old")[0] == 422
+        assert send(path, action="files", filenames="../outside.mp4")[0] == 422
+        assert send(path, action="files", filenames="https://unsafe")[0] == 422
+        assert service.path.read_bytes() == before

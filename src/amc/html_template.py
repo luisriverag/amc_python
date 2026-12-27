@@ -682,6 +682,7 @@ def expand_extra_blocks(
     picture_filenames: dict[int, str] | None = None,
     source_name: str = "",
     extra_image: Callable[[int], str] | None = None,
+    extra_filename: Callable[[int], str] | None = None,
 ) -> str:
     """Filter first, then apply one-based inclusive limits to the matched Extras.
 
@@ -731,7 +732,9 @@ def expand_extra_blocks(
 
             def substitute(token: re.Match[str], fields=values) -> str:
                 nonlocal remaining
-                if token[1] not in {"PICTURE", "PICTURE_NP"}:
+                if token[1] in {"PICFILENAME", "PICFILENAME_NP"} and extra_filename is not None:
+                    value = html.escape(extra_filename(int(fields["NUMBER"]) - 1))
+                elif token[1] not in {"PICTURE", "PICTURE_NP"}:
                     value = html.escape(fields.get(token[1], ""))
                 elif extra_image is not None:
                     value = extra_image(int(fields["NUMBER"]) - 1)
@@ -1042,6 +1045,7 @@ def layout_fragment(
     poster: str = "",
     source_name: str = "",
     extra_image: Callable[[int], str] | None = None,
+    extra_filename: Callable[[int], str] | None = None,
 ) -> str:
     """Fill a layout for one movie. *poster* and *extra_image* supply safe picture HTML."""
     markup = expand_extra_blocks(
@@ -1049,6 +1053,7 @@ def layout_fragment(
         movie,
         source_name=source_name,
         extra_image=extra_image or (lambda _index: ""),
+        extra_filename=extra_filename,
     )
     general: dict[str, str] = {}
     custom = {field.tag: field for field in shown_custom_fields(movie, catalog.metadata)}

@@ -71,6 +71,11 @@ def test_import_columns_sort_fit_and_keep_original_rows(catalog_browser):
     assert not table.evaluate("t => t.classList.contains('fit')")
     page.locator("[data-mark=none]").click()
     assert not table.locator("input:checked").count()
+    page.locator("[data-row-filter]").fill("Alpha")
+    page.locator("[data-mark=visible]").click()
+    assert table.locator("input:checked").count() == 2
+    page.locator("[data-mark=hide]").click()
+    page.locator("[data-row-filter]").fill("")
     page.locator("[data-mark=existing]").click()
     assert table.locator("[name=row_1]").is_checked()
     page.locator("[data-mark=exclude]").click()

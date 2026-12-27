@@ -223,7 +223,15 @@ def manager_tools(names: Sequence[str], scripts: Mapping[str, Path], csrf: str) 
     return (
         (f"<p>Recent scripts: {links}</p>" if links else "")
         + "<p><a href='/manage/scripts/locks'>Lock fields</a></p>"
-        + "<details><summary>New script</summary>"
+        + "<details><summary>Open a local script</summary>"
+        + post_form(
+            "/manage/scripts/new",
+            csrf,
+            "<label>Script <input type='file' accept='.ifs' name='open_script' required></label>"
+            "<button>Upload and open</button>",
+            attributes="enctype='multipart/form-data'",
+        )
+        + "</details><details><summary>New script</summary>"
         + post_form(
             "/manage/scripts/new",
             csrf,
@@ -296,12 +304,22 @@ def script_compatibility(info: ScriptInfo, operations: set[str]) -> str:
     )
 
 
-def make_script(folder: Path, form: Mapping[str, str]) -> str:
-    """Write a new script that does nothing yet. Return its name."""
+def make_script(
+    folder: Path,
+    form: Mapping[str, str],
+    *,
+    source: bytes | None = None,
+    units: dict[str, str] | None = None,
+) -> str:
+    """Create a validated new script without replacing any installed script."""
     name = script_filename(form.get("name", ""))
     if any(path.name.casefold() == name.casefold() for path in folder.iterdir()):
         raise ValueError(f"A script with the name {name} already exists.")
-    save_catalog_script(folder / name, new_script(name).encode("utf-8"))
+    save_catalog_script(
+        folder / name,
+        new_script(name).encode("utf-8") if source is None else source,
+        pinned_units=units,
+    )
     return name
 
 
@@ -324,6 +342,8 @@ def locks_page(metadata: dict[str, object], csrf: str) -> str:
         "/manage/scripts/locks",
         csrf,
         _hidden(before=",".join(sorted(locked)))
+        + "<button type='button' data-script-check='1'>Check all</button>"
+        + "<button type='button' data-script-check='0'>Check none</button>"
         + f"<ul class='script-changes'>{boxes}</ul><button>Save locks</button>",
     )
 

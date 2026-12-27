@@ -73,6 +73,7 @@ from .picture_tools import SOURCES as PICTURE_SOURCES
 from .sql_export import SqlLayout, sql_layout_from_text
 from .storage import load
 from .web_edit import post_form, suggestion_lists, text_input
+from .web_presets import presets
 from .web_remember import remember_box
 from .web_template import preview_template as preview_template
 from .web_tools import SCOPES, UPLOAD_STORAGE, sort_fields, sort_keys
@@ -264,6 +265,11 @@ def import_form(
             "Encoding, such as auto, utf-8, utf-16 or cp1252",
             chosen.get("csv_encoding", "auto"),
         )
+        + presets("columns")
+        + suggestion_lists(
+            {"import-targets": ["number", *UPDATE_FIELDS, *CustomColumns(metadata or {}).fields]}
+        )
+        + "<div data-map></div>"
         + text_input(
             "csv_columns",
             "Columns, one per line, such as Film name=title or Place=custom:Shelf "
@@ -317,6 +323,18 @@ def media_form(csrf: str, chosen: Mapping[str, str] | None = None, root: Path | 
     if root is not None and folder != "." and not _inside(root, folder):
         note = f"<p role='status'>This folder is gone: {html.escape(folder)}</p>"
         folder = "."
+    folders = ["."]
+    if root is not None:
+        try:
+            from itertools import islice
+
+            folders += sorted(
+                path.name
+                for path in islice(root.iterdir(), 1000)
+                if not path.is_symlink() and path.is_dir() and not path.name.startswith(".")
+            )
+        except OSError:
+            pass
     fields = "".join(
         _tick(
             f"fill_{name}",
@@ -330,7 +348,13 @@ def media_form(csrf: str, chosen: Mapping[str, str] | None = None, root: Path | 
         csrf,
         "<input type='hidden' name='fields_shown' value='1'>"
         "<fieldset><legend>Files</legend>"
-        + text_input("folder", "Folder relative to the configured media root", folder)
+        + text_input(
+            "folder",
+            "Folder relative to the configured media root",
+            folder,
+            suggestions="media-folders",
+        )
+        + suggestion_lists({"media-folders": folders})
         + text_input("depth", "Subfolder depth", chosen.get("depth", "0"), kind="number")
         + text_input(
             "extensions",
@@ -514,6 +538,7 @@ def export_form(
     )
     fields = (
         hidden
+        + presets("export")
         + select("format", "Format", ("json", "xml", "csv", "html", "sql", "amc", "pictures"))
         + "<p>CSV and SQL let you choose the columns. The other formats always have every field "
         "they can hold, so that nothing is lost.</p>"
@@ -572,6 +597,11 @@ def export_form(
             if saved_templates
             else ""
         )
+        + text("html_source", "Edit catalog template", kind="textarea")
+        + _tick("individual", "Create one HTML page per movie", chosen)
+        + text("individual_filename", "Movie page filename", "movie-{number}.html")
+        + text("individual_source", "Movie page template", kind="textarea")
+        + "<p><code>$$ITEM_FILEINDIV</code> · <code>$$ITEM_FORMATTEDTITLE</code></p>"
         + select("html_pictures", "Copy pictures into the ZIP", HTML_PICTURES)
         + text("html_max_width", "Maximum picture width in pixels", kind="number")
         + text("html_max_height", "Maximum picture height in pixels", kind="number")
@@ -588,12 +618,14 @@ def export_form(
     )
 
 
-def convert_pictures_form(csrf: str, metadata: dict[str, object], mark: str = "") -> str:
+def convert_pictures_form(
+    csrf: str, metadata: dict[str, object], mark: str = "", numbers: str = ""
+) -> str:
     return post_form(
         "/manage/convert-pictures",
         csrf,
         mark
-        + text_input("numbers", "Movie numbers, comma-separated (blank for all)")
+        + text_input("numbers", "Movie numbers, comma-separated (blank for all)", numbers)
         + _select("action", "Action", tuple(PICTURE_ACTIONS.values()))
         + _select("include", "Pictures", tuple(PICTURE_INCLUDE.values()))
         + "<fieldset><legend>Change pictures that are</legend>"
@@ -1049,12 +1081,36 @@ def _write_html(
 ) -> list[str]:
     """Fill the uploaded or built-in template. Return the pictures that were skipped."""
     source = target.with_name("input-template.html")
-    source.write_bytes(template.data if template else _PICTURE_PAGE.encode())
+    individual = None
+    pattern = "movie-{number}.html"
+    if form.get("individual") == "1":
+        pattern = form.get("individual_filename", pattern)
+        if not re.fullmatch(
+            r"[a-zA-Z0-9_-]{0,48}\{number(?::0[1-9]d)?\}[a-zA-Z0-9_-]{0,24}\.html?", pattern
+        ):
+            raise ValueError("Use a filename such as movie-{number}.html.")
+        individual = target.with_name("input-movie.html")
+        individual.write_text(
+            form.get("individual_source")
+            or (
+                "<!doctype html><meta charset='utf-8'><h1>$$ITEM_FORMATTEDTITLE</h1>"
+                "<p>$$ITEM_YEAR · $$ITEM_DIRECTOR</p><p>$$ITEM_DESCRIPTION</p>"
+            ),
+            encoding="utf-8",
+        )
+    page = _PICTURE_PAGE
+    if individual:
+        page = page.replace(
+            "$$ITEM_FORMATTEDTITLE", '<a href="$$ITEM_FILEINDIV">$$ITEM_FORMATTEDTITLE</a>'
+        )
+    source.write_bytes(template.data if template else page.encode())
     problems: list[str] = []
     max_width, max_height = _picture_limits(form, "html_")
     service.export_html_template(
         target,
         full_template=source,
+        individual_template=individual,
+        individual_filename=pattern,
         line_break={"space": " ", "keep": ""}.get(form.get("html_breaks", ""), "<br>"),
         movies=movies,
         **export_order(form, service.catalog.metadata),
@@ -1066,6 +1122,8 @@ def _write_html(
         unresized=problems,
     )
     source.unlink()
+    if individual:
+        individual.unlink()
     return problems
 
 
@@ -1100,7 +1158,13 @@ def export_bytes(
             raise ValueError("Choose pictures to copy before setting their size.")
         if template is not None and kind != "html":
             raise ValueError("AMC templates can only be used with HTML export.")
-        if template is not None or html_pictures != "No":
+        if kind == "html" and form.get("html_source", "").strip():
+            template = Upload("catalog.html", form["html_source"].encode())
+        if (
+            template is not None
+            or html_pictures != "No"
+            or (kind == "html" and form.get("individual") == "1")
+        ):
             problems = _write_html(service, form, target, movies, template, html_pictures)
         else:
             pictures = service.export(

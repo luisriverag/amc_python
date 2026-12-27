@@ -116,6 +116,9 @@ def table(
             for label in ("Source row", "Movie", "Year", "Director", "Path")
         )
         bulk = (
+            "<label>Search rows <input type='search' data-row-filter></label>"
+            "<button type='button' data-mark='visible'>Check matches</button>"
+            "<button type='button' data-mark='hide'>Uncheck matches</button>"
             "<button type='button' data-mark='all'>Check all</button>"
             "<button type='button' data-mark='none'>Check none</button>"
             "<button type='button' data-mark='existing'>Check existing movies</button>"
@@ -204,11 +207,28 @@ if (reviewTable) {
       revise.hidden = !changed;
       revise.disabled = !boxes.some(box => box.checked);
     }
+    const filter = tools.querySelector("[data-row-filter]");
+    if (filter) filter.oninput = () => {
+      const term = filter.value.toLowerCase().trim();
+      for (const row of rows)
+        row.hidden = !Array.from(row.cells).some(cell => cell.textContent.toLowerCase().includes(term));
+    };
+    let anchor = null;
+    boxes.forEach(box => box.onclick = event => {
+      if (event.shiftKey && anchor) {
+        const a = anchor.closest("tr").sectionRowIndex, b = box.closest("tr").sectionRowIndex;
+        for (const row of Array.from(body.rows).slice(Math.min(a,b),Math.max(a,b)+1))
+          if (!row.hidden) row.querySelector("input").checked = box.checked;
+      }
+      anchor = box;
+    });
     tools.querySelectorAll("[data-mark]").forEach(button => {
       button.onclick = () => {
         const mode = button.dataset.mark;
         for (const box of boxes) {
-          if (mode === "all" || mode === "none" || box.closest("tr").dataset.existing === "1")
+          if (mode === "visible" || mode === "hide") {
+            if (!box.closest("tr").hidden) box.checked = mode === "visible";
+          } else if (mode === "all" || mode === "none" || box.closest("tr").dataset.existing === "1")
             box.checked = mode === "all" || mode === "existing";
         }
         updateReview();

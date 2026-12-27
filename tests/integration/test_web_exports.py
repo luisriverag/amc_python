@@ -30,6 +30,13 @@ def test_exports_and_reports_sort_by_three_fields(tmp_path):
 
         order = {"sort": "year", "descending": "1", "sort2": "title"}
         assert titles(**order) == (200, ["C", "A", "B"])
+        five = dict(sort="year", sort2="director", sort3="country", sort4="category", sort5="title")
+        assert titles(**five) == (200, ["A", "B", "C"])
+        assert titles(**five, descending5="1") == (200, ["B", "A", "C"])
+        assert (
+            request("/print?sort=year&sort2=director&sort3=country&sort4=category&sort5=title")[0]
+            == 200
+        )
         assert titles(sort="year", sort2="title", descending2="1") == (200, ["B", "A", "C"])
         assert titles(sort="", descending="1") == (200, ["C", "A", "B"])
         assert titles() == (200, ["B", "A", "C"])
@@ -45,7 +52,8 @@ def test_exports_and_reports_sort_by_three_fields(tmp_path):
         api = "/api/v1/export/csv?sort=year&desc=1&sort2=title"
         body = request(api, token="test-editor-secret")[2].decode("utf-8-sig")
         assert [line.split(",")[0] for line in body.splitlines()[1:]] == ["3", "2", "1"]
-        assert request(f"{api}&desc2=x", token="test-editor-secret")[0] == 422
+        for key in ("desc2", "desc4", "desc5"):
+            assert request(f"{api}&{key}=x", token="test-editor-secret")[0] == 422
 
 
 def test_csv_extras_and_characters_come_back_through_the_import(tmp_path):

@@ -15,10 +15,12 @@ from .media_import import MEDIA_FIELDS
 
 _LIMIT = 3000
 _YEAR = 365 * 24 * 3600
-_SORT = ("sort", "descending", "sort2", "descending2", "sort3", "descending3")
+SORT_SETTINGS = tuple(
+    f"{name}{suffix}" for suffix in ("", "2", "3", "4", "5") for name in ("sort", "descending")
+)
 REMEMBERED = {
     "export": (
-        *("format", *_SORT, "encoding", "csv_dialect", "csv_fields", "csv_separator"),
+        *("format", *SORT_SETTINGS, "encoding", "csv_dialect", "csv_fields", "csv_separator"),
         *("csv_quote_character", "csv_titles", "csv_quote", "csv_line_break", "csv_extras"),
         "csv_protect",
         *("csv_extra_separator", "sql_fields", "sql_table", "sql_extras_table", "sql_database"),
@@ -40,7 +42,7 @@ REMEMBERED = {
         "pictures_as_extras",
         *(f"fill_{name}" for name in MEDIA_FIELDS),
     ),
-    "renumber": ("sort", "sort2", "sort3", "descending", "descending2", "descending3"),
+    "renumber": SORT_SETTINGS,
 }
 _SAVED = "saved"
 

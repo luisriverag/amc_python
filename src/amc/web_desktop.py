@@ -1,6 +1,9 @@
 """Browser-local desktop preferences and navigation for the web catalog."""
 
 DESKTOP_TEXTS = (
+    "Open List",
+    "Save List As",
+    "Could not read the file. Choose a UTF-8 text file.",
     "Previous / Next",
     "Checkbox color",
     "Confirm undo",
@@ -17,6 +20,7 @@ DESKTOP_TEXTS = (
     "Search groups",
     "Toggle sidebar",
     "Working…",
+    "Cancel",
     "Pin up to nine commands. Alt+1 through Alt+9 run them in order.",
     "Move up",
     "Remove",
@@ -25,7 +29,7 @@ DESKTOP_TEXTS = (
     "Search",
 )
 
-DESKTOP_SCRIPT = """
+DESKTOP_SCRIPT = r"""
 const desktopPrefs = {
   read(key, fallback) {
     try { return JSON.parse(localStorage.getItem("amc-ui-" + key)) ?? fallback; }
@@ -58,6 +62,49 @@ function themeControl() {
   };
   label.append(say("Theme") + " ", select);
   return label;
+}
+const template = document.querySelector("input[name=title_template]");
+if (template) {
+  const selector = document.querySelector("#insert-title-field");
+  selector.hidden = false;
+  selector.onchange = () => {
+    if (!selector.value) return;
+    template.setRangeText("[" + selector.value + "]",template.selectionStart,template.selectionEnd,"end");
+    template.form.elements.title_show.value = "template";
+    template.dispatchEvent(new Event("input",{bubbles:true}));
+    selector.selectedIndex = 0;
+    template.focus();
+  };
+}
+for (const area of document.querySelectorAll("textarea[name=rules],form[action='/manage/lists'] textarea[name=values]")) {
+  const bar = document.createElement("div");
+  bar.className = "text-files";
+  const picker = document.createElement("input");
+  picker.type = "file";
+  picker.accept = ".txt,text/plain";
+  picker.hidden = true;
+  picker.onchange = async () => {
+    const file = picker.files[0];
+    if (!file) return;
+    picker.value = "";
+    try {
+      if (file.size > 1048576) throw new Error();
+      const text = new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());
+      if (text.includes("\0")) throw new Error();
+      area.focus();
+      area.setRangeText(text,0,area.value.length,"end");
+      area.dispatchEvent(new Event("input",{bubbles:true}));
+    } catch { alert(say("Could not read the file. Choose a UTF-8 text file.")); }
+  };
+  const save = desktopButton(say("Save List As"), () => {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([area.value],{type:"text/plain;charset=utf-8"}));
+    link.download = area.name === "rules" ? "replacements.txt" : "values.txt";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href),30000);
+  });
+  bar.append(desktopButton(say("Open List"), () => picker.click()),save,picker);
+  area.closest("label").before(bar);
 }
 const personalForm = document.querySelector("form[action='/preferences']");
 if (personalForm) personalForm.before(themeControl());
@@ -342,13 +389,18 @@ working.className = "working";
 working.hidden = true;
 working.setAttribute("role", "status");
 working.textContent = say("Working…");
+const cancelLoading = desktopButton(say("Cancel"), () => { window.stop(); stopWorking(); });
+working.append(cancelLoading);
 document.body.append(working);
 function stopWorking() { clearTimeout(workingTimer); working.hidden = true; }
 window.addEventListener("pageshow", stopWorking);
 document.addEventListener("submit", event => {
-  if (event.defaultPrevented || event.target.method !== "post") return;
+  if (event.defaultPrevented || event.target.target === "_blank") return;
+  const readOnly = (event.submitter?.getAttribute("formmethod") || event.target.method) === "get";
   stopWorking();
   workingTimer = setTimeout(() => {
+    if (event.defaultPrevented) return;
+    cancelLoading.hidden = !readOnly;
     working.hidden = false;
     workingTimer = setTimeout(stopWorking, 15000);
   }, 400);
@@ -422,6 +474,7 @@ body:has(.catalog-header) {background:var(--bg)}
 .group-browser button {display:block;width:100%;text-align:left;font-size:.9rem;background:none;border:0;overflow-wrap:anywhere}
 .group-browser button[aria-current] {background:var(--tint);color:var(--action);font-weight:650}
 .working {position:fixed;bottom:1rem;right:1rem;background:#173248;color:white;border:1px solid #627789;padding:.7rem 1rem;border-radius:.5rem;z-index:50}
+.working button {margin-left:1rem;font-size:.9rem;padding:.28rem .55rem}
 .working::before {content:"";display:inline-block;width:.8rem;height:.8rem;border-radius:50%;border:2px solid #9aebdc;border-right-color:transparent;margin-right:.65rem;vertical-align:middle}
 @media(prefers-reduced-motion:no-preference) {
   .working::before {animation:amc-spin .8s linear infinite}
@@ -526,5 +579,31 @@ body header.catalog-header + header a:focus-visible {outline-color:var(--accent)
   header.catalog-header #menu-toggle,header.catalog-header #tools-toggle {background:#25475d;color:#eef8ff;border-color:#48738d}
   body header.catalog-header + header {padding:.5rem .75rem;gap:.55rem}
   body header.catalog-header + header h1 {font-size:1.12rem;flex:1 1 8rem}
+}
+.text-files {display:flex;flex-wrap:wrap;gap:.45rem}
+.catalog-workspace button.choose-group {border:1px solid var(--line);background:var(--paper);color:var(--accent);font-weight:550;cursor:pointer}
+.catalog-workspace button.choose-group:hover {background:var(--tint)}
+.catalog-workspace .table-scroll tr:has(input[form=batch-selection]:checked) td:first-child {box-shadow:inset 4px 0 #08766d}
+.catalog-workspace .table-scroll tr:has(input[form=batch-selection]:checked):not([class*="tag-"]) td {background:var(--tint)}
+@media(min-width:1050px) {
+  .catalog-workspace .table-scroll table :is(td,th) {font-size:var(--grid-size,.92rem);padding-block:.32rem}
+  .catalog-workspace .table-scroll td:has(>.row-actions) {white-space:nowrap}
+  .catalog-workspace td .row-actions:not([open]) {display:inline-block;margin-left:.75rem}
+  .catalog-workspace td .row-actions summary {min-height:0;padding:.28rem 0}
+  .catalog-workspace td .row-actions form {white-space:normal}
+  body:not(.posters-large,.posters-small) .catalog-workspace .table-scroll :is(.poster-placeholder,.poster-thumb) {width:34px;height:48px}
+  body.compact .catalog-workspace .table-scroll td {padding-block:.12rem}
+  body.compact:not(.posters-large) .catalog-workspace .table-scroll :is(.poster-placeholder,.poster-thumb) {width:23px;height:32px}
+  .command-bar>details>summary {font-size:.89rem;padding:.38rem .55rem}
+  .command-bar>details[open] summary {color:var(--accent)}
+  .command-bar>details div button {display:flex;align-items:center;justify-content:space-between;gap:1.6rem;white-space:nowrap}
+  .command-bar>details div button kbd {font-family:inherit;font-size:.78rem;color:var(--muted)}
+  .catalog-workspace .selection-panel summary {min-height:0;padding:.15rem 0}
+  .catalog-workspace #selection-tools>label {min-height:34px!important}
+  .catalog-workspace #selection-tools button,.catalog-workspace #selection-by {padding:.32rem .55rem;border-radius:.28rem}
+  .catalog-workspace .movie-strip .movie-tool {display:inline-flex;align-items:center;gap:.3rem}
+  .workspace-options {width:min(38rem,94vw);max-height:88vh}
+  .workspace-options>label:has([data-setting]) {display:inline-flex;width:49%;align-items:center;gap:.5rem}
+  .workspace-options>fieldset:first-of-type {display:grid;grid-template-columns:1fr 1fr;gap:1rem}
 }
 """

@@ -37,7 +37,9 @@ def test_local_media_uses_only_visible_media_paths(tmp_path):
 def test_folder_media_selection_stays_local_and_requires_play(tmp_path):
     playwright = pytest.importorskip("playwright.sync_api")
     service = CatalogService(tmp_path / "movies.json")
-    service.add(Movie(title="Film", file_path=r"C:\Media\A\film.webm"))
+    service.add(
+        Movie(title="Film", url="https://example.com/film", file_path=r"C:\Media\A\film.webm")
+    )
     root = tmp_path / "videos"
     for folder in ("A", "B"):
         (root / folder).mkdir(parents=True)
@@ -66,6 +68,10 @@ def test_folder_media_selection_stays_local_and_requires_play(tmp_path):
         page = browser.new_page(viewport={"width": 360, "height": 780})
         page.set_default_timeout(5000)
         page.goto(base + "/movie/1")
+        page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+        page.get_by_text("Copy URL", exact=True).click()
+        page.get_by_text("Copied", exact=True).wait_for()
+        assert page.evaluate("navigator.clipboard.readText()") == "https://example.com/film"
         panel = page.locator("#local-media")
         panel.locator("summary").click()
         requests = []
@@ -89,6 +95,20 @@ def test_folder_media_selection_stays_local_and_requires_play(tmp_path):
         folder.set_input_files(root)
         assert "Several files match" in status.inner_text()
         assert video.is_hidden() and not requests
+        page.goto(base + "/login")
+        page.locator("[name=secret]").fill("test-editor-secret")
+        page.locator("[name=secret]").press("Enter")
+        page.wait_for_url(base + "/")
+        page.goto(base + "/edit/new")
+        requests.clear()
+        info = page.locator(".media-info")
+        info.locator("summary").click()
+        info.get_by_label("Read duration", exact=False).check()
+        info.locator("input[type=file]").set_input_files(root / "C" / "film.webm")
+        info.locator("button").click()
+        page.wait_for_function("document.querySelector('[name=resolution]').value === '32x32'")
+        assert page.locator("[name=length]").input_value() == "1"
+        assert not requests
         browser.close()
 
 

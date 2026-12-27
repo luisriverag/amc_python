@@ -61,6 +61,12 @@ class DebugSettings:
 
 
 SCRIPT_CONTROLS = r"""
+for (const button of document.querySelectorAll("[data-script-check]")) {
+  button.onclick = () => {
+    for (const box of button.form.querySelectorAll("input[type=checkbox]:enabled"))
+      box.checked = button.dataset.scriptCheck === "1";
+  };
+}
 for (const panel of document.querySelectorAll(".debug-settings")) {
   const watches = panel.querySelector("[name=watches]");
   const input = panel.querySelector(".watch-name");

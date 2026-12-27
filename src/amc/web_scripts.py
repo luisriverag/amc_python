@@ -141,6 +141,8 @@ def result_form(token: str, csrf: str, results: Collection[str], extra: str = ""
         f"<input type='hidden' name='preview' value='{token}'>"
         "<input type='hidden' name='choose' value='1'>"
         "<p>Clear a check box to leave out a movie or a single change.</p>"
+        "<button type='button' data-script-check='1'>Check all</button>"
+        "<button type='button' data-script-check='0'>Check none</button>"
         f"{''.join(results)}{extra}<button>Apply changes</button>",
         # A long preview has more fields than a URL-encoded form accepts.
         attributes="enctype='multipart/form-data' class='script-preview'",

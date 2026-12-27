@@ -48,7 +48,9 @@ from .web_extra_view import (
     page_view,
     sections_markup,
     view_query,
+    web_link,
 )
+from .web_local_media import local_media
 from .web_tools import SCOPES, UPLOAD_STORAGE, _box, _choice
 from .web_workflows import Upload, _file, upload_options, upload_options_for, upload_storage
 
@@ -104,6 +106,7 @@ def _selection_form(path: str, csrf: str, hidden: str) -> str:
         path,
         csrf,
         hidden
+        + "<button hidden type='button' data-copy-extras>Copy Extras</button>"
         + "<p><button name='action' value='check'>Check</button> "
         + "<button name='action' value='uncheck'>Uncheck</button></p>"
         + change_fields()
@@ -301,12 +304,26 @@ def extras_page(
         "<p>Each picture becomes an Extra with the name of its file.</p>",
         attributes="enctype='multipart/form-data' class='workflow-form' data-extra-upload",
     )
+    transfer = post_form(
+        path,
+        csrf,
+        hidden
+        + "<p role='status'></p><input type='hidden' name='source'>"
+        + "<input type='hidden' name='source_revision'><input type='hidden' name='indexes'>"
+        + "<button hidden name='action' value='paste'>Paste Extras</button>"
+        + "<label>Import local files <input type='file' multiple></label>"
+        + "<p>Only file names are saved. Use picture upload for images.</p>"
+        + "<input type='hidden' name='filenames'>"
+        + "<button disabled name='action' value='files'>Create Extras from files</button>",
+        attributes=f"hidden data-transfer-extras='{movie.number}'",
+    )
     return (
         f"<p><a href='/edit/{movie.number}'>Back to movie editor</a></p>"
         f"<h2>{html.escape(shown_title(movie))}</h2>"
         + (_view_links(path, view, groups) if rows else "<p>No extras.</p>")
         + sections
         + (_selection_form(path, csrf, hidden) if rows else "")
+        + transfer
         + f"<h2>Add extra</h2>{add}<h2>Create Extras from pictures</h2>{upload}"
         + _suggestions(service, lists)
     )
@@ -329,6 +346,15 @@ def extra_page(
         for label, rel, target in (("Previous", "prev", index - 1), ("Next", "next", index + 1))
         if 0 <= target < len(rows)
     )
+    move = post_form(
+        here,
+        csrf,
+        revision
+        + f"<label>Extra number <input type='number' name='position' min='1' max='{len(rows)}' "
+        + f"value='{index + 1}' required></label>"
+        + "<button name='action' value='position'>Move Extra</button>",
+    )
+    media = local_media(Movie(url=row.url)) or (f"<p>{web_link(row.url)}</p>" if row.url else "")
     name = row.title or f"Extra {index + 1}"
     picture = ""
     if extra_poster(movie, row, pictures) is not None:
@@ -371,7 +397,7 @@ def extra_page(
         f"<p><a href='{path}'>All Extras</a> · {html.escape(shown_title(movie))} · "
         f"{index + 1} of {len(rows)}</p>"
         f"<nav aria-label='Extras' class='catalog-links'>{neighbors}</nav>"
-        f"<h2>{extra_name(row, index + 1)}</h2><section class='catalog-preview'><h3>Picture</h3>"
+        f"<h2>{extra_name(row, index + 1)}</h2>{move}{media}<section class='catalog-preview'><h3>Picture</h3>"
         f"{picture or '<p>No picture.</p>'}{upload}</section>{edit}{_suggestions(service, lists)}"
     )
 
@@ -415,6 +441,33 @@ def _updated(movie: Movie, service: CatalogService, form: Mapping[str, str]) -> 
         if key in form
     }
     checked = form.get("checked") == "1" if "checked_shown" in form else None
+    if action == "paste":
+        number = form.get("source", "")
+        if not re.fullmatch(r"[1-9][0-9]{0,8}", number):
+            raise ValueError("Enter the number of a movie in this catalog.")
+        source = service.catalog.get(int(number))
+        if movie_revision(source) != form.get("source_revision"):
+            raise ValueError(
+                "This movie changed after the form was opened. Reload it and try again."
+            )
+        indexes = form.get("indexes", "").split(",")
+        if not all(re.fullmatch(r"[0-9]{1,9}", value) for value in indexes):
+            raise ValueError("Select at least one Extra.")
+        chosen = sorted({int(value) for value in indexes})
+        if chosen[-1] >= len(supplementary_rows(source)):
+            raise ValueError("Choose an existing extra.")
+        return paste_extras(movie, copy_extras(source, chosen), xml=_uses_xml(service))
+    if action == "files":
+        names = form.get("filenames", "").splitlines()
+        if not 1 <= len(names) <= _MAX_FILES:
+            raise ValueError("Choose between 1 and 100 files.")
+        if any(
+            not name.strip() or re.search(r"[\\/:\x00-\x1f]", name) or len(name) > 255
+            for name in names
+        ):
+            raise ValueError("Choose file names without folders.")
+        records = [{"title": name.rpartition(".")[0] or name, "url": name} for name in names]
+        return paste_extras(movie, records, xml=_uses_xml(service))
     if action == "add":
         row = new_supplementary_row(movie, xml=_uses_xml(service))
         return row.update(
@@ -440,6 +493,13 @@ def _updated(movie: Movie, service: CatalogService, form: Mapping[str, str]) -> 
     if not 0 <= index < len(rows):
         raise ValueError("Choose an existing extra.")
     row = rows[index]
+    if action == "position":
+        dest = form.get("position", "")
+        if not re.fullmatch(r"[1-9][0-9]{0,8}", dest) or int(dest) > len(rows):
+            raise ValueError("Choose an existing extra.")
+        order = list(range(len(rows)))
+        order.insert(int(dest) - 1, order.pop(index))
+        return reorder_extras(movie, order)
     if action == "edit":
         return row.update(
             movie,
@@ -500,6 +560,8 @@ def change_extras(
     if position is None:
         found = urlencode(view_query(page_view(urlencode(form))))
         return f"{path}?{found}" if found else path
+    if action == "position":
+        return f"{path}/{form['position']}"
     if action == "remove":
         return path
     return f"{path}/{position + 1 + {'up': -1, 'down': 1}.get(action, 0)}"
@@ -540,3 +602,45 @@ def sort_result(
         + (f"<ul>{problems}</ul>" if problems else "")
         + "<p><a href='/manage'>Manage catalog</a></p>"
     )
+
+
+TRANSFER_TEXTS = ("Select at least one Extra.", "Copied Extras", "Browser storage is unavailable.")
+
+TRANSFER_SCRIPT = r"""
+(() => {
+  const panel = document.querySelector("[data-transfer-extras]");
+  if (!panel) return;
+  panel.hidden = false;
+  const key = "amc-extra-source";
+  const paste = panel.querySelector("button[value=paste]");
+  const message = panel.querySelector("[role=status]");
+  const copy = document.querySelector("[data-copy-extras]");
+  const show = data => {
+    if (!data || !Array.isArray(data.indexes) || !data.indexes.length) return;
+    panel.elements.source.value = data.source;
+    panel.elements.source_revision.value = data.revision;
+    panel.elements.indexes.value = data.indexes.join(",");
+    paste.hidden = false;
+    message.textContent = say("Copied Extras") + " · #" + data.source + " (" + data.indexes.length + ")";
+  };
+  try { show(JSON.parse(sessionStorage.getItem(key))); } catch {}
+  if (copy) {
+    copy.hidden = false;
+    copy.onclick = () => {
+      const indexes = [...document.querySelectorAll("input[form=extras-selection]:checked")]
+        .map(box => box.name.slice(6));
+      if (!indexes.length) { message.textContent = say("Select at least one Extra."); return; }
+      const data = {source:panel.dataset.transferExtras, revision:panel.elements.revision.value, indexes};
+      try { sessionStorage.setItem(key, JSON.stringify(data)); show(data); }
+      catch { message.textContent = say("Browser storage is unavailable."); }
+      copy.textContent = message.textContent;
+    };
+  }
+  const input = panel.querySelector("input[type=file]");
+  input.onchange = () => {
+    const names = [...input.files].map(file => file.name.replace(/[\r\n]/g, " "));
+    panel.elements.filenames.value = names.join("\n");
+    panel.querySelector("button[value=files]").disabled = names.length < 1 || names.length > 100;
+  };
+})();
+"""

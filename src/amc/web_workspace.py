@@ -1,6 +1,13 @@
 """Desktop-style split view and local workspace controls."""
 
 WORKSPACE_TEXTS = (
+    "Grid Settings",
+    "Grid font",
+    "Text size",
+    "Default",
+    "Serif",
+    "Monospace",
+    "Sans serif",
     "Filters and sorting",
     "Workspace name",
     "Save Workspace",
@@ -30,6 +37,12 @@ WORKSPACE_TEXTS = (
 )
 
 WORKSPACE_CSS = """
+.catalog-workspace .table-scroll table :is(td,th),.catalog-workspace .poster-grid .card h2 {
+  font-family:var(--grid-font, inherit);font-size:var(--grid-size, inherit)
+}
+.catalog-workspace .choose-group {font-size:.8rem;margin-left:.75rem;padding:.2rem .5rem;border-radius:.35rem}
+.catalog-workspace #selection-by {width:auto;min-width:0;max-width:100%;padding:.4rem;font-size:.88rem}
+
 /* Keep the record, editor and management pages consistent with the catalog. */
 body header:not(.catalog-header) {display:flex;align-items:center;gap:.45rem 1rem;flex-wrap:wrap;border-radius:0 0 .75rem .75rem}
 body header:not(.catalog-header) h1 {font-size:1.55rem;line-height:1.25;margin:.35rem 0;flex:1 1 16rem}
@@ -60,7 +73,8 @@ main.details>section>dl dt {background:#f3f6f9;color:#395267}
 }
 
 .catalog-tools section a:has(svg) {display:flex;align-items:center;gap:.55rem}
-.catalog-tools svg {width:1.05rem;height:1.05rem;flex:none;stroke:#397084;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.movie-strip svg {vertical-align:-.18em;margin-right:.38em}
+.movie-strip svg,.catalog-tools svg {width:1.05rem;height:1.05rem;flex:none;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .catalog-tools section a:hover svg {stroke:#087365}
 .catalog-history {display:flex;flex-wrap:wrap;gap:.4rem 1.25rem}
 .catalog-history :is(#saved-filters,#recent-edits) {border:0;background:transparent;padding:0;margin:.4rem 0 0;font-size:.92rem}
@@ -135,6 +149,16 @@ main.details>section>dl dt {background:#f3f6f9;color:#395267}
 """
 
 WORKSPACE_SCRIPT = """
+function prependIcon(control,path) {
+    const ns = "http://www.w3.org/2000/svg";
+    const icon = document.createElementNS(ns,"svg");
+    icon.setAttribute("viewBox","0 0 24 24");
+    icon.setAttribute("aria-hidden","true");
+    const line = document.createElementNS(ns,"path");
+    line.setAttribute("d",path);
+    icon.append(line);
+    control.prepend(icon);
+}
 function decorateCatalog(workspace) {
   const paths = {
     collections:"M4 4h16v16H4z M8 4v16 M12 9h5m-5 5h5",
@@ -155,17 +179,9 @@ function decorateCatalog(workspace) {
     "sort-extras":"M4 5h10M4 11h7M4 17h4M17 7v13m-4-4 4 4 4-4",
     renumber:"M9 3 6 21M18 3l-3 18M3 9h18M2 15h18"
   };
-  const ns = "http://www.w3.org/2000/svg";
   for (const link of workspace.querySelectorAll(".catalog-tools a")) {
     const path = paths[link.pathname.split("/").pop()];
-    if (!path) continue;
-    const icon = document.createElementNS(ns,"svg");
-    icon.setAttribute("viewBox","0 0 24 24");
-    icon.setAttribute("aria-hidden","true");
-    const line = document.createElementNS(ns,"path");
-    line.setAttribute("d",path);
-    icon.append(line);
-    link.prepend(icon);
+    if (path) prependIcon(link,path);
   }
   const filters = workspace.querySelector(".catalog-filters");
   const history = document.createElement("div");
@@ -236,6 +252,32 @@ function setupWorkspace(bar, add) {
   if (workspace.querySelector(".catalog-tools")) {
     setting("Show File Toolbar", "file", false, on => workspace.classList.toggle("file-off", !on));
   }
+  const grid = document.createElement("fieldset");
+  const gridTitle = document.createElement("legend");
+  gridTitle.textContent = say("Grid Settings");
+  grid.append(gridTitle);
+  function gridChoice(key, title, choices, property) {
+    const label = document.createElement("label");
+    const control = document.createElement("select");
+    for (const [value,name] of choices) control.add(new Option(say(name),value));
+    label.append(say(title),control);
+    grid.append(label);
+    function apply() {
+      control.value = choices.some(([value]) => value === prefs[key]) ? prefs[key] : "";
+      workspace.style.setProperty(property,control.value);
+    }
+    fields.push(apply);
+    control.onchange = () => { prefs[key] = control.value; apply(); save(); };
+    apply();
+    return control;
+  }
+  const font = gridChoice("font", "Grid font", [
+    ["","Default"],["sans-serif","Sans serif"],["serif","Serif"],["monospace","Monospace"]
+  ],"--grid-font");
+  gridChoice("size", "Text size", [
+    ["","Default"],...[12,13,14,15,16,18,20,24].map(n => [n+"px",n+" px"])
+  ],"--grid-size");
+  options.append(grid);
   function button(label, run) {
     const control = document.createElement("button");
     control.type = "button";
@@ -328,6 +370,7 @@ function setupWorkspace(bar, add) {
   const show = () => options.showModal();
   bar.append(button("Workspace", show));
   add("View", say("Customize Workspace"), show);
+  add("View", say("Grid Settings"), () => { show(); font.focus(); });
   add("View", say("Save Workspace"), () => { show(); name.focus(); });
   add("View", say("Load Workspace"), () => { show(); list.focus(); });
   add("View", say("Reset catalog layout"), reset);

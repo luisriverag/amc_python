@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Mapping
-from dataclasses import replace
+from dataclasses import fields, replace
 from urllib.parse import urlencode
 
 from . import web_html as html
 from .catalog import Catalog
+from .custom_fields import custom_field_definitions
 from .entry_file import EntryFile
 from .filename_rules import STANDARD_RULES, clean_filename, format_rules, parse_rules
+from .model import Movie
 from .suggestion_lists import (
     LIST_NAMES,
     STANDARD_LIST,
@@ -216,7 +218,7 @@ def title_style_from(preferences: Mapping[str, str]) -> TitleStyle:
     )
 
 
-def title_fields(preferences: Mapping[str, str]) -> str:
+def title_fields(preferences: Mapping[str, str], metadata: dict[str, object]) -> str:
     """Return the part of the preferences page about titles."""
 
     def choice(name: str, label: str, choices: Mapping[str, str]) -> str:
@@ -227,6 +229,20 @@ def title_fields(preferences: Mapping[str, str]) -> str:
         )
         return f"<label>{label} <select name='{name}'>{options}</select></label>"
 
+    tags = [
+        (
+            "".join(w.capitalize() for w in field.name.split("_")),
+            html.shown(field.name.replace("_", " ").capitalize()),
+        )
+        for field in fields(Movie)
+        if field.name != "extras"
+    ]
+    tags.extend(
+        (field.tag, html.escape(field.label or field.tag))
+        for field in custom_field_definitions(metadata)
+        if field.kind != "ftVirtual"
+    )
+    picker = "".join(f"<option value='{html.escape(tag)}'>{label}</option>" for tag, label in tags)
     return (
         "<fieldset><legend>Displayed title</legend>"
         + choice("title_show", "Show", TITLE_CHOICES)
@@ -235,6 +251,7 @@ def title_fields(preferences: Mapping[str, str]) -> str:
             "Custom title, such as [OriginalTitle] - [Year]",
             preferences.get("title_template", ""),
         )
+        + f"<select id='insert-title-field' hidden aria-label='Insert Field'><option value=''>Insert Field</option>{picker}</select>"
         + choice("title_articles", "Articles at the start", ARTICLE_CHOICES)
         + text_input(
             "title_words",

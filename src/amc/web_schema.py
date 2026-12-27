@@ -405,7 +405,7 @@ def openapi_document(
         ),
         *(
             {"name": f"{key}{level}", "in": "query", "schema": query[key]}
-            for level in (2, 3)
+            for level in (2, 3, 4, 5)
             for key in ("sort", "desc")
         ),
         {

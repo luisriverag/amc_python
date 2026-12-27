@@ -56,6 +56,7 @@ def test_commands_in_browser(tmp_path):
         page.keyboard.press("Enter")
         assert page.locator("input[name=order]").is_visible()
         page.locator(".layout-switch button", has_text="Posters").click()
+        page.locator(".poster-grid .card").first.wait_for()
         assert page.locator(".poster-grid .card").count() == 1
         assert page.locator(".catalog-search input[name=q]").input_value() == "Second"
         page.set_viewport_size({"width": 360, "height": 780})

@@ -97,6 +97,20 @@ def catalog_tools(query: str, scripts: bool, readers: bool) -> str:
 
 
 COMMAND_TEXTS = (
+    "Run a script",
+    "Get information",
+    "Picture",
+    "Download picture",
+    "Select movies",
+    "Select Checked",
+    "Select Unchecked",
+    "Select Whole Group",
+    "Narrow the results before selecting this set. Limit: {count} movies.",
+    "Select page",
+    "Select none",
+    "Invert page",
+    "Keyboard shortcuts",
+    "About AMC Python",
     "File",
     "Edit",
     "Movie",
@@ -126,6 +140,7 @@ COMMAND_CSS = """
 .command-bar button,.command-bar summary,.command-picker button {background:none;border:none;color:var(--accent);font:inherit;padding:.45rem .7rem;border-radius:.35rem;text-align:left}
 .command-bar summary:hover,.command-bar details[open] summary,.command-bar button:hover,.command-picker button:hover,.command-picker button:focus-visible {background:#dce7f1}
 .command-bar .command-open {margin-left:auto;background:var(--paper);border:1px solid var(--line)}
+.command-bar button[data-shortcut]::after {content:attr(data-shortcut);float:right;font-size:.82rem;margin-left:1rem;opacity:.8}
 .command-bar kbd {font-size:.82rem;margin-left:.75rem}
 .command-bar details div {position:absolute;z-index:10;min-width:15rem;max-height:65vh;overflow:auto;background:white;border:1px solid var(--line);border-radius:.5rem;box-shadow:0 6px 20px #1326332b;padding:.3rem}
 .movie-popup {position:fixed;inset:auto;margin:0;padding:.3rem;min-width:12rem;border-radius:.5rem;border:1px solid var(--line);box-shadow:0 6px 20px #1326332b}
@@ -140,7 +155,8 @@ COMMAND_CSS = """
 .command-picker div {max-height:55vh;overflow:auto}
 .table-scroll tr.active-movie,.poster-grid article.active-movie {box-shadow:inset 4px 0 #167368;background:#e8f4f2}
 @media(max-width:650px) {
-  .command-bar details,.command-bar kbd {display:none}
+  .command-bar details,.command-bar button[data-shortcut]::after {content:attr(data-shortcut);float:right;font-size:.82rem;margin-left:1rem;opacity:.8}
+.command-bar kbd {display:none}
   .command-bar {padding:.25rem .75rem 0}
   .command-bar button,.command-picker button {min-height:44px}
 }
@@ -150,7 +166,7 @@ COMMAND_CSS = """
 # an editor command, and links keep the catalog's actual filter and sort context.
 COMMAND_SCRIPT = """
 function setupCommands(bar) {
-  const groups = ["File", "Edit", "Movie", "Tools", "View", "Help"];
+  const groups = ["File", "Edit", "Movie", "Get information", "Picture", "Tools", "View", "Help"];
   const commands = [];
   function add(group, title, run, id = group + ":" + title) {
     commands.push({group, title, run, id});
@@ -162,8 +178,10 @@ function setupCommands(bar) {
     movieTable.dispatchEvent(new Event("amc-fit-columns"));
   });
   const linkGroups = {
-    File: ["import", "media", "import-nfo", "export", "portable", "html-export", "backup", "reports"],
+    File: ["import", "export", "portable", "html-export", "backup", "reports"],
     Edit: ["new", "defaults", "custom-fields", "lists", "name-rules"],
+    "Get information": ["scripts","media","import-nfo","rescan"],
+    Picture: ["pictures","clear-pictures","assign-pictures","convert-pictures"],
     Movie: ["loans", "loan-history", "sort-extras"],
     View: ["statistics", "preferences"],
     Help: ["help", "bugs", "shortcuts", "about"]
@@ -173,6 +191,11 @@ function setupCommands(bar) {
     const key = link.pathname.split("/").pop();
     const group = Object.keys(linkGroups).find(name => linkGroups[name].includes(key)) || "Tools";
     add(group, link.textContent.trim(), () => link.click(), "path:" + link.pathname + (link.download ? ":download" : ""));
+  }
+  for (const [label, path] of [["Keyboard shortcuts","/shortcuts"],["About AMC Python","/about"]]) {
+    if (!commands.some(item => item.id === "path:" + path)) {
+      add("Help", say(label), () => location.assign(path), "path:" + path);
+    }
   }
   function reveal(target) {
     for (let node = target; node; node = node.parentElement) {
@@ -199,6 +222,19 @@ function setupCommands(bar) {
     if (!target.parentElement.hidden) add("Edit", target.textContent.trim(), () => reveal(target));
   }
   const main = document.getElementById("catalog-keyboard");
+  const subset = document.getElementById("selection-by");
+  if (subset) {
+    for (const [name,id] of [["Select page","select-page"],["Invert page","invert-page"],["Select none","clear-selection"]]) {
+      if (id !== "clear-selection" && !main.querySelector("input[form=batch-selection]")) continue;
+      add("Edit", say(name), () => document.getElementById(id).click(), "select:" + id);
+    }
+    for (const option of subset.options) {
+      if (option.value) add("Edit", option.text, () => {
+        subset.value = option.value;
+        subset.dispatchEvent(new Event("change"));
+      }, "select:" + option.value);
+    }
+  }
   const titleSelector = "a[id^=movie-],a[href$='#catalog-preview'],a[href^='/movie/']";
   let active;
   let refreshTools = () => {};
@@ -215,9 +251,9 @@ function setupCommands(bar) {
     main.addEventListener(event, e => selectRow(e.target.closest("tr,article.card")));
   }
   const movieCommands = [];
-  function movieCommand(title, run) {
+  function movieCommand(title, run, group = "Movie") {
     movieCommands.push({title, run});
-    add("Movie", title, run);
+    add(group, title, run);
   }
   if (active) {
     movieCommand(say("Open movie"), () => {
@@ -267,9 +303,15 @@ function setupCommands(bar) {
         else location.assign("/edit/" + movieId() + "?" + selection.elements.catalog_query.value);
       });
     }
+    const movieIcons = new Map([
+      [say("Open movie"),"M4 3h16v18H4z M10 8l6 4-6 4z"],
+      [say("Toggle selection"),"M3 3h18v18H3z M7 12l4 4 6-8"],
+      [say("Edit"),"M4 16L17 3l4 4L8 20l-5 1z M14 6l4 4"]
+    ]);
     for (const command of movieCommands) {
       const control = button(command.title, command.run);
       control.className = "movie-tool";
+      prependIcon(control,movieIcons.get(command.title));
       strip.append(control);
     }
     const image = () => active.querySelector('img[src^="/poster/"]')
@@ -283,10 +325,23 @@ function setupCommands(bar) {
     }
     const view = button(say("View Picture"), withImage(openCatalogPicture));
     view.className = "picture-tool";
+    prependIcon(view,"M3 4h18v16H3z M3 16l6-6 6 6 3-3 3 3 M16 8h1");
     strip.append(view);
-    movieCommand(view.textContent, withImage(openCatalogPicture));
-    movieCommand(say("Copy picture"), withImage(copyCatalogPicture));
-    if (selection) movieCommand(say("Paste picture"), () => pasteCatalogPicture(active));
+    movieCommand(view.textContent, withImage(openCatalogPicture), "Picture");
+    movieCommand(say("Copy picture"), withImage(copyCatalogPicture), "Picture");
+    movieCommand(say("Download picture"), withImage(img => {
+      const link = document.createElement("a");
+      link.href = img.src;
+      link.download = "poster-" + movieId();
+      link.click();
+    }), "Picture");
+    if (selection) {
+      movieCommand(say("Paste picture"), () => pasteCatalogPicture(active), "Picture");
+      if (document.querySelector("#catalog-tools a[href^='/manage/scripts?']")) {
+        add("Get information", say("Run a script"), () =>
+          location.assign("/manage/scripts?scope=Selected&numbers=" + movieId()), "script:active");
+      }
+    }
     for (const link of document.querySelectorAll("#catalog-tools a[href^='/manage/import?'],#catalog-tools a[href^='/manage/export?'],#catalog-tools a[href^='/manage/backup?']")) {
       const control = button(link.textContent, () => link.click());
       control.className = "file-tool";
@@ -366,6 +421,10 @@ function setupCommands(bar) {
   picker.append(button(say("Close"), () => picker.close()), title, query, list, empty);
   document.body.append(picker);
   const items = [];
+  const keyHints = new Map([
+    [say("Open movie"),"Enter"],[say("Toggle selection"),"␣"],
+    [say("Edit"),"F2"],[say("Edit cell"),"Shift+F2"]
+  ]);
   for (const group of groups) {
     const choices = commands.filter(command => command.group === group);
     if (!choices.length) continue;
@@ -379,12 +438,20 @@ function setupCommands(bar) {
         picker.close();
         run();
       }
-      panel.append(button(title, invoke));
+      const entry = button(title, invoke);
+      if (keyHints.has(title)) entry.dataset.shortcut = keyHints.get(title);
+      panel.append(entry);
       const item = button(say(group) + " · " + title, invoke);
       items.push(item);
       list.append(item);
     }
     menu.append(summary, panel);
+    menu.addEventListener("toggle", () => {
+      if (!menu.open) return;
+      panel.style.left = "";
+      const bounds = panel.getBoundingClientRect();
+      if (bounds.right > innerWidth - 8) panel.style.left = (innerWidth - 8 - bounds.right) + "px";
+    });
     menu.addEventListener("toggle", () => {
       if (menu.open) for (const other of menus) if (other !== menu) other.open = false;
     });
@@ -396,6 +463,15 @@ function setupCommands(bar) {
         const at = buttons.indexOf(event.target);
         const next = event.key === "ArrowDown" ? at + 1 : (at < 0 ? -1 : at - 1);
         buttons[(next + buttons.length) % buttons.length].focus();
+      }
+      if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+        event.preventDefault();
+        const step = event.key === "ArrowRight" ? 1 : -1;
+        const next = menus[(menus.indexOf(menu) + step + menus.length) % menus.length];
+        const opened = menu.open;
+        closeMenus();
+        next.open = opened;
+        next.querySelector(opened ? "button" : "summary").focus();
       }
       if (event.key === "Escape") {
         menu.open = false;

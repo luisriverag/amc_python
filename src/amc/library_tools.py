@@ -5,7 +5,7 @@ from __future__ import annotations
 import base64
 import html
 import io
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path, PureWindowsPath
 
 from PIL import Image, ImageOps
@@ -70,6 +70,9 @@ def render_report(
     catalog_path: Path | None = None,
     layout: str = "table",
     output: str = "html",
+    heading_text: str = "",
+    omit: tuple[str, ...] = (),
+    poster: Callable[[Movie], bytes] | None = None,
 ) -> str:
     """Standalone, escaped, offline report. No catalog markup or linked media runs."""
     if template not in REPORTS or lang not in LABELS:
@@ -79,13 +82,14 @@ def render_report(
     if layout not in ("table", "compact", "cards") or output not in ("html", "rtf"):
         raise ValueError("Invalid report layout or format")
     labels = LABELS[lang]
-    heading = labels[REPORTS.index(template)]
+    heading = heading_text.strip()[:160] or labels[REPORTS.index(template)]
     fields = ["title", "year", "director", "borrower", "category"]
     if template == "Loans":
         fields = ["title", "year", "borrower"]
     titles = dict(
         zip(("title", "year", "director", "borrower", "category"), labels[3:8], strict=True)
     )
+    fields = [k for k in fields if k == "title" or k not in omit]
     entries = (
         (m, [shown_title(m) if k == "title" else str(getattr(m, k) or "") for k in fields])
         for m in movies
@@ -102,7 +106,9 @@ def render_report(
             margin,
             landscape,
             layout,
+            poster=poster,
         )
+    heading = html.escape(heading)
     heads = "".join(f"<th scope='col'>{titles[k]}</th>" for k in fields)
     rows = []
     count = 0
@@ -125,6 +131,12 @@ def render_report(
                         artwork.append(frame)
                 if artwork:
                     details += "<div class='artwork'>" + "".join(artwork) + "</div>"
+        if poster and (image := poster(m)):
+            details += (
+                '<div class="artwork"><img alt="" src="data:image/jpeg;base64,'
+                + base64.b64encode(image).decode("ascii")
+                + '"></div>'
+            )
         if layout == "cards":
             metadata = "".join(
                 f"<dt>{titles[key]}</dt><dd>{html.escape(value)}</dd>"

@@ -1,12 +1,23 @@
 """Progressive enhancement for the movie form. All fields submit together."""
 
-MOVIE_EDITOR_TEXTS = ("Arrange fields", "Reset layout", "Full width", "Fit text", "Move down")
+MOVIE_EDITOR_TEXTS = (
+    "Arrange fields",
+    "Reset layout",
+    "Full width",
+    "Fit text",
+    "Move down",
+    "Field width",
+    "Field height",
+)
 
 MOVIE_EDITOR_CSS = """
 .field-layout,.custom-entry.wide {grid-column:1/-1}
 .custom-entry {min-width:0;display:grid;align-content:start;gap:.45rem}
 .field-layout,.arranging .field-buttons {display:flex;flex-wrap:wrap;gap:.35rem}
 .field-buttons {display:none}
+.field-buttons input[type=range] {width:8rem;max-width:100%}
+.custom-entry {width:var(--field-width,100%)}
+@media(max-width:650px) {.custom-entry {width:100%}}
 .arranging .custom-entry {border:1px dashed var(--line);border-radius:.5rem;padding:.45rem}
 .arranging .field-buttons button {font-size:.85rem;padding:.35rem .55rem}
 .field-buttons [draggable] {cursor:grab}
@@ -91,6 +102,8 @@ MOVIE_EDITOR_SCRIPT = """
       for (const item of items) {
         item.width.setAttribute("aria-pressed", "false");
         item.grow?.setAttribute("aria-pressed", "false");
+        item.span.value = 100;
+        if (item.rows) item.rows.value = item.initialRows;
       }
       display();
     });
@@ -155,9 +168,26 @@ MOVIE_EDITOR_SCRIPT = """
         button.setAttribute("aria-pressed", String(active === true));
         return button;
       }
+      function slider(text, min, max, initial) {
+        const label = document.createElement("label");
+        const input = document.createElement("input");
+        input.type = "range";
+        input.min = min;
+        input.max = max;
+        input.value = initial;
+        input.setAttribute("aria-label", say(text) + " · " + title);
+        label.append(say(text), input);
+        actions.append(label);
+        input.oninput = () => applySize(item);
+        input.onchange = () => { display(); input.focus(); };
+        return input;
+      }
       item.width = setting("Full width", config?.wide);
+      item.span = slider("Field width", 35, 100, config?.span ?? 100);
       if (label.control.tagName === "TEXTAREA") {
         item.grow = setting("Fit text", config?.grow);
+        item.initialRows = label.control.rows;
+        item.rows = slider("Field height", 2, 30, config?.rows ?? item.initialRows);
         label.control.addEventListener("input", () => resize(item));
       }
       box.append(actions, label);
@@ -172,6 +202,11 @@ MOVIE_EDITOR_SCRIPT = """
         input.style.height = (input.scrollHeight + 3) + "px";
       }
     }
+    function applySize(item) {
+      item.box.style.setProperty("--field-width", item.span.value + "%");
+      if (item.rows) item.box.querySelector("textarea").rows = Number(item.rows.value);
+      resize(item);
+    }
     function display() {
       const preferences = items.map((item, index) => {
         panel.append(item.box);
@@ -179,7 +214,8 @@ MOVIE_EDITOR_SCRIPT = """
         item.down.disabled = index === items.length - 1;
         const wide = item.width.getAttribute("aria-pressed") === "true";
         item.box.classList.toggle("wide", wide);
-        return {name:item.name, wide, grow:item.grow?.getAttribute("aria-pressed") === "true"};
+        applySize(item);
+        return {name:item.name, wide, span:item.span.value, rows:item.rows?.value, grow:item.grow?.getAttribute("aria-pressed") === "true"};
       });
       desktopPrefs.write(key, preferences);
       items.forEach(resize);

@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import platform
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import fields
 from http.cookies import CookieError, SimpleCookie
 from urllib.parse import parse_qs, urlencode
+
+from PIL import __version__ as pillow_version
 
 from . import __version__, updates
 from . import web_html as html
@@ -35,6 +38,7 @@ from .web_grouping import (
     read_group_options,
     stored_group,
 )
+from .web_presets import presets
 from .web_remember import remember_box
 
 PAGE_SIZES = {25, 50, 100, 250}
@@ -344,7 +348,7 @@ def preferences_page(
         + _box("desc", "Descending", preferences.get("desc") == "1")
         + "</fieldset>"
         + editor
-        + title_fields(preferences)
+        + title_fields(preferences, metadata)
         + display_fields(preferences)
         + "<fieldset><legend>Groups</legend>"
         + field_picker(metadata, preferences.get("group", ""))
@@ -457,6 +461,7 @@ def about_page(csrf: str = "") -> str:
         f"<p>Version {html.escape(__version__)}</p>"
         "<p>A portable Python port of Ant Movie Catalog.</p><p>License: GPL-2.0-or-later</p>"
         f"<p><a href='{_PROJECT}' rel='noreferrer'>Project page</a> · <a href='/help'>Help</a></p>"
+        + f"<details><summary>Component versions</summary><dl><dt><code>Python</code></dt><dd>{html.escape(platform.python_version())}</dd><dt><code>Pillow</code></dt><dd>{html.escape(pillow_version)}</dd></dl></details>"
         + f"<details><summary>Credits</summary><p>Ant Movie Catalog · Antoine Potten · Mickaël Vanneufville</p>"
         f"<p><a href='{_PROJECT}/graphs/contributors' rel='noreferrer'>AMC Python</a> · "
         f"<a href='{_PROJECT}/blob/main/THIRD_PARTY_NOTICES.md' rel='noreferrer'>Third-party notices</a></p></details>"
@@ -564,12 +569,21 @@ def reports_form(
     )
     return (
         f"<form action='/print' class='workflow-form'>{hidden}"
+        + presets("report")
         + _choice("template", "Report", REPORTS)
         + _choice("lang", "Language", LANGUAGES, lang)
         + _choice("scope", "Movies", SCOPES, "Selected" if numbers else "All")
         + text_input("numbers", "Selected movie numbers, such as 1, 4, 7", numbers)
         + sort_fields(metadata)
         + f"<fieldset class='report-layout'><legend>Report layout</legend>{layouts}</fieldset>"
+        + "<fieldset><legend>Report designer</legend>"
+        + text_input("heading", "Report title")
+        + _box("covers", "Include posters")
+        + "".join(
+            _box("omit_" + name, "Hide " + name)
+            for name in ("year", "director", "borrower", "category")
+        )
+        + "</fieldset>"
         + _choice("paper", "Paper", PRINT_PAPERS)
         + _choice("margin", "Margin (mm)", map(str, PRINT_MARGINS))
         + _box("landscape", "Landscape")

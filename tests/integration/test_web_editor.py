@@ -1741,8 +1741,18 @@ def test_web_edits_default_values_and_catalog_properties(tmp_path, extension):
             return request(path, cookie=cookie, form={"csrf": csrf, **values})[0]
 
         assert send("/manage/defaults", media_count="x") == 422
-        assert send("/manage/defaults", country="<Spain>", extra_tag="clip", checked="1") == 303
+        assert (
+            send(
+                "/manage/defaults",
+                country="<Spain>",
+                extra_tag="clip",
+                checked="1",
+                comments="First\nSecond",
+            )
+            == 303
+        )
         page = request("/manage/defaults", cookie=cookie)[2]
+        assert b"First\nSecond" in page
         assert b"value='&lt;Spain&gt;'" in page and b"name='checked' value='1' checked" in page
         assert (
             b"name='country' type='text' value='&lt;Spain&gt;'"
@@ -2616,14 +2626,24 @@ def test_movie_links_prefer_saved_card_with_full_fallback(tmp_path, layout):
         href = unescape(re.search(r"href='(/movie/1[^']+)'", page)[1])
         assert "movie_view=template" in href and "q=Alien" in href
         assert b"<article" in request(href, cookie=cookie)[2]
-        form = {"csrf": csrf, "name": "Movie", "action": "save", "template": "<b>$$ITEM_FORMATTEDTITLE</b>"}
+        form = {
+            "csrf": csrf,
+            "name": "Movie",
+            "action": "save",
+            "template": "<b>$$ITEM_FORMATTEDTITLE</b>",
+        }
         assert request("/manage/template", cookie=cookie, form=form)[0] == 200
         card = request(href, cookie=cookie)[2]
         assert b"<b>Alien</b>" in card and b"Full details" in card
         assert b"<b>Alien</b>" not in request(href)[2]
         assert b"Full record" in request("/movie/1", cookie=cookie)[2]
         from amc.web_templates import revision
-        invalid = {**form, "revision":revision(form["template"]), "template":"<script>bad()</script>"}
+
+        invalid = {
+            **form,
+            "revision": revision(form["template"]),
+            "template": "<script>bad()</script>",
+        }
         assert request("/manage/template", cookie=cookie, form=invalid)[0] == 200
         full = request(href, cookie=cookie)[2]
         assert b"Full record" in full and b"bad()" not in full

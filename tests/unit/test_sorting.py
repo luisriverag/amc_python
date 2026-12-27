@@ -24,7 +24,7 @@ def test_sort_text_is_checked():
         ("custom", True),
     )
     assert format_sort(parse_sort("custom:Shelf:desc,year")) == "custom:Shelf:desc,year"
-    for text in ("a,b,c,d", "title,title:desc"):
+    for text in ("a,b,c,d,e,f", "title,title:desc"):
         with pytest.raises(ValueError):
             parse_sort(text)
 

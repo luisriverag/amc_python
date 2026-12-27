@@ -483,3 +483,78 @@ def test_breakpoint_watches_and_protected_fields(service, folder):
         )
         movie = load(service.path).get(1)
         assert movie.comments == "keep me" and movie.director == "<tag>"
+
+
+def test_uploaded_scripts_save_as_and_selected_batches(service, folder):
+    service.add_many([Movie(title=f"Film {n}") for n in range(1, 28)])
+    source = b"begin SetField(fieldComments,'After'); end."
+    with editor_server(service, scripts_dir=folder) as request:
+        cookie, csrf = login(request)
+
+        def upload(filename, data):
+            return request(
+                "/manage/scripts/new",
+                cookie=cookie,
+                form={"csrf": csrf},
+                files={"open_script": (filename, data)},
+            )
+
+        assert upload("../bad.ifs", source)[0] == 422
+        assert upload("broken.ifs", b"begin end")[0] == 422
+        assert upload("a.ifs", source)[0] == 303
+        assert upload("A.ifs", source)[0] == 422
+        page = request("/manage/scripts/edit?script=a.ifs", cookie=cookie)[2]
+        form = dict(
+            csrf=csrf,
+            script="a.ifs",
+            revision=field(page, "revision"),
+            action="save_as",
+            source="begin end.",
+        )
+        for copy in ("a.ifs", "../escape", ""):
+            assert (
+                request("/manage/scripts/save", cookie=cookie, form={**form, "copy_name": copy})[0]
+                == 422
+            )
+        assert (folder / "a.ifs").read_bytes() == source
+        numbers = ",".join(map(str, range(27, 0, -1)))
+        page = request(
+            "/manage/scripts/preview",
+            cookie=cookie,
+            form=dict(csrf=csrf, script="a.ifs", numbers=numbers),
+        )[2]
+        assert b"25 of 25 movies" in page and b"numbers=2%2C1" in page
+        assert b"name='movie_27'" in page and b"name='movie_2'" not in page
+
+
+def test_step_over_runs_nested_procedure_without_pausing(service, folder):
+    service.add(Movie(title="Heat"))
+    (folder / "nested.ifs").write_text(
+        "procedure AssignTitle;\nbegin\n SetField(fieldComments,'inside');\nend;\nbegin\n AssignTitle;\n SetField(fieldDirector,'after');\nend."
+    )
+    with editor_server(service, scripts_dir=folder) as request:
+        cookie, csrf = login(request)
+        page = request(
+            "/manage/scripts/preview",
+            cookie=cookie,
+            form=dict(csrf=csrf, script="nested.ifs", numbers="1", debug="1"),
+        )[2]
+        form = dict(csrf=csrf, job=field(page, "job"))
+
+        def post(**values):
+            return request("/manage/scripts/progress", cookie=cookie, form={**form, **values})[2]
+
+        def wait():
+            for _ in range(100):
+                page = post()
+                if b"name='nonce'" in page:
+                    return page
+                time.sleep(0.02)
+            pytest.fail("No debugger pause")
+
+        page = wait()
+        assert b"nested.ifs:6" in page and b"Step over" in page
+        post(nonce=field(page, "nonce"), answer="3")
+        assert b"nested.ifs:7" in wait()
+        post(cancel="1")
+        assert not load(service.path).get(1).comments

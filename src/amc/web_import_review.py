@@ -89,6 +89,7 @@ def table(
     plan: ImportPlan | None = None,
     editable: bool = False,
     current: Catalog | None = None,
+    picture_controls: str = "",
 ) -> str:
     selected = plan.rows if plan else None
     matches = (
@@ -153,7 +154,7 @@ def table(
     return post_form(
         "/manage/apply",
         csrf,
-        body + "<button data-apply>Apply changes</button>",
+        body + picture_controls + "<button data-apply>Apply changes</button>",
         attributes="id='import-review-form'",
     )
 

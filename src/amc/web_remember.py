@@ -28,6 +28,8 @@ REMEMBERED = {
         *("picture_source", "name_prefix", "prefix_separator", "name_movie", "name_extra"),
         *("extra_separator", "leading_zeros", "html_pictures", "html_max_width"),
         "html_max_height",
+        "html_extra_max_width",
+        "html_extra_max_height",
         "saved_template",
     ),
     "import": (

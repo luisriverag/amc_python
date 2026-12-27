@@ -1,6 +1,69 @@
 """Spanish and French texts of the web pages that everyone can see."""
 
 WEB_TEXTS = {
+    "Screen profiles": ("Perfiles de pantalla", "Profils d’écran"),
+    "Phone": ("Teléfono", "Téléphone"),
+    "Tablet": ("Tableta", "Tablette"),
+    "Larger touch controls": ("Controles táctiles más grandes", "Commandes tactiles agrandies"),
+    "Phone up to 650 px, tablet up to 1049 px. Applies when opening the catalog without filters.": (
+        "Teléfono hasta 650 px, tableta hasta 1049 px. Se aplica al abrir el catálogo sin filtros.",
+        "Téléphone jusqu’à 650 px, tablette jusqu’à 1049 px. S’applique à l’ouverture du catalogue sans filtre.",
+    ),
+    "Job notifications": ("Notificaciones de tareas", "Notifications des tâches"),
+    "In this tab": ("En esta pestaña", "Dans cet onglet"),
+    "System notifications": ("Notificaciones del sistema", "Notifications système"),
+    "Enable system notifications": (
+        "Activar las notificaciones del sistema",
+        "Activer les notifications système",
+    ),
+    "System alerts need HTTPS and browser permission. Tab alerts work on a local network.": (
+        "Las alertas del sistema requieren HTTPS y permiso del navegador. Las alertas de pestaña funcionan en una red local.",
+        "Les alertes système exigent HTTPS et l’autorisation du navigateur. Les alertes dans l’onglet fonctionnent en réseau local.",
+    ),
+    "Keep the progress tab open with automatic refresh on. Alerts never include movie names.": (
+        "Mantén abierta la pestaña de progreso con la actualización automática activada. Las alertas nunca incluyen títulos de películas.",
+        "Gardez l’onglet de progression ouvert avec l’actualisation automatique. Les alertes ne contiennent jamais de titres de films.",
+    ),
+    "Job update available": ("Hay novedades en la tarea", "Nouvelle information sur la tâche"),
+    "Check for updates every": ("Comprobar el progreso cada", "Vérifier la progression toutes les"),
+    "2 seconds": ("2 segundos", "2 secondes"),
+    "5 seconds": ("5 segundos", "5 secondes"),
+    "10 seconds": ("10 segundos", "10 secondes"),
+    "Transfer settings": ("Transferir preferencias", "Transférer les préférences"),
+    "Restore from file": ("Restaurar desde un archivo", "Restaurer à partir d’un fichier"),
+    "Review settings": ("Revisar preferencias", "Vérifier les préférences"),
+    "Back up appearance, layout, navigation and refresh choices. Excludes accounts, paths, searches and automation.": (
+        "Guarda la apariencia, el diseño, la navegación y la actualización. Excluye cuentas, rutas, búsquedas y automatizaciones.",
+        "Sauvegarde les choix d’apparence, de disposition, de navigation et d’actualisation. Exclut les comptes, chemins, recherches et automatisations.",
+    ),
+    "Invalid or incompatible settings file.": (
+        "Archivo de preferencias no válido o incompatible.",
+        "Fichier de préférences incorrect ou incompatible.",
+    ),
+    "Restore settings": ("Restaurar preferencias", "Restaurer les préférences"),
+    "Settings restored.": ("Preferencias restauradas.", "Préférences restaurées."),
+    "Setting": ("Preferencia", "Paramètre"),
+    "Current value": ("Valor actual", "Valeur actuelle"),
+    "No differences found.": ("No se encontraron diferencias.", "Aucune différence trouvée."),
+    "Settings could not be saved.": (
+        "No se pudieron guardar las preferencias.",
+        "Impossible d’enregistrer les préférences.",
+    ),
+    "Only open settings files you trust. Restoring replaces the choices shown below.": (
+        "Abre solo archivos de confianza. Se reemplazarán las preferencias que se muestran a continuación.",
+        "N’ouvrez que des fichiers fiables. La restauration remplace les choix affichés ci-dessous.",
+    ),
+    "Off": ("Desactivado", "Désactivé"),
+    "On": ("Activado", "Activé"),
+    "Picture defaults": ("Ajustes de imágenes", "Réglages des images"),
+    "Catalog import": ("Importación de catálogo", "Import de catalogue"),
+    "Media folder": ("Carpeta de medios", "Dossier multimédia"),
+    "Manual upload": ("Carga manual", "Envoi manuel"),
+    "Leave dimensions blank for original size. These defaults apply to new pictures in this browser.": (
+        "Deja las dimensiones en blanco para mantener el tamaño original. Estos ajustes se aplican a las imágenes nuevas en este navegador.",
+        "Laissez les dimensions vides pour conserver la taille d’origine. Ces réglages s’appliquent aux nouvelles images dans ce navigateur.",
+    ),
+    "Shared settings": ("Ajustes compartidos", "Paramètres partagés"),
     "Automatic follows your device. Changes here apply immediately in this browser.": (
         "Automático sigue el tema del dispositivo. Los cambios se aplican de inmediato en este navegador.",
         "Le mode automatique suit le thème de votre appareil. Les modifications s’appliquent immédiatement dans ce navigateur.",
@@ -226,7 +289,6 @@ WEB_TEXTS = {
     "Writable": ("Escritura permitida", "Écriture autorisée"),
     "Read-only": ("Solo lectura", "Lecture seule"),
     "Enabled": ("Activada", "Activée"),
-    "Reload": ("Recarga", "Rechargement"),
     "Failed": ("Error", "Échec"),
     "Picture folder": ("Carpeta de imágenes", "Dossier des images"),
     "Recent requests": ("Solicitudes recientes", "Requêtes récentes"),
@@ -947,15 +1009,11 @@ WEB_TEXTS = {
         "Faites glisser un en-tête ou utilisez Alt + Gauche ou Droite sur son séparateur pour déplacer la colonne.",
     ),
     "Search columns": ("Buscar columnas", "Rechercher des colonnes"),
-    "View picture": ("Ver imagen", "Voir l’image"),
     "Zoom in": ("Acercar", "Agrandir"),
     "Zoom out": ("Alejar", "Réduire"),
     "Fit to window": ("Ajustar a la ventana", "Adapter à la fenêtre"),
     "Download picture": ("Descargar imagen", "Télécharger l’image"),
     "Picture unavailable": ("Imagen no disponible", "Image indisponible"),
-    "Copy picture": ("Copiar imagen", "Copier l’image"),
-    "Paste picture": ("Pegar imagen", "Coller l’image"),
-    "Picture copied": ("Imagen copiada", "Image copiée"),
     "Use the picture’s context menu to copy it, or download the picture.": (
         "Usa el menú contextual de la imagen para copiarla o descárgala.",
         "Copiez l’image depuis son menu contextuel ou téléchargez-la.",
@@ -965,16 +1023,16 @@ WEB_TEXTS = {
         "Appuyez sur Ctrl+V ou ⌘V pour coller une image ici.",
     ),
     "Choose the movie or its folder on this device. Files stay in your browser.": (
-        "Elija la película o su carpeta en este dispositivo. Los archivos se quedan en su navegador.",
+        "Elige la película o su carpeta en este dispositivo. Los archivos se quedan en tu navegador.",
         "Choisissez le film ou son dossier sur cet appareil. Les fichiers restent dans votre navigateur.",
     ),
     "Close player": ("Cerrar reproductor", "Fermer le lecteur"),
     "No matching filename. Choose the file listed in the catalog.": (
-        "El nombre no coincide. Elija el archivo indicado en el catálogo.",
+        "El nombre no coincide. Elige el archivo indicado en el catálogo.",
         "Le nom ne correspond pas. Choisissez le fichier indiqué dans le catalogue.",
     ),
     "Several files match. Choose the movie file directly.": (
-        "Varios archivos coinciden. Elija directamente el archivo de la película.",
+        "Varios archivos coinciden. Elige directamente el archivo de la película.",
         "Plusieurs fichiers correspondent. Choisissez directement le fichier du film.",
     ),
     "This browser cannot play the selected media.": (

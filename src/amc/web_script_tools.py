@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 from urllib.parse import urlencode
 
 from . import web_html as html
+from . import web_picture_settings
 from .model import Movie
 from .script_locks import lockable_fields, locked_fields
 from .script_new import new_script, script_filename
@@ -157,9 +158,19 @@ def next_part(address: str, left: int) -> str:
 
 def picture_choice(service: CatalogService, previews: Sequence[ScriptMergePreview]) -> str:
     """Return the choice for new pictures, when the preview has any."""
-    if any(new_pictures(service.catalog.get(p.movie.number), p.movie) for p in previews):
-        return "<p>" + _choice("pictures", "New pictures", SCRIPT_PICTURES, "store") + "</p>"
-    return ""
+    places = {
+        row
+        for p in previews
+        for _, row in new_pictures(service.catalog.get(p.movie.number), p.movie, p.extra_origins)
+    }
+    if not places:
+        return ""
+    return (
+        "<p>"
+        + _choice("pictures", "New pictures", SCRIPT_PICTURES, "store")
+        + "</p>"
+        + web_picture_settings.controls("script", None in places, bool(places - {None}))
+    )
 
 
 # Questions

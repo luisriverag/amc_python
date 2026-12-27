@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 from .catalog import Catalog
 from .identity import without_identities
 from .model import Movie
-from .picture_tools import STORAGE, PictureJob, PictureResult, convert_pictures
+from .picture_tools import STORAGE, PictureJob, PictureResult, PictureSettings, convert_pictures
 from .script_runtime import ScriptSession
 from .scripts import ScriptMergePreview
 from .supplementary import supplementary_rows
@@ -59,12 +59,17 @@ def new_pictures(
 
 
 def apply_previews(
-    service: CatalogService, previews: Sequence[ScriptMergePreview], storage: str = "store"
+    service: CatalogService,
+    previews: Sequence[ScriptMergePreview],
+    storage: str = "store",
+    *,
+    settings: PictureSettings | None = None,
 ) -> PictureResult:
     """Save script changes as one undoable change, with new pictures in the chosen place.
 
     New picture files are removed again when the catalog cannot be saved.
     """
+    settings = settings or PictureSettings()
     if storage not in SCRIPT_PICTURES:
         raise ValueError("Choose how to keep the pictures of the script.")
     movies = [preview.movie for preview in previews]
@@ -79,7 +84,7 @@ def apply_previews(
         )
 
     places: set[tuple[int, int | None]] = set()
-    if storage != "store":
+    if storage != "store" or settings.movies or settings.extras:
         for preview in previews:
             movie = preview.movie
             places |= new_pictures(service.catalog.get(movie.number), movie, preview.extra_origins)
@@ -108,7 +113,9 @@ def apply_previews(
         saved = True
         link(copied)
 
-    result = convert_pictures(catalog, service.path, numbers, PictureJob(copy, only=only), finish)
+    result = convert_pictures(
+        catalog, service.path, numbers, PictureJob(copy, only=only, settings=settings), finish
+    )
     if not saved:
         save([])
     return result

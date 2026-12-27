@@ -1,7 +1,32 @@
 """Spanish and French texts of the web pages for editors."""
 
 MANAGE_TEXTS = {
-    "Cancel preview": ("Cancelar vista previa", "Annuler l’aperçu"),
+    "Picture format": ("Formato de imagen", "Format de l’image"),
+    "Keep original format": ("Mantener el formato original", "Conserver le format d’origine"),
+    "Choose a picture format.": (
+        "Elige un formato de imagen.",
+        "Choisissez un format d’image.",
+    ),
+    "Only new copies and stored pictures change. Leave sizes blank to keep the original dimensions.": (
+        "Solo se modifican las nuevas copias e imágenes almacenadas. Deja los tamaños en blanco para conservar las dimensiones originales.",
+        "Seules les nouvelles copies et les images stockées changent. Laissez les tailles vides pour conserver les dimensions d’origine.",
+    ),
+    "Maximum Extra picture width in pixels": (
+        "Ancho máximo de la imagen del extra en píxeles",
+        "Largeur maximale de l’image du supplément en pixels",
+    ),
+    "Maximum Extra picture height in pixels": (
+        "Alto máximo de la imagen del extra en píxeles",
+        "Hauteur maximale de l’image du supplément en pixels",
+    ),
+    "Leave both Extra sizes blank to use the movie limits.": (
+        "Deja en blanco ambas dimensiones del extra para usar los límites de la película.",
+        "Laissez les deux dimensions du supplément vides pour utiliser les limites du film.",
+    ),
+    "Choose movie and Extra pictures to set a separate Extra size.": (
+        "Elige imágenes de películas y extras para definir un tamaño específico para los extras.",
+        "Choisissez les images des films et des suppléments pour définir une taille distincte pour les suppléments.",
+    ),
     "Read Kodi, DVD Profiler and GCstar files from the media or catalog folder.": (
         "Lee archivos de Kodi, DVD Profiler y GCstar desde la carpeta multimedia o la del catálogo.",
         "Lire les fichiers Kodi, DVD Profiler et GCstar du dossier multimédia ou du catalogue.",
@@ -74,7 +99,6 @@ MANAGE_TEXTS = {
     "HTML template preview": ("Vista previa de la plantilla HTML", "Aperçu du modèle HTML"),
     "Undo last change": ("Deshacer el último cambio", "Annuler la dernière modification"),
     "Redo last change": ("Rehacer el último cambio", "Rétablir la dernière modification"),
-    "Catalog file": ("Archivo del catálogo", "Fichier du catalogue"),
     "Operation": ("Operación", "Opération"),
     "Movie number collisions": ("Números de película repetidos", "Numéros de films déjà utilisés"),
     "error": ("detener con un error", "arrêter avec une erreur"),
@@ -569,12 +593,12 @@ MANAGE_TEXTS = {
         "Choisir les bonus pour ce script",
     ),
     "Movie selection or Extras changed. Show the Extras again.": (
-        "Cambió la selección de películas o los extras. Vuelva a mostrar los extras.",
+        "Cambió la selección de películas o los extras. Vuelve a mostrar los extras.",
         "La sélection de films ou les bonus ont changé. Affichez à nouveau les bonus.",
     ),
     "Script compatibility": ("Compatibilidad del guion", "Compatibilité du script"),
     "Syntax and shared units checked. Preview to test the operations used by your options.": (
-        "Sintaxis y unidades compartidas verificadas. Use la vista previa para probar las operaciones de las opciones elegidas.",
+        "Sintaxis y unidades compartidas verificadas. Usa la vista previa para probar las operaciones de las opciones elegidas.",
         "Syntaxe et unités partagées vérifiées. Lancez l’aperçu pour tester les opérations liées aux options choisies.",
     ),
     "Unsupported operations": ("Operaciones no admitidas", "Opérations non prises en charge"),
@@ -583,16 +607,36 @@ MANAGE_TEXTS = {
         "Les requêtes web nécessitent un enregistrement des réponses, images comprises.",
     ),
     "Choose input files and name any allowed outputs before previewing.": (
-        "Elija los archivos de entrada y nombre las salidas permitidas antes de la vista previa.",
+        "Elige los archivos de entrada y asigna nombres a las salidas permitidas antes de la vista previa.",
         "Choisissez les fichiers d’entrée et nommez les sorties autorisées avant l’aperçu.",
     ),
     "Run in the background to answer prompts.": (
-        "Ejecute en segundo plano para responder a las preguntas.",
+        "Ejecuta el guion en segundo plano para responder a las preguntas.",
         "Exécutez en arrière-plan pour répondre aux questions.",
     ),
     "Some script settings could not be read. Check the script properties.": (
-        "No se pudieron leer algunos ajustes. Revise las propiedades del guion.",
+        "No se pudieron leer algunos ajustes. Revisa las propiedades del guion.",
         "Certains paramètres sont illisibles. Vérifiez les propriétés du script.",
+    ),
+    "Search links are shared by everyone who can view movie details.": (
+        "Todos los que pueden ver la ficha de una película comparten estos enlaces de búsqueda.",
+        "Ces liens de recherche sont communs à toute personne qui peut consulter les fiches des films.",
+    ),
+    "Add site": ("Añadir sitio", "Ajouter un site"),
+    "Add separator": ("Añadir separador", "Ajouter un séparateur"),
+    "Selected site": ("Sitio seleccionado", "Site sélectionné"),
+    "Choose a field": ("Elegir un campo", "Choisir un champ"),
+    "Replace this draft with the standard list?": (
+        "¿Reemplazar este borrador por la lista estándar?",
+        "Remplacer ce brouillon par la liste standard ?",
+    ),
+    "Edit as text": ("Editar como texto", "Modifier en mode texte"),
+    "Edit as rows": ("Editar por filas", "Modifier par ligne"),
+    "Preview links": ("Vista previa de enlaces", "Aperçu des liens"),
+    "Sample links": ("Enlaces de ejemplo", "Exemples de liens"),
+    "Example movie: Night & Day (2001), directed by Léa Roy. No websites were contacted.": (
+        "Película de ejemplo: Night & Day (2001), dirigida por Léa Roy. No se contactó con ningún sitio web.",
+        "Film fictif : Night & Day (2001), réalisé par Léa Roy. Aucun site web n’a été contacté.",
     ),
     "Script language": ("Idioma del guion", "Langue du script"),
     "Script preferences for this session": (

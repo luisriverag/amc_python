@@ -1,6 +1,9 @@
 """Browser-local desktop preferences and navigation for the web catalog."""
 
+from .web_devices import DEVICE_CSS, DEVICE_SCRIPT, DEVICE_TEXTS
+
 DESKTOP_TEXTS = (
+    *DEVICE_TEXTS,
     "Add priority",
     "Move down",
     "No matching preferences",
@@ -50,7 +53,9 @@ DESKTOP_TEXTS = (
     "Search",
 )
 
-DESKTOP_SCRIPT = r"""
+DESKTOP_SCRIPT = (
+    DEVICE_SCRIPT
+    + r"""
 const desktopPrefs = {
   read(key, fallback) {
     try { return JSON.parse(localStorage.getItem("amc-ui-" + key)) ?? fallback; }
@@ -61,6 +66,8 @@ const desktopPrefs = {
     catch { /* Changes still work for the current page. */ }
   }
 };
+applyDevice();
+showJobAlert();
 const textScales = ["100","112.5","125","150"];
 const systemContrast = matchMedia("(prefers-contrast: more)");
 const systemMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -93,6 +100,7 @@ function accessibilityControl() {
   const size = document.createElement("label");
   const scale = document.createElement("select");
   for (const value of textScales) scale.add(new Option(value+"%",value));
+  scale.dataset.local="scale";
   size.append(say("Interface text size"),scale);
   panel.append(legend,help,size);
   const boxes = new Map();
@@ -100,6 +108,7 @@ function accessibilityControl() {
     const label = document.createElement("label");
     const box = document.createElement("input");
     box.type = "checkbox";
+    box.dataset.local=key;
     label.append(box,say(title));
     panel.append(label);
     boxes.set(key,box);
@@ -235,11 +244,13 @@ function refreshPanel() {
     const label = document.createElement("label");
     const box = document.createElement("input");
     box.type = "checkbox";
+    box.dataset.local=key;
     box.checked = desktopPrefs.read(key,key === "poll") === true;
     box.onchange = () => desktopPrefs.write(key,box.checked);
     label.append(box," ",say(caption));
     panel.append(label);
   }
+  jobOptions(panel);
   return panel;
 }
 
@@ -310,7 +321,10 @@ if (personalForm) {
   }
   const ask = option("Ask for the number", navigation.ask);
   const undo = option("Confirm undo", navigation.undo);
-  personalForm.querySelector("fieldset").after(panel,refreshPanel());
+  for (const [key,input] of Object.entries({keys,tint,ask,undo})) input.dataset.local=key;
+  personalForm.querySelector("fieldset").after(devicePanel(),panel,refreshPanel(),transferPanel());
+  if (personalForm.elements.after_add)
+    personalForm.elements.drop.closest("fieldset").after(pictureDefaults(personalForm));
   personalForm.prepend(appearancePanel(),accessibilityControl());
   paintTheme();
   const menu = document.createElement("nav");
@@ -376,6 +390,8 @@ if (personalForm) {
   }
   personalForm.onsubmit = event => {
     if (event.submitter?.value === "reset") {
+      for (const key of ["phone-layout","phone-size","tablet-layout","tablet-size","touch","interval","alerts"])
+        desktopPrefs.write(key,null);
       chooseTheme("Automatic");
       desktopPrefs.write("poll",true);
       desktopPrefs.write("log-refresh",false);
@@ -640,6 +656,7 @@ if (jobStatus) {
         if (current.signal.aborted) return;
         const next = doc.querySelector(".job-status");
         if (next.dataset.ready==="1") {
+          jobAlert();
           poll.requestSubmit();
           return;
         }
@@ -665,7 +682,10 @@ if (jobStatus) {
     }
     function schedule() {
       clearTimeout(timer);
-      if (box.checked && !document.hidden) timer = setTimeout(refresh,1800);
+      const notify = ["system","tab"].includes(desktopPrefs.read("alerts","off"));
+      const ms = Number(desktopPrefs.read("interval","2000"));
+      if (box.checked && (!document.hidden || notify))
+        timer = setTimeout(refresh,[5000,10000].includes(ms) ? ms : 2000);
     }
     box.onchange = () => {
       desktopPrefs.write("poll",box.checked);
@@ -711,8 +731,11 @@ document.addEventListener("submit", event => {
   }, 400);
 });
 """
+)
 
-DESKTOP_CSS = """
+DESKTOP_CSS = (
+    DEVICE_CSS
+    + """
 main:has(.job-status) .job-status {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:.45rem .8rem;border-top:3px solid var(--action)}
 .job-status :is(progress,div) {grid-column:1/-1}
 .job-percent {color:var(--action);font-size:1.2rem;font-variant-numeric:tabular-nums}
@@ -1019,3 +1042,4 @@ body header.catalog-header + header a:focus-visible {outline-color:var(--accent)
   html[data-high-contrast] :focus-visible {outline:3px solid #ffbd00!important;outline-offset:1px;box-shadow:0 0 0 6px #000!important}
 }
 """
+)

@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 from urllib.parse import urlencode
 
 from . import web_html as html
+from . import web_picture_settings
 from .model import Movie
 from .picture_tools import PictureResult
 from .script_choices import Choice, keep_choices, keep_previews, script_choices
@@ -160,7 +161,7 @@ def _chosen(previews: Sequence[ScriptMergePreview], form: dict[str, str]) -> dic
     movies = set()
     changes: dict[int, set[int]] = {}
     for name, value in form.items():
-        if name in {"csrf", "preview", "choose", "pictures"}:
+        if name in {"csrf", "preview", "choose", "pictures"} or name in web_picture_settings.FIELDS:
             continue
         found = re.fullmatch(r"movie_([0-9]{1,19})|change_([0-9]{1,19})_([0-9]{1,6})", name)
         if found is None or value != "1":
@@ -182,7 +183,12 @@ def apply_choices(
     kept = keep_previews(
         service.catalog.get, previews, _chosen(previews, form), service.catalog.metadata
     )
-    return apply_previews(service, kept, form.get("pictures", "store"))
+    return apply_previews(
+        service,
+        kept,
+        form.get("pictures", "store"),
+        settings=web_picture_settings.read_settings(form),
+    )
 
 
 def _row(kind: str, index: int, count: int, fields: str) -> str:

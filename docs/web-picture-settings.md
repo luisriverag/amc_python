@@ -1,0 +1,15 @@
+# Picture settings in the web editor
+
+To keep full-size covers and make small JPEGs for actors, choose **Store in the catalog** or a copy destination for both picture types during catalog import. In the preview, open **Picture size and format**. Leave Movie pictures unchanged. Under Extra pictures, set maximum width to 240 and select **Convert to JPEG**. Review the rows and choose **Apply changes**.
+
+| Source | Where to set limits | What changes |
+| --- | --- | --- |
+| Manual upload | Movie or Extra picture form | The uploaded image, after any crop. |
+| Catalog import | Preview, after choosing storage for each picture type | Incoming pictures selected for embedding or copying. A copy policy that excludes already stored pictures preserves them. |
+| Media folder | Preview, after choosing a copy or storage destination | Matching covers, or Extra pictures when importing matches as Extras. Link-only modes preserve the originals. |
+| Script | Script preview, under New pictures | Only new or replaced images included in the changes you apply. A script that supplies image data for a full-path link creates a copy first. |
+| HTML ZIP | Export → HTML, with **Movie and Extra pictures** | Copies in the archive retain their image format. Leave both Extra limits blank to inherit the movie limits. Enter either Extra limit to set independent bounds. |
+
+Width and height are optional whole numbers from 1 to 20,000 pixels. A single dimension limits only that side. The editor preserves aspect ratio and never enlarges a picture. JPEG conversion flattens transparency onto white. Animated images that need conversion are skipped and reported during import. The source files stay intact. Use **Manage pictures** for existing catalog images.
+
+With JavaScript and browser storage enabled, the browser remembers the last submitted dimensions and format separately for each import source and picture type. Saved choices expand automatically on the next preview. To reset them, clear both dimensions and select **Keep original format** before applying. Without browser storage, the controls still work for the current submission. HTML export uses the export form’s own remember option.

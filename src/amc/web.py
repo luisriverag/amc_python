@@ -38,11 +38,13 @@ from . import (
     web_import_review,
     web_maintenance,
     web_nfo,
+    web_picture_settings,
     web_postgres,
     web_presets,
     web_scan,
     web_script_bundle,
     web_script_settings,
+    web_search_sites,
     web_sqlite,
 )
 from . import web_html as html
@@ -2255,6 +2257,7 @@ main .catalog-tools details>div {{display:grid;grid-template-columns:repeat(auto
 {web_import_review.REVIEW_CSS}
 {web_presets.REPORT_CSS}
 {BUG_CSS if title == "Bugs" else ""}
+{web_search_sites.CSS if title == "Search site links" else ""}
 </style><script src='/catalog-keys.js' defer></script></head><body{body_attributes()}>{body}</body></html>""")
 
 
@@ -2983,6 +2986,7 @@ if (catalog) {
     + PICTURE_VIEWER_SCRIPT
     + TRANSFER_SCRIPT
     + MEDIA_SCRIPT
+    + web_search_sites.SCRIPT
     + """
 const dropZones = "[data-picture-form],label:has(input[type=file]),[data-drop-number]";
 if (document.querySelector(dropZones)) {
@@ -3669,23 +3673,10 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             elif path == "/manage/search-sites":
                 sites_path = service.path.parent / "web-search-sites.json"
                 sites = read_sites(sites_path) if sites_path.is_file() else state.search_sites
-                lines = "\n".join(
-                    s.name if s.separator else f"{s.name} | {s.address}" for s in sites
-                )
                 self._editor_page(
                     "Search site links",
-                    post_form(
-                        "/manage/search-sites",
-                        csrf,
-                        f"<input type='hidden' name='revision' value='{list_revision(sites)}'>"
-                        "<p>These links appear on each movie's detail page. "
-                        "One site per line: <code>Name | https://…?q=%s</code>. "
-                        "Use <code>%s</code> for the title, <code>[Year]</code>, "
-                        "<code>[Director]</code>, etc. for other fields. "
-                        "A line starting with <code>-</code> becomes a separator.</p>"
-                        f"<label>Sites<textarea name='sites' rows='12' cols='80' "
-                        f"style='font-family:monospace'>{html.escape(lines)}</textarea></label>"
-                        "<button>Save</button>",
+                    web_search_sites.editor(
+                        sites, service.catalog.metadata, list_revision(sites), csrf
                     ),
                 )
             elif path == "/manage/batch-edit":
@@ -4842,6 +4833,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 change.policy.get("plan"),
                 change.row_options is not None,
                 state.service.catalog,
+                web_picture_settings.import_controls(change.policy),
             )
             if reload_options is not None:
                 kind = "media" if change.action == "media" else "import"
@@ -5517,34 +5509,46 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     return None
                 raise ValueError("Unknown action.")
             if path == "/manage/search-sites":
-                import json as _json
-
-                raw_lines = form.get("sites", "").replace("\r\n", "\n").splitlines()
-                raw_sites = []
-                for line in raw_lines:
-                    line = line.strip()
-                    if not line:
-                        continue
-                    if "|" in line:
-                        name_part, _, addr_part = line.partition("|")
-                        raw_sites.append(SearchSite(name_part.strip(), addr_part.strip()))
-                    else:
-                        raw_sites.append(SearchSite(line))
-                sites = check_sites(raw_sites)
+                raw_sites = web_search_sites.submitted(form)
                 sites_path = service.path.parent / "web-search-sites.json"
                 current = read_sites(sites_path) if sites_path.is_file() else state.search_sites
-                if list_revision(current) != form.get("revision"):
+                revision = list_revision(current)
+                if revision != form.get("revision"):
                     self._editor_page(
                         "Search site links",
                         "<p role='alert'>This list changed after the form was opened. Open it and try again.</p>"
                         "<label>Sites<textarea readonly rows='12' cols='80'>"
-                        + html.escape(form.get("sites", ""))
+                        + html.escape(form.get("sites", web_search_sites.lines(raw_sites)))
                         + "</textarea></label><a href='/manage/search-sites'>Search site links</a>",
                         status=409,
                     )
                     return None
+                try:
+                    sites = check_sites(raw_sites)
+                except ValueError as error:
+                    self._editor_page(
+                        "Search site links",
+                        web_search_sites.editor(
+                            raw_sites,
+                            service.catalog.metadata,
+                            revision,
+                            csrf,
+                            error=str(error),
+                            form=form,
+                        ),
+                        status=422,
+                    )
+                    return None
+                if form.get("site_action") == "preview":
+                    self._editor_page(
+                        "Search site links",
+                        web_search_sites.editor(
+                            sites, service.catalog.metadata, revision, csrf, preview=True, form=form
+                        ),
+                    )
+                    return None
                 with _atomic_text(sites_path) as stream:
-                    _json.dump(site_records(sites), stream, ensure_ascii=False, indent=2)
+                    json.dump(site_records(sites), stream, ensure_ascii=False, indent=2)
                 state.search_sites = sites
                 return path
             if path == "/manage/custom-fields":
@@ -5704,7 +5708,10 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 pictures, following = None, ""
                 if change.action in {"merge", "import", "replace"}:
                     _, pictures = apply_catalog_import(
-                        service, change.action, change.incoming, change.policy
+                        service,
+                        change.action,
+                        change.incoming,
+                        web_picture_settings.with_settings(change.policy, form),
                     )
                 elif change.action == "maintenance":
                     web_maintenance.apply(
@@ -5719,7 +5726,11 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     return "/manage/custom-fields"
                 elif change.action == "media":
                     check_media_pictures(change.incoming, state.media_root)
-                    _, _, pictures = service.import_media(change.incoming, change.policy["choices"])
+                    _, _, pictures = service.import_media(
+                        change.incoming,
+                        change.policy["choices"],
+                        settings=web_picture_settings.read_settings(form),
+                    )
                 elif change.action == "script":
                     pictures = apply_choices(service, change.policy["previews"], form)
                     following = change.policy["next"]
@@ -6556,6 +6567,13 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             if foreign_form(self.headers):
                 self.send_error(403)
                 return
+            if action == "restore":
+                # Display backups must not alter local automation or storage choices.
+                previous = self._preferences()
+                for key in ("after_add", "card", "breaks", "break_text", "drop"):
+                    params.pop(key, None)
+                    if key in previous:
+                        params[key] = [previous[key]]
             try:
                 values = None if action == "reset" else preferences_from(params)
             except ValueError as error:
@@ -6566,7 +6584,11 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     status=422,
                 )
                 return
-            self._redirect("/", cookie=preferences_cookie(values, secure=self._secure()))
+            cookie = preferences_cookie(values, secure=self._secure())
+            if action == "restore":
+                self._json({"restored": True}, headers={"Set-Cookie": cookie})
+                return
+            self._redirect("/", cookie=cookie)
 
         def _print_report(self, service: CatalogService, query: str) -> None:
             form = {

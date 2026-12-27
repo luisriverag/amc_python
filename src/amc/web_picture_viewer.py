@@ -21,6 +21,11 @@ PICTURE_VIEWER_TEXTS = (
 )
 
 PICTURE_VIEWER_CSS = """
+[data-picture-settings] {margin:.75rem 0}
+[data-picture-settings] summary {font-weight:600;cursor:pointer}
+[data-picture-fit] {display:flex;flex-wrap:wrap;gap:.5rem 1rem;min-width:0;margin:.5rem 0}
+[data-picture-fit] label {display:grid;gap:.25rem;flex:1 1 11rem;min-width:0}
+[data-picture-fit] :is(input,select) {width:100%;min-width:0}
 button.open-picture {display:block;padding:0;border:0;background:transparent;cursor:zoom-in;
   align-self:start;max-width:100%;margin-inline:auto}
 button.open-picture img {display:block}
@@ -157,6 +162,21 @@ document.addEventListener("paste", event => {
   event.preventDefault();
   stageCatalogPicture(zone, image);
 });
+for (const group of document.querySelectorAll("[data-picture-fit]")) {
+  const key = "picture-" + group.dataset.pictureFit;
+  const saved = desktopPrefs.read(key, {}) || {};
+  const inputs = group.querySelectorAll("input,select");
+  for (const input of inputs) {
+    const value = saved[input.name];
+    if (input.type === "number" ? /^\d{1,5}$/.test(value) && +value >= 1 && +value <= 20000 : value === "1") {
+      input.value = value;
+      group.closest("details").open = true;
+    }
+  }
+  group.form.addEventListener("submit", () => {
+    desktopPrefs.write(key, Object.fromEntries([...inputs].map(input => [input.name, input.value])));
+  });
+}
 for (const form of document.querySelectorAll("[data-picture-form], [data-extra-upload]")) {
   const options = form.querySelector("[data-upload-options]");
   if (options) {

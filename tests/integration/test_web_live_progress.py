@@ -31,6 +31,8 @@ def test_live_scan_progress(catalog_browser, monkeypatch, interrupt):
         page.locator("[name=secret]").fill("test-editor-secret")
         page.locator("[name=secret]").press("Enter")
         page.wait_for_url(base + "/")
+        page.goto(base + "/preferences")
+        page.get_by_label("Job notifications").select_option("tab")
         page.goto(base + "/manage")
         page.get_by_role("button", name="Check catalog health in background").click()
         box = page.get_by_label("Refresh automatically")
@@ -56,6 +58,11 @@ def test_live_scan_progress(catalog_browser, monkeypatch, interrupt):
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             finish.set()
             page.get_by_text("No issues found. The catalog looks healthy.").wait_for()
+            banner = page.locator(".job-alert")
+            assert "Job update available" in banner.inner_text()
+            assert current not in banner.inner_text()
+            banner.get_by_role("button").click()
+            assert not banner.count()
         assert not errors
     finally:
         advance.set()

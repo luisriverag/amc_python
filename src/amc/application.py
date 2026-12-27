@@ -83,6 +83,7 @@ from .picture_tools import (
     PictureCopies,
     PictureJob,
     PictureResult,
+    PictureSettings,
     convert_pictures,
     export_pictures,
     export_with_pictures,
@@ -591,7 +592,11 @@ class CatalogService:
         return count, result
 
     def import_media(
-        self, movies: Iterable[Movie], choices: MediaChoices
+        self,
+        movies: Iterable[Movie],
+        choices: MediaChoices,
+        *,
+        settings: PictureSettings | None = None,
     ) -> tuple[int, int, PictureResult]:
         """Add movies from media files. Return how many were added and left out."""
         self._require_working_format(self.path)
@@ -610,7 +615,8 @@ class CatalogService:
             save(kept)
             return len(kept), left_out, PictureResult()
         rows = range(len(kept))
-        pictures = ImportPictures(choices.pictures)
+        settings = settings or PictureSettings()
+        pictures = ImportPictures(choices.pictures, settings=settings)
         if choices.pictures_as_extras:
             metadata = self.catalog.metadata
             xml = "amc_xml" in metadata and "native" not in metadata
@@ -621,7 +627,7 @@ class CatalogService:
                     row = new_supplementary_row(movie, xml=xml)
                     updated = row.update(movie, Path(movie.picture).stem, "", movie.picture)
                     kept[index] = replace(updated, picture="")
-            pictures = ImportPictures(extras=choices.pictures)
+            pictures = ImportPictures(extras=choices.pictures, settings=settings)
         result = place_pictures(self.path, Catalog(kept), pictures, rows, rows, save)
         return len(kept), left_out, result
 
@@ -1943,6 +1949,7 @@ class CatalogService:
         picture_problems: list[str] | None = None,
         max_width: int | None = None,
         max_height: int | None = None,
+        extra_limits: tuple[int | None, int | None] | None = None,
         unresized: list[str] | None = None,
         replace_files: bool = True,
     ) -> list[Path]:
@@ -1974,6 +1981,7 @@ class CatalogService:
             catalog_path=self.path,
             max_width=max_width,
             max_height=max_height,
+            extra_limits=extra_limits,
             unresized=unresized,
             all_movies=self.catalog,
             replace_files=replace_files,

@@ -252,6 +252,7 @@ def export_html_template(
     catalog_path: str | Path | None = None,
     max_width: int | None = None,
     max_height: int | None = None,
+    extra_limits: tuple[int | None, int | None] | None = None,
     unresized: list[str] | None = None,
     all_movies: Iterable[Movie] | None = None,
     replace_files: bool = True,
@@ -285,8 +286,11 @@ def export_html_template(
     extra_targets: dict[int, dict[int, Path]] = {}
     if extra_pictures and not copy_pictures:
         raise ValueError("Extra pictures are only copied together with movie pictures.")
-    resize = max_width is not None or max_height is not None
-    if resize:
+    if extra_limits is not None:
+        check_picture_size(*extra_limits)
+        if not extra_pictures:
+            raise ValueError("Choose movie and Extra pictures to set a separate Extra size.")
+    if max_width is not None or max_height is not None:
         check_picture_size(max_width, max_height)
         if not copy_pictures:
             raise ValueError("Pictures are only resized when they are copied.")
@@ -310,9 +314,10 @@ def export_html_template(
             data = _picture_data(poster, fallback, picture_problems)
             if data is None:
                 return None
-            if resize:
+            limits = extra_limits if extra and extra_limits is not None else (max_width, max_height)
+            if any(limits):
                 try:
-                    data = shrink_picture(data, max_width, max_height)
+                    data = shrink_picture(data, *limits)
                 except ValueError as error:
                     if unresized is not None:
                         unresized.append(f"{fallback}: Copied at its own size. {error}")

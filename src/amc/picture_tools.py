@@ -68,6 +68,27 @@ class PictureWorkCancelled(Exception):
 
 
 @dataclass(frozen=True)
+class PictureFit:
+    """Optional conversion when embedding or copying a new image."""
+
+    max_width: int | None = None
+    max_height: int | None = None
+    jpeg: bool = False
+
+    def __post_init__(self) -> None:
+        check_picture_size(self.max_width, self.max_height)
+
+
+@dataclass(frozen=True)
+class PictureSettings:
+    movies: PictureFit | None = None
+    extras: PictureFit | None = None
+
+    def for_row(self, row: int | None) -> PictureFit | None:
+        return self.movies if row is None else self.extras
+
+
+@dataclass(frozen=True)
 class PictureJob:
     action: str
     sources: frozenset[str] = frozenset(SOURCES)
@@ -83,6 +104,8 @@ class PictureJob:
     naming: PictureNaming | None = None
     # Only these movie numbers and Extra positions. None as a position is the movie itself.
     only: frozenset[tuple[int, int | None]] | None = None
+
+    settings: PictureSettings = PictureSettings()
 
     def check(self) -> None:
         if self.action not in ACTIONS:
@@ -146,6 +169,10 @@ def _wanted(item: _Item, job: PictureJob, exporting: bool = False) -> bool:
     """Return whether the action would do something, apart from checking a size."""
     if _SOURCE_BY_STATUS[item.status] not in job.sources:
         return False
+    if job.action in {"store", "catalog_folder", "pictures_folder"} and job.settings.for_row(
+        item.row
+    ):
+        return True
     if exporting and job.action in {"catalog_folder", "pictures_folder"}:
         return True
     return {
@@ -283,7 +310,7 @@ def picture_suffix(data: bytes) -> str:
     return suffix
 
 
-def _resize(data: bytes, suffix: str, job: PictureJob) -> tuple[bytes, str] | None:
+def _resize(data: bytes, suffix: str, job: PictureJob | PictureFit) -> tuple[bytes, str] | None:
     """Return the smaller or converted picture, or None when it already fits."""
     with Image.open(io.BytesIO(data)) as image:
         convert = job.jpeg and suffix != ".jpg"
@@ -345,6 +372,13 @@ def _convert(item: _Item, files: _Files, job: PictureJob) -> tuple[str, str | No
         found = files.find(link).resolve()
         return relative_link(found, files.catalog), None
     data, suffix = _read(item, files)
+    fit = job.settings.for_row(item.row)
+    if fit and job.action in {"store", "catalog_folder", "pictures_folder"}:
+        resized = _resize(data, suffix, fit)
+        if resized is not None:
+            data, suffix = resized
+        elif job.action == "store" and item.status == 1:
+            return None
     if job.action == "resize":
         resized = _resize(data, suffix, job)
         if resized is None:
@@ -542,7 +576,7 @@ def _run(
     files.metadata = catalog.metadata
     changed: list[Movie] = []
     # Movies that share a linked file keep sharing the new one.
-    shared: dict[str, tuple[str, str | None] | None] = {}
+    shared: dict[tuple[str, PictureFit | None], tuple[str, str | None] | None] = {}
     wanted = list(numbers)
     try:
         for done, number in enumerate(wanted):
@@ -556,7 +590,7 @@ def _run(
                 try:
                     if _stores_xml_extra(movie, item, job):
                         raise ValueError("XML Extras can only link to pictures.")
-                    key = item.holder.picture
+                    key = item.holder.picture, job.settings.for_row(item.row)
                     own_name = job.naming is not None and job.action != "rename"
                     if item.status == 1 or job.action == "remove" or own_name:
                         outcome = _convert(item, files, job)

@@ -9,7 +9,7 @@ from pathlib import Path
 from .catalog import Catalog
 from .identity import without_identities
 from .model import Movie
-from .picture_tools import PictureJob, PictureResult, convert_pictures
+from .picture_tools import PictureJob, PictureResult, PictureSettings, convert_pictures
 from .supplementary import supplementary_rows
 
 # What to do with each picture. The original program has the same list.
@@ -36,6 +36,7 @@ class ImportPictures:
     # Read linked files only from the catalog folder. The web server sets this.
     inside_only: bool = False
     folders: tuple[Path, ...] = ()
+    settings: PictureSettings = PictureSettings()
 
     def __post_init__(self) -> None:
         if self.movies not in IMPORT_PICTURES or self.extras not in IMPORT_PICTURES:
@@ -50,7 +51,14 @@ def _job(choice: str, include: str, rule: ImportPictures) -> PictureJob:
     if choice.endswith(_LINKED):
         choice = choice.removesuffix(_LINKED)
         sources -= {"stored"}
-    return PictureJob(choice, sources, include, inside_only=rule.inside_only, folders=rule.folders)
+    return PictureJob(
+        choice,
+        sources,
+        include,
+        inside_only=rule.inside_only,
+        folders=rule.folders,
+        settings=rule.settings,
+    )
 
 
 def place_pictures(

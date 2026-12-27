@@ -74,6 +74,7 @@ from .picture_tools import SOURCES as PICTURE_SOURCES
 from .sql_export import SqlLayout, sql_layout_from_text
 from .storage import load
 from .web_edit import post_form, suggestion_lists, text_input
+from .web_picture_settings import limits as _picture_limits
 from .web_presets import presets
 from .web_remember import remember_box
 from .web_template import preview_template as preview_template
@@ -695,6 +696,9 @@ def export_form(
         + select("html_pictures", "Copy pictures into the ZIP", HTML_PICTURES)
         + text("html_max_width", "Maximum picture width in pixels", kind="number")
         + text("html_max_height", "Maximum picture height in pixels", kind="number")
+        + text("html_extra_max_width", "Maximum Extra picture width in pixels", kind="number")
+        + text("html_extra_max_height", "Maximum Extra picture height in pixels", kind="number")
+        + "<p>Leave both Extra sizes blank to use the movie limits.</p>"
         + "</fieldset>"
         + _CSV_LISTS
         + remember_box()
@@ -735,15 +739,6 @@ def convert_pictures_form(
         + "<button name='preflight' value='1'>Preview</button><button>Change pictures</button>",
         attributes="class='workflow-form'",
     )
-
-
-def _picture_limits(form: Mapping[str, str], prefix: str = "") -> tuple[int | None, int | None]:
-    """Read the maximum width and height. A blank field means no limit."""
-    sides = [form.get(f"{prefix}{name}", "").strip() for name in ("max_width", "max_height")]
-    if any(side and not (side.isdecimal() and len(side) < 9) for side in sides):
-        raise ValueError("Enter picture sizes as whole numbers.")
-    width, height = (int(side) if side else None for side in sides)
-    return width, height
 
 
 def picture_job(form: dict[str, str], folders: tuple[Path, ...] = ()) -> PictureJob:
@@ -1304,6 +1299,7 @@ def _write_html(
     source.write_bytes(template.data if template else page.encode())
     problems: list[str] = []
     max_width, max_height = _picture_limits(form, "html_")
+    extra_limits = _picture_limits(form, "html_extra_")
     service.export_html_template(
         target,
         full_template=source,
@@ -1317,6 +1313,7 @@ def _write_html(
         picture_problems=problems,
         max_width=max_width,
         max_height=max_height,
+        extra_limits=extra_limits if extra_limits != (None, None) else None,
         unresized=problems,
     )
     source.unlink()
@@ -1352,7 +1349,17 @@ def export_bytes(
         html_pictures = form.get("html_pictures", "No") if kind == "html" else "No"
         if html_pictures not in HTML_PICTURES:
             raise ValueError("Choose which pictures to copy with the page.")
-        if kind == "html" and html_pictures == "No" and any(_picture_limits(form, "html_")):
+        if (
+            kind == "html"
+            and html_pictures != "Movie and Extra pictures"
+            and _picture_limits(form, "html_extra_") != (None, None)
+        ):
+            raise ValueError("Choose movie and Extra pictures to set a separate Extra size.")
+        if (
+            kind == "html"
+            and html_pictures == "No"
+            and _picture_limits(form, "html_") != (None, None)
+        ):
             raise ValueError("Choose pictures to copy before setting their size.")
         if template is not None and kind != "html":
             raise ValueError("AMC templates can only be used with HTML export.")

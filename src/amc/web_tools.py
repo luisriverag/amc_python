@@ -29,7 +29,7 @@ from .report_design import ACCENTS, ALIGNMENTS, WIDTHS
 from .report_design import FIELDS as REPORT_FIELDS
 from .report_design import SLOTS as REPORT_SLOTS
 from .schema_review import FieldPlan, current_default
-from .search_sites import SearchSite, search_links
+from .search_sites import SearchSite, fill_address
 from .sorting import SortKey, check_sort, sort_choices
 from .web_display import display_fields, is_display_key, stored_display
 from .web_edit import post_form, text_input
@@ -298,7 +298,7 @@ def with_preferences(
     params: dict[str, list[str]], preferences: Mapping[str, str]
 ) -> dict[str, list[str]]:
     """Apply stored display settings to a page address that names none itself."""
-    if not preferences or _DISPLAY_KEYS & params.keys():
+    if _DISPLAY_KEYS & params.keys():
         return params
     stored = {
         key: [value]
@@ -309,6 +309,10 @@ def with_preferences(
         # An address that chooses its groups brings all of their options.
         and not (key in GROUP_KEYS and params.keys() & set(GROUP_KEYS))
     }
+    for key, choices in (("layout", LAYOUTS), ("size", tuple(map(str, PAGE_SIZES)))):
+        value = params.get("screen_" + key, [""])[0]
+        if value in choices:
+            stored[key] = [value]
     return {**stored, **params}
 
 
@@ -361,7 +365,9 @@ def preferences_page(
                 },
                 preferences.get("after_add", ""),
             )
-            + "</fieldset>"
+            + "</fieldset><fieldset><legend>Shared settings</legend>"
+            "<a href='/manage/search-sites'>Search site links</a>"
+            "<a href='/manage/defaults'>Default values</a></fieldset>"
         )
     return (
         "<p>These settings apply to this browser only. They are used when you open the catalog "
@@ -721,12 +727,23 @@ def structure_summary(
 
 def search_list(sites: Iterable[SearchSite], movie: Movie, metadata: dict[str, object]) -> str:
     """Link the websites where people can look up a movie."""
-    links = "".join(
-        f"<li><a href='{html.escape(address, quote=True)}' rel='noopener noreferrer'>"
-        f"{html.escape(name)}</a></li>"
-        for name, address in search_links(sites, movie, metadata)
+    links: list[str] = []
+    divider = False
+    for site in sites:
+        if site.separator:
+            divider = bool(links)
+            continue
+        if divider:
+            links.append("<li role='separator' style='list-style:none'><hr></li>")
+            divider = False
+        address = fill_address(site, movie, metadata)
+        links.append(
+            f"<li><a href='{html.escape(address, quote=True)}' rel='noopener noreferrer'>"
+            f"{html.escape(site.name)}</a></li>"
+        )
+    return (
+        f"<h2>Search on the web</h2><ul class='search-links'>{''.join(links)}</ul>" if links else ""
     )
-    return f"<h2>Search on the web</h2><ul class='search-links'>{links}</ul>" if links else ""
 
 
 def with_drop_choice(preferences: Mapping[str, str], storage: str) -> dict[str, str]:

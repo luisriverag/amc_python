@@ -117,6 +117,7 @@ def load(
     csv_metadata: Mapping[str, object] | None = None,
     max_bytes: int | None = None,
     xml_encoding: str = "",
+    progress: Callable[[int], None] | None = None,
 ) -> Catalog:
     """Read a catalog. *xml_encoding* replaces the encoding that an XML file declares.
 
@@ -125,12 +126,12 @@ def load(
     path = Path(path)
     prefix = _read_prefix(path)
     if prefix[:NATIVE_HEADER_SIZE] in NATIVE_HEADERS:
-        return _load_native(path, native_encoding, native_limits)
+        return _load_native(path, native_encoding, native_limits, progress)
     if path.suffix.casefold() == ".amc" and not _looks_like_json(prefix):
         # Keep reporting useful native-header errors for malformed native files,
         # while retaining compatibility with JSON catalogs that older releases
         # allowed users to save with an .amc filename.
-        return _load_native(path, native_encoding, native_limits)
+        return _load_native(path, native_encoding, native_limits, progress)
     if path.suffix.casefold() in XML_SUFFIXES:
         return load_xml(path, max_bytes=max_bytes, encoding=xml_encoding, metadata=csv_metadata)
     if reads_as_csv(path):
@@ -142,6 +143,7 @@ def load(
             columns=csv_columns,
             layout=csv_format,
             metadata=csv_metadata,
+            progress=progress,
         )
     try:
         with path.open(encoding="utf-8-sig") as stream:
@@ -177,6 +179,8 @@ def load(
     for index, row in enumerate(rows):
         try:
             movies.append(Movie.from_dict(row))
+            if progress:
+                progress(index + 1)
         except (TypeError, ValueError) as error:
             raise ValueError(f"invalid movie at index {index}: {error}") from error
     return Catalog(movies, metadata=metadata)
@@ -215,8 +219,13 @@ def _looks_like_json(prefix: bytes) -> bool:
     return prefix.lstrip().startswith((b"{", b"["))
 
 
-def _load_native(path: Path, encoding: str, limits: NativeReadLimits | None) -> Catalog:
-    native = read_native_catalog(path, encoding=encoding, limits=limits)
+def _load_native(
+    path: Path,
+    encoding: str,
+    limits: NativeReadLimits | None,
+    progress: Callable[[int], None] | None = None,
+) -> Catalog:
+    native = read_native_catalog(path, encoding=encoding, limits=limits, progress=progress)
     gui_properties = native.properties.gui_properties
     app_metadata: dict[str, object] = {}
     settings, marker, encoded = gui_properties.rpartition(_NATIVE_APP_METADATA_MARKER)
@@ -606,6 +615,7 @@ def load_csv(
     columns: Mapping[str, str] | None = None,
     layout: CsvFormat = STANDARD_CSV,
     metadata: Mapping[str, object] | None = None,
+    progress: Callable[[int], None] | None = None,
 ) -> Catalog:
     """Load a CSV file. ``auto`` finds the encoding or the separator. See ``read_csv``."""
     path = Path(path)
@@ -620,6 +630,7 @@ def load_csv(
         columns=columns,
         layout=layout,
         metadata=metadata,
+        progress=progress,
     )
 
 

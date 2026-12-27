@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import csv
 import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import fields
 from pathlib import Path
@@ -216,6 +216,7 @@ def read_csv(
     columns: Mapping[str, str] | None,
     layout: CsvFormat = STANDARD_CSV,
     metadata: Mapping[str, object] | None = None,
+    progress: Callable[[int], None] | None = None,
 ) -> Catalog:
     """Load a CSV file whose headers use the names of AMC or of another program.
 
@@ -287,6 +288,8 @@ def read_csv(
         try:
             cells = dict(zip(names, row))
             movies.append(_movie(cells, found.fields, values, custom, layout))
+            if progress:
+                progress(len(movies))
         except (TypeError, ValueError) as error:
             raise ValueError(f"invalid CSV row {number}: {error}") from error
     for index, name in enumerate(names):

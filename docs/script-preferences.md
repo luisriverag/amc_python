@@ -10,7 +10,7 @@ identify the person who made an earlier choice.
 | Numeric options | Select **Remember numeric options for this session** before previewing. Choices apply only to that script and session. **Restore default values** clears the remembered choices. Signing out, revoking access or restarting ends access to them. |
 | Parameters, including search terms and credentials | Ordinary previews do not remember parameter inputs. **Configure automatic preview** explicitly keeps public parameters and options for one named script in the current session. Never enter secrets here. Scripts with sensitive parameters require manual entry. |
 | Live website access | The operator allows exact hostnames. Each manual, single-movie preview requires a new selection. Automatic previews stay offline. |
-| Pauses and stepping | These apply to the current preview only. |
+| Manager defaults | [Script preferences for this session](web-script-preferences.md) remembers a site language, recent-script selection, field protection and pausing at messages. Stepping only applies to the current preview. |
 | Script defaults | Changes made through **Script properties** or **Edit script** update the shared script file for everyone. |
 
 The server writes only filenames to `web-recent-scripts.json` beside the catalog.

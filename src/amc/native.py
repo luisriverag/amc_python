@@ -504,6 +504,7 @@ def read_native_catalog(
     *,
     encoding: str = "cp1252",
     limits: NativeReadLimits | None = None,
+    progress: Callable[[int], None] | None = None,
 ) -> NativeCatalog:
     """Read AMC 3.1–4.2 movie rows and source-derived AMC 4.2 extras."""
     path = Path(path)
@@ -517,7 +518,7 @@ def read_native_catalog(
         header = probe.read(NATIVE_HEADER_SIZE)
     version = identify_native_header(header, file_size=file_size)
     if version in {"1.0", "1.1", "2.1", "3.0"}:
-        return _read_legacy_catalog(path, version, encoding, limits)
+        return _read_legacy_catalog(path, version, encoding, limits, progress)
     movies: list[Movie] = []
     movie_extras: list[tuple[NativeExtra, ...]] = []
     total_picture_bytes = 0
@@ -546,12 +547,18 @@ def read_native_catalog(
                     offset=bounded.tell(),
                 )
             movies.append(movie)
+            if progress:
+                progress(len(movies))
             movie_extras.append(extras)
     return NativeCatalog(properties, tuple(movies), tuple(movie_extras))
 
 
 def _read_legacy_catalog(
-    path: Path, version: str, encoding: str, limits: NativeReadLimits
+    path: Path,
+    version: str,
+    encoding: str,
+    limits: NativeReadLimits,
+    progress: Callable[[int], None] | None = None,
 ) -> NativeCatalog:
     """Read the fixed-record AMC 1.0–3.0 layouts declared in movieclass_old.pas."""
     from .model import Movie
@@ -649,6 +656,8 @@ def _read_legacy_catalog(
                     f"invalid legacy native movie value: {error}", offset=offset
                 ) from error
             movies.append(movie)
+            if progress:
+                progress(len(movies))
     if version in {"1.0", "1.1", "2.1"}:
         _read_legacy_sidecars(path, movies, encoding, limits)
     return NativeCatalog(properties, tuple(movies), tuple(() for _ in movies))

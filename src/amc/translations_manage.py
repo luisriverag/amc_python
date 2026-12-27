@@ -1,6 +1,45 @@
 """Spanish and French texts of the web pages for editors."""
 
 MANAGE_TEXTS = {
+    "Cancel preview": ("Cancelar vista previa", "Annuler l’aperçu"),
+    "Read Kodi, DVD Profiler and GCstar files from the media or catalog folder.": (
+        "Lee archivos de Kodi, DVD Profiler y GCstar desde la carpeta multimedia o la del catálogo.",
+        "Lire les fichiers Kodi, DVD Profiler et GCstar du dossier multimédia ou du catalogue.",
+    ),
+    "Choose a folder inside the media or catalog folder.": (
+        "Elige una carpeta dentro de la carpeta multimedia o la del catálogo.",
+        "Choisissez un dossier dans le dossier multimédia ou celui du catalogue.",
+    ),
+    "Import NFO folder — preview": (
+        "Importar carpeta NFO — vista previa",
+        "Importer un dossier NFO — aperçu",
+    ),
+    "Skipped files: {count}": ("Archivos omitidos: {count}", "Fichiers ignorés : {count}"),
+    "No movies could be read from those files.": (
+        "No se pudo leer ninguna película de estos archivos.",
+        "Aucun film n’a pu être lu dans ces fichiers.",
+    ),
+    "Found {count} movie(s) in {total} file(s).": (
+        "Películas encontradas: {count} en {total} archivos.",
+        "Films trouvés : {count} dans {total} fichiers.",
+    ),
+    "Imported {count} movie(s) from {total} file(s).": (
+        "Películas importadas: {count} de {total} archivos.",
+        "Films importés : {count} depuis {total} fichiers.",
+    ),
+    "Import more": ("Importar más", "Importer d’autres fichiers"),
+    "Reading database rows…": (
+        "Leyendo filas de la base de datos…",
+        "Lecture des lignes de la base de données…",
+    ),
+    "Reading Jellyfin…": ("Leyendo Jellyfin…", "Lecture de Jellyfin…"),
+    "Preparing movie list…": (
+        "Preparando la lista de películas…",
+        "Préparation de la liste des films…",
+    ),
+    "Comparing movies…": ("Comparando películas…", "Comparaison des films…"),
+    "Reading catalog…": ("Leyendo el catálogo…", "Lecture du catalogue…"),
+    "Finding NFO files…": ("Buscando archivos NFO…", "Recherche de fichiers NFO…"),
     "{done} of {count} links checked.": (
         "{done} de {count} enlaces comprobados.",
         "{done} liens vérifiés sur {count}.",
@@ -556,7 +595,37 @@ MANAGE_TEXTS = {
         "Certains paramètres sont illisibles. Vérifiez les propriétés du script.",
     ),
     "Script language": ("Idioma del guion", "Langue du script"),
+    "Script preferences for this session": (
+        "Preferencias de scripts para esta sesión",
+        "Préférences des scripts pour cette session",
+    ),
+    "Default script language": (
+        "Idioma predeterminado de los scripts",
+        "Langue des scripts par défaut",
+    ),
+    "Open my most recent matching script without running it": (
+        "Abrir mi script más reciente que coincida con el filtro sin ejecutarlo",
+        "Ouvrir mon dernier script correspondant au filtre sans l’exécuter",
+    ),
+    "Save for this session": ("Guardar para esta sesión", "Enregistrer pour cette session"),
+    "Reset script preferences": (
+        "Restablecer las preferencias de scripts",
+        "Réinitialiser les préférences des scripts",
+    ),
     "Show scripts": ("Mostrar guiones", "Afficher les scripts"),
+    "Keep these scripts": ("Guardar estos scripts", "Conserver ces scripts"),
+    "These scripts and your edits are temporary until you save them to the catalog’s Scripts folder.": (
+        "Los scripts y tus cambios son temporales hasta que los guardes en la carpeta Scripts del catálogo.",
+        "Ces scripts et vos modifications sont temporaires jusqu’à leur enregistrement dans le dossier Scripts du catalogue.",
+    ),
+    "Cannot read the Scripts folder. Check its permissions.": (
+        "No se puede leer la carpeta Scripts. Comprueba los permisos.",
+        "Impossible de lire le dossier Scripts. Vérifiez ses permissions.",
+    ),
+    "Cannot keep scripts. Check that the Scripts folder is empty and writable.": (
+        "No se pueden guardar los scripts. Comprueba que la carpeta Scripts esté vacía y permita la escritura.",
+        "Impossible de conserver les scripts. Vérifiez que le dossier Scripts est vide et accessible en écriture.",
+    ),
     "No scripts are installed on this server.": (
         "No hay guiones instalados en este servidor.",
         "Aucun script n’est installé sur ce serveur.",

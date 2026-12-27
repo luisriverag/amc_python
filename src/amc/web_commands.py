@@ -140,6 +140,14 @@ COMMAND_TEXTS = (
 COMMAND_CSS = """
 .command-bar {display:flex;align-items:center;gap:.2rem;max-width:96rem;margin:auto;padding:.3rem 1rem 0;flex-wrap:wrap}
 .command-bar:empty {display:none}
+.command-bar button.side-toggle {padding:.45rem .55rem;margin-right:.45rem;line-height:1;position:relative}
+.command-bar .side-toggle svg {display:block;stroke:currentColor;stroke-width:2;stroke-linecap:round;width:1.28rem;height:1.28rem}
+.command-bar .side-toggle::after {content:"";position:absolute;right:-.35rem;top:20%;bottom:20%;border-right:1px solid var(--line)}
+.command-bar .side-toggle[aria-expanded=true] {color:var(--action);background:var(--tint)}
+.catalog-workspace .running-jobs {display:flex;flex-wrap:wrap;gap:.45rem;margin:0 0 .45rem}
+.running-jobs a {display:flex;gap:.5rem;align-items:center;color:var(--action);background:var(--tint);padding:.4rem .65rem;font-size:.9rem;font-weight:600;text-decoration:none;border:1px solid currentColor;border-radius:.4rem}
+.running-jobs a::before {content:"";border-radius:50%;width:.55rem;height:.55rem;background:currentColor}
+.running-jobs a:hover {text-decoration:underline}
 .command-bar details {position:relative}
 .command-bar summary {list-style:none}
 .command-bar summary::-webkit-details-marker {display:none}
@@ -637,7 +645,9 @@ function setupCommands(bar) {
     });
     menus.push(menu);
   }
-  bar.prepend(...menus);
+  const sidebar = bar.querySelector(".side-toggle");
+  if (sidebar) sidebar.after(...menus);
+  else bar.prepend(...menus);
   document.addEventListener("click", event => {
     if (!event.target.closest(".command-bar details")) closeMenus();
   });

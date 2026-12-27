@@ -655,6 +655,9 @@ menu and toolbar item order.
 - [x] Add independently scrolling panes, configurable toolbar commands and preview sections.
 - [x] Add cancellable background previews for media import, cleanup, rollback,
   rescanning and catalog health checks.
+- [x] Show progress and cancellation for background import previews and script prompts.
+- [x] Bring theme, accessibility and automatic refresh into searchable browser preferences.
+- [ ] Address [preference gaps](web-preferences-audit.md), including numeric ordering, image conversion and browser settings reset.
 - [ ] Verify navigation and accessibility on physical narrow touch devices and screen readers.
 
 ## Full script compatibility

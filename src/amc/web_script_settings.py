@@ -8,10 +8,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import web_html as html
-from .script_properties import read_script
+from .script_properties import language_names, languages_of, read_script
 from .script_web import ScriptWeb
 from .scripts import ScriptInfo, configure_script, sensitive_parameter
-from .web_scripts import script_revision
+from .web_edit import post_form
+from .web_scripts import language_label, script_revision
+from .web_tools import _box
 
 
 def server_hosts() -> tuple[str, ...]:
@@ -27,6 +29,63 @@ def protected(info: ScriptInfo) -> bool:
     return any(
         sensitive_parameter(p.name) or sensitive_parameter(p.description) for p in info.parameters
     )
+
+
+@dataclass(frozen=True)
+class ManagerPreferences:
+    """Only site languages declared by installed scripts and three switches."""
+
+    language: str = ""
+    recent: bool = False
+    protect: bool = False
+    pause: bool = False
+
+    @classmethod
+    def from_form(cls, scripts: Mapping[str, Path], form: Mapping[str, str]) -> ManagerPreferences:
+        language = form.get("default_language", "")
+        if language and (
+            len(language) > 100
+            or language not in language_names(languages_of(scripts.values()).values())
+        ):
+            raise ValueError("Choose one of the listed preferences.")
+        return cls(
+            language,
+            form.get("open_recent") == "1",
+            form.get("default_protect") == "1",
+            form.get("default_pause") == "1",
+        )
+
+    def panel(self, csrf: str, names: tuple[str, ...], context: dict[str, str]) -> str:
+        options = "".join(
+            f"<option value='{html.escape(name, quote=True)}'{' selected' if name == self.language else ''}>"
+            f"{language_label(name)}</option>"
+            for name in names
+            if len(name) <= 100
+        )
+        kept = "".join(
+            f"<input type='hidden' name='{key}' value='{html.escape(value, quote=True)}'>"
+            for key, value in context.items()
+            if value
+        )
+        body = (
+            kept
+            + "<label>Default script language <select name='default_language'>"
+            + "<option value=''>All languages</option>"
+            + options
+            + "</select></label>"
+            + _box(
+                "open_recent", "Open my most recent matching script without running it", self.recent
+            )
+            + _box("default_protect", "Protect non-empty fields from clearing", self.protect)
+            + _box("default_pause", "Pause at script messages (background)", self.pause)
+            + "<button name='manager_preferences' value='save'>Save for this session</button>"
+            + "<button name='manager_preferences' value='reset'>Reset script preferences</button>"
+        )
+        return (
+            "<details><summary>Script preferences for this session</summary>"
+            + post_form("/manage/scripts/defaults", csrf, body)
+            + "</details>"
+        )
 
 
 @dataclass(frozen=True)

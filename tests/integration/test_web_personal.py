@@ -229,3 +229,48 @@ def test_shared_navigation(catalog_browser):
     page.context.clear_cookies()
     page.goto(base + "/statistics")
     assert page.locator("#catalog-menu a[href='/edit/new']").count() == 0
+
+
+def test_theme_and_refresh_preferences(catalog_browser):
+    browser, base = catalog_browser
+    page = browser.new_context(
+        viewport={"width": 360, "height": 780}, color_scheme="light"
+    ).new_page()
+    page.set_default_timeout(4000)
+    page.goto(base + "/login")
+    page.locator("[name=secret]").fill("test-editor-secret")
+    page.locator("[name=secret]").press("Enter")
+    page.wait_for_url(base + "/")
+    other = page.context.new_page()
+    other.goto(base + "/")
+    page.goto(base + "/preferences")
+    assert page.get_by_role("button", name="Dark", exact=True).bounding_box()["y"] < 650
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    search = page.get_by_placeholder("Search preferences")
+    search.fill("dark")
+    assert page.locator(".preferences-nav a:visible").all_text_contents() == ["Theme"]
+    page.get_by_role("button", name="Dark", exact=True).click()
+    other.wait_for_selector("html[data-theme=dark]")
+    assert other.locator(".theme-setting select").input_value() == "Dark"
+    page.reload()
+    assert page.locator(".theme-options [aria-pressed=true]").inner_text() == "Dark"
+    page.get_by_role("button", name="Automatic", exact=True).click()
+    page.wait_for_selector("html[data-theme=light]")
+    page.emulate_media(color_scheme="dark")
+    page.wait_for_selector("html[data-theme=dark]")
+    page.get_by_label("Refresh background jobs automatically").uncheck()
+    page.get_by_label("Refresh the Bugs log").check()
+    page.goto(base + "/bugs")
+    page.get_by_label("Refresh automatically").uncheck()
+    page.goto(base + "/preferences")
+    assert not page.get_by_label("Refresh the Bugs log").is_checked()
+    assert not page.get_by_label("Refresh background jobs automatically").is_checked()
+    page.get_by_role("button", name="Light", exact=True).click()
+    page.get_by_label("Refresh the Bugs log").check()
+    page.locator("button[name=save][value=reset]").click()
+    page.wait_for_url(base + "/")
+    page.goto(base + "/preferences")
+    assert page.locator(".theme-options [aria-pressed=true]").inner_text() == "Automatic"
+    assert not page.get_by_label("Refresh the Bugs log").is_checked()
+    assert page.get_by_label("Refresh background jobs automatically").is_checked()
+    page.context.close()

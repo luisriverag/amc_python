@@ -1,6 +1,45 @@
 """Spanish and French texts of the web pages that everyone can see."""
 
 WEB_TEXTS = {
+    "Automatic follows your device. Changes here apply immediately in this browser.": (
+        "Automático sigue el tema del dispositivo. Los cambios se aplican de inmediato en este navegador.",
+        "Le mode automatique suit le thème de votre appareil. Les modifications s’appliquent immédiatement dans ce navigateur.",
+    ),
+    "Refresh background jobs automatically": (
+        "Actualizar las tareas en segundo plano automáticamente",
+        "Actualiser automatiquement les tâches en arrière-plan",
+    ),
+    "Refresh the Bugs log every 10 seconds": (
+        "Actualizar el registro de errores cada 10 segundos",
+        "Actualiser le journal des erreurs toutes les 10 secondes",
+    ),
+    "Log refresh stopped. Choose Refresh to retry.": (
+        "Se detuvo la actualización del registro. Pulsa Actualizar para reintentar.",
+        "Actualisation du journal interrompue. Cliquez sur Actualiser pour réessayer.",
+    ),
+    "Ctrl+Shift+P / ⌘+Shift+P": ("Ctrl+Mayús+P / ⌘+Mayús+P", "Ctrl+Maj+P / ⌘+Maj+P"),
+    "Shift+F10": ("Mayús+F10", "Maj+F10"),
+    "F6 / Shift+F6": ("F6 / Mayús+F6", "F6 / Maj+F6"),
+    "Page Up / Page Down": ("Re Pág / Av Pág", "Page préc. / Page suiv."),
+    "Server uptime": ("Tiempo en servicio", "Durée de fonctionnement"),
+    "Media root": ("Carpeta multimedia", "Dossier des médias"),
+    "Accessible": ("Accesible", "Accessible"),
+    "Unavailable": ("No disponible", "Indisponible"),
+    "Additional picture roots": (
+        "Carpetas de imágenes adicionales",
+        "Dossiers d’images supplémentaires",
+    ),
+    "Requests": ("Solicitudes", "Requêtes"),
+    "HTTP errors": ("Errores HTTP", "Erreurs HTTP"),
+    "Median response": ("Mediana de respuesta", "Réponse médiane"),
+    "Slowest response": ("Respuesta más lenta", "Réponse la plus lente"),
+    "All requests": ("Todas", "Toutes"),
+    "Search log": ("Buscar en el registro", "Rechercher dans le journal"),
+    "Newest first": ("Más recientes primero", "Plus récentes en premier"),
+    "Slowest first": ("Más lentas primero", "Plus lentes en premier"),
+    "Time (UTC)": ("Hora (UTC)", "Heure (UTC)"),
+    "Request": ("Solicitud", "Requête"),
+    "Duration": ("Duración", "Durée"),
     "Cycle between search, movie list and preview": (
         "Alternar entre búsqueda, lista de películas y vista previa",
         "Passer de la recherche à la liste des films et à l’aperçu",
@@ -37,7 +76,26 @@ WEB_TEXTS = {
         "No hay preferencias coincidentes",
         "Aucune préférence correspondante",
     ),
+    "Elapsed time": ("Tiempo transcurrido", "Temps écoulé"),
+    "Cancelling…": ("Cancelando…", "Annulation en cours…"),
+    "Automatic refresh stopped. Check progress manually or try again.": (
+        "La actualización automática se detuvo. Comprueba el progreso manualmente o vuelve a intentarlo.",
+        "L’actualisation automatique s’est arrêtée. Vérifiez la progression manuellement ou réessayez.",
+    ),
     "Refresh automatically": ("Actualizar automáticamente", "Actualiser automatiquement"),
+    "Accessibility": ("Accesibilidad", "Accessibilité"),
+    "Interface text size": ("Tamaño del texto de la interfaz", "Taille du texte de l’interface"),
+    "High contrast": ("Alto contraste", "Contraste élevé"),
+    "Underline links": ("Subrayar enlaces", "Souligner les liens"),
+    "Reduce motion": ("Reducir movimiento", "Réduire les animations"),
+    "Changes apply immediately in this browser. System settings for contrast and motion still apply.": (
+        "Los cambios se aplican de inmediato en este navegador. Se respetan los ajustes de contraste y movimiento del sistema.",
+        "Les modifications s’appliquent immédiatement dans ce navigateur. Les réglages de contraste et d’animation du système restent actifs.",
+    ),
+    "Reset accessibility settings": (
+        "Restablecer ajustes de accesibilidad",
+        "Réinitialiser les paramètres d’accessibilité",
+    ),
     "Search preferences": ("Buscar preferencias", "Rechercher dans les préférences"),
     "Add priority": ("Añadir prioridad", "Ajouter une priorité"),
     "Read duration, resolution and track languages from a single video": (

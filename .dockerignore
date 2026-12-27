@@ -7,3 +7,10 @@
 !src/amc/**
 **/__pycache__
 **/*.pyc
+!tools/packaging/build_extras.py
+!tools/packaging/extras/amc-4.2.3.3-scripts.zip
+!tools/packaging/extras/Add Actor Extra.ifs
+!tools/packaging/extras/GPL-3.0.txt
+!tools/packaging/extras/README.md
+!tests/fixtures/script-runtime/omdb.ifs
+!tests/fixtures/scripts/PROVENANCE.md

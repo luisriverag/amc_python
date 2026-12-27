@@ -235,3 +235,68 @@ def test_configured_preview_uses_public_parameters_after_add(tmp_path):
         assert "Session preview" in page.locator(".script-values").first.inner_text()
         assert load(service.path).get(2).comments == ""
         browser.close()
+
+
+def test_manager_preferences_filter_and_open_recent_without_running(tmp_path, monkeypatch):
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(Movie(title="Heat"))
+    monkeypatch.setenv("AMC_WEB_SCRIPT_HOSTS", "movies.example")
+    for language in ("EN", "FR"):
+        (tmp_path / f"{language}.ifs").write_text(
+            f"(*\n[Infos]\nLanguage={language}\n*)\nbegin SetField(fieldComments,'updated'); end."
+        )
+    endpoint = "/manage/scripts/defaults"
+    manager = "/manage/scripts"
+    with editor_server(service, scripts_dir=tmp_path) as request:
+        cookie, csrf = login(request)
+        other, _ = login(request)
+        form = {
+            "manager_preferences": "save",
+            "default_language": "FR",
+            "default_protect": "1",
+            "default_pause": "1",
+            "open_recent": "1",
+            "live_0": "1",
+            "parameter_Query": "secret query",
+            "debug": "1",
+            "numbers": "1",
+            "scope": "Selected",
+        }
+        assert request(endpoint, cookie=cookie, form=form)[0] == 403
+        form["csrf"] = csrf
+        assert (
+            request(endpoint, cookie=cookie, form={**form, "default_language": "unknown"})[0] == 422
+        )
+        status, headers, _ = request(endpoint, cookie=cookie, form=form)
+        assert status == 303
+        assert headers["Location"] == "/manage/scripts?numbers=1&scope=Selected"
+        page = request(manager, cookie=cookie)[2]
+        assert b"FR.ifs" in page and b"EN.ifs" not in page
+        assert b"Preview script" not in page
+        assert not (tmp_path / "web-recent-scripts.json").exists()
+        for name in ("FR.ifs", "EN.ifs"):
+            assert (
+                request(PREVIEW, cookie=cookie, form=dict(csrf=csrf, numbers="1", script=name))[0]
+                == 200
+            )
+        page = request(manager, cookie=cookie)[2]
+        assert b"name='script' value='FR.ifs'" in page
+        assert b"name='protect_fields' value='1' checked" in page
+        assert b"name='stop_messages' value='1' checked" in page
+        assert b"name='debug' value='1' checked" not in page
+        assert b"name='live_0' value='1' autocomplete='off' checked" not in page
+        assert b"secret query" not in page and b"data-auto-preview" not in page
+        assert b"Preview script" not in request(manager + "?language=", cookie=cookie)[2]
+        assert b"<option value='EN.ifs'" in request(manager + "?language=", cookie=cookie)[2]
+        assert b"Preview script" not in request(manager, cookie=other)[2]
+        assert (
+            b"name='protect_fields' value='1' checked"
+            not in request(manager + "?script=FR.ifs", cookie=other)[2]
+        )
+        assert (
+            request(endpoint, cookie=cookie, form=dict(csrf=csrf, manager_preferences="reset"))[0]
+            == 303
+        )
+        page = request(manager, cookie=cookie)[2]
+        assert b"Preview script" not in page and b"<option value='EN.ifs'" in page
+        assert not load(service.path).get(1).comments

@@ -143,6 +143,28 @@ Environment variables must be supplied again for future Compose commands.
 Use the same Compose project and file to recreate the editor after pulling updates.
 Running the default Compose file again switches back to the read-only service.
 
+### Bundled scripts in the editor
+
+After updating the checkout, rebuild the editor with `docker compose up -d --build`
+if your private `.env` selects `compose.editor.yaml`. Open **Script Manager**.
+The image includes the desktop Extras package with 112 original AMC 4.2.3.3
+scripts, four shared units, the corrected OMDb script and Add Actor Extra.
+License texts and the source inventory are in `/app/extras` in the image.
+Bundling does not run scripts or enable website access. Provider compatibility
+varies. Review previews before applying changes.
+
+If `/data/Scripts` is missing or empty, the editor works on private copies
+in temporary memory. **Keep these scripts** saves the entire set, including
+your edits, to `Scripts` in the mounted data folder. Save before stopping or
+restarting the container to retain edits. This requires a writable data
+folder and an empty writable Scripts folder if one already exists.
+
+A nonempty Scripts folder takes precedence. The editor does not merge or
+replace your files, including on an image upgrade. To inspect the packaged
+versions separately, run `docker compose cp amc:/app/extras ./amc-extras`
+with a new destination. Stop the editor before manually copying selected
+scripts and their shared units into your existing folder.
+
 ### Optional HTTPS access for website scripts
 
 Website previews use uploaded response recordings by default. To allow direct

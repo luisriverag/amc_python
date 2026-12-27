@@ -5,6 +5,7 @@ from __future__ import annotations
 import secrets
 import time
 from collections.abc import Callable
+from contextvars import copy_context
 from threading import BoundedSemaphore, Event, Thread
 
 from . import web_html as html
@@ -12,15 +13,23 @@ from .model import Movie
 from .web_edit import post_form
 from .web_health import Report
 from .web_maintenance import TITLES, Review
+from .web_nfo import NfoPreview
+from .web_workflows import ImportPreview
 from .write_guard import Revision
 
-Result = list[Movie] | Review | Report
+Result = list[Movie] | Review | Report | NfoPreview | ImportPreview
+IMPORT = "/manage/import"
+NFO = "/manage/import-nfo"
 MEDIA = "/manage/media"
 HEALTH = "/manage/health"
 _EXPIRED = "This preview expired. Preview the changes again."
 
 
 def title(path: str) -> str:
+    if path == IMPORT:
+        return "Import catalog"
+    if path == NFO:
+        return "Import NFO folder"
     if path == MEDIA:
         return "Import media folder"
     if path == HEALTH:
@@ -63,6 +72,16 @@ class Scan:
         ready = self.ready.is_set()
         if ready:
             status = html.shown(self.failure or "Scan finished")
+        elif phase == "read":
+            status = html.shown("Reading catalog…") + f" {done}"
+        elif phase == "query":
+            status = html.shown("Reading database rows…") + f" {done}"
+        elif phase == "jellyfin":
+            status = html.shown("Reading Jellyfin…") + f" {done}"
+        elif phase == "prepare":
+            status = html.shown("Preparing movie list…") + f" {done} / {total}"
+        elif phase == "compare":
+            status = html.shown("Comparing movies…") + (f" {done} / {total}" if total else "")
         elif phase == "discover":
             status = html.shown("Finding media files…") + f" {done}"
         elif phase == "links":
@@ -76,6 +95,10 @@ class Scan:
             status = html.shown(message, done=done, count=total)
         elif self.path in {MEDIA, "/manage/rescan"}:
             status = html.shown("Finding media files…")
+        elif self.path == IMPORT:
+            status = html.shown("Reading catalog…")
+        elif self.path == NFO:
+            status = html.shown("Finding NFO files…")
         elif self.path == "/manage/rollback":
             status = html.shown("Checking the backups…")
         else:
@@ -85,9 +108,12 @@ class Scan:
             value = " value='1' max='1'"
         seconds = int((self.finished or time.monotonic()) - self.started)
         clock = "" if ready else f" data-elapsed='{seconds}'"
+        attributes = f"data-done='{done}' data-total='{total}'"
+        if ready:
+            attributes += " data-ready='1'"
         label = "Open preview" if ready and not self.failure else "Check progress"
         return (
-            f"<section class='job-status'><p role='status' id='processed'>{status}</p>"
+            f"<section class='job-status' {attributes}><p role='status' id='processed'>{status}</p>"
             f"<progress aria-labelledby='processed'{value}></progress>"
             f"<div><bdi>{html.escape(name)}</bdi><time{clock}>{seconds} s</time></div></section>"
             + post_form(
@@ -134,7 +160,7 @@ class MediaScans:
         elif scan.version != version:
             self.stop(owner)
             raise ValueError("The catalog changed. Preview the changes again.")
-        elif scan.ready.is_set():
+        elif form.get("status_only") != "1" and scan.ready.is_set():
             self.stop(owner)
             if scan.failure:
                 raise ValueError(scan.failure)
@@ -166,7 +192,7 @@ class MediaScans:
                 self.slots.release()
 
         try:
-            Thread(target=run, daemon=True).start()
+            Thread(target=copy_context().run, args=(run,), daemon=True).start()
         except RuntimeError:
             self.stop(owner)
             self.slots.release()

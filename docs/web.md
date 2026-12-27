@@ -411,6 +411,19 @@ Order up to eight standard or custom fields, set the font size and group
 movies by a field. Each group can start on a fresh page.
 Native FreeReport files are unsupported.
 
+**Preview in background** lets you monitor an import after uploading a file or
+selecting a database, Jellyfin or NFO source. For NFO, Kodi, DVD Profiler
+and GCstar folders, relative paths start at the configured media root.
+Absolute paths must stay inside that root or the catalog directory.
+Review the preview before applying. **Import all** runs directly.
+
+Return to a running job from the catalog in the same editor session. The
+progress view shows elapsed time and work completed when the total is known.
+A script can pause for an answer. Cancel stops at the next checkpoint.
+Database queries support interruption, but a blocking read or parser may
+need to finish. Uploads, foreground imports and final saves cannot be
+cancelled through the progress view.
+
 **Scan in background** shows file progress during media import. Return to
 the media import page in the same session to resume checking the scan.
 **Clean Selection**, **Rescan Media** and **Selective Rollback** also
@@ -543,7 +556,12 @@ to add one more. In a CSV import, enter `Place=custom:Shelf` to fill a custom fi
 
 ### Browser Script Manager
 
-Start the authenticated editor with `--scripts-dir PATH` to make scripts
+The [Compose editor](deployment.md#bundled-scripts-in-the-editor) includes
+scripts. Choose **Keep these scripts** to copy them to an empty mounted
+Scripts folder. See [session preferences](web-script-preferences.md) for
+language, opening recent scripts, field protection and message pauses.
+
+For a separate installation, start the authenticated editor with `--scripts-dir PATH` to make scripts
 installed by the server operator available under **Manage catalog → Script
 Manager**. Put any companion Pascal units beside the scripts.
 
@@ -709,11 +727,28 @@ Sign in as an editor and open **Bugs** between **Preferences** and **Help**.
 Check the catalog format, folder permissions, reload status, script count and
 template availability. The page checks up to 100 linked posters and 50 templates.
 Reproduce a problem, then choose **Refresh**, **Errors only** or **Download log**.
+Sort by newest or slowest and use **Search log** to narrow the visible rows.
+The download respects **Errors only**. Search text stays in the browser and
+does not narrow the download. Automatic refresh checks every ten seconds
+while the tab is visible.
 The server keeps the latest 250 requests in memory across sessions until restart.
 Entries include UTC time, route pattern, status, response timing and available
 exception type and code location. They omit request values and exception messages.
 
 ## Preferences, Help and updates
+
+Open **Preferences → Theme** and choose **Automatic** to follow your device,
+or select **Light** or **Dark**. **Workspace** offers the same choice.
+Under **Accessibility**, adjust text size, contrast, link underlining and
+animation. Changes apply immediately across tabs on the same origin.
+**Refresh automatically** sets separate defaults for job progress (on)
+and the Bugs log (off). You can change either on its own page.
+
+These controls use local storage. **Use the standard settings** resets the
+form, navigation, theme, accessibility and refresh choices. Named workspaces
+and remembered task choices stay intact. **Reset accessibility settings**
+resets just those controls. See the [preferences comparison](web-preferences-audit.md)
+for catalog defaults, shared editor settings and browser storage.
 
 **Preferences** sets the layout, rows, sorting, groups, table columns and widths that the
 catalog page starts with, and the language of every page and report. The

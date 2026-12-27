@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from email import policy
 from email.parser import BytesParser
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from . import web_html as html
 from . import web_postgres, web_sqlite
@@ -78,6 +78,9 @@ from .web_presets import presets
 from .web_remember import remember_box
 from .web_template import preview_template as preview_template
 from .web_tools import SCOPES, UPLOAD_STORAGE, html_separator, sort_fields, sort_keys
+
+if TYPE_CHECKING:
+    from .web_scan import Scan
 
 UPLOAD_LIMIT = 32 * 1024 * 1024
 FORM_LIMIT = 512 * 1024
@@ -167,6 +170,9 @@ def _match_choices(metadata: dict[str, object]) -> dict[str, str]:
     )
 
 
+_BACKGROUND = "<label><input type='checkbox' name='background' value='1' checked> Preview in background</label>"
+
+
 def jellyfin_form(csrf: str) -> str:
     """The host chooses the server and key. Neither belongs in a browser form."""
     if not os.getenv("AMC_JELLYFIN_URL") or not os.getenv("JELLYFIN_API_KEY"):
@@ -179,13 +185,14 @@ def jellyfin_form(csrf: str) -> str:
             "<input type='hidden' name='import_from' value='jellyfin'>"
             + _tick("posters", "Also get the posters", {})
             + _tick("update", "Update matching movies", {})
+            + _BACKGROUND
             + "<button>Preview import</button>",
             attributes="class='workflow-form'",
         )
     )
 
 
-def read_jellyfin(*, posters: bool) -> Catalog:
+def read_jellyfin(*, posters: bool, job: Scan | None = None) -> Catalog:
     """Fetch only from the operator's endpoint. Do not expose remote error details."""
     from .connectors import jellyfin_movies
 
@@ -194,6 +201,15 @@ def read_jellyfin(*, posters: bool) -> Catalog:
     if not (server and token):
         raise ValueError("Ask the server administrator to configure Jellyfin import.")
     try:
+        if job is not None:
+            job.update(0, 0, "", "jellyfin")
+            return jellyfin_movies(
+                server,
+                token,
+                pictures=posters,
+                cancel=job.cancel,
+                progress=lambda done: job.update(done, 0, "", "jellyfin"),
+            )
         return jellyfin_movies(server, token, pictures=posters)
     except (CatalogError, OSError, ValueError, TypeError, ArithmeticError, RecursionError):
         raise ValueError(
@@ -281,6 +297,7 @@ def import_form(
             ",".join(sorted(IMPORT_SUFFIXES)),
             required=not (named or remote),
         )
+        + _BACKGROUND
         + _database_form(named, remote)
         + _select("mode", "Operation", ("merge", "replace"), chosen.get("mode", ""))
         + _labeled(
@@ -844,7 +861,11 @@ def parse_columns(text: str) -> dict[str, str] | None:
 
 
 def read_catalog(
-    upload: Upload, options: dict[str, str], metadata: dict[str, object] | None = None
+    upload: Upload,
+    options: dict[str, str],
+    metadata: dict[str, object] | None = None,
+    *,
+    progress: Callable[[int], None] | None = None,
 ) -> Catalog:
     """Read an uploaded catalog. *metadata* has the custom fields that CSV columns can fill."""
     suffix = Path(upload.name).suffix.casefold()
@@ -877,6 +898,7 @@ def read_catalog(
         incoming = load(
             path,
             max_bytes=UPLOAD_LIMIT,
+            progress=progress,
             native_encoding=options.get("native_encoding", "cp1252"),
             csv_encoding=options.get("csv_encoding", "utf-8-sig"),
             csv_delimiter=delimiter,
@@ -965,14 +987,86 @@ def _filter_uploaded(
     return {**options, "rows": ",".join(selected)}
 
 
+@dataclass(frozen=True)
+class ImportPreview:
+    incoming: Catalog
+    mode: str
+    options: dict[str, Any]
+    diff: dict[str, int]
+
+
+def jellyfin_policy(update: bool) -> dict[str, str]:
+    # Match stable server IDs and keep local ratings, comments, checks and loans.
+    return {
+        "match": "source",
+        "collision": "update_add" if update else "skip",
+        "update_fields": (
+            "title,original_title,description,year,length,category,country,"
+            "certification,rating,date,date_watched,file_path,director,actors,"
+            "producer,composer,writer,url,video_format,resolution,languages,"
+            "subtitles,audio_format,picture"
+        ),
+    }
+
+
+def background_import(service: CatalogService, upload: Upload | None, job: Scan) -> ImportPreview:
+    """Read into a private candidate. Only the polling request can stage it."""
+    form = job.form
+    alias = form.get("sqlite_source", "")
+    source: Upload | Catalog
+    if form.get("import_from") == "jellyfin":
+        source = read_jellyfin(posters=form.get("posters") == "1", job=job)
+        policy = jellyfin_policy(form.get("update") == "1")
+    else:
+        policy = form
+
+        def rows(done: int, total: int, name: str) -> None:
+            job.update(done, total, "", "query")
+
+        if alias or (upload and Path(upload.name).suffix.casefold() in web_sqlite.SUFFIXES):
+            rows(0, 0, "")
+            if alias.startswith(web_postgres.PREFIX):
+                data = web_postgres.table_csv(alias, form, cancel=job.cancel, progress=rows)
+            else:
+                snapshot = upload.data if upload else web_sqlite.read_source(alias)
+                data = web_sqlite.table_csv(
+                    snapshot, form.get("sqlite_table", ""), form, cancel=job.cancel, progress=rows
+                )
+            source = Upload("source.csv", data)
+            policy = dict(
+                form, csv_quote='"', csv_encoding="utf-8", delimiter="Comma", csv_no_headings="0"
+            )
+        elif upload:
+            source = upload
+        else:
+            raise ValueError("Choose a catalog file.")
+    job.update(0, 0, "")
+    return ImportPreview(*preview_catalog_import(service, source, policy, job=job))
+
+
 def preview_catalog_import(
-    service: CatalogService, upload: Upload | Catalog, options: dict[str, str]
+    service: CatalogService,
+    upload: Upload | Catalog,
+    options: dict[str, str],
+    *,
+    job: Scan | None = None,
 ) -> tuple[Catalog, str, dict[str, Any], dict[str, int]]:
     current, path = service.catalog, service.path
+
+    def reading(count: int) -> None:
+        if job:
+            job.update(count, 0, "", "read")
+
     source = (
-        upload if isinstance(upload, Catalog) else read_catalog(upload, options, current.metadata)
+        upload
+        if isinstance(upload, Catalog)
+        else read_catalog(upload, options, current.metadata, progress=reading if job else None)
     )
+    if job:
+        job.update(0, len(source), "", "prepare")
     incoming = service.for_review(source)
+    if job:
+        job.update(len(source), len(source), "", "prepare")
     options = _filter_uploaded(current, incoming, options)
     mode = options.get("mode", "merge")
     pictures = _import_pictures(options, service.picture_folders)
@@ -981,9 +1075,16 @@ def preview_catalog_import(
         "metadata": options.get("metadata", "add"),
     }
     if mode == "merge":
-        candidate = Catalog(
-            (Movie.from_dict(movie.to_dict()) for movie in current), metadata=current.metadata
-        )
+
+        def copies() -> Iterator[Movie]:
+            for index, movie in enumerate(current):
+                if job:
+                    job.update(index, len(current), "", "compare")
+                yield Movie.from_dict(movie.to_dict())
+
+        candidate = Catalog(copies(), metadata=current.metadata)
+        if job:
+            job.update(0, 0, "", "compare")
         if options.get("collision") == "error":
             reject_collisions(current, incoming)
         plan = import_plan(options, len(incoming), update_fields(current, incoming))
@@ -1010,6 +1111,8 @@ def preview_catalog_import(
         raise ValueError("Choose merge or replace.")
     if pictures:
         policies["pictures"] = pictures
+    if job:
+        job.checkpoint()
     before = {movie.number: movie for movie in current}
     after = {movie.number: movie for movie in candidate}
     diff = {

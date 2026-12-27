@@ -141,3 +141,48 @@ def test_legacy_catalog_explains_missing_edit_controls(tmp_path):
         assert status == 200 and b".AMC 4.1" in page and b"AMC 4.2 or JSON" in page
         assert request("/manage", cookie=cookie)[0] == 403
     assert target.read_bytes() == source.read_bytes()
+
+
+def test_diagnostics_refresh_search_order_and_download(service):
+    import shutil
+    from time import monotonic
+
+    from test_access_table import web_server
+
+    if not shutil.which("chromium"):
+        pytest.skip("requires Chromium")
+    playwright = pytest.importorskip("playwright.sync_api")
+    with web_server(service.path) as (state, request), playwright.sync_playwright() as driver:
+        base = f"http://127.0.0.1:{request.port}"
+        browser = driver.chromium.launch(executable_path=shutil.which("chromium"))
+        page = browser.new_page(viewport={"width": 1366, "height": 800})
+        page.set_default_timeout(7000)
+        page.goto(base + "/login")
+        page.locator("[name=secret]").fill("test-editor-secret")
+        page.locator("[name=secret]").press("Enter")
+        page.wait_for_url(base + "/")
+        state.requests.record("GET", "/movie/1?q=a-private-term", 200, monotonic() - 10)
+        state.requests.record("GET", "/poster/1", 404, monotonic())
+        page.goto(base + "/bugs")
+        page.get_by_label("Sort by").select_option("ms")
+        visible = page.locator(".bug-log tbody tr:visible")
+        assert "GET /movie/{number}" in visible.first.inner_text()
+        search = page.get_by_role("searchbox")
+        search.fill("a-private-term")
+        assert not visible.count()
+        search.fill("422")
+        state.requests.record("POST", "/manage/import", 422, monotonic())
+        page.locator("[data-refresh]").click()
+        visible.filter(has_text="POST /manage/import").wait_for()
+        assert search.input_value() == "422"
+        page.get_by_text("Errors only", exact=True).click()
+        page.wait_for_url("**/bugs?errors=1")
+        assert "GET /movie/{number}" not in page.locator(".bug-log").inner_text()
+        with page.expect_download() as downloaded:
+            page.locator(".bug-heading a[download]").click()
+        content = downloaded.value.path().read_text()
+        assert "GET /movie/{number}" not in content and "GET /poster/{number}" in content
+        for width in [320, 360, 760, 1024]:
+            page.set_viewport_size({"width": width, "height": 760})
+            page.wait_for_function("document.documentElement.scrollWidth <= innerWidth")
+        browser.close()

@@ -10,9 +10,10 @@ import re
 import sqlite3
 import stat
 import tempfile
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import closing, contextmanager
 from pathlib import Path
+from threading import Event
 
 SUFFIXES = {".sqlite", ".sqlite3", ".db", ".db3"}
 MAX_BYTES = 32 * 1024 * 1024
@@ -28,9 +29,15 @@ def _identifier(name: str) -> str:
     return '"' + name.replace('"', '""') + '"'
 
 
+def check_cancel(cancel: Event | None) -> None:
+    if cancel is not None and cancel.is_set():
+        raise InterruptedError from None
+
+
 @contextmanager
-def _snapshot(data: bytes) -> Iterator[sqlite3.Connection]:
+def _snapshot(data: bytes, *, cancel: Event | None = None) -> Iterator[sqlite3.Connection]:
     """There are no paths from the client, sidecar files or writable connections."""
+    check_cancel(cancel)
     if sqlite3.sqlite_version_info < (3, 37, 0):
         raise ValueError("SQLite imports require SQLite 3.37 or later.")
     if len(data) > MAX_BYTES or not data.startswith(b"SQLite format 3\0"):
@@ -57,11 +64,12 @@ def _snapshot(data: bytes) -> Iterator[sqlite3.Connection]:
                 def budget() -> bool:
                     nonlocal remaining
                     remaining -= 1000
-                    return remaining <= 0
+                    return remaining <= 0 or (cancel is not None and cancel.is_set())
 
                 db.set_progress_handler(budget, 1000)
                 yield db
         except (sqlite3.Error, UnicodeError) as error:
+            check_cancel(cancel)
             raise ValueError("Cannot read this SQLite database.") from error
 
 
@@ -226,10 +234,18 @@ def select_query(
     return query + " LIMIT " + bind, parameters, selected, bool(conditions)
 
 
-def table_csv(data: bytes, requested: str, options: Mapping[str, str] | None = None) -> bytes:
+def table_csv(
+    data: bytes,
+    requested: str,
+    options: Mapping[str, str] | None = None,
+    *,
+    cancel: Event | None = None,
+    progress: Callable[[int, int, str], None] | None = None,
+) -> bytes:
     """Use a fixed SELECT over known ordinary columns, with a second size cap on CSV."""
-    with _snapshot(data) as db:
+    with _snapshot(data, cancel=cancel) as db:
         tables = _tables(db)
+        check_cancel(cancel)
         if not requested:
             requested = (
                 next(iter(tables))
@@ -275,6 +291,10 @@ def table_csv(data: bytes, requested: str, options: Mapping[str, str] | None = N
                 writer.writerow("" if isinstance(value, bytes) else value for value in row)
                 if stream.tell() > MAX_BYTES:
                     raise ValueError("The SQLite table exceeds 50,000 rows or 32 MB.")
+                if progress is not None:
+                    progress(index + 1, 0, "")
+                check_cancel(cancel)
+            check_cancel(cancel)
             if not found and filtered:
                 raise ValueError("No rows match the SQLite filters.")
             return stream.getvalue()

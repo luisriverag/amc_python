@@ -17,7 +17,7 @@ import time
 from collections import Counter
 from collections.abc import Callable, Mapping
 from contextvars import copy_context
-from copy import deepcopy
+from copy import copy, deepcopy
 from dataclasses import asdict, dataclass, fields
 from email.message import Message
 from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
@@ -37,9 +37,11 @@ from . import (
     web_health,
     web_import_review,
     web_maintenance,
+    web_nfo,
     web_postgres,
     web_presets,
     web_scan,
+    web_script_bundle,
     web_script_settings,
     web_sqlite,
 )
@@ -81,6 +83,7 @@ from .script_properties import (
     language_names,
     languages_of,
     read_script,
+    speaks,
     with_default_values,
 )
 from .script_questions import Offer, ScriptMovieSkipped
@@ -122,7 +125,7 @@ from .web_access import (
     rebound_host,
 )
 from .web_api import MAX_BATCH_MOVIES, MOVIE_PATH, decode_json, movie_input
-from .web_bugs import RequestLog, bugs_page, checks
+from .web_bugs import BUG_CSS, BUG_SCRIPT, RequestLog, bugs_page, checks
 from .web_commands import COMMAND_CSS, COMMAND_SCRIPT, COMMAND_TEXTS, catalog_servers, catalog_tools
 from .web_desktop import DESKTOP_CSS, DESKTOP_SCRIPT, DESKTOP_TEXTS
 from .web_display import (
@@ -152,7 +155,14 @@ from .web_edit import (
     properties_form,
     text_input,
 )
-from .web_entry import lists_page, rules_page, save_list, save_rules, title_style_from
+from .web_entry import (
+    list_revision,
+    lists_page,
+    rules_page,
+    save_list,
+    save_rules,
+    title_style_from,
+)
 from .web_extra_view import extra_poster, movie_extras
 from .web_extras import (
     TRANSFER_SCRIPT,
@@ -241,6 +251,7 @@ from .web_tools import (
     PAGE_SIZES,
     SORT_FIELDS,
     SORT_LABELS,
+    _box,
     about_page,
     catalog_columns,
     column_boxes,
@@ -270,8 +281,10 @@ from .web_workflows import (
     FORM_LIMIT,
     UPLOAD_LIMIT,
     UPLOAD_STORAGE,
+    ImportPreview,
     Upload,
     apply_catalog_import,
+    background_import,
     backup_names,
     backup_path,
     check_media_pictures,
@@ -285,6 +298,7 @@ from .web_workflows import (
     export_pictures,
     import_form,
     jellyfin_form,
+    jellyfin_policy,
     media_choices,
     media_form,
     parse_upload,
@@ -438,7 +452,9 @@ class ScriptJob:
         self.version = version
         self.total = total
         self.completed = 0
-        self.expires = time.monotonic() + 600
+        self.started = time.monotonic()
+        self.current_movie = ""
+        self.expires = self.started + 600
         self.stopped = Event()
         self.ready = Event()
         self.lock = RLock()
@@ -512,6 +528,7 @@ class CatalogWebState:
         auth: EditorAuth | None = None,
         media_root: Path | None = None,
         scripts_dir: Path | None = None,
+        script_defaults: Path | None = None,
         share_origin: str = "",
         search_sites: tuple[SearchSite, ...] = DEFAULT_SITES,
         lists: Path | None = None,
@@ -527,9 +544,10 @@ class CatalogWebState:
         self.lan_ip = ""
         self.requests = RequestLog()
         self.media_root = media_root or path.parent
-        self.scripts_dir = scripts_dir.resolve() if scripts_dir is not None else None
+        self.script_folder = web_script_bundle.ScriptFolder(scripts_dir, script_defaults)
         self.jobs: dict[str, ScriptJob] = {}
         self.script_options: dict[tuple[str, str], dict[str, int]] = {}
+        self.manager_preferences: dict[str, web_script_settings.ManagerPreferences] = {}
         self.recent_scripts: dict[str, tuple[str, ...]] = {}
         self.script_hosts = web_script_settings.server_hosts()
         self.after_scripts: dict[str, web_script_settings.AfterAdd] = {}
@@ -584,6 +602,10 @@ class CatalogWebState:
             self._outside = (catalog, count)
         return self._outside[1]
 
+    @property
+    def scripts_dir(self) -> Path | None:
+        return self.script_folder.active
+
     def scripts(self) -> dict[str, Path]:
         directory = self.scripts_dir
         if directory is None or not directory.is_dir():
@@ -596,13 +618,34 @@ class CatalogWebState:
                 )
         except (OSError, ValueError) as error:
             self.script_notice = str(error)
+        try:
+            entries = sorted(directory.iterdir())
+        except OSError:
+            self.script_notice = "Cannot read the Scripts folder. Check its permissions."
+            return {}
         return {
             path.name: path
-            for path in sorted(directory.iterdir())
+            for path in entries
             if path.suffix.casefold() == ".ifs"
             and path.is_file()
             and path.resolve().parent == directory
         }
+
+    def running_jobs(self, session: str) -> str:
+        """Only link to this editor's previews. Never put a job token in a URL."""
+        with self._lock:
+            links = []
+            scan = self.scans.current(session)
+            if scan:
+                label = (
+                    "Open preview" if scan.ready.is_set() and not scan.failure else "Check progress"
+                )
+                links.append(
+                    f"<a href='{scan.path}'>{html.shown(web_scan.title(scan.path))} · {html.shown(label)}</a>"
+                )
+            if any(job.session == session and not job.cancelled() for job in self.jobs.values()):
+                links.append("<a href='/manage/scripts'>Script progress</a>")
+            return "<div class='running-jobs'>" + "".join(links) + "</div>" if links else ""
 
     def current(self) -> CatalogService:
         with self._lock:
@@ -818,6 +861,7 @@ def render_catalog(
     hidden_nav: frozenset[str] = frozenset(),
     filter_scope: str = "",
     recent_menu: str = "",
+    running_jobs: str = "",
 ) -> str:
     """Render the searchable table and selected-movie links as escaped HTML."""
     query_error = ""
@@ -1339,7 +1383,7 @@ def render_catalog(
 <a href='#results' class='skip-results'>Skip to results</a>
 {_app_header(service.path.name, detail_query, hidden_nav, editor_links, offline=offline, tools=bool(editor_tools))}
 <div class='command-bar'>{history}</div>
-<div class='catalog-workspace'>{editor_tools}<main id='catalog-keyboard' tabindex='0' aria-label='Movie catalog'><form class='catalog-filters' role='search'><label class='catalog-search'>Search <input name='q' maxlength='{QUERY_LIMIT}' value='{html.escape(query, quote=True)}'></label>
+<div class='catalog-workspace'>{editor_tools}<main id='catalog-keyboard' tabindex='0' aria-label='Movie catalog'>{running_jobs}<form class='catalog-filters' role='search'><label class='catalog-search'>Search <input name='q' maxlength='{QUERY_LIMIT}' value='{html.escape(query, quote=True)}'></label>
 <label><span id='filter-view'>View</span> <select name='view' aria-labelledby='filter-view'>{options}</select></label><label><span id='filter-layout'>Layout</span> <select name='layout' aria-labelledby='filter-layout'>{layouts}</select></label>
 {sort_controls[0]}
 {field_picker(service.catalog.metadata, grouped.name)}{group_picker}
@@ -2208,6 +2252,7 @@ main .catalog-tools details>div {{display:grid;grid-template-columns:repeat(auto
 {DESKTOP_CSS}
 {web_import_review.REVIEW_CSS}
 {web_presets.REPORT_CSS}
+{BUG_CSS if title == "Bugs" else ""}
 </style><script src='/catalog-keys.js' defer></script></head><body{body_attributes()}>{body}</body></html>""")
 
 
@@ -2567,6 +2612,7 @@ if (sizing) {
     + web_presets.SCRIPT
     + web_import_review.REVIEW_SCRIPT
     + DESKTOP_SCRIPT
+    + BUG_SCRIPT
     + WORKSPACE_SCRIPT
     + FILTER_SCRIPT
     + COMMAND_SCRIPT
@@ -3064,6 +3110,12 @@ def read_rest(connection: socket.socket, headers: Message | None) -> None:
         return
 
 
+def _background_import(form: dict[str, str]) -> bool:
+    return form.get("background") == "1" and not any(
+        field in form for field in ("inspect_tables", "revise", "scan")
+    )
+
+
 def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
         # A visitor who stops reading or sending must not hold up the others.
@@ -3423,7 +3475,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
 
         def _manage_get(self, path: str, query: str, service: CatalogService, csrf: str) -> None:
             mark = file_mark(service.file_revision)
-            pending_scan = state.scans.current(self._session() or "")
+            with state._lock:
+                pending_scan = state.scans.current(self._session() or "")
             if pending_scan and path == pending_scan.path:
                 self._editor_page(web_scan.title(path), pending_scan.page(csrf))
                 return
@@ -3613,13 +3666,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 self._script_editor(selected, source, source, csrf)
             elif path == "/manage/search-sites":
                 sites_path = service.path.parent / "web-search-sites.json"
-                if sites_path.is_file():
-                    try:
-                        sites = read_sites(sites_path)
-                    except (ValueError, OSError):
-                        sites = state.search_sites
-                else:
-                    sites = state.search_sites
+                sites = read_sites(sites_path) if sites_path.is_file() else state.search_sites
                 lines = "\n".join(
                     s.name if s.separator else f"{s.name} | {s.address}" for s in sites
                 )
@@ -3628,6 +3675,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     post_form(
                         "/manage/search-sites",
                         csrf,
+                        f"<input type='hidden' name='revision' value='{list_revision(sites)}'>"
                         "<p>These links appear on each movie's detail page. "
                         "One site per line: <code>Name | https://…?q=%s</code>. "
                         "Use <code>%s</code> for the title, <code>[Year]</code>, "
@@ -3701,21 +3749,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         + "<button>Pack archive</button>",
                     ),
                 )
-            elif path == "/manage/import-nfo":
-                self._editor_page(
-                    "Import NFO folder",
-                    post_form(
-                        "/manage/import-nfo",
-                        csrf,
-                        "<p>Read every <code>.nfo</code> (Kodi) and <code>.xml</code> (DVD Profiler, GCstar) "
-                        "file from a folder and merge them into the catalog.</p>"
-                        + text_input("folder", "Folder path", "")
-                        + "<label><input type='checkbox' name='recursive' value='1'> "
-                        "Include subfolders</label>"
-                        + "<button name='action' value='preview'>Preview</button>"
-                        + "<button name='action' value='import'>Import all</button>",
-                    ),
-                )
+            elif path == web_nfo.PATH:
+                self._editor_page("Import NFO folder", web_nfo.page(csrf, mark))
             elif path == "/manage/sync-start":
                 catalog_dir = service.path.parent
                 stem = service.path.stem
@@ -4023,18 +4058,46 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     tools += (
                         "<p role='alert'>Choose a script for automatic preview in this session.</p>"
                     )
+            if state.script_folder.destination is not None:
+                tools += post_form(
+                    "/manage/scripts/new",
+                    csrf,
+                    "<p>These scripts and your edits are temporary until you save them "
+                    "to the catalog’s Scripts folder.</p>"
+                    "<button name='keep_bundle' value='1'>Keep these scripts</button>",
+                )
             tools += manager_tools(combined_recent, scripts, csrf)
             if not scripts:
                 self._editor_page(
                     "Script Manager", f"<p>No scripts are installed on this server.</p>{tools}"
                 )
                 return
-            language = params.get("language", [""])[0]
+            preferences = state.manager_preferences.get(
+                session or "", web_script_settings.ManagerPreferences()
+            )
+            languages = languages_of(scripts.values())
+            names = language_names(languages.values())
+            default_language = preferences.language if preferences.language in names else ""
+            language = params.get("language", [default_language])[0]
+            if preferences.recent and not {"open", "script", "language"}.intersection(params):
+                selected = next(
+                    (
+                        name
+                        for name in session_recent
+                        if name in scripts and speaks(languages[scripts[name]], language)
+                    ),
+                    "",
+                )
             scope, after, catalog_query = (
                 params.get(name, [""])[0] for name in ("scope", "after", "catalog_query")
             )
             kept = {"scope": scope, "after": after, "catalog_query": catalog_query}
-            browse = tools + browse_forms(scripts, selected, numbers, language, kept)
+            browse = tools + browse_forms(scripts, selected, numbers, language, kept, languages)
+            browse += preferences.panel(
+                csrf,
+                names,
+                {"script": selected if selected in scripts else "", "numbers": numbers, **kept},
+            )
             if selected not in scripts:
                 self._editor_page("Script Manager", browse)
                 return
@@ -4138,9 +4201,15 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 + "<label><input type='checkbox' name='remember' value='1'> Remember numeric options for this session</label>"
                 + "<label><input type='checkbox' name='background' value='1' checked> Run in background with interactive prompts</label>"
                 + f"<input type='hidden' name='language' value='{html.escape(language, quote=True)}'>"
-                + "<label><input type='checkbox' name='stop_messages' value='1'> Pause at script messages (background)</label>"
+                + _box(
+                    "stop_messages",
+                    "Pause at script messages (background)",
+                    preferences.pause and not auto,
+                )
                 + "<label><input type='checkbox' name='debug' value='1'> Step through statements (background)</label>"
-                + "<label><input type='checkbox' name='protect_fields' value='1'> Protect non-empty fields from clearing</label>"
+                + _box(
+                    "protect_fields", "Protect non-empty fields from clearing", preferences.protect
+                )
                 + (
                     ("<details open>" if debug_settings.cursor else "<details>")
                     + "<summary>Debugger</summary>"
@@ -4215,7 +4284,29 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
         def _script_settings_post(self, path: str, form: dict[str, str], session: str) -> str:
             """Save script properties, or forget the option values of this session."""
             name = form.get("script", "")
-            destination = state.scripts()[name]
+            scripts = state.scripts()
+            if path.endswith("/defaults") and "manager_preferences" in form:
+                if form["manager_preferences"] == "save":
+                    preferences = web_script_settings.ManagerPreferences.from_form(scripts, form)
+                    if (
+                        session not in state.manager_preferences
+                        and len(state.manager_preferences) >= 128
+                    ):
+                        state.manager_preferences.pop(next(iter(state.manager_preferences)))
+                    state.manager_preferences[session] = preferences
+                elif form["manager_preferences"] == "reset":
+                    state.manager_preferences.pop(session, None)
+                else:
+                    raise ValueError("Choose one of the listed preferences.")
+                context = {
+                    key: form[key]
+                    for key in ("numbers", "scope", "after", "catalog_query")
+                    if form.get(key)
+                }
+                if name in scripts:
+                    context["script"] = name
+                return "/manage/scripts" + ("?" + urlencode(context) if context else "")
+            destination = scripts[name]
             if path.endswith("/defaults") and form.get("after_script") in {"set", "clear"}:
                 if form["after_script"] == "set":
                     setup = web_script_settings.AfterAdd.from_form(
@@ -4324,6 +4415,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 save_locks(state.service, form)
                 return "/manage/scripts"
             if path.endswith("/new"):
+                if form.get("keep_bundle") == "1":
+                    state.script_folder.keep()
+                    return "/manage/scripts"
                 name = make_script(state.scripts_dir, form)
                 return f"/manage/scripts/edit?{urlencode({'script': name})}"
             name = form.get("script", "")
@@ -4485,7 +4579,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         if job:
                             if job.cancelled():
                                 raise ScriptCancelled()
-                            job.completed = index
+                            with job.lock:
+                                job.completed = index
+                                job.current_movie = shown_title(movie)
                         heading = f"<h2>#{movie.number} {html.escape(shown_title(movie))}</h2>"
                         notices: list[str] = []
                         try:
@@ -4572,7 +4668,11 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
 
             def worker():
                 try:
-                    job.result = compute(job)
+                    result = compute(job)
+                    with job.lock:
+                        job.completed = job.total
+                        job.current_movie = ""
+                        job.result = result
                 except ScriptCancelled:
                     job.stop()
                 except Exception:
@@ -4590,9 +4690,18 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     if job.question
                     else "<button>Check progress</button>"
                 )
+                ready = (
+                    " data-ready='1'" if job.question or job.result is not None or job.error else ""
+                )
+                seconds = int(time.monotonic() - job.started)
+                status = html.shown(
+                    "{done} of {count} movies processed.", done=job.completed, count=job.total
+                )
                 body = (
-                    f"<section class='job-status'><p id='processed'>{job.completed} of {job.total} movies processed.</p>"
-                    f"<progress aria-labelledby='processed' value='{job.completed}' max='{job.total}'></progress></section>"
+                    f"<section class='job-status' data-done='{job.completed}' data-total='{job.total}'{ready}>"
+                    f"<p id='processed' role='status'>{status}</p>"
+                    f"<progress aria-labelledby='processed' value='{job.completed}' max='{job.total}'></progress>"
+                    f"<div><bdi>{html.escape(job.current_movie)}</bdi><time data-elapsed='{seconds}'>{seconds} s</time></div></section>"
                 )
                 skip = (
                     f"<input type='hidden' name='nonce' value='{job.nonce}'>"
@@ -4620,7 +4729,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 form.get("cancel") == "1"
                 or job.cancelled()
                 or state._version != job.version
-                or job.error
+                or (job.error and form.get("status_only") != "1")
             ):
                 job.stop()
                 del state.jobs[token]
@@ -4628,6 +4737,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     self._editor_page("Script preview", "Preview cancelled.")
                     return
                 raise ValueError(job.error or "Preview expired or catalog changed. Preview again.")
+            if form.get("status_only") == "1":
+                self._job_page(token, job, csrf)
+                return
             if job.result is not None:
                 del state.jobs[token]
                 self._preview_result(session, csrf, job.total, job.result)
@@ -4805,7 +4917,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 check_file_mark(form, service.file_revision)
             maintenance = path in web_maintenance.TITLES or path == web_scan.HEALTH
             completed = None
-            if (maintenance or path == web_scan.MEDIA) and "scan" in form:
+            if (
+                maintenance or path in {web_scan.NFO, web_scan.IMPORT, web_scan.MEDIA}
+            ) and "scan" in form:
                 job, collected = state.scans.poll(session, path, form, state._version)
                 if form.get("cancel") == "1":
                     return "/manage" if path == web_scan.HEALTH else path
@@ -4905,9 +5019,37 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 permitted = {"media"} if path == "/manage/media" else {"merge", "import", "replace"}
                 if prior.action not in permitted:
                     raise ValueError("This preview expired. Preview the changes again.")
-            if path == "/manage/import":
+            if path == web_scan.IMPORT:
                 sqlite_source = form.get("sqlite_source", "")
-                if sqlite_source and not sqlite_source.startswith(web_postgres.PREFIX):
+                from_library = form.get("import_from") == "jellyfin"
+                if completed is None and _background_import(form):
+                    if from_library:
+                        if uploads or form.keys() - {
+                            "csrf",
+                            "background",
+                            "import_from",
+                            "posters",
+                            "update",
+                        }:
+                            raise ValueError("Invalid form submission")
+                    elif sqlite_source and uploads:
+                        raise ValueError("Choose either an upload or a SQLite source.")
+                    elif not sqlite_source and "catalog" not in uploads:
+                        raise ValueError("Choose a catalog file.")
+                    import_job = web_scan.Scan(state._version, form, path)
+                    # Writes publish a new Catalog. Pin this revision and avoid capturing the handler.
+                    pinned = copy(service)
+                    upload = uploads.get("catalog")
+                    state.scans.start(
+                        session, import_job, lambda: background_import(pinned, upload, import_job)
+                    )
+                    self._editor_page(web_scan.title(path), import_job.page(csrf))
+                    return None
+                if (
+                    completed is None
+                    and sqlite_source
+                    and not sqlite_source.startswith(web_postgres.PREFIX)
+                ):
                     if "catalog" in uploads or jellyfin is not None or form.get("revise") == "1":
                         raise ValueError("Choose either an upload or a SQLite source.")
                     uploads["catalog"] = Upload(
@@ -4918,7 +5060,12 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         raise ValueError("Choose a catalog file.")
                     self._json({"tables": web_sqlite.inspect_tables(uploads["catalog"].data)})
                     return None
-                if form.get("revise") == "1":
+                if isinstance(completed, ImportPreview):
+                    incoming, mode = completed.incoming, completed.mode
+                    options, diff = completed.options, completed.diff
+                    policy = jellyfin_policy(form.get("update") == "1") if from_library else form
+                    cookie = None if from_library else self._choices_cookie("import", form)
+                elif form.get("revise") == "1":
                     previous = form.get("preview", "")
                     staged = state.pending_change(session, previous)
                     policy = web_import_review.revise(staged.row_options, staged.incoming, form)
@@ -4928,18 +5075,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     del state.pending[previous]
                     cookie = None
                 elif jellyfin is not None:
-                    # Use stable source IDs even when Jellyfin changes its listing order.
-                    policy = {
-                        "match": "source",
-                        "collision": "update_add" if form.get("update") == "1" else "skip",
-                        # Keep local check marks, ratings by the user, comments and loans.
-                        "update_fields": (
-                            "title,original_title,description,year,length,category,country,"
-                            "certification,rating,date,date_watched,file_path,director,actors,"
-                            "producer,composer,writer,url,video_format,resolution,languages,"
-                            "subtitles,audio_format,picture"
-                        ),
-                    }
+                    policy = jellyfin_policy(form.get("update") == "1")
                     incoming, mode, options, diff = preview_catalog_import(
                         service, jellyfin, policy
                     )
@@ -4972,7 +5108,10 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     csrf,
                     summary,
                     cookie=cookie,
-                    reload_options=form if "catalog" in uploads else None,
+                    reload_options=form
+                    if "catalog" in uploads
+                    or (isinstance(completed, ImportPreview) and not from_library)
+                    else None,
                 )
                 return None
             if path == "/manage/media":
@@ -5227,83 +5366,55 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     + "<p><a href='/manage/portable'>Pack another</a></p>",
                 )
                 return None
-            if path == "/manage/import-nfo":
-                from .catalog import Catalog as _Catalog
-                from .import_xml import XML_SUFFIXES as _XML_SUFFIXES
-                from .import_xml import foreign_catalog as _fc
-                from .import_xml import read_document as _rd
-
-                folder_raw = form.get("folder", "").strip()
-                if not folder_raw:
-                    raise ValueError("Enter a folder path.")
-                folder_path = Path(folder_raw)
-                if not folder_path.is_dir():
-                    raise ValueError(f"Folder not found: {folder_raw}")
-                recursive = form.get("recursive") == "1"
-                pattern = "**/*" if recursive else "*"
-                nfo_files = [
-                    p
-                    for p in folder_path.glob(pattern)
-                    if p.is_file() and p.suffix.casefold() in _XML_SUFFIXES
-                ]
-                if not nfo_files:
-                    raise ValueError(f"No .nfo / .xml files found in {folder_raw}.")
-                all_movies: list[Movie] = []
-                skipped = []
-                for nfo_path in nfo_files:
-                    try:
-                        raw = nfo_path.read_bytes()
-                        doc = _rd(raw)
-                        cat = _fc(doc, nfo_path, service.catalog.metadata)
-                        if cat is not None:
-                            all_movies.extend(cat)
-                    except Exception as err:
-                        skipped.append(f"{nfo_path.name}: {err}")
-                if not all_movies:
-                    raise ValueError("No movies could be read from those files.")
-                incoming = _Catalog(all_movies)
+            if path == web_nfo.PATH:
+                check_file_mark(form, service.file_revision)
                 action = form.get("action", "preview")
-                if action == "preview":
-                    rows = "".join(
-                        f"<li>#{m.number or '?'} {html.escape(m.title or m.original_title or '(no title)')}</li>"
-                        for m in all_movies[:200]
+                if "preview" in form:
+                    token = form["preview"]
+                    staged_nfo = state.pending_change(session, token)
+                    if staged_nfo.action != "nfo" or action not in {"import", "cancel"}:
+                        raise ValueError("This preview expired. Preview the changes again.")
+                    if action == "cancel":
+                        del state.pending[token]
+                        return web_nfo.PATH
+                    nfo: web_nfo.NfoPreview = staged_nfo.policy["result"]
+                elif isinstance(completed, web_nfo.NfoPreview):
+                    nfo = completed
+                    action = "preview"
+                else:
+                    if action not in {"import", "preview"}:
+                        raise ValueError("This preview expired. Preview the changes again.")
+                    directory = web_nfo.folder_for(
+                        form.get("folder", ""), state.media_root, service.path
                     )
-                    skip_items = "".join(f"<li>{html.escape(s)}</li>" for s in skipped[:50])
-                    self._editor_page(
-                        "Import NFO folder — preview",
-                        f"<p>Found {len(all_movies)} movie(s) in {len(nfo_files)} file(s).</p>"
-                        + f"<ul>{rows}</ul>"
-                        + (
-                            f"<p>Skipped {len(skipped)}:</p><ul>{skip_items}</ul>"
-                            if skipped
-                            else ""
+                    recursive = form.get("recursive") == "1"
+                    if action == "preview" and form.get("background") == "1":
+                        nfo_job = web_scan.Scan(state._version, form, path)
+                        source_metadata = service.catalog.metadata
+                        state.scans.start(
+                            session,
+                            nfo_job,
+                            lambda: web_nfo.scan(directory, recursive, source_metadata, nfo_job),
                         )
-                        + post_form(
-                            "/manage/import-nfo",
-                            csrf,
-                            f"<input type='hidden' name='folder' value='{html.escape(folder_raw, quote=True)}'>"
-                            + (
-                                "<input type='hidden' name='recursive' value='1'>"
-                                if recursive
-                                else ""
-                            )
-                            + "<button name='action' value='import'>Import all</button>",
-                        ),
-                    )
-                    return None
-                count = service.merge(incoming, collision="renumber")
-                self._editor_page(
-                    "Import NFO folder",
-                    f"<p>Imported {count} movie(s) from {len(nfo_files)} file(s).</p>"
-                    + (
-                        "<p>Skipped files:<ul>"
-                        + "".join(f"<li>{html.escape(s)}</li>" for s in skipped[:50])
-                        + "</ul></p>"
-                        if skipped
+                        self._editor_page("Import NFO folder", nfo_job.page(csrf))
+                        return None
+                    nfo = web_nfo.scan(directory, recursive, service.catalog.metadata)
+                if action == "preview" or not nfo.incoming:
+                    token = (
+                        state.stage(session, "nfo", nfo.incoming, {"result": nfo})
+                        if nfo.incoming
                         else ""
                     )
-                    + "<p><a href='/manage/import-nfo'>Import more</a></p>",
-                )
+                    self._editor_page(
+                        "Import NFO folder — preview",
+                        web_nfo.review(nfo, csrf, token),
+                        status=200 if token else 422,
+                    )
+                    return None
+                imported = service.merge(nfo.incoming, collision="renumber")
+                if "preview" in form:
+                    del state.pending[form["preview"]]
+                self._editor_page("Import NFO folder", web_nfo.summary(imported, nfo))
                 return None
             if path == "/manage/health":
                 repair_num_raw = form.get("repair_number", "").strip()
@@ -5419,10 +5530,19 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         raw_sites.append(SearchSite(line))
                 sites = check_sites(raw_sites)
                 sites_path = service.path.parent / "web-search-sites.json"
-                sites_path.write_text(
-                    _json.dumps(site_records(sites), ensure_ascii=False, indent=2),
-                    encoding="utf-8",
-                )
+                current = read_sites(sites_path) if sites_path.is_file() else state.search_sites
+                if list_revision(current) != form.get("revision"):
+                    self._editor_page(
+                        "Search site links",
+                        "<p role='alert'>This list changed after the form was opened. Open it and try again.</p>"
+                        "<label>Sites<textarea readonly rows='12' cols='80'>"
+                        + html.escape(form.get("sites", ""))
+                        + "</textarea></label><a href='/manage/search-sites'>Search site links</a>",
+                        status=409,
+                    )
+                    return None
+                with _atomic_text(sites_path) as stream:
+                    _json.dump(site_records(sites), stream, ensure_ascii=False, indent=2)
                 state.search_sites = sites
                 return path
             if path == "/manage/custom-fields":
@@ -6028,9 +6148,11 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                             del state.jobs[token]
                     if path == "/revoke":
                         state.after_scripts.clear()
+                        state.manager_preferences.clear()
                         state.auto_previews.clear()
                     else:
                         state.after_scripts.pop(session, None)
+                        state.manager_preferences.pop(session, None)
                         state.auto_previews.pop(session, None)
                     state.script_options = {
                         k: v
@@ -6056,7 +6178,11 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 return
 
             alias = form.get("sqlite_source", "")
-            if path == "/manage/import" and alias.startswith(web_postgres.PREFIX):
+            if (
+                path == web_scan.IMPORT
+                and not _background_import(form)
+                and alias.startswith(web_postgres.PREFIX)
+            ):
                 if not auth.editor(session):
                     self.send_error(403)
                     return
@@ -6088,7 +6214,11 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     return
 
             jellyfin = None
-            if path == "/manage/import" and form.get("import_from") == "jellyfin":
+            if (
+                path == web_scan.IMPORT
+                and not _background_import(form)
+                and form.get("import_from") == "jellyfin"
+            ):
                 if not auth.editor(session):
                     self.send_error(403)
                     return
@@ -6641,7 +6771,12 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                             self.send_error(403)
                             return
                         summary = "\n".join(f"{key}: {value}" for key, value in checks(state))
-                        text = summary + "\n\n" + state.requests.snapshot() + "\n"
+                        text = (
+                            summary
+                            + "\n\n"
+                            + state.requests.snapshot(params.get("errors") == ["1"])
+                            + "\n"
+                        )
                         self._download("amc-bugs.txt", "text/plain; charset=utf-8", text.encode())
                     else:
                         self._editor_page(
@@ -6758,6 +6893,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         page = render_catalog(
                             service,
                             offline=auth is None,
+                            running_jobs=state.running_jobs(session) if session and csrf else "",
                             recent_menu=(
                                 state.recent_edits.menu(session, service.catalog)
                                 if session and csrf and service.is_writable
@@ -7029,6 +7165,7 @@ def run(
     lists: Path | None = None,
     picture_folders: tuple[Path, ...] = (),
     container_editor: bool = False,
+    script_defaults: Path | None = None,
 ) -> None:
     if container_editor:
         if host != "0.0.0.0" or auth is None or not auth.private:
@@ -7048,6 +7185,7 @@ def run(
         auth=auth,
         media_root=media_root,
         scripts_dir=scripts_dir,
+        script_defaults=script_defaults,
         share_origin=share_origin,
         search_sites=search_sites,
         lists=lists,
@@ -7085,6 +7223,11 @@ def main(argv: list[str] | None = None) -> None:
     )
     parser.add_argument(
         "--scripts-dir", type=Path, help="folder of scripts available to web editors"
+    )
+    parser.add_argument(
+        "--script-defaults",
+        type=Path,
+        help="copy these scripts to temporary storage when the scripts folder is empty",
     )
     parser.add_argument(
         "--private", action="store_true", help="require sign-in to browse the catalog"
@@ -7141,6 +7284,8 @@ def main(argv: list[str] | None = None) -> None:
     if (args.private or readers) and not secret:
         parser.error("Private access and readers require AMC_WEB_EDITOR_SECRET")
     if secret:
+        if args.script_defaults:
+            extra["script_defaults"] = args.script_defaults
         if not args.container_editor and args.host not in {"127.0.0.1", "localhost"}:
             parser.error("AMC_WEB_EDITOR_SECRET requires --host 127.0.0.1")
         try:

@@ -39,6 +39,8 @@ services:
       - /data/web-preferences.json
       - --scripts-dir
       - /data/Scripts
+      - --script-defaults
+      - /app/extras/Scripts
     volumes:
       - type: bind
         source: ${AMC_DATA_DIR:-./data}

@@ -177,3 +177,36 @@ def test_server_option_for_search_sites(service, tmp_path):
         with pytest.raises(SystemExit):
             web.main([str(service.path), "--search-sites", str(path)])
     assert web.CatalogWebState(service.path).search_sites == DEFAULT_SITES
+
+
+def test_shared_search_preferences_reject_stale_edits(service):
+    with editor_server(service) as request:
+        path = "/manage/search-sites"
+        cookie, csrf = login(request)
+
+        def revision():
+            body = request(path, cookie=cookie)[2]
+            return re.search(rb"name='revision' value='([a-f0-9]+)'", body)[1].decode()
+
+        def save(version, text):
+            return request(
+                path, cookie=cookie, form={"csrf": csrf, "revision": version, "sites": text}
+            )
+
+        first = revision()
+        assert (
+            save(first, "Year | https://example.org/%s/[Year]\n-\nTitle | https://example.org/%s")[
+                0
+            ]
+            == 303
+        )
+        current = revision()
+        assert current != first
+        stale = "Lost | https://example.org/%s?x=1&y=2"
+        status, _, page = save(first, stale)
+        assert status == 409 and html.escape(stale).encode() in page
+        assert revision() == current
+        assert save(current, "Title | https://example.org/%s")[0] == 303
+        assert [s.name for s in web.read_sites(service.path.parent / "web-search-sites.json")] == [
+            "Title"
+        ]

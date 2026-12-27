@@ -45,7 +45,7 @@ _EXAMPLE = "The.Matrix.1999.1080p.BluRay.x264"
 TITLE_KEYS = ("title_show", "title_articles", "title_words", "title_template")
 
 
-def _revision(value: object) -> str:
+def list_revision(value: object) -> str:
     return hashlib.sha256(repr(value).encode()).hexdigest()
 
 
@@ -54,7 +54,7 @@ def _hidden(name: str, value: str) -> str:
 
 
 def _check_revision(form: Mapping[str, str], value: object) -> None:
-    if form.get("revision") != _revision(value):
+    if form.get("revision") != list_revision(value):
         raise ValueError("This list changed after the form was opened. Open it and try again.")
 
 
@@ -93,7 +93,7 @@ def lists_page(file: EntryFile, catalog: Catalog, csrf: str, name: str = "") -> 
         "/manage/lists",
         csrf,
         _hidden("list", name)
-        + _hidden("revision", _revision(chosen))
+        + _hidden("revision", list_revision(chosen))
         + ticks
         + "<p>Your own list is used when the first option is off. It never changes a movie.</p>"
         + text_input("values", "Values, one per line", "\n".join(chosen.values), kind="textarea")
@@ -162,7 +162,7 @@ def rules_page(file: EntryFile, csrf: str, form: Mapping[str, str] | None = None
         + post_form(
             "/manage/name-rules",
             csrf,
-            _hidden("revision", (form or {}).get("revision") or _revision(rules))
+            _hidden("revision", (form or {}).get("revision") or list_revision(rules))
             + text_input("rules", "Replacements", text, kind="textarea").replace(
                 "rows='4'", "rows='16' spellcheck='false'"
             )

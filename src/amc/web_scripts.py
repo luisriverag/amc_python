@@ -23,7 +23,6 @@ from .script_properties import (
     choices_text,
     edit_properties,
     language_names,
-    languages_of,
     make_option,
     make_parameter,
     read_script,
@@ -52,10 +51,14 @@ def language_label(name: str) -> str:
 
 
 def browse_forms(
-    scripts: dict[str, Path], selected: str, numbers: str, wanted: str, kept_values: dict[str, str]
+    scripts: dict[str, Path],
+    selected: str,
+    numbers: str,
+    wanted: str,
+    kept_values: dict[str, str],
+    languages: dict[Path, tuple[str, ...]],
 ) -> str:
     """Return the language filter and the script list. Only listed languages filter."""
-    languages = languages_of(scripts.values())
     names = language_names(languages.values())
     wanted = next((name for name in names if name.casefold() == wanted.casefold()), "")
     options = "<option value=''>All languages</option>" + "".join(
@@ -96,7 +99,7 @@ def browse_forms(
 
 def script_page(name: str, **values: str) -> str:
     """Return the address of a script in the browser Script Manager."""
-    query = {key: value for key, value in values.items() if value}
+    query = {key: value for key, value in values.items() if value or key == "language"}
     return f"/manage/scripts?{urlencode({'script': name, **query})}"
 
 

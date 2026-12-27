@@ -7,6 +7,11 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ### Web catalog
 
+- Choose Automatic, Light or Dark, adjust text size, contrast, links and motion, and set automatic refresh in Preferences. The desktop sidebar button sits at the left of the menu bar.
+- Inspect errors, response times and setup checks in Bugs. Search and sort the log and download filtered errors.
+- Monitor or cancel background import previews and interactive scripts. NFO folders must be within the media root or catalog directory.
+- Use bundled scripts in the Compose editor and choose session defaults in Script Manager. Concurrent changes to shared search links are checked before saving.
+
 - On wide screens, scroll the movie list and preview independently. Switch panes with F6, browse by screen with Page Up and Page Down, and customize the toolbar in Workspace.
 - Preview a report while editing column widths, labels, alignment, colors, headers, footers and page numbers. Save layouts for reuse and download formatted RTF.
 - Preview cleanup, rescans, selective rollback and catalog health checks in the background. Return to Manage catalog to check progress or cancel before applying changes.

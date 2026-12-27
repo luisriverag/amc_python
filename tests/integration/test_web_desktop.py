@@ -29,7 +29,19 @@ def test_desktop_controls(tmp_path):
         page.locator(".theme-setting select").select_option("Light", force=True)
         page.goto(base + "/?group=Year")
         assert page.locator("html").get_attribute("data-theme") == "light"
-        page.locator(".side-toggle").click()
+        sidebar = page.locator(".command-bar > .side-toggle:first-child")
+        for width in (1366, 880):
+            page.set_viewport_size({"width": width, "height": 800})
+            assert sidebar.is_visible()
+            assert (
+                sidebar.bounding_box()["x"]
+                < page.locator(".command-bar summary").first.bounding_box()["x"]
+            )
+        page.set_viewport_size({"width": 360, "height": 780})
+        assert not sidebar.is_visible()
+        assert page.locator("#menu-toggle").is_visible()
+        page.set_viewport_size({"width": 1366, "height": 800})
+        sidebar.click()
         assert not page.locator("#catalog-tools").is_visible()
         page.locator(".side-toggle").click()
         page.locator(".group-browser input").fill("1990")

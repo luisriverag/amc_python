@@ -8,13 +8,20 @@ import io
 import json
 import os
 import re
-from collections.abc import Mapping
-from contextlib import closing
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import closing, contextmanager, suppress
 from dataclasses import dataclass
-from threading import BoundedSemaphore
+from threading import BoundedSemaphore, Event, Thread
 from typing import Any
 
-from .web_sqlite import MAX_BYTES, MAX_COLUMNS, MAX_ROWS, POSTGRES_CELL_LIMIT, select_query
+from .web_sqlite import (
+    MAX_BYTES,
+    MAX_COLUMNS,
+    MAX_ROWS,
+    POSTGRES_CELL_LIMIT,
+    check_cancel,
+    select_query,
+)
 
 PREFIX = "postgres:"
 _BUSY = BoundedSemaphore(2)
@@ -110,7 +117,41 @@ def _connect(source: Source) -> Any:
     )
 
 
-def table_csv(alias: str, options: Mapping[str, str]) -> bytes:
+@contextmanager
+def _interrupt_on_cancel(db: Any, cancel: Event | None) -> Iterator[None]:
+    """Interrupt a blocked metadata read or sort even before the first row arrives."""
+    if cancel is None:
+        yield
+        return
+    check_cancel(cancel)
+    finished = Event()
+
+    def watch() -> None:
+        while not finished.wait(0.05):
+            if cancel.is_set():
+                # psycopg 3.2+ uses a separate connection for cancellation. If it
+                # fails, the server's statement timeout still bounds the read.
+                with suppress(Exception):
+                    db.cancel_safe(timeout=1.0)
+                return
+
+    watcher = Thread(target=watch, daemon=True)
+    watcher.start()
+    try:
+        yield
+    finally:
+        finished.set()
+        watcher.join()
+
+
+def table_csv(
+    alias: str,
+    options: Mapping[str, str],
+    *,
+    cancel: Event | None = None,
+    progress: Callable[[int, int, str], None] | None = None,
+) -> bytes:
+    check_cancel(cancel)
     source = sources().get(alias)
     if not source or options.get("sqlite_table") not in (None, "", alias.removeprefix(PREFIX)):
         raise ValueError("Choose a listed PostgreSQL source.")
@@ -123,12 +164,13 @@ def table_csv(alias: str, options: Mapping[str, str]) -> bytes:
     if not _BUSY.acquire(blocking=False):
         raise ValueError("PostgreSQL imports are busy. Try again shortly.")
     try:
-        with _connect(source) as db:
+        with _connect(source) as db, _interrupt_on_cancel(db, cancel):
             db.read_only = True
             with db.cursor() as cursor:
                 cursor.execute(_METADATA, (source.schema, source.table))
                 if not set(source.columns).issubset({name for (name,) in cursor}):
                     raise ValueError(_FAILED)
+                check_cancel(cancel)
                 stream = io.BytesIO()
                 with io.TextIOWrapper(
                     stream, encoding="utf-8", newline="", write_through=True
@@ -145,9 +187,15 @@ def table_csv(alias: str, options: Mapping[str, str]) -> bytes:
                             writer.writerow(row)
                             if stream.tell() > MAX_BYTES:
                                 raise OverflowError
+                            if progress is not None:
+                                progress(count, 0, "")
+                            check_cancel(cancel)
+                    check_cancel(cancel)
                     if not count:
                         raise LookupError
                     return stream.getvalue()
+    except InterruptedError:
+        raise InterruptedError from None
     except ModuleNotFoundError:
         raise ValueError("Install the PostgreSQL import option on the server.") from None
     except OverflowError:
@@ -155,6 +203,7 @@ def table_csv(alias: str, options: Mapping[str, str]) -> bytes:
     except LookupError:
         raise ValueError("No matching rows in this PostgreSQL source.") from None
     except Exception:
+        check_cancel(cancel)
         # Driver errors can contain credentials, hostnames, SQL and row contents.
         raise ValueError(_FAILED) from None
     finally:

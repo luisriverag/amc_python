@@ -1,3 +1,13 @@
+FROM python:3.12-slim AS extras
+WORKDIR /build
+COPY LICENSE ./
+COPY tools/packaging/build_extras.py tools/packaging/
+COPY tools/packaging/extras/ tools/packaging/extras/
+COPY tests/fixtures/script-runtime/omdb.ifs tests/fixtures/script-runtime/
+COPY tests/fixtures/scripts/PROVENANCE.md tests/fixtures/scripts/
+RUN python tools/packaging/build_extras.py --output /pack.zip \
+    && python -m zipfile -e /pack.zip /extras
+
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -12,6 +22,7 @@ RUN python -m pip install --no-cache-dir 'Pillow>=10' 'qrcode>=7.4' 'regex>=2024
 ARG AMC_WITH_POSTGRES=0
 RUN if [ "$AMC_WITH_POSTGRES" = "1" ]; then python -m pip install --no-cache-dir 'psycopg[binary]>=3.2.4,<4'; fi
 COPY LICENSE THIRD_PARTY_NOTICES.md ./
+COPY --from=extras /extras/ /app/extras/
 COPY src/amc/ src/amc/
 RUN chmod -R a+rX /app/src
 

@@ -52,7 +52,15 @@ def revise(
 
 def reload_form(kind: str, csrf: str, token: str, options: dict[str, str]) -> str:
     """Preserve reading settings, never raw uploads, account or API credentials."""
-    names = (*REMEMBERED[kind], "remember", "query_from", "query_where", "rows", *QUERY_FIELDS)
+    names = (
+        *REMEMBERED[kind],
+        "remember",
+        "background",
+        "query_from",
+        "query_where",
+        "rows",
+        *QUERY_FIELDS,
+    )
     settings = "".join(
         f"<input type='hidden' name='{name}' value='{html.escape(options[name])}'>"
         for name in names

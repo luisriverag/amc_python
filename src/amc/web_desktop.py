@@ -5,9 +5,19 @@ DESKTOP_TEXTS = (
     "Move down",
     "No matching preferences",
     "Search preferences",
+    "Accessibility",
+    "Interface text size",
+    "High contrast",
+    "Underline links",
+    "Reduce motion",
+    "Changes apply immediately in this browser. System settings for contrast and motion still apply.",
+    "Reset accessibility settings",
     "Show grid lines",
     "Keep menus in view",
     "Refresh automatically",
+    "Elapsed time",
+    "Cancelling…",
+    "Automatic refresh stopped. Check progress manually or try again.",
     "Open List",
     "Save List As",
     "Could not read the file. Choose a UTF-8 text file.",
@@ -17,6 +27,10 @@ DESKTOP_TEXTS = (
     "Ask for the number",
     "Undo last change",
     "Theme",
+    "Automatic follows your device. Changes here apply immediately in this browser.",
+    "Refresh background jobs automatically",
+    "Refresh the Bugs log every 10 seconds",
+    "Log refresh stopped. Choose Refresh to retry.",
     "Automatic",
     "Light",
     "Dark",
@@ -47,26 +61,104 @@ const desktopPrefs = {
     catch { /* Changes still work for the current page. */ }
   }
 };
+const textScales = ["100","112.5","125","150"];
+const systemContrast = matchMedia("(prefers-contrast: more)");
+const systemMotion = matchMedia("(prefers-reduced-motion: reduce)");
+let accessibility = desktopPrefs.read("accessibility",{});
+let refreshAccessibilityPanel;
+window.addEventListener("storage", event => {
+  if (event.key !== "amc-ui-accessibility" && event.key !== null) return;
+  accessibility = desktopPrefs.read("accessibility",{});
+  applyAccessibility();
+  refreshAccessibilityPanel?.();
+});
+function applyAccessibility() {
+  const root = document.documentElement;
+  root.dataset.textScale = textScales.includes(accessibility.scale) ? accessibility.scale : "100";
+  root.toggleAttribute("data-high-contrast",accessibility.contrast===true || systemContrast.matches);
+  root.toggleAttribute("data-reduce-motion",accessibility.motion===true || systemMotion.matches);
+  root.toggleAttribute("data-underline-links",accessibility.links===true);
+}
+applyAccessibility();
+systemContrast.addEventListener("change",applyAccessibility);
+systemMotion.addEventListener("change",applyAccessibility);
+
+function accessibilityControl() {
+  const panel = document.createElement("fieldset");
+  panel.className = "accessibility-setting";
+  const legend = document.createElement("legend");
+  legend.textContent = say("Accessibility");
+  const help = document.createElement("p");
+  help.textContent = say("Changes apply immediately in this browser. System settings for contrast and motion still apply.");
+  const size = document.createElement("label");
+  const scale = document.createElement("select");
+  for (const value of textScales) scale.add(new Option(value+"%",value));
+  size.append(say("Interface text size"),scale);
+  panel.append(legend,help,size);
+  const boxes = new Map();
+  for (const [key,title] of [["contrast","High contrast"],["links","Underline links"],["motion","Reduce motion"]]) {
+    const label = document.createElement("label");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    label.append(box,say(title));
+    panel.append(label);
+    boxes.set(key,box);
+  }
+  function display() {
+    scale.value = document.documentElement.dataset.textScale;
+    for (const [key,box] of boxes) box.checked = accessibility[key]===true;
+  }
+  function save(values) {
+    accessibility = values;
+    desktopPrefs.write("accessibility",values);
+    applyAccessibility();
+    display();
+  }
+  panel.onchange = () => {
+    const values = {scale:scale.value};
+    for (const [key,box] of boxes) values[key] = box.checked;
+    save(values);
+  };
+  panel.append(desktopButton(say("Reset accessibility settings"),() => save({})));
+  document.addEventListener("submit",event => {
+    if (event.target===panel.closest("form") && event.submitter?.value==="reset") save({});
+  });
+  refreshAccessibilityPanel = display;
+  display();
+  return panel;
+}
 const colorMode = matchMedia("(prefers-color-scheme: dark)");
-let theme = desktopPrefs.read("theme", "Automatic");
-if (!["Automatic", "Light", "Dark"].includes(theme)) theme = "Automatic";
+const themes = ["Automatic", "Light", "Dark"];
+let theme;
+function readTheme() {
+  const saved = desktopPrefs.read("theme", "Automatic");
+  theme = themes.includes(saved) ? saved : "Automatic";
+  paintTheme();
+}
+function chooseTheme(key) {
+  theme = key;
+  desktopPrefs.write("theme", key);
+  paintTheme();
+}
 function paintTheme() {
   const dark = theme === "Dark" || (theme === "Automatic" && colorMode.matches);
   document.documentElement.dataset.theme = dark ? "dark" : "light";
+  for (const select of document.querySelectorAll(".theme-setting select")) select.value = theme;
+  for (const button of document.querySelectorAll(".theme-options button"))
+    button.setAttribute("aria-pressed", String(button.dataset.mode === theme));
 }
-paintTheme();
+readTheme();
+window.addEventListener("storage", event => {
+  if (event.key === "amc-ui-theme" || event.key === null) readTheme();
+});
 colorMode.addEventListener("change", paintTheme);
 function themeControl() {
   const label = document.createElement("label");
   label.className = "theme-setting";
   const select = document.createElement("select");
-  for (const key of ["Automatic", "Light", "Dark"]) select.add(new Option(say(key), key));
+  for (const key of themes) select.add(new Option(say(key), key));
   select.value = theme;
-  select.onchange = () => {
-    theme = select.value;
-    desktopPrefs.write("theme", theme);
-    paintTheme();
-  };
+  select.onchange = () => chooseTheme(select.value);
   label.append(say("Theme") + " ", select);
   return label;
 }
@@ -114,7 +206,42 @@ for (const area of document.querySelectorAll("textarea[name=rules],form[action='
   area.closest("label").before(bar);
 }
 const personalForm = document.querySelector("form[action='/preferences']");
-if (personalForm) personalForm.before(themeControl());
+function appearancePanel() {
+  const panel = document.createElement("fieldset");
+  const legend = document.createElement("legend");
+  legend.textContent = say("Theme");
+  const options = document.createElement("div");
+  options.className = "theme-options";
+  for (const key of themes) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.mode = key;
+    button.textContent = say(key);
+    button.onclick = () => chooseTheme(key);
+    options.append(button);
+  }
+  const hint = document.createElement("small");
+  hint.textContent = say("Automatic follows your device. Changes here apply immediately in this browser.");
+  panel.append(legend, options, hint);
+  return panel;
+}
+function refreshPanel() {
+  const panel = document.createElement("fieldset");
+  const legend = document.createElement("legend");
+  legend.textContent = say("Refresh automatically");
+  panel.append(legend);
+  for (const [key,caption] of [["poll","Refresh background jobs automatically"],
+                              ["log-refresh","Refresh the Bugs log every 10 seconds"]]) {
+    const label = document.createElement("label");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = desktopPrefs.read(key,key === "poll") === true;
+    box.onchange = () => desktopPrefs.write(key,box.checked);
+    label.append(box," ",say(caption));
+    panel.append(label);
+  }
+  return panel;
+}
 
 const headerMenus = [...document.querySelectorAll("#catalog-menu > details")];
 for (const dropdown of headerMenus) {
@@ -183,7 +310,9 @@ if (personalForm) {
   }
   const ask = option("Ask for the number", navigation.ask);
   const undo = option("Confirm undo", navigation.undo);
-  personalForm.querySelector("fieldset").after(panel);
+  personalForm.querySelector("fieldset").after(panel,refreshPanel());
+  personalForm.prepend(appearancePanel(),accessibilityControl());
+  paintTheme();
   const menu = document.createElement("nav");
   menu.className = "preferences-nav";
   for (const [i, section] of [...personalForm.querySelectorAll(":scope > fieldset")].entries()) {
@@ -246,6 +375,11 @@ if (personalForm) {
     update();
   }
   personalForm.onsubmit = event => {
+    if (event.submitter?.value === "reset") {
+      chooseTheme("Automatic");
+      desktopPrefs.write("poll",true);
+      desktopPrefs.write("log-refresh",false);
+    }
     desktopPrefs.write("navigation", event.submitter?.value === "reset" ? {} :
       {keys:keys.value, tint:tint.value, ask:ask.checked, undo:undo.checked});
   };
@@ -274,11 +408,12 @@ function setupNavigation(bar, add) {
   const form = workspace.querySelector(".catalog-filters");
   const group = form.elements.namedItem("group_value");
   if (tools) {
-    const toggle = desktopButton("☰", () => {
+    const toggle = desktopButton("", () => {
       const box = document.querySelector(".workspace-options input[data-setting=tools]");
       box.click();
     });
     toggle.className = "side-toggle";
+    prependIcon(toggle,"M3 5h18M3 12h18M3 19h18");
     toggle.title = say("Toggle sidebar");
     toggle.setAttribute("aria-label", toggle.title);
     toggle.setAttribute("aria-controls", tools.id);
@@ -439,28 +574,110 @@ function setupQuickCommands(bar, commands) {
   return open;
 }
 
-const poll = document.querySelector("form[data-poll]");
-if (poll) {
-  const elapsed = document.querySelector(".job-status time[data-elapsed]");
+const jobStatus = document.querySelector(".job-status");
+if (jobStatus) {
+  const meter = jobStatus.querySelector("progress");
+  const processed = jobStatus.querySelector("#processed");
+  processed.setAttribute("role","status");
+  const percent = document.createElement("strong");
+  percent.setAttribute("aria-hidden","true");
+  percent.className = "job-percent";
+  processed.after(percent);
+  function paintProgress() {
+    percent.hidden = meter.position < 0;
+    percent.textContent = Math.floor(meter.value * 100 / meter.max) + "%";
+  }
+  paintProgress();
+  const elapsed = jobStatus.querySelector("time[data-elapsed]");
   if (elapsed) {
     const start = performance.now() - Number(elapsed.dataset.elapsed)*1000;
+    const label = document.createElement("span");
+    elapsed.replaceWith(label);
+    label.append(say("Elapsed time")," ",elapsed);
     setInterval(() => { elapsed.textContent = Math.floor((performance.now()-start)/1000) + " s"; },1000);
   }
-  const box = document.createElement("input");
-  box.type = "checkbox";
-  box.checked = desktopPrefs.read("poll",true) === true;
-  const label = document.createElement("label");
-  label.append(box," ",say("Refresh automatically"));
-  poll.before(label);
-  let timer;
-  function schedule() {
+  const poll = document.querySelector("form[data-poll]");
+  let timer, request;
+  function stopPolling() {
     clearTimeout(timer);
-    if (box.checked && !document.hidden) timer = setTimeout(() => poll.requestSubmit(),1800);
+    request?.abort();
   }
-  box.onchange = () => { desktopPrefs.write("poll",box.checked); schedule(); };
-  document.addEventListener("visibilitychange",schedule);
-  document.addEventListener("submit",() => clearTimeout(timer));
-  schedule();
+  document.addEventListener("submit",event => {
+    if (event.defaultPrevented) return;
+    stopPolling();
+    if (event.submitter?.name==="cancel" || event.target.querySelector("input[name=cancel]")) {
+      processed.textContent = say("Cancelling…");
+      jobStatus.classList.add("cancelling");
+    }
+  });
+  if (poll) {
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = desktopPrefs.read("poll",true) === true;
+    const label = document.createElement("label");
+    label.className = "job-refresh";
+    label.append(box," ",say("Refresh automatically"));
+    const error = document.createElement("p");
+    error.className = "warning";
+    error.setAttribute("role","alert");
+    error.hidden = true;
+    poll.before(label,error);
+    // Only navigate when the server has a result or needs a script answer.
+    async function refresh() {
+      if (jobStatus.dataset.ready==="1") {
+        poll.requestSubmit();
+        return;
+      }
+      const current = new AbortController();
+      request = current;
+      const timeout = setTimeout(() => current.abort("timeout"),15000);
+      const body = new URLSearchParams(new FormData(poll));
+      body.set("status_only","1");
+      try {
+        const response = await fetch(poll.action,{method:"POST",body,redirect:"error",signal:current.signal});
+        if (!response.ok) throw Error();
+        const doc = new DOMParser().parseFromString(await response.text(),"text/html");
+        if (current.signal.aborted) return;
+        const next = doc.querySelector(".job-status");
+        if (next.dataset.ready==="1") {
+          poll.requestSubmit();
+          return;
+        }
+        const text = next.querySelector("#processed").textContent;
+        if (text!==processed.textContent) processed.textContent = text;
+        const updated = next.querySelector("progress");
+        jobStatus.dataset.done = next.dataset.done;
+        jobStatus.dataset.total = next.dataset.total;
+        meter.max = updated.max;
+        if (updated.position<0) meter.removeAttribute("value");
+        else meter.value = updated.value;
+        paintProgress();
+        jobStatus.querySelector("bdi").textContent = next.querySelector("bdi").textContent;
+        schedule();
+      } catch {
+        if (current.signal.aborted && current.signal.reason!=="timeout") return;
+        box.checked = false;
+        error.hidden = false;
+        error.textContent = say("Automatic refresh stopped. Check progress manually or try again.");
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+    function schedule() {
+      clearTimeout(timer);
+      if (box.checked && !document.hidden) timer = setTimeout(refresh,1800);
+    }
+    box.onchange = () => {
+      desktopPrefs.write("poll",box.checked);
+      stopPolling();
+      error.hidden = true;
+      schedule();
+    };
+    document.addEventListener("visibilitychange",() => { stopPolling(); schedule(); });
+    window.addEventListener("pagehide",stopPolling);
+    window.addEventListener("pageshow",schedule);
+    schedule();
+  }
 }
 // Give slow server operations feedback without disabling the submitted button.
 let workingTimer;
@@ -496,11 +713,23 @@ document.addEventListener("submit", event => {
 """
 
 DESKTOP_CSS = """
-main:has(.job-status) .job-status {border-top:3px solid var(--action)}
-.job-status div {display:flex;justify-content:space-between;align-items:center;gap:1rem;color:var(--muted);font-size:.92rem;margin-top:.4rem}
-.job-status bdi {overflow-wrap:anywhere}
+main:has(.job-status) .job-status {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:.45rem .8rem;border-top:3px solid var(--action)}
+.job-status :is(progress,div) {grid-column:1/-1}
+.job-percent {color:var(--action);font-size:1.2rem;font-variant-numeric:tabular-nums}
+.job-status.cancelling progress {opacity:.55}
+.job-refresh {display:inline-flex;align-items:center;gap:.4rem;min-height:44px;cursor:pointer}
+.job-refresh input {accent-color:var(--action);width:1.1rem;height:1.1rem}
+.job-status div span {font-size:.85rem;white-space:nowrap;margin-inline-start:auto}
+.job-status div {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:1rem;color:var(--muted);font-size:.92rem;margin-top:.4rem}
+.job-status bdi {overflow-wrap:anywhere;min-width:0}
 .job-status time {white-space:nowrap;font-variant-numeric:tabular-nums}
-.scan-controls {display:flex;gap:.5rem;flex-wrap:wrap}
+.scan-controls {display:flex;gap:.65rem;flex-wrap:wrap;align-items:stretch}
+main .scan-controls button {margin:0;min-height:44px}
+main:has(.job-status) form[action$="/progress"] button {min-height:44px}
+@media(max-width:500px){
+  .scan-controls button,main:has(.job-status) form[action$="/progress"] button:only-of-type {flex:1 1 100%}
+  .job-status div {row-gap:.3rem}
+}
 .scan-controls button[name=cancel] {background:var(--paper);color:var(--accent);border:1px solid var(--line)}
 .movie-popup {max-height:85vh;overflow:auto;max-width:95vw}
 .movie-popup button:focus-visible {outline:2px solid var(--action);outline-offset:-2px}
@@ -546,6 +775,11 @@ main:has(.job-status) form {margin-block:.65rem}
 .preferences-nav {display:flex;flex-wrap:wrap;gap:.45rem;margin-block:.6rem}
 .preferences-nav a {border:1px solid var(--line);border-radius:.35rem;padding:.45rem .65rem;background:var(--paper);color:var(--accent)}
 form[action="/preferences"] .preference-index input {width:100%}
+@media(max-width:949px) {
+  form[action="/preferences"] .preference-index {min-width:0}
+  form[action="/preferences"] .preferences-nav {display:flex;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;padding:.25rem;gap:.45rem}
+  form[action="/preferences"] .preferences-nav a {flex:none;white-space:nowrap}
+}
 form[action="/preferences"] .preferences-nav a:is(:hover,[aria-current]) {background:var(--tint);color:var(--action);text-decoration:none}
 @media(min-width:950px) {
   form[action="/preferences"]:has(.preference-index) {grid-template-columns:16rem minmax(0,1fr);gap:1rem}
@@ -605,6 +839,14 @@ body:has(.catalog-header) {background:var(--bg)}
 .quick-options button {margin-right:.4rem}
 .quick-options select {width:100%;margin-bottom:.8rem}
 .quick-options h2 {margin-top:0}
+.theme-options {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem;grid-column:1/-1}
+.theme-options+small {margin-top:.4rem;grid-column:1/-1;color:var(--muted)}
+body main .theme-options button {display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;width:100%;height:100%;padding:.4rem;overflow-wrap:anywhere;min-width:0}
+body main .theme-options button[aria-pressed=true] {outline:2px solid var(--accent);outline-offset:1px;font-weight:700}
+.theme-options button::before {content:"";display:block;height:2.7rem;border-radius:.28rem;margin-bottom:.35rem;
+  background:linear-gradient(#08766d 20%,transparent 20%),linear-gradient(90deg,#dae6ec 22%,#fff 22%);border:1px solid var(--line)}
+.theme-options button[data-mode=Dark]::before {background:linear-gradient(#124f58 20%,transparent 20%),linear-gradient(90deg,#304858 22%,#101820 22%)}
+.theme-options button[data-mode=Automatic]::before {background:linear-gradient(#08766d 20%,transparent 20%),linear-gradient(115deg,#fff 50%,#101820 50%)}
 .theme-setting {display:block;margin:.5rem 0;font-weight:600}
 .theme-setting select {margin-left:.5rem}
 .catalog-tools h2 button {display:flex;align-items:center;justify-content:space-between;font:inherit;text-transform:inherit;letter-spacing:inherit;background:none;border:0;color:var(--muted);padding:0;width:100%;text-align:left}
@@ -652,7 +894,8 @@ body:has(.catalog-header) {background:var(--bg)}
   .catalog-workspace .table-scroll a[id^=movie-]:hover {text-decoration:underline}
   .catalog-workspace input[form=batch-selection],#selection-tools #select-page {width:1.15rem;height:1.15rem;margin-right:.55rem}
 }
-@media(max-width:1049px) {.side-toggle {display:none}}
+@media(max-width:650px) {.side-toggle {display:none}}
+@media(min-width:651px) and (max-width:1049px) {.catalog-workspace.tools-off .catalog-tools {display:none}}
 @media(max-width:650px) {
   .catalog-header {padding:.5rem .75rem}
   .catalog-header p {padding-left:.35rem;font-size:.84rem}
@@ -749,5 +992,30 @@ body header.catalog-header + header a:focus-visible {outline-color:var(--accent)
   .workspace-options {width:min(38rem,94vw);max-height:88vh}
   .workspace-options>label:has([data-setting]) {display:inline-flex;width:49%;align-items:center;gap:.5rem}
   .workspace-options>fieldset:first-of-type {display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+}
+.accessibility-setting p {grid-column:1/-1;margin:0;color:var(--muted);font-size:.92rem}
+.accessibility-setting button {justify-self:start}
+.accessibility-setting input[type=checkbox] {width:1.1rem;height:1.1rem;flex:none}
+@media screen {
+  html[data-text-scale="112.5"] {font-size:112.5%}
+  html[data-text-scale="125"] {font-size:125%}
+  html[data-text-scale="150"] {font-size:150%}
+  html[data-text-scale] body {font-size:1rem}
+  html[data-underline-links] a[href] {text-decoration:underline!important;text-underline-offset:.18em}
+  html[data-reduce-motion] *,html[data-reduce-motion] *::before,html[data-reduce-motion] *::after {
+    animation:none!important;transition:none!important;scroll-behavior:auto!important
+  }
+  html[data-high-contrast] {
+    --ink:#000;--muted:#191919;--line:#454545;--paper:#fff;--bg:#fff;--soft:#f2f2f2;
+    --head:#ddd;--tint:#c7eafa;--accent:#00368a;--action:#004539
+  }
+  html[data-theme=dark][data-high-contrast] {
+    --ink:#fff;--muted:#eee;--line:#ddd;--paper:#000;--bg:#000;--soft:#151515;
+    --head:#272727;--tint:#04434b;--accent:#8feaff;--action:#88ffcd
+  }
+  html[data-high-contrast] :is(main,dialog,aside,.command-bar) :is(input,textarea,select,button,th,td) {
+    border-color:var(--line)!important
+  }
+  html[data-high-contrast] :focus-visible {outline:3px solid #ffbd00!important;outline-offset:1px;box-shadow:0 0 0 6px #000!important}
 }
 """

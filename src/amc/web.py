@@ -109,6 +109,7 @@ from .web_access import (
 )
 from .web_api import MAX_BATCH_MOVIES, MOVIE_PATH, decode_json, movie_input
 from .web_bugs import RequestLog, bugs_page, checks
+from .web_commands import COMMAND_CSS, COMMAND_SCRIPT, COMMAND_TEXTS, catalog_tools
 from .web_display import (
     DISPLAY_CSS,
     body_attributes,
@@ -675,6 +676,7 @@ def render_catalog(
     layout: str = "Table",
     offline: bool = False,
     editor_links: str = "",
+    editor_tools: str = "",
     csrf: str = "",
     borrower_names: tuple[str, ...] = (),
     expression: str = "",
@@ -1016,18 +1018,14 @@ def render_catalog(
         else heading(name, CATALOG_COLUMNS[name])
         for name in columns
     )
-    column_sizes = ""
-    if sizes_by_column:
-        column_sizes = (
-            "<colgroup>"
-            + "".join(
-                f"<col style='width:{sizes_by_column[key]}px'>"
-                if key in sizes_by_column
-                else "<col>"
-                for key in columns
-            )
-            + "</colgroup>"
+    column_sizes = (
+        f"<colgroup data-columns='{','.join(columns)}' data-state='{detail_query}'>"
+        + "".join(
+            f"<col style='width:{sizes_by_column[key]}px'>" if key in sizes_by_column else "<col>"
+            for key in columns
         )
+        + "</colgroup>"
+    )
     column_controls = column_boxes(columns, custom)
     scope = hashlib.sha256(
         (
@@ -1052,10 +1050,8 @@ def render_catalog(
             "/manage/selection",
             csrf,
             f"<input type='hidden' name='catalog_query' value='{detail_query}'>"
-            "<button type='button' id='select-page'>Select page</button>"
-            "<button type='button' id='invert-page'>Invert page</button>"
-            f"{select_all}<button type='button' id='clear-selection'>Select none</button>"
-            f"<output aria-live='polite' id='selection-count'>0 selected (limit {MAX_BATCH_MOVIES})</output>"
+            f"<output id='selection-count'>0 selected (limit {MAX_BATCH_MOVIES})</output>"
+            "<button name='action' value='batch_edit'>Edit selection fields</button>"
             "<button name='action' value='duplicate'>Duplicate selection</button>"
             "<button name='action' value='check'>Check selection</button>"
             "<button name='action' value='uncheck'>Uncheck selection</button>"
@@ -1064,7 +1060,6 @@ def render_catalog(
             "<button name='action' value='export'>Export selection</button>"
             "<button name='action' value='report'>Print selection</button>"
             "<button name='action' value='nfo'>Export NFO</button>"
-            "<button name='action' value='batch_edit'>Edit selection fields</button>"
             "<details><summary>Bulk field edit</summary><label>Field <select name='bulk_field'>"
             "<option value='category'>Category</option><option value='country'>Country</option>"
             "<option value='director'>Director</option><option value='languages'>Languages</option>"
@@ -1085,8 +1080,16 @@ def render_catalog(
     )
     if batch:
         batch = (
-            "<details class='selection-panel'><summary>Batch actions · "
-            "<span id='batch-count'>0 selected</span></summary>" + batch + "</details>"
+            "<div class='selection-panel' style='display:flex;align-items:center;flex-wrap:wrap;gap:.4rem 1rem'>"
+            "<div id='selection-tools' hidden style='display:flex;align-items:center;flex-wrap:wrap;gap:.4rem'>"
+            "<label style='display:flex;align-items:center;min-height:44px;gap:.3rem;cursor:pointer'>"
+            "<input type='checkbox' id='select-page' style='width:22px;height:22px'> Select page</label>"
+            "<button type='button' id='invert-page'>Invert page</button>"
+            f"{select_all}<button type='button' id='clear-selection'>Select none</button></div>"
+            "<details style='min-width:0;max-width:100%'><summary>Batch actions · "
+            "<span id='batch-count' aria-live='polite'>0 selected</span></summary>"
+            + batch
+            + "</details></div>"
         )
     sort_controls = []
     for index, (current, reverse_key) in enumerate(
@@ -1104,17 +1107,9 @@ def render_catalog(
             f"<label><input type='checkbox' name='desc{suffix}' value='1'"
             f"{' checked' if reverse_key else ''}> Descending{' (level ' + str(index + 1) + ')' if index else ''}</label>"
         )
-    show_more = bool(
-        field
-        or whole_field
-        or reverse
-        or page_size != 100
-        or expression
-        or group
-        or secondary_sort
-        or navigation
-        or columns != DEFAULT_CATALOG_COLUMNS
-    )
+    # Reveal active search constraints without expanding all the display settings.
+    show_more = bool(field or whole_field or reverse or expression)
+    secondary_controls = "".join(f"<div>{pair}</div>" for pair in sort_controls[1:])
     filtered = query or field or whole_field or reverse or view != "All" or expression or group
     display_state = {
         key: value
@@ -1190,32 +1185,51 @@ def render_catalog(
     if grouped.headed:
         kind = "groups" if closed else "rows"
         showing = f"Showing {kind} {shown} of {total_rows}, {total_results}"
+    history = ""
+    if csrf:
+        for action, available, label in (
+            ("undo", service.can_undo, "Undo"),
+            ("redo", service.can_redo, "Redo"),
+        ):
+            if available:
+                history += post_form(
+                    f"/manage/{action}", csrf,
+                    file_mark(service.file_revision)
+                    + f"<input type='hidden' name='catalog_return' value='{detail_query}'>"
+                    + f"<button>{label}</button>",
+                )
     body = f"""
 <a href='#results' class='skip-results'>Skip to results</a>
-<header class='catalog-header'><h1><img class='catalog-mark' src='/favicon.png' width='40' height='40' alt=''>AMC Python</h1><p>{html.escape(service.path.name)}</p><button hidden type='button' id='menu-toggle' aria-controls='catalog-menu' aria-expanded='false'>Catalog menu</button><nav id='catalog-menu' class='catalog-links' aria-label='Catalog views'>{"" if "statistics" in hidden_nav else f"<a href='/statistics?{detail_query}'>Statistics</a>"}{"" if "reports" in hidden_nav else f"<a href='/reports?{detail_query}'>Print reports</a>"}{"" if "loans" in hidden_nav else "<a href='/loans'>Loans</a>"}{"" if "loan_history" in hidden_nav else f"<a href='/loan-history?{detail_query}'>Loan history</a>"}{"<a href='/?offline=1' download>Download offline catalog</a>" if offline else ""}<a href='/preferences'>Preferences</a><a href='/bugs'>Bugs</a><a href='/help'>Help</a>{editor_links}</nav></header>
-<main id='catalog-keyboard' tabindex='0' aria-label='Movie catalog'><form class='catalog-filters' role='search'><label class='catalog-search'>Search <input name='q' maxlength='{QUERY_LIMIT}' value='{html.escape(query, quote=True)}'></label>
+<header class='catalog-header'><h1><img class='catalog-mark' src='/favicon.png' width='40' height='40' alt=''>AMC Python</h1><p>{html.escape(service.path.name)}</p><button hidden type='button' id='menu-toggle' aria-controls='catalog-menu' aria-expanded='false'>Catalog menu</button>{"<button hidden type='button' id='tools-toggle' aria-controls='catalog-tools' aria-expanded='false'>Catalog tools</button>" if editor_tools else ""}<nav id='catalog-menu' class='catalog-links' aria-label='Catalog views'>{"" if "statistics" in hidden_nav else f"<a href='/statistics?{detail_query}'>Statistics</a>"}{"" if "reports" in hidden_nav else f"<a href='/reports?{detail_query}'>Print reports</a>"}{"" if "loans" in hidden_nav else "<a href='/loans'>Loans</a>"}{"" if "loan_history" in hidden_nav else f"<a href='/loan-history?{detail_query}'>Loan history</a>"}{"<a href='/?offline=1' download>Download offline catalog</a>" if offline else ""}<a href='/preferences'>Preferences</a><a href='/bugs'>Bugs</a><a href='/help'>Help</a>{editor_links}</nav></header>
+<div class='command-bar'>{history}</div>
+<div class='catalog-workspace'>{editor_tools}<main id='catalog-keyboard' tabindex='0' aria-label='Movie catalog'><form class='catalog-filters' role='search'><label class='catalog-search'>Search <input name='q' maxlength='{QUERY_LIMIT}' value='{html.escape(query, quote=True)}'></label>
 <label><span id='filter-view'>View</span> <select name='view' aria-labelledby='filter-view'>{options}</select></label><label><span id='filter-layout'>Layout</span> <select name='layout' aria-labelledby='filter-layout'>{layouts}</select></label>
+{sort_controls[0]}
+{field_picker(service.catalog.metadata, grouped.name)}{group_picker}
 <button>Apply filters</button>{clear_filters}
+<button name='navigation' value='random'>Random movie</button>
 <button hidden type='button' id='scan-barcode'>Scan barcode</button><span id='scan-status' role='status'></span>
 <details class='catalog-more-filters'{" open" if show_more else ""}><summary>More filters</summary><div>
 <label><span id='filter-field'>Search in</span> <select name='field' aria-labelledby='filter-field'>{field_options}</select></label>
 <label><input type='checkbox' name='whole_field' value='1'{" checked" if whole_field else ""}> Whole field only</label>
 <label><input type='checkbox' name='reverse' value='1'{" checked" if reverse else ""}> Exclude matches</label>
-<label><span id='filter-size'>Rows</span> <select name='size' aria-labelledby='filter-size'>{sizes}</select></label>
-{field_picker(service.catalog.metadata, grouped.name)}{group_picker}{option_controls(grouped.options)}</div>
-<div>{"".join(sort_controls)}</div><div><label class='catalog-search'>Advanced search
+<label><span id='filter-size'>Rows</span> <select name='size' aria-labelledby='filter-size'>{sizes}</select></label></div>
+<div><label class='catalog-search'>Advanced search
 <input name='expression' maxlength='{LENGTH_LIMIT}' value='{html.escape(expression, quote=True)}'></label>{search_help(service.catalog.metadata)}</div>
-<fieldset><legend>Table columns</legend><input type='hidden' name='choose_columns' value='1'>
+<div><label>Movie number <input type='number' name='jump' min='1'></label>
+<button name='navigation' value='jump'>Go to movie</button></div>
+<details class='catalog-more-filters'><summary>Sort by Several Fields…</summary>{secondary_controls}</details>
+{option_controls(grouped.options)}
+<details class='catalog-more-filters'><summary>Table columns</summary>
+<fieldset><legend class='sr-only'>Table columns</legend><input type='hidden' name='choose_columns' value='1'>
 {column_controls}<label>Order <input name='order' value='{",".join(columns)}'></label>
 <label>Widths in pixels <input name='widths' placeholder='title:300,year:80' value='{html.escape(widths, quote=True)}'></label></fieldset>
-<div><label>Movie number <input type='number' name='jump' min='1'></label>
-<button name='navigation' value='jump'>Go to movie</button>
-<button name='navigation' value='random'>Random movie</button></div></details></form>
+</details></details></form>
 {query_error}
 {_reload_notice(reload_error)}{_outside_notice(len(outside)) if csrf else ""}{borrower_list}
 <p class='catalog-count' id='results' tabindex='-1' role='status'>{showing} matching movie(s); {len(service.catalog)} total</p>
 {batch}
-{empty or results}<nav aria-label='Catalog pages'>{previous}<span>Page {page} of {total_pages}</span>{following}</nav><p><a href='/shortcuts'>Keyboard shortcuts</a> · <a href='/about'>About</a></p></main>{drop_dialog(csrf, detail_query, drop_storage) if csrf else ""}"""
+{empty or results}<nav aria-label='Catalog pages'>{previous}<span>Page {page} of {total_pages}</span>{following}</nav><p><a href='/shortcuts'>Keyboard shortcuts</a> · <a href='/about'>About</a></p></main></div>{drop_dialog(csrf, detail_query, drop_storage) if csrf else ""}"""
     return _page("Catalog", body)
 
 
@@ -1247,6 +1261,85 @@ def _movie_card(service: CatalogService, movie: Movie, source: str) -> str:
     if any((movie.year, movie.director, movie.category, movie.description, movie.actors)):
         return html.raw(render_movie_card(movie))
     return ""
+
+
+def _movie_navigation(
+    service: CatalogService, number: int, query: dict[str, str], template: bool
+) -> str:
+    """Follow the catalog's result order and retain the page of each destination."""
+    try:
+        size = int(query.get("size", "100"))
+        if size not in PAGE_SIZES or len(query.get("q", "")) > QUERY_LIMIT:
+            return ""
+        sort = query.get("sort", "number")
+        descending = query.get("desc") == "1"
+        movies = _ordered_movies(
+            service.catalog,
+            query=query.get("q", ""),
+            field=query.get("field") or None,
+            whole_field=query.get("whole_field") == "1",
+            reverse=query.get("reverse") == "1",
+            view=query.get("view", "All"),
+            sort=sort,
+            descending=descending,
+        )
+        movies = search_movies(
+            movies,
+            query.get("expression", ""),
+            service.catalog.metadata,
+            catalog_name=service.path.stem,
+        )
+        secondary = [
+            (key, query.get(f"desc{level}") == "1")
+            for level in range(2, 6)
+            if (key := query.get(f"sort{level}"))
+        ]
+        if secondary:
+            for name, desc in reversed(secondary):
+                if name not in SORT_FIELDS:
+                    return ""
+                movies = sort_movies(movies, name, reverse=desc)
+            movies = sort_movies(movies, sort, reverse=descending)
+        grouped = group_view(
+            service,
+            movies,
+            query.get("group", ""),
+            query.get("group_value", ""),
+            read_group_options(query),
+        )
+    except ValueError:
+        # A stale filter must not stop a direct link from opening the movie.
+        return ""
+    if grouped.selected is not None:
+        movies = list(grouped.selected.movies)
+    elif grouped.headed:
+        if grouped.options.collapsed:
+            return ""
+        movies = [item for group in grouped.groups for item in group.movies]
+    # A movie can occur under several headings. Visit it once and use its first
+    # row for the return page, counting all rows when crossing a page boundary.
+    pages: dict[int, int] = {}
+    for row, item in enumerate(movies):
+        pages.setdefault(item.number, row // size + 1)
+    if number not in pages or len(pages) < 2:
+        return ""
+    numbers = list(pages)
+    current = numbers.index(number)
+    links = []
+    for index, rel, label in (
+        (current - 1, "prev", "Previous Movie"),
+        (current + 1, "next", "Next Movie"),
+    ):
+        if 0 <= index < len(numbers):
+            target = numbers[index]
+            values = {**query, "page": str(pages[target])}
+            if values.get("layout") in {"HTML", "Details"} or "preview" in values:
+                values["preview"] = str(target)
+            if template:
+                values["movie_view"] = "template"
+            href = html.escape(urlencode(values), quote=True)
+            links.append(f"<a rel='{rel}' href='/movie/{target}?{href}'>{label}</a>")
+    return "<nav>" + "".join(links) + "</nav>"
 
 
 def render_movie(
@@ -1303,7 +1396,9 @@ def render_movie(
     )
     query = _catalog_query_values(catalog_query)
     card = ""
-    if parse_qs(catalog_query).get("movie_view") == ["template"]:
+    template = parse_qs(catalog_query).get("movie_view") == ["template"]
+    navigation = _movie_navigation(service, movie.number, query, template)
+    if template:
         card = _movie_card(service, movie, movie_template)
     details = f"<dl>{details}</dl>"
     custom = shown_custom_fields(movie, service.catalog.metadata)
@@ -1343,7 +1438,7 @@ def render_movie(
             link = f"<p><a href='{html.escape(raw_url, quote=True)}' rel='noopener noreferrer'>Open movie URL</a></p>"
     return _page(
         html.Value(shown_title(movie)),
-        f"<header><a href='{back}'>← Catalog</a> {editor}<h1>{html.escape(shown_title(movie))}</h1></header><main class='details'>{image}<section>{view_link}{details}{link}{search_list(search_sites, movie, service.catalog.metadata)}</section></main>",
+        f"<header><a href='{back}'>← Catalog</a> {editor}<h1>{html.escape(shown_title(movie))}</h1></header><main class='details'>{image}<section>{navigation}{view_link}{details}{link}{search_list(search_sites, movie, service.catalog.metadata)}</section></main>",
     )
 
 
@@ -1728,7 +1823,7 @@ input[type=checkbox],input[type=radio] {{accent-color:var(--accent)}}
 .editor-form :is(input,textarea,select) {{min-width:0;scroll-margin-block:6rem}}
 .editor-actions {{position:sticky;top:0;z-index:1;display:flex;gap:.65rem;align-items:center;justify-content:space-between;padding:.6rem;box-shadow:0 3px 8px #18283512}}
 .editor-actions label {{flex:1;max-width:21rem}}
-.editor-actions button,.editor-footer button,#menu-toggle {{background:var(--accent);color:white;min-height:44px;border:1px solid currentColor;border-radius:.4rem;white-space:nowrap}}
+.editor-actions button,.editor-footer button,#menu-toggle,#tools-toggle {{background:var(--accent);color:white;min-height:44px;border:1px solid currentColor;border-radius:.4rem;white-space:nowrap}}
 .editor-footer {{display:none}}
 #field-go {{background:white;color:var(--accent)}}
 input[form=batch-selection] {{width:24px;height:24px;vertical-align:middle}}
@@ -1776,7 +1871,78 @@ main form>:is(h2,h3) {{flex-basis:100%;margin-bottom:0}}
   .poster-grid {{gap:.6rem;grid-template-columns:repeat(2,minmax(0,1fr))}}
   .card {{padding:.55rem}}
 }}
+.catalog-header,.catalog-workspace {{max-width:96rem;margin:auto}}
+.catalog-header {{display:flex;align-items:center;gap:.45rem 1rem;flex-wrap:wrap;padding:.65rem 1rem}}
+.catalog-header h1 {{font-size:1.35rem}}
+.catalog-header p {{margin:0;flex:1;min-width:8rem}}
+#catalog-menu {{gap:.25rem .95rem;font-size:.94rem}}
+#catalog-menu a {{text-decoration:none}}
+#catalog-menu a:hover {{text-decoration:underline}}
+#catalog-menu a[href="/edit/new"] {{background:#a2e3d6;color:#102f35;border-radius:.45rem;padding:0 .8rem;font-weight:650}}
+.account-menu summary {{padding:.65rem 0}}
+.account-menu button {{color:white;background:transparent;border:1px solid #9aafbf;border-radius:.4rem}}
+.catalog-workspace main {{width:100%;max-width:none;min-width:0}}
+.catalog-filters #scan-status:empty {{display:none}}
+.catalog-filters>button {{margin-top:0}}
+@media(min-width:851px) {{
+  .catalog-split .catalog-preview {{position:sticky;top:.5rem;max-height:calc(100vh - 1rem);overflow:auto}}
+  .catalog-filters {{padding:.7rem;gap:.45rem .7rem}}
+  .catalog-filters>.catalog-more-filters:not([open]) {{flex-basis:auto}}
+  .catalog-count {{margin:.7rem 0}}
+  .catalog-workspace .selection-panel {{margin-bottom:.65rem}}
+}}
+
+.catalog-tools {{background:var(--paper);border:1px solid var(--line);border-radius:.8rem;align-self:start}}
+.catalog-tools section {{padding:.65rem}}
+.catalog-tools h2 {{font-size:.77rem;letter-spacing:.075em;text-transform:uppercase;color:#506376;margin:.35rem .5rem}}
+.catalog-tools a,.catalog-tools summary {{display:block;color:var(--accent);font-size:.92rem;font-weight:550;padding:.48rem .5rem;text-decoration:none;border-radius:.35rem}}
+.catalog-tools a:hover,.catalog-tools a:focus-visible {{background:#e5eff8;text-decoration:underline}}
+.catalog-tools summary {{display:list-item;padding:.75rem 1.15rem}}
+.catalog-tools details,.catalog-tools details section {{border-top:1px solid var(--line)}}
+main .catalog-tools details>div {{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))}}
+.catalog-workspace .catalog-tools {{margin:1rem 0 0 1rem}}
+.catalog-filters>label:has(input[name=desc]) {{display:flex;align-items:center;min-height:44px}}
+.catalog-filters>button[name=navigation],#selection-tools button {{background:#edf3f9;border:1px solid var(--line);border-radius:.4rem;color:var(--accent)}}
+#selection-tools button:disabled {{color:#616d77;background:#f4f6f7}}
+.catalog-workspace .table-scroll td a {{color:var(--accent);text-underline-offset:.2em}}
+.catalog-workspace .table-scroll td a[id^=movie-] {{font-weight:600}}
+#filter-layout {{display:block;font-weight:600;margin-bottom:.25rem}}
+.layout-switch {{display:flex;flex-wrap:wrap;gap:.15rem}}
+.catalog-filters .layout-switch button {{margin:0;background:var(--paper);color:var(--accent);border:1px solid var(--line)}}
+.catalog-filters .layout-switch button[aria-pressed=true] {{background:var(--accent);color:white}}
+@media(min-width:1050px) {{
+  .catalog-workspace:has(.catalog-tools) {{display:grid;grid-template-columns:14rem minmax(0,1fr)}}
+  .catalog-workspace .catalog-tools {{position:sticky;top:.5rem;max-height:calc(100vh - 1rem);overflow:auto}}
+}}
+@media(max-width:1049px) {{
+  .catalog-workspace .catalog-tools {{margin:.75rem .75rem 0}}
+  .catalog-tools section {{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.15rem;padding:.4rem}}
+  .catalog-tools h2 {{grid-column:1/-1}}
+  .catalog-tools a {{background:#edf3f9;display:flex;align-items:center;min-height:44px;font-size:.85rem}}
+  .catalog-tools summary {{padding:.6rem 1rem}}
+}}
+@media(max-width:650px) {{
+  .catalog-header {{gap:.4rem .65rem}}
+  .catalog-header p {{text-align:right}}
+  #menu-toggle,#tools-toggle {{flex:1 0 42%}}
+  .catalog-filters {{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:.35rem;padding:.5rem}}
+  .catalog-filters>* {{grid-column:1/-1}}
+  .catalog-filters>label:not(.catalog-search),.catalog-filters>button {{grid-column:auto}}
+  .catalog-filters>label:has(input[name=desc]) {{grid-row:4;grid-column:2}}
+  .catalog-filters>label:has(select[name=group]) {{grid-row:2;grid-column:2}}
+  .catalog-filters .layout-switch button {{flex:1 1 auto;padding:.4rem}}
+  .catalog-count {{font-size:.9rem;margin:.5rem 0}}
+  #selection-tools button {{min-height:44px;padding:.4rem;font-size:.88rem}}
+  .catalog-workspace .selection-panel {{padding:.25rem .4rem}}
+}}
 @media(max-height:400px) {{.editor-actions {{position:static}}}}
+#catalog-keyboard th:has(.column-resize) {{position:relative;padding-right:1.15rem;overflow-wrap:normal}}
+#catalog-keyboard .sized-columns th:has(.column-resize) {{overflow-wrap:anywhere}}
+.column-resize {{position:absolute;inset:0 0 0 auto;width:1rem;cursor:col-resize;touch-action:none;user-select:none}}
+.column-resize::after {{content:"";position:absolute;inset:18% 4px;border-inline:2px solid #687c8d}}
+.column-resize:is(:hover,:focus-visible,:active) {{background:#aecfe6;outline-offset:-3px}}
+.sized-columns {{table-layout:fixed}}
+#catalog-keyboard .sized-columns :is(td,th)>:is(a,label,img,span:not(.column-resize)) {{min-width:0;max-width:100%;overflow-wrap:anywhere}}
 .backup-list .unit {{display:none}}
 @media(max-width:650px) {{
 .backup-list thead {{display:none}}
@@ -1788,12 +1954,14 @@ main form>:is(h2,h3) {{flex-basis:100%;margin-bottom:0}}
 .backup-list td:nth-child(6) a {{display:inline-block;margin-right:1rem}}
 }}
 @media(forced-colors:active) {{:focus-visible {{outline:3px solid Highlight!important}}}}
+{COMMAND_CSS}
 {DISPLAY_CSS}
 </style><script src='/catalog-keys.js' defer></script></head><body{body_attributes()}>{body}</body></html>""")
 
 
 # The texts of the page script. The server sends their translations with it.
 _SCRIPT_TEXTS = (
+    *COMMAND_TEXTS,
     "{count} selected",
     "{count} selected (limit {limit})",
     "Select up to {count} movies at once.",
@@ -1831,6 +1999,169 @@ if (menuToggle) {
   narrow.addEventListener("change", resizeMenu);
   resizeMenu();
 }
+const toolsToggle = document.getElementById("tools-toggle");
+if (toolsToggle) {
+  const panel = document.getElementById("catalog-tools");
+  const phone = matchMedia("(max-width: 650px)");
+  function displayTools(open) {
+    panel.hidden = !open;
+    toolsToggle.setAttribute("aria-expanded", String(open));
+  }
+  function resizePanel() {
+    toolsToggle.hidden = !phone.matches;
+    displayTools(!phone.matches || panel.contains(document.activeElement));
+  }
+  toolsToggle.onclick = () => displayTools(panel.hidden);
+  panel.addEventListener("keydown", event => {
+    if (event.key === "Escape" && phone.matches) {
+      displayTools(false);
+      toolsToggle.focus();
+    }
+  });
+  phone.addEventListener("change", resizePanel);
+  resizePanel();
+}
+const moreTools = document.querySelector(".catalog-workspace .catalog-tools details");
+if (moreTools) {
+  const desktop = matchMedia("(min-width: 1050px)");
+  const resizeTools = () => {
+    if (!moreTools.contains(document.activeElement)) moreTools.open = desktop.matches;
+  };
+  desktop.addEventListener("change", resizeTools);
+  resizeTools();
+}
+const layoutSelect = document.querySelector(".catalog-filters select[name=layout]");
+if (layoutSelect) {
+  const switcher = document.createElement("div");
+  switcher.className = "layout-switch";
+  switcher.setAttribute("role", "group");
+  switcher.setAttribute("aria-labelledby", "filter-layout");
+  for (const option of layoutSelect.options) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = option.text;
+    button.setAttribute("aria-pressed", String(option.selected));
+    button.onclick = () => {
+      layoutSelect.value = option.value;
+      layoutSelect.form.requestSubmit();
+    };
+    switcher.append(button);
+  }
+  const label = layoutSelect.closest("label");
+  const container = document.createElement("div");
+  container.append(document.getElementById("filter-layout"), switcher);
+  label.hidden = true;
+  label.after(container);
+}
+const preferredWidths = document.querySelector("form[action='/preferences'] input[name=widths]");
+const suppliedWidths = new URLSearchParams(location.search).get("widths");
+if (preferredWidths && suppliedWidths) preferredWidths.value = suppliedWidths;
+if (location.pathname === "/" && suppliedWidths) {
+  for (const link of document.querySelectorAll("a[href='/preferences']")) {
+    link.setAttribute("href", "/preferences?" + new URLSearchParams({widths: suppliedWidths}));
+  }
+}
+const sizing = document.querySelector("#catalog-keyboard colgroup[data-columns]");
+if (sizing) {
+  const table = sizing.closest("table");
+  const field = document.querySelector(".catalog-filters input[name=widths]");
+  const columns = sizing.dataset.columns.split(",");
+  const headers = [...table.tHead.rows[0].cells];
+  const sizes = new Map();
+  for (const pair of field.value.split(",").filter(Boolean)) {
+    const split = pair.lastIndexOf(":");
+    sizes.set(pair.slice(0, split), Number(pair.slice(split + 1)));
+  }
+  const clamp = value => Math.max(48, Math.min(800, Math.round(value)));
+  const widths = [];
+  const actions = headers[columns.length];
+  let normal;
+  function paint() {
+    table.classList.add("sized-columns");
+    let total = normal;
+    if (actions && table.querySelector(".row-actions[open]")) {
+      total = Math.max(normal, Math.min(192, innerWidth * .45) + 24);
+    }
+    widths.forEach((value, index) => {
+      sizing.children[index].style.width = value + "px";
+      total += value;
+    });
+    table.style.width = total + "px";
+  }
+  function remember(index) {
+    sizes.set(columns[index], widths[index]);
+    field.value = [...sizes].map(([key, value]) => key + ":" + value).join(",");
+    const query = new URLSearchParams(sizing.dataset.state);
+    query.set("widths", field.value);
+    history.replaceState(history.state, "", "/?" + query + location.hash);
+    for (const link of document.querySelectorAll("a[href^='/']")) {
+      const url = new URL(link.href);
+      if (url.origin !== location.origin) continue;
+      if (url.pathname !== "/preferences" && !url.searchParams.has("layout")) continue;
+      url.searchParams.set("widths", field.value);
+      link.setAttribute("href", url.pathname + url.search + url.hash);
+    }
+    for (const input of document.querySelectorAll("input[type=hidden][name=catalog_query]")) {
+      input.value = query.toString();
+    }
+  }
+  const handles = columns.map((key, index) => {
+    const heading = headers[index];
+    const handle = document.createElement("span");
+    handle.className = "column-resize";
+    handle.tabIndex = 0;
+    handle.setAttribute("role", "separator");
+    handle.setAttribute("aria-orientation", "vertical");
+    handle.setAttribute("aria-valuemin", "48");
+    handle.setAttribute("aria-valuemax", "800");
+    handle.dataset.column = key;
+    handle.title = field.labels[0].textContent.trim() + " · " + heading.textContent.trim();
+    handle.setAttribute("aria-label", handle.title);
+    heading.append(handle);
+    const resize = value => {
+      widths[index] = clamp(value);
+      handle.setAttribute("aria-valuenow", widths[index]);
+      paint();
+    };
+    handle.onkeydown = event => {
+      const step = event.shiftKey ? 1 : 10;
+      const next = {ArrowLeft: widths[index] - step, ArrowRight: widths[index] + step,
+                    Home: 48, End: 800}[event.key];
+      if (!Number.isFinite(next)) return;
+      event.preventDefault();
+      resize(next);
+      remember(index);
+    };
+    handle.onpointerdown = event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      event.preventDefault();
+      handle.focus({preventScroll:true});
+      const start = event.clientX, original = widths[index];
+      handle.setPointerCapture(event.pointerId);
+      handle.onpointermove = move => {
+        if (move.pointerId === event.pointerId) resize(original + move.clientX - start);
+      };
+      handle.onlostpointercapture = () => {
+        handle.onpointermove = handle.onpointercancel = handle.onlostpointercapture = null;
+        if (widths[index] !== original) remember(index);
+      };
+      handle.onpointercancel = () => resize(original);
+    };
+    return handle;
+  });
+  function measure() {
+    normal = actions?.offsetWidth || 0;
+    columns.forEach((key, index) => {
+      widths[index] = sizes.get(key) || clamp(headers[index].offsetWidth);
+      handles[index].setAttribute("aria-valuenow", widths[index]);
+    });
+  }
+  measure();
+  if (sizes.size) paint();
+  else window.addEventListener("resize", () => { if (!sizes.size) measure(); });
+  table.addEventListener("toggle", () => { if (sizes.size) paint(); }, true);
+}
+""" + COMMAND_SCRIPT + """
 const finder = document.getElementById("field-finder");
 if (finder) {
   const form = finder.form;
@@ -1896,9 +2227,14 @@ if (batch) {
   const key = "amc-selection-" + batch.dataset.key;
   const max = Number(batch.dataset.max);
   const selected = new Map();
+  const selectPage = document.getElementById("select-page");
+  const clearSelection = document.getElementById("clear-selection");
+  const selectAll = document.getElementById("select-all");
+  const matches = JSON.parse(batch.dataset.matches || "null");
   try {
     for (const [name, revision] of JSON.parse(sessionStorage.getItem(key) || "[]")) {
-      if (/^select_[0-9]+$/.test(name) && /^[a-f0-9]{64}$/.test(revision) && selected.size < max)
+      if (/^select_[0-9]+$/.test(name) && /^[a-f0-9]{64}$/.test(revision) &&
+          selected.size < max && (!matches || matches[name] === revision))
         selected.set(name, revision);
     }
   } catch { selected.clear(); }
@@ -1908,6 +2244,11 @@ if (batch) {
   }
   function sync() {
     for (const c of page) c.checked = selected.has(c.name);
+    const onPage = page.filter(c => c.checked).length;
+    selectPage.checked = onPage > 0 && onPage === page.length;
+    selectPage.indeterminate = onPage > 0 && onPage < page.length;
+    clearSelection.disabled = !selected.size;
+    if (selectAll) selectAll.disabled = selected.size === Object.keys(matches).length;
     document.getElementById("batch-count").textContent = say("{count} selected", {count: selected.size});
     document.getElementById("selection-count").textContent = say("{count} selected (limit {limit})", {count: selected.size, limit: max});
     for (const button of batch.querySelectorAll("button[name=action]"))
@@ -1930,12 +2271,12 @@ if (batch) {
     }
     sync();
   }
-  document.getElementById("select-page").onclick = () => update(page, () => true);
+  selectPage.onchange = () => update(page, () => selectPage.checked);
   document.getElementById("invert-page").onclick = () => update(page, c => !c.checked);
-  document.getElementById("clear-selection").onclick = () => { selected.clear(); sync(); };
-  document.getElementById("select-all")?.addEventListener("click", () => {
+  clearSelection.onclick = () => { selected.clear(); sync(); };
+  selectAll?.addEventListener("click", () => {
     selected.clear();
-    for (const [name, revision] of Object.entries(JSON.parse(batch.dataset.matches))) selected.set(name, revision);
+    for (const [name, revision] of Object.entries(matches)) selected.set(name, revision);
     sync();
   });
   batch.addEventListener("submit", event => {
@@ -1950,6 +2291,7 @@ if (batch) {
     try { sessionStorage.removeItem(key); } catch { /* storage disabled */ }
   });
   sync();
+  document.getElementById("selection-tools").hidden = false;
 }
 const catalog = document.getElementById("catalog-keyboard");
 if (catalog) {
@@ -1960,25 +2302,39 @@ if (catalog) {
     if (movie) movie.focus();
     else search.focus({preventScroll:true});
   }
-  search.addEventListener("keydown", event => {
-    if (event.key === "ArrowDown" && titles.length) {
+  // Only the first appearance of each movie has an anchor and a selection control.
+  const titles = [...catalog.querySelectorAll("a[id^='movie-']")];
+  catalog.addEventListener("keydown", event => {
+    if (event.defaultPrevented || event.isComposing || event.altKey || event.metaKey ||
+        event.ctrlKey || event.shiftKey) return;
+    if (event.target === search && event.key === "ArrowDown" && titles.length) {
       event.preventDefault();
       titles[0].focus();
+      return;
     }
-  });
-  const links = [...catalog.querySelectorAll("a[href^='/movie/'],a[href$='#catalog-preview']")];
-  const titles = links.filter((link, i) => links.findIndex(other => other.href === link.href) === i);
-  catalog.addEventListener("keydown", event => {
-    if (event.altKey || event.metaKey || event.ctrlKey ||
-        event.target.closest("input,textarea,button,select,[contenteditable]")) return;
+    const current = titles.indexOf(event.target);
+    if (current < 0 && event.target !== catalog) return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      const current = titles.indexOf(document.activeElement);
       const index = current === -1 ? 0 : current + (event.key === "ArrowDown" ? 1 : -1);
       if (titles[index]) { event.preventDefault(); titles[index].focus(); }
+      return;
     }
+    if (current < 0) return;
+    if (event.key === "Home" || event.key === "End") {
+      event.preventDefault();
+      titles[event.key === "Home" ? 0 : titles.length - 1].focus();
+      return;
+    }
+    // Leave Enter to normal link navigation, including in the split preview.
+    if (!batch || (event.key !== " " && event.key !== "F2")) return;
+    const number = titles[current].id.slice("movie-".length);
+    const checkbox = batch.elements.namedItem("select_" + number);
+    if (!checkbox) return;
+    event.preventDefault();
+    if (event.repeat) return;
+    if (event.key === " ") checkbox.click();
+    else window.location.assign("/edit/" + number + "?" + batch.elements.catalog_query.value);
   });
-}
-if (catalog) {
   catalog.addEventListener("keydown", (event) => {
     if (event.target !== catalog || event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
     if (event.key === "/") {
@@ -2431,40 +2787,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
         def _manage_get(self, path: str, query: str, service: CatalogService, csrf: str) -> None:
             mark = file_mark(service.file_revision)
             if path == "/manage":
-                links = "".join(
-                    f"<li><a href='/manage/{key}?{html.escape(query, quote=True)}'>{label}</a></li>"
-                    for key, label in (
-                        ("import", "Import or merge catalog"),
-                        ("media", "Import media folder"),
-                        ("export", "Export catalog"),
-                        ("template", "Preview HTML template"),
-                        ("html-export", "Export HTML site"),
-                        ("portable", "Pack portable ZIP"),
-                        ("search-sites", "Search site links"),
-                        ("sync-start", "Prepare catalog for sync"),
-                        ("sync", "Catalog sync"),
-                        ("import-nfo", "Import NFO folder"),
-                        ("backup", "Backups"),
-                        ("duplicates", "Review duplicates"),
-                        ("health", "Catalog health check"),
-                        ("pictures", "Clear pictures"),
-                        ("assign-pictures", "Assign pictures"),
-                        ("convert-pictures", "Manage pictures"),
-                        ("custom-fields", "Custom Field Definitions"),
-                        ("defaults", "Default values"),
-                        ("lists", "Suggestion lists"),
-                        ("name-rules", "File name replacements"),
-                        ("properties", "Catalog properties"),
-                        ("renumber", "Renumber movies"),
-                        ("sort-extras", "Sort Extras"),
-                        *((("readers", "Reader accounts"),) if self._has_readers() else ()),
-                        *(
-                            (("scripts", "Script Manager"),)
-                            if state.scripts_dir is not None
-                            else ()
-                        ),
-                    )
-                )
+                links = catalog_tools(query, state.scripts_dir is not None, self._has_readers())
                 history_actions = ""
                 if service.can_undo:
                     history_actions += post_form(
@@ -2475,7 +2798,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         "/manage/redo", csrf, mark + "<button>Redo last change</button>"
                     )
                 notice = _outside_notice(state.outside_pictures())
-                self._editor_page("Manage catalog", f"{notice}<ul>{links}</ul>{history_actions}")
+                self._editor_page("Manage catalog", f"{notice}{links}{history_actions}")
             elif path == "/manage/readers":
                 assert state.auth is not None
                 self._editor_page("Reader accounts", readers_page(state.auth, csrf))
@@ -3810,11 +4133,13 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     cookie=self._choices_cookie("export", form),
                 )
                 return None
-            if path == "/manage/undo":
-                service.undo()
-                return "/manage"
-            if path == "/manage/redo":
-                service.redo()
+            if path in {"/manage/undo", "/manage/redo"}:
+                if path == "/manage/undo":
+                    service.undo()
+                else:
+                    service.redo()
+                if "catalog_return" in form:
+                    return "/?" + urlencode(_catalog_query_values(form["catalog_return"]))
                 return "/manage"
             if path == "/manage/backup":
                 web_backups.make_backup(service, form)
@@ -5211,7 +5536,13 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         "Keyboard shortcuts",
                         "<p>Use Tab to focus the catalog area, then press a key below.</p>"
                         "<dl><dt>/</dt><dd>Search</dd><dt>S</dt><dd>Statistics</dd>"
-                        "<dt>L</dt><dd>Loan history</dd><dt>N</dt><dd>Add movie when signed in</dd></dl>",
+                        "<dt>L</dt><dd>Loan history</dd><dt>N</dt><dd>Add movie when signed in</dd></dl>"
+                        "<p>Press ↓ in Search to focus the first movie. On a movie title:</p>"
+                        "<dl><dt>↑ / ↓</dt><dd>Move between movies</dd>"
+                        "<dt>Home / End</dt><dd>First or last movie on this page</dd>"
+                        "<dt>Enter</dt><dd>Open the movie or preview</dd>"
+                        "<dt>Space</dt><dd>Toggle batch selection as an editor</dd>"
+                        "<dt>F2</dt><dd>Edit the movie as an editor</dd></dl>",
                     )
                 elif parsed.path == "/login" and state.auth:
                     self._editor_page(
@@ -5308,6 +5639,14 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                             page=int(params.get("page", ["1"])[0]),
                             page_size=int(params.get("size", ["100"])[0]),
                             layout=params.get("layout", ["Table"])[0],
+                            editor_tools=(
+                                catalog_tools(
+                                    urlencode(_catalog_query_values(parsed.query)),
+                                    state.scripts_dir is not None,
+                                    self._has_readers(),
+                                )
+                                if csrf and service.is_writable else ""
+                            ),
                             editor_links=("<a href='/share.png'>Phone QR</a>" if state.qr else "")
                             + (
                                 "<a href='/bugs'>Read-only</a>" if csrf and not service.is_writable else ""
@@ -5315,10 +5654,12 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                             + (
                                 "<a href='/edit/new'>Add movie</a>"
                                 + f"<a href='/manage?{html.escape(urlencode(_catalog_query_values(parsed.query)), quote=True)}'>Manage catalog</a>"
+                                + "<details class='account-menu'><summary>Account</summary>"
                                 + signout
                                 + post_form(
                                     "/revoke", csrf, "<button>Sign out all browsers</button>"
                                 )
+                                + "</details>"
                                 if csrf and service.is_writable
                                 else signout or '<a href="/login">Sign in to edit</a>'
                                 if state.auth

@@ -1,6 +1,15 @@
 """Spanish and French texts of the web pages that everyone can see."""
 
 WEB_TEXTS = {
+    "Toggle selection": ("Alternar selección", "Inverser la sélection"),
+    "Open movie": ("Abrir película", "Ouvrir le film"),
+    "No matching commands": ("Ningún comando coincide", "Aucune commande correspondante"),
+    "Catalog tools": ("Herramientas del catálogo", "Outils du catalogue"),
+    "More tools": ("Más herramientas", "Autres outils"),
+    "Maintenance": ("Mantenimiento", "Maintenance"),
+    "Files and sync": ("Archivos y sincronización", "Fichiers et synchronisation"),
+    "Catalog settings": ("Ajustes del catálogo", "Paramètres du catalogue"),
+    "Account": ("Cuenta", "Compte"),
     "Catalog folder": ("Carpeta del catálogo", "Dossier du catalogue"),
     "Bugs": ("Errores", "Bogues"),
     "Server checks": ("Diagnóstico del servidor", "Diagnostic du serveur"),
@@ -693,4 +702,27 @@ WEB_TEXTS = {
         "doit utiliser un autre port.",
     ),
     "(up to {count}) ·": ("(hasta {count}) ·", "({count} au maximum) ·"),
+    "Press ↓ in Search to focus the first movie. On a movie title:": (
+        "Pulsa ↓ en Buscar para ir a la primera película. En un título:",
+        "Appuyez sur ↓ dans la recherche pour aller au premier film. Sur un titre :",
+    ),
+    "Move between movies": ("Cambiar de película", "Passer d’un film à l’autre"),
+    "Home / End": ("Inicio / Fin", "Début / Fin"),
+    "First or last movie on this page": (
+        "Primera o última película de esta página",
+        "Premier ou dernier film de cette page",
+    ),
+    "Enter": ("Intro", "Entrée"),
+    "Open the movie or preview": (
+        "Abrir la película o la vista previa",
+        "Ouvrir le film ou son aperçu",
+    ),
+    "Toggle batch selection as an editor": (
+        "Seleccionar o deseleccionar para acciones en lote como editor",
+        "Sélectionner ou désélectionner pour les actions groupées en tant qu’éditeur",
+    ),
+    "Edit the movie as an editor": (
+        "Editar la película como editor",
+        "Modifier le film en tant qu’éditeur",
+    ),
 }

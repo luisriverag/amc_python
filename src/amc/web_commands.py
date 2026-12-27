@@ -1,0 +1,330 @@
+"""Catalog menus shared by the desktop-sized web view and the command finder."""
+
+from . import web_html as html
+
+
+def catalog_tools(query: str, scripts: bool, readers: bool) -> str:
+    """Share the same editor destinations and filter context with Manage catalog."""
+    groups = (
+        (
+            "Tools",
+            (
+                ("import", "Import or merge catalog"),
+                ("export", "Export catalog"),
+                ("convert-pictures", "Manage pictures"),
+                ("template", "Preview HTML template"),
+                *((("scripts", "Script Manager"),) if scripts else ()),
+                ("backup", "Backups"),
+            ),
+        ),
+        (
+            "Maintenance",
+            (
+                ("health", "Catalog health check"),
+                ("duplicates", "Review duplicates"),
+                ("assign-pictures", "Assign pictures"),
+                ("pictures", "Clear pictures"),
+                ("sort-extras", "Sort Extras"),
+                ("renumber", "Renumber movies"),
+            ),
+        ),
+        (
+            "Files and sync",
+            (
+                ("media", "Import media folder"),
+                ("import-nfo", "Import NFO folder"),
+                ("html-export", "Export HTML site"),
+                ("portable", "Pack portable ZIP"),
+                ("sync-start", "Prepare catalog for sync"),
+                ("sync", "Catalog sync"),
+            ),
+        ),
+        (
+            "Catalog settings",
+            (
+                ("properties", "Catalog properties"),
+                ("custom-fields", "Custom Field Definitions"),
+                ("defaults", "Default values"),
+                ("lists", "Suggestion lists"),
+                ("name-rules", "File name replacements"),
+                ("search-sites", "Search site links"),
+                *((("readers", "Reader accounts"),) if readers else ()),
+            ),
+        ),
+    )
+    suffix = html.escape(query, quote=True)
+    sections = []
+    for title, items in groups:
+        links = "".join(f"<a href='/manage/{key}?{suffix}'>{label}</a>" for key, label in items)
+        sections.append(f"<section><h2>{title}</h2>{links}</section>")
+    return (
+        "<aside id='catalog-tools' class='catalog-tools' aria-label='Catalog tools'>"
+        + sections[0]
+        + "<details open><summary>More tools</summary><div>"
+        + "".join(sections[1:])
+        + "</div></details></aside>"
+    )
+
+
+COMMAND_TEXTS = (
+    "File",
+    "Edit",
+    "Movie",
+    "Tools",
+    "View",
+    "Help",
+    "Commands",
+    "Close",
+    "Find",
+    "Open movie",
+    "Toggle selection",
+    "Actions",
+    "Batch actions",
+    "More filters",
+    "Table columns",
+    "No matching commands",
+    "Search commands • ↑ ↓ to choose • Enter to run",
+)
+
+COMMAND_CSS = """
+.command-bar {display:flex;align-items:center;gap:.2rem;max-width:96rem;margin:auto;padding:.3rem 1rem 0;flex-wrap:wrap}
+.command-bar:empty {display:none}
+.command-bar details {position:relative}
+.command-bar summary {list-style:none}
+.command-bar summary::-webkit-details-marker {display:none}
+.command-bar button,.command-bar summary,.command-picker button {background:none;border:none;color:var(--accent);font:inherit;padding:.45rem .7rem;border-radius:.35rem;text-align:left}
+.command-bar summary:hover,.command-bar details[open] summary,.command-bar button:hover,.command-picker button:hover,.command-picker button:focus-visible {background:#dce7f1}
+.command-bar .command-open {margin-left:auto;background:var(--paper);border:1px solid var(--line)}
+.command-bar kbd {font-size:.82rem;margin-left:.75rem}
+.command-bar details div {position:absolute;z-index:10;min-width:15rem;max-height:65vh;overflow:auto;background:white;border:1px solid var(--line);border-radius:.5rem;box-shadow:0 6px 20px #1326332b;padding:.3rem}
+.movie-popup {position:fixed;inset:auto;margin:0;padding:.3rem;min-width:12rem;border-radius:.5rem;border:1px solid var(--line);box-shadow:0 6px 20px #1326332b}
+.movie-popup button {background:white;color:var(--accent);border:0;text-align:left}
+.movie-popup button:hover {background:#dce7f1}
+.command-bar details button,.command-picker div button,.movie-popup button {display:block;width:100%}
+.command-picker {border:1px solid var(--line);border-radius:.8rem;color:inherit;width:min(34rem,95vw);max-height:85vh}
+.command-picker::backdrop {background:#10233470}
+.command-picker input {width:100%;margin-bottom:.5rem}
+.command-picker>button {float:right}
+.command-picker h2 {margin:.3rem 0 .7rem;font-size:1.2rem}
+.command-picker div {max-height:55vh;overflow:auto}
+.table-scroll tr.active-movie,.poster-grid article.active-movie {box-shadow:inset 4px 0 #167368;background:#e8f4f2}
+@media(max-width:650px) {
+  .command-bar details,.command-bar kbd {display:none}
+  .command-bar {padding:.25rem .75rem 0}
+  .command-bar button,.command-picker button {min-height:44px}
+}
+"""
+
+# Resolve commands from controls already present on the page. A reader never gets
+# an editor command, and links keep the catalog's actual filter and sort context.
+COMMAND_SCRIPT = """
+function setupCommands(bar) {
+  const groups = ["File", "Edit", "Movie", "Tools", "View", "Help"];
+  const commands = [];
+  function add(group, title, run) {
+    commands.push({group, title, run});
+  }
+  const linkGroups = {
+    File: ["import", "media", "import-nfo", "export", "portable", "html-export", "backup", "reports"],
+    Edit: ["new", "defaults", "custom-fields", "lists", "name-rules"],
+    Movie: ["loans", "loan-history", "sort-extras"],
+    View: ["statistics", "preferences"],
+    Help: ["help", "bugs", "shortcuts", "about"]
+  };
+  for (const link of document.querySelectorAll("#catalog-menu a, #catalog-tools a, #catalog-keyboard>p>a")) {
+    if (link.pathname === "/login") continue;
+    const key = link.pathname.split("/").pop();
+    const group = Object.keys(linkGroups).find(name => linkGroups[name].includes(key)) || "Tools";
+    add(group, link.textContent.trim(), () => link.click());
+  }
+  function reveal(target) {
+    for (let node = target; node; node = node.parentElement) {
+      if (node.tagName === "DETAILS") node.open = true;
+    }
+    target.focus();
+    target.scrollIntoView({block:"center"});
+  }
+  for (const [name, selector] of [
+    ["Find", ".catalog-search input[name=q]"],
+    ["More filters", ".catalog-more-filters>summary"],
+    ["Table columns", ".catalog-more-filters details:has(fieldset input[name=order])>summary"],
+    ["Batch actions", ".selection-panel summary"],
+  ]) {
+    const target = document.querySelector(selector);
+    if (target) add("Edit", say(name), () => reveal(target));
+  }
+  for (const target of document.querySelectorAll(".layout-switch button,.catalog-filters button[value=random]")) {
+    add("View", target.textContent.trim(), () => target.click());
+  }
+  const main = document.getElementById("catalog-keyboard");
+  const titleSelector = "a[id^=movie-],a[href$='#catalog-preview'],a[href^='/movie/']";
+  let active;
+  function selectRow(row) {
+    if (!row || row === active || !row.querySelector(titleSelector)) return;
+    active?.classList.remove("active-movie");
+    active = row;
+    row.classList.add("active-movie");
+  }
+  const first = main.querySelector("a[aria-current=true],a[autofocus]") || main.querySelector(titleSelector);
+  selectRow(first?.closest("tr,article.card"));
+  for (const event of ["focusin", "click"]) {
+    main.addEventListener(event, e => selectRow(e.target.closest("tr,article.card")));
+  }
+  const movieCommands = [];
+  function movieCommand(title, run) {
+    movieCommands.push({title, run});
+    add("Movie", title, run);
+  }
+  if (active) {
+    movieCommand(say("Open movie"), () => active.querySelector(titleSelector).click());
+    const selection = document.getElementById("batch-selection");
+    function movieId() {
+      const link = active.querySelector(titleSelector);
+      const url = new URL(link.href);
+      return url.searchParams.get("preview") && url.pathname === "/"
+        ? url.searchParams.get("preview") : url.pathname.split("/").pop();
+    }
+    if (selection) {
+      movieCommand(say("Toggle selection"), () => selection.elements.namedItem("select_" + movieId())?.click());
+      movieCommand(say("Edit"), () => {
+        const edit = active.querySelector("a[href^='/edit/']");
+        if (edit) edit.click();
+        else location.assign("/edit/" + movieId() + "?" + selection.elements.catalog_query.value);
+      });
+    }
+    if (active.querySelector(".row-actions")) {
+      movieCommand(say("Actions"), () => reveal(active.querySelector(".row-actions summary")));
+    }
+  }
+  const menus = [];
+  function closeMenus() {
+    for (const menu of menus) menu.open = false;
+  }
+  function button(label, run) {
+    const node = document.createElement("button");
+    node.type = "button";
+    node.textContent = label;
+    node.onclick = run;
+    return node;
+  }
+  if (active && "showPopover" in HTMLElement.prototype) {
+    const popup = document.createElement("div");
+    popup.popover = "auto";
+    popup.className = "movie-popup";
+    for (const {title, run} of movieCommands) {
+      popup.append(button(title, () => {
+        popup.hidePopover();
+        run();
+      }));
+    }
+    document.body.append(popup);
+    main.addEventListener("contextmenu", event => {
+      const row = event.target.closest("tr,article.card");
+      if (!row?.querySelector(titleSelector) || event.target.closest("a,button,input,summary")
+          || window.getSelection()?.toString()) return;
+      event.preventDefault();
+      selectRow(row);
+      popup.showPopover();
+      popup.style.left = Math.max(0, Math.min(event.clientX, innerWidth - popup.offsetWidth)) + "px";
+      popup.style.top = Math.max(0, Math.min(event.clientY, innerHeight - popup.offsetHeight)) + "px";
+      popup.firstElementChild.focus({preventScroll:true});
+    });
+  }
+  const picker = document.createElement("dialog");
+  picker.className = "command-picker";
+  picker.setAttribute("aria-labelledby", "command-title");
+  const title = document.createElement("h2");
+  title.id = "command-title";
+  title.textContent = say("Commands");
+  const query = document.createElement("input");
+  query.type = "search";
+  query.placeholder = say("Search commands • ↑ ↓ to choose • Enter to run");
+  query.setAttribute("aria-label", say("Commands"));
+  const list = document.createElement("div");
+  const empty = document.createElement("p");
+  empty.textContent = say("No matching commands");
+  picker.append(button(say("Close"), () => picker.close()), title, query, list, empty);
+  document.body.append(picker);
+  const items = [];
+  for (const group of groups) {
+    const choices = commands.filter(command => command.group === group);
+    if (!choices.length) continue;
+    const menu = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = say(group);
+    const panel = document.createElement("div");
+    for (const {title, run} of choices) {
+      function invoke() {
+        closeMenus();
+        picker.close();
+        run();
+      }
+      panel.append(button(title, invoke));
+      const item = button(say(group) + " · " + title, invoke);
+      items.push(item);
+      list.append(item);
+    }
+    menu.append(summary, panel);
+    menu.addEventListener("toggle", () => {
+      if (menu.open) for (const other of menus) if (other !== menu) other.open = false;
+    });
+    menu.addEventListener("keydown", event => {
+      if (event.key === "Escape") {
+        menu.open = false;
+        summary.focus();
+      }
+    });
+    menus.push(menu);
+  }
+  bar.prepend(...menus);
+  document.addEventListener("click", event => {
+    if (!event.target.closest(".command-bar details")) closeMenus();
+  });
+  document.addEventListener("focusin", event => {
+    if (!bar.contains(event.target)) closeMenus();
+  });
+  function filter() {
+    const words = query.value.toLocaleLowerCase().trim().split(/\\s+/);
+    for (const item of items) {
+      const label = item.textContent.toLocaleLowerCase();
+      item.hidden = !words.every(word => label.includes(word));
+    }
+    empty.hidden = items.some(item => !item.hidden);
+    list.scrollTop = 0;
+  }
+  query.oninput = filter;
+  picker.addEventListener("keydown", event => {
+    const matches = items.filter(item => !item.hidden);
+    if (event.key === "Enter" && event.target === query) {
+      event.preventDefault();
+      matches[0]?.click();
+    }
+    if (!["ArrowDown", "ArrowUp"].includes(event.key)) return;
+    event.preventDefault();
+    const next = matches.indexOf(event.target) + (event.key === "ArrowDown" ? 1 : -1);
+    (matches[next] || query).focus();
+  });
+  function open() {
+    closeMenus();
+    query.value = "";
+    filter();
+    picker.showModal();
+    query.focus();
+  }
+  const launch = button(say("Commands"), open);
+  launch.className = "command-open";
+  const hint = document.createElement("kbd");
+  hint.textContent = navigator.platform.startsWith("Mac") ? "⌘ Shift P" : "Ctrl Shift P";
+  launch.append(hint);
+  bar.append(launch);
+  document.addEventListener("keydown", event => {
+    if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === "p"
+        && !document.querySelector("dialog[open]")) {
+      event.preventDefault();
+      open();
+    }
+  });
+}
+const commandBar = document.querySelector(".command-bar");
+if (commandBar) setupCommands(commandBar);
+"""

@@ -1,0 +1,100 @@
+"""Desktop commands respect the current role, selection and catalog filters."""
+
+import shutil
+
+import pytest
+from test_access_table import web_server
+from test_web_editor import editor_server, login
+
+from amc.application import CatalogService
+from amc.model import Movie
+
+
+def test_catalog_tool_access(tmp_path):
+    service = CatalogService(tmp_path / "demo.json")
+    service.add(Movie(title="Sample"))
+    with editor_server(service, scripts_dir=tmp_path) as request:
+        assert b"id='catalog-tools'" not in request("/")[2]
+        cookie, _ = login(request)
+        page = request("/?q=Sample", cookie=cookie)[2]
+        for tool in ("template", "import", "convert-pictures", "scripts", "backup", "health"):
+            assert f"href='/manage/{tool}?q=Sample'".encode() in page
+        assert b"/manage/readers" not in page
+
+
+@pytest.mark.skipif(not shutil.which("chromium"), reason="requires system Chromium")
+def test_commands_in_browser(tmp_path):
+    playwright = pytest.importorskip("playwright.sync_api")
+    service = CatalogService(tmp_path / "movies.json")
+    service.add_many([Movie(title="First"), Movie(title="Second")])
+    with web_server(service.path) as (_, request), playwright.sync_playwright() as driver:
+        base = f"http://127.0.0.1:{request.port}"
+        browser = driver.chromium.launch(executable_path=shutil.which("chromium"))
+        page = browser.new_page()
+        page.set_default_timeout(5000)
+        page.goto(base + "/")
+        page.locator(".command-open").click()
+        search = page.locator(".command-picker input")
+        search.fill("backup")
+        assert page.locator(".command-picker p").is_visible()
+        search.press("Escape")
+        page.goto(base + "/login")
+        page.locator("[name=secret]").fill("test-editor-secret")
+        page.locator("[name=secret]").press("Enter")
+        page.wait_for_url(base + "/")
+        page.locator("tbody tr").nth(1).locator("td").first.click(button="right")
+        page.locator(".movie-popup button", has_text="Toggle selection").click()
+        assert page.locator("input[name=select_2]").is_checked()
+        page.locator("#movie-2").focus()
+        page.locator(".command-bar summary", has_text="Movie").click()
+        page.locator(".command-bar details[open] button", has_text="Edit").click()
+        assert "/edit/2?" in page.url
+        page.goto(base + "/?q=Second")
+        page.keyboard.press("Control+Shift+p")
+        search.fill("table columns")
+        search.press("ArrowDown")
+        page.keyboard.press("Enter")
+        assert page.locator("input[name=order]").is_visible()
+        page.locator(".layout-switch button", has_text="Posters").click()
+        assert page.locator(".poster-grid .card").count() == 1
+        assert page.locator(".catalog-search input[name=q]").input_value() == "Second"
+        page.set_viewport_size({"width": 360, "height": 780})
+        page.locator("#tools-toggle").click()
+        assert page.locator("#catalog-tools a[href^='/manage/backup']").is_visible()
+        page.locator(".command-open").click()
+        search.fill("backup")
+        search.press("Enter")
+        page.wait_for_url("**/manage/backup?*")
+        browser.close()
+
+
+def test_catalog_history_preserves_filters(tmp_path):
+    import re
+    from html import unescape
+    from urllib.parse import parse_qs, urlsplit
+
+    from amc.web_edit import movie_revision
+
+    service = CatalogService(tmp_path / "demo.json")
+    service.add(Movie(title="Sample"))
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+        change = {"csrf": csrf, "revision": movie_revision(service.catalog.get(1))}
+        assert request("/edit/1/checked", cookie=cookie, form=change)[0] == 303
+        url = "/?q=Sample&layout=Posters"
+        for action in ("undo", "redo"):
+            page = request(url, cookie=cookie)[2].decode()
+            bar = page.split("<div class='command-bar'>")[1].split("</div>")[0]
+            assert f"/manage/{action}" in bar
+            form = {
+                name: unescape(value)
+                for name, value in re.findall("name='([^']+)' value='([^']*)'", bar)
+            }
+            status, headers, _ = request(f"/manage/{action}", cookie=cookie, form=form)
+            assert status == 303
+            url = headers["Location"]
+            assert urlsplit(url).path == "/"
+            values = parse_qs(urlsplit(url).query)
+            assert values["q"] == ["Sample"]
+            assert values["layout"] == ["Posters"]
+            assert CatalogService(service.path).catalog.get(1).checked == (action == "redo")

@@ -14,10 +14,28 @@ a connection to this server for live data.
 
 For container hosting, follow the [Docker deployment guide](deployment.md).
 
-The web interface is a new AMC Python feature rather than a ported upstream web
-server. Its UX deliberately follows the original/desktop catalog manager: a movie
-table, search, All/Loaned/Available/Checked/Unchecked views, movie details, linked
-or embedded posters, poster thumbnails in the table, and safe HTTP(S) movie links.
+## Catalog workspace
+
+On a wide screen, use **File**, **Edit**, **Movie**, **Tools**, **View** and
+**Help**. **Commands** searches the available actions by name. Press
+Ctrl+Shift+P (Command+Shift+P on a Mac) if your browser allows the shortcut.
+Use the arrow keys to choose a result, Enter to run it and Escape to close.
+Editors also have a sidebar for imports, exports, pictures, templates, scripts,
+backups and catalog settings. On a phone, open **Catalog tools** beside
+**Catalog menu**. Sign-out options are under **Account** for writable editors.
+
+Click a row to make it the current movie. Right-click a cell outside a link
+or control to open movie commands in browsers with popover support. With a title
+focused, use Up and Down to move, Home and End to jump within the page, or Enter
+to open the title. Editors can use Space to toggle selection and F2 to edit.
+**Select page** and **Invert page** leave other pages' selections intact.
+Available **Undo** and **Redo** buttons return to the same catalog filters.
+
+Drag a header divider to resize a column, or focus it and use Left and Right.
+Hold Shift for one-pixel steps. Open **Preferences** and save to keep the widths.
+**Previous Movie** and **Next Movie** on a movie page follow the current search,
+group and sort order across page boundaries.
+
 Use **More filters → Table columns** to choose visible columns. **More columns**
 lists every other movie field and the custom fields. Long text is shortened. Every
 column except custom fields can be sorted. Movie pages show the modeled catalog
@@ -37,7 +55,7 @@ most 256 KiB. Docker editor templates persist in `/data/web-preferences.json`.
 
 The Layout selector offers **Table**, **Details**, **Posters**, and **HTML**.
 Details and HTML keep the movie table visible while showing the selected
-movie in an adjacent preview. HTML uses the built-in movie card. On narrow
+movie in an adjacent preview. HTML uses the selected template or the built-in movie card. On narrow
 screens the preview appears below the table. Poster cards retain the current
 search and show availability or the current borrower.
 Rows and posters have the color of the movie's tag.
@@ -56,9 +74,9 @@ layout and page from which the movie was opened.
 Use **Search in** to restrict matching to a movie field, **Whole field only**
 for an exact case-insensitive match, and **Exclude matches** to invert the
 search. These options stay active in sort, page, and movie-detail links.
-**More filters** also offers field expressions, up to three independent sort
-levels, groups, movie-number navigation, and a random movie from the current
-results. Grouping and advanced search also
+**Sort by**, **Group by** and **Random movie** are on the main form.
+**More filters** offers field expressions, up to five sort levels, group options
+and movie-number navigation. Grouping and advanced search also
 apply to filtered browser exports. Catalog links preserve the browse settings.
 
 **Group by** accepts any movie field, custom field or Extra field. The page shows a

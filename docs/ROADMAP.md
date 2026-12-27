@@ -85,16 +85,16 @@ The most useful work comes first. The checklist names the exact controls.
 
 #### Web GUI gaps (feature and UI parity with the desktop)
 
-1. **Full HTML template export:** render a multi-page HTML site from a `full.html` + `individual.html` folder via the web — the full `export_html_template` output, not the inline preview editor.
-2. **Optional movie number on Add form:** the desktop lets users assign a number manually when adding; the web always auto-assigns.
-3. **Batch movie editor:** edit a field across multiple selected movies in one form (the desktop Edit Selection dialog). The web bulk action only replaces one field at a time.
-4. **Catalog health check:** find broken picture links, missing values, duplicate numbers and other integrity issues. The desktop has a dedicated dialog; the web has no equivalent.
+1. ~~**Full HTML template export**~~ — done: `/manage/html-export`.
+2. ~~**Optional movie number on Add form**~~ — done: number field on the Add form.
+3. ~~**Batch movie editor**~~ — done: `/manage/batch-edit` with per-field inputs for selected movies.
+4. ~~**Catalog health check**~~ — done: `/manage/health`.
 5. **Duplicate review:** side-by-side comparison and merge of duplicate movies. The web can list duplicates but not review or merge them interactively.
 6. **Picture management:** assign pictures from a folder in batch, repair missing links, manage/resize/rename pictures, export all pictures to a folder. The web has single-movie picture upload only.
-7. **Export NFO:** write Kodi-compatible `.nfo` files for one or more movies.
-8. **Portable collection:** create a self-contained archive with the catalog, pictures and templates for transfer between machines.
+7. ~~**Export NFO**~~ — done: batch selection → Export NFO downloads a ZIP of `.nfo` files.
+8. ~~**Portable collection**~~ — done: `/manage/portable`.
 9. **Catalog sync on the web:** one-way and two-way sync between two catalog copies, with conflict review. Done on the desktop; not yet exposed in the browser.
-10. **Search site links per movie:** right-click or detail-page links to look up the movie on IMDb, Google, Rotten Tomatoes, etc., using the configured search sites.
+10. ~~**Search site links per movie**~~ — done: detail page already shows links; `/manage/search-sites` lets editors configure them without restarting.
 11. **Script Manager:** stop at each script message on the web, and keep recent scripts on the web between sessions.
 12. **Pictures from media files:** turn the pictures of a media import into Extras.
 13. **Media details:** read languages, subtitles and channels of AVI files and discs.

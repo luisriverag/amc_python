@@ -88,7 +88,7 @@ from .scripts import (
     script_metadata,
     sensitive_parameter,
 )
-from .search_sites import DEFAULT_SITES, SearchSite, read_sites
+from .search_sites import DEFAULT_SITES, SearchSite, check_sites, read_sites, site_records
 from .sorting import format_sort, sort_by_keys
 from .storage import default_catalog_path
 from .suggestions import SUGGESTED_EXTRA_FIELDS, SUGGESTED_FIELDS
@@ -2344,6 +2344,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         ("template", "Preview HTML template"),
                         ("html-export", "Export HTML site"),
                         ("portable", "Pack portable ZIP"),
+                        ("search-sites", "Search site links"),
                         ("backup", "Backups"),
                         ("duplicates", "Review duplicates"),
                         ("health", "Catalog health check"),
@@ -2534,6 +2535,34 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     )
                     return
                 self._script_editor(selected, source, source, csrf)
+            elif path == "/manage/search-sites":
+                sites_path = service.path.parent / "web-search-sites.json"
+                if sites_path.is_file():
+                    try:
+                        sites = read_sites(sites_path)
+                    except (ValueError, OSError):
+                        sites = state.search_sites
+                else:
+                    sites = state.search_sites
+                lines = "\n".join(
+                    s.name if s.separator else f"{s.name} | {s.address}"
+                    for s in sites
+                )
+                self._editor_page(
+                    "Search site links",
+                    post_form(
+                        "/manage/search-sites",
+                        csrf,
+                        "<p>These links appear on each movie's detail page. "
+                        "One site per line: <code>Name | https://…?q=%s</code>. "
+                        "Use <code>%s</code> for the title, <code>[Year]</code>, "
+                        "<code>[Director]</code>, etc. for other fields. "
+                        "A line starting with <code>-</code> becomes a separator.</p>"
+                        f"<label>Sites<textarea name='sites' rows='12' cols='80' "
+                        f"style='font-family:monospace'>{html.escape(lines)}</textarea></label>"
+                        "<button>Save</button>",
+                    ),
+                )
             elif path == "/manage/batch-edit":
                 params = parse_qs(query, keep_blank_values=True)
                 numbers_raw = params.get("numbers", [""])[0]
@@ -3693,6 +3722,27 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     + "<p><a href='/manage/portable'>Pack another</a></p>",
                 )
                 return None
+            if path == "/manage/search-sites":
+                import json as _json
+                raw_lines = form.get("sites", "").replace("\r\n", "\n").splitlines()
+                raw_sites = []
+                for line in raw_lines:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    if "|" in line:
+                        name_part, _, addr_part = line.partition("|")
+                        raw_sites.append(SearchSite(name_part.strip(), addr_part.strip()))
+                    else:
+                        raw_sites.append(SearchSite(line))
+                sites = check_sites(raw_sites)
+                sites_path = service.path.parent / "web-search-sites.json"
+                sites_path.write_text(
+                    _json.dumps(site_records(sites), ensure_ascii=False, indent=2),
+                    encoding="utf-8",
+                )
+                state.search_sites = sites
+                return path
             if path == "/manage/custom-fields":
                 changed = self._update_custom_fields(service, form, uploads, session, csrf)
                 return path if changed else None
@@ -5023,6 +5073,12 @@ def run(
         raise ValueError(
             "editing requires a loopback listener; use a TLS reverse proxy for remote access"
         )
+    saved_sites_path = path.parent / "web-search-sites.json"
+    if saved_sites_path.is_file():
+        try:
+            search_sites = read_sites(saved_sites_path)
+        except (OSError, ValueError):
+            pass
     state = CatalogWebState(
         path,
         auth=auth,

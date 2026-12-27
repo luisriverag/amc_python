@@ -650,6 +650,7 @@ def render_catalog(
     widths: str = "",
     drop_storage: str = "",
     preview_number: int | None = None,
+    hidden_nav: frozenset[str] = frozenset(),
 ) -> str:
     """Render the searchable table and selected-movie links as escaped HTML."""
     query_error = ""
@@ -1023,7 +1024,9 @@ def render_catalog(
             "<button name='action' value='report'>Print selection</button>"
             "<details><summary>Edit selection</summary><label>Field <select name='bulk_field'>"
             "<option value='category'>Category</option><option value='country'>Country</option>"
-            "<option value='director'>Director</option><option value='languages'>Languages</option></select></label>"
+            "<option value='director'>Director</option><option value='languages'>Languages</option>"
+            "<option value='date_watched'>Date watched</option>"
+            "<option value='color_tag'>Color tag</option></select></label>"
             "<label>Replacement <input name='bulk_value' maxlength='1024'></label>"
             "<button name='action' value='bulk'>Apply to selected movies</button></details>"
             + (
@@ -1146,7 +1149,7 @@ def render_catalog(
         showing = f"Showing {kind} {shown} of {total_rows}, {total_results}"
     body = f"""
 <a href='#results' class='skip-results'>Skip to results</a>
-<header class='catalog-header'><h1><img class='catalog-mark' src='/favicon.png' width='40' height='40' alt=''>AMC Python</h1><p>{html.escape(service.path.name)}</p><button hidden type='button' id='menu-toggle' aria-controls='catalog-menu' aria-expanded='false'>Catalog menu</button><nav id='catalog-menu' class='catalog-links' aria-label='Catalog views'><a href='/statistics?{detail_query}'>Statistics</a><a href='/reports?{detail_query}'>Print reports</a><a href='/loans'>Loans</a><a href='/loan-history?{detail_query}'>Loan history</a><a href='/preferences'>Preferences</a><a href='/help'>Help</a>{editor_links}</nav></header>
+<header class='catalog-header'><h1><img class='catalog-mark' src='/favicon.png' width='40' height='40' alt=''>AMC Python</h1><p>{html.escape(service.path.name)}</p><button hidden type='button' id='menu-toggle' aria-controls='catalog-menu' aria-expanded='false'>Catalog menu</button><nav id='catalog-menu' class='catalog-links' aria-label='Catalog views'>{"" if "statistics" in hidden_nav else f"<a href='/statistics?{detail_query}'>Statistics</a>"}{"" if "reports" in hidden_nav else f"<a href='/reports?{detail_query}'>Print reports</a>"}{"" if "loans" in hidden_nav else "<a href='/loans'>Loans</a>"}{"" if "loan_history" in hidden_nav else f"<a href='/loan-history?{detail_query}'>Loan history</a>"}<a href='/preferences'>Preferences</a><a href='/help'>Help</a>{editor_links}</nav></header>
 <main id='catalog-keyboard' tabindex='0' aria-label='Movie catalog'><form class='catalog-filters' role='search'><label class='catalog-search'>Search <input name='q' maxlength='{QUERY_LIMIT}' value='{html.escape(query, quote=True)}'></label>
 <label><span id='filter-view'>View</span> <select name='view' aria-labelledby='filter-view'>{options}</select></label><label><span id='filter-layout'>Layout</span> <select name='layout' aria-labelledby='filter-layout'>{layouts}</select></label>
 <button>Apply filters</button>{clear_filters}
@@ -1262,10 +1265,15 @@ def render_movie(
         else f"<p>{missing}</p>"
     )
     link = ""
-    parsed = urlparse(movie.url.strip())
-    if parsed.scheme.casefold() in {"http", "https"} and parsed.netloc:
-        safe_url = html.escape(movie.url.strip(), quote=True)
-        link = f"<p><a href='{safe_url}' rel='noopener noreferrer'>Open movie URL</a></p>"
+    raw_url = movie.url.strip()
+    imdb_id = imdb_id_from_url(raw_url)
+    if imdb_id:
+        canonical = f"https://www.imdb.com/title/{imdb_id}/"
+        link = f"<p><a href='{html.escape(canonical, quote=True)}' rel='noopener noreferrer'>Open on IMDb ({html.escape(imdb_id)})</a></p>"
+    else:
+        parsed = urlparse(raw_url)
+        if parsed.scheme.casefold() in {"http", "https"} and parsed.netloc:
+            link = f"<p><a href='{html.escape(raw_url, quote=True)}' rel='noopener noreferrer'>Open movie URL</a></p>"
     return _page(
         html.Value(shown_title(movie)),
         f"<header><a href='{back}'>← Catalog</a> {editor}<h1>{html.escape(shown_title(movie))}</h1></header><main class='details'>{image}<section>{view_link}{details}{link}{search_list(search_sites, movie, service.catalog.metadata)}</section></main>",
@@ -3560,14 +3568,24 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 elif action == "bulk":
                     field = form.get("bulk_field", "")
                     value = form.get("bulk_value", "").strip()
-                    if (
-                        field not in {"category", "director", "country", "languages"}
-                        or not value
-                        or len(value) > 1024
-                    ):
-                        raise ValueError("Choose a supported field and a non-empty replacement.")
+                    _BULK_TEXT = {"category", "director", "country", "languages", "date_watched"}
+                    if field not in _BULK_TEXT and field != "color_tag":
+                        raise ValueError("Choose a supported field.")
+                    if field == "color_tag":
+                        try:
+                            tag_int = int(value) if value else 0
+                        except ValueError:
+                            raise ValueError("Color tag must be a number.")
+                        from .presentation import COLOR_TAGS as _CT
+                        if not 0 <= tag_int < len(_CT):
+                            raise ValueError("Choose a valid color tag.")
+                        updated: object = tag_int
+                    else:
+                        if not value or len(value) > 1024:
+                            raise ValueError("Enter a non-empty replacement (max 1024 chars).")
+                        updated = value
                     service.replace_many(
-                        [Movie.from_dict({**m.to_dict(), field: value}) for m in selected_movies]
+                        [Movie.from_dict({**m.to_dict(), field: updated}) for m in selected_movies]
                     )
                 else:
                     service.set_checked_many(
@@ -4589,6 +4607,11 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                             preview_number=int(params["preview"][0])
                             if params.get("preview", [""])[0]
                             else None,
+                            hidden_nav=frozenset(
+                                k.removeprefix("hide_")
+                                for k in ("hide_statistics", "hide_reports", "hide_loans", "hide_loan_history")
+                                if preferences.get(k) == "1"
+                            ),
                         )
                     except ValueError:
                         self.send_error(400, "invalid catalog query")

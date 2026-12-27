@@ -472,7 +472,9 @@ def movie_form(
                 name,
                 name.replace("_", " ").capitalize(),
                 values.get(name, getattr(movie, name)),
-                kind="textarea" if name in {"description", "comments"} else "text",
+                kind="textarea" if name in {"description", "comments"} else (
+                    "date" if name in {"date", "date_watched"} else "text"
+                ),
                 inputmode=keyboard.get(name, ""),
                 suggestions=f"suggest-{name}" if name in SUGGESTED_FIELDS else "",
             )

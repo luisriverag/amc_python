@@ -220,6 +220,8 @@ def preferences_from(params: dict[str, list[str]]) -> dict[str, str]:
     ):
         raise ValueError("Choose distinct table columns.")
     column_widths(widths)
+    _NAV_KEYS = ("hide_statistics", "hide_reports", "hide_loans", "hide_loan_history")
+    nav_values = {key: "1" for key in _NAV_KEYS if first(key, "0") == "1"}
     values = {
         "layout": layout,
         "size": size,
@@ -229,6 +231,7 @@ def preferences_from(params: dict[str, list[str]]) -> dict[str, str]:
         "widths": widths,
         "lang": lang,
         "drop": drop,
+        **nav_values,
         **stored_group(first_values(params)),
         **title_values({key: first(key, "") for key in TITLE_KEYS if key in params}),
         **stored_display({key: items[0] for key, items in params.items() if items}),
@@ -319,6 +322,11 @@ def preferences_page(preferences: Mapping[str, str], metadata: dict[str, object]
             {"": "Ask every time", **{key: label for label, key in UPLOAD_STORAGE.items()}},
             preferences.get("drop", ""),
         )
+        + "</fieldset><fieldset><legend>Navigation menu</legend>"
+        + _box("hide_statistics", "Hide Statistics", preferences.get("hide_statistics") == "1")
+        + _box("hide_reports", "Hide Print reports", preferences.get("hide_reports") == "1")
+        + _box("hide_loans", "Hide Loans", preferences.get("hide_loans") == "1")
+        + _box("hide_loan_history", "Hide Loan history", preferences.get("hide_loan_history") == "1")
         + "</fieldset><div><button name='save' value='1'>Save preferences</button> "
         "<button name='save' value='reset'>Use the standard settings</button></div></form>"
     )

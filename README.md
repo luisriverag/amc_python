@@ -286,7 +286,7 @@ documented in the [desktop guide](docs/gui.md).
 | [Web catalog](docs/web.md) | Start with `amc-web movies.json --host 127.0.0.1`. Anonymous browsing includes search, filters, groups, table, posters and statistics charts. Optional authenticated editing covers movies, Extras, custom fields, loans, pictures, imports, exports, scripts, backups, duplicates, and selective OMDb updates. |
 | [REST API v1](docs/web.md#http-api) | Discover routes at `/api/v1/openapi.json`. Reads are public by default. [Private mode](docs/web.md#private-catalogs-and-reader-accounts) requires sign-in. Use the editor bearer token for movie and picture writes, import previews and commits, scoped exports, and backup management. |
 | [MCP](docs/mcp.md) | Install the `mcp` extra and run `amc-mcp` over stdio or loopback HTTP SSE. Clients can search, edit, record loans, preview OMDb changes, and export catalogs. |
-| [Docker](docs/deployment.md) | Compose serves a read-only catalog on the host's loopback interface and mounts catalog files read-only. Use the [Cosign-verified release image](docs/deployment.md#tagged-container-images) or build from source. |
+| [Docker](docs/deployment.md) | Compose defaults to read-only access. The [private editor](docs/deployment.md#docker-compose-editor) enables authenticated edits on host loopback. Use the [Cosign-verified release image](docs/deployment.md#tagged-container-images) or build from source. |
 
 ## Current development priorities
 

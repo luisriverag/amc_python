@@ -1,8 +1,8 @@
 # Deploy the web catalog
 
-The Docker and Compose setup serves the [web catalog and API](web.md)
-read-only. A local Python installation can also enable
-[authenticated editing](web.md#enable-browser-editing).
+The default Docker and Compose setup serves the [web catalog and API](web.md)
+read-only. For authenticated editing use the [standalone editor](#docker-compose-editor)
+or a [local Python installation](web.md#enable-browser-editing).
 
 ## Docker Compose
 
@@ -35,6 +35,45 @@ Copy `.env.example` to `.env` to override the defaults.
 `GET /api/v1/catalog` responds successfully, including when the server is
 serving the last valid snapshot. Use `amc validate` when you need to verify
 the current catalog file.
+
+## Docker Compose editor
+
+Use `compose.editor.yaml` **by itself**. It replaces the read-only service,
+requires sign-in, and publishes only on the Docker host’s loopback interface.
+Do not publish the editor on all network interfaces. Use an SSH tunnel to reach
+it from another machine. Only grant access to trusted editors. They can change
+catalogs, manage files inside the mounted directory and run scripts.
+
+Back up your catalog. Put a writable copy and linked pictures in a dedicated
+folder, keeping their relative paths. Mount only that folder. Put trusted scripts
+and their shared units in its `Scripts` subfolder. On Linux, run these commands
+from the repository as the non-root owner of the data files. Adjust the paths
+and the case-sensitive catalog name. Choose a long random secret and keep it in
+a password manager.
+
+```bash
+export AMC_DATA_DIR="$HOME/amc-data"
+export AMC_CATALOG=/data/movies.amc
+export AMC_UID="$(id -u)" AMC_GID="$(id -g)"
+mkdir -p "$AMC_DATA_DIR/Scripts"
+read -rs -p "Editor secret: " AMC_WEB_EDITOR_SECRET
+echo
+export AMC_WEB_EDITOR_SECRET
+docker compose -f compose.editor.yaml up -d --build --force-recreate --wait
+```
+
+Open `http://127.0.0.1:6910/`, sign in and choose **Manage catalog**. Use
+**Catalog menu** on small screens. A read-only legacy AMC catalog must be
+converted to a writable working copy before editing. The editor health check
+checks the login page. Verify a save on a test copy before switching to live data.
+
+For remote access, run `ssh -N -L 16910:127.0.0.1:6910 user@docker-host` on
+your computer and open `http://127.0.0.1:16910/` there. Keep the tunnel open.
+The editor accepts local browser hostnames only. Other containers on the same
+Docker network may reach the listener, so keep that network private.
+Environment variables must be supplied again for future Compose commands.
+Use the same Compose project and file to recreate the editor after pulling updates.
+Running the default Compose file again switches back to the read-only service.
 
 ## Docker Engine without Compose
 

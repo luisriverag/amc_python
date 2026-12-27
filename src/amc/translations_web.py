@@ -1,6 +1,22 @@
 """Spanish and French texts of the web pages that everyone can see."""
 
 WEB_TEXTS = {
+    "Sync uploaded copies": ("Sincronizar copias subidas", "Synchroniser les copies envoyées"),
+    "Download both working copies and the updated common copy as a ZIP. The server catalog stays unchanged. Linked pictures are not included.": (
+        "Descarga las dos copias de trabajo y la copia común actualizada en un ZIP. El catálogo del servidor no cambia. Las imágenes enlazadas no se incluyen.",
+        "Téléchargez les deux copies de travail et la copie commune mise à jour dans un ZIP. Le catalogue du serveur reste inchangé. Les images liées sont exclues.",
+    ),
+    "Other working copy": ("Otra copia de trabajo", "Autre copie de travail"),
+    "Compare uploads": ("Comparar archivos subidos", "Comparer les fichiers envoyés"),
+    "Download synchronized copies": (
+        "Descargar copias sincronizadas",
+        "Télécharger les copies synchronisées",
+    ),
+    "Apply sync": ("Aplicar sincronización", "Appliquer la synchronisation"),
+    "The two copies are identical — nothing to sync.": (
+        "Las dos copias son idénticas.",
+        "Les deux copies sont identiques.",
+    ),
     "Edit selection fields": (
         "Editar campos de la selección",
         "Modifier les champs de la sélection",

@@ -212,3 +212,21 @@ def test_every_mcp_tool_and_resource_is_known(tmp_path):
     }
     hosts = server.settings.transport_security
     assert hosts.enable_dns_rebinding_protection and "127.0.0.1:*" in hosts.allowed_hosts
+
+
+def test_container_editor_requires_explicit_private_access(monkeypatch, tmp_path):
+    path = str(tmp_path / "catalog.json")
+    calls = []
+    monkeypatch.setattr(web, "run", lambda *a, **k: calls.append(k))
+    monkeypatch.delenv("AMC_WEB_READERS", raising=False)
+    monkeypatch.delenv("AMC_WEB_EDITOR_SECRET", raising=False)
+    args = [path, "--host", "0.0.0.0"]
+    with pytest.raises(SystemExit):
+        web.main([*args, "--private", "--container-editor"])
+    monkeypatch.setenv("AMC_WEB_EDITOR_SECRET", INVENTED[0])
+    for flag in ("--private", "--container-editor"):
+        with pytest.raises(SystemExit):
+            web.main([*args, flag])
+    assert not calls
+    web.main([*args, "--private", "--container-editor"])
+    assert calls[0]["container_editor"] and calls[0]["auth"].private

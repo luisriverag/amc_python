@@ -588,6 +588,22 @@ Use HTTPS and secure cookies when proxying remote access. See
 
 ## Synchronize two copies
 
+For copies on your computer, open **Catalog sync → Sync uploaded copies**.
+Upload the other working copy and their common ancestor in AMC or JSON format.
+The open catalog supplies the local side. The three files must share persistent
+movie IDs assigned before editing the copies separately.
+
+Review the proposed changes. Conflicts default to **Skip**. Choose the side to
+keep for each conflict you want to settle. **Download synchronized copies** saves
+a ZIP containing `local`, `other` and the updated `common` catalog. Keep the new
+common copy for the next comparison. This download leaves the server catalog
+unchanged. Linked pictures keep their paths and must travel separately.
+Uploads share the 32 MiB request limit. The review expires after ten minutes
+or a catalog change. Use desktop sync for more than 990 differences.
+
+For files on the server, use the path fields on the same page. Applying this
+review updates both working files in place and creates backups.
+
 Use **Prepare catalog for sync** (`/manage/sync-start`) to assign persistent IDs and create the
 common base copy (and optionally a second working copy). Then use **Catalog sync**
 (`/manage/sync`) to compare the two working copies, review differences row by row, and apply

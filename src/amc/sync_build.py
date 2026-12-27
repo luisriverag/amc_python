@@ -726,6 +726,8 @@ class Outcome:
     def __init__(self, review: Comparison, choices: Mapping[str, str]) -> None:
         self.review = review
         self.targets = tuple(Target(side) for side in review.sides[:2])
+        for target in self.targets:
+            target.keeps_links = review.keep_links
         for pair in review.id_pairs:
             self.targets[0].partners[pair.right] = pair.left
             self.targets[1].partners[pair.left] = pair.right

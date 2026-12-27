@@ -11,6 +11,7 @@ WORKDIR /app
 RUN python -m pip install --no-cache-dir 'Pillow>=10' 'qrcode>=7.4' 'regex>=2024.5' 'defusedxml>=0.7' certifi && mkdir /data
 COPY LICENSE THIRD_PARTY_NOTICES.md ./
 COPY src/amc/ src/amc/
+RUN chmod -R a+rX /app/src
 
 USER 10001:10001
 EXPOSE 6910

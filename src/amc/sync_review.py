@@ -143,8 +143,15 @@ class Comparison:
     """The review of two copies and their common copy. It never writes a file."""
 
     def __init__(
-        self, current: CatalogService, source: Path, ancestor: Path, *, allow_manual: bool = False
+        self,
+        current: CatalogService,
+        source: Path,
+        ancestor: Path,
+        *,
+        allow_manual: bool = False,
+        keep_links: bool = False,
     ):
+        self.keep_links = keep_links
         self.left = current
         self.right = CatalogService(source)
         self.base = CatalogService(ancestor)
@@ -385,6 +392,8 @@ class Comparison:
         return False
 
     def picture_file(self, picture: Picture, side: Side) -> Path | None:
+        if self.keep_links:
+            return None
         return linked_picture_path(
             picture.link, side.path, self._names.setdefault(side.path, FolderNames())
         )

@@ -199,6 +199,7 @@ from .web_statistics import (
     statistics_download,
     statistics_form,
 )
+from .web_sync import comparison_form, sync_archive, upload_form, uploaded_review
 from .web_templates import TemplateStore, template_page, template_post
 from .web_tools import (
     CATALOG_COLUMNS,
@@ -2123,7 +2124,13 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
         def _host_refused(self) -> bool:
             """Answer a page of another website that calls this server by its own name."""
             address = cast(HTTPServer, self.server).server_address
-            if not rebound_host(self.headers, (str(address[0]), int(address[1]))):
+            if state.auth and not is_local_name(str(address[0])):
+                # Docker forwards a loopback-only host port to the container bridge.
+                # A browser must still address this editor by a local hostname.
+                host = self.headers.get("Host", "")
+                if re.fullmatch(r"(?:127\.0\.0\.1|localhost|\[::1\])(?::[0-9]+)?", host, re.I):
+                    return False
+            elif not rebound_host(self.headers, (str(address[0]), int(address[1]))):
                 return False
             self.send_error(
                 421,
@@ -2736,7 +2743,6 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 params = parse_qs(query, keep_blank_values=True)
                 other_val = params.get("other", [""])[0]
                 common_val = params.get("common", [""])[0]
-                catalog_dir = service.path.parent
                 form_body = (
                     "<p>Compare this catalog against another working copy using the common base. "
                     "Review the differences and apply choices.</p>"
@@ -2744,68 +2750,16 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     + text_input("common", "Common copy path", common_val)
                     + "<button name='action' value='compare'>Compare</button>"
                 )
+                body = upload_form(csrf) + post_form("/manage/sync", csrf, form_body)
                 if other_val and common_val:
+                    from .sync import SyncReview
+
                     try:
-                        from .sync import SyncReview
                         review = SyncReview(service, Path(other_val), Path(common_val))
-                        open_rows = review.open_rows
-                        if not open_rows:
-                            form_body += "<p>The two copies are identical — nothing to sync.</p>"
-                        else:
-                            other_input = f"<input type='hidden' name='other' value='{html.escape(other_val, quote=True)}'>"
-                            common_input = f"<input type='hidden' name='common' value='{html.escape(common_val, quote=True)}'>"
-                            choice_rows = ""
-                            for row in open_rows:
-                                desc = html.escape(
-                                    f"{'#' + str(row.left) + ' ' if row.left else ''}"
-                                    f"{row.title or '(catalog setting)'} — {row.field}: "
-                                    f"{row.status}"
-                                )
-                                local_val = html.escape(str(row.current)[:80]) if row.current is not None else "—"
-                                incoming_val = html.escape(str(row.incoming)[:80]) if row.incoming is not None else "—"
-                                options = "".join(
-                                    f"<option value='{html.escape(opt)}'"
-                                    f"{' selected' if opt == row.suggested else ''}>"
-                                    f"{html.escape(opt)}</option>"
-                                    for opt in row.options
-                                ) if row.options else "<option value=''>— auto —</option>"
-                                choice_rows += (
-                                    f"<tr>"
-                                    f"<td>{desc}</td>"
-                                    f"<td>{local_val}</td>"
-                                    f"<td>{incoming_val}</td>"
-                                    f"<td><select name='choice_{html.escape(row.key, quote=True)}'>"
-                                    f"{options}</select></td>"
-                                    f"</tr>"
-                                )
-                            diff_table = (
-                                "<table><thead><tr>"
-                                "<th>Change</th><th>Local</th><th>Incoming</th><th>Choice</th>"
-                                "</tr></thead>"
-                                f"<tbody>{choice_rows}</tbody></table>"
-                                + other_input + common_input
-                                + "<button name='action' value='apply'>Apply sync</button>"
-                            )
-                            form_body = (
-                                f"<p>{len(open_rows)} difference(s) between the copies.</p>"
-                                + post_form("/manage/sync", csrf, diff_table)
-                                + post_form(
-                                    "/manage/sync",
-                                    csrf,
-                                    "<p>Or compare different files:</p>"
-                                    + text_input("other", "Other working copy", other_val)
-                                    + text_input("common", "Common copy", common_val)
-                                    + "<button name='action' value='compare'>Compare again</button>",
-                                )
-                            )
-                            self._editor_page("Catalog sync", form_body)
-                            return
+                        body = comparison_form(review, csrf) + body
                     except (ValueError, OSError) as err:
-                        form_body += f"<p role='alert'>{html.shown(err)}</p>"
-                self._editor_page(
-                    "Catalog sync",
-                    post_form("/manage/sync", csrf, form_body),
-                )
+                        body += f"<p role='alert'>{html.shown(err)}</p>"
+                self._editor_page("Catalog sync", body)
             else:
                 self.send_error(404)
 
@@ -4069,16 +4023,34 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 if action == "compare":
                     q = urlencode({"other": other_raw, "common": common_raw})
                     return f"/manage/sync?{q}"
+                if action == "upload":
+                    with uploaded_review(service, uploads) as comparison:
+                        token = state.stage(session, "sync", Catalog(), {"uploads": uploads})
+                        body = comparison_form(comparison, csrf, token)
+                    self._editor_page("Catalog sync", body + upload_form(csrf))
+                    return None
+                sync_choices = {
+                    key.removeprefix("choice_"): value
+                    for key, value in form.items()
+                    if key.startswith("choice_") and value
+                }
+                if action == "download":
+                    token = form.get("preview", "")
+                    change = state.pending_change(session, token)
+                    if change.action != "sync":
+                        raise ValueError("Compare the catalogs again.")
+                    with uploaded_review(service, change.policy["uploads"]) as comparison:
+                        archive = sync_archive(comparison, sync_choices)
+                    del state.pending[token]
+                    self._download("synchronized.zip", "application/zip", archive)
+                    return None
                 if action == "apply":
                     if not other_raw or not common_raw:
                         raise ValueError("Enter paths for both the other copy and the common copy.")
                     from .sync import SyncReview as _SyncReview
+
                     review = _SyncReview(service, Path(other_raw), Path(common_raw))
-                    sync_choices = {
-                        key[len("choice_"):]: val
-                        for key, val in form.items()
-                        if key.startswith("choice_") and val
-                    }
+                    check_form(form, review.revisions)
                     left_backup, right_backup = review.apply(sync_choices)
                     check_again_q = urlencode({"other": other_raw, "common": common_raw})
                     self._editor_page(
@@ -5465,8 +5437,12 @@ def run(
     search_sites: tuple[SearchSite, ...] = DEFAULT_SITES,
     lists: Path | None = None,
     picture_folders: tuple[Path, ...] = (),
+    container_editor: bool = False,
 ) -> None:
-    if auth is not None and host not in {"127.0.0.1", "localhost"}:
+    if container_editor:
+        if host != "0.0.0.0" or auth is None or not auth.private:
+            raise ValueError("Container editing requires private access and a container listener.")
+    elif auth is not None and host not in {"127.0.0.1", "localhost"}:
         raise ValueError(
             "editing requires a loopback listener; use a TLS reverse proxy for remote access"
         )
@@ -5502,6 +5478,10 @@ def main(argv: list[str] | None = None) -> None:
     )
     parser.add_argument("catalog", nargs="?", type=Path, default=default_catalog_path())
     parser.add_argument("--host", default=HOST)
+    parser.add_argument(
+        "--container-editor", action="store_true",
+        help="private editor behind a Docker port published only on host loopback",
+    )
     parser.add_argument("--port", type=int, default=PORT)
     parser.add_argument(
         "--secure-cookies", action="store_true", help="require HTTPS for editor cookies"
@@ -5560,10 +5540,14 @@ def main(argv: list[str] | None = None) -> None:
         parser.error('AMC_WEB_READERS is not valid JSON. Use {"name": "secret"}.')
     if not isinstance(readers, dict):
         parser.error("AMC_WEB_READERS must be a JSON object")
+    if args.container_editor:
+        if not args.private or args.host != "0.0.0.0":
+            parser.error("--container-editor requires --private and --host 0.0.0.0")
+        extra["container_editor"] = True
     if (args.private or readers) and not secret:
         parser.error("Private access and readers require AMC_WEB_EDITOR_SECRET")
     if secret:
-        if args.host not in {"127.0.0.1", "localhost"}:
+        if not args.container_editor and args.host not in {"127.0.0.1", "localhost"}:
             parser.error("AMC_WEB_EDITOR_SECRET requires --host 127.0.0.1")
         try:
             auth = EditorAuth(

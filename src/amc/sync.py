@@ -337,7 +337,13 @@ class SyncReview(Comparison):
 
     def again(self) -> SyncReview:
         """Compare the same files again, with the pairs of this review."""
-        review = SyncReview(self.left, self.right.path, self.base.path, allow_manual=True)
+        review = SyncReview(
+            self.left,
+            self.right.path,
+            self.base.path,
+            allow_manual=True,
+            keep_links=self.keep_links,
+        )
         review.keep_pairs(self)
         return review
 

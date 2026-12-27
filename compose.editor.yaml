@@ -1,0 +1,37 @@
+# Standalone private editor. Run docker compose -f compose.editor.yaml up --build --wait.
+services:
+  amc:
+    build: .
+    ports:
+      - "127.0.0.1:${AMC_PUBLISHED_PORT:-6910}:${AMC_PORT:-6910}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    user: "${AMC_UID:-10001}:${AMC_GID:-10001}"
+    environment:
+      AMC_CATALOG: ${AMC_CATALOG:-/data/catalog.json}
+      AMC_PORT: ${AMC_PORT:-6910}
+      AMC_WEB_PICTURE_FOLDERS: ${AMC_WEB_PICTURE_FOLDERS:-}
+      AMC_WEB_EDITOR_SECRET: ${AMC_WEB_EDITOR_SECRET:?Set AMC_WEB_EDITOR_SECRET for editor mode}
+    command:
+      - python
+      - -m
+      - amc.web
+      - ${AMC_CATALOG:-/data/catalog.json}
+      - --host
+      - 0.0.0.0
+      - --port
+      - "${AMC_PORT:-6910}"
+      - --container-editor
+      - --private
+      - --scripts-dir
+      - /data/Scripts
+    volumes:
+      - type: bind
+        source: ${AMC_DATA_DIR:-./data}
+        target: /data
+        read_only: false
+    tmpfs:
+      - /tmp:mode=1777,nosuid,nodev,noexec
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os; from urllib.request import urlopen; urlopen('http://127.0.0.1:' + os.environ['AMC_PORT'] + '/login', timeout=3).close()"]

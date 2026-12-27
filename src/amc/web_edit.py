@@ -491,6 +491,11 @@ def movie_form(
     revision = (
         "" if adding else f"<input type='hidden' name='revision' value='{movie_revision(movie)}'>"
     )
+    number_field = (
+        "<label>Movie number (leave blank to auto-assign) "
+        "<input name='number' type='number' min='1' inputmode='numeric'></label>"
+        if adding else ""
+    )
     action = "/edit/new" if adding else f"/edit/{movie.number}"
     if catalog_query:
         action += "?" + catalog_query
@@ -499,6 +504,7 @@ def movie_form(
         action,
         csrf,
         revision
+        + number_field
         + "<div class='editor-actions'><label hidden><span class='sr-only'>Find a field</span>"
         "<select id='field-finder'><option value=''>Find a field</option></select></label>"
         "<button type='button' id='field-go' hidden>Go</button>"

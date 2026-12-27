@@ -83,14 +83,26 @@ source code only.
 
 The most useful work comes first. The checklist names the exact controls.
 
-1. **Script Manager:** stop at each script message on the web, and keep recent scripts on the web between sessions.
-2. **Pictures from media files:** turn the pictures of a media import into Extras.
-3. **Media details:** read languages, subtitles and channels of AVI files and discs.
-4. **Import review:** import from a database, and read a folder of NFO files.
-5. **Editors:** syntax colors for scripts and templates, and a script debugger.
-6. **Printing:** visual report layouts and RTF.
-7. **Web sorting:** more than three fields for the movie list and exports.
-8. **Web templates:** use a saved template for the HTML layout and for exports.
+#### Web GUI gaps (feature and UI parity with the desktop)
+
+1. **Full HTML template export:** render a multi-page HTML site from a `full.html` + `individual.html` folder via the web — the full `export_html_template` output, not the inline preview editor.
+2. **Optional movie number on Add form:** the desktop lets users assign a number manually when adding; the web always auto-assigns.
+3. **Batch movie editor:** edit a field across multiple selected movies in one form (the desktop Edit Selection dialog). The web bulk action only replaces one field at a time.
+4. **Catalog health check:** find broken picture links, missing values, duplicate numbers and other integrity issues. The desktop has a dedicated dialog; the web has no equivalent.
+5. **Duplicate review:** side-by-side comparison and merge of duplicate movies. The web can list duplicates but not review or merge them interactively.
+6. **Picture management:** assign pictures from a folder in batch, repair missing links, manage/resize/rename pictures, export all pictures to a folder. The web has single-movie picture upload only.
+7. **Export NFO:** write Kodi-compatible `.nfo` files for one or more movies.
+8. **Portable collection:** create a self-contained archive with the catalog, pictures and templates for transfer between machines.
+9. **Catalog sync on the web:** one-way and two-way sync between two catalog copies, with conflict review. Done on the desktop; not yet exposed in the browser.
+10. **Search site links per movie:** right-click or detail-page links to look up the movie on IMDb, Google, Rotten Tomatoes, etc., using the configured search sites.
+11. **Script Manager:** stop at each script message on the web, and keep recent scripts on the web between sessions.
+12. **Pictures from media files:** turn the pictures of a media import into Extras.
+13. **Media details:** read languages, subtitles and channels of AVI files and discs.
+14. **Import review:** import from a database, and read a folder of NFO files.
+15. **Editors:** syntax colors for scripts and templates, and a script debugger.
+16. **Printing:** visual report layouts and RTF.
+17. **Web sorting:** more than three fields for the movie list and exports.
+18. **Web templates:** use a saved template for the HTML layout and for exports.
 
 Not planned: a separate help button in every window, and a credits page. Tk cannot
 copy pictures to other programs on Windows and macOS, so save the chart there. Custom

@@ -2340,8 +2340,10 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         ("media", "Import media folder"),
                         ("export", "Export catalog"),
                         ("template", "Preview HTML template"),
+                        ("html-export", "Export HTML site"),
                         ("backup", "Backups"),
                         ("duplicates", "Review duplicates"),
+                        ("health", "Catalog health check"),
                         ("pictures", "Clear pictures"),
                         ("assign-pictures", "Assign pictures"),
                         ("convert-pictures", "Manage pictures"),
@@ -2429,6 +2431,52 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 self._assign_pictures_page(query, service, csrf)
             elif path == "/manage/duplicates":
                 self._duplicates_page(service, csrf)
+            elif path == "/manage/health":
+                issues = []
+                seen_numbers: set[int] = set()
+                for movie in service.catalog:
+                    if movie.number in seen_numbers:
+                        issues.append(f"Duplicate number: #{movie.number} {html.escape(shown_title(movie))}")
+                    seen_numbers.add(movie.number)
+                    if movie.picture:
+                        from .presentation import linked_picture_path
+                        resolved = linked_picture_path(movie.picture, service.path)
+                        if resolved is None:
+                            issues.append(
+                                f"Broken picture link: #{movie.number} {html.escape(shown_title(movie))} — "
+                                f"<code>{html.escape(movie.picture)}</code>"
+                            )
+                    embedded = movie.extras.get("native_picture_base64")
+                    if isinstance(embedded, str) and embedded:
+                        import base64 as _b64
+                        try:
+                            _b64.b64decode(embedded, validate=True)
+                        except Exception:
+                            issues.append(f"Corrupt embedded picture: #{movie.number} {html.escape(shown_title(movie))}")
+                if issues:
+                    items = "".join(f"<li>{issue}</li>" for issue in issues)
+                    body = f"<p>{len(issues)} issue{'s' if len(issues) != 1 else ''} found:</p><ul>{items}</ul>"
+                else:
+                    body = "<p>No issues found. The catalog looks healthy.</p>"
+                self._editor_page("Catalog health check", body)
+            elif path == "/manage/html-export":
+                catalog_dir = service.path.parent
+                default_folder = str(catalog_dir / "Template")
+                self._editor_page(
+                    "Export HTML site",
+                    post_form(
+                        "/manage/html-export",
+                        csrf,
+                        "<p>Render a multi-page HTML site using AMC-style template files. "
+                        "The folder must contain <code>full.html</code> (catalog page) "
+                        "and/or <code>individual.html</code> (one page per movie).</p>"
+                        + text_input("template_folder", "Template folder", default_folder)
+                        + text_input("output_folder", "Output folder", str(catalog_dir / "html_export"))
+                        + text_input("filename", "Individual page filename pattern", "{number}.html")
+                        + "<label><input type='checkbox' name='copy_pictures' value='1'> Copy pictures</label>"
+                        + "<button>Export HTML site</button>",
+                    ),
+                )
             elif path == "/manage/custom-fields":
                 self._custom_fields_page(service, csrf)
             elif path == "/manage/defaults":
@@ -3473,6 +3521,46 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             if path == "/manage/duplicates":
                 self._apply_duplicate_review(service, form)
                 return "/manage/duplicates"
+            if path == "/manage/html-export":
+                folder = form.get("template_folder", "").strip()
+                output = form.get("output_folder", "").strip()
+                filename = form.get("filename", "{number}.html").strip() or "{number}.html"
+                copy_pictures = form.get("copy_pictures") == "1"
+                if not folder:
+                    raise ValueError("Enter a template folder path.")
+                if not output:
+                    raise ValueError("Enter an output folder path.")
+                tpl_dir = Path(folder)
+                if not tpl_dir.is_dir():
+                    raise ValueError(f"Template folder not found: {folder}")
+                full_tpl = next(
+                    (tpl_dir / n for n in ("full.html", "Full.html", "full.htm") if (tpl_dir / n).is_file()),
+                    None,
+                )
+                ind_tpl = next(
+                    (tpl_dir / n for n in ("individual.html", "Individual.html", "individual.htm") if (tpl_dir / n).is_file()),
+                    None,
+                )
+                if full_tpl is None and ind_tpl is None:
+                    raise ValueError("No full.html or individual.html found in that folder.")
+                out_path = Path(output)
+                out_path.mkdir(parents=True, exist_ok=True)
+                written = service.export_html_template(
+                    out_path / "index.html",
+                    full_template=full_tpl,
+                    individual_template=ind_tpl,
+                    individual_dir=out_path,
+                    individual_filename=filename,
+                    copy_pictures=copy_pictures,
+                )
+                count = len(written)
+                self._editor_page(
+                    "Export HTML site",
+                    f"<p>Wrote {count} file{'s' if count != 1 else ''} to "
+                    f"<code>{html.escape(output)}</code>.</p>"
+                    + "<p><a href='/manage/html-export'>Export again</a></p>",
+                )
+                return None
             if path == "/manage/custom-fields":
                 changed = self._update_custom_fields(service, form, uploads, session, csrf)
                 return path if changed else None
@@ -4136,7 +4224,11 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             else:
                 try:
                     if adding:
-                        free = new_number({item.number for item in service.catalog})
+                        requested = form.get("number", "").strip()
+                        if requested.isdecimal() and int(requested) >= 1:
+                            free = int(requested)
+                        else:
+                            free = new_number({item.number for item in service.catalog})
                         number = service.add(replacement, number=free, learn=True).number
                     else:
                         service.replace(movie.number, replacement, learn=True)

@@ -5,6 +5,20 @@ commands they use every day and know what will happen when they save.
 Use this page alongside the [original interface comparison](ROADMAP.md#original-amc-42-interface-parity)
 and the [1.0 release decision](V1_PLAN.md#release-decision).
 
+## Where familiar options moved
+
+| Original AMC task | Python desktop | Web editor |
+| --- | --- | --- |
+| Compare numbers in titles | Preferences → Displayed title | [Preferences → Catalog page](web-natural-order.md) |
+| Customize toolbars | Customize Toolbars | [Workspace](web.md#catalog-workspace) and Quick Commands |
+| Set image sizes and JPEG conversion | Preferences → Movies and pictures | [Picture defaults](web-picture-settings.md), with separate controls for each source |
+| Edit Internet search addresses | Edit Search Addresses | [Shared settings → Search site links](web-search-sites.md) |
+| Keep a preferred layout | Desktop workspace | [Screen profiles](web-preferences.md#set-up-a-phone-and-a-desktop) or a named Workspace |
+| Choose script language | Script Manager → Language | [Script preferences for this session](web-script-preferences.md) |
+
+See the [full category comparison](web-preferences-audit.md) for storage
+locations and remaining differences.
+
 ## First minute
 
 Give a returning collector a disposable copy of a familiar catalog, including

@@ -1,5 +1,18 @@
 # Install AMC Python packages
 
+## Which build includes the newer controls?
+
+The published [0.9.3 packages](../README.md#download-packages) predate the
+[unreleased preferences](../CHANGELOG.md#unreleased). For a specific feature,
+choose a source checkout or a successful CI build containing that change.
+Check **About** and the source revision when comparing installations. Multiple
+development builds can share the same version string.
+
+The desktop installer and the web server update independently. To update a
+Docker service, [rebuild from its checkout](deployment.md#update-an-existing-lan-editor).
+A browser display backup does not install a new version or change desktop
+preferences.
+
 ## Native desktop packages
 
 Download a published installer from the [latest release](https://github.com/luisriverag/amc_python/releases/latest).

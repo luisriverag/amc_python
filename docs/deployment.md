@@ -4,6 +4,16 @@ The default Docker and Compose setup serves the [web catalog and API](web.md)
 read-only. For authenticated editing use the [standalone editor](#docker-compose-editor)
 or a [local Python installation](web.md#enable-browser-editing).
 
+## Choose a service
+
+| Goal | Start here | Data location |
+| --- | --- | --- |
+| Browse without editing | [Default Compose](#docker-compose) | Read-only mount |
+| Try an editor on a copy | [Quick start on a trusted LAN](#quick-start-on-a-trusted-lan) | Catalog copied once into the checkout’s `data/` |
+| Edit the original with normal Compose commands | [Configure once](#start-the-lan-editor-with-standard-compose-commands) | Existing parent folder mounted at `/data` |
+| Upgrade an already configured editor | [Update and troubleshoot](#update-an-existing-lan-editor) | Existing mount and private `.env` |
+| Allow access only from the host | [Loopback editor](#docker-compose-editor) | Dedicated writable directory |
+
 ## Docker Compose
 
 From the repository root, create a `data` directory and copy your JSON catalog
@@ -103,6 +113,63 @@ Use `docker compose up` for normal starts, `docker compose up -d` for background
 operation and `docker compose down` to stop. After pulling code changes, use
 `docker compose up --build` to refresh the image. Remove the `COMPOSE_FILE`
 setting to restore the default read-only Compose file.
+
+### Update an existing LAN editor
+
+Run these commands in the **source checkout** containing the Dockerfile and
+the private `.env` created by `--configure`. Keep your catalog in its existing
+data directory. Back up that whole directory before upgrading. Close any
+desktop program writing the same file.
+
+```bash
+git pull --ff-only origin main
+docker compose config --quiet
+docker compose up -d --build --wait
+docker compose ps
+```
+
+Open the configured address, for example `http://192.168.1.16:6910/`.
+Sign in and look for **Add movie**, **Manage catalog** and **Bugs**.
+Check **Preferences → Screen profiles** to confirm the new browser controls
+loaded. A normal restart can use `docker compose up -d`. Rebuilding after
+a pull is necessary because the image contains the Python sources.
+
+If you previously used a custom read-only Compose file, first switch to
+the repository's [one-time configuration](#start-the-lan-editor-with-standard-compose-commands).
+For an existing catalog, the expected arrangement is:
+
+```text
+source checkout/                         data directory mounted at /data/
+  compose.editor.yaml                      RPlex_Mov.amc
+  Dockerfile                               RPlex_Mov.amc_pics/
+  .env                                     Template/
+                                           Scripts/  (optional)
+```
+
+The service's `read_only: true` protects the container filesystem. The editor
+uses a **writable bind mount** for `/data` and starts in private editor mode.
+Changing a mount flag in the reader service alone does not enable editing.
+Check the active service and mount without printing passwords:
+
+```bash
+docker compose exec amc id
+docker compose exec amc sh -c 'printf "%s\n" "$AMC_CATALOG"; ls -ld /data "$AMC_CATALOG"; test -w /data && test -w "$AMC_CATALOG" && echo writable'
+```
+
+| Symptom | Check |
+| --- | --- |
+| Only browsing and filters appear | Check `COMPOSE_FILE=compose.editor.yaml` in the checkout's `.env`, shell overrides and the active port. Sign in as an editor. A reader has fewer commands. |
+| Rebuilding still shows the old page | Verify the checkout with `git log -1 --oneline` and the running service with `docker compose ps`. Reload with cache bypass. Check that the open tab points to this server and port. |
+| A password prompt returns | Use `--configure` once. The Compose editor reads `AMC_WEB_EDITOR_SECRET` from the checkout's `.env` at startup. Protect it with mode 600. Avoid sharing the output of a full Compose configuration dump. |
+| Permission denied or saves fail | The catalog owner needs write access to the file **and** write and search access to its directory for temporary files and atomic replacement. Compare `id` on the host with the container user. Fix the specific ownership or group permissions. Avoid running the launcher as root. |
+| Wrong catalog or missing pictures | Check the active catalog under `/data`. The copy-based launcher can be serving a different file under `data/`. Inspect **Bugs**, preserve sibling folder names and check file case and relative links. Additional [picture folders](web.md#pictures-in-other-folders) must be mounted and configured using container paths. |
+| A custom HTML card is missing | Check `/data/Template`, the selected movie template and **Bugs**. Use **Full details** to inspect the record independently of the template. |
+| Scripts are missing or edits disappear | Check whether a nonempty `/data/Scripts` takes precedence. For temporary bundled copies, use [Keep these scripts](#bundled-scripts-in-the-editor) before restarting. |
+| A mobile layout or alert seems inactive | Open the bare catalog URL and check [screen profiles](web-preferences.md#set-up-a-phone-and-a-desktop). On an HTTP LAN choose **In this tab** and keep the progress page open. |
+
+Use `docker compose logs --tail=80 amc` for startup failures. Review logs
+before sharing. A healthy login endpoint confirms the server responds.
+Verify the actual catalog, linked pictures and write access separately.
 
 ## Docker Compose editor
 

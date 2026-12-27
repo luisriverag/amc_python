@@ -2,12 +2,39 @@
 
 <img src="src/amc/assets/amc-python.png" alt="AMC Python logo" width="96" height="96">
 
-AMC Python 0.9.3 is a cross-platform movie catalog inspired by
+AMC Python is a cross-platform movie catalog inspired by
 [Ant Movie Catalog](https://antp.be/software/moviecatalog). Manage movies,
 editions, loans and artwork on the desktop, browse or edit in a browser,
 or automate catalog work with the CLI, REST API or optional MCP server.
 
 [First catalog](docs/getting-started.md) · [Migrate from AMC](docs/getting-started.md#import-an-existing-collection) · [Everyday tasks](docs/workflows.md) · [All documentation](docs/README.md)
+
+The [stable desktop downloads](#download-packages) are version **0.9.3**.
+The source checkout reports **0.9.5rc3** and includes [unreleased changes](CHANGELOG.md#unreleased).
+Use the source instructions for the latest web editor.
+
+## Run the web editor on a home network
+
+From the checkout on Linux, back up your dedicated catalog folder and run
+the following as its non-root owner. Replace the example LAN address and
+catalog path. The editor can write the entire folder, including the original
+catalog. Use a trusted network because HTTP sends credentials in clear text.
+
+```bash
+bash tools/lan-editor.sh --configure 192.168.1.50 /srv/movies/Collection.amc
+docker compose up -d --build --wait
+```
+
+Open `http://192.168.1.50:6910/` and sign in. Setup reuses the password in
+the checkout's private `.env` or asks once. Later starts use `docker compose up`.
+For an existing installation, follow [update and troubleshooting](docs/deployment.md#update-an-existing-lan-editor).
+The default Compose service without editor configuration is read-only.
+
+[Phone and tablet layouts](docs/web-preferences.md#set-up-a-phone-and-a-desktop) ·
+[Transfer settings](docs/web-preferences.md#transfer-settings) ·
+[Picture defaults](docs/web-picture-settings.md) ·
+[Search links](docs/web-search-sites.md) ·
+[Bundled scripts](docs/deployment.md#bundled-scripts-in-the-editor)
 
 ## Download packages
 
@@ -286,7 +313,7 @@ documented in the [desktop guide](docs/gui.md).
 | [Web catalog](docs/web.md) | Start with `amc-web movies.json --host 127.0.0.1`. Anonymous browsing includes search, filters, groups, table, posters and statistics charts. Optional authenticated editing covers movies, Extras, custom fields, loans, pictures, imports, exports, scripts, backups, duplicates, and selective OMDb updates. |
 | [REST API v1](docs/web.md#http-api) | Discover routes at `/api/v1/openapi.json`. Reads are public by default. [Private mode](docs/web.md#private-catalogs-and-reader-accounts) requires sign-in. Use the editor bearer token for movie and picture writes, import previews and commits, scoped exports, and backup management. |
 | [MCP](docs/mcp.md) | Install the `mcp` extra and run `amc-mcp` over stdio or loopback HTTP SSE. Clients can search, edit, record loans, preview OMDb changes, and export catalogs. |
-| [Docker](docs/deployment.md) | Compose defaults to read-only access. The [private editor](docs/deployment.md#docker-compose-editor) enables authenticated edits on host loopback. Use the [Cosign-verified release image](docs/deployment.md#tagged-container-images) or build from source. |
+| [Docker](docs/deployment.md) | Compose defaults to read-only access. The [private editor](docs/deployment.md#docker-compose-editor) binds to loopback by default or to the configured LAN address. Use the [Cosign-verified release image](docs/deployment.md#tagged-container-images) or build from source. |
 
 ## Current development priorities
 

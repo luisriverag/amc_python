@@ -1,5 +1,8 @@
 # AMC Python roadmap
 
+The source checkout reports **0.9.5rc3**. The [unreleased changes](../CHANGELOG.md#unreleased)
+include the [web preferences guide](web-preferences.md) and [LAN deployment instructions](deployment.md#choose-a-service).
+
 **Current release — [0.9.3](../CHANGELOG.md#093---2026-12-24).** The [desktop](gui.md)
 and [web](web.md) guides describe what works today. The
 [compatibility matrix](compatibility.md) records format limits, and the
@@ -59,7 +62,7 @@ browser-downloaded macOS package remain separate acceptance checks.
 
 The [interface checklist](upstream/interface-checklist.tsv) compares every original
 control with the desktop and web. After the web control review,
-49 of 940 distinct controls are missing on the desktop and 0 on the web. Partial and Different include browser alternatives with limits. These counts do not measure complete desktop parity. When
+49 of 941 distinct controls are missing on the desktop and 0 on the web. Partial and Different include browser alternatives with limits. These counts do not measure complete desktop parity. When
 the review began, 422 were missing on the desktop. Work through these areas in order. Update the matching checklist rows and add tests with each change.
 
 | Order | Area | Work to do |
@@ -657,7 +660,7 @@ menu and toolbar item order.
   rescanning and catalog health checks.
 - [x] Show progress and cancellation for background import previews and script prompts.
 - [x] Bring theme, accessibility and automatic refresh into searchable browser preferences.
-- [ ] Address [preference gaps](web-preferences-audit.md), including numeric ordering, image conversion and browser settings reset.
+- [x] Add natural ordering, independent picture limits, visual site editing, portable display settings, screen profiles and job alerts. See the [preferences comparison](web-preferences-audit.md).
 - [ ] Verify navigation and accessibility on physical narrow touch devices and screen readers.
 
 ## Full script compatibility

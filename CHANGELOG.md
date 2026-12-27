@@ -5,7 +5,16 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ## [Unreleased]
 
+### Desktop and web
+
+- Enable [natural sorting](docs/web-natural-order.md) to order Episode 2 before Episode 10 in lists, reports and exports.
+- Expanded Spanish and French coverage of catalog errors and editor controls.
+
 ### Web catalog
+
+- Set [picture defaults](docs/web-picture-settings.md) for movie and Extra images separately across uploads, imports, media and scripts. HTML ZIP exports accept separate Extra limits.
+- Edit [shared search links](docs/web-search-sites.md) with keyboard ordering, separators, field insertion and a sample preview.
+- [Transfer display settings](docs/web-preferences.md#transfer-settings) through a reviewed JSON file. Choose phone and tablet defaults, larger touch controls, progress intervals and job notifications.
 
 - Choose Automatic, Light or Dark, adjust text size, contrast, links and motion, and set automatic refresh in Preferences. The desktop sidebar button sits at the left of the menu bar.
 - Inspect errors, response times and setup checks in Bugs. Search and sort the log and download filtered errors.

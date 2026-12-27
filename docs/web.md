@@ -1,5 +1,9 @@
 # Web interface
 
+[LAN and Docker](deployment.md#choose-a-service) · [Preferences](web-preferences.md) ·
+[Editor sign-in](#enable-browser-editing) · [Pictures](web-picture-settings.md) ·
+[Scripts](#browser-script-manager) · [Diagnostics](#bugs-and-diagnostics) · [API](#http-api)
+
 For local browsing, start the server and open `http://127.0.0.1:6910/`.
 
 ```console
@@ -39,6 +43,7 @@ Use **Search preferences** to narrow the sections. Escape restores all sections.
 On wide screens the section index stays beside the settings. **Workspace**
 can pin the menu bar and show grid lines.
 
+Enable [natural sorting](web-natural-order.md) in **Preferences → Catalog page** to sort Episode 2 before Episode 10.
 Use **View → Sort by Several Fields…** for multi-level catalog sorting.
 Choose built-in or custom fields, move priorities with the arrows and choose a
 direction for each field. **Add priority** extends the five initial slots.
@@ -203,7 +208,10 @@ The list is not in the catalog, so a catalog from another person cannot add link
 
 Editors can also change the search sites without restarting the server via **Manage catalog →
 Search site links**. The page saves the list to `web-search-sites.json` beside the catalog
-and loads it automatically on the next start.
+and loads it automatically on the next start. A valid saved list takes priority
+over startup choices. The [visual editor](web-search-sites.md) supports
+reordering, separators, field insertion, sample previews and draft recovery.
+A personal display settings file never changes the shared search list.
 
 To let editors change suggestion lists and file name replacements, and to keep saved templates, name a file for them:
 
@@ -737,6 +745,13 @@ exception type and code location. They omit request values and exception message
 
 ## Preferences, Help and updates
 
+See [Web preferences](web-preferences.md) for a section-by-section guide.
+Use **Screen profiles** to override layout and rows on phones and tablets.
+**Transfer settings** downloads a display backup and shows differences before
+restoring it. **Refresh automatically** also controls [job notifications](web-preferences.md#follow-long-jobs).
+Editors can set [picture defaults](web-picture-settings.md) by source or open
+the [search-site editor](web-search-sites.md) under **Shared settings**.
+
 Open **Preferences → Theme** and choose **Automatic** to follow your device,
 or select **Light** or **Dark**. **Workspace** offers the same choice.
 Under **Accessibility**, adjust text size, contrast, link underlining and
@@ -745,7 +760,7 @@ animation. Changes apply immediately across tabs on the same origin.
 and the Bugs log (off). You can change either on its own page.
 
 These controls use local storage. **Use the standard settings** resets the
-form, navigation, theme, accessibility and refresh choices. Named workspaces
+form, navigation, theme, accessibility, screen profiles, touch controls, alerts and refresh choices. For editors it also clears the picture-processing defaults. Named workspaces
 and remembered task choices stay intact. **Reset accessibility settings**
 resets just those controls. See the [preferences comparison](web-preferences-audit.md)
 for catalog defaults, shared editor settings and browser storage.

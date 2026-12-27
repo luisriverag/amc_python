@@ -191,6 +191,10 @@ outside the project directory.
   interface described in the [desktop guide](gui.md).
 - Run `amc-web movies.json --host 127.0.0.1` for local browser browsing or REST API access.
   To turn on editing, follow the [web guide](web.md#enable-browser-editing).
+- For Docker, [choose a service](deployment.md#choose-a-service) before copying any files.
+  You can keep an existing catalog, its linked artwork and its templates together.
+- To move a browser layout separately from a collection, use [Transfer settings](web-preferences.md#transfer-settings).
+  Keep a separate backup of catalog records, pictures, templates and scripts.
 - For an agent client, install the optional extra and configure the
   [MCP server](mcp.md).
 

@@ -1,5 +1,11 @@
 # Picture settings in the web editor
 
+Sign in and open **Preferences → Picture defaults**. Expand Manual upload,
+Catalog import, Media folder or Scripts. Each source has separate Movie pictures
+and Extra pictures controls. Enter limits, choose JPEG conversion if needed
+and select **Save preferences**. The next upload or preview starts with those
+choices. **Use the standard settings** also resets these defaults.
+
 To keep full-size covers and make small JPEGs for actors, choose **Store in the catalog** or a copy destination for both picture types during catalog import. In the preview, open **Picture size and format**. Leave Movie pictures unchanged. Under Extra pictures, set maximum width to 240 and select **Convert to JPEG**. Review the rows and choose **Apply changes**.
 
 | Source | Where to set limits | What changes |

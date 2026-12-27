@@ -1,5 +1,7 @@
 # Edit movie search links
 
+You can reach this shared list from **Preferences → Shared settings → Search site links** or `/manage/search-sites`.
+
 Sign in as an editor and choose **Search site links**. The links appear under
 **Search on the web** on movie detail pages. Every viewer sees the same list.
 Use public addresses and keep passwords, API keys and private data out of them.

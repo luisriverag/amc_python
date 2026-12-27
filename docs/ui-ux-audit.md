@@ -5,6 +5,20 @@ behavior see [desktop selection](gui.md#selection-and-catalog-shortcuts),
 [web editing](web.md#enable-browser-editing) and [workspaces](workflows.md#personalize-the-desktop).
 Record outstanding accessibility checks under [D5](V1_PLAN.md#work-register).
 
+## Preferences on the development branch
+
+The [device tests](../tests/integration/test_web_devices.py) exercise a 360-pixel
+phone view, an 850-pixel tablet view, display transfer between browser contexts,
+review before restore and picture default reset. [Search-site tests](../tests/integration/test_web_search_sites.py)
+cover row controls and sample previews. [Live progress tests](../tests/integration/test_web_live_progress.py)
+check a dismissible in-tab alert. The [Tk preference test](../tests/gui/test_preferences_pages.py)
+checks that saving natural sort refreshes an open list.
+
+For a physical-device pass, open the [screen profile example](web-preferences.md#set-up-a-phone-and-a-desktop)
+with large text. Check focus order, touch targets, rotation and the settings
+review dialog with a screen reader. Test system notifications separately over
+HTTPS with permission granted and denied. These remain manual checks.
+
 ## Development after RC 1
 
 The catalog and movie editor use system fonts, grouped controls and

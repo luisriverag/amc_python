@@ -381,6 +381,13 @@ upstream fixtures.
 
 ## Preferences
 
+For numbered titles, enable **Displayed title → Natural sorting (Episode 2
+before Episode 10)**. Save and click the title heading. This also applies
+to text in other sort fields. The [sorting guide](web-natural-order.md)
+explains ties, leading articles and missing values. Desktop and browser
+preferences are independent. To configure a second device, see
+[web preferences](web-preferences.md) and the [settings comparison](web-preferences-audit.md).
+
 Drag the divider between the movie list and preview or resize it with
 **View → Give Movie List More Space** and **View → Give Preview More Space**.
 Use the scrollbars to reach more rows or columns, or switch to **Table** to

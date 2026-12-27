@@ -2038,7 +2038,18 @@ def test_web_help_about_and_update_check(tmp_path, monkeypatch):
 
     monkeypatch.setattr(updates, "check_for_update", check)
     with editor_server(service) as request:
-        assert b"href='/login'" in request("/help")[2]
+        help_page = request("/help")[2]
+        assert b"href='/login'" in help_page
+        for guide in (
+            "web-preferences",
+            "web-natural-order",
+            "web-picture-settings",
+            "web-search-sites",
+            "web-script-preferences",
+            "deployment",
+        ):
+            assert f"/blob/main/docs/{guide}.md'".encode() in help_page
+            assert (Path(__file__).parents[2] / "docs" / f"{guide}.md").is_file()
         assert b"Check for updates" not in request("/about")[2]
         assert request("/about", form={"csrf": "x"})[0] == 403
         cookie, csrf = login(request)

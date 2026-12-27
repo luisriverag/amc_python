@@ -1,8 +1,21 @@
-# Collection workflows in 0.9.3
+# Collection workflows
 
 Start with a [backup](gui.md#portable-collections-and-script-protection). Keep the original file
 and pictures together until you have checked the restored collection.
 The desktop saves after each confirmed edit.
+
+## Prepare a collection for another screen
+
+1. On the first device, choose a catalog layout, title sort and
+   [natural ordering](web-natural-order.md). Save the preferences.
+2. Set [phone and tablet overrides](web-preferences.md#set-up-a-phone-and-a-desktop).
+   Download the display settings and restore them in the second browser.
+3. For an import, set [picture limits](web-picture-settings.md) on the device
+   doing the import. Leave movie covers at original size and apply a smaller
+   limit to Extra images if desired. Review the preview before applying.
+4. To change where a movie search goes for everyone, use the
+   [search-site editor](web-search-sites.md). Preview the sample and save.
+   On the second device, reopen a movie to check the links.
 
 ## Select the right movies before a bulk edit
 

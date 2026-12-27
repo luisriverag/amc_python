@@ -1,6 +1,13 @@
 # Script preferences in the web editor
 
-The [Script Manager](web.md) can remember numeric choices for the current
+In the Compose editor, [bundled scripts](deployment.md#bundled-scripts-in-the-editor)
+can be temporary until you choose **Keep these scripts**. A [browser settings
+transfer](web-preferences.md#transfer-settings) excludes script files, inputs
+and permissions. For images returned by a script, choose **Preferences →
+Picture defaults → Scripts** or review the [picture limits](web-picture-settings.md)
+before applying a preview.
+
+The [Script Manager](web.md#browser-script-manager) can remember numeric choices for the current
 sign-in. Web editors can share a login secret, so a new session cannot reliably
 identify the person who made an earlier choice.
 

@@ -6,6 +6,24 @@ then run `python -m coverage json` and `python tools/coverage_report.py`.
 Use a fresh coverage file for each build. The report reads `coverage.json`
 from the repository root.
 
+## Check the preference guides against the app
+
+From a development install, add the Python Playwright package and make
+`chromium` available on PATH for the browser checks. Run the following from
+the repository root. Read the skip summary before reporting browser coverage.
+
+```bash
+python -m pytest -q -rs tests/tooling/test_documentation.py tests/tooling/test_interface_checklist.py
+python -m pytest -q -rs tests/integration/test_web_devices.py tests/integration/test_web_live_progress.py
+python -m pytest -q -rs tests/integration/test_web_natural_order.py tests/integration/test_web_picture_settings.py tests/integration/test_web_search_sites.py
+python -m pytest -q -rs tests/integration/test_web_languages.py tests/unit/test_translation_tables.py
+```
+
+With a display or Xvfb, run
+`python -m pytest -q -rs tests/gui/test_preferences_pages.py::test_natural_sort_preference_refreshes_open_list`.
+See [manual accessibility checks](ui-ux-audit.md#preferences-on-the-development-branch)
+for the remaining device and permission tests.
+
 ## Reading the results
 
 The reference job publishes the percentages in the GitHub Actions summary

@@ -6,7 +6,26 @@ These files are planning snapshots. Save both in the same folder and open the HT
 
 [Development checks for 0.9.2](verification-0.9.2.md) cover export preflight, field changes, script sources, three-way sync and browser previews.
 
-## Find a task in 0.9.3
+## Find a task
+
+The guides follow the source checkout. The [stable downloads](../README.md#download-packages)
+and [0.9.5 RC 2 testing guide](rc-0.9.5.md) describe earlier builds.
+See [Unreleased](../CHANGELOG.md#unreleased) for changes on `main`.
+
+| Web editor task | Guide |
+| --- | --- |
+| Keep the catalog, posters and templates together | [Configure the LAN editor](deployment.md#start-the-lan-editor-with-standard-compose-commands) |
+| Update the service or find missing commands | [Rebuild and troubleshoot](deployment.md#update-an-existing-lan-editor) · [Bugs](web.md#bugs-and-diagnostics) |
+| Set dark mode, keyboard navigation or larger controls | [Preferences by scope](web-preferences.md#choose-where-to-save-a-change) |
+| Use different phone and desktop layouts | [Screen profiles](web-preferences.md#set-up-a-phone-and-a-desktop) |
+| Move display choices to another browser | [Transfer settings](web-preferences.md#transfer-settings) · [Reset](web-preferences.md#reset-and-recovery) |
+| Sort sequels in numeric order | [Natural sorting on desktop and web](web-natural-order.md) |
+| Resize covers separately from Extra images | [Picture defaults and per-source overrides](web-picture-settings.md) |
+| Customize web searches | [Search-site editor and field tags](web-search-sites.md) |
+| Use scripts and monitor background work | [Bundled scripts](deployment.md#bundled-scripts-in-the-editor) · [Script preferences](web-script-preferences.md) · [Job alerts](web-preferences.md#follow-long-jobs) |
+| Compare the original, desktop and browser settings | [Preferences audit](web-preferences-audit.md) |
+
+## Collection tasks
 
 | I want to… | Start here |
 | --- | --- |
@@ -19,6 +38,12 @@ These files are planning snapshots. Save both in the same folder and open the HT
 | Move or recover a library | [Choose a backup](getting-started.md#back-up-and-restore) · [Recover a snapshot](cli.md#recovering-an-automatic-snapshot) |
 | Use a phone or share with family | [Private access](web.md#private-catalogs-and-reader-accounts) · [Installation and QR codes](web.md#install-and-share) |
 | Check support or report a gap | [Compatibility](compatibility.md) · [Script results](verification-0.8.0.md) · [Collector tasks for 1.0](V1_PLAN.md#collector-tasks) |
+
+## Check a source build
+
+- [Preference and documentation checks](coverage.md#check-the-preference-guides-against-the-app)
+- [Manual mobile and accessibility checks](ui-ux-audit.md#preferences-on-the-development-branch)
+- [Release and development builds](packages.md#which-build-includes-the-newer-controls)
 
 ## Install and use
 

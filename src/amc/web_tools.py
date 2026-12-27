@@ -454,6 +454,12 @@ def help_page(*, signed_in: bool, can_sign_in: bool) -> str:
         for name, label in (
             ("getting-started.md", "Getting started"),
             ("web.md", "Web interface"),
+            ("web-preferences.md", "Web preferences and device profiles"),
+            ("web-natural-order.md", "Natural sorting (Episode 2 before Episode 10)"),
+            ("web-picture-settings.md", "Picture defaults"),
+            ("web-search-sites.md", "Search site links"),
+            ("web-script-preferences.md", "Script preferences for this session"),
+            ("deployment.md", "Docker setup and troubleshooting"),
             ("workflows.md", "Common tasks"),
             ("familiarity.md", "Moving from Ant Movie Catalog"),
         )
@@ -462,7 +468,9 @@ def help_page(*, signed_in: bool, can_sign_in: bool) -> str:
         "<h2>Browse</h2><dl>"
         + entry("/", "Catalog", "Search, filter, sort and group movies under More filters.")
         + entry(
-            "/preferences", "Preferences", "Choose the layout, columns and order you start with."
+            "/preferences",
+            "Preferences",
+            "Set the theme, sorting and screen profiles, or transfer display settings.",
         )
         + entry("/reports", "Print reports", "Print all, checked, filtered or selected movies.")
         + entry("/loans", "Loans", "See who has which movies. Editors can lend and return them.")

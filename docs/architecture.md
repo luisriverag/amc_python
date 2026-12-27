@@ -70,6 +70,10 @@
 | `gui_common.py` | Helpers the desktop modules share. It imports none of them | Window state |
 | `dialog_keys.py` | Escape, Return, Tab, F1, first focus and size of every desktop window | Settings of one window |
 | `web.py` | HTTP routing, HTML rendering, editor sessions, and security headers | Persistence or Tk widgets |
+| `web_desktop.py`, `web_devices.py`, `web_tools.py` | Browser appearance, device profiles, job alerts and display transfer. The restore route validates form values and preserves automation and storage choices. | Credentials, catalog snapshots or server paths in display files |
+| `web_search_sites.py` | Search-link drafts, field insertion and sample expansion. The web handler checks revisions before replacing the shared file. | Requests to external sites during preview |
+| `web_picture_settings.py`, `picture_tools.py` | Movie and Extra limits per source, applied to newly stored or copied pictures | In-place edits to linked originals |
+| `text_order.py` | Case-insensitive numeric runs for desktop and web sorting | Changing the persisted catalog order when a display preference changes |
 | `web_schema.py` | OpenAPI contract for REST API v1 | Request handling or storage access |
 | `web_api.py` | HTTP API mutation dispatch and input validation | Catalog persistence |
 | `web_scripts.py` | Browser Script Manager pages and form checks | Running scripts |

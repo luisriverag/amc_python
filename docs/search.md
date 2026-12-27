@@ -9,6 +9,11 @@ A search expression is a condition. The catalog shows the movies that match it.
 The language is the one of Ant Movie Catalog, with some additions. You can paste
 expressions from the original program.
 
+Filtering selects the matching records. [Natural sorting](web-natural-order.md)
+controls the order of those results. For a link that opens another website
+with the selected movie's title or year, use [Search site links](web-search-sites.md).
+URL templates substitute movie fields into the address.
+
 ## Where to use it
 
 - **Desktop:** **Advanced Search…** next to the search box. The window checks the text while you

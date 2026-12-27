@@ -827,9 +827,17 @@ WEB_TEXTS = {
         "Busca, filtra, ordena y agrupa películas en Más filtros.",
         "Cherchez, filtrez, triez et groupez les films sous Plus de filtres.",
     ),
-    "Choose the layout, columns and order you start with.": (
-        "Elige el diseño, las columnas y el orden iniciales.",
-        "Choisissez la disposition, les colonnes et l’ordre de départ.",
+    "Web preferences and device profiles": (
+        "Preferencias web y perfiles de dispositivos",
+        "Préférences web et profils des appareils",
+    ),
+    "Docker setup and troubleshooting": (
+        "Configuración y solución de problemas de Docker",
+        "Configuration et dépannage de Docker",
+    ),
+    "Set the theme, sorting and screen profiles, or transfer display settings.": (
+        "Elige el tema, el orden y los perfiles de pantalla, o transfiere los ajustes de visualización.",
+        "Choisissez le thème, le tri et les profils d’écran ou transférez les réglages d’affichage.",
     ),
     "Print all, checked, filtered or selected movies.": (
         "Imprime todas las películas, o las marcadas, filtradas o seleccionadas.",

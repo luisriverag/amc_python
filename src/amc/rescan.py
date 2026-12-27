@@ -54,6 +54,8 @@ def media_scan(
     probe: str | None = None,
     *,
     allowed_root: Path | None = None,
+    checkpoint: Callable[[], None] | None = None,
+    detail: Callable[[int, int, str, str], None] | None = None,
 ) -> list[Link]:
     root = root.resolve(strict=True)
     if allowed_root is not None and not root.is_relative_to(allowed_root):
@@ -62,6 +64,8 @@ def media_scan(
     sizes: dict[int, list[Path]] = defaultdict(list)
     paths: set[Path] = set()
     for path in root.rglob("*"):
+        if checkpoint:
+            checkpoint()
         if cancel.is_set():
             return []
         if (
@@ -76,14 +80,20 @@ def media_scan(
             raise ValueError("Too many media files. Select a smaller folder.")
         names[path.name.casefold()].append(path)
         sizes[path.stat().st_size].append(path)
+        if detail:
+            detail(len(paths), 0, path.name, "discover")
         if len(paths) % 100 == 0:
             progress(len(paths))
     claimed: set[Path] = set()
     missing = []
-    for movie in catalog:
+    for index, movie in enumerate(catalog):
+        if detail:
+            detail(index, len(catalog), movie.display_title(), "catalog")
         if cancel.is_set():
             return []
         for part, raw in _media_sources(movie):
+            if checkpoint:
+                checkpoint()
             current = base.parent / Path(raw.replace(chr(92), "/"))
             if allowed_root is not None:
                 # The web editor must not stat arbitrary paths stored in the catalog.
@@ -106,7 +116,13 @@ def media_scan(
                 missing.append((movie, part, raw))
     possible: list[list[Path]] = []
     owners: dict[Path, int] = defaultdict(int)
-    for m, part, raw in missing:
+    for index, (m, part, raw) in enumerate(missing):
+        if detail:
+            detail(index, len(missing), m.display_title(), "links")
+        if checkpoint:
+            checkpoint()
+        if cancel.is_set():
+            return []
         matches = []
         if old.strip():
             source = PureWindowsPath(raw)
@@ -127,9 +143,15 @@ def media_scan(
             owners[match] += 1
     result = []
     for (m, part, raw), candidates in zip(missing, possible, strict=True):
+        if checkpoint:
+            checkpoint()
+        if cancel.is_set():
+            return []
         if not candidates:
             result.append(Link("Missing", Path(raw), m.number, None, part=part))
         for match in candidates:
+            if checkpoint:
+                checkpoint()
             action = "Ambiguous"
             if len(candidates) == 1 and owners[match] == 1:
                 action = (
@@ -138,7 +160,10 @@ def media_scan(
                     else "Same size"
                 )
             result.append(Link(action, match, m.number, revision(match), part=part))
-    for i, path in enumerate(sorted(paths - claimed - owners.keys()), 1):
+    additions = sorted(paths - claimed - owners.keys())
+    for i, path in enumerate(additions, 1):
+        if detail:
+            detail(i - 1, len(additions), path.name, "files")
         if cancel.is_set():
             return []
         entry = (

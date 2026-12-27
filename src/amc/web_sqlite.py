@@ -18,6 +18,7 @@ SUFFIXES = {".sqlite", ".sqlite3", ".db", ".db3"}
 MAX_BYTES = 32 * 1024 * 1024
 MAX_ROWS = 50_000
 MAX_COLUMNS = 200
+POSTGRES_CELL_LIMIT = 16384
 MAX_TABLES = 100
 MAX_STEPS = 20_000_000
 
@@ -163,8 +164,8 @@ def read_source(alias: str) -> bytes:
         raise ValueError("Use a closed, readable SQLite source up to 32 MB.") from None
 
 
-def _select(
-    table: str, available: list[str], options: Mapping[str, str]
+def select_query(
+    table: str, available: list[str], options: Mapping[str, str], *, postgres_schema: str = ""
 ) -> tuple[str, list[str | int], list[str], bool]:
     """Build the query from validated column names and fixed SQL fragments only."""
 
@@ -176,8 +177,17 @@ def _select(
     selected = options.get("sqlite_columns", "").splitlines() or available
     if len(selected) > MAX_COLUMNS or len(set(selected)) != len(selected):
         raise ValueError("Choose listed SQLite columns.")
-    projection = ", ".join(column(name) for name in selected)
-    query = f"SELECT {projection} FROM main.{_identifier(table)}"
+    bind = "%s" if postgres_schema else "?"
+    if postgres_schema:
+        # PostgreSQL identifiers come from the server's restricted source definition.
+        projection = ", ".join(
+            f"left({column(name)}::text, {POSTGRES_CELL_LIMIT + 1})" for name in selected
+        )
+        target = f"ONLY {_identifier(postgres_schema)}.{_identifier(table)}"
+    else:
+        projection = ", ".join(column(name) for name in selected)
+        target = f"main.{_identifier(table)}"
+    query = f"SELECT {projection} FROM {target}"
     match = options.get("sqlite_match", "all")
     direction = options.get("sqlite_direction", "asc")
     if match not in {"all", "any"} or direction not in {"asc", "desc"}:
@@ -194,10 +204,12 @@ def _select(
         if len(value) > 1024:
             raise ValueError("Use up to 1024 characters per SQLite filter.")
         if operation in OPERATORS:
-            conditions.append(f"{key} {OPERATORS[operation]} ?")
+            conditions.append(f"{key} {OPERATORS[operation]} {bind}")
             parameters.append(value)
         elif operation == "contains":
-            conditions.append(f"instr({key}, ?) > 0")
+            conditions.append(
+                f"strpos({key}::text, %s) > 0" if postgres_schema else f"instr({key}, ?) > 0"
+            )
             parameters.append(value)
         elif operation in {"null", "not_null"} and not value:
             conditions.append(key + (" IS NULL" if operation == "null" else " IS NOT NULL"))
@@ -211,7 +223,7 @@ def _select(
     if limit and (not re.fullmatch("[0-9]{1,5}", limit) or not 1 <= int(limit) <= MAX_ROWS):
         raise ValueError("Enter a SQLite row limit between 1 and 50000.")
     parameters.append(int(limit) if limit else MAX_ROWS + 1)
-    return query + " LIMIT ?", parameters, selected, bool(conditions)
+    return query + " LIMIT " + bind, parameters, selected, bool(conditions)
 
 
 def table_csv(data: bytes, requested: str, options: Mapping[str, str] | None = None) -> bytes:
@@ -227,7 +239,7 @@ def table_csv(data: bytes, requested: str, options: Mapping[str, str] | None = N
         if requested not in tables:
             raise ValueError("Choose a listed SQLite table.")
         columns = tables[requested]
-        query, parameters, selected, filtered = _select(requested, columns, options or {})
+        query, parameters, selected, filtered = select_query(requested, columns, options or {})
 
         def authorize(
             action: int,

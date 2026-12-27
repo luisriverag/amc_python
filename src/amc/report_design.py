@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
-from dataclasses import dataclass
+from collections.abc import Iterable, Iterator, Mapping
+from dataclasses import dataclass, field
 
 from .custom_fields import CustomFieldReader, custom_field_definitions
 from .model import Movie
@@ -43,6 +43,83 @@ FIELDS = {
         "comments",
     )
 }
+
+
+WIDTHS = {"": "Automatic", "2": "Narrow", "3": "Medium", "5": "Wide", "7": "Very wide"}
+ALIGNMENTS = {"left": "Left", "center": "Center", "right": "Right"}
+ACCENTS = {"teal": "Teal", "navy": "Navy", "plum": "Plum", "black": "Black"}
+COLORS = {"teal": "#176a6a", "navy": "#21487d", "plum": "#783d65", "black": "#202020"}
+STYLE_SETTINGS = (
+    "page_header",
+    "page_footer",
+    "page_numbers",
+    "accent",
+    *(key + suffix for key in SLOTS for suffix in ("_label", "_width", "_align")),
+)
+
+
+@dataclass(frozen=True)
+class ColumnStyle:
+    caption: str = ""
+    weight: int = 0
+    alignment: str = "left"
+
+
+@dataclass(frozen=True)
+class ReportStyle:
+    """Validated presentation settings shared by HTML, the live sample and RTF."""
+
+    header: str = ""
+    footer: str = ""
+    numbered: bool = False
+    accent: str = "teal"
+    styles: dict[str, ColumnStyle] = field(default_factory=dict)
+
+    @classmethod
+    def from_form(cls, form: Mapping[str, str]) -> ReportStyle:
+        accent = form.get("accent", "teal")
+        if accent not in ACCENTS:
+            raise ValueError("Invalid report layout or format")
+        styles = {}
+        for slot in SLOTS:
+            if key := form.get(slot):
+                width = form.get(slot + "_width", "")
+                alignment = form.get(slot + "_align", "left")
+                if width not in WIDTHS or alignment not in ALIGNMENTS:
+                    raise ValueError("Invalid report layout or format")
+                styles[key] = ColumnStyle(
+                    form.get(slot + "_label", "").strip()[:80], int(width or 0), alignment
+                )
+        return cls(
+            form.get("page_header", "").strip()[:160],
+            form.get("page_footer", "").strip()[:160],
+            form.get("page_numbers") == "1",
+            accent,
+            styles,
+        )
+
+    def column(self, key: str) -> ColumnStyle:
+        return self.styles.get(key, ColumnStyle())
+
+    def weights(self, keys: Iterable[str]) -> list[int]:
+        automatic = {"title": 4, "year": 2}
+        return [1, *(self.column(key).weight or automatic.get(key, 3) for key in keys)]
+
+    @property
+    def color(self) -> str:
+        return COLORS[self.accent]
+
+    def table_css(self, keys: list[str]) -> str:
+        weights = self.weights(keys)
+        css = "table{table-layout:fixed}"
+        for index, key in enumerate(["number", *keys], 1):
+            width = 100 * weights[index - 1] / sum(weights)
+            alignment = self.column(key).alignment
+            css += (
+                f"table thead th:nth-child({index}){{width:{width:.3f}%}}"
+                f"table tr>:nth-child({index}):not([colspan]){{text-align:{alignment}}}"
+            )
+        return css
 
 
 @dataclass

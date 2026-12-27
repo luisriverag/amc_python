@@ -80,3 +80,96 @@ def test_report_column_order_and_presets_in_browser(catalog_browser, tmp_path):
         "Title",
         "Country",
     ]
+
+
+def test_report_column_styles_and_page_text_are_safe_in_both_formats(tmp_path):
+    from urllib.parse import urlencode
+
+    service = CatalogService(tmp_path / "movies.json")
+    service.add_many([Movie(title=f"Film {number}", year=2015) for number in range(6)])
+    with editor_server(service) as request:
+        values = {
+            "page_header": "<Library>",
+            "page_footer": r"{\field TEST}",
+            "page_numbers": "1",
+            "accent": "navy",
+            "report_field1": "title",
+            "report_field2": "year",
+            "report_field1_width": "7",
+            "report_field2_width": "2",
+            "report_field2_align": "right",
+            "report_field2_label": "<Release>",
+        }
+
+        def report(**changes):
+            return request("/print?" + urlencode({**values, **changes}))
+
+        status, _, page = report()
+        assert status == 200 and b"&lt;Library&gt;" in page and b"&lt;Release&gt;" in page
+        assert b"<Release>" not in page and b"data-page-number" in page
+        assert b"nth-child(2){width:70.000%}" in page
+        assert b"nth-child(3):not([colspan]){text-align:right}" in page
+        assert b"#21487d" in page
+        assert b"Film 5" in page and b"Film 5" not in report(sample="1")[2]
+        status, _, rtf = report(format="rtf")
+        assert status == 200
+        assert rb"{\header\pard" in rtf and rb"{\footer\pard" in rtf
+        assert rb"\{\\field TEST\}" in rtf
+        assert rb"\fldinst PAGE" in rtf and rb"\fldinst NUMPAGES" in rtf
+        assert rb"\qr <Release>\cell" in rtf and rb"\qr 2015\cell" in rtf
+        assert rb"\red33\green72\blue125" in rtf
+        for changes in (
+            {"accent": "invalid"},
+            {"report_field1_align": "bad"},
+            {"report_field2_width": "-5"},
+        ):
+            assert report(**changes)[0] == 422
+
+
+def test_live_report_preserves_width_alignment_and_page_settings(catalog_browser, tmp_path):
+    browser, base = catalog_browser
+    CatalogService(tmp_path / "movies.json").add(Movie(title="Second", year=2026, country="Canada"))
+    page = browser.new_page(viewport={"width": 1280, "height": 920})
+    page.set_default_timeout(7000)
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto(base + "/reports")
+    preview = page.locator("[data-paper]")
+    preview.locator("h1").wait_for()
+    page.locator("[name=heading]").fill("Printed reference")
+    page.locator("[name=page_header]").fill("My library")
+    page.locator("[name=page_footer]").fill("End of sheet")
+    page.locator("[name=page_numbers]").check()
+    page.locator("[name=report_group]").select_option("country")
+    page.locator("[name=group_pages]").check()
+    page.locator("[data-report-fields] summary").click()
+    page.locator("[name=report_field1]").select_option("year")
+    page.locator("[name=report_field1_width]").select_option("2")
+    page.locator("[name=report_field1_align]").select_option("right")
+    page.locator("[name=report_field1_label]").fill("Released")
+    page.locator("[name=report_field2]").select_option("title")
+    page.locator("[name=report_field2_width]").select_option("7")
+    page.locator("[data-step='-1']").nth(1).click()
+    assert page.locator("[name=report_field2_align]").input_value() == "right"
+    preview.locator("thead th:last-child").filter(has_text="Released").wait_for()
+    assert preview.locator("h1").text_content() == "Printed reference"
+    assert preview.locator("header").text_content() == "My library"
+    assert preview.locator("td").last.evaluate("e=>getComputedStyle(e).textAlign") == "right"
+    assert (
+        preview.locator("thead th:nth-child(2)").bounding_box()["width"]
+        > preview.locator("thead th:nth-child(3)").bounding_box()["width"] * 2
+    )
+    page.get_by_text("Preview report", exact=True).click()
+    page.wait_for_url("**/print?*")
+    page.locator(".sheet").last.wait_for()
+    assert page.locator(".sheet header").all_text_contents() == ["My library", "My library"]
+    assert page.locator("[data-page-number]").all_text_contents() == ["1 / 2", "2 / 2"]
+    page.locator("#preview-bar a").first.click()
+    page.wait_for_url("**/reports*")
+    assert page.locator("[name=report_field2_label]").input_value() == "Released"
+    assert page.locator("[name=page_numbers]").is_checked()
+    page.set_viewport_size({"width": 360, "height": 760})
+    page.locator("[data-paper] h1").wait_for()
+    page.wait_for_function("document.documentElement.scrollWidth <= innerWidth")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert not errors

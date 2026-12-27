@@ -176,7 +176,7 @@ function setupCommands(bar) {
   function add(group, title, run, id = group + ":" + title) {
     commands.push({group, title, run, id});
   }
-  setupWorkspace(bar, add);
+  const configureToolbar = setupWorkspace(bar, add);
   setupNavigation(bar, add);
   const movieTable = document.querySelector("#catalog-keyboard .table-scroll table");
   if (movieTable) add("View", say("Fit Columns to Contents"), () => {
@@ -328,13 +328,46 @@ function setupCommands(bar) {
     strip.className = "movie-strip";
     const titles = [...main.querySelectorAll(".table-scroll a[id^=movie-],.poster-grid a[id^=movie-]")];
     const current = () => titles.indexOf(document.getElementById("movie-" + movieId()));
+    main.addEventListener("keydown",event => {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+      if (event.key === "F6") {
+        const panel = main.querySelector("#catalog-preview:not([inert])");
+        const search = main.querySelector("input[name=q]");
+        const targets = [search,titles[current()],panel].filter(node => node?.getClientRects().length);
+        const here = event.target.closest(".catalog-preview") || event.target;
+        const index = targets.indexOf(here);
+        if (index < 0) return;
+        event.preventDefault();
+        targets[(index + (event.shiftKey ? -1 : 1) + targets.length) % targets.length].focus();
+        return;
+      }
+      if (!["PageUp","PageDown"].includes(event.key) || event.shiftKey) return;
+      const index = titles.indexOf(event.target);
+      if (index < 0) return;
+      event.preventDefault();
+      const direction = event.key === "PageDown" ? 1 : -1;
+      if (!titles[index + direction]) {
+        if (!event.repeat) main.movePage(direction);
+        return;
+      }
+      const list = event.target.closest(".table-scroll,.poster-grid");
+      const row = node => node.closest("tr,article.card").getBoundingClientRect();
+      const start = row(event.target);
+      const header = list.querySelector("thead")?.offsetHeight || 0;
+      const distance = Math.max(1,Math.min(list.clientHeight, innerHeight) - header - start.height);
+      let next = index;
+      while (titles[next + direction]) {
+        next += direction;
+        if (Math.abs(row(titles[next]).top - start.top) >= distance) break;
+      }
+      titles[next].focus();
+    });
     function move(step) {
       const title = titles[current()+step];
       if (!title) { main.movePage(step); return; }
       title.focus({preventScroll:true});
       const row = title.closest("tr,article.card");
-      const rect = row.getBoundingClientRect();
-      if (rect.top < 0 || rect.bottom > innerHeight) row.scrollIntoView({block:"nearest"});
+      row.scrollIntoView({block:"nearest",inline:"nearest"});
     }
     const before = button("←", () => move(-1));
     const after = button("→", () => move(1));
@@ -346,6 +379,8 @@ function setupCommands(bar) {
     }
     const caption = document.createElement("strong");
     caption.className = "movie-tool";
+    before.dataset.tool = "previous";
+    after.dataset.tool = "next";
     strip.append(before, after, caption);
     add("Movie", before.title, before.onclick);
     add("Movie", after.title, after.onclick);
@@ -365,9 +400,11 @@ function setupCommands(bar) {
       [say("Toggle selection"),"M3 3h18v18H3z M7 12l4 4 6-8"],
       [say("Edit"),"M4 16L17 3l4 4L8 20l-5 1z M14 6l4 4"]
     ]);
-    for (const command of movieCommands) {
+    const keys = ["open","links","select","edit"];
+    for (const [index, command] of movieCommands.entries()) {
       const control = button(command.title, command.run);
       control.className = "movie-tool";
+      control.dataset.tool = keys[index];
       control.title = command.title;
       control.setAttribute("aria-label",command.title);
       prependIcon(control,movieIcons.get(command.title));
@@ -386,6 +423,7 @@ function setupCommands(bar) {
     view.className = "picture-tool";
     view.setAttribute("aria-label",view.textContent);
     prependIcon(view,"M3 4h18v16H3z M3 16l6-6 6 6 3-3 3 3 M16 8h1");
+    view.dataset.tool = "picture";
     strip.append(view);
     movieCommand(view.textContent, withImage(openCatalogPicture), "Picture");
     movieCommand(say("Copy picture"), withImage(copyCatalogPicture), "Picture");
@@ -405,8 +443,30 @@ function setupCommands(bar) {
     for (const link of document.querySelectorAll("#catalog-tools a[href^='/manage/import?'],#catalog-tools a[href^='/manage/export?'],#catalog-tools a[href^='/manage/backup?']")) {
       const control = button(link.textContent, () => link.click());
       control.className = "file-tool";
+      control.dataset.tool = link.pathname.split("/").pop();
+      control.title = link.textContent;
+      const icon = link.querySelector("svg");
+      if (icon) control.prepend(icon.cloneNode(true));
       strip.append(control);
     }
+    const extraPictures = [];
+    for (const [key,label,path] of [
+      ["copy","Copy picture","M9 9h12v12H9z M15 6V3H3v12h3"],
+      ["download","Download picture","M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"],
+      ["paste","Paste picture","M8 5H4v16h16V5h-4 M8 3h8v5H8z M8 13h8m-8 4h6"]
+    ]) {
+      const command = movieCommands.find(item => item.title === say(label));
+      if (!command) continue;
+      const control = button(command.title,command.run);
+      control.dataset.tool = key;
+      control.dataset.optional = "1";
+      control.className = "picture-tool";
+      control.title = command.title;
+      prependIcon(control,path);
+      if (key !== "paste") extraPictures.push(control);
+      strip.append(control);
+    }
+    configureToolbar(strip);
     refreshTools = () => {
       before.disabled = current() <= 0 && pageNumber === 1;
       after.disabled = current() >= titles.length-1 && pageNumber === pages;
@@ -414,6 +474,7 @@ function setupCommands(bar) {
       caption.textContent = "#" + movieId() + "  " + (link.querySelector("h2") || link).textContent.trim();
       status.textContent = caption.textContent;
       view.disabled = !image() || typeof openCatalogPicture !== "function";
+      for (const control of extraPictures) control.disabled = !image();
       view.title = view.disabled ? say("No poster assigned") : view.textContent;
     };
     refreshTools();

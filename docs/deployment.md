@@ -172,6 +172,54 @@ Use absolute paths inside the container. Only configure databases that
 all editors may read. Symlinks and snapshots with pending journal or WAL
 files are rejected. Recreate the service with `docker compose up -d`.
 
+## Optional PostgreSQL sources for web editors
+
+The server operator can expose selected columns of ordinary PostgreSQL
+tables to all signed-in editors. Configure a dedicated login with only
+`CONNECT`, schema `USAGE` and `SELECT` on those columns. Use PostgreSQL 12
+or newer with a certificate trusted by the server's system CA store.
+
+For the Compose editor, add these settings to the checkout’s private
+`.env` file. Keep its file permissions at 600. If the LAN setup tool has
+already added `COMPOSE_FILE`, keep its existing line. Replace the sample
+connection details and password with the values for your read-only login.
+
+```dotenv
+COMPOSE_FILE=compose.editor.yaml
+AMC_WITH_POSTGRES=1
+AMC_WEB_POSTGRES_SOURCES='{"Library":{"host":"films.example.org","port":5432,"database":"media","user":"catalog_reader","schema":"public","table":"movies","columns":["title","year","director"]}}'
+AMC_WEB_POSTGRES_PASSWORD='replace-with-your-read-only-password'
+```
+
+Rebuild the editor from the checkout.
+
+```bash
+docker compose up -d --build
+```
+
+Each key names one source. The port defaults to 5432 and the schema
+defaults to `public`. Use exact identifiers with letters, digits, spaces,
+dots, hyphens or underscores. All configured sources share the password
+from `AMC_WEB_POSTGRES_PASSWORD`.
+
+For a Python installation, install the optional driver with
+`python -m pip install '.[postgres]'`. Supply `AMC_WEB_POSTGRES_SOURCES`
+and `AMC_WEB_POSTGRES_PASSWORD` through the server environment.
+
+In **Import catalog**, select **Database source** and click **List tables**
+to load the configured columns. Choose filters, sorting and a CSV column
+map. **Run query** reads rows for review. **Apply** updates the local
+catalog. **Reload** runs the read again. Leave the sources unset to
+disable PostgreSQL import.
+
+Connections verify the host and certificate. A read-only transaction uses
+a 15-second statement timeout. Each server process accepts two concurrent
+imports. Each import allows 200 columns, 50,000 rows, 32 MiB of CSV and
+16,384 characters per cell. Text, numeric, boolean, date, timestamp and
+UUID columns are supported. Views, generated fields, binary columns and
+inherited rows are excluded. The browser receives the source alias and
+column names. Connection settings and SQL stay on the server.
+
 ## Jellyfin import for web editors
 
 The server operator can enable import from one Jellyfin library. Set

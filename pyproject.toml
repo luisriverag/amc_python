@@ -41,6 +41,7 @@ Changelog = "https://github.com/luisriverag/amc_python/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 credentials = ["keyring>=25"]
+postgres = ["psycopg[binary]>=3.2.4,<4"]
 mcp = ["mcp>=1.28,<2"]
 dev = [
   "build>=1.2",

@@ -4,6 +4,7 @@ import shutil
 
 import pytest
 from test_access_table import web_server
+from test_web_table_browser import catalog_browser as catalog_browser
 
 from amc.application import CatalogService
 from amc.model import Movie
@@ -69,3 +70,63 @@ def test_scan_automatic_review(tmp_path):
         assert "Companion" in page.locator("#import-review-form").inner_text()
         assert len(CatalogService(service.path).catalog) == 1
         browser.close()
+
+
+def test_docked_catalog_and_custom_toolbar(catalog_browser, tmp_path):
+    browser, base = catalog_browser
+    CatalogService(tmp_path / "movies.json").add_many(
+        [
+            Movie(title=f"Film {n}", actors=f"Actor {n}", languages=f"Language {n}")
+            for n in range(2, 36)
+        ]
+    )
+    page = browser.new_page(viewport={"width": 1366, "height": 800})
+    page.set_default_timeout(8000)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(base + "/login")
+    page.locator("[name=secret]").fill("test-editor-secret")
+    page.locator("[name=secret]").press("Enter")
+    page.wait_for_url(base + "/")
+    page.goto(base + "/?layout=Details&preview=2")
+    panel = page.locator("#catalog-preview")
+    panel.get_by_role("button", name="Media details").click()
+    assert "Language 2" in panel.inner_text()
+    page.locator("#movie-3").click()
+    page.wait_for_selector("#catalog-preview[data-number='3']")
+    assert "Language 3" in panel.inner_text()
+    panel.get_by_role("button", name="Cast and crew").click()
+    assert "Actor 3" in panel.inner_text()
+    page.locator("[name=q]").press("F6")
+    page.wait_for_selector("#movie-3:focus")
+    page.keyboard.press("F6")
+    page.wait_for_selector("#catalog-preview:focus")
+    page.keyboard.press("Shift+F6")
+    page.keyboard.press("PageDown")
+    assert page.evaluate("document.activeElement.id.split('-')[1] > 4")
+    page.locator("#movie-35").click()
+    page.wait_for_selector("#catalog-preview[data-number='35']")
+    assert page.locator(".table-scroll").evaluate("el => el.scrollTop > 0")
+    assert page.evaluate("window.scrollY") == 0
+    workspace = page.get_by_role("button", name="Workspace", exact=True)
+    workspace.click()
+    custom = page.locator(".toolbar-settings")
+    custom.locator("summary").click()
+    custom.get_by_label("Movie URL and files", exact=True).uncheck()
+    custom.get_by_label("Download picture", exact=True).check()
+    custom.get_by_label("Move up Edit", exact=True).click()
+    page.keyboard.press("Escape")
+    page.reload()
+    strip = page.locator(".movie-strip")
+    assert not strip.locator("[data-tool=links]").is_visible()
+    assert strip.locator("[data-tool=download]").is_visible()
+    keys = strip.locator("[data-tool]").evaluate_all("nodes => nodes.map(n => n.dataset.tool)")
+    assert keys.index("edit") < keys.index("select")
+    workspace.click()
+    page.get_by_label("Scroll movie list separately").uncheck()
+    assert page.locator(".table-scroll").evaluate("el => el.scrollHeight == el.clientHeight")
+    page.get_by_role("button", name="Reset catalog layout").click()
+    page.keyboard.press("Escape")
+    assert strip.locator("[data-tool=links]").is_visible()
+    assert not strip.locator("[data-tool=download]").is_visible()
+    assert not errors

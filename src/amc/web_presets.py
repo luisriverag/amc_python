@@ -1,7 +1,7 @@
 """Browser-local CSV maps, export settings and portable print layouts."""
 
 from . import web_html as html
-from .report_design import SLOTS
+from .report_design import SLOTS, STYLE_SETTINGS
 from .web_remember import REMEMBERED, SORT_SETTINGS
 
 
@@ -22,6 +22,7 @@ def presets(kind: str) -> str:
             "layout",
             "heading",
             *SLOTS,
+            *STYLE_SETTINGS,
             "point_size",
             "report_group",
             "group_pages",
@@ -47,6 +48,37 @@ def presets(kind: str) -> str:
         "<label>Open settings <input type='file' accept='.json' data-open></label>"
         "<output role='status'></output></fieldset>"
     )
+
+
+REPORT_CSS = """
+.report-workbench {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:start;gap:1.25rem}
+.report-controls {display:grid;grid-template-columns:minmax(0,1fr);gap:1rem;min-width:0}
+.report-controls fieldset,.report-controls .report-sort {background:var(--paper);border:1px solid var(--line);border-radius:.65rem;padding:1rem;margin:0}
+.report-controls legend,.report-controls summary {font-weight:650;color:var(--accent)}
+.report-controls summary {cursor:pointer}
+.report-workbench .report-controls fieldset label {margin:.3rem .6rem .3rem 0}
+.report-workbench .report-layout {display:flex;flex-wrap:wrap;gap:.45rem}
+.report-controls .report-sort fieldset {border:0;padding:.6rem 0 0}
+.report-controls [data-report-fields] {padding-block:.6rem}
+.report-controls [data-print-slot]:not([hidden]) {padding:.6rem 0;border-top:1px solid var(--line)}
+.report-controls [data-print-slot]>div:not([hidden]) {display:flex;flex-wrap:wrap;align-items:center;gap:.25rem}
+.report-controls [data-print-slot] button {min-width:2.2rem;padding:.3rem .55rem}
+.report-workbench .report-controls [data-print-format] label {display:grid;flex:1 1 5rem;font-size:.86em;gap:.25rem;min-width:0}
+.report-controls [data-print-format] :is(input,select) {width:100%;min-width:0;padding:.42rem}
+.report-preview {position:sticky;top:.75rem;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:.75rem}
+.report-preview section {min-width:0;padding:.8rem;background:var(--bg);border-radius:.65rem;border:1px solid var(--line)}
+.report-preview h2,.report-preview p {margin:0 0 .45rem}
+.report-preview h2 {font-size:1.1rem}
+.report-preview [data-paper] {contain:inline-size;min-width:0;background:white;color:#162739;max-height:62vh;overflow:auto;box-shadow:0 2px 6px #17354826}
+.report-preview [aria-busy=true] [data-paper] {opacity:.65}
+.report-preview .report-actions {display:flex;flex-wrap:wrap;gap:.55rem}
+@media(max-width:850px) {
+ .report-workbench {grid-template-columns:minmax(0,1fr)}
+ .report-preview {position:static;grid-row:1}
+ .report-preview [data-paper] {max-height:35vh}
+ .report-controls {grid-row:2}
+}
+"""
 
 
 SCRIPT = r"""
@@ -298,6 +330,9 @@ if (fieldsPanel) {
     slots.forEach((slot,index) => {
       slot.hidden = index > last+1;
       const select = selects[index];
+      const format = slot.querySelector("[data-print-format]");
+      format.hidden = !select.value;
+      for (const field of format.querySelectorAll("input,select")) field.disabled = !select.value;
       for (const option of select.options)
         option.disabled = chosen.has(option.value) && option.value !== select.value;
       for (const button of slot.querySelectorAll("[data-step]")) {
@@ -306,29 +341,121 @@ if (fieldsPanel) {
         button.disabled = target<0 || target>last || !select.value;
         button.onclick = () => {
           const other=selects[target];
-          const value=select.value;
-          select.value=other.value;
-          other.value=value;
-          refreshFields();
+          const oldControls = slot.querySelectorAll("select,input");
+          const newControls = slots[target].querySelectorAll("select,input");
+          oldControls.forEach((element,i) => {
+            const value=element.value;
+            element.value=newControls[i].value;
+            newControls[i].value=value;
+          });
+          form.dispatchEvent(new Event("change"));
           other.focus();
         };
       }
     });
   }
   reset.onclick = () => {
-    selects.forEach(select => select.value = "");
-    refreshFields();
+    for (const control of fieldsPanel.querySelectorAll("select,input")) {
+      if (control.tagName==="SELECT") control.selectedIndex=0;
+      else control.value="";
+    }
+    form.dispatchEvent(new Event("change"));
     selects[0].focus();
   };
   form.addEventListener("change",refreshFields);
+  // A return from print preview carries design choices in the fragment, never in storage.
+  if (location.hash.startsWith("#design=")) {
+    const saved=new URLSearchParams(location.hash.slice(8));
+    const controls=form.querySelector("[data-presets]").dataset.settings.split(" ");
+    for (const name of [...controls,"scope","numbers"]) {
+      const field=form.elements.namedItem(name);
+      if (!field || !saved.has(name)) continue;
+      if (field.type==="checkbox") field.checked=saved.get(name)==="1";
+      else field.value=saved.get(name);
+    }
+    fieldsPanel.open=selects.some(select=>select.value);
+  }
   refreshFields();
+  const live=form.querySelector("[data-live-report]");
+  live.hidden=false;
+  const paper=live.querySelector("[data-paper]");
+  const shadow=paper.attachShadow({mode:"open"});
+  let timer, controller, urls=[];
+  function scalePaper() {
+    const sheet=shadow.querySelector(".sheet");
+    if (sheet && sheet.offsetWidth) sheet.style.zoom=String(Math.min(1,paper.clientWidth/sheet.offsetWidth));
+  }
+  new ResizeObserver(scalePaper).observe(paper);
+  async function renderSample() {
+    const params=new URLSearchParams(new FormData(form));
+    params.set("sample","1");
+    const request=new AbortController();
+    controller=request;
+    try {
+      const response=await fetch("/print?"+params,{signal:request.signal,cache:"no-store"});
+      if (!response.ok || response.redirected) throw Error();
+      const raw=await response.text();
+      if (request.signal.aborted) return;
+      const doc=new DOMParser().parseFromString(raw,"text/html");
+      const source=doc.querySelector("body > main,body > .report-table");
+      if (!source) throw Error();
+      const style=document.createElement("style");
+      style.textContent=doc.querySelector("style").textContent
+        .replaceAll(":root",".sample").replace(/\bbody\b/g,".sample")
+        + ".sample{margin:0}.sheet{margin:0;box-shadow:none}.sheet>*{min-width:0}";
+      const wrapper=document.createElement("div"),sheet=document.createElement("section");
+      wrapper.className="sample "+doc.body.className;
+      sheet.className="sheet";
+      wrapper.append(sheet);
+      // The report page contains a toolbar and script too. Move only the report content.
+      for (const child of doc.body.querySelectorAll(":scope > :is(header,h1,p,main,.report-table,footer)"))
+        sheet.append(child);
+      for (const url of urls) URL.revokeObjectURL(url);
+      urls=[];
+      for (const image of sheet.querySelectorAll("img")) {
+        const encoded=image.getAttribute("src");
+        if (!encoded.startsWith("data:image/jpeg;base64,")) {image.remove(); continue;}
+        const bytes=Uint8Array.from(atob(encoded.split(",")[1]),c=>c.charCodeAt(0));
+        image.src=URL.createObjectURL(new Blob([bytes],{type:"image/jpeg"}));
+        urls.push(image.src);
+      }
+      shadow.replaceChildren(style,wrapper);
+      scalePaper();
+      live.querySelector("[role=alert]").hidden=true;
+    } catch (error) {
+      if (request.signal.aborted) return;
+      shadow.replaceChildren();
+      live.querySelector("[role=alert]").hidden=false;
+    } finally {
+      if (!request.signal.aborted) live.setAttribute("aria-busy","false");
+    }
+  }
+  function scheduleSample() {
+    controller?.abort();
+    clearTimeout(timer);
+    live.setAttribute("aria-busy","true");
+    timer=setTimeout(renderSample,300);
+  }
+  form.addEventListener("input",scheduleSample);
+  form.addEventListener("change",scheduleSample);
+  scheduleSample();
 }
 const previewBar=document.getElementById("preview-bar");
 if (previewBar) window.addEventListener("load", () => {
   const part = name => document.getElementById("preview-"+name);
+  const settings = new URL("/reports",location.origin);
+  const design=new URLSearchParams(location.search);
+  for (const [key,value] of design) {
+    if (key.startsWith("query_")) settings.searchParams.set(key.slice(6),value);
+    if (key==="numbers") settings.searchParams.set(key,value);
+  }
+  settings.hash="design="+design;
+  previewBar.querySelector("a").href=settings.href;
   const download = new URL(location.href);
   download.searchParams.set("format","rtf");
   part("rtf").href = download.href;
+  const topBand=document.querySelector("body > header.page-band");
+  const bottomBand=document.querySelector("body > footer.page-band");
   const pages = [];
   function newSheet() {
     const sheet=document.createElement("section");
@@ -340,12 +467,16 @@ if (previewBar) window.addEventListener("load", () => {
   document.body.classList.add("preview");
   const first=newSheet();
   const content=document.querySelector(".report-table,main");
+  if (topBand) first.append(topBand);
   first.append(document.querySelector("h1"), document.querySelector("body > p"), content);
+  if (bottomBand) first.append(bottomBand);
   const table=content.querySelector("table");
   const header=table?.tHead;
   const rows=Array.from(content.querySelectorAll("tbody, article"));
   const css=getComputedStyle(first);
-  const height=parseFloat(css.minHeight)-2*parseFloat(css.paddingTop);
+  const reservedFooter=bottomBand ? bottomBand.offsetHeight+12 : 0;
+  const reservedHeader=topBand ? topBand.offsetHeight+parseFloat(getComputedStyle(topBand).marginBottom) : 0;
+  const height=parseFloat(css.minHeight)-2*parseFloat(css.paddingTop)-reservedFooter;
   const width=first.offsetWidth;
   const headHeight=header?.getBoundingClientRect().height || 0;
   let used=content.offsetTop-first.offsetTop-parseFloat(css.paddingTop)+headHeight;
@@ -357,7 +488,9 @@ if (previewBar) window.addEventListener("load", () => {
     if (onPage && (row.classList.contains('group-page') || used+sizes[index]>height)) {
       const sheet=newSheet();
       holder=content.cloneNode(false);
+      if (topBand) sheet.append(topBand.cloneNode(true));
       sheet.append(holder);
+      if (bottomBand) sheet.append(bottomBand.cloneNode(true));
       if (table) {
         const child=table.cloneNode(false);
         child.append(header.cloneNode(true));
@@ -365,11 +498,15 @@ if (previewBar) window.addEventListener("load", () => {
         holder=child;
       }
       onPage=0;
-      used=headHeight;
+      used=headHeight+reservedHeader;
     }
     if (pages.length>1) holder.append(row);
     used+=sizes[index];
     onPage++;
+  });
+  pages.forEach((sheet,index)=>{
+    const number=sheet.querySelector("[data-page-number]");
+    if (number) number.textContent=(index+1)+" / "+pages.length;
   });
   const page=part("page");
   page.max=String(pages.length);

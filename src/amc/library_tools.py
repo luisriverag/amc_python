@@ -13,7 +13,7 @@ from PIL import Image, ImageOps
 from .media import DEFAULT_MEDIA_EXTENSIONS, MAX_MEDIA_PICTURE_BYTES, MEDIA_PICTURE_EXTENSIONS
 from .model import Movie
 from .presentation import poster_source
-from .report_design import ReportDesign
+from .report_design import ReportDesign, ReportStyle
 from .report_rtf import render_rtf
 from .supplementary import extra_picture, supplementary_rows
 from .title_display import shown_title
@@ -132,7 +132,7 @@ _PREVIEW_STYLE = """
  .sheet {background:white;box-sizing:border-box;margin:1rem auto;box-shadow:0 2px 8px #12263126;
  width:var(--paper-width);min-height:var(--paper-height);padding:var(--edge)}
  .sheet table {min-width:0;table-layout:fixed}
- .sheet table th:first-child:not([colspan]) {width:8%}
+
  .sheet h1 {margin-top:0;overflow-wrap:anywhere}
 }
 @media print {
@@ -162,9 +162,11 @@ def render_report(
     group_pages: bool = False,
     metadata: dict[str, object] | None = None,
     font_size: int | None = None,
+    style: ReportStyle | None = None,
     poster: Callable[[Movie], bytes] | None = None,
 ) -> str:
     """Standalone, escaped, offline report. No catalog markup or linked media runs."""
+    style = style or ReportStyle()
     if template not in REPORTS or lang not in LABELS:
         raise ValueError("Unknown report template or language")
     if paper not in ("", "A4", "A5", "Letter") or not 5 <= margin <= 40:
@@ -180,6 +182,9 @@ def render_report(
     )
     design = ReportDesign(template, lang, metadata or {}, columns, omit, group, titles)
     fields = list(design.columns)
+    for key in fields:
+        if caption := style.column(key).caption:
+            design.columns[key] = caption
     entries = design.rows(movies)
     if output == "rtf":
         return render_rtf(
@@ -195,6 +200,7 @@ def render_report(
             poster=poster,
             group_pages=group_pages,
             font_size=font_size,
+            style=style,
         )
     heading = html.escape(heading)
     titles = {k: html.escape(v) for k, v in design.columns.items()}
@@ -279,12 +285,30 @@ def render_report(
         )
     if font_size is not None:
         preview_style += f"body,body.compact table{{font-size:{font_size}pt}}"
+    preview_style += style.table_css(fields)
+    preview_style += (
+        f"h1,h2,h3,.group-title,.page-band{{color:{style.color}}}"
+        f"thead th,article,.page-band{{border-color:{style.color}}}"
+    )
+    top = f'<header class="page-band">{html.escape(style.header)}</header>' if style.header else ""
+    numbers = "<span data-page-number>1</span>" if style.numbered else ""
+    bottom = (
+        f'<footer class="page-band"><span>{html.escape(style.footer)}</span>{numbers}</footer>'
+        if style.footer or style.numbered
+        else ""
+    )
     orientation = "landscape" if landscape else "portrait"
     orientation = (paper + " " + orientation).strip()
     return f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>{heading} · AMC Python</title>
 <style>@page{{size:{orientation};margin:{margin}mm}}body{{font:11pt/1.45 system-ui;color:#162739;margin:4%}}
-h1{{font:700 24pt Georgia}}table{{width:100%;border-collapse:collapse;text-align:left}}thead{{display:table-header-group}}
+h1{{font:700 24pt Georgia}}
+.page-band{{display:flex;justify-content:space-between;font-size:9pt;gap:1em;overflow-wrap:anywhere;line-height:1.35}}
+[data-page-number]{{flex:none}}header.page-band{{border-bottom:1px solid;padding-bottom:5pt;margin-bottom:10pt}}
+footer.page-band{{border-top:1px solid;padding-top:5pt;margin-top:10pt}}
+.sheet{{display:flex;flex-direction:column}}.sheet>*{{flex-shrink:0}}
+.sheet footer.page-band{{margin-top:auto}}
+@media print{{.sheet:has(footer.page-band){{min-height:calc(var(--paper-height) - 2 * var(--edge) - 1mm)}}}}table{{width:100%;border-collapse:collapse;text-align:left}}thead{{display:table-header-group}}
 td,th{{padding:7px;vertical-align:top;overflow-wrap:anywhere;border-bottom:1px solid #ccc}}
 thead th{{border-bottom:2px solid #176a6a}}.description{{white-space:pre-wrap}}tbody{{break-inside:avoid}}
 .artwork{{display:flex;flex-wrap:wrap;gap:.75rem;white-space:normal}}.artwork figure{{margin:.5rem 0;max-width:160px}}
@@ -299,8 +323,8 @@ button{{float:right;background:#176a6a;color:white;font:inherit;padding:.6em 1em
 @media screen{{.report-table{{overflow-x:auto}}table{{min-width:36rem}}}}
 @media screen and (max-width:32rem){{button{{float:none;width:100%}}}}
 @media print{{button{{display:none}}body{{margin:0}}}}{preview_style}</style></head>
-<body class="{layout}">{printing}<h1>{heading}</h1>
-<p>AMC Python · {labels[8]} · {count}</p>{content}</body></html>"""
+<body class="{layout}">{printing}{top}<h1>{heading}</h1>
+<p>AMC Python · {labels[8]} · {count}</p>{content}{bottom}</body></html>"""
 
 
 def picture_image(movie: Movie, path: Path) -> Image.Image:

@@ -441,6 +441,11 @@ function setupQuickCommands(bar, commands) {
 
 const poll = document.querySelector("form[data-poll]");
 if (poll) {
+  const elapsed = document.querySelector(".job-status time[data-elapsed]");
+  if (elapsed) {
+    const start = performance.now() - Number(elapsed.dataset.elapsed)*1000;
+    setInterval(() => { elapsed.textContent = Math.floor((performance.now()-start)/1000) + " s"; },1000);
+  }
   const box = document.createElement("input");
   box.type = "checkbox";
   box.checked = desktopPrefs.read("poll",true) === true;

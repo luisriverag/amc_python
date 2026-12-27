@@ -19,7 +19,17 @@ For container hosting, follow the [Docker deployment guide](deployment.md).
 Press **F10** for the menu bar and **Shift+F10** for the current movie’s
 actions. Up and Down move across page boundaries. The status bar shows
 the current movie and lets you jump to the first, last or a numbered page.
-Choose **Icon-only movie toolbar** in Workspace to save space.
+Use **Workspace → Customize Toolbars** to reorder or hide buttons, or add
+picture actions. **Icon-only movie toolbar** saves space. Settings stay
+in this browser and are included in named workspaces.
+
+On wide desktop screens the list and preview scroll independently, with
+column headings in view. Turn off **Scroll movie list separately** in
+Workspace to scroll the page as a whole. In Details, choose **Cast and
+crew** or **Media details** to keep that section in view when changing
+movies. Only sections with data appear. **F6** and **Shift+F6** switch
+between search, the active movie title and the preview. From a movie title,
+**Page Up** and **Page Down** move by one screen.
 
 The header keeps the same navigation on catalog, movie and tool pages. Select
 **AMC Python** to return to the catalog. At small widths use **Catalog menu**.
@@ -403,8 +413,15 @@ Native FreeReport files are unsupported.
 
 **Scan in background** shows file progress during media import. Return to
 the media import page in the same session to resume checking the scan.
-Cancel before applying to leave the catalog unchanged. Scans expire
-after ten minutes.
+**Clean Selection**, **Rescan Media** and **Selective Rollback** also
+offer background previews. From **Manage catalog**, choose **Check catalog
+health in background** to inspect the catalog while browsing. Return to
+**Manage catalog** to reopen a running job. Each editor session can run
+one preview at a time. Previews expire after ten minutes.
+
+**Cancel preview** stops the job at its next checkpoint and discards the
+results. A file read or backup load in progress can finish first. Only
+applying changes writes to the catalog. That write cannot be cancelled.
 
 For a **SQLite database**, upload a closed, self-contained database under
 **Import or merge catalog** or choose a configured snapshot. Select
@@ -413,8 +430,13 @@ with AND or OR, and optionally set the order and row limit. Then
 use the CSV column map and preview the changes. The server reads an isolated
 copy. It accepts ordinary tables and skips views, generated columns and binary
 data. Limits are 32 MiB, 50,000 rows, 100 tables and 200 columns per table.
-The server needs SQLite 3.37 or newer. Remote connections and SQL queries
-are unsupported. **Cancel preview** discards the staged catalog or media
+The server needs SQLite 3.37 or newer.
+
+For an [approved PostgreSQL source](deployment.md#optional-postgresql-sources-for-web-editors),
+choose **Database source**, then **List tables** to see available columns.
+Set filters and choose **Run query** to review the selected rows. Reloading
+reads the remote table again. The server manages the connection and reads
+only the configured columns. **Cancel preview** discards the staged catalog or media
 import, so an old tab cannot apply it.
 
 **Manage pictures** stores, copies, resizes, relinks or removes the pictures of many movies.
@@ -718,6 +740,11 @@ or download RTF. Page Up and Page Down move one sheet at a time. Home and End
 jump to the first and last sheets. Print or save a PDF through the browser. The browser’s
 print settings can change page breaks.
 
+The live sample uses up to four movies. Set column labels, relative widths
+and alignment, then choose an accent color, running header and footer, and
+page numbers. Open the full preview to check all movies and page breaks.
+Return to the designer to adjust the same settings or save a preset.
+
 ## Pictures in other folders
 
 A catalog can link to a picture anywhere on the computer. The web server shows a linked
@@ -877,4 +904,4 @@ disables new downloads and cannot revoke files already saved.
   remain available until paste. Review or cancel before saving. Direct uploads
   have separate movie and Extra size and JPEG settings.
 - **Print reports** offers table, compact and movie card layouts with paper,
-  orientation and margin settings. The RTF download contains text only.
+  orientation and margin settings. The RTF download can include poster thumbnails.

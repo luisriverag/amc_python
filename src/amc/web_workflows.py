@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from . import web_html as html
-from . import web_sqlite
+from . import web_postgres, web_sqlite
 from .advanced_search import search_movies
 from .application import CatalogService
 from .catalog import Catalog
@@ -201,16 +201,29 @@ def read_jellyfin(*, posters: bool) -> Catalog:
         ) from None
 
 
-def _sqlite_form(named: dict[str, Path]) -> str:
+def _database_form(named: dict[str, Path], remote: dict[str, web_postgres.Source]) -> str:
     sources = ""
-    if named:
+    if named or remote:
         options = "".join(
             f"<option value='{html.escape(key)}'>{html.escape(key)}</option>" for key in named
         )
+        options += "".join(
+            f"<option value='{html.escape(key)}'>PostgreSQL · {html.escape(key.removeprefix(web_postgres.PREFIX))}</option>"
+            for key in remote
+        )
+        label = "Database source" if remote else "SQLite source"
         sources = (
-            "<label>SQLite source <select name='sqlite_source'>"
+            f"<label>{html.shown(label)} <select name='sqlite_source'>"
             f"<option value=''>Catalog file</option>{options}</select></label>"
         )
+    summary = "SQLite or PostgreSQL" if remote else "SQLite database"
+    failure = "Cannot read this database." if remote else "Cannot read this SQLite database."
+    table_label = "Table" if remote else "SQLite table"
+    columns_label = (
+        "Columns, one per line (blank for all)"
+        if remote
+        else "SQLite columns, one per line (blank for all)"
+    )
     comparisons = {
         **web_sqlite.OPERATORS,
         "contains": "Contains",
@@ -227,15 +240,18 @@ def _sqlite_form(named: dict[str, Path]) -> str:
     )
     return (
         sources
-        + f"<details data-sqlite data-error='{html.escape(html.translated('Cannot read this SQLite database.'))}'><summary>SQLite database</summary>"
+        + f"<details data-sqlite data-error='{html.escape(html.translated(failure))}'><summary>{html.shown(summary)}</summary>"
         + "<p>Choose a closed database file. Tables use the CSV column map. Binary data, views and generated columns are skipped.</p>"
-        + text_input("sqlite_table", "SQLite table", suggestions="sqlite-tables")
+        + (
+            "<p>For PostgreSQL, list the approved columns, then run the query to preview the rows.</p>"
+            if remote
+            else ""
+        )
+        + text_input("sqlite_table", table_label, suggestions="sqlite-tables")
         + "<datalist id='sqlite-tables'></datalist><button hidden type='button' data-inspect>List tables</button>"
         + "<output role='status'></output>"
         + "<datalist id='sqlite-fields'></datalist><fieldset><legend>Columns</legend>"
-        + text_input(
-            "sqlite_columns", "SQLite columns, one per line (blank for all)", kind="textarea"
-        )
+        + text_input("sqlite_columns", columns_label, kind="textarea")
         + "<div data-sqlite-pick></div></fieldset>"
         + _labeled("sqlite_match", "Match conditions", {"all": "All", "any": "Any"}, {}, "all")
         + conditions
@@ -257,9 +273,15 @@ def import_form(
     chosen = chosen or {}
     match = chosen.get("match", "")
     named = web_sqlite.sources()
+    remote = web_postgres.sources()
     fields = (
-        _file("catalog", "Catalog file", ",".join(sorted(IMPORT_SUFFIXES)), required=not named)
-        + _sqlite_form(named)
+        _file(
+            "catalog",
+            "Catalog file",
+            ",".join(sorted(IMPORT_SUFFIXES)),
+            required=not (named or remote),
+        )
+        + _database_form(named, remote)
         + _select("mode", "Operation", ("merge", "replace"), chosen.get("mode", ""))
         + _labeled(
             "collision",

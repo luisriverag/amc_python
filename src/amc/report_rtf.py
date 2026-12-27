@@ -7,7 +7,7 @@ import struct
 from collections.abc import Callable, Iterable
 
 from .model import Movie
-from .report_design import ReportRow
+from .report_design import ReportRow, ReportStyle
 from .title_display import shown_title
 
 # Paper dimensions in twips.
@@ -44,36 +44,54 @@ def render_rtf(
     poster: Callable[[Movie], bytes] | None = None,
     group_pages: bool = False,
     font_size: int | None = None,
+    style: ReportStyle | None = None,
 ) -> str:
     """Format the same scoped movies and localized columns as the HTML report."""
+    style = style or ReportStyle()
     width, height = _PAPERS[paper or "A4"]
     if landscape:
         width, height = height, width
     edge = round(margin * 1440 / 25.4)
+    usable = width - 2 * edge
+    red, green, blue = bytes.fromhex(style.color[1:])
+    bands = ""
+    if style.header:
+        bands += r"{\header\pard\fs18\cf1 " + _text(style.header) + r"\par}"
+    if style.footer or style.numbered:
+        bands += r"{\footer\pard\fs18\cf1\tqr\tx" + str(usable) + " " + _text(style.footer)
+        if style.numbered:
+            bands += r"\tab {\field{\*\fldinst PAGE}{\fldrslt 1}} / {\field{\*\fldinst NUMPAGES}{\fldrslt 1}}"
+        bands += r"\par}"
     header = (
         r"{\rtf1\ansi\deff0\uc1{\fonttbl{\f0\fswiss Arial;}}"
+        + rf"{{\colortbl;\red{red}\green{green}\blue{blue};}}"
         + (r"\landscape" if landscape else "")
         + rf"\paperw{width}\paperh{height}\margl{edge}\margr{edge}\margt{edge}\margb{edge}"
-        + rf"\pard\f0\fs40\b {_text(heading)}\b0\par "
+        + rf"\headery{edge // 2}\footery{edge // 2}"
+        + bands
+        + rf"\pard\f0\fs40\b\cf1 {_text(heading)}\cf0\b0\par "
     )
-    weights = {"title": 4, "year": 2, "director": 3, "borrower": 3, "category": 3}
-    sizes = [1, *(weights.get(key, 3) for key in columns)]
-    usable = width - 2 * edge
+    sizes = style.weights(columns)
+    commands = {"left": r"\ql", "center": r"\qc", "right": r"\qr"}
+    alignment = [r"\ql", *(commands[style.column(key).alignment] for key in columns)]
     borders = "".join(
         rf"\cellx{round(usable * sum(sizes[:i]) / sum(sizes))}" for i in range(1, len(sizes) + 1)
     )
     font = font_size * 2 if font_size else (18 if layout == "compact" else 22)
 
     def row(values: list[str], *, first: bool = False) -> str:
-        cells = "".join(_text(value) + r"\cell " for value in values)
+        cells = "".join(
+            direction + " " + _text(value) + r"\cell "
+            for direction, value in zip(alignment, values, strict=True)
+        )
         return (
             r"\trowd\trgaph40"
             + (r"\trhdr" if first else "")
             + borders
             + rf"\pard\intbl\fs{font}"
-            + (r"\b " if first else r"\b0 ")
+            + (r"\b\cf1 " if first else r"\b0\cf0 ")
             + cells
-            + r"\row "
+            + r"\row\cf0 "
         )
 
     rows = []

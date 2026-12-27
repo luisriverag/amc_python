@@ -34,8 +34,10 @@ from . import (
     web_backups,
     web_collections,
     web_extra_values,
+    web_health,
     web_import_review,
     web_maintenance,
+    web_postgres,
     web_presets,
     web_scan,
     web_script_settings,
@@ -1409,6 +1411,24 @@ def _preview_drop(movie: Movie) -> str:
     )
 
 
+def _media_fields(movie: Movie) -> tuple[tuple[str, object], ...]:
+    return (
+        ("Media label", movie.media_label),
+        ("Media type", movie.media_type),
+        ("Media count", movie.media_count),
+        ("Source", movie.source),
+        ("Languages", movie.languages),
+        ("Subtitles", movie.subtitles),
+        ("Video format", movie.video_format),
+        ("Video bitrate", movie.video_bitrate),
+        ("Audio format", movie.audio_format),
+        ("Audio bitrate", movie.audio_bitrate),
+        ("Resolution", movie.resolution),
+        ("Framerate", movie.framerate),
+        ("File size", movie.file_size),
+    )
+
+
 def _preview_panel(
     service: CatalogService,
     movie: Movie,
@@ -1429,24 +1449,57 @@ def _preview_panel(
             if has_poster
             else ""
         )
-        fields = (
-            ("Year", movie.year),
-            ("Director", movie.director),
-            ("Category", movie.category),
-            ("Length", movie.length),
-            ("Rating", shown_rating(movie)),
-            ("Country", movie.country),
-            ("Borrower", movie.borrower),
-            ("Description", movie.description),
-            ("Actors", movie.actors),
-            ("Comments", movie.comments),
+
+        def section(
+            key: str, heading: str, fields: tuple[tuple[str, object], ...], cover: str = ""
+        ) -> str:
+            values = "".join(
+                f"<dt>{label}</dt><dd>{html.escape(str(value))}</dd>"
+                for label, value in fields
+                if value or value == 0
+            )
+            if not values and key != "general":
+                return ""
+            return (
+                f"<section data-section='{key}'><h3>{html.shown(heading)}</h3>"
+                f"{cover}<dl>{values}</dl></section>"
+            )
+
+        content = (
+            f"<h2>{name}</h2>"
+            + section(
+                "general",
+                "General information",
+                (
+                    ("Original title", movie.original_title),
+                    ("Translated title", movie.translated_title),
+                    ("Year", movie.year),
+                    ("Director", movie.director),
+                    ("Category", movie.category),
+                    ("Length", movie.length),
+                    ("Rating", shown_rating(movie)),
+                    ("User rating", movie.user_rating),
+                    ("Country", movie.country),
+                    ("Certification", movie.certification),
+                    ("Borrower", movie.borrower),
+                    ("Description", movie.description),
+                    ("Comments", movie.comments),
+                ),
+                poster,
+            )
+            + section(
+                "credits",
+                "Cast and crew",
+                (
+                    ("Director", movie.director),
+                    ("Producer", movie.producer),
+                    ("Writer", movie.writer),
+                    ("Composer", movie.composer),
+                    ("Actors", movie.actors),
+                ),
+            )
+            + section("media", "Media details", _media_fields(movie))
         )
-        values = "".join(
-            f"<dt>{label}</dt><dd>{html.escape(str(value))}</dd>"
-            for label, value in fields
-            if value or value == 0
-        )
-        content = f"<h2>{name}</h2>{poster}<dl>{values}</dl>"
     edit = f" · <a href='/edit/{movie.number}?{query}'>Edit movie</a>" if editable else ""
     return (
         f"<section id='catalog-preview' class='catalog-preview' tabindex='-1'"
@@ -1565,19 +1618,7 @@ def render_movie(
         ("Rating", shown_rating(movie)),
         ("Date", movie.date),
         ("Borrower", movie.borrower),
-        ("Media label", movie.media_label),
-        ("Media type", movie.media_type),
-        ("Media count", movie.media_count),
-        ("Source", movie.source),
-        ("Languages", movie.languages),
-        ("Subtitles", movie.subtitles),
-        ("Video format", movie.video_format),
-        ("Video bitrate", movie.video_bitrate),
-        ("Audio format", movie.audio_format),
-        ("Audio bitrate", movie.audio_bitrate),
-        ("Resolution", movie.resolution),
-        ("Framerate", movie.framerate),
-        ("File size", movie.file_size),
+        *_media_fields(movie),
         ("User rating", movie.user_rating),
         ("Color tag", tag_name(movie)),
         ("File path", movie.file_path or movie.extras.get("native_file_path", "")),
@@ -2166,6 +2207,7 @@ main .catalog-tools details>div {{display:grid;grid-template-columns:repeat(auto
 {DISPLAY_CSS}
 {DESKTOP_CSS}
 {web_import_review.REVIEW_CSS}
+{web_presets.REPORT_CSS}
 </style><script src='/catalog-keys.js' defer></script></head><body{body_attributes()}>{body}</body></html>""")
 
 
@@ -3381,9 +3423,24 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
 
         def _manage_get(self, path: str, query: str, service: CatalogService, csrf: str) -> None:
             mark = file_mark(service.file_revision)
+            pending_scan = state.scans.current(self._session() or "")
+            if pending_scan and path == pending_scan.path:
+                self._editor_page(web_scan.title(path), pending_scan.page(csrf))
+                return
             if path == "/manage":
                 links = catalog_tools(query, state.scripts_dir is not None, self._has_readers())
-                history_actions = ""
+                if pending_scan:
+                    history_actions = (
+                        f"<p><a href='{pending_scan.path}'>Check progress</a> · "
+                        f"{html.shown(web_scan.title(pending_scan.path))}</p>"
+                    )
+                else:
+                    history_actions = post_form(
+                        web_scan.HEALTH,
+                        csrf,
+                        mark
+                        + "<button name='background' value='1'>Check catalog health in background</button>",
+                    )
                 if service.can_undo:
                     history_actions += post_form(
                         "/manage/undo", csrf, mark + "<button>Undo last change</button>"
@@ -3417,10 +3474,6 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     import_form(csrf, self._choices("import"), service.catalog.metadata),
                 )
             elif path == "/manage/media":
-                pending_scan = state.scans.current(self._session() or "")
-                if pending_scan:
-                    self._editor_page("Import media folder", pending_scan.page(csrf))
-                    return
                 self._editor_page(
                     "Import media folder",
                     media_form(csrf, self._choices("media"), state.media_root),
@@ -3480,60 +3533,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             elif path == "/manage/duplicates":
                 self._duplicates_page(service, csrf)
             elif path == "/manage/health":
-                pictures = _pictures(service)
-                plain_issues = []
-                repair_rows = []
-                folder_names = FolderNames()
-                seen_numbers: set[int] = set()
-                for movie in service.catalog:
-                    if movie.number in seen_numbers:
-                        plain_issues.append(
-                            f"Duplicate number: #{movie.number} {html.escape(shown_title(movie))}"
-                        )
-                    seen_numbers.add(movie.number)
-                    if movie.picture and not movie.extras.get("native_picture_base64"):
-                        resolved = pictures.find(movie.picture, folder_names)
-                        if resolved is None:
-                            movie_label = f"#{movie.number} {html.escape(shown_title(movie))}"
-                            repair_rows.append(
-                                post_form(
-                                    "/manage/health",
-                                    csrf,
-                                    mark
-                                    + f"<input type='hidden' name='repair_number' value='{movie.number}'>"
-                                    + f"<p>Broken link: <b>{movie_label}</b> — "
-                                    + f"<code>{html.escape(movie.picture)}</code></p>"
-                                    + text_input(
-                                        "new_picture",
-                                        "Replacement path (relative to catalog folder or absolute)",
-                                        "",
-                                    )
-                                    + "<label>Or upload a replacement to embed"
-                                    + "<input type='file' name='picture' accept='image/*'></label>"
-                                    + "<button>Fix link</button>"
-                                    + " <button name='clear_picture' value='1'>Clear picture</button>",
-                                    attributes="enctype='multipart/form-data'",
-                                )
-                            )
-                    embedded = movie.extras.get("native_picture_base64")
-                    if isinstance(embedded, str) and embedded:
-                        try:
-                            base64.b64decode(embedded, validate=True)
-                        except Exception:
-                            plain_issues.append(
-                                f"Corrupt embedded picture: #{movie.number} {html.escape(shown_title(movie))}"
-                            )
-                total = len(plain_issues) + len(repair_rows)
-                if total:
-                    items = "".join(f"<li>{issue}</li>" for issue in plain_issues)
-                    body = (
-                        f"<p>{total} issue{'s' if total != 1 else ''} found:</p>"
-                        + (f"<ul>{items}</ul>" if items else "")
-                        + "".join(repair_rows)
-                    )
-                else:
-                    body = "<p>No issues found. The catalog looks healthy.</p>"
-                self._editor_page("Catalog health check", body)
+                report = web_health.inspect(service.catalog, _pictures(service))
+                self._editor_page("Catalog health check", web_health.page(report, csrf, mark))
             elif path == "/manage/html-export":
                 catalog_dir = service.path.parent
                 default_folder = str(catalog_dir / "Template")
@@ -4802,6 +4803,36 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 return web_collections.save(service, path, form)
             if path in _WHOLE_CATALOG:
                 check_file_mark(form, service.file_revision)
+            maintenance = path in web_maintenance.TITLES or path == web_scan.HEALTH
+            completed = None
+            if (maintenance or path == web_scan.MEDIA) and "scan" in form:
+                job, collected = state.scans.poll(session, path, form, state._version)
+                if form.get("cancel") == "1":
+                    return "/manage" if path == web_scan.HEALTH else path
+                if not collected:
+                    self._editor_page(web_scan.title(path), job.page(csrf))
+                    return None
+                completed = job.result
+                form = job.form
+                if isinstance(completed, web_health.Report):
+                    mark = file_mark(service.file_revision)
+                    self._editor_page(web_scan.title(path), web_health.page(completed, csrf, mark))
+                    return None
+            elif maintenance and form.get("background") == "1" and not form.get("action"):
+                check_file_mark(form, service.file_revision)
+                job = web_scan.Scan(state._version, form, path)
+                snapshot = web_maintenance.Snapshot(service.path, service.catalog)
+                health_pictures = _pictures(service)
+                media_root = state.media_root
+
+                def preview() -> web_maintenance.Review | web_health.Report:
+                    if path == web_scan.HEALTH:
+                        return web_health.inspect(snapshot.catalog, health_pictures, job.update)
+                    return web_maintenance.preview(path, snapshot, job.form, media_root, job=job)
+
+                state.scans.start(session, job, preview)
+                self._editor_page(web_scan.title(path), job.page(csrf))
+                return None
             if path in web_maintenance.TITLES:
                 if path == "/manage/clean" and form.get("action") == "save":
                     data = json.dumps(web_maintenance.settings(form)).encode()
@@ -4814,7 +4845,11 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         path, service, csrf, form.get("numbers", ""), preset
                     )
                 else:
-                    plan = web_maintenance.preview(path, service, form, state.media_root)
+                    plan = (
+                        completed
+                        if isinstance(completed, web_maintenance.Review)
+                        else web_maintenance.preview(path, service, form, state.media_root)
+                    )
                     token = state.stage(session, "maintenance", service.catalog, {"review": plan})
                     body = web_maintenance.confirmation(service.catalog, plan, csrf, token)
                 self._editor_page(web_maintenance.TITLES[path], body)
@@ -4871,7 +4906,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 if prior.action not in permitted:
                     raise ValueError("This preview expired. Preview the changes again.")
             if path == "/manage/import":
-                if sqlite_source := form.get("sqlite_source"):
+                sqlite_source = form.get("sqlite_source", "")
+                if sqlite_source and not sqlite_source.startswith(web_postgres.PREFIX):
                     if "catalog" in uploads or jellyfin is not None or form.get("revise") == "1":
                         raise ValueError("Choose either an upload or a SQLite source.")
                     uploads["catalog"] = Upload(
@@ -4940,47 +4976,28 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 )
                 return None
             if path == "/manage/media":
-                scan = state.scans.current(session)
-                if "scan" in form:
-                    if not scan or form["scan"] != scan.token:
-                        raise ValueError("This preview expired. Preview the changes again.")
-                    if form.get("cancel") == "1":
-                        state.scans.stop(session)
-                        return "/manage/media"
-                    if scan.version != state._version:
-                        state.scans.stop(session)
-                        raise ValueError("The catalog changed. Preview the changes again.")
-                    if not scan.ready.is_set():
-                        self._editor_page("Import media folder", scan.page(csrf))
-                        return None
-                    state.scans.stop(session)
-                    if scan.failure:
-                        raise ValueError(scan.failure)
-                    form = scan.form
+                if isinstance(completed, list):
                     reload_token = form.get("reload_preview", "")
                     if reload_token:
                         state.pending_change(session, reload_token)
-                    found = scan.movies
+                    found = completed
                 elif form.get("background") == "1":
-                    if not scan:
-                        media_choices(form)
-                        rules = state.entry.rules()
-                        metadata = deepcopy(service.catalog.metadata)
-                        scan = web_scan.Scan(
-                            state._version, {k: v for k, v in form.items() if k != "csrf"}
+                    media_choices(form)
+                    rules = state.entry.rules()
+                    metadata = deepcopy(service.catalog.metadata)
+                    scan = web_scan.Scan(state._version, form)
+
+                    def read() -> list[Movie]:
+                        return discover_movies(
+                            state.media_root,
+                            scan.form,
+                            rules,
+                            metadata,
+                            checkpoint=scan.checkpoint,
+                            progress=scan.update,
                         )
 
-                        def read(job: web_scan.Scan = scan) -> list[Movie]:
-                            return discover_movies(
-                                state.media_root,
-                                job.form,
-                                rules,
-                                metadata,
-                                checkpoint=job.checkpoint,
-                                progress=job.update,
-                            )
-
-                        state.scans.start(session, scan, read)
+                    state.scans.start(session, scan, read)
                     self._editor_page("Import media folder", scan.page(csrf))
                     return None
                 else:
@@ -6038,6 +6055,38 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 self._editor_page("About AMC Python", update_notice() + about_page(submitted))
                 return
 
+            alias = form.get("sqlite_source", "")
+            if path == "/manage/import" and alias.startswith(web_postgres.PREFIX):
+                if not auth.editor(session):
+                    self.send_error(403)
+                    return
+                if uploads or "import_from" in form or "revise" in form:
+                    self.send_error(400, "Invalid form submission")
+                    return
+                if not state.current().is_writable or state.reload_error:
+                    self.send_error(409, "Catalog is unavailable for editing")
+                    return
+                # Metadata comes only from the operator. Fetch rows outside the catalog lock.
+                try:
+                    if form.get("inspect_tables") == "1":
+                        self._json({"tables": web_postgres.inspect_tables(alias)})
+                        return
+                    uploads["catalog"] = Upload("source.csv", web_postgres.table_csv(alias, form))
+                    form.update(
+                        csv_quote='"', csv_encoding="utf-8", delimiter="Comma", csv_no_headings="0"
+                    )
+                except ValueError as error:
+                    self._editor_page(
+                        "Import catalog",
+                        f"<p role='alert'>{html.shown(error)}</p>",
+                        status=422,
+                        back="/manage/import",
+                    )
+                    return
+                if self._session() != session:
+                    self.send_error(403)
+                    return
+
             jellyfin = None
             if path == "/manage/import" and form.get("import_from") == "jellyfin":
                 if not auth.editor(session):
@@ -6407,12 +6456,16 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 margin = form.get("margin", "14")
                 if not margin.isdecimal() or len(margin) > 2:
                     raise ValueError("Invalid page size or margin")
-                from .report_design import SLOTS
+                from .report_design import SLOTS, ReportStyle
 
                 size = form.get("point_size", "")
                 if size and (len(size) > 2 or not size.isdecimal()):
                     raise ValueError("Choose a font size from 8 to 18 points.")
                 output = form.get("format", "html")
+                if output == "html" and form.get("sample") == "1":
+                    if form.get("template") == "Loans":
+                        movies = [movie for movie in movies if movie.borrower]
+                    movies = movies[:4]
                 artwork_size = 0
 
                 def thumbnail(movie: Movie) -> bytes:
@@ -6442,6 +6495,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     layout=form.get("layout", "table"),
                     output=output,
                     heading_text=form.get("heading", ""),
+                    style=ReportStyle.from_form(form),
                     metadata=metadata,
                     columns=tuple(form[name] for name in SLOTS if form.get(name)),
                     group=form.get("report_group", ""),
@@ -6615,6 +6669,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         "<dt>L</dt><dd>Loan history</dd><dt>N</dt><dd>Add movie when signed in</dd></dl>"
                         "<p>Press ↓ in Search to focus the first movie. On a movie title:</p>"
                         "<dl><dt>↑ / ↓</dt><dd>Move between movies</dd>"
+                        "<dt>F6 / Shift+F6</dt><dd>Cycle between search, movie list and preview</dd>"
+                        "<dt>Page Up / Page Down</dt><dd>Move by one screen of movies</dd>"
                         "<dt>Home / End</dt><dd>First or last movie on this page</dd>"
                         "<dt>Enter</dt><dd>Open the movie or preview</dd>"
                         "<dt>Space</dt><dd>Toggle batch selection as an editor</dd>"

@@ -96,7 +96,13 @@ TEXT_FIELDS = (
 
 
 def clean_values(
-    movies: list[Movie], fields: list[str], mode: str, find: str = "", replacement: str = ""
+    movies: list[Movie],
+    fields: list[str],
+    mode: str,
+    find: str = "",
+    replacement: str = "",
+    *,
+    progress: Callable[[int, int, str], None] | None = None,
 ) -> list[Movie]:
     if not fields or set(fields) - set(TEXT_FIELDS):
         raise ValueError("Select one or more text fields.")
@@ -109,7 +115,9 @@ def clean_values(
     except regex.error as error:
         raise ValueError(str(error)) from error
     updates = []
-    for movie in movies:
+    for done, movie in enumerate(movies):
+        if progress:
+            progress(done, len(movies), movie.display_title())
         values = movie.to_dict()
         for field in fields:
             value = values[field]
@@ -177,7 +185,11 @@ def uncertain_number_matches(current: Catalog, source: Catalog) -> dict[int, tup
 
 
 def differences(
-    current: Catalog, source: Catalog, *, after: Catalog | None = None
+    current: Catalog,
+    source: Catalog,
+    *,
+    after: Catalog | None = None,
+    progress: Callable[[int, int, str], None] | None = None,
 ) -> list[tuple[int, str, object, object]]:
     """Compare by stable ID where available. Never infer identity from title."""
     from .identity import KEY
@@ -192,7 +204,9 @@ def differences(
     incoming = index(source)
     later = index(after) if after is not None else {}
     rows = []
-    for key, movie in index(current).items():
+    for done, (key, movie) in enumerate(index(current).items()):
+        if progress:
+            progress(done, len(current), movie.display_title())
         if key not in incoming or (after is not None and key not in later):
             continue
         if (

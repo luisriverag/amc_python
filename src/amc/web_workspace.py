@@ -1,6 +1,12 @@
 """Desktop-style split view and local workspace controls."""
 
 WORKSPACE_TEXTS = (
+    "Customize Toolbars",
+    "Restore defaults",
+    "Scroll movie list separately",
+    "General information",
+    "Cast and crew",
+    "Media details",
     "Icon-only movie toolbar",
     "Grid Settings",
     "Grid font",
@@ -38,6 +44,37 @@ WORKSPACE_TEXTS = (
 )
 
 WORKSPACE_CSS = """
+.toolbar-settings {margin:.5rem 0;border-block:1px solid var(--line);padding:.6rem 0}
+.toolbar-settings>div {max-height:16rem;overflow:auto}
+.toolbar-settings>div>div {display:flex;align-items:center;gap:.45rem;border-bottom:1px solid var(--line)}
+.toolbar-settings label {flex:1}
+.workspace-options .toolbar-settings>div button {padding:.3rem .6rem;margin:0}
+.toolbar-settings button:disabled {opacity:.4}
+.movie-strip [data-tool][hidden] {display:none!important}
+.preview-sections {display:flex;gap:.3rem;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:.6rem 0}
+.preview-sections button {border:0;border-bottom:3px solid transparent;background:transparent;color:var(--accent);font-weight:550;font-size:.88rem}
+.preview-sections button[aria-pressed=true] {border-color:var(--action);color:var(--action);background:var(--tint)}
+@media(min-width:1050px) and (min-height:680px) {
+  body:has(.catalog-workspace.docked) :is(.catalog-header,.command-bar,.catalog-workspace,.quick-strip) {max-width:none}
+  .docked #catalog-keyboard>:is(.table-scroll,.catalog-split,.poster-grid) {height:var(--pane-height);min-height:220px}
+  .docked #catalog-keyboard>.poster-grid {overflow:auto;align-content:start}
+  .docked .catalog-split {grid-template-rows:minmax(0,1fr)}
+  .docked .catalog-split :is(.table-scroll,.catalog-preview,.preview-handle) {position:static;height:100%;max-height:none;overflow:auto}
+  .docked .table-scroll {background:var(--paper);scroll-padding-top:3rem}
+  .docked .table-scroll thead {position:sticky;top:0;z-index:3;box-shadow:0 1px var(--line)}
+  .docked #catalog-keyboard:has(>.table-scroll,>.catalog-split,>.poster-grid)>.catalog-pager+p {display:none}
+  .docked #catalog-keyboard {margin:0 auto}
+  .docked #catalog-tools {align-self:start;max-height:var(--sidebar-height,calc(100vh - 8rem))}
+  .docked .catalog-split .catalog-preview>p:first-child a {color:var(--accent);font-size:.9rem;font-weight:600;text-decoration:none}
+  .docked .catalog-split .catalog-preview>p:first-child a:hover {text-decoration:underline}
+  .docked .catalog-preview h2 {font-size:1.28rem}
+  .docked .catalog-preview [data-section] dl {font-size:.93rem;line-height:1.45}
+  .docked .catalog-preview dt {color:var(--muted);font-weight:550}
+  .docked .preview-sections {position:sticky;top:-1rem;background:var(--paper);z-index:1}
+  .docked .table-scroll :is(tr,a[id^=movie-]) {scroll-margin-bottom:.3rem}
+
+}
+
 .catalog-workspace .table-scroll table :is(td,th),.catalog-workspace .poster-grid .card h2 {
   font-family:var(--grid-font, inherit);font-size:var(--grid-size, inherit)
 }
@@ -137,7 +174,7 @@ main.details>section>dl dt {background:#f3f6f9;color:#395267}
   .preview-handle::before {content:"";height:3rem;width:4px;border-radius:4px;background:#8399aa}
   .preview-handle:is(:hover,:focus-visible)::before {background:var(--accent)}
   .catalog-preview>p:first-child {margin:0 0 .75rem;line-height:1.75}
-  .catalog-preview>dl {display:grid;grid-template-columns:minmax(0,34%) minmax(0,1fr);gap:.65rem}
+  .catalog-preview [data-section] dl {display:grid;grid-template-columns:minmax(0,34%) minmax(0,1fr);gap:.65rem}
   .catalog-preview :is(dd,dt) {margin:0}
   .catalog-preview[aria-busy=true] {opacity:.55;pointer-events:none}
 }
@@ -246,6 +283,8 @@ function setupWorkspace(bar, add) {
   if (workspace.querySelector(".catalog-tools")) {
     setting("Show catalog tools", "tools", true, on => workspace.classList.toggle("tools-off", !on));
   }
+  setting("Scroll movie list separately", "dock", true, on => workspace.classList.toggle("docked",on));
+  setupCatalogPanes(workspace);
   setting("Keep menus in view", "pin", true, on => document.body.classList.toggle("pinned-menu",on));
   setting("Show grid lines", "lines", true, on => workspace.classList.toggle("grid-lines",on));
   setting("Compact rows", "compact", compact, on => document.body.classList.toggle("compact", on));
@@ -385,7 +424,73 @@ function setupWorkspace(bar, add) {
   add("View", say("Save Workspace"), () => { show(); name.focus(); });
   add("View", say("Load Workspace"), () => { show(); list.focus(); });
   add("View", say("Reset catalog layout"), reset);
-  if (!split) return;
+  // Store stable action keys only. Rebuild the choices from the current user's controls.
+  function configureToolbar(strip) {
+    const controls = new Map([...strip.querySelectorAll("[data-tool]")].map(b => [b.dataset.tool,b]));
+    const title = say("Customize Toolbars");
+    const box = document.createElement("details");
+    box.className = "toolbar-settings";
+    const summary = document.createElement("summary");
+    summary.textContent = title;
+    const list = document.createElement("div");
+    box.append(summary,list,button("Restore defaults", () => {
+      delete prefs.toolbar;
+      delete prefs.hidden;
+      refresh();
+      save();
+    }));
+    grid.before(box);
+    add("View",title,() => { show(); box.open = true; summary.focus(); });
+    function refresh() {
+      const order = Array.isArray(prefs.toolbar) ? prefs.toolbar : [];
+      const keys = [...new Set([...order,...controls.keys()])].filter(key => controls.has(key));
+      const hidden = new Set(Array.isArray(prefs.hidden) ? prefs.hidden :
+        [...controls.keys()].filter(key => controls.get(key).dataset.optional));
+      list.replaceChildren();
+      for (const [index,key] of keys.entries()) {
+        const control = controls.get(key);
+        const label = control.getAttribute("aria-label") || control.textContent;
+        const row = document.createElement("div");
+        const field = document.createElement("label");
+        const check = document.createElement("input");
+        check.type = "checkbox";
+        check.checked = !hidden.has(key);
+        control.hidden = !check.checked;
+        strip.append(control);
+        check.onchange = () => {
+          if (check.checked) hidden.delete(key); else hidden.add(key);
+          control.hidden = !check.checked;
+          prefs.hidden = [...hidden];
+          save();
+        };
+        field.append(check," ",label);
+        row.append(field);
+        for (const delta of [-1,1]) {
+          const target = index + delta;
+          const move = button(delta < 0 ? "↑" : "↓", () => {
+            keys.splice(target,0,...keys.splice(index,1));
+            prefs.toolbar = keys;
+            refresh();
+            save();
+            const updated = list.children[target];
+            const again = updated.querySelectorAll("button")[delta < 0 ? 0 : 1];
+            (again.disabled ? updated.querySelector("button:not(:disabled)") : again).focus({preventScroll:true});
+            updated.scrollIntoView({block:"nearest"});
+          });
+          move.setAttribute("aria-label",say(delta < 0 ? "Move up" : "Move down") + " " + label);
+          move.disabled = target < 0 || target >= keys.length;
+          row.append(move);
+        }
+        list.append(row);
+      }
+      const caption = strip.querySelector("strong");
+      const boundary = keys.find(key => !["previous","next"].includes(key));
+      if (boundary) controls.get(boundary).before(caption);
+    }
+    fields.push(refresh);
+    refresh();
+  }
+  if (!split) return configureToolbar;
   const handle = document.createElement("div");
   handle.className = "preview-handle";
   handle.tabIndex = 0;
@@ -429,6 +534,29 @@ function setupWorkspace(bar, add) {
     };
   };
   setupPreview(split);
+  return configureToolbar;
+}
+
+function setupCatalogPanes(workspace) {
+  const main = workspace.querySelector("main");
+  const results = main.querySelector(":scope > :is(.table-scroll,.poster-grid,.catalog-split)");
+  if (!results) return;
+  const pager = main.querySelector(".catalog-pager");
+  function resize() {
+    // Let long forms and enlarged text push the list down without clipping it.
+    const top = results.getBoundingClientRect().top + scrollY;
+    const start = workspace.getBoundingClientRect().top + scrollY;
+    workspace.style.setProperty("--sidebar-height",Math.max(300,innerHeight-start-26)+"px");
+    workspace.style.setProperty("--pane-height", Math.max(220,innerHeight-top-pager.offsetHeight-22)+"px");
+  }
+  const observer = new ResizeObserver(resize);
+  for (const item of [...document.body.children,...main.children]) {
+    if (item !== results && item !== workspace && item.matches("header,div,nav,form,p,section,details")) {
+      observer.observe(item);
+    }
+  }
+  window.addEventListener("resize",resize);
+  resize();
 }
 
 function setupPreview(split) {
@@ -437,6 +565,35 @@ function setupPreview(split) {
   const selector = "a[href$='#catalog-preview']";
   let panel = split.querySelector("#catalog-preview");
   let pending, timer;
+  let preferred = desktopPrefs.read("preview-section","general");
+  function sections() {
+    const panes = [...panel.querySelectorAll(":scope > [data-section]")];
+    if (panes.length < 2) {
+      if (panes.length) panes[0].querySelector("h3").className = "sr-only";
+      return;
+    }
+    const bar = document.createElement("div");
+    bar.className = "preview-sections";
+    function selectPane(active) {
+      panes.forEach((pane,index) => {
+        pane.hidden = pane !== active;
+        bar.children[index].setAttribute("aria-pressed", String(!pane.hidden));
+      });
+    }
+    for (const pane of panes) {
+      const heading = pane.querySelector("h3");
+      heading.className = "sr-only";
+      const choice = desktopButton(heading.textContent,() => {
+        preferred = pane.dataset.section;
+        desktopPrefs.write("preview-section",preferred);
+        selectPane(pane);
+      });
+      bar.append(choice);
+    }
+    panes[0].before(bar);
+    selectPane(panes.find(pane => pane.dataset.section === preferred) || panes[0]);
+  }
+  sections();
   function select(link) {
     clearTimeout(timer);
     pending?.abort();
@@ -461,6 +618,7 @@ function setupPreview(split) {
         if (!updated || updated.dataset.number !== number) throw new Error();
         panel.replaceWith(updated);
         panel = updated;
+        sections();
         enhancePictures(panel);
         panel.dispatchEvent(new Event("amc-preview", {bubbles:true}));
         for (const other of table.querySelectorAll("[aria-current]")) other.removeAttribute("aria-current");

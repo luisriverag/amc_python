@@ -1,4 +1,4 @@
-"""Private, read-only media scans. Only an authenticated request can stage the results."""
+"""Private, read-only background previews, staged only by an authenticated request."""
 
 from __future__ import annotations
 
@@ -10,19 +10,36 @@ from threading import BoundedSemaphore, Event, Thread
 from . import web_html as html
 from .model import Movie
 from .web_edit import post_form
+from .web_health import Report
+from .web_maintenance import TITLES, Review
 from .write_guard import Revision
+
+Result = list[Movie] | Review | Report
+MEDIA = "/manage/media"
+HEALTH = "/manage/health"
+_EXPIRED = "This preview expired. Preview the changes again."
+
+
+def title(path: str) -> str:
+    if path == MEDIA:
+        return "Import media folder"
+    if path == HEALTH:
+        return "Catalog health check"
+    return TITLES[path]
 
 
 class Scan:
-    def __init__(self, version: Revision, form: dict[str, str]):
+    def __init__(self, version: Revision, form: dict[str, str], path: str = MEDIA):
         self.version = version
-        self.form = form
+        self.form = {k: v for k, v in form.items() if k != "csrf"}
+        self.path = path
         self.token = secrets.token_urlsafe(24)
         self.started = time.monotonic()
+        self.finished: float | None = None
         self.cancel = Event()
         self.ready = Event()
-        self.progress = (0, 0, "")
-        self.movies: list[Movie] = []
+        self.progress = (0, 0, "", "")
+        self.result: Result | None = None
         self.failure = ""
 
     def expired(self) -> bool:
@@ -32,29 +49,52 @@ class Scan:
         if self.cancel.is_set() or self.expired():
             raise InterruptedError
 
-    def update(self, done: int, total: int, name: str) -> None:
+    def update(self, done: int, total: int, name: str, phase: str = "") -> None:
         self.checkpoint()
-        self.progress = done, total, name
+        self.progress = done, total, name, phase
+
+    def error_message(self) -> str:
+        if self.path == MEDIA:
+            return "Could not scan media. Check the folder and file settings."
+        return "Could not finish the preview. Check the settings and try again."
 
     def page(self, csrf: str) -> str:
-        done, total, name = self.progress
-        if self.ready.is_set():
-            status = html.shown("Scan finished")
+        done, total, name, phase = self.progress
+        ready = self.ready.is_set()
+        if ready:
+            status = html.shown(self.failure or "Scan finished")
+        elif phase == "discover":
+            status = html.shown("Finding media files…") + f" {done}"
+        elif phase == "links":
+            status = html.shown("{done} of {count} links checked.", done=done, count=total)
         elif total:
-            status = html.shown("{done} of {count} files processed.", done=done, count=total)
-        else:
+            message = (
+                "{done} of {count} files processed."
+                if self.path == MEDIA or phase == "files"
+                else "{done} of {count} movies processed."
+            )
+            status = html.shown(message, done=done, count=total)
+        elif self.path in {MEDIA, "/manage/rescan"}:
             status = html.shown("Finding media files…")
+        elif self.path == "/manage/rollback":
+            status = html.shown("Checking the backups…")
+        else:
+            status = html.shown("Checking…")
         value = f" value='{done}' max='{total}'" if total else ""
-        seconds = int(time.monotonic() - self.started)
+        if ready and not self.failure:
+            value = " value='1' max='1'"
+        seconds = int((self.finished or time.monotonic()) - self.started)
+        clock = "" if ready else f" data-elapsed='{seconds}'"
+        label = "Open preview" if ready and not self.failure else "Check progress"
         return (
-            f"<section class='job-status'><p id='processed'>{status}</p>"
+            f"<section class='job-status'><p role='status' id='processed'>{status}</p>"
             f"<progress aria-labelledby='processed'{value}></progress>"
-            f"<div><bdi>{html.escape(name)}</bdi><time>{seconds} s</time></div></section>"
+            f"<div><bdi>{html.escape(name)}</bdi><time{clock}>{seconds} s</time></div></section>"
             + post_form(
-                "/manage/media",
+                self.path,
                 csrf,
                 f"<input type='hidden' name='scan' value='{self.token}'>"
-                "<button>Check progress</button>"
+                f"<button>{html.shown(label)}</button>"
                 "<button name='cancel' value='1'>Cancel preview</button>",
                 attributes="data-poll class='scan-controls'",
             )
@@ -82,7 +122,26 @@ class MediaScans:
             return None
         return scan
 
-    def start(self, owner: str, scan: Scan, read: Callable[[], list[Movie]]) -> None:
+    def poll(
+        self, owner: str, path: str, form: dict[str, str], version: Revision
+    ) -> tuple[Scan, bool]:
+        """Consume a completed preview once. Tokens cannot cross routes or sessions."""
+        scan = self.current(owner)
+        if not scan or path != scan.path or form.get("scan") != scan.token:
+            raise ValueError(_EXPIRED)
+        if form.get("cancel") == "1":
+            self.stop(owner)
+        elif scan.version != version:
+            self.stop(owner)
+            raise ValueError("The catalog changed. Preview the changes again.")
+        elif scan.ready.is_set():
+            self.stop(owner)
+            if scan.failure:
+                raise ValueError(scan.failure)
+            return scan, True
+        return scan, False
+
+    def start(self, owner: str, scan: Scan, read: Callable[[], Result]) -> None:
         for key, job in list(self.scans.items()):
             if job.expired():
                 self.stop(key)
@@ -92,13 +151,17 @@ class MediaScans:
 
         def run() -> None:
             try:
-                scan.movies = read()
+                scan.checkpoint()
+                result = read()
+                scan.checkpoint()
+                scan.result = result
             except InterruptedError:
                 scan.failure = "Preview cancelled."
             except Exception:
                 # The underlying OS or parser error can include private server paths.
-                scan.failure = "Could not scan media. Check the folder and file settings."
+                scan.failure = scan.error_message()
             finally:
+                scan.finished = time.monotonic()
                 scan.ready.set()
                 self.slots.release()
 
@@ -107,4 +170,4 @@ class MediaScans:
         except RuntimeError:
             self.stop(owner)
             self.slots.release()
-            raise ValueError("Could not scan media. Check the folder and file settings.") from None
+            raise ValueError(scan.error_message()) from None

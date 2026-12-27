@@ -25,6 +25,7 @@ from .library_tools import REPORTS
 from .model import Movie
 from .preferences import PRINT_MARGINS, PRINT_PAPERS
 from .presentation import tag_name
+from .report_design import ACCENTS, ALIGNMENTS, WIDTHS
 from .report_design import FIELDS as REPORT_FIELDS
 from .report_design import SLOTS as REPORT_SLOTS
 from .schema_review import FieldPlan, current_default
@@ -594,21 +595,29 @@ def reports_form(
     )
     available = {**REPORT_FIELDS, **custom_columns(metadata)}
     order = "".join(
-        f"<div data-print-slot><label><span>Field</span> {index} <select name='{key}'>"
+        f"<div data-print-slot><div><label><span>Field</span> {index} <select name='{key}'>"
         + _options({"": "None", **available}, "")
         + "</select></label>"
         + "<button type='button' hidden data-step='-1' aria-label='Move up'>↑</button>"
         + "<button type='button' hidden data-step='1' aria-label='Move down'>↓</button></div>"
+        + "<div data-print-format>"
+        + text_input(key + "_label", "Column heading")
+        + _choice(key + "_width", "Relative width", WIDTHS)
+        + _choice(key + "_align", "Alignment", ALIGNMENTS, "left")
+        + "</div></div>"
         for index, key in enumerate(REPORT_SLOTS, 1)
     )
     return (
-        f"<form action='/print' class='workflow-form'>{hidden}"
-        + presets("report")
+        f"<form action='/print' class='workflow-form report-workbench'>{hidden}<div class='report-controls'>"
+        + "<fieldset><legend>Movies</legend>"
         + _choice("template", "Report", REPORTS)
         + _choice("lang", "Language", LANGUAGES, lang)
         + _choice("scope", "Movies", SCOPES, "Selected" if numbers else "All")
         + text_input("numbers", "Selected movie numbers, such as 1, 4, 7", numbers)
+        + "</fieldset>"
+        + "<details class='report-sort'><summary>Sort by Several Fields…</summary>"
         + sort_fields(metadata)
+        + "</details>"
         + f"<fieldset class='report-layout'><legend>Report layout</legend>{layouts}</fieldset>"
         + "<fieldset><legend>Report designer</legend>"
         + text_input("heading", "Report title")
@@ -630,11 +639,22 @@ def reports_form(
             for name in ("year", "director", "borrower", "category")
         )
         + "</div></fieldset>"
+        + "<fieldset><legend>Page setup</legend>"
+        + _choice("accent", "Accent color", ACCENTS, "teal")
         + _choice("paper", "Paper", PRINT_PAPERS)
         + _choice("margin", "Margin (mm)", map(str, PRINT_MARGINS))
         + _box("landscape", "Landscape")
-        + "<button>Preview report</button>"
-        + "<button name='format' value='rtf'>Download RTF</button></form>"
+        + text_input("page_header", "Page header")
+        + text_input("page_footer", "Page footer")
+        + _box("page_numbers", "Page numbers")
+        + "</fieldset>"
+        + presets("report")
+        + "</div><div class='report-preview'>"
+        + "<section hidden data-live-report><h2>Live preview</h2>"
+        + "<p>Sample of up to four movies</p><div data-paper></div>"
+        + "<p role='alert' hidden>Check the report settings and try again.</p></section>"
+        + "<div class='report-actions'><button>Preview report</button>"
+        + "<button name='format' value='rtf'>Download RTF</button></div></div></form>"
     )
 
 

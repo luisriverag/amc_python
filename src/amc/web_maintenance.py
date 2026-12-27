@@ -6,6 +6,7 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from threading import Event
+from typing import TYPE_CHECKING
 
 from . import web_html as html
 from .application import CatalogService
@@ -24,6 +25,9 @@ from .web_api import MAX_BATCH_MOVIES
 from .web_edit import file_mark, post_form, text_input
 from .web_tools import movie_numbers
 from .write_guard import Revision, revision
+
+if TYPE_CHECKING:
+    from .web_scan import Scan
 
 TITLES = {
     "/manage/clean": "Clean Selection",
@@ -82,6 +86,10 @@ def page(
 ) -> str:
     body = file_mark(service.file_revision)
     attributes = "class='workflow-form'"
+    preview_button = (
+        "<label><input type='checkbox' name='background' value='1' checked> "
+        "Preview in background</label><button>Preview</button>"
+    )
     if path == "/manage/clean":
         names, mode, find, replacement = preset or ([], _MODES[0], "", "")
         attributes += " enctype='multipart/form-data'"
@@ -104,13 +112,16 @@ def page(
         body += text_input("find", "Find", find) + text_input(
             "replacement", "Replace with", replacement
         )
-        body += "<button>Preview</button><details><summary>Cleanup preset</summary><label>Cleanup preset <input type='file' name='preset' accept='.cleanup'></label><button name='action' value='load'>Load preset</button><button name='action' value='save'>Save preset</button></details>"
+        body += (
+            preview_button
+            + "<details><summary>Cleanup preset</summary><label>Cleanup preset <input type='file' name='preset' accept='.cleanup'></label><button name='action' value='load'>Load preset</button><button name='action' value='save'>Save preset</button></details>"
+        )
     elif path == "/manage/rescan":
         body += "<p>Scan the configured media folder or a subfolder. Only select links you recognize.</p>"
         body += (
             text_input("folder", "Subfolder")
             + text_input("old", "Previous media folder")
-            + "<button>Preview</button>"
+            + preview_button
         )
     else:
         copies = list_copies(service.path, nearby_only=True)
@@ -124,20 +135,37 @@ def page(
             )
             + "</select></label>"
             + text_input("numbers", "Movie numbers (optional)", numbers)
-            + "<button>Preview</button>"
+            + preview_button
         )
     return post_form(path, csrf, body, attributes=attributes)
 
 
-def _backup(service: CatalogService, key: str) -> Path:
+@dataclass(frozen=True)
+class Snapshot:
+    """The service publishes a new catalog on every write. Hold only the original view."""
+
+    path: Path
+    catalog: Catalog
+
+
+def _backup(service: CatalogService | Snapshot, key: str) -> Path:
     source = find_copy(service.path, key).path
     if not source.resolve(strict=True).is_relative_to(service.path.parent.resolve()):
         raise ValueError("Invalid backup.")
     return source
 
 
-def preview(path: str, service: CatalogService, form: dict[str, str], media_root: Path) -> Review:
+def preview(
+    path: str,
+    service: CatalogService | Snapshot,
+    form: dict[str, str],
+    media_root: Path,
+    *,
+    job: Scan | None = None,
+) -> Review:
     result = Review(path)
+    progress = job.update if job else None
+    checkpoint = job.checkpoint if job else None
     catalog = service.catalog
     if path == "/manage/rescan":
         root = media_root.resolve(strict=True)
@@ -155,10 +183,14 @@ def preview(path: str, service: CatalogService, form: dict[str, str], media_root
             service.path,
             scan,
             form.get("old", ""),
-            Event(),
+            job.cancel if job else Event(),
             lambda _: None,
             allowed_root=root,
+            detail=progress,
+            checkpoint=checkpoint,
         )
+        if checkpoint:
+            checkpoint()
         links.sort(key=lambda link: link.action in ("Missing", "Ambiguous"))
         result.links = links[:_LIMIT]
         result.limited = len(links) > _LIMIT
@@ -168,7 +200,7 @@ def preview(path: str, service: CatalogService, form: dict[str, str], media_root
         if len(numbers) > MAX_BATCH_MOVIES:
             raise ValueError("Select one or more movies on the current page.")
         config = settings(form)
-        for movie in clean_values([catalog.get(n) for n in numbers], *config):
+        for movie in clean_values([catalog.get(n) for n in numbers], *config, progress=progress):
             original = catalog.get(movie.number)
             for name in config[0]:
                 before, after = getattr(original, name), getattr(movie, name)
@@ -179,7 +211,11 @@ def preview(path: str, service: CatalogService, form: dict[str, str], media_root
         source = _backup(service, result.backup)
         result.version = revision(source)
         previous = load(source)
-        result.rows = differences(catalog, previous)
+        if checkpoint:
+            checkpoint()
+        result.rows = differences(catalog, previous, progress=progress)
+        if checkpoint:
+            checkpoint()
         if form.get("numbers", "").strip():
             selected = set(movie_numbers(form["numbers"]))
             result.rows = [row for row in result.rows if row[0] in selected]

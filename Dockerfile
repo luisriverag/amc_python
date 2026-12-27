@@ -9,6 +9,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 RUN python -m pip install --no-cache-dir 'Pillow>=10' 'qrcode>=7.4' 'regex>=2024.5' 'defusedxml>=0.7' certifi && mkdir /data
+ARG AMC_WITH_POSTGRES=0
+RUN if [ "$AMC_WITH_POSTGRES" = "1" ]; then python -m pip install --no-cache-dir 'psycopg[binary]>=3.2.4,<4'; fi
 COPY LICENSE THIRD_PARTY_NOTICES.md ./
 COPY src/amc/ src/amc/
 RUN chmod -R a+rX /app/src

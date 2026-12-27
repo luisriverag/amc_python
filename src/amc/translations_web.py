@@ -1,6 +1,18 @@
 """Spanish and French texts of the web pages that everyone can see."""
 
 WEB_TEXTS = {
+    "Cycle between search, movie list and preview": (
+        "Alternar entre búsqueda, lista de películas y vista previa",
+        "Passer de la recherche à la liste des films et à l’aperçu",
+    ),
+    "Move by one screen of movies": (
+        "Avanzar o retroceder una pantalla de películas",
+        "Parcourir la liste des films écran par écran",
+    ),
+    "Scroll movie list separately": (
+        "Desplazar la lista de películas por separado",
+        "Faire défiler la liste des films séparément",
+    ),
     "Focus the menu bar": ("Ir a la barra de menús", "Activer la barre de menus"),
     "Show movie actions": ("Mostrar acciones de la película", "Afficher les actions du film"),
     "Go to page": ("Ir a la página", "Aller à la page"),

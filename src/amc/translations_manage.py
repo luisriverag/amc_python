@@ -1,6 +1,19 @@
 """Spanish and French texts of the web pages for editors."""
 
 MANAGE_TEXTS = {
+    "{done} of {count} links checked.": (
+        "{done} de {count} enlaces comprobados.",
+        "{done} liens vérifiés sur {count}.",
+    ),
+    "Preview in background": ("Vista previa en segundo plano", "Aperçu en arrière-plan"),
+    "Check catalog health in background": (
+        "Comprobar el catálogo en segundo plano",
+        "Vérifier le catalogue en arrière-plan",
+    ),
+    "Could not finish the preview. Check the settings and try again.": (
+        "No se pudo completar la vista previa. Revisa los ajustes e inténtalo de nuevo.",
+        "Impossible de terminer l’aperçu. Vérifiez les paramètres et réessayez.",
+    ),
     "Scan in background": ("Explorar en segundo plano", "Analyser en arrière-plan"),
     "Scan finished": ("Exploración finalizada", "Analyse terminée"),
     "Finding media files…": ("Buscando archivos multimedia…", "Recherche de fichiers multimédias…"),
@@ -1055,5 +1068,71 @@ MANAGE_TEXTS = {
     "Choose a font size from 8 to 18 points.": (
         "Elige un tamaño de letra entre 8 y 18 puntos.",
         "Choisissez une taille de police de 8 à 18 points.",
+    ),
+    "Narrow": ("Estrecha", "Étroite"),
+    "Wide": ("Ancha", "Large"),
+    "Very wide": ("Muy ancha", "Très large"),
+    "Center": ("Centro", "Centre"),
+    "Right": ("Derecha", "Droite"),
+    "Alignment": ("Alineación", "Alignement"),
+    "Column heading": ("Título de columna", "En-tête de colonne"),
+    "Relative width": ("Ancho relativo", "Largeur relative"),
+    "Accent color": ("Color de énfasis", "Couleur d’accentuation"),
+    "Teal": ("Verde azulado", "Sarcelle"),
+    "Navy": ("Azul marino", "Bleu marine"),
+    "Plum": ("Ciruela", "Prune"),
+    "Page header": ("Encabezado de página", "En-tête de page"),
+    "Page footer": ("Pie de página", "Pied de page"),
+    "Page numbers": ("Números de página", "Numéros de page"),
+    "Page setup": ("Configurar página", "Mise en page"),
+    "Live preview": ("Vista previa en directo", "Aperçu en direct"),
+    "Sample of up to four movies": (
+        "Muestra de hasta cuatro películas",
+        "Exemple de quatre films au maximum",
+    ),
+    "Check the report settings and try again.": (
+        "Revisa los ajustes del informe y vuelve a intentarlo.",
+        "Vérifiez les réglages du rapport et réessayez.",
+    ),
+    "Database source": ("Origen de datos", "Source de données"),
+    "Columns, one per line (blank for all)": (
+        "Columnas, una por línea (en blanco para incluir todas)",
+        "Colonnes, une par ligne (laisser vide pour tout inclure)",
+    ),
+    "Cannot read this database.": (
+        "No se puede leer esta base de datos.",
+        "Impossible de lire cette base de données.",
+    ),
+    "For PostgreSQL, list the approved columns, then run the query to preview the rows.": (
+        "Para PostgreSQL, muestra las columnas permitidas y ejecuta la consulta para revisar las filas.",
+        "Pour PostgreSQL, affichez les colonnes autorisées puis exécutez la requête pour voir les lignes.",
+    ),
+    "Choose a listed PostgreSQL source.": (
+        "Elige un origen PostgreSQL de la lista.",
+        "Choisissez une source PostgreSQL dans la liste.",
+    ),
+    "Check the PostgreSQL columns, filters and row limit.": (
+        "Revisa las columnas, filtros y límite de filas de PostgreSQL.",
+        "Vérifiez les colonnes, les filtres et la limite de lignes PostgreSQL.",
+    ),
+    "PostgreSQL imports are busy. Try again shortly.": (
+        "Hay importaciones PostgreSQL en curso. Inténtalo más tarde.",
+        "Des imports PostgreSQL sont en cours. Réessayez dans un instant.",
+    ),
+    "Install the PostgreSQL import option on the server.": (
+        "Instala la opción de importación PostgreSQL en el servidor.",
+        "Installez l’option d’importation PostgreSQL sur le serveur.",
+    ),
+    "No matching rows in this PostgreSQL source.": (
+        "Ninguna fila coincide en este origen PostgreSQL.",
+        "Aucune ligne correspondante dans cette source PostgreSQL.",
+    ),
+    "Could not read the configured PostgreSQL source.": (
+        "No se pudo leer el origen PostgreSQL configurado.",
+        "Impossible de lire la source PostgreSQL configurée.",
+    ),
+    "PostgreSQL import exceeds 50000 rows, 32 MB or 16384 characters per cell.": (
+        "La importación PostgreSQL supera 50000 filas, 32 MB o 16384 caracteres por celda.",
+        "L’importation PostgreSQL dépasse 50000 lignes, 32 Mo ou 16384 caractères par cellule.",
     ),
 }

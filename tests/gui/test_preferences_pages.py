@@ -290,3 +290,22 @@ def test_statistics_open_with_the_last_choices(window: CatalogWindow):
     assert again.chart.current() == 1
     assert not again.group.get()
     again.dialog.destroy()
+
+
+def test_natural_sort_preference_refreshes_open_list(window: CatalogWindow, tmp_path: Path):
+    from amc.title_display import STANDARD, use_title_style
+
+    window.service.add_many([Movie(title="Episode 10"), Movie(title="Episode 2")])
+    window.sort_field = "title"
+    window.sort_reverse = False
+    window.refresh()
+    assert window.table.get_children() == ("1", "2")
+    preferences = PreferencesWindow(window)
+    titles = _page(preferences, "Displayed title")
+    titles.natural_sort.set(True)
+    try:
+        preferences.save_button.invoke()
+        assert window.table.get_children() == ("2", "1")
+        assert load_preferences(tmp_path / "p.json").title_style.natural_sort
+    finally:
+        use_title_style(STANDARD)

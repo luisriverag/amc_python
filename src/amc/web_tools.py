@@ -469,7 +469,7 @@ def sort_keys(form: Mapping[str, str], metadata: dict[str, object]) -> tuple[Sor
     """Read the sort fields of a form. No field keeps the catalog order."""
     known = sort_choices(metadata)
     keys = []
-    for suffix in ("", "2", "3"):
+    for suffix in ("", "2", "3", "4", "5"):
         if name := form.get(f"sort{suffix}", ""):
             if name not in known:
                 raise ValueError("Choose one of the listed sort fields.")

@@ -280,6 +280,10 @@ CATALOG_QUERY_KEYS = (
     "desc2",
     "sort3",
     "desc3",
+    "sort4",
+    "desc4",
+    "sort5",
+    "desc5",
     "columns",
     "widths",
     "preview",
@@ -699,7 +703,7 @@ def render_catalog(
         query_error = search_problem(error, expression)
         movies = []
     sort_keys = [sort, *(name for name, _ in secondary_sort)]
-    if any(name not in SORT_FIELDS for name in sort_keys) or len(secondary_sort) > 2:
+    if any(name not in SORT_FIELDS for name in sort_keys) or len(secondary_sort) > 4:
         raise ValueError("invalid secondary sort field")
     if secondary_sort:
         for name, desc in reversed(secondary_sort):
@@ -811,10 +815,10 @@ def render_catalog(
             for key, value in catalog_state.items()
             if key
             not in {
-                "sort2",
-                "desc2",
-                "sort3",
-                "desc3",
+                "sort2", "desc2",
+                "sort3", "desc3",
+                "sort4", "desc4",
+                "sort5", "desc5",
             }
         }
         params = urlencode({**state, "sort": field, "desc": int(reverse), "page": 1})
@@ -1049,7 +1053,7 @@ def render_catalog(
         )
     sort_controls = []
     for index, (current, reverse_key) in enumerate(
-        [(sort, descending), *secondary_sort, ("", False), ("", False)][:3]
+        [(sort, descending), *secondary_sort, ("", False), ("", False), ("", False), ("", False)][:5]
     ):
         suffix = str(index + 1) if index else ""
         fields = "".join(
@@ -4338,6 +4342,10 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         "descending2": params.get("desc2", "0"),
                         "sort3": params.get("sort3", ""),
                         "descending3": params.get("desc3", "0"),
+                        "sort4": params.get("sort4", ""),
+                        "descending4": params.get("desc4", "0"),
+                        "sort5": params.get("sort5", ""),
+                        "descending5": params.get("desc5", "0"),
                         "encoding": params.get("encoding", "utf-8"),
                         "csv_dialect": params.get("csv_dialect", "Spreadsheet"),
                         "query_q": params.get("q", ""),
@@ -5162,7 +5170,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                                     params[f"sort{level}"][0],
                                     params.get(f"desc{level}", [""])[0] == "1",
                                 )
-                                for level in (2, 3)
+                                for level in (2, 3, 4, 5)
                                 if params.get(f"sort{level}", [""])[0]
                             ),
                             navigation=params.get("navigation", [""])[0],

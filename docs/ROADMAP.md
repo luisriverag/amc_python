@@ -101,7 +101,7 @@ The most useful work comes first. The checklist names the exact controls.
 14. ~~**Import review (NFO folder)**~~ — done: `/manage/import-nfo` scans a folder (optionally recursive) for `.nfo`/`.xml` files, previews the found movies, and merges them. Importing from a database (e.g. IMDB CSV or DVD Profiler XML) already works via the existing `/manage/import` upload form.
 15. **Editors:** syntax colors for scripts and templates, and a script debugger.
 16. **Printing:** visual report layouts and RTF.
-17. **Web sorting:** more than three fields for the movie list and exports.
+17. ~~**Web sorting**~~ — done: extended from 3 to 5 sort levels (primary + 4 secondary) in the catalog page, export form, and sort_keys parser.
 18. **Web templates:** use a saved template for the HTML layout and for exports.
 
 Not planned: a separate help button in every window, and a credits page. Tk cannot

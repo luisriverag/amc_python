@@ -75,9 +75,9 @@ from .script_runtime import (
     ScriptSession,
     _pinned_units,
     _read_source,
+    inspect_catalog_operations,
     preview_catalog_script,
     save_catalog_script,
-    validate_catalog_script,
 )
 from .script_updates import review_update
 from .script_versions import recover
@@ -108,6 +108,7 @@ from .web_access import (
     rebound_host,
 )
 from .web_api import MAX_BATCH_MOVIES, MOVIE_PATH, decode_json, movie_input
+from .web_bugs import RequestLog, bugs_page, checks
 from .web_display import (
     DISPLAY_CSS,
     body_attributes,
@@ -168,6 +169,7 @@ from .web_schema import openapi_document
 from .web_script_tools import (
     SOURCE_COLORS,
     back,
+    extra_picker,
     install,
     locks_page,
     make_script,
@@ -180,6 +182,8 @@ from .web_script_tools import (
     remember_recent,
     save_locks,
     scope_fields,
+    script_compatibility,
+    selected_script_extras,
     update_page,
     versions_page,
 )
@@ -472,10 +476,11 @@ class CatalogWebState:
     ) -> None:
         self.search_sites = search_sites
         self.entry = EntryFile(lists)
-        self.templates = TemplateStore(self.entry)
+        self.templates = TemplateStore(self.entry, path)
         self.qr = share_qr(share_origin) if share_origin else None
         self.auth = auth
         self.lan_ip = ""
+        self.requests = RequestLog()
         self.media_root = media_root or path.parent
         self.scripts_dir = scripts_dir.resolve() if scripts_dir is not None else None
         self.jobs: dict[str, ScriptJob] = {}
@@ -684,6 +689,7 @@ def render_catalog(
     widths: str = "",
     drop_storage: str = "",
     preview_number: int | None = None,
+    movie_template: str = "",
     hidden_nav: frozenset[str] = frozenset(),
 ) -> str:
     """Render the searchable table and selected-movie links as escaped HTML."""
@@ -1144,7 +1150,7 @@ def render_catalog(
     if preview is not None:
         name = html.escape(shown_title(preview))
         if layout == "HTML":
-            content = html.raw(render_movie_card(preview))
+            content = _movie_card(service, preview, movie_template) or html.raw(render_movie_card(preview))
         else:
             poster = (
                 f"<img src='/poster/{preview.number}' alt='Poster for {html.escape(shown_title(preview), quote=True)}'>"
@@ -1186,7 +1192,7 @@ def render_catalog(
         showing = f"Showing {kind} {shown} of {total_rows}, {total_results}"
     body = f"""
 <a href='#results' class='skip-results'>Skip to results</a>
-<header class='catalog-header'><h1><img class='catalog-mark' src='/favicon.png' width='40' height='40' alt=''>AMC Python</h1><p>{html.escape(service.path.name)}</p><button hidden type='button' id='menu-toggle' aria-controls='catalog-menu' aria-expanded='false'>Catalog menu</button><nav id='catalog-menu' class='catalog-links' aria-label='Catalog views'>{"" if "statistics" in hidden_nav else f"<a href='/statistics?{detail_query}'>Statistics</a>"}{"" if "reports" in hidden_nav else f"<a href='/reports?{detail_query}'>Print reports</a>"}{"" if "loans" in hidden_nav else "<a href='/loans'>Loans</a>"}{"" if "loan_history" in hidden_nav else f"<a href='/loan-history?{detail_query}'>Loan history</a>"}{"<a href='/?offline=1' download>Download offline catalog</a>" if offline else ""}<a href='/preferences'>Preferences</a><a href='/help'>Help</a>{editor_links}</nav></header>
+<header class='catalog-header'><h1><img class='catalog-mark' src='/favicon.png' width='40' height='40' alt=''>AMC Python</h1><p>{html.escape(service.path.name)}</p><button hidden type='button' id='menu-toggle' aria-controls='catalog-menu' aria-expanded='false'>Catalog menu</button><nav id='catalog-menu' class='catalog-links' aria-label='Catalog views'>{"" if "statistics" in hidden_nav else f"<a href='/statistics?{detail_query}'>Statistics</a>"}{"" if "reports" in hidden_nav else f"<a href='/reports?{detail_query}'>Print reports</a>"}{"" if "loans" in hidden_nav else "<a href='/loans'>Loans</a>"}{"" if "loan_history" in hidden_nav else f"<a href='/loan-history?{detail_query}'>Loan history</a>"}{"<a href='/?offline=1' download>Download offline catalog</a>" if offline else ""}<a href='/preferences'>Preferences</a><a href='/bugs'>Bugs</a><a href='/help'>Help</a>{editor_links}</nav></header>
 <main id='catalog-keyboard' tabindex='0' aria-label='Movie catalog'><form class='catalog-filters' role='search'><label class='catalog-search'>Search <input name='q' maxlength='{QUERY_LIMIT}' value='{html.escape(query, quote=True)}'></label>
 <label><span id='filter-view'>View</span> <select name='view' aria-labelledby='filter-view'>{options}</select></label><label><span id='filter-layout'>Layout</span> <select name='layout' aria-labelledby='filter-layout'>{layouts}</select></label>
 <button>Apply filters</button>{clear_filters}
@@ -1224,6 +1230,23 @@ def _catalog_query_values(query_string: str) -> dict[str, str]:
 def _catalog_back_link(query_string: str) -> str:
     query = urlencode(_catalog_query_values(query_string))
     return f"/?{html.escape(query, quote=True)}" if query else "/"
+
+
+def _movie_card(service: CatalogService, movie: Movie, source: str) -> str:
+    if source:
+        try:
+            return preview_template(
+                service.catalog,
+                movie,
+                source,
+                served=lambda item, extra: _serves_picture(service, item, extra),
+                source_name=service.path.name,
+            )
+        except ValueError:
+            return ""
+    if any((movie.year, movie.director, movie.category, movie.description, movie.actors)):
+        return html.raw(render_movie_card(movie))
+    return ""
 
 
 def render_movie(
@@ -1281,30 +1304,22 @@ def render_movie(
     query = _catalog_query_values(catalog_query)
     card = ""
     if parse_qs(catalog_query).get("movie_view") == ["template"]:
-        if movie_template:
-            try:
-                card = preview_template(
-                    service.catalog, movie, movie_template,
-                    served=lambda item, extra: _serves_picture(service, item, extra),
-                    source_name=service.path.name,
-                )
-            except ValueError:
-                pass  # Keep the full record available when a saved template is invalid.
-        elif any((movie.year, movie.director, movie.category, movie.description, movie.actors)):
-            card = html.raw(render_movie_card(movie))
+        card = _movie_card(service, movie, movie_template)
+    details = f"<dl>{details}</dl>"
+    custom = shown_custom_fields(movie, service.catalog.metadata)
+    if custom:
+        values = "".join(
+            f"<dt>{html.escape(field.label)}</dt><dd>{html.escape(field.value) or '—'}</dd>"
+            for field in custom
+        )
+        details += f"<h2>Custom Fields</h2><dl>{values}</dl>"
+    details += movie_extras(movie, stored, pictures, editor=bool(editor))
     if card:
-        details = card
+        if movie_template:
+            details = "<details><summary>More movie fields and Extras</summary>" + details + "</details>"
+        details = card + details
         switch_label = "Full details"
     else:
-        details = f"<dl>{details}</dl>"
-        custom = shown_custom_fields(movie, service.catalog.metadata)
-        if custom:
-            values = "".join(
-                f"<dt>{html.escape(field.label)}</dt><dd>{html.escape(field.value) or '—'}</dd>"
-                for field in custom
-            )
-            details += f"<h2>Custom Fields</h2><dl>{values}</dl>"
-        details += movie_extras(movie, stored, pictures, editor=bool(editor))
         query["movie_view"] = "template"
         switch_label = "HTML movie card"
     view_url = html.escape(urlencode(query), quote=True)
@@ -1697,7 +1712,16 @@ input[type=checkbox],input[type=radio] {{accent-color:var(--accent)}}
 .selection-panel summary,.catalog-more-filters summary {{min-height:44px;line-height:2;font-weight:600;padding:.4rem 0;color:var(--accent)}}
 .selection-panel form {{padding-bottom:.75rem;gap:.65rem}}
 .row-actions summary {{position:relative;min-height:44px;padding:.65rem 0;white-space:nowrap;color:var(--accent)}}
-.row-actions[open] {{min-width:12rem}}
+.row-actions[open] {{width:min(12rem,45vw)}}
+.row-actions :is(form,label,input,button) {{min-width:0;max-width:100%;overflow-wrap:anywhere}}
+/* Keep editing commands reachable while wide catalog columns scroll beneath them. */
+.table-scroll:has(.row-actions) :is(td,th):not(:last-child) :focus {{scroll-margin-right:8rem}}
+.table-scroll:has(.row-actions[open]) :is(td,th):not(:last-child) :focus {{scroll-margin-right:calc(min(12rem,45vw) + 2rem)}}
+.table-scroll:has(.row-actions) thead th:last-child,
+.table-scroll td:has(>.row-actions) {{
+  position:sticky;right:0;z-index:1;box-shadow:-1px 0 var(--line)
+}}
+.table-scroll td:has(>.row-actions) {{background:var(--paper)}}
 .editor-form {{grid-template-columns:minmax(0,1fr)}}
 .editor-form legend {{font-weight:700;color:var(--accent);padding:0 .4rem}}
 .editor-form label {{min-width:0;overflow-wrap:anywhere;align-content:start}}
@@ -2109,6 +2133,16 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
         _sent: frozenset[str] = frozenset()
         _token_valid: bool | None = None
         _body_read = False
+        _started = 0.0
+
+        def handle_one_request(self) -> None:
+            self._started = time.monotonic()
+            try:
+                super().handle_one_request()
+            except Exception:
+                if hasattr(self, "path"):
+                    state.requests.record(self.command or "", self.path, 500, self._started)
+                raise
 
         def finish(self) -> None:
             super().finish()
@@ -2164,6 +2198,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
         def log_request(self, code="-", size="-"):
             # URLs can contain catalog searches, movie names and preview tokens.
             self.log_message("HTTP %s %s", code, size)
+            if isinstance(code, int) and hasattr(self, "path"):
+                state.requests.record(self.command or "", self.path, int(code), self._started)
 
         def parse_request(self) -> bool:
             valid = super().parse_request()
@@ -2505,6 +2541,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 pictures = _pictures(service)
                 plain_issues = []
                 repair_rows = []
+                folder_names = FolderNames()
                 seen_numbers: set[int] = set()
                 for movie in service.catalog:
                     if movie.number in seen_numbers:
@@ -2513,7 +2550,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         )
                     seen_numbers.add(movie.number)
                     if movie.picture and not movie.extras.get("native_picture_base64"):
-                        resolved = pictures.find(movie.picture)
+                        resolved = pictures.find(movie.picture, folder_names)
                         if resolved is None:
                             movie_label = f"#{movie.number} {html.escape(shown_title(movie))}"
                             repair_rows.append(
@@ -3042,7 +3079,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             )
             try:
                 info = inspect_script(path)
-                validate_catalog_script(path)
+                operations = inspect_catalog_operations(path)
             except (OSError, ValueError, TypeError) as error:
                 self._editor_page(
                     "Script Manager",
@@ -3085,11 +3122,21 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         kind="password" if secret else "text",
                     )
                 )
+            lookup = boxes = ""
+            if "isextraselected" in operations:
+                target_movie = None
+                if scope in {"", "Selected"} and re.fullmatch(r"[0-9]{1,10}", numbers.strip()):
+                    try:
+                        target_movie = state.service.catalog.get(int(numbers))
+                    except KeyError:
+                        pass
+                lookup, boxes = extra_picker(selected, language, target_movie)
             preview = post_form(
                 "/manage/scripts/preview",
                 csrf,
                 f"<input type='hidden' name='script' value='{html.escape(selected, quote=True)}'>"
                 + scope_fields(scope, numbers, after, catalog_query)
+                + boxes
                 + text_input("fields", "Picker fields (comma-separated field names)")
                 + "".join(controls)
                 + "<label>Response recording <input type='file' name='responses' accept='.json'></label>"
@@ -3122,10 +3169,11 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             self._editor_page(
                 "Script Manager",
                 f"{browse}<h2>{html.escape(info.title)}</h2><p>{html.escape(info.description)}</p>"
+                f"{script_compatibility(info, operations)}"
                 f"<p>Preview up to {SCRIPT_BATCH_LIMIT} movies at a time. More movies run in parts. "
                 "Website scripts use a response recording. Messages of the script are shown with "
                 "the preview.</p>"
-                f"{preview}{edit_link}",
+                f"{lookup}{preview}{edit_link}",
             )
 
         def _script_versions(self, params: dict[str, list[str]], csrf: str) -> None:
@@ -3304,6 +3352,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 if left:
                     address = next_page(path.name, scope, movies[-1].number, urlencode(shown))
                     following = address, left
+            selected_extras = selected_script_extras(form, scope, movies)
             info = inspect_script(path)
             options = {
                 item.name: int(form[f"option_{item.name}"])
@@ -3392,6 +3441,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                                 file_outputs=file_outputs,
                                 notify=notify,
                                 selected_fields=selected_fields,
+                                selected_extras=selected_extras,
                                 options=options,
                                 parameters=parameters,
                                 responses=response_file,
@@ -5133,6 +5183,17 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     )
                 elif parsed.path == "/print":
                     self._print_report(service, parsed.query)
+                elif parsed.path == "/bugs":
+                    params = parse_qs(parsed.query)
+                    if params.get("download") == ["1"]:
+                        if not csrf:
+                            self.send_error(403)
+                            return
+                        summary = "\n".join(f"{key}: {value}" for key, value in checks(state))
+                        text = summary + "\n\n" + state.requests.snapshot() + "\n"
+                        self._download("amc-bugs.txt", "text/plain; charset=utf-8", text.encode())
+                    else:
+                        self._editor_page("Bugs", bugs_page(state, bool(csrf), params.get("errors") == ["1"]))
                 elif parsed.path == "/preferences":
                     self._preferences_get(service, parsed.query)
                 elif parsed.path == "/help":
@@ -5232,6 +5293,10 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         page = render_catalog(
                             service,
                             offline=auth is None,
+                            movie_template=(
+                                state.templates.movie_card(session or "")
+                                if csrf and params.get("layout") == ["HTML"] else ""
+                            ),
                             query=query,
                             field=field,
                             whole_field=whole_field,
@@ -5244,6 +5309,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                             page_size=int(params.get("size", ["100"])[0]),
                             layout=params.get("layout", ["Table"])[0],
                             editor_links=("<a href='/share.png'>Phone QR</a>" if state.qr else "")
+                            + (
+                                "<a href='/bugs'>Read-only</a>" if csrf and not service.is_writable else ""
+                            )
                             + (
                                 "<a href='/edit/new'>Add movie</a>"
                                 + f"<a href='/manage?{html.escape(urlencode(_catalog_query_values(parsed.query)), quote=True)}'>Manage catalog</a>"
@@ -5349,7 +5417,11 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                             movie,
                             catalog_query=parsed.query,
                             editor=editor,
-                            movie_template=state.templates.movie_card(session or "") if csrf else "",
+                            movie_template=(
+                                state.templates.movie_card(session or "")
+                                if csrf and parse_qs(parsed.query).get("movie_view") == ["template"]
+                                else ""
+                            ),
                             search_sites=state.search_sites,
                         ),
                         no_store=bool(editor),

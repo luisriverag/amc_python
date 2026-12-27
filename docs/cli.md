@@ -278,6 +278,10 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
   for picker selections and repeated `--input TEXT` options for text prompts.
   Use `--pick-index INDEX` for a zero-based result from an AMC list or tree
   picker. Tree heading rows are excluded from the index.
+  For one movie, use `--list-extras` to print its numbered Extras and revision.
+  Repeat `--extra 2` with each desired one-based row number for scripts using
+  `IsExtraSelected`. Include `--extra-revision REV` from the listing when applying
+  or exporting a selection.
   Supply `--pick-index=-2` to choose **More results** when the script offers
   that action.
   Supply `--decision yes` or `--decision no` for each license, confirmation,

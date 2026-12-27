@@ -54,6 +54,30 @@ sets `AMC_LAN_IP` for the editor and uses the catalog owner’s UID and GID.
 HTTP sends passwords and catalog data unencrypted. Use a unique password,
 restrict the port to your trusted LAN and do not forward it on your router.
 
+### Edit an existing catalog in place
+
+Back up the catalog first. Use this option only if you trust editors with
+**write access to the entire parent folder**, including any scripts, source
+code and hidden files. Prefer a dedicated catalog folder without credentials.
+Run as the non-root catalog owner with read and write access to the file and
+read, write and search access to its directory.
+
+```bash
+bash tools/lan-editor.sh --in-place 192.168.1.50 /home/b/docker/amc_python/RPlex_Mov.amc
+```
+
+This mounts `/home/b/docker/amc_python` at `/data`. The helper starts the
+editor without copying the catalog, creating folders or changing permissions.
+A save updates the original file. Existing copies under `data/` are ignored.
+Use the actual catalog path, since the helper rejects symbolic links to the
+file. Relative paths in this mode start in the directory you run the command from.
+
+The container can read existing relative links such as
+`RPlex_Mov.amc_pics/cover.jpg`. For HTML export use `/data/Template` for the
+sibling template folder. Templates saved in the web editor live in
+`web-preferences.json` beside the catalog. Only put trusted scripts in
+`Scripts/`. Close desktop editors before making changes through the web.
+
 ## Docker Compose editor
 
 Use `compose.editor.yaml` **by itself**. It replaces the read-only service,

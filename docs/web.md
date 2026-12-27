@@ -23,11 +23,17 @@ lists every other movie field and the custom fields. Long text is shortened. Eve
 column except custom fields can be sorted. Movie pages show the modeled catalog
 and technical media fields, including a retained native file path when available.
 Column headings toggle ascending/descending sorting and display the active direction.
-Table and poster links open the HTML movie card. For editors, a saved template
-named **Movie** takes priority, followed by a single unambiguous single-movie
-template. Otherwise the built-in card is used when the movie has card details.
-Invalid templates fall back to full details. **Full details** always opens the
-complete record. Docker editor templates persist in `/data/web-preferences.json`.
+Table and poster links open a movie template when available. Editors can save a
+template named **Movie** to choose it explicitly. Otherwise the server looks for
+`individual`, `movie`, then `full` in the **Template** folder beside the catalog.
+It also accepts a single .htm or .html file there. If none works, it tries a sole
+saved single-movie template. Without a usable template the full record stays
+visible, with a built-in summary when available.
+
+**Manage catalog → Preview HTML template** lists the local files for editors.
+The preview keeps basic formatting and AMC fields. It strips scripts, styles,
+external images and HTML attributes. Files must be UTF-8 or Windows-1252 and at
+most 256 KiB. Docker editor templates persist in `/data/web-preferences.json`.
 
 The Layout selector offers **Table**, **Details**, **Posters**, and **HTML**.
 Details and HTML keep the movie table visible while showing the selected
@@ -370,6 +376,11 @@ Start the authenticated editor with `--scripts-dir PATH` to make scripts
 installed by the server operator available under **Manage catalog → Script
 Manager**. Put any companion Pascal units beside the scripts.
 
+Open a script to check parsing, companion units, unsupported operations and
+expected prompts before previewing it. These checks cannot verify a live provider.
+For scripts using `IsExtraSelected`, choose **Show Extras for this movie** and
+select the Extras to use.
+
 Choose a **Script language** and **Show scripts** to list only scripts for that site
 language.
 
@@ -489,6 +500,16 @@ IDs. Add `--layout` to open the pages in Chromium at 390 and 1280 pixels. This
 needs Node.js and Playwright. It also looks for sideways scrolling, controls that
 overlap or are too small, and controls without a visible focus.
 `--language es` or `fr` picks a language, and `--screenshots FOLDER` saves pictures.
+
+## Bugs and diagnostics
+
+Sign in as an editor and open **Bugs** between **Preferences** and **Help**.
+Check the catalog format, folder permissions, reload status, script count and
+template availability. The page checks up to 100 linked posters and 50 templates.
+Reproduce a problem, then choose **Refresh**, **Errors only** or **Download log**.
+The server keeps the latest 250 requests in memory across sessions until restart.
+Entries include UTC time, route pattern, status, response timing and available
+exception type and code location. They omit request values and exception messages.
 
 ## Preferences, Help and updates
 

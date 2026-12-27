@@ -14,6 +14,7 @@ from amc.application import CatalogService
 from amc.model import Movie
 from amc.script_pictures import SCRIPT_PICTURES
 from amc.storage import load
+from amc.supplementary import paste_extras
 
 UNIT = b"unit Helper;\nconst Text='old';\nend."
 NEW_UNIT = b"unit Helper;\nconst Text='new <b>';\nend."
@@ -359,3 +360,67 @@ def test_script_preferences_are_scoped_to_the_session_and_script(service, folder
         cookie, _ = login(request)
         assert mode(cookie) == b"1"
         assert b"Recent scripts:" in request("/manage/scripts", cookie=cookie)[2]
+
+
+def test_script_compatibility_checks_units_and_branches_without_running(service, folder):
+    service.add(Movie(title="Heat"))
+    (folder / "helper.pas").write_text(
+        "unit Helper; procedure Download; begin GetPage('https://example.test/'); end; "
+        "begin Launch('private-name', ''); end."
+    )
+    (folder / "review.ifs").write_text(
+        "(*\n[Options]\nInvalid=bad|value\n*)\nuses Helper; var log: TStringList; "
+        "begin if ShowConfirmation('Run?') then log.SaveToFile('report.txt'); end."
+    )
+    (folder / "local.ifs").write_text(
+        "procedure Launch; begin end; begin Launch; {GetPage('ignored')} "
+        "SetField(fieldComments, 'AddMovie()'); end."
+    )
+    with editor_server(service, scripts_dir=folder) as request:
+        cookie, _ = login(request)
+        path = "/manage/scripts?script=review.ifs"
+        status, _, page = request(path, cookie=cookie)
+        assert status == 200 and b"Script compatibility" in page
+        assert b"Unsupported operations <code>launch</code>" in page
+        assert b"Web requests need a response recording" in page
+        assert b"Choose input files" in page
+        assert b"Run in the background to answer prompts" in page
+        assert b"Some script settings could not be read" in page
+        assert b"private-name" not in page and b"Preview script" in page
+        assert b"Operaciones no admitidas" in request(path, cookie=cookie, language="es")[2]
+        page = request("/manage/scripts?script=local.ifs", cookie=cookie)[2]
+        assert b"Syntax and shared units checked" in page
+        assert b"Unsupported operations" not in page
+        assert b"Web requests need" not in page
+        assert not load(service.path).get(1).comments
+
+
+def test_script_selects_extras_for_one_unchanged_movie(service, folder):
+    movie = paste_extras(Movie(title="Heat"), [{"title": "<A>"}, {"title": "B"}], xml=False)
+    service.add(movie)
+    service.add(Movie(title="Other"))
+    (folder / "choose.ifs").write_text(
+        "begin if IsExtraSelected(1) then SetField(fieldComments, 'Second only'); end."
+    )
+    with editor_server(service, scripts_dir=folder) as request:
+        cookie, csrf = login(request)
+        page = request("/manage/scripts?script=choose.ifs&numbers=1", cookie=cookie)[2]
+        assert b"script_extra_1" in page and b"&lt;A&gt;" in page
+        form = {
+            "csrf": csrf,
+            "script": "choose.ifs",
+            "numbers": "1",
+            "extra_revision": field(page, "extra_revision"),
+            "script_extra_2": "1",
+        }
+
+        def preview(**changes):
+            return request("/manage/scripts/preview", cookie=cookie, form={**form, **changes})
+
+        assert preview(numbers="1,2")[0] == 422
+        assert preview(numbers="2")[0] == 422
+        assert preview(extra_revision="")[0] == 422
+        assert b"Second only" in preview()[2]
+        service.replace(1, Movie(title="Changed"))
+        assert preview()[0] == 422
+        assert not load(service.path).get(1).comments

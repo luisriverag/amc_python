@@ -1065,6 +1065,98 @@ def test_original_imdb_actor_script_replays_credits_into_extras(tmp_path: Path, 
         assert base64.b64decode(record["picture_base64"]) == image.getvalue()
 
 
+@pytest.mark.parametrize(
+    ("layout", "storage"),
+    [(0, "store"), (1, "catalog_folder"), (2, "pictures_folder"), (2, "link")],
+)
+def test_imdb_actor_replaces_only_the_selected_picture(tmp_path, layout, storage):
+    import base64
+    import io
+
+    from PIL import Image
+
+    from amc.script_pictures import apply_previews
+    from amc.supplementary import paste_extras
+
+    def png(color):
+        data = io.BytesIO()
+        Image.new("RGB", (4, 4), color).save(data, format="PNG")
+        return base64.b64encode(data.getvalue()).decode()
+
+    old, new = png("blue"), png("red")
+    script = SWAP_FIELDS.parents[1] / "scripts" / "IMDB (Actor images).ifs"
+    lines = script.read_bytes().decode("cp1252").splitlines()
+
+    def post(name, response):
+        query = next(line for line in lines if f"{name} =" in line).split("'")[1]
+        body = query.replace("replace_imdbid", "tt1234567").replace("replace_max_actors", "25")
+        return {
+            "method": "POST",
+            "url": "https://api.graphql.imdb.com",
+            "body": body.replace("replace_nameid", "nm12345"),
+            "response": json.dumps(response, separators=(",", ":")),
+        }
+
+    image = {"url": "https://example.test/actor._V1_.jpg"}
+    actor = {"id": "nm12345", "primaryImage": image}
+    credits = {"edges": [{"node": {"name": actor}}]}
+    rows = [post("Query_Actors_With_Images", {"data": {"title": {"credits": credits}}})]
+    url = "https://example.test/actor"
+    if layout:
+        dimensions = {**image, "width": 800, "height": 600}
+        rows.append(post("Query_Actor_Image", {"data": {"name": {"primaryImage": dimensions}}}))
+        url += "._V1_UY450_CR150,0,300,450_.jpg"
+    rows.append({"method": "GET", "url": url, "picture_base64": new})
+    recording = tmp_path / "responses.json"
+    recording.write_text(json.dumps(rows))
+    service = CatalogService(tmp_path / "actors.amc")
+    record = {"category": "Actors", "title": "Actor", "url": "nm12345", "picture_base64": old}
+    service.add(
+        paste_extras(
+            Movie(original_title="Example", url="https://www.imdb.com/title/tt1234567/"),
+            [dict(record, title="Other", url="nm99999", picture_base64=new), record],
+            xml=False,
+        )
+    )
+    key = "native_supplementary_records"
+    before = load(service.path).get(1)
+    original, selected = before.extras[key]
+    options = {"BatchMode": 2, "SelectionMode": 1, "NumberOfActors": 5, "ImageLayout": layout}
+    result = preview_catalog_script(
+        script, before, options=options, responses=recording, selected_extras=(1,)
+    )
+    assert result.extra_origins == (0, 1)
+    assert result.movie.extras[key][1]["picture_base64"] == new
+    assert before == load(service.path).get(1)
+    apply_previews(service, [result], storage)
+    kept, replaced = load(service.path).get(1).extras[key]
+    assert kept == original
+    assert replaced["url"] == selected["url"] and replaced["title"] == selected["title"]
+    if storage == "store":
+        assert replaced["picture_base64"] == new
+    else:
+        folder = tmp_path if storage == "catalog_folder" else tmp_path / "actors_pics"
+        link = Path(replaced["picture_path"].replace("\\", "/"))
+        assert link.is_absolute() == (storage == "link")
+        assert (folder / link.name).read_bytes() == base64.b64decode(new)
+        assert not replaced.get("picture_base64")
+    service.undo()
+    assert load(service.path).get(1) == before
+
+
+def test_extra_selection_is_per_movie_and_validated(tmp_path):
+    script = tmp_path / "select.ifs"
+    script.write_text("begin if IsExtraSelected(0) then SetField(fieldComments, 'chosen'); end.")
+    movie = Movie(number=1, extras={"native_supplementary_records": [{"checked": True}]})
+    session = ScriptSession()
+    chosen = preview_catalog_script(script, movie, session=session, selected_extras=(0,))
+    assert chosen.movie.comments == "chosen"
+    assert not preview_catalog_script(script, movie, session=session).changes
+    for invalid in (-1, 1, False):
+        with pytest.raises(ValueError, match="Selected Extra"):
+            preview_catalog_script(script, movie, selected_extras=(invalid,))
+
+
 def test_script_field_iteration_and_batch_state(tmp_path):
     path = tmp_path / "batch.ifs"
     path.write_text("""begin
@@ -1668,3 +1760,25 @@ def test_cli_batch_failure_saves_nothing(tmp_path, capsys):
         == EXIT_ERROR
     )
     assert service.path.read_bytes() == before
+
+
+def test_cli_selects_extras_with_movie_revision(tmp_path, capsys):
+    service = CatalogService(tmp_path / "catalog.json")
+    records = [{"title": "First"}, {"title": "Second"}]
+    service.add(Movie(title="Heat", extras={"native_supplementary_records": records}))
+    service.add(Movie(title="Other"))
+    script = tmp_path / "choose.ifs"
+    script.write_text(
+        "begin if IsExtraSelected(1) then SetField(fieldComments, GetExtraField(1, eTitle)); end."
+    )
+    command = ["-c", str(service.path), "run-script", str(script), "1"]
+    assert main([*command, "--list-extras"]) == 0
+    listed = json.loads(capsys.readouterr().out)
+    assert listed["extras"][1]["title"] == "Second"
+    args = ["--extra", "2", "--apply"]
+    assert main([*command, *args]) == EXIT_ERROR
+    args += ["--extra-revision", listed["revision"]]
+    assert main([*command, "2", *args]) == EXIT_ERROR
+    assert main([*command, *args]) == 0
+    assert load(service.path).get(1).comments == "Second"
+    assert main([*command, *args]) == EXIT_ERROR

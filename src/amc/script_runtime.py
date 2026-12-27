@@ -2484,14 +2484,14 @@ def _pinned_units(path: Path, source: str) -> dict[str, str]:
     return units
 
 
-def validate_catalog_script(
+def _validated_program(
     path: Path, *, units_dir: Path | None = None, fallback_units_dir: Path | None = None
-) -> None:
+) -> tuple[_ScriptScope, list[_ScriptScope]]:
     """Parse a legacy script and its local dependencies without executing either."""
     try:
         fallback = fallback_units_dir.resolve() if fallback_units_dir is not None else None
         source = _read_source(path)
-        _load_program(
+        return _load_program(
             source,
             (units_dir or path.parent).resolve(),
             fallback,
@@ -2499,6 +2499,38 @@ def validate_catalog_script(
         )
     except RecursionError as error:
         raise ValueError("script nesting limit reached") from error
+
+
+def validate_catalog_script(
+    path: Path, *, units_dir: Path | None = None, fallback_units_dir: Path | None = None
+) -> None:
+    """Parse a legacy script and its local dependencies without executing either."""
+    _validated_program(path, units_dir=units_dir, fallback_units_dir=fallback_units_dir)
+
+
+def inspect_catalog_operations(path: Path) -> set[str]:
+    """Collect possible calls from parsed statements, including unexecuted branches.
+
+    Do not scan source text. Comments, quoted strings and script-defined routines
+    can all contain names that would otherwise look like calls to the host.
+    """
+    main, units = _validated_program(path)
+    operations: set[str] = set()
+    for scope in (main, *units):
+        pending = list(scope.body)
+        for owner, routine in scope.routines.values():
+            if owner is scope:
+                pending.extend(routine[-1])
+        while pending:
+            node = pending.pop()
+            if isinstance(node, tuple) and node:
+                if node[0] == "call" and node[1] not in scope.routines:
+                    operations.add(node[1])
+                elif node[0] == "member":
+                    operations.add("." + node[2])
+            if isinstance(node, (tuple, list)):
+                pending.extend(child for child in node if isinstance(child, (tuple, list)))
+    return operations
 
 
 def review_script_update(
@@ -2586,11 +2618,17 @@ class ScriptSession:
         return self.host.files.exports() if self.host is not None else ()
 
 
+def extra_revision(movie: Movie) -> str:
+    """Bind positional script selections to the movie shown at selection time."""
+    return hashlib.sha256(json.dumps(movie.to_dict(), sort_keys=True).encode()).hexdigest()
+
+
 def preview_catalog_script(
     path: Path,
     movie: Movie,
     *,
     selected_fields: tuple[str, ...] = (),
+    selected_extras: tuple[int, ...] = (),
     choose_field: Callable[[tuple[str, ...]], int | None] | None = None,
     options: dict[str, int] | None = None,
     parameters: dict[str, str] | None = None,
@@ -2619,7 +2657,8 @@ def preview_catalog_script(
     """Run a script against one movie and return its proposed changes.
 
     Pass the same *session* for each movie of a batch. As in AMC, script variables
-    then keep their values from one movie to the next.
+    then keep their values from one movie to the next. *selected_extras* contains
+    zero-based native Extra indices for this movie only, independent of check marks.
     """
     if cancelled is not None and cancelled():
         raise ScriptCancelled()
@@ -2682,6 +2721,10 @@ def preview_catalog_script(
                 session.host, session.source = host, source
         if not 0 <= iteration < iteration_count:
             raise ValueError("invalid script iteration")
+        for index in selected_extras:
+            if type(index) is not int or not 0 <= index < len(host.extras):
+                raise ValueError("Selected Extra is not in this movie.")
+            host.extras[index].selected = True
         host.iteration = iteration
         host.iteration_count = iteration_count
         if batch_static is not None:

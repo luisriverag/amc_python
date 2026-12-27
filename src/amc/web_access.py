@@ -69,7 +69,7 @@ ROUTES: tuple[Route, ...] = (
     *_routes("GET", READ, "/poster/{number}/extra/{position}", "/share.png"),
     *_routes("GET", READ, "/statistics", "/statistics.svg", "/statistics.png"),
     *_routes("GET", READ, "/statistics.csv", "/loans", "/loan-history", "/loan-history.tsv"),
-    *_routes("GET", READ, "/reports", "/print", "/preferences", "/help", "/about"),
+    *_routes("GET", READ, "/reports", "/print", "/preferences", "/bugs", "/help", "/about"),
     *_routes("GET", READ, "/shortcuts"),
     *_routes("GET", READ, f"{_API}/openapi.json", f"{_API}/catalog", f"{_API}/stats"),
     *_routes("GET", READ, f"{_API}/movies", f"{_API}/movies/{{number}}"),

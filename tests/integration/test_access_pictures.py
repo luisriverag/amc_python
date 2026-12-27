@@ -235,3 +235,65 @@ def test_startup_names_the_option(folders, capsys, monkeypatch):
     with pytest.raises(SystemExit):
         web.main([str(service.path), OPTION, folder + "-gone"])
     assert "this folder does not exist" in capsys.readouterr().err
+
+
+def test_moved_amc_pictures_keep_their_named_folder_over_a_loose_file(tmp_path):
+    service = CatalogService(tmp_path / "RPlex_Mov.amc")
+    link = r"D:\Archive\RPlex_Mov.amc_pics\RPlex_Mov_10.jpg"
+    service.add(Movie(title="Ten", picture=link))
+    pictures = tmp_path / "RPLEX_MOV.AMC_PICS"
+    pictures.mkdir()
+    (pictures / "rplex_mov_10.JPG").write_bytes(png("blue"))
+    (tmp_path / "RPlex_Mov_10.jpg").write_bytes(png("red"))
+    before = service.path.read_bytes()
+    with web_server(service.path) as (_, request):
+        for route in ("/poster/1", "/api/v1/movies/1/picture"):
+            status, _, data = request(route)
+            assert status == 200 and data == png("blue")
+        assert b"Archive" not in request("/movie/1")[2]
+    assert service.path.read_bytes() == before
+
+
+def test_relocated_amc_pictures_in_explicit_server_folders(folders):
+    service = CatalogService(folders / "catalog" / "RPlex_Mov.amc")
+    link = r"C:\Old\RPlex_Mov.amc_pics\Posters\RPlex_Mov_10.jpg"
+    records = [{"title": "Extra", "picture_path": link}]
+    service.add(paste_extras(Movie(title="Ten", picture=link), records, xml=False))
+    roots = [folders / name / "RPlex_Mov.amc_pics" for name in ("elsewhere", "catalog-2")]
+    for root in roots:
+        (root / "POSTERS").mkdir(parents=True)
+        (root / "POSTERS" / "rplex_mov_10.JPG").write_bytes(png("blue"))
+    with web_server(service.path) as (_, request):
+        assert request("/poster/1")[0] == 404
+    for allowed in (roots[0], roots[0].parent):
+        with web_server(service.path, picture_folders=(allowed,)) as (_, request):
+            for route in ("/poster/1", "/poster/1/extra/1"):
+                status, _, data = request(route)
+                assert status == 200 and data == png("blue")
+    with web_server(service.path, picture_folders=tuple(roots)) as (_, request):
+        assert request("/poster/1")[0] == 404
+
+
+def test_moved_amc_bare_poster_links_use_the_catalog_picture_folder(folders):
+    service = CatalogService(folders / "catalog" / "RPlex_Mov.amc")
+    service.add(Movie(title="Ten", picture="RPlex_Mov_10.jpg"))
+    pictures = folders / "elsewhere" / "rplex_mov.amc_pics"
+    pictures.mkdir()
+    (pictures / "RPLEX_MOV_10.JPG").write_bytes(png())
+    with web_server(service.path, picture_folders=(pictures,)) as (_, request):
+        assert request("/poster/1")[0] == 200
+
+
+def test_rebased_amc_pictures_do_not_follow_links_outside_allowed_folders(folders):
+    service = CatalogService(folders / "catalog" / "RPlex_Mov.amc")
+    link = r"D:\Movies\RPlex_Mov.amc_pics\POSTERS\elsewhere.png"
+    service.add(Movie(title="Ten", picture=link))
+    pictures = folders / "catalog-2" / "rplex_mov.amc_pics"
+    pictures.mkdir()
+    try:
+        (pictures / "posters").symlink_to(folders / "elsewhere", target_is_directory=True)
+    except OSError:
+        pytest.skip("This account cannot make links.")
+    with web_server(service.path, picture_folders=(pictures,)) as (_, request):
+        assert request("/poster/1")[0] == 404
+        assert request("/api/v1/movies/1/picture")[0] == 404

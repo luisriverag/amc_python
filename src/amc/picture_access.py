@@ -87,7 +87,9 @@ class PictureAccess:
 
     def find(self, link: str, names: FolderNames | None = None) -> Path | None:
         """Return the file of a link, or None when it is missing or not allowed."""
-        found = linked_picture_path(link, self.catalog, names, self.allows)
+        found = linked_picture_path(
+            link, self.catalog, names, self.allows, picture_folders=self.folders
+        )
         return None if found is None else found.resolve()
 
     def keeps(self, link: str) -> bool:

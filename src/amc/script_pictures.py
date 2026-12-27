@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
@@ -27,23 +28,33 @@ _PICTURE = "native_picture_base64"
 _RECORDS = "native_supplementary_records"
 
 
-def new_pictures(before: Movie, after: Movie) -> set[tuple[int, int | None]]:
+def new_pictures(
+    before: Movie, after: Movie, origins: tuple[int | None, ...] = ()
+) -> set[tuple[int, int | None]]:
     """Return the places of the stored pictures that *before* does not have."""
     found: set[tuple[int, int | None]] = set()
     data = after.extras.get(_PICTURE)
     if data and data != before.extras.get(_PICTURE):
         found.add((after.number, None))
-    known = {
-        record.get("picture_base64")
-        for record in before.extras.get(_RECORDS, [])
-        if isinstance(record, dict)
-    }
+    previous = before.extras.get(_RECORDS, [])
     records = after.extras.get(_RECORDS, [])
+    # Each old image can account for only one Extra. Prefer exact origins when
+    # available, especially if a replacement is identical to another actor's photo.
+    known = Counter(record.get("picture_base64") for record in previous if isinstance(record, dict))
     for position, row in enumerate(supplementary_rows(after)):
-        if row.fragment is None:
-            data = records[row.index].get("picture_base64")
-            if data and data not in known:
-                found.add((after.number, position))
+        if row.fragment is not None:
+            continue
+        data = records[row.index].get("picture_base64")
+        if not data:
+            continue
+        if origins:
+            origin = origins[row.index]
+            if origin is not None and data == previous[origin].get("picture_base64"):
+                continue
+        elif known[data]:
+            known[data] -= 1
+            continue
+        found.add((after.number, position))
     return found
 
 
@@ -69,8 +80,9 @@ def apply_previews(
 
     places: set[tuple[int, int | None]] = set()
     if storage != "store":
-        for movie in movies:
-            places |= new_pictures(service.catalog.get(movie.number), movie)
+        for preview in previews:
+            movie = preview.movie
+            places |= new_pictures(service.catalog.get(movie.number), movie, preview.extra_origins)
     if not places:
         save([])
         return PictureResult()

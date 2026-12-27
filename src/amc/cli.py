@@ -1004,6 +1004,23 @@ def parser() -> argparse.ArgumentParser:
     )
     add_scope_options(run_script)
     run_script.add_argument(
+        "--list-extras",
+        action="store_true",
+        help="list one movie's Extras and revision without running",
+    )
+    run_script.add_argument(
+        "--extra",
+        action="append",
+        type=int,
+        default=[],
+        metavar="NUMBER",
+        help="select a one-based Extra for one movie (repeatable, see --list-extras)",
+    )
+    run_script.add_argument(
+        "--extra-revision",
+        help="revision from --list-extras, required to apply or export selected Extras",
+    )
+    run_script.add_argument(
         "--pictures",
         choices=tuple(SCRIPT_PICTURES),
         default="store",
@@ -1228,13 +1245,39 @@ def _run(args: argparse.Namespace) -> int:
     catalog = service.catalog
     if args.command == "run-script":
         from .script_files import load_script_inputs, write_script_export
-        from .script_runtime import ScriptSession, preview_catalog_script
+        from .script_runtime import ScriptSession, extra_revision, preview_catalog_script
         from .scripts import keyring_parameter
 
         if args.apply and (args.output_file or args.export_zip):
             raise ValueError("Apply catalog changes and export script files in separate runs.")
         if args.export_zip and not args.output_file:
             raise ValueError("Choose at least one approved --output-file for --export-zip.")
+        if args.list_extras or args.extra or args.extra_revision is not None:
+            if len(args.numbers) != 1 or args.checked or args.all or args.expression:
+                raise ValueError("Choose one movie number for script Extras.")
+            target = catalog.get(args.numbers[0])
+            revision = extra_revision(target)
+            if args.list_extras:
+                if args.apply or args.export_zip or args.extra or args.extra_revision is not None:
+                    raise ValueError("List Extras separately before selecting them.")
+                extra_rows = [
+                    {
+                        "number": index,
+                        "title": row.get("title", ""),
+                        "category": row.get("category", ""),
+                    }
+                    for index, row in enumerate(
+                        target.extras.get("native_supplementary_records", []), 1
+                    )
+                ]
+                print(json.dumps({"revision": revision, "extras": extra_rows}, ensure_ascii=False))
+                return EXIT_SUCCESS
+            if not args.extra or len(set(args.extra)) != len(args.extra):
+                raise ValueError("Choose each Extra once.")
+            if (args.apply or args.export_zip or args.extra_revision is not None) and (
+                args.extra_revision != revision
+            ):
+                raise ValueError("Use --list-extras and pass the current --extra-revision.")
         parameters = dict(_assignments(args.parameter, "script parameter"))
         for parameter, account in _assignments(args.keyring, "keyring parameter"):
             parameters[parameter] = keyring_parameter(account)
@@ -1259,6 +1302,7 @@ def _run(args: argparse.Namespace) -> int:
                 session=script_session,
                 catalog_name=Path(args.catalog).name,
                 selected_fields=tuple(args.field),
+                selected_extras=tuple(number - 1 for number in args.extra),
                 options={
                     name: int(value) for name, value in _assignments(args.option, "script option")
                 },
@@ -1489,7 +1533,9 @@ def _run(args: argparse.Namespace) -> int:
             placement = "store" if args.import_pictures == "embed" else "absolute"
         if args.import_pictures:
             # Deferred picture placement needs the full path until the movie is saved.
-            entries = [(path.absolute() if placement else path, m) for path, m in zip(paths, movies)]
+            entries = [
+                (path.absolute() if placement else path, m) for path, m in zip(paths, movies)
+            ]
             movies = attach_media_pictures(
                 entries,
                 embed=args.import_pictures == "embed" and not args.pictures_as_extras,

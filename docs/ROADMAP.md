@@ -40,7 +40,7 @@ Use these smaller deliverables for implementation and repeatable local or CI che
 | Area | Pending work that can proceed with synthetic fixtures or available runners | Completion check |
 | --- | --- | --- |
 | Script compatibility | Add recorded no-match, multiple-result, detail, and artwork responses for priority bundled importers. Fix the Pascal and host operations these expose. Exercise cancellation, locked fields, preview, apply, reopen, and Undo. Keep per-script status and original bytes visible. | Run without provider access and report the 242-script sweep with the exact recordings and source revisions. |
-| Script management | Done: review and install a script with its shared units as one step, undo an interrupted update, and go back to an older version. Next: expand browser visibility of supported scripts and unsupported operations. | An interrupted update leaves the earlier runnable revision in place. |
+| Script management | Done: review and install a script with its shared units as one step, undo an interrupted update, and go back to an older version. The browser checks selected scripts and companion units and flags unsupported operations before preview. | An interrupted update leaves the earlier runnable revision in place. |
 | Native catalog and recovery | Expand genuine fixture checks for raw dates, encodings, unknown sections, Extras, and artwork. Exercise long paths, case and normalization clashes, damaged archives, backup retention, and supported conversion warnings. | Compare reopened values and picture bytes and show the original survives each failure. |
 | Catalog sync | Done on the desktop and command line: settle deletion versus edit, copy new movies, pair by hand with custom fields and retired IDs, compare loans, pictures, Extras and settings, save the common copy, and undo. Done in the browser: upload the other and common copies, review differences and download all three catalogs as a ZIP. | A confirmed mapping changes only selected fields. Retry after a stale comparison or a failed second write leaves both catalogs recoverable. |
 | Desktop polish | Exercise browsing, editor shortcuts, filtered selection and Undo at large fonts and narrow sizes. Ask native speakers to review the Spanish and French texts. | Verify keyboard paths and layout with real Tk widgets at several scales and with both languages. |
@@ -780,8 +780,8 @@ Provider execution requires script-by-script verification.
   loop control, and AMC string and HTML helpers.
 - [ ] **Finish the IMDb actor-image importer.** The original script creates
   actor Extras with a simulated GraphQL response, with or without an embedded
-  image. Verify live requests, other image settings, replacement of existing
-  Extras, and equivalent results in original AMC.
+  image. Tests cover replacing selected Extras across four picture storage modes,
+  reopening and Undo. Verify live requests and equivalent results in original AMC.
 
 - [ ] **Extend verified provider coverage.** Use the [per-script ledger](script-results-v1.tsv)
   to track recorded and live workflows for the retained importers. Test

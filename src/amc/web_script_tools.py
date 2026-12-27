@@ -13,7 +13,7 @@ from .script_locks import lockable_fields, locked_fields
 from .script_new import new_script, script_filename
 from .script_pictures import SCRIPT_PICTURES, new_pictures
 from .script_questions import Offer, page_address
-from .script_runtime import save_catalog_script
+from .script_runtime import extra_revision, save_catalog_script
 from .script_updates import (
     ORIGINS,
     PUBLISHER,
@@ -28,7 +28,7 @@ from .script_updates import (
     review_back,
 )
 from .script_versions import script_versions
-from .scripts import ScriptMergePreview
+from .scripts import ScriptInfo, ScriptMergePreview
 from .web_edit import post_form, text_input
 from .web_tools import _box, _choice
 
@@ -78,6 +78,52 @@ def scope_fields(scope: str, numbers: str, after: str, catalog_query: str) -> st
         + _hidden(catalog_query=catalog_query)
         + note
     )
+
+
+def extra_picker(script: str, language: str, movie: Movie | None) -> tuple[str, str]:
+    """Return a separate GET form and check boxes for the preview POST form."""
+    lookup = (
+        "<form method='get' action='/manage/scripts'>"
+        + _hidden(script=script, language=language)
+        + text_input("numbers", "Movie number", movie.number if movie else "", kind="number")
+        + "<button>Show Extras for this movie</button></form>"
+    )
+    if movie is None:
+        return lookup, ""
+    records = movie.extras.get("native_supplementary_records", [])
+    if not records:
+        return lookup, "<p>No Extras for this script.</p>"
+    boxes = "".join(
+        _box(
+            f"script_extra_{index}",
+            f"{index}. {html.escape(str(record.get('title', ''))[:120])} "
+            f"({html.escape(str(record.get('category', ''))[:80])})",
+        )
+        for index, record in enumerate(records, 1)
+    )
+    return lookup, (
+        "<fieldset><legend>Select Extras for this script</legend>"
+        + _hidden(extra_revision=extra_revision(movie))
+        + boxes
+        + "</fieldset>"
+    )
+
+
+def selected_script_extras(
+    form: Mapping[str, str], scope: str, movies: Sequence[Movie]
+) -> tuple[int, ...]:
+    selected = tuple(
+        int(key.removeprefix("script_extra_")) - 1
+        for key in form
+        if key.startswith("script_extra_")
+    )
+    if selected and (
+        scope != "Selected"
+        or len(movies) != 1
+        or form.get("extra_revision") != extra_revision(movies[0])
+    ):
+        raise ValueError("Movie selection or Extras changed. Show the Extras again.")
+    return selected
 
 
 def movie_part(movies: Sequence[Movie], after: str, limit: int) -> tuple[list[Movie], int]:
@@ -184,6 +230,69 @@ def manager_tools(names: Sequence[str], scripts: Mapping[str, Path], csrf: str) 
             text_input("name", "File name of the script") + "<button>Make script</button>",
         )
         + "</details>"
+    )
+
+
+def script_compatibility(info: ScriptInfo, operations: set[str]) -> str:
+    """Show requirements of the selected script without claiming that every branch works."""
+    notes = []
+    blocked = sorted(operations & {"launch", "addmovie", "newmovie", "deletemovie"})
+    if blocked:
+        notes.append(
+            "<li class='warning'>Unsupported operations <code>"
+            + ", ".join(blocked)
+            + "</code></li>"
+        )
+    if operations & {
+        "getpage",
+        "getpage2",
+        "getpage3",
+        "getpage4",
+        "getpage5",
+        "postpage",
+        "postpage2",
+        "postpage3",
+        "getpicture",
+        "getpicture2",
+        "getpicture3",
+        "getextrapicture",
+        "getextrapicture2",
+    }:
+        notes.append("<li>Web requests need a response recording, including any pictures.</li>")
+    if operations & {
+        ".loadfromfile",
+        ".savetofile",
+        "importpicture",
+        "importpicture2",
+        "exportpicture",
+        "importextrapicture",
+        "importextrapicture2",
+        "exportextrapicture",
+        "copyfile",
+        "movefile",
+    }:
+        notes.append("<li>Choose input files and name any allowed outputs before previewing.</li>")
+    if operations & {
+        "acceptlicense",
+        "showwarning",
+        "showconfirmation",
+        "input",
+        "picktreeexec",
+        "picktreeexec2",
+        "picktreeexec3",
+        "picktreeexec4",
+        "picklistexec",
+        "picklistexec2",
+    }:
+        notes.append("<li>Run in the background to answer prompts.</li>")
+    if info.metadata_warnings:
+        notes.append(
+            "<li>Some script settings could not be read. Check the script properties.</li>"
+        )
+    return (
+        "<h3>Script compatibility</h3>"
+        "<p>Syntax and shared units checked. Preview to test the operations used by your options.</p>"
+        + (f"<ul>{''.join(notes)}</ul>" if notes else "")
     )
 
 

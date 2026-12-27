@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 from collections import OrderedDict
 from collections.abc import Mapping
+from pathlib import Path
 from threading import Lock
 from urllib.parse import parse_qs, urlencode
 
@@ -17,6 +18,7 @@ from .catalog import Catalog
 from .custom_fields import custom_field_definitions
 from .entry_file import EntryFile
 from .html_template import template_tags
+from .web_catalog_templates import card_source, catalog_templates, local_card
 from .web_edit import post_form, text_input
 from .web_template import Served, preview_template
 
@@ -55,7 +57,8 @@ def revision(text: str | None) -> str:
 class TemplateStore:
     """Saved templates of the file, or of one session when the server has no file."""
 
-    def __init__(self, file: EntryFile) -> None:
+    def __init__(self, file: EntryFile, catalog: Path | None = None) -> None:
+        self.catalog_path = catalog
         self.file = file
         self._sessions: OrderedDict[str, dict[str, str]] = OrderedDict()
         self._lock = Lock()
@@ -71,6 +74,10 @@ class TemplateStore:
         templates = self.all(session)
         for name, source in templates.items():
             if name.casefold() == "movie":
+                return source
+        if self.catalog_path is not None:
+            source = local_card(self.catalog_path)
+            if source:
                 return source
         cards = [source for source in templates.values() if "$$ITEM_BEGIN" not in source]
         return cards[0] if len(cards) == 1 else ""
@@ -142,6 +149,23 @@ def template_page(
     templates = store.all(session)
     name = (form or {}).get("name") or parse_qs(query).get("template", [""])[0]
     text = templates.get(name, STANDARD)
+    disk = catalog_templates(store.catalog_path) if store.catalog_path else {}
+    selected = parse_qs(query).get("file", [""])[0]
+    local = ""
+    if disk:
+        local = (
+            "<h2>Catalog templates</h2><ul>"
+            + "".join(
+                f"<li><a href='{PATH}?{html.escape(urlencode({'file': key}))}'>{html.escape(key)}</a></li>"
+                for key in disk
+            )
+            + "</ul><p>Save a copy as Movie to use it for movie links.</p>"
+        )
+    if selected and form is None:
+        if selected not in disk:
+            raise ValueError("Choose a catalog template.")
+        text = card_source(disk[selected])
+        name = "Movie"
     seen = revision(templates.get(name))
     first = str(next((movie.number for movie in catalog), 1))
     number = parse_qs(query).get("number", [first])[0]
@@ -167,7 +191,8 @@ def template_page(
     return (
         "<p>A movie list between $$ITEM_BEGIN and $$ITEM_END shows up to 25 movies, "
         "starting with the chosen movie. Use $$ITEM_PICTURE to show pictures.</p>"
-        f"<h2>Saved templates</h2><p>{kept}</p>"
+        + local
+        + f"<h2>Saved templates</h2><p>{kept}</p>"
         + (f"<ul>{links}</ul>" if links else "<p>No saved templates.</p>")
         + post_form(
             PATH,

@@ -1,6 +1,66 @@
 """Spanish and French texts of the web pages that everyone can see."""
 
 WEB_TEXTS = {
+    "Catalog folder": ("Carpeta del catálogo", "Dossier du catalogue"),
+    "Bugs": ("Errores", "Bogues"),
+    "Server checks": ("Diagnóstico del servidor", "Diagnostic du serveur"),
+    "Catalog format": ("Formato del catálogo", "Format du catalogue"),
+    "Catalog file": ("Archivo del catálogo", "Fichier du catalogue"),
+    "Found": ("Encontrado", "Trouvé"),
+    "Missing": ("Falta", "Absent"),
+    "Writable": ("Escritura permitida", "Écriture autorisée"),
+    "Read-only": ("Solo lectura", "Lecture seule"),
+    "Enabled": ("Activada", "Activée"),
+    "Reload": ("Recarga", "Rechargement"),
+    "Failed": ("Error", "Échec"),
+    "Picture folder": ("Carpeta de imágenes", "Dossier des images"),
+    "Recent requests": ("Solicitudes recientes", "Requêtes récentes"),
+    "The latest 250 requests are kept in memory until restart. Times are UTC. Request values and exception messages are omitted.": (
+        "Las últimas 250 solicitudes se guardan en memoria hasta el reinicio. Las horas están en UTC. Se omiten los valores y mensajes de excepción.",
+        "Les 250 dernières requêtes restent en mémoire jusqu’au redémarrage. Les heures sont en UTC. Les valeurs et messages d’exception sont omis.",
+    ),
+    "Refresh": ("Actualizar", "Actualiser"),
+    "Errors only": ("Solo errores", "Erreurs uniquement"),
+    "Download log": ("Descargar registro", "Télécharger le journal"),
+    "No matching requests.": ("No hay solicitudes coincidentes.", "Aucune requête correspondante."),
+    "This server is read-only. Start the Docker editor to enable editing and logs.": (
+        "Servidor de solo lectura. Inicia el editor de Docker para editar y consultar los registros.",
+        "Serveur en lecture seule. Démarrez l’éditeur Docker pour modifier le catalogue et consulter les journaux.",
+    ),
+    "Sign in as an editor to view diagnostics and manage the catalog.": (
+        "Inicia sesión como editor para ver el diagnóstico y gestionar el catálogo.",
+        "Connectez-vous comme éditeur pour consulter le diagnostic et gérer le catalogue.",
+    ),
+    "This catalog format is read-only. Save a working copy as AMC 4.2 or JSON.": (
+        "Este formato es de solo lectura. Guarda una copia de trabajo en AMC 4.2 o JSON.",
+        "Ce format est en lecture seule. Enregistrez une copie de travail en AMC 4.2 ou JSON.",
+    ),
+    "Reload failed. The last readable copy is still displayed.": (
+        "Error al recargar. Se muestra la última copia legible.",
+        "Échec du rechargement. La dernière copie lisible reste affichée.",
+    ),
+    "The server needs write access to the catalog directory to save changes.": (
+        "El servidor necesita permiso de escritura en la carpeta del catálogo para guardar cambios.",
+        "Le serveur doit pouvoir écrire dans le dossier du catalogue pour enregistrer les modifications.",
+    ),
+    "Poster links checked": ("Enlaces de carteles comprobados", "Liens d’affiches vérifiés"),
+    "Unresolved poster links": (
+        "Enlaces de carteles sin resolver",
+        "Liens d’affiches introuvables",
+    ),
+    "Usable template files": (
+        "Archivos de plantilla utilizables",
+        "Fichiers de modèles utilisables",
+    ),
+    "More movie fields and Extras": (
+        "Más campos de película y extras",
+        "Autres champs du film et suppléments",
+    ),
+    "Catalog templates": ("Plantillas del catálogo", "Modèles du catalogue"),
+    "Save a copy as Movie to use it for movie links.": (
+        "Guarda una copia como Movie para usarla en los enlaces de películas.",
+        "Enregistrez une copie sous le nom Movie pour les liens des films.",
+    ),
     "Sync uploaded copies": ("Sincronizar copias subidas", "Synchroniser les copies envoyées"),
     "Download both working copies and the updated common copy as a ZIP. The server catalog stays unchanged. Linked pictures are not included.": (
         "Descarga las dos copias de trabajo y la copia común actualizada en un ZIP. El catálogo del servidor no cambia. Las imágenes enlazadas no se incluyen.",

@@ -98,6 +98,8 @@ def linked_picture_path(
     catalog_path: Path,
     names: FolderNames | None = None,
     allowed: Callable[[Path], bool] | None = None,
+    *,
+    picture_folders: tuple[Path, ...] = (),
 ) -> Path | None:
     """Resolve an AMC picture link relative to its catalog, including Windows case.
 
@@ -131,22 +133,45 @@ def linked_picture_path(
                 if _fold(part) == parent_name and index + 1 < len(windows_path.parts):
                     candidates.append(root.joinpath(*windows_path.parts[index + 1 :]))
                     break
-    candidates.extend(root / windows_path.name for root in catalog_roots)
-    for candidate in candidates:
+
+    def find(candidate: Path, roots: tuple[Path, ...]) -> Path | None:
         if allowed is not None and not allowed(candidate):
-            continue
+            return None
         if _is_file(candidate):
             return candidate
-        for root in catalog_roots:
+        for root in roots:
             try:
                 relative = candidate.relative_to(root)
             except ValueError:
                 continue
-            recovered = _case_insensitive_path(root, relative, names)
-            if recovered is None or not _is_file(recovered):
-                continue
-            if allowed is None or allowed(recovered):
+            recovered = _case_insensitive_path(root, relative, names, allowed)
+            if recovered is not None and _is_file(recovered):
                 return recovered
+        return None
+
+    for candidate in candidates:
+        if found := find(candidate, catalog_roots + picture_folders):
+            return found
+
+    # Drive and parent directories can change while the AMC picture folder
+    # and its internal layout stay intact. Prefer that suffix to a loose file
+    # with the same basename. Avoid a recursive scan of large poster libraries.
+    if folder_link := _amc_picture_suffix(windows_path, catalog_path):
+        part, *suffix = folder_link
+        for root in catalog_roots:
+            if found := find(root.joinpath(part, *suffix), (root,)):
+                return found
+        matches = set()
+        for root in picture_folders:
+            relative = suffix if _fold(root.name) == _fold(part) else (part, *suffix)
+            if found := find(root.joinpath(*relative), (root,)):
+                matches.add(found.resolve())
+        if matches:
+            return matches.pop() if len(matches) == 1 else None
+
+    for root in catalog_roots:
+        if found := find(root / windows_path.name, (root,)):
+            return found
     # Some AMC catalogs retain a stale relative folder after the catalog and
     # its picture directory are moved together. As a final bounded fallback,
     # locate the stored basename below the catalog directory. Never guess when
@@ -160,7 +185,20 @@ def linked_picture_path(
     return None
 
 
-def _case_insensitive_path(root: Path, relative: Path, names: FolderNames) -> Path | None:
+def _amc_picture_suffix(link: PureWindowsPath, catalog: Path) -> tuple[str, ...]:
+    """Retain the picture directory and any subfolders under it after a move."""
+    if len(link.parts) == 1 and not link.anchor and link.name != "..":
+        return (catalog.stem + ".amc_pics", link.name)
+    for index in range(len(link.parts) - 2, -1, -1):
+        if _fold(link.parts[index]).endswith(".amc_pics"):
+            suffix = link.parts[index:]
+            return () if ".." in suffix else suffix
+    return ()
+
+
+def _case_insensitive_path(
+    root: Path, relative: Path, names: FolderNames, allowed: Callable[[Path], bool] | None
+) -> Path | None:
     current = root
     for part in relative.parts:
         if part in ("", "."):
@@ -175,7 +213,7 @@ def _case_insensitive_path(root: Path, relative: Path, names: FolderNames) -> Pa
             except OSError:
                 return None
         match = names.inside[current].get(_fold(part))
-        if match is None:
+        if match is None or (allowed is not None and not allowed(match)):
             return None
         current = match
     return current

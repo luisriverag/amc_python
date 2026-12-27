@@ -496,6 +496,41 @@ MANAGE_TEXTS = {
     "Block reader": ("Bloquear lector", "Bloquer le lecteur"),
     "{name} is blocked now.": ("{name} está bloqueado ahora.", "{name} est maintenant bloqué."),
     # Scripts.
+    "Show Extras for this movie": (
+        "Mostrar extras de esta película",
+        "Afficher les bonus de ce film",
+    ),
+    "No Extras for this script.": ("No hay extras para este guion.", "Aucun bonus pour ce script."),
+    "Select Extras for this script": (
+        "Elegir extras para este guion",
+        "Choisir les bonus pour ce script",
+    ),
+    "Movie selection or Extras changed. Show the Extras again.": (
+        "Cambió la selección de películas o los extras. Vuelva a mostrar los extras.",
+        "La sélection de films ou les bonus ont changé. Affichez à nouveau les bonus.",
+    ),
+    "Script compatibility": ("Compatibilidad del guion", "Compatibilité du script"),
+    "Syntax and shared units checked. Preview to test the operations used by your options.": (
+        "Sintaxis y unidades compartidas verificadas. Use la vista previa para probar las operaciones de las opciones elegidas.",
+        "Syntaxe et unités partagées vérifiées. Lancez l’aperçu pour tester les opérations liées aux options choisies.",
+    ),
+    "Unsupported operations": ("Operaciones no admitidas", "Opérations non prises en charge"),
+    "Web requests need a response recording, including any pictures.": (
+        "Las solicitudes web requieren una grabación de respuestas que incluya las imágenes.",
+        "Les requêtes web nécessitent un enregistrement des réponses, images comprises.",
+    ),
+    "Choose input files and name any allowed outputs before previewing.": (
+        "Elija los archivos de entrada y nombre las salidas permitidas antes de la vista previa.",
+        "Choisissez les fichiers d’entrée et nommez les sorties autorisées avant l’aperçu.",
+    ),
+    "Run in the background to answer prompts.": (
+        "Ejecute en segundo plano para responder a las preguntas.",
+        "Exécutez en arrière-plan pour répondre aux questions.",
+    ),
+    "Some script settings could not be read. Check the script properties.": (
+        "No se pudieron leer algunos ajustes. Revise las propiedades del guion.",
+        "Certains paramètres sont illisibles. Vérifiez les propriétés du script.",
+    ),
     "Script language": ("Idioma del guion", "Langue du script"),
     "Show scripts": ("Mostrar guiones", "Afficher les scripts"),
     "No scripts are installed on this server.": (

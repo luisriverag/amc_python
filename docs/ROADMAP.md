@@ -93,7 +93,7 @@ The most useful work comes first. The checklist names the exact controls.
 6. **Picture management:** assign pictures from a folder in batch, repair missing links, manage/resize/rename pictures, export all pictures to a folder. The web has single-movie picture upload only.
 7. ~~**Export NFO**~~ — done: batch selection → Export NFO downloads a ZIP of `.nfo` files.
 8. ~~**Portable collection**~~ — done: `/manage/portable`.
-9. **Catalog sync on the web:** one-way and two-way sync between two catalog copies, with conflict review. Done on the desktop; not yet exposed in the browser.
+9. ~~**Catalog sync on the web**~~ — done: `/manage/sync-start` prepares copies; `/manage/sync` shows differences with per-row choice selects and applies them.
 10. ~~**Search site links per movie**~~ — done: detail page already shows links; `/manage/search-sites` lets editors configure them without restarting.
 11. **Script Manager:** stop at each script message on the web, and keep recent scripts on the web between sessions.
 12. **Pictures from media files:** turn the pictures of a media import into Extras.

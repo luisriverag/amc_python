@@ -2345,6 +2345,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         ("html-export", "Export HTML site"),
                         ("portable", "Pack portable ZIP"),
                         ("search-sites", "Search site links"),
+                        ("sync-start", "Prepare catalog for sync"),
+                        ("sync", "Catalog sync"),
                         ("backup", "Backups"),
                         ("duplicates", "Review duplicates"),
                         ("health", "Catalog health check"),
@@ -2626,6 +2628,102 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         "Skip missing picture files (keep link, omit file)</label>"
                         + "<button>Pack archive</button>",
                     ),
+                )
+            elif path == "/manage/sync-start":
+                catalog_dir = service.path.parent
+                stem = service.path.stem
+                self._editor_page(
+                    "Prepare catalog for sync",
+                    post_form(
+                        "/manage/sync-start",
+                        csrf,
+                        mark
+                        + "<p>Assign persistent IDs to every movie and create the common copy "
+                        "(and optionally a second working copy). Do this once before branching.</p>"
+                        + text_input(
+                            "common", "Common copy path (new file)",
+                            str(catalog_dir / f"{stem}_common{service.path.suffix}"),
+                        )
+                        + text_input(
+                            "other", "Second working copy (optional, new file)", ""
+                        )
+                        + "<button>Prepare copies</button>",
+                    ),
+                )
+            elif path == "/manage/sync":
+                params = parse_qs(query, keep_blank_values=True)
+                other_val = params.get("other", [""])[0]
+                common_val = params.get("common", [""])[0]
+                catalog_dir = service.path.parent
+                form_body = (
+                    "<p>Compare this catalog against another working copy using the common base. "
+                    "Review the differences and apply choices.</p>"
+                    + text_input("other", "Other working copy path", other_val)
+                    + text_input("common", "Common copy path", common_val)
+                    + "<button name='action' value='compare'>Compare</button>"
+                )
+                if other_val and common_val:
+                    try:
+                        from .sync import SyncReview
+                        from .sync_review import CHOICES, shown_changes
+                        review = SyncReview(service, Path(other_val), Path(common_val))
+                        open_rows = review.open_rows
+                        if not open_rows:
+                            form_body += "<p>The two copies are identical — nothing to sync.</p>"
+                        else:
+                            other_input = f"<input type='hidden' name='other' value='{html.escape(other_val, quote=True)}'>"
+                            common_input = f"<input type='hidden' name='common' value='{html.escape(common_val, quote=True)}'>"
+                            choice_rows = ""
+                            for row in open_rows:
+                                desc = html.escape(
+                                    f"{'#' + str(row.left) + ' ' if row.left else ''}"
+                                    f"{row.title or '(catalog setting)'} — {row.field}: "
+                                    f"{row.status}"
+                                )
+                                local_val = html.escape(str(row.current)[:80]) if row.current is not None else "—"
+                                incoming_val = html.escape(str(row.incoming)[:80]) if row.incoming is not None else "—"
+                                options = "".join(
+                                    f"<option value='{html.escape(opt)}'"
+                                    f"{' selected' if opt == row.suggested else ''}>"
+                                    f"{html.escape(opt)}</option>"
+                                    for opt in row.options
+                                ) if row.options else "<option value=''>— auto —</option>"
+                                choice_rows += (
+                                    f"<tr>"
+                                    f"<td>{desc}</td>"
+                                    f"<td>{local_val}</td>"
+                                    f"<td>{incoming_val}</td>"
+                                    f"<td><select name='choice_{html.escape(row.key, quote=True)}'>"
+                                    f"{options}</select></td>"
+                                    f"</tr>"
+                                )
+                            diff_table = (
+                                "<table><thead><tr>"
+                                "<th>Change</th><th>Local</th><th>Incoming</th><th>Choice</th>"
+                                "</tr></thead>"
+                                f"<tbody>{choice_rows}</tbody></table>"
+                                + other_input + common_input
+                                + "<button name='action' value='apply'>Apply sync</button>"
+                            )
+                            form_body = (
+                                f"<p>{len(open_rows)} difference(s) between the copies.</p>"
+                                + post_form("/manage/sync", csrf, diff_table)
+                                + post_form(
+                                    "/manage/sync",
+                                    csrf,
+                                    "<p>Or compare different files:</p>"
+                                    + text_input("other", "Other working copy", other_val)
+                                    + text_input("common", "Common copy", common_val)
+                                    + "<button name='action' value='compare'>Compare again</button>",
+                                )
+                            )
+                            self._editor_page("Catalog sync", form_body)
+                            return
+                    except (ValueError, OSError) as err:
+                        form_body += f"<p role='alert'>{html.shown(err)}</p>"
+                self._editor_page(
+                    "Catalog sync",
+                    post_form("/manage/sync", csrf, form_body),
                 )
             else:
                 self.send_error(404)
@@ -3722,6 +3820,59 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     + "<p><a href='/manage/portable'>Pack another</a></p>",
                 )
                 return None
+            if path == "/manage/sync-start":
+                common_raw = form.get("common", "").strip()
+                other_raw = form.get("other", "").strip()
+                if not common_raw:
+                    raise ValueError("Enter a path for the common copy.")
+                from .sync import prepare_copies as _prepare_copies
+                from .import_notes import short as _short
+                notes = _prepare_copies(
+                    service,
+                    Path(common_raw),
+                    Path(other_raw) if other_raw else None,
+                )
+                note_items = "".join(f"<li>{html.escape(_short(str(n)))}</li>" for n in notes)
+                sync_q = urlencode({"other": other_raw, "common": common_raw})
+                body = (
+                    f"<p>Copies created. The catalog now has persistent IDs.</p>"
+                    + (f"<ul>{note_items}</ul>" if note_items else "")
+                    + (
+                        f"<p><a href='/manage/sync?{sync_q}'>Review sync differences</a></p>"
+                        if other_raw
+                        else f"<p>Common copy created at <code>{html.escape(common_raw)}</code>.</p>"
+                    )
+                )
+                self._editor_page("Prepare catalog for sync", body)
+                return None
+            if path == "/manage/sync":
+                action = form.get("action", "")
+                other_raw = form.get("other", "").strip()
+                common_raw = form.get("common", "").strip()
+                if action == "compare":
+                    q = urlencode({"other": other_raw, "common": common_raw})
+                    return f"/manage/sync?{q}"
+                if action == "apply":
+                    if not other_raw or not common_raw:
+                        raise ValueError("Enter paths for both the other copy and the common copy.")
+                    from .sync import SyncReview as _SyncReview
+                    review = _SyncReview(service, Path(other_raw), Path(common_raw))
+                    choices = {
+                        key[len("choice_"):]: val
+                        for key, val in form.items()
+                        if key.startswith("choice_") and val
+                    }
+                    left_backup, right_backup = review.apply(choices)
+                    check_again_q = urlencode({"other": other_raw, "common": common_raw})
+                    self._editor_page(
+                        "Catalog sync",
+                        f"<p>Sync applied. Backups at "
+                        f"<code>{html.escape(str(left_backup))}</code> and "
+                        f"<code>{html.escape(str(right_backup))}</code>.</p>"
+                        + f"<p><a href='/manage/sync?{check_again_q}'>Check again</a></p>",
+                    )
+                    return None
+                raise ValueError("Unknown action.")
             if path == "/manage/search-sites":
                 import json as _json
                 raw_lines = form.get("sites", "").replace("\r\n", "\n").splitlines()

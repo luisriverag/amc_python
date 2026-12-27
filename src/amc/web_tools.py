@@ -442,14 +442,14 @@ def movie_numbers(text: str) -> list[int]:
 def sort_fields(
     metadata: dict[str, object], chosen: Mapping[str, str] | None = None, *, first: str = ""
 ) -> str:
-    """Return up to three sort fields, each with its own direction.
+    """Return up to five sort fields, each with its own direction.
 
     *first* is the first field at the start. Without it, the catalog order comes first.
     """
     chosen = chosen or {}
     fields_by_name = {**SORT_LABELS, **custom_columns(metadata)}
     rows = []
-    for index, label in enumerate(("Sort by", "Then by", "Then by")):
+    for index, label in enumerate(("Sort by", "Then by", "Then by", "Then by", "Then by")):
         suffix = str(index + 1) if index else ""
         blank = {"": "Nothing else" if index else "Catalog order"}
         rows.append(

@@ -1,0 +1,388 @@
+"""Browser-local desktop preferences and navigation for the web catalog."""
+
+DESKTOP_TEXTS = (
+    "Theme",
+    "Automatic",
+    "Light",
+    "Dark",
+    "Quick Commands",
+    "Keyboard shortcuts",
+    "Close",
+    "Groups",
+    "Search groups",
+    "Toggle sidebar",
+    "Working…",
+    "Pin up to nine commands. Alt+1 through Alt+9 run them in order.",
+    "Move up",
+    "Remove",
+    "Add",
+    "No matching commands",
+    "Search",
+)
+
+DESKTOP_SCRIPT = """
+const desktopPrefs = {
+  read(key, fallback) {
+    try { return JSON.parse(localStorage.getItem("amc-ui-" + key)) ?? fallback; }
+    catch { return fallback; }
+  },
+  write(key, value) {
+    try { localStorage.setItem("amc-ui-" + key, JSON.stringify(value)); }
+    catch { /* Changes still work for the current page. */ }
+  }
+};
+const colorMode = matchMedia("(prefers-color-scheme: dark)");
+let theme = desktopPrefs.read("theme", "Automatic");
+if (!["Automatic", "Light", "Dark"].includes(theme)) theme = "Automatic";
+function paintTheme() {
+  const dark = theme === "Dark" || (theme === "Automatic" && colorMode.matches);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+}
+paintTheme();
+colorMode.addEventListener("change", paintTheme);
+function themeControl() {
+  const label = document.createElement("label");
+  label.className = "theme-setting";
+  const select = document.createElement("select");
+  for (const key of ["Automatic", "Light", "Dark"]) select.add(new Option(say(key), key));
+  select.value = theme;
+  select.onchange = () => {
+    theme = select.value;
+    desktopPrefs.write("theme", theme);
+    paintTheme();
+  };
+  label.append(say("Theme") + " ", select);
+  return label;
+}
+const personalForm = document.querySelector("form[action='/preferences']");
+if (personalForm) personalForm.before(themeControl());
+
+function desktopButton(label, run) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = label;
+  button.onclick = run;
+  return button;
+}
+
+function setupNavigation(bar, add) {
+  const tools = document.querySelector(".catalog-workspace .catalog-tools");
+  const workspace = document.querySelector(".catalog-workspace");
+  const form = workspace.querySelector(".catalog-filters");
+  const group = form.elements.namedItem("group_value");
+  if (tools) {
+    const toggle = desktopButton("☰", () => {
+      const box = document.querySelector(".workspace-options input[data-setting=tools]");
+      box.click();
+    });
+    toggle.className = "side-toggle";
+    toggle.title = say("Toggle sidebar");
+    toggle.setAttribute("aria-label", toggle.title);
+    toggle.setAttribute("aria-controls", tools.id);
+    const reflect = () => toggle.setAttribute("aria-expanded", String(!workspace.classList.contains("tools-off")));
+    new MutationObserver(reflect).observe(workspace, {attributes:true, attributeFilter:["class"]});
+    reflect();
+    bar.prepend(toggle);
+    for (const heading of tools.querySelectorAll("section h2")) {
+      const section = heading.parentElement;
+      const button = desktopButton(heading.textContent, () => {
+        button.setAttribute("aria-expanded", String(!section.classList.toggle("folded")));
+      });
+      button.setAttribute("aria-expanded", "true");
+      heading.replaceChildren(button);
+    }
+  }
+  if (!group || !group.options.length) return;
+  const panel = document.createElement("details");
+  panel.className = "group-browser";
+  panel.open = true;
+  const heading = document.createElement("summary");
+  heading.textContent = say("Groups") + " · " + form.elements.group.selectedOptions[0].text;
+  const find = document.createElement("input");
+  find.type = "search";
+  find.placeholder = say("Search groups");
+  find.setAttribute("aria-label", find.placeholder);
+  const list = document.createElement("div");
+  const names = [...group.options].map(option => option.text);
+  // Render in chunks even for catalogs with thousands of distinct values.
+  let indices, offset;
+  function showNext() {
+    const end = Math.min(indices.length, offset + 60);
+    for (; offset < end; offset++) {
+      const index = indices[offset];
+      const button = desktopButton(names[index], () => {
+        group.selectedIndex = index;
+        form.requestSubmit();
+      });
+      if (index === group.selectedIndex) button.setAttribute("aria-current", "true");
+      list.append(button);
+    }
+  }
+  function filter() {
+    const term = find.value.trim().toLocaleLowerCase();
+    indices = [];
+    names.forEach((name, i) => {
+      if (name.toLocaleLowerCase().includes(term)) indices.push(i);
+    });
+    offset = 0;
+    list.replaceChildren();
+    showNext();
+    if (!indices.length) list.textContent = "—";
+  }
+  find.oninput = filter;
+  list.onscroll = () => {
+    if (list.scrollTop + list.clientHeight >= list.scrollHeight - 80) showNext();
+  };
+  list.onfocusin = event => {
+    if (event.target === list.lastElementChild) showNext();
+  };
+  filter();
+  panel.append(heading, find, list);
+  if (tools) tools.prepend(panel);
+  else form.after(panel);
+  add("View", say("Groups"), () => {
+    if (tools?.hidden) document.getElementById("tools-toggle").click();
+    if (workspace.classList.contains("tools-off")) bar.querySelector(".side-toggle").click();
+    panel.open = true;
+    find.focus();
+  });
+}
+
+function setupQuickCommands(bar, commands) {
+  const key = "pins";
+  const saved = desktopPrefs.read(key, []);
+  const ids = Array.isArray(saved) ? [...new Set(saved.filter(id => typeof id === "string"))].slice(0,9) : [];
+  const available = new Map(commands.map(item => [item.id, item]));
+  const dialog = document.createElement("dialog");
+  dialog.className = "quick-options";
+  dialog.setAttribute("aria-label", say("Quick Commands"));
+  const heading = document.createElement("h2");
+  heading.textContent = say("Quick Commands");
+  const hint = document.createElement("p");
+  hint.textContent = say("Pin up to nine commands. Alt+1 through Alt+9 run them in order.");
+  const list = document.createElement("ol");
+  const picker = document.createElement("select");
+  picker.setAttribute("aria-label", say("Quick Commands"));
+  const strip = document.createElement("div");
+  strip.className = "quick-strip";
+  bar.after(strip);
+  function update() {
+    desktopPrefs.write(key, ids);
+    render();
+  }
+  const insert = desktopButton(say("Add"), () => {
+    if (ids.length >= 9 || !available.has(picker.value) || ids.includes(picker.value)) return;
+    ids.push(picker.value);
+    update();
+    picker.focus();
+  });
+  function render() {
+    strip.replaceChildren();
+    picker.replaceChildren();
+    list.replaceChildren();
+    for (const [id, item] of available) {
+      if (!ids.includes(id)) picker.add(new Option(say(item.group) + " · " + item.title, id));
+    }
+    insert.disabled = !picker.length || ids.length >= 9;
+    ids.forEach((id, index) => {
+      const item = available.get(id);
+      const li = document.createElement("li");
+      const name = document.createElement("span");
+      name.textContent = item ? item.title : "—";
+      const move = desktopButton("↑", () => {
+        ids.splice(index-1, 0, ...ids.splice(index, 1));
+        update();
+        list.children[index-1].lastElementChild.focus();
+      });
+      move.disabled = !index;
+      move.setAttribute("aria-label", say("Move up") + " " + name.textContent);
+      const remove = desktopButton("×", () => {
+        ids.splice(index, 1);
+        update();
+        picker.focus();
+      });
+      remove.setAttribute("aria-label", say("Remove") + " " + name.textContent);
+      li.append(name, move, remove);
+      list.append(li);
+      if (!item) return;
+      const button = desktopButton(item.title, item.run);
+      const shortcut = "Alt+" + (index + 1);
+      button.title = shortcut;
+      button.setAttribute("aria-keyshortcuts", shortcut);
+      const number = document.createElement("kbd");
+      number.textContent = index + 1;
+      button.prepend(number);
+      strip.append(button);
+    });
+  }
+  render();
+  dialog.append(heading, hint, list, picker, insert, desktopButton(say("Close"), () => dialog.close()));
+  document.body.append(dialog);
+  function open() {
+    dialog.showModal();
+    picker.focus();
+  }
+  bar.append(desktopButton(say("Quick Commands"), open));
+  document.addEventListener("keydown", event => {
+    if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.repeat ||
+        document.querySelector("dialog[open]") || event.target.closest("input,textarea,select,[contenteditable]")) return;
+    const match = /^Digit([1-9])$/.exec(event.code);
+    const command = match && available.get(ids[Number(match[1])-1]);
+    if (command) {
+      event.preventDefault();
+      command.run();
+    }
+  });
+  return open;
+}
+
+// Give slow server operations feedback without disabling the submitted button.
+let workingTimer;
+const working = document.createElement("div");
+working.className = "working";
+working.hidden = true;
+working.setAttribute("role", "status");
+working.textContent = say("Working…");
+document.body.append(working);
+function stopWorking() { clearTimeout(workingTimer); working.hidden = true; }
+window.addEventListener("pageshow", stopWorking);
+document.addEventListener("submit", event => {
+  if (event.defaultPrevented || event.target.method !== "post") return;
+  stopWorking();
+  workingTimer = setTimeout(() => {
+    working.hidden = false;
+    workingTimer = setTimeout(stopWorking, 15000);
+  }, 400);
+});
+"""
+
+DESKTOP_CSS = """
+main form.editor-form:not([method]):is([action="/manage/collections"],[action="/manage/insights"]) {
+  display:flex;flex-wrap:wrap;align-items:end;gap:.8rem;background:var(--paper);
+  padding:1rem;border:1px solid var(--line);border-radius:.5rem;
+}
+main form.editor-form:not([method]):is([action="/manage/collections"],[action="/manage/insights"]) label {
+  flex:1 1 14rem;min-width:0;
+}
+main:has(form[action="/manage/collections"]) .table-scroll table {width:100%}
+main:has(form[action="/manage/insights"])>details {
+  margin:.4rem 0;background:var(--paper);border:1px solid var(--line);border-radius:.4rem;
+}
+main:has(form[action="/manage/insights"])>details summary {padding:.7rem 1rem;color:var(--accent);cursor:pointer}
+/* Shared chrome, including subpages opened from catalog commands. */
+:root {--accent:#165976;--line:#cbd7df;--paper:#fff;--bg:#edf2f6;--ink:#172b3b;
+  --muted:#4b6170;--soft:#f4f8fa;--head:#e2ebf0;--tint:#dff3ef;--action:#086a65}
+body {font-family:system-ui,-apple-system,sans-serif;color:var(--ink)}
+body:has(.catalog-header) {background:var(--bg)}
+.catalog-header,.command-bar,.catalog-workspace,.quick-strip {max-width:112rem}
+.catalog-header {background:#142c3d;border-radius:0;padding:.4rem 1rem}
+.catalog-header h1 {font-size:1.2rem;letter-spacing:-.03em}
+.catalog-mark {width:34px;height:34px}
+.catalog-header p {border-left:1px solid #587283;padding-left:1rem;font-size:.92rem}
+#catalog-menu a[href="/edit/new"] {background:#a2e8d6;font-weight:700}
+#catalog-menu a[href="/edit/new"]::before {content:"＋";font-size:1.15rem;margin-right:.3rem}
+.command-bar,.quick-strip {background:var(--paper);border-bottom:1px solid var(--line);font-size:.92rem;padding:.28rem .7rem}
+.command-bar :is(summary,button) {color:var(--ink);font-weight:500}
+.command-bar .command-open {background:var(--soft);color:var(--accent)}
+.command-bar kbd {font:inherit;font-size:.76rem;color:var(--muted)}
+.command-bar summary:hover,.command-bar details[open] summary,.command-bar button:hover {background:var(--head)}
+.command-bar details div {border-radius:.35rem;z-index:20}
+.quick-strip {display:flex;flex-wrap:wrap;gap:.45rem;margin:auto}
+.quick-strip:empty {display:none}
+.quick-strip button,.quick-options button,.group-browser button {font:inherit;background:var(--soft);color:var(--accent);border:1px solid var(--line);padding:.38rem .55rem;border-radius:.35rem}
+.quick-strip button:hover,.quick-options button:hover,.group-browser button:hover {background:var(--head)}
+.quick-strip kbd {margin-right:.5rem;font:inherit;font-size:.8rem;color:var(--muted)}
+.quick-options {width:min(30rem,96vw);border:1px solid var(--line);border-radius:.7rem;background:var(--paper);color:var(--ink)}
+.quick-options::backdrop {background:#10233480}
+.quick-options ol {padding-left:1.4rem}
+.quick-options li {margin:.3rem 0}
+.quick-options li span {display:inline-block;width:calc(100% - 5.5rem);overflow-wrap:anywhere;vertical-align:middle}
+.quick-options button {margin-right:.4rem}
+.quick-options select {width:100%;margin-bottom:.8rem}
+.quick-options h2 {margin-top:0}
+.theme-setting {display:block;margin:.5rem 0;font-weight:600}
+.theme-setting select {margin-left:.5rem}
+.catalog-tools h2 button {display:flex;align-items:center;justify-content:space-between;font:inherit;text-transform:inherit;letter-spacing:inherit;background:none;border:0;color:var(--muted);padding:0;width:100%;text-align:left}
+.catalog-tools h2 button::after {content:"−";font-size:1rem}
+.catalog-tools h2 button[aria-expanded=false]::after {content:"+"}
+.catalog-tools section.folded>a {display:none}
+.catalog-tools .group-browser {padding:.6rem;border-top:0;border-bottom:1px solid var(--line)}
+.group-browser summary {cursor:pointer;font-weight:650;padding:.55rem;color:var(--accent)}
+.group-browser div {max-height:34vh;overflow:auto;overscroll-behavior:contain}
+.group-browser input {width:100%;margin-bottom:.45rem;font-size:.9rem}
+.group-browser button {display:block;width:100%;text-align:left;font-size:.9rem;background:none;border:0;overflow-wrap:anywhere}
+.group-browser button[aria-current] {background:var(--tint);color:var(--action);font-weight:650}
+.working {position:fixed;bottom:1rem;right:1rem;background:#173248;color:white;border:1px solid #627789;padding:.7rem 1rem;border-radius:.5rem;z-index:50}
+.working::before {content:"";display:inline-block;width:.8rem;height:.8rem;border-radius:50%;border:2px solid #9aebdc;border-right-color:transparent;margin-right:.65rem;vertical-align:middle}
+@media(prefers-reduced-motion:no-preference) {
+  .working::before {animation:amc-spin .8s linear infinite}
+}
+@keyframes amc-spin {to {transform:rotate(360deg)}}
+@media(min-width:1050px) {
+  .catalog-workspace:has(.catalog-tools) {grid-template-columns:14.5rem minmax(0,1fr)}
+  .catalog-workspace .catalog-tools {margin:.8rem 0 0 .8rem}
+  .catalog-workspace main {padding:.8rem}
+  .catalog-tools section {padding:.55rem}
+  .catalog-tools h2 {letter-spacing:.085em}
+  .catalog-tools a {font-size:.9rem}
+  .catalog-tools a:hover {background:var(--tint);color:var(--action);text-decoration:none}
+  .catalog-workspace .catalog-filters {padding:.7rem .85rem;gap:.6rem .75rem;align-items:end}
+  .catalog-filters :is(input:not([type=checkbox]),select,button) {padding:.42rem .55rem}
+  .catalog-filters .layout-switch button {border-radius:0}
+  .catalog-filters .layout-switch button:first-child {border-radius:.35rem 0 0 .35rem}
+  .catalog-filters .layout-switch button:last-child {border-radius:0 .35rem .35rem 0}
+  .layout-switch {gap:0}
+  .catalog-filters .layout-switch button[aria-pressed=true],.catalog-filters>button:not([name],[type]) {background:var(--action);border-color:var(--action);color:white}
+  .catalog-workspace .table-scroll th {background:var(--head);font-size:.89rem}
+  .catalog-workspace .table-scroll th a {text-decoration:none}
+  .catalog-workspace .table-scroll th a:hover {text-decoration:underline}
+  .catalog-workspace .table-scroll td {font-size:.94rem}
+  .table-scroll .column-resize::after {inset:23% 6px;border-inline:1px solid var(--muted)}
+  .catalog-workspace :is(.movie-strip,.catalog-count,.catalog-history) {font-size:.9rem}
+  .catalog-workspace .movie-strip button {border-radius:.35rem}
+  .catalog-workspace .movie-strip button:hover:not(:disabled) {background:var(--tint);color:var(--action)}
+  .catalog-workspace .table-scroll tr.active-movie:not([class*="tag-"]),.catalog-workspace .table-scroll tr.active-movie td:last-child {background:var(--tint)}
+  .catalog-workspace .table-scroll a[id^=movie-] {text-decoration:none}
+  .catalog-workspace .table-scroll a[id^=movie-]:hover {text-decoration:underline}
+  .catalog-workspace input[form=batch-selection],#selection-tools #select-page {width:1.15rem;height:1.15rem;margin-right:.55rem}
+}
+@media(max-width:1049px) {.side-toggle {display:none}}
+@media(max-width:650px) {
+  .catalog-header {padding:.5rem .75rem}
+  .catalog-header p {padding-left:.35rem;font-size:.84rem}
+  .command-bar {padding:.2rem .5rem;gap:0;justify-content:space-between}
+  .command-bar button {font-size:.84rem;padding:.35rem .45rem}
+  .command-bar .command-open {margin-left:0}
+  .quick-strip {flex-wrap:nowrap;overflow-x:auto}
+  .quick-strip button {min-height:44px;white-space:nowrap}
+  .catalog-tools h2 button,.group-browser button {min-height:44px}
+}
+@media screen {
+  html[data-theme=dark] {color-scheme:dark;--bg:#101820;--paper:#192632;--ink:#e3edf4;--line:#394d5d;
+    --head:#293d4d;--soft:#21323f;--muted:#b0c1ce;--accent:#8bd2ef;--action:#77e1cc;--tint:#183f40}
+  html[data-theme=dark] body {background:var(--bg);color:var(--ink)}
+  html[data-theme=dark] :is(main,header,dialog,aside) a {color:var(--accent)}
+  html[data-theme=dark] header a {color:#ebf5fa}
+  html[data-theme=dark] :is(input:not([type=checkbox],[type=radio]),select,textarea) {color:var(--ink);background:var(--bg);border-color:#617886}
+  html[data-theme=dark] :is(input[type=checkbox],input[type=radio]) {accent-color:#70cfbd}
+  html[data-theme=dark] :is(button,dialog,.command-bar details div,.movie-popup,.card,.details,.catalog-preview,.workflow-form,.stat-summary div,.stat-tables section,.group-list,.catalog-history details[open],.editor-form fieldset,.editor-actions,.selection-panel,.search-help,.cell-form):not(#picture-viewer,#picture-viewer *) {color:var(--ink);background-color:var(--paper);border-color:var(--line)}
+  html[data-theme=dark] body:not(:has(.catalog-header)) main :is(button:not(#picture-viewer *),input[type=submit]),
+  html[data-theme=dark] .catalog-workspace :is(.layout-switch button,.movie-strip button,#selection-tools button,button[name=navigation],.compact-filters),
+  html[data-theme=dark] main.details>section>nav a[rel] {background:var(--soft);color:var(--accent);border-color:var(--line)}
+  html[data-theme=dark] .catalog-workspace .catalog-filters .layout-switch button[aria-pressed=true],
+  html[data-theme=dark] body main :is(.movie-tabs button[aria-selected=true],.editor-actions button:not(#field-go),.editor-footer button),
+  html[data-theme=dark] .catalog-workspace .catalog-filters>button:not([name],[type]) {background:#08766d;color:white;border-color:#339488}
+  html[data-theme=dark] :is(button:hover:not(:disabled),.command-picker button:focus-visible,.catalog-tools a:hover,.command-bar details[open] summary,.movie-popup button:hover,.group-row th,.table-scroll th,th,main.details>section>dl dt,#recent-edits[open],#saved-filters[open]) {background:var(--head);color:var(--ink)}
+  html[data-theme=dark] :is(.card p,.catalog-count,.poster-placeholder,.catalog-tools h2,.cover,.catalog-header p) {color:var(--muted)}
+  html[data-theme=dark] .catalog-tools svg {stroke:var(--accent)}
+  html[data-theme=dark] :is(.poster-placeholder,.cover,pre,.backup-list tr,.catalog-tools section a) {background-color:var(--soft)}
+  html[data-theme=dark] .catalog-tools section a {background-color:transparent}
+  html[data-theme=dark] .catalog-tools section a:hover {background-color:var(--head)}
+  html[data-theme=dark] .stripes .table-scroll tbody tr:nth-child(even):not([class],:hover,:focus-within) {background:var(--soft)}
+  html[data-theme=dark] :is(.table-scroll tr:hover,.table-scroll tr:focus-within,.card:focus-within,.poster-grid article.active-movie) {background:var(--tint)}
+  html[data-theme=dark] :is(.card,.table-scroll tr)[class*="tag-"]:not(:hover,:focus-within) {color:#172b3b}
+  html[data-theme=dark] :is(.card,.table-scroll tr)[class*="tag-"]:not(:hover,:focus-within) :is(a,p) {color:#124867}
+  html[data-theme=dark] :is(.warning,[role=alert]) {background:#492a2c;color:#ffd9d9}
+  html[data-theme=dark] button:disabled {opacity:.65}
+}
+"""

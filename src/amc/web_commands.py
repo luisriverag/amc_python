@@ -9,6 +9,8 @@ def catalog_tools(query: str, scripts: bool, readers: bool) -> str:
         (
             "Tools",
             (
+                ("collections", "Smart Collections"),
+                ("insights", "Collection Insights"),
                 ("import", "Import or merge catalog"),
                 ("export", "Export catalog"),
                 ("convert-pictures", "Manage pictures"),
@@ -20,6 +22,9 @@ def catalog_tools(query: str, scripts: bool, readers: bool) -> str:
         (
             "Maintenance",
             (
+                ("clean", "Clean Selection"),
+                ("rescan", "Rescan Media"),
+                ("rollback", "Selective Rollback"),
                 ("health", "Catalog health check"),
                 ("duplicates", "Review duplicates"),
                 ("assign-pictures", "Assign pictures"),
@@ -122,10 +127,11 @@ COMMAND_SCRIPT = """
 function setupCommands(bar) {
   const groups = ["File", "Edit", "Movie", "Tools", "View", "Help"];
   const commands = [];
-  function add(group, title, run) {
-    commands.push({group, title, run});
+  function add(group, title, run, id = group + ":" + title) {
+    commands.push({group, title, run, id});
   }
   setupWorkspace(bar, add);
+  setupNavigation(bar, add);
   const movieTable = document.querySelector("#catalog-keyboard .table-scroll table");
   if (movieTable) add("View", say("Fit Columns to Contents"), () => {
     movieTable.dispatchEvent(new Event("amc-fit-columns"));
@@ -141,7 +147,7 @@ function setupCommands(bar) {
     if (link.pathname === "/login") continue;
     const key = link.pathname.split("/").pop();
     const group = Object.keys(linkGroups).find(name => linkGroups[name].includes(key)) || "Tools";
-    add(group, link.textContent.trim(), () => link.click());
+    add(group, link.textContent.trim(), () => link.click(), "path:" + link.pathname + (link.download ? ":download" : ""));
   }
   function reveal(target) {
     for (let node = target; node; node = node.parentElement) {
@@ -271,10 +277,20 @@ function setupCommands(bar) {
     };
     refreshTools();
     main.querySelector("#results").after(strip);
+    if (selection && active.querySelector("td[data-cell]")) {
+      add("Edit", say("Edit cell"), () => editCatalogCell(active));
+    }
     if (active.querySelector(".row-actions")) {
       movieCommand(say("Actions"), () => reveal(active.querySelector(".row-actions summary")));
     }
   }
+  if (main.querySelector(".poster-grid")) {
+    add("View", say("Zoom in"), () => zoomCatalogPosters(1));
+    add("View", say("Zoom out"), () => zoomCatalogPosters(-1));
+    add("View", say("Reset size"), () => zoomCatalogPosters(0));
+  }
+  const customize = setupQuickCommands(bar, commands);
+  add("View", say("Quick Commands"), customize);
   const menus = [];
   function closeMenus() {
     for (const menu of menus) menu.open = false;
@@ -348,6 +364,14 @@ function setupCommands(bar) {
       if (menu.open) for (const other of menus) if (other !== menu) other.open = false;
     });
     menu.addEventListener("keydown", event => {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        menu.open = true;
+        const buttons = [...panel.children];
+        const at = buttons.indexOf(event.target);
+        const next = event.key === "ArrowDown" ? at + 1 : (at < 0 ? -1 : at - 1);
+        buttons[(next + buttons.length) % buttons.length].focus();
+      }
       if (event.key === "Escape") {
         menu.open = false;
         summary.focus();

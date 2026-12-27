@@ -137,6 +137,11 @@ main.details>section>dl dt {background:#f3f6f9;color:#395267}
 WORKSPACE_SCRIPT = """
 function decorateCatalog(workspace) {
   const paths = {
+    collections:"M4 4h16v16H4z M8 4v16 M12 9h5m-5 5h5",
+    insights:"M3 4v16h18 M8 16v-4m5 4V6m5 10V9",
+    clean:"M4 20l5-8 3 3-8 5z M10 13l9-10 2 2-10 9 M12 20h8",
+    rescan:"M3 7V3h4m10 0h4v4M3 17v4h4m10 0h4v-4M3 12h18",
+    rollback:"M8 4l-6 6 6 6 M3 10h10q7 0 7 9",
     import:"M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5",
     export:"M12 15V3m-5 5 5-5 5 5M4 15v5h16v-5",
     "convert-pictures":"M3 4h18v16H3z M3 16l6-6 6 6 3-3 3 3 M16 8h1",
@@ -204,12 +209,13 @@ function setupWorkspace(bar, add) {
   heading.id = "workspace-title";
   heading.textContent = say("Customize Workspace");
   options.setAttribute("aria-labelledby", heading.id);
-  options.append(heading);
+  options.append(heading, themeControl());
   const fields = [];
   function setting(label, name, fallback, apply) {
     const row = document.createElement("label");
     const box = document.createElement("input");
     box.type = "checkbox";
+    box.dataset.setting = name;
     row.append(box, " " + say(label));
     options.append(row);
     function refresh() {

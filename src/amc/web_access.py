@@ -57,7 +57,8 @@ _BOTH = (  # Pages with a form that goes to the same address.
     *("scripts/properties", "scripts/locks"),
     *("html-export", "health", "batch-edit", "portable", "search-sites"),
     *("sync-start", "sync"),
-    *("import-nfo",),
+    *("collections", "insights"),
+    *("import-nfo", "clean", "rescan", "rollback"),
 )
 
 ROUTES: tuple[Route, ...] = (
@@ -145,7 +146,9 @@ def editor_lan_ip(value: str) -> str:
     if not value:
         return ""
     address = IPv4Address(value)
-    if not any(address in IPv4Network(block) for block in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")):
+    if not any(
+        address in IPv4Network(block) for block in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
+    ):
         raise ValueError("AMC_LAN_IP must be a private IPv4 address.")
     return str(address)
 

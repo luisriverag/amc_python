@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import io
+import os
 from collections import OrderedDict, defaultdict
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -51,8 +52,12 @@ def media_scan(
     cancel: Event,
     progress: Callable[[int], None],
     probe: str | None = None,
+    *,
+    allowed_root: Path | None = None,
 ) -> list[Link]:
     root = root.resolve(strict=True)
+    if allowed_root is not None and not root.is_relative_to(allowed_root):
+        raise ValueError("Choose a folder inside the media folder.")
     names: dict[str, list[Path]] = defaultdict(list)
     sizes: dict[int, list[Path]] = defaultdict(list)
     paths: set[Path] = set()
@@ -80,7 +85,22 @@ def media_scan(
             return []
         for part, raw in _media_sources(movie):
             current = base.parent / Path(raw.replace(chr(92), "/"))
-            if not raw.startswith(("//", "\\\\")) and current.is_file():
+            if allowed_root is not None:
+                # The web editor must not stat arbitrary paths stored in the catalog.
+                local = Path(os.path.abspath(current))
+                try:
+                    valid = (
+                        local.is_relative_to(allowed_root)
+                        and local.resolve().is_relative_to(allowed_root)
+                        and local.is_file()
+                    )
+                except (OSError, RuntimeError, ValueError):
+                    valid = False
+                if valid:
+                    claimed.add(local.resolve())
+                else:
+                    missing.append((movie, part, raw))
+            elif not raw.startswith(("//", "\\\\")) and current.is_file():
                 claimed.add(current.resolve())
             else:
                 missing.append((movie, part, raw))
@@ -121,7 +141,11 @@ def media_scan(
     for i, path in enumerate(sorted(paths - claimed - owners.keys()), 1):
         if cancel.is_set():
             return []
-        entry = movie_from_media(path)
+        entry = (
+            movie_from_media(path, media_root=root)
+            if allowed_root is not None
+            else movie_from_media(path)
+        )
         entry.file_path = str(path)
         entry.extras.pop("media_path", None)
         if probe:

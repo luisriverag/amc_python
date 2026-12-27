@@ -745,4 +745,45 @@ MANAGE_TEXTS = {
         "Valeur par défaut (masquée ; laissez vide pour la garder)",
     ),
     "Save properties": ("Guardar propiedades", "Enregistrer les propriétés"),
+    "Viewing history": ("Historial de visionados", "Historique des visionnages"),
+    "Views by year": ("Visionados por año", "Visionnages par année"),
+    "Clear due date": ("Borrar fecha de devolución", "Effacer la date de retour"),
+    "Enter a date.": ("Introduce una fecha.", "Saisissez une date."),
+    "Changes enable persistent IDs in this catalog.": (
+        "Los cambios activan los identificadores persistentes en este catálogo.",
+        "Les modifications activent les identifiants persistants dans ce catalogue.",
+    ),
+    "Scan the configured media folder or a subfolder. Only select links you recognize.": (
+        "Explora la carpeta multimedia configurada o una subcarpeta. Selecciona solo los enlaces que reconozcas.",
+        "Analysez le dossier multimédia configuré ou un sous-dossier. Sélectionnez uniquement les liens que vous reconnaissez.",
+    ),
+    "Subfolder": ("Subcarpeta", "Sous-dossier"),
+    "Previous media folder": ("Carpeta multimedia anterior", "Ancien dossier multimédia"),
+    "No backups available.": ("No hay copias de seguridad.", "Aucune sauvegarde disponible."),
+    "Movie numbers (optional)": ("Números de película (opcional)", "Numéros de film (facultatif)"),
+    "Showing the first 500 results. Narrow the selection or preview again after applying.": (
+        "Se muestran los primeros 500 resultados. Reduce la selección o vuelve a previsualizar después de aplicar.",
+        "Les 500 premiers résultats sont affichés. Réduisez la sélection ou relancez l’aperçu après application.",
+    ),
+    "Check movie identity": (
+        "Comprueba la identidad de la película",
+        "Vérifiez l’identité du film",
+    ),
+    "Select changes and confirm.": (
+        "Selecciona los cambios y confirma.",
+        "Sélectionnez les modifications et confirmez.",
+    ),
+    "The backup changed. Preview the changes again.": (
+        "La copia de seguridad cambió. Vuelve a revisar los cambios.",
+        "La sauvegarde a changé. Vérifiez à nouveau les modifications.",
+    ),
+    "Choose a folder inside the media folder.": (
+        "Elige una carpeta dentro de la carpeta multimedia.",
+        "Choisissez un dossier dans le dossier multimédia.",
+    ),
+    "Invalid backup.": ("Copia de seguridad no válida.", "Sauvegarde non valide."),
+    "Invalid preset": ("Ajuste no válido", "Préréglage non valide"),
+    "Relink": ("Volver a vincular", "Relier"),
+    "Ambiguous": ("Ambiguo", "Ambigu"),
+    "Same size": ("Mismo tamaño", "Même taille"),
 }

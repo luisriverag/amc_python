@@ -1,6 +1,12 @@
 """Spanish and French texts of the web pages that everyone can see."""
 
 WEB_TEXTS = {
+    "Search groups": ("Buscar grupos", "Rechercher des groupes"),
+    "Toggle sidebar": ("Mostrar u ocultar barra lateral", "Afficher ou masquer le panneau"),
+    "Pin up to nine commands. Alt+1 through Alt+9 run them in order.": (
+        "Fija hasta nueve comandos. Usa Alt+1 a Alt+9 para ejecutarlos en orden.",
+        "Épinglez jusqu’à neuf commandes. Utilisez Alt+1 à Alt+9 pour les exécuter dans l’ordre.",
+    ),
     "Filters and sorting": ("Filtros y orden", "Filtres et tri"),
     "Workspace name": ("Nombre del espacio de trabajo", "Nom de l’espace de travail"),
     "Workspace saved": ("Espacio de trabajo guardado", "Espace de travail enregistré"),
@@ -797,5 +803,12 @@ WEB_TEXTS = {
     "Could not read Jellyfin. Ask the administrator to check the connection.": (
         "No se pudo leer Jellyfin. Pide al administrador que compruebe la conexión.",
         "Lecture de Jellyfin impossible. Demandez à l’administrateur de vérifier la connexion.",
+    ),
+    "Edit cell": ("Editar celda", "Modifier la cellule"),
+    "Reset size": ("Restablecer tamaño", "Réinitialiser la taille"),
+    "Shift+F2": ("Mayús+F2", "Maj+F2"),
+    "Edit a title in the table. Enter saves and Escape cancels.": (
+        "Editar un título en la tabla. Intro guarda y Esc cancela.",
+        "Modifier un titre dans le tableau. Entrée enregistre et Échap annule.",
     ),
 }

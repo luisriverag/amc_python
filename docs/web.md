@@ -16,6 +16,24 @@ For container hosting, follow the [Docker deployment guide](deployment.md).
 
 ## Catalog workspace
 
+Choose Automatic, Light or Dark under Workspace or Preferences. Quick Commands
+pins up to nine actions to the toolbar. Use Alt+1 through Alt+9 to run them.
+These settings stay in this browser. The sidebar can collapse as a whole or by
+section. After grouping the catalog, search the group list to narrow the view.
+
+Editors can double-click a supported table cell or press Shift+F2 to edit the
+selected title. Enter or Ctrl+S saves and Escape cancels. In Posters view,
+adjust the slider to change the cover size.
+
+Smart Collections lets editors manage favorites, watchlists, wishlists,
+viewing history and loan dates. Collection Insights groups movies and opens
+collection profiles. Changes enable persistent movie IDs and are shared
+with other editors of this catalog.
+
+Under Maintenance, preview Clean Selection, Rescan Media or Selective Rollback
+before confirming changes. Rescans use the configured media folder. Rollback
+restores selected values from a backup. Review up to 500 changes at once.
+
 On a wide screen, use **File**, **Edit**, **Movie**, **Tools**, **View** and
 **Help**. **Commands** searches the available actions by name. Press
 Ctrl+Shift+P (Command+Shift+P on a Mac) if your browser allows the shortcut.

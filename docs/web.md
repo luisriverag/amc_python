@@ -76,6 +76,10 @@ The file is a JSON list, such as
 An empty list, `[]`, removes the links. The server reads the file when it starts.
 The list is not in the catalog, so a catalog from another person cannot add links.
 
+Editors can also change the search sites without restarting the server via **Manage catalog →
+Search site links**. The page saves the list to `web-search-sites.json` beside the catalog
+and loads it automatically on the next start.
+
 To let editors change suggestion lists and file name replacements, and to keep saved templates, name a file for them:
 
 ```console
@@ -240,7 +244,9 @@ displayed page. With JavaScript, the current tab remembers selection across
 pages of the same search. Invert page affects just this page. Select none
 clears the entire selection. Select all matches is available for up to 250
 matches. Script previews accept 25 movies. Duplicate selection assigns new
-numbers. Edit selection replaces one shared field with a nonempty value.
+numbers. **Edit selection fields** opens a form to set multiple fields across all selected
+movies (blank = keep existing). **Bulk field edit** (inline) replaces one shared field with a
+nonempty value. **Export NFO** downloads a ZIP of Kodi `.nfo` files for the selection.
 Export selection and Print selection open the export and report pages with
 the chosen movie numbers filled in.
 The server checks each source revision before writing. Forms for default values, catalog
@@ -266,7 +272,8 @@ It reads linked pictures only from [allowed folders](#pictures-in-other-folders)
 names. The **pictures** export format downloads a ZIP of pictures under names you choose.
 
 Use **Manage catalog** for imports, exports, backups, batch picture assignment and clearing,
-duplicate review, and undo/redo for recent editor changes. Media imports use
+duplicate review, catalog health check, NFO folder import, HTML site export, portable archive,
+catalog sync, search site configuration, and undo/redo for recent editor changes. Media imports use
 a folder within `--media-root`
 (defaulting to the catalog directory). Choose the fields to fill, the picture storage, numbers and
 duplicates. Catalog imports can store, copy, link or leave out pictures, and add or replace
@@ -287,8 +294,9 @@ check, and names the last good one. Editors can make a backup, download one, or 
 **Restore**. That page first shows what changes. Then restore in place, or save the backup as a
 new catalog beside the current one. A restore in place keeps the current file as a backup, and
 **Undo last change** goes back. If the catalog file itself is damaged, the Backups page still opens
-for editors. Readers and visitors cannot see or download backups. A portable archive is made on
-the server with [`portable pack`](cli.md#portable-collections).
+for editors. Readers and visitors cannot see or download backups. **Pack portable ZIP**
+creates a self-contained archive with the catalog, pictures and optional template files.
+The [`portable pack`](cli.md#portable-collections) command does the same from the command line.
 The page lists only copies beside the catalog, not those in other folders. It does not look for
 pictures outside the [folders the server may read](#pictures-in-other-folders), and says so. A restore refuses a
 page that was opened before the last change.
@@ -580,9 +588,11 @@ Use HTTPS and secure cookies when proxying remote access. See
 
 ## Synchronize two copies
 
-The browser has no sync of two copies yet. Use **Tools → Three-Way Sync…** on
-the desktop or `amc sync` on the
-[command line](cli.md#synchronize-two-copies).
+Use **Prepare catalog for sync** (`/manage/sync-start`) to assign persistent IDs and create the
+common base copy (and optionally a second working copy). Then use **Catalog sync**
+(`/manage/sync`) to compare the two working copies, review differences row by row, and apply
+your choices. The desktop **Tools → Three-Way Sync…** and `amc sync` on the
+[command line](cli.md#synchronize-two-copies) offer the same workflow.
 
 ## Install and share
 

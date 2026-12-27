@@ -90,9 +90,17 @@ def create_server(
         elif not allow_local_writes:
             raise ValueError("Remote catalog writes require AMC_WEB_EDITOR_SECRET.")
 
+    def current_catalog() -> CatalogService:
+        # The web UI can flag a stale snapshot. MCP results carry no such notice.
+        with state._lock:
+            service = state.current()
+            if state.reload_error:
+                raise ValueError("The catalog must reload successfully before reading.")
+            return service
+
     def readable(token: str = "") -> CatalogService:
         """Return the catalog. Without editing rights, values that the web hides are missing."""
-        service = state.current()
+        service = current_catalog()
         if trusted:
             return service
         if token:
@@ -268,7 +276,7 @@ def create_server(
             check_token(editor_token)
         api_key = os.environ.get("OMDB_API_KEY", "")
         with state._lock:
-            service = state.current()
+            service = current_catalog()
             movie = service.catalog.get(number)
             try:
                 record = fetch_omdb_record(

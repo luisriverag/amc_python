@@ -174,7 +174,8 @@ def jellyfin_movies(
     keeper = Keeper()
     entries: list[tuple[Entry, str, bool]] = []
     seen: set[str] = set()
-    while len(entries) < _MOVIE_LIMIT:
+    expected: int | None = None
+    while True:
         query = urlencode(
             dict(
                 IncludeItemTypes="Movie",
@@ -195,15 +196,25 @@ def jellyfin_movies(
             items = page["Items"]
             if not isinstance(items, list):
                 raise ValueError("Invalid Jellyfin movie list")
+            total = page["TotalRecordCount"]
+            if type(total) is not int or total < 0:
+                raise ValueError("Invalid Jellyfin response")
+            if total > _MOVIE_LIMIT:
+                raise ValueError("Jellyfin collection exceeds 100,000 movies")
+            if expected is not None and total != expected:
+                raise ValueError("Incomplete Jellyfin result")
+            if len(entries) + len(items) > total:
+                raise ValueError("Invalid Jellyfin response")
+            expected = total
             for item in items:
                 key = item["Id"]
-                if not isinstance(key, str) or not key or key in seen:
+                # Match the import planner's whitespace and case handling for Source.
+                identity = " ".join(key.split()).casefold() if isinstance(key, str) else ""
+                if not identity or identity in seen:
                     raise ValueError("Invalid or repeated Jellyfin ID. Try again.")
-                seen.add(key)
+                seen.add(identity)
                 poster = bool((item.get("ImageTags") or {}).get("Primary"))
                 entries.append((_entry(item, key, keeper), key, poster))
-            total = page["TotalRecordCount"]
-            done = len(entries) >= total
         except (json.JSONDecodeError, UnicodeDecodeError, RecursionError) as error:
             raise ValueError(
                 "Invalid Jellyfin response: the answer is incomplete or not from Jellyfin."
@@ -212,14 +223,14 @@ def jellyfin_movies(
             raise ValueError("Invalid Jellyfin response") from error
         if progress:
             progress(len(entries))
-        if done:
+        connection.stop_if_cancelled()
+        if len(entries) == total:
             break
         if not items:
             raise ValueError("Incomplete Jellyfin result")
-    else:
-        raise ValueError("Jellyfin collection exceeds 100,000 movies")
     if pictures:
         _posters(connection, entries, keeper, progress)
+        connection.stop_if_cancelled()
     movies = [entry.movie() for entry, _, _ in entries]
     missing_titles(movies, keeper)
     catalog = Catalog(movies)
@@ -320,18 +331,22 @@ def _posters(
         connection.stop_if_cancelled()
         if not poster:
             continue
-        if total > _ALL_PICTURES:
+        remaining = _ALL_PICTURES - total
+        if remaining <= 0:
             keeper.left_out["Pictures beyond 200 MiB"] += 1
             continue
         path = f"/Items/{quote(key, safe='')}/Images/Primary?maxWidth=800&quality=90"
         try:
-            status, data = connection.get(path, _PICTURE_BYTES)
+            status, data = connection.get(path, min(_PICTURE_BYTES, remaining))
         except ValueError:
             connection.stop_if_cancelled()
             failures += 1
             if failures > 3:
                 raise
             status, data = 0, b""
+        if len(data) > remaining:
+            keeper.left_out["Pictures beyond 200 MiB"] += 1
+            continue
         suffix = _picture_type(data) if status == 200 and len(data) <= _PICTURE_BYTES else ""
         if not suffix:
             keeper.left_out["Pictures that could not be read"] += 1

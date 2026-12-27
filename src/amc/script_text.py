@@ -16,6 +16,11 @@ _CODE_PAGES = {
     **dict.fromkeys(("HE", "IL"), "cp1255"),
 }
 DEFAULT_CODE_PAGE = "cp1252"
+ANSI_CHARACTERS = frozenset(
+    char
+    for page in {DEFAULT_CODE_PAGE, *_CODE_PAGES.values()}
+    for char in bytes(range(256)).decode(page, errors="ignore")
+)
 _INT32 = 2**31
 _INTEGER = re.compile(r" *([+-]?)(?:(?:\$|0?[xX])([0-9A-Fa-f]+)|([0-9]+))")
 _FLOAT = re.compile(r" *[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")

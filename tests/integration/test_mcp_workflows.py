@@ -128,3 +128,58 @@ def test_paged_catalog_and_export_reassembly(tmp_path, monkeypatch):
         assert (await session.call_tool("export_catalog", {})).isError
 
     run_session(mcp_server.create_server(path), exercise)
+
+
+def test_unreadable_catalog_blocks_stale_pages_exports_and_edits(tmp_path, monkeypatch):
+    from mcp.shared.exceptions import McpError
+
+    path = tmp_path / "private-library.json"
+    save(Catalog([Movie(number=1, title="Original"), Movie(number=2, title="Second")]), path)
+    monkeypatch.setattr(mcp_server, "PAGE_SIZE", 1)
+    monkeypatch.setattr(mcp_server, "fetch_omdb_record", lambda **kw: pytest.fail("stale lookup"))
+
+    async def exercise(session, call, read):
+        first = await read("amc://catalog/all")
+        assert first["next"] and first["total"] == 2
+        path.write_bytes(b'{"movies": [')
+        before = path.read_bytes()
+        for tool, args in [
+            ("get_movie", {"number": 2}),
+            ("search_movies", {"limit": 1}),
+            ("export_catalog", {}),
+            ("edit_movie", {"number": 1, "movie": {"title": "Changed"}}),
+            ("imdb_lookup", {"number": 2}),
+        ]:
+            result = await session.call_tool(tool, args)
+            assert result.isError and "reload" in result.content[0].text
+            assert str(path) not in result.content[0].text
+        with pytest.raises(McpError, match="reload"):
+            await read(first["next"])
+        assert path.read_bytes() == before
+        save(Catalog([Movie(number=1, title="Restored")]), path)
+        assert (await call("get_movie", number=1))["title"] == "Restored"
+        assert (await read("amc://catalog/all"))["next"] is None
+
+    run_session(mcp_server.create_server(path), exercise)
+
+
+def test_repeated_loans_do_not_duplicate_history_or_apply_partial_returns(tmp_path):
+    from amc.loans import history
+
+    path = tmp_path / "catalog.json"
+    save(Catalog([Movie(number=n, title=f"Title {n}") for n in range(1, 4)]), path)
+
+    async def exercise(session, call, read):
+        for _ in range(2):
+            await call("loan_out", numbers=[1, 2], borrower="Anne")
+        assert len(history(load(path))) == 2
+        await call("loan_in", numbers=[2])
+        before = path.read_bytes()
+        for numbers in ([2], [1, 2]):
+            assert (await session.call_tool("loan_in", {"numbers": numbers})).isError
+            assert path.read_bytes() == before
+        assert len(history(load(path))) == 3
+        assert (await call("list_borrowers", offset=1)) == {"total": 1, "loans": []}
+        assert (await call("get_movie", number=1))["borrower"] == "Anne"
+
+    run_session(mcp_server.create_server(path), exercise)

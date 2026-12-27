@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import ntpath
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
+from contextlib import contextmanager
 from fnmatch import fnmatchcase
 from io import BytesIO
 from pathlib import Path, PureWindowsPath
@@ -70,6 +71,17 @@ class ScriptFiles:
             self._add_folder(ntpath.normpath(folder))
         for name in (*inputs, *outputs):
             self._add_folder(ntpath.dirname(expand(name)))
+
+    @contextmanager
+    def preview_movie(self) -> Iterator[None]:
+        """Retain earlier batch outputs if this movie fails, is skipped or is cancelled."""
+        # Payloads are immutable bytes, so rollback needs only shallow copies.
+        staged, size, folders = self.staged.copy(), self.size, self.folders.copy()
+        try:
+            yield
+        except BaseException:
+            self.staged, self.size, self.folders = staged, size, folders
+            raise
 
     def exists(self, name: str) -> bool:
         return bool(name) and (_key(name) in self.inputs or _key(name) in self.staged)

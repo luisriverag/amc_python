@@ -123,7 +123,8 @@ def layout_html(
     orientation = "landscape" if landscape else "portrait"
     return f"""<!doctype html><meta charset="utf-8"><title>AMC Python</title>
 <style>@page{{size:{paper} {orientation};margin:{margin}mm}}
-body{{font:11pt/1.5 sans-serif;color:#142f40;margin:20px}}h2{{color:#125d61}}
+body{{font:11pt/1.5 sans-serif;color:#142f40;margin:20px;overflow-wrap:anywhere}}
+pre{{white-space:pre-wrap}}@media print{{body{{margin:0}}}}h2{{color:#125d61}}
 td,th{{padding:5px;border-bottom:1px solid #ccc}}</style><body>{body}</body>"""
 
 

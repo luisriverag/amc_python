@@ -948,6 +948,9 @@ class CatalogWindow(ttk.Frame):
         self._action_result = ""
         selection = self.table.selection()
         focused = self.table.focus()
+        # Follow a visible movie when sorting or Undo moves it to another page.
+        # Leave the viewport alone if the user had scrolled away from it.
+        follow_focus = focused in selection and bool(self.table.bbox(focused))
         metadata = self.service.catalog.metadata
         ids = identity.identity_maps(metadata)[0] if identity.KEY in metadata else {}
         if self._row_ids and self._row_ids is not ids and selection:
@@ -1013,8 +1016,9 @@ class CatalogWindow(ttk.Frame):
             self.table.focus(focused if focused in retained else retained[0])
         if retained or reveal is not None:
             self.table.yview_moveto(scroll_position)
-        if reveal is not None and str(reveal) in retained and not self.table.bbox(str(reveal)):
-            self.table.see(str(reveal))
+        target = str(reveal) if reveal is not None else focused if follow_focus else ""
+        if target in retained and not self.table.bbox(target):
+            self.table.see(target)
         active = sum(
             (
                 self.search_field.get() != SEARCH_FIELDS[0][0],

@@ -10,7 +10,7 @@ from collections.abc import Callable
 from typing import Any
 from unicodedata import combining, normalize
 
-from .script_text import integer, lower, real, real_text, upper
+from .script_text import ANSI_CHARACTERS, integer, lower, real, real_text, upper
 
 NOT_HANDLED = object()
 MAX_TEXT = 256 * 1024
@@ -28,13 +28,16 @@ DIRECTORIES = {
     "dircatalogs": CATALOG_DIR,
 }
 
-# Single-byte comparison tables retain the original one-based search offsets.
-_ANSI_CHARS = bytes(range(256)).decode("cp1252", errors="ignore")
-_ANSI_LOWER = str.maketrans({char: char.lower() for char in _ANSI_CHARS})
+# A recorded page may use a different alphabet from the script. Keep the
+# one-based offsets valid even for case folds like ß -> ss and combining marks.
+_ANSI_LOWER = str.maketrans(
+    {char: char.casefold() for char in ANSI_CHARACTERS if len(char.casefold()) == 1}
+)
 _ANSI_UNACCENTED = str.maketrans(
     {
-        char: "".join(part for part in normalize("NFD", char) if not combining(part))
-        for char in _ANSI_CHARS
+        char: plain
+        for char in ANSI_CHARACTERS
+        if len(plain := "".join(c for c in normalize("NFD", char) if not combining(c))) == 1
     }
 )
 

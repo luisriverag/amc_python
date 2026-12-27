@@ -2686,15 +2686,30 @@ def preview_catalog_script(
         host.iteration_count = iteration_count
         if batch_static is not None:
             host.static = batch_static.copy()
-        try:
-            host.run()
-        except (_ExitRoutine, _LoopControl):
-            pass
+        with host.files.preview_movie():
+            try:
+                host.run()
+            except (_ExitRoutine, _LoopControl):
+                pass
+            preview = _finish_preview(host, path, script, movie, metadata)
+        if batch_static is not None:
+            batch_static.clear()
+            batch_static.update(host.static)
+        return preview
     except RecursionError as error:
         raise ValueError("script nesting limit reached") from error
     except (TypeError, AttributeError, OverflowError) as error:
         # Pascal reports these as a type mismatch. The run ends without a change.
         raise ValueError("The script used a value of the wrong type.") from error
+
+
+def _finish_preview(
+    host: _Host,
+    path: Path,
+    script: ScriptInfo,
+    movie: Movie,
+    metadata: dict[str, object],
+) -> ScriptMergePreview:
     preview = preview_script_merge(script, movie, fields=host.fields)
     if host.number is not None and host.number != movie.number:
         if host.number < 1:
@@ -2731,9 +2746,6 @@ def preview_catalog_script(
         )
     records = [record.values for record in host.extras]
     before = movie.extras.get(_EXTRA_KEY, [])
-    if batch_static is not None:
-        batch_static.clear()
-        batch_static.update(host.static)
     if "extras" not in host.locks and records != before:
         candidate = preview.movie.to_dict()
         candidate["extras"][_EXTRA_KEY] = records

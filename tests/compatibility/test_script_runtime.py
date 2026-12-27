@@ -314,6 +314,62 @@ def test_script_license_and_confirmation_require_explicit_answers(tmp_path: Path
     assert notices == ["Finished"]
 
 
+def test_license_acceptance_is_scoped_to_version_and_batch(tmp_path):
+    script = tmp_path / "license.ifs"
+    script.write_text(
+        "(*\n[Infos]\nTitle=Example\nLicense=Terms|Second line\n*)\n"
+        "begin if not AcceptLicense(StrToInt(GetField(fieldYear), 0)) then Exit; "
+        "if ShowConfirmation('Update?') then SetField(fieldComments, 'Accepted'); end."
+    )
+    before = script.read_bytes()
+    session = ScriptSession()
+    prompts = []
+    terms = ("Accept license for Example", "Terms\nSecond line")
+    check = ("Script confirmation", "Update?")
+
+    def confirm(title, message):
+        prompts.append((title, message))
+        return next(answers)
+
+    answers = iter([True, True, False, False, True, True])
+    for number, (year, expected) in enumerate(
+        [(2020, "Accepted"), (2020, ""), (2021, ""), (2021, "Accepted")], 1
+    ):
+        movie = Movie(number=number, year=year)
+        result = preview_catalog_script(script, movie, session=session, confirm=confirm)
+        assert result.movie.comments == expected
+        assert movie.comments == "" and not result.exports
+    assert prompts == [terms, check, check, terms, terms, check]
+    with pytest.raises(ValueError, match="requires a decision"):
+        preview_catalog_script(script, Movie(year=2020), session=ScriptSession())
+    assert script.read_bytes() == before
+
+
+@pytest.mark.parametrize("prompt", ["AcceptLicense(1)", "ShowConfirmation('Save?')"])
+def test_prompt_cancellation_restores_previous_batch_exports(tmp_path, prompt):
+    script = tmp_path / "export.ifs"
+    script.write_text(
+        "var lines: TStringList; begin lines := TStringList.Create; "
+        "lines.Add(GetField(fieldOriginalTitle)); lines.SaveToFile('report.txt'); "
+        "SetField(fieldComments, 'Draft'); "
+        f"if GetField(fieldNumber) = '2' then {prompt}; end."
+    )
+    session = ScriptSession()
+    first = preview_catalog_script(
+        script,
+        Movie(number=1, original_title="Keep"),
+        session=session,
+        file_outputs=("report.txt",),
+    )
+    assert first.exports == (("report.txt", b"Keep\r\n"),)
+    movie = Movie(number=2, original_title="Discard")
+    with pytest.raises(ScriptCancelled):
+        preview_catalog_script(script, movie, session=session, confirm=lambda *_: None)
+    assert not movie.comments
+    assert session.exports == first.exports
+    assert not (tmp_path / "report.txt").exists()
+
+
 @pytest.mark.parametrize("query", ["tt1234567", "Example & More"])
 def test_revised_omdb_script_imports_recorded_xml(tmp_path: Path, query: str):
     import json

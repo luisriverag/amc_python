@@ -5629,3 +5629,39 @@ def test_script_editor_asks_before_discarding_edits(real_root, tmp_path, monkeyp
         assert editor.winfo_exists() and ask.call_count == 2
         _buttons(editor)["Cancel"].invoke()
         assert not editor.winfo_exists()
+
+
+def test_undo_and_redo_keep_a_reordered_filtered_movie_visible(real_root, tmp_path):
+    path = tmp_path / "movies.json"
+    save(Catalog([Movie(number=i, title=f"Movie {i:03}") for i in range(1, 81)]), path)
+    window = CatalogWindow(real_root, path, preferences_path=tmp_path / "preferences.json")
+    window.layout.set("Table")
+    window.apply_layout()
+    window.search_text.set("Movie")
+    window.sort("title")
+    real_root.update()
+    window.table.selection_set("2")
+    window.table.focus("2")
+    window.service.replace(2, Movie(number=2, title="Movie Z"))
+    window.refresh(reveal=2)
+    real_root.update()
+    assert window.table.bbox("2")
+    with patch("amc.gui.messagebox.askyesno", return_value=True):
+        for action, index in ((window.undo, 1), (window.redo, 79)):
+            action()
+            real_root.update()
+            assert window.search_text.get() == "Movie"
+            assert window.table.index("2") == index
+            assert window.table.selection() == ("2",)
+            assert window.table.focus() == "2"
+            assert window.table.bbox("2")
+
+        # A deliberate scroll away from the focused row takes precedence.
+        window.table.yview_moveto(0.5)
+        real_root.update()
+        offset = window.table.yview()[0]
+        assert not window.table.bbox("2")
+        window.undo()
+        real_root.update()
+        assert window.table.selection() == ("2",)
+        assert window.table.yview()[0] == pytest.approx(offset, abs=1 / 80)

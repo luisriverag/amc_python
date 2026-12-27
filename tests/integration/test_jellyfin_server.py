@@ -309,3 +309,74 @@ def test_command_line_previews_before_it_saves(server, tmp_path, monkeypatch, ca
     before = path.read_bytes()
     assert main([*command, "--apply"]) != 0
     assert "JELLYFIN_API_KEY" in capsys.readouterr().err and path.read_bytes() == before
+
+
+def test_repeat_jellyfin_import_matches_source_after_reordering(server, tmp_path):
+    movies = [MOVIE, {"Id": "b2", "Name": MOVIE["Name"]}]
+    started = server(library(movies))
+    service = CatalogService(tmp_path / "movies.json")
+
+    def apply(mode):
+        incoming = service.for_review(jellyfin_movies(started.address, TOKEN))
+        return service.apply_import(incoming, ImportPlan(mode, "source"), metadata="add")
+
+    assert apply("skip") == 2
+    movies.reverse()
+    movies[0]["Name"] = "Restored edition"
+    assert apply("skip") == 0
+    assert apply("update_add") == 1
+    assert apply("update_add") == 0
+    assert [(m.number, m.source, m.title) for m in CatalogService(service.path).catalog] == [
+        (1, "Jellyfin a1", MOVIE["Name"]),
+        (2, "Jellyfin b2", "Restored edition"),
+    ]
+
+
+@pytest.mark.parametrize("key", ["A1", " a1 ", "  "])
+def test_jellyfin_rejects_ids_that_collide_in_source_matching(server, key):
+    started = server(library([MOVIE, {"Id": key, "Name": "Duplicate"}]))
+    with pytest.raises(ValueError, match="Jellyfin ID"):
+        jellyfin_movies(started.address, TOKEN)
+
+
+@pytest.mark.parametrize("total", [0, -1, True, 1.5, 100001])
+def test_jellyfin_invalid_totals_never_publish_a_partial_library(server, total):
+    started = server(lambda h: h.answer({"Items": [MOVIE], "TotalRecordCount": total}))
+    with pytest.raises(ValueError, match="Invalid Jellyfin response|collection exceeds"):
+        jellyfin_movies(started.address, TOKEN)
+    assert len(started.requests) == 1
+
+
+def test_jellyfin_library_shrinking_during_paging_requires_a_retry(server):
+    pages = iter(
+        [
+            {"Items": [MOVIE], "TotalRecordCount": 2},
+            {"Items": [], "TotalRecordCount": 1},
+        ]
+    )
+    started = server(lambda h: h.answer(next(pages)))
+    with pytest.raises(ValueError, match="Incomplete Jellyfin result"):
+        jellyfin_movies(started.address, TOKEN)
+
+
+def test_poster_budget_applies_before_keeping_the_last_picture(server, monkeypatch):
+    monkeypatch.setattr(connectors, "_ALL_PICTURES", len(poster()) + 1)
+    started = server(library([MOVIE, {**MOVIE, "Id": "b"}]))
+    first, second = jellyfin_movies(started.address, TOKEN, pictures=True)
+    assert first.picture and not second.picture
+    assert "native_picture_base64" not in second.extras
+
+
+@pytest.mark.parametrize("pictures", [False, True])
+def test_cancel_after_final_progress_discards_preview(server, pictures):
+    started = server(library([MOVIE]))
+    cancel = threading.Event()
+    updates = []
+
+    def progress(count):
+        updates.append(count)
+        if len(updates) == 1 + int(pictures):
+            cancel.set()
+
+    with pytest.raises(ValueError, match="Cancelled"):
+        jellyfin_movies(started.address, TOKEN, cancel, pictures=pictures, progress=progress)

@@ -212,6 +212,7 @@ def render_individual_template(
     return _replace_movie_tags(
         page,
         movie,
+        metadata=catalog.metadata,
         line_break=line_break,
         record_number=record_number,
         individual_filename=individual_filename,
@@ -593,6 +594,7 @@ def _expand_item_loop(
         _replace_movie_tags(
             body,
             movie,
+            metadata=catalog.metadata,
             line_break=line_break,
             record_number=index,
             individual_filename=individual_filename,
@@ -767,6 +769,7 @@ def _replace_movie_tags(
     page: str,
     movie: Movie,
     *,
+    metadata: dict[str, object],
     line_break: str,
     record_number: int,
     individual_filename: str,
@@ -832,16 +835,25 @@ def _replace_movie_tags(
     replacements["$$ITEM_PICTURESTATUS"] = PICTURE_STATUS[
         picture_status(embedded, movie.picture, Path(source_name).stem)
     ]
-    return _replace_custom_field_tags(_replace_tags(page, replacements), movie)
+    custom = {}
+    if "$$ITEM_CF_" in page or "$$LABEL_CF_" in page:
+        custom = {field.tag: field for field in shown_custom_fields(movie, metadata)}
 
+    def substitute(match: re.Match[str]) -> str:
+        tag = match[0]
+        if not tag.startswith(("$$ITEM_CF_", "$$LABEL_CF_")):
+            return replacements.get(tag, tag)
+        key = tag.split("_", 2)[2]
+        field = custom.get(key)
+        if tag.startswith("$$LABEL_CF_"):
+            return field.label if field else key.replace("_", " ").title()
+        if field:
+            return field.value
+        value = _lookup_extra(movie.extras, key)
+        return "" if value is None else str(value)
 
-def _replace_custom_field_tags(page: str, movie: Movie) -> str:
-    for match in re.findall(r"\$\$ITEM_CF_(\w+)", page):
-        value = _lookup_extra(movie.extras, match)
-        page = page.replace(f"$$ITEM_CF_{match}", "" if value is None else str(value))
-    for match in re.findall(r"\$\$LABEL_CF_(\w+)", page):
-        page = page.replace(f"$$LABEL_CF_{match}", match.replace("_", " ").title())
-    return page
+    # Replace each token once so movie text cannot become another template tag.
+    return _TAG.sub(substitute, page)
 
 
 def _lookup_extra(extras: dict, tag: str) -> object | None:
@@ -947,7 +959,8 @@ def _trim_float(value: float) -> str:
     return text or "0"
 
 
-_TAG = re.compile(r"\$\$(?:ITEM_CF_[\w.-]+|LABEL_CF_[\w.-]+|[A-Z_0-9]+)")
+# Dots and dashes within a field name are valid. Keep sentence punctuation outside.
+_TAG = re.compile(r"\$\$(?:(?:ITEM|LABEL)_CF_[\w.-]*\w|[A-Z_0-9]+)")
 
 
 class _Layout(HTMLParser):

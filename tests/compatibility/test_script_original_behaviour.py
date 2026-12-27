@@ -219,6 +219,39 @@ def test_script_text_uses_the_code_page_of_its_language(tmp_path, language, page
     assert code_page(source) == page
 
 
+@pytest.mark.parametrize(
+    ("language", "encoding", "title", "needle"),
+    [
+        ("CZ", "cp1250", "PŘÍBĚH", "pribeh"),
+        ("RU", "cp1251", "РЕЖИССЁР", "режиссёр"),
+        ("EL", "cp1253", "ΤΊΤΛΟΣ", "τίτλος"),
+        ("TR", "cp1254", "ŞEHİR", "sehir"),
+    ],
+)
+def test_ansi_search_preserves_positions_in_recorded_pages(
+    tmp_path, language, encoding, title, needle
+):
+    recording = tmp_path / "page.json"
+    page = f"İß {title} | {title}"
+    row = {"method": "GET", "url": "https://example.test/films", "response": page}
+    recording.write_text(json.dumps([row]), encoding="utf-8")
+    program = f"""(***
+[Infos]
+Language={language}
+***)
+var page, title: string; first, last: integer;
+begin
+  page := GetPage('https://example.test/films');
+  first := AnsiPosEx('{needle}', page, True, True);
+  last := AnsiLastPosEx('{needle}', page, True, True);
+  title := Copy(page, first, {len(title)});
+  if AnsiCompare(title, '{needle}', True, True) = 0 then
+    SetField(fieldComments, title + ':' + IntToStr(first) + ':' + IntToStr(last));
+end."""
+    movie = run(tmp_path, program.encode(encoding), responses=recording)
+    assert movie.comments == f"{title}:4:{7 + len(title)}"
+
+
 def test_script_text_written_as_raw_utf8_bytes_matches_the_decoded_page(tmp_path):
     source = "begin SetField(fieldComments, 'Año' + StringReplace('más', 'á', 'a')); end."
     raw = source.encode("utf-8").replace(b"end.", b"end. ")

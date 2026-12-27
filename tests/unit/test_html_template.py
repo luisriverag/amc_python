@@ -763,3 +763,53 @@ def test_print_layout_shows_stored_extra_pictures_only(tmp_path):
         assert max(image.size) <= 320
     assert "<p>Linked</p><p>Bad</p>" in page
     assert layout_html(source.replace("PICTURE", "PICTURE_NP"), Catalog([movie]), movie) == page
+
+
+def test_native_custom_tags_match_the_print_preview_and_preserve_the_source(tmp_path):
+    from amc.template_editor import layout_html
+
+    path = Path(__file__).parents[1] / "fixtures/amc-4.2.3-expanded/expanded.amc"
+    catalog = load(path)
+    source = b"\xef\xbb\xbf$$ITEM_BEGIN<p>$$LABEL_CF_ReviewChoice: $$ITEM_CF_ReviewChoice</p>$$ITEM_END\r\n"
+    template = tmp_path / "old.htm"
+    template.write_bytes(source)
+    output = tmp_path / "out.html"
+    export_html_template(catalog, output, full_template=template)
+    expected = "<p>Review choice: Café</p>"
+    assert expected in output.read_text(encoding="utf-8")
+    assert expected in layout_html(source.decode("utf-8-sig"), catalog, catalog.get(1))
+    assert template.read_bytes() == source
+
+
+def test_overlapping_custom_tags_and_literal_tokens_in_movie_values():
+    movie = Movie(
+        number=1,
+        title="Literal $$ITEM_YEAR",
+        year=1999,
+        extras={"cut": "$$ITEM_CF_cut_name", "cut_name": "A", "cut-name.v2": "B"},
+    )
+    template = (
+        "$$ITEM_FORMATTEDTITLE|$$ITEM_CF_cut|$$ITEM_CF_cut_name|$$ITEM_CF_cut-name.v2.|"
+        "$$LABEL_CF_cut|$$LABEL_CF_cut_name"
+    )
+    assert render_individual_template(movie, Catalog([movie]), template) == (
+        "Literal $$ITEM_YEAR|$$ITEM_CF_cut_name|A|B.|Cut|Cut Name"
+    )
+
+
+def test_print_preview_scopes_long_titles_missing_art_and_page_breaks():
+    from amc.template_editor import layout_html
+
+    title = "É" * 250 + "<fin>"
+    first = Movie(number=23, title=title, picture="missing.jpg")
+    second = Movie(number=87, title="Other")
+    catalog = Catalog([first, second])
+    source = "<h2>$$ITEM_NUMBER</h2><pre>$$ITEM_FORMATTEDTITLE</pre>$$ITEM_PICTURE"
+    single = layout_html(source, catalog, first, paper="A5", landscape=True, margin=10)
+    assert "size:A5 landscape;margin:10mm" in single and "overflow-wrap:anywhere" in single
+    assert "white-space:pre-wrap" in single and "É" * 250 + "&lt;fin&gt;" in single
+    assert "<img" not in single and "missing.jpg" not in single
+    assert "<h2>23</h2>" in single and "Other" not in single and "break-before:page" not in single
+    both = layout_html(source, catalog, first, whole_catalog=True)
+    assert both.index("<h2>23</h2>") < both.index("break-before:page") < both.index("<h2>87</h2>")
+    assert first.title == title and first.picture == "missing.jpg"

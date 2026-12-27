@@ -90,3 +90,35 @@ def test_folder_media_selection_stays_local_and_requires_play(tmp_path):
         assert "Several files match" in status.inner_text()
         assert video.is_hidden() and not requests
         browser.close()
+
+
+@pytest.mark.skipif(not shutil.which("chromium"), reason="requires system Chromium")
+def test_local_media_browse_uses_only_filename(tmp_path):
+    playwright = pytest.importorskip("playwright.sync_api")
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(Movie(title="Film", url="file:///private/My%20Film.mp4"))
+    clip = tmp_path / "example.webm"
+    clip.write_bytes(b"private media contents")
+    with web_server(service.path) as (_, request), playwright.sync_playwright() as driver:
+        body = request("/movie/1")[2]
+        assert b"data-path='My Film.mp4'" in body and b"/private/" not in body
+        base = f"http://127.0.0.1:{request.port}"
+        browser = driver.chromium.launch(executable_path=shutil.which("chromium"))
+        page = browser.new_page()
+        page.set_default_timeout(5000)
+        page.goto(base + "/login")
+        page.locator("[name=secret]").fill("test-editor-secret")
+        page.locator("[name=secret]").press("Enter")
+        page.wait_for_url(base + "/")
+        page.goto(base + "/edit/1")
+        for name in ("url", "file_path"):
+            field = page.locator(f".editor-form [name={name}]")
+            picker = field.locator("xpath=../following-sibling::label[1]/input[@type='file']")
+            assert picker.get_attribute("name") is None
+            picker.set_input_files(clip)
+            assert field.input_value() == "example.webm"
+        with page.expect_request(lambda r: r.method == "POST") as posted:
+            page.locator(".editor-actions button:not([type=button])").first.click()
+        assert "private media contents" not in posted.value.post_data
+        assert str(tmp_path) not in posted.value.post_data
+        browser.close()

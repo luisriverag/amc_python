@@ -222,6 +222,15 @@ def preferences_from(params: dict[str, list[str]]) -> dict[str, str]:
         raise ValueError("Choose distinct table columns.")
     column_widths(widths)
     _NAV_KEYS = ("hide_statistics", "hide_reports", "hide_loans", "hide_loan_history")
+    extras = {}
+    if card := first("card", ""):
+        if not re.fullmatch("full|[a-f0-9]{64}", card):
+            raise ValueError("Choose one of the listed preferences.")
+        extras["card"] = card
+    if first("after_add", "") in {"scripts", "recent", "preview"}:
+        extras["after_add"] = first("after_add", "")
+    if first("breaks", "") in {"space", "keep"}:
+        extras["breaks"] = first("breaks", "")
     nav_values = {key: "1" for key in _NAV_KEYS if first(key, "0") == "1"}
     values = {
         "layout": layout,
@@ -233,6 +242,7 @@ def preferences_from(params: dict[str, list[str]]) -> dict[str, str]:
         "lang": lang,
         "drop": drop,
         **nav_values,
+        **extras,
         **stored_group(first_values(params)),
         **title_values({key: first(key, "") for key in TITLE_KEYS if key in params}),
         **stored_display({key: items[0] for key, items in params.items() if items}),
@@ -274,7 +284,7 @@ def with_preferences(
         key: [value]
         for key, value in preferences.items()
         if value
-        and key not in {"lang", "drop", *TITLE_KEYS}
+        and key not in {"lang", "drop", "card", "after_add", "breaks", *TITLE_KEYS}
         and not is_display_key(key)
         # An address that chooses its groups brings all of their options.
         and not (key in GROUP_KEYS and params.keys() & set(GROUP_KEYS))
@@ -282,11 +292,47 @@ def with_preferences(
     return {**stored, **params}
 
 
-def preferences_page(preferences: Mapping[str, str], metadata: dict[str, object]) -> str:
+def preferences_page(
+    preferences: Mapping[str, str],
+    metadata: dict[str, object],
+    cards: Mapping[str, str] | None = None,
+) -> str:
     """Return the form. A GET form also works for visitors who have no account."""
     custom = custom_columns(metadata)
     columns = preferences.get("columns", ",".join(DEFAULT_CATALOG_COLUMNS)).split(",")
     sizes = [str(size) for size in sorted(PAGE_SIZES)]
+    editor = ""
+    if cards is not None:
+        options = "".join(
+            f"<option value='{key}'{' selected' if key == preferences.get('card') else ''}>{html.escape(name)}</option>"
+            for key, name in cards.items()
+        )
+        editor = (
+            "<fieldset><legend>HTML template preview</legend>"
+            "<label>Movie template <select name='card'>"
+            + _options({"": "Automatic", "full": "Full details"}, preferences.get("card", ""))
+            + options
+            + "</select></label><a href='/manage/template'>Edit template</a>"
+            + _choice(
+                "breaks",
+                "HTML export line breaks",
+                {"": "<br>", "space": "Space", "keep": "Keep original"},
+                preferences.get("breaks", ""),
+            )
+            + "</fieldset><fieldset><legend>Add movie</legend>"
+            + _choice(
+                "after_add",
+                "After adding a movie",
+                {
+                    "": "Edit movie",
+                    "scripts": "Script Manager",
+                    "recent": "Open last script",
+                    "preview": "Preview last script automatically",
+                },
+                preferences.get("after_add", ""),
+            )
+            + "</fieldset>"
+        )
     return (
         "<p>These settings apply to this browser only. They are used when you open the catalog "
         "without choosing other display settings.</p>"
@@ -297,6 +343,7 @@ def preferences_page(preferences: Mapping[str, str], metadata: dict[str, object]
         + _choice("sort", "Sort by", SORT_LABELS, preferences.get("sort", "number"))
         + _box("desc", "Descending", preferences.get("desc") == "1")
         + "</fieldset>"
+        + editor
         + title_fields(preferences)
         + display_fields(preferences)
         + "<fieldset><legend>Groups</legend>"
@@ -327,9 +374,11 @@ def preferences_page(preferences: Mapping[str, str], metadata: dict[str, object]
         + _box("hide_statistics", "Hide Statistics", preferences.get("hide_statistics") == "1")
         + _box("hide_reports", "Hide Print reports", preferences.get("hide_reports") == "1")
         + _box("hide_loans", "Hide Loans", preferences.get("hide_loans") == "1")
-        + _box("hide_loan_history", "Hide Loan history", preferences.get("hide_loan_history") == "1")
+        + _box(
+            "hide_loan_history", "Hide Loan history", preferences.get("hide_loan_history") == "1"
+        )
         + "</fieldset><div><button name='save' value='1'>Save preferences</button> "
-        "<button name='save' value='reset'>Use the standard settings</button></div></form>"
+        "<button name='save' value='reset'>Use the standard settings</button> <a href='/'>Cancel</a></div></form>"
     )
 
 
@@ -383,12 +432,34 @@ def help_page(*, signed_in: bool, can_sign_in: bool) -> str:
     )
 
 
+def page_help(path: str) -> str:
+    if path.startswith("/manage/scripts"):
+        path = "/manage/scripts"
+    if path == "/manage/html-export":
+        path = "/manage/export"
+    hints = {
+        "/manage/template": "Choose a movie number and insert tags at the cursor. Preview before saving.",
+        "/manage/export": "Choose the movies and format before exporting.",
+        "/manage/import": "Review the source rows and matching rules before applying changes.",
+        "/manage/scripts": "Choose a script and movie numbers. Preview the changes before applying them.",
+        "/loans": "Choose the borrower and movies to lend or return.",
+        "/reports": "Choose a layout and check the movie selection before printing.",
+        "picture": "Check the movie and storage method before saving the picture.",
+    }
+    if path not in hints:
+        return ""
+    return f"<details class='page-help'><summary>Help</summary><p>{hints[path]}</p><a href='/help' target='_blank' rel='noopener'>Help</a></details>"
+
+
 def about_page(csrf: str = "") -> str:
     check = post_form("/about", csrf, "<button>Check for updates</button>") if csrf else ""
     return (
         f"<p>Version {html.escape(__version__)}</p>"
         "<p>A portable Python port of Ant Movie Catalog.</p><p>License: GPL-2.0-or-later</p>"
         f"<p><a href='{_PROJECT}' rel='noreferrer'>Project page</a> · <a href='/help'>Help</a></p>"
+        + f"<details><summary>Credits</summary><p>Ant Movie Catalog · Antoine Potten · Mickaël Vanneufville</p>"
+        f"<p><a href='{_PROJECT}/graphs/contributors' rel='noreferrer'>AMC Python</a> · "
+        f"<a href='{_PROJECT}/blob/main/THIRD_PARTY_NOTICES.md' rel='noreferrer'>Third-party notices</a></p></details>"
         + check
     )
 
@@ -592,6 +663,7 @@ def drop_dialog(csrf: str, catalog_query: str, storage: str) -> str:
         f"<input type='hidden' name='catalog_query' value='{catalog_query}'>"
         "<input type='file' name='picture' accept='image/*' hidden>"
         "<h2 id='picture-drop-title'>Set picture</h2><p data-drop-name></p>"
+        + page_help("picture")
         + _choice(
             "storage",
             "Picture storage",

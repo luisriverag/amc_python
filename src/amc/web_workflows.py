@@ -7,7 +7,8 @@ import os
 import re
 import tempfile
 import zipfile
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from email import policy
 from email.parser import BytesParser
@@ -15,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from . import web_html as html
+from .advanced_search import search_movies
 from .application import CatalogService
 from .catalog import Catalog
 from .csv_custom import PREFIX, CustomColumns, filled_columns
@@ -36,9 +38,11 @@ from .import_plan import (
     EXTRAS_EXISTING,
     MATCH_KEYS,
     METADATA,
+    MODES,
     UPDATE_FIELDS,
     ImportPlan,
     apply_plan,
+    find_matches,
     merge_catalog,
     parse_rows,
     reject_collisions,
@@ -206,11 +210,12 @@ def import_form(
     fields = (
         _file("catalog", "Catalog file", ",".join(sorted(IMPORT_SUFFIXES)), required=True)
         + _select("mode", "Operation", ("merge", "replace"), chosen.get("mode", ""))
-        + _select(
+        + _labeled(
             "collision",
-            "Movie number collisions",
-            ("renumber", "error", "skip", "replace", "update", "update_add"),
-            chosen.get("collision", ""),
+            "Duplicates",
+            {**MODES, "error": "Stop on duplicate numbers"},
+            chosen,
+            "renumber",
         )
         + "<fieldset><legend>Matching and updates</legend>"
         + "<label>Match by <select name='match'>"
@@ -284,6 +289,17 @@ def import_form(
             "XML encoding, such as cp1252 (blank for the one in the file)",
             chosen.get("xml_encoding", ""),
         )
+        + "<fieldset><legend>Filter uploaded movies</legend>"
+        + _labeled(
+            "query_from",
+            "From",
+            {"all": "All uploaded movies", "existing": "Existing movies", "new": "New movies"},
+            chosen,
+            "all",
+        )
+        + text_input("query_where", "Advanced search")
+        + "<p>Filters apply to merges only. <code>[Year] &gt;= 2000</code></p>"
+        + "<button>Run query</button></fieldset>"
         + remember_box()
     )
     return "<p><a href='/manage/import?from=jellyfin'>Import Jellyfin</a></p>" + post_form(
@@ -599,7 +615,7 @@ def convert_pictures_form(csrf: str, metadata: dict[str, object], mark: str = ""
     )
 
 
-def _picture_limits(form: dict[str, str], prefix: str = "") -> tuple[int | None, int | None]:
+def _picture_limits(form: Mapping[str, str], prefix: str = "") -> tuple[int | None, int | None]:
     """Read the maximum width and height. A blank field means no limit."""
     sides = [form.get(f"{prefix}{name}", "").strip() for name in ("max_width", "max_height")]
     if any(side and not (side.isdecimal() and len(side) < 9) for side in sides):
@@ -628,6 +644,35 @@ def picture_job(form: dict[str, str], folders: tuple[Path, ...] = ()) -> Picture
     )
 
 
+def upload_options() -> str:
+    """Optional per-upload size limits, applied after any manual crop."""
+    return (
+        "<details data-upload-options><summary>Picture size and format</summary>"
+        + text_input("max_width", "Maximum width in pixels", kind="number")
+        + text_input("max_height", "Maximum height in pixels", kind="number")
+        + _tick("convert_jpeg", "Convert to JPEG", {})
+        + "</details>"
+    )
+
+
+@contextmanager
+def upload_options_for(service: CatalogService, form: Mapping[str, str]) -> Iterator[None]:
+    """Scope the service's upload settings to this edit under the server write lock."""
+    width, height = _picture_limits(form)
+    jpeg = form.get("convert_jpeg") == "1"
+    if width is None and height is None and not jpeg:
+        yield
+        return
+    job = PictureJob("resize", max_width=width, max_height=height, jpeg=jpeg)
+    job.check()
+    previous = service.picture_job
+    try:
+        service.picture_job = job
+        yield
+    finally:
+        service.picture_job = previous
+
+
 def picture_form(number: int, csrf: str, revision: str) -> str:
     return post_form(
         f"/edit/{number}/picture",
@@ -635,6 +680,7 @@ def picture_form(number: int, csrf: str, revision: str) -> str:
         revision
         + _file("picture", "Picture file", "image/*", required=True)
         + _select("storage", "Picture storage", tuple(UPLOAD_STORAGE))
+        + upload_options()
         + "<fieldset><legend>Crop rectangle (optional, in pixels)</legend>"
         + "".join(
             text_input(key, label, kind="number")
@@ -774,6 +820,34 @@ def _import_pictures(options: Mapping[str, str], folders: tuple[Path, ...]) -> I
     )
 
 
+def _filter_uploaded(
+    current: Catalog, incoming: Catalog, options: dict[str, str]
+) -> dict[str, str]:
+    """Intersect the source row range with a local catalog search, preserving source indices."""
+    scope = options.get("query_from", "all")
+    expression = options.get("query_where", "").strip()
+    if scope == "all" and not expression:
+        return options
+    if scope not in {"all", "existing", "new"} or options.get("mode", "merge") != "merge":
+        raise ValueError("Choose a merge to filter uploaded movies.")
+    allowed = parse_rows(options.get("rows", ""), len(incoming))
+    found = {m.number for m in search_movies(incoming, expression, incoming.metadata)}
+    matches = []
+    if scope != "all":
+        match = ImportPlan(match=options.get("match", "number")).match
+        matches = find_matches(current, incoming, match)
+    selected = [
+        str(i + 1)
+        for i, movie in enumerate(incoming)
+        if movie.number in found
+        and (allowed is None or i in allowed)
+        and (scope == "all" or bool(matches[i]) == (scope == "existing"))
+    ]
+    if not selected:
+        raise ValueError("No matching movies.")
+    return {**options, "rows": ",".join(selected)}
+
+
 def preview_catalog_import(
     service: CatalogService, upload: Upload | Catalog, options: dict[str, str]
 ) -> tuple[Catalog, str, dict[str, Any], dict[str, int]]:
@@ -782,6 +856,7 @@ def preview_catalog_import(
         upload if isinstance(upload, Catalog) else read_catalog(upload, options, current.metadata)
     )
     incoming = service.for_review(source)
+    options = _filter_uploaded(current, incoming, options)
     mode = options.get("mode", "merge")
     pictures = _import_pictures(options, service.picture_folders)
     policies: dict[str, Any] = {
@@ -980,6 +1055,7 @@ def _write_html(
     service.export_html_template(
         target,
         full_template=source,
+        line_break={"space": " ", "keep": ""}.get(form.get("html_breaks", ""), "<br>"),
         movies=movies,
         **export_order(form, service.catalog.metadata),
         copy_pictures=pictures != "No",

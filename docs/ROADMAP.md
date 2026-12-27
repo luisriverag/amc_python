@@ -58,8 +58,8 @@ browser-downloaded macOS package remain separate acceptance checks.
 ## Gaps found in the interface review
 
 The [interface checklist](upstream/interface-checklist.tsv) compares every original
-control with the desktop and web. After batch 4,
-49 of 940 distinct controls are missing on the desktop and 71 on the web. When
+control with the desktop and web. After the web control review,
+49 of 940 distinct controls are missing on the desktop and 0 on the web. Partial and Different include browser alternatives with limits. These counts do not measure complete desktop parity. When
 the review began, 422 were missing on the desktop. Work through these areas in order. Update the matching checklist rows and add tests with each change.
 
 | Order | Area | Work to do |
@@ -71,10 +71,10 @@ the review began, 422 were missing on the desktop. Work through these areas in o
 | 5 | Pictures | Done: convert, resize, relink and remove pictures across a selection or a catalog, with a preview and Undo. Done: show picture size, format and path in the viewer. Done: choose storage when setting, dropping or pasting a picture. Done: rename copied pictures and export many pictures under chosen names. |
 | 6 | Loans and statistics | Done: manage loans and the borrower list, and lend or return groups. Done: show statistics as charts, with custom and Extra fields, and save them as PNG, SVG or CSV. Done: copy the numbers, remember the chart options, and copy the chart picture on Linux. |
 | 7 | Web | Done: edit catalog properties. Done: renumber movies. Done: a preferences page, About and Help. Done: delete custom fields and change their type, position and default. Done: choose selected movies for exports and reports. Done: accept dropped pictures, copy pictures with HTML exports, and show any field as a table column. |
-| 8 | Scripts | Done: skip one movie and exclude single changes in the preview. Done: filter by language. Done: search in the desktop editor. Done: edit script properties in a form. Done: restore default options. Done: run on all, checked or shown movies, leave out single changes of Extras, lock fields from a list, start new scripts and list recent ones. Done: windows for the questions of a script, and safe updates with older versions. Next: a debugger. |
+| 8 | Scripts | Done: skip one movie and exclude single changes in the preview. Done: filter by language. Done: search in the desktop editor. Done: edit script properties in a form. Done: restore default options. Done: run on all, checked or shown movies, leave out single changes of Extras, lock fields from a list, start new scripts and list recent ones. Done: windows for the questions of a script, and safe updates with older versions. Web previews support statement stepping, breakpoints and scalar watches. |
 | 9 | Search and grouping | Done: group by any field, first letters, date part and number range, with group options, on the desktop, web and command line. Done: insert field names and operators in Advanced Search. Done: edit the list of web search addresses. Done: group headings in thumbnails, and any number of sort fields on the desktop. Done: [search expressions](search.md) of the original program, with Extras. |
 | 10 | Preferences | Done: change shortcuts, file window folders, the number of recent catalogs, the proxy, startup, questions, double-click and new movie choices in Preferences pages. Export choices are saved too. Media import choices are saved too. Done: set a default color tag and picture for new movies. Done: set how to keep script pictures. Done: check boxes in thumbnails, and display choices for each browser on the web. Done: Spanish and French in every window and on every web page, with common error messages. Windows appearance settings without a Tk counterpart are marked N/A. |
-| 11 | Templates and printing | Done: list recent templates, and add New and Save to the editor. Done: show movie lists, Extra lists and pictures in the web preview, and stored Extra pictures in print layouts. Done: sort web reports. Done: list the template tags and save templates on the web. Export RTF only if collectors ask for it. |
+| 11 | Templates and printing | Done: list recent templates, and add New and Save to the editor. Done: show movie lists, Extra lists and pictures in the web preview, and stored Extra pictures in print layouts. Done: sort web reports. Done: list the template tags and save templates on the web. Web reports can be downloaded as text-only RTF. |
 
 Compare the riskiest rows with the original program on Windows. The review read
 source code only.
@@ -99,16 +99,16 @@ The most useful work comes first. The checklist names the exact controls.
 12. ~~**Pictures from media files**~~ — matching pictures can become Extras during media import.
 13. **Media details** — AVI, DVD IFO and Blu-ray CLPI metadata are supported where available. Physical disc verification remains open.
 14. ~~**Import review (NFO folder)**~~ — done: `/manage/import-nfo` scans a folder (optionally recursive) for `.nfo`/`.xml` files, previews the found movies, and merges them. Importing from a database (e.g. IMDB CSV or DVD Profiler XML) already works via the existing `/manage/import` upload form.
-15. **Editors** — live syntax colors for scripts and templates and a statement debugger with Step and Continue.
-16. **Printing** — table, compact and movie card layouts with a text-only RTF download.
+15. ~~**Editors**~~ — live syntax colors for scripts and templates and a statement debugger with Step and Continue.
+16. ~~**Printing**~~ — table, compact and movie card layouts with a text-only RTF download.
 17. ~~**Web sorting**~~ — done: extended from 3 to 5 sort levels (primary + 4 secondary) in the catalog page, export form, and sort_keys parser.
 18. ~~**Web templates**~~ — done: the export form now shows a "saved template" dropdown populated from the template store. The uploaded file still takes priority; the saved template is used as a fallback.
 
-Not planned: a separate help button in every window, and a credits page. Tk cannot
-copy pictures to other programs on Windows and macOS, so save the chart there. Custom
-fields in the movie form cannot be dragged or resized. The original saves their places
-in pixels of its own window, which do not fit larger text, narrow windows or a browser.
-The order of the fields can be changed, and the original's layout stays in the file.
+The browser provides contextual help on key pages and credits under About.
+Custom fields use a responsive grid with browser-specific ordering, width and
+height controls. The original pixel-based desktop positions stay in the file.
+Recent Catalogs links to configured servers. Disc verification, native clipboard
+access on restricted browsers and installed desktop testing remain open.
 
 ### Work batches after 0.9.3
 

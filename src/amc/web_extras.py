@@ -50,7 +50,7 @@ from .web_extra_view import (
     view_query,
 )
 from .web_tools import SCOPES, UPLOAD_STORAGE, _box, _choice
-from .web_workflows import Upload, _file, upload_storage
+from .web_workflows import Upload, _file, upload_options, upload_options_for, upload_storage
 
 _MAX_FILES = 100
 _SORT_LINES = 3
@@ -121,7 +121,7 @@ def _selection_form(path: str, csrf: str, hidden: str) -> str:
 
 def _storage_choice(*, stored: bool = True) -> str:
     choices = [name for name in UPLOAD_STORAGE if stored or name != "Embedded"]
-    return _choice("storage", "Picture storage", choices)
+    return _choice("storage", "Picture storage", choices) + upload_options()
 
 
 def _view_links(path: str, view: ExtrasView, groups: Sequence[ExtraGroup]) -> str:
@@ -493,7 +493,8 @@ def change_extras(
         if len(files) > _MAX_FILES:
             raise ValueError(f"Choose up to {_MAX_FILES} pictures at a time.")
         storage = upload_storage(UPLOAD_STORAGE.get(form.get("storage", "Embedded"), ""))
-        service.upload_extra_pictures(movie.number, files, **storage)
+        with upload_options_for(service, form):
+            service.upload_extra_pictures(movie.number, files, **storage)
     else:
         service.replace(movie.number, _updated(movie, service, form))
     if position is None:

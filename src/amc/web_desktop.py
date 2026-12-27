@@ -1,6 +1,11 @@
 """Browser-local desktop preferences and navigation for the web catalog."""
 
 DESKTOP_TEXTS = (
+    "Previous / Next",
+    "Checkbox color",
+    "Confirm undo",
+    "Ask for the number",
+    "Undo last change",
     "Theme",
     "Automatic",
     "Light",
@@ -56,6 +61,100 @@ function themeControl() {
 }
 const personalForm = document.querySelector("form[action='/preferences']");
 if (personalForm) personalForm.before(themeControl());
+
+const headerMenus = [...document.querySelectorAll("#catalog-menu > details")];
+for (const dropdown of headerMenus) {
+  dropdown.addEventListener("toggle", () => {
+    if (dropdown.open) for (const other of headerMenus) if (other !== dropdown) other.open = false;
+  });
+  dropdown.addEventListener("keydown", event => {
+    if (event.key === "Escape" && dropdown.open) {
+      event.stopPropagation();
+      dropdown.open = false;
+      dropdown.querySelector("summary").focus();
+    }
+  });
+}
+document.addEventListener("click", event => {
+  for (const menu of headerMenus) if (!menu.contains(event.target)) menu.open = false;
+});
+for (const link of document.querySelectorAll("#catalog-menu > a")) {
+  if (link.pathname === location.pathname && link.pathname !== "/") link.setAttribute("aria-current","page");
+}
+const servers = document.querySelector(".catalog-servers div");
+if (servers) {
+  const links = [...servers.querySelectorAll("a")];
+  const saved = desktopPrefs.read("servers", []);
+  const recent = Array.isArray(saved) ? saved.filter(url => links.some(link => link.href === url)) : [];
+  for (const url of [...recent].reverse()) servers.prepend(links.find(link => link.href === url));
+  for (const link of links) link.addEventListener("click", () => {
+    desktopPrefs.write("servers", [link.href, ...recent.filter(url => url !== link.href)].slice(0,10));
+  });
+}
+const autoPreview = document.querySelector("form[data-auto-preview]");
+if (autoPreview) {
+  autoPreview.removeAttribute("data-auto-preview");
+  autoPreview.requestSubmit();
+}
+const navigation = desktopPrefs.read("navigation", {}) || {};
+const navigationKeys = ["arrows", "pages", "jk"];
+const movement = [["ArrowUp","ArrowDown"], ["PageUp","PageDown"], ["k","j"]][
+  Math.max(0, navigationKeys.indexOf(navigation.keys))
+];
+if (navigation.tint) document.documentElement.style.setProperty("--check-color", navigation.tint);
+if (personalForm) {
+  const panel = document.createElement("fieldset");
+  const legend = document.createElement("legend");
+  legend.textContent = say("Keyboard shortcuts");
+  panel.append(legend);
+  const control = (key, input) => {
+    const label = document.createElement("label");
+    label.append(say(key), input);
+    panel.append(label);
+  };
+  const keys = document.createElement("select");
+  ["↑ / ↓", "Page Up / Page Down", "K / J"].forEach((label,i) => keys.add(new Option(label,navigationKeys[i])));
+  keys.value = navigationKeys.includes(navigation.keys) ? navigation.keys : "arrows";
+  control("Previous / Next", keys);
+  const tint = document.createElement("input");
+  tint.type = "color";
+  tint.value = navigation.tint || "#08766d";
+  control("Checkbox color", tint);
+  function option(label, value) {
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = !!value;
+    control(label, box);
+    return box;
+  }
+  const ask = option("Ask for the number", navigation.ask);
+  const undo = option("Confirm undo", navigation.undo);
+  personalForm.querySelector("fieldset").after(panel);
+  const menu = document.createElement("nav");
+  menu.className = "preferences-nav";
+  for (const [i, section] of [...personalForm.querySelectorAll(":scope > fieldset")].entries()) {
+    section.id = "preference-" + i;
+    section.tabIndex = -1;
+    const link = document.createElement("a");
+    link.href = "#" + section.id;
+    link.textContent = section.querySelector("legend").textContent;
+    menu.append(link);
+  }
+  personalForm.prepend(menu);
+  personalForm.onsubmit = event => {
+    desktopPrefs.write("navigation", event.submitter?.value === "reset" ? {} :
+      {keys:keys.value, tint:tint.value, ask:ask.checked, undo:undo.checked});
+  };
+}
+if (navigation.ask && location.pathname === "/edit/new" && !document.querySelector("#movie-error")) {
+  document.querySelector("input[name=number]")?.focus();
+}
+if (navigation.undo) {
+  document.addEventListener("submit", event => {
+    if (event.target.matches("form[action='/manage/undo']") &&
+        !confirm(say("Undo last change") + "?")) event.preventDefault();
+  });
+}
 
 function desktopButton(label, run) {
   const button = document.createElement("button");
@@ -257,6 +356,16 @@ document.addEventListener("submit", event => {
 """
 
 DESKTOP_CSS = """
+.catalog-servers {position:relative}
+.catalog-servers summary {cursor:pointer}
+.catalog-servers div {position:absolute;right:0;display:grid;z-index:20;background:#193749;border-radius:.4rem;padding:.5rem;min-width:12rem}
+.preferences-nav {display:flex;flex-wrap:wrap;gap:.45rem;margin-block:.6rem}
+.preferences-nav a {border:1px solid var(--line);border-radius:.35rem;padding:.45rem .65rem;background:var(--paper);color:var(--accent)}
+.editor-form fieldset:target {outline:2px solid var(--accent);scroll-margin-top:1rem}
+html[style*="--check-color"] body input[type=checkbox] {accent-color:var(--check-color)!important}
+.page-help {margin:.5rem 0;padding:.6rem 1rem;background:var(--paper);border:1px solid var(--line);border-radius:.5rem}
+.page-help summary {cursor:pointer;color:var(--accent)}
+
 main form.editor-form:not([method]):is([action="/manage/collections"],[action="/manage/insights"]) {
   display:flex;flex-wrap:wrap;align-items:end;gap:.8rem;background:var(--paper);
   padding:1rem;border:1px solid var(--line);border-radius:.5rem;
@@ -277,7 +386,7 @@ body:has(.catalog-header) {background:var(--bg)}
 .catalog-header,.command-bar,.catalog-workspace,.quick-strip {max-width:112rem}
 .catalog-header {background:#142c3d;border-radius:0;padding:.4rem 1rem}
 .catalog-header h1 {font-size:1.2rem;letter-spacing:-.03em}
-.catalog-mark {width:34px;height:34px}
+.catalog-mark {width:34px;height:34px;background:url('/favicon.png') center/contain no-repeat}
 .catalog-header p {border-left:1px solid #587283;padding-left:1rem;font-size:.92rem}
 #catalog-menu a[href="/edit/new"] {background:#a2e8d6;font-weight:700}
 #catalog-menu a[href="/edit/new"]::before {content:"＋";font-size:1.15rem;margin-right:.3rem}
@@ -366,7 +475,7 @@ body:has(.catalog-header) {background:var(--bg)}
   html[data-theme=dark] :is(input:not([type=checkbox],[type=radio]),select,textarea) {color:var(--ink);background:var(--bg);border-color:#617886}
   html[data-theme=dark] :is(input[type=checkbox],input[type=radio]) {accent-color:#70cfbd}
   html[data-theme=dark] :is(button,dialog,.command-bar details div,.movie-popup,.card,.details,.catalog-preview,.workflow-form,.stat-summary div,.stat-tables section,.group-list,.catalog-history details[open],.editor-form fieldset,.editor-actions,.selection-panel,.search-help,.cell-form):not(#picture-viewer,#picture-viewer *) {color:var(--ink);background-color:var(--paper);border-color:var(--line)}
-  html[data-theme=dark] body:not(:has(.catalog-header)) main :is(button:not(#picture-viewer *),input[type=submit]),
+  html[data-theme=dark] body:not(:has(.catalog-workspace)) main :is(button:not(#picture-viewer *),input[type=submit]),
   html[data-theme=dark] .catalog-workspace :is(.layout-switch button,.movie-strip button,#selection-tools button,button[name=navigation],.compact-filters),
   html[data-theme=dark] main.details>section>nav a[rel] {background:var(--soft);color:var(--accent);border-color:var(--line)}
   html[data-theme=dark] .catalog-workspace .catalog-filters .layout-switch button[aria-pressed=true],
@@ -384,5 +493,38 @@ body:has(.catalog-header) {background:var(--bg)}
   html[data-theme=dark] :is(.card,.table-scroll tr)[class*="tag-"]:not(:hover,:focus-within) :is(a,p) {color:#124867}
   html[data-theme=dark] :is(.warning,[role=alert]) {background:#492a2c;color:#ffd9d9}
   html[data-theme=dark] button:disabled {opacity:.65}
+}
+header.catalog-header {position:relative;z-index:12;gap:.45rem 1rem;padding:.5rem 1.15rem;border-bottom:1px solid #305065}
+.catalog-header .app-name {flex:none;font-size:1.13rem;letter-spacing:-.025em;font-weight:700;margin:0;line-height:1.2}
+.catalog-header .app-name a {display:flex;align-items:center;gap:.55rem;color:#f7fbff;text-decoration:none}
+.catalog-header .app-name a:hover {color:#adebdc}
+.catalog-header p {min-width:5rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:22rem}
+header.catalog-header #catalog-menu {gap:.22rem;font-size:.89rem;align-items:center}
+#catalog-menu>a,#catalog-menu>details>summary {padding:.45rem .55rem;border-radius:.35rem;line-height:1.25;cursor:pointer}
+#catalog-menu>a:hover,#catalog-menu>details>summary:hover,#catalog-menu>details[open]>summary {background:#29495e;text-decoration:none}
+#catalog-menu>a[aria-current=page] {background:#28485c;color:#c1fff0;box-shadow:inset 0 -3px #79d8c6}
+#catalog-menu>details {position:relative}
+#catalog-menu>details>div {position:absolute;top:calc(100% + .4rem);right:0;display:grid;min-width:13rem;gap:.35rem;padding:.5rem;background:#193749;border:1px solid #547485;border-radius:.5rem;box-shadow:0 .5rem 1.3rem #00152340}
+#catalog-menu .account-menu button {width:100%;text-align:left;background:#28495d;color:white;border:0}
+#catalog-menu .account-menu button:hover {background:#375e74}
+body header.catalog-header + header {border-radius:0 0 .6rem .6rem;background:var(--paper);color:var(--ink,#193449);padding:.7rem 1rem;border:1px solid var(--line);border-top:0}
+body header.catalog-header + header h1 {font-size:1.32rem;letter-spacing:-.02em}
+body header.catalog-header + header a {background:var(--soft,#e7f0f7);color:var(--accent);border:1px solid var(--line);font-size:.92rem;font-weight:600}
+body header.catalog-header + header a:hover {background:var(--accent);color:var(--paper)}
+body header.catalog-header + header a:focus-visible {outline-color:var(--accent)}
+@media(min-width:651px) and (max-width:1170px) {
+  header.catalog-header #catalog-menu {width:100%;justify-content:flex-start}
+  header.catalog-header p {max-width:none}
+}
+@media(max-width:650px) {
+  header.catalog-header {padding:.55rem .75rem;gap:.45rem}
+  header.catalog-header .app-name {font-size:1rem}
+  header.catalog-header #catalog-menu:not([hidden]) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;margin-top:0;gap:.35rem}
+  #catalog-menu>a,#catalog-menu>details>summary {min-height:44px;background:#213e52;overflow-wrap:anywhere;align-content:center}
+  #catalog-menu>details[open] {grid-column:1/-1}
+  #catalog-menu>details>div {position:static;min-width:0;box-shadow:none}
+  header.catalog-header #menu-toggle,header.catalog-header #tools-toggle {background:#25475d;color:#eef8ff;border-color:#48738d}
+  body header.catalog-header + header {padding:.5rem .75rem;gap:.55rem}
+  body header.catalog-header + header h1 {font-size:1.12rem;flex:1 1 8rem}
 }
 """

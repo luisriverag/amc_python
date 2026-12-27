@@ -10,8 +10,9 @@ from typing import TYPE_CHECKING
 from urllib.parse import urlencode
 
 from . import web_html as html
+from .model import Movie
 from .picture_tools import PictureResult
-from .script_choices import Choice, keep_previews, script_choices
+from .script_choices import Choice, keep_choices, keep_previews, script_choices
 from .script_pictures import apply_previews
 from .script_properties import (
     ENTRY_LIMIT,
@@ -73,6 +74,12 @@ def browse_forms(
         for name, value in {"numbers": numbers, **kept_values}.items()
         if value or name == "numbers"
     )
+    details = "".join(
+        f"<tr><td><a href='{html.escape(script_page(name, numbers=numbers, language=wanted, **kept_values))}'>"
+        f"{html.escape(name)}</a></td><td>{', '.join(map(language_label, languages[path]))}</td></tr>"
+        for name, path in scripts.items()
+        if speaks(languages[path], wanted) or name == selected
+    )
     return (
         "<form method='get' action='/manage/scripts' class='script-browse'>"
         f"<label>Script language <select name='language'>{options}</select></label>{kept}"
@@ -81,6 +88,9 @@ def browse_forms(
         f"<label>Script <select name='script'>{choices}</select></label>{kept}"
         f"<input type='hidden' name='language' value='{html.escape(wanted, quote=True)}'>"
         "<button>Open script</button></form>"
+        "<details class='script-details'><summary>Detailed list</summary>"
+        "<table><thead><tr><th>Script</th><th>Script language</th></tr></thead>"
+        f"<tbody>{details}</tbody></table></details>"
     )
 
 
@@ -88,6 +98,18 @@ def script_page(name: str, **values: str) -> str:
     """Return the address of a script in the browser Script Manager."""
     query = {key: value for key, value in values.items() if value}
     return f"/manage/scripts?{urlencode({'script': name, **query})}"
+
+
+def protect_fields(
+    movie: Movie, preview: ScriptMergePreview, metadata: dict[str, object]
+) -> ScriptMergePreview | None:
+    """Drop proposed empty values before staging so Apply cannot reintroduce them."""
+    chosen = [
+        i
+        for i, choice in enumerate(script_choices(preview))
+        if not choice.before.strip() or choice.after.strip()
+    ]
+    return keep_choices(movie, preview, chosen, metadata)
 
 
 def movie_result(heading: str, preview: ScriptMergePreview) -> str:

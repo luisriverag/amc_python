@@ -239,3 +239,18 @@ def test_groups_follow_a_sorted_list():
 )
 def test_only_web_pages_can_be_opened(address, opens):
     assert bool(page_address(address)) is opens
+
+
+def test_review_again_after_excluding_empty_fields(tmp_path):
+    from amc.web_scripts import protect_fields
+
+    movie = movie_with("A", "B")
+    preview = run(
+        tmp_path,
+        movie,
+        "DeleteExtra(1); SetExtraField(0, extraFieldTitle, 'New'); SetField(fieldDirector, '');",
+    )
+    filtered = protect_fields(movie, preview, {})
+    assert filtered is not None
+    assert [choice.label for choice in script_choices(filtered)] == ["Extra 1 “A”: Title"]
+    assert titles(filtered.movie) == ["New", "B"] and filtered.movie.director == "Before"

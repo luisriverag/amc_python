@@ -284,3 +284,13 @@ cosign verify \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   ghcr.io/luisriverag/amc_python@sha256:a0e3967571d56955b71cd0edbc7f9c24073020789571c7fde76019c10059943c
 ```
+
+### Links to other catalog servers
+
+Set `AMC_WEB_CATALOG_URLS` to a space-separated list of trusted server origins
+in the editor's private `.env`, for example
+`AMC_WEB_CATALOG_URLS="http://library:6910 http://archive:6910"`.
+The editor header lists these under Recent Catalogs, most recently used first.
+Each server keeps its own catalog. Use distinct hostnames because browsers
+share cookies between ports of the same host. Leave this setting empty for a
+single catalog.

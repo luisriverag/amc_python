@@ -1,6 +1,72 @@
 """Spanish and French texts of the web pages that everyone can see."""
 
 WEB_TEXTS = {
+    "Preview last script automatically": (
+        "Previsualizar el último script automáticamente",
+        "Prévisualiser automatiquement le dernier script",
+    ),
+    "Get information from files": (
+        "Obtener información de archivos",
+        "Obtenir les informations des fichiers",
+    ),
+    "Files stay on this device. Review the values before saving.": (
+        "Los archivos se quedan en este dispositivo. Revisa los valores antes de guardar.",
+        "Les fichiers restent sur cet appareil. Vérifiez les valeurs avant d’enregistrer.",
+    ),
+    "Open when adding a movie": ("Abrir al añadir una película", "Ouvrir à l’ajout d’un film"),
+    "Add part sizes to comments": (
+        "Añadir tamaños de las partes a comentarios",
+        "Ajouter la taille des parties aux commentaires",
+    ),
+    "Replace existing values": (
+        "Reemplazar valores existentes",
+        "Remplacer les valeurs existantes",
+    ),
+    "Clear year if missing": ("Borrar el año si falta", "Effacer l’année si absente"),
+    "<br>": ("<br>", "<br>"),
+    "Previous / Next": ("Anterior / Siguiente", "Précédent / Suivant"),
+    "Checkbox color": ("Color de casillas", "Couleur des cases"),
+    "Confirm undo": ("Confirmar al deshacer", "Confirmer l’annulation"),
+    "Movie template": ("Plantilla de película", "Modèle de film"),
+    "Edit template": ("Editar plantilla", "Modifier le modèle"),
+    "HTML export line breaks": ("Saltos de línea en HTML", "Sauts de ligne de l’export HTML"),
+    "Keep original": ("Conservar original", "Conserver l’original"),
+    "After adding a movie": ("Después de añadir una película", "Après l’ajout d’un film"),
+    "Open last script": ("Abrir último script", "Ouvrir le dernier script"),
+    "Credits": ("Créditos", "Crédits"),
+    "Third-party notices": ("Avisos de terceros", "Mentions de tiers"),
+    "Ant Movie Catalog · Antoine Potten · Mickaël Vanneufville": (
+        "Ant Movie Catalog · Antoine Potten · Mickaël Vanneufville",
+        "Ant Movie Catalog · Antoine Potten · Mickaël Vanneufville",
+    ),
+    "Choose a movie number and insert tags at the cursor. Preview before saving.": (
+        "Elige un número de película e inserta etiquetas en el cursor. Revisa antes de guardar.",
+        "Choisissez un numéro de film et insérez les balises au curseur. Vérifiez avant d’enregistrer.",
+    ),
+    "Choose the movies and format before exporting.": (
+        "Elige las películas y el formato antes de exportar.",
+        "Choisissez les films et le format avant l’export.",
+    ),
+    "Review the source rows and matching rules before applying changes.": (
+        "Revisa las filas de origen y las reglas de coincidencia antes de aplicar cambios.",
+        "Vérifiez les lignes source et les règles de correspondance avant de valider.",
+    ),
+    "Choose a script and movie numbers. Preview the changes before applying them.": (
+        "Elige un script y los números de película. Revisa los cambios antes de aplicarlos.",
+        "Choisissez un script et les numéros de film. Vérifiez les modifications avant de les appliquer.",
+    ),
+    "Choose the borrower and movies to lend or return.": (
+        "Elige el prestatario y las películas que se prestan o devuelven.",
+        "Choisissez l’emprunteur et les films à prêter ou à rendre.",
+    ),
+    "Choose a layout and check the movie selection before printing.": (
+        "Elige el diseño y revisa la selección antes de imprimir.",
+        "Choisissez la mise en page et vérifiez la sélection avant d’imprimer.",
+    ),
+    "Check the movie and storage method before saving the picture.": (
+        "Revisa la película y el almacenamiento antes de guardar la imagen.",
+        "Vérifiez le film et le stockage avant d’enregistrer l’image.",
+    ),
     "Search template tags": ("Buscar etiquetas de plantilla", "Rechercher des balises de modèle"),
     "Arrange fields": ("Organizar campos", "Organiser les champs"),
     "Reset layout": ("Restablecer diseño", "Réinitialiser la disposition"),
@@ -821,4 +887,11 @@ WEB_TEXTS = {
         "Image copiée dans cet onglet. Choisissez Coller l’image à destination.",
     ),
     "Picture preview": ("Vista previa de la imagen", "Aperçu de l’image"),
+    "Only the file name is inserted. No file is uploaded.": (
+        "Solo se inserta el nombre del archivo. No se sube ningún archivo.",
+        "Seul le nom du fichier est inséré. Aucun fichier n’est envoyé.",
+    ),
+    "Picture size and format": ("Tamaño y formato de imagen", "Taille et format de l’image"),
+    "Actual size": ("Tamaño real", "Taille réelle"),
+    "Picture details": ("Detalles de la imagen", "Détails de l’image"),
 }

@@ -107,8 +107,8 @@ def _extra_choices(preview: ScriptMergePreview, change: ScriptFieldChange) -> li
 
 def _keep_extras(
     preview: ScriptMergePreview, change: ScriptFieldChange, chosen: Iterable[Choice]
-) -> list[dict[str, Any]]:
-    """Return the Extras of the catalog with only the chosen changes."""
+) -> tuple[list[dict[str, Any]], tuple[int | None, ...]]:
+    """Retain origins so a filtered preview can still be reviewed and filtered again."""
     before, after = _records(change.before), _records(change.after)
     origins = preview.extra_origins
     parts = [choice.extra for choice in chosen if choice.extra is not None]
@@ -130,6 +130,7 @@ def _keep_extras(
         # Extras that the script removed, but the person keeps, stay behind the others.
         keep = moved + [origin for origin in keep if origin not in moved]
     result = [records[origin] for origin in keep]
+    positions: list[int | None] = list(keep)
     for position in sorted(added):
         previous = [origin for origin in origins[:position] if origin is not None]
         place = len(result)
@@ -137,7 +138,8 @@ def _keep_extras(
             # The script moved this new Extra before one that was there already.
             place = min(position, len(result))
         result.insert(place, dict(after[position]))
-    return result
+        positions.insert(place, None)
+    return result, tuple(positions)
 
 
 def _stored_text(data: object) -> str:
@@ -204,6 +206,7 @@ def keep_choices(
     proposed = preview.movie.to_dict()
     custom: dict[str, str] = {}
     extras_change: ScriptFieldChange | None = None
+    origins: tuple[int | None, ...] = ()
     for change in preview.changes:
         if change.field not in kept or change.field == "number":
             continue
@@ -212,7 +215,9 @@ def keep_choices(
         elif change.field.startswith("extras."):
             name = change.field.removeprefix("extras.")
             if change.field == _EXTRAS:
-                records = _keep_extras(preview, change, (choices[index] for index in chosen))
+                records, origins = _keep_extras(
+                    preview, change, (choices[index] for index in chosen)
+                )
                 values["extras"][name] = records
                 extras_change = replace(change, after=records)
             elif name in proposed["extras"]:
@@ -229,7 +234,7 @@ def keep_choices(
             for change in preview.changes
             if change.field in kept
         ),
-        extra_origins=(),
+        extra_origins=origins,
         number=preview.number if "number" in kept else None,
     )
 

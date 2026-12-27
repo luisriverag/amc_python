@@ -7,10 +7,11 @@ from itertools import islice
 
 from . import web_html as html
 from .catalog import Catalog
-from .import_plan import ImportPlan
+from .import_plan import ImportPlan, find_matches
 from .model import Movie
 from .title_display import shown_title
 from .web_edit import post_form
+from .web_remember import REMEMBERED
 
 _LIMIT = 500
 
@@ -48,10 +49,44 @@ def revise(
     return {**options, "rows": ",".join(selected)}
 
 
+def reload_form(kind: str, csrf: str, token: str, options: dict[str, str]) -> str:
+    """Preserve reading settings, never raw uploads, account or API credentials."""
+    names = (*REMEMBERED[kind], "remember", "query_from", "query_where", "rows")
+    settings = "".join(
+        f"<input type='hidden' name='{name}' value='{html.escape(options[name])}'>"
+        for name in names
+        if name in options
+    )
+    upload = (
+        "<label>Catalog file <input type='file' name='catalog' required></label>"
+        if kind == "import"
+        else ""
+    )
+    return post_form(
+        f"/manage/{kind}",
+        csrf,
+        f"<input type='hidden' name='reload_preview' value='{token}'>"
+        + settings
+        + upload
+        + "<button>Reload</button>",
+        attributes="enctype='multipart/form-data' class='workflow-form'",
+    )
+
+
 def table(
-    incoming: Catalog, csrf: str, token: str, plan: ImportPlan | None = None, editable: bool = False
+    incoming: Catalog,
+    csrf: str,
+    token: str,
+    plan: ImportPlan | None = None,
+    editable: bool = False,
+    current: Catalog | None = None,
 ) -> str:
     selected = plan.rows if plan else None
+    matches = (
+        find_matches(current, incoming, plan.match if plan else "number")
+        if editable and current is not None
+        else []
+    )
     rows = []
     visible: Iterator[tuple[int, Movie]]
     indexed = enumerate(incoming)
@@ -68,8 +103,9 @@ def table(
             if editable or selected is not None
             else ""
         )
+        existing = f" data-existing='{int(bool(matches[index]))}'" if matches else ""
         rows.append(
-            f"<tr data-source='{number}'><td><label>{box}{number}</label></td>"
+            f"<tr data-source='{number}'{existing}><td><label>{box}{number}</label></td>"
             f"<td>{html.escape(shown_title(movie))}</td><td>{movie.year or ''}</td>"
             f"<td>{html.escape(movie.director)}</td><td>{html.escape(movie.file_path)}</td></tr>"
         )
@@ -79,9 +115,17 @@ def table(
             f"<th scope='col'>{label}</th>"
             for label in ("Source row", "Movie", "Year", "Director", "Path")
         )
+        bulk = (
+            "<button type='button' data-mark='all'>Check all</button>"
+            "<button type='button' data-mark='none'>Check none</button>"
+            "<button type='button' data-mark='existing'>Check existing movies</button>"
+            "<button type='button' data-mark='exclude'>Uncheck existing movies</button>"
+            if matches
+            else ""
+        )
         body += (
             "<div data-review-tools hidden><button type='button' data-size>Auto size columns</button>"
-            "<button type='button' data-reset>Reset columns</button></div>"
+            "<button type='button' data-reset>Reset columns</button>" + bulk + "</div>"
             "<div class='table-scroll' tabindex='0'><table id='import-review'>"
             "<caption class='sr-only'>Preview movies</caption>"
             f"<thead><tr>{headings}</tr></thead><tbody>{''.join(rows)}</tbody></table></div>"
@@ -160,6 +204,16 @@ if (reviewTable) {
       revise.hidden = !changed;
       revise.disabled = !boxes.some(box => box.checked);
     }
+    tools.querySelectorAll("[data-mark]").forEach(button => {
+      button.onclick = () => {
+        const mode = button.dataset.mark;
+        for (const box of boxes) {
+          if (mode === "all" || mode === "none" || box.closest("tr").dataset.existing === "1")
+            box.checked = mode === "all" || mode === "existing";
+        }
+        updateReview();
+      };
+    });
     form.addEventListener("change", updateReview);
     updateReview();
   }

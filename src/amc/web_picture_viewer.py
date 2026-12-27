@@ -3,6 +3,8 @@
 PICTURE_VIEWER_TEXTS = (
     "View picture",
     "Fit to window",
+    "Actual size",
+    "Picture details",
     "Zoom in",
     "Zoom out",
     "Download picture",
@@ -38,6 +40,8 @@ button.open-picture.cover {width:100%;background:#dce6ef}
 #picture-viewer .picture-viewport {overflow:auto;overscroll-behavior:contain;display:flex}
 #picture-viewer img {flex:none;margin:auto;max-width:none;max-height:none;height:auto}
 #picture-viewer p {margin:auto}
+#picture-viewer .picture-info {flex-basis:100%;text-align:center;overflow-wrap:anywhere}
+#picture-viewer button[aria-pressed=true] {outline:2px solid white;outline-offset:-4px}
 """
 
 PICTURE_VIEWER_SCRIPT = r"""
@@ -154,6 +158,23 @@ document.addEventListener("paste", event => {
   stageCatalogPicture(zone, image);
 });
 for (const form of document.querySelectorAll("[data-picture-form], [data-extra-upload]")) {
+  const options = form.querySelector("[data-upload-options]");
+  if (options) {
+    const key = form.hasAttribute("data-extra-upload") ? "extra-upload" : "movie-upload";
+    const saved = desktopPrefs.read(key, {});
+    for (const input of options.querySelectorAll("input")) {
+      if (input.type === "checkbox") input.checked = saved[input.name] === true;
+      else if (/^\d{1,5}$/.test(saved[input.name])) input.value = saved[input.name];
+      if (input.checked || (input.type === "number" && input.value)) options.open = true;
+    }
+    form.addEventListener("submit", () => {
+      const values = {};
+      for (const input of options.querySelectorAll("input")) {
+        values[input.name] = input.type === "checkbox" ? input.checked : input.value;
+      }
+      desktopPrefs.write(key, values);
+    });
+  }
   const paste = document.createElement("button");
   paste.type = "button";
   paste.textContent = say("Paste picture");
@@ -222,7 +243,39 @@ function openCatalogPicture(img) {
   const percent = document.createElement("output");
   bar.append(percent);
   const plus = control("Zoom in", () => zoom(1.25), "+");
-  const fit = control("Fit to window", () => zoom(0));
+  const fit = control("Fit to window", () => {
+    desktopPrefs.write("fit-picture", true);
+    zoom(0);
+  });
+  const actual = control("Actual size", () => {
+    desktopPrefs.write("fit-picture", false);
+    zoom(1 / scale);
+  }, "1:1");
+  const info = document.createElement("div");
+  info.className = "picture-info";
+  info.hidden = desktopPrefs.read("picture-info", false) !== true;
+  let inspected = false;
+  async function describe() {
+    if (inspected || info.hidden || !picture.naturalWidth) return;
+    inspected = true;
+    info.textContent = picture.naturalWidth + " × " + picture.naturalHeight + " px · " + path;
+    try {
+      const response = await fetch(path, {redirect:"error"});
+      const type = response.headers.get("Content-Type") || "";
+      const size = response.headers.get("Content-Length");
+      if (response.ok && type.startsWith("image/")) {
+        info.textContent += " · " + type.slice(6).toUpperCase() + (size ? " · " + size + " B" : "");
+      }
+      await response.body?.cancel();
+    } catch { /* The decoded dimensions are still available offline. */ }
+  }
+  const details = control("Picture details", () => {
+    info.hidden = !info.hidden;
+    details.setAttribute("aria-pressed", String(!info.hidden));
+    desktopPrefs.write("picture-info", !info.hidden);
+    describe();
+  });
+  details.setAttribute("aria-pressed", String(!info.hidden));
   const copy = control("Copy picture", () => copyCatalogPicture(picture));
   const download = document.createElement("a");
   download.href = path;
@@ -230,6 +283,7 @@ function openCatalogPicture(img) {
   download.textContent = say("Download picture");
   bar.append(download);
   const close = control("Close", () => dialog.close(), "×");
+  bar.append(info);
   close.autofocus = true;
   function zoom(factor) {
     if (!picture.naturalWidth || !dialog.open) return;
@@ -260,7 +314,8 @@ function openCatalogPicture(img) {
     dialog.remove();
   });
   picture.onload = () => {
-    zoom(0);
+    zoom(desktopPrefs.read("fit-picture", true) === false ? 1 : 0);
+    describe();
     resize.observe(viewport);
   };
   picture.onerror = () => {
@@ -268,7 +323,7 @@ function openCatalogPicture(img) {
     message.setAttribute("role", "alert");
     message.textContent = say("Picture unavailable");
     viewport.replaceChildren(message);
-    for (const item of [minus, plus, fit, copy, download]) item.hidden = true;
+    for (const item of [minus, plus, fit, actual, details, copy, download]) item.hidden = true;
   };
   document.body.append(dialog);
   dialog.showModal();

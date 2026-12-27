@@ -69,6 +69,13 @@ def test_import_columns_sort_fit_and_keep_original_rows(catalog_browser):
     assert order() == ["1", "2", "3"]
     assert table.locator("[name=row_2]").is_checked()
     assert not table.evaluate("t => t.classList.contains('fit')")
+    page.locator("[data-mark=none]").click()
+    assert not table.locator("input:checked").count()
+    page.locator("[data-mark=existing]").click()
+    assert table.locator("[name=row_1]").is_checked()
+    page.locator("[data-mark=exclude]").click()
+    assert not table.locator("input:checked").count()
+    page.locator("[data-mark=all]").click()
     page.locator("[name=revise]").click()
     assert page.get_by_text("3 of 3 incoming movies", exact=False).is_visible()
 
@@ -85,3 +92,98 @@ def test_large_import_shows_selection_beyond_first_preview_window():
     page = table(incoming, "csrf", "token", plan)
     assert "Title 502" in page and "Title 1" not in page
     assert "name='revise'" not in page
+
+
+def test_query_uploaded_movies_reload_and_keep_both(tmp_path):
+    from amc.model import Movie
+
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(Movie(title="Original"))
+    upload = {"catalog": ("movies.csv", CSV)}
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+
+        def preview(**options):
+            return request(
+                "/manage/import", cookie=cookie, form={"csrf": csrf, **options}, files=upload
+            )
+
+        for bad in (
+            {"query_from": "http://invalid"},
+            {"query_where": "SELECT * FROM movies"},
+            {"query_where": "[Year] > 3000"},
+            {"mode": "replace", "query_from": "existing"},
+        ):
+            assert preview(**bad)[0] == 422
+        status, _, page = preview(query_from="new", query_where="[Year] > 2003")
+        assert status == 200 and b"1 of 3" in page
+        assert b"name='row_2' value='1' disabled checked" in page
+        assert b"name='query_where' value='[Year] &gt; 2003'" in page
+        old = field(page, "reload_preview")
+        upload["catalog"] = ("updated.csv", CSV.replace(b"Zulu", b"Revised"))
+        status, _, page = preview(query_from="existing", reload_preview=old, collision="renumber")
+        assert status == 200 and b"Revised" in page and b"1 of 3" in page
+        assert (
+            request("/manage/apply", cookie=cookie, form={"csrf": csrf, "preview": old})[0] == 422
+        )
+        assert (
+            request(
+                "/manage/apply",
+                cookie=cookie,
+                form={"csrf": csrf, "preview": field(page, "preview")},
+            )[0]
+            == 303
+        )
+        assert [m.display_title() for m in load(service.path)] == ["Original", "Revised"]
+
+
+def test_catalog_add_all_fields_and_remove_all(catalog_browser):
+    browser, base = catalog_browser
+    page = browser.new_page()
+    page.set_default_timeout(4000)
+    page.goto(base + "/?sort=year&sort2=director&desc2=1")
+    page.locator(".catalog-filters summary").filter(has_text="More filters").first.click()
+    page.locator(".catalog-filters summary").filter(has_text="Sort by Several Fields").first.click()
+    page.locator("[name=sort_all]").check()
+    page.locator(".catalog-filters").get_by_text("Apply filters", exact=True).first.click()
+    page.wait_for_url("**/*sort_all=1*")
+    assert page.locator("[name=sort_all]").is_checked()
+    page.locator("#clear-sort").evaluate("e => e.click()")
+    assert not page.locator("[name=sort_all]").is_checked()
+    assert page.locator(".catalog-filters [name=sort]").input_value() == "number"
+    assert page.locator("[name=sort2]").input_value() == ""
+    assert not page.locator("[name=desc2]").is_checked()
+
+
+def test_reload_media_discards_old_preview_and_reads_again(tmp_path):
+    from amc.model import Movie
+
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(Movie(title="Original"))
+    (tmp_path / "First.mkv").touch()
+    with editor_server(service, media_root=tmp_path) as request:
+        cookie, csrf = login(request)
+        form = {"csrf": csrf, "folder": ".", "extraction": "skip"}
+        status, _, first = request("/manage/media", cookie=cookie, form=form)
+        assert status == 200 and b"First" in first
+        (tmp_path / "Second.mkv").touch()
+        form["reload_preview"] = field(first, "reload_preview")
+        status, _, second = request("/manage/media", cookie=cookie, form=form)
+        assert status == 200 and b"Second" in second and b"First" in second
+        stale = {"csrf": csrf, "preview": field(first, "preview")}
+        assert request("/manage/apply", cookie=cookie, form=stale)[0] == 422
+        assert len(load(service.path)) == 1
+
+
+def test_add_all_fields_uses_tie_breaks_without_changing_catalog(tmp_path):
+    from amc.model import Movie
+    from amc.web import render_catalog
+
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(Movie(title="Same", year=2020, director="Zulu"))
+    service.add(Movie(title="Same", year=2020, director="Alpha"))
+    page = render_catalog(service, sort="title", sort_all=True)
+    table = page.split("<tbody>", 1)[1]
+    assert table.index("/movie/2?") < table.index("/movie/1?")
+    assert "sort_all=1" in table
+    assert [movie.number for movie in load(service.path)] == [1, 2]

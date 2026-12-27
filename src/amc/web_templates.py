@@ -69,9 +69,29 @@ class TemplateStore:
         with self._lock:
             return dict(self._sessions.get(session, {}))
 
-    def movie_card(self, session: str) -> str:
+    def choices(self, session: str) -> dict[str, str]:
+        names = {revision("saved:" + name): name for name in self.all(session)}
+        if self.catalog_path:
+            for name in catalog_templates(self.catalog_path):
+                names[revision("file:" + name)] = "Template/" + name
+        return names
+
+    def movie_card(self, session: str, choice: str = "") -> str:
         """Prefer a saved Movie template, or an unambiguous single-record template."""
         templates = self.all(session)
+        if choice == "full":
+            return ""
+        if choice:
+            for name, source in templates.items():
+                if revision("saved:" + name) == choice:
+                    return source
+            if self.catalog_path:
+                for name, path in catalog_templates(self.catalog_path).items():
+                    if revision("file:" + name) == choice:
+                        try:
+                            return card_source(path)
+                        except (OSError, ValueError):
+                            break
         for name, source in templates.items():
             if name.casefold() == "movie":
                 return source

@@ -959,6 +959,7 @@ class _Host:
         trace: StatementTrace | None = None,
     ) -> None:
         self.trace = trace
+        self.trace_locals: dict[str, Any] | None = None
         hashes: dict[str, str] = {}
         self.scope, self.units = _load_program(
             source,
@@ -1133,7 +1134,11 @@ class _Host:
             if node[0] == "located":
                 _, unit, line, token, node = node
                 assert self.trace is not None
-                self.trace(unit, line, token)
+                self.trace_locals = local
+                try:
+                    self.trace(unit, line, token)
+                finally:
+                    self.trace_locals = None
             kind, *args = node
             if kind == "exit":
                 raise _ExitRoutine
@@ -2607,6 +2612,22 @@ class ScriptSession:
         self.repeat_answers = repeat_answers
         self.host: _Host | None = None
         self.source = ""
+
+    def inspect_variable(self, name: str) -> str | None:
+        """Read a scalar at a trace stop. Never resolve a name as a call or property."""
+        host = self.host
+        if host is None or host.trace_locals is None:
+            return None
+        name = name.casefold()
+        for scope in (host.trace_locals, host.scope.variables, host.scope.constants):
+            if name in scope:
+                value = scope[name]
+                if isinstance(value, _VariableReference):
+                    value = value.scope.get(value.name)
+                if type(value) in (str, int, float, bool):
+                    return str(value)[:500]
+                return None
+        return None
 
     @staticmethod
     def new_numbers(previews: Iterable[ScriptMergePreview]) -> dict[int, int]:

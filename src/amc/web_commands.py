@@ -1,6 +1,31 @@
 """Catalog menus shared by the desktop-sized web view and the command finder."""
 
+import re
+from urllib.parse import urlsplit
+
 from . import web_html as html
+
+
+def catalog_servers(addresses: str) -> str:
+    """Offer only configured HTTP origins. Never forward a catalog query or credential."""
+    links = []
+    for address in dict.fromkeys(addresses.split()):
+        if not re.fullmatch(r"https?://[A-Za-z0-9._-]+(?::[0-9]{1,5})?/?", address):
+            continue
+        url = urlsplit(address)
+        try:
+            if url.port == 0:
+                continue
+        except ValueError:
+            continue
+        links.append(f"<a rel='noreferrer' href='{address}'>{html.escape(url.netloc)}</a>")
+    if not links:
+        return ""
+    return (
+        "<details class='catalog-servers'><summary>Recent Catalogs</summary><div>"
+        + "".join(links)
+        + "</div></details>"
+    )
 
 
 def catalog_tools(query: str, scripts: bool, readers: bool) -> str:
@@ -144,7 +169,7 @@ function setupCommands(bar) {
     Help: ["help", "bugs", "shortcuts", "about"]
   };
   for (const link of document.querySelectorAll("#catalog-menu a, #catalog-tools a, #catalog-keyboard>p>a")) {
-    if (link.pathname === "/login") continue;
+    if (link.pathname === "/login" || link.closest(".catalog-servers")) continue;
     const key = link.pathname.split("/").pop();
     const group = Object.keys(linkGroups).find(name => linkGroups[name].includes(key)) || "Tools";
     add(group, link.textContent.trim(), () => link.click(), "path:" + link.pathname + (link.download ? ":download" : ""));

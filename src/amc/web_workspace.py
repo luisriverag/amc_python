@@ -31,13 +31,13 @@ WORKSPACE_TEXTS = (
 
 WORKSPACE_CSS = """
 /* Keep the record, editor and management pages consistent with the catalog. */
-body:not(:has(.catalog-header)) header {display:flex;align-items:center;gap:.45rem 1rem;flex-wrap:wrap;border-radius:0 0 .75rem .75rem}
-body:not(:has(.catalog-header)) header h1 {font-size:1.55rem;line-height:1.25;margin:.35rem 0;flex:1 1 16rem}
-body:not(:has(.catalog-header)) header a {padding:.4rem .65rem;background:#2c4457;border-radius:.35rem;text-decoration:none}
-body:not(:has(.catalog-header)) header a:hover {background:#3e5870}
-body:not(:has(.catalog-header)) main a {color:var(--accent);text-underline-offset:.18em}
-body:not(:has(.catalog-header)) main :is(button,input[type=submit]):not(.open-picture,.movie-tabs button,.editor-actions button,.editor-footer button,.search-help button) {background:#fff;border:1px solid #9cadbd;border-radius:.4rem;color:var(--accent)}
-body:not(:has(.catalog-header)) main .workflow-form {padding:1rem;background:var(--paper);border:1px solid var(--line);border-radius:.7rem}
+body header:not(.catalog-header) {display:flex;align-items:center;gap:.45rem 1rem;flex-wrap:wrap;border-radius:0 0 .75rem .75rem}
+body header:not(.catalog-header) h1 {font-size:1.55rem;line-height:1.25;margin:.35rem 0;flex:1 1 16rem}
+body header:not(.catalog-header) a {padding:.4rem .65rem;background:#2c4457;border-radius:.35rem;text-decoration:none}
+body header:not(.catalog-header) a:hover {background:#3e5870}
+body:not(:has(.catalog-workspace)) main a {color:var(--accent);text-underline-offset:.18em}
+body:not(:has(.catalog-workspace)) main :is(button,input[type=submit]):not(.open-picture,.movie-tabs button,.editor-actions button,.editor-footer button,.search-help button) {background:#fff;border:1px solid #9cadbd;border-radius:.4rem;color:var(--accent)}
+body:not(:has(.catalog-workspace)) main .workflow-form {padding:1rem;background:var(--paper);border:1px solid var(--line);border-radius:.7rem}
 .workflow-form fieldset {border:1px solid var(--line);border-radius:.45rem}
 .workflow-form legend {font-weight:600;color:var(--accent)}
 main.details>section {min-width:0}

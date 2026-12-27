@@ -187,7 +187,9 @@ def test_media_import_choices_are_used_and_remembered(service, films):
             assert request("/manage/media", cookie=cookie, form={**form, **bad})[0] == 422
 
 
-@pytest.mark.parametrize("storage", ["store", "catalog_folder"])
+@pytest.mark.parametrize(
+    "storage", ["store", "catalog_folder", "pictures_folder", "relative", "absolute"]
+)
 def test_media_import_as_extras_through_editor(service, films, storage):
     with editor_server(service, media_root=films.parent) as request:
         cookie, csrf = login(request)
@@ -211,6 +213,12 @@ def test_media_import_as_extras_through_editor(service, films, storage):
         movie = load(service.path).get(3)
         assert not movie.picture
         assert [row.title for row in supplementary_rows(movie)] == ["Alien.1979.720p"]
+        if storage in {"relative", "absolute"}:
+            from pathlib import Path
+
+            link = Path(supplementary_rows(movie)[0].picture)
+            assert link.is_absolute() == (storage == "absolute")
+            assert (service.path.parent / link).resolve() == films / "Alien.1979.720p.png"
         assert b"/poster/3/extra/1" in request("/movie/3", cookie=cookie)[2]
         status, _, image = request("/poster/3/extra/1", cookie=cookie)
         assert status == 200 and Image.open(io.BytesIO(image)).size == (4, 6)

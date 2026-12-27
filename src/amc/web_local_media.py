@@ -1,5 +1,8 @@
 """Play a file chosen on the visitor's device without sending it to the server."""
 
+import re
+from urllib.parse import unquote
+
 from . import web_html as html
 from .media import DEFAULT_MEDIA_EXTENSIONS
 from .model import Movie
@@ -8,6 +11,17 @@ from .model import Movie
 def local_media(movie: Movie) -> str:
     """Use only the path already visible in movie details, never a server file."""
     path = movie.file_path or movie.extras.get("native_file_path", "")
+    if not path:
+        # Imported catalogs may store a local filename in URL. Never disclose
+        # its directories or turn an arbitrary URI into an executable link.
+        value = movie.url.strip().replace("\\", "/")
+        if value.lower().startswith("file:///"):
+            value = unquote(value[8:])
+        elif ":" in value and not re.match(r"^[A-Za-z]:/", value):
+            return ""
+        if value.startswith("//") or "?" in value or "#" in value:
+            return ""
+        path = value.rsplit("/", 1)[-1]
     if not isinstance(path, str):
         return ""
     path = path.strip().replace("\\", "/")
@@ -21,6 +35,7 @@ def local_media(movie: Movie) -> str:
         f"<details hidden id='local-media' data-path='{html.escape(path, quote=True)}'>"
         "<summary>Play Media</summary>"
         "<p>Choose the movie or its folder on this device. Files stay in your browser.</p>"
+        f"<p><strong>{html.escape(path.rsplit('/', 1)[-1])}</strong></p>"
         "<label for='local-file'>Choose a media file for this movie</label>"
         "<input id='local-file' type='file' accept='video/*'>"
         "<div hidden><label for='local-folder'>Choose a media folder</label>"
@@ -32,12 +47,27 @@ def local_media(movie: Movie) -> str:
 
 
 MEDIA_TEXTS = (
+    "Apply changes",
+    "Get information from files",
+    "Files stay on this device. Review the values before saving.",
+    "Open when adding a movie",
+    "Add part sizes to comments",
+    "Replace existing values",
+    "Clear year if missing",
+    "Browse",
+    "Only the file name is inserted. No file is uploaded.",
     "No matching filename. Choose the file listed in the catalog.",
     "Several files match. Choose the movie file directly.",
     "This browser cannot play the selected media.",
 )
 
 MEDIA_CSS = """
+.media-info {padding:.6rem .8rem;background:var(--paper);border:1px solid var(--line);border-radius:.5rem;min-width:0}
+.media-info summary {color:var(--accent);cursor:pointer}
+.media-info input[type=file] {max-width:100%}
+.media-info output {display:block;overflow-wrap:anywhere}
+.media-info label {margin:.45rem 0}
+
 #local-media {padding:.75rem;border:1px solid var(--line);border-radius:.5rem}
 #local-media summary {color:var(--accent);cursor:pointer;font-weight:600}
 #local-media label {display:block}
@@ -46,8 +76,97 @@ MEDIA_CSS = """
 #local-media [role=status] {overflow-wrap:anywhere}
 """
 
-MEDIA_SCRIPT = """
+MEDIA_SCRIPT = r"""
 (() => {
+  const edit = document.getElementById("field-finder")?.form;
+  if (edit?.elements.namedItem("file_size")) {
+    const details = document.createElement("details");
+    details.className = "media-info";
+    const summary = document.createElement("summary");
+    summary.textContent = say("Get information from files");
+    details.append(summary);
+    const picker = document.createElement("input");
+    picker.type = "file";
+    picker.accept = "video/*";
+    picker.multiple = true;
+    picker.setAttribute("aria-label", summary.textContent);
+    const note = document.createElement("p");
+    note.textContent = say("Files stay on this device. Review the values before saving.");
+    const result = document.createElement("output");
+    details.append(note, picker, result);
+    function check(text, key) {
+      const label = document.createElement("label");
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = desktopPrefs.read("media-" + key, false) === true;
+      box.onchange = () => desktopPrefs.write("media-" + key, box.checked);
+      label.append(box, say(text));
+      details.append(label);
+      return box;
+    }
+    const show = check("Open when adding a movie", "open");
+    details.open = show.checked && location.pathname === "/edit/new";
+    const parts = check("Add part sizes to comments", "parts");
+    const replace = check("Replace existing values", "replace");
+    const clear = check("Clear year if missing", "clear");
+    const apply = desktopButton(say("Apply changes"), () => {
+      const files = [...picker.files];
+      if (!files.length) return;
+      const title = files[0].name.replace(/\.[^.]+$/, "");
+      const year = title.match(/\b(19\d{2}|20\d{2})\b/);
+      const fields = {
+        file_path:files[0].name, file_size:files.reduce((n,f) => n + f.size,0),
+        media_count:files.length, title:title.replace(/[._]+/g, " ").trim()
+      };
+      if (year || clear.checked) fields.year = year?.[0] || "";
+      for (const [name,value] of Object.entries(fields)) {
+        const input = edit.elements.namedItem(name);
+        if (!input || input.value && !replace.checked) continue;
+        input.value = value;
+        input.dispatchEvent(new Event("input",{bubbles:true}));
+      }
+      if (parts.checked && files.length > 1) {
+        const comments = edit.elements.namedItem("comments");
+        if (!comments.value.split("\n").includes(result.textContent)) {
+          comments.value += (comments.value ? "\n" : "") + result.textContent;
+          comments.dispatchEvent(new Event("input",{bubbles:true}));
+        }
+      }
+      picker.value = "";
+      apply.disabled = true;
+      details.open = false;
+    });
+    apply.disabled = true;
+    picker.onchange = () => {
+      const files = [...picker.files];
+      apply.disabled = !files.length;
+      result.textContent = files.length ? files.map(f => f.size).join("+") + " B" : "";
+    };
+    details.append(apply);
+    edit.querySelector(".movie-tabs").before(details);
+  }
+
+  for (const field of document.querySelectorAll(
+    "form.editor-form:has(#field-finder) input:is([name=file_path],[name=url])"
+  )) {
+    const picker = document.createElement("input");
+    picker.type = "file";
+    picker.accept = "video/*";
+    const label = document.createElement("label");
+    label.textContent = say("Browse") + " · " + say("Only the file name is inserted. No file is uploaded.");
+    label.append(picker);
+    field.closest("label").after(label);
+    picker.onchange = () => {
+      const file = picker.files[0];
+      if (!file) return;
+      field.value = file.name;
+      picker.value = "";
+      field.dispatchEvent(new Event("input", {bubbles:true}));
+      field.dispatchEvent(new Event("change", {bubbles:true}));
+      field.focus();
+      field.select();
+    };
+  }
   const panel = document.getElementById("local-media");
   if (!panel) return;
   const player = panel.querySelector("video");

@@ -89,3 +89,112 @@ def test_live_script_and_template_editing(tmp_path):
             "x"
         )
         browser.close()
+
+
+@pytest.mark.skipif(not shutil.which("chromium"), reason="requires system Chromium")
+def test_script_clipboard_cursor_and_debug_controls(tmp_path):
+    playwright = pytest.importorskip("playwright.sync_api")
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(Movie(title="Heat"))
+    scripts = tmp_path / "Scripts"
+    scripts.mkdir()
+    script = scripts / "sample.ifs"
+    source = "var x: string;\nbegin\n x := 'abc';\n ShowMessage(x);\nend."
+    script.write_text(source)
+    with (
+        web_server(service.path, scripts_dir=scripts) as (_, request),
+        playwright.sync_playwright() as driver,
+    ):
+        base = f"http://127.0.0.1:{request.port}"
+        browser = driver.chromium.launch(executable_path=shutil.which("chromium"))
+        page = browser.new_page(permissions=["clipboard-read", "clipboard-write"])
+        page.set_default_timeout(4000)
+        page.goto(base + "/login")
+        page.locator("[name=secret]").fill("test-editor-secret")
+        page.locator("[name=secret]").press("Enter")
+        page.wait_for_url(base + "/")
+        page.goto(base + "/manage/scripts/edit?script=sample.ifs")
+        editor = page.locator("textarea.script-source")
+        page.locator(".script-copy").click()
+        page.wait_for_function(
+            "async text => (await navigator.clipboard.readText())===text", arg=source
+        )
+        editor.fill("")
+        page.locator(".script-paste").click()
+        page.wait_for_function(
+            "text=>document.querySelector('.script-source').value===text", arg=source
+        )
+        editor.press("Control+End")
+        editor.press("ArrowUp")
+        page.locator(".cursor-run").click()
+        assert page.locator("[name=cursor]").input_value() == "4"
+        page.locator(".script-details summary").click()
+        assert page.locator(".script-details a").first.is_visible()
+        page.locator(".script-details summary").click()
+        assert page.locator("select[name=script]").is_visible()
+        page.locator("[name=breakpoints]").fill("2,3")
+        page.locator("[data-clear=breakpoints]").click()
+        assert page.locator("[name=breakpoints]").input_value() == ""
+        page.locator(".watch-name").fill("x")
+        page.locator(".watch-add").click()
+        assert page.locator("[name=watches]").input_value() == "x"
+        page.locator("form[action='/manage/scripts/preview'] [name=numbers]").fill("1")
+        page.get_by_role("button", name="Preview script").click()
+        for _ in range(10):
+            if page.locator("[data-remove-watch]").count():
+                break
+            page.get_by_role("button", name="Check progress").click()
+        assert "x = abc" in page.locator(".debug-settings").inner_text()
+        page.locator("[data-remove-watch]").click()
+        assert page.locator("[name=watches]").input_value() == ""
+        page.locator("[name=watches]").fill("x,y")
+        page.locator("[data-clear=watches]").click()
+        assert page.locator("[name=watches]").input_value() == ""
+        page.get_by_role("button", name="Cancel preview").click()
+        browser.close()
+
+
+@pytest.mark.skipif(not shutil.which("chromium"), reason="requires system Chromium")
+def test_after_add_starts_only_a_preview(tmp_path, monkeypatch):
+    monkeypatch.setenv("AMC_WEB_CATALOG_URLS", "http://first:6910 http://other:6910")
+    playwright = pytest.importorskip("playwright.sync_api")
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(Movie(title="Heat"))
+    scripts = tmp_path / "Scripts"
+    scripts.mkdir()
+    (scripts / "sample.ifs").write_text(
+        "begin SetField(fieldComments, 'Draft'); end.", encoding="utf-8"
+    )
+    with (
+        web_server(service.path, scripts_dir=scripts) as (state, request),
+        playwright.sync_playwright() as driver,
+    ):
+        base = f"http://127.0.0.1:{request.port}"
+        browser = driver.chromium.launch(executable_path=shutil.which("chromium"))
+        page = browser.new_page()
+        page.set_default_timeout(6000)
+        page.goto(base + "/login")
+        page.locator("[name=secret]").fill("test-editor-secret")
+        page.locator("[name=secret]").press("Enter")
+        page.wait_for_url(base + "/")
+        page.locator(".catalog-servers summary").click()
+        link = page.locator(".catalog-servers a").last
+        link.evaluate("a => a.addEventListener('click', e => e.preventDefault())")
+        link.click()
+        page.reload()
+        assert page.locator(".catalog-servers a").first.text_content() == "other:6910"
+        page.goto(base + "/preferences")
+        page.locator("[name=after_add]").select_option("preview")
+        page.locator("[name=save][value='1']").click()
+        page.wait_for_url(base + "/")
+        page.goto(base + "/manage/scripts?script=sample.ifs&numbers=1&scope=Selected")
+        page.locator("input[name=background]").uncheck()
+        page.get_by_text("Preview script", exact=True).click()
+        page.wait_for_url("**/manage/scripts/preview")
+        page.goto(base + "/edit/new")
+        page.locator("[name=title]").fill("Second")
+        with page.expect_response(lambda r: r.url.endswith("/manage/scripts/preview")) as response:
+            page.locator("[name=title]").press("Control+s")
+        assert response.value.status == 200
+        assert state.service.catalog.get(2).comments == ""
+        browser.close()

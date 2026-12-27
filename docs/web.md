@@ -16,6 +16,26 @@ For container hosting, follow the [Docker deployment guide](deployment.md).
 
 ## Catalog workspace
 
+The header keeps the same navigation on catalog, movie and tool pages. Select
+**AMC Python** to return to the catalog. At small widths use **Catalog menu**.
+Preferences controls which optional links appear, the keyboard movement keys,
+checkbox color, undo confirmation and number focus when adding a movie.
+
+In Preferences, editors can select a saved movie card or a file from the
+catalog’s Template folder. Automatic selection resumes if the file disappears.
+HTML exports can preserve line breaks or replace them with a space or a break
+tag. Remembering export settings also remembers a saved template name.
+
+In the movie editor, choose **Custom fields → Arrange fields** to reorder
+fields by dragging or using the arrows, stretch a field across the grid,
+or fit a text area to its contents. **Reset layout** restores the original
+order. The layout applies to this browser and matching field definitions.
+
+**Get information from files** reads filenames and sizes on your device.
+It can fill the first filename, title, year, total bytes and part count.
+Choose whether to overwrite values, clear an absent year, or append individual
+part sizes to Comments. The files stay on the device.
+
 Choose Automatic, Light or Dark under Workspace or Preferences. Quick Commands
 pins up to nine actions to the toolbar. Use Alt+1 through Alt+9 to run them.
 These settings stay in this browser. The sidebar can collapse as a whole or by
@@ -759,6 +779,19 @@ disables new downloads and cannot revoke files already saved.
 - Open **Syntax colors** beside a script or template for a live, numbered view.
   On script preview, choose **Pause at script messages** or **Step through statements**.
   Step pauses at the next statement. Continue runs on without further stepping.
-  The debugger shows source locations and identifiers and does not inspect variable values.
+  Add line numbers under Breakpoints or set a one-time destination with Run to line.
+  Watches show scalar variables at a paused statement. Function calls and sensitive
+  names are excluded. Run to cursor uses saved source. For long scripts above
+  250,000 characters, the editor switches to plain text.
+- **After adding a movie** can open Script Manager or opt into one automatic
+  preview of the last script used in this session. Scripts with parameters
+  require manual review. Applying changes always requires confirmation.
+- The import preview sorts and sizes columns independently of source order.
+  Filter uploaded movies with a search expression. Change the selected rows
+  and preview again for merges up to 500 movies without strict duplicate rejection.
+  Reload an upload by choosing the file again, or rescan a media folder.
+- Copy and paste Extra pictures in the same tab on LAN HTTP. The source must
+  remain available until paste. Review or cancel before saving. Direct uploads
+  have separate movie and Extra size and JPEG settings.
 - **Print reports** offers table, compact and movie card layouts with paper,
   orientation and margin settings. The RTF download contains text only.

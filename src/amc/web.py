@@ -116,7 +116,7 @@ from .web_access import (
 )
 from .web_api import MAX_BATCH_MOVIES, MOVIE_PATH, decode_json, movie_input
 from .web_bugs import RequestLog, bugs_page, checks
-from .web_commands import COMMAND_CSS, COMMAND_SCRIPT, COMMAND_TEXTS, catalog_tools
+from .web_commands import COMMAND_CSS, COMMAND_SCRIPT, COMMAND_TEXTS, catalog_servers, catalog_tools
 from .web_desktop import DESKTOP_CSS, DESKTOP_SCRIPT, DESKTOP_TEXTS
 from .web_display import (
     DISPLAY_CSS,
@@ -181,6 +181,7 @@ from .web_readers import block_reader, readers_page
 from .web_remember import choices_cookie, read_choices
 from .web_saved_filters import FILTER_CSS, FILTER_SCRIPT, FILTER_TEXTS, RecentEdits, saved_filters
 from .web_schema import openapi_document
+from .web_script_debug import SCRIPT_CONTROLS, DebugSettings
 from .web_script_tools import (
     SOURCE_COLORS,
     back,
@@ -207,6 +208,7 @@ from .web_scripts import (
     browse_forms,
     movie_result,
     properties_page,
+    protect_fields,
     result_form,
     save_properties,
     script_page,
@@ -239,6 +241,7 @@ from .web_tools import (
     help_page,
     is_column,
     movie_numbers,
+    page_help,
     preferences_cookie,
     preferences_from,
     preferences_page,
@@ -278,6 +281,7 @@ from .web_workflows import (
     picture_job,
     preview_catalog_import,
     read_jellyfin,
+    upload_options_for,
     upload_storage,
 )
 from .web_workspace import WORKSPACE_CSS, WORKSPACE_SCRIPT, WORKSPACE_TEXTS
@@ -313,6 +317,7 @@ CATALOG_QUERY_KEYS = (
     "desc4",
     "sort5",
     "desc5",
+    "sort_all",
     "columns",
     "widths",
     "preview",
@@ -432,6 +437,8 @@ class ScriptJob:
         self.stopped = Event()
         self.ready = Event()
         self.lock = RLock()
+        self.debug_settings = DebugSettings()
+        self.inspecting = False
         self.question = ""
         self.nonce = ""
         self.answer = ""
@@ -447,7 +454,15 @@ class ScriptJob:
         self.stopped.set()
         self.ready.set()
 
-    def ask(self, title: str, prompt: str, choices: tuple[str, ...] = (), default: str = "") -> str:
+    def ask(
+        self,
+        title: str,
+        prompt: str,
+        choices: tuple[str, ...] = (),
+        default: str = "",
+        *,
+        inspection: ScriptSession | None = None,
+    ) -> str:
         with self.lock:
             if self.cancelled():
                 raise ScriptCancelled()
@@ -468,6 +483,9 @@ class ScriptJob:
                         )
                         + "</select>"
                     )
+                self.inspecting = inspection is not None
+                if inspection is not None:
+                    control = self.debug_settings.fields(inspection) + control
                 self.question = (
                     f"<p>{html.escape(title)} — {html.escape(prompt)}</p>"
                     f"<input type='hidden' name='nonce' value='{self.nonce}'>" + control
@@ -508,6 +526,7 @@ class CatalogWebState:
         self.jobs: dict[str, ScriptJob] = {}
         self.script_options: dict[tuple[str, str], dict[str, int]] = {}
         self.recent_scripts: dict[str, tuple[str, ...]] = {}
+        self.auto_previews: dict[str, tuple[str, str, float]] = {}
         self.script_notice = ""
         self._recent_scripts_path = path.parent / "web-recent-scripts.json"
         self.startup_scripts = self._load_persisted_recent_scripts()
@@ -639,6 +658,16 @@ class CatalogWebState:
         return disk_revision(self.service.path)
 
 
+def _remaining_sort(
+    primary: str, secondary: tuple[tuple[str, bool], ...]
+) -> tuple[tuple[str, bool], ...]:
+    """Append remaining catalog fields in display order, using unique numbers last."""
+    used = {primary, *(name for name, _ in secondary)}
+    return tuple((name, False) for name in SORT_LABELS if name not in used and name != "number") + (
+        () if "number" in used else (("number", False),)
+    )
+
+
 def _ordered_movies(
     catalog: Catalog,
     *,
@@ -691,6 +720,58 @@ def _reload_notice(error: str | None) -> str:
     )
 
 
+def _app_header(
+    filename: str,
+    query: str,
+    hidden: frozenset[str],
+    actions: str,
+    *,
+    offline: bool = False,
+    tools: bool = False,
+    current: str = "/",
+) -> str:
+    """One navigation bar for the catalog and its secondary pages."""
+    destinations = (
+        ("statistics", "/statistics", "Statistics"),
+        ("reports", "/reports", "Print reports"),
+        ("loans", "/loans", "Loans"),
+        ("loan_history", "/loan-history", "Loan history"),
+        ("", "/preferences", "Preferences"),
+        ("", "/bugs", "Bugs"),
+        ("", "/help", "Help"),
+    )
+    links = []
+    for key, path, title in destinations:
+        if key and key in hidden:
+            continue
+        suffix = "?" + query if key and key != "loans" else ""
+        active = " aria-current='page'" if current == path else ""
+        links.append(f"<a href='{path}{suffix}'{active}>{title}</a>")
+    if offline:
+        links.append("<a href='/?offline=1' download>Download offline catalog</a>")
+    catalog = f"/?{query}" if query and current != "/" else "/"
+    brand = "h1" if current == "/" else "div"
+    toggle = (
+        "<button hidden type='button' id='tools-toggle' aria-controls='catalog-tools' aria-expanded='false'>Catalog tools</button>"
+        if tools
+        else ""
+    )
+    return (
+        f"<header class='catalog-header'><{brand} class='app-name'><a href='{catalog}' title='Catalog'>"
+        f"<span class='catalog-mark' aria-hidden='true'></span>AMC Python</a></{brand}>"
+        f"<p>{html.escape(filename)}</p>"
+        "<button hidden type='button' id='menu-toggle' aria-controls='catalog-menu' aria-expanded='false'>Catalog menu</button>"
+        f"{toggle}<nav id='catalog-menu' class='catalog-links' aria-label='Catalog views'>"
+        f"{''.join(links)}{actions}</nav></header>"
+    )
+
+
+def _hidden_links(preferences: Mapping[str, str]) -> frozenset[str]:
+    return frozenset(
+        key[5:] for key, value in preferences.items() if key.startswith("hide_") and value == "1"
+    )
+
+
 def render_catalog(
     service: CatalogService,
     *,
@@ -715,6 +796,7 @@ def render_catalog(
     group_value: str = "",
     grouping: GroupOptions | None = None,
     secondary_sort: tuple[tuple[str, bool], ...] = (),
+    sort_all: bool = False,
     navigation: str = "",
     jump: int | None = None,
     scripts_enabled: bool = False,
@@ -776,8 +858,11 @@ def render_catalog(
     sort_keys = [sort, *(name for name, _ in secondary_sort)]
     if any(name not in SORT_FIELDS for name in sort_keys) or len(secondary_sort) > 4:
         raise ValueError("invalid secondary sort field")
-    if secondary_sort:
-        for name, desc in reversed(secondary_sort):
+    effective_sort = secondary_sort
+    if sort_all:
+        effective_sort += _remaining_sort(sort, secondary_sort)
+    if effective_sort:
+        for name, desc in reversed(effective_sort):
             movies = sort_movies(movies, name, reverse=desc)
         movies = sort_movies(movies, sort, reverse=descending)
     grouped = group_view(service, movies, group, group_value, grouping or GroupOptions())
@@ -842,6 +927,7 @@ def render_catalog(
         "view": view,
         "sort": sort,
         "desc": int(descending),
+        **({"sort_all": 1} if sort_all else {}),
         "page": page,
         "size": page_size,
         "layout": layout,
@@ -894,6 +980,7 @@ def render_catalog(
                 "desc4",
                 "sort5",
                 "desc5",
+                "sort_all",
             }
         }
         params = urlencode({**state, "sort": field, "desc": int(reverse), "page": 1})
@@ -1215,7 +1302,7 @@ def render_catalog(
                 )
     body = f"""
 <a href='#results' class='skip-results'>Skip to results</a>
-<header class='catalog-header'><h1><img class='catalog-mark' src='/favicon.png' width='40' height='40' alt=''>AMC Python</h1><p>{html.escape(service.path.name)}</p><button hidden type='button' id='menu-toggle' aria-controls='catalog-menu' aria-expanded='false'>Catalog menu</button>{"<button hidden type='button' id='tools-toggle' aria-controls='catalog-tools' aria-expanded='false'>Catalog tools</button>" if editor_tools else ""}<nav id='catalog-menu' class='catalog-links' aria-label='Catalog views'>{"" if "statistics" in hidden_nav else f"<a href='/statistics?{detail_query}'>Statistics</a>"}{"" if "reports" in hidden_nav else f"<a href='/reports?{detail_query}'>Print reports</a>"}{"" if "loans" in hidden_nav else "<a href='/loans'>Loans</a>"}{"" if "loan_history" in hidden_nav else f"<a href='/loan-history?{detail_query}'>Loan history</a>"}{"<a href='/?offline=1' download>Download offline catalog</a>" if offline else ""}<a href='/preferences'>Preferences</a><a href='/bugs'>Bugs</a><a href='/help'>Help</a>{editor_links}</nav></header>
+{_app_header(service.path.name, detail_query, hidden_nav, editor_links, offline=offline, tools=bool(editor_tools))}
 <div class='command-bar'>{history}</div>
 <div class='catalog-workspace'>{editor_tools}<main id='catalog-keyboard' tabindex='0' aria-label='Movie catalog'><form class='catalog-filters' role='search'><label class='catalog-search'>Search <input name='q' maxlength='{QUERY_LIMIT}' value='{html.escape(query, quote=True)}'></label>
 <label><span id='filter-view'>View</span> <select name='view' aria-labelledby='filter-view'>{options}</select></label><label><span id='filter-layout'>Layout</span> <select name='layout' aria-labelledby='filter-layout'>{layouts}</select></label>
@@ -1233,7 +1320,9 @@ def render_catalog(
 <input name='expression' maxlength='{LENGTH_LIMIT}' value='{html.escape(expression, quote=True)}'></label>{search_help(service.catalog.metadata)}</div>
 <div><label>Movie number <input type='number' name='jump' min='1'></label>
 <button name='navigation' value='jump'>Go to movie</button></div>
-<details class='catalog-more-filters'><summary>Sort by Several Fields…</summary>{secondary_controls}</details>
+<details class='catalog-more-filters'><summary>Sort by Several Fields…</summary>
+<label><input name='sort_all' type='checkbox' value='1'{" checked" if sort_all else ""}> Add all fields</label>
+<button type='button' id='clear-sort' hidden>Remove all</button>{secondary_controls}</details>
 {option_controls(grouped.options)}
 <details class='catalog-more-filters'><summary>Table columns</summary>
 <fieldset data-column-search='{html.shown("Search columns")}'><legend class='sr-only'>Table columns</legend><input type='hidden' name='choose_columns' value='1'>
@@ -1365,6 +1454,8 @@ def _movie_navigation(
             for level in range(2, 6)
             if (key := query.get(f"sort{level}"))
         ]
+        if query.get("sort_all") == "1":
+            secondary.extend(_remaining_sort(sort, tuple(secondary)))
         if secondary:
             for name, desc in reversed(secondary):
                 if name not in SORT_FIELDS:
@@ -1417,6 +1508,7 @@ def render_movie(
     service: CatalogService,
     movie: Movie,
     *,
+    app_header: str = "",
     catalog_query: str = "",
     movie_template: str = "",
     editor: str = "",
@@ -1511,7 +1603,7 @@ def render_movie(
             link = f"<p><a href='{html.escape(raw_url, quote=True)}' rel='noopener noreferrer'>Open movie URL</a></p>"
     return _page(
         html.Value(shown_title(movie)),
-        f"<header><a href='{back}'>← Catalog</a> {editor}<h1>{html.escape(shown_title(movie))}</h1></header><main class='details'>{image}<section>{navigation}{view_link}{local_media(movie)}{details}{link}{search_list(search_sites, movie, service.catalog.metadata)}</section></main>",
+        f"{app_header}<header><a href='{back}'>← Catalog</a><h1>{html.escape(shown_title(movie))}</h1>{editor}</header><main class='details'>{image}<section>{navigation}{view_link}{local_media(movie)}{details}{link}{search_list(search_sites, movie, service.catalog.metadata)}</section></main>",
     )
 
 
@@ -1604,6 +1696,7 @@ def _catalog_statistics(catalog: Catalog) -> dict[str, object]:
 def render_statistics(
     catalog: Catalog,
     *,
+    app_header: str = "",
     catalog_query: str = "",
     reload_error: str | None = None,
     form: Mapping[str, str] | None = None,
@@ -1650,8 +1743,7 @@ def render_statistics(
         sections.append(f"<section><h2>{label}</h2>{table}</section>")
     return _page(
         "Statistics",
-        f"<header><h1>Catalog statistics</h1><a href='{_catalog_back_link(catalog_query)}'>"
-        f"Back to catalog</a></header><main>{_reload_notice(reload_error)}"
+        f"{app_header}<header><a href='{_catalog_back_link(catalog_query)}'>← Catalog</a><h1>Catalog statistics</h1></header><main>{_reload_notice(reload_error)}"
         f"{statistics_form(catalog, form, query_values)}"
         f"<dl class='stat-summary'>{summary}{extra_figures(catalog)}</dl>"
         f"{statistics_chart(catalog, form, query_values, source)}"
@@ -1662,6 +1754,7 @@ def render_statistics(
 def render_loan_history(
     service: CatalogService,
     *,
+    app_header: str = "",
     catalog_query: str = "",
     page: int = 1,
     reload_error: str | None = None,
@@ -1711,8 +1804,7 @@ def render_loan_history(
         )
     return _page(
         "Loan history",
-        f"<header><h1>Loan history</h1><a href='{_catalog_back_link(catalog_query)}'>"
-        "Back to catalog</a></header><main>"
+        f"{app_header}<header><a href='{_catalog_back_link(catalog_query)}'>← Catalog</a><h1>Loan history</h1></header><main>"
         f"{_reload_notice(reload_error)}<p><a href='/loan-history.tsv'>Download TSV</a></p>{content}</main>",
     )
 
@@ -2064,6 +2156,7 @@ _SCRIPT_TEXTS = (
 )
 _KEYBOARD_SCRIPT = (
     SOURCE_COLORS
+    + SCRIPT_CONTROLS
     + BARCODE_SCRIPT
     + """
 const say = (text, values = {}) =>
@@ -2395,6 +2488,21 @@ if (sizing) {
     + FILTER_SCRIPT
     + COMMAND_SCRIPT
     + """
+const clearSort = document.getElementById("clear-sort");
+if (clearSort) {
+  const controls = clearSort.form.elements;
+  clearSort.hidden = false;
+  controls.sort_all.addEventListener("change", () => {
+    if (controls.sort_all.checked && controls.sort.value === "number") controls.sort.value = "title";
+  });
+  clearSort.onclick = () => {
+    controls.sort_all.checked = false;
+    for (const suffix of ["","2","3","4","5"]) {
+      controls["sort" + suffix].value = suffix ? "" : "number";
+      controls["desc" + suffix].checked = false;
+    }
+  };
+}
 const finder = document.getElementById("field-finder");
 if (finder) {
   const form = finder.form;
@@ -2586,8 +2694,8 @@ if (catalog) {
     }
     const current = titles.indexOf(event.target);
     if (current < 0 && event.target !== catalog) return;
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      const index = current === -1 ? 0 : current + (event.key === "ArrowDown" ? 1 : -1);
+    if (movement.includes(event.key)) {
+      const index = current === -1 ? 0 : current + (event.key === movement[1] ? 1 : -1);
       if (titles[index]) { event.preventDefault(); titles[index].focus(); }
       return;
     }
@@ -2921,6 +3029,50 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             self.end_headers()
             self.wfile.write(data)
 
+        def _navigation_actions(self, query: str) -> str:
+            auth, session = state.auth, self._session()
+            links = "<a href='/share.png'>Phone QR</a>" if state.qr else ""
+            if not auth:
+                return links
+            if not session:
+                return links + '<a href="/login">Sign in to edit</a>'
+            csrf = auth.csrf(session)
+            account = post_form("/logout", csrf, "<button>Sign out</button>")
+            if auth.editor(session):
+                if state.service.is_writable:
+                    values = html.escape(urlencode(_catalog_query_values(query)), quote=True)
+                    links += catalog_servers(os.environ.get("AMC_WEB_CATALOG_URLS", ""))
+                    links += "<a href='/edit/new'>Add movie</a>"
+                    links += f"<a href='/manage?{values}'>Manage catalog</a>"
+                    account += post_form("/revoke", csrf, "<button>Sign out all browsers</button>")
+                else:
+                    links += "<a href='/bugs'>Read-only</a>"
+            return (
+                links
+                + f"<details class='account-menu'><summary>Account</summary><div>{account}</div></details>"
+            )
+
+        def _navigation(self, *, actions: bool = True) -> str:
+            parsed = urlparse(self.path)
+            if parsed.path == "/login" or (
+                state.auth and state.auth.private and not self._session()
+            ):
+                return ""
+            query = (
+                parsed.query
+                if parsed.path in {"/statistics", "/reports", "/loan-history", "/manage"}
+                or parsed.path.startswith(("/edit/", "/movie/"))
+                else ""
+            )
+            return _app_header(
+                state.service.path.name,
+                html.escape(urlencode(_catalog_query_values(query)), quote=True),
+                _hidden_links(self._preferences()),
+                self._navigation_actions(query) if actions else "",
+                offline=state.auth is None,
+                current=parsed.path,
+            )
+
         def _editor_page(
             self,
             title: str,
@@ -2933,7 +3085,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             self._html(
                 _page(
                     title,
-                    f"<header><h1>{html.shown(title)}</h1><a href='{html.escape(back, quote=True)}'>Catalog</a></header><main>{body}</main>",
+                    f"{self._navigation(actions=status < 400)}<header><a href='{html.escape(back, quote=True)}'>← Catalog</a><h1>{html.shown(title)}</h1></header><main>{page_help(urlparse(self.path).path)}{body}</main>",
                 ),
                 no_store=True,
                 status=status,
@@ -3666,6 +3818,19 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             session_recent = state.recent_scripts.get(session or "", ())
             global_recent = state.startup_scripts
             combined_recent = tuple(dict.fromkeys((*session_recent, *global_recent)))
+            auto = False
+            if not selected and params.get("open") == ["recent"]:
+                selected = next((name for name in combined_recent if name in scripts), "")
+                # Only a successful add can arm one preview for this session and movie.
+                with state._lock:
+                    ticket = state.auto_previews.pop(session or "", None)
+                auto = bool(
+                    ticket
+                    and ticket[:2] == (numbers, selected)
+                    and time.monotonic() - ticket[2] < 30
+                    and params.get("scope") == ["Selected"]
+                    and self._preferences().get("after_add") == "preview"
+                )
             tools += manager_tools(combined_recent, scripts, csrf)
             if not scripts:
                 self._editor_page(
@@ -3742,6 +3907,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     except KeyError:
                         pass
                 lookup, boxes = extra_picker(selected, language, target_movie)
+            debug_settings = DebugSettings.read({"cursor": params.get("cursor", [""])[0]})
             preview = post_form(
                 "/manage/scripts/preview",
                 csrf,
@@ -3768,14 +3934,21 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 + f"<input type='hidden' name='language' value='{html.escape(language, quote=True)}'>"
                 + "<label><input type='checkbox' name='stop_messages' value='1'> Pause at script messages (background)</label>"
                 + "<label><input type='checkbox' name='debug' value='1'> Step through statements (background)</label>"
-                + "<button>Preview script</button>"
+                + "<label><input type='checkbox' name='protect_fields' value='1'> Protect non-empty fields from clearing</label>"
+                + (
+                    ("<details open>" if debug_settings.cursor else "<details>")
+                    + "<summary>Debugger</summary>"
+                )
+                + debug_settings.fields()
+                + "</details><button>Preview script</button>"
                 + (
                     "<button formaction='/manage/scripts/defaults' formnovalidate>"
                     "Restore default values</button>"
                     if info.options or info.parameters
                     else ""
                 ),
-                attributes="enctype='multipart/form-data'",
+                attributes="enctype='multipart/form-data'"
+                + (" data-auto-preview" if auto and not info.parameters else ""),
             )
             self._editor_page(
                 "Script Manager",
@@ -3868,7 +4041,12 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 csrf,
                 hidden
                 + "<label>Script source<textarea class='script-source' name='source' rows='18'>\n"
-                f"{html.escape(source)}</textarea></label><button>Validate and save</button>",
+                f"{html.escape(source)}</textarea></label><button>Validate and save</button>"
+                "<button type='button' class='script-copy'>Copy script</button>"
+                "<button type='button' class='script-paste'>Paste script</button>"
+                "<span hidden class='clipboard-help'>Use the keyboard to copy or paste.</span>"
+                "<button type='button' class='cursor-run'>Run to cursor</button>"
+                "<small>Preview uses the saved script.</small>",
             )
             update = post_form(
                 "/manage/scripts/update",
@@ -3997,7 +4175,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             remember_recent(state.recent_scripts, session, path.name)
             state.persist_recent_script(path.name)
 
-            debug = form.get("debug") == "1"
+            settings = DebugSettings.read(form)
+            step = form.get("debug") == "1"
+            debug = step or bool(settings.lines or settings.watches or settings.cursor)
             stop_messages = form.get("stop_messages") == "1"
 
             def compute(job):
@@ -4008,18 +4188,34 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     if recording := uploads.get("responses"):
                         response_file = Path(work) / "responses.json"
                         response_file.write_bytes(recording.data)
-                    stepping = debug
+                    stepping = step or bool(
+                        settings.watches and not (settings.lines or settings.cursor)
+                    )
+                    if debug:
+                        job.debug_settings = settings
                     pausing = stop_messages
 
                     def trace(unit: str, line: int, token: str) -> None:
                         nonlocal stepping
-                        if stepping:
+                        current = job.debug_settings
+                        if not stepping and (unit or line not in (*current.lines, current.cursor)):
+                            return
+                        if not unit and line == current.cursor:
+                            current.cursor = 0
+                        while True:
                             choice = job.ask(
                                 html.translated("Debugger"),
                                 f"#{job.completed + 1}/{job.total} · {unit or path.name}:{line} · {token[:100]}",
-                                (html.translated("Step"), html.translated("Continue")),
+                                (
+                                    html.translated("Step"),
+                                    html.translated("Continue"),
+                                    html.translated("Inspect variables"),
+                                ),
+                                inspection=script_session,
                             )
-                            stepping = choice == "0"
+                            if choice != "2":
+                                stepping = choice == "0"
+                                break
 
                     def notify(message: str) -> None:
                         nonlocal pausing
@@ -4100,7 +4296,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                             )
                             continue
                         heading += _script_notices(notices)
-                        if not preview.changes:
+                        if form.get("protect_fields") == "1":
+                            preview = protect_fields(movie, preview, metadata)
+                        if not preview or not preview.changes:
                             results.append(f"{heading}<p>No changes</p>")
                             continue
                         if previews and previews[0].source_hash != preview.source_hash:
@@ -4184,6 +4382,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     if job.entries and not job.skip:
                         if answer not in map(str, range(job.entries)):
                             raise ValueError("Choose one of the answers.")
+                    if job.inspecting and not job.skip and "breakpoints" in form:
+                        job.debug_settings = DebugSettings.read(form)
                     job.answer = answer
                     job.question = ""
                     job.ready.set()
@@ -4254,6 +4454,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             summary: str,
             *,
             cookie: str | None = None,
+            reload_options: dict[str, str] | None = None,
         ) -> None:
             notes = "".join(
                 f"<li>{html.shown(note.text, **dict(note.values))}</li>" for note in incoming.notes
@@ -4262,8 +4463,16 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 notes = f"<section><h2>Notes about this file</h2><ul>{notes}</ul></section>"
             change = state.pending[token]
             table = web_import_review.table(
-                incoming, csrf, token, change.policy.get("plan"), change.row_options is not None
+                incoming,
+                csrf,
+                token,
+                change.policy.get("plan"),
+                change.row_options is not None,
+                state.service.catalog,
             )
+            if reload_options is not None:
+                kind = "media" if change.action == "media" else "import"
+                table += web_import_review.reload_form(kind, csrf, token, reload_options)
             self._editor_page(
                 "Preview catalog changes",
                 f"<p>{summary}</p>{notes}{table}",
@@ -4362,6 +4571,12 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 )
                 self._editor_page("HTML template preview", body, status=status)
                 return None
+            reload_token = form.get("reload_preview", "")
+            if reload_token and path in {"/manage/import", "/manage/media"}:
+                prior = state.pending_change(session, reload_token)
+                permitted = {"media"} if path == "/manage/media" else {"merge", "import", "replace"}
+                if prior.action not in permitted:
+                    raise ValueError("This preview expired. Preview the changes again.")
             if path == "/manage/import":
                 if form.get("revise") == "1":
                     previous = form.get("preview", "")
@@ -4402,6 +4617,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     if mode != "replace"
                     else f"Replace the current catalog with {diff['total']} movies."
                 )
+                if reload_token:
+                    state.pending.pop(reload_token, None)
                 token = state.stage(
                     session,
                     mode,
@@ -4409,7 +4626,14 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     options,
                     row_options=web_import_review.row_options(policy, incoming),
                 )
-                self._preview_catalog(token, incoming, csrf, summary, cookie=cookie)
+                self._preview_catalog(
+                    token,
+                    incoming,
+                    csrf,
+                    summary,
+                    cookie=cookie,
+                    reload_options=form if "catalog" in uploads else None,
+                )
                 return None
             if path == "/manage/media":
                 found = discover_movies(
@@ -4424,12 +4648,21 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 if not kept:
                     raise ValueError("The catalog already has every movie in this folder.")
                 incoming = Catalog(kept, metadata=without_identities(service.catalog.metadata))
+                if reload_token:
+                    state.pending.pop(reload_token, None)
                 token = state.stage(session, "media", incoming, {"choices": choices})
                 summary = f"Add {len(incoming)} movies from media."
                 if left_out:
                     summary += f" Leave out {left_out} duplicates."
                 cookie = self._choices_cookie("media", form)
-                self._preview_catalog(token, incoming, csrf, summary, cookie=cookie)
+                self._preview_catalog(
+                    token,
+                    incoming,
+                    csrf,
+                    summary,
+                    cookie=cookie,
+                    reload_options=form,
+                )
                 return None
             if path == "/manage/export":
                 movies = self._export_scope(service, form)
@@ -4447,7 +4680,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     self._editor_page("Preview Export", "<pre>" + html.shown(report) + "</pre>")
                     return None
                 tpl = uploads.get("template")
-                if tpl is None:
+                if tpl is None and form.get("format") == "html":
                     saved_name = form.get("saved_template", "").strip()
                     if saved_name:
                         session = self._session() or ""
@@ -4457,6 +4690,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                                 name=f"{saved_name}.html",
                                 data=saved_tpls[saved_name].encode(),
                             )
+                form["html_breaks"] = self._preferences().get("breaks", "")
                 self._download(
                     *export_bytes(service, form, movies=movies, template=tpl),
                     cookie=self._choices_cookie("export", form),
@@ -4551,6 +4785,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     individual_template=ind_tpl,
                     individual_dir=out_path,
                     individual_filename=filename,
+                    line_break={"space": " ", "keep": ""}.get(
+                        self._preferences().get("breaks", ""), "<br>"
+                    ),
                     copy_pictures=copy_pictures,
                 )
                 count = len(written)
@@ -5568,6 +5805,23 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         {name: [str(getattr(replacement, name) or "")] for name in SUGGESTED_FIELDS}
                     )
                     if adding:
+                        next_page = self._preferences().get("after_add")
+                        if next_page and state.scripts_dir:
+                            if next_page == "preview":
+                                owner = self._session() or ""
+                                recent = state.recent_scripts.get(owner, ())
+                                if recent:
+                                    if len(state.auto_previews) >= 128:
+                                        state.auto_previews.pop(next(iter(state.auto_previews)))
+                                    state.auto_previews[owner] = (
+                                        str(number),
+                                        recent[0],
+                                        time.monotonic(),
+                                    )
+                                next_page = "recent"
+                            return (
+                                f"/manage/scripts?numbers={number}&scope=Selected&open={next_page}"
+                            )
                         return f"/edit/{number}"
                 except ConflictError:
                     if not adding:
@@ -5699,12 +5953,13 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             elif action == "picture":
                 if "picture" not in uploads:
                     raise ValueError("Choose a picture file.")
-                service.upload_picture(
-                    number,
-                    uploads["picture"].data,
-                    **upload_storage(UPLOAD_STORAGE.get(form.get("storage", "Embedded"), "")),
-                    crop=crop_from(form),
-                )
+                with upload_options_for(service, form):
+                    service.upload_picture(
+                        number,
+                        uploads["picture"].data,
+                        **upload_storage(UPLOAD_STORAGE.get(form.get("storage", "Embedded"), "")),
+                        crop=crop_from(form),
+                    )
                 if "catalog_query" in form:  # Dropped on the catalog page.
                     query = urlencode(_catalog_query_values(form["catalog_query"]))
                     return f"/?{query}#movie-{number}"
@@ -5729,13 +5984,14 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 raise KeyError(path)
             return f"/edit/{number}"
 
-        def _preferences_get(self, service: CatalogService, query: str) -> None:
+        def _preferences_get(self, service: CatalogService, query: str, editor: bool) -> None:
+            cards = state.templates.choices(self._session() or "") if editor else None
             params = parse_qs(query, keep_blank_values=True)
             action = params.get("save", [""])[0]
             if not action:
                 self._editor_page(
                     "Preferences",
-                    preferences_page(self._preferences(), service.catalog.metadata),
+                    preferences_page(self._preferences(), service.catalog.metadata, cards),
                 )
                 return
             if foreign_form(self.headers):
@@ -5747,7 +6003,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 self._editor_page(
                     "Preferences",
                     f"<p role='alert'>{html.shown(error)}</p>"
-                    + preferences_page(self._preferences(), service.catalog.metadata),
+                    + preferences_page(self._preferences(), service.catalog.metadata, cards),
                     status=422,
                 )
                 return
@@ -5818,6 +6074,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     return
                 page = render_statistics(
                     catalog,
+                    app_header=self._navigation(),
                     catalog_query=query,
                     reload_error=reload_error,
                     form=form,
@@ -5850,11 +6107,6 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     self._redirect("/login")
                     return
             csrf = auth.csrf(session) if auth and session and auth.editor(session) else ""
-            signout = (
-                post_form("/logout", auth.csrf(session), "<button>Sign out</button>")
-                if auth and session
-                else ""
-            )
             if needs_editor(parsed.path) and (not csrf or not service.is_writable):
                 self.send_error(403)
                 return
@@ -5920,7 +6172,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                             "Bugs", bugs_page(state, bool(csrf), params.get("errors") == ["1"])
                         )
                 elif parsed.path == "/preferences":
-                    self._preferences_get(service, parsed.query)
+                    self._preferences_get(service, parsed.query, bool(csrf))
                 elif parsed.path == "/help":
                     self._editor_page(
                         "Help",
@@ -6034,7 +6286,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                                 state.filter_key, (session or "").encode(), "sha256"
                             ).hex(),
                             movie_template=(
-                                state.templates.movie_card(session or "")
+                                state.templates.movie_card(
+                                    session or "", self._preferences().get("card", "")
+                                )
                                 if csrf and params.get("layout") == ["HTML"]
                                 else ""
                             ),
@@ -6058,26 +6312,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                                 if csrf and service.is_writable
                                 else ""
                             ),
-                            editor_links=("<a href='/share.png'>Phone QR</a>" if state.qr else "")
-                            + (
-                                "<a href='/bugs'>Read-only</a>"
-                                if csrf and not service.is_writable
-                                else ""
-                            )
-                            + (
-                                "<a href='/edit/new'>Add movie</a>"
-                                + f"<a href='/manage?{html.escape(urlencode(_catalog_query_values(parsed.query)), quote=True)}'>Manage catalog</a>"
-                                + "<details class='account-menu'><summary>Account</summary>"
-                                + signout
-                                + post_form(
-                                    "/revoke", csrf, "<button>Sign out all browsers</button>"
-                                )
-                                + "</details>"
-                                if csrf and service.is_writable
-                                else signout or '<a href="/login">Sign in to edit</a>'
-                                if state.auth
-                                else ""
-                            ),
+                            editor_links=self._navigation_actions(parsed.query),
                             csrf=csrf if service.is_writable else "",
                             borrower_names=tuple(service.borrowers())
                             if csrf and service.is_writable
@@ -6086,6 +6321,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                             group=params.get("group", [""])[0],
                             group_value=params.get("group_value", [""])[0],
                             grouping=read_group_options(first_values(params)),
+                            sort_all=params.get("sort_all", [""])[0] == "1",
                             secondary_sort=tuple(
                                 (
                                     params[f"sort{level}"][0],
@@ -6103,16 +6339,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                             preview_number=int(params["preview"][0])
                             if params.get("preview", [""])[0]
                             else None,
-                            hidden_nav=frozenset(
-                                k.removeprefix("hide_")
-                                for k in (
-                                    "hide_statistics",
-                                    "hide_reports",
-                                    "hide_loans",
-                                    "hide_loan_history",
-                                )
-                                if preferences.get(k) == "1"
-                            ),
+                            hidden_nav=_hidden_links(preferences),
                         )
                     except ValueError:
                         self.send_error(400, "invalid catalog query")
@@ -6144,6 +6371,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     try:
                         page_html = render_loan_history(
                             service,
+                            app_header=self._navigation(),
                             catalog_query=parsed.query,
                             page=history_page,
                             reload_error=reload_error,
@@ -6173,7 +6401,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                             service,
                             movie,
                             layout,
-                            state.templates.movie_card(session or "")
+                            state.templates.movie_card(
+                                session or "", self._preferences().get("card", "")
+                            )
                             if csrf and layout == "HTML"
                             else "",
                             html.escape(urlencode(values), quote=True),
@@ -6188,8 +6418,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     suffix = "?" + html.escape(query, quote=True) if query else ""
                     editor = (
                         f"<a href='/edit/{movie.number}{suffix}'>Edit movie</a>"
-                        f" · <a href='/manage/collections?number={movie.number}'>Smart Collections</a>"
-                        f" · <a href='/manage/insights?number={movie.number}'>Collection Insights</a>"
+                        f"<a href='/manage/collections?number={movie.number}'>Smart Collections</a>"
+                        f"<a href='/manage/insights?number={movie.number}'>Collection Insights</a>"
                         if csrf and service.is_writable
                         else ""
                     )
@@ -6197,10 +6427,13 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         render_movie(
                             service,
                             movie,
+                            app_header=self._navigation(),
                             catalog_query=parsed.query,
                             editor=editor,
                             movie_template=(
-                                state.templates.movie_card(session or "")
+                                state.templates.movie_card(
+                                    session or "", self._preferences().get("card", "")
+                                )
                                 if csrf and parse_qs(parsed.query).get("movie_view") == ["template"]
                                 else ""
                             ),

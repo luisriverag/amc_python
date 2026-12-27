@@ -229,3 +229,26 @@ def test_private_readers_cannot_open_or_change_extras(tmp_path):
         for path in ("/edit/1/extras", "/edit/1/extras/1", "/manage/sort-extras"):
             assert request(path, cookie=cookie)[0] == 403
             assert request(path, cookie=cookie, form={"csrf": "x", "action": "sort"})[0] == 403
+
+
+def test_upload_options_are_limited_to_one_picture_request(tmp_path):
+    service = _service(tmp_path)
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+        send = _sender(service, request, cookie, csrf)
+        file = {"picture": ("still.png", _png())}
+        cover = "/edit/1/picture"
+        extra = "/edit/1/extras/1"
+        for path in (cover, extra):
+            assert send(path, file, action="upload", max_height="0")[0] == 422
+            assert send(path, file, action="upload", max_width="20001")[0] == 422
+            assert send(path, file, action="upload", max_width="3.5")[0] == 422
+        assert send(cover, file, max_width="4", convert_jpeg="1")[0] == 303
+        assert send(extra, file, action="upload", max_height="3")[0] == 303
+        for path, kind in (("/poster/1", "JPEG"), ("/poster/1/extra/1", "PNG")):
+            with Image.open(io.BytesIO(request(path, cookie=cookie)[2])) as image:
+                assert image.size == (4, 3) and image.format == kind
+        assert send(extra, file, action="upload", convert_jpeg="1")[0] == 303
+        assert request("/poster/1/extra/1", cookie=cookie)[1]["Content-Type"] == "image/jpeg"
+        assert send(cover, file)[0] == 303
+        assert request("/poster/1", cookie=cookie)[2] == _png()

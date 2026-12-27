@@ -424,3 +424,62 @@ def test_script_selects_extras_for_one_unchanged_movie(service, folder):
         service.replace(1, Movie(title="Changed"))
         assert preview()[0] == 422
         assert not load(service.path).get(1).comments
+
+
+def test_breakpoint_watches_and_protected_fields(service, folder):
+    service.add(Movie(title="Heat", comments="keep me"))
+    (folder / "trace.ifs").write_text(
+        "var x: string;\nbegin\n x := '<tag>';\n SetField(fieldComments, '');\n SetField(fieldDirector, x);\nend."
+    )
+    with editor_server(service, scripts_dir=folder) as request:
+        cookie, csrf = login(request)
+
+        def preview(**values):
+            return request(
+                "/manage/scripts/preview",
+                cookie=cookie,
+                form=dict(
+                    csrf=csrf,
+                    script="trace.ifs",
+                    numbers="1",
+                    breakpoints="4",
+                    protect_fields="1",
+                    **values,
+                ),
+            )
+
+        assert preview(watches="x()")[0] == 422
+        assert preview(watches="ApiKey")[0] == 422
+        page = preview(watches="x")[2]
+        job = dict(csrf=csrf, job=field(page, "job"))
+
+        def poll(**values):
+            return request("/manage/scripts/progress", cookie=cookie, form={**job, **values})[2]
+
+        def wait(needle):
+            for _ in range(100):
+                page = poll()
+                if needle in page:
+                    return page
+                time.sleep(0.02)
+            pytest.fail(page[-500:].decode())
+
+        page = wait(b"trace.ifs:4")
+        assert b"x = &lt;tag&gt;" in page and b"data-remove-watch='x'" in page
+        poll(nonce=field(page, "nonce"), answer="2", breakpoints="", watches="x,other", cursor="5")
+        page = wait(b"other = ")
+        poll(nonce=field(page, "nonce"), answer="1")
+        page = wait(b"trace.ifs:5")
+        poll(nonce=field(page, "nonce"), answer="1")
+        page = wait(b"name='preview'")
+        assert b"keep me" not in page and b"&lt;tag&gt;" in page
+        assert (
+            request(
+                "/manage/apply",
+                cookie=cookie,
+                form={"csrf": csrf, "preview": field(page, "preview")},
+            )[0]
+            == 303
+        )
+        movie = load(service.path).get(1)
+        assert movie.comments == "keep me" and movie.director == "<tag>"

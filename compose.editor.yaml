@@ -10,6 +10,7 @@ services:
     user: "${AMC_UID:-10001}:${AMC_GID:-10001}"
     environment:
       AMC_LAN_IP: ${AMC_LAN_IP:-}
+      AMC_WEB_CATALOG_URLS: ${AMC_WEB_CATALOG_URLS:-}
       AMC_CATALOG: ${AMC_CATALOG:-/data/catalog.json}
       AMC_PORT: ${AMC_PORT:-6910}
       AMC_JELLYFIN_URL: ${AMC_JELLYFIN_URL:-}

@@ -98,7 +98,7 @@ The most useful work comes first. The checklist names the exact controls.
 11. **Script Manager:** stop at each script message on the web, and keep recent scripts on the web between sessions.
 12. **Pictures from media files:** turn the pictures of a media import into Extras.
 13. **Media details:** read languages, subtitles and channels of AVI files and discs.
-14. **Import review:** import from a database, and read a folder of NFO files.
+14. ~~**Import review (NFO folder)**~~ — done: `/manage/import-nfo` scans a folder (optionally recursive) for `.nfo`/`.xml` files, previews the found movies, and merges them. Importing from a database (e.g. IMDB CSV or DVD Profiler XML) already works via the existing `/manage/import` upload form.
 15. **Editors:** syntax colors for scripts and templates, and a script debugger.
 16. **Printing:** visual report layouts and RTF.
 17. **Web sorting:** more than three fields for the movie list and exports.

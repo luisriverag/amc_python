@@ -2347,6 +2347,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         ("search-sites", "Search site links"),
                         ("sync-start", "Prepare catalog for sync"),
                         ("sync", "Catalog sync"),
+                        ("import-nfo", "Import NFO folder"),
                         ("backup", "Backups"),
                         ("duplicates", "Review duplicates"),
                         ("health", "Catalog health check"),
@@ -2651,6 +2652,21 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         + "<label><input type='checkbox' name='leave_out_missing' value='1'> "
                         "Skip missing picture files (keep link, omit file)</label>"
                         + "<button>Pack archive</button>",
+                    ),
+                )
+            elif path == "/manage/import-nfo":
+                self._editor_page(
+                    "Import NFO folder",
+                    post_form(
+                        "/manage/import-nfo",
+                        csrf,
+                        "<p>Read every <code>.nfo</code> (Kodi) and <code>.xml</code> (DVD Profiler, GCstar) "
+                        "file from a folder and merge them into the catalog.</p>"
+                        + text_input("folder", "Folder path", "")
+                        + "<label><input type='checkbox' name='recursive' value='1'> "
+                        "Include subfolders</label>"
+                        + "<button name='action' value='preview'>Preview</button>"
+                        + "<button name='action' value='import'>Import all</button>",
                     ),
                 )
             elif path == "/manage/sync-start":
@@ -3842,6 +3858,71 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     "Pack portable ZIP",
                     f"<p>Archive created: <code>{html.escape(destination_raw)}</code></p>"
                     + "<p><a href='/manage/portable'>Pack another</a></p>",
+                )
+                return None
+            if path == "/manage/import-nfo":
+                from .import_xml import XML_SUFFIXES as _XML_SUFFIXES, foreign_catalog as _fc, read_document as _rd
+                from .catalog import Catalog as _Catalog
+                folder_raw = form.get("folder", "").strip()
+                if not folder_raw:
+                    raise ValueError("Enter a folder path.")
+                folder_path = Path(folder_raw)
+                if not folder_path.is_dir():
+                    raise ValueError(f"Folder not found: {folder_raw}")
+                recursive = form.get("recursive") == "1"
+                pattern = "**/*" if recursive else "*"
+                nfo_files = [
+                    p for p in folder_path.glob(pattern)
+                    if p.is_file() and p.suffix.casefold() in _XML_SUFFIXES
+                ]
+                if not nfo_files:
+                    raise ValueError(f"No .nfo / .xml files found in {folder_raw}.")
+                all_movies = []
+                skipped = []
+                for nfo_path in nfo_files:
+                    try:
+                        raw = nfo_path.read_bytes()
+                        doc = _rd(raw)
+                        cat = _fc(doc, nfo_path, service.catalog.metadata)
+                        if cat is not None:
+                            all_movies.extend(cat)
+                    except Exception as err:
+                        skipped.append(f"{nfo_path.name}: {err}")
+                if not all_movies:
+                    raise ValueError("No movies could be read from those files.")
+                incoming = _Catalog(all_movies)
+                action = form.get("action", "preview")
+                if action == "preview":
+                    rows = "".join(
+                        f"<li>#{m.number or '?'} {html.escape(m.title or m.original_title or '(no title)')}</li>"
+                        for m in all_movies[:200]
+                    )
+                    skip_items = "".join(f"<li>{html.escape(s)}</li>" for s in skipped[:50])
+                    self._editor_page(
+                        "Import NFO folder — preview",
+                        f"<p>Found {len(all_movies)} movie(s) in {len(nfo_files)} file(s).</p>"
+                        + f"<ul>{rows}</ul>"
+                        + (f"<p>Skipped {len(skipped)}:</p><ul>{skip_items}</ul>" if skipped else "")
+                        + post_form(
+                            "/manage/import-nfo",
+                            csrf,
+                            f"<input type='hidden' name='folder' value='{html.escape(folder_raw, quote=True)}'>"
+                            + ("<input type='hidden' name='recursive' value='1'>" if recursive else "")
+                            + "<button name='action' value='import'>Import all</button>",
+                        ),
+                    )
+                    return None
+                count = service.merge(incoming, collision="renumber")
+                self._editor_page(
+                    "Import NFO folder",
+                    f"<p>Imported {count} movie(s) from {len(nfo_files)} file(s).</p>"
+                    + (
+                        "<p>Skipped files:<ul>"
+                        + "".join(f"<li>{html.escape(s)}</li>" for s in skipped[:50])
+                        + "</ul></p>"
+                        if skipped else ""
+                    )
+                    + "<p><a href='/manage/import-nfo'>Import more</a></p>",
                 )
                 return None
             if path == "/manage/health":

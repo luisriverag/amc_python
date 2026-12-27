@@ -56,6 +56,7 @@ _BOTH = (  # Pages with a form that goes to the same address.
     *("scripts/properties", "scripts/locks"),
     *("html-export", "health", "batch-edit", "portable", "search-sites"),
     *("sync-start", "sync"),
+    *("import-nfo",),
 )
 
 ROUTES: tuple[Route, ...] = (

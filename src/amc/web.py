@@ -1022,7 +1022,9 @@ def render_catalog(
             "<button name='action' value='loan'>Check out selection</button>"
             "<button name='action' value='export'>Export selection</button>"
             "<button name='action' value='report'>Print selection</button>"
-            "<details><summary>Edit selection</summary><label>Field <select name='bulk_field'>"
+            "<button name='action' value='nfo'>Export NFO</button>"
+            "<button name='action' value='batch_edit'>Edit selection fields</button>"
+            "<details><summary>Bulk field edit</summary><label>Field <select name='bulk_field'>"
             "<option value='category'>Category</option><option value='country'>Country</option>"
             "<option value='director'>Director</option><option value='languages'>Languages</option>"
             "<option value='date_watched'>Date watched</option>"
@@ -2341,6 +2343,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         ("export", "Export catalog"),
                         ("template", "Preview HTML template"),
                         ("html-export", "Export HTML site"),
+                        ("portable", "Pack portable ZIP"),
                         ("backup", "Backups"),
                         ("duplicates", "Review duplicates"),
                         ("health", "Catalog health check"),
@@ -2531,6 +2534,70 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     )
                     return
                 self._script_editor(selected, source, source, csrf)
+            elif path == "/manage/batch-edit":
+                params = parse_qs(query, keep_blank_values=True)
+                numbers_raw = params.get("numbers", [""])[0]
+                catalog_query = params.get("catalog_query", [""])[0]
+                by_number = {m.number: m for m in service.catalog}
+                selected_movies = [
+                    by_number[int(n)]
+                    for n in numbers_raw.split(",")
+                    if n.isdecimal() and int(n) in by_number
+                ]
+                if not selected_movies:
+                    self._editor_page("Edit selection fields", "<p>No movies selected.</p>")
+                    return
+                from .presentation import COLOR_TAGS as _CT
+                tag_options = "".join(
+                    f"<option value='{i}'>{html.escape(name)}</option>"
+                    for i, (name, _) in enumerate(_CT)
+                )
+                rows = "".join(
+                    f"<li>#{m.number} {html.escape(shown_title(m))}</li>"
+                    for m in selected_movies
+                )
+                numbers_input = f"<input type='hidden' name='numbers' value='{html.escape(numbers_raw, quote=True)}'>"
+                catalog_input = f"<input type='hidden' name='catalog_query' value='{html.escape(catalog_query, quote=True)}'>"
+                self._editor_page(
+                    "Edit selection fields",
+                    post_form(
+                        "/manage/batch-edit",
+                        csrf,
+                        f"<p>Apply values to {len(selected_movies)} selected movie(s). "
+                        "Leave a field blank to keep existing values.</p>"
+                        f"<ul>{rows}</ul>"
+                        + numbers_input
+                        + catalog_input
+                        + text_input("category", "Category", "")
+                        + text_input("director", "Director", "")
+                        + text_input("country", "Country", "")
+                        + text_input("languages", "Languages", "")
+                        + text_input("date_watched", "Date watched (YYYY-MM-DD)", "")
+                        + f"<label>Color tag <select name='color_tag'>"
+                        + "<option value=''>— keep existing —</option>"
+                        + tag_options
+                        + "</select></label>"
+                        + "<button>Apply to all selected movies</button>",
+                    ),
+                )
+            elif path == "/manage/portable":
+                catalog_dir = service.path.parent
+                default_dest = str(catalog_dir / (service.path.stem + "_portable.zip"))
+                template_dir = str(catalog_dir / "Template")
+                self._editor_page(
+                    "Pack portable ZIP",
+                    post_form(
+                        "/manage/portable",
+                        csrf,
+                        "<p>Pack the catalog and its pictures into a self-contained ZIP archive "
+                        "that can be opened on any computer with AMC Python.</p>"
+                        + text_input("destination", "Destination ZIP path", default_dest)
+                        + text_input("template_folder", "Template folder (optional)", template_dir)
+                        + "<label><input type='checkbox' name='leave_out_missing' value='1'> "
+                        "Skip missing picture files (keep link, omit file)</label>"
+                        + "<button>Pack archive</button>",
+                    ),
+                )
             else:
                 self.send_error(404)
 
@@ -3561,6 +3628,71 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     + "<p><a href='/manage/html-export'>Export again</a></p>",
                 )
                 return None
+            if path == "/manage/batch-edit":
+                numbers_raw = form.get("numbers", "")
+                catalog_query = form.get("catalog_query", "")
+                by_number = {m.number: m for m in service.catalog}
+                selected_movies = [
+                    by_number[int(n)]
+                    for n in numbers_raw.split(",")
+                    if n.isdecimal() and int(n) in by_number
+                ]
+                if not selected_movies:
+                    raise ValueError("No valid movies selected.")
+                _TEXT_FIELDS = ("category", "director", "country", "languages", "date_watched")
+                replacements = []
+                for movie in selected_movies:
+                    d = movie.to_dict()
+                    for field_name in _TEXT_FIELDS:
+                        val = form.get(field_name, "").strip()
+                        if val:
+                            d[field_name] = val
+                    color_tag_raw = form.get("color_tag", "").strip()
+                    if color_tag_raw:
+                        from .presentation import COLOR_TAGS as _CT
+                        try:
+                            tag_int = int(color_tag_raw)
+                        except ValueError:
+                            raise ValueError("Color tag must be a number.")
+                        if not 0 <= tag_int < len(_CT):
+                            raise ValueError("Choose a valid color tag.")
+                        d["color_tag"] = tag_int
+                    replacements.append(Movie.from_dict(d))
+                service.replace_many(replacements)
+                back_q = urlencode(_catalog_query_values(catalog_query)) if catalog_query else ""
+                return f"/?{back_q}" if back_q else "/"
+            if path == "/manage/portable":
+                destination_raw = form.get("destination", "").strip()
+                template_folder_raw = form.get("template_folder", "").strip()
+                leave_out_missing = form.get("leave_out_missing") == "1"
+                if not destination_raw:
+                    raise ValueError("Enter a destination ZIP path.")
+                dest_path = Path(destination_raw)
+                if dest_path.suffix.lower() != ".zip":
+                    raise ValueError("Destination must end with .zip")
+                templates: tuple[Path, ...] = ()
+                if template_folder_raw:
+                    tpl_dir = Path(template_folder_raw)
+                    if tpl_dir.is_dir():
+                        tpl_files = [
+                            tpl_dir / n
+                            for n in ("full.html", "individual.html")
+                            if (tpl_dir / n).is_file()
+                        ]
+                        templates = tuple(tpl_files)
+                from .portable import pack_archive as _pack_archive
+                _pack_archive(
+                    service.path,
+                    dest_path,
+                    templates=templates,
+                    leave_out_missing=leave_out_missing,
+                )
+                self._editor_page(
+                    "Pack portable ZIP",
+                    f"<p>Archive created: <code>{html.escape(destination_raw)}</code></p>"
+                    + "<p><a href='/manage/portable'>Pack another</a></p>",
+                )
+                return None
             if path == "/manage/custom-fields":
                 changed = self._update_custom_fields(service, form, uploads, session, csrf)
                 return path if changed else None
@@ -3651,6 +3783,22 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     values = _catalog_query_values(form.get("catalog_query", ""))
                     target = "/manage/export" if action == "export" else "/reports"
                     return f"{target}?{urlencode({**values, 'numbers': numbers})}"
+                if action == "batch_edit":
+                    numbers = ",".join(str(movie.number) for movie in selected_movies)
+                    catalog_query = form.get("catalog_query", "")
+                    return f"/manage/batch-edit?{urlencode({'numbers': numbers, 'catalog_query': catalog_query})}"
+                if action == "nfo":
+                    import io as _io, zipfile as _zf
+                    from .rescan import write_nfo as _write_nfo
+                    buf = _io.BytesIO()
+                    with _zf.ZipFile(buf, "w", _zf.ZIP_DEFLATED) as zf:
+                        with TemporaryDirectory(prefix="amc-nfo-") as td:
+                            for movie in selected_movies:
+                                target = Path(td) / f"{movie.number}.nfo"
+                                _write_nfo(movie, target)
+                                zf.write(target, target.name)
+                    self._download("nfo-export.zip", "application/zip", buf.getvalue())
+                    return None
                 if action == "duplicate":
                     service.add_many(selected_movies)
                 elif action == "bulk":

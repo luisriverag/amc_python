@@ -2833,4 +2833,122 @@ ERROR_TEXTS = {
         "un patrón no puede llamarse a sí mismo",
         "un motif ne peut pas s’appeler lui-même",
     ),
+    # Catalog management, synchronization and templates.
+    "Choose a picture in an allowed picture folder.": (
+        "Elige una imagen de una carpeta de imágenes permitida.",
+        "Choisissez une image dans un dossier d’images autorisé.",
+    ),
+    "Choose a supported field.": (
+        "Elige un campo compatible.",
+        "Choisissez un champ pris en charge.",
+    ),
+    "Choose a valid color tag.": (
+        "Elige una etiqueta de color válida.",
+        "Choisissez une étiquette de couleur valide.",
+    ),
+    "Choose either a file or a replacement path.": (
+        "Elige un archivo o indica una ruta de sustitución, pero no ambos.",
+        "Choisissez un fichier ou indiquez un chemin de remplacement, mais pas les deux.",
+    ),
+    "Color tag must be a number.": (
+        "La etiqueta de color debe ser un número.",
+        "L’étiquette de couleur doit être un nombre.",
+    ),
+    "Compare the catalogs again.": (
+        "Vuelve a comparar los catálogos.",
+        "Comparez à nouveau les catalogues.",
+    ),
+    "Container editing requires private access and a container listener.": (
+        "Para editar en un contenedor, activa el acceso privado y la escucha en el contenedor.",
+        "Pour modifier le catalogue dans un conteneur, activez l’accès privé et l’écoute dans le conteneur.",
+    ),
+    "Destination must end with .zip": (
+        "El nombre del archivo de destino debe terminar en .zip",
+        "Le nom du fichier de destination doit se terminer par .zip",
+    ),
+    "Enter a destination ZIP path.": (
+        "Indica la ruta de destino del archivo ZIP.",
+        "Indiquez le chemin de destination du fichier ZIP.",
+    ),
+    "Enter a non-empty replacement (max 1024 chars).": (
+        "Escribe un texto de sustitución de 1 a 1024 caracteres.",
+        "Saisissez un texte de remplacement de 1 à 1 024 caractères.",
+    ),
+    "Enter a path for the common copy.": (
+        "Indica la ruta de la copia común.",
+        "Indiquez le chemin de la copie commune.",
+    ),
+    "Enter a template folder path.": (
+        "Indica la ruta de la carpeta de plantillas.",
+        "Indiquez le chemin du dossier des modèles.",
+    ),
+    "Enter an output folder path.": (
+        "Indica la ruta de la carpeta de salida.",
+        "Indiquez le chemin du dossier de sortie.",
+    ),
+    "Enter paths for both the other copy and the common copy.": (
+        "Indica las rutas de la otra copia y de la copia común.",
+        "Indiquez les chemins de l’autre copie et de la copie commune.",
+    ),
+    "Invalid movie number.": ("Número de película no válido.", "Numéro de film non valide."),
+    "No full.html or individual.html found in that folder.": (
+        "No se encontró ni full.html ni individual.html en esa carpeta.",
+        "Ce dossier ne contient ni full.html ni individual.html.",
+    ),
+    "No valid movies selected.": (
+        "No se ha seleccionado ninguna película válida.",
+        "Aucun film valide n’est sélectionné.",
+    ),
+    "Provide only the HTTPS origin, without credentials or a path": (
+        "Indica solo el origen HTTPS, sin credenciales ni ruta",
+        "Indiquez uniquement l’origine HTTPS, sans identifiants ni chemin",
+    ),
+    "Template folder not found: {folder}": (
+        "No se encontró la carpeta de plantillas: {folder}",
+        "Dossier des modèles introuvable : {folder}",
+    ),
+    "This picture link no longer needs repair.": (
+        "Ya no hace falta reparar el enlace de esta imagen.",
+        "Le lien vers cette image n’a plus besoin d’être réparé.",
+    ),
+    "Too many movies selected.": (
+        "Hay demasiadas películas seleccionadas.",
+        "Trop de films sont sélectionnés.",
+    ),
+    "Too many query fields.": (
+        "La consulta tiene demasiados campos.",
+        "La requête contient trop de champs.",
+    ),
+    "Unknown action.": ("Acción desconocida.", "Action inconnue."),
+    "Choose a template with movie fields.": (
+        "Elige una plantilla con campos de película.",
+        "Choisissez un modèle contenant des champs de film.",
+    ),
+    "Invalid HTML declaration.": ("Declaración HTML no válida.", "Déclaration HTML non valide."),
+    "Template file is too large.": (
+        "El archivo de plantilla es demasiado grande.",
+        "Le fichier du modèle est trop volumineux.",
+    ),
+    "Invalid collection details": (
+        "Datos de colección no válidos",
+        "Informations sur la collection non valides",
+    ),
+    "Unknown activity": ("Actividad desconocida", "Activité inconnue"),
+    "Unknown report": ("Informe desconocido", "Rapport inconnu"),
+    "Choose a nonempty AMC or JSON catalog.": (
+        "Elige un catálogo AMC o JSON que no esté vacío.",
+        "Choisissez un catalogue AMC ou JSON non vide.",
+    ),
+    "Choose both the other working copy and the common copy.": (
+        "Elige tanto la otra copia de trabajo como la copia común.",
+        "Choisissez à la fois l’autre copie de travail et la copie commune.",
+    ),
+    "Too many changes for a web form. Use the desktop sync tool.": (
+        "Hay demasiados cambios para un formulario web. Usa la herramienta de sincronización de la aplicación de escritorio.",
+        "Il y a trop de modifications pour un formulaire web. Utilisez l’outil de synchronisation de l’application de bureau.",
+    ),
+    "Choose a catalog template.": (
+        "Elige una plantilla de catálogo.",
+        "Choisissez un modèle de catalogue.",
+    ),
 }

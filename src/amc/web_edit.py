@@ -444,6 +444,14 @@ def editor_language(header: str) -> str:
     return language
 
 
+class MovieInputError(ValueError):
+    """A validation message and the movie control that needs attention."""
+
+    def __init__(self, field: str, message: str):
+        super().__init__(message)
+        self.field = field
+
+
 def movie_form(
     movie: Movie,
     metadata: dict[str, object],
@@ -452,6 +460,7 @@ def movie_form(
     adding: bool,
     catalog_query: str = "",
     draft: dict[str, str] | None = None,
+    invalid_field: str = "",
     catalog: Iterable[Movie] = (),
     lists: SuggestionLists = NO_LISTS,
 ) -> str:
@@ -472,9 +481,9 @@ def movie_form(
                 name,
                 name.replace("_", " ").capitalize(),
                 values.get(name, getattr(movie, name)),
-                kind="textarea" if name in {"description", "comments"} else (
-                    "date" if name in {"date", "date_watched"} else "text"
-                ),
+                kind="textarea"
+                if name in {"description", "comments"}
+                else ("date" if name in {"date", "date_watched"} else "text"),
                 inputmode=keyboard.get(name, ""),
                 suggestions=f"suggest-{name}" if name in SUGGESTED_FIELDS else "",
             )
@@ -493,8 +502,10 @@ def movie_form(
     )
     number_field = (
         "<label>Movie number (leave blank to auto-assign) "
-        "<input name='number' type='number' min='1' inputmode='numeric'></label>"
-        if adding else ""
+        f"<input name='number' type='number' min='1' inputmode='numeric' "
+        f"value='{html.escape(values.get('number', ''), quote=True)}'></label>"
+        if adding
+        else ""
     )
     action = "/edit/new" if adding else f"/edit/{movie.number}"
     if catalog_query:
@@ -511,9 +522,11 @@ def movie_form(
         "<button>Save movie</button></div>"
         + "".join(sections)
         + "<div class='editor-footer'><button>Save movie</button></div>",
-        attributes="class='editor-form' data-unsaved-draft"
-        if draft is not None
-        else "class='editor-form'",
+        attributes=(
+            "class='editor-form'"
+            + (" data-unsaved-draft" if draft is not None else "")
+            + (f" data-invalid-field='{html.escape(invalid_field)}'" if invalid_field else "")
+        ),
     )
 
 
@@ -540,8 +553,8 @@ def movie_from_post(movie: Movie, metadata: dict[str, object], values: dict[str,
                 except ValueError as error:
                     label = name.replace("_", " ").capitalize()
                     if integer:
-                        raise ValueError(f"{label} must be an integer") from error
-                    raise ValueError(f"{label} must be a number") from error
+                        raise MovieInputError(name, f"{label} must be an integer") from error
+                    raise MovieInputError(name, f"{label} must be a number") from error
             elif name in {"description", "comments"}:
                 data[name] = _form_text(raw, previous)
             else:
@@ -552,11 +565,19 @@ def movie_from_post(movie: Movie, metadata: dict[str, object], values: dict[str,
                     except ValueError:
                         valid = False
                     if not valid or value == "1899-12-30":
-                        raise ValueError("Date watched must use YYYY-MM-DD or be left blank.")
+                        raise MovieInputError(
+                            name, "Date watched must use YYYY-MM-DD or be left blank."
+                        )
                 data[name] = value
     if not any(data[name].strip() for name in ("title", "original_title", "translated_title")):
-        raise ValueError("A title is required.")
-    replacement = Movie.from_dict(data)
+        raise MovieInputError("title", "A title is required.")
+    try:
+        replacement = Movie.from_dict(data)
+    except (TypeError, ValueError) as error:
+        invalid_name = str(error).partition(" ")[0]
+        if invalid_name in DECIMAL_FIELDS:
+            raise MovieInputError(invalid_name, str(error)) from error
+        raise
     changes = {}
     fields = editable_custom_fields(movie, metadata)
     revision = fields_revision(fields)
@@ -568,7 +589,10 @@ def movie_from_post(movie: Movie, metadata: dict[str, object], values: dict[str,
         value = values.get(f"custom_{index}", field.value)
         if field.kind == "ftText":
             value = _form_text(value, field.value)
-        value = posted_value(field, value, values.get(f"custom_{index}_add", ""))
+        try:
+            value = posted_value(field, value, values.get(f"custom_{index}_add", ""))
+        except (TypeError, ValueError) as error:
+            raise MovieInputError(f"custom_{index}", str(error)) from error
         if value != field.value:
             changes[field.tag] = value
     return with_custom_values(replacement, metadata, changes)

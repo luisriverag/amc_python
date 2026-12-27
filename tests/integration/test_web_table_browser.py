@@ -91,3 +91,78 @@ def test_column_resizing_and_saved_preferences(catalog_browser):
     page.locator("button[name=save][value='1']").click()
     page.wait_for_url(base + "/")
     assert field.input_value() == "year:800,title:320"
+
+
+def test_reorder_grouped_columns_with_pointer_and_keyboard(catalog_browser):
+    browser, base = catalog_browser
+    page = browser.new_page(viewport={"width": 1280, "height": 900})
+    page.set_default_timeout(5000)
+    page.goto(base + "/login")
+    page.locator("[name=secret]").fill("test-editor-secret")
+    page.locator("[name=secret]").press("Enter")
+    page.wait_for_url(base + "/")
+    page.goto(base + "/?columns=year,title,number&widths=year:120,title:300&sort=title&group=Year")
+    headers = page.locator(".table-scroll thead th")
+    title = page.locator(".column-resize[data-column=title]")
+    order = page.locator(".catalog-filters input[name=order]")
+    headers.nth(1).locator("a").drag_to(headers.nth(0))
+    assert order.input_value() == "title,year,number"
+    assert headers.nth(0).get_attribute("aria-sort") == "ascending"
+    assert headers.nth(3).inner_text() == "Actions"
+    assert page.locator(".table-scroll tbody tr.group-row th").get_attribute("colspan") == "4"
+    assert "An example movie" in page.locator(".table-scroll tbody td").first.inner_text()
+    assert page.locator(".column-moving,.column-before,.column-after").count() == 0
+    title.press("Alt+ArrowRight")
+    title.press("Alt+ArrowRight")
+    assert order.input_value() == "year,number,title"
+    assert title.evaluate("e => e === document.activeElement")
+    title.press("ArrowRight")
+    assert headers.nth(2).bounding_box()["width"] == pytest.approx(310, abs=1)
+    headers.nth(2).locator("a").click()
+    assert headers.nth(2).get_attribute("aria-sort") == "descending"
+    assert order.input_value() == "year,number,title"
+    page.locator("#catalog-menu a[href^='/preferences']").click()
+    assert page.locator("input[name=order]").input_value() == "year,number,title"
+    page.locator("button[name=save][value='1']").click()
+    page.wait_for_url(base + "/")
+    assert order.input_value() == "year,number,title"
+    assert headers.nth(2).bounding_box()["width"] == pytest.approx(310, abs=1)
+
+
+def test_column_picker_search_keeps_hidden_selections(catalog_browser):
+    browser, base = catalog_browser
+    page = browser.new_page()
+    page.set_default_timeout(5000)
+    page.goto(base + "/?columns=year,title")
+    page.locator(".catalog-filters > .catalog-more-filters > summary").click()
+    page.locator("details:has(>fieldset[data-column-search]) > summary").click()
+    chooser = page.locator("[data-column-search]")
+    search = chooser.get_by_role("searchbox")
+    search.fill("producer")
+    producer = chooser.locator("input[value=producer]")
+    assert producer.is_visible()
+    assert not chooser.locator("input[value=year]").is_visible()
+    producer.check()
+    search.fill("unmatched")
+    assert chooser.locator("output").inner_text().startswith("0 / ")
+    search.clear()
+    assert chooser.locator("input[value=year]").is_checked()
+    page.locator(".catalog-filters").get_by_text("Apply filters", exact=True).click()
+    assert page.locator(".catalog-filters input[name=order]").input_value() == "year,title,producer"
+
+
+def test_fit_columns_to_content(catalog_browser):
+    browser, base = catalog_browser
+    page = browser.new_page()
+    page.set_default_timeout(5000)
+    page.goto(base + "/?columns=year,title&widths=year:800,title:800")
+    page.locator(".column-resize[data-column=year]").dblclick()
+    widths = page.locator("input[name=widths]")
+    assert "year:800" not in widths.input_value()
+    assert "title:800" in widths.input_value()
+    page.locator(".command-bar summary", has_text="View").click()
+    page.locator(".command-bar details[open] button", has_text="Fit Columns").click()
+    assert "title:800" not in widths.input_value()
+    fitted = widths.input_value()
+    page.reload()
+    assert widths.input_value() == fitted

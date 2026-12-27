@@ -122,6 +122,7 @@ from .web_display import (
 from .web_edit import (
     PROPERTY_LABELS,
     EditorAuth,
+    MovieInputError,
     check_default_pictures,
     check_file_mark,
     check_form,
@@ -163,9 +164,13 @@ from .web_grouping import (
     read_group_options,
 )
 from .web_loans import change_loans, loans_page
+from .web_local_media import MEDIA_CSS, MEDIA_SCRIPT, MEDIA_TEXTS, local_media
 from .web_mobile import BARCODE_SCRIPT, offline_copy
+from .web_movie_editor import MOVIE_EDITOR_CSS, MOVIE_EDITOR_SCRIPT
+from .web_picture_viewer import PICTURE_VIEWER_CSS, PICTURE_VIEWER_SCRIPT, PICTURE_VIEWER_TEXTS
 from .web_readers import block_reader, readers_page
 from .web_remember import choices_cookie, read_choices
+from .web_saved_filters import FILTER_CSS, FILTER_SCRIPT, FILTER_TEXTS, RecentEdits, saved_filters
 from .web_schema import openapi_document
 from .web_script_tools import (
     SOURCE_COLORS,
@@ -256,14 +261,17 @@ from .web_workflows import (
     export_order,
     export_pictures,
     import_form,
+    jellyfin_form,
     media_choices,
     media_form,
     parse_upload,
     picture_form,
     picture_job,
     preview_catalog_import,
+    read_jellyfin,
     upload_storage,
 )
+from .web_workspace import WORKSPACE_CSS, WORKSPACE_SCRIPT, WORKSPACE_TEXTS
 from .write_guard import Revision, SaveProblem
 from .write_guard import revision as disk_revision
 
@@ -475,6 +483,8 @@ class CatalogWebState:
         lists: Path | None = None,
         picture_folders: tuple[Path, ...] = (),
     ) -> None:
+        self.filter_key = secrets.token_bytes(32)
+        self.recent_edits = RecentEdits()
         self.search_sites = search_sites
         self.entry = EntryFile(lists)
         self.templates = TemplateStore(self.entry, path)
@@ -693,6 +703,8 @@ def render_catalog(
     preview_number: int | None = None,
     movie_template: str = "",
     hidden_nav: frozenset[str] = frozenset(),
+    filter_scope: str = "",
+    recent_menu: str = "",
 ) -> str:
     """Render the searchable table and selected-movie links as escaped HTML."""
     query_error = ""
@@ -902,13 +914,7 @@ def render_catalog(
         )
 
     def drop_target(movie: Movie) -> str:
-        if not csrf:
-            return ""
-        title = html.escape(f"#{movie.number} {shown_title(movie)}", quote=True)
-        return (
-            f" data-drop-number='{movie.number}' data-drop-revision='{movie_revision(movie)}'"
-            f" data-drop-title='{title}'"
-        )
+        return _preview_drop(movie) if csrf else ""
 
     def row(movie: Movie) -> str:
         title = html.escape(shown_title(movie))
@@ -1018,8 +1024,10 @@ def render_catalog(
         else heading(name, CATALOG_COLUMNS[name])
         for name in columns
     )
+    reorder_hint = html.shown("Drag a heading or use Alt + Left or Right on its divider to move a column.")
     column_sizes = (
-        f"<colgroup data-columns='{','.join(columns)}' data-state='{detail_query}'>"
+        f"<colgroup data-columns='{','.join(columns)}' data-state='{detail_query}' "
+        f"data-reorder='{reorder_hint}'>"
         + "".join(
             f"<col style='width:{sizes_by_column[key]}px'>" if key in sizes_by_column else "<col>"
             for key in columns
@@ -1143,42 +1151,11 @@ def render_catalog(
         else f"<section class='poster-grid' aria-label='Movie posters'>{cards}</section>"
     )
     if preview is not None:
-        name = html.escape(shown_title(preview))
-        if layout == "HTML":
-            content = _movie_card(service, preview, movie_template) or html.raw(render_movie_card(preview))
-        else:
-            poster = (
-                f"<img src='/poster/{preview.number}' alt='Poster for {html.escape(shown_title(preview), quote=True)}'>"
-                if has_poster(preview)
-                else ""
-            )
-            preview_fields = (
-                ("Year", preview.year),
-                ("Director", preview.director),
-                ("Category", preview.category),
-                ("Borrower", preview.borrower),
-                ("Description", preview.description),
-            )
-            content = (
-                f"<h2>{name}</h2>"
-                + poster
-                + "<dl>"
-                + "".join(
-                    f"<dt>{label}</dt><dd>{html.escape(str(value))}</dd>"
-                    for label, value in preview_fields
-                    if value
-                )
-                + "</dl>"
-            )
-        edit_link = (
-            f" · <a href='/edit/{preview.number}?{detail_query}'>Edit movie</a>" if csrf else ""
+        panel = _preview_panel(
+            service, preview, layout, movie_template, detail_query, bool(csrf),
+            has_poster(preview) if layout != "HTML" else False, drop_target(preview),
         )
-        results = (
-            f"<div class='catalog-split'>{table}<section id='catalog-preview' class='catalog-preview'"
-            f" tabindex='-1'{drop_target(preview)}>"
-            f"{content}<p><a href='/movie/{preview.number}?{detail_query}'>"
-            f"Open full details</a>{edit_link}</p></section></div>"
-        )
+        results = f"<div class='catalog-split'>{table}{panel}</div>"
     last = min(start + page_size, total_rows)
     shown = f"{start + 1 if total_rows else 0}–{last}"
     showing = f"Showing {shown} of {total_results}"
@@ -1221,10 +1198,11 @@ def render_catalog(
 <details class='catalog-more-filters'><summary>Sort by Several Fields…</summary>{secondary_controls}</details>
 {option_controls(grouped.options)}
 <details class='catalog-more-filters'><summary>Table columns</summary>
-<fieldset><legend class='sr-only'>Table columns</legend><input type='hidden' name='choose_columns' value='1'>
+<fieldset data-column-search='{html.shown("Search columns")}'><legend class='sr-only'>Table columns</legend><input type='hidden' name='choose_columns' value='1'>
 {column_controls}<label>Order <input name='order' value='{",".join(columns)}'></label>
 <label>Widths in pixels <input name='widths' placeholder='title:300,year:80' value='{html.escape(widths, quote=True)}'></label></fieldset>
 </details></details></form>
+{saved_filters(filter_scope)}{recent_menu if csrf else ""}
 {query_error}
 {_reload_notice(reload_error)}{_outside_notice(len(outside)) if csrf else ""}{borrower_list}
 <p class='catalog-count' id='results' tabindex='-1' role='status'>{showing} matching movie(s); {len(service.catalog)} total</p>
@@ -1261,6 +1239,59 @@ def _movie_card(service: CatalogService, movie: Movie, source: str) -> str:
     if any((movie.year, movie.director, movie.category, movie.description, movie.actors)):
         return html.raw(render_movie_card(movie))
     return ""
+
+
+def _preview_drop(movie: Movie) -> str:
+    title = html.escape(f"#{movie.number} {shown_title(movie)}", quote=True)
+    return (
+        f" data-drop-number='{movie.number}' data-drop-revision='{movie_revision(movie)}'"
+        f" data-drop-title='{title}'"
+    )
+
+
+def _preview_panel(
+    service: CatalogService,
+    movie: Movie,
+    layout: str,
+    template: str,
+    query: str,
+    editable: bool,
+    has_poster: bool,
+    drop: str,
+) -> str:
+    """Use the same panel for the initial page and subsequent row changes."""
+    if layout == "HTML":
+        content = _movie_card(service, movie, template) or html.raw(render_movie_card(movie))
+    else:
+        name = html.escape(shown_title(movie))
+        poster = (
+            f"<img src='/poster/{movie.number}' alt='Poster for {html.escape(shown_title(movie), quote=True)}'>"
+            if has_poster else ""
+        )
+        fields = (
+            ("Year", movie.year),
+            ("Director", movie.director),
+            ("Category", movie.category),
+            ("Length", movie.length),
+            ("Rating", shown_rating(movie)),
+            ("Country", movie.country),
+            ("Borrower", movie.borrower),
+            ("Description", movie.description),
+            ("Actors", movie.actors),
+            ("Comments", movie.comments),
+        )
+        values = "".join(
+            f"<dt>{label}</dt><dd>{html.escape(str(value))}</dd>"
+            for label, value in fields if value or value == 0
+        )
+        content = f"<h2>{name}</h2>{poster}<dl>{values}</dl>"
+    edit = f" · <a href='/edit/{movie.number}?{query}'>Edit movie</a>" if editable else ""
+    return (
+        f"<section id='catalog-preview' class='catalog-preview' tabindex='-1'"
+        f" aria-live='polite' data-number='{movie.number}'{drop}>"
+        f"<p><a href='/movie/{movie.number}?{query}'>Open full details</a>{edit}</p>"
+        f"{content}</section>"
+    )
 
 
 def _movie_navigation(
@@ -1438,7 +1469,7 @@ def render_movie(
             link = f"<p><a href='{html.escape(raw_url, quote=True)}' rel='noopener noreferrer'>Open movie URL</a></p>"
     return _page(
         html.Value(shown_title(movie)),
-        f"<header><a href='{back}'>← Catalog</a> {editor}<h1>{html.escape(shown_title(movie))}</h1></header><main class='details'>{image}<section>{navigation}{view_link}{details}{link}{search_list(search_sites, movie, service.catalog.metadata)}</section></main>",
+        f"<header><a href='{back}'>← Catalog</a> {editor}<h1>{html.escape(shown_title(movie))}</h1></header><main class='details'>{image}<section>{navigation}{view_link}{local_media(movie)}{details}{link}{search_list(search_sites, movie, service.catalog.metadata)}</section></main>",
     )
 
 
@@ -1936,8 +1967,11 @@ main .catalog-tools details>div {{display:grid;grid-template-columns:repeat(auto
   .catalog-workspace .selection-panel {{padding:.25rem .4rem}}
 }}
 @media(max-height:400px) {{.editor-actions {{position:static}}}}
-#catalog-keyboard th:has(.column-resize) {{position:relative;padding-right:1.15rem;overflow-wrap:normal}}
+#catalog-keyboard th:has(.column-resize) {{position:relative;padding-right:1.15rem;overflow-wrap:normal;cursor:grab;user-select:none;touch-action:pan-y}}
 #catalog-keyboard .sized-columns th:has(.column-resize) {{overflow-wrap:anywhere}}
+#catalog-keyboard th.column-moving {{background:#aecfe6;cursor:grabbing}}
+.column-before {{box-shadow:inset 4px 0 var(--accent)}}
+.column-after {{box-shadow:inset -4px 0 var(--accent)}}
 .column-resize {{position:absolute;inset:0 0 0 auto;width:1rem;cursor:col-resize;touch-action:none;user-select:none}}
 .column-resize::after {{content:"";position:absolute;inset:18% 4px;border-inline:2px solid #687c8d}}
 .column-resize:is(:hover,:focus-visible,:active) {{background:#aecfe6;outline-offset:-3px}}
@@ -1954,7 +1988,12 @@ main .catalog-tools details>div {{display:grid;grid-template-columns:repeat(auto
 .backup-list td:nth-child(6) a {{display:inline-block;margin-right:1rem}}
 }}
 @media(forced-colors:active) {{:focus-visible {{outline:3px solid Highlight!important}}}}
+{WORKSPACE_CSS}
 {COMMAND_CSS}
+{FILTER_CSS}
+{MOVIE_EDITOR_CSS}
+{PICTURE_VIEWER_CSS}
+{MEDIA_CSS}
 {DISPLAY_CSS}
 </style><script src='/catalog-keys.js' defer></script></head><body{body_attributes()}>{body}</body></html>""")
 
@@ -1962,6 +2001,10 @@ main .catalog-tools details>div {{display:grid;grid-template-columns:repeat(auto
 # The texts of the page script. The server sends their translations with it.
 _SCRIPT_TEXTS = (
     *COMMAND_TEXTS,
+    *PICTURE_VIEWER_TEXTS,
+    *MEDIA_TEXTS,
+    *WORKSPACE_TEXTS,
+    *FILTER_TEXTS,
     "{count} selected",
     "{count} selected (limit {limit})",
     "Select up to {count} movies at once.",
@@ -2053,19 +2096,65 @@ if (layoutSelect) {
   label.hidden = true;
   label.after(container);
 }
+const displayQuery = new URLSearchParams(location.search);
 const preferredWidths = document.querySelector("form[action='/preferences'] input[name=widths]");
-const suppliedWidths = new URLSearchParams(location.search).get("widths");
-if (preferredWidths && suppliedWidths) preferredWidths.value = suppliedWidths;
-if (location.pathname === "/" && suppliedWidths) {
-  for (const link of document.querySelectorAll("a[href='/preferences']")) {
-    link.setAttribute("href", "/preferences?" + new URLSearchParams({widths: suppliedWidths}));
+if (preferredWidths) {
+  if (displayQuery.get("widths")) preferredWidths.value = displayQuery.get("widths");
+  const order = displayQuery.get("columns")?.split(",");
+  if (order?.includes("title")) {
+    preferredWidths.form.elements.order.value = order.join(",");
+    for (const box of preferredWidths.form.querySelectorAll("input[name=column]")) {
+      box.checked = order.includes(box.value);
+    }
   }
+}
+function offerColumns(columns, widths) {
+  const values = new URLSearchParams();
+  if (columns) values.set("columns", columns);
+  if (widths) values.set("widths", widths);
+  for (const link of document.querySelectorAll("a[href='/preferences'],a[href^='/preferences?']")) {
+    link.setAttribute("href", "/preferences?" + values);
+  }
+}
+const columnPicker = document.querySelector("fieldset[data-column-search]");
+if (columnPicker) {
+  const values = columnPicker.form.elements;
+  if (["widths", "columns", "choose_columns"].some(key => displayQuery.has(key))) {
+    offerColumns(values.order.value, values.widths.value);
+  }
+  const more = columnPicker.querySelector(".more-columns");
+  const boxes = [...columnPicker.querySelectorAll("input[name=column]")];
+  const label = document.createElement("label");
+  const search = document.createElement("input");
+  const count = document.createElement("output");
+  search.type = "search";
+  search.autocomplete = "off";
+  label.append(columnPicker.dataset.columnSearch, search);
+  columnPicker.querySelector("legend").after(label, count);
+  let expanded;
+  search.oninput = () => {
+    const term = search.value.trim().toLocaleLowerCase();
+    if (term && expanded === undefined) expanded = more.open;
+    let matches = 0;
+    for (const box of boxes) {
+      const row = box.closest("label");
+      row.hidden = !row.textContent.toLocaleLowerCase().includes(term);
+      if (!row.hidden) matches++;
+    }
+    more.open = term ? true : expanded ?? more.open;
+    if (!term) expanded = undefined;
+    count.textContent = term ? matches + " / " + boxes.length : "";
+  };
+  search.onkeydown = event => { if (event.key === "Enter") event.preventDefault(); };
 }
 const sizing = document.querySelector("#catalog-keyboard colgroup[data-columns]");
 if (sizing) {
   const table = sizing.closest("table");
   const field = document.querySelector(".catalog-filters input[name=widths]");
   const columns = sizing.dataset.columns.split(",");
+  const orderField = field.form.elements.order;
+  const order = [...columns];
+  const colNodes = [...sizing.children];
   const headers = [...table.tHead.rows[0].cells];
   const sizes = new Map();
   for (const pair of field.value.split(",").filter(Boolean)) {
@@ -2083,27 +2172,83 @@ if (sizing) {
       total = Math.max(normal, Math.min(192, innerWidth * .45) + 24);
     }
     widths.forEach((value, index) => {
-      sizing.children[index].style.width = value + "px";
+      colNodes[index].style.width = value + "px";
       total += value;
     });
     table.style.width = total + "px";
   }
   function remember(index) {
-    sizes.set(columns[index], widths[index]);
-    field.value = [...sizes].map(([key, value]) => key + ":" + value).join(",");
+    if (index !== undefined) {
+      sizes.set(columns[index], widths[index]);
+      field.value = [...sizes].map(([key, value]) => key + ":" + value).join(",");
+    }
     const query = new URLSearchParams(sizing.dataset.state);
-    query.set("widths", field.value);
+    query.set("columns", order.join(","));
+    if (field.value) query.set("widths", field.value);
+    offerColumns(order.join(","), field.value);
     history.replaceState(history.state, "", "/?" + query + location.hash);
     for (const link of document.querySelectorAll("a[href^='/']")) {
       const url = new URL(link.href);
-      if (url.origin !== location.origin) continue;
-      if (url.pathname !== "/preferences" && !url.searchParams.has("layout")) continue;
-      url.searchParams.set("widths", field.value);
+      if (url.origin !== location.origin || !url.searchParams.has("layout")) continue;
+      url.searchParams.set("columns", order.join(","));
+      if (field.value) url.searchParams.set("widths", field.value);
       link.setAttribute("href", url.pathname + url.search + url.hash);
     }
     for (const input of document.querySelectorAll("input[type=hidden][name=catalog_query]")) {
       input.value = query.toString();
     }
+  }
+  // Keep the original index for sizes and headers. Only their visual order changes.
+  function moveColumn(key, to) {
+    const from = order.indexOf(key);
+    if (from === to || to < 0 || to >= order.length) return;
+    const before = to > from ? to + 1 : to;
+    sizing.insertBefore(sizing.children[from], sizing.children[before] || null);
+    for (const row of table.rows) {
+      if (row.cells.length !== headers.length) continue; // Group heading.
+      row.insertBefore(row.cells[from], row.cells[before] || null);
+    }
+    order.splice(from, 1);
+    order.splice(to, 0, key);
+    orderField.value = order.join(",");
+    sizing.dataset.columns = orderField.value;
+    remember();
+  }
+  function allowReordering(heading, key) {
+    heading.title = sizing.dataset.reorder;
+    heading.ondragstart = event => event.preventDefault();
+    let moved = false;
+    heading.addEventListener("click", event => {
+      if (moved && event.detail) event.preventDefault();
+    }, true);
+    heading.onpointerdown = event => {
+      if (!event.isPrimary || event.button !== 0 || event.target.closest(".column-resize")) return;
+      moved = false;
+      const start = event.clientX;
+      const target = event.target;
+      let destination;
+      target.setPointerCapture(event.pointerId);
+      heading.onpointermove = move => {
+        if (move.pointerId !== event.pointerId) return;
+        if (!moved && Math.abs(move.clientX - start) < 5) return;
+        moved = true;
+        heading.classList.add("column-moving");
+        destination?.classList.remove("column-before", "column-after");
+        const cell = document.elementFromPoint(move.clientX, move.clientY)?.closest("th");
+        destination = cell && headers.includes(cell) && cell !== actions ? cell : null;
+        if (destination && destination !== heading) {
+          destination.classList.add(destination.cellIndex < heading.cellIndex ? "column-before" : "column-after");
+        }
+      };
+      heading.onpointerup = up => {
+        if (up.pointerId === event.pointerId && destination) moveColumn(key, destination.cellIndex);
+      };
+      heading.onlostpointercapture = () => {
+        heading.onpointermove = heading.onpointerup = heading.onlostpointercapture = null;
+        heading.classList.remove("column-moving");
+        destination?.classList.remove("column-before", "column-after");
+      };
+    };
   }
   const handles = columns.map((key, index) => {
     const heading = headers[index];
@@ -2118,12 +2263,24 @@ if (sizing) {
     handle.title = field.labels[0].textContent.trim() + " · " + heading.textContent.trim();
     handle.setAttribute("aria-label", handle.title);
     heading.append(handle);
+    if (columns.length > 1) {
+      allowReordering(heading, key);
+      handle.setAttribute("aria-keyshortcuts", "Alt+ArrowLeft Alt+ArrowRight");
+      handle.setAttribute("aria-description", heading.title);
+      handle.title += " · " + heading.title;
+    }
     const resize = value => {
       widths[index] = clamp(value);
       handle.setAttribute("aria-valuenow", widths[index]);
       paint();
     };
     handle.onkeydown = event => {
+      if (event.altKey && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
+        event.preventDefault();
+        moveColumn(key, order.indexOf(key) + (event.key === "ArrowLeft" ? -1 : 1));
+        handle.focus();
+        return;
+      }
       const step = event.shiftKey ? 1 : 10;
       const next = {ArrowLeft: widths[index] - step, ArrowRight: widths[index] + step,
                     Home: 48, End: 800}[event.key];
@@ -2149,6 +2306,24 @@ if (sizing) {
     };
     return handle;
   });
+  // Measure only this page, with the browser's own font and cell metrics.
+  function fitColumns(index) {
+    table.classList.remove("sized-columns");
+    table.style.width = "max-content";
+    for (const col of colNodes) col.style.width = "";
+    const measured = columns.map((_, i) => clamp(headers[i].offsetWidth));
+    columns.forEach((key, i) => {
+      if (index !== undefined && i !== index) return;
+      widths[i] = measured[i];
+      sizes.set(key, widths[i]);
+      handles[i].setAttribute("aria-valuenow", widths[i]);
+    });
+    field.value = [...sizes].map(([key, value]) => key + ":" + value).join(",");
+    paint();
+    remember();
+  }
+  handles.forEach((handle, i) => handle.ondblclick = () => fitColumns(i));
+  table.addEventListener("amc-fit-columns", () => fitColumns());
   function measure() {
     normal = actions?.offsetWidth || 0;
     columns.forEach((key, index) => {
@@ -2161,7 +2336,7 @@ if (sizing) {
   else window.addEventListener("resize", () => { if (!sizes.size) measure(); });
   table.addEventListener("toggle", () => { if (sizes.size) paint(); }, true);
 }
-""" + COMMAND_SCRIPT + """
+""" + WORKSPACE_SCRIPT + FILTER_SCRIPT + COMMAND_SCRIPT + """
 const finder = document.getElementById("field-finder");
 if (finder) {
   const form = finder.form;
@@ -2186,6 +2361,7 @@ if (finder) {
     dirty = false;
   });
   window.addEventListener("pageshow", updateDraftWarning);
+""" + MOVIE_EDITOR_SCRIPT + """
   const fields = [...finder.form.querySelectorAll("fieldset label")];
   for (const [index, label] of fields.entries()) {
     finder.add(new Option(label.firstChild.textContent.trim(), String(index)));
@@ -2197,6 +2373,7 @@ if (finder) {
     if (finder.value === "") { finder.focus(); return; }
     const target = fields[Number(finder.value)].control;
     finder.value = "";
+    reveal(target);
     target.focus({preventScroll:true});
     target.scrollIntoView({block:"center"});
   });
@@ -2350,6 +2527,7 @@ if (catalog) {
     }
   });
 }
+""" + PICTURE_VIEWER_SCRIPT + MEDIA_SCRIPT + """
 const dropZones = "[data-picture-form],label:has(input[type=file]),[data-drop-number]";
 if (document.querySelector(dropZones)) {
   const dialog = document.getElementById("picture-drop");
@@ -2395,12 +2573,7 @@ if (document.querySelector(dropZones)) {
       input.dispatchEvent(new Event("change", {bubbles:true}));
       return;
     }
-    const form = input.form;
-    form.action = "/edit/" + zone.dataset.dropNumber + "/picture";
-    form.elements.revision.value = zone.dataset.dropRevision;
-    dialog.querySelector("[data-drop-name]").textContent = zone.dataset.dropTitle + ": " + file.name;
-    if (dialog.dataset.storage) form.submit();
-    else dialog.showModal();
+    showCatalogPictureDrop(dialog, zone, file, false);
   });
   if (dialog) dialog.querySelector("[data-close]").onclick = () => dialog.close();
 }
@@ -2803,6 +2976,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 assert state.auth is not None
                 self._editor_page("Reader accounts", readers_page(state.auth, csrf))
             elif path == "/manage/import":
+                if parse_qs(query).get("from") == ["jellyfin"]:
+                    self._editor_page("Import Jellyfin", jellyfin_form(csrf), back="/manage/import")
+                    return
                 self._editor_page(
                     "Import or merge catalog",
                     import_form(csrf, self._choices("import"), service.catalog.metadata),
@@ -4047,6 +4223,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             service: CatalogService,
             session: str,
             csrf: str,
+            jellyfin: Catalog | None = None,
         ) -> str | None:
             if path in _WHOLE_CATALOG:
                 check_file_mark(form, service.file_revision)
@@ -4068,18 +4245,34 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 self._editor_page("HTML template preview", body, status=status)
                 return None
             if path == "/manage/import":
-                if "catalog" not in uploads:
-                    raise ValueError("Choose a catalog file.")
-                incoming, mode, options, diff = preview_catalog_import(
-                    service, uploads["catalog"], form
-                )
+                if jellyfin is not None:
+                    # Use stable source IDs even when Jellyfin changes its listing order.
+                    policy = {
+                        "match": "source",
+                        "collision": "update_add" if form.get("update") == "1" else "skip",
+                        # Keep local check marks, ratings by the user, comments and loans.
+                        "update_fields": (
+                            "title,original_title,description,year,length,category,country,"
+                            "certification,rating,date,date_watched,file_path,director,actors,"
+                            "producer,composer,writer,url,video_format,resolution,languages,"
+                            "subtitles,audio_format,picture"
+                        ),
+                    }
+                    incoming, mode, options, diff = preview_catalog_import(service, jellyfin, policy)
+                    cookie = None
+                else:
+                    if "catalog" not in uploads:
+                        raise ValueError("Choose a catalog file.")
+                    incoming, mode, options, diff = preview_catalog_import(
+                        service, uploads["catalog"], form
+                    )
+                    cookie = self._choices_cookie("import", form)
                 summary = (
                     f"{diff['processed']} of {diff['incoming']} incoming movies will be imported or replaced."
                     if mode != "replace"
                     else f"Replace the current catalog with {diff['total']} movies."
                 )
                 token = state.stage(session, mode, incoming, options)
-                cookie = self._choices_cookie("import", form)
                 self._preview_catalog(token, incoming, csrf, summary, cookie=cookie)
                 return None
             if path == "/manage/media":
@@ -5050,6 +5243,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             if path == "/logout" or (path == "/revoke" and auth.editor(session)):
                 with state._lock:
                     auth.revoke(session, everyone=path == "/revoke")
+                    state.recent_edits.forget(session, everyone=path == "/revoke")
                     for token, job in list(state.jobs.items()):
                         if job.session == session or path == "/revoke":
                             job.stop()
@@ -5077,6 +5271,32 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 self._editor_page("About AMC Python", update_notice() + about_page(submitted))
                 return
 
+            jellyfin = None
+            if path == "/manage/import" and form.get("import_from") == "jellyfin":
+                if not auth.editor(session):
+                    self.send_error(403)
+                    return
+                if uploads or form.keys() - {"csrf", "import_from", "posters", "update"}:
+                    self.send_error(400, "Invalid form submission")
+                    return
+                if not state.current().is_writable or state.reload_error:
+                    self.send_error(409, "Catalog is unavailable for editing")
+                    return
+                # Keep the catalog available while waiting for the remote library.
+                try:
+                    jellyfin = read_jellyfin(posters=form.get("posters") == "1")
+                except ValueError as error:
+                    self._editor_page(
+                        "Import Jellyfin",
+                        f"<p role='alert'>{html.shown(error)}</p>",
+                        status=422,
+                        back="/manage/import",
+                    )
+                    return
+                if self._session() != session:
+                    self.send_error(403)
+                    return
+
             with state._lock:
                 if not auth.editor(session):
                     self.send_error(403)
@@ -5101,10 +5321,11 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     else:
                         self.send_error(409, "Catalog is unavailable for editing")
                     return
+                before_edit = service.catalog
                 try:
                     if path.startswith("/manage/"):
                         location = self._manage_post(
-                            path, form, uploads, service, session, submitted
+                            path, form, uploads, service, session, submitted, jellyfin
                         )
                     elif path.endswith("/imdb") and path.startswith("/edit/"):
                         self._imdb_preview(service, path, form, session, submitted)
@@ -5133,6 +5354,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     return
                 if not state.reload_error:
                     state._version = service.file_revision
+                    state.recent_edits.remember(session, before_edit, service.catalog)
             if location is not None:
                 cookie = None
                 if path.endswith("/picture") and form.get("remember") == "1":
@@ -5151,11 +5373,14 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             query = urlencode(_catalog_query_values(urlparse(self.path).query))
             back = f"/?{query}" if query else "/"
             reason = ""
+            invalid_field = ""
             try:
                 replacement = movie_from_post(movie, metadata, form)
             except (TypeError, ValueError) as error:
                 status = 422
                 message = str(error)
+                if isinstance(error, MovieInputError):
+                    invalid_field = error.field
             else:
                 try:
                     if adding:
@@ -5194,7 +5419,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
 
             self._editor_page(
                 "Add movie" if adding else "Edit movie",
-                f"<p role='alert'>{html.shown('Could not save movie')}. "
+                f"<p id='movie-error' role='alert'>{html.shown('Could not save movie')}. "
                 f"{html.shown(message)}{reason}</p>"
                 + movie_form(
                     movie,
@@ -5203,6 +5428,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     adding=adding,
                     catalog_query=query,
                     draft=form,
+                    invalid_field=invalid_field,
                     catalog=service.catalog,
                     lists=state.entry.lists(),
                 ),
@@ -5624,6 +5850,13 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         page = render_catalog(
                             service,
                             offline=auth is None,
+                            recent_menu=(
+                                state.recent_edits.menu(session, service.catalog)
+                                if session and csrf and service.is_writable else ""
+                            ),
+                            filter_scope=hmac.digest(
+                                state.filter_key, (session or "").encode(), "sha256"
+                            ).hex(),
                             movie_template=(
                                 state.templates.movie_card(session or "")
                                 if csrf and params.get("layout") == ["HTML"] else ""
@@ -5745,6 +5978,21 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         )
                 elif parsed.path.startswith("/movie/"):
                     movie = service.catalog.get(int(parsed.path[7:]))
+                    params = parse_qs(parsed.query)
+                    if params.get("panel") == ["1"]:
+                        layout = "HTML" if params.get("layout") == ["HTML"] else "Details"
+                        values = _catalog_query_values(parsed.query)
+                        values.update(layout=layout, preview=str(movie.number))
+                        editable = bool(csrf and service.is_writable)
+                        panel = _preview_panel(
+                            service, movie, layout,
+                            state.templates.movie_card(session or "") if csrf and layout == "HTML" else "",
+                            html.escape(urlencode(values), quote=True), editable,
+                            layout != "HTML" and _pictures(service).source(stored_movie(service, movie)) is not None,
+                            _preview_drop(movie) if editable else "",
+                        )
+                        self._html(html.finish(panel), no_store=True)
+                        return
                     query = urlencode(_catalog_query_values(parsed.query))
                     suffix = "?" + html.escape(query, quote=True) if query else ""
                     editor = (
@@ -5819,7 +6067,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             self.send_header("Cache-Control", "no-store" if private else "private, no-cache")
             self.send_header(
                 "Content-Security-Policy",
-                "default-src 'none'; manifest-src 'self'; img-src 'self' blob:; script-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+                "default-src 'none'; manifest-src 'self'; connect-src 'self'; img-src 'self' blob:; media-src blob:; script-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
             )
             # With "no-referrer", browsers also hide the origin of our own forms.
             self.send_header("Referrer-Policy", "same-origin")

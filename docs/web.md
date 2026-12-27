@@ -24,6 +24,19 @@ Editors also have a sidebar for imports, exports, pictures, templates, scripts,
 backups and catalog settings. On a phone, open **Catalog tools** beside
 **Catalog menu**. Sign-out options are under **Account** for writable editors.
 
+**Workspace** controls the sidebar, compact rows, file, movie and picture
+toolbars, and result count. Save up to 20 named layouts in this browser.
+A layout includes the view mode, column order and widths, page size and split
+position. Reusing a name updates that layout. Anyone using the same browser
+profile on this site can see its layout names. **Reset catalog layout** resets
+the workspace switches and divider without deleting named layouts.
+
+**Saved Filters and History** keeps up to 20 named filters and 20 submitted
+searches in the current tab for the current sign-in. Applying one keeps your
+layout and sorting. Clear individual filters or the history from this panel.
+**Recently Edited** lists up to 20 movies changed in your editor session.
+A movie disappears from the list if its saved contents change elsewhere.
+
 Click a row to make it the current movie. Right-click a cell outside a link
 or control to open movie commands in browsers with popover support. With a title
 focused, use Up and Down to move, Home and End to jump within the page, or Enter
@@ -31,8 +44,11 @@ to open the title. Editors can use Space to toggle selection and F2 to edit.
 **Select page** and **Invert page** leave other pages' selections intact.
 Available **Undo** and **Redo** buttons return to the same catalog filters.
 
+Drag a heading to reorder columns or focus its divider and press Alt+Left or
+Alt+Right. Search the column chooser to locate a field without losing other choices.
 Drag a header divider to resize a column, or focus it and use Left and Right.
-Hold Shift for one-pixel steps. Open **Preferences** and save to keep the widths.
+Hold Shift for one-pixel steps. Double-click the divider to fit one column to
+the current page, or choose **View → Fit Columns to Contents** for all columns. Open **Preferences** and save to keep the widths.
 **Previous Movie** and **Next Movie** on a movie page follow the current search,
 group and sort order across page boundaries.
 
@@ -55,7 +71,10 @@ most 256 KiB. Docker editor templates persist in `/data/web-preferences.json`.
 
 The Layout selector offers **Table**, **Details**, **Posters**, and **HTML**.
 Details and HTML keep the movie table visible while showing the selected
-movie in an adjacent preview. HTML uses the selected template or the built-in movie card. On narrow
+movie in an adjacent preview. On wide screens, click a row or move between
+titles with the arrow keys to refresh the preview in place. Drag the divider or
+focus it and use Left and Right to resize the panes. HTML uses the selected
+template or the built-in movie card. On narrow
 screens the preview appears below the table. Poster cards retain the current
 search and show availability or the current borrower.
 Rows and posters have the color of the movie's tag.
@@ -310,7 +329,16 @@ duplicates. Catalog imports can store, copy, link or leave out pictures, and add
 Extras. Copies never replace a file. The server reads linked pictures only from allowed folders,
 or inside `--media-root` for a media import. The browser can remember these choices. Catalog and media previews must be
 confirmed before saving. The preview has notes about values that were kept, left out or changed. Files of DVD Profiler, GCstar
-and Kodi [work too](workflows.md#import-from-another-application). Jellyfin is on the desktop and command line only.
+and Kodi [work too](workflows.md#import-from-another-application).
+
+For [Jellyfin](deployment.md#jellyfin-import-for-web-editors), open **Import or merge catalog**
+and choose **Import Jellyfin**. Choose whether to fetch posters and update matching movies.
+**Preview import** reads the configured server and shows up to 50 movies plus the import
+count. **Apply changes** saves that preview. Matching uses the Jellyfin ID stored in
+**Source**. The default skips existing IDs. Updates preserve local check marks, user
+ratings, comments and loans. A title already in your catalog without a matching Jellyfin
+ID is added as a new movie. The import does not modify Jellyfin.
+
 File import can also match movies by title and year or any single field, take chosen
 rows, and update chosen fields of existing movies, including custom fields. **CSV columns** sets the movie
 field for a column, such as `Film name=title`. For a file without headings, use `1=title`. For CSV files, set the separator, quote character,
@@ -462,11 +490,15 @@ column choices. The selected sort heading exposes its direction to assistive
 technology.
 
 On narrow screens, **Catalog menu** opens account and navigation links.
+**Filters and sorting** expands the group, sort and advanced search controls.
 Press Escape from a link to close it. **Batch actions** shows the selection
 count even when collapsed. Open **Actions** on a row for check and loan
 controls. These disclosures leave more space for movies.
 
-In the movie editor, select a name under **Find a field** and choose **Go**.
+The movie editor groups fields in tabs. Move between tabs with Left and Right.
+**Find a field** and **Go** open the tab containing that field. Ctrl+S or
+Command+S saves changes across all tabs. If a field is invalid, the editor
+opens its tab for correction. Without JavaScript, the sections appear together.
 Every page uses English, Spanish or French, according to the browser’s preferred
 languages or the language chosen in [Preferences](#preferences-help-and-updates). This
 includes notices, common error messages and the names that screen readers say. Values of
@@ -496,6 +528,21 @@ Copy the edits before signing back in, then review the current movie
 before applying them.
 When the browser supports unsaved-change warnings, it asks before leaving
 an edited movie form. Saving submits the form without that warning.
+
+## Viewing pictures and playing local media
+
+Open a poster or an Extra picture to zoom, fit or download it. Use + and − to
+zoom, 0 to fit, and Escape to close. The **Movie** menu and row context menu
+offer picture actions. Browsers often restrict clipboard access on HTTP.
+Use the image context menu to copy, or focus a movie title and press Ctrl+V
+(Command+V on a Mac). Check the target movie and picture before saving a paste.
+
+**Play Media** appears on a movie page with a supported local media path.
+Choose the file or a folder from the device running the browser. The browser
+compares filenames exactly and uses matching parent folders to resolve duplicate
+names. If there is a tie, choose the file directly. Files stay on the device.
+Playback depends on browser codec support. Folder selection requires a browser
+that supports directory inputs. Close the player to release the selected media.
 
 ## Browser accessibility check
 

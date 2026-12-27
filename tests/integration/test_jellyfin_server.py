@@ -380,3 +380,104 @@ def test_cancel_after_final_progress_discards_preview(server, pictures):
 
     with pytest.raises(ValueError, match="Cancelled"):
         jellyfin_movies(started.address, TOKEN, cancel, pictures=pictures, progress=progress)
+
+
+def test_web_jellyfin_is_an_editor_only_preview_with_source_matching(server, tmp_path, monkeypatch):
+    from test_web_editor import editor_server, field, login
+
+    from amc.model import Movie
+
+    movies = [MOVIE]
+    remote = server(library(movies))
+    monkeypatch.setenv("AMC_JELLYFIN_URL", remote.address + "/media")
+    monkeypatch.setenv("JELLYFIN_API_KEY", TOKEN)
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(Movie(title="Already here"))
+    service.add(Movie(title="My version", source="Jellyfin b2", checked=True, comments="Local"))
+    before = service.path.read_bytes()
+    path = "/manage/import"
+    with editor_server(service) as request:
+        assert request(path + "?from=jellyfin")[0] == 403
+        cookie, csrf = login(request)
+        page = request(path, cookie=cookie)[2]
+        assert b"/manage/import?from=jellyfin" in page
+        form = request(path + "?from=jellyfin", cookie=cookie)[2]
+        assert b"Also get the posters" in form and b"Update matching movies" in form
+        assert TOKEN.encode() not in form and remote.address.encode() not in form
+        data = {"csrf": csrf, "import_from": "jellyfin"}
+        assert request(path, cookie=cookie, form={**data, "csrf": "bad"})[0] == 403
+        for key in ("server", "token", "mode", "match"):
+            assert request(path, cookie=cookie, form={**data, key: "bogus"})[0] == 400
+        assert not remote.requests
+
+        def preview(**options):
+            status, headers, body = request(path, cookie=cookie, form={**data, **options})
+            assert status == 200 and b"Apply changes" in body
+            assert "Set-Cookie" not in headers and TOKEN.encode() not in body
+            assert remote.address.encode() not in body
+            return body
+
+        page = preview(posters="1")
+        assert MOVIE["Name"].encode() in page
+        assert service.path.read_bytes() == before
+        assert len(remote.requests) == 2
+        assert all(
+            url.startswith("/media/Items") and TOKEN in auth for url, auth in remote.requests
+        )
+        apply = {"csrf": csrf, "preview": field(page, "preview")}
+        assert request("/manage/apply", cookie=cookie, form=apply)[0] == 303
+        assert request("/manage/apply", cookie=cookie, form=apply)[0] == 422
+        assert len(remote.requests) == 2
+        restored = CatalogService(service.path).catalog
+        assert restored.get(1).title == "Already here"
+        assert restored.get(3).source == "Jellyfin a1"
+        assert restored.get(3).extras["native_picture_base64"]
+        assert TOKEN.encode() not in service.path.read_bytes()
+        movies[0] = {**MOVIE, "Name": "Revised"}
+        assert b"0 of 1" in preview()
+        movies.insert(0, {"Id": "b2", "Name": "Second"})
+        change = {"csrf": csrf, "preview": field(preview(update="1"), "preview")}
+        assert request("/manage/apply", cookie=cookie, form=change)[0] == 303
+        current = CatalogService(service.path).catalog
+        assert len(current) == 3 and current.get(3).title == "Revised"
+        assert current.get(3).extras["native_picture_base64"]
+        assert current.get(2).title == "Second"
+        assert current.get(2).checked and current.get(2).comments == "Local"
+
+
+def test_web_jellyfin_configuration_and_errors_are_private(server, tmp_path, monkeypatch):
+    from test_web_editor import editor_server, login
+
+    remote = server(lambda h: h.answer(TOKEN.encode(), 500))
+    monkeypatch.delenv("AMC_JELLYFIN_URL", raising=False)
+    monkeypatch.delenv("JELLYFIN_API_KEY", raising=False)
+    service = CatalogService(tmp_path / "movies.json")
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+        data = {"csrf": csrf, "import_from": "jellyfin"}
+        path = "/manage/import"
+        assert b"administrator" in request(path + "?from=jellyfin", cookie=cookie)[2]
+        assert request(path, cookie=cookie, form=data)[0] == 422
+        monkeypatch.setenv("AMC_JELLYFIN_URL", remote.address)
+        monkeypatch.setenv("JELLYFIN_API_KEY", TOKEN)
+        status, _, page = request(path, cookie=cookie, form=data)
+        assert status == 422 and b"Could not read Jellyfin" in page
+        assert TOKEN.encode() not in page and remote.address.encode() not in page
+        assert not service.path.exists()
+
+
+def test_reader_cannot_start_web_jellyfin_import(tmp_path, server, monkeypatch):
+    from test_web_editor import editor_server, field
+
+    remote = server(library([MOVIE]))
+    monkeypatch.setenv("AMC_JELLYFIN_URL", remote.address)
+    monkeypatch.setenv("JELLYFIN_API_KEY", TOKEN)
+    with editor_server(CatalogService(tmp_path / "test.json"), private=True) as request:
+        _, headers, _ = request("/login", form={"secret": "reader-key"})
+        reader = headers["Set-Cookie"].split(";", 1)[0]
+        csrf = field(request("/", cookie=reader)[2], "csrf")
+        path = "/manage/import"
+        assert request(path + "?from=jellyfin", cookie=reader)[0] == 403
+        form = {"csrf": csrf, "import_from": "jellyfin"}
+        assert request(path, cookie=reader, form=form)[0] == 403
+        assert not remote.requests

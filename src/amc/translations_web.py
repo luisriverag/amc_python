@@ -1,6 +1,13 @@
 """Spanish and French texts of the web pages that everyone can see."""
 
 WEB_TEXTS = {
+    "Filters and sorting": ("Filtros y orden", "Filtres et tri"),
+    "Workspace name": ("Nombre del espacio de trabajo", "Nom de l’espace de travail"),
+    "Workspace saved": ("Espacio de trabajo guardado", "Espace de travail enregistré"),
+    "Show catalog tools": ("Mostrar herramientas del catálogo", "Afficher les outils du catalogue"),
+    "Resize preview": ("Ajustar vista previa", "Redimensionner l’aperçu"),
+    "Preview unavailable": ("Vista previa no disponible", "Aperçu indisponible"),
+    "Open preview": ("Abrir vista previa", "Ouvrir l’aperçu"),
     "Toggle selection": ("Alternar selección", "Inverser la sélection"),
     "Open movie": ("Abrir película", "Ouvrir le film"),
     "No matching commands": ("Ningún comando coincide", "Aucune commande correspondante"),
@@ -724,5 +731,71 @@ WEB_TEXTS = {
     "Edit the movie as an editor": (
         "Editar la película como editor",
         "Modifier le film en tant qu’éditeur",
+    ),
+    "Only in this tab for this session. Saving the same name replaces the filter.": (
+        "Solo en esta pestaña durante la sesión. Guardar con el mismo nombre reemplaza el filtro.",
+        "Uniquement dans cet onglet pour cette session. Un même nom remplace le filtre existant.",
+    ),
+    "Filter name": ("Nombre del filtro", "Nom du filtre"),
+    "Recent searches": ("Búsquedas recientes", "Recherches récentes"),
+    "Filter saved": ("Filtro guardado", "Filtre enregistré"),
+    "Browser storage is unavailable.": (
+        "El almacenamiento del navegador no está disponible.",
+        "Le stockage du navigateur est indisponible.",
+    ),
+    "Drag a heading or use Alt + Left or Right on its divider to move a column.": (
+        "Arrastra el encabezado o usa Alt + Izquierda o Derecha en el separador para mover la columna.",
+        "Faites glisser un en-tête ou utilisez Alt + Gauche ou Droite sur son séparateur pour déplacer la colonne.",
+    ),
+    "Search columns": ("Buscar columnas", "Rechercher des colonnes"),
+    "View picture": ("Ver imagen", "Voir l’image"),
+    "Zoom in": ("Acercar", "Agrandir"),
+    "Zoom out": ("Alejar", "Réduire"),
+    "Fit to window": ("Ajustar a la ventana", "Adapter à la fenêtre"),
+    "Download picture": ("Descargar imagen", "Télécharger l’image"),
+    "Picture unavailable": ("Imagen no disponible", "Image indisponible"),
+    "Copy picture": ("Copiar imagen", "Copier l’image"),
+    "Paste picture": ("Pegar imagen", "Coller l’image"),
+    "Picture copied": ("Imagen copiada", "Image copiée"),
+    "Use the picture’s context menu to copy it, or download the picture.": (
+        "Usa el menú contextual de la imagen para copiarla o descárgala.",
+        "Copiez l’image depuis son menu contextuel ou téléchargez-la.",
+    ),
+    "Press Ctrl+V or ⌘V to paste a picture here.": (
+        "Pulsa Ctrl+V o ⌘V para pegar una imagen aquí.",
+        "Appuyez sur Ctrl+V ou ⌘V pour coller une image ici.",
+    ),
+    "Choose the movie or its folder on this device. Files stay in your browser.": (
+        "Elija la película o su carpeta en este dispositivo. Los archivos se quedan en su navegador.",
+        "Choisissez le film ou son dossier sur cet appareil. Les fichiers restent dans votre navigateur.",
+    ),
+    "Close player": ("Cerrar reproductor", "Fermer le lecteur"),
+    "No matching filename. Choose the file listed in the catalog.": (
+        "El nombre no coincide. Elija el archivo indicado en el catálogo.",
+        "Le nom ne correspond pas. Choisissez le fichier indiqué dans le catalogue.",
+    ),
+    "Several files match. Choose the movie file directly.": (
+        "Varios archivos coinciden. Elija directamente el archivo de la película.",
+        "Plusieurs fichiers correspondent. Choisissez directement le fichier du film.",
+    ),
+    "This browser cannot play the selected media.": (
+        "Este navegador no puede reproducir el archivo seleccionado.",
+        "Ce navigateur ne peut pas lire le fichier sélectionné.",
+    ),
+    "Update matching movies": (
+        "Actualizar películas coincidentes",
+        "Mettre à jour les films correspondants",
+    ),
+    "Ask the server administrator to configure Jellyfin import.": (
+        "Pide al administrador del servidor que configure la importación de Jellyfin.",
+        "Demandez à l’administrateur du serveur de configurer l’importation depuis Jellyfin.",
+    ),
+    "Movies are matched by Jellyfin ID. Review the changes before saving.": (
+        "Las películas se identifican por su ID de Jellyfin. Revisa los cambios antes de guardar.",
+        "Les films sont identifiés par leur ID Jellyfin. Vérifiez les modifications avant d’enregistrer.",
+    ),
+    "Could not read Jellyfin. Ask the administrator to check the connection.": (
+        "No se pudo leer Jellyfin. Pide al administrador que compruebe la conexión.",
+        "Lecture de Jellyfin impossible. Demandez à l’administrateur de vérifier la connexion.",
     ),
 }

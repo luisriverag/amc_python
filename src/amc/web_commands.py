@@ -78,6 +78,7 @@ COMMAND_TEXTS = (
     "Find",
     "Open movie",
     "Toggle selection",
+    "Fit Columns to Contents",
     "Actions",
     "Batch actions",
     "More filters",
@@ -124,6 +125,11 @@ function setupCommands(bar) {
   function add(group, title, run) {
     commands.push({group, title, run});
   }
+  setupWorkspace(bar, add);
+  const movieTable = document.querySelector("#catalog-keyboard .table-scroll table");
+  if (movieTable) add("View", say("Fit Columns to Contents"), () => {
+    movieTable.dispatchEvent(new Event("amc-fit-columns"));
+  });
   const linkGroups = {
     File: ["import", "media", "import-nfo", "export", "portable", "html-export", "backup", "reports"],
     Edit: ["new", "defaults", "custom-fields", "lists", "name-rules"],
@@ -141,6 +147,8 @@ function setupCommands(bar) {
     for (let node = target; node; node = node.parentElement) {
       if (node.tagName === "DETAILS") node.open = true;
     }
+    const form = target.closest(".catalog-filters.condensed");
+    if (form && target.closest(".filter-extra")) form.querySelector(".compact-filters").click();
     target.focus();
     target.scrollIntoView({block:"center"});
   }
@@ -156,14 +164,19 @@ function setupCommands(bar) {
   for (const target of document.querySelectorAll(".layout-switch button,.catalog-filters button[value=random]")) {
     add("View", target.textContent.trim(), () => target.click());
   }
+  for (const target of document.querySelectorAll("#saved-filters>summary,#recent-edits>summary")) {
+    if (!target.parentElement.hidden) add("Edit", target.textContent.trim(), () => reveal(target));
+  }
   const main = document.getElementById("catalog-keyboard");
   const titleSelector = "a[id^=movie-],a[href$='#catalog-preview'],a[href^='/movie/']";
   let active;
+  let refreshTools = () => {};
   function selectRow(row) {
     if (!row || row === active || !row.querySelector(titleSelector)) return;
     active?.classList.remove("active-movie");
     active = row;
     row.classList.add("active-movie");
+    refreshTools();
   }
   const first = main.querySelector("a[aria-current=true],a[autofocus]") || main.querySelector(titleSelector);
   selectRow(first?.closest("tr,article.card"));
@@ -176,7 +189,11 @@ function setupCommands(bar) {
     add("Movie", title, run);
   }
   if (active) {
-    movieCommand(say("Open movie"), () => active.querySelector(titleSelector).click());
+    movieCommand(say("Open movie"), () => {
+      const link = active.querySelector(titleSelector);
+      if (link.hash === "#catalog-preview") location.assign("/movie/" + movieId() + link.search);
+      else link.click();
+    });
     const selection = document.getElementById("batch-selection");
     function movieId() {
       const link = active.querySelector(titleSelector);
@@ -184,6 +201,33 @@ function setupCommands(bar) {
       return url.searchParams.get("preview") && url.pathname === "/"
         ? url.searchParams.get("preview") : url.pathname.split("/").pop();
     }
+    const strip = document.createElement("div");
+    strip.className = "movie-strip";
+    const titles = [...main.querySelectorAll(".table-scroll a[id^=movie-],.poster-grid a[id^=movie-]")];
+    const current = () => titles.indexOf(document.getElementById("movie-" + movieId()));
+    function move(step) {
+      const title = titles[current()+step];
+      if (!title) return;
+      title.focus({preventScroll:true});
+      const row = title.closest("tr,article.card");
+      const rect = row.getBoundingClientRect();
+      if (rect.top < 0 || rect.bottom > innerHeight) row.scrollIntoView({block:"nearest"});
+    }
+    const before = button("←", () => move(-1));
+    const after = button("→", () => move(1));
+    before.title = say("Previous Movie");
+    after.title = say("Next Movie");
+    for (const control of [before, after]) {
+      control.className = "movie-tool";
+      control.setAttribute("aria-label", control.title);
+    }
+    const caption = document.createElement("strong");
+    caption.className = "movie-tool";
+    strip.append(before, after, caption);
+    add("Movie", before.title, before.onclick);
+    add("Movie", after.title, after.onclick);
+    const jump = main.querySelector("input[name=jump]");
+    if (jump) add("Movie", say("Movie number"), () => reveal(jump));
     if (selection) {
       movieCommand(say("Toggle selection"), () => selection.elements.namedItem("select_" + movieId())?.click());
       movieCommand(say("Edit"), () => {
@@ -192,6 +236,41 @@ function setupCommands(bar) {
         else location.assign("/edit/" + movieId() + "?" + selection.elements.catalog_query.value);
       });
     }
+    for (const command of movieCommands) {
+      const control = button(command.title, command.run);
+      control.className = "movie-tool";
+      strip.append(control);
+    }
+    const image = () => active.querySelector('img[src^="/poster/"]')
+      || document.querySelector('#catalog-preview[data-number="' + movieId() + '"] img[src="/poster/' + movieId() + '"]');
+    main.addEventListener("amc-preview", () => refreshTools());
+    function withImage(run) {
+      return () => {
+        if (image()) run(image());
+        else window.alert(say("No poster assigned"));
+      };
+    }
+    const view = button(say("View Picture"), withImage(openCatalogPicture));
+    view.className = "picture-tool";
+    strip.append(view);
+    movieCommand(view.textContent, withImage(openCatalogPicture));
+    movieCommand(say("Copy picture"), withImage(copyCatalogPicture));
+    if (selection) movieCommand(say("Paste picture"), () => pasteCatalogPicture(active));
+    for (const link of document.querySelectorAll("#catalog-tools a[href^='/manage/import?'],#catalog-tools a[href^='/manage/export?'],#catalog-tools a[href^='/manage/backup?']")) {
+      const control = button(link.textContent, () => link.click());
+      control.className = "file-tool";
+      strip.append(control);
+    }
+    refreshTools = () => {
+      before.disabled = current() <= 0;
+      after.disabled = current() >= titles.length-1;
+      const link = active.querySelector(titleSelector);
+      caption.textContent = "#" + movieId() + "  " + (link.querySelector("h2") || link).textContent.trim();
+      view.disabled = !image() || typeof openCatalogPicture !== "function";
+      view.title = view.disabled ? say("No poster assigned") : view.textContent;
+    };
+    refreshTools();
+    main.querySelector("#results").after(strip);
     if (active.querySelector(".row-actions")) {
       movieCommand(say("Actions"), () => reveal(active.querySelector(".row-actions summary")));
     }

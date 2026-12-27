@@ -117,6 +117,34 @@ Environment variables must be supplied again for future Compose commands.
 Use the same Compose project and file to recreate the editor after pulling updates.
 Running the default Compose file again switches back to the read-only service.
 
+## Jellyfin import for web editors
+
+The server operator can enable import from one Jellyfin library. Set
+`AMC_JELLYFIN_URL` to its HTTPS base address, optionally including a path
+prefix. The address must be reachable from the web server or container and
+have a trusted TLS certificate. Use the final address without credentials,
+a query or a fragment. The connector does not follow redirects.
+
+Set `JELLYFIN_API_KEY` through the server's environment or secret manager.
+For a Bash session, enter the key at the hidden prompt.
+
+```bash
+export AMC_JELLYFIN_URL=https://media.example.org/jellyfin
+read -rs -p "Jellyfin API key: " JELLYFIN_API_KEY
+echo
+export JELLYFIN_API_KEY
+```
+
+Restart the web editor with these variables. For Docker, recreate it using
+the same editor command and data directory as before. Only the editor
+Compose file passes these optional variables. Keep the key out of the
+catalog folder, repository and browser. Administrators who can inspect the
+container environment can see the key.
+
+All editors can preview the library, including the media file paths and
+optional posters. Grant editing access accordingly. Remove the variables
+and recreate the editor to disable new Jellyfin requests.
+
 ## Docker Engine without Compose
 
 Create the data directory first. Replace `/absolute/path/to/data` with its

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import os
 import re
 import tempfile
 import zipfile
@@ -26,6 +27,7 @@ from .csv_format import (
     parse_separator,
 )
 from .csv_sources import AUTO, CSV_SUFFIXES
+from .errors import CatalogError
 from .filename_rules import STANDARD_RULES, FilenameRule
 from .import_fit import replacement
 from .import_notes import note
@@ -159,6 +161,40 @@ def _match_choices(metadata: dict[str, object]) -> dict[str, str]:
     )
 
 
+def jellyfin_form(csrf: str) -> str:
+    """The host chooses the server and key. Neither belongs in a browser form."""
+    if not os.getenv("AMC_JELLYFIN_URL") or not os.getenv("JELLYFIN_API_KEY"):
+        return "<p>Ask the server administrator to configure Jellyfin import.</p>"
+    return (
+        "<p>Movies are matched by Jellyfin ID. Review the changes before saving.</p>"
+        + post_form(
+            "/manage/import",
+            csrf,
+            "<input type='hidden' name='import_from' value='jellyfin'>"
+            + _tick("posters", "Also get the posters", {})
+            + _tick("update", "Update matching movies", {})
+            + "<button>Preview import</button>",
+            attributes="class='workflow-form'",
+        )
+    )
+
+
+def read_jellyfin(*, posters: bool) -> Catalog:
+    """Fetch only from the operator's endpoint. Do not expose remote error details."""
+    from .connectors import jellyfin_movies
+
+    server = os.getenv("AMC_JELLYFIN_URL", "").strip()
+    token = os.getenv("JELLYFIN_API_KEY", "").strip()
+    if not (server and token):
+        raise ValueError("Ask the server administrator to configure Jellyfin import.")
+    try:
+        return jellyfin_movies(server, token, pictures=posters)
+    except (CatalogError, OSError, ValueError, TypeError, ArithmeticError, RecursionError):
+        raise ValueError(
+            "Could not read Jellyfin. Ask the administrator to check the connection."
+        ) from None
+
+
 def import_form(
     csrf: str,
     chosen: Mapping[str, str] | None = None,
@@ -250,7 +286,7 @@ def import_form(
         )
         + remember_box()
     )
-    return post_form(
+    return "<p><a href='/manage/import?from=jellyfin'>Import Jellyfin</a></p>" + post_form(
         "/manage/import",
         csrf,
         fields + "<button>Preview import</button>",
@@ -739,10 +775,13 @@ def _import_pictures(options: Mapping[str, str], folders: tuple[Path, ...]) -> I
 
 
 def preview_catalog_import(
-    service: CatalogService, upload: Upload, options: dict[str, str]
+    service: CatalogService, upload: Upload | Catalog, options: dict[str, str]
 ) -> tuple[Catalog, str, dict[str, Any], dict[str, int]]:
     current, path = service.catalog, service.path
-    incoming = service.for_review(read_catalog(upload, options, current.metadata))
+    source = (
+        upload if isinstance(upload, Catalog) else read_catalog(upload, options, current.metadata)
+    )
+    incoming = service.for_review(source)
     mode = options.get("mode", "merge")
     pictures = _import_pictures(options, service.picture_folders)
     policies: dict[str, Any] = {

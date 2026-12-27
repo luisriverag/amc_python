@@ -1,0 +1,437 @@
+"""Desktop-style split view and local workspace controls."""
+
+WORKSPACE_TEXTS = (
+    "Filters and sorting",
+    "Workspace name",
+    "Save Workspace",
+    "Load Workspace",
+    "Delete",
+    "Workspace saved",
+    "Show Movie Toolbar",
+    "Show Status Bar",
+    "Show File Toolbar",
+    "Show Picture Toolbar",
+    "Previous Movie",
+    "Next Movie",
+    "View Picture",
+    "No poster assigned",
+    "Movie number",
+    "Workspace",
+    "Customize Workspace",
+    "Reset catalog layout",
+    "Show catalog tools",
+    "Give Movie List More Space",
+    "Give Preview More Space",
+    "Resize preview",
+    "Preview unavailable",
+    "Open preview",
+    "Compact rows",
+    "Close",
+)
+
+WORKSPACE_CSS = """
+/* Keep the record, editor and management pages consistent with the catalog. */
+body:not(:has(.catalog-header)) header {display:flex;align-items:center;gap:.45rem 1rem;flex-wrap:wrap;border-radius:0 0 .75rem .75rem}
+body:not(:has(.catalog-header)) header h1 {font-size:1.55rem;line-height:1.25;margin:.35rem 0;flex:1 1 16rem}
+body:not(:has(.catalog-header)) header a {padding:.4rem .65rem;background:#2c4457;border-radius:.35rem;text-decoration:none}
+body:not(:has(.catalog-header)) header a:hover {background:#3e5870}
+body:not(:has(.catalog-header)) main a {color:var(--accent);text-underline-offset:.18em}
+body:not(:has(.catalog-header)) main :is(button,input[type=submit]):not(.open-picture,.movie-tabs button,.editor-actions button,.editor-footer button,.search-help button) {background:#fff;border:1px solid #9cadbd;border-radius:.4rem;color:var(--accent)}
+body:not(:has(.catalog-header)) main .workflow-form {padding:1rem;background:var(--paper);border:1px solid var(--line);border-radius:.7rem}
+.workflow-form fieldset {border:1px solid var(--line);border-radius:.45rem}
+.workflow-form legend {font-weight:600;color:var(--accent)}
+main.details>section {min-width:0}
+main.details>section>nav:has(a[rel]) {padding:0 0 .75rem;justify-content:space-between;gap:.6rem;flex-wrap:wrap}
+main.details>section>nav a[rel] {background:#edf3f9;padding:.55rem .8rem;border-radius:.4rem;text-decoration:none;font-weight:600}
+main.details>section>nav a[rel=prev]::before {content:"← "}
+main.details>section>nav a[rel=next]::after {content:" →"}
+main.details>section>nav a[rel=next] {margin-left:auto}
+main.details>section>dl {display:grid;grid-template-columns:minmax(6rem,25%) minmax(0,1fr)}
+main.details>section>dl :is(dt,dd) {margin:0;padding:.6rem .5rem;border-bottom:1px solid #dfe6ec;overflow-wrap:anywhere}
+main.details>section>dl dt {background:#f3f6f9;color:#395267}
+@media(min-width:851px) {
+  main.details>.open-picture {position:sticky;top:1rem}
+  main.details>.open-picture img {border-radius:.45rem;max-height:75vh}
+}
+@media(max-width:650px) {
+  main.details>section>dl {display:block}
+  main.details>section>dl dt {border:0}
+  main.details>section>dl dd {border:0;margin-bottom:.3rem}
+}
+
+.catalog-tools section a:has(svg) {display:flex;align-items:center;gap:.55rem}
+.catalog-tools svg {width:1.05rem;height:1.05rem;flex:none;stroke:#397084;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.catalog-tools section a:hover svg {stroke:#087365}
+.catalog-history {display:flex;flex-wrap:wrap;gap:.4rem 1.25rem}
+.catalog-history :is(#saved-filters,#recent-edits) {border:0;background:transparent;padding:0;margin:.4rem 0 0;font-size:.92rem}
+.catalog-history details[open] {flex-basis:100%}
+.catalog-history details[open]:is(#saved-filters,#recent-edits) {padding:.6rem 1rem;background:white;border:1px solid var(--line)}
+.catalog-workspace .catalog-count {font-size:.9rem;font-variant-numeric:tabular-nums;margin:.45rem 0}
+.catalog-workspace .catalog-filters,.catalog-workspace .selection-panel,.catalog-workspace .table-scroll {border-radius:.5rem}
+.catalog-workspace .table-scroll th {background:#dce7ef}
+.catalog-workspace .table-scroll tr.active-movie td:last-child {background:#e8f4f2}
+.catalog-workspace .selection-panel {border-bottom:0;border-radius:.5rem .5rem 0 0;margin-bottom:0}
+.catalog-workspace .selection-panel+.table-scroll {border-radius:0 0 .5rem .5rem}
+.catalog-workspace .catalog-filters>label:has(select) select {font-weight:400}
+.catalog-filters .compact-filters {display:none}
+@media(min-width:1050px) {
+  .catalog-workspace .catalog-filters {font-size:.94rem}
+  .catalog-workspace .catalog-filters label:has(select) {max-width:14rem}
+  .catalog-workspace .catalog-filters .catalog-search {flex:1 1 18rem}
+  .catalog-workspace .catalog-filters>label:has(select[name=sort]) {flex:1 1 10rem}
+  .catalog-workspace #selection-tools button {padding:.35rem .55rem;font-size:.9rem}
+  .catalog-workspace .catalog-tools a {font-weight:500;line-height:1.35}
+  .catalog-workspace .catalog-tools {border-radius:.5rem}
+  .catalog-workspace .table-scroll th {padding-block:.5rem}
+}
+@media(max-width:650px) {
+  .catalog-workspace .catalog-filters .compact-filters {display:block;grid-column:1/-1;background:#e6eef5;color:var(--accent);border:1px solid var(--line)}
+  .catalog-filters .compact-filters::before {content:"▸ ";font-size:.85em}
+  .catalog-filters .compact-filters[aria-expanded=true]::before {content:"▾ "}
+  .catalog-workspace .table-scroll table:not(.sized-columns) .poster-cell {width:3.2rem;padding:.2rem}
+  .catalog-workspace .table-scroll table:not(.sized-columns) :is(.poster-placeholder,.poster-thumb) {width:38px;height:55px}
+  .catalog-workspace .table-scroll table:not(.sized-columns) td:has(a[id^=movie-]) {min-width:8rem}
+  .catalog-workspace .table-scroll td:has(a[id^=movie-]) a {max-width:100%;overflow-wrap:anywhere}
+  .catalog-workspace .table-scroll th {padding-left:.4rem}
+  .catalog-workspace .catalog-filters.condensed .filter-extra {display:none}
+  .catalog-workspace .catalog-filters.condensed>.catalog-search {grid-column:1/2}
+  .catalog-workspace .catalog-filters.condensed>button:not([type],[name]) {grid-column:2;grid-row:1}
+  .catalog-workspace .catalog-filters.condensed {grid-template-columns:minmax(0,1fr) auto}
+  .catalog-history summary {padding-block:.5rem}
+  .catalog-workspace .catalog-filters:not(.condensed) .compact-filters {grid-row:5}
+}
+
+.workspace-options :is(input:not([type=checkbox]),select) {width:100%;margin-top:.5rem}
+.workspace-options fieldset {border:1px solid var(--line);border-radius:.5rem;margin:.5rem 0;min-width:0}
+.workspace-options p:empty {display:none}
+.catalog-workspace .movie-strip {display:flex;align-items:center;gap:.35rem;flex-wrap:wrap;margin:.6rem 0}
+.movie-strip button {border:1px solid var(--line);border-radius:.4rem;background:var(--paper);color:var(--accent);padding:.36rem .65rem;font-size:.92rem;font-weight:550}
+.movie-strip button:hover:not(:disabled) {background:#dce7f1}
+.movie-strip button:disabled {color:#738392}
+.movie-strip strong {max-width:22rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:auto}
+.movie-off .movie-tool,.file-off .file-tool,.pictures-off .picture-tool,.status-off .catalog-count {display:none}
+@media(max-width:850px) {.catalog-workspace .movie-strip {display:none}}
+
+@media(min-width:1050px) {
+  .catalog-workspace.tools-off:has(.catalog-tools) {grid-template-columns:minmax(0,1fr)}
+  .catalog-workspace.tools-off .catalog-tools {display:none}
+}
+@media(min-width:851px) {
+  .catalog-split:has(.preview-handle) {grid-template-columns:minmax(0,var(--list-width,60%)) 1rem minmax(0,1fr);gap:0}
+  .preview-handle {cursor:col-resize;touch-action:none;position:sticky;top:.5rem;height:min(70vh,28rem);display:grid;place-items:center}
+  .preview-handle::before {content:"";height:3rem;width:4px;border-radius:4px;background:#8399aa}
+  .preview-handle:is(:hover,:focus-visible)::before {background:var(--accent)}
+  .catalog-preview>p:first-child {margin:0 0 .75rem;line-height:1.75}
+  .catalog-preview>dl {display:grid;grid-template-columns:minmax(0,34%) minmax(0,1fr);gap:.65rem}
+  .catalog-preview :is(dd,dt) {margin:0}
+  .catalog-preview[aria-busy=true] {opacity:.55;pointer-events:none}
+}
+@media(max-width:850px) {.preview-handle {display:none}}
+.workspace-options {border:1px solid var(--line);border-radius:.8rem;color:inherit;width:min(25rem,94vw)}
+.workspace-options::backdrop {background:#10233470}
+.workspace-options h2 {margin-top:0;font-size:1.2rem}
+.workspace-options label {display:block;padding:.6rem 0}
+.workspace-options button {border:1px solid var(--line);background:#edf3f9;border-radius:.35rem;color:var(--accent);margin:.6rem .5rem 0 0}
+"""
+
+WORKSPACE_SCRIPT = """
+function decorateCatalog(workspace) {
+  const paths = {
+    import:"M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5",
+    export:"M12 15V3m-5 5 5-5 5 5M4 15v5h16v-5",
+    "convert-pictures":"M3 4h18v16H3z M3 16l6-6 6 6 3-3 3 3 M16 8h1",
+    template:"M3 4h18v16H3z M3 9h18 M10 9v11",
+    scripts:"M8 6l-6 6 6 6M16 6l6 6-6 6M14 3l-4 18",
+    backup:"M4 4v6h6M4 10a8 8 0 1 1 1 7M12 7v5l3 2",
+    health:"M2 12h5l3-8 4 16 3-8h5",
+    duplicates:"M3 3h12v12H3z M9 15v6h12V9h-6",
+    "assign-pictures":"M3 4h18v16H3zM12 8v8M8 12h8",
+    pictures:"M3 4h18v16H3z M8 12h8",
+    "sort-extras":"M4 5h10M4 11h7M4 17h4M17 7v13m-4-4 4 4 4-4",
+    renumber:"M9 3 6 21M18 3l-3 18M3 9h18M2 15h18"
+  };
+  const ns = "http://www.w3.org/2000/svg";
+  for (const link of workspace.querySelectorAll(".catalog-tools a")) {
+    const path = paths[link.pathname.split("/").pop()];
+    if (!path) continue;
+    const icon = document.createElementNS(ns,"svg");
+    icon.setAttribute("viewBox","0 0 24 24");
+    icon.setAttribute("aria-hidden","true");
+    const line = document.createElementNS(ns,"path");
+    line.setAttribute("d",path);
+    icon.append(line);
+    link.prepend(icon);
+  }
+  const filters = workspace.querySelector(".catalog-filters");
+  const history = document.createElement("div");
+  history.className = "catalog-history";
+  for (const node of workspace.querySelectorAll("#saved-filters,#recent-edits")) history.append(node);
+  if (history.childElementCount) filters.after(history);
+  const toggle = document.createElement("button");
+  toggle.className = "compact-filters";
+  toggle.type = "button";
+  toggle.textContent = say("Filters and sorting");
+  const more = filters.querySelector(".catalog-more-filters");
+  const quick = filters.querySelectorAll(":scope>label:not(.catalog-search),:scope>button[name=navigation],:scope>.catalog-more-filters");
+  for (const item of quick) item.classList.add("filter-extra");
+  function expand(on) {
+    toggle.setAttribute("aria-expanded", String(on));
+    filters.classList.toggle("condensed", !on);
+  }
+  expand(more.open || filters.elements.view.value !== "All" || !!filters.elements.group?.value);
+  toggle.onclick = () => expand(toggle.getAttribute("aria-expanded") !== "true");
+  more.addEventListener("toggle", () => { if (more.open) expand(true); });
+  more.before(toggle);
+}
+
+function setupWorkspace(bar, add) {
+  const workspace = document.querySelector(".catalog-workspace");
+  decorateCatalog(workspace);
+  const split = workspace.querySelector(".catalog-split");
+  const key = "amc-workspace-v1";
+  const compact = document.body.classList.contains("compact");
+  let prefs = {};
+  try {
+    const saved = JSON.parse(localStorage.getItem(key));
+    if (saved && typeof saved === "object" && !Array.isArray(saved)) prefs = saved;
+  } catch { /* Use page defaults in restricted browser profiles. */ }
+  function save() {
+    try { localStorage.setItem(key, JSON.stringify(prefs)); } catch {}
+  }
+  const options = document.createElement("dialog");
+  options.className = "workspace-options";
+  const heading = document.createElement("h2");
+  heading.id = "workspace-title";
+  heading.textContent = say("Customize Workspace");
+  options.setAttribute("aria-labelledby", heading.id);
+  options.append(heading);
+  const fields = [];
+  function setting(label, name, fallback, apply) {
+    const row = document.createElement("label");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    row.append(box, " " + say(label));
+    options.append(row);
+    function refresh() {
+      box.checked = typeof prefs[name] === "boolean" ? prefs[name] : fallback;
+      apply(box.checked);
+    }
+    fields.push(refresh);
+    box.onchange = () => { prefs[name] = box.checked; refresh(); save(); };
+    refresh();
+  }
+  if (workspace.querySelector(".catalog-tools")) {
+    setting("Show catalog tools", "tools", true, on => workspace.classList.toggle("tools-off", !on));
+  }
+  setting("Compact rows", "compact", compact, on => document.body.classList.toggle("compact", on));
+  setting("Show Movie Toolbar", "movie", true, on => workspace.classList.toggle("movie-off", !on));
+  setting("Show Status Bar", "status", true, on => workspace.classList.toggle("status-off", !on));
+  setting("Show Picture Toolbar", "pictures", true, on => workspace.classList.toggle("pictures-off", !on));
+  if (workspace.querySelector(".catalog-tools")) {
+    setting("Show File Toolbar", "file", false, on => workspace.classList.toggle("file-off", !on));
+  }
+  function button(label, run) {
+    const control = document.createElement("button");
+    control.type = "button";
+    control.textContent = say(label);
+    control.onclick = run;
+    return control;
+  }
+  function reset() {
+    prefs = {};
+    for (const refresh of fields) refresh();
+    save();
+  }
+  // Profiles keep presentation settings only. Never copy a query, movie ID or session key.
+  const profileKey = "amc-workspace-profiles-v1";
+  let profiles = [];
+  try {
+    const data = JSON.parse(localStorage.getItem(profileKey));
+    if (Array.isArray(data)) profiles = data.filter(x => typeof x?.name === "string" &&
+      typeof x.layout === "string" && Array.isArray(x.columns) && x.prefs).slice(0, 20);
+  } catch {}
+  const form = workspace.querySelector(".catalog-filters");
+  const name = document.createElement("input");
+  name.maxLength = 60;
+  name.placeholder = say("Workspace name");
+  name.setAttribute("aria-label", say("Workspace name"));
+  const list = document.createElement("select");
+  list.setAttribute("aria-label", say("Load Workspace"));
+  const message = document.createElement("p");
+  message.setAttribute("role", "status");
+  function saveProfiles() {
+    try {
+      localStorage.setItem(profileKey, JSON.stringify(profiles));
+      message.textContent = say("Workspace saved");
+    } catch { message.textContent = say("Browser storage is unavailable."); }
+    populate();
+  }
+  const store = button("Save Workspace", () => {
+    const label = name.value.trim();
+    if (!label) { name.focus(); return; }
+    const fields = new FormData(form);
+    const profile = {
+      name:label, prefs:{...prefs, compact:document.body.classList.contains("compact")},
+      layout:fields.get("layout"), size:fields.get("size"),
+      order:fields.get("order"), widths:fields.get("widths"), columns:fields.getAll("column"),
+    };
+    profiles = [profile, ...profiles.filter(p => p.name !== label)].slice(0,20);
+    saveProfiles();
+    name.value = "";
+  });
+  const load = button("Load Workspace", () => {
+    const profile = profiles[list.selectedIndex];
+    if (!profile) return;
+    const elements = form.elements;
+    for (const key of ["layout", "size"]) {
+      const field = elements.namedItem(key);
+      if ([...field.options].some(option => option.value === profile[key])) field.value = profile[key];
+    }
+    const allowed = new Set(["title"]);
+    for (const checkbox of form.querySelectorAll("input[name=column]")) {
+      allowed.add(checkbox.value);
+      checkbox.checked = profile.columns.includes(checkbox.value);
+    }
+    elements.namedItem("order").value = String(profile.order).split(",").filter(key => allowed.has(key)).join(",");
+    elements.namedItem("widths").value = String(profile.widths).split(",").filter(pair => {
+      const at = pair.lastIndexOf(":");
+      const size = Number(pair.slice(at+1));
+      return allowed.has(pair.slice(0,at)) && Number.isInteger(size) && size >= 48 && size <= 800;
+    }).join(",");
+    prefs = {...profile.prefs};
+    save();
+    options.close();
+    form.requestSubmit();
+  });
+  const remove = button("Delete", () => {
+    profiles.splice(list.selectedIndex, 1);
+    saveProfiles();
+  });
+  function populate() {
+    list.replaceChildren(...profiles.map(profile => new Option(profile.name)));
+    list.disabled = load.disabled = remove.disabled = !profiles.length;
+  }
+  populate();
+  const profilesBox = document.createElement("fieldset");
+  const legend = document.createElement("legend");
+  legend.textContent = say("Workspace");
+  profilesBox.append(legend, name, store, list, load, remove, message);
+  options.append(profilesBox);
+  options.append(button("Reset catalog layout", reset), button("Close", () => options.close()));
+  document.body.append(options);
+  const show = () => options.showModal();
+  bar.append(button("Workspace", show));
+  add("View", say("Customize Workspace"), show);
+  add("View", say("Save Workspace"), () => { show(); name.focus(); });
+  add("View", say("Load Workspace"), () => { show(); list.focus(); });
+  add("View", say("Reset catalog layout"), reset);
+  if (!split) return;
+  const handle = document.createElement("div");
+  handle.className = "preview-handle";
+  handle.tabIndex = 0;
+  handle.setAttribute("role", "separator");
+  handle.setAttribute("aria-orientation", "vertical");
+  handle.setAttribute("aria-label", say("Resize preview"));
+  handle.setAttribute("aria-valuemin", "30");
+  handle.setAttribute("aria-valuemax", "75");
+  split.querySelector(".table-scroll").after(handle);
+  let percent;
+  function paint(value) {
+    percent = Math.max(30, Math.min(75, Math.round(value)));
+    split.style.setProperty("--list-width", percent + "%");
+    handle.setAttribute("aria-valuenow", String(percent));
+  }
+  function adjust(value) {
+    paint(value);
+    prefs.split = percent;
+    save();
+  }
+  fields.push(() => paint(Number.isFinite(prefs.split) ? prefs.split : 60));
+  fields.at(-1)();
+  add("View", say("Give Movie List More Space"), () => adjust(percent + 5));
+  add("View", say("Give Preview More Space"), () => adjust(percent - 5));
+  handle.onkeydown = event => {
+    const next = {ArrowLeft:percent-5, ArrowRight:percent+5, Home:30, End:75}[event.key];
+    if (typeof next !== "number") return;
+    event.preventDefault();
+    adjust(next);
+  };
+  handle.onpointerdown = event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    const rect = split.getBoundingClientRect();
+    const before = percent;
+    handle.setPointerCapture(event.pointerId);
+    handle.onpointermove = move => paint((move.clientX - rect.left) * 100 / rect.width);
+    handle.onpointercancel = () => paint(before);
+    handle.onlostpointercapture = () => {
+      handle.onpointermove = null;
+      adjust(percent);
+    };
+  };
+  setupPreview(split);
+}
+
+function setupPreview(split) {
+  const wide = matchMedia("(min-width:851px)");
+  const table = split.querySelector(".table-scroll");
+  const selector = "a[href$='#catalog-preview']";
+  let panel = split.querySelector("#catalog-preview");
+  let pending, timer;
+  function select(link) {
+    clearTimeout(timer);
+    pending?.abort();
+    pending = null;
+    panel.removeAttribute("aria-busy");
+    panel.inert = false;
+    const target = new URL(link.href);
+    const number = target.searchParams.get("preview");
+    if (panel.dataset.number === number) return;
+    const controller = new AbortController();
+    pending = controller;
+    panel.setAttribute("aria-busy", "true");
+    panel.inert = true;
+    timer = setTimeout(async () => {
+      try {
+        const response = await fetch("/movie/" + number + target.search + "&panel=1",
+          {signal: controller.signal, redirect:"error"});
+        if (!response.ok) throw new Error();
+        const doc = new DOMParser().parseFromString(await response.text(), "text/html");
+        const updated = doc.querySelector("#catalog-preview");
+        if (controller.signal.aborted) return;
+        if (!updated || updated.dataset.number !== number) throw new Error();
+        panel.replaceWith(updated);
+        panel = updated;
+        enhancePictures(panel);
+        panel.dispatchEvent(new Event("amc-preview", {bubbles:true}));
+        for (const other of table.querySelectorAll("[aria-current]")) other.removeAttribute("aria-current");
+        link.setAttribute("aria-current", "true");
+        history.replaceState(history.state, "", target.search);
+        const sizing = table.querySelector("colgroup[data-state]");
+        if (sizing) sizing.dataset.state = target.search.slice(1);
+        for (const input of document.querySelectorAll("input[type=hidden][name=catalog_query]")) {
+          input.value = target.search.slice(1);
+        }
+      } catch {
+        if (controller.signal.aborted) return;
+        panel.inert = false;
+        panel.removeAttribute("aria-busy");
+        for (const key of Object.keys(panel.dataset)) delete panel.dataset[key];
+        const retry = document.createElement("a");
+        retry.href = target.href;
+        retry.textContent = say("Open preview");
+        panel.replaceChildren(say("Preview unavailable") + " · ", retry);
+      }
+    }, 90);
+  }
+  table.addEventListener("focusin", event => {
+    if (wide.matches && event.target.matches(selector)) select(event.target);
+  });
+  table.addEventListener("click", event => {
+    if (!wide.matches || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const link = event.target.closest("tr")?.querySelector(selector);
+    if (!link || (event.target.closest("a,button,input,label,summary,form") && !link.contains(event.target))) return;
+    event.preventDefault();
+    select(link);
+  });
+}
+"""

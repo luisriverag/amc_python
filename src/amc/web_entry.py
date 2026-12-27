@@ -42,7 +42,7 @@ _NO_FILE = (
 )
 _EXAMPLE = "The.Matrix.1999.1080p.BluRay.x264"
 # The names of the title settings in the preferences cookie.
-TITLE_KEYS = ("title_show", "title_articles", "title_words", "title_template")
+TITLE_KEYS = ("title_show", "title_articles", "title_words", "title_template", "natural_sort")
 
 
 def list_revision(value: object) -> str:
@@ -189,6 +189,7 @@ def title_values(values: Mapping[str, str]) -> dict[str, str]:
             values.get("title_articles", ""),
             article_words(values.get("title_words", " ".join(DEFAULT_ARTICLES))),
             values.get("title_template", "").strip(),
+            values.get("natural_sort") == "1",
         )
     )
     standard = {
@@ -196,12 +197,14 @@ def title_values(values: Mapping[str, str]) -> dict[str, str]:
         "title_articles": "",
         "title_words": " ".join(DEFAULT_ARTICLES),
         "title_template": "",
+        "natural_sort": "0",
     }
     chosen = {
         "title_show": style.show,
         "title_articles": style.articles,
         "title_words": " ".join(style.words),
         "title_template": style.template,
+        "natural_sort": "1" if style.natural_sort else "0",
     }
     return {key: value for key, value in chosen.items() if value != standard[key]}
 
@@ -215,6 +218,7 @@ def title_style_from(preferences: Mapping[str, str]) -> TitleStyle:
         preferences.get("title_articles", ""),
         article_words(preferences.get("title_words", " ".join(DEFAULT_ARTICLES))),
         preferences.get("title_template", ""),
+        preferences.get("natural_sort") == "1",
     )
 
 

@@ -24,6 +24,7 @@ from .field_options import (
 )
 from .model import Movie
 from .storage import _XML_FIELDS
+from .text_order import TextKey, text_key
 from .xml_text import read_fragment, write_fragment
 
 CUSTOM_FIELD_TYPES = {
@@ -563,7 +564,7 @@ def sort_custom_values(
     movies: list[Movie], metadata: dict[str, object], tag: str, *, reverse: bool = False
 ) -> list[Movie]:
     """Sort a view stably, placing malformed and empty values after valid ones."""
-    valid: list[tuple[tuple[int, Decimal | str], Movie]] = []
+    valid: list[tuple[tuple[int, Decimal | TextKey], Movie]] = []
     invalid = []
     empty = []
     reader = CustomFieldReader(metadata)
@@ -573,7 +574,7 @@ def sort_custom_values(
             empty.append(movie)
             continue
         text = item.value.strip()
-        key: tuple[int, Decimal | str]
+        key: tuple[int, Decimal | TextKey]
         if item.kind in {"ftInteger", "ftReal", "ftReal1", "ftReal2"}:
             try:
                 number = Decimal(text.replace(",", "."))
@@ -592,7 +593,7 @@ def sort_custom_values(
                 invalid.append(movie)
                 continue
         else:
-            key = (2, text.casefold())
+            key = (2, text_key(text))
         valid.append((key, movie))
     valid.sort(key=lambda pair: pair[0], reverse=reverse)
     return [m for _, m in valid] + invalid + empty

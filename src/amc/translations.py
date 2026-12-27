@@ -1377,6 +1377,10 @@ _COMMANDS = {
     "Contains": ("Contiene", "Contient"),
     "Convert to a date": ("Convertir en fecha", "Convertir en date"),
     "Convert to a number": ("Convertir en número", "Convertir en nombre"),
+    "Natural sorting (Episode 2 before Episode 10)": (
+        "Orden natural (Episodio 2 antes de Episodio 10)",
+        "Tri naturel (Épisode 2 avant Épisode 10)",
+    ),
     "Displayed title": ("Título mostrado", "Titre affiché"),
     "Do not split": ("No dividir", "Ne pas séparer"),
     "Edit Search Addresses": (

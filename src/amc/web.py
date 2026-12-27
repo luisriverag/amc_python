@@ -736,6 +736,8 @@ def _ordered_movies(
         return sort_by_keys(movies, catalog.metadata, [(sort, descending)])
     if sort not in SORT_FIELDS:
         raise ValueError(f"unknown web sort field: {sort}")
+    if current_style().natural_sort:
+        return sort_by_keys(movies, catalog.metadata, [(sort, descending)])
     if sort == "title":
         style = current_style()
 

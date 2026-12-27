@@ -58,6 +58,9 @@ class TitlesPage(Page):
         self.heading("Articles at the start")
         self.article = self.choice("", ARTICLE_CHOICES, style.articles)
         self.words, self.words_entry = self._entry("Articles", ", ".join(style.words))
+        self.natural_sort = self.check(
+            "Natural sorting (Episode 2 before Episode 10)", style.natural_sort
+        )
         self.heading("Example")
         self.example = self.note("")
         self.note("This changes lists, pages and reports. It never changes your movies.")
@@ -83,6 +86,7 @@ class TitlesPage(Page):
                 self.article.value(),
                 article_words(self.words.get()),
                 self.template.get(),
+                self.natural_sort.get(),
             )
         )
 

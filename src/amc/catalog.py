@@ -9,6 +9,7 @@ from dataclasses import asdict, dataclass
 from . import identity
 from .import_notes import ImportNote
 from .model import Movie
+from .text_order import natural_key
 from .title_display import current_style, shown_title, sort_title
 
 SEARCH_FIELDS: tuple[tuple[str, str | None], ...] = (
@@ -433,15 +434,18 @@ def sort_movies(
 
     style = current_style()
 
-    def key(item: Movie):
+    present = []
+    missing = []
+    for item in movies:
         value = sort_title(item, style) if field == "title" else getattr(item, field)
-        return value.casefold() if isinstance(value, str) else value
-
-    movies = list(movies)
-    present = [movie for movie in movies if getattr(movie, field) is not None]
-    missing = [movie for movie in movies if getattr(movie, field) is None]
-    present.sort(key=key, reverse=reverse)
-    return present + missing
+        if value is None or (style.natural_sort and isinstance(value, str) and not value.strip()):
+            missing.append(item)
+            continue
+        if isinstance(value, str):
+            value = natural_key(value) if style.natural_sort else value.casefold()
+        present.append((value, item))
+    present.sort(key=lambda pair: pair[0], reverse=reverse)
+    return [item for _, item in present] + missing
 
 
 def _copy_metadata(metadata: dict[str, object] | None) -> dict[str, object]:

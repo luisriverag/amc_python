@@ -9,6 +9,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from .model import Movie
+from .text_order import text_key
 from .xml_text import read_fragment, write_fragment
 
 # Text values that AMC stores for each Extra besides its title, description and picture.
@@ -268,7 +269,7 @@ def sorted_extras(
         return sorted(range(len(rows)), key=lambda index: rows[index].checked is reverse)
     filled = [index for index, row in enumerate(rows) if getattr(row, field).strip()]
     empty = [index for index in range(len(rows)) if index not in set(filled)]
-    filled.sort(key=lambda index: getattr(rows[index], field).casefold(), reverse=reverse)
+    filled.sort(key=lambda index: text_key(getattr(rows[index], field)), reverse=reverse)
     return filled + empty
 
 

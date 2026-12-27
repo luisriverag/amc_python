@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, fields, replace
 
@@ -15,6 +14,7 @@ from .supplementary import (
     sorted_extras,
     supplementary_rows,
 )
+from .text_order import natural_key
 
 SortKeys = Sequence[tuple[str, bool]]
 
@@ -153,15 +153,6 @@ def _group_names(row: SupplementaryRow, field: str, view: ExtrasView) -> list[st
     names = _split_values(text, view) if field == "category" and view.group_multi else [text]
     names = [" ".join(name.split())[:_NAME_LIMIT].strip() for name in names]
     return [name for name in names if name] or [""]
-
-
-def natural_key(text: str) -> tuple[tuple[int, int, str], ...]:
-    """Sort numbers inside text by value, so that 10 follows 9."""
-    return tuple(
-        (0, int(part), "") if part.isascii() and part.isdecimal() else (1, 0, part)
-        for part in re.split(r"([0-9]{1,18})", text.casefold())
-        if part
-    )
 
 
 def group_extras(

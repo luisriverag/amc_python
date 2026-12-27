@@ -48,6 +48,7 @@ class TitleStyle:
     articles: str = ""
     words: tuple[str, ...] = DEFAULT_ARTICLES
     template: str = ""
+    natural_sort: bool = False
 
     @property
     def standard(self) -> bool:
@@ -83,7 +84,9 @@ def check_style(style: TitleStyle) -> TitleStyle:
         raise ValueError(f"A custom title can hold up to {TEMPLATE_LIMIT} characters on one line.")
     if style.show == "template" and not style.template.strip():
         raise ValueError("Write a custom title, such as [OriginalTitle] - [Year].")
-    return TitleStyle(style.show, style.articles, article_words(style.words), style.template)
+    return TitleStyle(
+        style.show, style.articles, article_words(style.words), style.template, style.natural_sort
+    )
 
 
 def stored_style(record: object) -> TitleStyle:
@@ -108,7 +111,7 @@ def stored_style(record: object) -> TitleStyle:
         show = ""
     if not isinstance(articles, str) or articles not in ARTICLE_CHOICES:
         articles = ""
-    return TitleStyle(show, articles, words, template)
+    return TitleStyle(show, articles, words, template, record.get("natural_sort") is True)
 
 
 def style_record(style: TitleStyle) -> dict[str, object]:

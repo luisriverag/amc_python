@@ -372,6 +372,11 @@ def preferences_page(
         + _choice("size", "Rows", sizes, preferences.get("size", "100"))
         + _choice("sort", "Sort by", SORT_LABELS, preferences.get("sort", "number"))
         + _box("desc", "Descending", preferences.get("desc") == "1")
+        + _box(
+            "natural_sort",
+            "Natural sorting (Episode 2 before Episode 10)",
+            preferences.get("natural_sort") == "1",
+        )
         + "</fieldset>"
         + editor
         + title_fields(preferences, metadata)

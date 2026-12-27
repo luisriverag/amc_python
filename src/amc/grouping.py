@@ -13,6 +13,7 @@ from .collection_stats import StatField, _number, _raw_values, _texts, stat_fiel
 from .custom_fields import CustomFieldReader
 from .model import Movie
 from .presentation import PICTURE_STATUS, picture_status
+from .text_order import TextKey, text_key
 from .title_display import current_style, search_title, sort_title
 
 Say = Callable[[str], str]
@@ -178,10 +179,10 @@ def _formatted(text: str, options: GroupOptions) -> str:
     return text
 
 
-def _order(text: str) -> tuple[bool, Decimal, str]:
+def _order(text: str) -> tuple[bool, Decimal, TextKey]:
     """Sort numbers by size, then other text by letter."""
     number = _number(text)
-    return number is None, number if number is not None else Decimal(0), text.casefold()
+    return number is None, number if number is not None else Decimal(0), text_key(text)
 
 
 def _value_reader(

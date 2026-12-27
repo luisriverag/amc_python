@@ -474,6 +474,8 @@ class CatalogWebState:
         self.script_options: dict[tuple[str, str], dict[str, int]] = {}
         self.recent_scripts: dict[str, tuple[str, ...]] = {}
         self.script_notice = ""
+        self._recent_scripts_path = path.parent / "web-recent-scripts.json"
+        self._load_persisted_recent_scripts()
         self.pending: dict[str, PendingChange] = {}
         self.service = CatalogService(path)
         self.service.picture_folders = picture_folders
@@ -491,6 +493,27 @@ class CatalogWebState:
             if view is None or view.full_catalog is not self.service.catalog:
                 view = self._reader = ReaderView(self.service)
             return view
+
+    def _load_persisted_recent_scripts(self) -> None:
+        try:
+            import json as _json
+            data = _json.loads(self._recent_scripts_path.read_text(encoding="utf-8"))
+            if isinstance(data, list):
+                self.recent_scripts["_global"] = tuple(str(s) for s in data[:20] if isinstance(s, str))
+        except (OSError, ValueError):
+            pass
+
+    def persist_recent_scripts(self) -> None:
+        try:
+            import json as _json
+            merged: list[str] = list(dict.fromkeys(
+                name for names in self.recent_scripts.values() for name in names
+            ))[:20]
+            self._recent_scripts_path.write_text(
+                _json.dumps(merged, ensure_ascii=False), encoding="utf-8"
+            )
+        except OSError:
+            pass
 
     def outside_pictures(self) -> int:
         """Count the movies whose picture this server does not show because of its folder."""
@@ -3012,7 +3035,10 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             numbers = params.get("numbers", [""])[0]
             notice, state.script_notice = state.script_notice, ""
             tools = f"<p role='alert'>{html.shown(notice)}</p>" if notice else ""
-            tools += manager_tools(state.recent_scripts.get(session or "", ()), scripts, csrf)
+            session_recent = state.recent_scripts.get(session or "", ())
+            global_recent = state.recent_scripts.get("_global", ())
+            combined_recent = tuple(dict.fromkeys((*session_recent, *global_recent)))
+            tools += manager_tools(combined_recent, scripts, csrf)
             if not scripts:
                 self._editor_page(
                     "Script Manager", f"<p>No scripts are installed on this server.</p>{tools}"
@@ -3327,6 +3353,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             )
             ScriptFiles(file_inputs, file_outputs)  # Report a bad allowance once, before any movie.
             remember_recent(state.recent_scripts, session, path.name)
+            state.persist_recent_scripts()
 
             def compute(job):
                 previews: list[ScriptMergePreview] = []

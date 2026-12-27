@@ -95,7 +95,7 @@ The most useful work comes first. The checklist names the exact controls.
 8. ~~**Portable collection**~~ — done: `/manage/portable`.
 9. ~~**Catalog sync on the web**~~ — done: `/manage/sync-start` prepares copies; `/manage/sync` shows differences with per-row choice selects and applies them.
 10. ~~**Search site links per movie**~~ — done: detail page already shows links; `/manage/search-sites` lets editors configure them without restarting.
-11. **Script Manager:** stop at each script message on the web, and keep recent scripts on the web between sessions.
+11. ~~**Script Manager (persist recent scripts)**~~ — done: recent scripts are saved to `web-recent-scripts.json` after each run and loaded on startup; the script manager page merges session-local and global recent lists. Still open: interactive stop-at-message mode (requires a push channel from the server).
 12. **Pictures from media files:** turn the pictures of a media import into Extras.
 13. **Media details:** read languages, subtitles and channels of AVI files and discs.
 14. ~~**Import review (NFO folder)**~~ — done: `/manage/import-nfo` scans a folder (optionally recursive) for `.nfo`/`.xml` files, previews the found movies, and merges them. Importing from a database (e.g. IMDB CSV or DVD Profiler XML) already works via the existing `/manage/import` upload form.

@@ -9,6 +9,8 @@ PICTURE_VIEWER_TEXTS = (
     "Close",
     "Picture unavailable",
     "Copy picture",
+    "Picture copied in this tab. Choose Paste picture at the destination.",
+    "Picture preview",
     "Paste picture",
     "Picture copied",
     "Use the picture’s context menu to copy it, or download the picture.",
@@ -39,7 +41,14 @@ button.open-picture.cover {width:100%;background:#dce6ef}
 """
 
 PICTURE_VIEWER_SCRIPT = r"""
+// Keep only a local route when clipboard access is unavailable on LAN HTTP.
+// Paste must fetch the image again with the current session's permissions.
+const pictureClipboard = "amc-picture-source";
+const picturePath = /^\/poster\/\d+(?:\/extra\/\d+)?$/;
 async function copyCatalogPicture(img) {
+  const path = img.getAttribute("src");
+  if (!picturePath.test(path)) return;
+  try { sessionStorage.removeItem(pictureClipboard); } catch {}
   try {
     if (!navigator.clipboard?.write || !window.ClipboardItem) throw new Error();
     const png = async () => {
@@ -54,11 +63,31 @@ async function copyCatalogPicture(img) {
     await navigator.clipboard.write([new ClipboardItem({"image/png": png()})]);
     window.alert(say("Picture copied"));
   } catch {
-    window.alert(say("Use the picture’s context menu to copy it, or download the picture."));
+    try {
+      sessionStorage.setItem(pictureClipboard, path);
+      window.alert(say("Picture copied in this tab. Choose Paste picture at the destination."));
+    } catch {
+      window.alert(say("Use the picture’s context menu to copy it, or download the picture."));
+    }
   }
 }
 async function pasteCatalogPicture(zone) {
   if (!zone) return;
+  let source;
+  try { source = sessionStorage.getItem(pictureClipboard); } catch {}
+  if (picturePath.test(source)) {
+    try {
+      const response = await fetch(source, {redirect:"error", cache:"no-store"});
+      if (!response.ok) throw new Error();
+      const blob = await response.blob();
+      if (!blob.type.startsWith("image/")) throw new Error();
+      const name = source.slice(1).replaceAll("/", "-") + "." + blob.type.split("/")[1];
+      stageCatalogPicture(zone, new File([blob], name, {type:blob.type}));
+    } catch {
+      window.alert(say("Picture unavailable"));
+    }
+    return;
+  }
   try {
     if (!navigator.clipboard?.read) throw new Error();
     for (const item of await navigator.clipboard.read()) {
@@ -117,22 +146,54 @@ function showCatalogPictureDrop(dialog, zone, file, pasted) {
 }
 document.addEventListener("paste", event => {
   if (event.defaultPrevented || event.target.closest("textarea, [contenteditable], input:not([type=checkbox],[type=file])")) return;
-  const zone = event.target.closest("[data-drop-number], [data-picture-form]");
+  const zone = event.target.closest("[data-drop-number], [data-picture-form]") ||
+    document.querySelector("[data-extra-upload]");
   const image = [...(event.clipboardData?.files || [])].find(file => file.type.startsWith("image/"));
   if (!zone || !image) return;
   event.preventDefault();
   stageCatalogPicture(zone, image);
 });
-for (const form of document.querySelectorAll("[data-picture-form]")) {
+for (const form of document.querySelectorAll("[data-picture-form], [data-extra-upload]")) {
   const paste = document.createElement("button");
   paste.type = "button";
   paste.textContent = say("Paste picture");
   paste.onclick = () => pasteCatalogPicture(form);
-  form.querySelector("input[type=file]").closest("label").after(paste);
+  const picker = form.querySelector("input[type=file]");
+  picker.closest("label").after(paste);
+  if (!form.hasAttribute("data-extra-upload")) continue;
+  const preview = new Image();
+  preview.alt = say("Picture preview");
+  preview.hidden = true;
+  preview.style.cssText = "max-height:12rem;max-width:100%;object-fit:contain";
+  const clear = document.createElement("button");
+  clear.type = "button";
+  clear.textContent = say("Cancel");
+  clear.hidden = true;
+  clear.onclick = () => {
+    picker.value = "";
+    picker.dispatchEvent(new Event("change"));
+  };
+  paste.after(preview, clear);
+  picker.addEventListener("change", () => {
+    if (preview.src) URL.revokeObjectURL(preview.src);
+    preview.removeAttribute("src");
+    const file = picker.files[0];
+    clear.hidden = !file;
+    preview.hidden = !file || !file.type.startsWith("image/");
+    if (!preview.hidden) preview.src = URL.createObjectURL(file);
+  });
+  for (const img of document.querySelectorAll("main a[href^='/poster/'] img")) {
+    if (!picturePath.test(img.getAttribute("src"))) continue;
+    const copy = document.createElement("button");
+    copy.type = "button";
+    copy.textContent = say("Copy picture");
+    copy.onclick = () => copyCatalogPicture(img);
+    img.closest("a").after(copy);
+  }
 }
 function openCatalogPicture(img) {
   const path = img?.getAttribute("src");
-  if (!/^\/poster\/\d+(?:\/extra\/\d+)?$/.test(path) || document.getElementById("picture-viewer")) return;
+  if (!picturePath.test(path) || document.getElementById("picture-viewer")) return;
   const dialog = document.createElement("dialog");
   dialog.id = "picture-viewer";
   dialog.setAttribute("aria-label", say("View picture"));

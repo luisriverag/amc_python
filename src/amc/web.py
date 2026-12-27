@@ -28,7 +28,14 @@ from urllib.parse import parse_qs, urlencode, urlparse
 
 from PIL import Image
 
-from . import proxy, web_backups, web_collections, web_extra_values, web_maintenance
+from . import (
+    proxy,
+    web_backups,
+    web_collections,
+    web_extra_values,
+    web_import_review,
+    web_maintenance,
+)
 from . import web_html as html
 from .advanced_search import search_movies
 from .application import CatalogService
@@ -168,7 +175,7 @@ from .web_inline import INLINE_CSS, INLINE_SCRIPT, INLINE_TEXTS, cell_attributes
 from .web_loans import change_loans, loans_page
 from .web_local_media import MEDIA_CSS, MEDIA_SCRIPT, MEDIA_TEXTS, local_media
 from .web_mobile import BARCODE_SCRIPT, offline_copy
-from .web_movie_editor import MOVIE_EDITOR_CSS, MOVIE_EDITOR_SCRIPT
+from .web_movie_editor import MOVIE_EDITOR_CSS, MOVIE_EDITOR_SCRIPT, MOVIE_EDITOR_TEXTS
 from .web_picture_viewer import PICTURE_VIEWER_CSS, PICTURE_VIEWER_SCRIPT, PICTURE_VIEWER_TEXTS
 from .web_readers import block_reader, readers_page
 from .web_remember import choices_cookie, read_choices
@@ -321,6 +328,7 @@ class PendingChange:
     action: str
     incoming: Catalog
     policy: dict[str, Any]
+    row_options: dict[str, str] | None = None
 
 
 _APP_FILES = {
@@ -586,7 +594,15 @@ class CatalogWebState:
                     self.reload_error = None
             return self.service
 
-    def stage(self, session: str, action: str, incoming: Catalog, policy: dict[str, Any]) -> str:
+    def stage(
+        self,
+        session: str,
+        action: str,
+        incoming: Catalog,
+        policy: dict[str, Any],
+        *,
+        row_options: dict[str, str] | None = None,
+    ) -> str:
         now = time.monotonic()
         self.pending = {
             key: value for key, value in self.pending.items() if now - value.created < 600
@@ -594,7 +610,9 @@ class CatalogWebState:
         if len(self.pending) >= 8:
             del self.pending[next(iter(self.pending))]
         token = secrets.token_urlsafe(24)
-        self.pending[token] = PendingChange(session, now, self._version, action, incoming, policy)
+        self.pending[token] = PendingChange(
+            session, now, self._version, action, incoming, policy, row_options
+        )
         return token
 
     def pending_change(self, session: str, token: str) -> PendingChange:
@@ -2021,6 +2039,7 @@ main .catalog-tools details>div {{display:grid;grid-template-columns:repeat(auto
 {MEDIA_CSS}
 {DISPLAY_CSS}
 {DESKTOP_CSS}
+{web_import_review.REVIEW_CSS}
 </style><script src='/catalog-keys.js' defer></script></head><body{body_attributes()}>{body}</body></html>""")
 
 
@@ -2028,6 +2047,8 @@ main .catalog-tools details>div {{display:grid;grid-template-columns:repeat(auto
 _SCRIPT_TEXTS = (
     *COMMAND_TEXTS,
     *DESKTOP_TEXTS,
+    *MOVIE_EDITOR_TEXTS,
+    "Search template tags",
     *INLINE_TEXTS,
     *PICTURE_VIEWER_TEXTS,
     *MEDIA_TEXTS,
@@ -2368,6 +2389,7 @@ if (sizing) {
   table.addEventListener("toggle", () => { if (sizes.size) paint(); }, true);
 }
 """
+    + web_import_review.REVIEW_SCRIPT
     + DESKTOP_SCRIPT
     + WORKSPACE_SCRIPT
     + FILTER_SCRIPT
@@ -2376,7 +2398,11 @@ if (sizing) {
 const finder = document.getElementById("field-finder");
 if (finder) {
   const form = finder.form;
-  const snapshot = () => new URLSearchParams(new FormData(form)).toString();
+  const snapshot = () => {
+    const values = new URLSearchParams(new FormData(form));
+    values.sort(); // Moving a custom field does not change the movie.
+    return values.toString();
+  };
   const initialDraft = snapshot();
   let dirty = false;
   function warnBeforeLeaving(event) {
@@ -2430,11 +2456,42 @@ for (const code of document.querySelectorAll(".search-help code[data-insert]")) 
     const text = code.dataset.insert;
     const start = target.selectionStart ?? target.value.length;
     target.setRangeText(text, start, start, "end");
+    target.dispatchEvent(new Event("input", {bubbles:true}));
     const cursor = start + Number(code.dataset.cursor ?? text.length);
     target.focus();
     target.setSelectionRange(cursor, cursor);
   });
   code.replaceWith(button);
+}
+const tags = document.querySelector(".search-help[data-insert-into=template]");
+if (tags) {
+  const filter = document.createElement("input");
+  filter.type = "search";
+  filter.placeholder = say("Search template tags");
+  filter.setAttribute("aria-label", filter.placeholder);
+  const groups = [...tags.querySelectorAll("ul")];
+  const count = document.createElement("output");
+  count.setAttribute("aria-live", "polite");
+  tags.querySelector("summary").after(filter, count);
+  filter.oninput = () => {
+    const term = filter.value.trim().toUpperCase();
+    let matches = 0;
+    for (const list of groups) {
+      let visible = 0;
+      for (const entry of list.children) {
+        entry.hidden = !entry.textContent.toUpperCase().includes(term);
+        if (!entry.hidden) visible++;
+      }
+      list.hidden = list.previousElementSibling.hidden = visible === 0;
+      matches += visible;
+    }
+    count.textContent = " " + matches;
+  };
+  filter.onkeydown = event => {
+    if (event.key !== "Enter" || event.isComposing) return;
+    event.preventDefault();
+    tags.querySelector("li:not([hidden]) button")?.click();
+  };
 }
 const batch = document.getElementById("batch-selection");
 if (batch) {
@@ -4203,29 +4260,13 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             )
             if notes:
                 notes = f"<section><h2>Notes about this file</h2><ul>{notes}</ul></section>"
-            rows = "".join(
-                f"<tr><td>{html.escape(shown_title(movie))}</td><td>{movie.year or ''}</td>"
-                f"<td>{html.escape(movie.file_path)}</td></tr>"
-                for movie in list(incoming)[:50]
-            )
-            table = (
-                "<div class='table-scroll'><table><caption class='sr-only'>Preview movies</caption>"
-                "<thead><tr><th scope='col'>Movie</th><th scope='col'>Year</th>"
-                "<th scope='col'>Path</th></tr></thead>"
-                f"<tbody>{rows}</tbody></table></div>"
-                if rows
-                else ""
-            )
-            remaining = max(0, len(incoming) - 50)
-            tail = f"<p>{remaining} more movies</p>" if remaining else ""
-            confirm = post_form(
-                "/manage/apply",
-                csrf,
-                f"<input type='hidden' name='preview' value='{token}'><button>Apply changes</button>",
+            change = state.pending[token]
+            table = web_import_review.table(
+                incoming, csrf, token, change.policy.get("plan"), change.row_options is not None
             )
             self._editor_page(
                 "Preview catalog changes",
-                f"<p>{summary}</p>{notes}{table}{tail}{confirm}",
+                f"<p>{summary}</p>{notes}{table}",
                 cookie=cookie,
             )
 
@@ -4322,7 +4363,16 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 self._editor_page("HTML template preview", body, status=status)
                 return None
             if path == "/manage/import":
-                if jellyfin is not None:
+                if form.get("revise") == "1":
+                    previous = form.get("preview", "")
+                    staged = state.pending_change(session, previous)
+                    policy = web_import_review.revise(staged.row_options, staged.incoming, form)
+                    incoming, mode, options, diff = preview_catalog_import(
+                        service, staged.incoming, policy
+                    )
+                    del state.pending[previous]
+                    cookie = None
+                elif jellyfin is not None:
                     # Use stable source IDs even when Jellyfin changes its listing order.
                     policy = {
                         "match": "source",
@@ -4340,6 +4390,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     )
                     cookie = None
                 else:
+                    policy = form
                     if "catalog" not in uploads:
                         raise ValueError("Choose a catalog file.")
                     incoming, mode, options, diff = preview_catalog_import(
@@ -4351,7 +4402,13 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     if mode != "replace"
                     else f"Replace the current catalog with {diff['total']} movies."
                 )
-                token = state.stage(session, mode, incoming, options)
+                token = state.stage(
+                    session,
+                    mode,
+                    incoming,
+                    options,
+                    row_options=web_import_review.row_options(policy, incoming),
+                )
                 self._preview_catalog(token, incoming, csrf, summary, cookie=cookie)
                 return None
             if path == "/manage/media":

@@ -786,4 +786,11 @@ MANAGE_TEXTS = {
     "Relink": ("Volver a vincular", "Relier"),
     "Ambiguous": ("Ambiguo", "Ambigu"),
     "Same size": ("Mismo tamaño", "Même taille"),
+    "Source row": ("Fila de origen", "Ligne source"),
+    "Auto size columns": ("Ajustar ancho de columnas", "Ajuster la largeur des colonnes"),
+    "Reset columns": ("Restablecer columnas", "Réinitialiser les colonnes"),
+    "Preview selected rows": (
+        "Previsualizar filas seleccionadas",
+        "Aperçu des lignes sélectionnées",
+    ),
 }

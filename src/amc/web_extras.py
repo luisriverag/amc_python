@@ -299,7 +299,7 @@ def extras_page(
         + _storage_choice()
         + "<button name='action' value='upload-new'>Create Extras</button>"
         "<p>Each picture becomes an Extra with the name of its file.</p>",
-        attributes="enctype='multipart/form-data' class='workflow-form'",
+        attributes="enctype='multipart/form-data' class='workflow-form' data-extra-upload",
     )
     return (
         f"<p><a href='/edit/{movie.number}'>Back to movie editor</a></p>"
@@ -359,7 +359,7 @@ def extra_page(
         # XML records can only link to a picture file.
         + _storage_choice(stored=row.fragment is None)
         + "<button name='action' value='upload'>Save picture</button>",
-        attributes="enctype='multipart/form-data' class='workflow-form'",
+        attributes="enctype='multipart/form-data' class='workflow-form' data-extra-upload",
     )
     edit = post_form(
         here,

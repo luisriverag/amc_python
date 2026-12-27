@@ -66,3 +66,46 @@ def test_movie_editor_sections_and_recovery(tmp_path, enhanced):
         saved = load(service.path).get(14)
         assert (saved.title, saved.year, saved.comments) == ("New movie", 1999, "Retained draft")
         browser.close()
+
+
+@pytest.mark.skipif(not shutil.which("chromium"), reason="requires system Chromium")
+def test_custom_field_layout(tmp_path):
+    playwright = pytest.importorskip("playwright.sync_api")
+    service = CatalogService(tmp_path / "movies.json")
+    for tag, kind in [("Shelf", "ftString"), ("Notes", "ftText")]:
+        service.add_custom_field_definition(namespace="native", tag=tag, label=tag, field_type=kind)
+    service.add(Movie(title="Original"))
+    with web_server(service.path) as (_, request), playwright.sync_playwright() as driver:
+        base = f"http://127.0.0.1:{request.port}"
+        browser = driver.chromium.launch(executable_path=shutil.which("chromium"))
+        page = browser.new_page()
+        page.set_default_timeout(4000)
+        page.goto(base + "/login")
+        page.locator("[name=secret]").fill("test-editor-secret")
+        page.locator("[name=secret]").press("Enter")
+        page.wait_for_url(base + "/")
+        page.goto(base + "/edit/1")
+        tab = page.get_by_role("tab", name="Custom fields")
+        tab.click()
+        page.get_by_text("Arrange fields", exact=True).click()
+        page.get_by_role("button", name="Move up · Notes").click()
+        page.get_by_role("button", name="Full width · Notes").click()
+        page.get_by_role("button", name="Fit text · Notes").click()
+        page.reload()
+        tab.click()
+        assert page.locator(".custom-entry").first.locator("[name=custom_1]").count()
+        page.set_viewport_size({"width": 360, "height": 780})
+        notes = page.locator(".custom-entry.wide textarea")
+        notes.fill("Long notes " * 40)
+        assert notes.evaluate("e => e.scrollHeight <= e.clientHeight")
+        page.locator("[name=custom_0]").fill("Room A")
+        assert page.evaluate("document.body.scrollWidth <= innerWidth")
+        page.get_by_text("Arrange fields", exact=True).click()
+        page.get_by_text("Reset layout", exact=True).click()
+        assert page.locator(".custom-entry").first.locator("[name=custom_0]").count()
+        with page.expect_response(lambda r: r.request.method == "POST") as response:
+            notes = page.locator("[name=custom_1]")
+            notes.press("Control+s")
+        assert response.value.status == 303
+        assert load(service.path).get(1).extras["Shelf"] == "Room A"
+        browser.close()

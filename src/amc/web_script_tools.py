@@ -489,47 +489,106 @@ def back(folder: Path, name: str, review: BackReview, form: Mapping[str, str]) -
     go_back(folder, name, review, replace_changed=form.get("replace") == "1")
 
 
-# Keep the original text area for editing, composition, copying and form submission.
-# Build a line-numbered companion view from text nodes, including for untrusted HTML.
+# The native textarea owns the selection, clipboard, undo, IME and form value.
+# The separate painted layer is inert, including when editing untrusted HTML.
 SOURCE_COLORS = r"""
 for (const editor of document.querySelectorAll("textarea.script-source, textarea#template")) {
-  const panel = document.createElement("details");
-  const heading = document.createElement("summary");
-  heading.textContent = texts["Syntax colors"];
-  const view = document.createElement("pre");
-  view.tabIndex = 0;
-  view.style.cssText = "background:#fff;color:#17212b;padding:.75rem;max-height:22rem;overflow:auto";
-  panel.style.cssText = "max-width:100%;width:min(78vw,62rem);min-width:0";
-  panel.append(heading, view);
-  editor.closest("label").after(panel);
+  const label = editor.closest("label");
+  const style = document.createElement("style");
+  style.textContent = `
+    .source-label { display:grid; gap:.3rem; min-width:0; width:100% }
+    .source-box { display:flex; position:relative; min-width:0; width:100%; background:#fff;
+                  border:1px solid #687c8d; border-radius:.4rem }
+    .source-box > span, .source-box > textarea {
+      font:normal 14px/21px ui-monospace,Consolas,monospace !important;
+      font-variant-ligatures:none !important; letter-spacing:normal; tab-size:4;
+      white-space:pre; overflow-wrap:normal; padding:8px; margin:0;
+      border:0; border-radius:0; text-align:left; direction:ltr; box-sizing:border-box
+    }
+    .source-box > span { position:absolute; top:0; pointer-events:none; user-select:none;
+                         overflow:hidden; color:#17212b }
+    .source-box > .source-lines { left:0; width:var(--gutter); text-align:right;
+                                  background:#edf1f5; color:#54677b }
+    .source-box > .source-paint { left:var(--gutter) }
+    .source-paint::after { content:"\\200b" }
+    .source-box > textarea { margin-left:var(--gutter); width:calc(100% - var(--gutter));
+                             resize:vertical; overflow:auto; position:relative;
+                             background:transparent; color:transparent; caret-color:#17212b }
+    .source-box > textarea::selection { background:#bad9f8; color:#17212b }
+    .source-box.plain > textarea { background:#fff; color:#17212b }
+    .source-box.plain > .source-paint { visibility:hidden }
+    .source-comment { color:#456345 }
+    .source-string { color:#963520 }
+    .source-keyword { color:#254cb1 }
+    .source-number { color:#7140a6 }
+  `;
+  document.head.append(style);
+  const toggle = document.createElement("label");
+  const enabled = document.createElement("input");
+  enabled.type = "checkbox";
+  enabled.checked = true;
+  toggle.append(enabled, " ", texts["Syntax colors"]);
+  label.classList.add("source-label");
+  label.after(toggle);
+  const box = document.createElement("span");
+  box.className = "source-box";
+  editor.before(box);
+  const lines = document.createElement("span");
+  lines.className = "source-lines";
+  const view = document.createElement("span");
+  view.className = "source-paint";
+  for (const layer of [lines, view]) layer.setAttribute("aria-hidden", "true");
+  box.append(lines, view, editor);
+  editor.wrap = "off";
+  editor.spellcheck = false;
+  editor.autocapitalize = "off";
   const tokens = editor.id === "template"
-    ? /(<!--.*?-->)|(\$\$[\w]+)|(<\/?[\w:-]+[^<>]*>)/gi
-    : /(\/\/.*|\{[^{}]*\}|\(\*.*?\*\))|('[^']*')|\b(begin|end|if|else|then|case|of|for|to|downto|do|while|repeat|until|try|except|finally|function|procedure|program|uses|unit|const|var|true|false|and|or|not|exit|break|continue)\b|\b\d+\b/gi;
+    ? /(<!--[\s\S]*?(?:-->|$))|(\$\$\w+)|(<\/?[\w:-]+[^<>]*>)/gi
+    : /(\/\/.*|\{[^}]*\}?|\(\*[\s\S]*?(?:\*\)|$))|('(?:''|[^'\n])*'?)|\b(begin|end|if|else|then|case|of|for|to|downto|do|while|repeat|until|try|except|finally|function|procedure|program|uses|unit|const|var|true|false|and|or|not|exit|break|continue|type|array|record|div|mod|in|nil)\b|\b\d+(?:\.\d+)?\b/gi;
+  const contrast = matchMedia("(forced-colors: active)");
+  let composing = false;
+  function align() {
+    view.style.width = editor.clientWidth + "px";
+    view.style.height = lines.style.height = editor.clientHeight + "px";
+    view.scrollLeft = editor.scrollLeft;
+    view.scrollTop = lines.scrollTop = editor.scrollTop;
+  }
   function paint() {
-    view.replaceChildren();
-    if (!panel.open) return;
-    const lines = editor.value.split("\n");
-    const width = String(lines.length).length;
-    const content = document.createDocumentFragment();
-    lines.forEach((line, i) => {
-      content.append(String(i + 1).padStart(width) + "  ");
+    const source = editor.value;
+    const count = source.split("\n").length;
+    if (lines.dataset.count !== String(count)) {
+      lines.dataset.count = count;
+      lines.textContent = Array.from({length:count}, (_, i) => i + 1).join("\n");
+      box.style.setProperty("--gutter", (22 + String(count).length * 10) + "px");
+    }
+    // Fall back to the normal editor for very large scripts and native composition.
+    enabled.disabled = contrast.matches || source.length > 250000;
+    const plain = composing || enabled.disabled || !enabled.checked;
+    box.classList.toggle("plain", plain);
+    if (!plain) {
+      const content = document.createDocumentFragment();
       let offset = 0;
-      for (const match of line.matchAll(tokens)) {
+      for (const match of source.matchAll(tokens)) {
         const span = document.createElement("span");
-        span.style.color = match[1] ? "#456345" : match[2] ? "#963520" : "#254cb1";
+        span.className = match[1] ? "source-comment" : match[2] ? "source-string"
+          : match[3] ? "source-keyword" : "source-number";
         span.textContent = match[0];
-        content.append(line.slice(offset, match.index), span);
+        content.append(source.slice(offset, match.index), span);
         offset = match.index + match[0].length;
       }
-      content.append(line.slice(offset) + "\n");
-    });
-    view.append(content);
+      content.append(source.slice(offset));
+      view.replaceChildren(content);
+    }
+    align();
   }
-  panel.addEventListener("toggle", paint);
-  let timer;
-  editor.addEventListener("input", () => {
-    clearTimeout(timer);
-    if (panel.open) timer = setTimeout(paint, 150);
-  });
+  editor.addEventListener("input", paint);
+  editor.addEventListener("compositionstart", () => { composing = true; paint(); });
+  editor.addEventListener("compositionend", () => { composing = false; paint(); });
+  editor.addEventListener("scroll", align);
+  enabled.addEventListener("change", paint);
+  contrast.addEventListener("change", paint);
+  window.addEventListener("pageshow", paint);
+  new ResizeObserver(align).observe(editor);
+  paint();
 }
 """

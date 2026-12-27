@@ -75,3 +75,37 @@ def test_catalog_template_links_and_ambiguous_names(tmp_path):
     assert local_card(catalog) == "First $$ITEM_YEAR"
     (folder / "Two.html").write_text("Second $$ITEM_YEAR")
     assert not local_card(catalog)
+
+
+def test_insert_export_tags(tmp_path):
+    import shutil
+
+    import pytest
+    from test_access_table import web_server
+
+    if not shutil.which("chromium"):
+        pytest.skip("requires Chromium")
+    playwright = pytest.importorskip("playwright.sync_api")
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(Movie(title="Film"))
+    with web_server(service.path) as (_, request), playwright.sync_playwright() as driver:
+        base = f"http://127.0.0.1:{request.port}"
+        browser = driver.chromium.launch(executable_path=shutil.which("chromium"))
+        page = browser.new_page()
+        page.set_default_timeout(4000)
+        page.goto(base + "/login")
+        page.locator("[name=secret]").fill("test-editor-secret")
+        page.locator("[name=secret]").press("Enter")
+        page.wait_for_url(base + "/")
+        page.goto(base + "/manage/template")
+        page.locator("[data-insert-into=template] summary").click()
+        field = page.get_by_placeholder("Search template tags")
+        editor = page.locator("#template")
+        editor.fill("")
+        result = ""
+        for tag in ("fileindiv", "picturefilename", "picturefilename_np"):
+            field.fill(tag)
+            field.press("Enter")
+            result += "$$ITEM_" + tag.upper()
+            assert editor.input_value() == result
+        browser.close()

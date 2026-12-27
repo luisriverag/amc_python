@@ -1,6 +1,19 @@
 """Progressive enhancement for the movie form. All fields submit together."""
 
+MOVIE_EDITOR_TEXTS = ("Arrange fields", "Reset layout", "Full width", "Fit text", "Move down")
+
 MOVIE_EDITOR_CSS = """
+.field-layout,.custom-entry.wide {grid-column:1/-1}
+.custom-entry {min-width:0;display:grid;align-content:start;gap:.45rem}
+.field-layout,.arranging .field-buttons {display:flex;flex-wrap:wrap;gap:.35rem}
+.field-buttons {display:none}
+.arranging .custom-entry {border:1px dashed var(--line);border-radius:.5rem;padding:.45rem}
+.arranging .field-buttons button {font-size:.85rem;padding:.35rem .55rem}
+.field-buttons [draggable] {cursor:grab}
+.editor-form .field-layout [aria-pressed=true],.field-buttons [aria-pressed=true] {
+  outline:2px solid var(--accent);outline-offset:-2px;font-weight:700
+}
+
 .movie-tabs {display:flex;flex-wrap:wrap;gap:.3rem;align-items:stretch}
 .movie-tabs button {min-height:44px;background:var(--paper);color:var(--accent);border:1px solid var(--line);border-radius:.45rem}
 .movie-tabs button[aria-selected=true] {background:var(--accent);color:white;font-weight:650;border-bottom:4px solid currentColor}
@@ -59,6 +72,126 @@ MOVIE_EDITOR_SCRIPT = """
   }
   sections[0].before(strip);
   activate(0);
+  const revision = form.elements.namedItem("custom_revision");
+  if (revision) {
+    const panel = revision.closest("fieldset");
+    const key = "fields-" + revision.value;
+    const saved = desktopPrefs.read(key, []);
+    const items = [];
+    const bar = document.createElement("div");
+    bar.className = "field-layout";
+    const toggle = desktopButton(say("Arrange fields"), () => {
+      const open = panel.classList.toggle("arranging");
+      toggle.setAttribute("aria-pressed", String(open));
+      reset.hidden = !open;
+    });
+    toggle.setAttribute("aria-pressed", "false");
+    const reset = desktopButton(say("Reset layout"), () => {
+      items.sort((a,b) => a.index - b.index);
+      for (const item of items) {
+        item.width.setAttribute("aria-pressed", "false");
+        item.grow?.setAttribute("aria-pressed", "false");
+      }
+      display();
+    });
+    reset.hidden = true;
+    bar.append(toggle, reset);
+    panel.querySelector("legend").after(bar);
+    let dragged;
+    for (const label of panel.querySelectorAll(":scope > label")) {
+      const name = label.control.name;
+      if (name.endsWith("_add")) continue;
+      const title = label.firstChild.textContent.trim();
+      const box = document.createElement("div");
+      box.className = "custom-entry";
+      const actions = document.createElement("div");
+      actions.className = "field-buttons";
+      const item = {box, name, index:items.length};
+      items.push(item);
+      const option = (text, icon, run) => {
+        const button = desktopButton(icon, run);
+        button.title = say(text);
+        button.setAttribute("aria-label", button.title + " · " + title);
+        actions.append(button);
+        return button;
+      };
+      function move(delta) {
+        const i = items.indexOf(item);
+        const next = i + delta;
+        if (next < 0 || next >= items.length) return;
+        items.splice(i, 1);
+        items.splice(next, 0, item);
+        display();
+        (delta < 0 && next || next === items.length - 1 ? item.up : item.down).focus();
+      }
+      const handle = option("Arrange fields", "⠿", () => item.width.focus());
+      handle.draggable = true;
+      handle.ondragstart = event => {
+        dragged = item;
+        event.dataTransfer.setData("text/plain", title);
+        event.dataTransfer.effectAllowed = "move";
+      };
+      handle.ondragend = () => { dragged = null; };
+      box.ondragover = event => { if (dragged) event.preventDefault(); };
+      box.ondrop = event => {
+        if (!dragged || dragged === item) return;
+        event.preventDefault();
+        const from = items.indexOf(dragged);
+        const to = items.indexOf(item);
+        items.splice(from, 1);
+        items.splice(to, 0, dragged);
+        dragged = null;
+        display();
+      };
+      item.up = option("Move up", "↑", () => move(-1));
+      item.down = option("Move down", "↓", () => move(1));
+      const config = Array.isArray(saved) && saved.find(value => value?.name === name);
+      function setting(text, active) {
+        const button = option(text, say(text), () => {
+          button.setAttribute("aria-pressed", String(button.getAttribute("aria-pressed") !== "true"));
+          display();
+          button.focus();
+        });
+        button.setAttribute("aria-pressed", String(active === true));
+        return button;
+      }
+      item.width = setting("Full width", config?.wide);
+      if (label.control.tagName === "TEXTAREA") {
+        item.grow = setting("Fit text", config?.grow);
+        label.control.addEventListener("input", () => resize(item));
+      }
+      box.append(actions, label);
+      const extra = form.elements.namedItem(name + "_add");
+      if (extra) box.append(extra.closest("label"));
+    }
+    function resize(item) {
+      if (!item.grow) return;
+      const input = item.box.querySelector("textarea");
+      input.style.height = "";
+      if (input.offsetWidth && item.grow.getAttribute("aria-pressed") === "true") {
+        input.style.height = (input.scrollHeight + 3) + "px";
+      }
+    }
+    function display() {
+      const preferences = items.map((item, index) => {
+        panel.append(item.box);
+        item.up.disabled = index === 0;
+        item.down.disabled = index === items.length - 1;
+        const wide = item.width.getAttribute("aria-pressed") === "true";
+        item.box.classList.toggle("wide", wide);
+        return {name:item.name, wide, grow:item.grow?.getAttribute("aria-pressed") === "true"};
+      });
+      desktopPrefs.write(key, preferences);
+      items.forEach(resize);
+    }
+    if (Array.isArray(saved)) {
+      const order = new Map(saved.map((value,i) => [value?.name,i]));
+      items.sort((a,b) => (order.get(a.name) ?? Infinity) - (order.get(b.name) ?? Infinity));
+    }
+    display();
+    new MutationObserver(() => items.forEach(resize)).observe(panel, {attributeFilter:["hidden"]});
+    window.addEventListener("resize", () => items.forEach(resize));
+  }
   const rejected = form.elements.namedItem(form.dataset.invalidField || "");
   if (rejected) {
     reveal(rejected);

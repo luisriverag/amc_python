@@ -1,6 +1,11 @@
 """Spanish and French texts of the web pages that everyone can see."""
 
 WEB_TEXTS = {
+    "Search template tags": ("Buscar etiquetas de plantilla", "Rechercher des balises de modèle"),
+    "Arrange fields": ("Organizar campos", "Organiser les champs"),
+    "Reset layout": ("Restablecer diseño", "Réinitialiser la disposition"),
+    "Full width": ("Ancho completo", "Pleine largeur"),
+    "Fit text": ("Ajustar al texto", "Adapter au texte"),
     "Search groups": ("Buscar grupos", "Rechercher des groupes"),
     "Toggle sidebar": ("Mostrar u ocultar barra lateral", "Afficher ou masquer le panneau"),
     "Pin up to nine commands. Alt+1 through Alt+9 run them in order.": (
@@ -811,4 +816,9 @@ WEB_TEXTS = {
         "Editar un título en la tabla. Intro guarda y Esc cancela.",
         "Modifier un titre dans le tableau. Entrée enregistre et Échap annule.",
     ),
+    "Picture copied in this tab. Choose Paste picture at the destination.": (
+        "Imagen copiada en esta pestaña. Elige Pegar imagen en el destino.",
+        "Image copiée dans cet onglet. Choisissez Coller l’image à destination.",
+    ),
+    "Picture preview": ("Vista previa de la imagen", "Aperçu de l’image"),
 }

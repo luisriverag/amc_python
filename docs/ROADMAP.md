@@ -59,7 +59,7 @@ browser-downloaded macOS package remain separate acceptance checks.
 
 The [interface checklist](upstream/interface-checklist.tsv) compares every original
 control with the desktop and web. After batch 4,
-49 of 940 distinct controls are missing on the desktop and 86 on the web. When
+49 of 940 distinct controls are missing on the desktop and 71 on the web. When
 the review began, 422 were missing on the desktop. Work through these areas in order. Update the matching checklist rows and add tests with each change.
 
 | Order | Area | Work to do |

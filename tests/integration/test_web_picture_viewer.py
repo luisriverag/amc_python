@@ -84,3 +84,57 @@ def test_picture_viewer_and_confirmed_clipboard_paste(tmp_path):
         assert response.value.status == 303
         assert load(service.path).get(1).extras["native_picture_base64"]
         browser.close()
+
+
+@pytest.mark.skipif(not shutil.which("chromium"), reason="requires system Chromium")
+def test_extra_picture_clipboard_without_browser_permissions(tmp_path):
+    from amc.supplementary import paste_extras, supplementary_rows
+
+    playwright = pytest.importorskip("playwright.sync_api")
+    service = CatalogService(tmp_path / "movies.json")
+    (tmp_path / "still.png").write_bytes(png("blue"))
+    service.add(
+        paste_extras(
+            Movie(title="Source"), [{"title": "Still", "picture_path": "still.png"}], xml=False
+        )
+    )
+    service.add(paste_extras(Movie(title="Destination"), [{"title": "Target"}], xml=False))
+    before = service.path.read_bytes()
+    with web_server(service.path) as (_, request), playwright.sync_playwright() as driver:
+        base = f"http://127.0.0.1:{request.port}"
+        browser = driver.chromium.launch(executable_path=shutil.which("chromium"))
+        page = browser.new_page()
+        page.set_default_timeout(5000)
+        page.add_init_script("""Object.defineProperty(navigator, 'clipboard', {value: undefined});
+                                window.alert = text => { window.notice = text; };""")
+        page.goto(base + "/login")
+        page.locator("[name=secret]").fill("test-editor-secret")
+        page.locator("[name=secret]").press("Enter")
+        page.wait_for_url(base + "/")
+        page.goto(base + "/edit/1/extras/1")
+        page.get_by_role("button", name="Copy picture").click()
+        assert "this tab" in page.evaluate("window.notice")
+        page.goto(base + "/edit/2/extras/1")
+        form = page.locator("[data-extra-upload]")
+        paste = form.get_by_role("button", name="Paste picture")
+        preview = form.locator("img")
+        paste.click()
+        preview.wait_for()
+        assert preview.evaluate("img => img.naturalWidth") == 4
+        form.get_by_role("button", name="Cancel").click()
+        assert preview.is_hidden()
+        assert service.path.read_bytes() == before
+        paste.click()
+        preview.wait_for()
+        with page.expect_navigation():
+            form.get_by_role("button", name="Save picture").click()
+        assert page.request.get(base + "/poster/2/extra/1").body() == png("blue")
+        page.goto(base + "/edit/2/extras")
+        paste.click()
+        preview.wait_for()
+        assert len(supplementary_rows(load(service.path).get(2))) == 1
+        with page.expect_navigation():
+            form.get_by_role("button", name="Create Extras").click()
+        assert len(supplementary_rows(load(service.path).get(2))) == 2
+        assert page.request.get(base + "/poster/2/extra/2").body() == png("blue")
+        browser.close()

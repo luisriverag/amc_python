@@ -1,6 +1,7 @@
 """Browser-local CSV maps, export settings and portable print layouts."""
 
 from . import web_html as html
+from .report_design import SLOTS
 from .web_remember import REMEMBERED, SORT_SETTINGS
 
 
@@ -20,6 +21,10 @@ def presets(kind: str) -> str:
             "lang",
             "layout",
             "heading",
+            *SLOTS,
+            "point_size",
+            "report_group",
+            "group_pages",
             "covers",
             "omit_year",
             "omit_director",
@@ -90,6 +95,7 @@ for (const panel of document.querySelectorAll("[data-presets]")) {
       if (field.type === "checkbox" && typeof value === "boolean") field.checked = value;
       else if (typeof value === "string" && value.length < 65536) field.value = value;
     }
+    if (kind === "report") form.dispatchEvent(new Event("change"));
     status.textContent = say("Settings loaded");
     drawMap();
   }
@@ -159,21 +165,27 @@ for (const panel of document.querySelectorAll("[data-presets]")) {
   const message = database.querySelector("output");
   const namesList = database.querySelector("datalist");
   const tableName = input("sqlite_table");
+  const source = input("sqlite_source");
+  const picked = input("sqlite_columns");
+  const columns = database.querySelector("[data-sqlite-pick]");
+  const fields = database.querySelector("#sqlite-fields");
   let tables = new Map();
   inspectButton.hidden = false;
   inspectButton.onclick = async () => {
     const file = upload.files[0];
-    if (!file) {upload.focus();return;}
+    const named = source?.value || "";
+    if (!file && !named) {upload.focus();return;}
     const body = new FormData();
     body.append("csrf", input("csrf").value);
     body.append("inspect_tables", "1");
-    body.append("catalog", file);
+    if (named) body.append("sqlite_source", named);
+    else body.append("catalog", file);
     inspectButton.disabled = true;
     try {
       const response = await fetch(form.action,{method:"POST",body});
       if (!response.ok) throw Error();
       const result = await response.json();
-      if (upload.files[0] !== file) return;
+      if (upload.files[0] !== file || (source?.value || "") !== named) return;
       tables = new Map(Object.entries(result.tables));
       namesList.replaceChildren();
       for (const name of tables.keys()) namesList.append(new Option(name,name));
@@ -186,17 +198,50 @@ for (const panel of document.querySelectorAll("[data-presets]")) {
     finally { inspectButton.disabled=false; }
   };
   function showColumns() {
-    headings=tables.get(tableName.value) || [];
-    message.textContent = headings.length ? headings.join(", ") : [...tables.keys()].join(", ");
+    const names = tables.get(tableName.value) || [];
+    headings=names;
+    fields.replaceChildren();
+    columns.replaceChildren();
+    picked.value="";
+    picked.closest("label").hidden=!!names.length;
+    for (const control of database.querySelectorAll("input[list=sqlite-fields],input[name^=sqlite_value_]"))
+      control.value="";
+    message.textContent = names.length ? names.join(", ") : [...tables.keys()].join(", ");
+    for (const name of names) {
+      fields.append(new Option(name,name));
+      const label=document.createElement("label"), box=document.createElement("input");
+      box.type="checkbox";
+      box.checked=true;
+      box.value=name;
+      box.onchange=() => {
+        headings=Array.from(columns.querySelectorAll(":checked"), field=>field.value);
+        if (!headings.length) { box.checked=true; headings=[name]; }
+        picked.value=headings.length===names.length ? "" : headings.join("\n");
+        drawMap();
+        const mapped=form.querySelector("[data-map] input");
+        if (mapped && input("csv_columns").value) mapped.dispatchEvent(new Event("input"));
+      };
+      label.append(box, " ", name);
+      columns.append(label);
+    }
     recallMap();
   }
   tableName.addEventListener("input",showColumns);
-  upload.addEventListener("change", () => {
+  function resetDatabase() {
     tables.clear();
     namesList.replaceChildren();
-    message.textContent="";
     tableName.value="";
-    database.open=/\.(db3?|sqlite3?)$/i.test(upload.files[0]?.name || "");
+    showColumns();
+    input("sqlite_limit").value="";
+    database.open=!!source?.value || /\.(db3?|sqlite3?)$/i.test(upload.files[0]?.name || "");
+  }
+  if (source) source.addEventListener("change", () => {
+    if (source.value) upload.value="";
+    resetDatabase();
+  });
+  upload.addEventListener("change", () => {
+    if (source) source.value="";
+    resetDatabase();
   });
   async function inspect() {
     const file=upload.files[0];
@@ -238,6 +283,46 @@ for (const panel of document.querySelectorAll("[data-presets]")) {
     input(name).addEventListener("change",inspect);
   input("csv_columns").addEventListener("change",drawMap);
 }
+const fieldsPanel = document.querySelector("[data-report-fields]");
+if (fieldsPanel) {
+  const form = fieldsPanel.closest("form");
+  const slots = Array.from(fieldsPanel.querySelectorAll("[data-print-slot]"));
+  const selects = slots.map(slot => slot.querySelector("select"));
+  const reset = fieldsPanel.querySelector("[data-clear-fields]");
+  reset.hidden = false;
+  function refreshFields() {
+    const chosen = new Set(selects.map(select => select.value).filter(Boolean));
+    const last = selects.reduce((n,select,index)=>select.value ? index : n,-1);
+    form.querySelector("[data-report-defaults]").hidden = chosen.size > 0;
+    reset.disabled = !chosen.size;
+    slots.forEach((slot,index) => {
+      slot.hidden = index > last+1;
+      const select = selects[index];
+      for (const option of select.options)
+        option.disabled = chosen.has(option.value) && option.value !== select.value;
+      for (const button of slot.querySelectorAll("[data-step]")) {
+        const target = index + Number(button.dataset.step);
+        button.hidden = false;
+        button.disabled = target<0 || target>last || !select.value;
+        button.onclick = () => {
+          const other=selects[target];
+          const value=select.value;
+          select.value=other.value;
+          other.value=value;
+          refreshFields();
+          other.focus();
+        };
+      }
+    });
+  }
+  reset.onclick = () => {
+    selects.forEach(select => select.value = "");
+    refreshFields();
+    selects[0].focus();
+  };
+  form.addEventListener("change",refreshFields);
+  refreshFields();
+}
 const previewBar=document.getElementById("preview-bar");
 if (previewBar) window.addEventListener("load", () => {
   const part = name => document.getElementById("preview-"+name);
@@ -269,7 +354,7 @@ if (previewBar) window.addEventListener("load", () => {
   // Measure once, then move whole movies. The heading and images stay with their movie.
   let onPage=0;
   rows.forEach((row,index)=>{
-    if (onPage && used+sizes[index]>height) {
+    if (onPage && (row.classList.contains('group-page') || used+sizes[index]>height)) {
       const sheet=newSheet();
       holder=content.cloneNode(false);
       sheet.append(holder);

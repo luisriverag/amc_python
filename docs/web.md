@@ -16,6 +16,11 @@ For container hosting, follow the [Docker deployment guide](deployment.md).
 
 ## Catalog workspace
 
+Press **F10** for the menu bar and **Shift+F10** for the current movie’s
+actions. Up and Down move across page boundaries. The status bar shows
+the current movie and lets you jump to the first, last or a numbered page.
+Choose **Icon-only movie toolbar** in Workspace to save space.
+
 The header keeps the same navigation on catalog, movie and tool pages. Select
 **AMC Python** to return to the catalog. At small widths use **Catalog menu**.
 Preferences controls which optional links appear, the keyboard movement keys,
@@ -45,7 +50,9 @@ It can fill the first filename, title, year, total bytes and part count.
 Choose whether to overwrite values, clear an absent year, or append individual
 part sizes to Comments. With one video selected, you can also read its duration,
 resolution, codecs, audio channels and available track languages. The browser
-examines up to 8 MiB of headers for MP4, MOV, M4V, MKV, WebM and AVI.
+can skip large blocks to read track headers in MP4, MOV, M4V, MKV, WebM
+and AVI. Select companion subtitles such as `Film.es.srt` alongside one
+video to include their languages. Only their filenames are used.
 Choose the fields to fill. Clearing missing track data requires enabling both
 metadata reading and replacement. Custom fields mapped to `SizeStr` can hold
 the individual byte sizes joined with a plus sign. File size keeps the total.
@@ -390,10 +397,19 @@ review it before saving. Use the file picker when the browser blocks clipboard a
 layouts in this browser. Download a JSON preset and open it on another device
 to reuse it. Export settings can include the template source. Print layouts
 can include a heading, selected columns and poster thumbnails in HTML or RTF.
+Order up to eight standard or custom fields, set the font size and group
+movies by a field. Each group can start on a fresh page.
 Native FreeReport files are unsupported.
 
+**Scan in background** shows file progress during media import. Return to
+the media import page in the same session to resume checking the scan.
+Cancel before applying to leave the catalog unchanged. Scans expire
+after ten minutes.
+
 For a **SQLite database**, upload a closed, self-contained database under
-**Import or merge catalog**. Select **List tables**, choose a table, then
+**Import or merge catalog** or choose a configured snapshot. Select
+**List tables**, choose a table, pick columns, combine up to three filters
+with AND or OR, and optionally set the order and row limit. Then
 use the CSV column map and preview the changes. The server reads an isolated
 copy. It accepts ordinary tables and skips views, generated columns and binary
 data. Limits are 32 MiB, 50,000 rows, 100 tables and 200 columns per table.

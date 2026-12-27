@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import re
 import wave
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -913,6 +914,7 @@ def discover_media(
     max_depth: int | None = None,
     extensions: set[str] | None = None,
     max_files: int = MAX_MEDIA_FILES,
+    checkpoint: Callable[[], None] | None = None,
 ) -> list[Path]:
     """Expand files and directories deterministically with explicit bounds.
 
@@ -945,6 +947,8 @@ def discover_media(
 
         def walk(current: Path, depth: int):
             for child in sorted(current.iterdir()):
+                if checkpoint:
+                    checkpoint()
                 if child.is_dir() and not child.is_symlink():
                     if max_depth is None or depth < max_depth:
                         yield from walk(child, depth + 1)

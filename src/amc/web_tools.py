@@ -25,6 +25,8 @@ from .library_tools import REPORTS
 from .model import Movie
 from .preferences import PRINT_MARGINS, PRINT_PAPERS
 from .presentation import tag_name
+from .report_design import FIELDS as REPORT_FIELDS
+from .report_design import SLOTS as REPORT_SLOTS
 from .schema_review import FieldPlan, current_default
 from .search_sites import SearchSite, search_links
 from .sorting import SortKey, check_sort, sort_choices
@@ -590,6 +592,15 @@ def reports_form(
         f"<span><i aria-hidden='true' class='{key}'></i>{label}</span></label>"
         for key, label in (("table", "Table"), ("compact", "Compact"), ("cards", "Movie cards"))
     )
+    available = {**REPORT_FIELDS, **custom_columns(metadata)}
+    order = "".join(
+        f"<div data-print-slot><label><span>Field</span> {index} <select name='{key}'>"
+        + _options({"": "None", **available}, "")
+        + "</select></label>"
+        + "<button type='button' hidden data-step='-1' aria-label='Move up'>↑</button>"
+        + "<button type='button' hidden data-step='1' aria-label='Move down'>↓</button></div>"
+        for index, key in enumerate(REPORT_SLOTS, 1)
+    )
     return (
         f"<form action='/print' class='workflow-form'>{hidden}"
         + presets("report")
@@ -602,11 +613,23 @@ def reports_form(
         + "<fieldset><legend>Report designer</legend>"
         + text_input("heading", "Report title")
         + _box("covers", "Include posters")
+        + _choice(
+            "point_size",
+            "Font size (pt)",
+            {"": "Default", **{str(n): str(n) for n in range(8, 19)}},
+        )
+        + _choice("report_group", "Group by", {"": "None", **available})
+        + _box("group_pages", "Start each group on a new page")
+        + "<details data-report-fields><summary>Choose and order report fields</summary>"
+        + "<p>Choose up to eight fields. Leave all blank to use the report defaults.</p>"
+        + order
+        + "<button type='button' hidden data-clear-fields>Reset fields</button></details>"
+        + "<div data-report-defaults>"
         + "".join(
             _box("omit_" + name, "Hide " + name)
             for name in ("year", "director", "borrower", "category")
         )
-        + "</fieldset>"
+        + "</div></fieldset>"
         + _choice("paper", "Paper", PRINT_PAPERS)
         + _choice("margin", "Margin (mm)", map(str, PRINT_MARGINS))
         + _box("landscape", "Landscape")

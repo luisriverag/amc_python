@@ -137,3 +137,140 @@ def test_sqlite_picker_and_report_toolbar(catalog_browser, snapshot):
     page.emulate_media(media="print")
     assert not page.locator("#preview-bar").is_visible()
     assert not errors
+
+
+def test_selected_columns_filters_and_order_are_bounded(snapshot):
+    def rows(**values):
+        return web_sqlite.table_csv(snapshot, "Local films", values).decode()
+
+    assert (
+        rows(
+            sqlite_columns="Film name",
+            sqlite_sort="Year",
+            sqlite_direction="desc",
+            sqlite_limit="1",
+        )
+        == "Film name\r\nTwo\r\n"
+    )
+    filters = dict(
+        sqlite_filter_1="Year",
+        sqlite_compare_1="ge",
+        sqlite_value_1="2000",
+        sqlite_filter_2="Film name",
+        sqlite_compare_2="contains",
+        sqlite_value_2="film",
+    )
+    with pytest.raises(ValueError, match="No rows"):
+        rows(**filters)
+    assert rows(**filters, sqlite_match="any").count("\r\n") == 3
+    with pytest.raises(ValueError, match="No rows"):
+        rows(sqlite_filter_1="Film name", sqlite_value_1="Two' OR 1=1 --")
+    for options in [
+        dict(sqlite_columns="Year\nYear"),
+        dict(sqlite_columns="Copy"),
+        dict(sqlite_columns="Image"),
+        dict(sqlite_filter_1="Unknown"),
+        dict(sqlite_filter_1="Year", sqlite_compare_1="is not null;"),
+        dict(sqlite_sort="Year DESC"),
+        dict(sqlite_direction="desc;"),
+        dict(sqlite_match="all OR 1"),
+        dict(sqlite_limit="50001"),
+        dict(sqlite_limit="-1"),
+    ]:
+        with pytest.raises(ValueError):
+            rows(**options)
+
+
+def test_named_source_inspect_reload_and_apply(snapshot, tmp_path, monkeypatch):
+    file = tmp_path / "source.db"
+    monkeypatch.setenv("AMC_WEB_SQLITE_SOURCES", json.dumps({"Library": str(file)}))
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(Movie(title="Original"))
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+        page = request("/manage/import", cookie=cookie)[2]
+        assert b"Library" in page and str(file).encode() not in page
+
+        def submit(**extra):
+            return request(
+                "/manage/import",
+                cookie=cookie,
+                form={"csrf": csrf, "sqlite_source": "Library", **extra},
+            )
+
+        assert submit(inspect_tables="1", csrf="invalid")[0] == 403
+        assert submit(sqlite_source=str(file))[0] == 422
+        assert submit(sqlite_source="../source.db")[0] == 422
+        assert submit(inspect_tables="1")[0] == 200
+        assert (
+            request(
+                "/manage/import",
+                cookie=cookie,
+                form={"csrf": csrf, "sqlite_source": "Library"},
+                files={"catalog": ("x.db", snapshot)},
+            )[0]
+            == 422
+        )
+        opts = dict(
+            sqlite_table="Local films",
+            sqlite_columns="Film name",
+            sqlite_filter_1="Year",
+            sqlite_compare_1="ge",
+            sqlite_value_1="2000",
+            csv_columns="Film name=title",
+        )
+        status, _, page = submit(**opts)
+        assert status == 200 and b"Two" in page and b"One, " not in page
+        assert (
+            b"name='sqlite_source' value='Library'" in page
+            and b"name='sqlite_value_1' value='2000'" in page
+        )
+        assert b"type='file' name='catalog'" not in page
+        status, _, page = submit(**opts, reload_preview=field(page, "preview"))
+        assert status == 200
+        assert (
+            request(
+                "/manage/apply", cookie=cookie, form=dict(csrf=csrf, preview=field(page, "preview"))
+            )[0]
+            == 303
+        )
+        assert load(service.path).get(2).title == "Two" and file.read_bytes() == snapshot
+        (tmp_path / "source.db-wal").write_bytes(b"active")
+        assert submit(inspect_tables="1")[0] == 422
+        (tmp_path / "source.db-wal").unlink()
+        file.rename(tmp_path / "elsewhere.db")
+        file.symlink_to(tmp_path / "elsewhere.db")
+        status, _, page = submit(inspect_tables="1")
+        assert status == 422 and str(file).encode() not in page
+
+
+def test_browser_query_selects_columns_and_orders(catalog_browser, snapshot):
+    browser, base = catalog_browser
+    page = browser.new_page(viewport={"width": 420, "height": 800})
+    page.set_default_timeout(7000)
+    page.goto(base + "/login")
+    page.locator("[name=secret]").fill("test-editor-secret")
+    page.locator("[name=secret]").press("Enter")
+    page.wait_for_url(base + "/")
+    page.goto(base + "/manage/import")
+    page.locator("[name=catalog]").set_input_files(
+        {"name": "library.db", "mimeType": "application/octet-stream", "buffer": snapshot}
+    )
+    page.locator("[data-inspect]").click()
+    page.wait_for_function("document.querySelector('#sqlite-tables').options.length===2")
+    page.locator("[name=sqlite_table]").fill("Local films")
+    page.locator("[data-sqlite-pick]").get_by_label("Year").uncheck()
+    assert page.locator("[name=sqlite_columns]").input_value() == "Film name"
+    page.locator("[data-map] input").fill("title")
+    page.locator("[name=sqlite_filter_1]").fill("Year")
+    page.locator("[name=sqlite_compare_1]").select_option("ge")
+    page.locator("[name=sqlite_value_1]").fill("1990")
+    page.locator("[name=sqlite_sort]").fill("Year")
+    page.locator("[name=sqlite_direction]").select_option("desc")
+    page.locator("[name=sqlite_limit]").fill("1")
+    page.locator("[data-sqlite]").get_by_text("Run query", exact=True).click()
+    page.locator("[data-apply]").wait_for()
+    assert (
+        "Two" in page.locator("main").inner_text()
+        and "One," not in page.locator("main").inner_text()
+    )

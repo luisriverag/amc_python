@@ -53,6 +53,9 @@ MEDIA_TEXTS = (
     "Copy File Path",
     "No URL or media file is available for this movie.",
     "Clear missing track and video details",
+    "Select matching subtitles with the video, for example Film.es.srt or Film.en.forced.vtt.",
+    "Select a video with its subtitles.",
+    "Unmatched subtitles",
     "Fields to fill",
     "Audio channels",
     "Audio Format",
@@ -142,13 +145,41 @@ MEDIA_SCRIPT = (
     details.append(summary);
     const picker = document.createElement("input");
     picker.type = "file";
-    picker.accept = "video/*";
+    const subtitleExtensions = [".srt",".vtt",".ssa",".ass",".sub",".idx",".sup",".smi",".ttml"];
+    picker.accept = ["video/*", ...subtitleExtensions].join(",");
     picker.multiple = true;
     picker.setAttribute("aria-label", summary.textContent);
     const note = document.createElement("p");
     note.textContent = say("Files stay on this device. Review the values before saving.");
     const result = document.createElement("output");
-    details.append(note, picker, result);
+    const hint = document.createElement("p");
+    hint.textContent = say("Select matching subtitles with the video, for example Film.es.srt or Film.en.forced.vtt.");
+    const subtitleNote = document.createElement("output");
+    details.append(note, hint, picker, result, subtitleNote);
+    // Subtitle files are identified by name only. Never count them as discs or read their content.
+    function selectedFiles() {
+      const files = [], subtitles = [], languages = new Set(), unmatched = [];
+      for (const file of picker.files) {
+        const name = file.name.normalize().toLowerCase();
+        if (subtitleExtensions.some(ext => name.endsWith(ext))) subtitles.push(name);
+        else files.push(file);
+      }
+      const stems = new Set(files.map(f => f.name.normalize().toLowerCase().replace(/\.[^.]+$/, "")));
+      for (const name of subtitles) {
+        const tokens = name.split(".");
+        tokens.pop();
+        while (tokens.length > 1 && ["forced","sdh","default","cc"].includes(tokens.at(-1)))
+          tokens.pop();
+        const label = tokens.pop();
+        const code = label.split(/[-_]/)[0];
+        const language = /^[a-z]{2,3}(?:[-_][a-z0-9]{2,8})*$/.test(label)
+          ? trackLabels.languages[code]
+          : Object.values(trackLabels.languages).find(value => value.toLowerCase() === label);
+        if (language && stems.has(tokens.join("."))) languages.add(language);
+        else unmatched.push(name);
+      }
+      return {files, languages:[...languages], unmatched};
+    }
     function check(text, key, initial=false, parent=details) {
       const label = document.createElement("label");
       const box = document.createElement("input");
@@ -222,7 +253,7 @@ MEDIA_SCRIPT = (
       });
     }
     const apply = desktopButton(say("Apply changes"), async () => {
-      const files = [...picker.files];
+      const {files,languages} = selectedFiles();
       if (!files.length) return;
       const title = files[0].name.replace(/\.[^.]+$/, "");
       const year = title.match(/\b(19\d{2}|20\d{2})\b/);
@@ -252,6 +283,10 @@ MEDIA_SCRIPT = (
           }
           Object.assign(fields,data);
         }
+      }
+      if (languages.length) {
+        const embedded = fields.subtitles ? fields.subtitles.split(", ") : [];
+        fields.subtitles = [...new Set([...embedded,...languages])].join(", ");
       }
       if (year || clear.checked) fields.year = year?.[0] || "";
       if (!enabled.audio_channels.checked && fields.audio_format)
@@ -293,7 +328,12 @@ MEDIA_SCRIPT = (
     });
     apply.disabled = true;
     picker.onchange = () => {
-      const files = [...picker.files];
+      const {files,languages,unmatched} = selectedFiles();
+      subtitleNote.textContent = !files.length && unmatched.length
+        ? say("Select a video with its subtitles.")
+        : [languages.length ? say("Subtitles") + ": " + languages.join(", ") : "",
+          unmatched.length ? say("Unmatched subtitles") + ": " + unmatched.join(", ") : ""]
+          .filter(Boolean).join(" · ");
       apply.disabled = !files.length;
       result.textContent = files.length ? files.map(f => f.size).join("+") + " B" : "";
     };

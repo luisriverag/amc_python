@@ -13,6 +13,7 @@ from PIL import Image, ImageOps
 from .media import DEFAULT_MEDIA_EXTENSIONS, MAX_MEDIA_PICTURE_BYTES, MEDIA_PICTURE_EXTENSIONS
 from .model import Movie
 from .presentation import poster_source
+from .report_design import ReportDesign
 from .report_rtf import render_rtf
 from .supplementary import extra_picture, supplementary_rows
 from .title_display import shown_title
@@ -131,7 +132,7 @@ _PREVIEW_STYLE = """
  .sheet {background:white;box-sizing:border-box;margin:1rem auto;box-shadow:0 2px 8px #12263126;
  width:var(--paper-width);min-height:var(--paper-height);padding:var(--edge)}
  .sheet table {min-width:0;table-layout:fixed}
- .sheet table th:first-child {width:8%}
+ .sheet table th:first-child:not([colspan]) {width:8%}
  .sheet h1 {margin-top:0;overflow-wrap:anywhere}
 }
 @media print {
@@ -156,6 +157,11 @@ def render_report(
     output: str = "html",
     heading_text: str = "",
     omit: tuple[str, ...] = (),
+    columns: tuple[str, ...] = (),
+    group: str = "",
+    group_pages: bool = False,
+    metadata: dict[str, object] | None = None,
+    font_size: int | None = None,
     poster: Callable[[Movie], bytes] | None = None,
 ) -> str:
     """Standalone, escaped, offline report. No catalog markup or linked media runs."""
@@ -167,41 +173,43 @@ def render_report(
         raise ValueError("Invalid report layout or format")
     labels = LABELS[lang]
     heading = heading_text.strip()[:160] or labels[REPORTS.index(template)]
-    fields = ["title", "year", "director", "borrower", "category"]
-    if template == "Loans":
-        fields = ["title", "year", "borrower"]
+    if font_size is not None and not 8 <= font_size <= 18:
+        raise ValueError("Choose a font size from 8 to 18 points.")
     titles = dict(
         zip(("title", "year", "director", "borrower", "category"), labels[3:8], strict=True)
     )
-    fields = [k for k in fields if k == "title" or k not in omit]
-    entries = (
-        (m, [shown_title(m) if k == "title" else str(getattr(m, k) or "") for k in fields])
-        for m in movies
-        if template != "Loans" or m.borrower
-    )
+    design = ReportDesign(template, lang, metadata or {}, columns, omit, group, titles)
+    fields = list(design.columns)
+    entries = design.rows(movies)
     if output == "rtf":
         return render_rtf(
             entries,
             template,
             heading,
             labels[8],
-            {k: titles[k] for k in fields},
+            design.columns,
             paper,
             margin,
             landscape,
             layout,
             poster=poster,
+            group_pages=group_pages,
+            font_size=font_size,
         )
     heading = html.escape(heading)
+    titles = {k: html.escape(v) for k, v in design.columns.items()}
     heads = "".join(f"<th scope='col'>{titles[k]}</th>" for k in fields)
     rows = []
     count = 0
     artwork_size = 0
-    for m, values in entries:
+    for row in entries:
+        m, values = row.movie, row.values
+        group_title = html.escape(row.group)
+        page_break = " class='group-page'" if row.group and group_pages and count else ""
         count += 1
         cells = "".join(f"<td>{html.escape(value)}</td>" for value in values)
         details = ""
-        if template == "Details":
+        if template == "Details" and "description" not in fields:
             details = html.escape(m.description)
             if catalog_path is not None and not online:
                 artwork = []
@@ -222,13 +230,14 @@ def render_report(
                 + '"></div>'
             )
         if layout == "cards":
-            metadata = "".join(
+            card_data = "".join(
                 f"<dt>{titles[key]}</dt><dd>{html.escape(value)}</dd>"
-                for key, value in zip(fields[1:], values[1:], strict=True)
-                if value
+                for key, value in zip(fields, values, strict=True)
+                if key != "title" and value
             )
+            section = f"<h3>{group_title}</h3>" if group_title else ""
             rows.append(
-                f"<article><h2>#{m.number} {html.escape(values[0])}</h2><dl>{metadata}</dl>"
+                f"<article{page_break}>{section}<h2>#{m.number} {html.escape(shown_title(m))}</h2><dl>{card_data}</dl>"
                 f"<div class='description'>{details}</div></article>"
             )
             continue
@@ -237,7 +246,14 @@ def render_report(
             if details
             else ""
         )
-        rows.append(f"<tbody><tr><th scope='row'>{m.number}</th>{cells}</tr>{detail_row}</tbody>")
+        section = (
+            f"<tr><th class='group-title' scope='rowgroup' colspan='{1 + len(fields)}'>{group_title}</th></tr>"
+            if group_title
+            else ""
+        )
+        rows.append(
+            f"<tbody{page_break}>{section}<tr><th scope='row'>{m.number}</th>{cells}</tr>{detail_row}</tbody>"
+        )
     content = "".join(rows)
     if layout == "cards":
         content = f"<main>{content}</main>"
@@ -261,6 +277,8 @@ def render_report(
         preview_style += (
             f":root{{--paper-width:{width}mm;--paper-height:{height}mm;--edge:{margin}mm}}"
         )
+    if font_size is not None:
+        preview_style += f"body,body.compact table{{font-size:{font_size}pt}}"
     orientation = "landscape" if landscape else "portrait"
     orientation = (paper + " " + orientation).strip()
     return f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8">
@@ -272,6 +290,8 @@ thead th{{border-bottom:2px solid #176a6a}}.description{{white-space:pre-wrap}}t
 .artwork{{display:flex;flex-wrap:wrap;gap:.75rem;white-space:normal}}.artwork figure{{margin:.5rem 0;max-width:160px}}
 .artwork img{{display:block;max-width:100%;height:auto}}
 .compact table{{font-size:9pt;line-height:1.2}}.compact :is(td,th){{padding:2px 4px}}
+h3,.group-title{{color:#165b5b;background:#edf5f5;margin:0 0 .6em;padding:.5em;overflow-wrap:anywhere}}
+@media print{{.group-page{{break-before:page}}.sheet .group-page{{break-before:auto}}}}
 article{{border-top:2px solid #176a6a;break-inside:avoid;padding:1em 0;overflow-wrap:anywhere}}
 h2{{margin:0;font:700 15pt Georgia}}dl{{display:grid;grid-template-columns:auto 1fr;gap:.2em 1em}}
 dt{{font-weight:bold}}dd{{margin:0}}

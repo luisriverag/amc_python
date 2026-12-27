@@ -97,6 +97,11 @@ def catalog_tools(query: str, scripts: bool, readers: bool) -> str:
 
 
 COMMAND_TEXTS = (
+    "Go to page",
+    "First page",
+    "Last page",
+    "Previous page",
+    "Next page",
     "Run a script",
     "Get information",
     "Picture",
@@ -156,8 +161,7 @@ COMMAND_CSS = """
 .command-picker div {max-height:55vh;overflow:auto}
 .table-scroll tr.active-movie,.poster-grid article.active-movie {box-shadow:inset 4px 0 #167368;background:#e8f4f2}
 @media(max-width:650px) {
-  .command-bar details,.command-bar button[data-shortcut]::after {content:attr(data-shortcut);float:right;font-size:.82rem;margin-left:1rem;opacity:.8}
-.command-bar kbd {display:none}
+  .command-bar details,.command-bar kbd {display:none}
   .command-bar {padding:.25rem .75rem 0}
   .command-bar button,.command-picker button {min-height:44px}
 }
@@ -225,6 +229,49 @@ function setupCommands(bar) {
     if (!target.parentElement.hidden) add("Edit", target.textContent.trim(), () => reveal(target));
   }
   const main = document.getElementById("catalog-keyboard");
+  const pager = main.querySelector(".catalog-pager");
+  const pageNumber = Number(pager.dataset.page);
+  const pages = Number(pager.dataset.pages);
+  function visit(number,edge="") {
+    if (number < 1 || number > pages || number === pageNumber) return false;
+    const params = new URLSearchParams(pager.dataset.state);
+    params.set("page",number);
+    params.delete("preview");
+    location.assign("/?" + params + edge);
+    return true;
+  }
+  main.movePage = delta => visit(pageNumber+delta,delta>0 ? "#first-movie" : "#last-movie");
+  if (pages > 1) {
+    const jump = document.createElement("form");
+    const page = document.createElement("input");
+    page.type = "number";
+    page.min = "1";
+    page.max = String(pages);
+    page.value = String(pageNumber);
+    page.required = true;
+    page.setAttribute("aria-label",say("Go to page"));
+    jump.onsubmit = event => {
+      event.preventDefault();
+      visit(page.valueAsNumber,"#results");
+    };
+    const go = button("↵", () => jump.requestSubmit());
+    go.title = say("Go to page");
+    go.setAttribute("aria-label",go.title);
+    jump.append(page,go);
+    const first = button("⇤", () => visit(1,"#results"));
+    const last = button("⇥", () => visit(pages,"#results"));
+    first.disabled = pageNumber === 1;
+    last.disabled = pageNumber === pages;
+    first.title = say("First page");
+    last.title = say("Last page");
+    for (const control of [first,last]) control.setAttribute("aria-label",control.title);
+    pager.prepend(first);
+    pager.append(last,jump);
+    add("View",say("Go to page"),()=>{ page.focus(); page.select(); });
+  }
+  const status = document.createElement("strong");
+  status.className = "current-record";
+  pager.prepend(status);
   const subset = document.getElementById("selection-by");
   if (subset) {
     for (const [name,id] of [["Select page","select-page"],["Invert page","invert-page"],["Select none","clear-selection"]]) {
@@ -283,7 +330,7 @@ function setupCommands(bar) {
     const current = () => titles.indexOf(document.getElementById("movie-" + movieId()));
     function move(step) {
       const title = titles[current()+step];
-      if (!title) return;
+      if (!title) { main.movePage(step); return; }
       title.focus({preventScroll:true});
       const row = title.closest("tr,article.card");
       const rect = row.getBoundingClientRect();
@@ -321,6 +368,8 @@ function setupCommands(bar) {
     for (const command of movieCommands) {
       const control = button(command.title, command.run);
       control.className = "movie-tool";
+      control.title = command.title;
+      control.setAttribute("aria-label",command.title);
       prependIcon(control,movieIcons.get(command.title));
       strip.append(control);
     }
@@ -335,6 +384,7 @@ function setupCommands(bar) {
     }
     const view = button(say("View Picture"), withImage(openCatalogPicture));
     view.className = "picture-tool";
+    view.setAttribute("aria-label",view.textContent);
     prependIcon(view,"M3 4h18v16H3z M3 16l6-6 6 6 3-3 3 3 M16 8h1");
     strip.append(view);
     movieCommand(view.textContent, withImage(openCatalogPicture), "Picture");
@@ -358,15 +408,20 @@ function setupCommands(bar) {
       strip.append(control);
     }
     refreshTools = () => {
-      before.disabled = current() <= 0;
-      after.disabled = current() >= titles.length-1;
+      before.disabled = current() <= 0 && pageNumber === 1;
+      after.disabled = current() >= titles.length-1 && pageNumber === pages;
       const link = active.querySelector(titleSelector);
       caption.textContent = "#" + movieId() + "  " + (link.querySelector("h2") || link).textContent.trim();
+      status.textContent = caption.textContent;
       view.disabled = !image() || typeof openCatalogPicture !== "function";
       view.title = view.disabled ? say("No poster assigned") : view.textContent;
     };
     refreshTools();
     main.querySelector("#results").after(strip);
+    if (location.hash === "#first-movie" || location.hash === "#last-movie") {
+      const target = location.hash === "#last-movie" ? titles.at(-1) : titles[0];
+      requestAnimationFrame(() => target?.focus());
+    }
     if (selection && active.querySelector("td[data-cell]")) {
       add("Edit", say("Edit cell"), () => editCatalogCell(active));
     }
@@ -403,16 +458,41 @@ function setupCommands(bar) {
       }));
     }
     document.body.append(popup);
+    function showPopup(x,y) {
+      popup.showPopover();
+      popup.style.left = Math.max(0, Math.min(x, innerWidth - popup.offsetWidth)) + "px";
+      popup.style.top = Math.max(0, Math.min(y, innerHeight - popup.offsetHeight)) + "px";
+      popup.firstElementChild.focus({preventScroll:true});
+    }
+    main.addEventListener("keydown", event => {
+      if (!(event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) ||
+          event.target.closest("input,textarea,select,[contenteditable]")) return;
+      const row = event.target.closest("tr,article.card");
+      if (!row?.querySelector(titleSelector)) return;
+      event.preventDefault();
+      selectRow(row);
+      const rect = event.target.getBoundingClientRect();
+      showPopup(rect.left,rect.bottom);
+    });
+    popup.addEventListener("keydown",event => {
+      const buttons = [...popup.children];
+      const index = buttons.indexOf(document.activeElement);
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        buttons[(index+(event.key==="ArrowDown"?1:-1)+buttons.length)%buttons.length].focus();
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        popup.hidePopover();
+        active.querySelector(titleSelector).focus();
+      }
+    });
     main.addEventListener("contextmenu", event => {
       const row = event.target.closest("tr,article.card");
       if (!row?.querySelector(titleSelector) || event.target.closest("a,button,input,summary")
           || window.getSelection()?.toString()) return;
       event.preventDefault();
       selectRow(row);
-      popup.showPopover();
-      popup.style.left = Math.max(0, Math.min(event.clientX, innerWidth - popup.offsetWidth)) + "px";
-      popup.style.top = Math.max(0, Math.min(event.clientY, innerHeight - popup.offsetHeight)) + "px";
-      popup.firstElementChild.focus({preventScroll:true});
+      showPopup(event.clientX,event.clientY);
     });
   }
   const picker = document.createElement("dialog");
@@ -488,6 +568,12 @@ function setupCommands(bar) {
         summary.focus();
       }
     });
+    summary.addEventListener("pointerenter", event => {
+      if (event.pointerType === "mouse" && !menu.open && menus.some(other => other.open)) {
+        closeMenus();
+        menu.open = true;
+      }
+    });
     menus.push(menu);
   }
   bar.prepend(...menus);
@@ -525,6 +611,16 @@ function setupCommands(bar) {
     picker.showModal();
     query.focus();
   }
+  document.addEventListener("keydown",event => {
+    if (event.key !== "F10" || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey ||
+        document.querySelector("dialog[open]") ||
+        ("showPopover" in HTMLElement.prototype && document.querySelector(":popover-open"))) return;
+    event.preventDefault();
+    closeMenus();
+    const start = menus[0]?.querySelector("summary");
+    if (start?.getClientRects().length) start.focus();
+    else open();
+  });
   const launch = button(say("Commands"), open);
   launch.className = "command-open";
   const hint = document.createElement("kbd");

@@ -85,7 +85,11 @@ def test_folder_media_selection_stays_local_and_requires_play(tmp_path):
         video = panel.locator("video")
         video.wait_for()
         assert "A/film.webm" in status.inner_text()
-        page.wait_for_function("document.querySelector('video').readyState >= 1")
+        video.evaluate("""player => player.readyState >= 1 || new Promise((resolve,reject) => {
+          player.addEventListener("loadedmetadata", resolve, {once:true});
+          player.addEventListener("error", reject, {once:true});
+          setTimeout(() => reject(new Error("No video metadata")), 5000);
+        })""")
         assert video.evaluate("el => el.controls && el.paused && el.src.startsWith('blob:')")
         video.evaluate("el => el.play()")
         assert video.evaluate("el => !el.paused")
@@ -106,7 +110,7 @@ def test_folder_media_selection_stays_local_and_requires_play(tmp_path):
         info.get_by_label("Read duration", exact=False).check()
         info.locator("input[type=file]").set_input_files(root / "C" / "film.webm")
         info.locator("button").click()
-        page.wait_for_function("document.querySelector('[name=resolution]').value === '32x32'")
+        playwright.expect(page.locator("[name=resolution]")).to_have_value("32x32")
         assert page.locator("[name=length]").input_value() == "1"
         assert not requests
         browser.close()
@@ -201,7 +205,7 @@ def test_local_track_fields_and_size_string(tmp_path):
         picker = panel.locator("input[type=file]")
         picker.set_input_files(clip)
         panel.locator("button").click()
-        page.wait_for_function("document.querySelector('[name=languages]').value === 'English'")
+        playwright.expect(page.locator("[name=languages]")).to_have_value("English")
         assert page.locator("[name=title]").input_value() == "Original"
         assert page.locator("[name=subtitles]").input_value() == "Spanish"
         assert page.locator("[name=audio_format]").input_value() == "AC-3 5.1"
@@ -210,7 +214,7 @@ def test_local_track_fields_and_size_string(tmp_path):
         clip.write_bytes(box(b"moov", track(b"soun", "deu")))
         picker.set_input_files(clip)
         panel.locator("button").click()
-        page.wait_for_function("document.querySelector('[name=languages]').value === 'German'")
+        playwright.expect(page.locator("[name=languages]")).to_have_value("German")
         assert page.locator("[name=subtitles]").input_value() == ""
         panel.locator("summary").click()
         clip2 = tmp_path / "Part.mp4"
@@ -273,4 +277,110 @@ def test_local_avi_and_matroska_tracks_and_url_command(tmp_path):
         tracks = page.evaluate(read, list(avi))
         assert tracks["languages"] == "English" and tracks["audio_format"] == "AC-3 5.1"
         assert page.evaluate(read, list(avi[:-2])) == {}
+        browser.close()
+
+
+@pytest.mark.skipif(not shutil.which("chromium"), reason="requires system Chromium")
+def test_local_track_seeks_and_companion_subtitles(tmp_path):
+    """Padding before tracks must not consume the read budget or hide valid metadata."""
+    playwright = pytest.importorskip("playwright.sync_api")
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(Movie(title="Original"))
+    padding = 9 * 1024 * 1024
+
+    def box(name, data):
+        return (8 + len(data)).to_bytes(4, "big") + name + data
+
+    def track(kind, language):
+        header = box(b"hdlr", bytes(8) + kind)
+        tag = box(b"elng", bytes(4) + language + b"\x00")
+        return box(b"trak", box(b"mdia", header + tag))
+
+    mp4 = tmp_path / "Film.mp4"
+    entries = track(b"soun", b"de-AT") + track(b"sbtl", b"fr")
+    with mp4.open("wb") as stream:
+        stream.write((padding + 16 + len(entries)).to_bytes(4, "big") + b"moov")
+        stream.write((padding + 8).to_bytes(4, "big") + b"free")
+        stream.seek(padding, 1)
+        stream.write(entries)
+
+    def element(identifier, payload):
+        return bytes.fromhex(identifier) + bytes([128 + len(payload)]) + payload
+
+    mkv = tmp_path / "Film.mkv"
+    audio = element("83", b"\x02") + element("22b59d", b"es-MX")
+    sub = element("83", b"\x11") + element("22b59c", b"ita")
+    with mkv.open("wb") as stream:
+        stream.write(element("1a45dfa3", b"") + bytes.fromhex("18538067ffec"))
+        stream.write((padding | 1 << 28).to_bytes(4, "big"))
+        stream.seek(padding, 1)
+        stream.write(element("1654ae6b", element("ae", audio) + element("ae", sub)))
+
+    def chunk(key, payload):
+        return key + len(payload).to_bytes(4, "little") + payload + bytes(len(payload) % 2)
+
+    avi = tmp_path / "Film.avi"
+    stream_header = chunk(b"strh", b"txts" + bytes(12)) + chunk(b"strn", b"French")
+    header = chunk(b"LIST", b"hdrl" + chunk(b"LIST", b"strl" + stream_header))
+    with avi.open("wb") as stream:
+        stream.write(b"RIFF" + (padding + 12 + len(header)).to_bytes(4, "little") + b"AVI ")
+        stream.write(b"JUNK" + padding.to_bytes(4, "little"))
+        stream.seek(padding, 1)
+        stream.write(header)
+
+    with web_server(service.path) as (_, request), playwright.sync_playwright() as driver:
+        base = f"http://127.0.0.1:{request.port}"
+        browser = driver.chromium.launch(executable_path=shutil.which("chromium"))
+        page = browser.new_page()
+        page.set_default_timeout(8000)
+        page.goto(base + "/login")
+        page.locator("[name=secret]").fill("test-editor-secret")
+        page.locator("[name=secret]").press("Enter")
+        page.wait_for_url(base + "/")
+        page.goto(base + "/edit/new")
+        panel = page.locator(".media-info")
+        panel.locator("summary").click()
+        picker = panel.locator("input[type=file]")
+        requests = []
+        page.on("request", lambda r: requests.append(r) if r.method != "GET" else None)
+        for file, languages, subtitles in [
+            (mp4, "German", "French"),
+            (mkv, "Spanish", "Italian"),
+            (avi, None, "French"),
+        ]:
+            picker.set_input_files(file)
+            result = picker.evaluate("""async input => {
+              const file=input.files[0];
+              let bytes=0;
+              const data=await localTracks({name:file.name,size:file.size,slice(start,end){
+                bytes+=end-start;
+                return file.slice(start,end);
+              }});
+              return {bytes,data};
+            }""")
+            assert result["bytes"] < 1024
+            assert result["data"].get("languages") == languages
+            assert result["data"]["subtitles"] == subtitles
+        subtitles = []
+        for name in (
+            "Film.fr.vtt",
+            "Film.pt-BR.forced.srt",
+            "film.English.sdh.ass",
+            "Other.de.srt",
+        ):
+            companion = tmp_path / name
+            companion.write_text("Contents must not count towards movie size.")
+            subtitles.append(companion)
+        picker.set_input_files(subtitles)
+        assert panel.locator("button").is_disabled()
+        picker.set_input_files([*subtitles, mp4])
+        assert "other.de.srt" in panel.inner_text().lower()
+        panel.get_by_label("Read duration", exact=False).check()
+        panel.locator("button").click()
+        playwright.expect(page.locator("[name=languages]")).to_have_value("German")
+        assert page.locator("[name=subtitles]").input_value() == "French, Portuguese, English"
+        assert page.locator("[name=media_count]").input_value() == "1"
+        assert page.locator("[name=file_size]").input_value() == str(mp4.stat().st_size)
+        assert page.locator("[name=file_path]").input_value() == "Film.mp4"
+        assert not requests
         browser.close()

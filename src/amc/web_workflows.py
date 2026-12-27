@@ -7,7 +7,7 @@ import os
 import re
 import tempfile
 import zipfile
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from email import policy
@@ -201,6 +201,53 @@ def read_jellyfin(*, posters: bool) -> Catalog:
         ) from None
 
 
+def _sqlite_form(named: dict[str, Path]) -> str:
+    sources = ""
+    if named:
+        options = "".join(
+            f"<option value='{html.escape(key)}'>{html.escape(key)}</option>" for key in named
+        )
+        sources = (
+            "<label>SQLite source <select name='sqlite_source'>"
+            f"<option value=''>Catalog file</option>{options}</select></label>"
+        )
+    comparisons = {
+        **web_sqlite.OPERATORS,
+        "contains": "Contains",
+        "null": "Is null",
+        "not_null": "Is not null",
+    }
+    conditions = "".join(
+        "<fieldset><legend>Filter rows</legend>"
+        + text_input(f"sqlite_filter_{i}", "Filter column", suggestions="sqlite-fields")
+        + _labeled(f"sqlite_compare_{i}", "Comparison", comparisons, {}, "eq")
+        + text_input(f"sqlite_value_{i}", "Value")
+        + "</fieldset>"
+        for i in web_sqlite.FILTERS
+    )
+    return (
+        sources
+        + f"<details data-sqlite data-error='{html.escape(html.translated('Cannot read this SQLite database.'))}'><summary>SQLite database</summary>"
+        + "<p>Choose a closed database file. Tables use the CSV column map. Binary data, views and generated columns are skipped.</p>"
+        + text_input("sqlite_table", "SQLite table", suggestions="sqlite-tables")
+        + "<datalist id='sqlite-tables'></datalist><button hidden type='button' data-inspect>List tables</button>"
+        + "<output role='status'></output>"
+        + "<datalist id='sqlite-fields'></datalist><fieldset><legend>Columns</legend>"
+        + text_input(
+            "sqlite_columns", "SQLite columns, one per line (blank for all)", kind="textarea"
+        )
+        + "<div data-sqlite-pick></div></fieldset>"
+        + _labeled("sqlite_match", "Match conditions", {"all": "All", "any": "Any"}, {}, "all")
+        + conditions
+        + text_input("sqlite_sort", "Sort by", suggestions="sqlite-fields")
+        + _labeled(
+            "sqlite_direction", "Sort order", {"asc": "Ascending", "desc": "Descending"}, {}, "asc"
+        )
+        + text_input("sqlite_limit", "Row limit", kind="number")
+        + "<button>Run query</button></details>"
+    )
+
+
 def import_form(
     csrf: str,
     chosen: Mapping[str, str] | None = None,
@@ -209,13 +256,10 @@ def import_form(
     """Return the import form. *chosen* fills in the last choices of this browser."""
     chosen = chosen or {}
     match = chosen.get("match", "")
+    named = web_sqlite.sources()
     fields = (
-        _file("catalog", "Catalog file", ",".join(sorted(IMPORT_SUFFIXES)), required=True)
-        + f"<details data-sqlite data-error='{html.escape(html.translated('Cannot read this SQLite database.'))}'><summary>SQLite database</summary>"
-        + "<p>Choose a closed database file. Tables use the CSV column map. Binary data, views and generated columns are skipped.</p>"
-        + text_input("sqlite_table", "SQLite table", suggestions="sqlite-tables")
-        + "<datalist id='sqlite-tables'></datalist><button hidden type='button' data-inspect>List tables</button>"
-        + "<output role='status'></output></details>"
+        _file("catalog", "Catalog file", ",".join(sorted(IMPORT_SUFFIXES)), required=not named)
+        + _sqlite_form(named)
         + _select("mode", "Operation", ("merge", "replace"), chosen.get("mode", ""))
         + _labeled(
             "collision",
@@ -383,6 +427,7 @@ def media_form(csrf: str, chosen: Mapping[str, str] | None = None, root: Path | 
         + _labeled("size_unit", "Size unit", SIZE_UNITS, chosen, "B")
         + "</fieldset>"
         + remember_box()
+        + "<label><input type='checkbox' name='background' value='1' checked> Scan in background</label>"
         + "<button>Preview media import</button>",
         attributes="class='workflow-form'",
     )
@@ -783,7 +828,7 @@ def read_catalog(
     suffix = Path(upload.name).suffix.casefold()
     if suffix in web_sqlite.SUFFIXES:
         upload = Upload(
-            "table.csv", web_sqlite.table_csv(upload.data, options.get("sqlite_table", ""))
+            "table.csv", web_sqlite.table_csv(upload.data, options.get("sqlite_table", ""), options)
         )
         suffix = ".csv"
         options = {
@@ -972,6 +1017,9 @@ def discover_movies(
     form: Mapping[str, str],
     rules: Iterable[FilenameRule] = STANDARD_RULES,
     metadata: dict[str, object] | None = None,
+    *,
+    checkpoint: Callable[[], None] | None = None,
+    progress: Callable[[int, int, str], None] | None = None,
 ) -> list[Movie]:
     choices = media_choices(form)
     root = root.resolve(strict=True)
@@ -983,15 +1031,22 @@ def discover_movies(
         max_depth=choices.depth,
         extensions=parse_extensions(choices.extensions),
         max_files=1000,
+        checkpoint=checkpoint,
     )
     files, movies = [], []
-    for path in paths:
+    for index, path in enumerate(paths):
+        if progress:
+            progress(index, len(paths), path.name)
         resolved = path.resolve(strict=True)
         if not resolved.is_relative_to(root):
             raise ValueError("A media path leaves the configured root.")
         files.append(resolved)
         movies.append(movie_from_media(resolved, extraction=choices.extraction, media_root=root))
+    if progress:
+        progress(len(paths), len(paths), "")
     result = finished_movies(files, movies, choices, rules, metadata)
+    if checkpoint:
+        checkpoint()
     check_media_pictures(result, root)
     return result
 

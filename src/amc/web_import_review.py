@@ -12,6 +12,7 @@ from .model import Movie
 from .title_display import shown_title
 from .web_edit import post_form
 from .web_remember import REMEMBERED
+from .web_sqlite import QUERY_FIELDS
 
 _LIMIT = 500
 
@@ -51,7 +52,7 @@ def revise(
 
 def reload_form(kind: str, csrf: str, token: str, options: dict[str, str]) -> str:
     """Preserve reading settings, never raw uploads, account or API credentials."""
-    names = (*REMEMBERED[kind], "remember", "query_from", "query_where", "rows", "sqlite_table")
+    names = (*REMEMBERED[kind], "remember", "query_from", "query_where", "rows", *QUERY_FIELDS)
     settings = "".join(
         f"<input type='hidden' name='{name}' value='{html.escape(options[name])}'>"
         for name in names
@@ -59,7 +60,7 @@ def reload_form(kind: str, csrf: str, token: str, options: dict[str, str]) -> st
     )
     upload = (
         "<label>Catalog file <input type='file' name='catalog' required></label>"
-        if kind == "import"
+        if kind == "import" and not options.get("sqlite_source")
         else ""
     )
     return post_form(

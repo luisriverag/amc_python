@@ -17,6 +17,7 @@ import time
 from collections import Counter
 from collections.abc import Callable, Mapping
 from contextvars import copy_context
+from copy import deepcopy
 from dataclasses import asdict, dataclass, fields
 from email.message import Message
 from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
@@ -36,6 +37,7 @@ from . import (
     web_import_review,
     web_maintenance,
     web_presets,
+    web_scan,
     web_script_settings,
     web_sqlite,
 )
@@ -534,6 +536,7 @@ class CatalogWebState:
         self._recent_scripts_path = path.parent / "web-recent-scripts.json"
         self.startup_scripts = self._load_persisted_recent_scripts()
         self._recent_names = self.startup_scripts
+        self.scans = web_scan.MediaScans()
         self.pending: dict[str, PendingChange] = {}
         self.service = CatalogService(path)
         self.service.picture_folders = picture_folders
@@ -1364,7 +1367,7 @@ def render_catalog(
 {_reload_notice(reload_error)}{_outside_notice(len(outside)) if csrf else ""}{borrower_list}
 <p class='catalog-count' id='results' tabindex='-1' role='status'>{showing} matching movie(s); {len(service.catalog)} total</p>
 {batch}
-{empty or results}<nav aria-label='Catalog pages'>{previous}<span>Page {page} of {total_pages}</span>{following}</nav><p><a href='/shortcuts'>Keyboard shortcuts</a> · <a href='/about'>About</a></p></main></div>{drop_dialog(csrf, detail_query, drop_storage) if csrf else ""}"""
+{empty or results}<nav class='catalog-pager' data-page='{page}' data-pages='{total_pages}' data-state='{detail_query}' aria-label='Catalog pages'>{previous}<span>Page {page} of {total_pages}</span>{following}</nav><p><a href='/shortcuts'>Keyboard shortcuts</a> · <a href='/about'>About</a></p></main></div>{drop_dialog(csrf, detail_query, drop_storage) if csrf else ""}"""
     return _page("Catalog", body)
 
 
@@ -2848,6 +2851,10 @@ if (catalog) {
     if (movement.includes(event.key)) {
       const index = current === -1 ? 0 : current + (event.key === movement[1] ? 1 : -1);
       if (titles[index]) { event.preventDefault(); titles[index].focus(); }
+      else if (current >= 0 && !event.repeat) {
+        const step = index < 0 ? -1 : 1;
+        if (catalog.movePage?.(step)) event.preventDefault();
+      }
       return;
     }
     if (current < 0) return;
@@ -3410,6 +3417,10 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     import_form(csrf, self._choices("import"), service.catalog.metadata),
                 )
             elif path == "/manage/media":
+                pending_scan = state.scans.current(self._session() or "")
+                if pending_scan:
+                    self._editor_page("Import media folder", pending_scan.page(csrf))
+                    return
                 self._editor_page(
                     "Import media folder",
                     media_form(csrf, self._choices("media"), state.media_root),
@@ -4860,6 +4871,12 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 if prior.action not in permitted:
                     raise ValueError("This preview expired. Preview the changes again.")
             if path == "/manage/import":
+                if sqlite_source := form.get("sqlite_source"):
+                    if "catalog" in uploads or jellyfin is not None or form.get("revise") == "1":
+                        raise ValueError("Choose either an upload or a SQLite source.")
+                    uploads["catalog"] = Upload(
+                        "source.sqlite", web_sqlite.read_source(sqlite_source)
+                    )
                 if form.get("inspect_tables") == "1":
                     if "catalog" not in uploads:
                         raise ValueError("Choose a catalog file.")
@@ -4923,9 +4940,53 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 )
                 return None
             if path == "/manage/media":
-                found = discover_movies(
-                    state.media_root, form, state.entry.rules(), service.catalog.metadata
-                )
+                scan = state.scans.current(session)
+                if "scan" in form:
+                    if not scan or form["scan"] != scan.token:
+                        raise ValueError("This preview expired. Preview the changes again.")
+                    if form.get("cancel") == "1":
+                        state.scans.stop(session)
+                        return "/manage/media"
+                    if scan.version != state._version:
+                        state.scans.stop(session)
+                        raise ValueError("The catalog changed. Preview the changes again.")
+                    if not scan.ready.is_set():
+                        self._editor_page("Import media folder", scan.page(csrf))
+                        return None
+                    state.scans.stop(session)
+                    if scan.failure:
+                        raise ValueError(scan.failure)
+                    form = scan.form
+                    reload_token = form.get("reload_preview", "")
+                    if reload_token:
+                        state.pending_change(session, reload_token)
+                    found = scan.movies
+                elif form.get("background") == "1":
+                    if not scan:
+                        media_choices(form)
+                        rules = state.entry.rules()
+                        metadata = deepcopy(service.catalog.metadata)
+                        scan = web_scan.Scan(
+                            state._version, {k: v for k, v in form.items() if k != "csrf"}
+                        )
+
+                        def read(job: web_scan.Scan = scan) -> list[Movie]:
+                            return discover_movies(
+                                state.media_root,
+                                job.form,
+                                rules,
+                                metadata,
+                                checkpoint=job.checkpoint,
+                                progress=job.update,
+                            )
+
+                        state.scans.start(session, scan, read)
+                    self._editor_page("Import media folder", scan.page(csrf))
+                    return None
+                else:
+                    found = discover_movies(
+                        state.media_root, form, state.entry.rules(), service.catalog.metadata
+                    )
                 if not found:
                     raise ValueError("No matching media files were found.")
                 choices = media_choices(form)
@@ -5942,6 +6003,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             if path == "/logout" or (path == "/revoke" and auth.editor(session)):
                 with state._lock:
                     auth.revoke(session, everyone=path == "/revoke")
+                    state.scans.stop(session, everyone=path == "/revoke")
                     state.recent_edits.forget(session, everyone=path == "/revoke")
                     for token, job in list(state.jobs.items()):
                         if job.session == session or path == "/revoke":
@@ -6345,6 +6407,11 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 margin = form.get("margin", "14")
                 if not margin.isdecimal() or len(margin) > 2:
                     raise ValueError("Invalid page size or margin")
+                from .report_design import SLOTS
+
+                size = form.get("point_size", "")
+                if size and (len(size) > 2 or not size.isdecimal()):
+                    raise ValueError("Choose a font size from 8 to 18 points.")
                 output = form.get("format", "html")
                 artwork_size = 0
 
@@ -6375,6 +6442,11 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     layout=form.get("layout", "table"),
                     output=output,
                     heading_text=form.get("heading", ""),
+                    metadata=metadata,
+                    columns=tuple(form[name] for name in SLOTS if form.get(name)),
+                    group=form.get("report_group", ""),
+                    group_pages=form.get("group_pages") == "1",
+                    font_size=int(size) if size else None,
                     omit=tuple(
                         key[5:]
                         for key, value in form.items()
@@ -6401,6 +6473,14 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
         ) -> None:
             try:
                 params = parse_qs(query, keep_blank_values=True, max_num_fields=150)
+                extra = sum(
+                    f"{prefix}{level}" in params
+                    for level in SORT_LEVELS
+                    if level > 5
+                    for prefix in ("sort", "desc")
+                )
+                if sum(map(len, params.values())) > 50 + extra:
+                    raise ValueError("Too many query fields.")
                 form = {key: values[0] for key, values in params.items()}
                 scope = {
                     f"query_{key}": value for key, value in _catalog_query_values(query).items()
@@ -6529,13 +6609,16 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     self._editor_page(
                         "Keyboard shortcuts",
                         "<p>Use Tab to focus the catalog area, then press a key below.</p>"
-                        "<dl><dt>/</dt><dd>Search</dd><dt>S</dt><dd>Statistics</dd>"
+                        "<dl><dt>F10</dt><dd>Focus the menu bar</dd>"
+                        "<dt>Ctrl+Shift+P / ⌘+Shift+P</dt><dd>Commands</dd>"
+                        "<dt>/</dt><dd>Search</dd><dt>S</dt><dd>Statistics</dd>"
                         "<dt>L</dt><dd>Loan history</dd><dt>N</dt><dd>Add movie when signed in</dd></dl>"
                         "<p>Press ↓ in Search to focus the first movie. On a movie title:</p>"
                         "<dl><dt>↑ / ↓</dt><dd>Move between movies</dd>"
                         "<dt>Home / End</dt><dd>First or last movie on this page</dd>"
                         "<dt>Enter</dt><dd>Open the movie or preview</dd>"
                         "<dt>Space</dt><dd>Toggle batch selection as an editor</dd>"
+                        "<dt>Shift+F10</dt><dd>Show movie actions</dd>"
                         "<dt>F2</dt><dd>Edit the movie as an editor</dd>"
                         "<dt>Shift+F2</dt><dd>Edit a title in the table. Enter saves and Escape cancels.</dd></dl>",
                     )

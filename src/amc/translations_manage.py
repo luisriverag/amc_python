@@ -1,6 +1,17 @@
 """Spanish and French texts of the web pages for editors."""
 
 MANAGE_TEXTS = {
+    "Scan in background": ("Explorar en segundo plano", "Analyser en arrière-plan"),
+    "Scan finished": ("Exploración finalizada", "Analyse terminée"),
+    "Finding media files…": ("Buscando archivos multimedia…", "Recherche de fichiers multimédias…"),
+    "{done} of {count} files processed.": (
+        "{done} de {count} archivos procesados.",
+        "{done} fichiers traités sur {count}.",
+    ),
+    "Could not scan media. Check the folder and file settings.": (
+        "No se pudieron leer los archivos. Revisa la carpeta y los ajustes.",
+        "Analyse impossible. Vérifiez le dossier et les paramètres des fichiers.",
+    ),
     # Manage catalog, imports and media.
     "Import or merge catalog": (
         "Importar o fusionar un catálogo",
@@ -976,5 +987,73 @@ MANAGE_TEXTS = {
     "SQLite imports require SQLite 3.37 or later.": (
         "Las importaciones de SQLite requieren SQLite 3.37 o posterior.",
         "L’importation de SQLite nécessite SQLite 3.37 ou une version ultérieure.",
+    ),
+    "SQLite source": ("Origen SQLite", "Source SQLite"),
+    "Filter rows": ("Filtrar filas", "Filtrer les lignes"),
+    "Filter column": ("Columna de filtro", "Colonne à filtrer"),
+    "Comparison": ("Comparación", "Comparaison"),
+    "Is null": ("Es nulo", "Est nul"),
+    "Is not null": ("No es nulo", "N’est pas nul"),
+    "Match conditions": ("Cumplir condiciones", "Conditions à remplir"),
+    "Sort order": ("Orden", "Ordre de tri"),
+    "Ascending": ("Ascendente", "Croissant"),
+    "Row limit": ("Límite de filas", "Limite de lignes"),
+    "SQLite columns, one per line (blank for all)": (
+        "Columnas SQLite, una por línea (en blanco para incluir todas)",
+        "Colonnes SQLite, une par ligne (laisser vide pour tout inclure)",
+    ),
+    "Choose listed SQLite columns.": (
+        "Elige columnas SQLite de la lista.",
+        "Choisissez des colonnes SQLite dans la liste.",
+    ),
+    "Choose a listed SQLite source.": (
+        "Elige un origen SQLite de la lista.",
+        "Choisissez une source SQLite dans la liste.",
+    ),
+    "Use a closed, readable SQLite source up to 32 MB.": (
+        "Usa un origen SQLite cerrado y legible de hasta 32 MB.",
+        "Utilisez une source SQLite fermée et lisible de 32 Mo maximum.",
+    ),
+    "Choose either an upload or a SQLite source.": (
+        "Elige un archivo o un origen SQLite.",
+        "Choisissez un fichier ou une source SQLite.",
+    ),
+    "Choose a listed SQLite comparison or order.": (
+        "Elige una comparación o un orden SQLite de la lista.",
+        "Choisissez une comparaison ou un ordre SQLite dans la liste.",
+    ),
+    "Use up to 1024 characters per SQLite filter.": (
+        "Usa hasta 1024 caracteres por filtro SQLite.",
+        "Utilisez au maximum 1024 caractères par filtre SQLite.",
+    ),
+    "Enter a SQLite row limit between 1 and 50000.": (
+        "Introduce un límite de filas SQLite entre 1 y 50000.",
+        "Indiquez une limite de lignes SQLite entre 1 et 50000.",
+    ),
+    "No rows match the SQLite filters.": (
+        "Ninguna fila coincide con los filtros SQLite.",
+        "Aucune ligne ne correspond aux filtres SQLite.",
+    ),
+    "Choose and order report fields": (
+        "Elegir y ordenar campos del informe",
+        "Choisir et ordonner les champs du rapport",
+    ),
+    "Choose up to eight fields. Leave all blank to use the report defaults.": (
+        "Elige hasta ocho campos. Deja todos en blanco para usar los campos predeterminados del informe.",
+        "Choisissez jusqu’à huit champs. Laissez-les tous vides pour utiliser les champs par défaut du rapport.",
+    ),
+    "Reset fields": ("Restablecer campos", "Réinitialiser les champs"),
+    "Start each group on a new page": (
+        "Empezar cada grupo en una página nueva",
+        "Commencer chaque groupe sur une nouvelle page",
+    ),
+    "Font size (pt)": ("Tamaño de letra (pt)", "Taille de police (pt)"),
+    "Choose distinct report fields and a valid group.": (
+        "Elige campos distintos para el informe y un grupo válido.",
+        "Choisissez des champs distincts pour le rapport et un groupe valide.",
+    ),
+    "Choose a font size from 8 to 18 points.": (
+        "Elige un tamaño de letra entre 8 y 18 puntos.",
+        "Choisissez une taille de police de 8 à 18 points.",
     ),
 }

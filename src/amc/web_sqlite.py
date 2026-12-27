@@ -4,9 +4,13 @@ from __future__ import annotations
 
 import csv
 import io
+import json
+import os
+import re
 import sqlite3
+import stat
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import closing, contextmanager
 from pathlib import Path
 
@@ -89,7 +93,128 @@ def inspect_tables(data: bytes) -> dict[str, list[str]]:
         return _tables(db)
 
 
-def table_csv(data: bytes, requested: str) -> bytes:
+FILTERS = range(1, 4)
+OPERATORS = {"eq": "=", "ne": "<>", "lt": "<", "le": "<=", "gt": ">", "ge": ">="}
+QUERY_FIELDS = (
+    "sqlite_source",
+    "sqlite_table",
+    "sqlite_columns",
+    "sqlite_match",
+    "sqlite_sort",
+    "sqlite_direction",
+    "sqlite_limit",
+    *(f"sqlite_{key}_{index}" for index in FILTERS for key in ("filter", "compare", "value")),
+)
+
+
+def sources() -> dict[str, Path]:
+    """Only operator-configured aliases are accepted. Paths never enter a form."""
+    try:
+        config = json.loads(os.getenv("AMC_WEB_SQLITE_SOURCES") or "{}")
+    except (ValueError, RecursionError):
+        return {}
+    if not isinstance(config, dict) or len(config) > 100:
+        return {}
+    return {
+        label: Path(filename)
+        for label, filename in config.items()
+        if re.fullmatch(r"[\w .-]{1,80}", label)
+        and label.strip(". ")
+        and isinstance(filename, str)
+        and "\x00" not in filename
+        and Path(filename).is_absolute()
+        and Path(filename).suffix.casefold() in SUFFIXES
+    }
+
+
+def read_source(alias: str) -> bytes:
+    """Copy a stable closed regular file, never opening the original through SQLite."""
+    path = sources().get(alias)
+    if path is None:
+        raise ValueError("Choose a listed SQLite source.")
+    try:
+
+        def closed() -> bool:
+            return not any(Path(str(path) + suffix).exists() for suffix in ("-wal", "-journal"))
+
+        if path.resolve(strict=True) != path or not path.is_file() or not closed():
+            raise OSError
+        flags = (
+            os.O_RDONLY
+            | getattr(os, "O_BINARY", 0)
+            | getattr(os, "O_NOFOLLOW", 0)
+            | getattr(os, "O_NONBLOCK", 0)
+        )
+        with os.fdopen(os.open(path, flags), "rb") as stream:
+            before = os.fstat(stream.fileno())
+            if not stat.S_ISREG(before.st_mode) or before.st_size > MAX_BYTES:
+                raise OSError
+            data = stream.read(MAX_BYTES + 1)
+            after = os.fstat(stream.fileno())
+        if (
+            len(data) != before.st_size
+            or before.st_mtime_ns != after.st_mtime_ns
+            or not closed()
+            or not os.path.samestat(before, path.lstat())
+        ):
+            raise OSError
+        return data
+    except (OSError, ValueError, RuntimeError):
+        raise ValueError("Use a closed, readable SQLite source up to 32 MB.") from None
+
+
+def _select(
+    table: str, available: list[str], options: Mapping[str, str]
+) -> tuple[str, list[str | int], list[str], bool]:
+    """Build the query from validated column names and fixed SQL fragments only."""
+
+    def column(name: str) -> str:
+        if name not in available:
+            raise ValueError("Choose listed SQLite columns.")
+        return _identifier(name)
+
+    selected = options.get("sqlite_columns", "").splitlines() or available
+    if len(selected) > MAX_COLUMNS or len(set(selected)) != len(selected):
+        raise ValueError("Choose listed SQLite columns.")
+    projection = ", ".join(column(name) for name in selected)
+    query = f"SELECT {projection} FROM main.{_identifier(table)}"
+    match = options.get("sqlite_match", "all")
+    direction = options.get("sqlite_direction", "asc")
+    if match not in {"all", "any"} or direction not in {"asc", "desc"}:
+        raise ValueError("Choose a listed SQLite comparison or order.")
+    parameters: list[str | int] = []
+    conditions = []
+    for i in FILTERS:
+        field = options.get(f"sqlite_filter_{i}", "")
+        operation = options.get(f"sqlite_compare_{i}", "eq")
+        value = options.get(f"sqlite_value_{i}", "")
+        if not field and not value:
+            continue
+        key = column(field)
+        if len(value) > 1024:
+            raise ValueError("Use up to 1024 characters per SQLite filter.")
+        if operation in OPERATORS:
+            conditions.append(f"{key} {OPERATORS[operation]} ?")
+            parameters.append(value)
+        elif operation == "contains":
+            conditions.append(f"instr({key}, ?) > 0")
+            parameters.append(value)
+        elif operation in {"null", "not_null"} and not value:
+            conditions.append(key + (" IS NULL" if operation == "null" else " IS NOT NULL"))
+        else:
+            raise ValueError("Choose a listed SQLite comparison or order.")
+    if conditions:
+        query += " WHERE " + (" AND " if match == "all" else " OR ").join(conditions)
+    if order := options.get("sqlite_sort"):
+        query += " ORDER BY " + column(order) + (" DESC" if direction == "desc" else " ASC")
+    limit = options.get("sqlite_limit", "")
+    if limit and (not re.fullmatch("[0-9]{1,5}", limit) or not 1 <= int(limit) <= MAX_ROWS):
+        raise ValueError("Enter a SQLite row limit between 1 and 50000.")
+    parameters.append(int(limit) if limit else MAX_ROWS + 1)
+    return query + " LIMIT ?", parameters, selected, bool(conditions)
+
+
+def table_csv(data: bytes, requested: str, options: Mapping[str, str] | None = None) -> bytes:
     """Use a fixed SELECT over known ordinary columns, with a second size cap on CSV."""
     with _snapshot(data) as db:
         tables = _tables(db)
@@ -102,6 +227,7 @@ def table_csv(data: bytes, requested: str) -> bytes:
         if requested not in tables:
             raise ValueError("Choose a listed SQLite table.")
         columns = tables[requested]
+        query, parameters, selected, filtered = _select(requested, columns, options or {})
 
         def authorize(
             action: int,
@@ -110,6 +236,8 @@ def table_csv(data: bytes, requested: str) -> bytes:
             schema: str | None,
             source: str | None,
         ) -> int:
+            if action == sqlite3.SQLITE_FUNCTION and column == "instr" and source is None:
+                return sqlite3.SQLITE_OK
             if action == sqlite3.SQLITE_SELECT:
                 return sqlite3.SQLITE_OK
             if (
@@ -123,16 +251,18 @@ def table_csv(data: bytes, requested: str) -> bytes:
             return sqlite3.SQLITE_DENY
 
         db.set_authorizer(authorize)
-        fields = ", ".join(_identifier(column) for column in columns)
-        query = f"SELECT {fields} FROM main.{_identifier(requested)} LIMIT ?"
         stream = io.BytesIO()
         with io.TextIOWrapper(stream, encoding="utf-8", newline="", write_through=True) as text:
             writer = csv.writer(text)
-            writer.writerow(columns)
-            for index, row in enumerate(db.execute(query, (MAX_ROWS + 1,))):
+            writer.writerow(selected)
+            found = False
+            for index, row in enumerate(db.execute(query, parameters)):
+                found = True
                 if index >= MAX_ROWS:
                     raise ValueError("The SQLite table exceeds 50,000 rows or 32 MB.")
                 writer.writerow("" if isinstance(value, bytes) else value for value in row)
                 if stream.tell() > MAX_BYTES:
                     raise ValueError("The SQLite table exceeds 50,000 rows or 32 MB.")
+            if not found and filtered:
+                raise ValueError("No rows match the SQLite filters.")
             return stream.getvalue()

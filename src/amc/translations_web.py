@@ -1,6 +1,15 @@
 """Spanish and French texts of the web pages that everyone can see."""
 
 WEB_TEXTS = {
+    "Focus the menu bar": ("Ir a la barra de menús", "Activer la barre de menus"),
+    "Show movie actions": ("Mostrar acciones de la película", "Afficher les actions du film"),
+    "Go to page": ("Ir a la página", "Aller à la page"),
+    "First page": ("Primera página", "Première page"),
+    "Last page": ("Última página", "Dernière page"),
+    "Icon-only movie toolbar": (
+        "Solo iconos en la barra de películas",
+        "Icônes seules dans la barre des films",
+    ),
     "Custom text": ("Texto personalizado", "Texte personnalisé"),
     "Custom line separator": (
         "Separador de líneas personalizado",
@@ -976,4 +985,13 @@ WEB_TEXTS = {
         "Guardar tamaños de las partes como texto",
         "Enregistrer les tailles des parties en texte",
     ),
+    "Select matching subtitles with the video, for example Film.es.srt or Film.en.forced.vtt.": (
+        "Selecciona el vídeo y sus subtítulos, por ejemplo Film.es.srt o Film.en.forced.vtt.",
+        "Sélectionnez la vidéo et ses sous-titres, par exemple Film.es.srt ou Film.en.forced.vtt.",
+    ),
+    "Select a video with its subtitles.": (
+        "Selecciona un vídeo con sus subtítulos.",
+        "Sélectionnez une vidéo avec ses sous-titres.",
+    ),
+    "Unmatched subtitles": ("Subtítulos sin coincidencia", "Sous-titres sans correspondance"),
 }

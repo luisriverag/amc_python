@@ -1,6 +1,7 @@
 """Desktop-style split view and local workspace controls."""
 
 WORKSPACE_TEXTS = (
+    "Icon-only movie toolbar",
     "Grid Settings",
     "Grid font",
     "Text size",
@@ -248,6 +249,7 @@ function setupWorkspace(bar, add) {
   setting("Keep menus in view", "pin", true, on => document.body.classList.toggle("pinned-menu",on));
   setting("Show grid lines", "lines", true, on => workspace.classList.toggle("grid-lines",on));
   setting("Compact rows", "compact", compact, on => document.body.classList.toggle("compact", on));
+  setting("Icon-only movie toolbar", "icons", false, on => workspace.classList.toggle("icons-only",on));
   setting("Show Movie Toolbar", "movie", true, on => workspace.classList.toggle("movie-off", !on));
   setting("Show Status Bar", "status", true, on => workspace.classList.toggle("status-off", !on));
   setting("Show Picture Toolbar", "pictures", true, on => workspace.classList.toggle("pictures-off", !on));

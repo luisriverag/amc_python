@@ -491,6 +491,36 @@ document.addEventListener("submit", event => {
 """
 
 DESKTOP_CSS = """
+main:has(.job-status) .job-status {border-top:3px solid var(--action)}
+.job-status div {display:flex;justify-content:space-between;align-items:center;gap:1rem;color:var(--muted);font-size:.92rem;margin-top:.4rem}
+.job-status bdi {overflow-wrap:anywhere}
+.job-status time {white-space:nowrap;font-variant-numeric:tabular-nums}
+.scan-controls {display:flex;gap:.5rem;flex-wrap:wrap}
+.scan-controls button[name=cancel] {background:var(--paper);color:var(--accent);border:1px solid var(--line)}
+.movie-popup {max-height:85vh;overflow:auto;max-width:95vw}
+.movie-popup button:focus-visible {outline:2px solid var(--action);outline-offset:-2px}
+body .catalog-workspace .catalog-pager {display:flex;align-items:center;justify-content:center;gap:.5rem;margin:.5rem 0 0;padding:.4rem .7rem;border:1px solid var(--line);border-radius:.4rem;background:var(--paper);font-size:.9rem;font-variant-numeric:tabular-nums;color:var(--muted)}
+.catalog-pager form {display:flex;flex-wrap:nowrap;gap:.3rem;align-items:center;margin:0}
+.catalog-pager input {width:5.5rem;min-width:0;font:inherit;padding:.35rem}
+.catalog-pager button {background:var(--soft);border:1px solid var(--line);color:var(--accent);padding:.26rem .55rem}
+.catalog-pager button:disabled {opacity:.5}
+.catalog-pager .current-record {flex:1;min-width:0;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;color:var(--ink)}
+.status-off .current-record {display:none}
+@media(min-width:851px) {
+  .catalog-workspace.icons-only .movie-strip button:has(svg) {font-size:0;padding:.45rem .6rem}
+  .catalog-workspace.icons-only .movie-strip button svg {width:1.15rem;height:1.15rem;margin:0}
+  .catalog-workspace.movie-off .movie-strip .movie-tool {display:none}
+}
+@media(min-width:1050px) and (min-height:580px) {
+  .catalog-workspace:not(.status-off) .catalog-pager {position:sticky;bottom:0;z-index:6;box-shadow:0 -3px 8px #1122440d}
+  .catalog-workspace:not(.status-off) :is(tr,article.card,a[id^=movie-]) {scroll-margin-bottom:4rem}
+  body.pinned-menu .catalog-workspace .catalog-tools {top:4rem;max-height:calc(100vh - 4.5rem)}
+}
+@media(max-width:850px) {
+  .catalog-pager .current-record {display:none}
+  .catalog-pager button {min-width:44px;min-height:44px}
+}
+
 .catalog-servers {position:relative}
 .catalog-servers summary {cursor:pointer}
 .catalog-servers div {position:absolute;right:0;display:grid;z-index:20;background:#193749;border-radius:.4rem;padding:.5rem;min-width:12rem}

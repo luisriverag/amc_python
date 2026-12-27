@@ -159,6 +159,19 @@ verify the site's certificate. They do not follow redirects, forward cookies
 or custom headers, or use the proxy. Use recordings if your deployment requires
 a proxy. Automatic previews stay offline.
 
+## Optional SQLite sources for web editors
+
+To offer a saved source in the editor, put a closed SQLite snapshot in
+the mounted catalog folder and set this in the Compose editor’s `.env` file.
+
+```dotenv
+AMC_WEB_SQLITE_SOURCES='{"Library":"/data/library.sqlite"}'
+```
+
+Use absolute paths inside the container. Only configure databases that
+all editors may read. Symlinks and snapshots with pending journal or WAL
+files are rejected. Recreate the service with `docker compose up -d`.
+
 ## Jellyfin import for web editors
 
 The server operator can enable import from one Jellyfin library. Set

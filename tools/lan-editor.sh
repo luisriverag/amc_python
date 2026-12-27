@@ -4,12 +4,17 @@ set -euo pipefail
 caller=$PWD
 cd "$(dirname "$0")/.."
 in_place=false
-if [[ ${1:-} == --in-place ]]; then
+configure=false
+if [[ ${1:-} == --configure ]]; then
+    configure=true
+    in_place=true
+    shift
+elif [[ ${1:-} == --in-place ]]; then
     in_place=true
     shift
 fi
 if [[ $# != 2 || ! ${2,,} =~ \.(amc|json)$ ]]; then
-    echo "Usage: bash tools/lan-editor.sh [--in-place] SERVER_LAN_IP /path/to/catalog.amc" >&2
+    echo "Usage: bash tools/lan-editor.sh [--in-place|--configure] SERVER_LAN_IP /path/to/catalog.amc" >&2
     exit 1
 fi
 python3 - "$1" <<'PY'
@@ -69,10 +74,55 @@ if [[ $AMC_UID == 0 ]]; then
     exit 1
 fi
 echo "Use only on a trusted LAN. HTTP sends passwords and catalog data unencrypted."
-if [[ -z ${AMC_WEB_EDITOR_SECRET:-} ]]; then
-    read -rs -p "Choose an editor password: " AMC_WEB_EDITOR_SECRET
-    echo
+save_secret=false
+if [[ $configure == true || -z ${AMC_WEB_EDITOR_SECRET:-} ]]; then
+    # Ask Compose to parse .env without any password override from the shell.
+    if [[ $configure == true ]]; then
+        AMC_WEB_EDITOR_SECRET=check docker compose -f compose.editor.yaml config --quiet
+    fi
+    if env -u AMC_WEB_EDITOR_SECRET docker compose -f compose.editor.yaml config --quiet >/dev/null 2>&1; then
+        unset AMC_WEB_EDITOR_SECRET
+    else
+        if [[ -z ${AMC_WEB_EDITOR_SECRET:-} ]]; then
+            IFS= read -rs -p "Choose an editor password: " AMC_WEB_EDITOR_SECRET
+            echo
+            [[ -n $AMC_WEB_EDITOR_SECRET ]] || { echo "Password required." >&2; exit 1; }
+            export AMC_WEB_EDITOR_SECRET
+        fi
+        save_secret=true
+    fi
 fi
-export AMC_WEB_EDITOR_SECRET
+if [[ $configure == true ]]; then
+    python3 - "$save_secret" <<'PY'
+import json
+import os
+from pathlib import Path
+import re
+import sys
+import tempfile
+
+path = Path(".env")
+if path.is_symlink():
+    sys.exit("Refusing to replace a symlinked .env.")
+original = path.read_text() if path.exists() else ""
+settings = {"COMPOSE_FILE": "compose.editor.yaml"}
+for key in ("AMC_DATA_DIR", "AMC_CATALOG", "AMC_LAN_IP", "AMC_UID", "AMC_GID"):
+    settings[key] = os.environ[key]
+if sys.argv[1] == "true":
+    settings["AMC_WEB_EDITOR_SECRET"] = os.environ["AMC_WEB_EDITOR_SECRET"]
+lines = []
+for line in original.splitlines():
+    match = re.match(r"^\s*(?:export\s+)?(\w+)\s*=", line)
+    if not match or match[1] not in settings:
+        lines.append(line)
+for key, value in settings.items():
+    lines.append(key + "=" + json.dumps(value.replace("$", "$$"), ensure_ascii=False))
+with tempfile.NamedTemporaryFile(mode="w", dir=".", delete=False) as out:
+    out.write("\n".join(lines) + "\n")
+os.replace(out.name, path)
+PY
+    echo "Saved private editor settings in $PWD/.env. Start with docker compose up."
+    exit 0
+fi
 docker compose -f compose.editor.yaml up -d --build --wait
 docker compose -f compose.editor.yaml ps

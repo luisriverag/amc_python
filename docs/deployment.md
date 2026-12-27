@@ -45,7 +45,11 @@ your catalog. Substitute the server’s private IPv4 address and your filename.
 bash tools/lan-editor.sh 192.168.1.50 movies.amc
 ```
 
-Choose a password when prompted and open `http://192.168.1.50:6910` on your LAN.
+To skip the prompt on rebuilds, set `AMC_WEB_EDITOR_SECRET='your-unique-password'`
+in the checkout's `.env` beside `compose.editor.yaml`. Keep that file private
+with `chmod 600 .env`. A nonempty exported value takes priority. The launcher
+uses Docker Compose to read the file and never runs it as a shell script.
+Otherwise choose a password when prompted. Open `http://192.168.1.50:6910` on your LAN.
 Pass a filename in the repository root or a path such as `/home/b/movies.amc`.
 The script copies the catalog into `data/` once and
 reuses that working copy on later runs. Put linked picture folders in `data/`
@@ -77,6 +81,28 @@ The container can read existing relative links such as
 sibling template folder. Templates saved in the web editor live in
 `web-preferences.json` beside the catalog. Only put trusted scripts in
 `Scripts/`. Close desktop editors before making changes through the web.
+
+### Start the LAN editor with standard Compose commands
+
+For the same in-place setup, run this once from the checkout as the catalog
+owner. The folder must be writable and the entire folder is shared with the
+editor. Back up the catalog before editing.
+
+```bash
+bash tools/lan-editor.sh --configure 192.168.1.50 /home/b/docker/amc_python/RPlex_Mov.amc
+docker compose up --build
+```
+
+The first command saves the LAN address, host folder, container catalog path,
+UID, GID and `COMPOSE_FILE=compose.editor.yaml` in the checkout's private
+`.env` (mode 600). It keeps an existing `AMC_WEB_EDITOR_SECRET` from that
+file, otherwise saves the exported password or asks once. Keep the file
+private. Shell variables override file values when Compose runs.
+
+Use `docker compose up` for normal starts, `docker compose up -d` for background
+operation and `docker compose down` to stop. After pulling code changes, use
+`docker compose up --build` to refresh the image. Remove the `COMPOSE_FILE`
+setting to restore the default read-only Compose file.
 
 ## Docker Compose editor
 

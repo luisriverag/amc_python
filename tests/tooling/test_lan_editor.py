@@ -108,3 +108,96 @@ echo "$*" >> calls
             path.chmod(mode)
     assert not calls.exists()
     assert catalog.read_bytes() == b"original"
+
+
+@pytest.mark.skipif(sys.platform != "linux" or os.getuid() == 0, reason="Linux non-root helper")
+@pytest.mark.parametrize("source", ["dotenv", "exported", "prompt"])
+def test_password_sources(tmp_path, source):
+    repo = tmp_path / "source"
+    tools = repo / "tools"
+    tools.mkdir(parents=True)
+    script = tools / "lan-editor.sh"
+    shutil.copyfile(Path(__file__).parents[2] / "tools" / script.name, script)
+    catalog = tmp_path / "movies.amc"
+    catalog.write_bytes(b"sample")
+    (repo / ".env").write_text("AMC_WEB_EDITOR_SECRET='from file'\ntouch executed\n")
+    docker = tools / "docker"
+    docker.write_text("""#!/bin/sh
+set -eu
+case "$4" in
+config)
+    test "$5" = "--quiet"
+    test "$SOURCE" != exported
+    test "$SOURCE" = dotenv ;;
+up|ps)
+    case "$SOURCE" in
+    dotenv) test "${AMC_WEB_EDITOR_SECRET-unset}" = unset ;;
+    exported) test "$AMC_WEB_EDITOR_SECRET" = 'from shell' ;;
+    prompt) test "$AMC_WEB_EDITOR_SECRET" = 'from prompt' ;;
+    esac ;;
+*) exit 1 ;;
+esac
+""")
+    docker.chmod(0o700)
+    env = dict(os.environ, PATH=f"{tools}:{os.environ['PATH']}", SOURCE=source)
+    env["AMC_WEB_EDITOR_SECRET"] = "from shell" if source == "exported" else ""
+    result = subprocess.run(
+        ["bash", script, "--in-place", "192.168.1.16", catalog],
+        cwd=tmp_path,
+        env=env,
+        text=True,
+        capture_output=True,
+        check=True,
+        input="from prompt\n" if source == "prompt" else "",
+    )
+    assert not (repo / "executed").exists()
+    assert "from " not in result.stdout + result.stderr
+
+
+@pytest.mark.skipif(
+    sys.platform != "linux" or os.getuid() == 0 or not shutil.which("docker"),
+    reason="requires non-root Linux and Docker Compose",
+)
+def test_configure_plain_compose(tmp_path):
+    import json
+
+    repo = tmp_path / "source"
+    tools = repo / "tools"
+    tools.mkdir(parents=True)
+    root = Path(__file__).parents[2]
+    script = tools / "lan-editor.sh"
+    shutil.copyfile(root / "tools" / script.name, script)
+    shutil.copy(root / "compose.editor.yaml", repo)
+    catalog = tmp_path / "My Movies.amc"
+    catalog.write_bytes(b"sample")
+    dotenv = repo / ".env"
+    dotenv.write_text("AMC_PUBLISHED_PORT=12345\nAMC_CATALOG=/data/old.json\n")
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("AMC_", "COMPOSE_"))}
+    password = """a $HOME ' " # \\ test"""
+    for entry in (password + "\n", ""):
+        result = subprocess.run(
+            ["bash", script, "--configure", "192.168.1.16", catalog],
+            cwd=repo,
+            env=env,
+            input=entry,
+            text=True,
+            capture_output=True,
+            check=True,
+        )
+        assert password not in result.stdout + result.stderr
+        assert dotenv.stat().st_mode & 0o777 == 0o600
+        config = subprocess.check_output(
+            ["docker", "compose", "config", "--format", "json"], cwd=repo, env=env
+        )
+        service = json.loads(config)["services"]["amc"]
+        # Compose escapes dollars again when serializing the model to JSON.
+        variables = subprocess.check_output(
+            ["docker", "compose", "config", "--environment"], cwd=repo, env=env, text=True
+        )
+        assert f"AMC_WEB_EDITOR_SECRET={password}" in variables.splitlines()
+        assert service["environment"]["AMC_CATALOG"] == "/data/My Movies.amc"
+        assert service["volumes"][0]["source"] == str(tmp_path)
+        assert service["ports"][0]["published"] == "12345"
+        assert service["ports"][0]["host_ip"] == "192.168.1.16"
+        assert service["user"] == f"{os.getuid()}:{catalog.stat().st_gid}"
+        assert catalog.read_bytes() == b"sample"

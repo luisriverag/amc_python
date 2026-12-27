@@ -102,7 +102,7 @@ The most useful work comes first. The checklist names the exact controls.
 15. **Editors:** syntax colors for scripts and templates, and a script debugger.
 16. **Printing:** visual report layouts and RTF.
 17. ~~**Web sorting**~~ — done: extended from 3 to 5 sort levels (primary + 4 secondary) in the catalog page, export form, and sort_keys parser.
-18. **Web templates:** use a saved template for the HTML layout and for exports.
+18. ~~**Web templates**~~ — done: the export form now shows a "saved template" dropdown populated from the template store. The uploaded file still takes priority; the saved template is used as a fallback.
 
 Not planned: a separate help button in every window, and a credits page. Tk cannot
 copy pictures to other programs on Windows and macOS, so save the chart there. Custom

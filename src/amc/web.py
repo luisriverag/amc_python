@@ -2405,6 +2405,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     ),
                 )
             elif path == "/manage/export":
+                session = self._session() or ""
+                saved_tpls = state.templates.all(session) if session else {}
                 self._editor_page(
                     "Export catalog",
                     export_form(
@@ -2413,6 +2415,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         service.catalog.metadata,
                         numbers=parse_qs(query).get("numbers", [""])[0],
                         chosen=self._choices("export"),
+                        saved_templates=saved_tpls or None,
                     ),
                 )
             elif path == "/manage/backup":
@@ -3705,8 +3708,19 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     )
                     self._editor_page("Preview Export", "<pre>" + html.shown(report) + "</pre>")
                     return None
+                tpl = uploads.get("template")
+                if tpl is None:
+                    saved_name = form.get("saved_template", "").strip()
+                    if saved_name:
+                        session = self._session() or ""
+                        saved_tpls = state.templates.all(session)
+                        if saved_name in saved_tpls:
+                            tpl = Upload(
+                                name=f"{saved_name}.html",
+                                data=saved_tpls[saved_name].encode(),
+                            )
                 self._download(
-                    *export_bytes(service, form, movies=movies, template=uploads.get("template")),
+                    *export_bytes(service, form, movies=movies, template=tpl),
                     cookie=self._choices_cookie("export", form),
                 )
                 return None

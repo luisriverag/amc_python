@@ -439,6 +439,7 @@ def export_form(
     *,
     numbers: str = "",
     chosen: Mapping[str, str] | None = None,
+    saved_templates: dict[str, str] | None = None,
 ) -> str:
     """Return the export form. *chosen* fills in the last choices of this browser."""
     chosen = chosen or {}
@@ -498,7 +499,21 @@ def export_form(
             metadata or {}, "File names for a pictures export", folder=True, chosen=chosen
         )
         + "<fieldset><legend>HTML</legend>"
-        + _file("template", "Optional AMC HTML template", ".html,.htm")
+        + _file("template", "Upload an AMC HTML template", ".html,.htm")
+        + (
+            "<label>Or use a saved template "
+            "<select name='saved_template'>"
+            "<option value=''>— upload above —</option>"
+            + "".join(
+                f"<option value='{html.escape(name, quote=True)}'"
+                f"{' selected' if chosen and chosen.get('saved_template') == name else ''}>"
+                f"{html.escape(name)}</option>"
+                for name in (saved_templates or {})
+            )
+            + "</select></label>"
+            if saved_templates
+            else ""
+        )
         + select("html_pictures", "Copy pictures into the ZIP", HTML_PICTURES)
         + text("html_max_width", "Maximum picture width in pixels", kind="number")
         + text("html_max_height", "Maximum picture height in pixels", kind="number")

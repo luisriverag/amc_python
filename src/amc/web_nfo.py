@@ -78,7 +78,9 @@ def _paths(folder: Path, recursive: bool, job: Scan | None) -> list[Path]:
                 found.append(path)
                 if len(found) > MAX_MEDIA_FILES:
                     raise ValueError("Too many media files. Select a smaller folder.")
-    return sorted(found)
+    # Compare case-sensitive path components on every host. WindowsPath
+    # otherwise folds case and changes the review and subsequent import order.
+    return sorted(found, key=lambda path: path.parts)
 
 
 def _read(path: Path, metadata: dict[str, object], job: Scan | None) -> Catalog | None:

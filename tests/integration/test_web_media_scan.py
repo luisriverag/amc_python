@@ -31,7 +31,7 @@ def start(request, cookie, csrf):
 def test_background_media_progress_and_cancellation(tmp_path, monkeypatch):
     service = CatalogService(tmp_path / "demo.json")
     service.add(Movie(title="Original"))
-    for name in ("<Alien>.mkv", "Other.mkv"):
+    for name in ("Alien & Co.mkv", "Other.mkv"):
         (tmp_path / name).write_bytes(b"fixture")
     before = service.path.read_bytes()
     reading, release, finished = Event(), Event(), Event()
@@ -65,7 +65,7 @@ def test_background_media_progress_and_cancellation(tmp_path, monkeypatch):
             assert reading.wait(3)
             assert b"Original" in request("/", cookie=owner)[2]
             pending = request(PATH, cookie=owner)[2]
-            assert b"&lt;Alien&gt;.mkv" in pending and b"max='2'" in pending
+            assert b"Alien &amp; Co.mkv" in pending and b"max='2'" in pending
             assert form["scan"].encode() not in request(PATH, cookie=stranger)[2]
             stop = {**form, "cancel": "1"}
             assert request(PATH, cookie=stranger, form={**stop, "csrf": token})[0] == 422
@@ -74,7 +74,7 @@ def test_background_media_progress_and_cancellation(tmp_path, monkeypatch):
         finally:
             release.set()
         assert finished.wait(2)
-        assert seen == ["<Alien>.mkv"]
+        assert seen == ["Alien & Co.mkv"]
         assert service.path.read_bytes() == before
 
 
@@ -124,7 +124,7 @@ def test_rescan_progress_is_route_bound_and_stops_before_second_file(tmp_path, m
 
     service = CatalogService(tmp_path / "demo.json")
     service.add(Movie(title="Original"))
-    for name in ("<Alien>.mkv", "Other.mkv"):
+    for name in ("Alien & Co.mkv", "Other.mkv"):
         (tmp_path / name).write_bytes(b"fixture")
     before = service.path.read_bytes()
     reading, release, stopped = Event(), Event(), Event()
@@ -155,7 +155,7 @@ def test_rescan_progress_is_route_bound_and_stops_before_second_file(tmp_path, m
             assert reading.wait(3)
             assert b"Original" in request("/", cookie=owner)[2]
             pending = request(path, cookie=owner)[2]
-            assert b"&lt;Alien&gt;.mkv" in pending and b"max='2'" in pending
+            assert b"Alien &amp; Co.mkv" in pending and b"max='2'" in pending
             assert b"Check progress" in request("/manage", cookie=owner)[2]
             assert form["scan"].encode() not in request(path, cookie=stranger)[2]
             stop = {**form, "cancel": "1"}
@@ -168,7 +168,7 @@ def test_rescan_progress_is_route_bound_and_stops_before_second_file(tmp_path, m
         finally:
             release.set()
         assert stopped.wait(3)
-        assert seen == ["<Alien>.mkv"]
+        assert seen == ["Alien & Co.mkv"]
         assert service.path.read_bytes() == before
 
 

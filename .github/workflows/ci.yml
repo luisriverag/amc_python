@@ -8,6 +8,38 @@ permissions:
   contents: read
 
 jobs:
+  browser:
+    name: Browser integration (Chromium)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -e '.[dev]' playwright
+      - run: python -m playwright install --with-deps chromium
+      - name: Make the Playwright browser available to the system Chromium tests
+        run: |
+          sudo apt-get install -y ffmpeg
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          folder = Path(os.environ["RUNNER_TEMP"]) / "browser"
+          folder.mkdir()
+          with sync_playwright() as driver:
+              executable = Path(driver.chromium.executable_path)
+              assert executable.is_file()
+              (folder / "chromium").symlink_to(executable)
+          with open(os.environ["GITHUB_PATH"], "a") as output:
+              print(folder, file=output)
+          PY
+      - name: Run integration tests including mobile layouts and local media
+        run: |
+          chromium --version
+          ffmpeg -version
+          python -m pytest -q -rs tests/integration
+
   test:
     strategy:
       fail-fast: false

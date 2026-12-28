@@ -10,6 +10,8 @@ from collections.abc import Callable
 from tkinter import messagebox, ttk
 from typing import TYPE_CHECKING
 
+from tkinterweb import HtmlFrame
+
 from .translations import local
 
 if TYPE_CHECKING:
@@ -44,7 +46,8 @@ def _fit_screen(event: tk.Event) -> None:
     dialog = event.widget
     if not isinstance(dialog, tk.Toplevel) or dialog.wm_overrideredirect():
         return
-    dialog.update_idletasks()
+    # Never drain the idle queue inside Map. It can re-enter focus setup while
+    # a native HTML window is still being realized.
     screen = dialog.winfo_screenwidth(), dialog.winfo_screenheight()
     wide = max(dialog.winfo_width(), dialog.winfo_reqwidth()) > screen[0]
     if wide or max(dialog.winfo_height(), dialog.winfo_reqheight()) > screen[1]:
@@ -185,6 +188,21 @@ def _focus_later(dialog: tk.Toplevel, tries: int) -> None:
         focus_first(dialog, tries)
 
 
+def _first_control(widget: tk.Misc) -> tk.Misc | None:
+    """Walk only Python-owned children, leaving Tkhtml native windows alone."""
+    for child in children(widget):
+        if isinstance(child, (tk.Toplevel, HtmlFrame)) or not child.winfo_viewable():
+            continue
+        # Apply the same takefocus policy as Tab, without asking Tk to
+        # traverse the entire native window hierarchy on Windows.
+        if child.tk.getboolean(child.tk.call("tk::FocusOK", child)):
+            return child
+        target = _first_control(child)
+        if target is not None:
+            return target
+    return None
+
+
 def focus_first(dialog: tk.Toplevel, tries: int = 10) -> None:
     """Focus the first control, unless the window has chosen one."""
     try:
@@ -196,7 +214,7 @@ def focus_first(dialog: tk.Toplevel, tries: int = 10) -> None:
             return
         if focus is not None and str(focus).startswith(f"{dialog}.") and not inside:
             return  # A window that this one opened has the focus.
-        target = dialog.tk_focusNext()
+        target = _first_control(dialog)
         if target is not None and target is not dialog:
             target.focus_set()
         elif tries and dialog.grab_current() in (None, dialog):

@@ -255,3 +255,36 @@ def test_a_closed_window_leaves_no_timer(real_root, window):
         command = real_root.tk.splitlist(script)[0]
         assert real_root.tk.call("info", "commands", command), "the command name is free again"
     real_root.update()
+
+
+def test_initial_focus_skips_embedded_html_and_nested_windows(real_root, window, monkeypatch):
+    from tkinterweb import HtmlFrame
+
+    from amc.dialog_keys import _first_control, focus_first
+
+    def unexpected(*args):
+        pytest.fail("Native focus traversal or inspection of HTML internals")
+
+    dialog = tk.Toplevel(real_root)
+    monkeypatch.setattr(dialog, "tk_focusNext", unexpected)
+    preview = HtmlFrame(dialog, messages_enabled=False)
+    preview.pack()
+    nested = tk.Toplevel(dialog)
+    ttk.Entry(nested).pack()
+    ttk.Entry(dialog, state="disabled").pack()
+    ttk.Entry(dialog, takefocus=False).pack()
+    ttk.Entry(dialog)
+    panel = ttk.Frame(dialog)
+    panel.pack()
+    entry = ttk.Entry(panel)
+    entry.pack()
+    real_root.update()
+    monkeypatch.setattr(preview, "winfo_children", unexpected)
+    assert _first_control(dialog) is entry
+    with monkeypatch.context() as m:
+        m.setattr(dialog, "focus_get", lambda: None)
+        called = []
+        m.setattr(entry, "focus_set", lambda: called.append(entry))
+        focus_first(dialog)
+        assert called == [entry]
+    dialog.destroy()

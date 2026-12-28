@@ -101,3 +101,35 @@ def test_unreadable_directory_does_not_activate_defaults(tmp_path, monkeypatch):
     assert state.script_folder.destination is None
     assert state.scripts() == {}
     assert "permissions" in state.script_notice
+
+
+@pytest.mark.parametrize("outcome", ["publish", "concurrent", "denied"])
+def test_empty_target_windows_rename(tmp_path, monkeypatch, outcome):
+    target = tmp_path / "Scripts"
+    defaults = tmp_path / "defaults"
+    target.mkdir()
+    defaults.mkdir()
+    (defaults / "sample.ifs").write_text("sample")
+    folder = ScriptFolder(target, defaults)
+    rename = Path.rename
+
+    def windows_rename(source, destination):
+        if destination.exists():
+            if outcome == "concurrent":
+                (destination / "new.ifs").write_text("keep")
+            raise FileExistsError()
+        if outcome == "denied":
+            raise PermissionError()
+        return rename(source, destination)
+
+    monkeypatch.setattr(Path, "rename", windows_rename)
+    if outcome == "publish":
+        folder.keep()
+        assert (target / "sample.ifs").read_text() == "sample"
+    else:
+        with pytest.raises(ValueError):
+            folder.keep()
+        assert folder.destination == target and target.is_dir()
+        assert not (target / "sample.ifs").exists()
+        if outcome == "concurrent":
+            assert (target / "new.ifs").read_text() == "keep"

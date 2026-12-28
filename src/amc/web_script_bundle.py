@@ -48,7 +48,20 @@ class ScriptFolder:
                 if any(item.is_symlink() for item in pending.rglob("*")):
                     raise ValueError(UNAVAILABLE)
                 # Atomic rename on the bind mount refuses a nonempty destination.
-                pending.rename(target)
+                try:
+                    pending.rename(target)
+                except FileExistsError:
+                    # Windows refuses to replace even an empty directory. rmdir
+                    # rechecks emptiness atomically. Never merge with a new arrival.
+                    if not _empty(target):
+                        raise
+                    target.rmdir()
+                    try:
+                        pending.rename(target)
+                    except OSError:
+                        if not target.exists():
+                            target.mkdir()
+                        raise
         except OSError:
             raise ValueError(UNAVAILABLE) from None
         self.active = target.resolve()

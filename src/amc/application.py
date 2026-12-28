@@ -223,7 +223,7 @@ class CatalogService:
             self._revision = revision(self.path)
             return saved
 
-    def reload(self) -> None:
+    def reload(self, *, expected: Revision = None) -> None:
         """Discard in-memory changes and reopen the configured catalog."""
         if self._revision is not None and revision(self.path) is None:
             # An empty catalog here would hide that a file or its drive is gone.
@@ -231,7 +231,11 @@ class CatalogService:
                 "This catalog is not in its folder any more. It was moved or deleted, or its "
                 "drive is disconnected. The movies are still here: use Save As to keep them."
             )
-        self.catalog, self._revision = self._read(self.path, missing_ok=True)
+        candidate, current = self._read(self.path, missing_ok=True)
+        if expected is not None and current != expected:
+            # Leave both the old catalog and its write guard intact on a stale review.
+            raise CatalogChanged("This catalog changed on disk while opening. Reload it.")
+        self.catalog, self._revision = candidate, current
         self.dirty = False
         self._clear_history()
 

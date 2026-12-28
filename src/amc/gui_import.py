@@ -6,7 +6,7 @@ import functools
 import tkinter as tk
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
-from tkinter import messagebox, ttk
+from tkinter import font, messagebox, ttk
 from typing import TYPE_CHECKING
 
 from .catalog import Catalog
@@ -319,7 +319,11 @@ class ImportReview:
         headers: dict[str, str],
         reload: Callable[[dict[str, str]], Catalog] | None,
         reread: Reread | None = None,
+        *,
+        query: bool = False,
     ) -> None:
+        self.query = query
+        self.applied = False
         self.window = window
         self.reread = reread
         self.incoming = incoming
@@ -327,7 +331,7 @@ class ImportReview:
         self.automatic = headers
         self.reload = reload
         self.dialog = tk.Toplevel(window)
-        self.dialog.title("Review catalog import")
+        self.dialog.title(local(self.window, "Review catalog import"))
         self.dialog.transient(window.winfo_toplevel())
         self.body = ttk.Frame(self.dialog, padding=12)
         self.body.pack(fill="both", expand=True)
@@ -405,12 +409,50 @@ class ImportReview:
                 key, text=self.headings[key], command=functools.partial(self.sort_rows, key)
             )
             self.table.column(key, width=width, stretch=key == "title")
+        self._build_row_tools(holder)
+        horizontal = ttk.Scrollbar(holder, orient="horizontal", command=self.table.xview)
+        horizontal.pack(side="bottom", fill="x")
+        self.table.configure(xscrollcommand=horizontal.set)
         scroll = ttk.Scrollbar(holder, command=self.table.yview)
         self.table.configure(yscrollcommand=scroll.set)
         scroll.pack(side="right", fill="y")
         self.table.pack(side="left", fill="both", expand=True)
         self.table.bind("<space>", self.toggle_rows)
         self.table.bind("<ButtonRelease-1>", self.click_row)
+
+    def _build_row_tools(self, holder: ttk.Frame) -> None:
+        tools = ttk.Frame(holder)
+        tools.pack(side="top", anchor="w", pady=(0, 5))
+        self.filter_text = tk.StringVar(self.dialog)
+        ttk.Label(tools, text=local(self.window, "Filter rows")).pack(side="left")
+        query = ttk.Entry(tools, textvariable=self.filter_text, width=15)
+        query.pack(side="left", padx=4)
+        query.bind("<Return>", lambda _event: self.check_rows("text"))
+        for label, action in (
+            ("Check matches", lambda: self.check_rows("text")),
+            ("Existing only", lambda: self.check_rows("existing")),
+            ("Auto size columns", self.fit_columns),
+        ):
+            ttk.Button(tools, text=local(self.window, label), command=action).pack(
+                side="left", padx=(4, 0)
+            )
+
+    def fit_columns(self) -> None:
+        """Fit each column to its heading and displayed values within a readable maximum."""
+        style = ttk.Style(self.dialog)
+        face = font.Font(
+            self.dialog, font=style.lookup("Catalog.Treeview", "font") or "TkDefaultFont"
+        )
+        header = font.Font(
+            self.dialog, font=style.lookup("Treeview.Heading", "font") or "TkHeadingFont"
+        )
+        widths = {name: header.measure(label + " ▼") + 18 for name, label in self.headings.items()}
+        for item in self.table.get_children():
+            for name, value in zip(self.headings, self.table.item(item, "values"), strict=True):
+                if widths[name] < 560:
+                    widths[name] = min(560, max(widths[name], face.measure(str(value)[:180]) + 20))
+        for name, width in widths.items():
+            self.table.column(name, width=width, stretch=False)
 
     def _build_fields(self) -> None:
         self.fields_group = ttk.LabelFrame(
@@ -547,7 +589,7 @@ class ImportReview:
             self.encoding = translate_choices(self.window, box)
             box.pack(side="left", padx=4)
             box.bind("<<ComboboxSelected>>", lambda _event: self.read_again())
-        if self.reload is not None or self.reread is not None:
+        if not self.query and (self.reload is not None or self.reread is not None):
             ttk.Button(actions, text=local(self.window, "Reload"), command=self.read_again).pack(
                 side="left"
             )
@@ -560,6 +602,7 @@ class ImportReview:
         self.match.trace_add("write", lambda *_args: self.show_matches())
 
     def fill_rows(self) -> None:
+        self.filter_text.set("")
         self.checked = set(range(len(self.incoming)))
         self.table.delete(*self.table.get_children())
         self.show_sorting("", False)
@@ -630,9 +673,9 @@ class ImportReview:
 
         rows = self.table.get_children()
         blank = [] if column == "use" else [row for row in rows if not self.table.set(row, column)]
-        found = sorted((row for row in rows if row not in set(blank)), key=key, reverse=reverse)
-        for position, item in enumerate((*found, *blank)):
-            self.table.move(item, "", position)
+        blanks = set(blank)
+        found = sorted((row for row in rows if row not in blanks), key=key, reverse=reverse)
+        self.table.set_children("", *found, *blank)
 
     def show_sorting(self, column: str, reverse: bool) -> None:
         self.sorted_by = (column, reverse)
@@ -647,11 +690,26 @@ class ImportReview:
         self.update_counts()
 
     def check_rows(self, wanted: str) -> None:
+        if wanted == "text":
+            term = self.filter_text.get().strip().casefold()
+            selected = {
+                int(item)
+                for item in self.table.get_children()
+                if any(
+                    term in str(value).casefold() for value in self.table.item(item, "values")[1:]
+                )
+            }
+            self.set_checked(selected)
+            if selected:
+                self.table.see(str(min(selected)))
+            return
         self.set_checked(
             {
                 index
                 for index, number in enumerate(self.matches)
-                if wanted == "all" or (wanted == "new" and not number)
+                if wanted == "all"
+                or (wanted == "new" and not number)
+                or (wanted == "existing" and number)
             }
         )
 
@@ -757,6 +815,7 @@ class ImportReview:
         ):
             remember_map(self.window, self.headers)
         self._remember_choices()
+        self.applied = True
         self.dialog.destroy()
         self.window.refresh()
         messagebox.showinfo(

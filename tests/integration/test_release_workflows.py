@@ -462,3 +462,76 @@ def test_defaults_only_prefill_new_forms_and_follow_rename(tmp_path, ext):
     assert editable_custom_fields(new_movie(metadata), metadata)[0].value == "7"
     service.replace_catalog(update(tag="Room", remove=True).catalog)
     assert new_movie(service.catalog.metadata) == Movie()
+
+
+@pytest.mark.parametrize(
+    ("filename", "expected"),
+    [
+        ("365dni.cz.ifs", "Example"),
+        ("AnimeNfo.ifs", "Second result"),
+        ("Animenewsnetwork.ifs", "Another Example"),
+        ("BDFCI (FR).ifs", "Second Example"),
+        ("Cinemagia.ro.ifs", "Example Film"),
+        ("Cinéstore.ifs", "Example Film"),
+    ],
+)
+def test_provider_interrupted_native_replacement_with_linked_extra(
+    tmp_path, monkeypatch, filename, expected
+):
+    """Retry after file serialization, with genuine AMC records and offline script replies."""
+    from shutil import copytree
+
+    from amc import native
+    from amc.supplementary import supplementary_rows
+
+    root = Path(__file__).resolve().parents[2]
+    fixtures = root / "tests" / "fixtures"
+    folder = copytree(fixtures / "amc-4.2.3-expanded", tmp_path / "working")
+    path = folder / "expanded.amc"
+    script = tmp_path / filename
+    with ZipFile(root / "tools/packaging/extras/amc-4.2.3.3-scripts.zip") as archive:
+        script.write_bytes(archive.read(filename))
+    service = CatalogService(path)
+    service.enable_identities()
+    service.set_script_locks(["picture", "year"])
+    baseline = path.read_bytes()
+    movie = service.catalog.get(1)
+    (extra,) = supplementary_rows(movie)
+    assert movie.picture and extra.picture
+    pictures = {
+        folder / name: (folder / name).read_bytes() for name in (movie.picture, extra.picture)
+    }
+    preview = preview_catalog_script(
+        script,
+        movie,
+        metadata=service.catalog.metadata,
+        inputs=("Example",),
+        choose_tree=lambda *_: 1,
+        responses=fixtures / "script-replays" / (filename + ".json"),
+    )
+    assert path.read_bytes() == baseline
+    assert preview.movie.original_title == expected
+    install = native.replace_and_sync_directory
+
+    def interrupt(source, destination):
+        if destination == path:
+            assert source.stat().st_size > 0
+            raise OSError("replacement interrupted")
+        install(source, destination)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(native, "replace_and_sync_directory", interrupt)
+        with pytest.raises(OSError, match="replacement interrupted"):
+            service.apply_script_movies([preview.movie], script_name=filename)
+    assert path.read_bytes() == baseline
+    assert not service.dirty and service.catalog.get(1) == movie
+    service.apply_script_movies([preview.movie], script_name=filename)
+    saved = CatalogService(path).catalog.get(1)
+    assert saved.original_title == expected
+    assert (saved.picture, saved.year) == (movie.picture, movie.year)
+    assert supplementary_rows(saved) == [extra]
+    assert saved.extras["native_custom_values"] == movie.extras["native_custom_values"]
+    assert all(p.read_bytes() == body for p, body in pictures.items())
+    service.undo()
+    assert CatalogService(path).catalog.get(1) == movie
+    assert all(p.read_bytes() == body for p, body in pictures.items())

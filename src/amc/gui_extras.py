@@ -838,6 +838,7 @@ class ExtraEditor:
             self.window,
             local(self.window, "Use {name} for the Extra?").format(name=Path(selected).name),
             parent=self.dialog,
+            extra=True,
         )
         if storage is None:
             return

@@ -22,12 +22,13 @@ def build_custom_field(editor: MovieEditor, group: ttk.LabelFrame, field: Custom
     """Add the row of one field and return the widget that takes its value."""
     options = field.options
     row = ttk.Frame(group)
-    row.pack(fill="x")
     row.columnconfigure(1, weight=1)
     label = f"{field.label} (YYYY-MM-DD)" if field.kind == "ftDate" else field.label
-    ttk.Label(row, text=label).grid(row=0, column=0, sticky="nw", padx=8, pady=4)
+    ttk.Label(row, text=label, wraplength=128).grid(row=0, column=0, sticky="nw", padx=8, pady=4)
     if options.extension:
-        ttk.Label(row, text=options.extension).grid(row=0, column=2, sticky="nw", pady=4)
+        ttk.Label(row, text=options.extension, wraplength=72).grid(
+            row=0, column=2, sticky="nw", pady=4
+        )
 
     # Catalog values need a pass over all movies, so they are read when a list opens.
     @functools.cache
@@ -70,6 +71,7 @@ def build_custom_field(editor: MovieEditor, group: ttk.LabelFrame, field: Custom
                 editor.dialog, field, editor.custom_readers[field.tag](), known(), write
             ),
         ).grid(row=0, column=3, sticky="nw", padx=(0, 8), pady=4)
+    editor.custom_writers[field.tag] = write
     editor.custom_widgets[field.tag] = widget
     return widget
 

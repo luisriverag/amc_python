@@ -4,6 +4,12 @@
 [Editor sign-in](#enable-browser-editing) · [Pictures](web-picture-settings.md) ·
 [Scripts](#browser-script-manager) · [Diagnostics](#bugs-and-diagnostics) · [API](#http-api)
 
+The catalog, movie editor, reports, preferences, diagnostics and management
+tools share the available page width. On phones and narrow tablets, open the leftmost menu for
+navigation. **Catalog tools** opens the command list. Editors can use **Add
+movie** and **Manage catalog** directly from the navigation menu. **Account**
+contains sign-out actions. Print output keeps its selected paper dimensions.
+
 For local browsing, start the server and open `http://127.0.0.1:6910/`.
 
 ```console

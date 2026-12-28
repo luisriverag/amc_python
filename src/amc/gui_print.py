@@ -5,10 +5,12 @@ from __future__ import annotations
 import tkinter as tk
 import webbrowser
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 from typing import TYPE_CHECKING
 
+from .custom_fields import custom_field_definitions
 from .gui_common import _SERVICE_ERRORS, make_modal, translate_choices
 from .gui_folders import pick
 from .library_tools import LABELS, REPORTS, render_report
@@ -21,6 +23,7 @@ from .preferences import (
     PrintPreset,
     save_preferences,
 )
+from .report_design import FIELDS, SLOTS, TYPEFACES, ReportStyle
 from .sorting import sort_by_keys
 from .storage import _atomic_text
 from .texts import local_error
@@ -68,6 +71,112 @@ def print_preview(self: CatalogWindow) -> None:
         variable=artwork,
     ).grid(row=row + 5, column=0, columnspan=2, sticky="w", padx=8)
 
+    design = ttk.LabelFrame(dialog, text=local(dialog, "Report design"), padding=9)
+    design.grid(row=0, column=3, rowspan=row + 8, sticky="nsew", padx=8, pady=8)
+    design.columnconfigure(1, weight=1)
+    dialog.columnconfigure(3, weight=1)
+    labels = {key: local(dialog, label) for key, label in FIELDS.items()}
+    labels.update(
+        {
+            "custom:" + f.tag: f.label + " [" + f.tag + "]"
+            for f in custom_field_definitions(self.service.catalog.metadata)
+        }
+    )
+    keys = list(labels)
+    columns: list[str] = []
+    inputs: dict[str, tk.StringVar] = {}
+    for i, (name, caption) in enumerate(
+        (("heading", "Heading"), ("header", "Page header"), ("footer", "Page footer"))
+    ):
+        ttk.Label(design, text=local(dialog, caption)).grid(row=i, column=0, sticky="w")
+        inputs[name] = tk.StringVar(dialog)
+        ttk.Entry(design, textvariable=inputs[name], width=22).grid(
+            row=i, column=1, sticky="ew", pady=2
+        )
+    font = ttk.Combobox(design, values=tuple(TYPEFACES.values()), state="readonly", width=14)
+    font.current(0)
+    ttk.Label(design, text=local(dialog, "Typeface")).grid(row=3, column=0, sticky="w")
+    font.grid(row=3, column=1, sticky="ew", pady=2)
+    size = ttk.Combobox(design, values=tuple(map(str, range(8, 19))), state="readonly", width=6)
+    size.set("11")
+    ttk.Label(design, text=local(dialog, "Font size")).grid(row=4, column=0, sticky="w")
+    size.grid(row=4, column=1, sticky="w")
+    group = ttk.Combobox(design, values=("", *labels.values()), state="readonly")
+    group.current(0)
+    ttk.Label(design, text=local(dialog, "Group by")).grid(row=5, column=0, sticky="w")
+    group.grid(row=5, column=1, sticky="ew", pady=3)
+    flags = {}
+    for i, (name, caption) in enumerate(
+        (
+            ("numbered", "Page numbers"),
+            ("grid", "Grid lines"),
+            ("stripe", "Shade alternate rows"),
+            ("breaks", "New page per group"),
+        )
+    ):
+        flags[name] = tk.BooleanVar(dialog)
+        ttk.Checkbutton(design, text=local(dialog, caption), variable=flags[name]).grid(
+            row=6 + i, column=0, columnspan=2, sticky="w"
+        )
+    ttk.Label(design, text=local(dialog, "Columns (empty uses template defaults)")).grid(
+        row=10, columnspan=2, sticky="w", pady=(8, 2)
+    )
+    field = ttk.Combobox(design, values=tuple(labels.values()), state="readonly")
+    field.current(0)
+    field.grid(row=11, column=0, columnspan=2, sticky="ew")
+    selected = tk.Listbox(design, height=5, exportselection=False)
+    selected.grid(row=12, column=0, columnspan=2, sticky="nsew", pady=3)
+    design.rowconfigure(12, weight=1)
+
+    def refresh(index: int = 0) -> None:
+        selected.delete(0, "end")
+        for key in columns:
+            selected.insert("end", labels[key])
+        if columns:
+            index = min(index, len(columns) - 1)
+            selected.selection_set(index)
+            selected.see(index)
+
+    def change(action: str) -> None:
+        index = next(iter(selected.curselection()), 0)
+        if action == "Add":
+            key = keys[field.current()]
+            if key not in columns:
+                if len(columns) >= len(SLOTS):
+                    dialog.bell()
+                    return
+                columns.append(key)
+            index = columns.index(key)
+        elif columns:
+            if action == "Remove":
+                columns.pop(index)
+            else:
+                target = min(len(columns) - 1, max(0, index + (1 if action == "Down" else -1)))
+                columns.insert(target, columns.pop(index))
+                index = target
+        refresh(index)
+
+    buttons = ttk.Frame(design)
+    buttons.grid(row=13, columnspan=2)
+    for action in ("Add", "Remove", "Up", "Down"):
+        ttk.Button(
+            buttons, text=local(dialog, action), width=-5, command=partial(change, action)
+        ).pack(side="left")
+
+    def group_key() -> str:
+        return ([""] + keys)[group.current()]
+
+    def settings() -> tuple[tuple[str, str], ...]:
+        options = {k: v.get()[:256] for k, v in inputs.items()}
+        options.update({k: "1" for k, v in flags.items() if v.get()})
+        options.update(zip(SLOTS, columns))
+        options.update(
+            group=group_key(),
+            font=font.get() if font.current() else "",
+            size=size.get() if size.get() != "11" else "",
+        )
+        return tuple((k, v) for k, v in options.items() if v)
+
     presets = {item.name.casefold(): item for item in self._preferences.print_presets}
     ttk.Label(dialog, text=local(dialog, "Print preset")).grid(
         row=row + 6, column=0, sticky="w", padx=8
@@ -83,6 +192,20 @@ def print_preview(self: CatalogWindow) -> None:
             orientation.current(int(preset.landscape))
             paper.set(preset.paper)
             margin.set(str(preset.margin))
+            values = dict(preset.design)
+            for k, entry in inputs.items():
+                entry.set(values.get(k, ""))
+            for k, flag in flags.items():
+                flag.set(values.get(k) == "1")
+            font.set(values.get("font") if values.get("font") in TYPEFACES.values() else "Arial")
+            size.set(
+                values.get("size", "11")
+                if values.get("size") in tuple(map(str, range(8, 19)))
+                else "11"
+            )
+            group.current(keys.index(values["group"]) + 1 if values.get("group") in keys else 0)
+            columns[:] = list(dict.fromkeys(values[k] for k in SLOTS if values.get(k) in labels))
+            refresh()
 
     preset_box.bind("<<ComboboxSelected>>", apply_preset)
 
@@ -128,7 +251,9 @@ def print_preview(self: CatalogWindow) -> None:
             caption, local(dialog, "Replace this print preset?"), parent=dialog
         ):
             return
-        item = PrintPreset(name, paper.get(), orientation.current() == 1, int(margin.get()))
+        item = PrintPreset(
+            name, paper.get(), orientation.current() == 1, int(margin.get()), settings()
+        )
         write_presets({**presets, key: item}, name)
 
     def remove_preset() -> None:
@@ -148,7 +273,7 @@ def print_preview(self: CatalogWindow) -> None:
         preset_actions, text=local(dialog, "Remove Print Preset"), command=remove_preset
     ).pack(side="left")
 
-    def render() -> None:
+    def render(rtf: bool = False) -> None:
         try:
             items = self._movies_by_scope(scope.get())
             if items is None:
@@ -162,32 +287,53 @@ def print_preview(self: CatalogWindow) -> None:
                 paper=paper.get(),
                 margin=int(margin.get()),
                 catalog_path=self.path if artwork.get() else None,
+                heading_text=inputs["heading"].get(),
+                output="rtf" if rtf else "html",
+                columns=tuple(columns),
+                metadata=self.service.catalog.metadata,
+                group=group_key(),
+                group_pages=flags["breaks"].get(),
+                font_size=int(size.get()),
+                style=ReportStyle(
+                    header=inputs["header"].get()[:256],
+                    footer=inputs["footer"].get()[:256],
+                    numbered=flags["numbered"].get(),
+                    typeface=tuple(TYPEFACES)[font.current()],
+                    grid_lines=flags["grid"].get(),
+                    striped=flags["stripe"].get(),
+                ),
             )
             target = pick(
                 self,
                 "export",
                 filedialog.asksaveasfilename,
-                title=local(dialog, "Save printable preview"),
-                defaultextension=".html",
-                filetypes=(("HTML", "*.html"),),
+                title=local(dialog, "Export to RTF" if rtf else "Save printable preview"),
+                defaultextension=".rtf" if rtf else ".html",
+                filetypes=(("RTF", "*.rtf"),) if rtf else (("HTML", "*.html"),),
                 parent=dialog,
             )
             if not target:
                 return
             dest = Path(target)
             if (
-                dest.suffix.lower() not in (".htm", ".html")
+                dest.suffix.lower() not in ((".rtf",) if rtf else (".htm", ".html"))
                 or dest.resolve() == self.path.resolve()
             ):
-                raise ValueError("Choose a separate HTML file.")
+                raise ValueError(
+                    "Choose a separate RTF file." if rtf else "Choose a separate HTML file."
+                )
             with _atomic_text(dest) as stream:
                 stream.write(content)
-            webbrowser.open(dest.resolve().as_uri())
+            if not rtf:
+                webbrowser.open(dest.resolve().as_uri())
             dialog.destroy()
         except _SERVICE_ERRORS as error:
             messagebox.showerror(local(dialog, "Report"), local_error(dialog, error), parent=dialog)
 
     ttk.Button(dialog, text=local(dialog, "Save and Preview"), command=render).grid(
         row=row + 8, column=1, pady=8
+    )
+    ttk.Button(dialog, text=local(dialog, "Export to RTF"), command=lambda: render(True)).grid(
+        row=row + 8, column=3, pady=8
     )
     make_modal(dialog)

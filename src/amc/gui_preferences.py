@@ -216,6 +216,38 @@ class MoviesPage(Page):
         )
 
 
+class DropPage(Page):
+    title = "Drag and drop"
+
+    def build(self) -> None:
+        prefs = self.preferences
+        self.heading("Get information from files")
+        self.parts = self.check("Keep file sizes as a sum such as 650+530", prefs.drop_size_parts)
+        self.clear = self.check(
+            "Allow missing media information to clear fields", prefs.drop_allow_clear
+        )
+        self.note("Drop media files on a movie to review the changes before saving.")
+        self.heading("Extras")
+        self.storage = self.choice(
+            "New pictures",
+            STORAGE,
+            prefs.extra_storage if prefs.extra_storage in STORAGE else "store",
+        )
+        self.ask = self.check("Ask how to keep Extra pictures", prefs.ask_extra_storage)
+        self.heading("Movie list")
+        self.tags = self.check("Color checkboxes by movie tag", prefs.tag_checkboxes)
+
+    def save(self, preferences: GuiPreferences) -> GuiPreferences:
+        return replace(
+            preferences,
+            ask_extra_storage=self.ask.get(),
+            extra_storage=self.storage.value(),
+            drop_allow_clear=self.clear.get(),
+            drop_size_parts=self.parts.get(),
+            tag_checkboxes=self.tags.get(),
+        )
+
+
 class FoldersPage(Page):
     title = "Folders"
 
@@ -377,6 +409,7 @@ PAGES: tuple[type[Page], ...] = (
     GeneralPage,
     CatalogsPage,
     MoviesPage,
+    DropPage,
     TitlesPage,
     SuggestionsPage,
     MediaPage,
@@ -476,7 +509,7 @@ class PreferencesWindow:
         title_changed = preferences.title_style != window._preferences.title_style
         window._preferences = preferences
         window._use_preferences()
-        if title_changed:
+        if title_changed or preferences.tag_checkboxes != window.table.tag_checkboxes:
             movie = window.selected()
             window.refresh(reveal=movie.number if movie is not None else None)
         from .workspace import bind_keys

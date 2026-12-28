@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import io
+import re
 import sys
 import tkinter as tk
 import webbrowser
@@ -154,11 +155,30 @@ class TemplateEditor:
         self._build_files()
         self._build_fields()
         self._build_page_setup()
+        self.search_bar = ttk.Frame(self.dialog, padding=(6, 4))
+        self.needle = ttk.Entry(self.search_bar, width=18)
+        self.needle.pack(side="left")
+        self.needle.bind("<Return>", self.find_next)
+        self.needle.bind("<Escape>", self.close_search)
+        self._button(self.search_bar, "Find next", self.find_next)
+        self.substitute = ttk.Entry(self.search_bar, width=18)
+        self.substitute.pack(side="left")
+        self.substitute.bind("<Escape>", self.close_search)
+        self._button(self.search_bar, "Replace", self.replace_match)
+        self._button(self.search_bar, "Close search", self.close_search)
         self.status = ttk.Label(self.dialog, padding=5)
         self.status.pack(side="bottom", fill="x")
         split = ttk.Panedwindow(self.dialog, orient="horizontal")
         split.pack(fill="both", expand=True)
-        self.source = tk.Text(split, undo=True, wrap="word", width=42, padx=10, pady=10)
+        self.split = split
+        self.source = tk.Text(
+            split, undo=True, wrap="word", width=42, padx=10, pady=10, font="TkFixedFont"
+        )
+        self.source.tag_configure("html_tag", foreground="#245494")
+        self.source.tag_configure("amc_field", foreground="#a13512")
+        self.source.tag_configure("match", background="#ffe299", foreground="#192633")
+        self.source.tag_raise("sel")
+        self.dialog.bind("<F3>", self.find_next)
         self.preview = HtmlFrame(split, messages_enabled=False)
         split.add(self.source, weight=1)
         split.add(self.preview, weight=1)
@@ -192,6 +212,7 @@ class TemplateEditor:
         recent.pack(side="left", padx=2)
         self._button(bar, "Save", self.save)
         self._button(bar, "Save As...", self.save_as)
+        self._button(bar, "Find", self.show_search)
 
     def _build_fields(self) -> None:
         bar = ttk.Frame(self.dialog, padding=6)
@@ -240,6 +261,7 @@ class TemplateEditor:
         modifiers = ("Control", "Command") if sys.platform == "darwin" else ("Control",)
         for modifier in modifiers:
             for key, action in (
+                ("f", self.show_search),
                 ("n", self.new),
                 ("o", self.open),
                 ("s", self.save),
@@ -247,6 +269,58 @@ class TemplateEditor:
             ):
                 for widget in (self.dialog, self.source):
                     widget.bind(f"<{modifier}-{key}>", partial(run, action))
+
+    def show_search(self) -> None:
+        self.search_bar.pack(before=self.split, fill="x")
+        self.needle.focus_set()
+        self.needle.selection_range(0, "end")
+
+    def close_search(self, event: tk.Event | None = None) -> str:
+        self.search_bar.pack_forget()
+        self.source.tag_remove("match", "1.0", "end")
+        self.source.focus_set()
+        return "break"
+
+    def find_next(self, event: tk.Event | None = None) -> str:
+        text = self.needle.get()
+        if not text:
+            self.show_search()
+            return "break"
+        self.source.tag_remove("match", "1.0", "end")
+        hit = self.source.search(text, "insert", nocase=True, exact=True)
+        if hit:
+            end = f"{hit}+{len(text)}c"
+            self.source.tag_add("match", hit, end)
+            self.source.mark_set("insert", end)
+            self.source.see(hit)
+        else:
+            self.dialog.bell()
+        return "break"
+
+    def replace_match(self) -> None:
+        span = self.source.tag_ranges("match")
+        if span and self.source.get(*span).casefold() == self.needle.get().casefold():
+            self.source.edit_separator()
+            self.source.replace(span[0], span[1], self.substitute.get())
+            self.source.edit_separator()
+        self.find_next()
+
+    def highlight(self) -> None:
+        # Keep syntax feedback bounded even for generated HTML.
+        for tag in ("html_tag", "amc_field"):
+            self.source.tag_remove(tag, "1.0", "end")
+        text = self.source.get("1.0", "1.0+100000c")
+        for tag, pattern in (
+            ("html_tag", r"</?[a-zA-Z][^<>]{0,255}>"),
+            ("amc_field", r"\$\$[\w_]+"),
+        ):
+            ranges: list[str] = []
+            for n, m in enumerate(re.finditer(pattern, text)):
+                if n >= 1500:
+                    break
+                ranges.extend((f"1.0+{m.start()}c", f"1.0+{m.end()}c"))
+            if ranges:
+                self.source.tag_add(tag, *ranges)
 
     def text(self) -> str:
         return self.source.get("1.0", "end-1c")
@@ -265,6 +339,7 @@ class TemplateEditor:
 
     def refresh(self) -> None:
         self.pending = None
+        self.highlight()
         parts = [shown_title(self.movie), self._tr("Preview")]
         if self.template_path:
             parts.append(str(self.template_path))

@@ -286,7 +286,19 @@ for (const dropdown of headerMenus) {
 document.addEventListener("click", event => {
   for (const menu of headerMenus) if (!menu.contains(event.target)) menu.open = false;
 });
+const navigationIcons={
+  "/statistics":"M3 4v16h18 M8 16v-4m5 4V6m5 10V9",
+  "/reports":"M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11h1",
+  "/loans":"M3 7h17l-4-4M21 17H4l4 4",
+  "/loan-history":"M4 5v5h5M4 10a8.5 8.5 0 1 1 1 7M12 7v5l4 2",
+  "/preferences":"M3 6h6m4 0h8M3 12h12m4 0h2M3 18h3m4 0h11 M9 4h4v4H9zM15 10h4v4h-4zM6 16h4v4H6z",
+  "/bugs":"M7 8h10v8a5 5 0 0 1-10 0zM9 8V5h6v3M4 6l3 4m10 0 3-4M3 13h4m10 0h4M7 17l-3 3m13-3 3 3M12 12v8",
+  "/help":"M3 12a9 9 0 1 1 18 0 9 9 0 1 1-18 0 M9 9a3 3 0 1 1 5 2l-2 2v1M12 17v.1",
+  "/manage":"M3 5h7l2 3h9v12H3z M3 11h18"
+};
 for (const link of document.querySelectorAll("#catalog-menu > a")) {
+  if(Object.hasOwn(navigationIcons,link.pathname)) prependIcon(link,navigationIcons[link.pathname]);
+  if(link.pathname==="/manage" && location.pathname.startsWith("/manage/")) link.setAttribute("aria-current","location");
   if (link.pathname === location.pathname && link.pathname !== "/") link.setAttribute("aria-current","page");
 }
 const servers = document.querySelector(".catalog-servers div");

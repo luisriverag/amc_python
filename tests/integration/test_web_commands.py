@@ -125,7 +125,9 @@ def test_picture_and_record_popup_without_poster_column(tmp_path):
         assert view.is_disabled()
         title.focus()
         view.click()
-        page.wait_for_function("document.querySelector('#picture-viewer img')?.naturalWidth > 0")
+        assert page.locator("#picture-viewer img").evaluate(
+            "async img=>{await img.decode();return img.naturalWidth>0}"
+        )
         page.keyboard.press("Escape")
         title.press("Shift+F10")
         assert "Remove movie" not in popup.inner_text()
@@ -182,4 +184,41 @@ def test_find_catalog_tools_on_mobile(catalog_browser):
     page.wait_for_url(base + "/manage/duplicates?size=25")
     page.locator("header.manage-title a.all-tools").click()
     page.wait_for_url(base + "/manage?size=25")
+    page.close()
+
+
+def test_navigation_and_page_edges_stay_aligned(catalog_browser):
+    browser, base = catalog_browser
+    page = browser.new_page(viewport={"width": 1920, "height": 920})
+    page.goto(base + "/login")
+    page.locator("[name=secret]").fill("test-editor-secret")
+    page.locator("[name=secret]").press("Enter")
+    page.wait_for_url(base + "/")
+    for width in (1920, 768, 375):
+        page.set_viewport_size({"width": width, "height": 920})
+        for path in (
+            "/",
+            "/preferences",
+            "/bugs",
+            "/help",
+            "/reports",
+            "/statistics",
+            "/manage",
+            "/edit/1",
+        ):
+            assert page.goto(base + path).ok, path
+            assert page.locator("body>header.catalog-header").count() == 1
+            assert page.evaluate("""() => [...document.querySelectorAll("body>header,body>main,body>.catalog-workspace")]
+                .every(e=>e.getBoundingClientRect().width===document.documentElement.clientWidth)"""), (
+                path
+            )
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), path
+            if width <= 768:
+                toggle = page.locator("#menu-toggle")
+                assert toggle.bounding_box()["x"] < 20
+                if path == "/manage":
+                    page.evaluate("document.documentElement.dataset.textScale='150'")
+                    toggle.click()
+                    assert page.locator("#catalog-menu").is_visible()
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.close()

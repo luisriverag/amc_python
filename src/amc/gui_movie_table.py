@@ -39,10 +39,70 @@ class MovieTable(ttk.Treeview):
         super().__init__(master, **options)
         # The rows after the first one, by movie number.
         self._copies: dict[str, tuple[str, ...]] = {}
+        self.tag_checkboxes = False
+        self.check_colors: dict[int, str] = {}
+        self.tagged_rows: dict[str, int] = {}
+        self.markers: list[tk.Label] = []
+        self.pending_colors = False
+        self.bind("<Configure>", self.schedule_colors, add="+")
+        self.bind("<B1-Motion>", self.schedule_colors, add="+")
         self._headings: dict[str, Heading] = {}
         self._near = ""  # The row that was used last, when a movie has several.
         self.bind("<<TreeviewOpen>>", lambda _event: self._mark_focused(True))
         self.bind("<<TreeviewClose>>", lambda _event: self._mark_focused(False))
+
+    def watch_scroll(self, bar: ttk.Scrollbar) -> Callable[[float, float], None]:
+        def scroll(first: float, last: float) -> None:
+            bar.set(first, last)
+            self.schedule_colors()
+
+        return scroll
+
+    def schedule_colors(self, _event: tk.Event | None = None) -> None:
+        if not self.pending_colors and (self.tag_checkboxes or self.markers):
+            self.pending_colors = True
+            self.after_idle(self.paint_colors)
+
+    def paint_colors(self) -> None:
+        """Tk 8.6 has no cell tags. Tint only visible checked cells and forward mouse input."""
+        self.pending_colors = False
+        used = 0
+        y = 0
+        while self.tagged_rows and y < self.winfo_height():
+            row = super().identify_row(y)
+            box = super().bbox(row, "checked") if row else ()
+            if not box:
+                y += 6
+                continue
+            x, top, width, height = box
+            y = max(y + 1, top + height + 1)
+            color = self.check_colors.get(self.tagged_rows.get(self._number(row), 0))
+            if not color or width < 12 or x < 0 or x >= self.winfo_width():
+                continue
+            if used == len(self.markers):
+                mark = tk.Label(self, foreground="#17212b", anchor="w", padx=2, cursor="hand2")
+                mark.bind("<Button-1>", self.forward_click)
+                mark.bind("<MouseWheel>", self.forward_wheel)
+                if self.tk.call("tk", "windowingsystem") == "x11":
+                    mark.bind("<Button-4>", lambda _: self.yview_scroll(-1, "units"))
+                    mark.bind("<Button-5>", lambda _: self.yview_scroll(1, "units"))
+                self.markers.append(mark)
+            mark = self.markers[used]
+            mark.configure(text=self.set(row, "checked"), background=color)
+            mark.place(x=x, y=top + 1, width=min(26, width - 1), height=height - 2)
+            used += 1
+        for mark in self.markers[used:]:
+            mark.place_forget()
+
+    def forward_click(self, event: tk.Event) -> None:
+        self.event_generate(
+            "<ButtonPress-1>",
+            x=event.x_root - self.winfo_rootx(),
+            y=event.y_root - self.winfo_rooty(),
+        )
+
+    def forward_wheel(self, event: tk.Event) -> None:
+        self.event_generate("<MouseWheel>", delta=event.delta)
 
     # Content
 
@@ -60,6 +120,7 @@ class MovieTable(ttk.Treeview):
 
         With *keep*, headings stay open or closed as they are.
         """
+        self.schedule_colors()
         state = self.heading_states() if keep else {}
         chosen = self._headings.get(super().focus())
         near = super().focus() or self._near

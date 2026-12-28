@@ -255,3 +255,15 @@ def keep_previews(
     if not kept:
         raise ValueError("Choose at least one change to apply.")
     return kept
+
+
+def protect_fields(
+    movie: Movie, preview: ScriptMergePreview, metadata: dict[str, object]
+) -> ScriptMergePreview | None:
+    """Drop proposed empty values before staging so Apply cannot reintroduce them."""
+    chosen = [
+        i
+        for i, choice in enumerate(script_choices(preview))
+        if not choice.before.strip() or choice.after.strip()
+    ]
+    return keep_choices(movie, preview, chosen, metadata)

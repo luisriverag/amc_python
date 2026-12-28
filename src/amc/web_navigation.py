@@ -51,8 +51,8 @@ CSS = """
 #catalog-keyboard .result-tools {display:contents}
 #catalog-keyboard .phone-list-toggle {display:none}
 @media(max-width:650px) {
-  #catalog-keyboard .result-tools {display:flex;align-items:center;gap:.45rem;margin-block:.25rem}
-  #catalog-keyboard .result-tools .catalog-count {flex:1;min-width:0;overflow-wrap:anywhere}
+  #catalog-keyboard .result-tools {display:flex;flex-wrap:wrap;align-items:center;gap:.45rem;margin-block:.25rem}
+  #catalog-keyboard .result-tools .catalog-count {flex:1 1 50%;min-width:0;overflow-wrap:anywhere}
   #catalog-keyboard .phone-list-toggle {display:block;min-height:44px;max-width:45%;background:var(--paper);color:var(--accent);border:1px solid currentColor;border-radius:.45rem;padding:.3rem .5rem;font-size:.88rem;overflow-wrap:anywhere}
   #catalog-keyboard .phone-list-toggle[aria-pressed=true] {background:var(--accent);color:var(--paper)}
   #catalog-keyboard .phone-list-toggle[aria-pressed=true]::before {content:"✓ " / ""}
@@ -566,5 +566,79 @@ function catalogMovement(main,add,selectRow) {
     const box = card.querySelector("input[form=batch-selection]");
     if (box) {event.preventDefault();box.click();}
   });
+}
+"""
+
+# Keep catalog tools, page titles and content aligned when changing routes.
+# Paper dimensions for standalone printable reports are independent of this shell.
+SHELL_CSS = """
+body:has(>header.catalog-header)>:is(header,main,.command-bar,.catalog-workspace,.quick-strip,.binding-tools) {
+  max-width:none;width:100%;margin-inline:auto;min-width:0;box-sizing:border-box
+}
+body>header.catalog-header+header {border-radius:0;border-inline:none}
+body>header.catalog-header {padding:.4rem 1rem;gap:.32rem .85rem}
+body>header.catalog-header p {flex:1 1 7rem;max-width:none;min-width:0;text-align:left}
+body>header.catalog-header #catalog-menu {gap:.22rem;flex-wrap:wrap;min-width:0}
+body header.catalog-header #catalog-menu>:is(a,details>summary),
+body header.catalog-header #catalog-menu>details>summary {
+  display:flex;align-items:center;gap:.42rem;padding:.44rem .55rem;min-height:38px;line-height:1.25
+}
+#catalog-menu summary::-webkit-details-marker {display:none}
+#catalog-menu summary::after {content:"";width:.38rem;height:.38rem;border:solid currentColor;
+  border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 .2rem .2rem .15rem}
+#catalog-menu details[open] summary::after {transform:rotate(225deg);margin-block:.2rem 0}
+#catalog-menu>a[href^="/manage?"] {background:#25475d;color:#eef8ff}
+#catalog-menu>a[href^="/manage?"]:hover {background:#345e77}
+@media(min-width:1050px) {
+  #catalog-menu>a:is([href="/preferences"],[href="/edit/new"]),#catalog-menu>.account-menu {
+    margin-inline-start:.55rem;position:relative
+  }
+  #catalog-menu>a:is([href="/preferences"],[href="/edit/new"])::after,#catalog-menu>.account-menu::before {
+    content:"";position:absolute;inset-block:22%;left:-.39rem;border-left:1px solid #ffffff47
+  }
+}
+@media(min-width:1050px) and (max-width:1220px) {
+  body>header.catalog-header #catalog-menu {flex:1 0 100%;justify-content:flex-start;border-top:1px solid #ffffff26;padding-top:.28rem}
+  body>header.catalog-header .account-menu {margin-left:auto!important}
+}
+@media(max-width:1049px) {
+  body>header.catalog-header {padding:.4rem .65rem}
+  body>header.catalog-header p {text-align:right;flex-basis:3rem}
+  body>header.catalog-header #menu-toggle {order:-1;flex:0 0 44px;width:44px;font-size:0;padding:0}
+  body>header.catalog-header #menu-toggle::before {content:"";display:inline-block;width:19px;height:2px;background:currentColor;box-shadow:0 6px,0 -6px}
+  body>header.catalog-header #menu-toggle[aria-expanded=true]::before {content:"×" / "";font-size:1.5rem;height:auto;box-shadow:none;background:none}
+  body>header.catalog-header #catalog-menu>:is(a,details),body>header.catalog-header #catalog-menu>details>summary {min-width:0;min-height:44px}
+  body>header.catalog-header #catalog-menu {gap:.4rem}
+}
+
+#catalog-menu>a>svg {width:1.13rem;height:1.13rem;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+@media(min-width:1050px) and (max-width:1450px) {#catalog-menu>a>svg {display:none}}
+#catalog-menu>a[aria-current=location] {box-shadow:inset 0 -3px #79d8c6}
+
+@media(max-width:850px) {
+  #catalog-keyboard .result-tools .movie-strip {order:1;flex:1 1 100%;min-width:0;max-width:100%}
+  #catalog-keyboard .movie-strip strong {flex:1 1 4rem;min-width:0}
+}
+@media(max-width:1049px) {
+  body>header.catalog-header {
+    display:grid;grid-template-columns:44px minmax(0,1fr) auto;
+    grid-template-areas:"menu name tools" "menu file tools" "links links links";
+    gap:0 .6rem;align-items:center
+  }
+  body>header.catalog-header #menu-toggle {grid-area:menu}
+  body>header.catalog-header .app-name {grid-area:name;min-width:0;overflow-wrap:anywhere}
+  body>header.catalog-header p {grid-area:file;text-align:left;border:0;padding:0;font-size:.81rem}
+  body>header.catalog-header #tools-toggle {grid-area:tools;max-width:8rem;white-space:normal;overflow-wrap:anywhere;min-height:44px}
+  body>header.catalog-header #catalog-menu:not([hidden]) {
+    display:grid;grid-area:links;width:100%;margin-top:.4rem;
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr))
+  }
+  #catalog-menu>details[open] {grid-column:1/-1}
+  #catalog-menu>details>div {position:static;min-width:0;box-shadow:none}
+  #catalog-menu>a,#catalog-menu>details>summary {overflow-wrap:anywhere;background:#213e52}
+}
+@media(max-width:395px) {
+  body>header.catalog-header #tools-toggle {max-width:5.7rem;font-size:.82rem}
+  body>header.catalog-header .catalog-mark {display:none}
 }
 """

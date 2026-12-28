@@ -1,6 +1,12 @@
 # Desktop interface
 
 **New to the desktop?** Start with [your first catalog](getting-started.md#first-launch-on-desktop).
+See [movie editing and field layouts](desktop-editor.md), [database and media import](desktop-import.md),
+[picture and file drops](desktop-pictures.md) and the [script debugger](desktop-debugger.md).
+
+Press F1 for local instructions in Print Preview, the HTML Template Editor,
+Set Picture, Script Manager, Script Properties, Export options, import review,
+Loans, Preferences or About. In a movie editor F1 describes the current field.
 Press Ctrl+Shift+P (Command+Shift+P on macOS) to find a command by name.
 
 **Help → User Guide** opens this page in the browser. **Help → Where is this feature?**
@@ -430,6 +436,7 @@ all pages at once. If a value is wrong, its page opens and nothing is saved.
   after adding one, how to keep pictures, and the largest picture size. The size and JPEG
   choices apply to pictures you store or copy by hand. They do not change linked files,
   pictures you already have, or pictures from scripts and media imports.
+- **Drag and drop** covers [media drop review, Extra picture storage and checkbox colors](desktop-pictures.md).
 - **Displayed title**: which title lists, pages and reports show. See below.
 - **Suggestion lists**: the values that text fields offer. See below.
 - **Media files**: choose a media file after adding a movie, and edit the replacements that
@@ -512,6 +519,11 @@ desktop preferences. Use **Open Script…** or **Open Folder…** to add files
 from elsewhere for the current session. **Language** limits the list to scripts
 for one site language. The program remembers it. **Recent Scripts** lists the last
 eight scripts that you used.
+
+Choose **List…** to search the available scripts and switch between names
+and a detailed view. The [desktop debugger](desktop-debugger.md) explains
+whole-script clipboard transfer, clearing protection, statement stepping,
+breakpoints, run to cursor and variable watches.
 
 **New Script…** asks for a file name and opens a small script to start from.
 **Save As…** in the editor saves the text under another name.
@@ -923,11 +935,21 @@ three fields first, or keep the catalog order. It starts with your last order. Y
 
 ## Printing and language
 
-In **File → Print Preview**, choose the scope, up to three sort fields, report, language
-and page orientation. Save and Preview writes an HTML file. Use the
-browser print dialog for a printer or PDF. The file contains catalog data.
-Use **Save Print Preset** to name the current paper size, orientation, and
-margin. Select its name to reuse those settings or use **Remove Print
+In **File → Print Preview**, choose the scope, sort order, report, language
+and page orientation. Choose up to three sort fields, each with its own direction.
+Under **Report design**, choose a field and click **Add**. Use **Up**, **Down**
+and **Remove** to edit the list of up to 16 standard or custom fields.
+Leave the list empty for the report defaults. Choose a grouping field, page
+breaks, heading, header, footer, typeface, font size, grid and row shading.
+
+**Save and Preview** writes HTML. Use the browser print dialog for a printer
+or PDF. **Export to RTF** writes a separate document for a word processor.
+Both formats contain catalog data. These are AMC Python reports. The desktop
+designer cannot open native FreeReport layouts.
+
+Use **Save Print Preset** to name the current design, paper size, orientation and
+margin. Scope, sorting, language, artwork and report type are separate.
+Custom columns unavailable in the current catalog are skipped when loading. Select its name to reuse those settings or use **Remove Print
 Preset** to delete it. Presets are stored in desktop preferences and apply
 across catalogs.
 For a **Details** report, select **Include artwork in Details reports** to
@@ -947,6 +969,10 @@ Pascal functions or dialogs.
 
 Select a movie and use **File → HTML Template Editor**. Edit structural HTML
 on the left. Choose a standard or custom field and press **Insert Field**.
+Use **Find** or Ctrl+F, enter a word and press Enter. F3 continues the search.
+**Replace** changes the highlighted match and moves to the next one.
+Escape hides the search bar. The editor highlights HTML tags and AMC fields
+in the first 100,000 characters, up to 1,500 matches per kind.
 The live preview uses a single movie. It escapes field values and omits
 scripts, styles, external resources and HTML attributes. Picture tags show
 movie and Extra pictures that are stored in the catalog. Linked pictures are

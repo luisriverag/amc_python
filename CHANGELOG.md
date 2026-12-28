@@ -7,6 +7,14 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ### Desktop and web
 
+- Added the desktop debugger, script list views, whole-script clipboard controls and field protection during preview.
+- Added desktop custom field layouts, linked file tools and draft review after conflicting edits.
+- Added SQLite and configured PostgreSQL imports, column sizing, duplicate selection, artwork as Extras and separate XML encoding exports.
+- Added desktop media drop review, separate picture settings for Extras and checkbox colors.
+- Added desktop report design, RTF export, template highlighting, find and replace, and F1 dialog help.
+- Aligned web navigation and page widths, grouped menu commands and fixed phone overflow with long titles.
+- Tested six recorded script workflows against interrupted native AMC saves and linked artwork.
+
 - Enable [natural sorting](docs/web-natural-order.md) to order Episode 2 before Episode 10 in lists, reports and exports.
 - Expanded Spanish and French coverage of catalog errors and editor controls.
 

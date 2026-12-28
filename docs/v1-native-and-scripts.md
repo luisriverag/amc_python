@@ -198,3 +198,9 @@ syntax or execution limits, or returned no usable fields. See the [dated
 result per script](script-results-v1.tsv). No live provider workflow is in the
 verified v1 support set. Expand that set after release package verification and
 after confirming the exact scope of each provider's supported behavior.
+
+## Interrupted script writes on a linked AMC catalog
+
+The [native replacement regression](../tests/integration/test_release_workflows.py) runs six original installer scripts on disposable copies of the [expanded AMC fixture](../tests/fixtures/amc-4.2.3-expanded/manifest.json). The scripts are `365dni.cz.ifs`, `AnimeNfo.ifs`, `Animenewsnetwork.ifs`, `BDFCI (FR).ifs`, `Cinemagia.ro.ifs` and `Cinéstore.ifs`. Each uses recorded responses with the picture and year fields locked.
+
+The test enables persistent IDs, previews a change, and injects a failure after writing the temporary native file but before replacing the catalog. It compares the original catalog bytes and current movie, then retries, reopens and checks the proposed title, locked fields, custom values and Extra. It compares the linked poster and Extra image bytes after the retry and after Undo, and compares the reopened movie to the original after Undo. This covers the Python native writer with offline replies. Live provider availability and reopening the result in original AMC remain separate checks.

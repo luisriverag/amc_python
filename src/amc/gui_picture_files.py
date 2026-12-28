@@ -21,14 +21,22 @@ if TYPE_CHECKING:
 
 
 def ask_storage(
-    window: CatalogWindow, question: str, *, parent: tk.Misc | None = None, dropped: bool = False
+    window: CatalogWindow,
+    question: str,
+    *,
+    parent: tk.Misc | None = None,
+    dropped: bool = False,
+    extra: bool = False,
 ) -> str | None:
     """Ask how to keep a new picture. Returns a storage key, or None when cancelled.
 
     The last choice is offered first. Dropped pictures can use it without asking.
     """
     preferences = window._preferences
-    last = preferences.picture_storage if preferences.picture_storage in STORAGE else "store"
+    previous = preferences.extra_storage if extra else preferences.picture_storage
+    last = previous if previous in STORAGE else "store"
+    if extra and not preferences.ask_extra_storage:
+        return last
     if dropped and not preferences.ask_picture_storage:
         return last
     parent = parent or window
@@ -54,7 +62,8 @@ def ask_storage(
         chosen.append(choice.get())
         window._preferences = replace(
             window._preferences,
-            picture_storage=choice.get(),
+            picture_storage=preferences.picture_storage if extra else choice.get(),
+            extra_storage=choice.get() if extra else preferences.extra_storage,
             ask_picture_storage=preferences.ask_picture_storage and not always.get(),
         )
         window._save_preferences()

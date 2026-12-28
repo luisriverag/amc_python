@@ -8,10 +8,10 @@ import math
 import subprocess
 import tkinter as tk
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from PIL import Image, ImageGrab, ImageTk, UnidentifiedImageError
 
@@ -33,6 +33,8 @@ from .gui_picture_files import (
     storage_box,
 )
 from .library_tools import missing_links, picture_image, repair_candidates
+from .media import DEFAULT_MEDIA_EXTENSIONS, inspect_media
+from .model import Movie
 from .picture_tools import (
     ACTIONS,
     INCLUDE,
@@ -193,20 +195,152 @@ def open_crop_dialog(
     make_modal(dialog, focus=cancel_button)
 
 
+def _review_media(window: CatalogWindow, movie: Movie, files: list[Path]) -> bool:
+    """Preview a single update for all the dropped parts of a movie."""
+    infos = [inspect_media(file) for file in files]
+    first = infos[0]
+    lengths = [info.length_seconds for info in infos if info.length_seconds is not None]
+    changes: dict[str, Any] = {
+        "file_path": str(files[0]),
+        "media_count": len(files),
+        "file_size": sum(i.size for i in infos),
+        "length": round(sum(lengths) / 60) if len(lengths) == len(files) else None,
+        **{
+            name: getattr(first, name)
+            for name in (
+                "audio_format",
+                "audio_bitrate",
+                "video_format",
+                "video_bitrate",
+                "resolution",
+                "framerate",
+                "languages",
+                "subtitles",
+            )
+        },
+    }
+    prefs = window._preferences
+    if prefs.drop_size_parts and len(files) > 1:
+        changes["file_size"] = "+".join(str(info.size) for info in infos)
+    sizes = ("native_file_size_text", "xml_file_size_text")
+    current = {name: getattr(movie, name) for name in changes}
+    if current["file_size"] is None:
+        current["file_size"] = next(
+            (movie.extras[key] for key in sizes if key in movie.extras), None
+        )
+    chosen = {
+        k: v
+        for k, v in changes.items()
+        if current[k] != v and (prefs.drop_allow_clear or v not in (None, ""))
+    }
+    title = local(window, "Get information from files")
+    if not chosen:
+        messagebox.showinfo(title, local(window, "No changes"), parent=window)
+        return False
+    dialog = tk.Toplevel(window)
+    dialog.title(title)
+    dialog.transient(window.winfo_toplevel())
+    ttk.Label(dialog, text=f"#{movie.number}  ·  {shown_title(movie)}", width=1).pack(
+        fill="x", padx=10, pady=8
+    )
+    panel = ttk.Frame(dialog)
+    panel.pack(fill="both", expand=True, padx=10)
+    table = ttk.Treeview(
+        panel, columns=("name", "old", "new"), show="headings", height=min(12, len(chosen))
+    )
+    for key, label in (("name", "Field"), ("old", "Before"), ("new", "After")):
+        table.heading(key, text=local(window, label), anchor="w")
+    scroll = ttk.Scrollbar(panel, command=table.yview)
+    scroll.pack(side="right", fill="y")
+    table.configure(yscrollcommand=scroll.set)
+    table.pack(fill="both", expand=True)
+    for name, value in chosen.items():
+        table.insert(
+            "",
+            "end",
+            iid=name,
+            values=(
+                "☑ " + local(window, name.replace("_", " ").capitalize()),
+                current[name] if current[name] is not None else "—",
+                value if value not in (None, "") else "—",
+            ),
+        )
+    accepted = False
+
+    def accept() -> None:
+        nonlocal accepted
+        accepted = bool(chosen)
+        dialog.destroy()
+
+    actions = ttk.Frame(dialog, padding=8)
+    actions.pack(fill="x")
+    ttk.Button(actions, text=local(window, "Cancel"), command=dialog.destroy).pack(side="right")
+    apply = ttk.Button(actions, text=local(window, "Apply"), command=accept)
+    apply.pack(side="right", padx=6)
+
+    def toggle(event: tk.Event) -> str:
+        for name in (
+            (table.identify_row(event.y),) if event.keysym != "space" else table.selection()
+        ):
+            if not name:
+                continue
+            if name in chosen:
+                del chosen[name]
+            else:
+                chosen[name] = changes[name]
+            table.set(
+                name,
+                "name",
+                ("☑ " if name in chosen else "☐ ")
+                + local(window, name.replace("_", " ").capitalize()),
+            )
+        apply.state(["!disabled" if chosen else "disabled"])
+        return "break"
+
+    table.bind("<space>", toggle)
+    table.bind("<ButtonRelease-1>", toggle)
+    dialog.bind("<Escape>", lambda _: dialog.destroy())
+    make_modal(dialog, focus=table)
+    dialog.wait_window()
+    if not accepted:
+        return False
+    extras = dict(movie.extras)
+    if "file_size" in chosen:
+        for key in sizes:
+            extras.pop(key, None)
+        if isinstance(chosen["file_size"], str):
+            extras["native_file_size_text"] = chosen["file_size"]
+            chosen["file_size"] = None
+    if movie != window.service.catalog.get(movie.number):
+        raise ValueError("The movie changed. Review the files again.")
+    window.service.replace(movie.number, replace(movie, extras=extras, **chosen))
+    window.refresh(reveal=movie.number)
+    return True
+
+
 def _drop_picture(self: CatalogWindow, event) -> str:
     try:
         files = self.tk.splitlist(event.data)
-        if len(files) != 1 or not self.service.is_writable:
+        if not 1 <= len(files) <= 100 or not self.service.is_writable:
             return "refuse_drop"
-        path = Path(files[0])
-        if not path.is_file() or path.suffix.casefold() not in {
-            ".png",
-            ".jpg",
-            ".jpeg",
-            ".webp",
-            ".gif",
-            ".bmp",
-        }:
+        paths = [Path(item) for item in files]
+        path = paths[0]
+        media = DEFAULT_MEDIA_EXTENSIONS | {
+            "wav",
+            "mp3",
+            "ogg",
+            "flac",
+            "m4a",
+            "aiff",
+            "ifo",
+            "clpi",
+        }
+        is_media = all(item.suffix.casefold()[1:] in media for item in paths)
+        if not is_media and (
+            len(files) != 1
+            or not path.is_file()
+            or path.suffix.casefold() not in {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp"}
+        ):
             raise ValueError("Drop one image file.")
         row = (
             self.table.identify_row(int(event.y_root) - self.table.winfo_rooty())
@@ -214,6 +348,8 @@ def _drop_picture(self: CatalogWindow, event) -> str:
             else ""
         )
         movie = self.service.catalog.get(int(row)) if row else self._single_movie()
+        if is_media:
+            return "copy" if _review_media(self, movie, paths) else "refuse_drop"
         question = local(self, "Use {name} for {description}?").format(
             name=path.name, description=shown_title(movie)
         )

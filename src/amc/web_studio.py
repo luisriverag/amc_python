@@ -7,7 +7,6 @@ CSS = """
 #catalog-keyboard .catalog-search input::placeholder {color:transparent}
 @media(min-width:1050px) {
   #catalog-keyboard .catalog-filters>div:has(.layout-switch) {display:flex;align-items:center;gap:.38rem}
-  body:has(.catalog-workspace) .catalog-header {padding-block:.2rem}
   .catalog-workspace #catalog-keyboard {padding:.5rem .7rem}
   .catalog-workspace #catalog-tools {margin:.5rem 0 0 .7rem}
   .catalog-workspace #catalog-tools section a {padding-block:.35rem}

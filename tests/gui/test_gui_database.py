@@ -1,0 +1,186 @@
+"""Desktop query, row and picture import against disposable catalogs."""
+
+import sqlite3
+import time
+from contextlib import closing
+from unittest.mock import patch
+
+from PIL import Image
+from test_gui_display import _open_window, real_root  # noqa: F401
+
+from amc.gui_database import DatabaseImport
+from amc.gui_import import ImportReview
+from amc.gui_media_import import MediaImportDialog
+from amc.model import Movie
+from amc.storage import load
+from amc.supplementary import supplementary_rows
+
+
+def test_query_review_reload_and_merge(real_root, tmp_path):  # noqa: F811
+    window = _open_window(real_root, tmp_path)
+    path = tmp_path / "test.sqlite"
+    with closing(sqlite3.connect(path)) as db:
+        db.execute("CREATE TABLE movies(number INTEGER, title TEXT, year INTEGER, source TEXT)")
+        db.execute("CREATE TABLE other(title TEXT)")
+        db.executemany(
+            "INSERT INTO movies VALUES(?,?,?,?)",
+            [(1, "Alien", 1979, "A"), (2, "The Apartment", 1960, "B"), (3, "Arrival", 2016, "C")],
+        )
+        db.commit()
+    query = DatabaseImport(window, path)
+    assert query.dialog.winfo_width() <= 1024
+    query.table.set("other")
+    query.set_table()
+    assert query.columns.get(0, "end") == ("title",)
+    query.table.set("movies")
+    query.reload()
+    query.columns.selection_clear(3)
+    field, op, value = query.filters[0]
+    field.set("year")
+    op.set(">=")
+    value.insert(0, "1979")
+    query.sort.set("year")
+    query.order.current(1)
+    query.limit.insert(0, "2")
+    reviews = []
+
+    def capture(*args, **kwargs):
+        review = ImportReview(*args, **kwargs)
+        reviews.append(review)
+        return review
+
+    def execute():
+        with (
+            patch("amc.gui_database.ImportReview", side_effect=capture),
+            patch("tkinter.messagebox.showerror") as error,
+        ):
+            before = len(reviews)
+            query.run.invoke()
+            stop = time.monotonic() + 5
+            while len(reviews) == before and not error.called and time.monotonic() < stop:
+                real_root.update()
+                time.sleep(0.01)
+            error.assert_not_called()
+            return reviews[-1]
+
+    review = execute()
+    assert [movie.title for movie in review.incoming] == ["Arrival", "Alien"]
+    assert "source" not in review.headers
+    assert len(load(window.path)) == 1
+    review.dialog.destroy()
+    real_root.update()
+    assert query.dialog.winfo_viewable()
+    assert value.get() == "1979"
+    review = execute()
+    review.fit_columns()
+    assert review.table.column("year", "width") >= 30
+    review.sort_rows("year")
+    review.check_rows("existing")
+    assert review.checked == {1}
+    review.filter_text.set("ARRIV")
+    review.check_rows("text")
+    assert review.checked == {0}
+    with patch("tkinter.messagebox.showinfo"):
+        review.apply()
+    assert not query.dialog.winfo_exists()
+    assert [m.title for m in load(window.path)] == ["Alien", "Arrival"]
+
+
+def test_database_read_error_clears_the_previous_selection(real_root, tmp_path):  # noqa: F811
+    window = _open_window(real_root, tmp_path)
+    path = tmp_path / "example.db"
+    with closing(sqlite3.connect(path)) as db:
+        db.execute("CREATE TABLE movies(title TEXT)")
+    query = DatabaseImport(window, path)
+    assert query.run.instate(["!disabled"])
+    path.write_text("invalid")
+    with patch("tkinter.messagebox.showerror") as error:
+        query.reload()
+        error.assert_called_once()
+    assert query.run.instate(["disabled"])
+    assert not query.columns.size()
+    query.dialog.destroy()
+
+
+def test_import_media_pictures_as_extras(real_root, tmp_path):  # noqa: F811
+    window = _open_window(real_root, tmp_path)
+    dialog = MediaImportDialog(window)
+    movie = tmp_path / "Metropolis.mkv"
+    movie.write_bytes(b"")
+    Image.new("RGB", (5, 5), "red").save(movie.with_suffix(".jpg"))
+    dialog.files = [movie]
+    assert dialog.extra_destination.instate(["disabled"])
+    box, texts = dialog.boxes["pictures"]
+    box.set(next(name for name, key in texts.items() if key == "relative"))
+    box.event_generate("<<ComboboxSelected>>")
+    dialog.extra_destination.invoke()
+    dialog.accept()
+    request = dialog.request
+    assert request.choices.pictures_as_extras
+    with patch("tkinter.messagebox.showinfo"):
+        window._import_media_paths(request.paths, request.choices)
+    added = load(window.path).get(2)
+    assert not added.picture
+    assert supplementary_rows(added)[0].picture == "Metropolis.jpg"
+    again = MediaImportDialog(window)
+    assert again.flags["pictures_as_extras"].get()
+    again.dialog.destroy()
+
+
+def test_properties_export_encoding_and_keep_original(real_root, tmp_path):  # noqa: F811
+    from test_gui_display import _buttons, _descendants, _toplevels
+
+    window = _open_window(real_root, tmp_path)
+    window.service.add(Movie(title="Café"))
+    original = window.path.read_bytes()
+    window.edit_catalog_properties()
+    dialog = next(item for item in _toplevels(real_root) if item.title() == "Catalog Properties")
+    chooser = next(item for item in _descendants(dialog) if item.winfo_class() == "TCombobox")
+    for encoding in ("utf-8", "utf-16", "cp1252"):
+        chooser.set(encoding)
+        path = tmp_path / (encoding + ".xml")
+        with (
+            patch("tkinter.filedialog.asksaveasfilename", return_value=str(path)),
+            patch("tkinter.messagebox.showinfo"),
+            patch("tkinter.messagebox.showerror") as error,
+        ):
+            _buttons(dialog)["Export saved XML..."].invoke()
+            error.assert_not_called()
+        assert "Café" in path.read_bytes().decode(encoding)
+        assert load(path).get(2).title == "Café"
+        assert window.path.read_bytes() == original
+    dialog.destroy()
+
+
+def test_database_uses_approved_postgres_alias(real_root, tmp_path, monkeypatch):  # noqa: F811
+    import json
+
+    from amc import web_postgres
+
+    source = {
+        "host": "example.invalid",
+        "database": "private_database",
+        "table": "private_table",
+        "user": "private_user",
+        "columns": ["title", "year"],
+    }
+    monkeypatch.setenv("AMC_WEB_POSTGRES_SOURCES", json.dumps({"Library": source}))
+    window = _open_window(real_root, tmp_path)
+    query = DatabaseImport(window)
+    query.source.set("postgres:Library")
+    query.reload()
+    assert query.table.get() == "Library"
+    assert query.columns.get(0, "end") == ("title", "year")
+    with (
+        patch.object(web_postgres, "table_csv", return_value=b"title,year\nMoon,2009\n") as fetch,
+        patch.object(query, "review") as review,
+    ):
+        query.run.invoke()
+        stop = time.monotonic() + 5
+        while not review.called and time.monotonic() < stop:
+            real_root.update()
+            time.sleep(0.01)
+        assert fetch.call_args.args[0] == "postgres:Library"
+        assert fetch.call_args.args[1]["sqlite_columns"] == "title\nyear"
+        review.assert_called_once_with(b"title,year\nMoon,2009\n")
+    query.dialog.destroy()

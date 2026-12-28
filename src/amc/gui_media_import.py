@@ -75,7 +75,8 @@ class MediaImportDialog:
         dialog.transient(window.winfo_toplevel())
         self.boxes: dict[str, tuple[ttk.Combobox, dict[str, str]]] = {}
         self.flags = {
-            name: tk.BooleanVar(dialog) for name in ("recursive", "clean_names", "merge_parts")
+            name: tk.BooleanVar(dialog)
+            for name in ("recursive", "clean_names", "merge_parts", "pictures_as_extras")
         }
         body = ttk.Frame(dialog, padding=12)
         body.pack(fill="both", expand=True)
@@ -173,13 +174,20 @@ class MediaImportDialog:
         group.columnconfigure(1, weight=1)
         self._box(group, 0, "extraction", "Media details", EXTRACTION)
         self._box(group, 1, "pictures", "Pictures", MEDIA_PICTURES)
+        self.boxes["pictures"][0].bind("<<ComboboxSelected>>", lambda _event: self.update_states())
+        self.extra_destination = ttk.Checkbutton(
+            group,
+            text=self.say("Use matching pictures as Extras instead of covers"),
+            variable=self.flags["pictures_as_extras"],
+        )
+        self.extra_destination.grid(row=4, column=0, columnspan=2, sticky="w")
         self._box(group, 2, "numbering", "Numbers", NUMBERING)
         self._box(group, 3, "duplicates", "Duplicates", DUPLICATES)
         ttk.Label(
             group,
             text=self.say("A picture has the name of its movie file, or the name “folder”."),
             wraplength=460,
-        ).grid(row=4, column=0, columnspan=2, sticky="w", pady=(4, 0))
+        ).grid(row=5, column=0, columnspan=2, sticky="w", pady=(4, 0))
 
     def _build_fields(self, body: ttk.Frame) -> None:
         group = ttk.LabelFrame(body, text=self.say("Fields to fill"), padding=6)
@@ -205,6 +213,8 @@ class MediaImportDialog:
         folder = not self.files
         for widget in (self.recursive, self.extensions, self.common):
             widget.state(["!disabled" if folder else "disabled"])
+        box, texts = self.boxes["pictures"]
+        self.extra_destination.state(["!disabled" if texts.get(box.get()) else "disabled"])
         deep = folder and self.flags["recursive"].get()
         self.depth.state(["!disabled" if deep else "disabled"])
         self.disk_tag.state(["!disabled" if self.flags["merge_parts"].get() else "disabled"])

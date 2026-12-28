@@ -1,0 +1,226 @@
+"""Interactive statement stops in the Script Manager's ordinary preview."""
+
+from __future__ import annotations
+
+import re
+import tkinter as tk
+from functools import partial
+from pathlib import Path
+from tkinter import ttk
+from typing import TYPE_CHECKING
+
+from .gui_layout import _wrap_toolbar
+from .script_runtime import ScriptCancelled, ScriptSession
+from .scripts import sensitive_parameter
+
+if TYPE_CHECKING:
+    from .gui_scripts import ScriptManager
+
+
+class Debugger:
+    """One paused batch. Execution stays on Tk's thread and owns no extra permissions."""
+
+    def __init__(self, manager: ScriptManager, session: ScriptSession, path: Path) -> None:
+        self.manager = manager
+        self.session = session
+        self.path = path
+        self.step = True
+        self.depth: int | None = None
+        self.cursor = 0
+        self.lines: set[int] = set()
+        self.dialog: tk.Toplevel | None = None
+        self.number = 0
+
+    def build(self) -> None:
+        say = self.manager.say
+        dialog = self.dialog = tk.Toplevel(self.manager.dialog)
+        dialog.transient(self.manager.dialog)
+        dialog.title(f"{say('Debugger')} — {self.path.name}")
+        dialog.columnconfigure(0, weight=1)
+        dialog.rowconfigure(2, weight=1)
+        dialog.maxsize(
+            max(480, dialog.winfo_screenwidth() - 48), max(380, dialog.winfo_screenheight() - 80)
+        )
+        self.location = tk.StringVar(dialog)
+        self.action = tk.StringVar(dialog)
+        self.feedback = tk.StringVar(dialog)
+        self.name = tk.StringVar(dialog)
+        bar = ttk.Frame(dialog)
+        bar.grid(row=0, column=0, sticky="ew", padx=8, pady=6, columnspan=2)
+        self.arrange = _wrap_toolbar(
+            bar,
+            [
+                *[
+                    ttk.Button(
+                        bar, text=say(label) + shortcut, command=partial(self.action.set, cmd)
+                    )
+                    for label, shortcut, cmd in (
+                        ("Run", "  F9", "run"),
+                        ("Step", "", "step"),
+                        ("Step over", "  F8", "over"),
+                        ("Run to cursor", "  F4", "cursor"),
+                        ("Stop", "  Ctrl+F2", "stop"),
+                    )
+                ],
+                ttk.Button(bar, text=say("Breakpoint") + "  F5", command=self.toggle),
+                ttk.Button(bar, text=say("Clear breakpoints"), command=self.clear),
+            ],
+        )
+        ttk.Label(dialog, textvariable=self.location, anchor="w").grid(
+            row=1, column=0, sticky="ew", padx=8, columnspan=2
+        )
+        self.code = tk.Text(
+            dialog, width=88, height=18, wrap="none", font="TkFixedFont", exportselection=False
+        )
+        self.code.grid(row=2, column=0, sticky="nsew", padx=(8, 0), pady=(4, 0))
+        scroll = ttk.Scrollbar(dialog, command=self.code.yview)
+        scroll.grid(row=2, column=1, sticky="ns")
+        horizontal = ttk.Scrollbar(dialog, orient="horizontal", command=self.code.xview)
+        horizontal.grid(row=3, column=0, sticky="ew", padx=(8, 0))
+        self.code.configure(yscrollcommand=scroll.set, xscrollcommand=horizontal.set)
+        source = self.session.source.split("\n")
+        self.code.insert(
+            "1.0", "\n".join(f"{n:>5}  {line.rstrip(chr(13))}" for n, line in enumerate(source, 1))
+        )
+        self.code.configure(state="disabled")
+        self.code.tag_configure("current", background="#ffedac", foreground="#26221a")
+        self.code.tag_configure("stop", background="#952629", foreground="white")
+        self.code.bind("<Double-Button-1>", self.double_click)
+        watchbar = ttk.Frame(dialog)
+        watchbar.grid(row=4, column=0, columnspan=2, sticky="ew", padx=8, pady=6)
+        name = ttk.Entry(watchbar, textvariable=self.name, width=20)
+        name.bind("<Return>", lambda _: self.inspect())
+        self.arrange_watches = _wrap_toolbar(
+            watchbar,
+            [
+                ttk.Label(watchbar, text=say("Variable")),
+                name,
+                ttk.Button(watchbar, text=say("Evaluate"), command=self.inspect),
+                ttk.Button(watchbar, text=say("Add watch"), command=lambda: self.inspect(True)),
+                ttk.Button(watchbar, text=say("Remove"), command=lambda: self.remove(False)),
+                ttk.Button(watchbar, text=say("Clear list"), command=lambda: self.remove(True)),
+            ],
+        )
+        self.table = ttk.Treeview(dialog, columns=("name", "value"), show="headings", height=4)
+        self.table.heading("name", text=say("Watches"), anchor="w")
+        self.table.heading("value", text=say("Value"), anchor="w")
+        self.table.column("name", width=175, stretch=False)
+        self.table.grid(row=5, column=0, sticky="ew", padx=(8, 0))
+        table_scroll = ttk.Scrollbar(dialog, command=self.table.yview)
+        table_scroll.grid(row=5, column=1, sticky="ns")
+        self.table.configure(yscrollcommand=table_scroll.set)
+        self.table.bind("<Delete>", lambda _: self.remove(False))
+        ttk.Label(dialog, textvariable=self.feedback, anchor="w", width=1).grid(
+            row=6, column=0, columnspan=2, sticky="ew", padx=8, pady=6
+        )
+        for key, cmd in (
+            ("F9", "run"),
+            ("F8", "over"),
+            ("F4", "cursor"),
+            ("Control-F2", "stop"),
+            ("Escape", "stop"),
+        ):
+            dialog.bind(f"<{key}>", partial(self.resume, cmd))
+        dialog.bind("<F5>", lambda _: self.toggle())
+        dialog.bind("<Control-F5>", lambda _: self.inspect(True))
+        dialog.bind("<Control-F7>", lambda _: self.inspect())
+        dialog.protocol("WM_DELETE_WINDOW", lambda: self.action.set("stop"))
+
+    def resume(self, cmd: str, _event: tk.Event) -> None:
+        self.action.set(cmd)
+
+    def double_click(self, event: tk.Event) -> str | None:
+        pos = self.code.index(f"@{event.x},{event.y}")
+        if int(pos.split(".")[1]) < 6:
+            self.code.mark_set("insert", pos)
+            self.toggle()
+            return "break"
+        return None
+
+    def current_line(self) -> int:
+        return int(self.code.index("insert").split(".")[0])
+
+    def toggle(self) -> None:
+        line = self.current_line()
+        if line in self.lines:
+            self.lines.remove(line)
+            self.code.tag_remove("stop", f"{line}.0", f"{line}.5")
+        elif len(self.lines) < 24:
+            self.lines.add(line)
+            self.code.tag_add("stop", f"{line}.0", f"{line}.5")
+        else:
+            self.feedback.set(self.manager.say("Use up to 24 breakpoints or watches."))
+
+    def clear(self) -> None:
+        self.lines.clear()
+        self.code.tag_remove("stop", "1.0", "end")
+
+    def read(self, name: str) -> str:
+        value = self.session.inspect_variable(name)
+        return "—" if value is None else value
+
+    def inspect(self, add: bool = False) -> None:
+        name = self.name.get().strip().casefold()
+        if self.code.tag_ranges("sel"):
+            name = self.code.get("sel.first", "sel.last").strip().casefold()
+            self.code.tag_remove("sel", "1.0", "end")
+        if not re.fullmatch("[a-z_][a-z0-9_]{0,63}", name) or sensitive_parameter(name):
+            self.feedback.set(self.manager.say("Use non-sensitive variable names only."))
+            return
+        self.name.set(name)
+        value = self.read(name)
+        self.feedback.set(f"{name} = {value}")
+        if add and not self.table.exists(name):
+            if len(self.table.get_children()) >= 24:
+                self.feedback.set(self.manager.say("Use up to 24 breakpoints or watches."))
+                return
+            self.table.insert("", "end", iid=name, values=(name, value))
+            self.table.selection_set(name)
+            self.table.see(name)
+
+    def remove(self, all_rows: bool) -> None:
+        self.table.delete(*(self.table.get_children() if all_rows else self.table.selection()))
+        self.feedback.set("")
+
+    def trace(self, unit: str, line: int, token: str) -> None:
+        hit = not unit and (line == self.cursor or line in self.lines)
+        over = self.depth is not None and self.session.call_depth <= self.depth
+        if not (self.step or over or hit):
+            return
+        if not unit and line == self.cursor:
+            self.cursor = 0
+        if self.dialog is None:
+            self.build()
+        dialog = self.dialog
+        assert dialog is not None
+        self.location.set(f"#{self.number}  ·  {unit or self.path.name}:{line}  ·  {token[:90]}")
+        self.code.tag_remove("current", "1.0", "end")
+        if not unit:
+            self.code.tag_add("current", f"{line}.5", f"{line}.end")
+            self.code.mark_set("insert", f"{line}.7")
+            self.code.see("insert")
+        for name in self.table.get_children():
+            self.table.set(name, "value", self.read(name))
+        self.feedback.set(self.manager.say("Preview uses the saved script."))
+        dialog.deiconify()
+        dialog.update_idletasks()
+        self.arrange()
+        self.arrange_watches()
+        dialog.grab_set()
+        self.code.focus_set()
+        dialog.wait_variable(self.action)
+        cmd = self.action.get()
+        dialog.withdraw()
+        self.manager.take_grab()
+        if cmd == "stop":
+            raise ScriptCancelled()
+        self.step = cmd == "step"
+        self.depth = self.session.call_depth if cmd == "over" else None
+        if cmd == "cursor":
+            self.cursor = self.current_line()
+
+    def close(self) -> None:
+        if self.dialog is not None:
+            self.dialog.destroy()
+            self.manager.take_grab()
+        self.session.trace = None

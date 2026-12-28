@@ -23,7 +23,8 @@ from .extra_values import extra_values
 from .gui_backups import saved_elsewhere
 from .gui_color_tag import ColorTagButton
 from .gui_common import _IMAGE_FILETYPES, _SERVICE_ERRORS, make_modal
-from .gui_custom_values import build_custom_field
+from .gui_extras import _ask_linked_file, _open_link_folder
+from .gui_field_layout import FieldGrid
 from .gui_folders import pick
 from .gui_picture_files import storage_box
 from .gui_pictures import crop_image_bytes, open_crop_dialog
@@ -36,6 +37,7 @@ from .supplementary import supplementary_rows
 from .texts import local_error
 from .title_display import shown_title
 from .translations import local
+from .write_guard import CatalogChanged
 
 if TYPE_CHECKING:
     from .gui import CatalogWindow
@@ -480,6 +482,7 @@ class MovieEditor:
         self.metadata = self.window.service.catalog.metadata
         shown = shown_custom_fields(self.movie, self.metadata)
         self.custom_fields = [field for field in shown if field.kind != "ftVirtual"]
+        self.custom_writers: dict[str, Callable[[str], None]] = {}
         self.custom_readers: dict[str, Callable[[], str]] = {}
         self.custom_widgets: dict[str, tk.Widget] = {}
         if shown:
@@ -487,10 +490,7 @@ class MovieEditor:
                 self.fields_frame, text=local(self.dialog, "Custom Fields")
             )
             custom_group.pack(fill="x", padx=8, pady=(4, 8))
-            for field in shown:
-                widget = build_custom_field(self, custom_group, field)
-                if field.kind != "ftVirtual":
-                    self.section_targets.setdefault("Custom Fields", (custom_group, widget))
+            self.field_grid = FieldGrid(self, custom_group, shown)
 
     def _build_related(self) -> None:
         extras = supplementary_rows(self.movie)
@@ -560,10 +560,14 @@ class MovieEditor:
         shortcuts.grid(row=0, column=0, columnspan=2, sticky="ew", padx=8, pady=(8, 4))
         navigation = ttk.Menubutton(shortcuts, text=local(self.dialog, "Go to section"))
         section_menu = tk.Menu(navigation, tearoff=False)
-        for label, (section, widget) in self.section_targets.items():
+
+        def jump(label: str) -> None:
+            self.jump_to_section(*self.section_targets[label])
+
+        for label in self.section_targets:
             section_menu.add_command(
                 label=local(self.dialog, label),
-                command=functools.partial(self.jump_to_section, section, widget),
+                command=functools.partial(jump, label),
             )
         navigation.configure(menu=section_menu)
         navigation.pack(side="left")
@@ -571,6 +575,16 @@ class MovieEditor:
         ttk.Button(
             shortcuts, text=local(self.dialog, "Find a field"), command=self.find_field
         ).pack(side="left", padx=6)
+        if "Custom Fields" in self.section_targets:
+            ttk.Button(
+                shortcuts,
+                text=local(self.dialog, "Custom Fields"),
+                command=functools.partial(jump, "Custom Fields"),
+            ).pack(side="left")
+        if not self.is_new:
+            ttk.Label(
+                shortcuts, text=shown_title(self.movie), anchor="e", width=1, font="TkHeadingFont"
+            ).pack(side="right", expand=True, fill="x", padx=8)
         self.dialog.bind("<Control-f>", self.find_field)
         if sys.platform == "darwin":
             self.dialog.bind("<Command-f>", self.find_field)
@@ -583,12 +597,19 @@ class MovieEditor:
         current = str(self.movie.number)
         if not self.is_new and current in visible_rows:
             index = visible_rows.index(current)
+            ttk.Label(
+                buttons, text=f"#{current}   ·   {index + 1} / {len(visible_rows)}", anchor="w"
+            ).pack(side="left", padx=(4, 16))
             for offset, label in ((-1, "Previous"), (1, "Next")):
                 target_index = index + offset
                 button = ttk.Button(buttons, text=local(self.dialog, label))
                 if 0 <= target_index < len(visible_rows):
                     button.configure(
                         command=functools.partial(self.move, visible_rows[target_index])
+                    )
+                    sequence = "<Control-Prior>" if offset < 0 else "<Control-Next>"
+                    self.dialog.bind(
+                        sequence, functools.partial(self.move_shortcut, visible_rows[target_index])
                     )
                 else:
                     button.state(["disabled"])
@@ -604,8 +625,23 @@ class MovieEditor:
         self.dialog.bind("<Control-s>", self.save_shortcut)
         if sys.platform == "darwin":
             self.dialog.bind("<Command-s>", self.save_shortcut)
-        self.dialog.bind("<Return>", lambda _event: self.accept())
+        self.dialog.bind("<Return>", self.enter)
+        for event in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            self.dialog.bind(event, self.scroll)
         make_modal(self.dialog, focus=self.field_widgets["title"])
+
+    def enter(self, event: tk.Event) -> None:
+        # Keep multiline fields and command buttons from submitting the entire editor.
+        if isinstance(event.widget, ttk.Button):
+            event.widget.invoke()
+        elif isinstance(event.widget, ttk.Entry) and not isinstance(event.widget, ttk.Combobox):
+            self.accept()
+
+    def scroll(self, event: tk.Event) -> None:
+        if isinstance(event.widget, (ttk.Combobox, tk.Text, ttk.Scrollbar)):
+            return
+        direction = -1 if event.num == 4 or event.delta > 0 else 1
+        self.canvas.yview_scroll(direction, "units")
 
     def build_row(self, group: ttk.LabelFrame, row_fields: tuple[str, ...]) -> None:
         row_frame = ttk.Frame(group)
@@ -636,11 +672,30 @@ class MovieEditor:
                 continue
             entry = ttk.Entry(row_frame, textvariable=value, width=_EDIT_FIELD_FULL_WIDTH)
             self.field_widgets[name] = entry
+            if name == "url":
+                self.link_tools = ttk.Frame(row_frame)
+                ttk.Button(
+                    self.link_tools,
+                    text=local(self.dialog, "Choose Linked File…"),
+                    command=self.choose_link,
+                ).pack(side="left")
+                ttk.Button(
+                    self.link_tools,
+                    text=local(self.dialog, "Open Folder"),
+                    command=lambda: _open_link_folder(
+                        self.window, self.values["url"].get(), self.dialog
+                    ),
+                ).pack(side="left", padx=(4, 0))
             if name == "file_path":
                 self.file_button = ttk.Button(
                     row_frame, text=local(self.dialog, "Choose File…"), command=self.choose_file
                 )
         self.rows.append((row_frame, row_fields))
+
+    def choose_link(self) -> None:
+        link = _ask_linked_file(self.window, self.values["url"].get(), self.dialog)
+        if link:
+            self.values["url"].set(link)
 
     def choose_file(self) -> None:
         """Fill in the path of the movie's media file."""
@@ -827,9 +882,10 @@ class MovieEditor:
             )
             if name == "picture":
                 self.layout_picture(wide)
-            elif name == "file_path":
+            elif name in {"url", "file_path"}:
                 # Beside the path, or below it when the window is narrow.
-                self.file_button.grid(
+                tools = self.file_button if name == "file_path" else self.link_tools
+                tools.grid(
                     row=current_row + (not wide),
                     column=2 if wide else 1,
                     padx=8 if not wide else (0, 8),
@@ -1005,6 +1061,8 @@ class MovieEditor:
         except _SERVICE_ERRORS as error:
             if copies is not None:
                 copies.discard()
+            if isinstance(error, CatalogChanged) and _compare_draft(self):
+                return False
             title = local(self.dialog, "Could not save movie")
             # With another place for the catalog, the same edits can be saved again.
             return saved_elsewhere(self.window, self.dialog, title, error) and self.persist()
@@ -1051,6 +1109,10 @@ class MovieEditor:
         self.accept()
         return "break"
 
+    def move_shortcut(self, target: str, _event: tk.Event) -> str:
+        self.move(target)
+        return "break"
+
     def move(self, target: str) -> None:
         if self.draft_state() != self.initial:
             decision = messagebox.askyesnocancel(
@@ -1065,3 +1127,173 @@ class MovieEditor:
         if self.window.table.exists(target):
             self.window._reveal_movie_row(target)
             self.window._dialog(self.window.service.catalog.get(int(target)), is_new=False)
+
+
+def _compare_draft(editor: MovieEditor) -> bool:
+    """Compare changed fields only when record identity and the custom schema still agree."""
+    from .application import CatalogService
+    from .identity import KEY, identity_maps
+
+    state = editor.draft_state()
+    service = editor.window.service
+    if (
+        editor.is_new
+        or service.dirty
+        or state[4:] != editor.initial[4:]
+        or state[0]["picture"] != editor.initial[0]["picture"]
+    ):
+        return False
+    number = editor.movie.number
+    try:
+        fresh = CatalogService(service.path)
+        latest = fresh.catalog.get(number)
+        metadata = fresh.catalog.metadata
+        if KEY in metadata or KEY in editor.metadata:
+            if (
+                identity_maps(metadata)[0][str(number)]
+                != identity_maps(editor.metadata)[0][str(number)]
+            ):
+                return False
+        fields = {f.tag: f for f in shown_custom_fields(latest, metadata) if f.kind != "ftVirtual"}
+        if {f.tag: f.kind for f in editor.custom_fields} != {
+            tag: f.kind for tag, f in fields.items()
+        }:
+            return False
+    except _SERVICE_ERRORS:
+        return False
+    differences: dict[str, tuple[str, str, str]] = {}
+    for name, value in (state[0] | state[1]).items():
+        old = (editor.initial[0] if name in state[0] else editor.initial[1])[name]
+        if old != value:
+            current = getattr(latest, name)
+            differences[name] = (
+                str(editor.field_labels[name]["text"]),
+                "" if current is None else str(current),
+                value,
+            )
+    if state[3] != editor.initial[3]:
+        differences["checked"] = (
+            local(editor.dialog, "Checked"),
+            str(latest.checked),
+            str(state[3]),
+        )
+    for tag, value in state[2].items():
+        if editor.initial[2][tag] != value:
+            field = fields[tag]
+            differences["custom:" + tag] = (field.label, field.value, value)
+    if not differences:
+        return False
+
+    dialog = tk.Toplevel(editor.dialog)
+    dialog.transient(editor.dialog)
+    dialog.title(local(editor.dialog, "Compare fields"))
+    ttk.Label(dialog, text=f"#{number}  {shown_title(latest)}", wraplength=620).pack(
+        anchor="w", padx=10, pady=8
+    )
+    ttk.Label(
+        dialog,
+        text=local(
+            dialog,
+            "Select the edits to keep, then review before saving. Reloading clears Undo. Check the movie number and title first.",
+        ),
+        wraplength=620,
+    ).pack(anchor="w", padx=10, pady=(0, 8))
+    body = ttk.Frame(dialog)
+    body.pack(fill="both", expand=True, padx=10)
+    table = ttk.Treeview(
+        body, columns=("name", "current", "draft"), show="headings", height=7, selectmode="extended"
+    )
+    for key, label, width in (
+        ("name", "Field", 150),
+        ("current", "Current", 235),
+        ("draft", "Submitted draft", 235),
+    ):
+        table.heading(key, text=local(dialog, label), anchor="w")
+        table.column(key, width=width, anchor="w")
+    scroll = ttk.Scrollbar(body, command=table.yview)
+    scroll.pack(side="right", fill="y")
+    table.configure(yscrollcommand=scroll.set)
+    table.pack(fill="both", expand=True)
+    for name, values in differences.items():
+        table.insert("", "end", iid=name, values=[" ".join(text.splitlines()) for text in values])
+    table.focus(next(iter(differences)))
+    # Long descriptions and multiline custom fields must be readable in full.
+    detail = ttk.Frame(dialog)
+    detail.pack(fill="both", expand=True, padx=10, pady=(8, 0))
+    detail.rowconfigure(1, weight=1)
+    panels = []
+    for column, caption in enumerate(("Current", "Submitted draft")):
+        detail.columnconfigure(column, weight=1, uniform="values")
+        ttk.Label(detail, text=local(dialog, caption)).grid(row=0, column=column, sticky="w")
+        pane = ttk.Frame(detail)
+        pane.grid(row=1, column=column, sticky="nsew", padx=(0, 4))
+        text = tk.Text(pane, height=5, width=30, wrap="word", state="disabled")
+        bar = ttk.Scrollbar(pane, command=text.yview)
+        text.configure(yscrollcommand=bar.set)
+        bar.pack(side="right", fill="y")
+        text.pack(fill="both", expand=True)
+        panels.append(text)
+
+    def inspect(_event: tk.Event | None = None) -> None:
+        key = table.focus()
+        if key:
+            for panel, value in zip(panels, differences[key][1:]):
+                panel.configure(state="normal")
+                panel.delete("1.0", tk.END)
+                panel.insert("1.0", value)
+                panel.configure(state="disabled")
+        restore.state(["!disabled"] if table.selection() else ["disabled"])
+
+    controls = ttk.Frame(dialog, padding=10)
+    controls.pack(fill="x")
+
+    def close() -> None:
+        dialog.destroy()
+        editor.dialog.grab_set()
+
+    def review() -> None:
+        selected = table.selection()
+        if not selected:
+            dialog.bell()
+            return
+        try:
+            service.reload(expected=fresh.file_revision)
+        except _SERVICE_ERRORS as error:
+            messagebox.showerror(dialog.title(), local_error(dialog, error), parent=dialog)
+            close()
+            return
+        editor.window._discard_untracked_selection()
+        editor.window.refresh(reveal=number)
+        replacement = MovieEditor(editor.window, service.catalog.get(number), is_new=False)
+        for key in selected:
+            value = differences[key][2]
+            if key == "checked":
+                replacement.checked.set(state[3])
+            elif key.startswith("custom:"):
+                replacement.custom_writers[key[7:]](value)
+            elif key in replacement.multiline_widgets:
+                box = replacement.multiline_widgets[key]
+                box.delete("1.0", tk.END)
+                box.insert("1.0", value)
+            else:
+                replacement.values[key].set(value)
+        editor.dialog.destroy()
+
+    def save_as() -> None:
+        close()
+        previous = service.path
+        editor.window.save_as()
+        if service.path != previous:
+            editor.accept()
+
+    ttk.Button(controls, text=local(dialog, "Save As"), command=save_as).pack(side="left")
+    restore = ttk.Button(controls, text=local(dialog, "Review selected edits"), command=review)
+    restore.pack(side="right")
+    table.bind("<<TreeviewSelect>>", inspect)
+    table.bind("<Control-a>", lambda _: table.selection_set(table.get_children()))
+    inspect()
+    ttk.Button(controls, text=local(dialog, "Cancel"), command=close).pack(side="right", padx=6)
+    dialog.protocol("WM_DELETE_WINDOW", close)
+    dialog.bind("<Escape>", lambda _: close())
+    make_modal(dialog, focus=table)
+    return True

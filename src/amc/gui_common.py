@@ -142,8 +142,43 @@ def copy_png(window: Any, image: Image.Image | bytes) -> bool:
     return True
 
 
+_TOPICS = {
+    "Print Preview": "Choose the movies and columns, then save an HTML preview or export an RTF document. Empty columns use the template defaults.",
+    "HTML Template Editor": "Insert a field at the cursor. Use Ctrl+F to find text, F3 to continue and Ctrl+S to save the template.",
+    "Set Picture": "Store the image inside the catalog, copy it beside the catalog or keep a link. Relative links travel with the folder.",
+    "About AMC Python": "Open the project link for releases and credits. The Help menu also contains the User Guide and command search.",
+    "AMC Script Manager": "Choose a script and movie scope. Preview changes and check protected fields before applying.",
+    "Script Properties": "Check the script name, version and options. Save a separate copy before changing a supplied script.",
+    "Export options": "Choose which movies to include, set their order and save to a separate file.",
+    "Review catalog import": "Review matching movies and the duplicate policy. Uncheck any rows you want to skip before importing.",
+    "Loans": "Select movies and enter a borrower to check them out. Select active loans to check them in.",
+    "Preferences": "Select a category, change its options and confirm to save. Cancel leaves the previous settings in place.",
+}
+
+
+def bind_context_help(dialog: tk.Toplevel) -> None:
+    """Keep local dialog shortcuts and use the translated title for contextual help."""
+    from tkinter import messagebox
+
+    if dialog.bind("<F1>"):
+        return
+    title = dialog.title().split(" — ", 1)[0]
+    for topic, hint in _TOPICS.items():
+        if title in (topic, local(dialog, topic)):
+
+            def show(event: tk.Event, hint: str = hint) -> str:
+                messagebox.showinfo(
+                    local(dialog, "Help") + " · " + title, local(dialog, hint), parent=dialog
+                )
+                return "break"
+
+            dialog.bind("<F1>", show)
+            return
+
+
 def make_modal(dialog: tk.Toplevel, *, focus: tk.Widget | None = None) -> None:
     """Wait for a child window to become viewable before taking the Tk grab."""
+    bind_context_help(dialog)
     dialog.update_idletasks()
     dialog.wait_visibility()
     if focus is not None:

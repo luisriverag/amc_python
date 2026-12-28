@@ -276,7 +276,6 @@ def bugs_page(state: CatalogWebState, editor: bool, errors: bool) -> str:
 
 
 BUG_CSS = """
-main:has(#diagnostics),body:has(#diagnostics) header.catalog-header + header {max-width:96rem}
 body:has(#diagnostics) header.catalog-header + header {border-inline:0;border-radius:0}
 #diagnostics {--alert:#a3371e;--alert-bg:#ffede5;font-size:.92rem}
 html[data-theme=dark] #diagnostics {--alert:#ffb89b;--alert-bg:#452c26}

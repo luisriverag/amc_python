@@ -42,7 +42,7 @@ if TYPE_CHECKING:
 
 
 _PROGRAM_FILES = "*.xml *.gcs *.nfo"
-_CATALOG_FILES = f"*.json *.csv *.tsv *.txt *.amc {_PROGRAM_FILES}"
+_CATALOG_FILES = f"*.json *.csv *.tsv *.txt *.amc *.db *.sqlite *.sqlite3 *.db3 {_PROGRAM_FILES}"
 
 
 def import_external(self: CatalogWindow) -> None:
@@ -72,6 +72,12 @@ def import_catalog(self: CatalogWindow) -> None:
 
 def _review_file(self: CatalogWindow, selected: str) -> None:
     """Read a file and show the review. Nothing changes before the user accepts it."""
+    from .gui_database import DatabaseImport
+    from .web_sqlite import SUFFIXES
+
+    if Path(selected).suffix.casefold() in SUFFIXES:
+        DatabaseImport(self, Path(selected))
+        return
     headers: dict[str, str] = {}
     reload: Callable[[dict[str, str]], Catalog] | None = None
     try:

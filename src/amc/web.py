@@ -2517,6 +2517,7 @@ main .catalog-tools details>div {{display:grid;grid-template-columns:repeat(auto
 {LOAN_CSS if title == "Loans" else ""}
 {BUG_CSS if title == "Bugs" else ""}
 {web_search_sites.CSS if title == "Search site links" else ""}
+{web_navigation.SHELL_CSS}
 </style><script src='/catalog-keys.js' defer></script></head><body{body_attributes()}>{body}</body></html>""")
 
 
@@ -2582,7 +2583,7 @@ document.getElementById("print-report")?.addEventListener("click", () => window.
 const menuToggle = document.getElementById("menu-toggle");
 if (menuToggle) {
   const menu = document.getElementById("catalog-menu");
-  const narrow = matchMedia("(max-width: 650px)");
+  const narrow = matchMedia("(max-width: 1049px)");
   function displayMenu(open) {
     menu.hidden = !open;
     menuToggle.setAttribute("aria-expanded", String(open));

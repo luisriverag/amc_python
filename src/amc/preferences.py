@@ -102,11 +102,95 @@ PRINT_PRESET_NAME_LIMIT = 60
 
 
 @dataclass(frozen=True, slots=True)
+class FieldPlacement:
+    tag: str
+    kind: str
+    width: int = 0  # Zero stretches to the available width.
+    height: int = 3  # Zero fits the text.
+    new_row: bool = False
+    full_width: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class FieldLayout:
+    name: str  # The empty name is the current layout for this set of fields.
+    columns: int
+    fields: tuple[FieldPlacement, ...]
+
+    def matches(self, other: FieldLayout) -> bool:
+        return {(f.tag, f.kind) for f in self.fields} == {(f.tag, f.kind) for f in other.fields}
+
+
+def _field_layouts(records: object) -> tuple[FieldLayout, ...]:
+    if not isinstance(records, list):
+        return ()
+    result = []
+    for record in records[:64]:
+        if not isinstance(record, dict):
+            continue
+        name, columns, items = record.get("name"), record.get("columns"), record.get("fields")
+        if not (
+            isinstance(name, str)
+            and len(name) <= 60
+            and type(columns) is int
+            and 1 <= columns <= 4
+            and isinstance(items, list)
+            and items
+        ):
+            continue
+        fields = []
+        seen: set[str] = set()
+        for item in items:
+            if not isinstance(item, dict):
+                break
+            tag, kind = item.get("tag"), item.get("kind")
+            width, height = item.get("width"), item.get("height")
+            if not (
+                isinstance(tag, str)
+                and tag
+                and tag not in seen
+                and isinstance(kind, str)
+                and type(width) is int
+                and (width == 0 or 4 <= width <= 100)
+                and type(height) is int
+                and 0 <= height <= 20
+            ):
+                break
+            seen.add(tag)
+            fields.append(
+                FieldPlacement(
+                    tag,
+                    kind,
+                    width,
+                    height,
+                    item.get("new_row") is True,
+                    item.get("full_width") is True,
+                )
+            )
+        else:
+            result.append(FieldLayout(name, columns, tuple(fields)))
+    return tuple(result)
+
+
+@dataclass(frozen=True, slots=True)
 class PrintPreset:
     name: str
     paper: str
     landscape: bool
     margin: int
+    design: tuple[tuple[str, str], ...] = ()
+
+
+def _print_design(value: object) -> tuple[tuple[str, str], ...]:
+    if not isinstance(value, list) or len(value) > 32:
+        return ()
+    return tuple(
+        (pair[0], pair[1])
+        for pair in value
+        if isinstance(pair, list)
+        and len(pair) == 2
+        and all(isinstance(s, str) and len(s) <= 256 for s in pair)
+    )
 
 
 def _print_presets(records: object) -> tuple[PrintPreset, ...]:
@@ -127,7 +211,10 @@ def _print_presets(records: object) -> tuple[PrintPreset, ...]:
                 and margin in PRINT_MARGINS
             ):
                 presets.setdefault(
-                    name.strip().casefold(), PrintPreset(name.strip(), paper, landscape, margin)
+                    name.strip().casefold(),
+                    PrintPreset(
+                        name.strip(), paper, landscape, margin, _print_design(record.get("design"))
+                    ),
                 )
     return tuple(presets.values())
 
@@ -235,6 +322,11 @@ class GuiPreferences:
     # How the last added picture was kept, and whether dropped pictures ask again.
     picture_storage: str = "store"
     ask_picture_storage: bool = True
+    ask_extra_storage: bool = True
+    extra_storage: str = "store"
+    drop_allow_clear: bool = False
+    drop_size_parts: bool = False
+    tag_checkboxes: bool = False
     loan_same_label: bool = False
     loan_same_number: bool = False
     remember_views: bool = False
@@ -252,6 +344,7 @@ class GuiPreferences:
     recent_templates: tuple[str, ...] = ()
     recent_scripts: tuple[str, ...] = ()
     print_presets: tuple[PrintPreset, ...] = ()
+    field_layouts: tuple[FieldLayout, ...] = ()
     # Last and named choices of the export dialogs, and CSV column maps.
     export_settings: tuple[ExportSetting, ...] = ()
     column_maps: tuple[ColumnMap, ...] = ()
@@ -379,6 +472,7 @@ def load_preferences(path: str | Path) -> GuiPreferences:
         proxy=stored_proxy(document.get("proxy")),
         keys=tuple(stored_keys(document.get("keys")).items()),
         print_presets=_print_presets(document.get("print_presets")),
+        field_layouts=_field_layouts(document.get("field_layouts")),
         group_options=stored_group_options(document.get("group_options")),
         search_sites=stored_sites(document.get("search_sites")),
         title_style=stored_style(document.get("title_style")),
@@ -403,6 +497,11 @@ def load_preferences(path: str | Path) -> GuiPreferences:
         stripes=document.get("stripes") is True,
         picture_storage=str(document.get("picture_storage", "store")),
         ask_picture_storage=document.get("ask_picture_storage") is not False,
+        ask_extra_storage=document.get("ask_extra_storage") is not False,
+        extra_storage=str(document.get("extra_storage", "store")),
+        drop_allow_clear=document.get("drop_allow_clear") is True,
+        drop_size_parts=document.get("drop_size_parts") is True,
+        tag_checkboxes=document.get("tag_checkboxes") is True,
         loan_same_label=document.get("loan_same_label") is True,
         loan_same_number=document.get("loan_same_number") is True,
         remember_views=document.get("remember_views") is True,
@@ -532,6 +631,7 @@ def save_preferences(preferences: GuiPreferences, path: str | Path) -> None:
         "proxy": proxy_record(preferences.proxy),
         "keys": dict(preferences.keys),
         "print_presets": [asdict(preset) for preset in preferences.print_presets],
+        "field_layouts": [asdict(layout) for layout in preferences.field_layouts],
         "group_options": asdict(preferences.group_options),
         "search_sites": site_records(preferences.search_sites),
         "title_style": style_record(preferences.title_style),
@@ -576,6 +676,11 @@ def save_preferences(preferences: GuiPreferences, path: str | Path) -> None:
         "stripes": preferences.stripes,
         "picture_storage": preferences.picture_storage,
         "ask_picture_storage": preferences.ask_picture_storage,
+        "ask_extra_storage": preferences.ask_extra_storage,
+        "extra_storage": preferences.extra_storage,
+        "drop_allow_clear": preferences.drop_allow_clear,
+        "drop_size_parts": preferences.drop_size_parts,
+        "tag_checkboxes": preferences.tag_checkboxes,
         "loan_same_label": preferences.loan_same_label,
         "loan_same_number": preferences.loan_same_number,
         "remember_views": preferences.remember_views,

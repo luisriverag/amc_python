@@ -68,9 +68,12 @@ def edit_catalog_properties(self: CatalogWindow) -> None:
         shown.configure(state="readonly")
         shown.grid(row=row, column=1, sticky="ew", padx=8, pady=2)
 
-    def save_edit() -> None:
+    def read_properties() -> CatalogProperties:
         owner, mail, site = (entry.get() for entry in entries)
-        replacement = CatalogProperties(owner, mail, site, description.get("1.0", "end-1c"))
+        return CatalogProperties(owner, mail, site, description.get("1.0", "end-1c"))
+
+    def save_edit() -> None:
+        replacement = read_properties()
         try:
             if replacement != properties:
                 self.service.set_catalog_properties(replacement)
@@ -84,15 +87,55 @@ def edit_catalog_properties(self: CatalogWindow) -> None:
         self.update_action_states()
         dialog.destroy()
 
+    def export_copy() -> None:
+        destination = pick(
+            self,
+            "export",
+            filedialog.asksaveasfilename,
+            parent=dialog,
+            title=local(self, "Export saved XML..."),
+            defaultextension=".xml",
+            filetypes=(("AMC XML", "*.xml"),),
+        )
+        if not destination:
+            return
+        try:
+            if Path(destination).suffix.casefold() != ".xml":
+                raise ValueError("Choose an XML file.")
+            self.service.export(destination, format="xml", xml_encoding=encoding.get())
+        except _SERVICE_ERRORS as error:
+            messagebox.showerror(
+                local(self, "Could not export catalog"), local_error(dialog, error), parent=dialog
+            )
+            return
+        messagebox.showinfo(local(self, "Export complete"), destination, parent=dialog)
+
+    export_row = 4 + len(details)
+    ttk.Label(dialog, text=local(self, "XML encoding")).grid(
+        row=export_row, column=0, sticky="w", padx=8, pady=4
+    )
+    xml = ttk.Frame(dialog)
+    xml.grid(row=export_row, column=1, sticky="ew", padx=8, pady=4)
+    encoding = ttk.Combobox(
+        xml,
+        values=("utf-8", "utf-16", "cp1252", "cp1250", "cp1251", "cp1253", "cp1254", "iso-8859-15"),
+        state="readonly",
+        width=14,
+    )
+    encoding.current(0)
+    encoding.pack(side="left")
+    ttk.Button(xml, text=local(self, "Export saved XML..."), command=export_copy).pack(
+        side="left", padx=6
+    )
     buttons = ttk.Frame(dialog)
-    buttons.grid(row=8, column=0, columnspan=2, sticky="e", padx=8, pady=8)
+    buttons.grid(row=export_row + 1, column=0, columnspan=2, sticky="e", padx=8, pady=8)
     close = ttk.Button(buttons, text="Cancel" if editable else "Close", command=dialog.destroy)
     close.pack(side="left")
     if editable:
         ttk.Button(buttons, text="Save", command=save_edit, default="active").pack(
             side="left", padx=(4, 0)
         )
-    ask_before_close(self, dialog)
+    ask_before_close(self, dialog, state=read_properties)
     make_modal(dialog, focus=entries[0] if editable else close)
 
 

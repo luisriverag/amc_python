@@ -1,0 +1,27 @@
+# Desktop imports and XML copies
+
+## Import a database
+
+1. Open **File → Import Database**. Use **Browse** to choose a closed SQLite file, or select a configured source. **File → Import Catalog** also recognizes `.sqlite`, `.sqlite3`, `.db` and `.db3`.
+2. Pick the table and toggle the columns to include. Set up to three comparisons. Choose **All** to require every condition or **Any condition** to accept one. Leave the value empty for **Is null** and **Is not null**.
+3. Choose an optional sort column, direction and row limit. Press **Ctrl+Enter** or **Run query** to open the review. Cancel during the query to discard its result.
+4. Choose **Columns** to map source fields to movie fields. Remapping uses the same query result. **Back to query** returns to the conditions without writing any records. Use **Reload** or **F5** to reread the source and reset the column selection and filters.
+5. Check the planned additions, replacements and skipped rows. Only **Import** changes the catalog.
+
+The query builder uses listed columns and parameter values. SQLite uses an isolated, read-only snapshot of a closed database up to 32 MiB. Close the other app first so there are no live journal or WAL files. SQLite 3.37 or later is required. Only ordinary tables and readable data columns are offered. The result is limited to 50,000 rows and 32 MiB. A smaller row limit is useful for a first review.
+
+Configured SQLite sources use the same `AMC_WEB_SQLITE_SOURCES` aliases as the web service. Optional PostgreSQL sources use the [approved source configuration](deployment.md#optional-postgresql-sources-for-web-editors) in the environment of the desktop process. Install the `postgres` extra in that Python environment. The desktop can query only the configured table and columns with a read-only connection. No web service needs to be running.
+
+## Review duplicates and rows
+
+**Match by** determines the existing movie number shown for each incoming row. Use **Existing only** or **New only** to select a group. **Keep both** assigns new numbers when necessary. **Skip incoming duplicates** leaves matching movies alone. Check the field list and blank-value policy before choosing an update.
+
+Type part of a title, number, year or matching number in **Filter rows** and press Enter or **Check matches**. This replaces the checks, keeping every row visible for comparison. An empty filter checks all rows. Sort by clicking a heading. **Auto size columns** measures the headings and current values. Scroll horizontally for long titles. Sorting leaves the original import order intact.
+
+## Import artwork as Extras
+
+In **File → Import Media**, choose a picture storage method, then enable **Use matching pictures as Extras instead of covers**. The media settings remember the destination. An image matching the movie file or named `folder` becomes an Extra. XML Extras need linked or copied artwork.
+
+## Export a separate XML catalog
+
+In **File → Catalog Properties**, choose **XML encoding** and **Export saved XML**. The copy contains the saved catalog. Save any property edits first if you want them included. The open catalog retains its format. Check the [compatibility matrix](compatibility.md) before relying on an XML export for interchange.

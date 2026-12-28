@@ -257,4 +257,8 @@ def test_csv_reading_choices_are_remembered(window, real_root):
 def test_printing_sorts_by_several_fields(window, real_root):
     window.print_preview()
     dialog = _toplevels(real_root)[-1]
-    assert len([box for box in _comboboxes(dialog) if "Year" in box.cget("values")]) == 3
+    # Report columns and grouping also offer Year. Only sort rows have a direction.
+    sort_boxes = [
+        box for box in _comboboxes(dialog) if "Year" in box.cget("values") and box.master is dialog
+    ]
+    assert len(sort_boxes) == 3

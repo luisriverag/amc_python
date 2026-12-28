@@ -141,6 +141,11 @@ def read_source(alias: str) -> bytes:
     path = sources().get(alias)
     if path is None:
         raise ValueError("Choose a listed SQLite source.")
+    return read_file(path)
+
+
+def read_file(path: Path) -> bytes:
+    """Read a desktop-selected file or approved alias with the same snapshot limits."""
     try:
 
         def closed() -> bool:

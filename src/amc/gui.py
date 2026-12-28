@@ -657,7 +657,8 @@ class CatalogWindow(ttk.Frame):
             table_frame, orient="horizontal", command=self.table.xview
         )
         self.table.configure(
-            yscrollcommand=vertical_scroll.set, xscrollcommand=horizontal_scroll.set
+            yscrollcommand=self.table.watch_scroll(vertical_scroll),
+            xscrollcommand=self.table.watch_scroll(horizontal_scroll),
         )
         self.table.grid(row=0, column=0, sticky="nsew")
         vertical_scroll.grid(row=0, column=1, sticky="ns")
@@ -1001,6 +1002,15 @@ class CatalogWindow(ttk.Frame):
             return values, tags
 
         grouping = (self._group_name(), self._preferences.group_options)
+        self.table.tag_checkboxes = self._preferences.tag_checkboxes
+        self.table.check_colors = {
+            key: self._color_tag_tint(color) for key, (_, color) in enumerate(_COLOR_TAGS) if key
+        }
+        self.table.tagged_rows = (
+            {n: m.color_tag for n, m in shown.items() if m.color_tag}
+            if self.table.tag_checkboxes
+            else {}
+        )
         self.table.show_rows(
             shown,
             row,

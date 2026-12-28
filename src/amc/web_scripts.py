@@ -11,9 +11,9 @@ from urllib.parse import urlencode
 
 from . import web_html as html
 from . import web_picture_settings
-from .model import Movie
 from .picture_tools import PictureResult
-from .script_choices import Choice, keep_choices, keep_previews, script_choices
+from .script_choices import Choice, keep_previews, script_choices
+from .script_choices import protect_fields as protect_fields
 from .script_pictures import apply_previews
 from .script_properties import (
     ENTRY_LIMIT,
@@ -102,18 +102,6 @@ def script_page(name: str, **values: str) -> str:
     """Return the address of a script in the browser Script Manager."""
     query = {key: value for key, value in values.items() if value or key == "language"}
     return f"/manage/scripts?{urlencode({'script': name, **query})}"
-
-
-def protect_fields(
-    movie: Movie, preview: ScriptMergePreview, metadata: dict[str, object]
-) -> ScriptMergePreview | None:
-    """Drop proposed empty values before staging so Apply cannot reintroduce them."""
-    chosen = [
-        i
-        for i, choice in enumerate(script_choices(preview))
-        if not choice.before.strip() or choice.after.strip()
-    ]
-    return keep_choices(movie, preview, chosen, metadata)
 
 
 def movie_result(heading: str, preview: ScriptMergePreview) -> str:

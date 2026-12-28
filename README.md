@@ -96,8 +96,16 @@ the files that survive a round trip. Each answers a different question.
 | [Collector tasks](docs/V1_PLAN.md#collector-tasks) · [original interface crosswalk](docs/V1_PLAN.md#original-interface-crosswalk) | **56 tasks** connect the forms and **86 main-window actions** to user goals and acceptance checks. The [preferences comparison](docs/web-preferences-audit.md) explains where settings live. |
 
 After grouping repeated commands and excluding inapplicable entries and
-upstream stubs, **49 of 941 distinct controls are missing on the desktop and 0 on the web**
+upstream stubs, **0 of 941 distinct controls are missing on the desktop and 0 on the web**
 according to the [checklist definitions](docs/ROADMAP.md#original-amc-42-interface-parity).
+The desktop column has **99 Partial** and **205 Different** entries.
+The checklist tracks whether a route exists. It does not certify identical
+behavior or a successful Windows round trip. Recent additions include a
+[desktop script debugger](docs/desktop-debugger.md), [database import](docs/desktop-import.md),
+[custom field layouts and conflict review](docs/desktop-editor.md),
+[media drop review](docs/desktop-pictures.md) and
+[print design and RTF export](docs/gui.md#printing-and-language).
+
 The web column also contains **475 entries marked Different** and **5 marked Desktop only**.
 Four of those desktop-only entries open a file’s folder in the operating system.
 Web editors can [browse approved server folders](docs/web-picture-settings.md)

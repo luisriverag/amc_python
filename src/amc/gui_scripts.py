@@ -13,12 +13,13 @@ from .gui_common import _SERVICE_ERRORS, BUNDLED_SCRIPTS, make_modal
 from .gui_folders import pick
 from .gui_layout import _wrap_toolbar
 from .gui_preferences import proxy_ready
+from .gui_script_debug import Debugger
 from .gui_script_questions import ScriptInput, ScriptMessage, ScriptPicker
 from .gui_script_tools import LockFields, ask_script_name, fill_recent, remember_script
 from .gui_script_updates import check_for_update, show_versions
-from .gui_script_windows import ScriptChoiceList, ScriptEditor, ScriptPropertiesForm
+from .gui_script_windows import ScriptBrowser, ScriptChoiceList, ScriptEditor, ScriptPropertiesForm
 from .model import Movie
-from .script_choices import keep_previews, script_choices
+from .script_choices import keep_previews, protect_fields, script_choices
 from .script_files import ScriptFiles, load_script_inputs, write_script_export
 from .script_new import new_script
 from .script_pictures import SCRIPT_PICTURES, apply_previews
@@ -93,6 +94,7 @@ class ScriptManager:
         self.approved_hosts: tuple[str, ...] = ()
 
         self.dialog = tk.Toplevel(self.window.winfo_toplevel())
+        self.protect_fields = tk.BooleanVar(self.dialog)
         self.remember_options = tk.BooleanVar(self.dialog, value=False)
         self.dialog.title(_TITLE)
         self.dialog.transient(self.window.winfo_toplevel())
@@ -106,6 +108,10 @@ class ScriptManager:
         ttk.Label(chooser, text=local(self.window, "Language")).grid(row=0, column=1, padx=6)
         self.language_choice = ttk.Combobox(chooser, width=14, state="readonly")
         self.language_choice.grid(row=0, column=2)
+        self.list_button = ttk.Button(
+            chooser, text=self.say("List") + "…", command=lambda: ScriptBrowser(self)
+        )
+        self.list_button.grid(row=0, column=3, padx=(6, 0))
         self._build_scope()
         self.sources = ttk.Frame(self.dialog)
         self.sources.grid(row=2, column=0, sticky="ew", padx=12, pady=4)
@@ -211,59 +217,52 @@ class ScriptManager:
         menu = tk.Menu(recent, tearoff=False)
         menu.configure(postcommand=lambda: fill_recent(self, menu))
         recent.configure(menu=menu)
-        self.arrange_sources = _wrap_toolbar(
-            self.sources,
-            [
-                ttk.Checkbutton(
-                    self.sources,
-                    text=local(self.window, "Remember options"),
-                    variable=self.remember_options,
-                ),
-                recent,
-                ttk.Button(
-                    self.sources, text=local(self.window, "New Script…"), command=self.new_script
-                ),
-                ttk.Button(
-                    self.sources, text=local(self.window, "Lock Fields…"), command=self.lock_fields
-                ),
-                self.open_button,
-                ttk.Button(
-                    self.sources, text=local(self.window, "Open Folder…"), command=self.open_folder
-                ),
-                ttk.Button(
-                    self.sources, text=local(self.window, "Edit Script…"), command=self.edit_script
-                ),
-                ttk.Button(
-                    self.sources,
-                    text=local(self.window, "Properties…"),
-                    command=self.edit_properties,
-                ),
-                ttk.Button(
-                    self.sources,
-                    text=local(self.window, "Default Values"),
-                    command=self.restore_defaults,
-                ),
-                ttk.Button(
-                    self.sources,
-                    text=local(self.window, "Check for Update…"),
-                    command=self.get_script_update,
-                ),
-                ttk.Button(
-                    self.sources,
-                    text=local(self.window, "Previous Versions…"),
-                    command=self.show_versions,
-                ),
-                ttk.Button(
-                    self.sources,
-                    text=local(self.window, "Publisher’s Scripts"),
-                    command=lambda: webbrowser.open(SCRIPT_UPDATE_URL),
-                ),
-            ],
+        sources: list[tk.Widget] = [
+            ttk.Checkbutton(
+                self.sources,
+                text=local(self.window, "Remember options"),
+                variable=self.remember_options,
+            ),
+            recent,
+            self.open_button,
+        ]
+        commands = (
+            ("New Script…", self.new_script),
+            ("Open Folder…", self.open_folder),
+            ("Edit Script…", self.edit_script),
+            ("Properties…", self.edit_properties),
+            ("Lock Fields…", self.lock_fields),
+            ("Default Values", self.restore_defaults),
+            ("Check for Update…", self.get_script_update),
+            ("Previous Versions…", self.show_versions),
+            ("Publisher’s Scripts", lambda: webbrowser.open(SCRIPT_UPDATE_URL)),
+        )
+        # Leave space for the result preview and bottom actions on scaled displays.
+        compact = int(self.dialog.tk.call("font", "metrics", "TkDefaultFont", "-linespace")) >= 24
+        if compact:
+            tools = ttk.Menubutton(self.sources, text=self.say("Scripts"))
+            options = tk.Menu(tools, tearoff=False)
+            tools.configure(menu=options)
+            sources.append(tools)
+            for i, (label, command) in enumerate(commands):
+                if i in (4, 6):
+                    options.add_separator()
+                options.add_command(label=self.say(label), command=command)
+        else:
+            for label, command in commands:
+                sources.append(ttk.Button(self.sources, text=self.say(label), command=command))
+        self.arrange_sources = _wrap_toolbar(self.sources, sources)
+        self.protect_button = ttk.Checkbutton(
+            self.recording,
+            text=self.say("Protect non-empty fields from clearing"),
+            variable=self.protect_fields,
+            command=self.clear_preview,
         )
         self.arrange_recording = _wrap_toolbar(
             self.recording,
             [
                 self.execution,
+                self.protect_button,
                 ttk.Button(
                     self.recording,
                     text=local(self.window, "Open Recording…"),
@@ -293,6 +292,10 @@ class ScriptManager:
         actions.grid(row=6, column=0, sticky="e", padx=12, pady=4)
         self.close_button = ttk.Button(actions, text="Close", command=self.cancel_or_close)
         self.close_button.pack(side="left")
+        self.debug_button = ttk.Button(
+            actions, text=self.say("Debugger"), command=lambda: self.preview_script(debug=True)
+        )
+        self.debug_button.pack(side="left", padx=(6, 0))
         self.preview_button = ttk.Button(actions, text="Preview", command=self.preview_script)
         self.preview_button.pack(side="left", padx=6)
         self.apply_button = ttk.Button(actions, text="Apply", command=self.apply, state="disabled")
@@ -304,6 +307,8 @@ class ScriptManager:
             state="disabled",
         )
         self.save_files_button.pack(side="left", padx=6)
+        for button in actions.winfo_children():
+            button.configure(width=-1)
         self.script_choice.bind("<<ComboboxSelected>>", self.select_script)
         self.language_choice.bind("<<ComboboxSelected>>", self.choose_language)
         self.dialog.bind("<Escape>", lambda _event: self.cancel_or_close())
@@ -389,6 +394,7 @@ class ScriptManager:
     def select_script(self, _event: tk.Event | None = None) -> None:
         self.clear_preview()
         path = self.selected_path()
+        self.debug_button.configure(state="disabled")
         self.preview_button.configure(state="disabled")
         if path is None:
             self.details.set(local(self.window, "Open a script file or folder to get started."))
@@ -429,6 +435,7 @@ class ScriptManager:
             *info.metadata_warnings,
         ]
         self.show("\n".join(notes))
+        self.debug_button.configure(state="normal")
         self.preview_button.configure(state="normal")
 
     def add_paths(self, new_paths: list[Path]) -> None:
@@ -892,8 +899,10 @@ class ScriptManager:
             *self.sources.winfo_children(),
             *self.recording.winfo_children(),
             self.preview_button,
+            self.debug_button,
+            self.list_button,
         ):
-            if isinstance(control, (ttk.Button, ttk.Menubutton)):
+            if isinstance(control, (ttk.Button, ttk.Menubutton, ttk.Checkbutton)):
                 control.state([state])
         for box in (self.script_choice, self.language_choice, self.scope_choice):
             box.state([state])
@@ -901,7 +910,7 @@ class ScriptManager:
             text=local(self.window, "Cancel Preview") if running else local(self.window, "Close")
         )
 
-    def preview_script(self) -> None:
+    def preview_script(self, *, debug: bool = False) -> None:
         self.clear_preview()
         path = self.selected_path()
         if path is None:
@@ -961,7 +970,7 @@ class ScriptManager:
         remember_script(self.window, path)
         self.set_running(True)
         try:
-            self.preview_batch(path, options, parameters)
+            self.preview_batch(path, options, parameters, debug=debug)
         finally:
             self.approved_hosts = ()
             if not self.response_file:
@@ -1005,18 +1014,42 @@ class ScriptManager:
         )
 
     def preview_batch(
-        self, path: Path, options: dict[str, int], parameters: dict[str, str]
+        self,
+        path: Path,
+        options: dict[str, int],
+        parameters: dict[str, str],
+        *,
+        debug: bool = False,
+    ) -> None:
+        session = ScriptSession()
+        debugger = Debugger(self, session, path) if debug else None
+        if debugger:
+            session.trace = debugger.trace
+        try:
+            self._run_batch(path, options, parameters, session, debugger)
+        finally:
+            if debugger:
+                debugger.close()
+
+    def _run_batch(
+        self,
+        path: Path,
+        options: dict[str, int],
+        parameters: dict[str, str],
+        script_session: ScriptSession,
+        debugger: Debugger | None,
     ) -> None:
         outcomes = []
         before, after = self.say("Before"), self.say("After")
         failures = skipped = 0
-        script_session = ScriptSession()
         try:
             file_inputs = load_script_inputs(self.input_files.items())
         except _SERVICE_ERRORS as error:
             self.show(self.say("Failed: {error}", error=local_error(self.window, error)))
             return
         for index, movie in enumerate(self.movies, 1):
+            if debugger:
+                debugger.number = movie.number
             heading = f"#{movie.number} {shown_title(movie)}"
             progress = self.say(
                 "Previewing {index} of {total}", index=index, total=len(self.movies)
@@ -1024,9 +1057,11 @@ class ScriptManager:
             self.show(f"{progress}\n{heading}")
             self.dialog.update_idletasks()
             try:
-                preview = self.preview_movie(
+                preview: ScriptMergePreview | None = self.preview_movie(
                     path, index - 1, script_session, file_inputs, options, parameters
                 )
+                if preview and self.protect_fields.get():
+                    preview = protect_fields(movie, preview, self.window.service.catalog.metadata)
             except ScriptCancelled:
                 self.clear_preview()
                 self.show(local(self.window, "Preview cancelled. The catalog has not changed."))
@@ -1042,7 +1077,7 @@ class ScriptManager:
                     error_text += "\n" + self.say("Open a response recording for this script.")
                 outcomes.append(heading + "\n" + self.say("Failed: {error}", error=error_text))
                 continue
-            if preview.changes:
+            if preview and preview.changes:
                 self.current_previews.append(preview)
                 changes = "\n\n".join(
                     f"{item.label}\n{before}: {item.before[:1200]}\n{after}: {item.after[:1200]}"

@@ -252,8 +252,34 @@ class ScriptEditor:
         ttk.Button(actions, text=local(self.window, "Save As…"), command=self.save_as).pack(
             side="right"
         )
+        ttk.Button(actions, text=local(self.window, "Copy script"), command=self.copy_script).pack(
+            side="left"
+        )
+        ttk.Button(
+            actions, text=local(self.window, "Paste script"), command=self.paste_script
+        ).pack(side="left", padx=4)
         self.dialog.protocol("WM_DELETE_WINDOW", self.cancel)
         self.dialog.bind("<Escape>", lambda _event: self.cancel())
+
+    def copy_script(self) -> None:
+        self.code.clipboard_clear()
+        self.code.clipboard_append(self.code.get("1.0", "end-1c"))
+
+    def paste_script(self) -> None:
+        try:
+            text = self.code.clipboard_get()
+        except tk.TclError:
+            self.code.bell()
+            return
+        if text and messagebox.askyesno(
+            self.dialog.title(),
+            local(self.window, "Replace the entire script?"),
+            parent=self.dialog,
+        ):
+            self.code.edit_separator()
+            self.code.replace("1.0", "end-1c", text)
+            self.code.edit_separator()
+            self.code.focus_set()
 
     def start_search(self, _event: tk.Event | None = None) -> str:
         """Move to the search box. Selected text on one line becomes the search text."""
@@ -644,3 +670,118 @@ class ScriptPropertiesForm:
         elif self.manager.save_copy(self.path, payload, units, self.dialog):
             self.close()
             self.manager.add_paths([self.manager.copy_path(self.path)])
+
+
+class ScriptBrowser:
+    """Search the current language selection without executing any script."""
+
+    def __init__(self, manager: ScriptManager) -> None:
+        self.manager = manager
+        say = manager.say
+        dialog = self.dialog = tk.Toplevel(manager.dialog)
+        dialog.title(say("Scripts"))
+        dialog.transient(manager.dialog)
+        dialog.columnconfigure(0, weight=1)
+        dialog.rowconfigure(1, weight=1)
+        bar = ttk.Frame(dialog, padding=8)
+        bar.grid(row=0, column=0, columnspan=2, sticky="ew")
+        ttk.Label(bar, text=say("Search")).pack(side="left")
+        self.search = tk.StringVar(dialog)
+        entry = ttk.Entry(bar, textvariable=self.search)
+        entry.pack(side="left", fill="x", expand=True, padx=6)
+        self.detailed = tk.BooleanVar(dialog, True)
+        ttk.Checkbutton(
+            bar, text=say("Detailed list"), variable=self.detailed, command=self.columns
+        ).pack(side="left")
+        self.table = ttk.Treeview(
+            dialog,
+            columns=("name", "language", "version", "authors", "folder"),
+            show="headings",
+            selectmode="browse",
+            height=14,
+        )
+        for key, label, width in (
+            ("name", "Name", 240),
+            ("language", "Language", 90),
+            ("version", "Version", 90),
+            ("authors", "Authors", 165),
+            ("folder", "Folder", 130),
+        ):
+            self.table.heading(key, text=say(label), anchor="w")
+            self.table.column(key, width=width, anchor="w")
+        self.table.grid(row=1, column=0, sticky="nsew", padx=(8, 0))
+        scroll = ttk.Scrollbar(dialog, command=self.table.yview)
+        scroll.grid(row=1, column=1, sticky="ns")
+        self.table.configure(yscrollcommand=scroll.set)
+        self.description = tk.StringVar(dialog)
+        ttk.Label(dialog, textvariable=self.description, width=1, anchor="w").grid(
+            row=2, column=0, sticky="ew", padx=8, pady=4
+        )
+        actions = ttk.Frame(dialog, padding=8)
+        actions.grid(row=3, column=0, columnspan=2, sticky="ew")
+        ttk.Button(actions, text=say("Cancel"), command=self.close).pack(side="right")
+        ttk.Button(actions, text=say("Open"), command=self.open).pack(side="right", padx=6)
+        self.rows = []
+        for path in manager.listed:
+            try:
+                info = manager.script_info(path)
+                self.rows.append(
+                    (
+                        path.name,
+                        info.language,
+                        info.version,
+                        info.authors,
+                        path.parent.name,
+                        info.description,
+                    )
+                )
+            except _SERVICE_ERRORS as error:
+                self.rows.append(
+                    (path.name, "", "", "", path.parent.name, local_error(manager.window, error))
+                )
+        self.search.trace_add("write", lambda *_: self.fill())
+        self.table.bind("<<TreeviewSelect>>", lambda _: self.describe())
+        self.table.bind(
+            "<Double-Button-1>", lambda e: self.open() if self.table.identify_row(e.y) else None
+        )
+        entry.bind("<Down>", lambda _: self.table.focus_set())
+        dialog.bind("<Escape>", lambda _: self.close())
+        dialog.bind("<Return>", lambda _: self.open())
+        dialog.protocol("WM_DELETE_WINDOW", self.close)
+        self.fill()
+        make_modal(dialog, focus=entry)
+
+    def columns(self) -> None:
+        self.table.configure(displaycolumns="#all" if self.detailed.get() else ("name",))
+
+    def fill(self) -> None:
+        self.table.delete(*self.table.get_children())
+        term = self.search.get().casefold().strip()
+        for index, row in enumerate(self.rows):
+            if term in " ".join(row).casefold():
+                self.table.insert("", "end", iid=str(index), values=row[:5])
+        if shown := self.table.get_children():
+            current = str(self.manager.script_choice.current())
+            chosen = current if current in shown else shown[0]
+            self.table.selection_set(chosen)
+            self.table.focus(chosen)
+            self.table.see(chosen)
+        self.describe()
+
+    def describe(self) -> None:
+        selection = self.table.selection()
+        self.description.set(
+            self.rows[int(selection[0])][-1] if selection else self.manager.say("No matches")
+        )
+
+    def open(self) -> None:
+        if selection := self.table.selection():
+            index = int(selection[0])
+            if index != self.manager.script_choice.current():
+                self.manager.script_choice.current(index)
+                self.manager.select_script()
+            self.close()
+
+    def close(self) -> None:
+        self.dialog.destroy()
+        self.manager.take_grab()

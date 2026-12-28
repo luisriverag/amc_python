@@ -80,18 +80,12 @@ def _review_file(self: CatalogWindow, selected: str) -> None:
         return
     headers: dict[str, str] = {}
     reload: Callable[[dict[str, str]], Catalog] | None = None
+    automatic = None
     try:
         if reads_as_csv(selected):
             chosen = ask_csv_reading(self, Path(selected).name, inspect_csv(Path(selected)))
             if chosen is None:
                 return
-            incoming = self.service.prepare_import(
-                selected,
-                csv_delimiter=chosen.separator,
-                csv_encoding=chosen.encoding,
-                csv_format=chosen.format,
-            )
-            chosen.remember(self)
             headers = csv_headers(
                 selected,
                 encoding=chosen.encoding,
@@ -101,6 +95,18 @@ def _review_file(self: CatalogWindow, selected: str) -> None:
                 headings=chosen.format.headings,
             )
             reload = functools.partial(_reload_csv, self.service, selected, chosen)
+            if chosen.format.headings and not chosen.auto_assign:
+                automatic = headers
+                headers = dict.fromkeys(headers, "")
+                incoming = reload(headers)
+            else:
+                incoming = self.service.prepare_import(
+                    selected,
+                    csv_delimiter=chosen.separator,
+                    csv_encoding=chosen.encoding,
+                    csv_format=chosen.format,
+                )
+            chosen.remember(self)
         else:
             incoming = self.service.prepare_import(selected)
     except _SERVICE_ERRORS as error:
@@ -110,6 +116,8 @@ def _review_file(self: CatalogWindow, selected: str) -> None:
         return
     if reload is None:
         self._show_import_preview(incoming, reread=_reread(self.service, selected))
+    elif automatic is not None:
+        self._show_import_preview(incoming, headers, reload, automatic=automatic)
     else:
         self._show_import_preview(incoming, headers, reload)
 
@@ -163,11 +171,20 @@ def _import_media_paths(
         anchor="w",
     )
     status.grid(row=0, column=0, padx=8, pady=8)
+    bar = ttk.Progressbar(dialog, maximum=max(total, 1), mode="determinate")
+    bar.grid(row=1, column=0, padx=8, pady=4, sticky="ew")
+    position = ttk.Label(dialog, text="0%")
+    position.grid(row=2, column=0, padx=8, pady=(0, 8), sticky="w")
     cancelled = {"value": False}
-    cancel_button = ttk.Button(
-        dialog, text="Cancel", command=lambda: cancelled.__setitem__("value", True)
-    )
-    cancel_button.grid(row=1, column=0, sticky="e", padx=8, pady=(0, 8))
+
+    def cancel() -> None:
+        cancelled["value"] = True
+        cancel_button.state(["disabled"])
+
+    dialog.protocol("WM_DELETE_WINDOW", cancel)
+    dialog.bind("<Escape>", lambda event: cancel())
+    cancel_button = ttk.Button(dialog, text="Cancel", command=cancel)
+    cancel_button.grid(row=2, column=0, sticky="e", padx=8, pady=(0, 8))
     make_modal(dialog, focus=cancel_button)
 
     movies: list[Movie] = []
@@ -181,7 +198,12 @@ def _import_media_paths(
                 )
             )
             dialog.update()
+            if cancelled["value"]:
+                break
             movies.append(movie_from_media(path, extraction=choices.extraction))
+            bar.configure(value=index)
+            position.configure(text=f"{index}/{total}   {round(100 * index / total)}%")
+            dialog.update()
         if cancelled["value"]:
             dialog.destroy()
             return
@@ -192,6 +214,13 @@ def _import_media_paths(
             self._preferences.filename_rules,
             self.service.catalog.metadata,
         )
+        dialog.update()
+        if cancelled["value"]:
+            dialog.destroy()
+            return
+        cancel_button.state(["disabled"])
+        status.configure(text=local(self, "Saving changes"))
+        dialog.update_idletasks()
         count, left_out, result = self.service.import_media(ready, choices)
     except _SERVICE_ERRORS as error:
         messagebox.showerror(

@@ -147,3 +147,11 @@ def test_a_letter_alone_is_refused(window: CatalogWindow):
     assert question.accept_button.instate(["disabled"])
     question.close()
     preferences.dialog.destroy()
+
+
+def test_lookup_shortcut_uses_the_selected_movie(window: CatalogWindow):
+    window.table.selection_set("1")
+    window.selection_changed()
+    with patch.object(window, "run_catalog_script") as lookup:
+        _press(window, window.table, "<Control-F6>")
+        lookup.assert_called_once_with()

@@ -130,8 +130,14 @@ KINDS: dict[str, dict[str, _Check]] = {
         **dict.fromkeys(("prefix", "movie", "extra"), _text),
         **dict.fromkeys(("prefix_separator", "extra_separator"), _text),
         "zeros": _FLAG,
+        "extra_zeros": _FLAG,
     },
-    "csv_import": {**_CSV_FORMAT, "headings": _FLAG, "dates": _one_of(*DATE_ORDERS)},
+    "csv_import": {
+        **_CSV_FORMAT,
+        "headings": _FLAG,
+        "auto_assign": _FLAG,
+        "dates": _one_of(*DATE_ORDERS),
+    },
     "jellyfin": {"server": _text},
     "media_import": MEDIA_CHECKS,
     "catalog_import": {

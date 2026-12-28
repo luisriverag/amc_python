@@ -112,10 +112,79 @@ def open_with_default(path: Path) -> None:
 _PNG_PADDING = " " * 4_000
 
 
-def copy_png(window: Any, image: Image.Image | bytes) -> bool:
-    """Offer a picture to other programs as PNG. Tk can do this on X11 only."""
-    if window.tk.call("tk", "windowingsystem") != "x11":
+def _copy_dib(hwnd: int, picture: Image.Image) -> bool:
+    """Pass a movable CF_DIB block to Windows, which owns it on success."""
+    import ctypes as c
+
+    library = getattr(c, "windll", None)
+    if library is None:
         return False
+    kernel, user = library.kernel32, library.user32
+    kernel.GlobalAlloc.argtypes = [c.c_uint, c.c_size_t]
+    kernel.GlobalAlloc.restype = c.c_void_p
+    kernel.GlobalLock.argtypes = [c.c_void_p]
+    kernel.GlobalLock.restype = c.c_void_p
+    kernel.GlobalUnlock.argtypes = [c.c_void_p]
+    kernel.GlobalFree.argtypes = [c.c_void_p]
+    kernel.GlobalFree.restype = c.c_void_p
+    user.OpenClipboard.argtypes = [c.c_void_p]
+    user.SetClipboardData.argtypes = [c.c_uint, c.c_void_p]
+    user.SetClipboardData.restype = c.c_void_p
+    stream = io.BytesIO()
+    picture.convert("RGB").save(stream, format="BMP")
+    data = stream.getvalue()[14:]
+    handle = kernel.GlobalAlloc(0x0002, len(data))
+    if not handle:
+        return False
+    try:
+        pointer = kernel.GlobalLock(handle)
+        if not pointer:
+            return False
+        try:
+            c.memmove(pointer, data, len(data))
+        finally:
+            kernel.GlobalUnlock(handle)
+        if not user.OpenClipboard(hwnd):
+            return False
+        try:
+            if user.EmptyClipboard() and user.SetClipboardData(8, handle):
+                handle = None
+                return True
+        finally:
+            user.CloseClipboard()
+    finally:
+        if handle:
+            kernel.GlobalFree(handle)
+    return False
+
+
+def _copy_mac(picture: Image.Image) -> bool:
+    """Use a private PNG file, passing its path separately from the AppleScript."""
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "image.png"
+        picture.save(path, format="PNG")
+        result = subprocess.run(
+            [
+                "/usr/bin/osascript",
+                "-e",
+                "on run argv",
+                "-e",
+                "set the clipboard to (read (POSIX file (item 1 of argv)) as «class PNGf»)",
+                "-e",
+                "end run",
+                str(path),
+            ],
+            timeout=5,
+            capture_output=True,
+            check=False,
+        )
+        return result.returncode == 0
+
+
+def copy_png(window: Any, image: Image.Image | bytes) -> bool:
+    """Offer a native clipboard bitmap on Windows and PNG on X11 or macOS."""
     if isinstance(image, bytes):
         try:
             picture: Image.Image = Image.open(io.BytesIO(image))
@@ -126,6 +195,16 @@ def copy_png(window: Any, image: Image.Image | bytes) -> bool:
         picture = image
     if picture.mode not in ("1", "L", "LA", "P", "RGB", "RGBA"):
         picture = picture.convert("RGB")
+    system = window.tk.call("tk", "windowingsystem")
+    try:
+        if system == "win32":
+            return _copy_dib(window.winfo_id(), picture)
+        if system == "aqua":
+            return _copy_mac(picture)
+        if system != "x11":
+            return False
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return False
     notes = PngInfo()
     notes.add_text("Comment", _PNG_PADDING)
     data = io.BytesIO()

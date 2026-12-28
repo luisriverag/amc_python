@@ -7,6 +7,11 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ### Desktop and web
 
+- Added optional workspace commands, movie link and script shortcuts, preview editing and component versions.
+- Added a live print designer, column formatting and portable JSON report layouts.
+- Expanded CSV assignment, import review, script editing, template export, picture handling and Extra controls.
+- Reviewed 99 desktop checklist rows and recorded 61 available operations and 38 alternative implementations, including repeated menu and toolbar entries.
+
 - Added the desktop debugger, script list views, whole-script clipboard controls and field protection during preview.
 - Added desktop custom field layouts, linked file tools and draft review after conflicting edits.
 - Added SQLite and configured PostgreSQL imports, column sizing, duplicate selection, artwork as Extras and separate XML encoding exports.

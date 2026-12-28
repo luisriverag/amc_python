@@ -259,6 +259,8 @@ def test_printing_sorts_by_several_fields(window, real_root):
     dialog = _toplevels(real_root)[-1]
     # Report columns and grouping also offer Year. Only sort rows have a direction.
     sort_boxes = [
-        box for box in _comboboxes(dialog) if "Year" in box.cget("values") and box.master is dialog
+        box
+        for box in _comboboxes(dialog)
+        if "Year" in box.cget("values") and not isinstance(box.master, ttk.LabelFrame)
     ]
     assert len(sort_boxes) == 3

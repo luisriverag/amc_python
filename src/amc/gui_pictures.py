@@ -220,10 +220,44 @@ def _review_media(window: CatalogWindow, movie: Movie, files: list[Path]) -> boo
         },
     }
     prefs = window._preferences
+    from .custom_fields import editable_custom_fields, with_custom_values
+    from .field_options import convert_value
+
+    options = prefs.options
+    if not options.drop_languages:
+        del changes["languages"]
+    if not options.drop_subtitles:
+        del changes["subtitles"]
+    if not options.drop_channels and first.audio_channels:
+        changes["audio_format"] = (
+            first.audio_codec or first.audio_format.removesuffix(first.audio_channels).strip()
+        )
     if prefs.drop_size_parts and len(files) > 1:
         changes["file_size"] = "+".join(str(info.size) for info in infos)
     sizes = ("native_file_size_text", "xml_file_size_text")
     current = {name: getattr(movie, name) for name in changes}
+    metadata = window.service.catalog.metadata
+    labels = {}
+    properties = {
+        "audiochannels": first.audio_channels if options.drop_channels else None,
+        "languages": changes.get("languages"),
+        "subtitles": changes.get("subtitles"),
+        "sizestr": "+".join(str(i.size) for i in infos),
+    }
+    for field in editable_custom_fields(movie, metadata):
+        raw = properties.get(field.options.media_info.casefold())
+        if raw is not None:
+            value = convert_value(raw, field.kind)
+            if raw and not value:
+                continue
+            key = "custom:" + field.tag
+            changes[key] = value
+            current[key] = field.value
+            labels[key] = field.label
+
+    def caption(name: str) -> str:
+        return labels.get(name) or local(window, name.replace("_", " ").capitalize())
+
     if current["file_size"] is None:
         current["file_size"] = next(
             (movie.extras[key] for key in sizes if key in movie.extras), None
@@ -260,7 +294,7 @@ def _review_media(window: CatalogWindow, movie: Movie, files: list[Path]) -> boo
             "end",
             iid=name,
             values=(
-                "☑ " + local(window, name.replace("_", " ").capitalize()),
+                "☑ " + caption(name),
                 current[name] if current[name] is not None else "—",
                 value if value not in (None, "") else "—",
             ),
@@ -291,8 +325,7 @@ def _review_media(window: CatalogWindow, movie: Movie, files: list[Path]) -> boo
             table.set(
                 name,
                 "name",
-                ("☑ " if name in chosen else "☐ ")
-                + local(window, name.replace("_", " ").capitalize()),
+                ("☑ " if name in chosen else "☐ ") + caption(name),
             )
         apply.state(["!disabled" if chosen else "disabled"])
         return "break"
@@ -313,7 +346,11 @@ def _review_media(window: CatalogWindow, movie: Movie, files: list[Path]) -> boo
             chosen["file_size"] = None
     if movie != window.service.catalog.get(movie.number):
         raise ValueError("The movie changed. Review the files again.")
-    window.service.replace(movie.number, replace(movie, extras=extras, **chosen))
+    custom = {key[7:]: chosen.pop(key) for key in labels if key in chosen}
+    updated = replace(movie, extras=extras, **chosen)
+    if custom:
+        updated = with_custom_values(updated, metadata, custom)
+    window.service.replace(movie.number, updated)
     window.refresh(reveal=movie.number)
     return True
 
@@ -411,7 +448,11 @@ def paste_picture(self: CatalogWindow, *, system: bool = False) -> None:
             data = buf.getvalue()
         if not data:
             raise ValueError("Copy a picture in AMC first.")
-        self.service.upload_picture(movie.number, data, embed=True)
+        storage = self._preferences.picture_storage
+        folder = storage if storage in {"catalog_folder", "pictures_folder"} else None
+        metadata = self.service.catalog.metadata
+        xml = "amc_xml" in metadata and "native" not in metadata
+        self.service.upload_picture(movie.number, data, embed=not xml, storage=folder)
         self.refresh(reveal=movie.number)
     except (
         *_SERVICE_ERRORS,

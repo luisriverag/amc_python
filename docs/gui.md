@@ -4,6 +4,10 @@
 See [movie editing and field layouts](desktop-editor.md), [database and media import](desktop-import.md),
 [picture and file drops](desktop-pictures.md) and the [script debugger](desktop-debugger.md).
 
+See [workspace commands and keyboard shortcuts](desktop-workspace.md),
+[CSV and script editing](desktop-wizards.md), [HTML template tabs](desktop-templates.md)
+and [picture, Extra and loan controls](desktop-media.md).
+
 Press F1 for local instructions in Print Preview, the HTML Template Editor,
 Set Picture, Script Manager, Script Properties, Export options, import review,
 Loans, Preferences or About. In a movie editor F1 describes the current field.
@@ -941,6 +945,11 @@ Under **Report design**, choose a field and click **Add**. Use **Up**, **Down**
 and **Remove** to edit the list of up to 16 standard or custom fields.
 Leave the list empty for the report defaults. Choose a grouping field, page
 breaks, heading, header, footer, typeface, font size, grid and row shading.
+
+Use **Format…** on a selected field to change its heading, width and alignment.
+In **Report designer**, preview a sample and choose a layout and color.
+[Load and save JSON layouts](desktop-workspace.md#design-and-exchange-reports)
+to exchange designs with the web interface.
 
 **Save and Preview** writes HTML. Use the browser print dialog for a printer
 or PDF. **Export to RTF** writes a separate document for a word processor.

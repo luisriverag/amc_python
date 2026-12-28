@@ -45,7 +45,7 @@ from .custom_fields import (
 from .extras_view import SortKeys, SortResult
 from .extras_view import sort_movies as sort_movie_extras
 from .field_options import FieldOptions
-from .html_template import export_html_template
+from .html_template import TemplateDraft, export_html_template
 from .import_fit import (
     field_tags,
     fit_values,
@@ -146,6 +146,7 @@ class CatalogService:
         self.kept_file: Path | None = None
         # New pictures that are stored or copied follow this job. None keeps them as they are.
         self.picture_job: PictureJob | None = None
+        self.extra_picture_job: PictureJob | None = None
         # Folders outside the catalog folder that the web server may read pictures from.
         self.picture_folders: tuple[Path, ...] = ()
 
@@ -380,7 +381,14 @@ class CatalogService:
 
         self._persist(change)
 
-    def add(self, movie: Movie, *, number: int | None = None, learn: bool = False) -> Movie:
+    def add(
+        self,
+        movie: Movie,
+        *,
+        number: int | None = None,
+        learn: bool = False,
+        track_loan: bool = False,
+    ) -> Movie:
         """Add a movie with the next free number, or with *number* when nobody has it.
 
         With *learn*, lists that collect new values get them in the same save.
@@ -396,15 +404,27 @@ class CatalogService:
         def change(catalog: Catalog) -> Movie:
             if learn:
                 learn_choices(catalog.metadata, isolated)
-            return catalog.add(isolated, renumber=number is None)
+            added = catalog.add(isolated, renumber=number is None)
+            if track_loan and added.borrower:
+                append_events(catalog, [(added, added.borrower)], action="out")
+            return added
 
         return self._persist(change)
 
-    def replace(self, number: int, movie: Movie, *, learn: bool = False) -> Movie:
+    def replace(
+        self, number: int, movie: Movie, *, learn: bool = False, track_loan: bool = False
+    ) -> Movie:
         def change(catalog: Catalog) -> Movie:
             if learn:
                 learn_choices(catalog.metadata, movie)
-            return catalog.replace(number, movie)
+            before = catalog.get(number)
+            saved = catalog.replace(number, movie)
+            if track_loan and before.borrower != saved.borrower:
+                if before.borrower:
+                    append_events(catalog, [(before, before.borrower)], action="in")
+                if saved.borrower:
+                    append_events(catalog, [(saved, saved.borrower)], action="out")
+            return saved
 
         return self._persist(change)
 
@@ -1100,9 +1120,14 @@ class CatalogService:
 
         return self._persist(update_all)
 
-    def fitted_picture(self, data: bytes) -> bytes:
+    def fitted_picture(self, data: bytes, *, extra: bool = False) -> bytes:
         """Return a new picture within the limits of *picture_job*, or as it is."""
-        return data if self.picture_job is None else fit_picture(data, self.picture_job)
+        job = (
+            self.extra_picture_job
+            if extra and self.extra_picture_job is not None
+            else self.picture_job
+        )
+        return data if job is None else fit_picture(data, job)
 
     def set_picture(
         self,
@@ -1314,13 +1339,13 @@ class CatalogService:
             raise
 
     def _checked_upload(
-        self, data: bytes, crop: tuple[int, int, int, int] | None = None
+        self, data: bytes, crop: tuple[int, int, int, int] | None = None, *, extra: bool = False
     ) -> tuple[bytes, str]:
         """Return a checked upload and its file suffix."""
         if len(data) > _MAX_PICTURE_BYTES:
             raise ValueError("uploaded picture exceeds the byte limit")
         picture = self._prepare_picture(data, max_pixels=_MAX_PICTURE_PIXELS, crop=crop)
-        picture = self.fitted_picture(picture)
+        picture = self.fitted_picture(picture, extra=extra)
         if len(picture) > _MAX_PICTURE_BYTES:
             raise ValueError("cropped picture exceeds the byte limit")
         try:
@@ -1352,7 +1377,7 @@ class CatalogService:
             # Browsers may send a full Windows path.
             stem = Path(name.replace("\\", "/")).stem
             try:
-                picture, suffix = self._checked_upload(data)
+                picture, suffix = self._checked_upload(data, extra=True)
             except ValueError as error:
                 raise ValueError(f"{stem or 'Picture'}: {error}") from error
             prepared.append((index, stem, picture, suffix))
@@ -1945,8 +1970,9 @@ class CatalogService:
         self,
         destination: str | Path,
         *,
-        full_template: str | Path | None = None,
-        individual_template: str | Path | None = None,
+        full_template: str | Path | TemplateDraft | None = None,
+        individual_template: str | Path | TemplateDraft | None = None,
+        include_catalog_path: bool = False,
         individual_dir: str | Path | None = None,
         individual_filename: str = "{number}.html",
         line_break: str = "<br>",
@@ -1981,7 +2007,7 @@ class CatalogService:
             individual_template=individual_template,
             individual_dir=individual_dir,
             individual_filename=individual_filename,
-            source_name=self.path.name,
+            source_name=str(self.path.resolve()) if include_catalog_path else self.path.name,
             line_break=line_break,
             copy_pictures=copy_pictures,
             picture_directory=picture_directory,

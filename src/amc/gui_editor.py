@@ -56,6 +56,7 @@ _EDIT_TEXT_FIELDS = (
     "date",
     "date_watched",
     "media_label",
+    "borrower",
     "media_type",
     "source",
     "file_path",
@@ -134,7 +135,7 @@ _EDIT_FIELD_GROUPS: tuple[tuple[str, tuple[tuple[str, ...], ...]], ...] = (
         ),
     ),
     ("Pictures", (("picture",),)),
-    ("Media", (("media_label", "media_type"), ("source",))),
+    ("Media", (("media_label", "media_type"), ("source", "borrower"))),
     (
         "Cast & Crew",
         (
@@ -162,6 +163,7 @@ _EDIT_FIELD_GROUPS: tuple[tuple[str, tuple[tuple[str, ...], ...]], ...] = (
 # mode, always uses _EDIT_FIELD_FULL_WIDTH instead.
 _EDIT_FIELD_COMPACT_WIDTH: dict[str, int] = {
     "media_label": 18,
+    "borrower": 18,
     "media_type": 12,
     "original_title": 26,
     "rating": 5,
@@ -378,7 +380,15 @@ def _dialog(self: CatalogWindow, movie: Movie, *, is_new: bool) -> None:
 class MovieEditor:
     """The form that adds or edits one movie."""
 
-    def __init__(self, window: CatalogWindow, movie: Movie, *, is_new: bool) -> None:
+    def __init__(
+        self,
+        window: CatalogWindow,
+        movie: Movie,
+        *,
+        is_new: bool,
+        run_script_after_add: bool = False,
+    ) -> None:
+        self.run_script_after_add = run_script_after_add
         self.window = window
         self.movie = movie
         self.is_new = is_new
@@ -664,6 +674,15 @@ class MovieEditor:
                 continue
             if name == "color_tag":
                 self.field_widgets[name] = ColorTagButton(self.window, row_frame, value)
+                continue
+            if name == "borrower":
+                self.field_widgets[name] = ttk.Combobox(
+                    row_frame,
+                    textvariable=value,
+                    width=_EDIT_FIELD_FULL_WIDTH,
+                    values=self.window.service.borrowers(),
+                    height=16,
+                )
                 continue
             if name in SUGGESTED_FIELDS:
                 self.field_widgets[name] = list_box(
@@ -1053,11 +1072,13 @@ class MovieEditor:
                 replacement = movie_with_picture(replacement, link, embedded=None)
             if self.is_new:
                 added = self.window.service.add(
-                    replacement, number=self.movie.number or None, learn=True
+                    replacement, number=self.movie.number or None, learn=True, track_loan=True
                 )
                 self.added = added.number
             else:
-                self.window.service.replace(self.movie.number, replacement, learn=True)
+                self.window.service.replace(
+                    self.movie.number, replacement, learn=True, track_loan=True
+                )
         except _SERVICE_ERRORS as error:
             if copies is not None:
                 copies.discard()
@@ -1077,7 +1098,10 @@ class MovieEditor:
         if self.persist():
             self.dialog.destroy()
             if self.is_new:
-                self.window._movie_added(self.added)
+                if self.run_script_after_add:
+                    self.window._movie_added(self.added, run_script=True)
+                else:
+                    self.window._movie_added(self.added)
 
     def draft_state(
         self,

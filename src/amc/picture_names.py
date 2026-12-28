@@ -29,6 +29,7 @@ class PictureNaming:
     prefix_separator: str = "_"
     extra_separator: str = "_"
     leading_zeros: bool = False
+    extra_zeros: bool | None = None
 
     def __post_init__(self) -> None:
         custom = self.movie.startswith("custom:") and len(self.movie) > len("custom:")
@@ -56,8 +57,10 @@ class PictureNaming:
     ) -> str:
         """Return a name without its suffix. Forbidden characters are still in it."""
 
-        def number(value: int, last: int) -> str:
-            return str(value).zfill(len(str(last))) if self.leading_zeros else str(value)
+        def number(value: int, last: int, pad: bool | None = None) -> str:
+            if pad is None:
+                pad = self.leading_zeros
+            return str(value).zfill(len(str(last))) if pad else str(value)
 
         first = ""
         if self.movie == "original":
@@ -75,7 +78,7 @@ class PictureNaming:
         second = ""
         if row is not None and self.movie != "original":
             if self.extra == "number":
-                second = number(position, last_extra)
+                second = number(position, last_extra, self.extra_zeros)
             elif self.extra:
                 second = getattr(row, self.extra)
         separator = self.extra_separator if first and second else ""

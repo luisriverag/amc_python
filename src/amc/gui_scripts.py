@@ -307,7 +307,13 @@ class ScriptManager:
             state="disabled",
         )
         self.save_files_button.pack(side="left", padx=6)
-        for button in actions.winfo_children():
+        for button in (
+            self.close_button,
+            self.debug_button,
+            self.preview_button,
+            self.apply_button,
+            self.save_files_button,
+        ):
             button.configure(width=-1)
         self.script_choice.bind("<<ComboboxSelected>>", self.select_script)
         self.language_choice.bind("<<ComboboxSelected>>", self.choose_language)

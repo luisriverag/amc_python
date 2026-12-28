@@ -27,6 +27,7 @@ from . import (
     __version__,
     gui_advanced_search,
     gui_backups,
+    gui_commands,
     gui_editor,
     gui_export,
     gui_export_html,
@@ -434,6 +435,17 @@ class CatalogWindow(ttk.Frame):
             self.restore_button,
             self._toolbar_button(files, "Preferences", self.open_preferences),
         ]
+        for label, callback in (
+            ("Print Preview", self.print_preview),
+            ("HTML Template Editor", self.edit_html_template),
+            ("HTML", lambda: gui_commands.display_html(self)),
+            ("Custom Field Definitions", self.edit_custom_field_definitions),
+            ("AMC Script Manager", self.run_catalog_script),
+            ("Get Information", lambda: gui_commands.get_information(self)),
+            ("Choose Linked File", lambda: gui_commands.link_action(self, browse=True)),
+            ("Open Folder", lambda: gui_commands.link_action(self, browse=False)),
+        ):
+            file_buttons.append(self._toolbar_button(files, label, callback))
         self._configure_toolbar("File", files, file_buttons)
         self.location_label = ttk.Label(self, text=str(self.path))
         self.location_label.pack(fill="x", pady=(0, 8))
@@ -697,6 +709,7 @@ class CatalogWindow(ttk.Frame):
         self.details_tabs.add(extra_tab, text=local(self, "Extras"))
         self.details_tabs.enable_traversal()
         self.html_view = HtmlFrame(details_frame, messages_enabled=False)
+        gui_commands.preview_menu(self)
         self._action_result = ""
         self.status = ttk.Label(self, anchor="w")
 
@@ -1533,7 +1546,7 @@ class CatalogWindow(ttk.Frame):
             self.refresh()
         self._save_preferences()
 
-    def add(self) -> None:
+    def add(self, *, get_information: bool = False) -> None:
         from .schema_review import new_movie
 
         try:
@@ -1543,7 +1556,11 @@ class CatalogWindow(ttk.Frame):
             return
         number = self._number_for_new_movie()
         if number is not None:
-            self._dialog(replace(movie, number=number), is_new=True)
+            record = replace(movie, number=number)
+            if get_information:
+                gui_editor.MovieEditor(self, record, is_new=True, run_script_after_add=True)
+            else:
+                self._dialog(record, is_new=True)
 
     def _number_for_new_movie(self) -> int | None:
         """Return the number for a new movie, 0 for the next one, or None when cancelled."""
@@ -1565,11 +1582,13 @@ class CatalogWindow(ttk.Frame):
                 return answer
             messagebox.showerror(title, local(self, "Another movie has this number."), parent=self)
 
-    def _movie_added(self, number: int) -> None:
+    def _movie_added(self, number: int, *, run_script: bool = False) -> None:
         """Continue with a media file or the Script Manager, when that is chosen."""
         if self._preferences.options.file_after_add:
             gui_media_import.fill_from_file(self, number)
-        if self._preferences.options.script_after_add and self.table.exists(str(number)):
+        if (run_script or self._preferences.options.script_after_add) and self.table.exists(
+            str(number)
+        ):
             self._reveal_movie_row(str(number))
             self.run_catalog_script()
 
@@ -1846,6 +1865,11 @@ class CatalogWindow(ttk.Frame):
             link.bind(
                 key, lambda _event: webbrowser.open("https://github.com/luisriverag/amc_python")
             )
+        ttk.Button(
+            dialog,
+            text=local(self, "Component versions"),
+            command=lambda: gui_commands.component_versions(dialog),
+        ).grid(row=5, column=0, sticky="w", padx=12, pady=(0, 12))
         close = ttk.Button(dialog, text="Close", command=dialog.destroy)
         close.grid(row=5, column=0, sticky="e", padx=12, pady=(0, 12))
         make_modal(dialog, focus=close)

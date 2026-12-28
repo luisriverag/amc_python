@@ -3,17 +3,22 @@
 from __future__ import annotations
 
 import os
+import re
 import tkinter as tk
 from collections.abc import Mapping
+from functools import partial
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 from typing import TYPE_CHECKING
 
+from .custom_fields import custom_field_definitions
+from .dialog_keys import keep_tab
 from .gui_common import _SERVICE_ERRORS, make_modal
 from .gui_export import flag_text, open_exported
 from .gui_folders import pick
 from .gui_saved_choices import SettingsBar
-from .html_template import FilesExistError
+from .html_template import FilesExistError, TemplateDraft, _read_template, template_tags
+from .template_editor import DEFAULT, LIMIT, insert_tag, number_lines, write_html
 from .template_files import recent_templates, remember_templates
 from .texts import local_error
 from .translations import local
@@ -76,6 +81,10 @@ class HtmlTemplateDialog:
         self.picture_directory = tk.StringVar(value="pictures")
         self.pictures_only_if_missing = tk.BooleanVar(value=False)
         self.extra_pictures = tk.BooleanVar(value=False)
+        self.include_path = tk.BooleanVar(dialog)
+        self.drafts: dict[bool, tk.Text] = {}
+        self.originals: dict[bool, Path | None] = {}
+        self.baseline: dict[bool, str] = {}
         self.max_width = tk.StringVar()
         self.max_height = tk.StringVar()
         self.line_break = tk.StringVar(value="<br>")
@@ -107,12 +116,209 @@ class HtmlTemplateDialog:
         self.saved.frame.grid(row=row + 2, column=0, columnspan=3, sticky="w", padx=8, pady=(12, 0))
         buttons = ttk.Frame(dialog)
         buttons.grid(row=row + 3, column=0, columnspan=3, sticky="e", padx=8, pady=8)
-        ttk.Button(buttons, text=local(window, "Cancel"), command=dialog.destroy).pack(
+        ttk.Button(buttons, text=local(window, "Cancel"), command=self.cancel).pack(
             side="left", padx=(0, 4)
         )
         ttk.Button(buttons, text=local(window, "Export..."), command=self.accept).pack(side="left")
+        self.build_editor(row + 4)
+        dialog.protocol("WM_DELETE_WINDOW", self.cancel)
         dialog.columnconfigure(1, weight=1)
+        dialog.columnconfigure(3, weight=1)
         make_modal(dialog, focus=full_entry)
+
+    def build_editor(self, span: int) -> None:
+        """A draft overrides a template path only when the user explicitly enables it."""
+        panel = ttk.Frame(self.dialog, padding=8)
+        panel.grid(row=0, column=3, rowspan=span, sticky="nsew")
+        self.tabs = ttk.Notebook(panel)
+        self.use_draft: dict[bool, tk.BooleanVar] = {}
+        self.path_controls = {True: self.full_template, False: self.individual_template}
+        self.include = {True: self.full, False: self.individual}
+        say = partial(local, self.window)
+        for full, title in ((True, "Full catalog page"), (False, "Individual movie pages")):
+            page = ttk.Frame(self.tabs, padding=6)
+            self.tabs.add(page, text=say(title))
+            self.use_draft[full] = tk.BooleanVar(page)
+            ttk.Checkbutton(
+                page,
+                text=say("Use edited source instead of file"),
+                variable=self.use_draft[full],
+                command=partial(self.enable, full),
+            ).pack(anchor="w")
+            bar = ttk.Frame(page)
+            bar.pack(fill="x", pady=4)
+            for label, action in (
+                ("New", self.new_draft),
+                ("Load", self.load_draft),
+                ("Save As...", self.save_draft),
+            ):
+                ttk.Button(bar, text=say(label), width=-6, command=partial(action, full)).pack(
+                    side="left", padx=2
+                )
+            frame = ttk.Frame(page)
+            frame.pack(fill="both", expand=True)
+            source = tk.Text(
+                frame,
+                undo=True,
+                maxundo=100,
+                wrap="word",
+                width=36,
+                height=12,
+                font="TkFixedFont",
+                padx=4,
+            )
+            self.drafts[full] = source
+            keep_tab(source)
+            number_lines(frame, source)
+            source.bind("<<Modified>>", partial(self.edited, full))
+        self.tabs.pack(fill="both", expand=True)
+        tags = ttk.Frame(panel)
+        tags.pack(fill="x", pady=5)
+        custom = [
+            field.tag for field in custom_field_definitions(self.window.service.catalog.metadata)
+        ]
+        self.picker = ttk.Combobox(tags, values=template_tags(custom), state="readonly", width=22)
+        self.picker.set("$$ITEM_FORMATTEDTITLE")
+        self.picker.pack(side="left", fill="x", expand=True)
+        ttk.Button(
+            tags,
+            text=say("Insert Field"),
+            command=lambda: insert_tag(self.drafts[self.active()], self.picker.get()),
+        ).pack(side="left", padx=4)
+        ttk.Checkbutton(
+            panel, text=say("Include local catalog path in $$FILEPATH"), variable=self.include_path
+        ).pack(anchor="w")
+        self.example = ttk.Label(panel, text="", wraplength=310)
+        self.example.pack(anchor="w", pady=5)
+        self.individual_filename.trace_add("write", self.example_name)
+        self.example_name()
+        actions = ttk.Frame(panel)
+        actions.pack(fill="x")
+        ttk.Button(
+            actions, text=say("Export selected"), command=partial(self.export_tabs, False)
+        ).pack(side="right")
+        ttk.Button(actions, text=say("Export both"), command=partial(self.export_tabs, True)).pack(
+            side="right", padx=6
+        )
+
+    def active(self) -> bool:
+        return self.tabs.index("current") == 0
+
+    def enable(self, full: bool) -> None:
+        if self.use_draft[full].get():
+            self.include[full].set(True)
+
+    def edited(self, full: bool, _event: tk.Event) -> None:
+        source = self.drafts[full]
+        if source.edit_modified():
+            source.edit_modified(False)
+            self.use_draft[full].set(True)
+            self.enable(full)
+
+    def text(self, full: bool) -> str:
+        return self.drafts[full].get("1.0", "end-1c")
+
+    def set_draft(self, full: bool, draft: TemplateDraft) -> None:
+        self.tabs.select(0 if full else 1)
+        self.originals[full] = draft.path
+        source = self.drafts[full]
+        source.delete("1.0", "end")
+        source.insert("1.0", draft.text)
+        source.edit_reset()
+        source.edit_modified(False)
+        self.baseline[full] = self.text(full)
+        self.use_draft[full].set(True)
+        self.enable(full)
+        source.focus_set()
+
+    def discard(self, *tabs: bool) -> bool:
+        return all(self.text(t) == self.baseline.get(t, "") for t in tabs) or messagebox.askyesno(
+            self.dialog.title(),
+            local(self.window, "Discard unsaved changes?"),
+            parent=self.dialog,
+            default=messagebox.NO,
+        )
+
+    def cancel(self) -> None:
+        if self.discard(True, False):
+            self.dialog.destroy()
+
+    def new_draft(self, full: bool) -> None:
+        if self.discard(full):
+            self.set_draft(
+                full,
+                TemplateDraft("$$ITEM_BEGIN\n" + DEFAULT + "\n$$ITEM_END" if full else DEFAULT),
+            )
+
+    def load_draft(self, full: bool) -> None:
+        name = self.path_controls[full].get()
+        if not name:
+            self.browse_template(self.path_controls[full], local(self.window, "HTML template"))
+            name = self.path_controls[full].get()
+        if not name or not self.discard(full):
+            return
+        try:
+            path = Path(name)
+            self.set_draft(full, TemplateDraft(_read_template(path, LIMIT), path))
+        except _SERVICE_ERRORS as error:
+            self._refuse(local_error(self.dialog, error))
+
+    def save_draft(self, full: bool) -> None:
+        name = pick(
+            self.window,
+            "templates",
+            filedialog.asksaveasfilename,
+            parent=self.dialog,
+            title=local(self.window, "Save As..."),
+            defaultextension=".html",
+            filetypes=(("HTML", "*.html *.htm"),),
+        )
+        if not name:
+            return
+        try:
+            content = self.text(full)
+            if len(content.encode()) > LIMIT:
+                raise ValueError("Templates are limited to 1 MiB.")
+            path = Path(name)
+            if path.resolve() == Path(self.destination).resolve():
+                raise ValueError("Choose a separate file for the printable page.")
+            write_html(path, content, self.window.path)
+            self.path_controls[full].set(str(path))
+            self.originals[full] = path
+            self.baseline[full] = content
+            remember_templates(self.window, str(path))
+        except _SERVICE_ERRORS as error:
+            self._refuse(local_error(self.dialog, error))
+
+    def pattern(self) -> str:
+        pattern = self.individual_filename.get() or "{number}.html"
+        if not re.fullmatch(
+            r'[^{}\\/:*?"<>|\x00-\x1f]{0,80}\{number(?::0[1-9]d)?\}[^{}\\/:*?"<>|\x00-\x1f]{0,80}\.html?',
+            pattern,
+        ):
+            raise ValueError("Use a filename such as movie-{number}.html.")
+        return pattern
+
+    def example_name(self, *_args: str) -> None:
+        try:
+            first = next(iter(self.window.service.catalog), None)
+            text = self.pattern().format(number=first.number if first else 1)
+            self.example.configure(text=local(self.window, "Filename pattern:") + " " + text)
+        except ValueError as error:
+            self.example.configure(text=local_error(self.dialog, error))
+
+    def export_tabs(self, both: bool) -> None:
+        self.full.set(both or self.active())
+        self.individual.set(both or not self.active())
+        self.accept()
+
+    def template(self, full: bool) -> str | TemplateDraft | None:
+        if not self.include[full].get():
+            return None
+        if self.use_draft[full].get():
+            text = self.text(full)
+            return TemplateDraft(text, self.originals.get(full)) if text.strip() else None
+        return self.path_controls[full].get() or None
 
     def browse_template(self, target: tk.StringVar, title: str) -> None:
         chosen = pick(
@@ -293,10 +499,12 @@ class HtmlTemplateDialog:
         if not full and not individual:
             self._refuse("Choose at least one of Full catalog page or Individual movie pages.")
             return
-        if full and not self.full_template.get():
+        full_source = self.template(True)
+        individual_source = self.template(False)
+        if full and not full_source:
             self._refuse("Choose a template file for the full catalog page.")
             return
-        if individual and not self.individual_template.get():
+        if individual and not individual_source:
             self._refuse("Choose a template file for individual movie pages.")
             return
         movies = self.window._movies_by_scope(self.scope.get())
@@ -310,10 +518,11 @@ class HtmlTemplateDialog:
             unresized.clear()
             return self.window.service.export_html_template(
                 self.destination,
-                full_template=self.full_template.get() if full else None,
-                individual_template=self.individual_template.get() if individual else None,
+                full_template=full_source,
+                include_catalog_path=self.include_path.get(),
+                individual_template=individual_source,
                 individual_dir=self.individual_dir.get() or None,
-                individual_filename=self.individual_filename.get() or "{number}.html",
+                individual_filename=self.pattern() if individual else "{number}.html",
                 line_break=self.line_break.get(),
                 movies=movies,
                 **self.sort.arguments(),
@@ -343,9 +552,12 @@ class HtmlTemplateDialog:
             return
         self.saved.remember()
         open_after = self.open_after.get()
-        self.dialog.destroy()
-        used = ((full, self.full_template), (individual, self.individual_template))
-        remember_templates(self.window, *(path.get() for enabled, path in used if enabled))
+        if all(self.text(t) == self.baseline.get(t, "") for t in (True, False)):
+            self.dialog.destroy()
+        remember_templates(
+            self.window,
+            *(path for path in (full_source, individual_source) if isinstance(path, str)),
+        )
         message = "\n".join(
             [
                 local(self.window, "Wrote {count} file(s).").format(count=len(written)),

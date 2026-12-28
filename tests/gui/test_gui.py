@@ -517,6 +517,7 @@ def test_window_import_media_inspects_selected_files_and_adds_them():
         patch("amc.gui.ttk.Label", return_value=Mock()),
         patch("amc.gui.ttk.Button", return_value=Mock()),
         patch("amc.gui_transfer.make_modal"),
+        patch("amc.gui.ttk.Progressbar"),
         patch("amc.gui_transfer.movie_from_media", side_effect=movies) as read,
         patch("amc.gui.messagebox.showinfo") as showinfo,
     ):
@@ -551,6 +552,7 @@ def test_window_import_media_can_be_cancelled_mid_scan():
         patch("amc.gui.ttk.Label", return_value=Mock()),
         patch("amc.gui.ttk.Button") as button,
         patch("amc.gui_transfer.make_modal"),
+        patch("amc.gui.ttk.Progressbar"),
         patch("amc.gui_transfer.movie_from_media", side_effect=fake_movie_from_media),
     ):
         window.import_media()
@@ -574,6 +576,7 @@ def test_window_import_media_reports_invalid_media_without_mutating_catalog():
         patch("amc.gui.ttk.Label", return_value=Mock()),
         patch("amc.gui.ttk.Button", return_value=Mock()),
         patch("amc.gui_transfer.make_modal"),
+        patch("amc.gui.ttk.Progressbar"),
         patch("amc.gui_transfer.movie_from_media", side_effect=ValueError("bad media")),
         patch("amc.gui.messagebox.showerror") as showerror,
     ):
@@ -741,6 +744,7 @@ def _template_dialog_vars(
         Mock(get=Mock(return_value=copy_pictures)),
         Mock(get=Mock(return_value=pictures_only_if_missing)),
         Mock(get=Mock(return_value=copy_pictures)),
+        Mock(get=Mock(return_value=False)),  # Include local path
         Mock(get=Mock(return_value=reverse)),
         # The directions of the other two sort fields, and opening the file.
         *(Mock(get=Mock(return_value=False)) for _ in range(3)),
@@ -758,6 +762,14 @@ def _template_dialog_vars(
         Mock(get=Mock(return_value=sort_by)),
     ]
     return booleans, strings
+
+
+def _file_templates_only(dialog, _span):
+    """These headless cases use template paths. Tk tests exercise both draft editors."""
+    dialog.use_draft = {full: Mock(get=Mock(return_value=False)) for full in (True, False)}
+    dialog.path_controls = {True: dialog.full_template, False: dialog.individual_template}
+    dialog.include = {True: dialog.full, False: dialog.individual}
+    dialog.text = lambda full: ""
 
 
 def test_window_html_export_with_ant_template_renders_full_and_individual():
@@ -790,6 +802,7 @@ def test_window_html_export_with_ant_template_renders_full_and_individual():
         patch("amc.gui.ttk.Frame"),
         patch("amc.gui.ttk.Button") as button,
         patch("amc.gui_export_html.make_modal"),
+        patch("amc.gui_export_html.HtmlTemplateDialog.build_editor", _file_templates_only),
         patch("amc.gui.messagebox.showinfo") as showinfo,
         patch("amc.gui.messagebox.showerror") as showerror,
     ):
@@ -802,6 +815,7 @@ def test_window_html_export_with_ant_template_renders_full_and_individual():
     window.service.export_html_template.assert_called_once_with(
         "movies.html",
         full_template="full.html",
+        include_catalog_path=False,
         individual_template="individual.html",
         individual_dir="pages",
         individual_filename="{number}.html",
@@ -861,6 +875,7 @@ def test_window_html_export_template_dialog_requires_at_least_one_section():
         patch("amc.gui.ttk.Frame"),
         patch("amc.gui.ttk.Button") as button,
         patch("amc.gui_export_html.make_modal"),
+        patch("amc.gui_export_html.HtmlTemplateDialog.build_editor", _file_templates_only),
         patch("amc.gui.messagebox.showerror") as showerror,
     ):
         window.export_catalog()
@@ -896,6 +911,7 @@ def test_window_html_export_template_dialog_requires_a_template_when_enabled():
         patch("amc.gui.ttk.Frame"),
         patch("amc.gui.ttk.Button") as button,
         patch("amc.gui_export_html.make_modal"),
+        patch("amc.gui_export_html.HtmlTemplateDialog.build_editor", _file_templates_only),
         patch("amc.gui.messagebox.showerror") as showerror,
     ):
         window.export_catalog()

@@ -102,10 +102,17 @@ class NamingFields:
         self.extra_separator = self._separator(frame, window, 2)
         self.zeros = tk.BooleanVar(frame, value=False)
         zeros = ttk.Checkbutton(
-            frame, text=local(window, "Add leading zeros to numbers"), variable=self.zeros
+            frame, text=local(window, "Add leading zeros to movie numbers"), variable=self.zeros
         )
         zeros.grid(row=3, column=0, columnspan=4, sticky="w", padx=6, pady=2)
-        self.controls.append(zeros)
+        self.extra_zeros = tk.BooleanVar(frame)
+        extra_zeros = ttk.Checkbutton(
+            frame,
+            text=local(window, "Add leading zeros to Extra numbers"),
+            variable=self.extra_zeros,
+        )
+        extra_zeros.grid(row=4, column=0, columnspan=4, sticky="w", padx=6, pady=2)
+        self.controls.extend((zeros, extra_zeros))
 
     def _choice(
         self,
@@ -145,6 +152,7 @@ class NamingFields:
             "prefix_separator": naming.prefix_separator,
             "extra_separator": naming.extra_separator,
             "zeros": "1" if naming.leading_zeros else "0",
+            "extra_zeros": "1" if self.extra_zeros.get() else "0",
         }
 
     def apply(self, values: Mapping[str, str]) -> list[str]:
@@ -168,6 +176,7 @@ class NamingFields:
             entry.delete(0, "end")
             entry.insert(0, values.get(name, "_"))
         self.zeros.set(values.get("zeros") == "1")
+        self.extra_zeros.set(values.get("extra_zeros", values.get("zeros")) == "1")
         return missing
 
     def read(self) -> PictureNaming:
@@ -178,6 +187,7 @@ class NamingFields:
             self.prefix_separator.get(),
             self.extra_separator.get(),
             self.zeros.get(),
+            self.extra_zeros.get(),
         )
 
 

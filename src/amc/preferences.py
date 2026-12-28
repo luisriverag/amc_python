@@ -65,6 +65,17 @@ DEFAULT_TOOLBAR_COMMANDS = {
 }
 AVAILABLE_TOOLBAR_COMMANDS = {
     **DEFAULT_TOOLBAR_COMMANDS,
+    "File": DEFAULT_TOOLBAR_COMMANDS["File"]
+    + (
+        "Print Preview",
+        "HTML Template Editor",
+        "HTML",
+        "Custom Field Definitions",
+        "AMC Script Manager",
+        "Get Information",
+        "Choose Linked File",
+        "Open Folder",
+    ),
     "Movie": DEFAULT_TOOLBAR_COMMANDS["Movie"]
     + (
         "Loan Out",
@@ -182,7 +193,7 @@ class PrintPreset:
 
 
 def _print_design(value: object) -> tuple[tuple[str, str], ...]:
-    if not isinstance(value, list) or len(value) > 32:
+    if not isinstance(value, list) or len(value) > 80:
         return ()
     return tuple(
         (pair[0], pair[1])

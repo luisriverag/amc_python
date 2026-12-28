@@ -218,3 +218,26 @@ def test_report_type_and_rules_in_both_formats(tmp_path):
         data = request(url + "&format=rtf")[2]
         assert rb"\fmodern Courier New" in data and rb"\clbrdrt" in data and rb"\clcbpat2" in data
         assert request("/print?typeface=bad")[0] == 422
+
+
+def test_desktop_reads_downloaded_report(catalog_browser, tmp_path):
+    import pytest
+
+    pytest.importorskip("tkinter")
+    from amc.gui_report_layout import read_layout
+
+    browser, base = catalog_browser
+    page = browser.new_page()
+    page.goto(base + "/reports")
+    page.locator("[data-report-fields] summary").click()
+    page.locator("[name=report_field1]").select_option("country")
+    page.locator("[name=report_group]").select_option("country")
+    page.locator("[name=group_pages]").check()
+    page.locator("[name=layout][value=cards]").check()
+    target = tmp_path / "layout.json"
+    with page.expect_download() as download:
+        page.locator("[data-presets] [data-download]").click()
+    download.value.save_as(target)
+    values = read_layout(target, ["country"])
+    assert values["report_field1"] == values["report_group"] == "country"
+    assert values["layout"] == "cards" and values["group_pages"] == "1"

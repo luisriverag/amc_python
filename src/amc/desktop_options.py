@@ -45,6 +45,8 @@ _LIMITS = {
     "recent_catalogs": MAX_RECENT,
     "picture_width": MAX_PICTURE_SIDE,
     "picture_height": MAX_PICTURE_SIDE,
+    "extra_width": MAX_PICTURE_SIDE,
+    "extra_height": MAX_PICTURE_SIDE,
     "thumbnail_width": MAX_THUMBNAIL,
 }
 
@@ -70,6 +72,12 @@ class DesktopOptions:
     picture_width: int = 0
     picture_height: int = 0
     picture_jpeg: bool = False
+    extra_width: int = 0
+    extra_height: int = 0
+    extra_jpeg: bool = False
+    drop_languages: bool = True
+    drop_subtitles: bool = True
+    drop_channels: bool = True
     # Open the Script Manager with the last script, and preview it.
     run_last_script: bool = False
     last_script: str = ""

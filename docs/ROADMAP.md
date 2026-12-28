@@ -65,7 +65,9 @@ control with the desktop and web. After the web control review,
 0 of 941 distinct controls are missing on the desktop and 0 on the web. Partial and Different include browser alternatives with limits. These counts do not measure complete desktop parity. When
 the review began, 422 were missing on the desktop. The latest review matched
 the remaining 49 distinct desktop controls to commands and regression tests.
-There are still 99 Partial and 205 Different desktop rows. Prioritize direct
+The follow-up review of 99 partial desktop rows mapped 61 to Available and
+38 to Different. The desktop now has 0 Partial and 243 Different rows.
+See [workspace commands](desktop-workspace.md) for the UI changes. Prioritize direct
 comparison of the debugger, field placement, import and report workflows on
 installed builds. See [desktop instructions](gui.md) for the current behavior. Work through these areas in order. Update the matching checklist rows and add tests with each change.
 

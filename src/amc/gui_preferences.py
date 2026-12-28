@@ -190,6 +190,18 @@ class MoviesPage(Page):
             self.sides.append(side)
         self.note("Pixels. Blank keeps the size.")
         self.jpeg = self.check("Convert stored and copied pictures to JPEG", options.picture_jpeg)
+        self.heading("Extra pictures")
+        row = self.row("Make stored and copied pictures fit in")
+        self.extra_sides: list[tk.StringVar] = []
+        for value in (options.extra_width, options.extra_height):
+            if self.extra_sides:
+                ttk.Label(row, text="×").pack(side="left", padx=4)
+            side = tk.StringVar(self.frame, value=str(value or ""))
+            ttk.Entry(row, textvariable=side, width=7).pack(side="left")
+            self.extra_sides.append(side)
+        self.extra_jpeg = self.check(
+            "Convert stored and copied pictures to JPEG", options.extra_jpeg
+        )
         self.heading("Picture viewer")
         self.background = self.choice("Background", PICTURE_BACKGROUNDS, options.picture_background)
 
@@ -208,6 +220,13 @@ class MoviesPage(Page):
                 first_free_number=self.first_free.get(),
                 ask_number=self.ask_number.get(),
                 script_after_add=self.script.get(),
+                extra_width=whole_number(
+                    self.extra_sides[0].get().strip() or "0", 0, MAX_PICTURE_SIDE, message
+                ),
+                extra_height=whole_number(
+                    self.extra_sides[1].get().strip() or "0", 0, MAX_PICTURE_SIDE, message
+                ),
+                extra_jpeg=self.extra_jpeg.get(),
                 picture_width=width,
                 picture_height=height,
                 picture_jpeg=self.jpeg.get(),
@@ -222,6 +241,9 @@ class DropPage(Page):
     def build(self) -> None:
         prefs = self.preferences
         self.heading("Get information from files")
+        self.languages = self.check("Languages", self.options.drop_languages)
+        self.subtitles = self.check("Subtitles", self.options.drop_subtitles)
+        self.channels = self.check("Audio channels", self.options.drop_channels)
         self.parts = self.check("Keep file sizes as a sum such as 650+530", prefs.drop_size_parts)
         self.clear = self.check(
             "Allow missing media information to clear fields", prefs.drop_allow_clear
@@ -242,6 +264,12 @@ class DropPage(Page):
             preferences,
             ask_extra_storage=self.ask.get(),
             extra_storage=self.storage.value(),
+            options=replace(
+                preferences.options,
+                drop_languages=self.languages.get(),
+                drop_subtitles=self.subtitles.get(),
+                drop_channels=self.channels.get(),
+            ),
             drop_allow_clear=self.clear.get(),
             drop_size_parts=self.parts.get(),
             tag_checkboxes=self.tags.get(),
@@ -543,6 +571,12 @@ def _use_preferences(self: CatalogWindow) -> None:
         )
         if width or height or options.picture_jpeg
         else None
+    )
+    self.service.extra_picture_job = PictureJob(
+        "resize",
+        max_width=options.extra_width or None,
+        max_height=options.extra_height or None,
+        jpeg=options.extra_jpeg,
     )
     # The standard choice also listens to AMC_PYTHON_PROXY.
     standard = preferences.proxy.mode == "standard"

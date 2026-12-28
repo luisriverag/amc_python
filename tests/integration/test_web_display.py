@@ -142,7 +142,9 @@ def test_extras_show_as_thumbnails_with_groups(tmp_path):
         assert "<summary><h3>Trailer</h3></summary>" in page
         assert "<details class='extra-group'><summary>" in page  # Closed at first.
         page = request("/movie/1", cookie=_cookies(headers))[2].decode()
-        assert page.count("extra-tile") >= 4 and "extras-selection" not in page
+        assert page.count("<article class='extra-tile'>") == 4
+        # The shared stylesheet also names the editor's form.
+        assert "id='extras-selection'" not in page and "form='extras-selection'" not in page
         page = request("/edit/1/extras?group=&show=list", cookie=cookie)[2].decode()
         assert "<article class='extra-tile'>" not in page
 

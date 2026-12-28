@@ -369,7 +369,12 @@ def test_csv_reading_can_have_no_headings(window, tmp_path):
     def answer():
         [dialog] = [w for w in window.winfo_children() if isinstance(w, tk.Toplevel)]
         fits(dialog)
-        [box] = [w for w in _descendants(dialog) if isinstance(w, ttk.Checkbutton)]
+        [box] = [
+            w
+            for w in _descendants(dialog)
+            if isinstance(w, ttk.Checkbutton)
+            and w.cget("text") == "The first row holds the headings"
+        ]
         box.invoke()
         _buttons(dialog)["Continue"].invoke()
 

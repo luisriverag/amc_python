@@ -71,6 +71,10 @@ def standard_keys(mac: bool = MAC) -> dict[str, Keys]:
         "File/Open Catalog": ("Mod+O",),
         "File/Save As": ("Mod+Shift+S",),
         "File/Reload": ("F5",),
+        "File/Print Preview": ("Mod+P",),
+        "File/HTML Template Editor": ("Mod+F12",),
+        "Movie/AMC Script Manager": ("Shift+F6",),
+        "Movie/Get Information from Script": ("Mod+F6",),
         # Command+M minimizes the window on a Mac.
         "File/Import Media": ("Ctrl+M" if mac else "Mod+M",),
         "Edit/Add Movie": ("Mod+N",),

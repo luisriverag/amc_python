@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import re
 import tkinter as tk
+import webbrowser
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 from typing import TYPE_CHECKING
+from urllib.parse import quote, urlsplit
 
 from .catalog import CatalogProperties
 from .custom_fields import CUSTOM_FIELD_TYPES
@@ -58,6 +61,34 @@ def edit_catalog_properties(self: CatalogWindow) -> None:
     if not editable:
         description.configure(state="disabled")
 
+    def open_contact(mail: bool) -> None:
+        value = entries[1 if mail else 2].get().strip()
+        try:
+            if mail:
+                if not re.fullmatch(r"[^@\s]+@[^@\s]+", value):
+                    raise ValueError("Check the email address.")
+                address = "mailto:" + quote(value, safe="@+.")
+            else:
+                parsed = urlsplit(value)
+                if (
+                    parsed.scheme not in {"https", "http"}
+                    or not parsed.hostname
+                    or parsed.username
+                    or any(c.isspace() for c in value)
+                ):
+                    raise ValueError("Use an HTTP or HTTPS website.")
+                address = value
+            if not webbrowser.open(address):
+                raise OSError(local(dialog, "No web browser opened the address."))
+        except _SERVICE_ERRORS as error:
+            messagebox.showerror(dialog.title(), local_error(dialog, error), parent=dialog)
+
+    ttk.Button(dialog, text=local(dialog, "Write email"), command=lambda: open_contact(True)).grid(
+        row=1, column=2, padx=6
+    )
+    ttk.Button(
+        dialog, text=local(dialog, "Open website"), command=lambda: open_contact(False)
+    ).grid(row=2, column=2, padx=6)
     details = file_details(self.service.path, self.service.catalog.metadata)
     details["Folder"] = str(self.service.path.resolve().parent)
     for row, (label, value) in enumerate(details.items(), start=4):
@@ -154,7 +185,7 @@ def edit_new_record_defaults(self: CatalogWindow) -> None:
     pages = ttk.Notebook(dialog)
     pages.pack(fill="both", expand=True, padx=8, pady=(8, 0))
     pages.enable_traversal()
-    fields: dict[str, ttk.Entry] = {}
+    fields: dict[str, ttk.Entry | tk.Text] = {}
     checks: dict[str, tk.BooleanVar] = {}
 
     def add_picture(group: ttk.Frame, row: int, name: str) -> None:
@@ -196,8 +227,13 @@ def edit_new_record_defaults(self: CatalogWindow) -> None:
             row, column = divmod(slot, 2)
             label = local(self, name.replace("_", " ").title())
             ttk.Label(group, text=label).grid(row=row, column=column * 2, sticky="w", padx=6)
-            field = list_box(self, group, lists + name, width=18)
-            field.insert(0, str(stored.get(prefix + name, "")))
+            field: ttk.Entry | tk.Text
+            if name == "comments":
+                field = tk.Text(group, height=3, width=18, wrap="word", undo=True)
+                field.insert("1.0", str(stored.get(prefix + name, "")))
+            else:
+                field = list_box(self, group, lists + name, width=18)
+                field.insert(0, str(stored.get(prefix + name, "")))
             field.grid(row=row, column=column * 2 + 1, sticky="ew", padx=6, pady=3)
             fields[prefix + name] = field
         last = (len(names) + 1) // 2
@@ -231,7 +267,10 @@ def edit_new_record_defaults(self: CatalogWindow) -> None:
     )
 
     def accept() -> None:
-        form = {name: field.get() for name, field in fields.items()}
+        form = {
+            name: field.get("1.0", "end-1c") if isinstance(field, tk.Text) else field.get()
+            for name, field in fields.items()
+        }
         form.update({name: "1" for name, value in checks.items() if value.get()})
         form["color_tag"] = str(color.current())
         try:

@@ -2488,7 +2488,8 @@ def test_picture_clipboard_viewer_and_print_preview(real_root, tmp_path):
     w.table.selection_set("1")
     w.copy_picture()
     w.table.selection_set("2")
-    w.paste_picture()
+    w.selection_changed()
+    w.context_menu.invoke("Paste Picture")
     assert w.service.catalog.get(2).extras["native_picture_base64"]
     w.view_picture()
     real_root.update()
@@ -3019,7 +3020,8 @@ def test_legacy_terms_and_first_steps(real_root, tmp_path):
     entry = next(w for w in dialog.winfo_children() if isinstance(w, ttk.Entry))
     results = next(w for w in dialog.winfo_children() if isinstance(w, tk.Listbox))
     for query, target in [
-        ("from script", "AMC Script Manager"),
+        ("from script", "Get Information from Script"),
+        ("scripting", "AMC Script Manager"),
         ("manage fields", "Add Custom Field"),
         ("grid fields", "Arrange Movie Columns"),
         ("stretch list", "Give Movie List More Space"),

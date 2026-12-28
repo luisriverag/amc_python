@@ -14,7 +14,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 from typing import TYPE_CHECKING
 
-from PIL import Image
+from PIL import Image, ImageGrab
 
 from .gui_common import (
     _IMAGE_FILETYPES,
@@ -201,6 +201,9 @@ def _build_extra_menu(self: CatalogWindow) -> tk.Menu:
     add("View Picture...", self.view_extra_picture, "picture")
     add("Copy Picture", self.copy_extra_picture, "picture")
     add("Paste Picture", self.paste_extra_picture, "write one image")
+    add(
+        "Paste System Image", functools.partial(paste_extra_picture, self, system=True), "write one"
+    )
     add("Save Picture As…", self.save_extra_picture, "picture")
     menu.configure(postcommand=functools.partial(_update_extra_menu, self))
     return menu
@@ -641,15 +644,34 @@ def copy_extra_picture(self: CatalogWindow) -> None:
         messagebox.showerror(local(self, "Copy Picture"), local_error(self, error), parent=self)
 
 
-def paste_extra_picture(self: CatalogWindow) -> None:
+def paste_extra_picture(self: CatalogWindow, *, system: bool = False) -> None:
     """Store the copied picture inside the catalog for the selected Extra."""
     try:
         movie, index, row = _one_extra(self)
-        if not self._picture_clipboard:
+        data = self._picture_clipboard
+        if system:
+            image = ImageGrab.grabclipboard()
+            if not isinstance(image, Image.Image):
+                raise ValueError("Copy one image to the system clipboard first.")
+            if image.width * image.height > 40_000_000:
+                raise ValueError("Picture exceeds 40 megapixels")
+            buffer = io.BytesIO()
+            image.save(buffer, format="PNG")
+            data = buffer.getvalue()
+        if not data:
             raise ValueError("Copy a picture in AMC first.")
-        data = base64.b64encode(self._picture_clipboard).decode("ascii")
-        self._save_extras(store_extra_picture(movie, row, data), [index])
-    except _SERVICE_ERRORS as error:
+        mode = self._preferences.extra_storage
+        folder = mode if mode in {"catalog_folder", "pictures_folder"} else None
+        self.service.upload_extra_pictures(
+            movie.number,
+            [(index, row.title or "Extra", data)],
+            embed=row.fragment is None,
+            storage=folder,
+        )
+        self.refresh(reveal=movie.number)
+        self.show_selected()
+        _choose_extras(self, [index])
+    except (*_SERVICE_ERRORS, RuntimeError, subprocess.SubprocessError) as error:
         messagebox.showerror(local(self, "Paste Picture"), local_error(self, error), parent=self)
 
 
@@ -705,8 +727,18 @@ class ExtraEditor:
         for line, (key, label) in enumerate(_EDITOR_FIELDS.items()):
             self._build_field(line, key, local(window, label))
         self._build_checked(len(_EDITOR_FIELDS))
+        self.position = tk.StringVar(self.dialog, value=str(self.indexes[0] + 1))
+        if not self.several:
+            maximum = len(supplementary_rows(movie)) + int(self.adding)
+            position = ttk.Frame(self.dialog)
+            position.grid(row=len(_EDITOR_FIELDS), column=1, sticky="e", padx=8)
+            ttk.Label(position, text=local(window, "Number")).pack(side="left")
+            ttk.Spinbox(position, from_=1, to=maximum, width=6, textvariable=self.position).pack(
+                side="left"
+            )
         self._build_buttons(len(_EDITOR_FIELDS) + 1)
         self.initial = self.values()
+        self.initial_position = self.position.get()
         self.dialog.protocol("WM_DELETE_WINDOW", self.cancel)
         self.dialog.bind("<Escape>", lambda _event: self.cancel())
         make_modal(self.dialog, focus=self.fields["title"])
@@ -887,7 +919,7 @@ class ExtraEditor:
                 updated = update_extras(movie, self.indexes, values)
             else:
                 file, storage = Path(chosen[0]), chosen[1]
-                data = self.window.service.fitted_picture(file.read_bytes())
+                data = self.window.service.fitted_picture(file.read_bytes(), extra=True)
                 if storage != "store":
                     copies = PictureCopies(self.window.service.path, storage)
                     values["picture"] = copies.add(file.stem, data)
@@ -909,7 +941,26 @@ class ExtraEditor:
                 parent=self.dialog,
             )
             return False
-        saved = self.window._save_extras(updated, self.indexes, parent=self.dialog)
+        targets = self.indexes
+        if not self.several and self.position.get() != self.initial_position:
+            try:
+                order = list(range(len(supplementary_rows(updated))))
+                if not self.position.get().isdecimal() or not 1 <= int(self.position.get()) <= len(
+                    order
+                ):
+                    raise ValueError("Choose a valid Extra number.")
+                target = int(self.position.get()) - 1
+                order.insert(target, order.pop(self.indexes[0]))
+                updated = reorder_extras(updated, order)
+                targets = [target]
+            except _SERVICE_ERRORS as error:
+                if copies is not None:
+                    copies.discard()
+                messagebox.showerror(
+                    self.dialog.title(), local_error(self.dialog, error), parent=self.dialog
+                )
+                return False
+        saved = self.window._save_extras(updated, targets, parent=self.dialog)
         if not saved and copies is not None:
             copies.discard()
         if saved:
@@ -924,7 +975,11 @@ class ExtraEditor:
             self.dialog.destroy()
 
     def changed(self) -> bool:
-        return self.cleared or self.values() != self.initial
+        return (
+            self.cleared
+            or self.position.get() != self.initial_position
+            or self.values() != self.initial
+        )
 
     def cancel(self) -> None:
         if not self.changed() or messagebox.askyesno(

@@ -76,7 +76,7 @@ def focus_title(window: CatalogWindow, name: str, event: tk.Event) -> None:
 # Original captions from Movie Catalog/help/toolbar_en.html. Only direct
 # equivalents are executable. Keep approximate matches in the reference.
 LEGACY = (
-    ("Get information → From script", "Movie", "AMC Script Manager"),
+    ("Get information → From script", "Movie", "Get Information from Script"),
     ("Get information → From files", "File", "Import Media"),
     ("Scripting", "Movie", "AMC Script Manager"),
     ("Manage fields", "File", "Custom Field Definitions"),

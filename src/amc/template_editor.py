@@ -77,6 +77,7 @@ def layout_html(
     margin: int = 14,
     whole_catalog: bool = False,
     source_name: str = "",
+    individual_filename: str = "{number}.html",
 ) -> str:
     if paper not in ("A4", "Letter", "A5") or not 5 <= margin <= 40:
         raise ValueError("Choose A4, A5 or Letter and margins of 5–40 mm.")
@@ -107,6 +108,7 @@ def layout_html(
             catalog,
             record,
             record_number=index,
+            individual_filename=individual_filename,
             poster=poster,
             source_name=source_name,
             extra_image=partial(_extra_thumbnail, record, rows),
@@ -134,6 +136,51 @@ def write_html(path: Path, text: str, catalog_path: Path, *, newline: str | None
         raise ValueError("Choose a separate HTML file.")
     with _atomic_text(path, newline=newline) as output:
         output.write(text)
+
+
+def insert_tag(text: tk.Text, tag: str) -> None:
+    """AMC inserts at the caret or replaces the selection as one undoable edit."""
+    text.edit_separator()
+    if text.tag_ranges("sel"):
+        text.replace("sel.first", "sel.last", tag)
+    else:
+        text.insert("insert", tag)
+    text.edit_separator()
+    text.focus_set()
+    text.see("insert")
+
+
+def number_lines(panel: ttk.Frame, source: tk.Text) -> tk.Canvas:
+    """Number logical lines, skipping wrapped continuations and off-screen rows."""
+    gutter = tk.Canvas(
+        panel, width=48, borderwidth=0, highlightthickness=0, background="#e9eef4", takefocus=False
+    )
+    gutter.pack(side="left", fill="y")
+    scroll = ttk.Scrollbar(panel, orient="vertical", command=source.yview)
+    scroll.pack(side="right", fill="y")
+    source.pack(fill="both", expand=True)
+
+    def draw(first: float, last: float) -> None:
+        scroll.set(first, last)
+        gutter.delete("all")
+        index = source.index("@0,0 linestart")
+        if not source.dlineinfo(index):
+            index = source.index(index + "+1line")
+        while info := source.dlineinfo(index):
+            gutter.create_text(
+                45,
+                info[1],
+                text=index.split(".")[0],
+                anchor="ne",
+                fill="#405369",
+                font="TkFixedFont",
+            )
+            index = source.index(index + "+1line")
+            if source.compare(index, ">=", "end"):
+                break
+
+    source.configure(yscrollcommand=draw)
+    return gutter
 
 
 class TemplateEditor:
@@ -171,8 +218,9 @@ class TemplateEditor:
         split = ttk.Panedwindow(self.dialog, orient="horizontal")
         split.pack(fill="both", expand=True)
         self.split = split
+        text_panel = ttk.Frame(split)
         self.source = tk.Text(
-            split, undo=True, wrap="word", width=42, padx=10, pady=10, font="TkFixedFont"
+            text_panel, undo=True, wrap="word", width=42, padx=6, pady=10, font="TkFixedFont"
         )
         self.source.tag_configure("html_tag", foreground="#245494")
         self.source.tag_configure("amc_field", foreground="#a13512")
@@ -180,7 +228,8 @@ class TemplateEditor:
         self.source.tag_raise("sel")
         self.dialog.bind("<F3>", self.find_next)
         self.preview = HtmlFrame(split, messages_enabled=False)
-        split.add(self.source, weight=1)
+        self.lines = number_lines(text_panel, self.source)
+        split.add(text_panel, weight=1)
         split.add(self.preview, weight=1)
         # The preview asks for more room than the text, so start with equal halves. A pane
         # that gets no width is hidden and cannot take the focus.
@@ -221,7 +270,8 @@ class TemplateEditor:
         self.picker = ttk.Combobox(bar, values=template_tags(custom), state="readonly", width=30)
         self.picker.set("$$ITEM_FORMATTEDTITLE")
         self.picker.pack(side="left", padx=2)
-        self._button(bar, "Insert Field", lambda: self.source.insert("insert", self.picker.get()))
+        self._button(bar, "Insert Field", lambda: insert_tag(self.source, self.picker.get()))
+        self._button(bar, "Export...", self.export_site)
         self.whole = tk.BooleanVar(self.dialog)
         ttk.Checkbutton(bar, text=self._tr("Print entire catalog"), variable=self.whole).pack(
             side="left", padx=8
@@ -458,6 +508,30 @@ class TemplateEditor:
         self.changed()
         remember_templates(self.window, target)
         return True
+
+    def export_site(self) -> None:
+        from .gui_export_html import HtmlTemplateDialog
+        from .html_template import TemplateDraft
+
+        path = self._ask_target("Export HTML template")
+        if not path:
+            return
+        if self.template_path and path.resolve() == self.template_path.resolve():
+            self._error(ValueError("Choose a separate file for the printable page."))
+            return
+        site = HtmlTemplateDialog(self.window, str(path))
+        draft = TemplateDraft(self.text(), self.template_path)
+        full = "$$ITEM_BEGIN" in draft.text
+        site.include[not full].set(False)
+        site.set_draft(full, draft)
+        site.dialog.transient(self.dialog)
+
+        def restore(event: tk.Event) -> None:
+            if event.widget == site.dialog and self.dialog.winfo_exists():
+                self.dialog.grab_set()
+                self.source.focus_set()
+
+        site.dialog.bind("<Destroy>", restore, add="+")
 
     def print_page(self) -> None:
         try:

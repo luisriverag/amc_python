@@ -64,9 +64,7 @@ class StatisticsWindow:
         self.copy_picture = ttk.Button(
             buttons, text=self.say("Copy Chart"), command=self.copy_chart
         )
-        # Tk can give a picture to other programs only on X11. Save As works everywhere.
-        if dialog.tk.call("tk", "windowingsystem") == "x11":
-            self.copy_picture.pack(side="right", padx=(0, 4))
+        self.copy_picture.pack(side="right", padx=(0, 4))
         self._build_choices()
         self._build_results()
         dialog.bind("<Control-s>", lambda _event: self.save())
@@ -301,6 +299,8 @@ class StatisticsWindow:
         if self.drawing is not None:
             if copy_png(self.window, render_image(self.drawing)):
                 self.status.configure(text=self.say("Chart copied"))
+            else:
+                self.status.configure(text=self.say("Clipboard unavailable. Use Save As."))
 
     def copy(self) -> None:
         """Copy the numbers as text that a spreadsheet can read."""

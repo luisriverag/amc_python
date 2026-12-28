@@ -40,6 +40,7 @@ import os
 import re
 import xml.etree.ElementTree as ET
 from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 from datetime import datetime
 from html import escape
 from html.parser import HTMLParser
@@ -232,12 +233,28 @@ class FilesExistError(ValueError):
         super().__init__(f"This export would replace {len(paths)} existing file(s): {names}")
 
 
+@dataclass(frozen=True)
+class TemplateDraft:
+    """Unsaved source, optionally edited from an existing file."""
+
+    text: str
+    path: Path | None = None
+
+
+def _template_text(source: str | Path | TemplateDraft, limit: int) -> str:
+    if isinstance(source, TemplateDraft):
+        if len(source.text.encode()) > limit:
+            raise ValueError("Templates are limited to 1 MiB.")
+        return source.text
+    return _read_template(Path(source), limit)
+
+
 def export_html_template(
     catalog: Catalog,
     destination: str | Path,
     *,
-    full_template: str | Path | None = None,
-    individual_template: str | Path | None = None,
+    full_template: str | Path | TemplateDraft | None = None,
+    individual_template: str | Path | TemplateDraft | None = None,
     individual_dir: str | Path | None = None,
     individual_filename: str = "{number}.html",
     source_name: str = "",
@@ -353,7 +370,7 @@ def export_html_template(
 
     writes: list[tuple[Path, str]] = []
     if full_template is not None:
-        source = _read_template(Path(full_template), max_template_bytes)
+        source = _template_text(full_template, max_template_bytes)
         full_picture_names = {
             number: Path(os.path.relpath(target, destination.parent)).as_posix()
             for number, target in picture_targets.items()
@@ -378,7 +395,7 @@ def export_html_template(
             )
         )
     if individual_template is not None:
-        source = _read_template(Path(individual_template), max_template_bytes)
+        source = _template_text(individual_template, max_template_bytes)
         out_dir = Path(individual_dir) if individual_dir is not None else destination.parent
         for number, movie in enumerate(catalog, start=1):
             output_path = out_dir / individual_filename.format(number=movie.number)
@@ -418,6 +435,10 @@ def export_html_template(
         movies = catalog if all_movies is None else all_movies
         _protect_catalog_pictures(picture_writes, movies, Path(catalog_path or destination))
 
+    for template in (full_template, individual_template):
+        original = template.path if isinstance(template, TemplateDraft) else template
+        if original and _portable_path_key(Path(original)) in output_keys:
+            raise ValueError("Choose a separate file for the printable page.")
     if catalog_path is not None:
         for path in (*output_keys.values(), *(item for item, _ in picture_writes)):
             check_export_target(path, catalog_path)
@@ -560,7 +581,7 @@ def _general_values(catalog: Catalog, source_name: str, line_break: str) -> dict
     return {
         "$$DATE": now.strftime("%Y-%m-%d"),
         "$$TIME": now.strftime("%H:%M:%S"),
-        "$$FILENAME": source_name,
+        "$$FILENAME": PureWindowsPath(source_name).name,
         "$$FILEPATH": source_name,
         "$$TOTALMOVIES": str(len(catalog)),
         "$$TOTALDISKS": str(sum(movie.media_count or 0 for movie in catalog)),
@@ -574,7 +595,10 @@ def _general_values(catalog: Catalog, source_name: str, line_break: str) -> dict
 
 
 def _replace_general_tags(page: str, catalog: Catalog, source_name: str, line_break: str) -> str:
-    return _replace_tags(page, _general_values(catalog, source_name, line_break))
+    values = _general_values(catalog, source_name, line_break)
+    for tag in ("$$FILENAME", "$$FILEPATH"):
+        values[tag] = html.escape(values[tag])
+    return _replace_tags(page, values)
 
 
 def _expand_item_loop(
@@ -1049,6 +1073,7 @@ def layout_fragment(
     record_number: int = 1,
     poster: str = "",
     source_name: str = "",
+    individual_filename: str | None = None,
     extra_image: Callable[[int], str] | None = None,
     extra_filename: Callable[[int], str] | None = None,
 ) -> str:
@@ -1103,7 +1128,11 @@ def layout_fragment(
         if tag in general:
             return html.escape(general[tag]).replace("\n", "<br>")
         if tag in _LAYOUT_FILE_TAGS:
-            return ""
+            if individual_filename is None:
+                return ""
+            if tag == "$$ITEM_FILEINDIV":
+                return html.escape(individual_filename.format(number=movie.number))
+            return html.escape(_picture_tags(movie)[tag])
         if tag in _LAYOUT_TEXT_TAGS:
             return html.escape(render_individual_template(movie, sample, tag))
         if tag not in _LABELS and tag.replace("$$ITEM_", "$$LABEL_") not in _LABELS:

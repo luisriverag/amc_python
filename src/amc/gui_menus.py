@@ -9,6 +9,7 @@ import webbrowser
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
+from . import gui_commands
 from .gui_common import movie_web_url
 from .gui_extra_values import ExtraValuesDialog
 from .gui_shortcuts import use_list_keys
@@ -236,6 +237,12 @@ def _movie_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
         self._add_tracked_menu_command(pictures, label, label, callback)
     movie_menu.add_separator()
     add_action(movie_menu, "Update from IMDb...", "Update from IMDb")
+    self._add_tracked_menu_command(
+        movie_menu,
+        "Get Information from Script...",
+        "Get Information",
+        lambda: gui_commands.get_information(self),
+    )
     movie_menu.add_command(label="AMC Script Manager...", command=self.run_catalog_script)
     movie_menu.add_separator()
     self._add_tracked_menu_command(
@@ -315,6 +322,9 @@ def _view_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
             label=label, command=functools.partial(self.open_movie_groups, opened)
         )
     view_menu.add_command(label="Grid Settings...", command=self._grid_settings_dialog)
+    view_menu.add_command(
+        label="Edit Preview Template...", command=lambda: self.edit_html_template(current=True)
+    )
     view_menu.add_command(label="Customize Toolbars...", command=self._customize_toolbars)
     icon_menu = tk.Menu(view_menu, tearoff=False)
     for theme in ICON_THEMES:
@@ -432,6 +442,18 @@ def _add_tracked_menu_command(
 
 
 def _link_commands(self: CatalogWindow, menu: tk.Menu) -> None:
+    self._add_tracked_menu_command(
+        menu,
+        "Choose Linked File...",
+        "Choose Linked File",
+        lambda: gui_commands.link_action(self, browse=True),
+    )
+    self._add_tracked_menu_command(
+        menu,
+        "Open Linked Folder",
+        "Open Folder",
+        lambda: gui_commands.link_action(self, browse=False),
+    )
     self._add_tracked_menu_command(menu, "Copy URL", "Copy URL", lambda: self.copy_link(False))
     self._add_tracked_menu_command(
         menu, "Copy File Path", "Copy File Path", lambda: self.copy_link(True)
@@ -459,6 +481,17 @@ def _build_context_menu(self: CatalogWindow) -> None:
     self._add_menu_action(menu, "Open URL", "Open URL")
     self._add_site_menu(menu)
     self._link_commands(menu)
+    menu.add_separator()
+    self._add_tracked_menu_command(menu, "Paste Picture", "Paste Picture", self.paste_picture)
+    self._add_tracked_menu_command(
+        menu, "Paste System Image", "Paste System Image", lambda: self.paste_picture(system=True)
+    )
+    self._add_tracked_menu_command(
+        menu,
+        "Get Information from Script...",
+        "Get Information",
+        lambda: gui_commands.get_information(self),
+    )
     menu.add_separator()
     self._selection_menu(menu)
     self.context_menu = menu
@@ -516,6 +549,16 @@ def update_action_states(self: CatalogWindow) -> None:
     self._set_menu_state("Check Selection", writable and any(not movie.checked for movie in movies))
     self._set_menu_state("Uncheck Selection", writable and any(movie.checked for movie in movies))
     single = movies[0] if selected == 1 else None
+    for label, allowed in (
+        ("Choose Linked File", single is not None and writable),
+        ("Open Folder", bool(single and single.url.strip() and "://" not in single.url)),
+        ("Get Information", writable or bool(selected)),
+        ("Custom Field Definitions", writable),
+    ):
+        self._set_menu_state(label, allowed)
+        button = getattr(self, "_toolbar_controls", {}).get("File", {}).get(label)
+        if button is not None:
+            button.configure(state="normal" if allowed else "disabled")
     self._set_menu_state("Export NFO", selected == 1)
     self._set_menu_state("Copy URL", bool(single and single.url.strip()))
     for label in ("Copy File Path", "Play Media", "Show Media Folder"):

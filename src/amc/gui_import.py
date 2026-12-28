@@ -82,6 +82,7 @@ class CsvReading:
     separator: str
     encoding: str
     format: CsvFormat
+    auto_assign: bool = True
 
     def remember(self, window: CatalogWindow) -> None:
         """Offer the same choices for the next file."""
@@ -90,6 +91,7 @@ class CsvReading:
             "extra_separator": self.format.extra_separator,
             "line_break": self.format.line_break or "",
             "headings": str(int(self.format.headings)),
+            "auto_assign": str(int(self.auto_assign)),
             "dates": date_order(self.format),
         }
         preferences = window._preferences
@@ -166,6 +168,17 @@ def ask_csv_reading(
         text=local(window, "Without headings, the columns are 1, 2, 3. Choose their fields next."),
         wraplength=420,
     ).grid(row=8, column=0, columnspan=2, sticky="w", padx=12)
+    automatic = tk.BooleanVar(dialog, value=stored.get("auto_assign") != "0")
+    assign = ttk.Checkbutton(
+        dialog, text=local(window, "Assign fields by heading"), variable=automatic
+    )
+    assign.grid(row=9, column=0, columnspan=2, sticky="w", padx=12)
+
+    def enable_assignment(*args: object) -> None:
+        assign.state(["!disabled" if headings.get() else "disabled"])
+
+    headings.trace_add("write", enable_assignment)
+    enable_assignment()
     chosen: list[CsvReading] = []
 
     def accept(_event: tk.Event | None = None) -> None:
@@ -181,11 +194,11 @@ def ask_csv_reading(
                 local(window, "CSV import"), local_error(dialog, error), parent=dialog
             )
             return
-        chosen.append(CsvReading(character, _ENCODINGS[encoding.get()], layout))
+        chosen.append(CsvReading(character, _ENCODINGS[encoding.get()], layout, automatic.get()))
         dialog.destroy()
 
     buttons = ttk.Frame(dialog)
-    buttons.grid(row=9, column=0, columnspan=2, sticky="e", padx=12, pady=12)
+    buttons.grid(row=10, column=0, columnspan=2, sticky="e", padx=12, pady=12)
     ttk.Button(buttons, text=local(window, "Cancel"), command=dialog.destroy).pack(
         side="left", padx=(0, 4)
     )
@@ -247,6 +260,17 @@ class ColumnMapDialog:
         self.saved.frame.pack(before=middle, anchor="w", padx=8, pady=(8, 0))
         buttons = ttk.Frame(dialog)
         buttons.pack(side="bottom", anchor="e", padx=8, pady=8)
+        if any(review.automatic.values()):
+            ttk.Button(
+                buttons,
+                text=local(window, "Assign fields by heading"),
+                command=lambda: self.set_columns(review.automatic),
+            ).pack(side="left", padx=4)
+        ttk.Button(
+            buttons,
+            text=local(window, "Clear assignments"),
+            command=lambda: self.set_columns(dict.fromkeys(review.headers, "")),
+        ).pack(side="left", padx=4)
         ttk.Button(buttons, text=local(window, "Cancel"), command=dialog.destroy).pack(side="left")
         ttk.Button(buttons, text=local(window, "Apply"), command=self.accept).pack(
             side="left", padx=(4, 0)
@@ -260,15 +284,45 @@ class ColumnMapDialog:
         scroll = ttk.Scrollbar(parent, command=canvas.yview)
         canvas.configure(yscrollcommand=scroll.set)
         frame = ttk.Frame(canvas, padding=8)
-        canvas.create_window((0, 0), window=frame, anchor="nw")
+        content = canvas.create_window((0, 0), window=frame, anchor="nw")
+        canvas.bind("<Configure>", lambda event: canvas.itemconfigure(content, width=event.width))
+        frame.columnconfigure(0, weight=1)
+
+        def reveal(event: tk.Event) -> None:
+            box = event.widget
+            if box.winfo_y() < canvas.canvasy(
+                0
+            ) or box.winfo_y() + box.winfo_height() > canvas.canvasy(canvas.winfo_height()):
+                canvas.yview_moveto(box.winfo_y() / max(1, frame.winfo_height()))
+
         frame.bind("<Configure>", lambda _event: canvas.configure(scrollregion=canvas.bbox("all")))
         choices = (_IGNORE, _KEEP, *self.labels.values())
         for row, (header, target) in enumerate(self.review.headers.items()):
-            ttk.Label(frame, text=header[:60]).grid(row=row, column=0, sticky="w", padx=(0, 10))
+            ttk.Label(frame, text=header[:60], width=1).grid(
+                row=row, column=0, sticky="ew", padx=(0, 10)
+            )
             box = ttk.Combobox(frame, values=choices, state="readonly", width=26)
             box.set(self.label(target))
             box.grid(row=row, column=1, pady=2)
             self.boxes[header] = box
+            box.bind("<FocusIn>", reveal)
+            box.bind("<Delete>", lambda event: event.widget.set(_IGNORE))
+            menu = tk.Menu(box, tearoff=False)
+            menu.add_command(
+                label=local(self.review.window, "Do not import this field"),
+                command=functools.partial(box.set, _IGNORE),
+            )
+
+            def popup(event: tk.Event, menu: tk.Menu = menu) -> str:
+                event.widget.focus_set()
+                menu.tk_popup(
+                    event.widget.winfo_rootx(),
+                    event.widget.winfo_rooty() + event.widget.winfo_height(),
+                )
+                return "break"
+
+            box.bind("<Button-3>", popup)
+            box.bind("<Shift-F10>", popup)
         scroll.pack(side="right", fill="y")
         canvas.pack(side="left", fill="both", expand=True)
 
@@ -294,8 +348,10 @@ def _show_import_preview(
     headers: dict[str, str] | None = None,
     reload: Callable[[dict[str, str]], Catalog] | None = None,
     reread: Reread | None = None,
+    *,
+    automatic: dict[str, str] | None = None,
 ) -> None:
-    ImportReview(self, incoming, headers or {}, reload, reread)
+    ImportReview(self, incoming, headers or {}, reload, reread, automatic=automatic)
 
 
 @dataclass(frozen=True)
@@ -321,6 +377,7 @@ class ImportReview:
         reread: Reread | None = None,
         *,
         query: bool = False,
+        automatic: dict[str, str] | None = None,
     ) -> None:
         self.query = query
         self.applied = False
@@ -328,7 +385,7 @@ class ImportReview:
         self.reread = reread
         self.incoming = incoming
         self.headers = headers
-        self.automatic = headers
+        self.automatic = headers if automatic is None else automatic
         self.reload = reload
         self.dialog = tk.Toplevel(window)
         self.dialog.title(local(self.window, "Review catalog import"))
@@ -419,6 +476,31 @@ class ImportReview:
         self.table.pack(side="left", fill="both", expand=True)
         self.table.bind("<space>", self.toggle_rows)
         self.table.bind("<ButtonRelease-1>", self.click_row)
+        self.row_menu = tk.Menu(self.table, tearoff=False)
+        for label, check in (("Check existing movies", True), ("Uncheck existing movies", False)):
+            self.row_menu.add_command(
+                label=local(self.window, label),
+                command=functools.partial(self.mark_existing, check),
+            )
+
+        def popup(event: tk.Event) -> str:
+            self.row_menu.tk_popup(event.x_root, event.y_root)
+            return "break"
+
+        self.table.bind("<Button-3>", popup)
+        self.table.bind("<Shift-F10>", popup)
+        self.table.bind("<Control-e>", lambda _: self.mark_existing(True))
+        self.table.bind("<Control-Shift-E>", lambda _: self.mark_existing(False))
+        if self.reload is not None:
+            self.row_menu.add_separator()
+            self.row_menu.add_command(
+                label=local(self.window, "Columns..."), command=self.choose_columns
+            )
+
+    def mark_existing(self, checked: bool) -> str:
+        matched = {i for i, n in enumerate(self.matches) if n}
+        self.set_checked(self.checked | matched if checked else self.checked - matched)
+        return "break"
 
     def _build_row_tools(self, holder: ttk.Frame) -> None:
         tools = ttk.Frame(holder)
@@ -637,6 +719,10 @@ class ImportReview:
         )
 
     def update_counts(self, *_args: str) -> None:
+        if self.headers and not any(self.headers.values()):
+            self.counts.configure(text=local(self.window, "Choose columns to import."))
+            self.accept.state(["disabled"])
+            return
         updating = self.mode().startswith("update")
         # A disabled Listbox still reports its selection.
         self.fields.configure(state="normal" if updating else "disabled")

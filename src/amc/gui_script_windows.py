@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import sys
 import tkinter as tk
 from collections.abc import Callable, Iterable, Sequence
@@ -42,6 +43,15 @@ if TYPE_CHECKING:
     from .gui_scripts import ScriptManager
 
 _CELL = 160
+
+_PASCAL_TOKEN = re.compile(
+    r"(?P<comment>//[^\n]*|\{[^}]*\}|\(\*.*?\*\))|"
+    r"(?P<literal>'(?:[^'\n]|'')*')|"
+    r"(?P<keyword>\b(?:and|array|begin|case|const|div|do|downto|else|end|except|exit|"
+    r"false|finally|for|function|if|in|mod|nil|not|of|or|procedure|program|record|repeat|"
+    r"then|to|true|try|type|until|uses|var|while|with)\b)",
+    re.I | re.S,
+)
 
 
 class ScriptChoiceList:
@@ -189,9 +199,24 @@ class ScriptEditor:
         self.dialog.transient(manager.dialog)
         self.dialog.rowconfigure(1, weight=1)
         self.dialog.columnconfigure(0, weight=1)
-        self.code = tk.Text(self.dialog, width=78, height=22, wrap="none", undo=True)
+        self.gutter = tk.Canvas(self.dialog, width=54, highlightthickness=0, background="#e8eef5")
+        self.gutter.grid(row=1, column=0, sticky="nsw")
+        self.code = tk.Text(
+            self.dialog,
+            width=78,
+            height=22,
+            wrap="none",
+            undo=True,
+            font="TkFixedFont",
+            foreground="#182433",
+            background="white",
+            insertbackground="#182433",
+        )
+        for tag, color in (("keyword", "#184ca2"), ("literal", "#943600"), ("comment", "#327041")):
+            self.code.tag_configure(tag, foreground=color)
+        self.code.tag_raise("sel")
         self.code.configure(inactiveselectbackground=self.code.cget("selectbackground"))
-        self.code.grid(row=1, column=0, sticky="nsew")
+        self.code.grid(row=1, column=0, sticky="nsew", padx=(54, 0))
         keep_tab(self.code)
         self.code.insert("1.0", source)
         self.code.edit_reset()
@@ -201,10 +226,84 @@ class ScriptEditor:
         scroll.grid(row=1, column=1, sticky="ns")
         horizontal = ttk.Scrollbar(self.dialog, orient="horizontal", command=self.code.xview)
         horizontal.grid(row=2, column=0, sticky="ew")
-        self.code.configure(yscrollcommand=scroll.set, xscrollcommand=horizontal.set)
+        self.paint_job: str | None = None
+
+        def scroll_source(first: float, last: float) -> None:
+            scroll.set(first, last)
+            self.schedule_paint()
+
+        self.code.configure(yscrollcommand=scroll_source, xscrollcommand=horizontal.set)
+        self.code.edit_modified(False)
+        self.code.bind("<<Modified>>", self.modified)
+        self.code.bind("<Configure>", self.schedule_paint)
+        self.code.bind("<Destroy>", self.stop_paint)
+        self.gutter.bind("<Button-1>", self.select_line)
+        for modifier in ("Control", "Command") if sys.platform == "darwin" else ("Control",):
+            for widget in (self.dialog, self.code):
+                widget.bind(f"<{modifier}-s>", self.save_shortcut)
+                widget.bind(f"<{modifier}-Shift-S>", self.save_as_shortcut)
         self._build_search()
         self._build_actions()
         make_modal(self.dialog, focus=self.code)
+
+    def modified(self, _event: tk.Event) -> None:
+        if self.code.edit_modified():
+            self.code.edit_modified(False)
+            self.schedule_paint()
+
+    def schedule_paint(self, _event: tk.Event | None = None) -> None:
+        if not self.paint_job:
+            self.paint_job = self.code.after_idle(self.paint_lines)
+
+    def stop_paint(self, _event: tk.Event) -> None:
+        if self.paint_job:
+            self.code.after_cancel(self.paint_job)
+            self.paint_job = None
+
+    def select_line(self, event: tk.Event) -> None:
+        index = self.code.index(f"@0,{event.y} linestart")
+        self.code.tag_remove("sel", "1.0", "end")
+        self.code.tag_add("sel", index, index + " lineend")
+        self.code.mark_set("insert", index)
+        self.code.focus_set()
+
+    def paint_lines(self) -> None:
+        """Paint visible rows, limiting work even with a very long script."""
+        self.paint_job = None
+        self.gutter.delete("all")
+        first = int(self.code.index("@0,0").split(".")[0])
+        last = int(self.code.index(f"@0,{self.code.winfo_height()}").split(".")[0])
+        for number in range(first, last + 1):
+            line = self.code.dlineinfo(f"{number}.0")
+            if line:
+                self.gutter.create_text(
+                    49,
+                    line[1] + line[3] / 2,
+                    anchor="e",
+                    text=str(number),
+                    fill="#374b62",
+                    font="TkFixedFont",
+                )
+        start = f"{first}.0"
+        end = f"{last}.end"
+        for tag in ("keyword", "literal", "comment"):
+            self.code.tag_remove(tag, start, end)
+        # A small lookback carries multiline comments over the viewport edge.
+        origin = self.code.index(start + "-4096c")
+        snippet = self.code.get(origin, self.code.index(end + "+128c"))[:65536]
+        for token in _PASCAL_TOKEN.finditer(snippet):
+            if token.lastgroup:
+                self.code.tag_add(
+                    token.lastgroup, f"{origin}+{token.start()}c", f"{origin}+{token.end()}c"
+                )
+
+    def save_shortcut(self, _event: tk.Event) -> str:
+        self.save(close=False)
+        return "break"
+
+    def save_as_shortcut(self, _event: tk.Event) -> str:
+        self.save_as()
+        return "break"
 
     def _build_search(self) -> None:
         bar = ttk.Frame(self.dialog, padding=(8, 6))
@@ -339,12 +438,18 @@ class ScriptEditor:
         self.dialog.destroy()
         self.manager.dialog.grab_set()
 
-    def save(self) -> None:
+    def save(self, *, close: bool = True) -> None:
         if not self.manager.is_bundled(self.path):
-            now = read_script(self.path) if self.path.is_file() else None
+            try:
+                now = read_script(self.path) if self.path.is_file() else None
+            except _SERVICE_ERRORS as error:
+                messagebox.showerror(
+                    self.dialog.title(), local_error(self.dialog, error), parent=self.dialog
+                )
+                return
             if now not in (None, self.on_disk) and not self.replace_file(self.path.name):
                 return
-        self.write(self.path)
+        self.write(self.path, close=close)
 
     def save_as(self) -> None:
         """Save under another name, in the folder for your own scripts."""
@@ -362,11 +467,17 @@ class ScriptEditor:
             parent=self.dialog,
         )
 
-    def write(self, path: Path) -> None:
+    def write(self, path: Path, *, close: bool = True) -> None:
         payload = self.code.get("1.0", "end-1c").encode("utf-8")
         if self.manager.save_copy(path, payload, self.units, self.dialog):
-            self.close()
-            self.manager.add_paths([self.manager.copy_path(path)])
+            self.path = self.manager.copy_path(path)
+            if close or self.path != path:
+                self.close()
+            else:
+                self.on_disk = payload
+                self.original = self.code.get("1.0", "end-1c")
+                self.found.set(local(self.window, "Saved"))
+            self.manager.add_paths([self.path])
 
 
 @dataclass(slots=True)

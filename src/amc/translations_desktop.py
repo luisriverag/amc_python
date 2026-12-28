@@ -1,6 +1,63 @@
 """Spanish and French sentences of the desktop windows."""
 
 DESKTOP_TEXTS = {
+    "Replace the existing URL?": ("¿Reemplazar la URL actual?", "Remplacer l’URL existante ?"),
+    "Open Linked Folder": ("Abrir carpeta del enlace", "Ouvrir le dossier du lien"),
+    "Get Information from Script": (
+        "Obtener información mediante un guion",
+        "Obtenir des informations par script",
+    ),
+    "Edit Preview Template": ("Editar plantilla de vista previa", "Modifier le modèle d’aperçu"),
+    "Choose Linked File": ("Elegir archivo enlazado", "Choisir le fichier lié"),
+    "Write email": ("Escribir correo", "Écrire un courriel"),
+    "Open website": ("Abrir sitio web", "Ouvrir le site"),
+    "Check the email address.": (
+        "Comprueba la dirección de correo.",
+        "Vérifiez l’adresse électronique.",
+    ),
+    "Use an HTTP or HTTPS website.": (
+        "Usa un sitio HTTP o HTTPS.",
+        "Utilisez une adresse HTTP ou HTTPS.",
+    ),
+    "Assign fields by heading": (
+        "Asignar campos por encabezado",
+        "Associer les champs selon les en-têtes",
+    ),
+    "Clear assignments": ("Borrar asignaciones", "Effacer les associations"),
+    "Choose columns to import.": (
+        "Elige las columnas que quieras importar.",
+        "Choisissez les colonnes à importer.",
+    ),
+    "Saving changes": ("Guardando cambios", "Enregistrement des modifications"),
+    "Saved": ("Guardado", "Enregistré"),
+    "Add leading zeros to movie numbers": (
+        "Añadir ceros iniciales a los números de película",
+        "Ajouter des zéros devant les numéros de film",
+    ),
+    "Add leading zeros to Extra numbers": (
+        "Añadir ceros iniciales a los números de extras",
+        "Ajouter des zéros devant les numéros des suppléments",
+    ),
+    "Use edited source instead of file": (
+        "Usar el código editado en lugar del archivo",
+        "Utiliser le code modifié à la place du fichier",
+    ),
+    "Load": ("Cargar", "Charger"),
+    "Include local catalog path in $$FILEPATH": (
+        "Incluir la ruta local del catálogo en $$FILEPATH",
+        "Inclure le chemin local du catalogue dans $$FILEPATH",
+    ),
+    "Export selected": ("Exportar la pestaña seleccionada", "Exporter l’onglet sélectionné"),
+    "Export both": ("Exportar ambas", "Exporter les deux"),
+    "HTML template": ("Plantilla HTML", "Modèle HTML"),
+    "Choose a valid Extra number.": (
+        "Elige un número de extra válido.",
+        "Choisissez un numéro de supplément valide.",
+    ),
+    "Clipboard unavailable. Use Save As.": (
+        "Portapapeles no disponible. Usa Guardar como.",
+        "Presse-papiers indisponible. Utilisez Enregistrer sous.",
+    ),
     "The movie changed. Review the files again.": (
         "La película cambió. Vuelve a revisar los archivos.",
         "Le film a changé. Vérifiez à nouveau les fichiers.",

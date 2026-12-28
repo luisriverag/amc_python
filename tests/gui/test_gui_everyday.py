@@ -191,8 +191,9 @@ def read_clipboard(window) -> Image.Image:
 
 def test_charts_and_small_pictures_reach_other_programs(window):
     if window.tk.call("tk", "windowingsystem") != "x11":
-        assert not copy_png(window, Image.new("RGB", (2, 2)))
-        return
+        # The cross-process reader below is X11-specific. Other backends have
+        # their own tests without overwriting a developer's OS clipboard.
+        pytest.skip("requires X11 clipboard selection")
     statistics = StatisticsWindow(window)
     button = statistics.copy_picture
     assert button.instate(["disabled"])

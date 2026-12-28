@@ -224,3 +224,83 @@ def test_save_as_continues_editing_new_file(real_root, tmp_path, monkeypatch):
     editor.save(close=False)
     assert copy.read_bytes().startswith(b"// another edit\n// my copy")
     assert path.read_bytes() == SCRIPT
+
+
+def test_repeat_matching_script_fields(real_root, tmp_path, monkeypatch):
+    window, dialog = _script_manager(
+        real_root,
+        tmp_path,
+        monkeypatch,
+        {"sample.ifs": SCRIPT},
+        [Movie(title="Moon", director="Jones"), Movie(title="Alien", year=2003)],
+    )
+    dialog.destroy()
+    manager = ScriptManager(window, lookup=True)
+    manager.run_saved()
+    choices = manager.choices
+    assert choices.single.get()
+    choices.set_rows([f"1:{choices.labels[1].index('Year')}"], False)
+    with patch("tkinter.messagebox.showinfo") as info:
+        _press_key(real_root, choices.table, "<F1>")
+        assert "Repeat checked fields" in info.call_args.args[1]
+    choices.review_menu.invoke("Repeat checked fields")
+    assert not choices.single.get()
+    for number in (2, 3):
+        assert [choices.labels[number][i] for i in choices.checked[number]] == ["Comments"]
+    assert window.service.catalog.get(2).comments != "Edited"
+    manager.apply()
+    assert window.service.catalog.get(2).comments == "Edited"
+    assert window.service.catalog.get(2).director == "Jones"
+    assert window.service.catalog.get(2).year != 2003
+
+
+def test_saved_script_editor_review_and_save(real_root, tmp_path, monkeypatch):
+    window, dialog = _script_manager(real_root, tmp_path, monkeypatch, {"sample.ifs": SCRIPT})
+    dialog.destroy()
+    path = tmp_path / "Scripts" / "sample.ifs"
+    manager = ScriptManager(window)
+    editor = ScriptEditor(manager, path)
+    editor.code.insert("1.0", "{ revision }")
+    editor.file_menu.invoke("Save")
+    assert path.read_bytes().startswith(b"{ revision }")
+    editor.run()
+    assert editor.tabs.tab("current", "text") == "Preview"
+    with patch("tkinter.messagebox.showinfo") as info:
+        editor.menu.invoke("Help")
+        assert "Repeat checked fields" in info.call_args.args[1]
+    editor.tabs.select(editor.page)
+    editor.code.edit_undo()
+    real_root.update()
+    assert editor.review_page is None and not manager.current_previews
+    assert window.service.catalog.get(1).director == "Scott"
+
+
+def test_original_script_help_topics(real_root, tmp_path, monkeypatch):
+    from amc.gui_script_tools import original_help
+
+    windows = tmp_path / "Windows"
+    windows.mkdir()
+    viewer = windows / "hh.exe"
+    viewer.touch()
+    help_file = tmp_path / "English.chm"
+    help_file.touch()
+    monkeypatch.setenv("SystemRoot", str(windows))
+    with (
+        patch("tkinter.filedialog.askopenfilename", return_value=str(help_file)) as choose,
+        patch("tkinter.messagebox.askyesno", return_value=False) as trust,
+        patch("amc.gui_script_tools.subprocess.Popen") as launch,
+        patch("tkinter.messagebox.showerror") as error,
+    ):
+        original_help(real_root, technical=False)
+        launch.assert_not_called()
+        assert trust.call_args.kwargs["default"] == "no"
+        trust.return_value = True
+        for technical, page in ((True, "1073"), (False, "1080")):
+            original_help(real_root, technical=technical)
+            launch.assert_called_with(
+                [str(viewer), "-mapid", page, str(help_file.resolve())], cwd=windows
+            )
+        choose.return_value = str(viewer)
+        original_help(real_root, technical=False)
+        error.assert_called_once()
+        assert launch.call_count == 2

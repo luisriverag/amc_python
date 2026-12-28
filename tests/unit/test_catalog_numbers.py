@@ -209,3 +209,23 @@ def test_work_on_many_movies_does_not_read_the_whole_catalog_each_time(monkeypat
         catalog.remove(number)
     assert catalog._keys is keys  # The list of numbers was never read again.
     assert passes == 0
+
+
+def test_add_cannot_displace_to_an_occupied_number_or_shift_past_limit(tmp_path):
+    service = CatalogService(tmp_path / "movies.json")
+    service.add_many([Movie(title="First"), Movie(title="Second")])
+    service.add(Movie(title="Last"), number=2147483647)
+    before = state(service.catalog)
+    for policy in (
+        {"number": 1},
+        {"number": 1, "displace_to": 1},
+        {"number": 1, "displace_to": 2},
+        {"number": 1, "displace_to": 3, "shift": True},
+        {"number": 2147483647, "shift": True},
+        {"shift": True},
+    ):
+        with pytest.raises(ValueError):
+            service.add(Movie(title="New"), **policy)
+        assert state(service.catalog) == before == state(load(service.path))
+    service.undo()
+    assert state(service.catalog) == before[:-1]

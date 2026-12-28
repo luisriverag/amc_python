@@ -66,8 +66,10 @@ window. **Edit query** opens the same controls in a separate dialog. Select
 the columns to return and specify a listed table.
 Use **Insert field** to quote a column name in **WHERE**. Enter up to three comparisons,
 using either AND or OR. For example, enter `year >= 1980 AND title CONTAINS 'Alien'`.
-Use double quotes around column names with spaces and double a single quote
-inside text. Choose a **Sort order** field and direction and optionally set
+Use double quotes or Access brackets around column names with spaces.
+Double a single quote inside text. **FROM** accepts a listed name with or
+without brackets. **WHERE** accepts a literal substring between asterisks,
+such as `[Movie Title] LIKE '*Alien*'`. Other LIKE patterns are unavailable. Choose a **Sort order** field and direction and optionally set
 **Row limit** from 1 to 50,000. **Preview SQL** checks the draft without running it
 or changing the saved controls. In the inline editor F5 previews the draft,
 **Apply** updates the controls and **Run query** or Ctrl+Enter validates the

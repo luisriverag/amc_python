@@ -133,6 +133,8 @@ html:is([data-text-scale="125"],[data-text-scale="150"]) #catalog-keyboard #sele
   html:is([data-text-scale="125"],[data-text-scale="150"]) #catalog-keyboard .selection-panel {justify-content:space-between}
   html:is([data-text-scale="125"],[data-text-scale="150"]) #catalog-keyboard .selection-panel summary {min-height:44px;line-height:1.3}
   html:is([data-text-scale="125"],[data-text-scale="150"]) #catalog-keyboard .selection-toggle {padding:.2rem;font-size:.8rem}
+  #catalog-keyboard .poster-grid .card>a[id^="movie-"] {display:grid;align-content:center;min-height:44px}
+  #catalog-keyboard .catalog-filters:not(.condensed) #filter-layout {margin-bottom:.5rem}
   #catalog-keyboard .layout-switch {display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
   #catalog-keyboard .catalog-filters .layout-switch button {font-size:.84rem;padding:.25rem .08rem;overflow-wrap:anywhere}
   html:is([data-text-scale="125"],[data-text-scale="150"]) header.catalog-header :is(#menu-toggle,#tools-toggle) {white-space:normal;line-height:1.15;padding:.3rem .15rem;overflow-wrap:anywhere}

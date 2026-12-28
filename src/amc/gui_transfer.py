@@ -41,7 +41,9 @@ if TYPE_CHECKING:
 
 
 _PROGRAM_FILES = "*.xml *.gcs *.nfo"
-_CATALOG_FILES = f"*.json *.csv *.tsv *.txt *.amc *.db *.sqlite *.sqlite3 *.db3 {_PROGRAM_FILES}"
+_CATALOG_FILES = (
+    f"*.json *.csv *.tsv *.txt *.amc *.db *.sqlite *.sqlite3 *.db3 *.mdb *.accdb {_PROGRAM_FILES}"
+)
 
 
 def import_wizard(window: CatalogWindow) -> None:
@@ -115,7 +117,7 @@ def import_wizard(window: CatalogWindow) -> None:
             summary.configure(
                 text=local(
                     dialog,
-                    "SQLite or PostgreSQL"
+                    "SQLite, Access or PostgreSQL"
                     if key == "database"
                     else "Select media files or scan a folder.",
                 )
@@ -180,10 +182,10 @@ def import_catalog(self: CatalogWindow) -> None:
 
 def _review_file(self: CatalogWindow, selected: str) -> None:
     """Read a file and show the review. Nothing changes before the user accepts it."""
+    from . import access_import, web_sqlite
     from .gui_database import DatabaseImport
-    from .web_sqlite import SUFFIXES
 
-    if Path(selected).suffix.casefold() in SUFFIXES:
+    if Path(selected).suffix.casefold() in web_sqlite.SUFFIXES | access_import.SUFFIXES:
         DatabaseImport(self, Path(selected))
         return
     headers: dict[str, str] = {}

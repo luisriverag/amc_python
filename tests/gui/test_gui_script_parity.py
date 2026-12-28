@@ -81,4 +81,9 @@ def test_debug_draft_and_keep_watch_names(real_root, tmp_path, monkeypatch):
         assert editor.dialog.winfo_exists()
         editor.run(cursor=True)
     assert values == ["'Draft'", "'Draft'"]
-    assert manager.current_previews
+    assert not manager.current_previews
+    assert editor.tabs.tab("current", "text") == "Preview"
+    assert window.service.catalog.get(1).director == "Scott"
+    _buttons(editor.review_page)["Apply"].invoke()
+    assert window.service.catalog.get(1).comments == "Draft"
+    assert editor.dialog.winfo_exists() and editor.review_page is None

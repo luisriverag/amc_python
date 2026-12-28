@@ -303,3 +303,31 @@ def test_import_review_maps_columns_to_custom_fields(real_root, tmp_path):
     # A saved map can name a field that another catalog does not have.
     saved = make_map("", {"Place": "custom:Gone"})
     assert fitted_columns(saved.columns, {"Place": "title"}, metadata) == {"Place": "extras"}
+
+
+def test_structure_reviews_values_before_delete(real_root, tmp_path):
+    window = _open_window(real_root, tmp_path)
+    _add_field(window, kind="ftString")
+    service = window.service
+    service.replace(
+        1, with_custom_values(service.catalog.get(1), service.catalog.metadata, {"Shelf": "A1"})
+    )
+    service.add(Movie(title="Empty"))
+    owner = FieldDefinitionsDialog(window)
+    owner.structure()
+    [dialog] = _toplevels(owner.dialog)
+    _check(dialog, "Delete field and all values").invoke()
+    before = window.path.read_bytes()
+    _buttons(dialog)["Review movies"].invoke()
+    [review] = _toplevels(dialog)
+    [grid] = _treeviews(review)
+    [row] = grid.get_children()
+    assert grid.item(row, "values") == ("#1  Alien", "A1", "")
+    _buttons(review)["Close"].invoke()
+    assert window.path.read_bytes() == before and window.grab_current() is dialog
+    with patch("tkinter.messagebox.askokcancel", return_value=True) as confirm:
+        _buttons(dialog)["Preview…"].invoke()
+    assert "Values that will be deleted: 1." in confirm.call_args.args[1]
+    assert not _values(window)
+    service.undo()
+    assert _values(window) == {"Shelf": "A1"}

@@ -307,3 +307,61 @@ def test_preview_context_menu(real_root, tmp_path):
     menu.invoke("Two pages")
     menu.invoke("Refresh")
     assert viewer.winfo_exists()
+
+
+def test_print_selected_without_save(real_root, tmp_path):
+    from pathlib import Path
+    from urllib.parse import urlparse
+    from urllib.request import url2pathname
+
+    w = _open_window(real_root, tmp_path)
+    w.service.add_many([Movie(title=f"Film {number}") for number in range(75)])
+    w.print_preview()
+    dialog = _toplevels(real_root)[0]
+    _buttons(dialog)["Preview"].invoke()
+    panel = _toplevels(dialog)[0]
+    _buttons(panel)["Current page"].invoke()
+    with (
+        patch("webbrowser.open", return_value=True) as browser,
+        patch("tkinter.filedialog.asksaveasfilename") as pick,
+    ):
+        _buttons(panel)["Print…"].invoke()
+        pick.assert_not_called()
+        path = Path(url2pathname(urlparse(browser.call_args.args[0]).path))
+        document = path.read_text(encoding="utf-8")
+        assert "window.print()" in document and document.count('<section class="sheet">') == 1
+        assert "Film 74<" not in document
+    _buttons(panel)["Close"].invoke()
+    assert not path.exists()
+
+
+def test_designer_paper_and_native_mode(real_root, tmp_path):
+    w = _open_window(real_root, tmp_path)
+    with patch("amc.gui_print.sys") as system:
+        system.platform = "win32"
+        w.print_preview()
+        dialog = _toplevels(real_root)[0]
+        for action in ("Cancel", "Apply"):
+            _buttons(dialog)["Report designer"].invoke()
+            editor = _toplevels(dialog)[0]
+            options = [c for c in _descendants(editor) if isinstance(c, ttk.Combobox)]
+            next(c for c in options if c.get() == "A4").set("A5")
+            next(c for c in options if c.get() == "14").set("20")
+            next(c for c in options if c.get() == "Portrait").set("Landscape")
+            _buttons(editor)[action].invoke()
+            assert _labeled_widget(dialog, "Paper").get() == ("A5" if action == "Apply" else "A4")
+        assert _labeled_widget(dialog, "Margin (mm)").get() == "20"
+        assert _labeled_widget(dialog, "Orientation").get() == "Landscape"
+        switch = next(
+            c
+            for c in _descendants(dialog)
+            if isinstance(c, ttk.Checkbutton) and "AMCReport" in c.cget("text")
+        )
+        switch.invoke()
+        program = tmp_path / "AMCReport.exe"
+        with patch("amc.gui_report_layout.native_designer", return_value=program) as native:
+            _buttons(dialog)["Report designer"].invoke()
+            assert native.call_args.args[-1] is None
+            _buttons(dialog)["Report designer"].invoke()
+            assert native.call_args.args[-1] == program
+            assert not _toplevels(dialog)

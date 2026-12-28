@@ -323,3 +323,130 @@ def test_exchange_toolbar_menu(real_root, tmp_path):
     assert not w._share_movie.get()
     menu.invoke(3)
     assert w._share_movie.get()
+
+
+def test_copy_current_from_selection(real_root, tmp_path):
+    w = _open_window(real_root, tmp_path)
+    w.service.add(Movie(title="Arrival", picture="cover.jpg"))
+    w.refresh()
+    w.table.selection_set("1", "2")
+    w.table.focus("2")
+    w._share_movie.set(True)
+    with (
+        patch.object(ctypes, "windll", MagicMock(), create=True),
+        patch("amc.movie_clipboard._copy_windows_bytes", return_value=True) as publish,
+        patch(
+            "amc.movie_clipboard.encode_clipboard_movie",
+            side_effect=lambda m, f, _: encode_clipboard_movie(m, f),
+        ),
+        patch("tkinter.messagebox.askokcancel", return_value=False) as confirm,
+    ):
+        w.copy_movies()
+        assert "#2" in confirm.call_args.args[1] and "Arrival" in confirm.call_args.args[1]
+        publish.assert_not_called()
+        confirm.return_value = True
+        w.copy_movies()
+        assert decode_clipboard_movie(publish.call_args.args[-1]).original_title == "Arrival"
+        assert [m.title for m in w._clipboard] == ["Alien", "Arrival"]
+        assert w._share_movie.get()
+        w.table.selection_set("1")
+        with patch(
+            "amc.movie_clipboard._read_windows_bytes", return_value=publish.call_args.args[-1]
+        ):
+            paste_fields_window(w)
+        tree = next(c for c in _descendants(_toplevels(w)[-1]) if isinstance(c, ttk.Treeview))
+        assert any(tree.item(i, "values")[3] == "cover.jpg" for i in tree.get_children())
+        assert len(w._clipboard) == 2
+
+
+def test_remember_paste_fields(real_root, tmp_path):
+    from amc.preferences import load_preferences
+
+    w = _open_window(real_root, tmp_path)
+    w.service.add(Movie(title="Other", director="Lee", year=1990))
+    w.refresh()
+    w.table.selection_set("1", "2")
+
+    def review(source):
+        paste_fields_window(w, external=source)
+        dialog = _toplevels(w)[-1]
+        tree = next(c for c in _descendants(dialog) if isinstance(c, ttk.Treeview))
+        remember = next(
+            c
+            for c in _descendants(dialog)
+            if isinstance(c, ttk.Checkbutton) and "Remember" in str(c["text"])
+        )
+        return dialog, tree, remember
+
+    dialog, tree, remember = review(Movie(9, title="New", director="A", year=2020))
+    remember.invoke()
+    # Only the director is selected across both rows.
+    tree.selection_set(
+        [
+            i
+            for i in tree.get_children()
+            if tree.item(i, "values")[1] == "director"
+            or tuple(tree.item(i, "values")[:2]) == ("1", "year")
+        ]
+    )
+    with patch("tkinter.messagebox.askokcancel", return_value=True):
+        _buttons(dialog)["Apply Selected"].invoke()
+    assert load_preferences(w.preferences_path).paste_fields == ("director",)
+    w.table.selection_set("1", "2")
+    dialog, tree, remember = review(Movie(9, title="Another", year=1998))
+    assert not tree.selection()
+    dialog.destroy()
+    dialog, tree, remember = review(Movie(9, title="Another", director="B", year=1998))
+    assert [tree.item(i, "values")[1] for i in tree.selection()] == ["director", "director"]
+    remember.invoke()
+    with patch("tkinter.messagebox.askokcancel", return_value=True):
+        _buttons(dialog)["Apply Selected"].invoke()
+    assert not load_preferences(w.preferences_path).paste_fields
+
+
+@pytest.mark.parametrize("mode,expected", [("move", [3, 2, 1]), ("shift", [2, 3, 1])])
+def test_add_number_conflict(real_root, tmp_path, mode, expected):
+    from amc.storage import load
+
+    w = _open_window(real_root, tmp_path)
+    w.service.add(Movie(title="B"))
+    w.service.enable_identities()
+    original = w.service.catalog.movie_id(1)
+    w.refresh()
+    w._set_options(ask_number=True)
+
+    def choose():
+        dialog = _toplevels(real_root)[0]
+        try:
+            field = next(c for c in _descendants(dialog) if isinstance(c, ttk.Spinbox))
+            field.set("1")
+            assert _buttons(dialog)["OK"].instate(["disabled"])
+            next(
+                c
+                for c in _descendants(dialog)
+                if isinstance(c, ttk.Radiobutton) and str(c["value"]) == mode
+            ).invoke()
+            _buttons(dialog)["OK"].invoke()
+        finally:
+            if dialog.winfo_exists():
+                dialog.destroy()
+
+    for save in (False, True):
+        w.after(60, choose)
+        w.add()
+        editor = _toplevels(real_root)[0]
+        assert [m.number for m in load(w.path)] == [1, 2]
+        if not save:
+            editor.destroy()
+            continue
+        entry = next(c for c in _descendants(editor) if c.winfo_class() == "TEntry")
+        entry.insert(0, "Added")
+        with patch.object(w, "_movie_added"):
+            _buttons(editor)["Save"].invoke()
+    catalog = load(w.path)
+    assert [m.number for m in catalog] == expected
+    assert catalog.movie_id(expected[0]) == original
+    assert catalog.get(1).title == "Added"
+    w.service.undo()
+    assert [m.number for m in load(w.path)] == [1, 2]
+    assert w.service.catalog.movie_id(1) == original

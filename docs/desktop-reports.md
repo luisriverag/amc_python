@@ -14,7 +14,7 @@ zoom and first or last page commands.
 | First or last page | Ctrl+Home or Ctrl+End |
 | Previous or next page | Page Up or Page Down |
 | Go to a page | Ctrl+G, page number, Enter |
-| Save the selected pages for printing | Ctrl+P |
+| Open browser printing for the selected pages | Ctrl+P |
 | Zoom in or out | Ctrl+Page Up or Ctrl+Page Down |
 | Return to report settings | Escape |
 
@@ -23,8 +23,13 @@ the window. For a fixed zoom, enter a percentage from 25 to 400 and press
 Enter. The plus and minus buttons adjust the zoom by ten percentage points.
 
 To print part of the report, enter **From page** and **To page** in the viewer.
-**Current page** selects the first visible sheet. Choose **Save and Preview**
-or press Ctrl+P, choose a separate HTML file, then print from the browser.
+**Current page** selects the first visible sheet. Choose **Print…** or press
+Ctrl+P in the viewer to open your browser’s print dialog. Confirm the printer,
+preview and paper size there. Keep the viewer open until printing finishes.
+Closing the viewer removes the temporary HTML copy. The browser may keep a
+history entry or a cached copy. Use **Save and Preview** to keep an HTML
+file or if your browser blocks automatic printing.
+
 The file contains only the selected sheets, with the original page numbers
 if enabled and a page break between sheets. The movie count still refers to
 the entire report. **Refresh** resets the range to all sheets.
@@ -88,15 +93,19 @@ edit its heading, width and alignment. Edit the report heading, page
 header or footer above the sample. Press Enter or leave the field to refresh
 the preview. **Page numbers** toggles the footer counter.
 Try different typefaces, sizes, grid lines, shading and grouping in the
-sample. Select **New page per group** to separate groups in the full preview.
+sample. Set the paper size, margin and orientation in the same window and
+check the page breaks after applying. Select **New page per group** to separate groups in the full preview.
 **Apply** transfers these changes to the report settings. **Cancel** leaves them
 unchanged.
 
 ## Use the original designer on Windows
 
-F4 always opens the built-in designer first. For native FreeReport objects,
-choose **Open in AMCReport…**, locate `AMCReport.exe` in your original AMC
-installation and check both paths before confirming. Only use trusted
+F4 opens the built-in designer by default. For native FreeReport objects,
+choose **Open in AMCReport…** there. To make the **Report designer** button
+and F4 open the original designer directly, enable **Use AMCReport for F4
+in this window** in Print Preview. Choose `AMCReport.exe` from your AMC
+installation. The selection lasts until this window closes. Check the
+program and template paths before confirming each launch. Only use trusted
 programs and templates. The external program can execute template scripts.
 
 AMCReport opens the selected `.frf` on disk, or starts in the templates folder

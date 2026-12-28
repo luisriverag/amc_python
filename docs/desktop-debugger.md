@@ -24,6 +24,13 @@ the preview or starting another run discards the old results.
 Drafts do not save script options or export files. Save and run again to
 use those features.
 
+When you start a saved script from the editor with **Show results** on,
+**Preview** opens next to the source and debugger tabs. Switch back to
+**Edit Script** to inspect the code without losing the proposed changes.
+A saved run that stages file exports or has **Show results** off returns
+to the manager so you can use its file and summary controls.
+
+**File → Save** or Ctrl+S writes the current file and keeps the editor open.
 **Save As…** switches to the new copy with the same undo history and
 separate watches and breakpoints. Subsequent Ctrl+S writes the new file.
 
@@ -36,6 +43,13 @@ the movie scope. F1 explains the active mode or script properties tab.
 Shift+F1 opens this online guide. In the editor it jumps to execution
 instructions, and in Properties it opens the option instructions. F1 also
 works inside the option and parameter editors and the separate script list.
+
+On Windows, Ctrl+F1 opens original AMC Help. Select a local language file
+such as `Languages/English.chm` from your AMC installation. Only approve
+files you trust because compiled help can run code. The manager and list
+request AMC topic 1080. The source and Properties editors request topic
+1073. AMC Python includes its own F1 help on every platform and does not
+distribute the compiled files.
 
 **Preferences → Network and scripts** can automatically preview the last
 installed script for the selected movies on lookup. It runs the same
@@ -75,6 +89,14 @@ The **Review movies** menu also works in the full batch view.
 and continue** clears them. **Keep remaining movies** checks the current
 movie and every movie below it. To keep a partial selection, change the
 individual checkboxes and use **Next**. Only **Apply** writes the batch.
+
+To reuse just the checked fields, select the current movie and choose
+**Review movies → Repeat checked fields**. This replaces the checks on
+later movies with the same fields wherever the script proposed a nonempty
+value. Each movie keeps its own proposed values. Inspect pictures, Extras,
+movie numbers and removals separately. These are unchecked on later movies.
+The current and earlier movies keep their checks. Press F1 in the review
+for a reminder.
 
 In the script editor, F5 marks a line with a red dot. F9 starts a preview,
 F4 runs to the cursor and F8 starts at the first statement. Ctrl+S saves a user
@@ -127,8 +149,23 @@ quotes strings in Pascal notation and shows a question mark for an
 unavailable value. Check breakpoint
 positions after inserting or removing lines.
 
-At completion, review the proposed changes in the manager. **Apply** saves
+At completion, review the proposed changes in the editor or manager. **Apply** saves
 the checked changes. Network requests already approved and sent cannot be
 undone by stopping the preview. For repeatable offline runs, use **Open
 Recording…**. See the [desktop guide](gui.md#amc-script-manager) for permissions,
 script settings and file handling.
+
+
+## Virtual working directory
+
+A script starts in `C:\AMC\Catalogs` in its virtual Windows file tree.
+`SetCurrentDir('Sub')` returns true for an existing virtual folder. After a
+successful change, `GetCurrentDir`, `ExpandFileName` and relative file
+commands use that folder. Approved file aliases and relative catalog picture
+links keep their original locations. A skipped or failed movie rolls back
+its working directory change along with its staged exports. The next
+independent run starts in the catalog folder again.
+
+The script can only read approved inputs and its own staged files. It can
+only write approved output names. Changing directories never changes the
+desktop application's working directory or grants access to the host disk.

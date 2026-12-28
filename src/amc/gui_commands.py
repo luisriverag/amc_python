@@ -229,19 +229,20 @@ def ask_number(
     hint.grid(row=2, columnspan=3, pady=8, sticky="w")
     options = ttk.Frame(body)
     options.grid(row=3, columnspan=3, sticky="w")
+    choices = [
+        ("move", "Give the other movie a free number"),
+        ("shift", "Shift numbers to the next free number"),
+    ]
     if current:
-        for key, label in (
-            ("swap", "Swap numbers"),
-            ("move", "Give the other movie a free number"),
-            ("shift", "Shift numbers to the next free number"),
-        ):
-            ttk.Radiobutton(options, text=local(window, label), variable=shift, value=key).pack(
-                anchor="w"
-            )
+        choices.insert(0, ("swap", "Swap numbers"))
     else:
         ttk.Checkbutton(
             body, text=local(window, "Use automatic numbering next time"), variable=automatic
-        ).grid(row=4, columnspan=3, sticky="w")
+        ).grid(row=6, columnspan=3, sticky="w")
+    for key, label in choices:
+        ttk.Radiobutton(options, text=local(window, label), variable=shift, value=key).pack(
+            anchor="w"
+        )
 
     alternate = ttk.Spinbox(body, from_=1, to=maximum, textvariable=destination, width=12)
     alternate.grid(row=4, columnspan=3, sticky="w", padx=20)
@@ -261,7 +262,7 @@ def ask_number(
         dialog.destroy()
 
     actions = ttk.Frame(body)
-    actions.grid(row=6, columnspan=3, sticky="e", pady=(10, 0))
+    actions.grid(row=7, columnspan=3, sticky="e", pady=(10, 0))
     ttk.Button(actions, text=local(window, "Cancel"), command=dialog.destroy).pack(
         side="left", padx=6
     )
@@ -324,11 +325,11 @@ def ask_number(
             if collision
             else ""
         )
-        if collision and current:
+        if collision:
             options.grid()
         else:
             options.grid_remove()
-        allowed = 0 < number <= maximum and (not collision or bool(current and shift.get()))
+        allowed = 0 < number <= maximum and (not collision or bool(shift.get()))
         alternate.grid_remove()
         rows = []
 
@@ -336,9 +337,10 @@ def ask_number(
             title = shown_title(used[old]).replace("\n", " ")
             rows.append(f"#{old} → #{new}  {title[:48]}")
 
-        if current and number != current and allowed:
-            move(current, number)
-            if shift.get() == "swap":
+        if number != current and allowed:
+            if current:
+                move(current, number)
+            if current and shift.get() == "swap":
                 move(number, current)
             elif shift.get() == "move":
                 alternate.grid()
@@ -375,7 +377,7 @@ def ask_number(
         control.bind("<Control-Up>", lambda _: jump(1))
         control.bind("<Control-Down>", lambda _: jump(-1))
     ttk.Label(body, text=local(window, "Ctrl+↑ / Ctrl+↓   Next / previous free number")).grid(
-        row=7, columnspan=3, sticky="w"
+        row=8, columnspan=3, sticky="w"
     )
 
     def find_free(_event: tk.Event) -> str:

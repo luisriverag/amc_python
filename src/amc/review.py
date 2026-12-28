@@ -17,6 +17,7 @@ from .translations import local
 if TYPE_CHECKING:
     from .gui import CatalogWindow
     from .model import Movie
+    from .movie_clipboard import PublishedMovie
 
 from .maintenance import PROTECTED, merge_preview, scan_health
 from .texts import local_error
@@ -885,18 +886,83 @@ def structure_window(parent: CatalogWindow, editor: tk.Toplevel, field) -> None:
         dialog, text=local(dialog, "Delete field and all values"), variable=remove
     ).grid(row=5, columnspan=2)
 
-    def preview():
+    def review_values(changes):
+        from .title_display import shown_title
+
+        panel = tk.Toplevel(dialog)
+        panel.transient(dialog)
+        panel.title(f"{local(panel, 'Review movies')} — {field.tag} ({len(changes)})")
+        grid = ttk.Treeview(panel, columns=("Movie", "Before", "After"), show="headings", height=12)
+        for name in grid["columns"]:
+            grid.heading(name, text=local(panel, name))
+        scroll = ttk.Scrollbar(panel, command=grid.yview)
+        grid.configure(yscrollcommand=scroll.set)
+        grid.grid(row=0, column=0, sticky="nsew")
+        scroll.grid(row=0, column=1, sticky="ns")
+        panel.columnconfigure(0, weight=1)
+        panel.rowconfigure(0, weight=1)
+        for number, before, after in changes:
+            title = shown_title(source.get(number))
+            grid.insert("", "end", values=(f"#{number}  {title}", before, after))
+
+        detail = tk.Text(panel, width=48, height=5, wrap="word", state="disabled", padx=6, pady=4)
+        detail.grid(row=1, column=0, sticky="ew")
+        detail_scroll = ttk.Scrollbar(panel, command=detail.yview)
+        detail_scroll.grid(row=1, column=1, sticky="ns")
+        detail.configure(yscrollcommand=detail_scroll.set)
+
+        def describe(event=None):
+            if not grid.selection():
+                return
+            _, before, after = changes[grid.index(grid.selection()[0])]
+            detail.configure(state="normal")
+            detail.delete("1.0", "end")
+            detail.insert(
+                "1.0",
+                "{}\n{}\n\n{}\n{}".format(
+                    local(panel, "Before"), before, local(panel, "After"), after
+                ),
+            )
+
+            detail.configure(state="disabled")
+
+        grid.configure(selectmode="browse")
+        grid.bind("<<TreeviewSelect>>", describe)
+        first = grid.get_children()[0]
+        grid.selection_set(first)
+        grid.focus(first)
+
+        def close(event=None):
+            panel.destroy()
+            dialog.grab_set()
+            review.focus_set()
+
+        ttk.Button(panel, text=local(panel, "Close"), command=close).grid(row=2, sticky="e", pady=6)
+        panel.bind("<Escape>", close)
+        panel.protocol("WM_DELETE_WINDOW", close)
+        make_modal(panel, focus=grid)
+
+    def preview(*, values_only=False):
         try:
             plan = plan_field_change(
                 source,
                 field,
                 tag=tag.get(),
                 kind=CUSTOM_FIELD_TYPES.get(kind.get(), kind.get()),
-                position=int(position.get()),
+                position=field.index + 1 if remove.get() else int(position.get()),
                 fill=fill.get(),
                 default=default.get(),
                 remove=remove.get(),
             )
+
+            if values_only:
+                if plan.changes:
+                    review_values(plan.changes)
+                else:
+                    messagebox.showinfo(
+                        local(dialog, "Review movies"), local(dialog, "No changes."), parent=dialog
+                    )
+                return
 
             def tr(message, **values):
                 return local(dialog, message).format(**values)
@@ -945,11 +1011,15 @@ def structure_window(parent: CatalogWindow, editor: tk.Toplevel, field) -> None:
         editor.destroy()
         parent._toggle_custom_columns()
 
+    review = ttk.Button(
+        dialog, text=local(dialog, "Review movies"), command=partial(preview, values_only=True)
+    )
+    review.grid(row=6, column=0, columnspan=2, pady=4)
     ttk.Button(dialog, text=local(dialog, "Cancel"), command=dialog.destroy).grid(
-        row=6, column=0, pady=8
+        row=7, column=0, pady=8
     )
     ttk.Button(dialog, text=local(dialog, "Preview…"), command=preview).grid(
-        row=6, column=1, pady=8
+        row=7, column=1, pady=8
     )
     dialog.bind("<Escape>", lambda event: dialog.destroy())
     make_modal(dialog, focus=tag)
@@ -1047,7 +1117,7 @@ def _review_paste_movies(
 
 
 def paste_fields_window(
-    parent: CatalogWindow, *, external: Movie | None = None, private: bool = False
+    parent: CatalogWindow, *, external: Movie | None = None, published: PublishedMovie | None = None
 ) -> None:
     from dataclasses import replace
 
@@ -1056,27 +1126,33 @@ def paste_fields_window(
     from .movie_clipboard import expand_links
     from .supplementary import copy_extras, paste_extras, remove_extras, supplementary_rows
 
-    if external is None and not private and parent._share_movie.get():
-        from .movie_clipboard import exchange
-
-        exchange(parent, copy=False)
-        return
-    if external is None and len(parent._clipboard) != 1:
-        return
-    movie_copy = external or parent._clipboard[0]
-    if external is None and parent._clipboard_dir != parent.path.resolve().parent:
-        movie_copy = expand_links(movie_copy, parent._clipboard_dir)
-    source = movie_copy.to_dict()
-    targets = {movie.number: movie for movie in parent.selected_movies()}
-    metadata = parent.service.catalog.metadata
-    custom = (
-        parent._copied_custom
-        if external is None
-        else {
+    if external is not None:
+        movie_copy = external
+        custom = {
             record["tag"]: record["value"]
             for record in external.extras.get("native_custom_values", [])
         }
-    )
+    else:
+        if published:
+            movie_copy, folder, custom = published.movie, published.folder, published.custom
+        elif parent._share_movie.get():
+            from .movie_clipboard import exchange
+
+            exchange(parent, copy=False)
+            return
+        elif len(parent._clipboard) == 1:
+            movie_copy, folder, custom = (
+                parent._clipboard[0],
+                parent._clipboard_dir,
+                parent._copied_custom,
+            )
+        else:
+            return
+        if folder != parent.path.resolve().parent:
+            movie_copy = expand_links(movie_copy, folder)
+    source = movie_copy.to_dict()
+    targets = {movie.number: movie for movie in parent.selected_movies()}
+    metadata = parent.service.catalog.metadata
     records = copy_extras(movie_copy, range(len(supplementary_rows(movie_copy))))
     linked_cover = bool(external and external.picture)
     if external is not None:
@@ -1132,6 +1208,16 @@ def paste_fields_window(
     )
     tree.configure(selectmode="extended")
 
+    # Remember names only. Never preselect clears, removals or positional Extras.
+    remembered = set(parent._preferences.paste_fields)
+    remember = tk.BooleanVar(dialog, value=bool(remembered))
+    tree.selection_set(
+        [
+            str(i)
+            for i, (_, key, _, value) in enumerate(rows)
+            if key in remembered and value not in ("", None) and not key.startswith("Extra #")
+        ]
+    )
     show_removals = tk.BooleanVar(dialog)
 
     def toggle_removals() -> None:
@@ -1256,6 +1342,18 @@ def paste_fields_window(
                 local(dialog, "Paste Selected Fields"), local_error(dialog, exc), parent=dialog
             )
             return
+        # A partial choice in one batch must not silently expand to every movie
+        # on the next paste. Preserve choices for fields absent from this review.
+        if remember.get():
+            picked = set(tree.selection())
+            available = {row[1] for row in rows[:normal] if not row[1].startswith("Extra #")}
+            omitted = {row[1] for i, row in enumerate(rows[:normal]) if str(i) not in picked}
+            saved = tuple(sorted((remembered | available) - omitted))
+        else:
+            saved = ()
+        if saved != parent._preferences.paste_fields:
+            parent._preferences = replace(parent._preferences, paste_fields=saved)
+            parent._save_preferences()
         dialog.destroy()
         parent.refresh()
 
@@ -1278,6 +1376,12 @@ def paste_fields_window(
             variable=show_removals,
             command=toggle_removals,
         ).pack(side="left")
+
+    ttk.Checkbutton(
+        dialog,
+        text=local(dialog, "Remember selected fields for future pastes"),
+        variable=remember,
+    ).pack(anchor="w", padx=8)
 
     def invert() -> None:
         selected = set(tree.selection())

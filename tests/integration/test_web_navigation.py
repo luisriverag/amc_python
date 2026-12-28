@@ -52,6 +52,9 @@ def test_poster_grid_and_tablet(workspace):
     page.keyboard.press("Shift+ArrowDown")
     assert page.locator("input[form=batch-selection]:checked").count() == columns + 1
     assert page.evaluate("document.documentElement.scrollHeight <= innerHeight+2")
+    page.set_viewport_size({"width": 390, "height": 800})
+    assert page.locator(".poster-grid a#movie-1").bounding_box()["height"] >= 44
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.set_viewport_size({"width": 850, "height": 800})
     page.goto(base + "/")
     assert page.locator("tbody tr").first.bounding_box()["y"] < 650

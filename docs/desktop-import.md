@@ -2,15 +2,44 @@
 
 ## Import a database
 
-1. Open **File → Import Database**. Use **Browse** to choose a closed SQLite file, or select a configured source. **File → Import Catalog** also recognizes `.sqlite`, `.sqlite3`, `.db` and `.db3`.
+1. Open **File → Import Database**. Use **Browse** to choose a closed SQLite or Access file, or select a configured source. **File → Import Catalog** also recognizes `.sqlite`, `.sqlite3`, `.db`, `.db3`, `.mdb` and `.accdb`.
 2. Pick the table and toggle the columns to include. Set up to three comparisons. Choose **All** to require every condition or **Any condition** to accept one. Leave the value empty for **Is null** and **Is not null**.
 3. Choose an optional sort column, direction and row limit. In **Edit inline** or **Edit query**, use **Preview SQL** to check all of these choices together before applying them. Press **Ctrl+Enter** or **Run query** to open the review. Cancel during the query to discard its result.
 4. Choose **Columns** to map source fields to movie fields. Remapping uses the same query result. **Back to query** returns to the conditions without writing any records. Use **Reload** or **F5** to reread the source and reset the column selection and filters.
 5. Check the planned additions, replacements and skipped rows. Only **Import** changes the catalog.
 
-The query builder uses listed columns and parameter values. It supports SQLite and configured PostgreSQL sources. Export Microsoft Access tables to CSV first. See the [query editor shortcuts](desktop-wizards.md#inspect-a-database-query). SQLite uses an isolated, read-only snapshot of a closed database up to 32 MiB. Close the other app first so there are no live journal or WAL files. SQLite 3.37 or later is required. Only ordinary tables and readable data columns are offered. The result is limited to 50,000 rows and 32 MiB. A smaller row limit is useful for a first review.
+The query builder uses listed columns and parameter values. It supports SQLite, local Access files and configured PostgreSQL sources. See the [query editor shortcuts](desktop-wizards.md#inspect-a-database-query). SQLite uses an isolated, read-only snapshot of a closed database up to 32 MiB. Close the other app first so there are no live journal or WAL files. SQLite 3.37 or later is required. Only ordinary tables and readable data columns are offered. The result is limited to 50,000 rows and 32 MiB. A smaller row limit is useful for a first review.
 
 Configured SQLite sources use the same `AMC_WEB_SQLITE_SOURCES` aliases as the web service. Optional PostgreSQL sources use the [approved source configuration](deployment.md#optional-postgresql-sources-for-web-editors) in the environment of the desktop process. Install the `postgres` extra in that Python environment. The desktop can query only the configured table and columns with a read-only connection. No web service needs to be running.
+
+## Bring in Microsoft Access tables
+
+Install **MDB Tools** with `mdb-tables` and `mdb-export` on your system
+`PATH` before starting AMC Python. On Debian or Ubuntu the package is
+`mdbtools`. This optional desktop feature works without Microsoft Office.
+If those programs are unavailable, export a table to CSV and use the
+[CSV import wizard](desktop-wizards.md#assign-csv-columns).
+
+1. Close the database in Access. Choose **File → Import Database → Browse**
+   and select a trusted `.mdb` or `.accdb` file.
+2. Wait for **Access snapshot · text columns**. Choose a table and the fields
+   to import. **Cancel** during conversion leaves your catalog unchanged.
+3. Use **Edit inline** to enter a listed table such as `[Movie List]` in
+   **FROM**. A condition such as `[Movie Title] LIKE '*Alien*'` in **WHERE**
+   becomes a case-sensitive substring check. **Preview SQL** shows the
+   parameterized query on the snapshot. **Run query** opens row review.
+
+The desktop reads a private copy and converts local table data to SQLite.
+Values are text, so leading zeros stay intact and sorting is lexical. Dates
+use year-month-day order. Database nulls remain distinct from empty strings
+when filtering. Binary fields, linked tables, saved queries and macros do
+not transfer. No Access SQL is run.
+
+Keep the source, combined table exports and converted database within 32 MiB
+each. Conversion allows up to 100 tables, 200 columns per table and 50,000
+rows per table. MDB Tools has a 30-second budget. Applying a query row limit
+does not reduce conversion work. For a larger source, export just the
+relevant rows and columns as CSV. Use **Reload** to read an updated copy.
 
 ## Review duplicates and rows
 

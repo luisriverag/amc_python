@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 import tkinter as tk
 import webbrowser
 from dataclasses import replace
@@ -15,7 +16,13 @@ from .gui_layout import _wrap_toolbar
 from .gui_preferences import proxy_ready
 from .gui_script_debug import Debugger
 from .gui_script_questions import ScriptInput, ScriptMessage, ScriptPicker
-from .gui_script_tools import LockFields, ask_script_name, fill_recent, remember_script
+from .gui_script_tools import (
+    LockFields,
+    ask_script_name,
+    bind_original_help,
+    fill_recent,
+    remember_script,
+)
 from .gui_script_updates import check_for_update, show_versions
 from .gui_script_windows import ScriptBrowser, ScriptChoiceList, ScriptEditor, ScriptPropertiesForm
 from .model import Movie
@@ -389,6 +396,7 @@ class ScriptManager:
         self.dialog.bind("<F9>", lambda _: self.run_saved())
         self.dialog.bind("<F5>", lambda _: self.reload_scripts())
         self.dialog.bind("<F1>", self.help)
+        bind_original_help(self.dialog, technical=lambda: False)
         self.dialog.bind("<Shift-F1>", lambda _: self.guide())
         self.dialog.bind(
             "<Control-F2>", lambda _: self.cancel_or_close() if self.preview_running else None
@@ -402,7 +410,31 @@ class ScriptManager:
         webbrowser.open(page + ("#" + section if section else ""))
         return "break"
 
+    def help_keys(self) -> str:
+        keys = self.say("Shift+F1") + "  " + self.say("User Guide")
+        if sys.platform == "win32":
+            keys += "\nCtrl+F1  " + self.say("Original AMC Help…")
+        return keys
+
+    def review_help(self, parent: tk.Toplevel) -> str:
+        messagebox.showinfo(
+            self.say("Review movies"),
+            self.say(
+                "Space checks or unchecks a change. Ctrl+Up and Ctrl+Down move between movies."
+            )
+            + "\n\n"
+            + self.say(
+                "Repeat checked fields selects matching nonempty fields on later movies. Review numbers, pictures, Extras and removals separately."
+            )
+            + "\n\n"
+            + self.say("Finish review to see the entire batch before applying changes."),
+            parent=parent,
+        )
+        return "break"
+
     def help(self, _event: tk.Event | None = None, *, parent: tk.Toplevel | None = None) -> str:
+        if parent is None and self.choices is not None:
+            return self.review_help(self.dialog)
         topic = (
             "Lookup lists scripts that get movie information. It starts with selected movies."
             if self.lookup
@@ -416,9 +448,7 @@ class ScriptManager:
             + "\n"
             + self.say("Finish review to see the entire batch before applying changes.")
             + "\n\n"
-            + self.say("Shift+F1")
-            + "  "
-            + self.say("User Guide"),
+            + self.help_keys(),
             parent=parent or self.dialog,
         )
         return "break"

@@ -186,3 +186,42 @@ def test_database_uses_approved_postgres_alias(real_root, tmp_path, monkeypatch)
         assert fetch.call_args.args[1]["sqlite_columns"] == "title\nyear"
         review.assert_called_once_with(b"title,year\nMoon,2009\n")
     query.dialog.destroy()
+
+
+def test_access_query(real_root, tmp_path):  # noqa:F811
+    from test_gui_display import _buttons, _labeled_widget, _toplevels
+
+    from amc.gui_database import parse_conditions
+
+    window = _open_window(real_root, tmp_path)
+    source = tmp_path / "Movies.mdb"
+    path = tmp_path / "converted.sqlite"
+    with closing(sqlite3.connect(path)) as db:
+        db.execute('CREATE TABLE "Movie List" ("Movie Title" TEXT,year TEXT)')
+        db.execute('INSERT INTO "Movie List" VALUES (?,?)', ("Alien", "1979"))
+        db.commit()
+    with patch(
+        "amc.gui_database.access_import.snapshot", return_value=path.read_bytes()
+    ) as snapshot:
+        query = DatabaseImport(window, source)
+        end = time.monotonic() + 5
+        while not query.tables and time.monotonic() < end:
+            real_root.update()
+            time.sleep(0.01)
+        assert query.table.get() == "Movie List"
+        assert snapshot.call_args.args[0] == source
+    query.edit.invoke()
+    panel = _toplevels(query.dialog)[0]
+    _labeled_widget(panel, "FROM").set("[Movie List]")
+    where = _labeled_widget(panel, "WHERE")
+    where.insert(0, "[Movie Title] LIKE '*Al*' AND [year] >= 1970")
+    _buttons(panel)["Apply"].invoke()
+    assert query.options()["sqlite_value_1"] == "Al"
+    assert query.clauses["WHERE"].get() == 'instr("Movie Title", ?) > 0 AND "year" >= ?'
+    for expression in ("[year] = 1 OR 1 = 1", "[year] LIKE '*?*'", "[year] LIKE '*1*2*'"):
+        try:
+            parse_conditions(expression, ["year"])
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(expression)

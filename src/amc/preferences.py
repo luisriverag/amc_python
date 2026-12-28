@@ -343,6 +343,7 @@ class GuiPreferences:
     csv_encoding: str = "utf-8-sig"
     desktop_theme: str = "System"
     detail_fields: tuple[str, ...] = ()
+    paste_fields: tuple[str, ...] = ()
     shortcuts: tuple[str, ...] = ()
     language: str = "en"
     backup_limit: int = 0
@@ -487,10 +488,10 @@ def load_preferences(path: str | Path) -> GuiPreferences:
         v = document.get(key)
         return v if isinstance(v, str) else ""
 
-    def strings(key: str) -> tuple[str, ...]:
+    def strings(key: str, limit: int = 20) -> tuple[str, ...]:
         values = document.get(key)
         return (
-            tuple(v for v in values if isinstance(v, str) and v)[:20]
+            tuple(v for v in values if isinstance(v, str) and v)[:limit]
             if isinstance(values, list)
             else ()
         )
@@ -519,6 +520,7 @@ def load_preferences(path: str | Path) -> GuiPreferences:
         if string("desktop_theme") in ("Light", "Dark")
         else "System",
         detail_fields=strings("detail_fields"),
+        paste_fields=strings("paste_fields", 512),
         shortcuts=strings("shortcuts"),
         language=string("language") if string("language") in ("es", "fr") else "en",
         backup_limit=integer("backup_limit", 0, 100, 0),
@@ -678,6 +680,7 @@ def save_preferences(preferences: GuiPreferences, path: str | Path) -> None:
         "csv_delimiter": preferences.csv_delimiter,
         "csv_encoding": preferences.csv_encoding,
         "detail_fields": preferences.detail_fields,
+        "paste_fields": preferences.paste_fields,
         "shortcuts": preferences.shortcuts,
         "window_width": preferences.window_width,
         "window_height": preferences.window_height,

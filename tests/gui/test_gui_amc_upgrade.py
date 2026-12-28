@@ -345,3 +345,42 @@ def test_export_defaults_preserve_named_choices(real_root, tmp_path):
     assert values["date_format"] == "dd/mm/yyyy" and values["movies_table"] == "titles"
     html = dict(find_setting(saved.export_settings, "html_template", "").values)
     assert html["copy_pictures"] == "1" and html["line_break"] == "<br />"
+
+
+def test_click_movie_during_draft(real_root, tmp_path):
+    from amc.model import Movie
+
+    w = _open_window(real_root, tmp_path)
+    for title in ("Aliens", "Alien 3"):
+        w.service.add(Movie(title=title))
+    w._set_options(inline_edit=True)
+    w.layout.set("Details")
+    w.apply_layout()
+    w.refresh(reveal=1)
+    w._reveal_movie_row("1")
+    real_root.update()
+    w.edit()
+    real_root.update()
+    editor = w.grab_current()
+    assert isinstance(editor, DetailsEditor)
+    editor.fields["title"].insert("end", " I")
+
+    def click(number):
+        x, y, width, height = w.table.bbox(str(number), "#1")
+        editor.event_generate(
+            "<ButtonRelease-1>",
+            x=w.table.winfo_rootx() + x + width // 2 - editor.winfo_rootx(),
+            y=w.table.winfo_rooty() + y + height // 2 - editor.winfo_rooty(),
+        )
+        real_root.update()
+
+    with patch("tkinter.messagebox.askyesnocancel", return_value=None) as prompt:
+        click(1)
+        prompt.assert_not_called()
+        click(3)
+        prompt.assert_called_once()
+    assert w.grab_current() is editor and w.table.selection() == ("1",)
+    with patch("tkinter.messagebox.askyesnocancel", return_value=True):
+        click(3)
+    assert w.grab_current().movie.number == 3 and w.service.catalog.get(1).title == "Alien I"
+    w.grab_current().cancel()

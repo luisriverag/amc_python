@@ -6,10 +6,12 @@ import json
 import re
 import subprocess
 import tkinter as tk
+import webbrowser
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from tkinter import filedialog, messagebox, ttk
 
 from .gui_common import _SERVICE_ERRORS, make_modal, translate_choices
@@ -128,14 +130,15 @@ def native_designer(
     catalog: Path,
     preferences: Path,
     tags: list[str],
-) -> None:
+    selected: Path | None = None,
+) -> Path | None:
     """Explicit Windows handoff using the AMCReport command-line format."""
     title = local(parent, "Open in AMCReport…")
-    chosen = filedialog.askopenfilename(
+    chosen = selected or filedialog.askopenfilename(
         parent=parent, title=title, filetypes=(("AMCReport.exe", "*.exe"),)
     )
     if not chosen:
-        return
+        return None
     try:
         program = Path(chosen).resolve(strict=True)
         if (
@@ -165,7 +168,7 @@ def native_designer(
         if not messagebox.askyesno(
             title, f"{message}\n\n{program}\n{source}", parent=parent, default="no"
         ):
-            return
+            return None
         args = [str(program), str(source)]
         help_file = program.parent / "Languages/English.chm"
         if help_file.is_file() and not help_file.samefile(catalog) and not help_file.is_symlink():
@@ -175,8 +178,10 @@ def native_designer(
             args.append(str(config.resolve()))
         args.extend("*" + tag for tag in tags)
         subprocess.Popen(args, cwd=program.parent)
+        return program
     except (*_SERVICE_ERRORS, RuntimeError, subprocess.SubprocessError) as error:
         messagebox.showerror(title, local_error(parent, error), parent=parent)
+        return None
 
 
 def read_layout(path: Path, fields: list[str]) -> dict[str, str]:
@@ -292,6 +297,9 @@ class DesignerSettings:
     size: int
     typeface: str
     flags: dict[str, tk.BooleanVar]
+    paper: str
+    margin: int
+    landscape: bool
 
 
 def designer(
@@ -339,6 +347,13 @@ def designer(
             ("Typeface", tuple(TYPEFACES.values()), tuple(TYPEFACES).index(draft.typeface)),
             ("Font size", tuple(map(str, range(8, 19))), draft.size - 8),
             ("Group by", ("", *labels.values()), ["", *labels].index(draft.group)),
+            ("Paper", PRINT_PAPERS, PRINT_PAPERS.index(draft.paper)),
+            ("Margin (mm)", tuple(map(str, PRINT_MARGINS)), PRINT_MARGINS.index(draft.margin)),
+            (
+                "Orientation",
+                tuple(local(panel, n) for n in ("Portrait", "Landscape")),
+                int(draft.landscape),
+            ),
         )
     ):
         typography.columnconfigure(pos, weight=1)
@@ -440,6 +455,9 @@ def designer(
         draft.typeface = tuple(TYPEFACES)[boxes[2].current()]
         draft.size = int(boxes[3].get())
         draft.group = ["", *labels][boxes[4].current()]
+        draft.paper = boxes[5].get()
+        draft.margin = int(boxes[6].get())
+        draft.landscape = boxes[7].current() == 1
         return tuple(LAYOUTS)[boxes[0].current()], tuple(ACCENTS)[boxes[1].current()]
 
     def refresh(event: tk.Event | None = None) -> None:
@@ -750,7 +768,16 @@ def page_viewer(
             first.set(str(page + 1))
             last.set(str(page + 1))
 
-        def save_range() -> None:
+        spool: TemporaryDirectory[str] | None = None
+
+        def cleanup(event: tk.Event) -> None:
+            if event.widget is panel and spool is not None:
+                spool.cleanup()
+
+        panel.bind("<Destroy>", cleanup, add="+")
+
+        def save_range(*, print_now: bool = False) -> None:
+            nonlocal spool
             try:
                 begin, end = int(first.get()), int(last.get())
                 if not 1 <= begin <= end <= len(pages):
@@ -760,10 +787,27 @@ def page_viewer(
                 status.configure(text=local(panel, "Choose a valid page range."))
                 panel.bell()
                 return
-            print_range(panel, pages[begin - 1 : end])
+            selected_pages = pages[begin - 1 : end]
+            if not print_now:
+                print_range(panel, selected_pages)
+                return
+            try:
+                if spool is None:
+                    spool = TemporaryDirectory(prefix="amc-print-", ignore_cleanup_errors=True)
+                target = Path(spool.name) / "report.html"
+                document = printable_pages(selected_pages).replace(
+                    "</body>",
+                    "<script>window.addEventListener('load', () => window.print());</script></body>",
+                )
+                target.write_text(document, encoding="utf-8")
+                if not webbrowser.open(target.as_uri()):
+                    raise ValueError("Cannot open the print dialog. Use Save and Preview instead.")
+            except (*_SERVICE_ERRORS, webbrowser.Error) as error:
+                messagebox.showerror(panel.title(), local_error(panel, error), parent=panel)
 
         button(output, "Current page", select_page)
-        button(output, "Save and Preview", save_range, "<Control-p>")
+        button(output, "Print…", partial(save_range, print_now=True), "<Control-p>")
+        button(output, "Save and Preview", save_range)
     panes[0].pack(side="left", fill="both", expand=True, padx=3)
     area.bind("<Configure>", resize)
     panel.protocol("WM_DELETE_WINDOW", close)

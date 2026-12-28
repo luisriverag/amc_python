@@ -42,9 +42,9 @@ _ANSI_UNACCENTED = str.maketrans(
 )
 
 
-def expand(name: str) -> str:
-    """Resolve a script path against the catalog folder, as AMC does."""
-    return ntpath.normpath(ntpath.join(CATALOG_DIR, name))
+def expand(name: str, folder: str = CATALOG_DIR) -> str:
+    """Resolve a virtual Windows path, initially relative to the catalog."""
+    return ntpath.normpath(ntpath.join(folder, name))
 
 
 def _fold(text: str, ignore_case: bool, ignore_accents: bool) -> str:
@@ -166,9 +166,7 @@ _FUNCTIONS: dict[tuple[str, int], tuple[tuple[Any, ...], Callable[..., Any]]] = 
         (str,),
         lambda path: path[:-1] if path.endswith(("/", "\\")) else path,
     ),
-    ("expandfilename", 1): ((str,), expand),
     ("extractrelativepath", 2): ((str, str), lambda base, path: _relative(base, path)),
-    ("getcurrentdir", 0): ((), lambda: CATALOG_DIR[:-1]),
 }
 
 

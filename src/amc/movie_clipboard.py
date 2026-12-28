@@ -5,7 +5,7 @@ from __future__ import annotations
 import ctypes as c
 import hashlib
 import tkinter as tk
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path, PureWindowsPath
 from tkinter import messagebox, ttk
 from typing import TYPE_CHECKING
@@ -17,10 +17,30 @@ from .model import Movie
 from .native import CLIPBOARD_LIMIT, decode_clipboard_movie, encode_clipboard_movie
 from .supplementary import copy_extras, supplementary_rows
 from .texts import local_error
+from .title_display import shown_title
 from .translations import local
 
 if TYPE_CHECKING:
     from .gui import CatalogWindow
+
+
+@dataclass(frozen=True)
+class PublishedMovie:
+    """Keep the original values and relative paths separate from a private cut or batch."""
+
+    movie: Movie
+    folder: Path
+    custom: dict[str, str]
+    size: int
+    digest: bytes
+
+    def matches(self, data: bytes) -> bool:
+        # Windows can allocate extra zero-filled bytes at the end of the record.
+        return (
+            len(data) >= self.size
+            and not any(data[self.size :])
+            and hashlib.sha256(data[: self.size]).digest() == self.digest
+        )
 
 
 def expand_links(movie: Movie, folder: Path, *, standalone: bool = False) -> Movie:
@@ -91,7 +111,26 @@ def exchange(window: CatalogWindow, *, copy: bool) -> None:
         fmt = register("MOVIE_AMC42")
         hwnd = window.winfo_toplevel().winfo_id()
         if fmt and copy:
-            movie = window._single_movie()
+            # AMC publishes only the current row, even in a multi-selection.
+            # Confirm which private record will leave this process.
+            selected = window.table.selection()
+            if len(selected) > 1:
+                focus = window.table.focus()
+                if focus not in selected:
+                    raise ValueError("Select exactly one movie.")
+                movie = window.service.catalog.get(int(focus))
+                if not messagebox.askokcancel(
+                    label,
+                    local(
+                        window,
+                        "Copy only #{number} ({title}) to the system clipboard, including private fields?",
+                    ).format(number=movie.number, title=shown_title(movie)),
+                    parent=window,
+                    default="cancel",
+                ):
+                    return
+            else:
+                movie = window._single_movie()
             fields = {
                 item.tag: item.value
                 for item in editable_custom_fields(movie, window.service.catalog.metadata)
@@ -102,12 +141,12 @@ def exchange(window: CatalogWindow, *, copy: bool) -> None:
             if _copy_windows_bytes(hwnd, fmt, data):
                 # A local round trip can keep relative links and lossless text.
                 # Never trust a path taken from an external clipboard record.
-                window._published_movie = (
-                    (len(data), hashlib.sha256(data).digest())
-                    if window._clipboard == [movie]
-                    and window._clipboard_dir == window.path.resolve().parent
-                    and window._copied_custom == fields
-                    else None
+                window._published_movie = PublishedMovie(
+                    Movie.from_dict(movie.to_dict()),
+                    window.path.resolve().parent,
+                    fields,
+                    len(data),
+                    hashlib.sha256(data).digest(),
                 )
                 window._report_catalog_action("Movie copied.")
                 return
@@ -115,13 +154,8 @@ def exchange(window: CatalogWindow, *, copy: bool) -> None:
             data = _read_windows_bytes(hwnd, fmt)
             if data:
                 published = window._published_movie
-                if (
-                    published
-                    and len(data) >= published[0]
-                    and not any(data[published[0] :])
-                    and hashlib.sha256(data[: published[0]]).digest() == published[1]
-                ):
-                    paste_fields_window(window, private=True)
+                if published and published.matches(data):
+                    paste_fields_window(window, published=published)
                 else:
                     paste_fields_window(window, external=decode_clipboard_movie(data, "mbcs"))
                 return
@@ -150,7 +184,7 @@ def bind_exchange_menu(window: CatalogWindow, button: ttk.Button) -> None:
 
     def popup(event: tk.Event) -> str:
         count = len(window.table.selection())
-        menu.entryconfigure(0, state="normal" if count == 1 else "disabled")
+        menu.entryconfigure(0, state="normal" if count else "disabled")
         menu.entryconfigure(
             1, state="normal" if count and window.service.is_writable else "disabled"
         )

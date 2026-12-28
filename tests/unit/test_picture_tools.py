@@ -414,3 +414,27 @@ def test_command_line_names_and_storage(service, tmp_path, capsys):
     assert load(service.path).get(1).picture.endswith("_pics/fresh.png")
     assert main([*catalog, "convert-pictures", "rename", "--number", "1"]) == 0
     assert load(service.path).get(1).picture.endswith("_pics/1.png")
+
+
+def test_shared_rename_accepts_windows_and_posix_links(tmp_path):
+    from amc.picture_tools import convert_pictures, preview_picture_names, shared_rename_scope
+
+    folder = tmp_path / "movies_pics"
+    folder.mkdir()
+    (folder / "shared.png").write_bytes(_image())
+    path = tmp_path / "movies.amc"
+    catalog = Catalog(
+        [
+            Movie(number=1, title="First", picture=r"movies_pics\shared.png"),
+            Movie(number=2, title="Second", picture="movies_pics/shared.png"),
+        ]
+    )
+    numbers, job = shared_rename_scope(catalog, path, [2], PictureJob("rename"))
+    assert numbers == [2, 1]
+    planned = preview_picture_names(catalog, path, numbers, job)
+    assert planned.changed == 2 and len(planned.renamed) == 1
+    changed = []
+    actual = convert_pictures(catalog, path, numbers, job, changed.extend)
+    assert actual.renamed == planned.renamed
+    assert changed[0].picture == changed[1].picture == actual.renamed[0][1]
+    assert (folder / "shared.png").is_file()

@@ -79,8 +79,9 @@ class FieldPlan:
     catalog: Catalog
     populated: int
     filled: int
-    # Movies that lose their value, because a virtual field cannot store one.
+    # Counts and review rows refer to stored values, never computed output.
     lost: int = 0
+    changes: tuple[tuple[int, str, str], ...] = ()
 
 
 def plan_field_change(
@@ -124,6 +125,7 @@ def plan_field_change(
     if old.startswith(("native_", "xml_", "amc_python_")) or old == "DateWatched":
         raise ValueError("Reserved field cannot be changed.")
     populated = filled = 0
+    changes: list[tuple[int, str, str]] = []
     validator = CustomField(tag, field.label, kind, "", field.choices or ())
     defaults = field_defaults(result.metadata, namespace)
     previous = defaults.pop(old, "")
@@ -186,6 +188,8 @@ def plan_field_change(
                         raise ValueError("Choose a listed value.")
             except ValueError as exc:
                 raise ValueError(f"Movie {movie.number}: {exc}") from exc
+        if value != new_value:
+            changes.append((movie.number, value, new_value))
         if namespace == "native":
             if not records and new_value:
                 records = [{"tag": n, "value": movie.extras.get(n, "")} for n in names]
@@ -239,5 +243,5 @@ def plan_field_change(
             for key in locks
             if not (remove and key == "custom_fields." + old)
         ]
-    lost = populated if kind == "ftVirtual" and not remove else 0
-    return FieldPlan(result, populated, filled, lost)
+    lost = sum(not after for _, _, after in changes)
+    return FieldPlan(result, populated, filled, lost, tuple(changes))

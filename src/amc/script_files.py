@@ -11,7 +11,7 @@ from io import BytesIO
 from pathlib import Path, PureWindowsPath
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from .script_functions import DIRECTORIES, expand
+from .script_functions import CATALOG_DIR, DIRECTORIES, expand
 from .storage import _atomic_binary
 from .write_guard import writing
 
@@ -23,10 +23,10 @@ _MAX_FOLDERS = 256
 _LISTED_DATE = "1980-01-01 00:00:00"
 
 
-def _key(name: str) -> str:
+def _key(name: str, folder: str = CATALOG_DIR) -> str:
     if not name or len(name) > 1024 or any(ord(char) < 32 for char in name):
         raise ValueError("Invalid script file name.")
-    return ntpath.normcase(expand(name))
+    return ntpath.normcase(expand(name, folder))
 
 
 def load_script_inputs(paths: Iterable[tuple[str, str]]) -> dict[str, bytes]:
@@ -55,6 +55,7 @@ class ScriptFiles:
             or sum(map(len, inputs.values())) > _MAX_TOTAL_BYTES
         ):
             raise ValueError("Script file allowance exceeds size or file count limits.")
+        self.current_dir = ntpath.normpath(CATALOG_DIR)
         self.names = (*inputs, *outputs)
         self.inputs = {_key(name): payload for name, payload in inputs.items()}
         self.outputs = {_key(name): name for name in outputs}
@@ -76,18 +77,30 @@ class ScriptFiles:
     def preview_movie(self) -> Iterator[None]:
         """Retain earlier batch outputs if this movie fails, is skipped or is cancelled."""
         # Payloads are immutable bytes, so rollback needs only shallow copies.
+        current = self.current_dir
         staged, size, folders = self.staged.copy(), self.size, self.folders.copy()
         try:
             yield
         except BaseException:
+            self.current_dir = current
             self.staged, self.size, self.folders = staged, size, folders
             raise
 
+    def change_folder(self, name: str) -> bool:
+        """Switch only within this run's virtual directory tree."""
+        if not self.folder_exists(name):
+            return False
+        self.current_dir = self.folders[_key(name, self.current_dir)]
+        return True
+
     def exists(self, name: str) -> bool:
-        return bool(name) and (_key(name) in self.inputs or _key(name) in self.staged)
+        if not name:
+            return False
+        key = _key(name, self.current_dir)
+        return key in self.inputs or key in self.staged
 
     def read(self, name: str) -> bytes:
-        key = _key(name)
+        key = _key(name, self.current_dir)
         if key in self.staged:
             return self.staged[key]
         if key in self.inputs:
@@ -95,7 +108,7 @@ class ScriptFiles:
         raise ValueError("Script input was not selected for this run.")
 
     def write(self, name: str, payload: bytes) -> None:
-        key = _key(name)
+        key = _key(name, self.current_dir)
         if key not in self.outputs:
             raise ValueError("Script output was not approved for this run.")
         size = self.size + len(payload) - len(self.staged.get(key, b""))
@@ -105,7 +118,7 @@ class ScriptFiles:
         self.size = size
 
     def discard_staged(self, name: str) -> bool:
-        payload = self.staged.pop(_key(name), None)
+        payload = self.staged.pop(_key(name, self.current_dir), None)
         if payload is None:
             return False
         self.size -= len(payload)
@@ -117,19 +130,20 @@ class ScriptFiles:
             path = ntpath.dirname(path)
 
     def folder_exists(self, name: str) -> bool:
-        return bool(name) and _key(name) in self.folders
+        return bool(name) and _key(name, self.current_dir) in self.folders
 
     def create_folder(self, name: str) -> bool:
         """Create a folder for this run only. Nothing changes on disk."""
-        if self.folder_exists(name) or _key(ntpath.dirname(expand(name))) not in self.folders:
+        folder = expand(name, self.current_dir)
+        if self.folder_exists(name) or _key(ntpath.dirname(folder)) not in self.folders:
             return False
         if len(self.folders) >= _MAX_FOLDERS:
             raise ValueError("Script folder limit reached.")
-        self._add_folder(expand(name))
+        self._add_folder(folder)
         return True
 
     def _children(self, name: str) -> list[tuple[str, int, bool]]:
-        folder = _key(name)
+        folder = _key(name, self.current_dir)
         names = {_key(alias): alias for alias in self.names}
         files = [
             (ntpath.basename(expand(names[key])), len(self.read(key)), False)
@@ -172,7 +186,7 @@ class ScriptFiles:
         """Move a staged file. Files the user selected stay where they are."""
         if not self.exists(source) or self.exists(target):
             return False
-        if _key(source) not in self.staged:
+        if _key(source, self.current_dir) not in self.staged:
             raise ValueError("Scripts cannot move or rename your original files.")
         self.write(target, self.read(source))
         return self.discard_staged(source)

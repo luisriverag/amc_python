@@ -67,6 +67,13 @@ also reveals a row to clear the destination cover. Check the removal count
 before confirming. The option starts off, so **Select All** normally leaves
 existing Extras intact.
 
+Use **Remember selected fields for future pastes** to save field names in
+your desktop preferences when you apply the paste. A field must be selected
+wherever it differs in this batch. The next review highlights matching values
+for approval. It never preselects blanks, Extra positions or removals. Fields
+that did not differ keep their earlier setting. Turn off the option and apply
+a paste to clear the saved choices.
+
 For multiple targets choose **Review movies**. Pick the fields you want for
 the first movie and choose **Keep and continue** or **Skip and continue**.
 **Previous** lets you revise a choice. **Keep remaining movies** repeats the
@@ -90,8 +97,11 @@ the 64 MiB paste limit, including copies sent to multiple targets.
 To reuse the toolbar and keyboard shortcuts, enable **Share single movie
 copies with AMC 4.2 this session** in Edit. Copying one movie with Ctrl+C
 or Ctrl+Shift+C will publish its entire record, including private details.
+With multiple rows selected, confirm the movie number and title to publish
+only the focused movie, as in AMC 4.2. The private copy still contains
+the entire selection. Cancelling leaves the Windows clipboard unchanged.
 Ctrl+Shift+V reads the Windows record for review. When that record still
-matches your own published private copy, AMC Python uses the local snapshot
+matches your own published movie, AMC Python uses the local snapshot
 to preserve relative links. A different record cannot supply file paths. Ctrl+V still inserts the
 private copy. The sharing option starts off each time you launch the app.
 Exchange uses the Windows system code page and a 64 MiB limit. Verify text
@@ -106,8 +116,13 @@ requested number, choose **Swap numbers**, give the other movie a free number of
 free number**. Shifting moves consecutive occupied numbers up by one and
 stops at the first gap. For long shifts, the preview shows the number of
 affected movies and the moves at each end. Choose **Preview** to check
-every shifted movie in groups of ten. Undo reverses the entire change. New movies need a
-unique number. If prompted on Add, **Use automatic numbering next time**
+every shifted movie in groups of ten. Undo reverses the entire change.
+
+When prompted for a number on **Add Movie**, choosing an occupied number
+also offers moving the other movie or shifting the sequence. Nothing moves
+until you save the new movie. Cancel discards the proposed moves, and Undo
+reverses the addition and renumbering together. Movie numbers must stay
+unique. **Use automatic numbering next time**
 turns off future prompts when you accept the number.
 
 ## Link a local file

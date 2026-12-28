@@ -86,6 +86,7 @@ from .library_tools import (
     media_file,
 )
 from .model import Movie
+from .movie_clipboard import PublishedMovie
 from .new_catalogs import startup_path, unused_path, with_fields_of
 from .preferences import (
     DEFAULT_TOOLBAR_COMMANDS,
@@ -349,7 +350,7 @@ class CatalogWindow(ttk.Frame):
         self._bound_keys: list[tuple[str, str]] = []
         self._use_preferences()
         self._clipboard: list[Movie] = []
-        self._published_movie: tuple[int, bytes] | None = None
+        self._published_movie: PublishedMovie | None = None
         self._copied_custom: dict[str, str] = {}
         self._share_movie = tk.BooleanVar(self, value=False)
         self._clipboard_dir = path.resolve().parent
@@ -1183,7 +1184,7 @@ class CatalogWindow(ttk.Frame):
             self._clipboard = [Movie.from_dict(m.to_dict()) for m in selected]
             self._clipboard_dir = self.path.resolve().parent
             self.update_action_states()
-            if len(selected) == 1 and self._share_movie.get():
+            if self._share_movie.get():
                 from .movie_clipboard import exchange
 
                 exchange(self, copy=True)
@@ -1638,16 +1639,27 @@ class CatalogWindow(ttk.Frame):
         except ValueError as exc:
             messagebox.showerror(local(self, "Add movie"), local_error(self, exc), parent=self)
             return
-        number = self._number_for_new_movie()
-        if number is not None:
-            record = replace(movie, number=number)
-            if get_information:
-                gui_editor.MovieEditor(self, record, is_new=True, run_script_after_add=True)
-            else:
-                self._dialog(record, is_new=True)
+        choice = self._number_for_new_movie()
+        if choice is None:
+            return
+        if isinstance(choice, tuple):
+            gui_editor.MovieEditor(
+                self,
+                replace(movie, number=choice[0]),
+                is_new=True,
+                run_script_after_add=get_information,
+                shift=choice[1],
+                displace_to=choice[2] if len(choice) == 3 else None,
+            )
+        elif get_information:
+            gui_editor.MovieEditor(
+                self, replace(movie, number=choice), is_new=True, run_script_after_add=True
+            )
+        else:
+            self._dialog(replace(movie, number=choice), is_new=True)
 
-    def _number_for_new_movie(self) -> int | None:
-        """Return the number for a new movie, 0 for the next one, or None when cancelled."""
+    def _number_for_new_movie(self) -> int | tuple[int, bool] | tuple[int, bool, int] | None:
+        """Return a free number, 0 for automatic, a collision choice or None to cancel."""
         options = self._preferences.options
         if not options.ask_number and not options.first_free_number:
             return 0
@@ -1658,7 +1670,7 @@ class CatalogWindow(ttk.Frame):
         if not options.ask_number:
             return number
         answer = gui_commands.ask_number(self, initialvalue=number)
-        return answer[0] if answer else None
+        return answer if answer is None or answer[0] in used else answer[0]
 
     def _movie_added(self, number: int, *, run_script: bool = False) -> None:
         """Continue with a media file or the Script Manager, when that is chosen."""

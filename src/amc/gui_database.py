@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import tkinter as tk
+from collections.abc import Callable
 from concurrent.futures import Future
 from functools import partial
 from pathlib import Path
@@ -12,7 +13,7 @@ from threading import Event, Thread
 from tkinter import filedialog, messagebox, ttk
 from typing import TYPE_CHECKING
 
-from . import web_postgres, web_sqlite
+from . import access_import, web_postgres, web_sqlite
 from .catalog import Catalog
 from .gui_common import _SERVICE_ERRORS, make_modal
 from .gui_folders import pick
@@ -35,9 +36,9 @@ _OPERATORS = {
 # Only this small grammar is accepted. The provider receives the same validated
 # column names and bound parameters as it does from the filter controls.
 _TERM = re.compile(
-    r'(?P<field>"(?:[^"]|"")+"|\w+)\s*'
+    r'(?P<field>"(?:[^"]|"")+"|\[(?:[^\]]|\]\])+\]|\w+)\s*'
     r"(?:(?P<null>IS\s+(?:NOT\s+)?NULL)\b|"
-    r"(?P<op><>|<=|>=|=|<|>|CONTAINS\b)\s*(?P<value>'(?:[^']|'')*'|[+-]?\d+(?:\.\d+)?))",
+    r"(?P<op><>|<=|>=|=|<|>|LIKE\b|CONTAINS\b)\s*(?P<value>'(?:[^']|'')*'|[+-]?\d+(?:\.\d+)?))",
     re.I,
 )
 
@@ -48,7 +49,7 @@ def parse_conditions(text: str, columns: list[str]) -> tuple[bool, list[tuple[st
     join = ""
     terms: list[tuple[str, str, str]] = []
     ops = {v: k for k, v in web_sqlite.OPERATORS.items()}
-    ops["CONTAINS"] = "contains"
+    ops.update(CONTAINS="contains", LIKE="like")
     while text:
         match = _TERM.match(text)
         if not match or len(terms) >= len(web_sqlite.FILTERS):
@@ -56,6 +57,8 @@ def parse_conditions(text: str, columns: list[str]) -> tuple[bool, list[tuple[st
         name = match["field"]
         if name.startswith('"'):
             name = name[1:-1].replace('""', '"')
+        elif name.startswith("["):
+            name = name[1:-1].replace("]]", "]")
         if name not in columns:
             raise ValueError("Choose listed SQLite columns.")
         if match["null"]:
@@ -66,6 +69,11 @@ def parse_conditions(text: str, columns: list[str]) -> tuple[bool, list[tuple[st
             value = match["value"]
             if value.startswith("'"):
                 value = value[1:-1].replace("''", "'")
+            if op == "like":
+                # Only a literal substring fits the bound CONTAINS operator.
+                if not re.fullmatch(r"\*[^*?#\[\]]+\*", value):
+                    raise ValueError("Choose a listed SQLite comparison or order.")
+                op, value = "contains", value[1:-1]
         if len(value) > 1024:
             raise ValueError("Use up to 1024 characters per SQLite filter.")
         terms.append((name, op, value))
@@ -189,7 +197,7 @@ class DatabaseImport:
         ttk.Button(body, text=say("Cancel"), command=d.destroy).grid(
             row=3, column=1, sticky="e", padx=6
         )
-        self.status = ttk.Label(body, text=say("SQLite or PostgreSQL"))
+        self.status = ttk.Label(body, text=say("SQLite, Access or PostgreSQL"))
         self.status.grid(row=3, column=0, sticky="w")
         self._query_keys()
         self.inline = ttk.Button(
@@ -233,7 +241,7 @@ class DatabaseImport:
 
     def set_source(self) -> None:
         self.source.configure(
-            values=(str(self.path) if self.path else self.say("SQLite database"), *self.sources[1:])
+            values=(str(self.path) if self.path else self.say("Database source"), *self.sources[1:])
         )
         self.source.current(0)
 
@@ -243,8 +251,12 @@ class DatabaseImport:
             "import",
             filedialog.askopenfilename,
             parent=self.dialog,
-            title=self.say("SQLite database"),
-            filetypes=((self.say("SQLite database"), "*.db *.db3 *.sqlite *.sqlite3"),),
+            title=self.say("Database source"),
+            filetypes=(
+                (self.say("Database source"), "*.db *.db3 *.sqlite *.sqlite3 *.mdb *.accdb"),
+                (self.say("SQLite database"), "*.db *.db3 *.sqlite *.sqlite3"),
+                (self.say("Access database"), "*.mdb *.accdb"),
+            ),
         )
         if chosen:
             self.path = Path(chosen)
@@ -262,9 +274,22 @@ class DatabaseImport:
         self.tables = {}
         self.data = b""
         old = self.table.get()
+        self.status.configure(text=self.say("SQLite, Access or PostgreSQL"))
         self.table.set("")
         self.table.configure(values=())
         self.columns.delete(0, "end")
+        if not self.alias and self.path and self.path.suffix.casefold() in access_import.SUFFIXES:
+
+            def loaded(data: bytes) -> None:
+                self.tables = web_sqlite.inspect_tables(data)
+                self.data = data
+                self.status.configure(text=self.say("Access snapshot · text columns"))
+                self._list_tables(old)
+
+            self._background(
+                "Read Access tables", partial(access_import.snapshot, self.path), loaded
+            )
+            return
         try:
             if self.alias.startswith(web_postgres.PREFIX):
                 self.tables = web_postgres.inspect_tables(self.alias)
@@ -280,6 +305,9 @@ class DatabaseImport:
         except _SERVICE_ERRORS as error:
             self.error(error)
             return
+        self._list_tables(old)
+
+    def _list_tables(self, old: str) -> None:
         self.table.configure(values=tuple(self.tables))
         self.table.set(
             old
@@ -399,14 +427,20 @@ class DatabaseImport:
         preview = ttk.Label(panel, wraplength=500, font="TkFixedFont")
         preview.grid(row=6, columnspan=2, sticky="w", padx=8)
 
+        def table_name() -> str:
+            name = source.get()
+            if name not in self.tables and name.startswith("[") and name.endswith("]"):
+                return name[1:-1].replace("]]", "]")
+            return name
+
         def list_fields(*_args: object) -> None:
             columns.delete(0, "end")
-            names = self.tables.get(source.get(), [])
+            names = self.tables.get(table_name(), [])
             sort.configure(values=("", *names))
-            sort.set(self.sort.get() if source.get() == self.table.get() else "")
+            sort.set(self.sort.get() if table_name() == self.table.get() else "")
             if names:
                 columns.insert("end", *names)
-                if source.get() == self.table.get():
+                if table_name() == self.table.get():
                     for index in self.columns.curselection():
                         columns.selection_set(index)
                 else:
@@ -438,7 +472,7 @@ class DatabaseImport:
                 self.dialog.grab_set()
 
         def apply(*, preview_only: bool = False, run: bool = False) -> None:
-            table = source.get()
+            table = table_name()
             try:
                 if table not in self.tables:
                     raise ValueError("Choose a listed SQLite table.")
@@ -602,24 +636,28 @@ class DatabaseImport:
             self.error(error)
             return
         alias, data = self.alias, self.data
+
+        def read(cancel: Event) -> bytes:
+            if alias.startswith(web_postgres.PREFIX):
+                return web_postgres.table_csv(alias, options, cancel=cancel)
+            return web_sqlite.table_csv(data, options["sqlite_table"], options, cancel=cancel)
+
+        self._background("Run query", read, self.review)
+
+    def _background(
+        self, title: str, read: Callable[[Event], bytes], on_success: Callable[[bytes], None]
+    ) -> None:
         cancelled = Event()
         result: Future[bytes] = Future()
 
         def worker() -> None:
             try:
-                if alias.startswith(web_postgres.PREFIX):
-                    result.set_result(web_postgres.table_csv(alias, options, cancel=cancelled))
-                else:
-                    result.set_result(
-                        web_sqlite.table_csv(
-                            data, options["sqlite_table"], options, cancel=cancelled
-                        )
-                    )
+                result.set_result(read(cancelled))
             except Exception as error:
                 result.set_exception(error)
 
         progress = tk.Toplevel(self.dialog)
-        progress.title(self.say("Run query"))
+        progress.title(self.say(title))
         progress.transient(self.dialog)
         bar = ttk.Progressbar(progress, mode="indeterminate", length=240)
         bar.pack(padx=12, pady=12)
@@ -639,7 +677,7 @@ class DatabaseImport:
             if cancelled.is_set():
                 return
             try:
-                self.review(result.result())
+                on_success(result.result())
             except _SERVICE_ERRORS as error:
                 self.error(error)
 

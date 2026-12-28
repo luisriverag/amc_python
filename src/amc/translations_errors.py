@@ -324,6 +324,10 @@ ERROR_TEXTS = {
         "El primer número debe ser positivo",
         "Le premier numéro doit être positif",
     ),
+    "Choose a movie number and one way to make room for it.": (
+        "Elige un número de película y una forma de dejarlo libre.",
+        "Choisissez un numéro de film et une seule façon de le libérer.",
+    ),
     "Choose a movie number of 1 or more.": (
         "Elige un número de película de 1 o más.",
         "Choisissez un numéro de film de 1 ou plus.",

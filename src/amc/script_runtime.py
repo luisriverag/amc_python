@@ -1487,8 +1487,9 @@ class _Host:
         if detail == "size":
             data = self._picture_bytes(embedded, linked, required=False)
             return float(len(data)) if data else -1.0
-        if not embedded and path and self.files.exists(path) and detail != "ext":
-            embedded = base64.b64encode(self.files.read(path)).decode("ascii")
+        # Catalog links stay relative to the catalog even after SetCurrentDir.
+        if not embedded and path and self.files.exists(expand(path)) and detail != "ext":
+            embedded = base64.b64encode(self.files.read(expand(path))).decode("ascii")
         return _picture_property(detail, embedded, linked)
 
     def _picture_bytes(self, embedded: object, linked: object, *, required: bool) -> bytes | None:
@@ -1496,8 +1497,8 @@ class _Host:
             if len(embedded) > MAX_FILE_BYTES * 4 // 3 + 4:
                 raise ValueError("Script picture exceeds the file size limit.")
             return base64.b64decode(embedded, validate=True)
-        if isinstance(linked, str) and linked and (required or self.files.exists(linked)):
-            return self.files.read(linked)
+        if isinstance(linked, str) and linked and (required or self.files.exists(expand(linked))):
+            return self.files.read(expand(linked))
         return None
 
     def _read_picture(self, name: str) -> bytes:
@@ -1569,9 +1570,15 @@ class _Host:
 
     def file_call(self, name: str, values: list[Any]) -> Any:
         """Run file functions against approved inputs and staged outputs only."""
+        if name == "getcurrentdir" and not values:
+            return self.files.current_dir
         if values and isinstance(values[0], str):
             path = values[0]
             if len(values) == 1:
+                if name == "setcurrentdir":
+                    return self.files.change_folder(path)
+                if name == "expandfilename":
+                    return expand(path, self.files.current_dir)
                 if name == "deletefile":
                     return self.files.discard_staged(path)
                 if name == "fileexists":

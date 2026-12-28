@@ -401,20 +401,35 @@ class CatalogService:
         number: int | None = None,
         learn: bool = False,
         track_loan: bool = False,
+        shift: bool = False,
+        displace_to: int | None = None,
     ) -> Movie:
-        """Add a movie with the next free number, or with *number* when nobody has it.
+        """Add a movie, optionally making room for a requested number in the same edit.
 
         With *learn*, lists that collect new values get them in the same save.
         """
         isolated = Movie.from_dict(movie.to_dict())
+        moves: dict[int, int] = {}
         if number is not None:
             if type(number) is not int or number < 1:
                 raise ValueError("Choose a movie number of 1 or more.")
-            if any(item.number == number for item in self.catalog):
-                raise ValueError("Another movie has this number.")
             isolated = Movie.from_dict({**isolated.to_dict(), "number": number})
+        if shift or displace_to is not None:
+            if number is None or (shift and displace_to is not None):
+                raise ValueError("Choose a movie number and one way to make room for it.")
+            self.catalog.get(number)
+            if displace_to is not None:
+                if displace_to == number or displace_to > 2147483647:
+                    raise ValueError("Another movie has this number.")
+                moves[number] = displace_to
+            else:
+                moves = self._shift_numbers(number, {movie.number for movie in self.catalog})
+        elif number is not None and any(item.number == number for item in self.catalog):
+            raise ValueError("Another movie has this number.")
 
         def change(catalog: Catalog) -> Movie:
+            if moves:
+                catalog.change_numbers(moves)
             if learn:
                 learn_choices(catalog.metadata, isolated)
             added = catalog.add(isolated, renumber=number is None)
@@ -814,6 +829,16 @@ class CatalogService:
 
         self._persist(update)
 
+    @staticmethod
+    def _shift_numbers(start: int, occupied: set[int]) -> dict[int, int]:
+        moves = {}
+        while start in occupied:
+            if start >= 2147483647:
+                raise ValueError("Another movie has this number.")
+            moves[start] = start + 1
+            start += 1
+        return moves
+
     def change_number(
         self,
         number: int,
@@ -835,10 +860,7 @@ class CatalogService:
                 raise ValueError("Two movies would have the same number. Nothing was changed.")
             numbers[new_number] = displace_to
         elif shift:
-            target = new_number
-            while target in occupied:
-                numbers[target] = target + 1
-                target += 1
+            numbers.update(self._shift_numbers(new_number, occupied))
         elif new_number in occupied:
             if not swap:
                 raise ValueError(f"Movie {new_number} already uses that number.")

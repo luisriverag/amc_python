@@ -46,7 +46,10 @@ Text only hides all icons.
   details and catalog custom fields. **Go to section** jumps within the
   pane. Choose **Previous** or **Next** there, or press Ctrl+Page Up or
   Ctrl+Page Down, to follow the current list order. Save, discard or stay
-  on the current draft when prompted. The list stays visible while editing.
+  on the current draft when prompted. You can also click a row or a visible
+  thumbnail to go straight to that movie. Scroll over the list to find
+  another movie or over the form to reach its fields. Clicking the current
+  movie leaves your draft open.
   Virtual fields are read-only. Ctrl+S saves the draft and Escape cancels.
   Under **Pictures**, browse for a cover and choose to link, store or copy
   it. **Clear** removes the cover from the draft. Save commits artwork with

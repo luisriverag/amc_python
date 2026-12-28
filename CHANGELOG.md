@@ -7,6 +7,16 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ### Desktop and web
 
+- Reviewed the remaining 29 desktop controls. Ten more match AMC workflows,
+  leaving 19 differences. Click another movie during a docked edit, review
+  individual custom-field value changes, and make room for a new movie number
+  in one undoable operation.
+- Import local Access tables through optional MDB Tools, open the original
+  Windows report designer and compiled help with confirmation, and review
+  script results without leaving the editor. Windows clipboard sharing remains
+  opt-in. The desktop remembers field selections for subsequent pastes.
+- Improve phone tap targets for poster cards without artwork.
+
 - Enable authenticated MCP in either Docker Compose configuration with
   `AMC_MCP_KEY`. Streamable HTTP and SSE share port 6911 on all interfaces.
   The editor secret is still required for writes.

@@ -1782,3 +1782,43 @@ def test_cli_selects_extras_with_movie_revision(tmp_path, capsys):
     assert main([*command, *args]) == 0
     assert load(service.path).get(1).comments == "Second"
     assert main([*command, *args]) == EXIT_ERROR
+
+
+def test_set_current_dir_is_virtual_and_scoped(tmp_path):
+    preview = run_script(
+        tmp_path,
+        r"""var lines: TStringList;
+        begin
+          if not SetCurrentDir('Sub') then Error;
+          if SetCurrentDir('missing') then Error;
+          if not FileExists('input.txt') or FileExists('top.txt') then Error;
+          lines := TStringList.Create;
+          lines.LoadFromFile('input.txt');
+          lines.SaveToFile('out.txt');
+          if not CreateFolder('More') or not SetCurrentDir('More') then Error;
+          SetField(fieldComments, GetCurrentDir + '|' + ExpandFileName('..\input.txt'));
+          if not SetCurrentDir('..\..') or not FileExists('top.txt') then Error;
+        end.""",
+        file_inputs={"Sub/input.txt": b"approved", "top.txt": b"other"},
+        file_outputs=("Sub/out.txt",),
+    )
+    assert preview.movie.comments == r"C:\AMC\Catalogs\Sub\More|C:\AMC\Catalogs\Sub\input.txt"
+    assert preview.exports == (("Sub/out.txt", b"approved\r\n"),)
+    with pytest.raises(ValueError, match="not selected"):
+        run_script(
+            tmp_path,
+            "var lines: TStringList; begin SetCurrentDir('Sub'); lines := TStringList.Create; "
+            "lines.LoadFromFile('top.txt'); end.",
+            file_inputs={"top.txt": b"other", "Sub/input.txt": b"approved"},
+        )
+
+
+def test_current_dir_rollback():
+    from amc.script_files import ScriptFiles
+
+    files = ScriptFiles({"Input/example.txt": b"text"}, ())
+    with pytest.raises(ValueError, match="not approved"):
+        with files.preview_movie():
+            assert files.change_folder("Input")
+            files.write("example.txt", b"not allowed")
+    assert files.exists("Input/example.txt") and not files.exists("example.txt")

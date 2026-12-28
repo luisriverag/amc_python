@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import os
+import subprocess
+import sys
 import tkinter as tk
 from collections.abc import Callable
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
-from tkinter import messagebox, ttk
+from tkinter import filedialog, messagebox, ttk
 from typing import TYPE_CHECKING
 
 from .gui_common import _SERVICE_ERRORS, make_modal
@@ -21,6 +23,45 @@ from .translations import local
 if TYPE_CHECKING:
     from .gui import CatalogWindow
     from .gui_scripts import ScriptManager
+
+
+def bind_original_help(dialog: tk.Toplevel, *, technical: Callable[[], bool]) -> None:
+    """Offer the original AMC help contexts on Windows without replacing local F1."""
+    if sys.platform == "win32":
+        dialog.bind("<Control-F1>", lambda _: original_help(dialog, technical=technical()))
+
+
+def original_help(dialog: tk.Toplevel, *, technical: bool) -> str:
+    """Open a user-selected, explicitly trusted local AMC help file."""
+    title = local(dialog, "Original AMC Help…")
+    chosen = filedialog.askopenfilename(
+        parent=dialog, title=title, filetypes=(("AMC Help", "*.chm"),)
+    )
+    if not chosen:
+        return "break"
+    try:
+        # Never search the current directory or PATH for hh.exe.
+        viewer = Path(os.environ.get("SystemRoot", "")) / "hh.exe"
+        document = Path(chosen).resolve(strict=True)
+        if not viewer.is_absolute() or not viewer.is_file():
+            raise ValueError("Windows HTML Help is unavailable.")
+        if (
+            document.suffix.casefold() != ".chm"
+            or not document.is_file()
+            or document.drive.startswith("\\")
+        ):
+            raise ValueError("Choose a local AMC .chm help file.")
+        warning = local(
+            dialog, "Help files can run code. Open this file only if you trust its source."
+        )
+        if messagebox.askyesno(title, f"{warning}\n\n{document}", parent=dialog, default="no"):
+            subprocess.Popen(
+                [str(viewer), "-mapid", "1073" if technical else "1080", str(document)],
+                cwd=viewer.parent,
+            )
+    except (*_SERVICE_ERRORS, RuntimeError, subprocess.SubprocessError) as error:
+        messagebox.showerror(title, local_error(dialog, error), parent=dialog)
+    return "break"
 
 
 class LockFields:

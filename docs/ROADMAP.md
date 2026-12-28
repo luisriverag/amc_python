@@ -68,22 +68,25 @@ the remaining 49 distinct desktop controls to commands and regression tests.
 The review of 99 partial desktop rows brought the Different count to 243.
 The next pass checked all 243 against the forms, handlers and desktop
 workflows, leaving 103 differences. The following review reduced that to
-79, then 62, 53 and 39. The latest review covered all 39 and moved 10 more to Available.
-The desktop now has **1,336 Available, 29 Different, 0 Partial and 395 N/A**.
+79, then 62, 53, 39 and 29. The latest review checked all 29 and moved 10 more to Available.
+The desktop now has **1,346 Available, 19 Different, 0 Partial and 395 N/A**.
 Counts include each menu, toolbar and action row.
 
 | Latest review by workflow | Reviewed | Moved to Available | Still different |
 | --- | ---: | ---: | ---: |
-| [Script Manager, lookup and related commands](desktop-debugger.md) | 16 | 4 | 12 |
-| [List layout, preferences, movie fields and pictures](desktop-editor.md) | 4 | 2 | 2 |
-| [Reports and charts](desktop-reports.md), [templates](desktop-templates.md), exports and catalog properties | 6 | 3 | 3 |
-| [Movie clipboard and numbering](desktop-workspace.md) | 9 | 0 | 9 |
-| [File, media and database import](desktop-wizards.md) | 4 | 1 | 3 |
+| [Script Manager, lookup and related commands](desktop-debugger.md) | 12 | 3 | 9 |
+| [List layout, preferences, movie fields and pictures](desktop-editor.md) | 2 | 1 | 1 |
+| [Reports and charts](desktop-reports.md), [templates](desktop-templates.md), exports and catalog properties | 3 | 2 | 1 |
+| [Movie clipboard and numbering](desktop-workspace.md) | 9 | 4 | 5 |
+| [File, media and database import](desktop-wizards.md) | 3 | 0 | 3 |
 
 The largest remaining group is scripting. Test the original scripts against
 the supported interpreter and compare stepping, result selection and Apply.
-Other differences include native FreeReport rendering, list navigation during a docked
-edit, unique movie numbers and structured database queries.
+Other differences include native FreeReport rendering, retaining picture files
+for Undo, protected paste fields, unique movie numbers and checked Access
+queries. Desktop navigation now supports direct row and thumbnail clicks
+during a draft. The Windows designer, compiled help and clipboard workflows
+still need hands-on verification with the original installation.
 Verify movie and chart clipboard exchange with an installed Windows build.
 The checklist records the specific behavior and test for each entry.
 Prioritize direct comparisons on installed builds, particularly debugger
@@ -659,10 +662,11 @@ menu and toolbar item order.
   extend the patterns to import, export, and picture dialogs. Repeat the
   keyboard and narrow-layout checks and record before/after screenshots for
   empty, disabled, reload, error, and selected states.
-- [ ] **Support removing or changing custom-field definitions.** Define what
-  happens to populated values and defaults before enabling the action.
-  Preview affected movies and verify that cancel, undo, and interchange
-  exports preserve data and field order as intended.
+- [x] **Review changes to custom-field definitions.** Structure shows each
+  changed stored value before applying a conversion, fill or deletion. Tests
+  cover leaving review without writing, confirmed deletion and Undo.
+- [ ] **Verify custom-field interchange with AMC.** Check defaults and field
+  order after export and reopen in the installed application.
 
 ## Web workflow parity
 

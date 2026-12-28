@@ -566,27 +566,57 @@ class DetailsEditor(ttk.Frame):
         self.previous = self.root.protocol("WM_DELETE_WINDOW")
         self.root.protocol("WM_DELETE_WINDOW", self.cancel)
 
+        def scroll_under_pointer(event: tk.Event) -> str:
+            step = -1 if event.num == 4 or event.delta > 0 else 1
+            under = self.winfo_containing(event.x_root, event.y_root)
+            if under is window.table:
+                window.table.yview_scroll(step, "units")
+            elif under is not None and (
+                under is window.thumbnail_canvas
+                or str(under).startswith(f"{window.thumbnail_canvas}.")
+            ):
+                window.thumbnail_canvas.yview_scroll(step, "units")
+            else:
+                canvas.yview_scroll(step, "units")
+            return "break"
+
         def bind(widget: tk.Misc) -> None:
             widget.bind("<Escape>", self.cancel)
             widget.bind("<Control-s>", self.save)
             for key in self.neighbors:
                 widget.bind(f"<Control-{key}>", functools.partial(self.move, key))
-            widget.bind("<Button-4>", lambda e: canvas.yview_scroll(-1, "units"))
-            widget.bind("<Button-5>", lambda e: canvas.yview_scroll(1, "units"))
-            widget.bind(
-                "<MouseWheel>", lambda e: canvas.yview_scroll(-1 if e.delta > 0 else 1, "units")
-            )
+            for sequence in ("<Button-4>", "<Button-5>", "<MouseWheel>"):
+                widget.bind(sequence, scroll_under_pointer)
             for child in widget.winfo_children():
                 bind(child)
 
         bind(self)
+        # Tk redirects clicks outside this frame here during the draft grab.
+        # Only forward movie navigation, never edits or other catalog commands.
+        self.bind("<ButtonRelease-1>", self.pick_movie)
         self.grab_set()
         self.fields["title"].focus_set()
 
-    def move(self, key: str, event: tk.Event | None = None) -> str:
-        target = self.neighbors.get(key)
+    def pick_movie(self, event: tk.Event) -> str:
         window = self.window
-        if not target or not window.table.exists(target):
+        table = window.table
+        under = self.winfo_containing(event.x_root, event.y_root)
+        if under is table:
+            x, y = event.x_root - table.winfo_rootx(), event.y_root - table.winfo_rooty()
+            if table.identify_region(x, y) in {"cell", "tree"}:
+                return self.open_row(table.identify_row(y))
+        elif window.layout.get() == "Thumbnails":
+            for entry, button in window._thumbnail_buttons.items():
+                if under is button:
+                    return self.open_row(entry.partition(":")[0])
+        return "break"
+
+    def move(self, key: str, event: tk.Event | None = None) -> str:
+        return self.open_row(self.neighbors.get(key, ""))
+
+    def open_row(self, target: str) -> str:
+        window = self.window
+        if not target or target == str(self.movie.number) or not window.table.exists(target):
             return "break"
         if self.values() != self.initial:
             decision = messagebox.askyesnocancel(
@@ -784,7 +814,11 @@ class MovieEditor:
         *,
         is_new: bool,
         run_script_after_add: bool = False,
+        shift: bool = False,
+        displace_to: int | None = None,
     ) -> None:
+        self.shift = shift
+        self.displace_to = displace_to
         self.run_script_after_add = run_script_after_add
         self.window = window
         self.movie = movie
@@ -1536,7 +1570,12 @@ class MovieEditor:
                 replacement = movie_with_picture(replacement, link, embedded=None)
             if self.is_new:
                 added = self.window.service.add(
-                    replacement, number=self.movie.number or None, learn=True, track_loan=True
+                    replacement,
+                    number=self.movie.number or None,
+                    learn=True,
+                    track_loan=True,
+                    shift=self.shift,
+                    displace_to=self.displace_to,
                 )
                 self.added = added.number
             else:

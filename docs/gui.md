@@ -746,6 +746,12 @@ replaced, new fields are added, and other fields stay. **Delete all…** removes
 field and its values. Both show each field first. If values would be deleted, tick
 **Delete these values** to go on. One Undo reverses the change.
 **Structure…** renames, moves, converts, fills or deletes one field.
+Choose **Review movies** to compare stored values before and after the
+proposed change. Select a row to read long values in full. A label, order or
+tag change can leave all stored values unchanged. **Preview…** reviews the
+definition and counts any lost values before confirmation. Saved filters and
+templates still use their original tags. Use Undo to restore the previous
+definition and movie values.
 
 A CSV import fills a custom field when a heading has its tag, its name or
 `custom:TAG`. Use **Columns…** in the import review to choose another column.

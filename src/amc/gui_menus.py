@@ -614,7 +614,7 @@ def update_action_states(self: CatalogWindow) -> None:
     self._set_menu_state("Repair Missing Links...", writable)
     self._set_menu_state("Manage Pictures...", writable)
     if sys.platform == "win32":
-        self._set_menu_state("Copy for AMC 4.2", selected == 1)
+        self._set_menu_state("Copy for AMC 4.2", bool(selected))
         self._set_menu_state("Paste from AMC 4.2...", writable and bool(selected))
     for command, enabled in (
         ("Copy Movies", bool(selected)),

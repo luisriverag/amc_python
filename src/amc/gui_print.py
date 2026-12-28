@@ -372,9 +372,9 @@ def print_preview(self: CatalogWindow) -> None:
             template.get(),
             language.get(),
             layout=mode,
-            landscape=orientation.current() == 1,
-            paper=paper.get(),
-            margin=int(margin.get()),
+            landscape=draft.landscape if draft else orientation.current() == 1,
+            paper=draft.paper if draft else paper.get(),
+            margin=draft.margin if draft else int(margin.get()),
             catalog_path=self.path if artwork.get() else None,
             heading_text=bands["heading"].get(),
             output="rtf" if rtf else "html",
@@ -395,16 +395,24 @@ def print_preview(self: CatalogWindow) -> None:
             ),
         )
 
+    original = tk.BooleanVar(dialog, False)
+    program: Path | None = None
+
     def native(panel: tk.Toplevel) -> None:
-        layouts.native_designer(
+        nonlocal program
+        program = layouts.native_designer(
             panel,
             available,
             self.path,
             self.preferences_path,
             [key[7:] for key in keys if key.startswith("custom:")],
+            program if original.get() else None,
         )
 
     def preview() -> None:
+        if original.get() and sys.platform == "win32":
+            native(dialog)
+            return
         draft_columns = columns.copy()
         draft_styles = styles.copy()
         draft_bands = {
@@ -415,6 +423,9 @@ def print_preview(self: CatalogWindow) -> None:
             int(size.get()),
             tuple(TYPEFACES)[font.current()],
             {key: tk.BooleanVar(dialog, value=variable.get()) for key, variable in flags.items()},
+            paper.get(),
+            int(margin.get()),
+            orientation.current() == 1,
         )
 
         def commit(mode: str, accent: str) -> None:
@@ -423,6 +434,9 @@ def print_preview(self: CatalogWindow) -> None:
             for key, variable in draft_bands.items():
                 inputs[key].set(variable.get())
             group.current(["", *keys].index(draft.group))
+            paper.set(draft.paper)
+            margin.set(str(draft.margin))
+            orientation.current(int(draft.landscape))
             size.set(str(draft.size))
             font.current(tuple(TYPEFACES).index(draft.typeface))
             for key, switch in draft.flags.items():
@@ -722,6 +736,11 @@ def print_preview(self: CatalogWindow) -> None:
         ttk.Button(toolbar, text=local(dialog, caption), command=callback, width=-5).pack(
             side="left", padx=2
         )
+
+    if sys.platform == "win32":
+        ttk.Checkbutton(
+            body, text=local(dialog, "Use AMCReport for F4 in this window"), variable=original
+        ).grid(row=row + 10, column=0, columnspan=3, sticky="w", padx=8)
 
     def browse() -> None:
         layouts.page_viewer(

@@ -570,6 +570,36 @@ DESKTOP_TEXTS = {
         "Los parámetros se solicitan antes de la ejecución. Evita guardar credenciales privadas en los scripts.",
         "Les paramètres sont demandés avant l’exécution. Évitez de stocker des identifiants privés dans les scripts.",
     ),
+    "Windows HTML Help is unavailable.": (
+        "La ayuda HTML de Windows no está disponible.",
+        "L’aide HTML de Windows est indisponible.",
+    ),
+    "Choose a local AMC .chm help file.": (
+        "Elige un archivo de ayuda .chm local de AMC.",
+        "Choisissez un fichier d’aide .chm local d’AMC.",
+    ),
+    "Original AMC Help…": ("Ayuda original de AMC…", "Aide originale d’AMC…"),
+    "Help files can run code. Open this file only if you trust its source.": (
+        "Los archivos de ayuda pueden ejecutar código. Abre este archivo solo si confías en su origen.",
+        "Les fichiers d’aide peuvent exécuter du code. N’ouvrez ce fichier que si vous faites confiance à sa source.",
+    ),
+    "Repeat checked fields": ("Repetir campos marcados", "Répéter les champs cochés"),
+    "Space checks or unchecks a change. Ctrl+Up and Ctrl+Down move between movies.": (
+        "Espacio marca o desmarca un cambio. Ctrl+Arriba y Ctrl+Abajo cambian de película.",
+        "Espace coche ou décoche un changement. Ctrl+Haut et Ctrl+Bas passent d’un film à l’autre.",
+    ),
+    "Repeat checked fields selects matching nonempty fields on later movies. Review numbers, pictures, Extras and removals separately.": (
+        "Repetir campos marcados selecciona los mismos campos no vacíos en las películas siguientes. Revisa por separado los números, imágenes, extras y eliminaciones.",
+        "Répéter les champs cochés sélectionne les mêmes champs non vides des films suivants. Vérifiez séparément les numéros, images, suppléments et suppressions.",
+    ),
+    "Remember selected fields for future pastes": (
+        "Recordar los campos seleccionados para futuros pegados",
+        "Mémoriser les champs sélectionnés pour les prochains collages",
+    ),
+    "Copy only #{number} ({title}) to the system clipboard, including private fields?": (
+        "¿Copiar solo la película n.º {number} ({title}) al portapapeles del sistema, incluidos los campos privados?",
+        "Copier uniquement le film nº {number} ({title}) dans le presse-papiers du système, y compris les champs privés ?",
+    ),
     "Review movies": ("Revisar películas", "Vérifier les films"),
     "Keep and continue": ("Conservar y continuar", "Garder et continuer"),
     "Skip and continue": ("Omitir y continuar", "Ignorer et continuer"),
@@ -606,4 +636,32 @@ DESKTOP_TEXTS = {
         "Sélectionnez des fichiers multimédias ou analysez un dossier.",
     ),
     "Edit inline": ("Editar aquí", "Modifier ici"),
+    "Use AMCReport for F4 in this window": (
+        "Usar AMCReport con F4 en esta ventana",
+        "Utiliser AMCReport avec F4 dans cette fenêtre",
+    ),
+    "Print…": ("Imprimir…", "Imprimer…"),
+    "Cannot open the print dialog. Use Save and Preview instead.": (
+        "No se puede abrir el diálogo de impresión. Usa Guardar y previsualizar.",
+        "Impossible d’ouvrir la fenêtre d’impression. Utilisez Enregistrer et prévisualiser.",
+    ),
+    "SQLite, Access or PostgreSQL": ("SQLite, Access o PostgreSQL", "SQLite, Access ou PostgreSQL"),
+    "Access database": ("Base de datos de Access", "Base de données Access"),
+    "Access snapshot · text columns": (
+        "Copia de Access · columnas de texto",
+        "Copie Access · colonnes de texte",
+    ),
+    "Read Access tables": ("Leer tablas de Access", "Lire les tables Access"),
+    "Cannot read this Access database. Check the format and size limits.": (
+        "No se puede leer esta base de datos de Access. Comprueba el formato y los límites de tamaño.",
+        "Impossible de lire cette base de données Access. Vérifiez le format et les limites de taille.",
+    ),
+    "Choose a closed Access database up to 32 MB.": (
+        "Elige una base de datos de Access cerrada de hasta 32 MB.",
+        "Choisissez une base de données Access fermée de 32 Mo maximum.",
+    ),
+    "Install MDB Tools on PATH or export the Access table as CSV.": (
+        "Instala MDB Tools en PATH o exporta la tabla de Access como CSV.",
+        "Installez MDB Tools dans le PATH ou exportez la table Access au format CSV.",
+    ),
 }

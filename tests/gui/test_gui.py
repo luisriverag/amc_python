@@ -193,6 +193,7 @@ def test_window_close_saves_preferences_then_destroys():
 
 def _window() -> CatalogWindow:
     window = object.__new__(CatalogWindow)
+    window._share_movie = Mock(get=Mock(return_value=False))
     window.service = Mock()
     window.service.path = Path("opened.json")
     window.service.catalog = Catalog()
@@ -1275,6 +1276,26 @@ def test_window_keyboard_action_uses_button_state():
 
     window.action_buttons["Remove"].invoke.assert_called_once_with()
     assert result == "break"
+
+
+@pytest.mark.parametrize(
+    ("platform", "sharing", "enabled"),
+    [("win32", False, False), ("win32", True, True), ("linux", True, False)],
+)
+def test_paste_fields_without_private_copy(platform, sharing, enabled):
+    window = _window()
+    window._set_action_state = Mock()
+    window.import_button = Mock()
+    window.import_media_button = Mock()
+    window.restore_button = Mock()
+    window.service.is_writable = True
+    window.service.catalog = Catalog([Movie(number=7)])
+    window.table.selection.return_value = ("7",)
+    window._share_movie.get.return_value = sharing
+    window._set_menu_state = Mock()
+    with patch("amc.gui_menus.sys", platform=platform):
+        window.update_action_states()
+    window._set_menu_state.assert_any_call("Paste Selected Fields...", enabled)
 
 
 def test_window_action_states_follow_selection_history_and_format():

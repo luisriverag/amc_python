@@ -145,7 +145,7 @@ class GroupOptionsDialog:
         self.format.bind("<<ComboboxSelected>>", lambda _event: self._update())
         self.rounding = tk.StringVar(self.dialog, value=options.rounding)
         rounding = ttk.Frame(body)
-        rounding.grid(row=2, column=1, sticky="w", pady=(0, 4))
+        rounding.grid(row=2, column=0, columnspan=2, sticky="w", pady=(0, 4))
         self.rounding_buttons = [
             ttk.Radiobutton(rounding, text=self.say(text), value=key, variable=self.rounding)
             for key, text in GROUP_ROUNDINGS.items()

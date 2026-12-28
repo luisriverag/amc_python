@@ -17,7 +17,9 @@ See [Unreleased](../CHANGELOG.md#unreleased) for changes on `main`.
 | Keep the catalog, posters and templates together | [Configure the LAN editor](deployment.md#start-the-lan-editor-with-standard-compose-commands) |
 | Update the service or find missing commands | [Rebuild and troubleshoot](deployment.md#update-an-existing-lan-editor) · [Bugs](web.md#bugs-and-diagnostics) |
 | Set dark mode, keyboard navigation or larger controls | [Preferences by scope](web-preferences.md#choose-where-to-save-a-change) |
-| Use different phone and desktop layouts | [Screen profiles](web-preferences.md#set-up-a-phone-and-a-desktop) |
+| Measure how fast the server builds a catalog page | [Catalog benchmark](web-performance.md) |
+| Use the keyboard or a touch screen | [Menus, focus and touch controls](web-accessibility.md) |
+| Use different phone and desktop layouts | [Mobile list](web-mobile.md) · [Screen profiles](web-preferences.md#set-up-a-phone-and-a-desktop) |
 | Move display choices to another browser | [Transfer settings](web-preferences.md#transfer-settings) · [Reset](web-preferences.md#reset-and-recovery) |
 | Sort sequels in numeric order | [Natural sorting on desktop and web](web-natural-order.md) |
 | Resize covers separately from Extra images | [Picture defaults and per-source overrides](web-picture-settings.md) |

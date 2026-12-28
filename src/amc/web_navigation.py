@@ -6,6 +6,7 @@ from functools import lru_cache
 from .texts import LANGUAGES, translate
 
 TEXTS = (
+    "Mobile list",
     "Find Next",
     "Find Previous",
     "Clear Search",
@@ -39,6 +40,45 @@ def aliases(labels: tuple[str, ...]) -> str:
 
 
 CSS = """
+#catalog-keyboard .result-tools {display:contents}
+#catalog-keyboard .phone-list-toggle {display:none}
+@media(max-width:650px) {
+  #catalog-keyboard .result-tools {display:flex;align-items:center;gap:.45rem;margin-block:.25rem}
+  #catalog-keyboard .result-tools .catalog-count {flex:1;min-width:0;overflow-wrap:anywhere}
+  #catalog-keyboard .phone-list-toggle {display:block;min-height:44px;max-width:45%;background:var(--paper);color:var(--accent);border:1px solid currentColor;border-radius:.45rem;padding:.3rem .5rem;font-size:.88rem;overflow-wrap:anywhere}
+  #catalog-keyboard .phone-list-toggle[aria-pressed=true] {background:var(--accent);color:var(--paper)}
+  #catalog-keyboard .phone-list-toggle[aria-pressed=true]::before {content:"✓ " / ""}
+  #catalog-keyboard.phone-list .selection-toggle {display:inline-block;min-height:44px}
+  #catalog-keyboard.phone-list #selection-tools.selection-folded {display:none!important}
+  #catalog-keyboard.phone-list .table-scroll :is(thead,colgroup) {display:none}
+  #catalog-keyboard.phone-list .table-scroll :is(table,tbody) {display:block;width:100%!important}
+  #catalog-keyboard.phone-list .table-scroll tr:not([hidden]) {
+    display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:.2rem .55rem;
+    padding:.55rem;border-bottom:1px solid var(--line)
+  }
+  #catalog-keyboard.phone-list .table-scroll tr:has(.poster-cell) {grid-template-columns:52px minmax(0,1fr)}
+  #catalog-keyboard.phone-list .table-scroll table tr :is(td,th) {
+    grid-column:-2;min-width:0;width:auto;padding:0;border:0;overflow-wrap:anywhere;white-space:normal
+  }
+  #catalog-keyboard.phone-list .table-scroll table tr .poster-cell {grid-column:1;grid-row:1/span 3}
+  #catalog-keyboard.phone-list .table-scroll table :is(.poster-thumb,.poster-placeholder) {width:52px;height:76px}
+  #catalog-keyboard.phone-list .table-scroll td[data-phone=title] {order:-1;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:.3rem}
+  #catalog-keyboard.phone-list .table-scroll table td[data-phone=title]>a {grid-column:1;grid-row:1/span 2;max-width:100%;min-width:0;min-height:44px;width:auto;font-size:1rem;font-weight:650}
+  #catalog-keyboard.phone-list .table-scroll td[data-phone=title]>label {grid-column:2;display:grid;margin:0;place-items:center;min-width:44px;min-height:44px}
+  #catalog-keyboard.phone-list .table-scroll td[data-phone=field]:has(>.edit-cell) {display:flex;align-items:center;gap:.25rem}
+  #catalog-keyboard.phone-list .table-scroll .edit-cell {position:static;opacity:1;min-width:44px;min-height:44px;margin-left:auto}
+  #catalog-keyboard.phone-list .table-scroll td[data-phone=field]::before {flex-shrink:0;max-width:48%;content:attr(data-caption) " ";font-weight:600}
+  #catalog-keyboard.phone-list .table-scroll td[data-phone=field]:empty {display:none}
+  #catalog-keyboard.phone-list .table-scroll table td:has(.row-actions) {
+    grid-column:1/-1;position:static;box-shadow:none;background:transparent;
+    display:flex;align-items:start;flex-wrap:wrap;gap:.4rem;border-top:1px solid var(--line)
+  }
+  #catalog-keyboard.phone-list .table-scroll .row-actions {width:auto;max-width:100%;margin-left:auto}
+  #catalog-keyboard.phone-list .table-scroll .row-actions[open] {flex:1 0 100%;min-width:0}
+  #catalog-keyboard.phone-list .table-scroll .row-actions summary {white-space:normal}
+  #catalog-keyboard.phone-list .table-scroll :is(.row-actions button,.row-actions summary,td>a) {min-height:44px}
+  #catalog-keyboard.phone-list .table-scroll .cell-form {grid-column:1/-1}
+}
 #catalog-keyboard .poster-grid {position:relative;min-width:0}
 #catalog-keyboard .poster-grid .card {position:relative}
 #catalog-keyboard .poster-grid .card:has(:focus-visible) {outline:2px solid var(--action);outline-offset:-2px}
@@ -68,7 +108,6 @@ html:is([data-text-scale="125"],[data-text-scale="150"]) #catalog-keyboard #sele
   #catalog-keyboard .selection-panel summary {min-height:0;padding:0}
   #catalog-keyboard .table-scroll td {padding:.26rem .4rem}
   body:not(.posters-large) #catalog-keyboard .table-scroll :is(.poster-placeholder,.poster-thumb) {width:30px;height:42px}
-  .command-bar button.side-toggle {display:none}
   .catalog-header #tools-toggle {background:#294659}
 }
 @media(min-width:1050px) {
@@ -80,7 +119,7 @@ html:is([data-text-scale="125"],[data-text-scale="150"]) #catalog-keyboard #sele
 @media(max-width:480px) {
   #catalog-keyboard .table-scroll table:not(.sized-columns) :is(td,th) {padding-inline:.2rem}
   #catalog-keyboard .table-scroll table:not(.sized-columns) .poster-cell {width:48px}
-  #catalog-keyboard .table-scroll table:not(.sized-columns) td a[id^=movie-] {display:flex;width:34vw}
+  #catalog-keyboard:where(:not(.phone-list)) .table-scroll table:not(.sized-columns) td a[id^=movie-] {display:flex;width:34vw}
 }
 @media(max-width:650px) {
   html:is([data-text-scale="125"],[data-text-scale="150"]) #catalog-keyboard .selection-panel {justify-content:space-between}
@@ -195,6 +234,44 @@ function catalogGroups(main,add) {
   }
 }
 
+// Reflow the existing controls so selection, drafts and keyboard focus survive rotation.
+function mobileList(main) {
+  const table=main.querySelector(".table-scroll table");
+  const count=main.querySelector(".catalog-count");
+  if (!table || !count) return;
+  const screen=matchMedia("(max-width:650px)");
+  const region=table.closest(".table-scroll");
+  const originalLabel=region.getAttribute("aria-label");
+  let enabled=desktopPrefs.read("phone-list",false)===true;
+  const toggle=desktopButton(say("Mobile list"),()=>{
+    enabled=!enabled;
+    desktopPrefs.write("phone-list",enabled);
+    update();
+  });
+  toggle.className="phone-list-toggle";
+  const tools=document.createElement("div");
+  tools.className="result-tools";
+  count.before(tools);
+  tools.append(count,toggle);
+  function update() {
+    toggle.setAttribute("aria-pressed",String(enabled));
+    const active=enabled && screen.matches;
+    main.classList.toggle("phone-list",active);
+    region.setAttribute("aria-label",active?say("Mobile list"):originalLabel);
+    if (!active) return;
+    const columns=table.querySelector("colgroup").dataset.columns.split(",");
+    const labels=[...table.tHead.rows[0].cells].map(th=>
+      (th.querySelector("a") || th).textContent.replace(/[▼▲]$/,"").trim());
+    for (const cell of table.querySelectorAll("tbody td")) {
+      const field=columns[cell.cellIndex];
+      if (!field || field==="poster") continue;
+      cell.dataset.phone=field==="title" ? "title" : "field";
+      cell.dataset.caption=labels[cell.cellIndex];
+    }
+  }
+  screen.addEventListener("change",update);
+  update();
+}
 function compactSelection(main) {
   const panel = main.querySelector(".selection-panel");
   if (!panel) return;
@@ -212,6 +289,7 @@ function compactSelection(main) {
   tools.classList.add("selection-folded");
 }
 function catalogMovement(main,add) {
+  mobileList(main);
   compactSelection(main);
   catalogGroups(main,add);
   const search = main.querySelector("input[name=q]");

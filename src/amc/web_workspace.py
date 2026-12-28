@@ -36,6 +36,8 @@ WORKSPACE_TEXTS = (
     "Show catalog tools",
     "Give Movie List More Space",
     "Give Preview More Space",
+    "Resize sidebar",
+    "Compact filter bar",
     "Resize preview",
     "Preview unavailable",
     "Open preview",
@@ -44,6 +46,57 @@ WORKSPACE_TEXTS = (
 )
 
 WORKSPACE_CSS = """
+.sidebar-handle {display:none}
+@media(min-width:1050px) {
+  body:not(:has(aside.movie-dock)) .catalog-workspace:not(.tools-off):has(.sidebar-handle) {
+    grid-template-columns:minmax(0,min(var(--tools-width),34%)) 14px minmax(0,1fr)
+  }
+  body:not(:has(aside.movie-dock)) .catalog-workspace:not(.tools-off) .sidebar-handle {
+    display:grid;place-items:center;cursor:col-resize;touch-action:none;align-self:start;
+    position:sticky;top:4rem;height:var(--sidebar-height,70vh);max-height:calc(100vh - 5rem)
+  }
+  .sidebar-handle::before {content:"";height:3rem;border-left:4px solid var(--muted);border-radius:1rem}
+  .sidebar-handle:is(:hover,:focus-visible)::before {border-color:var(--action);height:5rem}
+  .catalog-workspace:not(.tools-off) .sidebar-handle+#catalog-keyboard {padding-left:0}
+  .catalog-workspace #catalog-tools :is(a,summary) {overflow-wrap:anywhere}
+  .catalog-workspace #catalog-tools h2 button {color:var(--accent);font-weight:650}
+  .catalog-workspace #catalog-tools section {padding:.4rem}
+  .catalog-workspace #catalog-tools section a {gap:.4rem}
+  #catalog-keyboard .layout-switch svg {width:1rem;height:1rem;vertical-align:-.2rem;margin-right:.25rem;stroke:currentColor;fill:none;stroke-width:1.75}
+  #catalog-keyboard .layout-switch button {white-space:nowrap}
+  .compact-filter-bar #catalog-keyboard .catalog-filters.condensed .filter-extra {display:none}
+  .compact-filter-bar #catalog-keyboard .compact-filters {display:block}
+  #catalog-keyboard .movie-strip strong {padding-inline-end:.4rem}
+  #catalog-keyboard .movie-strip button:disabled {color:var(--muted)}
+}
+@media(max-width:1240px) {.layout-switch svg {display:none}}
+@media(min-width:1050px) and (max-width:1240px) {
+  body header.catalog-header {column-gap:.6rem;padding-inline:.65rem}
+  body header.catalog-header #catalog-menu>:is(a,details>summary) {padding-inline:.28rem}
+  body header.catalog-header #catalog-menu {column-gap:.1rem;width:auto}
+  #catalog-keyboard .catalog-split table:not(.sized-columns) :is(td,th) {padding-inline:.36rem}
+  #catalog-keyboard .catalog-split table:not(.sized-columns) th:has(.column-resize) {padding-right:.9rem}
+  #catalog-keyboard .catalog-split table:not(.sized-columns) td:has(a[id^=movie-]) {min-width:9rem}
+  #catalog-keyboard .movie-strip button:has(svg) {font-size:0;padding:.36rem .62rem}
+  #catalog-keyboard .movie-strip button svg {width:1.04rem;height:1.04rem;margin:0}
+}
+@media(min-width:851px) {
+  #catalog-preview:has(.preview-sections) {padding:.8rem}
+  #catalog-preview:has(.preview-sections)>h2 {line-height:1.25;margin:.45rem 0 .75rem;overflow-wrap:anywhere}
+  #catalog-preview .preview-sections {top:-.8rem;gap:.12rem;padding-top:.12rem}
+  #catalog-preview .preview-sections button {flex:1 1 43%;overflow-wrap:anywhere;padding:.45rem .4rem;border-radius:.3rem .3rem 0 0}
+  #catalog-preview .preview-sections button:not([aria-pressed=true]) {background:var(--soft)}
+  #catalog-preview .preview-sections button:hover {text-decoration:underline}
+  #catalog-preview [data-section]:not([data-section=extras])>dl {
+    margin:.6rem 0;gap:0;border:1px solid var(--line);border-radius:.35rem;overflow:hidden
+  }
+  #catalog-preview [data-section]:not([data-section=extras])>dl>:is(dt,dd) {
+    padding:.35rem .5rem;overflow-wrap:anywhere;border-bottom:1px solid var(--line)
+  }
+  #catalog-preview [data-section]:not([data-section=extras])>dl>dt {background:var(--soft);color:inherit}
+  #catalog-preview [data-section]:not([data-section=extras])>dl>:nth-last-child(-n+2) {border-bottom:0}
+}
+
 .toolbar-settings {margin:.5rem 0;border-block:1px solid var(--line);padding:.6rem 0}
 .toolbar-settings>div {max-height:16rem;overflow:auto}
 .toolbar-settings>div>div {display:flex;align-items:center;gap:.45rem;border-bottom:1px solid var(--line)}
@@ -222,6 +275,17 @@ function decorateCatalog(workspace) {
     if (path) prependIcon(link,path);
   }
   const filters = workspace.querySelector(".catalog-filters");
+  const layoutIcons = {
+    Table:"M3 4h18v16H3z M3 9h18 M3 14h18 M9 9v11",
+    Details:"M3 4h18v16H3z M11 4v16 M5 9h4m-4 4h4m-4 4h4 M13 8h6m-6 4h5",
+    Posters:"M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+    Poster:"M5 2h14v20H5z M5 17l5-6 3 3 2-2 4 5 M14 7h2",
+    HTML:"M8 6l-6 6 6 6 M16 6l6 6-6 6 M14 3l-4 18"
+  };
+  filters.querySelectorAll(".layout-switch button").forEach((button,index)=>{
+    const icon=layoutIcons[filters.elements.layout.options[index]?.value];
+    if (icon) prependIcon(button,icon);
+  });
   const history = document.createElement("div");
   history.className = "catalog-history";
   for (const node of workspace.querySelectorAll("#saved-filters,#recent-edits")) history.append(node);
@@ -280,9 +344,18 @@ function setupWorkspace(bar, add) {
     box.onchange = () => { prefs[name] = box.checked; refresh(); save(); };
     refresh();
   }
-  if (workspace.querySelector(".catalog-tools")) {
+  const tools=workspace.querySelector(".catalog-tools");
+  if (tools) {
+    const sidebar=document.createElement("div");
+    sidebar.className="sidebar-handle";
+    sidebar.setAttribute("aria-controls",tools.id);
+    tools.after(sidebar);
+    divider(sidebar,"Resize sidebar","sidebar",176,352,232,8,
+      px=>workspace.style.setProperty("--tools-width",px+"px"),
+      (delta,start)=>start+delta);
     setting("Show catalog tools", "tools", true, on => workspace.classList.toggle("tools-off", !on));
   }
+  setting("Compact filter bar", "filters", false, on => workspace.classList.toggle("compact-filter-bar",on));
   setting("Scroll movie list separately", "dock", true, on => workspace.classList.toggle("docked",on));
   setupCatalogPanes(workspace);
   setting("Keep menus in view", "pin", true, on => document.body.classList.toggle("pinned-menu",on));
@@ -510,49 +583,58 @@ function setupWorkspace(bar, add) {
     fields.push(refresh);
     refresh();
   }
+  function divider(handle,label,key,min,max,initial,step,render,drag) {
+    handle.tabIndex=0;
+    handle.setAttribute("role","separator");
+    handle.setAttribute("aria-orientation","vertical");
+    handle.setAttribute("aria-label",say(label));
+    handle.setAttribute("aria-valuemin",String(min));
+    handle.setAttribute("aria-valuemax",String(max));
+    let value;
+    function paint(next) {
+      value=Math.max(min,Math.min(max,Math.round(next)));
+      render(value);
+      handle.setAttribute("aria-valuenow",String(value));
+      handle.setAttribute("aria-valuetext",value+(key==="split"?"%":" px"));
+    }
+    function adjust(next) {
+      paint(next);
+      prefs[key]=value;
+      save();
+    }
+    const restore=()=>paint(Number.isFinite(prefs[key])?prefs[key]:initial);
+    fields.push(restore);
+    restore();
+    handle.ondblclick=()=>adjust(initial);
+    handle.onkeydown=event=>{
+      const by=event.shiftKey?1:step;
+      const next={ArrowLeft:value-by,ArrowRight:value+by,Home:min,End:max,Enter:initial}[event.key];
+      if (typeof next!=="number") return;
+      event.preventDefault();
+      adjust(next);
+    };
+    handle.onpointerdown=event=>{
+      if (!event.isPrimary || event.button!==0) return;
+      const before=value;
+      handle.setPointerCapture(event.pointerId);
+      handle.onpointermove=move=>paint(drag(move.clientX-event.clientX,before));
+      handle.onpointercancel=()=>paint(before);
+      handle.onlostpointercapture=()=>{
+        handle.onpointermove=null;
+        adjust(value);
+      };
+    };
+    return delta=>adjust(value+delta);
+  }
   if (!split) return configureToolbar;
   const handle = document.createElement("div");
   handle.className = "preview-handle";
-  handle.tabIndex = 0;
-  handle.setAttribute("role", "separator");
-  handle.setAttribute("aria-orientation", "vertical");
-  handle.setAttribute("aria-label", say("Resize preview"));
-  handle.setAttribute("aria-valuemin", "30");
-  handle.setAttribute("aria-valuemax", "75");
   split.querySelector(".table-scroll").after(handle);
-  let percent;
-  function paint(value) {
-    percent = Math.max(30, Math.min(75, Math.round(value)));
-    split.style.setProperty("--list-width", percent + "%");
-    handle.setAttribute("aria-valuenow", String(percent));
-  }
-  function adjust(value) {
-    paint(value);
-    prefs.split = percent;
-    save();
-  }
-  fields.push(() => paint(Number.isFinite(prefs.split) ? prefs.split : 60));
-  fields.at(-1)();
-  add("View", say("Give Movie List More Space"), () => adjust(percent + 5));
-  add("View", say("Give Preview More Space"), () => adjust(percent - 5));
-  handle.onkeydown = event => {
-    const next = {ArrowLeft:percent-5, ArrowRight:percent+5, Home:30, End:75}[event.key];
-    if (typeof next !== "number") return;
-    event.preventDefault();
-    adjust(next);
-  };
-  handle.onpointerdown = event => {
-    if (!event.isPrimary || event.button !== 0) return;
-    const rect = split.getBoundingClientRect();
-    const before = percent;
-    handle.setPointerCapture(event.pointerId);
-    handle.onpointermove = move => paint((move.clientX - rect.left) * 100 / rect.width);
-    handle.onpointercancel = () => paint(before);
-    handle.onlostpointercapture = () => {
-      handle.onpointermove = null;
-      adjust(percent);
-    };
-  };
+  const move=divider(handle,"Resize preview","split",30,75,60,5,
+    value=>split.style.setProperty("--list-width",value+"%"),
+    (delta,start)=>start+delta*100/split.getBoundingClientRect().width);
+  add("View", say("Give Movie List More Space"), () => move(5));
+  add("View", say("Give Preview More Space"), () => move(-5));
   setupPreview(split);
   return configureToolbar;
 }

@@ -254,12 +254,28 @@ function refreshPanel() {
   return panel;
 }
 
+// Keep native summary and button semantics, including Tab and Enter.
+function navigateMenuItems(event, container) {
+  if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey ||
+      event.metaKey || event.shiftKey || !["ArrowDown","ArrowUp","Home","End"].includes(event.key)) return;
+  const items = [...container.querySelectorAll("button:enabled,a[href]")].filter(
+    item => !item.closest("[hidden]"));
+  if (!items.length) return;
+  event.preventDefault();
+  if (container.tagName === "DETAILS") container.open = true;
+  const at = items.indexOf(event.target);
+  const next = event.key === "Home" ? 0 : event.key === "End" ? items.length-1 :
+    event.key === "ArrowDown" ? at+1 : at < 0 ? -1 : at-1;
+  items[(next+items.length)%items.length].focus();
+}
+
 const headerMenus = [...document.querySelectorAll("#catalog-menu > details")];
 for (const dropdown of headerMenus) {
   dropdown.addEventListener("toggle", () => {
     if (dropdown.open) for (const other of headerMenus) if (other !== dropdown) other.open = false;
   });
   dropdown.addEventListener("keydown", event => {
+    navigateMenuItems(event,dropdown);
     if (event.key === "Escape" && dropdown.open) {
       event.stopPropagation();
       dropdown.open = false;
@@ -424,17 +440,22 @@ function setupNavigation(bar, add) {
   const form = workspace.querySelector(".catalog-filters");
   const group = form.elements.namedItem("group_value");
   if (tools) {
+    const drawer = document.getElementById("tools-toggle");
     const toggle = desktopButton("", () => {
-      const box = document.querySelector(".workspace-options input[data-setting=tools]");
-      box.click();
+      if (!drawer.hidden) drawer.click();
+      else document.querySelector(".workspace-options input[data-setting=tools]").click();
     });
     toggle.className = "side-toggle";
     prependIcon(toggle,"M3 5h18M3 12h18M3 19h18");
     toggle.title = say("Toggle sidebar");
     toggle.setAttribute("aria-label", toggle.title);
     toggle.setAttribute("aria-controls", tools.id);
-    const reflect = () => toggle.setAttribute("aria-expanded", String(!workspace.classList.contains("tools-off")));
-    new MutationObserver(reflect).observe(workspace, {attributes:true, attributeFilter:["class"]});
+    // The tablet drawer has transient state independent of the desktop preference.
+    const reflect = () => toggle.setAttribute("aria-expanded",
+      String(drawer.hidden ? !workspace.classList.contains("tools-off") : !tools.hidden));
+    const observer = new MutationObserver(reflect);
+    observer.observe(workspace, {attributes:true, attributeFilter:["class"]});
+    for (const element of [tools,drawer]) observer.observe(element, {attributeFilter:["hidden"]});
     reflect();
     bar.prepend(toggle);
     for (const heading of tools.querySelectorAll("section h2")) {
@@ -495,8 +516,7 @@ function setupNavigation(bar, add) {
   if (tools) tools.prepend(panel);
   else form.after(panel);
   add("View", say("Groups"), () => {
-    if (tools?.hidden) document.getElementById("tools-toggle").click();
-    if (workspace.classList.contains("tools-off")) bar.querySelector(".side-toggle").click();
+    if (tools && !tools.getClientRects().length) bar.querySelector(".side-toggle").click();
     panel.open = true;
     find.focus();
   });
@@ -918,7 +938,6 @@ body main .theme-options button[aria-pressed=true] {outline:2px solid var(--acce
   .catalog-workspace input[form=batch-selection],#selection-tools #select-page {width:1.15rem;height:1.15rem;margin-right:.55rem}
 }
 @media(max-width:650px) {.side-toggle {display:none}}
-@media(min-width:651px) and (max-width:1049px) {.catalog-workspace.tools-off .catalog-tools {display:none}}
 @media(max-width:650px) {
   .catalog-header {padding:.5rem .75rem}
   .catalog-header p {padding-left:.35rem;font-size:.84rem}
@@ -1040,6 +1059,18 @@ body header.catalog-header + header a:focus-visible {outline-color:var(--accent)
     border-color:var(--line)!important
   }
   html[data-high-contrast] :focus-visible {outline:3px solid #ffbd00!important;outline-offset:1px;box-shadow:0 0 0 6px #000!important}
+}
+@media (forced-colors: active) {
+  /* System palettes suppress shadows and background tints. */
+  html body :focus-visible {outline:3px solid Highlight!important;outline-offset:-3px!important}
+  #catalog-keyboard :is(tr,article).active-movie {outline:2px dashed CanvasText;outline-offset:-2px}
+  #catalog-keyboard :is(tr,article):has(input[form=batch-selection]:checked) a[id^=movie-] {
+    text-decoration:underline double;text-underline-offset:.2em
+  }
+  body :is(.command-bar,.movie-popup,.layout-switch,.movie-strip) button {border:1px solid ButtonText}
+  body :is(button[aria-pressed=true],#catalog-menu a[aria-current=page],.command-bar details[open] summary) {
+    text-decoration:underline;text-underline-offset:.2em
+  }
 }
 """
 )

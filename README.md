@@ -30,6 +30,7 @@ the checkout's private `.env` or asks once. Later starts use `docker compose up`
 For an existing installation, follow [update and troubleshooting](docs/deployment.md#update-an-existing-lan-editor).
 The default Compose service without editor configuration is read-only.
 
+[Mobile movie list](docs/web-mobile.md) ·
 [Phone and tablet layouts](docs/web-preferences.md#set-up-a-phone-and-a-desktop) ·
 [Transfer settings](docs/web-preferences.md#transfer-settings) ·
 [Picture defaults](docs/web-picture-settings.md) ·

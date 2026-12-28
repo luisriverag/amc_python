@@ -47,6 +47,12 @@ def test_live_split_view(tmp_path):
         page.locator("[name=secret]").press("Enter")
         page.wait_for_url(base + "/")
         page.goto(base + "/?layout=Details")
+        sidebar = page.get_by_role("separator", name="Resize sidebar")
+        start = page.locator("#catalog-tools").bounding_box()["width"]
+        sidebar.press("ArrowRight")
+        sidebar.press("Shift+ArrowRight")
+        assert page.locator("#catalog-tools").bounding_box()["width"] == start + 9
+        assert page.locator(".layout-switch svg").count() == 5
         handle = page.locator(".preview-handle")
         handle.press("ArrowRight")
         assert handle.get_attribute("aria-valuenow") == "65"
@@ -62,8 +68,18 @@ def test_live_split_view(tmp_path):
         assert page.locator("input[name=select_2]").is_checked()
         page.reload()
         assert handle.get_attribute("aria-valuenow") == "65"
+        assert sidebar.get_attribute("aria-valuenow") == "241"
+        sidebar.press("Enter")
+        assert page.locator("#catalog-tools").bounding_box()["width"] == start
+        page.get_by_role("button", name="Workspace", exact=True).click()
+        page.get_by_label("Compact filter bar").check()
+        page.keyboard.press("Escape")
+        assert not page.locator("select[name=view]").is_visible()
+        page.locator(".compact-filters").click()
+        assert page.locator("select[name=view]").is_visible()
         page.get_by_role("button", name="Workspace", exact=True).click()
         page.get_by_label("Show catalog tools").uncheck()
+        assert not sidebar.is_visible()
         assert not page.locator("#catalog-tools").is_visible()
         page.get_by_role("button", name="Reset catalog layout").click()
         assert handle.get_attribute("aria-valuenow") == "60"

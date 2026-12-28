@@ -99,8 +99,17 @@ function devicePanel() {
   panel.append(label);
   return panel;
 }
+function applyTouchPreference() {
+  const enabled=desktopPrefs.read("touch",false)===true;
+  document.documentElement.toggleAttribute("data-touch",enabled);
+  const control=document.querySelector(".device-options input[data-local=touch]");
+  if (control) control.checked=enabled;
+}
+window.addEventListener("storage", event => {
+  if (event.key==="amc-ui-touch" || event.key===null) applyTouchPreference();
+});
 function applyDevice() {
-  document.documentElement.toggleAttribute("data-touch",desktopPrefs.read("touch",false)===true);
+  applyTouchPreference();
   const form=document.querySelector(".catalog-filters");
   if (!form || location.pathname!=="/" || resumeCatalog(form) || location.search || location.hash) return;
   const screen=matchMedia("(max-width:650px)").matches ? "phone" :
@@ -407,8 +416,17 @@ DEVICE_CSS = """
 .device-options select,.picture-defaults input[type=number] {width:100%;min-width:0}
 form[action="/preferences"] fieldset>small {grid-column:1/-1;color:var(--muted)}
 .job-alert {display:flex;align-items:center;gap:1rem;justify-content:space-between;background:var(--tint);padding:.6rem 1rem;border-inline-start:4px solid var(--action);margin-bottom:1rem}
-html[data-touch] body :is(main,header,dialog,.command-bar) :is(button,select,summary,input:not([type=hidden],[type=radio],[type=checkbox])) {min-height:48px}
+html[data-touch] body :is(main,header,dialog,.command-bar,.movie-popup) :is(button,select,summary,input:not([type=hidden],[type=radio],[type=checkbox])) {min-height:48px}
 html[data-touch] body :is(label:has(input[type=checkbox]),.preferences-nav a,.catalog-tools a,.table-scroll td) {min-height:44px;padding-block:.65rem}
+html[data-touch] body :is(.movie-strip,.catalog-pager,.command-bar,.movie-popup) button {min-width:44px}
+html[data-touch] body #catalog-keyboard :is(.group-toggle,.row-actions summary,a[id^=movie-],.catalog-pager a) {min-height:44px;min-width:44px}
+html[data-touch] body #catalog-keyboard .table-scroll label:has(input[form=batch-selection]) {min-width:44px;min-height:44px;justify-content:center}
+html[data-touch] body #catalog-keyboard #selection-tools>label {min-height:44px!important}
+html[data-touch] #catalog-menu>a {min-height:44px;align-content:center}
+@media (pointer:coarse) {
+  body :is(.command-bar,.movie-popup,.movie-strip,.catalog-pager) :is(button,summary),
+  body #catalog-keyboard .group-toggle {min-height:44px;min-width:44px}
+}
 @media(max-width:600px) {
   .device-options>div {grid-template-columns:repeat(2,minmax(0,1fr))}
   .device-options strong {grid-column:1/-1}

@@ -1,6 +1,7 @@
 """Spanish and French texts of the web pages that everyone can see."""
 
 WEB_TEXTS = {
+    "Mobile list": ("Lista móvil", "Liste mobile"),
     "Ctrl or Alt with a letter, or a function key. Shift is optional. Up to three shortcuts per command.": (
         "Ctrl o Alt con una letra, o una tecla de función. Mayús es opcional. Hasta tres atajos por comando.",
         "Ctrl ou Alt avec une lettre, ou une touche de fonction. Maj est facultatif. Trois raccourcis maximum par commande.",

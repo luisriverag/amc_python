@@ -552,6 +552,14 @@ function setupCommands(bar) {
   add("View", say("Customize commands"), bindings);
   document.querySelector(".workspace-options").append(desktopButton(say("Customize commands"),bindings));
   const menus = [];
+  let menuOrigin;
+  function leaveMenus() {
+    closeMenus();
+    const target = menuOrigin?.getClientRects().length ? menuOrigin :
+      active?.querySelector(titleSelector) || main;
+    menuOrigin = null;
+    target.focus();
+  }
   function closeMenus() {
     for (const menu of menus) menu.open = false;
   }
@@ -566,9 +574,12 @@ function setupCommands(bar) {
     const popup = document.createElement("div");
     popup.popover = "auto";
     popup.className = "movie-popup";
+    popup.setAttribute("role","group");
+    popup.setAttribute("aria-label",say("Movie"));
     for (const {title, run} of movieCommands) {
       popup.append(button(title, () => {
         popup.hidePopover();
+        active.querySelector(titleSelector).focus({preventScroll:true});
         run();
       }));
     }
@@ -590,12 +601,8 @@ function setupCommands(bar) {
       showPopup(rect.left,rect.bottom);
     });
     popup.addEventListener("keydown",event => {
-      const buttons = [...popup.children];
-      const index = buttons.indexOf(document.activeElement);
-      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-        event.preventDefault();
-        buttons[(index+(event.key==="ArrowDown"?1:-1)+buttons.length)%buttons.length].focus();
-      } else if (event.key === "Escape") {
+      navigateMenuItems(event,popup);
+      if (event.key === "Escape") {
         event.preventDefault();
         popup.hidePopover();
         active.querySelector(titleSelector).focus();
@@ -622,6 +629,7 @@ function setupCommands(bar) {
   query.setAttribute("aria-label", say("Commands"));
   const list = document.createElement("div");
   const empty = document.createElement("p");
+  empty.setAttribute("role","status");
   empty.textContent = say("No matching commands");
   picker.append(button(say("Close"), () => picker.close()), title, query, list, empty);
   document.body.append(picker);
@@ -639,8 +647,12 @@ function setupCommands(bar) {
     const panel = document.createElement("div");
     for (const {title, run, id} of choices) {
       function invoke() {
-        closeMenus();
-        picker.close();
+        if (picker.open) picker.close();
+        else if (menuOrigin) leaveMenus();
+        else {
+          closeMenus();
+          summary.focus({preventScroll:true});
+        }
         run();
       }
       const entry = button(title, invoke);
@@ -663,14 +675,9 @@ function setupCommands(bar) {
       if (menu.open) for (const other of menus) if (other !== menu) other.open = false;
     });
     menu.addEventListener("keydown", event => {
-      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-        event.preventDefault();
-        menu.open = true;
-        const buttons = [...panel.children];
-        const at = buttons.indexOf(event.target);
-        const next = event.key === "ArrowDown" ? at + 1 : (at < 0 ? -1 : at - 1);
-        buttons[(next + buttons.length) % buttons.length].focus();
-      }
+      if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey ||
+          event.metaKey || event.shiftKey) return;
+      navigateMenuItems(event,menu);
       if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
         event.preventDefault();
         const step = event.key === "ArrowRight" ? 1 : -1;
@@ -681,8 +688,11 @@ function setupCommands(bar) {
         next.querySelector(opened ? "button" : "summary").focus();
       }
       if (event.key === "Escape") {
-        menu.open = false;
-        summary.focus();
+        event.preventDefault();
+        if (menu.open) {
+          menu.open = false;
+          summary.focus();
+        } else leaveMenus();
       }
     });
     summary.addEventListener("pointerenter", event => {
@@ -700,7 +710,10 @@ function setupCommands(bar) {
     if (!event.target.closest(".command-bar details")) closeMenus();
   });
   document.addEventListener("focusin", event => {
-    if (!bar.contains(event.target)) closeMenus();
+    if (!menus.some(menu => menu.contains(event.target))) {
+      menuOrigin = null;
+      closeMenus();
+    }
   });
   function filter() {
     const words = query.value.toLocaleLowerCase().trim().split(/\\s+/);
@@ -724,7 +737,9 @@ function setupCommands(bar) {
     (matches[next] || query).focus();
   });
   function open() {
-    closeMenus();
+    // Restore a visible focus target before the modal records its invoker.
+    if (menus.some(menu => menu.contains(document.activeElement))) leaveMenus();
+    else closeMenus();
     query.value = "";
     filter();
     picker.showModal();
@@ -735,10 +750,16 @@ function setupCommands(bar) {
         document.querySelector("dialog[open]") ||
         ("showPopover" in HTMLElement.prototype && document.querySelector(":popover-open"))) return;
     event.preventDefault();
+    if (menus.some(menu => menu.contains(event.target))) {
+      leaveMenus();
+      return;
+    }
     closeMenus();
     const start = menus[0]?.querySelector("summary");
-    if (start?.getClientRects().length) start.focus();
-    else open();
+    if (start?.getClientRects().length) {
+      menuOrigin = document.activeElement === document.body ? null : document.activeElement;
+      start.focus();
+    } else open();
   });
   const launch = button(say("Commands"), open);
   launch.className = "command-open";

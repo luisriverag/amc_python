@@ -12,6 +12,10 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ### Web catalog
 
+- Resize the tools sidebar and preview, collapse the desktop filter bar and scan movie details in a labeled grid.
+- Switch to a [mobile list](docs/web-mobile.md) on phones. Navigate menus with the keyboard and track focus under forced colors.
+- Reduce repeated work when rendering catalog pages. The [web benchmark](docs/web-performance.md) measures server rendering on synthetic or existing catalogs.
+
 - Keep the preview, commands and docked editor on the active movie. Save and next follows the original successor even when a movie leaves the filter.
 - Navigate poster rows and grouped results by keyboard, wrap searches with F3, and use the single-cover pane. Compact controls leave more space for movies on tablets.
 - Preserve custom commands across languages, workspaces and settings transfers.

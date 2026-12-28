@@ -24,6 +24,9 @@ The desktop view keeps filters, selection tools and movie commands above
 the grid. On smaller screens or with enlarged text, expand **Filters and sorting** to see additional
 controls. Scroll the editor tabs horizontally to reach the later sections.
 
+- [Switch between a table and a mobile list on a phone](web-mobile.md).
+- [Navigate menus by keyboard or use larger touch controls](web-accessibility.md).
+- [Measure page generation time with your own catalog](web-performance.md).
 - [Dock the editor and use the movie clipboard](web-clipboard.md).
 - [Review changes or remove movies in bulk](web-batch.md).
 - [Open, create or copy catalogs and configure shared undo and backups](web-history.md).
@@ -68,6 +71,17 @@ the current movie and lets you jump to the first, last or a numbered page.
 Use **Workspace → Customize Toolbars** to reorder or hide buttons, or add
 picture actions. **Icon-only movie toolbar** saves space. Settings stay
 in this browser and are included in named workspaces.
+
+On desktop, drag the divider beside the tools sidebar to change its width.
+The preview has a separate divider. Focus either divider and use Left or
+Right to adjust it. Hold Shift for finer steps. Home and End go to the
+limits. Enter or a double-click restores the default width. Named
+workspaces remember both widths.
+
+Use **Workspace → Compact filter bar** to leave more room for movies.
+**Filters and sorting** brings the other controls back. Changing the bar
+leaves the current filters in place. At narrower desktop widths some
+movie buttons show icons. Hover over one for its command name.
 
 On wide desktop screens the list and preview scroll independently, with
 column headings in view. Turn off **Scroll movie list separately** in

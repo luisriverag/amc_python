@@ -23,7 +23,7 @@ from contextvars import ContextVar
 from .texts import LANGUAGES, error_text, translate, translate_parts
 
 _START, _END, _RAW, _RAW_END = "\ufdd0", "\ufdd1", "\ufdd2", "\ufdd3"
-_MARKS = str.maketrans("", "", _START + _END + _RAW + _RAW_END)
+_MARKS = (_START, _END, _RAW, _RAW_END)
 _language: ContextVar[str] = ContextVar("amc_web_language", default="en")
 _mark_always: ContextVar[bool] = ContextVar("amc_web_mark", default=False)
 
@@ -69,7 +69,7 @@ def escape(value: str, quote: bool = True) -> str:
     text = html.escape(value, quote=quote)
     if _language.get() == "en" and not _mark_always.get():
         return text
-    return f"{_START}{text.translate(_MARKS)}{_END}"
+    return f"{_START}{plain(text)}{_END}"
 
 
 def translated(text: str, /, **values: object) -> str:
@@ -114,12 +114,16 @@ def raw(markup: str) -> str:
     """Keep finished markup, such as a movie in a template of the owner, as it is."""
     if _language.get() == "en" and not _mark_always.get():
         return markup
-    return f"{_RAW}{markup.translate(_MARKS)}{_RAW_END}"
+    return f"{_RAW}{plain(markup)}{_RAW_END}"
 
 
 def plain(markup: str) -> str:
     """Return markup without marks, for anything that does not pass ``finish``."""
-    return markup.translate(_MARKS)
+    # Most pages have no markers. Native substring scans avoid a translation
+    # table lookup for every character of a long Unicode document.
+    for marker in _MARKS:
+        markup = markup.replace(marker, "")
+    return markup
 
 
 def _text(chosen: str, text: str) -> str:

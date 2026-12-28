@@ -2406,6 +2406,8 @@ _COMMANDS = {
     "Missing year": ("Sin año", "Sans année"),
     "Missing picture": ("Falta la imagen", "Image manquante"),
     "Show Extras Toolbar": ("Mostrar barra de extras", "Afficher la barre des suppléments"),
+    "Resize sidebar": ("Ajustar barra lateral", "Redimensionner la barre latérale"),
+    "Compact filter bar": ("Barra de filtros compacta", "Barre de filtres compacte"),
     "Show Movie Toolbar": ("Mostrar barra de películas", "Afficher la barre des films"),
     "Show Picture Toolbar": ("Mostrar barra de imágenes", "Afficher la barre des images"),
     "Show Status Bar": ("Mostrar barra de estado", "Afficher la barre d’état"),

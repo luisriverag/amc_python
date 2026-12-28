@@ -832,7 +832,12 @@ def _ordered_movies(
     reverse: bool,
 ) -> list[Movie]:
     movies = catalog.search(query, field=field, whole_field=whole_field, reverse=reverse)
-    movies = filter_movies(movies, view)
+    if view != "All":
+        movies = filter_movies(movies, view)
+    if sort == "number":
+        # Numbers are always present integers. Search returns a fresh list.
+        movies.sort(key=lambda movie: movie.number, reverse=descending)
+        return movies
     if sort.startswith("custom:") and sort in custom_columns(catalog.metadata):
         return sort_by_keys(movies, catalog.metadata, [(sort, descending)])
     if sort not in SORT_FIELDS:
@@ -1053,6 +1058,15 @@ def render_catalog(
     subsets: dict[str, list[int]] = {}
     revisions: dict[str, str] = {}
 
+    # Share one digest across controls for each record, only within this render.
+    # Keep these separate from revisions sent to the browser for selection.
+    digests: dict[int, str] = {}
+
+    def row_revision(movie: Movie) -> str:
+        if movie.number not in digests:
+            digests[movie.number] = movie_revision(movie)
+        return digests[movie.number]
+
     def remember_subset(key: str, items: list[Movie]) -> None:
         if len(items) > MAX_BATCH_MOVIES:
             return
@@ -1062,7 +1076,7 @@ def render_catalog(
             return
         for name, movie in zip(names, items, strict=True):
             if name not in revisions:
-                revisions[name] = movie_revision(movie)
+                revisions[name] = row_revision(movie)
         subsets[key] = [m.number for m in items]
 
     if csrf:
@@ -1173,7 +1187,7 @@ def render_catalog(
     def row_actions(movie: Movie) -> str:
         if not csrf:
             return ""
-        revision = f"<input type='hidden' name='revision' value='{movie_revision(movie)}'>"
+        revision = f"<input type='hidden' name='revision' value='{row_revision(movie)}'>"
         checked = post_form(
             f"/edit/{movie.number}/checked",
             csrf,
@@ -1202,12 +1216,12 @@ def render_catalog(
         if not csrf or movie.number in shown_numbers:
             return ""
         return (
-            f"<label><input type='checkbox' name='select_{movie.number}' value='{movie_revision(movie)}' "
+            f"<label><input type='checkbox' name='select_{movie.number}' value='{row_revision(movie)}' "
             f"form='batch-selection'> <span class='sr-only'>Select {html.escape(shown_title(movie))}</span></label>"
         )
 
     def drop_target(movie: Movie) -> str:
-        return _preview_drop(movie) if csrf else ""
+        return _preview_drop(movie, row_revision(movie)) if csrf else ""
 
     def row(movie: Movie) -> str:
         title = html.escape(shown_title(movie))
@@ -1568,10 +1582,10 @@ def _movie_card(service: CatalogService, movie: Movie, source: str) -> str:
     return ""
 
 
-def _preview_drop(movie: Movie) -> str:
+def _preview_drop(movie: Movie, revision: str) -> str:
     title = html.escape(f"#{movie.number} {shown_title(movie)}", quote=True)
     return (
-        f" data-drop-number='{movie.number}' data-drop-revision='{movie_revision(movie)}'"
+        f" data-drop-number='{movie.number}' data-drop-revision='{revision}'"
         f" data-drop-title='{title}'"
     )
 
@@ -7329,7 +7343,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                             editable,
                             layout != "HTML"
                             and _pictures(service).source(stored_movie(service, movie)) is not None,
-                            _preview_drop(movie) if editable else "",
+                            _preview_drop(movie, movie_revision(movie)) if editable else "",
                         )
                         self._html(html.finish(panel), no_store=True)
                         return

@@ -226,6 +226,7 @@ from .web_script_tools import (
     save_locks,
     scope_fields,
     script_compatibility,
+    script_sources_page,
     selected_script_extras,
     update_page,
     versions_page,
@@ -249,7 +250,7 @@ from .web_statistics import (
     statistics_download,
     statistics_form,
 )
-from .web_sync import comparison_form, sync_archive, upload_form, uploaded_review
+from .web_sync import comparison_form, review_choices, sync_archive, upload_form, uploaded_review
 from .web_template import preview_template
 from .web_template_archive import template_archive
 from .web_templates import TemplateStore, template_page, template_post
@@ -961,6 +962,7 @@ def render_catalog(
     sort_all: bool = False,
     navigation: str = "",
     jump: int | None = None,
+    title_prefix: str = "",
     scripts_enabled: bool = False,
     columns: tuple[str, ...] = DEFAULT_CATALOG_COLUMNS,
     widths: str = "",
@@ -1044,6 +1046,12 @@ def render_catalog(
         if navigation == "jump"
         else None
     )
+    if navigation == "prefix" and 0 < len(title_prefix) <= QUERY_LIMIT:
+        prefix = title_prefix.casefold()
+        target_number = next(
+            (movie.number for movie in movies if shown_title(movie).casefold().startswith(prefix)),
+            None,
+        )
     if grouped.headed and grouped.options.collapsed and target_number is not None:
         # Open the group of this movie.
         for item in grouped.groups:
@@ -1094,7 +1102,7 @@ def render_catalog(
         row_groups = [item for item in grouped.groups for _movie in item.movies]
     total_rows = len(grouped.groups) if closed else len(movies)
     total_pages = max(1, (total_rows + page_size - 1) // page_size)
-    if navigation in {"random", "jump"} and target_number is not None:
+    if target_number is not None:
         target = next(
             (index for index, movie in enumerate(movies) if movie.number == target_number), None
         )
@@ -1115,6 +1123,13 @@ def render_catalog(
     movies = [] if closed else movies[start : start + page_size]
     row_groups = [] if closed else row_groups[start : start + page_size]
     shown_numbers: set[int] = set()
+    occurrences: dict[int, int] = {}
+
+    def movie_anchor(number: int) -> str:
+        occurrences[number] = count = occurrences.get(number, 0) + 1
+        suffix = f"-copy{count}" if count > 1 else ""
+        return f"id='movie-{number}{suffix}' "
+
     split_view = layout in {"Details", "HTML", "Poster"}
     preview = None
     if split_view and movies:
@@ -1168,7 +1183,12 @@ def render_catalog(
                 continue
             if csrf:
                 remember_subset(f"group{index}", list(item.movies))
-            result.append(wrap(grouped.heading(item, group_link), rows))
+            identity = hashlib.sha256(grouped.value(item).encode()).hexdigest()[:24]
+            heading_html = (
+                grouped.heading(item, group_link)
+                + f"<span hidden data-group-id='{identity}'></span>"
+            )
+            result.append(wrap(heading_html, rows))
         return "".join(result)
 
     def heading(field: str, label: str) -> str:
@@ -1226,7 +1246,7 @@ def render_catalog(
     def row(movie: Movie) -> str:
         title = html.escape(shown_title(movie))
         first = movie.number not in shown_numbers
-        anchor = f"id='movie-{movie.number}' " if first else ""
+        anchor = movie_anchor(movie.number)
         focus = " autofocus" if first and movie.number == target_number else ""
         if split_view:
             query = html.escape(urlencode({**catalog_state, "preview": movie.number}), quote=True)
@@ -1261,7 +1281,7 @@ def render_catalog(
 
     def card(movie: Movie) -> str:
         first = movie.number not in shown_numbers
-        anchor = f"id='movie-{movie.number}' " if first else ""
+        anchor = movie_anchor(movie.number)
         focus = " autofocus" if first and movie.number == target_number else ""
         selection = selection_control(movie)
         shown_numbers.add(movie.number)
@@ -1421,7 +1441,7 @@ def render_catalog(
             + "</select>"
             + f"{select_all}<button type='button' id='clear-selection'>Select none</button></div>"
             "<details style='min-width:0;max-width:100%'><summary>Batch actions · "
-            "<span id='batch-count' aria-live='polite'>0 selected</span></summary>"
+            "<span id='batch-count' aria-live='polite'>0 selected</span><span id='batch-hidden'></span></summary>"
             + batch
             + "</details></div>"
         )
@@ -2422,6 +2442,7 @@ main .catalog-tools details>div {{display:grid;grid-template-columns:repeat(auto
 {DESKTOP_CSS}
 {web_studio.CSS}
 {web_navigation.CSS}
+{web_maintenance.REVIEW_CSS if title in web_maintenance.TITLES.values() else ""}
 {web_import_review.REVIEW_CSS}
 {web_presets.REPORT_CSS}
 {BUG_CSS if title == "Bugs" else ""}
@@ -2455,6 +2476,11 @@ _SCRIPT_TEXTS = (
     "Apply this change to {count} selected movies?",
     "Drop a picture file.",
     "Syntax colors",
+    "Find",
+    "Match case",
+    "No matches",
+    "Unsaved changes",
+    "Discard unsaved changes?",
     "No product barcode found. Try again or type the number.",
 )
 _KEYBOARD_SCRIPT = (
@@ -3009,26 +3035,42 @@ if (batch) {
         selected.set(name, revision);
     }
   } catch { selected.clear(); }
-  let anchor = -1;
-  for (const [index, c] of page.entries()) {
-    if (selected.get(c.name) !== c.value) selected.delete(c.name);
+  const keyOf = box => box.name || box.dataset.copyOf;
+  const visible = () => page.filter(box=>!box.closest("[hidden]"));
+  let anchor = null;
+  let rangeBase = null;
+  function resetRange() {
+    anchor = null;
+    rangeBase = null;
+    batch.dispatchEvent(new Event("amc-reset-range"));
+  }
+  for (const c of page) {
+    if (selected.get(keyOf(c)) !== c.value) selected.delete(keyOf(c));
     c.addEventListener("click", event => {
-      const range = event.shiftKey && anchor >= 0
-        ? page.slice(Math.min(index, anchor), Math.max(index, anchor) + 1) : [c];
-      const checked = c.checked;
+      const rows = visible();
+      const start = rows.indexOf(anchor), end = rows.indexOf(c);
+      const extend = event.shiftKey && start >= 0 && end >= 0;
+      const range = extend ? rows.slice(Math.min(start,end), Math.max(start,end)+1) : [c];
+      const checked = c.checked, origin = anchor;
       update(range, () => checked);
-      if (!event.shiftKey || anchor < 0) anchor = index;
+      anchor = extend ? origin : c;
     });
   }
   function sync() {
-    for (const c of page) c.checked = selected.has(c.name);
-    const onPage = page.filter(c => c.checked).length;
-    selectPage.checked = onPage > 0 && onPage === page.length;
-    selectPage.indeterminate = onPage > 0 && onPage < page.length;
+    for (const c of page) c.checked = selected.has(keyOf(c));
+    const rows = visible();
+    const onPage = rows.filter(c => c.checked);
+    const hidden = selected.size - new Set(onPage.map(keyOf)).size;
+    selectPage.disabled = !rows.length;
+    document.getElementById("invert-page").disabled = !rows.length;
+    selectPage.checked = onPage.length > 0 && onPage.length === rows.length;
+    selectPage.indeterminate = onPage.length > 0 && onPage.length < rows.length;
     clearSelection.disabled = !selected.size;
     if (selectAll) selectAll.disabled = selected.size === Object.keys(matches).length;
     document.getElementById("batch-count").textContent = say("{count} selected", {count: selected.size});
-    document.getElementById("selection-count").textContent = say("{count} selected (limit {limit})", {count: selected.size, limit: max});
+    const outside = hidden ? " · " + say("{count} out of view",{count:hidden}) : "";
+    document.getElementById("batch-hidden").textContent = outside;
+    document.getElementById("selection-count").textContent = say("{count} selected (limit {limit})", {count: selected.size, limit: max}) + outside;
     for (const button of batch.querySelectorAll("button[name=action]"))
       button.disabled = !selected.size || (button.value === "script" && selected.size > Number(batch.dataset.scripts));
     try {
@@ -3036,11 +3078,12 @@ if (batch) {
       else sessionStorage.removeItem(key);
     } catch { /* Single page selection still works without browser storage. */ }
   }
-  function update(items, choose) {
-    const next = new Map(selected);
+  function update(items, choose, base=null) {
+    if (!base) resetRange();
+    const next = new Map(base || selected);
     for (const c of items) {
-      if (choose(c)) next.set(c.name, c.value);
-      else next.delete(c.name);
+      if (choose(c)) next.set(keyOf(c), c.value);
+      else next.delete(keyOf(c));
     }
     if (next.size > max) window.alert(say("Select up to {count} movies at once.", {count: max}));
     else {
@@ -3049,7 +3092,11 @@ if (batch) {
     }
     sync();
   }
-  batch.selectRange = boxes => update(boxes,()=>true);
+  batch.selectRange = (boxes,start) => {
+    if (start || !rangeBase) rangeBase = new Map(selected);
+    update(boxes,()=>true,rangeBase);
+  };
+  batch.onVisibilityChange = () => {resetRange();sync();};
   batch.movieSelection = () => selected.entries();
   batch.refreshMovie = (id,revision) => {
     if (selected.has("select_"+id)) {
@@ -3087,9 +3134,9 @@ if (batch) {
     selectPage.closest("label").hidden = true;
     document.getElementById("invert-page").hidden = true;
   }
-  selectPage.onchange = () => update(page, () => selectPage.checked);
-  document.getElementById("invert-page").onclick = () => update(page, c => !c.checked);
-  clearSelection.onclick = () => { selected.clear(); sync(); };
+  selectPage.onchange = () => update(visible(), () => selectPage.checked);
+  document.getElementById("invert-page").onclick = () => update(visible(), c => !c.checked);
+  clearSelection.onclick = () => { resetRange(); selected.clear(); sync(); };
   const invertMatches = document.getElementById("invert-matches");
   if (matches) {
     invertMatches?.addEventListener("click", () => {
@@ -3101,6 +3148,7 @@ if (batch) {
     });
   }
   selectAll?.addEventListener("click", () => {
+    resetRange();
     selected.clear();
     for (const [name, revision] of Object.entries(matches)) selected.set(name, revision);
     sync();
@@ -3132,7 +3180,7 @@ if (catalog) {
     if (movie) movie.focus();
     else search.focus({preventScroll:true});
   }
-  // Only the first appearance of each movie has an anchor and a selection control.
+  // Each occurrence has a focus anchor. Only the canonical checkbox submits a name.
   const allTitles = [...catalog.querySelectorAll("a[id^='movie-']")];
   catalog.addEventListener("keydown", event => {
     if (event.defaultPrevented || event.isComposing || event.altKey || event.metaKey ||
@@ -3162,8 +3210,8 @@ if (catalog) {
     }
     // Leave Enter to normal link navigation, including in the split preview.
     if (!batch || (event.key !== " " && event.key !== "F2")) return;
-    const number = titles[current].id.slice("movie-".length);
-    const checkbox = batch.elements.namedItem("select_" + number);
+    const number = titles[current].id.split("-")[1];
+    const checkbox = titles[current].closest("tr,article").querySelector("input[form=batch-selection]");
     if (!checkbox) return;
     event.preventDefault();
     if (event.repeat) return;
@@ -3670,7 +3718,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             )
             if state.scripts_dir is not None:
                 actions += (
-                    f"<p><a href='/manage/scripts?numbers={movie.number}'>Run a script</a></p>"
+                    f"<p><a href='/manage/scripts?numbers={movie.number}'>Run a script</a> · "
+                    f"<a href='/manage/script-sources?numbers={movie.number}'>Script Sources</a></p>"
                 )
             actions += post_form(
                 f"/edit/{movie.number}/clear-picture",
@@ -3886,6 +3935,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 self._editor_page(
                     "Sort Extras", sort_form(csrf, _catalog_query_values(query), mark)
                 )
+            elif path == "/manage/script-sources":
+                self._editor_page("Script Sources", script_sources_page(service, query, csrf))
             elif path == "/manage/scripts" and state.scripts_dir is not None:
                 self._script_manager(query, csrf)
             elif path == "/manage/scripts/properties" and state.scripts_dir is not None:
@@ -3990,7 +4041,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     from .sync import SyncReview
 
                     try:
-                        review = SyncReview(service, Path(other_val), Path(common_val))
+                        review = SyncReview(
+                            service, Path(other_val), Path(common_val), allow_manual=True
+                        )
                         body = comparison_form(review, csrf) + body
                     except (ValueError, OSError) as err:
                         body += f"<p role='alert'>{html.shown(err)}</p>"
@@ -4274,6 +4327,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     "to the catalog’s Scripts folder.</p>"
                     "<button name='keep_bundle' value='1'>Keep these scripts</button>",
                 )
+            tools += "<p><a href='/manage/script-sources'>Script Sources</a></p>"
             tools += manager_tools(combined_recent, scripts, csrf)
             if not scripts:
                 self._editor_page(
@@ -4550,8 +4604,12 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             csrf: str,
             *,
             notice: str = "",
+            failed: dict[str, str] | None = None,
         ) -> None:
             revision = hashlib.sha256(original.encode()).hexdigest()
+            if failed is not None:
+                revision = html.escape(failed.get("revision", ""), quote=True)
+            draft = " data-draft='1'" if failed is not None else ""
             hidden = (
                 f"<input type='hidden' name='script' value='{html.escape(name, quote=True)}'>"
                 f"<input type='hidden' name='revision' value='{revision}'>"
@@ -4560,14 +4618,16 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 "/manage/scripts/save",
                 csrf,
                 hidden
-                + "<label>Script source<textarea class='script-source' name='source' rows='18'>\n"
+                + f"<label>Script source<textarea class='script-source' name='source' rows='18'{draft}>\n"
                 f"{html.escape(source)}</textarea></label><button>Validate and save</button>"
                 "<button type='button' class='script-copy'>Copy script</button>"
                 "<button type='button' class='script-paste'>Paste script</button>"
                 "<span hidden class='clipboard-help'>Use the keyboard to copy or paste.</span>"
                 "<button type='button' class='cursor-run'>Run to cursor</button>"
                 "<small>Preview uses the saved script.</small>"
-                + text_input("copy_name", "File name of the script")
+                + text_input(
+                    "copy_name", "File name of the script", (failed or {}).get("copy_name", "")
+                )
                 + "<button name='action' value='save_as'>Save As</button>",
             )
             update = post_form(
@@ -4576,7 +4636,11 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 hidden + "<button>Check publisher for update</button>",
             )
             message = f"<p role='status'>{html.shown(notice)}</p>" if notice else ""
-            self._editor_page("Edit Script", f"<h2>{html.escape(name)}</h2>{message}{edit}{update}")
+            self._editor_page(
+                "Edit Script",
+                f"<h2>{html.escape(name)}</h2>{message}{edit}{update}",
+                status=422 if failed is not None else 200,
+            )
 
         def _script_source_post(
             self, path: str, form: dict[str, str], session: str, csrf: str
@@ -5170,7 +5234,12 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     mark = file_mark(service.file_revision)
                     self._editor_page(web_scan.title(path), web_health.page(completed, csrf, mark))
                     return None
-            elif maintenance and form.get("background") == "1" and not form.get("action"):
+            elif (
+                maintenance
+                and form.get("background") == "1"
+                and not form.get("action")
+                and not (path == "/manage/rollback" and form.get("source") == "history")
+            ):
                 check_file_mark(form, service.file_revision)
                 job = web_scan.Scan(state._version, form, path)
                 snapshot = web_maintenance.Snapshot(service.path, service.catalog)
@@ -5180,7 +5249,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 def preview() -> web_maintenance.Review | web_health.Report:
                     if path == web_scan.HEALTH:
                         return web_health.inspect(snapshot.catalog, health_pictures, job.update)
-                    return web_maintenance.preview(path, snapshot, job.form, media_root, job=job)
+                    return web_maintenance.preview(
+                        path, snapshot, job.form, media_root, job=job, upload=uploads.get("catalog")
+                    )
 
                 state.scans.start(session, job, preview)
                 self._editor_page(web_scan.title(path), job.page(csrf))
@@ -5200,7 +5271,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     plan = (
                         completed
                         if isinstance(completed, web_maintenance.Review)
-                        else web_maintenance.preview(path, service, form, state.media_root)
+                        else web_maintenance.preview(
+                            path, service, form, state.media_root, upload=uploads.get("catalog")
+                        )
                     )
                     token = state.stage(session, "maintenance", service.catalog, {"review": plan})
                     body = web_maintenance.confirmation(service.catalog, plan, csrf, token)
@@ -5710,28 +5783,50 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         body = comparison_form(comparison, csrf, token)
                     self._editor_page("Catalog sync", body + upload_form(csrf))
                     return None
-                sync_choices = {
-                    key.removeprefix("choice_"): value
-                    for key, value in form.items()
-                    if key.startswith("choice_") and value
+                browsing = action in {
+                    "next",
+                    "previous",
+                    "go",
+                    "filter",
+                    "pair",
+                    "unpair",
+                    "suggest",
                 }
-                if action == "download":
+                if action == "download" or (browsing and form.get("preview")):
                     token = form.get("preview", "")
                     change = state.pending_change(session, token)
                     if change.action != "sync":
                         raise ValueError("Compare the catalogs again.")
                     with uploaded_review(service, change.policy["uploads"]) as comparison:
+                        sync_choices = review_choices(comparison, form)
+                        if browsing:
+                            self._editor_page(
+                                "Catalog sync",
+                                comparison_form(
+                                    comparison, csrf, token, form=form, choices=sync_choices
+                                ),
+                            )
+                            return None
                         archive = sync_archive(comparison, sync_choices)
                     del state.pending[token]
                     self._download("synchronized.zip", "application/zip", archive)
                     return None
-                if action == "apply":
+                if action == "apply" or browsing:
                     if not other_raw or not common_raw:
                         raise ValueError("Enter paths for both the other copy and the common copy.")
                     from .sync import SyncReview as _SyncReview
 
-                    review = _SyncReview(service, Path(other_raw), Path(common_raw))
+                    review = _SyncReview(
+                        service, Path(other_raw), Path(common_raw), allow_manual=True
+                    )
                     check_form(form, review.revisions)
+                    sync_choices = review_choices(review, form)
+                    if browsing:
+                        self._editor_page(
+                            "Catalog sync",
+                            comparison_form(review, csrf, form=form, choices=sync_choices),
+                        )
+                        return None
                     left_backup, right_backup = review.apply(sync_choices)
                     check_again_q = urlencode({"other": other_raw, "common": common_raw})
                     self._editor_page(
@@ -5806,6 +5901,12 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 movies = self._export_scope(service, form)
                 self._editor_page("Sort Extras", sort_result(service, form, movies))
                 return None
+            if path == "/manage/script-sources":
+                check_file_mark(form, service.file_revision)
+                if form.get("enable") != "1":
+                    raise ValueError("Confirm the change.")
+                service.enable_identities()
+                return path
             if path == "/manage/scripts/progress":
                 self._job_post(session, csrf, form)
                 return None
@@ -5825,7 +5926,20 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 path in {"/manage/scripts/save", "/manage/scripts/update"}
                 and state.scripts_dir is not None
             ):
-                return self._script_source_post(path, form, session, csrf)
+                try:
+                    return self._script_source_post(path, form, session, csrf)
+                except (CatalogError, ValueError) as error:
+                    if not path.endswith("/save"):
+                        raise
+                    self._script_editor(
+                        form.get("script", ""),
+                        "",
+                        form.get("source", ""),
+                        csrf,
+                        notice=str(error),
+                        failed=form,
+                    )
+                    return None
             if (
                 path in {"/manage/scripts/properties", "/manage/scripts/defaults"}
                 and state.scripts_dir is not None
@@ -5960,6 +6074,16 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         web_picture_settings.with_settings(change.policy, form),
                     )
                 elif change.action == "maintenance":
+                    if "review_page" in form:
+                        plan = change.policy["review"].turn(form)
+                        # Rotate the token so stale tabs cannot overwrite another page's choices.
+                        next_token = secrets.token_urlsafe(24)
+                        body = web_maintenance.confirmation(service.catalog, plan, csrf, next_token)
+                        del state.pending[token]
+                        change.policy["review"] = plan
+                        state.pending[next_token] = change
+                        self._editor_page(web_maintenance.TITLES[plan.path], body)
+                        return None
                     web_maintenance.apply(
                         service, change.incoming, change.policy["review"], form, state.media_root
                     )
@@ -7101,7 +7225,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         "<dt>F3 / Shift+F3</dt><dd>Find Next</dd><dd>Find Previous</dd>"
                         "<dt>F6 / Shift+F6</dt><dd>Cycle between search, movie list and preview</dd>"
                         "<dt>Page Up / Page Down</dt><dd>Move by one screen of movies</dd>"
-                        "<dt>Home / End</dt><dd>First or last movie on this page</dd>"
+                        "<dt>Home / End</dt><dd>First or last movie in the results</dd>"
                         "<dt>Enter</dt><dd>Open the movie or preview</dd>"
                         "<dt>Space</dt><dd>Toggle batch selection as an editor</dd>"
                         "<dt>Shift+F10</dt><dd>Show movie actions</dd>"
@@ -7258,6 +7382,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                                 if params.get(f"sort{level}", [""])[0]
                             ),
                             navigation=params.get("navigation", [""])[0],
+                            title_prefix=params.get("title_prefix", [""])[0],
                             jump=int(params["jump"][0]) if params.get("jump", [""])[0] else None,
                             scripts_enabled=state.scripts_dir is not None,
                             columns=catalog_columns(params),

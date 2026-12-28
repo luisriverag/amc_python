@@ -5,10 +5,11 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
-from urllib.parse import urlencode
+from urllib.parse import parse_qs, urlencode
 
 from . import web_html as html
 from . import web_picture_settings
+from .identity import KEY, activity
 from .model import Movie
 from .script_locks import lockable_fields, locked_fields
 from .script_new import new_script, script_filename
@@ -30,8 +31,8 @@ from .script_updates import (
 )
 from .script_versions import script_versions
 from .scripts import ScriptInfo, ScriptMergePreview
-from .web_edit import post_form, text_input
-from .web_tools import _box, _choice
+from .web_edit import file_mark, post_form, text_input
+from .web_tools import _box, _choice, movie_numbers
 
 if TYPE_CHECKING:
     from .application import CatalogService
@@ -221,6 +222,65 @@ def remember_recent(recent: dict[str, tuple[str, ...]], session: str, name: str)
     if len(recent) >= _SESSIONS:
         recent.pop(next(iter(recent)))
     recent[session] = known
+
+
+def script_sources_page(service: CatalogService, query: str, csrf: str) -> str:
+    """Show the most recent script to change each tracked field."""
+    catalog = service.catalog
+    if KEY not in catalog.metadata:
+        return post_form(
+            "/manage/script-sources",
+            csrf,
+            file_mark(service.file_revision)
+            + "<label><input type='checkbox' name='enable' value='1' required> "
+            "Enable persistent movie IDs in this catalog to record future script changes? This saves the catalog.</label>"
+            "<button>Apply</button>",
+        )
+    params = parse_qs(query)
+    numbers = params.get("numbers", [""])[0]
+    selected = set(movie_numbers(numbers)) if numbers.strip() else set()
+    term = params.get("find", [""])[0].strip()
+    folded = term.casefold()
+    page = max(1, int(params.get("source_page", ["1"])[0]))
+    start = (page - 1) * 100
+    controls = (
+        "<form action='/manage/script-sources'>"
+        + text_input("numbers", "Movie numbers, comma-separated (blank for all)", numbers)
+        + text_input("find", "Search", term)
+        + "<button>Apply filters</button></form>"
+    )
+    rows = []
+    count = 0
+    for movie in catalog:
+        if selected and movie.number not in selected:
+            continue
+        records = activity(catalog.metadata, movie.number).get("script_sources", {})
+        for key, record in records.items():
+            status = html.translated("Edited" if record.get("edited") else "Applied")
+            label = f"#{movie.number} {movie.display_title()}"
+            details = [key, record["script"], record["applied"], status, record["sha256"]]
+            if folded and not any(folded in value.casefold() for value in [label, *details]):
+                continue
+            if start <= count < start + 100:
+                cells = "".join(f"<td>{html.escape(value)}</td>" for value in details)
+                rows.append(
+                    f"<tr><th scope='row'><a href='/movie/{movie.number}'>{html.escape(label)}</a></th>{cells}</tr>"
+                )
+            count += 1
+    links = []
+    for target, name in [(page - 1, "Previous page"), (page + 1, "Next page")]:
+        if target > 0 and (target - 1) * 100 < count:
+            url = urlencode({"numbers": numbers, "find": term, "source_page": target})
+            links.append(
+                f"<a href='/manage/script-sources?{html.escape(url)}'>{html.shown(name)}</a>"
+            )
+    return (
+        controls
+        + f"<p role='status'>{html.shown('Script Sources — {count} fields', count=count)}</p>"
+        "<div class='table-scroll'><table><thead><tr><th>Movie</th><th>Field</th><th>Script</th>"
+        "<th>UTC</th><th>Status</th><th>SHA-256</th></tr></thead>"
+        f"<tbody>{''.join(rows)}</tbody></table></div><nav>{' '.join(links)}</nav>"
+    )
 
 
 def manager_tools(names: Sequence[str], scripts: Mapping[str, Path], csrf: str) -> str:
@@ -531,6 +591,11 @@ for (const editor of document.querySelectorAll("textarea.script-source, textarea
   const label = editor.closest("label");
   const style = document.createElement("style");
   style.textContent = `
+    .source-find {display:flex;flex-wrap:wrap;align-items:center;gap:.45rem;background:var(--soft);border:1px solid var(--line);border-radius:.5rem;padding:.45rem;min-width:0;width:100%;grid-column:1/-1}
+    .source-find input[type=search] {flex:1 1 12rem;min-width:0}
+    .source-find label {display:flex;align-items:center;gap:.25rem}
+    .source-find output {font-variant-numeric:tabular-nums}
+    .source-find strong {color:var(--accent);font-size:.92em;margin-left:auto}
     .source-label { display:grid; gap:.3rem; min-width:0; width:100% }
     .source-box { display:flex; position:relative; min-width:0; width:100%; background:#fff;
                   border:1px solid #687c8d; border-radius:.4rem }
@@ -556,8 +621,102 @@ for (const editor of document.querySelectorAll("textarea.script-source, textarea
     .source-string { color:#963520 }
     .source-keyword { color:#254cb1 }
     .source-number { color:#7140a6 }
+    html[data-theme=dark] .source-box {background:var(--paper)}
+    html[data-theme=dark] .source-box > span {color:var(--ink)}
+    html[data-theme=dark] .source-box > .source-lines {background:var(--soft);color:var(--muted)}
+    html[data-theme=dark] .source-box > textarea {background:transparent;color:transparent;caret-color:var(--ink)}
+    html[data-theme=dark] .source-box.plain > textarea {background:var(--paper);color:var(--ink)}
+    html[data-theme=dark] .source-comment {color:#abd89e}
+    html[data-theme=dark] .source-string {color:#ffb697}
+    html[data-theme=dark] .source-keyword {color:#93bfff}
+    html[data-theme=dark] .source-number {color:#d8b3ff}
   `;
   document.head.append(style);
+  const bar = document.createElement("div");
+  bar.className = "source-find";
+  const find = document.createElement("input");
+  find.type = "search";
+  find.placeholder = texts["Find"];
+  find.setAttribute("aria-label",find.placeholder);
+  const exact = document.createElement("input");
+  exact.type = "checkbox";
+  const matchCase = document.createElement("label");
+  matchCase.append(exact, texts["Match case"]);
+  const count = document.createElement("output");
+  const dirty = document.createElement("strong");
+  dirty.textContent = texts["Unsaved changes"];
+  function direction(step) {
+    const button=document.createElement("button");
+    button.type="button";
+    button.textContent=texts[step>0?"Find Next":"Find Previous"];
+    button.onclick=()=>seek(step);
+    return button;
+  }
+  bar.append(find,matchCase,direction(-1),direction(1),count,dirty);
+  label.before(bar);
+  let matches=[];
+  function scan() {
+    matches=[];
+    if (!find.value) { count.textContent=""; return; }
+    const literal=find.value.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+    const pattern=new RegExp(literal,exact.checked?"gu":"giu");
+    for (const result of editor.value.matchAll(pattern)) matches.push(result.index);
+    count.textContent=matches.length ? String(matches.length) : texts["No matches"];
+  }
+  function seek(step) {
+    if (!find.value) { find.focus(); return; }
+    if (!matches.length) return;
+    let i = step>0 ? matches.findIndex(at=>at>=editor.selectionEnd)
+                   : matches.findLastIndex(at=>at<editor.selectionStart);
+    if (i<0) i=step>0?0:matches.length-1;
+    const at=matches[i];
+    editor.focus();
+    editor.setSelectionRange(at,at+find.value.length);
+    const lines=editor.value.slice(0,at).split("\n");
+    editor.scrollTop=(lines.length-1)*21-editor.clientHeight/2+16;
+    editor.scrollLeft=lines.at(-1).replace(/\t/g,"    ").length*8.43-editor.clientWidth/2;
+    count.textContent=(i+1)+" / "+matches.length;
+  }
+  find.oninput=exact.onchange=scan;
+  for (const target of [editor,bar]) target.addEventListener("keydown",event=>{
+    if (event.isComposing || event.altKey) return;
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase()==="f") {
+      event.preventDefault();
+      const selected=editor.value.slice(editor.selectionStart,editor.selectionEnd);
+      if (selected && !selected.includes("\n")) find.value=selected;
+      scan();
+      find.focus();
+      find.select();
+    } else if (event.key==="F3" || (event.target===find && event.key==="Enter")) {
+      event.preventDefault();
+      seek(event.shiftKey?-1:1);
+    } else if (event.target===find && event.key==="Escape") {
+      event.preventDefault();
+      editor.focus();
+    }
+  });
+  function warn(event) {
+    event.preventDefault();
+    event.returnValue="";
+  }
+  function reflectChanges() {
+    dirty.hidden=editor.dataset.draft!=="1" && editor.value===editor.defaultValue;
+    if (dirty.hidden) window.removeEventListener("beforeunload",warn);
+    else window.addEventListener("beforeunload",warn);
+  }
+  editor.addEventListener("input",()=>{ reflectChanges(); scan(); });
+  window.addEventListener("pageshow",reflectChanges);
+  editor.form.addEventListener("submit",event=>{
+    if (event.defaultPrevented) return;
+    if (event.submitter?.value==="delete" && !dirty.hidden && !confirm(texts["Discard unsaved changes?"])) {
+      event.preventDefault();
+      return;
+    }
+    window.removeEventListener("beforeunload",warn);
+    // A ZIP download keeps this editor alive.
+    if (event.submitter?.value==="archive") setTimeout(reflectChanges,0);
+  });
+  reflectChanges();
   const toggle = document.createElement("label");
   const enabled = document.createElement("input");
   enabled.type = "checkbox";

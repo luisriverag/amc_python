@@ -7,6 +7,8 @@ from .texts import LANGUAGES, translate
 
 TEXTS = (
     "Mobile list",
+    "{count} out of view",
+    "Show more movies",
     "Find Next",
     "Find Previous",
     "Clear Search",
@@ -40,6 +42,12 @@ def aliases(labels: tuple[str, ...]) -> str:
 
 
 CSS = """
+#catalog-keyboard .group-list {padding:0;list-style:none;background:var(--paper);border:1px solid var(--line);border-radius:.5rem}
+#catalog-keyboard .group-list>li {padding:.45rem .65rem;border-bottom:1px solid var(--line)}
+#catalog-keyboard .group-list ul {padding-inline-start:2rem;list-style:none;max-height:45vh;overflow:auto}
+#catalog-keyboard .group-list ul a {display:block;font-weight:400;padding:.4rem;border-bottom:1px solid var(--line)}
+#catalog-keyboard .group-list ul a:hover {background:var(--tint)}
+
 #catalog-keyboard .result-tools {display:contents}
 #catalog-keyboard .phone-list-toggle {display:none}
 @media(max-width:650px) {
@@ -204,33 +212,130 @@ function stableCommand(id) {
   return prefix+":"+(commandNames.get(title) || title);
 }
 
-function catalogGroups(main,add) {
-  const controls = [];
+function catalogGroups(main,add,selectRow) {
+  const pager=main.querySelector(".catalog-pager");
+  const groups=[];
+  const batch=main.querySelector("#batch-selection");
+  const storage="amc-groups-"+main.closest(".catalog-workspace").dataset.catalog;
+  const closed=new Set();
+  try {
+    for (const id of JSON.parse(sessionStorage.getItem(storage)||"[]"))
+      if (typeof id==="string" && /^[a-f0-9]{24}$/.test(id)) closed.add(id);
+  } catch {}
+  function save() {
+    try {sessionStorage.setItem(storage,JSON.stringify([...closed].slice(-1000)));} catch {}
+  }
+  function change(items,open,restore=false) {
+    const affected=new Set(items);
+    const visible=groups.filter(g=>affected.has(g)?open:g.open);
+    if (!visible.length && !restore) {
+      // The group index has no active movie or record commands.
+      const params=new URLSearchParams(pager.dataset.state);
+      params.set("group_closed","1");
+      for (const key of ["page","preview"]) params.delete(key);
+      location.assign("/?"+params);
+      return;
+    }
+    const active=main.querySelector(".active-movie");
+    const replacement=visible.find(g=>g.rows.includes(active)) || visible[0] || groups[0];
+    const row=replacement.rows[0];
+    if (!open && active && !replacement.rows.includes(active) && !selectRow(row)) return;
+    for (const group of items) {
+      group.open=open || (!visible.length && group===replacement);
+      group.toggle.setAttribute("aria-expanded",String(group.open));
+      group.toggle.textContent=group.open?"▾":"▸";
+      for (const row of group.rows) row.hidden=!group.open;
+      if (group.open) closed.delete(group.id);
+      else closed.add(group.id);
+    }
+    batch?.onVisibilityChange?.();
+    if (!restore) save();
+  }
   for (const heading of main.querySelectorAll(".group-row,.group-heading")) {
-    const link = heading.querySelector("a");
-    if (!link) continue;
-    const toggle = desktopButton("▾", () => expand(toggle.getAttribute("aria-expanded") !== "true"));
-    toggle.className = "group-toggle";
+    const link=heading.querySelector("a");
+    const group={id:heading.querySelector("[data-group-id]").dataset.groupId,open:true,rows:[]};
+    for (let row=heading.nextElementSibling;row && !row.matches(".group-heading,.group-row");row=row.nextElementSibling)
+      group.rows.push(row);
+    const toggle=desktopButton("▾",()=>change([group],!group.open));
+    toggle.className="group-toggle";
     toggle.setAttribute("aria-label",link.textContent);
     toggle.setAttribute("aria-expanded","true");
     link.before(toggle);
-    function expand(open) {
-      toggle.setAttribute("aria-expanded",String(open));
-      toggle.textContent = open ? "▾" : "▸";
-      for (let row=heading.nextElementSibling;row && !row.matches(".group-heading,.group-row");row=row.nextElementSibling)
-        row.hidden = !open;
-    }
-    toggle.onkeydown = event => {
+    group.toggle=toggle;
+    toggle.onkeydown=event=>{
       if (["ArrowLeft","ArrowRight"].includes(event.key)) {
         event.preventDefault();
-        expand(event.key==="ArrowRight");
+        change([group],event.key==="ArrowRight");
       }
     };
-    controls.push(expand);
+    groups.push(group);
   }
-  if (controls.length) {
-    add("View", say("Open All Groups"), ()=>controls.forEach(expand=>expand(true)));
-    add("View", say("Close All Groups"), ()=>controls.forEach(expand=>expand(false)));
+  if (groups.length) {
+    const target=main.querySelector("a[autofocus]") || (location.hash.startsWith("#movie-") && document.getElementById(location.hash.slice(1)));
+    const restore=groups.filter(group=>closed.has(group.id) && !group.rows.some(row=>target && row.contains(target)));
+    if (restore.length) queueMicrotask(()=>change(restore,false,true));
+    add("View",say("Open All Groups"),()=>change(groups,true));
+    add("View",say("Close All Groups"),()=>change(groups,false));
+  }
+  const index=main.querySelector(".group-list");
+  if (!index) return;
+  add("View",say("Open All Groups"),()=>{
+    closed.clear();
+    save();
+    const params=new URLSearchParams(pager.dataset.state);
+    params.delete("group_closed");
+    params.delete("page");
+    location.assign("/?"+params);
+  });
+  // Load a single group's title links only when requested. Never insert fetched HTML.
+  for (const item of index.children) {
+    const link=item.querySelector("a");
+    const list=document.createElement("ul");
+    list.hidden=true;
+    const toggle=desktopButton("▸",()=>{
+      list.hidden=!list.hidden;
+      toggle.textContent=list.hidden?"▸":"▾";
+      toggle.setAttribute("aria-expanded",String(!list.hidden));
+      if (!list.hidden && !list.childElementCount) load(1);
+    });
+    toggle.setAttribute("aria-label",link.textContent);
+    toggle.className="group-toggle";
+    toggle.setAttribute("aria-expanded","false");
+    link.before(toggle);
+    item.append(list);
+    async function load(page) {
+      const url=new URL(link.href);
+      url.searchParams.set("page",page);
+      url.searchParams.set("size","25");
+      url.searchParams.set("layout","Table");
+      list.setAttribute("aria-busy","true");
+      toggle.disabled=true;
+      try {
+        const response=await fetch(url,{redirect:"error"});
+        if (!response.ok) throw Error();
+        const doc=new DOMParser().parseFromString(await response.text(),"text/html");
+        const rows=doc.querySelectorAll(".table-scroll a[id^=movie-]");
+        if (!rows.length) throw Error();
+        for (const title of rows) {
+          const li=document.createElement("li"), a=document.createElement("a");
+          a.textContent=title.textContent;
+          a.href=title.getAttribute("href");
+          li.append(a);
+          list.append(li);
+        }
+        if (page<Number(doc.querySelector(".catalog-pager").dataset.pages)) {
+          const more=desktopButton(say("Show more movies"),()=>{more.remove();load(page+1);});
+          const li=document.createElement("li");
+          li.append(more);
+          list.append(li);
+        }
+      } catch {
+        list.append(link.cloneNode(true));
+      } finally {
+        list.removeAttribute("aria-busy");
+        toggle.disabled=false;
+      }
+    }
   }
 }
 
@@ -288,10 +393,10 @@ function compactSelection(main) {
   tools.before(fold);
   tools.classList.add("selection-folded");
 }
-function catalogMovement(main,add) {
+function catalogMovement(main,add,selectRow) {
   mobileList(main);
   compactSelection(main);
-  catalogGroups(main,add);
+  catalogGroups(main,add,selectRow);
   const search = main.querySelector("input[name=q]");
   const titles = () => [...main.querySelectorAll("a[id^=movie-]")].filter(a=>!a.closest("[hidden]"));
   const grid = main.querySelector(".poster-grid");
@@ -319,10 +424,38 @@ function catalogMovement(main,add) {
   add("Edit",say("Find Next"),()=>find(1));
   add("Edit",say("Find Previous"),()=>find(-1));
   add("Edit",say("Clear Search"),clearSearch);
-  let prefix="", time=0, anchor=null;
+  const batch=main.querySelector("#batch-selection");
+  let prefix="", time=0, anchor=null, extent=null, lookup;
+  function reset() {anchor=extent=null;}
+  batch?.addEventListener("amc-reset-range",reset);
+  main.addEventListener("pointerdown",reset);
+  // A page miss is resolved against the same filtered, sorted results on the server.
+  // Never move focus after the user has left the list or started a new search.
+  function findAcrossPages(text) {
+    const origin=document.activeElement;
+    lookup=setTimeout(async()=>{
+      if (prefix!==text || document.activeElement!==origin) return;
+      const params=new URLSearchParams(pager.dataset.state);
+      params.set("navigation","prefix");
+      params.set("title_prefix",text);
+      try {
+        const response=await fetch("/?"+params,{redirect:"error"});
+        if (!response.ok) return;
+        const doc=new DOMParser().parseFromString(await response.text(),"text/html");
+        const match=doc.querySelector("a[autofocus][id^=movie-]");
+        if (!match || prefix!==text || document.activeElement!==origin) return;
+        params.delete("title_prefix");
+        params.set("navigation","jump");
+        params.set("jump",match.id.split("-")[1]);
+        location.assign("/?"+params+"#"+match.id);
+      } catch { /* Local navigation remains available offline. */ }
+    },350);
+  }
   document.addEventListener("keydown",event=>{
     if (event.defaultPrevented || event.isComposing || event.altKey || event.metaKey || event.ctrlKey ||
         document.querySelector("dialog:modal") || event.target.closest(".movie-dock")) return;
+    clearTimeout(lookup);
+    if (event.key.length!==1) prefix="";
     if (event.target===search && event.key==="Escape") {
       event.preventDefault();
       clearSearch();
@@ -337,12 +470,21 @@ function catalogMovement(main,add) {
     if (!event.target.matches("a[id^=movie-],#catalog-keyboard")) return;
     const list = titles();
     const current = list.indexOf(active());
-    if (grid && current>=0 && ["ArrowRight","ArrowLeft","ArrowUp","ArrowDown"].includes(event.key)) {
+    const edge=["Home","End"].includes(event.key);
+    if (!event.shiftKey || extent!==list[current]) reset();
+    if (edge && !event.shiftKey && list.length) {
+      event.preventDefault();
+      const last=event.key==="End";
+      if (!main.moveEdge(last)) list.at(last?-1:0).focus();
+      return;
+    }
+    const arrows=grid ? ["ArrowRight","ArrowLeft","ArrowUp","ArrowDown"] : ["ArrowUp","ArrowDown"];
+    if (current>=0 && (grid || event.shiftKey) && (arrows.includes(event.key) || edge)) {
       event.preventDefault();
       const direction = ["ArrowRight","ArrowDown"].includes(event.key)?1:-1;
       const vertical = ["ArrowDown","ArrowUp"].includes(event.key);
-      let next = current+direction;
-      if (vertical) {
+      let next = edge ? (event.key==="End"?list.length-1:0) : current+direction;
+      if (grid && vertical) {
         const card = i=>list[i].closest(".card");
         const start = card(current);
         while (list[next] && card(next).offsetTop===start.offsetTop) next+=direction;
@@ -356,21 +498,28 @@ function catalogMovement(main,add) {
         }
       }
       if (!list[next]) {if (!event.repeat && !event.shiftKey) main.movePage(direction);return;}
-      if (event.shiftKey) {
-        if (!anchor || !list.includes(anchor)) anchor=list[current];
-        const from=list.indexOf(anchor);
-        const boxes=list.slice(Math.min(from,next),Math.max(from,next)+1).map(a=>a.closest(".card").querySelector("input[form=batch-selection]")).filter(Boolean);
-        document.getElementById("batch-selection")?.selectRange(boxes);
-      } else anchor=null;
       list[next].focus();
+      if (event.shiftKey && batch && active()===list[next]) {
+        const start=!anchor || !list.includes(anchor);
+        if (start) anchor=list[current];
+        extent=list[next];
+        const from=list.indexOf(anchor);
+        const boxes=list.slice(Math.min(from,next),Math.max(from,next)+1)
+          .map(a=>a.closest("tr,.card").querySelector("input[form=batch-selection]")).filter(Boolean);
+        batch.selectRange(boxes,start);
+      }
       return;
     }
-    if (event.key.length!==1 || event.key===" " || movement.includes(event.key)) return;
+    if (event.key.length!==1 || movement.includes(event.key) || !event.target.matches("a[id^=movie-]")) return;
     const now=performance.now();
-    prefix=(now-time<1000?prefix:"")+event.key.toLocaleLowerCase();
+    if (now-time>=1000) prefix="";
+    if (event.key===" " && !prefix) return;
+    event.preventDefault();
+    prefix+=event.key.toLocaleLowerCase();
     time=now;
     const match=list.find(a=>(a.querySelector("h2") || a).textContent.trim().toLocaleLowerCase().startsWith(prefix));
-    if (match) { event.preventDefault(); match.focus(); }
+    if (match) match.focus();
+    else if (Number(pager.dataset.pages)>1) findAcrossPages(prefix);
   },true);
   if (grid) grid.addEventListener("click",event=>{
     const card = event.target.closest("article.card");

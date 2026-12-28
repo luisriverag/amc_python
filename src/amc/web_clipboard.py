@@ -419,7 +419,10 @@ function setupMovieClipboard(add, button, batch, activeId, strip, titles) {
     const next = element("button",say("Save and next"));
     next.type = "submit";
     const pager = document.querySelector(".catalog-pager").dataset;
-    const nextId = titles[titles.indexOf(document.getElementById("movie-"+id))+1]?.id.slice(6) || pager.nextMovie;
+    const current = main.querySelector(".active-movie a[id^=movie-]");
+    const successor = titles.slice(titles.indexOf(current)+1).find(link=>
+      !link.closest("[hidden]") && link.id.split("-")[1] !== String(id));
+    const nextId = successor?.id.split("-")[1] || pager.nextMovie;
     next.disabled = !nextId;
     const issue = element("span","");
     issue.setAttribute("role","alert");
@@ -509,7 +512,7 @@ function setupMovieClipboard(add, button, batch, activeId, strip, titles) {
       list.scrollTo(resume.left,resume.top);
       if (resume.advance) {
         title.closest("tr,article").scrollIntoView({block:"nearest"});
-        open(title.id.slice(6));
+        open(title.id.split("-")[1]);
       }
     });
   }

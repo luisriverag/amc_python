@@ -10,6 +10,13 @@ WORKSPACE_TEXTS = (
     "Icon-only movie toolbar",
     "Grid Settings",
     "Grid font",
+    "Font (blank for default)",
+    "Toolbar Icon Theme",
+    "Show Custom Fields",
+    "Hide Custom Fields",
+    "Text only",
+    "Outline",
+    "Color",
     "Text size",
     "Default",
     "Serif",
@@ -46,6 +53,16 @@ WORKSPACE_TEXTS = (
 )
 
 WORKSPACE_CSS = """
+.catalog-workspace[data-icon-theme=color] :is(.movie-strip,.catalog-tools,.layout-switch) svg {
+  color:var(--action);stroke-width:2.2
+}
+.catalog-workspace[data-icon-theme=color] .movie-strip .picture-tool svg,
+.catalog-workspace[data-icon-theme=color] .catalog-tools section:nth-of-type(even) svg {color:var(--accent)}
+.catalog-workspace[data-icon-theme=color] .layout-switch button[aria-pressed=true] svg {color:inherit}
+.catalog-workspace[data-icon-theme=color] .movie-strip button:disabled svg {color:var(--muted)}
+.catalog-workspace[data-icon-theme=text] :is(.movie-strip,.catalog-tools,.layout-switch) svg {display:none}
+.catalog-workspace[data-icon-theme=text] #catalog-keyboard .movie-strip button:has(svg) {font-size:.9rem!important}
+.workspace-options .grid-family {width:100%;min-width:0}
 .sidebar-handle {display:none}
 @media(min-width:1050px) {
   body:not(:has(aside.movie-dock)) .catalog-workspace:not(.tools-off):has(.sidebar-handle) {
@@ -361,7 +378,24 @@ function setupWorkspace(bar, add) {
   setting("Keep menus in view", "pin", true, on => document.body.classList.toggle("pinned-menu",on));
   setting("Show grid lines", "lines", true, on => workspace.classList.toggle("grid-lines",on));
   setting("Compact rows", "compact", compact, on => document.body.classList.toggle("compact", on));
+  const theme = document.createElement("select");
+  for (const [value,name] of [["outline","Outline"],["color","Color"],["text","Text only"]])
+    theme.add(new Option(say(name),value));
+  const themeLabel=document.createElement("label");
+  themeLabel.append(say("Toolbar Icon Theme"),theme);
+  options.append(themeLabel);
   setting("Icon-only movie toolbar", "icons", false, on => workspace.classList.toggle("icons-only",on));
+  const icons=options.querySelector('[data-setting=icons]');
+  function applyTheme() {
+    theme.value=["text","color"].includes(prefs.iconTheme)?prefs.iconTheme:"outline";
+    workspace.dataset.iconTheme=theme.value;
+    icons.disabled=theme.value==="text";
+    icons.checked=!icons.disabled && prefs.icons===true;
+    workspace.classList.toggle("icons-only",icons.checked);
+  }
+  theme.onchange=()=>{prefs.iconTheme=theme.value;applyTheme();save();};
+  fields.push(applyTheme);
+  applyTheme();
   setting("Show Movie Toolbar", "movie", true, on => workspace.classList.toggle("movie-off", !on));
   setting("Show titles below posters", "titles", !document.body.classList.contains("no-names"),
     on => document.body.classList.toggle("no-names",!on));
@@ -409,8 +443,26 @@ function setupWorkspace(bar, add) {
   const font = gridChoice("font", "Grid font", [
     ["","Default"],["sans-serif","Sans serif"],["serif","Serif"],["monospace","Monospace"]
   ],"--grid-font");
+  const family=document.createElement("input");
+  family.className="grid-family";
+  family.maxLength=80;
+  family.placeholder="Arial";
+  const familyLabel=document.createElement("label");
+  familyLabel.append(say("Font (blank for default)"),family);
+  grid.append(familyLabel);
+  function applyFamily() {
+    const name=typeof prefs.family==="string"?prefs.family.trim().slice(0,80):"";
+    family.value=name;
+    const fallback=font.value || "system-ui";
+    if (name) workspace.style.setProperty("--grid-font",'"'+CSS.escape(name)+'", '+fallback);
+    else workspace.style.setProperty("--grid-font",font.value);
+  }
+  family.onchange=()=>{prefs.family=family.value;applyFamily();save();};
+  font.addEventListener("change",applyFamily);
+  fields.push(applyFamily);
+  applyFamily();
   gridChoice("size", "Text size", [
-    ["","Default"],...[12,13,14,15,16,18,20,24].map(n => [n+"px",n+" px"])
+    ["","Default"],...Array.from({length:23},(_,i)=>[i+10+"px",i+10+" px"])
   ],"--grid-size");
   options.append(grid);
   function button(label, run) {
@@ -514,6 +566,19 @@ function setupWorkspace(bar, add) {
   bar.append(button("Workspace", show));
   add("View", say("Customize Workspace"), show);
   add("View", say("Grid Settings"), () => { show(); font.focus(); });
+  add("View",say("Toolbar Icon Theme"),()=>{show();theme.focus();});
+  const custom=[...form.querySelectorAll('input[name=column][value^="custom:"]')];
+  if (custom.length) {
+    const showCustom=!custom.every(box=>box.checked);
+    const title=showCustom?"Show Custom Fields":"Hide Custom Fields";
+    const toggle=()=>{
+      for (const box of custom) box.checked=showCustom;
+      options.close();
+      form.requestSubmit();
+    };
+    grid.append(button(title,toggle));
+    add("View",say(title),toggle,"View:Show Custom Fields");
+  }
   add("View", say("Save Workspace"), () => { show(); name.focus(); });
   add("View", say("Load Workspace"), () => { show(); list.focus(); });
   add("View", say("Reset catalog layout"), reset);

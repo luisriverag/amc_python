@@ -11,6 +11,8 @@ from .translations_sync import SYNC_TEXTS
 from .translations_web import WEB_TEXTS
 
 _COMMANDS = {
+    "{count} out of view": ("{count} fuera de la vista", "{count} hors de la vue"),
+    "Show more movies": ("Mostrar más películas", "Afficher plus de films"),
     "Language": ("Idioma", "Langue"),
     "All languages": ("Todos los idiomas", "Toutes les langues"),
     "Not stated": ("Sin indicar", "Non précisée"),

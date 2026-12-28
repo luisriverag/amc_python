@@ -14,7 +14,9 @@ If the catalog changes while you are reviewing, reload the catalog and start aga
 
 ## Choose the scope
 
-**Invert page** flips just the visible rows. **Invert matches** flips the entire filtered result across pages. For more than 250 matches this opens a review containing all matches except your individually selected movies. **Select none** clears the manual selection.
+**Select page** and **Invert page** affect visible movies only. Collapsed groups keep their selections. The out-of-view count includes hidden selections and other pages. A movie in two visible groups counts once. Use Shift with Up or Down to select a range and reverse direction to shrink it. In Posters, Shift+Left and Shift+Right also work. **Select none** resets the starting point.
+
+**Invert matches** flips the entire filtered result across pages. For more than 250 matches this opens a review containing all matches except your individually selected movies. **Select none** clears the manual selection.
 
 The review also offers **Selection statistics**, **Export selection** and **Print selection**. These buttons use the reviewed movie list and ignore unsaved field edits. Leave **Movies** set to **Selected** to keep that scope. The server keeps up to 32 temporary selections per catalog. Each is tied to your login and the catalog revision and expires after an hour. Reopen the review if a selection expires or the catalog changes.
 

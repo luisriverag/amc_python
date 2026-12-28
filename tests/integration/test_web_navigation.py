@@ -10,7 +10,7 @@ from amc.model import Movie
 
 
 @pytest.fixture
-def workspace(tmp_path):
+def workspace(tmp_path, request):
     if not shutil.which("chromium"):
         pytest.skip("requires Chromium")
     playwright = pytest.importorskip("playwright.sync_api")
@@ -19,6 +19,10 @@ def workspace(tmp_path):
         [Movie(title=f"Film {i}", category="Drama" if i % 2 else "Comedy") for i in range(1, 51)]
         + [Movie(title="Zorro", category="Drama")]
     )
+    if getattr(request, "param", None) == "overlap":
+        movie = service.catalog.get(1)
+        movie.category = "Comedy, Drama"
+        service.replace(1, movie)
     with web_server(service.path) as (_, request), playwright.sync_playwright() as driver:
         base = f"http://127.0.0.1:{request.port}"
         browser = driver.chromium.launch(executable_path=shutil.which("chromium"))
@@ -112,3 +116,85 @@ def test_localized_command_and_transfer(workspace, tmp_path):
     page.goto(base + "/")
     page.locator("#movie-1").press("F8")
     assert page.locator("[name=select_1]").is_checked()
+
+
+def test_group_scope_and_draft(workspace):
+    page, base = workspace
+    page.goto(base + "/?group=Category&layout=Details")
+    toggle = page.locator(".group-toggle").first
+    toggle.click()
+    page.locator("#catalog-preview[data-number='1']").wait_for()
+    assert page.locator(".active-movie").is_visible()
+    page.locator("#invert-page").click()
+    assert page.locator("tr[hidden] input:checked").count() == 0
+    assert page.locator("input[form=batch-selection]:checked").count() == 26
+    page.locator("#clear-selection").click()
+    page.reload()
+    assert toggle.get_attribute("aria-expanded") == "false"
+    toggle.click()
+    page.locator("#movie-2").focus()
+    page.locator("[data-tool=dock]").click()
+    draft = page.locator(".movie-dock [name=title]")
+    draft.fill("Keep me")
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    toggle.click()
+    assert draft.input_value() == "Keep me" and page.locator("#movie-2").is_visible()
+    page.once("dialog", lambda dialog: dialog.accept())
+    draft.press("Escape")
+    page.goto(base + "/?group=Category&group_closed=1")
+    page.locator(".group-toggle").last.click()
+    page.locator(".group-list ul a[href^='/movie/']").first.wait_for()
+    page.get_by_role("button", name="Show more movies").click()
+    page.locator(".group-list ul a[href^='/movie/51?']").wait_for()
+
+
+def test_keyboard_edges_ranges_and_multiword_title(workspace):
+    page, base = workspace
+    page.goto(base + "/?size=25&layout=Details")
+    page.locator("#movie-1").focus()
+    page.keyboard.type("Film 2")
+    assert page.locator("#movie-2:focus").count()
+    assert page.locator("#batch-count").inner_text() == "0 selected"
+    page.keyboard.press("Shift+ArrowDown")
+    assert page.locator("#batch-count").inner_text() == "2 selected"
+    page.keyboard.press("End")
+    page.locator("#movie-51:focus").wait_for()
+    page.keyboard.press("Home")
+    page.locator("#movie-1:focus").wait_for()
+    page.keyboard.type("Film 45")
+    page.locator("#movie-45:focus").wait_for()
+    assert page.locator("#batch-count").inner_text() == "2 selected"
+    page.locator("#clear-selection").click()
+    page.goto(base + "/?layout=Posters")
+    page.locator("#movie-1").press("Shift+ArrowRight")
+    page.keyboard.press("Shift+ArrowRight")
+    page.keyboard.press("Shift+ArrowLeft")
+    assert page.locator("#batch-count").inner_text() == "2 selected"
+    page.locator("#clear-selection").click()
+    page.locator("#movie-12").press("Shift+ArrowRight")
+    assert page.locator("#batch-count").inner_text() == "2 selected"
+    assert page.locator("[name=select_12]").is_checked()
+    assert page.locator("[name=select_13]").is_checked()
+
+
+@pytest.mark.parametrize("workspace", ["overlap"], indirect=True)
+def test_overlapping_categories_have_one_shared_selection(workspace):
+    page, base = workspace
+    page.goto(base + "/?group=Category&layout=Details")
+    copy = page.locator("#movie-1-copy2")
+    copy.press("Space")
+    assert page.locator("#batch-count").inner_text() == "1 selected"
+    assert page.locator("[name=select_1]").is_checked()
+    assert page.locator("[data-copy-of=select_1]").is_checked()
+    page.locator(".group-toggle").first.click()
+    assert copy.is_visible()
+    copy.press("Space")
+    assert page.locator("#batch-count").inner_text() == "0 selected"
+    page.locator("#select-page").check()
+    assert page.locator("#batch-count").inner_text() == "26 selected"
+    assert (
+        page.locator("#batch-selection").evaluate(
+            "form=>new FormData(form).getAll('select_1').length"
+        )
+        == 1
+    )

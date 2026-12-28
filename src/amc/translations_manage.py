@@ -1,6 +1,23 @@
 """Spanish and French texts of the web pages for editors."""
 
 MANAGE_TEXTS = {
+    "Catalog history": ("Historial del catálogo", "Historique du catalogue"),
+    "Compare matching movies and choose individual fields to copy.": (
+        "Compara las películas coincidentes y elige los campos que quieras copiar.",
+        "Comparez les films correspondants et choisissez les champs à copier.",
+    ),
+    "History includes changes from all editors. Later field edits are preserved.": (
+        "El historial incluye los cambios de todos los editores. Se conservan las ediciones posteriores de cada campo.",
+        "L’historique inclut les modifications de tous les utilisateurs. Les modifications ultérieures des champs sont conservées.",
+    ),
+    "Rows {first}–{last} of {total} · Selected on other pages {other}": (
+        "Filas {first}–{last} de {total} · Seleccionadas en otras páginas {other}",
+        "Lignes {first}–{last} sur {total} · Sélections sur les autres pages {other}",
+    ),
+    "Page buttons keep your choices. Apply changes saves selected rows from every page.": (
+        "Los botones de página conservan las selecciones. Aplicar cambios guarda las filas seleccionadas en todas las páginas.",
+        "Les boutons de page conservent vos choix. Appliquer les modifications enregistre les lignes sélectionnées sur toutes les pages.",
+    ),
     "Server default": ("Predeterminado del servidor", "Par défaut du serveur"),
     "Last opened catalog": ("Último catálogo abierto", "Dernier catalogue ouvert"),
     "Startup catalog": ("Catálogo de inicio", "Catalogue au démarrage"),

@@ -51,6 +51,7 @@ def catalog_tools(query: str, scripts: bool, readers: bool) -> str:
                 ("rescan", "Rescan Media"),
                 ("rollback", "Selective Rollback"),
                 ("health", "Catalog health check"),
+                ("script-sources", "Script Sources"),
                 ("duplicates", "Review duplicates"),
                 ("assign-pictures", "Assign pictures"),
                 ("pictures", "Clear pictures"),
@@ -97,6 +98,7 @@ def catalog_tools(query: str, scripts: bool, readers: bool) -> str:
 
 
 COMMAND_TEXTS = (
+    "Sync from Catalog",
     "Go to page",
     "First page",
     "Last page",
@@ -214,6 +216,20 @@ function setupCommands(bar) {
     if (link.pathname === "/login" || link.closest(".catalog-servers,#catalog-file-menu")) continue;
     const key = link.pathname.split("/").pop();
     const group = Object.keys(linkGroups).find(name => linkGroups[name].includes(key)) || "Tools";
+    if (key==="rollback" || key==="script-sources") {
+      const openSelection = (hash="") => {
+        const numbers=[...main.querySelector("#batch-selection")?.movieSelection?.() || []].map(([key])=>key.slice(7));
+        const url=new URL(link.pathname,location.origin);
+        if (numbers.length) url.searchParams.set("numbers",numbers.join(","));
+        url.hash=hash;
+        location.assign(url);
+      };
+      if (key==="rollback") {
+        add("Tools",say("Sync from Catalog"),()=>openSelection("compare-catalog"),"path:/manage/rollback#compare-catalog");
+      }
+      add(group,link.textContent.trim(),()=>openSelection(),"path:"+link.pathname);
+      continue;
+    }
     add(group, link.textContent.trim(), () => link.click(), "path:" + link.pathname + (link.download ? ":download" : ""));
   }
   for (const [label, path] of [["Keyboard shortcuts","/shortcuts"],["About AMC Python","/about"]]) {
@@ -259,6 +275,7 @@ function setupCommands(bar) {
     location.assign("/?" + params + edge);
     return true;
   }
+  main.moveEdge = last => visit(last ? pages : 1,last ? "#last-movie" : "#first-movie");
   main.movePage = delta => visit(pageNumber+delta,delta>0 ? "#first-movie" : "#last-movie");
   if (pages > 1) {
     const jump = document.createElement("form");
@@ -304,6 +321,16 @@ function setupCommands(bar) {
       }, "select:" + option.value);
     }
   }
+  // Repeated categories share one submitted field but every occurrence is interactive.
+  for (const copy of main.querySelectorAll("a[id^=movie-][id*='-copy']")) {
+    const original = document.getElementById(copy.id.split("-copy")[0]);
+    const label = original?.closest("tr,article").querySelector("label:has(input[form=batch-selection])")?.cloneNode(true);
+    if (!label) continue;
+    const input = label.querySelector("input");
+    input.dataset.copyOf = input.name;
+    input.removeAttribute("name");
+    copy.before(label);
+  }
   const titleSelector = "a[id^=movie-],a[href$='#catalog-preview'],a[href^='/movie/']";
   let active;
   let refreshTools = () => {};
@@ -333,7 +360,7 @@ function setupCommands(bar) {
       if (event === "focusin") active?.querySelector(titleSelector)?.focus({preventScroll:true});
     },true);
   }
-  catalogMovement(main,add);
+  catalogMovement(main,add,selectRow);
   const movieCommands = [];
   function movieCommand(title, run, group = "Movie") {
     movieCommands.push({title, run});
@@ -361,7 +388,7 @@ function setupCommands(bar) {
     const strip = document.createElement("div");
     strip.className = "movie-strip";
     const titles = [...main.querySelectorAll(".table-scroll a[id^=movie-],.poster-grid a[id^=movie-]")];
-    const current = () => titles.indexOf(document.getElementById("movie-" + movieId()));
+    const current = () => titles.indexOf(active.querySelector(titleSelector));
     main.addEventListener("keydown",event => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
       if (event.key === "F6") {
@@ -427,7 +454,7 @@ function setupCommands(bar) {
       for (const [label,path] of [["Manage Extras","extras"],["Add extra","extras#add-extra"],["Extra Values","extra-values"]]) {
         add("Movie",say(label),()=>location.assign("/edit/"+movieId()+"/"+path),"extras:"+path);
       }
-      movieCommand(say("Toggle selection"), () => selection.elements.namedItem("select_" + movieId())?.click());
+      movieCommand(say("Toggle selection"), () => active.querySelector("input[form=batch-selection]")?.click());
       movieCommand(say("Edit"), () => {
         const edit = active.querySelector("a[href^='/edit/']");
         if (edit) edit.click();
@@ -530,8 +557,10 @@ function setupCommands(bar) {
     refreshTools();
     main.querySelector("#results").after(strip);
     if (location.hash === "#first-movie" || location.hash === "#last-movie") {
-      const target = location.hash === "#last-movie" ? titles.at(-1) : titles[0];
-      requestAnimationFrame(() => target?.focus());
+      requestAnimationFrame(() => {
+        const shown=titles.filter(a=>!a.closest("[hidden]"));
+        (location.hash === "#last-movie" ? shown.at(-1) : shown[0])?.focus();
+      });
     }
     if (selection && active.querySelector("td[data-cell]")) {
       add("Edit", say("Edit cell"), () => editCatalogCell(active));

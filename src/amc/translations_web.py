@@ -1,6 +1,8 @@
 """Spanish and French texts of the web pages that everyone can see."""
 
 WEB_TEXTS = {
+    "Confirm the change.": ("Confirma el cambio.", "Confirmez la modification."),
+    "Hide Custom Fields": ("Ocultar campos personalizados", "Masquer les champs personnalisés"),
     "Mobile list": ("Lista móvil", "Liste mobile"),
     "Ctrl or Alt with a letter, or a function key. Shift is optional. Up to three shortcuts per command.": (
         "Ctrl o Alt con una letra, o una tecla de función. Mayús es opcional. Hasta tres atajos por comando.",
@@ -1054,9 +1056,9 @@ WEB_TEXTS = {
     ),
     "Move between movies": ("Cambiar de película", "Passer d’un film à l’autre"),
     "Home / End": ("Inicio / Fin", "Début / Fin"),
-    "First or last movie on this page": (
-        "Primera o última película de esta página",
-        "Premier ou dernier film de cette page",
+    "First or last movie in the results": (
+        "Primera o última película de los resultados",
+        "Premier ou dernier film des résultats",
     ),
     "Enter": ("Intro", "Entrée"),
     "Open the movie or preview": (

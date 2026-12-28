@@ -17,6 +17,9 @@ See [Unreleased](../CHANGELOG.md#unreleased) for changes on `main`.
 | Keep the catalog, posters and templates together | [Configure the LAN editor](deployment.md#start-the-lan-editor-with-standard-compose-commands) |
 | Update the service or find missing commands | [Rebuild and troubleshoot](deployment.md#update-an-existing-lan-editor) · [Bugs](web.md#bugs-and-diagnostics) |
 | Set dark mode, keyboard navigation or larger controls | [Preferences by scope](web-preferences.md#choose-where-to-save-a-change) |
+| Compare field values or undo selected changes | [Catalog comparison and maintenance](web-maintenance.md) |
+| Pair movies or review a large merge | [Sync and imports](web-sync-review.md) |
+| Trace imported script fields and search code | [Script and template editing](web-source-editing.md) |
 | Measure how fast the server builds a catalog page | [Catalog benchmark](web-performance.md) |
 | Use the keyboard or a touch screen | [Menus, focus and touch controls](web-accessibility.md) |
 | Use different phone and desktop layouts | [Mobile list](web-mobile.md) · [Screen profiles](web-preferences.md#set-up-a-phone-and-a-desktop) |

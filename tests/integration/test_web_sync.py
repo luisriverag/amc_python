@@ -59,3 +59,43 @@ def test_upload_sync_isolated_download(tmp_path, suffix):
         stale = compare()
         local.add(Movie(title="Another"))
         assert request(path, cookie=cookie, form=stale)[0] == 422
+
+
+def test_sync_paging_filter_and_pairing(tmp_path):
+    from amc.web_sync import comparison_form, review_choices
+
+    local = CatalogService(tmp_path / "local.json")
+    local.add_many(Movie(title=f"Film {i}") for i in range(1, 1003))
+    common = tmp_path / "base.json"
+    other = tmp_path / "other.json"
+    prepare_copies(local, common, other)
+    incoming = CatalogService(other)
+    incoming.replace_many(replace(m, director="Jane") for m in incoming.catalog)
+    local.add(Movie(title="New"))
+    incoming.add(Movie(title="New"))
+    review = SyncReview(local, other, common)
+    html = comparison_form(review, "csrf").encode()
+    assert html.count(b"name='choice_") == 100
+    key = review.open_rows[0].key
+    form = {
+        "fields": field(html, "fields"),
+        "decisions": field(html, "decisions"),
+        "choice_" + key: "Incoming",
+        "page": "10",
+        "action": "next",
+    }
+    answers = review_choices(review, form)
+    assert answers == {key: "Incoming"}
+    last = comparison_form(review, "csrf", form=form, choices=answers)
+    assert "Film 1002" in last and "Film 998" not in last
+    form.update(action="filter", find="Film 999")
+    filtered = comparison_form(review, "csrf", form=form, choices=answers)
+    assert "Film 999" in filtered and filtered.count("name='choice_") == 1
+    form.update(action="pair", local_number="1003", other_number="1003")
+    assert review_choices(review, form) == answers
+    assert review.pairs == [(None, 1003, 1003)]
+    unpair = SyncReview(local, other, common)
+    review_choices(unpair, {"pairs": ",1003,1003", "action": "unpair", "remove_pair": "1003"})
+    assert not unpair.pairs
+    with pytest.raises(ValueError):
+        review_choices(review, form)

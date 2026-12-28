@@ -27,6 +27,9 @@ controls. Scroll the editor tabs horizontally to reach the later sections.
 - [Switch between a table and a mobile list on a phone](web-mobile.md).
 - [Navigate menus by keyboard or use larger touch controls](web-accessibility.md).
 - [Measure page generation time with your own catalog](web-performance.md).
+- [Search script and template text, inspect field sources and set toolbar themes](web-source-editing.md).
+- [Compare catalogs, roll back a history step or review maintenance pages](web-maintenance.md).
+- [Pair movies in sync and select rows across large imports](web-sync-review.md).
 - [Dock the editor and use the movie clipboard](web-clipboard.md).
 - [Review changes or remove movies in bulk](web-batch.md).
 - [Open, create or copy catalogs and configure shared undo and backups](web-history.md).
@@ -56,14 +59,22 @@ the last submitted grouping field and chart style in this browser. Use
 rows. **Copy chart** needs browser clipboard access. On HTTP over a LAN,
 use the PNG download or select the text offered for manual copying.
 
-With a movie title focused, type the first letters within a second to jump
-to a visible title on this page. After applying a search, press **F3** or
+With a movie title focused, type the beginning of a title, including spaces.
+Allow less than one second between letters. If there is no visible match on
+this page, the server searches the filtered results after a short pause.
+Space on its own still toggles selection. After applying a search, press **F3** or
 **Shift+F3** to move through results, wrapping across pages. Escape in
 the search box clears the search. These commands also appear under Edit.
 
 Use the triangle beside a group or the Left and Right keys on that control
 to collapse or expand it. The group link filters the catalog. **View →
-Open All Groups** and **Close All Groups** affect the current page.
+Open All Groups** opens the headings on the page. **Close All Groups**
+opens the group index. Expand a heading there for 25 titles at a time,
+or follow the group link to work with the full group. Use **Open All Groups**
+in the index to return to the expanded list. Individual collapsed headings
+are remembered in this tab for this catalog and grouping. A movie listed
+under multiple headings shares one checkbox state. Closing the active
+group moves the editor to a visible movie unless you keep a draft.
 
 Press **F10** for the menu bar and **Shift+F10** for the current movie’s
 actions. Up and Down move across page boundaries. The status bar shows
@@ -150,7 +161,9 @@ with other editors of this catalog.
 
 Under Maintenance, preview Clean Selection, Rescan Media or Selective Rollback
 before confirming changes. Rescans use the configured media folder. Rollback
-restores selected values from a backup. Review up to 500 changes at once.
+can restore selected fields from a backup or a step in shared catalog
+history. **Sync from Catalog** compares an uploaded AMC or JSON file.
+Review changes in pages of 100 before applying them together.
 
 On a wide screen, use **File**, **Edit**, **Movie**, **Get information**,
 **Picture**, **Tools**, **View** and **Help**. Available menus depend on access
@@ -179,7 +192,7 @@ A movie disappears from the list if its saved contents change elsewhere.
 
 Click a row to make it the current movie. Right-click a cell outside a link
 or control to open movie commands in browsers with popover support. With a title
-focused, use Up and Down to move, Home and End to jump within the page, or Enter
+focused, use Up and Down to move, Home and End to reach the first and last results, or Enter
 to open the title. Editors can use Space to toggle selection and F2 to edit.
 **Select page** and **Invert page** leave other pages' selections intact.
 Available **Undo** and **Redo** buttons return to the same catalog filters.
@@ -433,8 +446,10 @@ The movie detail page
 links web addresses and shows Extra pictures. It shows a linked picture only from
 [allowed folders](#pictures-in-other-folders).
 Check or uncheck a selection in one undoable save. **Select page** selects the
-displayed page. With JavaScript, the current tab remembers selection across
-pages of the same search. Invert page affects just this page. Select none
+visible rows. With JavaScript, the current tab remembers selection across
+pages of the same search. Invert page skips collapsed rows. The out-of-view
+count includes selected movies on other pages and under closed headings.
+Shift+Up and Shift+Down extend or shrink a range on the current page. Select none
 clears the entire selection. For up to 250 matches use **Select all matches** across pages.
 Larger sets up to 25,000 open the [bulk review](web-batch.md) instead. Shift-click a second checkbox to select or clear a range on the page.
 **Select movies** adds checked or unchecked matches across pages. Use **Select
@@ -945,7 +960,7 @@ a ZIP containing `local`, `other` and the updated `common` catalog. Keep the new
 common copy for the next comparison. This download leaves the server catalog
 unchanged. Linked pictures keep their paths and must travel separately.
 Uploads share the 32 MiB request limit. The review expires after ten minutes
-or a catalog change. Use desktop sync for more than 990 differences.
+or a catalog change. Review differences in pages of 100. Filters retain choices made on other pages.
 
 For files on the server, use the path fields on the same page. Applying this
 review updates both working files in place and creates backups.
@@ -1007,7 +1022,7 @@ disables new downloads and cannot revoke files already saved.
   Applying changes always requires confirmation.
 - The import preview sorts and sizes columns independently of source order.
   Filter uploaded movies with a search expression. Change the selected rows
-  and preview again for merges up to 500 movies without strict duplicate rejection.
+  and preview again for merges without strict duplicate rejection. Above 500 movies, JavaScript provides pages of 100.
   Reload an upload by choosing the file again, or rescan a media folder.
 - Copy and paste Extra pictures in the same tab on LAN HTTP. The source must
   remain available until paste. Review or cancel before saving. Direct uploads

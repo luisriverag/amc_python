@@ -12,6 +12,12 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ### Web catalog
 
+- Guard unsaved script and template edits, search inside source text and inspect the script that supplied each field.
+- Keep group selection and active movie actions aligned. Remember collapsed groups and browse titles inside the group index.
+- Fix poster ranges, add keyboard range selection in tables and support multiword title jumps across pages.
+- Compare uploaded catalogs and undo individual fields from shared history. Page through maintenance, sync and large import reviews. Pair or separate movies and filter sync conflicts.
+- Customize toolbar icon themes, font families, grid sizes and custom field visibility.
+
 - Resize the tools sidebar and preview, collapse the desktop filter bar and scan movie details in a labeled grid.
 - Switch to a [mobile list](docs/web-mobile.md) on phones. Navigate menus with the keyboard and track focus under forced colors.
 - Reduce repeated work when rendering catalog pages. The [web benchmark](docs/web-performance.md) measures server rendering on synthetic or existing catalogs.

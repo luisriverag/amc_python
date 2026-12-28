@@ -92,7 +92,8 @@ def test_large_import_shows_selection_beyond_first_preview_window():
     from amc.web_import_review import row_options, table
 
     incoming = Catalog(Movie(number=n, title=f"Title {n}") for n in range(1, 503))
-    assert row_options({}, incoming) is None
+    assert row_options({}, incoming) == {}
+    assert row_options({"mode": "replace"}, incoming) is None
     plan = ImportPlan("renumber", "number", frozenset({501}))
     page = table(incoming, "csrf", "token", plan)
     assert "Title 502" in page and "Title 1" not in page
@@ -192,3 +193,32 @@ def test_add_all_fields_uses_tie_breaks_without_changing_catalog(tmp_path):
     assert table.index("/movie/2?") < table.index("/movie/1?")
     assert "sort_all=1" in table
     assert [movie.number for movie in load(service.path)] == [1, 2]
+
+
+def test_paged_import_retains_source_choices(catalog_browser):
+    browser, base = catalog_browser
+    page = browser.new_page()
+    page.set_default_timeout(12000)
+    page.goto(base + "/login")
+    page.locator("[name=secret]").fill("test-editor-secret")
+    page.locator("[name=secret]").press("Enter")
+    page.wait_for_url(base + "/")
+    page.goto(base + "/manage/import")
+    csv = "OriginalTitle,Year\n" + "".join(f"Film {n},2000\n" for n in range(1, 1006))
+    page.locator("[name=catalog]").set_input_files(
+        {"name": "movies.csv", "mimeType": "text/csv", "buffer": csv.encode()}
+    )
+    page.locator("form:has([name=catalog])").get_by_text("Preview import", exact=True).click()
+    table = page.locator("#import-review")
+    page.locator("[data-mark=none]").click()
+    table.locator("tr[data-source='1'] input").check()
+    page.locator("[data-pages] input").fill("11")
+    page.locator("[data-pages] [data-go]").click()
+    table.locator("tr[data-source='1005'] input").check()
+    page.locator("[data-row-filter]").fill("Film 1005")
+    assert table.locator("tbody tr").count() == 1
+    page.locator("[data-row-filter]").fill("")
+    table.locator("th button").first.click()
+    assert table.locator("tr[data-source='1005'] input").is_checked()
+    page.locator("[name=revise]").click()
+    assert page.get_by_text("2 of 1005 incoming movies", exact=False).is_visible()

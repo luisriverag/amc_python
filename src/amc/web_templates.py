@@ -221,7 +221,7 @@ def template_page(
             "<label>Movie number <input type='number' name='number' min='1' "
             f"value='{html.escape(number, quote=True)}' required></label>"
             "<label>AMC template (basic formatting without attributes)"
-            f"<textarea id='template' name='template' rows='10' maxlength='{TEXT_LIMIT}'>\n"
+            f"<textarea id='template' name='template' rows='10' data-draft='{int(form is not None)}' maxlength='{TEXT_LIMIT}'>\n"
             f"{html.escape(text)}</textarea></label>"
             + tag_list(catalog)
             + "<div><button name='action' value='preview'>Preview</button></div>"

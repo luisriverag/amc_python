@@ -145,3 +145,87 @@ def test_rescan_adds_new_movie_and_refuses_ambiguous_matches(tmp_path):
         catalog = load(service.path)
         assert catalog.get(1).file_path == "lost/Movie.mkv"
         assert catalog.get(2).file_path == str(tmp_path / "New.mkv")
+
+
+def test_compare_upload_pages_and_review_identity(tmp_path):
+    service = CatalogService(tmp_path / "demo.amc")
+    other = CatalogService(tmp_path / "source.amc")
+    service.add_many([Movie(original_title=f"Film {i}") for i in range(1, 503)])
+    other.add_many(
+        [Movie(original_title=f"Film {i}", director=f"Actor {i}") for i in range(1, 503)]
+    )
+    path = "/manage/rollback"
+    with editor_server(service) as request:
+        owner, csrf = login(request)
+        stranger, foreign = login(request)
+        form = {"csrf": csrf, "source": "upload"}
+        assert request(path, cookie=owner, form=form)[0] == 422
+        status, _, page = request(
+            path, cookie=owner, form=form, files={"catalog": ("other.amc", other.path.read_bytes())}
+        )
+        assert status == 200 and b"Page 1 of 6" in page and b"pick_100" not in page
+        first = {"csrf": csrf, "preview": field(page, "preview")}
+
+        def post(data, cookie=owner):
+            return request("/manage/apply", cookie=cookie, form=data)
+
+        assert post({**first, "review_page": "6", "csrf": foreign}, stranger)[0] == 422
+        assert post({**first, "pick_501": "1", "confirm": "1"})[0] == 422
+        status, _, page = post({**first, "review_page": "jump", "destination": "6", "pick_0": "1"})
+        assert status == 200 and b"Actor 502" in page and b"Selected on other pages 1" in page
+        assert post({**first, "pick_1": "1", "confirm": "1"})[0] == 422
+        second = {"csrf": csrf, "preview": field(page, "preview")}
+        status, _, page = post({**second, "review_page": "1", "pick_501": "1"})
+        assert status == 200 and b"name='pick_0' value='1' aria-label='Apply' checked" in page
+        assert not load(service.path).get(502).director
+        assert (
+            post({"csrf": csrf, "preview": field(page, "preview"), "pick_0": "1", "confirm": "1"})[
+                0
+            ]
+            == 303
+        )
+        assert [m.number for m in load(service.path) if m.director] == [1, 502]
+
+        different = CatalogService(tmp_path / "different.json")
+        different.add(Movie(original_title="Another movie", director="Replacement"))
+        status, _, page = request(
+            path,
+            cookie=owner,
+            form=form,
+            files={"catalog": ("diff.json", different.path.read_bytes())},
+        )
+        assert status == 200 and b"Check movie identity" in page
+        update = {"csrf": csrf, "preview": field(page, "preview"), "pick_0": "1", "confirm": "1"}
+        assert post(update)[0] == 422
+        assert post({**update, "identity_1": "1"})[0] == 303
+
+
+def test_selective_history_ignores_later_edits(tmp_path):
+    service = CatalogService(tmp_path / "movies.json")
+    service.add(Movie(title="One", director="Original", country="Spain"))
+    path = "/manage/rollback"
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+        for key, value in [("director", "Later"), ("country", "France")]:
+            form = {
+                "csrf": csrf,
+                "action": "bulk",
+                "bulk_field": key,
+                "bulk_value": value,
+                "select_1": movie_revision(load(service.path).get(1)),
+            }
+            assert request("/manage/selection", cookie=cookie, form=form)[0] == 303
+        page = request(path, cookie=cookie)[2]
+        assert b"Steps back (1 = latest, up to 2)" in page
+        form = {
+            "csrf": csrf,
+            "source": "history",
+            "catalog_revision": field(page, "catalog_revision"),
+        }
+        assert request(path, cookie=cookie, form={**form, "steps": "3"})[0] == 422
+        status, _, preview = request(path, cookie=cookie, form={**form, "steps": "2"})
+        assert status == 200 and b"Original" in preview and b"Spain" not in preview
+        apply = {"csrf": csrf, "preview": field(preview, "preview"), "pick_0": "1", "confirm": "1"}
+        assert request("/manage/apply", cookie=cookie, form=apply)[0] == 303
+        result = load(service.path).get(1)
+        assert (result.director, result.country) == ("Original", "France")

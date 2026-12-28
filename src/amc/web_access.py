@@ -54,7 +54,7 @@ _BOTH = (  # Pages with a form that goes to the same address.
     *("import", "media", "template", "export", "backup", "pictures", "convert-pictures"),
     *("assign-pictures", "duplicates", "custom-fields", "defaults", "lists", "name-rules"),
     *("properties", "renumber", "sort-extras", "readers"),
-    *("scripts/properties", "scripts/locks"),
+    *("scripts/properties", "scripts/locks", "script-sources"),
     *("html-export", "health", "batch-edit", "portable", "search-sites"),
     *("sync-start", "sync"),
     *("collections", "insights"),

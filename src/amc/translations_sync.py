@@ -1,6 +1,16 @@
 """Spanish and French texts of the sync windows and their notes."""
 
 SYNC_TEXTS = {
+    "Choose Both to remember this pair with one persistent ID.": (
+        "Elige Ambas para recordar este par con un ID persistente.",
+        "Choisissez Les deux pour enregistrer cette paire avec un identifiant persistant.",
+    ),
+    "Too many manual pairs.": ("Demasiados pares manuales.", "Trop de paires manuelles."),
+    "Filter": ("Filtrar", "Filtrer"),
+    "Use suggestions on all pages": (
+        "Usar sugerencias en todas las páginas",
+        "Utiliser les suggestions sur toutes les pages",
+    ),
     # Kinds of rows, and choices.
     "Changed in both": ("Cambiado en ambas", "Modifié dans les deux"),
     "Changed in this copy": ("Cambiado aquí", "Modifié ici"),

@@ -86,6 +86,10 @@ MOVIE_EDITOR_SCRIPT = """
   const revision = form.elements.namedItem("custom_revision");
   if (revision) {
     const panel = revision.closest("fieldset");
+    if (location.hash === "#custom-fields") {
+      reveal(revision);
+      panel.querySelector("input:not([type=hidden]),textarea,select")?.focus();
+    }
     const key = "fields-" + revision.value;
     const saved = desktopPrefs.read(key, []);
     const items = [];

@@ -324,7 +324,7 @@ def extras_page(
         + sections
         + (_selection_form(path, csrf, hidden) if rows else "")
         + transfer
-        + f"<h2>Add extra</h2>{add}<h2>Create Extras from pictures</h2>{upload}"
+        + f"<h2 id='add-extra'>Add extra</h2>{add}<h2>Create Extras from pictures</h2>{upload}"
         + _suggestions(service, lists)
     )
 

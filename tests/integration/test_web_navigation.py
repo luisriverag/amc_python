@@ -1,0 +1,114 @@
+"""Parity checks for keyboard, display and shared command settings."""
+
+import shutil
+
+import pytest
+from test_access_table import EDITOR, web_server
+
+from amc.application import CatalogService
+from amc.model import Movie
+
+
+@pytest.fixture
+def workspace(tmp_path):
+    if not shutil.which("chromium"):
+        pytest.skip("requires Chromium")
+    playwright = pytest.importorskip("playwright.sync_api")
+    service = CatalogService(tmp_path / "Collection.json")
+    service.add_many(
+        [Movie(title=f"Film {i}", category="Drama" if i % 2 else "Comedy") for i in range(1, 51)]
+        + [Movie(title="Zorro", category="Drama")]
+    )
+    with web_server(service.path) as (_, request), playwright.sync_playwright() as driver:
+        base = f"http://127.0.0.1:{request.port}"
+        browser = driver.chromium.launch(executable_path=shutil.which("chromium"))
+        page = browser.new_page(viewport={"width": 1366, "height": 800})
+        errors = []
+        page.on("pageerror", errors.append)
+        page.set_default_timeout(12000)
+        page.goto(base + "/login")
+        page.locator("[name=secret]").fill(EDITOR)
+        page.locator("[name=secret]").press("Enter")
+        page.wait_for_url(base + "/")
+        yield page, base
+        browser.close()
+        assert not errors
+
+
+def test_poster_grid_and_tablet(workspace):
+    page, base = workspace
+    page.goto(base + "/?layout=Posters")
+    page.locator("#movie-1").press("ArrowRight")
+    assert page.locator("#movie-2:focus").count()
+    page.keyboard.press("ArrowDown")
+    columns = page.locator(".poster-grid").evaluate(
+        "grid=>getComputedStyle(grid).gridTemplateColumns.split(' ').length"
+    )
+    assert page.locator(f"#movie-{2 + columns}:focus").count()
+    page.keyboard.press("Shift+ArrowDown")
+    assert page.locator("input[form=batch-selection]:checked").count() == columns + 1
+    assert page.evaluate("document.documentElement.scrollHeight <= innerHeight+2")
+    page.set_viewport_size({"width": 850, "height": 800})
+    page.goto(base + "/")
+    assert page.locator("tbody tr").first.bounding_box()["y"] < 650
+    page.locator("#tools-toggle").click()
+    assert page.locator("#catalog-tools").is_visible()
+
+
+def test_group_disclosure_search_and_poster_pane(workspace):
+    page, base = workspace
+    page.goto(base + "/?group=Category")
+    toggle = page.locator(".group-toggle").first
+    toggle.press("ArrowLeft")
+    assert not page.locator("#movie-2").is_visible()
+    assert page.locator("#movie-1").is_visible()
+    toggle.press("ArrowRight")
+    assert page.locator("#movie-2").is_visible()
+    page.goto(base + "/?layout=Poster")
+    assert "No poster assigned" in page.locator("#catalog-preview").inner_text()
+    page.locator("#movie-1").press("z")
+    page.locator("#movie-51:focus").wait_for()
+    page.keyboard.press("F3")
+    page.locator("#movie-1:focus").wait_for()
+    page.keyboard.press("Shift+F3")
+    page.locator("#movie-51:focus").wait_for()
+    page.locator("[name=q]").fill("Film")
+    page.locator("[name=q]").press("Escape")
+    page.wait_for_url("**#first-movie")
+    assert page.locator("[name=q]").input_value() == ""
+
+
+def test_localized_command_and_transfer(workspace, tmp_path):
+    page, base = workspace
+    page.get_by_role("button", name="Workspace", exact=True).click()
+    page.locator(".workspace-options").get_by_text("Customize commands").click()
+    box = page.locator(".bindings")
+    box.locator("input").fill("Toggle selection")
+    box.get_by_text("Record shortcut").press("F8")
+    box.get_by_text("+ Extras").click()
+    page.set_extra_http_headers({"Accept-Language": "es"})
+    page.goto(base + "/")
+    assert page.locator("html").get_attribute("lang") == "es"
+    page.locator("#movie-1").press("F8")
+    assert page.locator("[name=select_1]").is_checked()
+    page.locator(".binding-tools button").click()
+    assert not page.locator("[name=select_1]").is_checked()
+    page.set_extra_http_headers({"Accept-Language": "en"})
+    page.evaluate("""localStorage.setItem('amc-workspace-v1', JSON.stringify({
+        toolbar:['edit','select'],hidden:['previous']
+    }))""")
+    page.goto(base + "/preferences")
+    with page.expect_download() as downloaded:
+        page.get_by_role("button", name="Download settings").click()
+    path = tmp_path / "settings.json"
+    downloaded.value.save_as(path)
+    page.evaluate("localStorage.removeItem('amc-ui-bindings')")
+    page.evaluate("localStorage.removeItem('amc-workspace-v1')")
+    page.locator(".transfer-panel input").set_input_files(path)
+    page.get_by_role("button", name="Restore settings", exact=True).click()
+    page.wait_for_url("**/preferences?restored=1")
+    tools = page.evaluate("JSON.parse(localStorage.getItem('amc-workspace-v1'))")
+    assert tools["toolbar"] == ["edit", "select"] and tools["hidden"] == ["previous"]
+    page.goto(base + "/")
+    page.locator("#movie-1").press("F8")
+    assert page.locator("[name=select_1]").is_checked()

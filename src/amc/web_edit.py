@@ -31,6 +31,7 @@ from .presentation import COLOR_TAGS, file_details
 from .schema_review import new_movie
 from .suggestion_lists import NO_LISTS, SuggestionLists, suggested_values
 from .suggestions import SUGGESTED_EXTRA_FIELDS, SUGGESTED_FIELDS
+from .title_display import shown_title
 from .web_access import KNOWN_COOKIE, SignInLimit, same
 from .write_guard import Revision
 
@@ -532,6 +533,7 @@ def movie_form(
         + "<div class='editor-footer'><button>Save movie</button></div>",
         attributes=(
             "class='editor-form'"
+            + f" data-display-title='{html.escape(shown_title(movie), quote=True)}'"
             + (" data-unsaved-draft" if draft is not None else "")
             + (f" data-invalid-field='{html.escape(invalid_field)}'" if invalid_field else "")
         ),

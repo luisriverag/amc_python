@@ -68,7 +68,7 @@ CSS = """
 TEXTS = (
     "Customize commands",
     "Remember filters, position and selection on this device",
-    "Press Ctrl or Alt with a letter. Up to three shortcuts per command.",
+    "Ctrl or Alt with a letter, or a function key. Shift is optional. Up to three shortcuts per command.",
     "Record shortcut",
     "Shortcut unavailable",
     "Move {key} from {command}?",
@@ -158,14 +158,12 @@ function customizeCommands(bar, commands) {
   const keys = new Map(Object.entries(defaults));
   const tools = ["File","Movie","Picture","Extras"];
   const bars = new Map(tools.map(name => [name,[]]));
-  const valid = key => /^(Ctrl|Alt)(\+Shift)?\+[A-Z]$/.test(key) &&
-    !/^(Ctrl\+(Shift\+)?[WTRNLPFQ]|Alt\+[DF])$/.test(key);
   for (const [id,list] of Object.entries(prefs.keys || {})) {
-    if (Array.isArray(list)) keys.set(id,list.filter(valid).slice(0,3));
+    if (Array.isArray(list)) keys.set(stableCommand(id),list.filter(validBinding).slice(0,3));
   }
   for (const name of tools) {
     const order = prefs.bars?.[name];
-    if (Array.isArray(order)) bars.set(name,[...new Set(order.filter(id=>typeof id==="string"))]);
+    if (Array.isArray(order)) bars.set(name,[...new Set(order.filter(id=>typeof id==="string").map(stableCommand))]);
   }
   const shortcuts = id => keys.get(id) || [];
   const owner = key => [...keys].find(([,list])=>list.includes(key))?.[0];
@@ -181,7 +179,7 @@ function customizeCommands(bar, commands) {
   pick.size = 5;
   pick.setAttribute("aria-label",say("Commands"));
   const hint = document.createElement("p");
-  hint.textContent = say("Press Ctrl or Alt with a letter. Up to three shortcuts per command.");
+  hint.textContent = say("Ctrl or Alt with a letter, or a function key. Shift is optional. Up to three shortcuts per command.");
   const assigned = document.createElement("div");
   const message = document.createElement("output");
   const record = desktopButton(say("Record shortcut"), () => {
@@ -239,6 +237,7 @@ function customizeCommands(bar, commands) {
       }
       panels.append(row);
       const group = document.createElement("div");
+      if (name==="Extras") group.dataset.extras="";
       group.setAttribute("role","toolbar");
       group.setAttribute("aria-label",say(name));
       for (const item of order) {
@@ -276,13 +275,13 @@ function customizeCommands(bar, commands) {
   document.body.append(dialog);
   document.addEventListener("DOMContentLoaded",filter);
   document.addEventListener("keydown",event=>{
-    if (event.isComposing || event.metaKey || event.repeat || event.ctrlKey===event.altKey ||
-        !/^[a-z]$/i.test(event.key)) return;
-    const key=(event.ctrlKey?"Ctrl+":"Alt+")+(event.shiftKey?"Shift+":"")+event.key.toUpperCase();
+    if (event.isComposing || event.metaKey || event.repeat || event.ctrlKey && event.altKey) return;
+    if (event.ctrlKey || event.altKey ? !/^[a-z]$/i.test(event.key) : !/^F[0-9]+$/.test(event.key)) return;
+    const key=(event.ctrlKey?"Ctrl+":event.altKey?"Alt+":"")+(event.shiftKey?"Shift+":"")+event.key.toUpperCase();
     if (event.target===record) {
       event.preventDefault();
       event.stopImmediatePropagation();
-      if (valid(key)) bind(key); else message.textContent=say("Shortcut unavailable");
+      if (validBinding(key)) bind(key); else message.textContent=say("Shortcut unavailable");
       return;
     }
     if (event.target.closest("input,textarea,select,[contenteditable]") ||
@@ -309,10 +308,17 @@ function setupStatistics(form) {
         changed = true;
       }
     }
+    for (const key of ["every","hide_empty"]) {
+      if (!params.has(key) && saved[key] === true) {
+        params.set(key,"1");
+        changed=true;
+      }
+    }
     if (changed) location.replace("/statistics?"+params);
   }
   form.addEventListener("submit",()=> desktopPrefs.write("chart",
-    {by:form.elements.by.value, chart:form.elements.chart.value}));
+    {by:form.elements.by.value, chart:form.elements.chart.value,
+      every:form.elements.every.checked, hide_empty:form.elements.hide_empty.checked}));
   const png = document.querySelector("a[href^='/statistics.png?']");
   if (!png) return;
   const section = png.closest("section");
@@ -351,5 +357,19 @@ function setupStatistics(form) {
 document.addEventListener("DOMContentLoaded",()=>{
   const form=document.querySelector("form[action='/statistics']");
   if (form) setupStatistics(form);
+  if (document.getElementById("loan-checkout")) {
+    const saved=desktopPrefs.read("loan-groups", {});
+    for (const name of ["same_number","same_label"]) {
+      const boxes=document.querySelectorAll("form[action='/manage/loans'] input[name='"+name+"']");
+      for (const box of boxes) {
+        box.checked=saved[name]===true;
+        box.addEventListener("change",()=>{
+          for (const peer of boxes) peer.checked=box.checked;
+          saved[name]=box.checked;
+          desktopPrefs.write("loan-groups", {same_number:saved.same_number===true,same_label:saved.same_label===true});
+        });
+      }
+    }
+  }
 });
 """

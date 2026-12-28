@@ -35,6 +35,9 @@ def test_batch_page_toggle_keeps_other_pages_selected(tmp_path):
         assert count.inner_text() == "1 selected"
         toggle.check()
         assert count.inner_text() == "25 selected"
+        page.locator("#invert-matches").click()
+        assert count.inner_text() == "1 selected"
+        assert not toggle.is_checked()
         page.locator("#select-all").click()
         assert count.inner_text() == "26 selected"
         page.goto(base + "/?size=25&page=2")
@@ -110,6 +113,10 @@ def test_large_selection_can_be_previewed_and_applied(tmp_path):
         page.locator("[name=secret]").fill("test-editor-secret")
         page.locator("[name=secret]").press("Enter")
         page.wait_for_url(base + "/")
+        page.locator("[name=select_1]").check()
+        page.locator("#invert-matches").click()
+        assert page.locator("main details summary").first.inner_text() == "300 selected"
+        page.goto(base + "/")
         page.locator("#review-matches").click()
         page.locator("textarea[name=comments]").fill("First line\nSecond line")
         page.locator("button[value=preview]").click()

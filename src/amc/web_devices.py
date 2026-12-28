@@ -270,7 +270,7 @@ function transferPanel() {
     const choices={theme};
     for (const [key,field] of fields()) choices[key]=valueOf(field);
     const link=prefNode("a");
-    const file=JSON.stringify({format:"amc-display",version:1,choices},null,2);
+    const file=JSON.stringify({format:"amc-display",version:1,choices,commands:commandSettings()},null,2);
     link.href=URL.createObjectURL(new Blob([file],{type:"application/json"}));
     link.download="amc-display.json";
     link.click();
@@ -318,6 +318,19 @@ function transferPanel() {
       for (const text of [caption,show(field,old),show(field,value)]) row.insertCell().textContent=text;
       changes.push([key,field,value]);
     }
+    if (data.commands!==undefined) {
+      if (!validCommands(data.commands)) throw Error();
+      const old=commandSettings();
+      if (JSON.stringify(old)!==JSON.stringify(data.commands)) {
+        const row=body.insertRow();
+        for (const value of [say("Customize commands"),JSON.stringify(old),JSON.stringify(data.commands)]) {
+          const cell=row.insertCell();
+          cell.style.overflowWrap="anywhere";
+          cell.textContent=value;
+        }
+        changes.push(["ui.commands",null,data.commands]);
+      }
+    }
     if (!changes.length) {status.textContent=say("No differences found.");return;}
     const buttons=prefNode("div");
     const cancel=desktopButton(say("Cancel"),()=>dialog.close());
@@ -345,8 +358,9 @@ function transferPanel() {
         params.set("save","restore");
         const response=await fetch("/preferences?"+params,{redirect:"error",cache:"no-store"});
         if (!response.ok || !(await response.json()).restored) throw Error();
-        for (const [,field,value] of changes) {
-          if (!field) chooseTheme(value);
+        for (const [key,field,value] of changes) {
+          if (key==="ui.commands") restoreCommands(value);
+          else if (!field) chooseTheme(value);
           else if (field.dataset.local) {
             if (field.type==="checkbox") field.checked=value; else field.value=value;
             field.dispatchEvent(new Event("change",{bubbles:true}));

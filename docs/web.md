@@ -21,7 +21,7 @@ For container hosting, follow the [Docker deployment guide](deployment.md).
 ## Catalog workspace
 
 The desktop view keeps filters, selection tools and movie commands above
-the grid. On a phone, expand **Filters and sorting** to see additional
+the grid. On smaller screens or with enlarged text, expand **Filters and sorting** to see additional
 controls. Scroll the editor tabs horizontally to reach the later sections.
 
 - [Dock the editor and use the movie clipboard](web-clipboard.md).
@@ -30,11 +30,12 @@ controls. Scroll the editor tabs horizontally to reach the later sections.
 
 Choose **Workspace → Customize commands** or **View → Customize commands**.
 Search for a command, select it, focus **Record shortcut** and press Ctrl
-or Alt with a letter. Shift is optional. Assign up to three combinations per
+or Alt with a letter, or use F4, F7–F9 or F13–F24. Shift is optional. Assign up to three combinations per
 command. Confirm to move a shortcut from another command. Select a shortcut
 to remove it. The browser or operating system may reserve some combinations.
 Use the same panel to add or remove items on the File, Movie, Picture and
-Extras toolbars. Use the arrows to change the order. **Restore defaults**
+Extras toolbars. Editors can assign **Manage Extras**, **Add extra** and
+**Extra Values** from the Movie menu. Use the arrows to change the order. **Restore defaults**
 resets all these assignments in this browser.
 
 To reopen the catalog where you left off, enable **Remember filters, position
@@ -51,6 +52,15 @@ the last submitted grouping field and chart style in this browser. Use
 **Copy visible table** to copy tab-separated rows, or download CSV for all
 rows. **Copy chart** needs browser clipboard access. On HTTP over a LAN,
 use the PNG download or select the text offered for manual copying.
+
+With a movie title focused, type the first letters within a second to jump
+to a visible title on this page. After applying a search, press **F3** or
+**Shift+F3** to move through results, wrapping across pages. Escape in
+the search box clears the search. These commands also appear under Edit.
+
+Use the triangle beside a group or the Left and Right keys on that control
+to collapse or expand it. The group link filters the catalog. **View →
+Open All Groups** and **Close All Groups** affect the current page.
 
 Press **F10** for the menu bar and **Shift+F10** for the current movie’s
 actions. Up and Down move across page boundaries. The status bar shows
@@ -114,7 +124,10 @@ section. After grouping the catalog, search the group list to narrow the view.
 
 Editors can double-click a supported table cell or press Shift+F2 to edit the
 selected title. Enter or Ctrl+S saves and Escape cancels. In Posters view,
-adjust the slider to change the cover size.
+adjust the slider to change the cover size. Arrow keys move by card or row.
+Hold Shift to select a range on the page or Ctrl (Command on Mac) while
+clicking a card to toggle it. Workspace controls titles below posters and
+the double-click action for movies.
 
 Smart Collections lets editors manage favorites, watchlists, wishlists,
 viewing history and loan dates. Collection Insights groups movies and opens
@@ -182,7 +195,8 @@ The preview keeps basic formatting and AMC fields. It strips scripts, styles,
 external images and HTML attributes. Files must be UTF-8 or Windows-1252 and at
 most 256 KiB. Docker editor templates persist in `/data/web-preferences.json`.
 
-The Layout selector offers **Table**, **Details**, **Posters**, and **HTML**.
+The Layout selector offers **Table**, **Details**, **Poster**, **Posters**, and **HTML**.
+Use **Poster** for a single cover beside the list or **Posters** for a grid.
 Details and HTML keep the movie table visible while showing the selected
 movie in an adjacent preview. On wide screens, click a row or move between
 titles with the arrow keys to refresh the preview in place. Drag the divider or
@@ -547,7 +561,7 @@ format such as `dd/mm/yyyy`.
 **Remember these choices in this browser** fills in your last export and import
 choices next time. They stay in a cookie for a year. The movie selection, files and
 templates are not kept, and very long choices are not either. Clear the box to
-forget them. Saved settings with names are only on the desktop.
+forget them. Use **Saved settings** for named CSV maps, exports and print presets.
 
 For HTML exports, **Copy pictures into the ZIP** adds movie pictures, or movie and
 Extra pictures. They fill the picture tags of an uploaded template. Without a

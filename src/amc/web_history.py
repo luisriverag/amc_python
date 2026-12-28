@@ -13,8 +13,9 @@ from weakref import WeakKeyDictionary
 from . import web_html as html
 from .application import CatalogService
 from .catalog import Catalog
+from .new_catalogs import with_fields_of
 from .storage import _atomic_text, save_working_catalog
-from .web_edit import file_mark, form_revision, post_form
+from .web_edit import _cookie, file_mark, form_revision, post_form
 from .write_guard import writing
 
 
@@ -161,24 +162,137 @@ def approved(path: Path, names: str) -> dict[str, Path]:
     return paths
 
 
-def catalog_page(service: CatalogService, paths: dict[str, Path], csrf: str) -> str:
+def _key(path: Path) -> str:
+    return hashlib.sha256(str(path.absolute()).encode()).hexdigest()[:24]
+
+
+@dataclass(frozen=True)
+class FileChoices:
+    startup: str = "default"
+    recent: tuple[Path, ...] = ()
+
+    @classmethod
+    def read(cls, paths: dict[str, Path], header: str) -> FileChoices:
+        keys = {_key(p): p for p in paths.values() if not p.is_symlink() and p.is_file()}
+        start, *recent = _cookie(header, "amc_files").split(".")
+        return cls(
+            start if start in keys or start == "last" else "default",
+            tuple(dict.fromkeys(keys[key] for key in recent[:8] if key in keys)),
+        )
+
+    def initial(self, paths: dict[str, Path]) -> Path | None:
+        if self.startup == "last" and self.recent:
+            return self.recent[0]
+        return next((p for p in paths.values() if _key(p) == self.startup), None)
+
+    def cookie(
+        self,
+        paths: dict[str, Path],
+        current: Path,
+        form: dict[str, str],
+        secure: bool,
+        *,
+        previous: Path | None = None,
+    ) -> str:
+        start = self.startup
+        recent = (previous, *self.recent) if previous else self.recent
+        if form["operation"] == "startup":
+            choice = form.get("startup", "")
+            if choice not in {"default", "last"} and choice not in {
+                _key(p) for p in paths.values()
+            }:
+                raise ValueError("Choose an approved catalog.")
+            start = choice
+        if form["operation"] == "clear":
+            recent = ()
+        else:
+            recent = tuple(dict.fromkeys((current, *recent)))[:8]
+        value = ".".join([start, *map(_key, recent)])
+        return f"amc_files={value}; Max-Age=31536000; Path=/; HttpOnly; SameSite=Strict" + (
+            "; Secure" if secure else ""
+        )
+
+    def menu(self, service: CatalogService, paths: dict[str, Path], csrf: str) -> str:
+        links = "<div hidden id='catalog-file-menu'><a href='/manage/backup#catalog-files'>Catalog files</a>"
+        if len(paths) > 1:
+            links += "<a href='/manage/backup#file-startup'>Startup catalog</a>"
+            if any(not p.exists() and not p.is_symlink() for p in paths.values()):
+                links += "<a href='/manage/backup#file-new'>Create empty catalog</a>"
+            if self.recent:
+                links += "<a href='/manage/backup#file-recent'>Recent Catalogs</a>"
+            for path in dict.fromkeys((*self.recent, *paths.values())):
+                if path == service.path or path.is_symlink() or not path.is_file():
+                    continue
+                links += post_form(
+                    "/manage/backup",
+                    csrf,
+                    file_mark(service.file_revision)
+                    + "<input type='hidden' name='operation' value='open'>"
+                    f"<input type='hidden' name='catalog_file' value='{html.escape(path.name)}'>"
+                    f"<button data-file='{_key(path)}'>Open catalog · {html.escape(path.name)}</button>",
+                )
+        return links + "</div>"
+
+
+def catalog_page(
+    service: CatalogService, paths: dict[str, Path], csrf: str, choices: FileChoices = FileChoices()
+) -> str:
     mark = file_mark(service.file_revision)
     body = "<h2 id='catalog-files'>Catalog files</h2>"
-    for name, path in paths.items():
-        if path == service.path or path.is_symlink():
-            continue
-        hidden = f"<input type='hidden' name='catalog_file' value='{html.escape(name)}'>"
-        buttons = (
-            "<button name='operation' value='open'>Open catalog</button>"
-            if path.exists()
-            else "<button name='operation' value='new'>Create empty catalog</button> "
-            "<button name='operation' value='copy'>Save a copy and open</button>"
+    if len(paths) > 1:
+        available = [p for p in paths.values() if not p.is_symlink()]
+        existing = [p for p in available if p.is_file()]
+        options = [("default", "Server default"), ("last", "Last opened catalog")]
+        options += [(_key(p), html.escape(p.name)) for p in existing]
+        menu = "".join(
+            f"<option value='{key}'{' selected' if choices.startup == key else ''}>{name}</option>"
+            for key, name in options
         )
         body += post_form(
             "/manage/backup",
             csrf,
-            mark + hidden + f"<strong>{html.escape(name)}</strong> " + buttons,
+            mark
+            + f"<label id='file-startup'>Startup catalog <select name='startup'>{menu}</select></label>"
+            "<button name='operation' value='startup'>Save startup choice</button>",
         )
+        for heading, group in (
+            ("Recent Catalogs", choices.recent),
+            ("Open catalog", tuple(existing)),
+        ):
+            files = [p for p in group if p != service.path]
+            if heading == "Open catalog":
+                files = [p for p in files if p not in choices.recent]
+            if not files and not (heading == "Recent Catalogs" and choices.recent):
+                continue
+            anchor = "file-recent" if heading == "Recent Catalogs" else "file-open"
+            body += f"<h3 id='{anchor}'>{heading}</h3>"
+            for item in files:
+                body += post_form(
+                    "/manage/backup",
+                    csrf,
+                    mark
+                    + f"<input type='hidden' name='catalog_file' value='{html.escape(item.name)}'>"
+                    f"<button name='operation' value='open'>{html.escape(item.name)}</button>",
+                )
+            if heading == "Recent Catalogs":
+                body += post_form(
+                    "/manage/backup",
+                    csrf,
+                    mark + "<button name='operation' value='clear'>Clear Recent Catalogs</button>",
+                )
+        targets = [p for p in available if not p.exists() and p != service.path]
+        if targets:
+            body += "<h3 id='file-new'>New catalogs</h3>"
+        for path in targets:
+            body += post_form(
+                "/manage/backup",
+                csrf,
+                mark + f"<input type='hidden' name='catalog_file' value='{html.escape(path.name)}'>"
+                f"<strong>{html.escape(path.name)}</strong> "
+                "<button name='operation' value='new'>Create empty catalog</button> "
+                "<button name='operation' value='fields'>Create with current field definitions</button> "
+                "<button name='operation' value='copy'>Save a copy and open</button>",
+            )
     body += post_form(
         "/manage/backup",
         csrf,
@@ -202,8 +316,11 @@ def prepare(service: CatalogService, paths: dict[str, Path], form: dict[str, str
         raise ValueError("Choose an approved catalog.")
     if operation == "open" and path.is_file():
         return path
-    if operation not in {"new", "copy"} or path.exists():
+    if operation not in {"new", "copy", "fields"} or path.exists():
         raise ValueError("Choose an approved catalog.")
+    catalog = service.catalog if operation == "copy" else Catalog()
+    if operation == "fields":
+        catalog = with_fields_of(service.path, path)
     with writing(path, None):
-        save_working_catalog(service.catalog if operation == "copy" else Catalog(), path)
+        save_working_catalog(catalog, path)
     return path

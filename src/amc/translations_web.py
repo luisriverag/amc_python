@@ -1,6 +1,15 @@
 """Spanish and French texts of the web pages that everyone can see."""
 
 WEB_TEXTS = {
+    "Ctrl or Alt with a letter, or a function key. Shift is optional. Up to three shortcuts per command.": (
+        "Ctrl o Alt con una letra, o una tecla de función. Mayús es opcional. Hasta tres atajos por comando.",
+        "Ctrl ou Alt avec une lettre, ou une touche de fonction. Maj est facultatif. Trois raccourcis maximum par commande.",
+    ),
+    "Edit custom fields": ("Editar campos personalizados", "Modifier les champs personnalisés"),
+    "No Extras for this movie.": (
+        "Esta película no tiene extras.",
+        "Aucun supplément pour ce film.",
+    ),
     "Dock editor": ("Acoplar editor", "Ancrer l’éditeur"),
     "Save and next": ("Guardar y seguir", "Enregistrer et passer au suivant"),
     "No differences": ("Sin diferencias", "Aucune différence"),
@@ -141,6 +150,7 @@ WEB_TEXTS = {
     ),
     "Ctrl+Shift+P / ⌘+Shift+P": ("Ctrl+Mayús+P / ⌘+Mayús+P", "Ctrl+Maj+P / ⌘+Maj+P"),
     "Shift+F10": ("Mayús+F10", "Maj+F10"),
+    "F3 / Shift+F3": ("F3 / Mayús+F3", "F3 / Maj+F3"),
     "F6 / Shift+F6": ("F6 / Mayús+F6", "F6 / Maj+F6"),
     "Page Up / Page Down": ("Re Pág / Av Pág", "Page préc. / Page suiv."),
     "Server uptime": ("Tiempo en servicio", "Durée de fonctionnement"),

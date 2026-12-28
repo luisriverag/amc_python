@@ -505,7 +505,7 @@ function setupNavigation(bar, add) {
 function setupQuickCommands(bar, commands) {
   const key = "pins";
   const saved = desktopPrefs.read(key, []);
-  const ids = Array.isArray(saved) ? [...new Set(saved.filter(id => typeof id === "string"))].slice(0,9) : [];
+  const ids = Array.isArray(saved) ? [...new Set(saved.filter(id => typeof id === "string").map(stableCommand))].slice(0,9) : [];
   const available = new Map(commands.map(item => [item.id, item]));
   const dialog = document.createElement("dialog");
   dialog.className = "quick-options";

@@ -81,7 +81,7 @@ UPLOAD_STORAGE = {
     "Copy to the pictures folder": "pictures_folder",
 }
 DEFAULT_CATALOG_COLUMNS = ("poster", "number", "title", "year", "director")
-LAYOUTS = ("Table", "Details", "Posters", "HTML")
+LAYOUTS = ("Table", "Details", "Posters", "HTML", "Poster")
 LANGUAGES = {"en": "English", "es": "Español", "fr": "Français"}
 SCOPES = ("All", "Selected", "Checked", "Filtered")
 PREFERENCES_COOKIE = "amc_preferences"
@@ -551,6 +551,20 @@ def renumber_form(
     )
 
 
+def selected_input(numbers: str) -> str:
+    """Keep the opaque snapshot ID out of the editable movie numbers box."""
+    if numbers.startswith("review-") and numbers.count("-") == 2:
+        count = numbers.split("-")[1]
+        if count.isascii() and count.isdecimal() and len(count) <= 5:
+            return (
+                f"<input type='hidden' name='numbers' value='{html.escape(numbers)}'>"
+                + "<strong>"
+                + html.shown("{count} selected", count=count)
+                + "</strong>"
+            )
+    return text_input("numbers", "Selected movie numbers, such as 1, 4, 7", numbers)
+
+
 def movie_numbers(text: str) -> list[int]:
     """Read distinct movie numbers separated by commas."""
     parts = [part.strip() for part in text.split(",") if part.strip()]
@@ -632,7 +646,7 @@ def reports_form(
         + _choice("template", "Report", REPORTS)
         + _choice("lang", "Language", LANGUAGES, lang)
         + _choice("scope", "Movies", SCOPES, "Selected" if numbers else "All")
-        + text_input("numbers", "Selected movie numbers, such as 1, 4, 7", numbers)
+        + selected_input(numbers)
         + "</fieldset>"
         + "<details class='report-sort'><summary>Sort by Several Fields…</summary>"
         + sort_fields(metadata)

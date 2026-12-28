@@ -290,6 +290,25 @@ function setupWorkspace(bar, add) {
   setting("Compact rows", "compact", compact, on => document.body.classList.toggle("compact", on));
   setting("Icon-only movie toolbar", "icons", false, on => workspace.classList.toggle("icons-only",on));
   setting("Show Movie Toolbar", "movie", true, on => workspace.classList.toggle("movie-off", !on));
+  setting("Show titles below posters", "titles", !document.body.classList.contains("no-names"),
+    on => document.body.classList.toggle("no-names",!on));
+  if (workspace.querySelector("#batch-selection")) {
+    setting("Show Extras Toolbar","extras",true,on=>workspace.classList.toggle("extras-off",!on));
+    const label = document.createElement("label");
+    label.append(say("Double-click on a movie"));
+    const action = document.createElement("select");
+    for (const [id,title] of [["cell","Edit cell"],["open","Open movie"],["edit","Edit"],["dock","Dock editor"]])
+      action.add(new Option(say(title),id));
+    function useAction() {
+      action.value = ["cell","open","edit","dock"].includes(prefs.doubleClick)?prefs.doubleClick:"cell";
+      workspace.querySelector("main").dataset.doubleClick = action.value;
+    }
+    action.onchange=()=>{prefs.doubleClick=action.value;useAction();save();};
+    fields.push(useAction);
+    useAction();
+    label.append(action);
+    options.append(label);
+  }
   setting("Show Status Bar", "status", true, on => workspace.classList.toggle("status-off", !on));
   setting("Show Picture Toolbar", "pictures", true, on => workspace.classList.toggle("pictures-off", !on));
   if (workspace.querySelector(".catalog-tools")) {
@@ -365,7 +384,7 @@ function setupWorkspace(bar, add) {
       sorting:[...form.querySelectorAll("select[name^=sort]")].map(select =>
         [select.value,fields.get(select.name.replace("sort","desc")) === "1"]),
       allSort:fields.has("sort_all"),
-      name:label, prefs:{...prefs, compact:document.body.classList.contains("compact")},
+      commands:commandSettings(), name:label, prefs:{...prefs, compact:document.body.classList.contains("compact")},
       layout:fields.get("layout"), size:fields.get("size"),
       order:fields.get("order"), widths:fields.get("widths"), columns:fields.getAll("column"),
     };
@@ -396,6 +415,7 @@ function setupWorkspace(bar, add) {
       form.restoreSort(profile.sorting);
       elements.sort_all.checked = profile.allSort === true;
     }
+    if (profile.commands) restoreCommands(profile.commands);
     prefs = {...profile.prefs};
     save();
     options.close();
@@ -641,15 +661,15 @@ function setupPreview(split) {
       }
     }, 90);
   }
-  table.addEventListener("focusin", event => {
-    if (wide.matches && event.target.matches(selector)) select(event.target);
+  table.addEventListener("amc-activate", event => {
+    const link = event.target.querySelector(selector);
+    if (link) select(link);
   });
   table.addEventListener("click", event => {
     if (!wide.matches || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     const link = event.target.closest("tr")?.querySelector(selector);
     if (!link || (event.target.closest("a,button,input,label,summary,form") && !link.contains(event.target))) return;
     event.preventDefault();
-    select(link);
   });
 }
 """

@@ -12,6 +12,12 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ### Web catalog
 
+- Keep the preview, commands and docked editor on the active movie. Save and next follows the original successor even when a movie leaves the filter.
+- Navigate poster rows and grouped results by keyboard, wrap searches with F3, and use the single-cover pane. Compact controls leave more space for movies on tablets.
+- Preserve custom commands across languages, workspaces and settings transfers.
+- Choose startup and recent catalogs from approved files, copy field definitions and review movie transfers between catalogs.
+- Reuse reviewed selections for statistics, exports and reports. Browse paginated loans and remember grouping choices.
+
 - Fit more rows in the [catalog workspace](docs/web.md#catalog-workspace), customize shortcuts and toolbars, and optionally reopen the last view per catalog.
 - [Edit in a docked panel](docs/web-clipboard.md), advance across pages and copy, cut or paste movies and selected fields.
 - [Review bulk edits or removals](docs/web-batch.md) for up to 25,000 matching movies. Send manual selections to Statistics or Loans and copy charts and visible tables.

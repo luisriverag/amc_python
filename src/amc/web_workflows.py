@@ -78,7 +78,14 @@ from .web_picture_settings import limits as _picture_limits
 from .web_presets import presets
 from .web_remember import remember_box
 from .web_template import preview_template as preview_template
-from .web_tools import SCOPES, UPLOAD_STORAGE, html_separator, sort_fields, sort_keys
+from .web_tools import (
+    SCOPES,
+    UPLOAD_STORAGE,
+    html_separator,
+    selected_input,
+    sort_fields,
+    sort_keys,
+)
 
 if TYPE_CHECKING:
     from .web_scan import Scan
@@ -634,7 +641,7 @@ def export_form(
         + "<p>CSV and SQL let you choose the columns. The other formats always have every field "
         "they can hold, so that nothing is lost.</p>"
         + _select("scope", "Movies", SCOPES, "Selected" if numbers else "All")
-        + text_input("numbers", "Selected movie numbers, such as 1, 4, 7", numbers)
+        + selected_input(numbers)
         + sort_fields(metadata or {}, chosen, first="number")
         + text("encoding", "XML encoding", "utf-8")
         + select("csv_dialect", "CSV format", ("Spreadsheet", "AMC"))

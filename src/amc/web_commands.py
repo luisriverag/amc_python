@@ -187,7 +187,7 @@ function setupCommands(bar) {
   const groups = ["File", "Edit", "Movie", "Get information", "Picture", "Tools", "View", "Help"];
   const commands = [];
   function add(group, title, run, id = group + ":" + title) {
-    commands.push({group, title, run, id});
+    commands.push({group, title, run, id:stableCommand(id)});
   }
   const configureToolbar = setupWorkspace(bar, add);
   setupNavigation(bar, add);
@@ -195,6 +195,12 @@ function setupCommands(bar) {
   if (movieTable) add("View", say("Fit Columns to Contents"), () => {
     movieTable.dispatchEvent(new Event("amc-fit-columns"));
   });
+  for (const link of document.querySelectorAll("#catalog-file-menu a")) {
+    add("File",link.textContent.trim(),()=>link.click(),"file:"+link.hash.slice(1));
+  }
+  for (const recent of document.querySelectorAll("#catalog-file-menu button")) {
+    add("File",recent.textContent.trim(),()=>recent.click(),"file:recent:"+recent.dataset.file);
+  }
   const linkGroups = {
     File: ["import", "export", "portable", "html-export", "backup", "reports"],
     Edit: ["new", "defaults", "custom-fields", "lists", "name-rules"],
@@ -205,7 +211,7 @@ function setupCommands(bar) {
     Help: ["help", "bugs", "shortcuts", "about"]
   };
   for (const link of document.querySelectorAll("#catalog-menu a, #catalog-tools a, #catalog-keyboard>p>a")) {
-    if (link.pathname === "/login" || link.closest(".catalog-servers")) continue;
+    if (link.pathname === "/login" || link.closest(".catalog-servers,#catalog-file-menu")) continue;
     const key = link.pathname.split("/").pop();
     const group = Object.keys(linkGroups).find(name => linkGroups[name].includes(key)) || "Tools";
     add(group, link.textContent.trim(), () => link.click(), "path:" + link.pathname + (link.download ? ":download" : ""));
@@ -302,17 +308,32 @@ function setupCommands(bar) {
   let active;
   let refreshTools = () => {};
   function selectRow(row) {
-    if (!row || row === active || !row.querySelector(titleSelector)) return;
+    if (!row || row === active || !row.querySelector(titleSelector)) return true;
+    if (!row.dispatchEvent(new Event("amc-before-activate",{bubbles:true,cancelable:true}))) return false;
     active?.classList.remove("active-movie");
     active = row;
     row.classList.add("active-movie");
+    row.dispatchEvent(new Event("amc-activate",{bubbles:true}));
     refreshTools();
+    return true;
   }
   const first = main.querySelector("a[aria-current=true],a[autofocus]") || main.querySelector(titleSelector);
   selectRow(first?.closest("tr,article.card"));
-  for (const event of ["focusin", "click"]) {
-    main.addEventListener(event, e => selectRow(e.target.closest("tr,article.card")));
+  let blockedRow;
+  for (const event of ["pointerdown","focusin","click","contextmenu"]) {
+    main.addEventListener(event, e => {
+      if (event === "pointerdown") blockedRow = null;
+      const row = e.target.closest(".table-scroll tbody tr,.poster-grid article.card");
+      if (!row || (event === "pointerdown" && !document.querySelector("aside.movie-dock"))) return;
+      if ((blockedRow !== row || event === "focusin") && selectRow(row)) return;
+      // A refused pointer change must also cancel the synthetic checkbox/link click.
+      blockedRow = event === "pointerdown" ? row : null;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (event === "focusin") active?.querySelector(titleSelector)?.focus({preventScroll:true});
+    },true);
   }
+  catalogMovement(main,add);
   const movieCommands = [];
   function movieCommand(title, run, group = "Movie") {
     movieCommands.push({title, run});
@@ -373,10 +394,13 @@ function setupCommands(bar) {
         next += direction;
         if (Math.abs(row(titles[next]).top - start.top) >= distance) break;
       }
-      titles[next].focus();
+      while (titles[next]?.closest("[hidden]")) next+=direction;
+      if (titles[next]) titles[next].focus(); else main.movePage(direction);
     });
     function move(step) {
-      const title = titles[current()+step];
+      let index = current()+step;
+      while (titles[index]?.closest("[hidden]")) index+=step;
+      const title = titles[index];
       if (!title) { main.movePage(step); return; }
       title.focus({preventScroll:true});
       const row = title.closest("tr,article.card");
@@ -400,6 +424,9 @@ function setupCommands(bar) {
     const jump = main.querySelector("input[name=jump]");
     if (jump) add("Movie", say("Movie number"), () => reveal(jump));
     if (selection) {
+      for (const [label,path] of [["Manage Extras","extras"],["Add extra","extras#add-extra"],["Extra Values","extra-values"]]) {
+        add("Movie",say(label),()=>location.assign("/edit/"+movieId()+"/"+path),"extras:"+path);
+      }
       movieCommand(say("Toggle selection"), () => selection.elements.namedItem("select_" + movieId())?.click());
       movieCommand(say("Edit"), () => {
         const edit = active.querySelector("a[href^='/edit/']");
@@ -481,6 +508,15 @@ function setupCommands(bar) {
     }
     if (selection) setupMovieClipboard(add, button, selection, movieId, strip, titles);
     configureToolbar(strip);
+    main.addEventListener("dblclick",event=>{
+      const target = event.target.closest("tbody tr,article.card");
+      if (!target || event.target.closest("a,button,input,label,summary,form") ||
+          !target.querySelector(titleSelector) || !selectRow(target)) return;
+      const action = main.dataset.doubleClick;
+      if (action==="open") movieCommands[0].run();
+      if (action==="edit") movieCommands.find(item=>item.title===say("Edit"))?.run();
+      if (action==="dock") strip.querySelector("[data-tool=dock]")?.click();
+    });
     refreshTools = () => {
       before.disabled = current() <= 0 && pageNumber === 1;
       after.disabled = current() >= titles.length-1 && pageNumber === pages;

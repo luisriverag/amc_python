@@ -1,6 +1,36 @@
 """Spanish and French texts of the web pages for editors."""
 
 MANAGE_TEXTS = {
+    "Server default": ("Predeterminado del servidor", "Par défaut du serveur"),
+    "Last opened catalog": ("Último catálogo abierto", "Dernier catalogue ouvert"),
+    "Startup catalog": ("Catálogo de inicio", "Catalogue au démarrage"),
+    "Save startup choice": ("Guardar opción de inicio", "Enregistrer le choix de démarrage"),
+    "Create with current field definitions": (
+        "Crear con las definiciones de campo actuales",
+        "Créer avec les définitions de champs actuelles",
+    ),
+    "Custom fields · {count} / Linked artwork · {linked} / Embedded artwork · {embedded}": (
+        "Campos personalizados · {count} / Imágenes vinculadas · {linked} / Imágenes integradas · {embedded}",
+        "Champs personnalisés · {count} / Images liées · {linked} / Images intégrées · {embedded}",
+    ),
+    "Missing or incompatible fields": (
+        "Campos ausentes o incompatibles",
+        "Champs absents ou incompatibles",
+    ),
+    "Unavailable artwork on movies": (
+        "Imágenes no disponibles en películas",
+        "Images indisponibles pour les films",
+    ),
+    "Resolve the field or artwork conflicts before pasting.": (
+        "Resuelve los conflictos de campos o imágenes antes de pegar.",
+        "Résolvez les conflits de champs ou d’images avant de coller.",
+    ),
+    "Find movies": ("Buscar películas", "Rechercher des films"),
+    "Invert matches": ("Invertir coincidencias", "Inverser les résultats"),
+    "Select available movies or open a borrower to see their loans.": (
+        "Selecciona películas disponibles o abre un prestatario para ver sus préstamos.",
+        "Sélectionnez des films disponibles ou ouvrez un emprunteur pour voir ses prêts.",
+    ),
     "AMC_WEB_CATALOG_FILES requires comma-separated catalog filenames.": (
         "AMC_WEB_CATALOG_FILES requiere nombres de archivos de catálogo separados por comas.",
         "AMC_WEB_CATALOG_FILES attend des noms de fichiers de catalogue séparés par des virgules.",

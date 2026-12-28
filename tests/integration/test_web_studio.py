@@ -90,15 +90,27 @@ def test_statistics_and_checkin_handoff(studio):
     page.locator("button[value=checkin]").click()
     assert page.locator("[name=in_1]").is_checked()
     assert page.locator("[name=in_3]").count() == 0
+    page.locator("[name=same_label]").first.check()
+    assert page.locator("[name=same_label]").last.is_checked()
+    page.goto(base + "/loans?borrower=Alice")
+    assert page.locator("[name=same_label]").last.is_checked()
+    assert page.evaluate("JSON.parse(localStorage['amc-ui-loan-groups'])") == {
+        "same_number": False,
+        "same_label": True,
+    }
     page.goto(base + "/")
     page.locator(".selection-panel summary").first.click()
     page.locator("button[value=stats]").click()
     assert page.locator("[name=numbers]").input_value() == "1,2"
     page.locator("[name=chart]").select_option("bars")
+    page.locator("[name=every]").check()
+    page.locator("[name=hide_empty]").check()
     page.locator("form[action='/statistics'] button").click()
     page.goto(base + "/statistics")
     page.wait_for_url("**/statistics?*chart=bars*")
     assert page.locator("[name=numbers]").input_value() == ""
+    assert page.locator("[name=every]").is_checked()
+    assert page.locator("[name=hide_empty]").is_checked()
     page.evaluate("Object.defineProperty(navigator,'clipboard',{value:undefined})")
     page.get_by_text("Copy visible table").click()
     assert page.locator("output textarea").input_value()

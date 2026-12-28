@@ -1,16 +1,23 @@
 """Private, bounded movie snapshots and the catalog's docked movie editor."""
 
+import base64
 import json
 import secrets
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from .application import CatalogService
+from .custom_fields import CustomFieldReader, custom_field_definitions
 from .maintenance import PROTECTED, apply_differences
 from .model import Movie
+from .picture_access import PictureAccess
+from .picture_tools import picture_suffix, relative_link
+from .presentation import FolderNames
+from .supplementary import extra_picture, supplementary_rows
 from .web_api import MAX_BATCH_MOVIES
-from .web_edit import SESSION_SECONDS, movie_revision
+from .web_edit import SESSION_SECONDS, form_revision, movie_revision
+from .write_guard import revision
 
 
 @dataclass
@@ -20,6 +27,75 @@ class Snapshot:
     token: str
     size: int
     expires: float
+    fields: dict[str, str]
+
+
+def _schema(service: CatalogService) -> dict[str, str]:
+    return {
+        item.tag: form_revision((item.namespace, item.kind, item.choices, item.options))
+        for item in custom_field_definitions(service.catalog.metadata)
+    }
+
+
+def _used_fields(service: CatalogService, movies: list[Movie]) -> dict[str, str]:
+    reader = CustomFieldReader(service.catalog.metadata)
+    tags = {
+        f.tag for movie in movies for f in reader.fields(movie) if f.value and f.kind != "ftVirtual"
+    }
+    return {key: value for key, value in _schema(service).items() if key in tags}
+
+
+def _transfer(
+    service: CatalogService, clip: Snapshot
+) -> tuple[list[Movie], dict[str, object], str]:
+    """Resolve approved source artwork and bind the review to the destination and links."""
+    schema = _schema(service)
+    missing = sorted(key for key, value in clip.fields.items() if schema.get(key) != value)
+    source = PictureAccess(clip.catalog, service.picture_folders)
+    target = PictureAccess(service.path, service.picture_folders)
+    names = FolderNames()
+    unavailable: set[int] = set()
+    links = []
+    embedded = 0
+    movies = []
+    for original in clip.movies:
+        movie = original
+        rows = supplementary_rows(movie)
+        for row in (None, *rows):
+            holder = extra_picture(original, row) if row is not None else original
+            stored = holder.extras.get("native_picture_base64")
+            if stored:
+                try:
+                    picture_suffix(base64.b64decode(stored, validate=True))
+                    embedded += 1
+                except (TypeError, ValueError, OSError):
+                    unavailable.add(original.number)
+            elif holder.picture:
+                path = source.find(holder.picture, names)
+                if path is None or not target.allows(path):
+                    unavailable.add(original.number)
+                    continue
+                link = relative_link(path, service.path)
+                if target.find(link, names) != path:
+                    unavailable.add(original.number)
+                    continue
+                links.append((link, revision(path)))
+                if row is None:
+                    movie = replace(movie, picture=link)
+                else:
+                    movie = row.update(movie, row.title, row.description, link)
+        movies.append(movie)
+    report: dict[str, object] = {
+        "from": clip.catalog.name,
+        "to": service.path.name,
+        "fields": len(clip.fields),
+        "linked": len(links),
+        "embedded": embedded,
+        "missing": missing,
+        "unavailable": sorted(unavailable),
+    }
+    token = form_revision((clip.token, service.path, service.file_revision, links, report))
+    return movies, report, token
 
 
 class Clipboards:
@@ -35,7 +111,12 @@ class Clipboards:
             self.sessions.pop(session, None)
 
     def perform(
-        self, service: CatalogService, session: str, form: dict[str, str]
+        self,
+        service: CatalogService,
+        session: str,
+        form: dict[str, str],
+        *,
+        approved: tuple[Path, ...] = (),
     ) -> dict[str, object]:
         now = time.monotonic()
         for key in list(self.sessions):
@@ -65,20 +146,45 @@ class Clipboards:
                 secrets.token_hex(16),
                 size,
                 now + SESSION_SECONDS,
+                _used_fields(service, selected),
             )
             if action == "cut":
                 service.remove_many(m.number for m in selected)
             self.sessions[session] = clip
             return {"count": len(selected)}
         current = self.sessions.get(session)
-        if current is None or current.catalog != service.path:
+        if current is None:
             raise ValueError("Copy movies first.")
+        token = current.token
+        movies = current.movies
+        report: dict[str, object] = {}
+        if current.catalog != service.path:
+            if (
+                current.catalog not in approved
+                or service.path not in approved
+                or current.catalog.is_symlink()
+                or service.path.is_symlink()
+            ):
+                raise ValueError("Choose an approved catalog.")
+            if action in {"preview", "paste"}:
+                movies, report, token = _transfer(service, current)
+            else:
+                report = {"from": current.catalog.name, "to": service.path.name}
+                token = form_revision(
+                    (current.token, service.path, service.file_revision, "fields")
+                )
         if action == "preview":
-            return {"token": current.token, "titles": [m.display_title() for m in current.movies]}
-        if action in {"paste", "apply"} and form.get("token") != current.token:
+            return {
+                "token": token,
+                "titles": [m.display_title() for m in movies],
+                "transfer": report,
+            }
+        if action in {"paste", "apply"} and form.get("token") != token:
             raise ValueError("Clipboard changed. Review again.")
         if action == "paste":
-            service.add_many(current.movies)
+            if report.get("missing") or report.get("unavailable"):
+                raise ValueError("Resolve the field or artwork conflicts before pasting.")
+            service.add_many(movies)
             return {"saved": True}
         if action not in {"fields", "apply"} or len(current.movies) != 1:
             raise ValueError("Copy a single movie to paste fields.")
@@ -90,7 +196,7 @@ class Clipboards:
             if key not in PROTECTED and getattr(m, key) != value
         ]
         if action == "fields":
-            return {"token": current.token, "differences": differences}
+            return {"token": token, "differences": differences, "transfer": report}
         chosen = set(form.get("chosen", "").split(","))
         rows = [row for row in differences if f"{row[0]}.{row[1]}" in chosen]
         if len(rows) != len(chosen):
@@ -100,6 +206,9 @@ class Clipboards:
 
 
 TEXTS = (
+    "Custom fields · {count} / Linked artwork · {linked} / Embedded artwork · {embedded}",
+    "Missing or incompatible fields",
+    "Unavailable artwork on movies",
     "Copy Movies",
     "Cut Movies",
     "Paste Movies",
@@ -125,6 +234,18 @@ CSS = """
   margin:0 0 0 auto;border-radius:0;border:0;border-left:1px solid var(--line);
   padding:0 1rem 1rem;background:var(--paper);color:inherit;box-shadow:-8px 0 32px #0002}
 .movie-dock::backdrop {background:#1232}
+aside.movie-dock {position:fixed;inset:0 0 0 auto;overflow:auto;z-index:50;width:min(42vw,44rem)}
+@media(min-width:851px) {
+  body:has(aside.movie-dock) {margin-right:min(42vw,44rem)}
+  body:has(aside.movie-dock) .catalog-workspace {grid-template-columns:minmax(0,1fr)}
+  body:has(aside.movie-dock) .catalog-workspace :is(.catalog-preview,.preview-handle,#catalog-tools) {display:none}
+  body:has(aside.movie-dock) .catalog-workspace .catalog-split {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:850px) {
+  aside.movie-dock {inset:auto 0 0;width:100%;height:55dvh;border-top:1px solid var(--line)}
+  body:has(aside.movie-dock) {padding-bottom:55dvh}
+  body:has(aside.movie-dock) #catalog-keyboard :is(tr,article.card) {scroll-margin-bottom:55dvh}
+}
 .movie-dock .editor-actions {position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;gap:.45rem}
 .movie-dock .editor-actions [role=alert] {width:100%;overflow-wrap:anywhere}
 .movie-dock .editor-actions [role=alert]:empty {display:none}
@@ -208,6 +329,20 @@ function setupMovieClipboard(add, button, batch, activeId, strip, titles) {
     });
     bar.append(apply,button(say("Cancel"),()=>dialog.close()));
     dialog.append(bar);
+    const review = result.transfer;
+    if (review?.from) {
+      dialog.append(element("p",review.from + " → " + review.to));
+      if (!fields) {
+        dialog.append(element("p",say("Custom fields · {count} / Linked artwork · {linked} / Embedded artwork · {embedded}",{count:review.fields,linked:review.linked,embedded:review.embedded})));
+        for (const [label,issues] of [["Missing or incompatible fields",review.missing],["Unavailable artwork on movies",review.unavailable]]) {
+          if (!issues.length) continue;
+          const warning = element("p",say(label) + " · " + issues.join(", "));
+          warning.setAttribute("role","alert");
+          dialog.append(warning);
+          apply.disabled = true;
+        }
+      }
+    }
     if (!fields) {
       const list = element("ol","");
       for (const title of result.titles) list.append(element("li",title));
@@ -237,32 +372,78 @@ function setupMovieClipboard(add, button, batch, activeId, strip, titles) {
     if (strip || op === "preview") add("Edit",say(title),()=>run(op).catch(error=>alert(error.message)),"movie:"+(op==="preview"?"paste":op));
   }
   if (!strip) return;
-  async function dock(id) {
+  let pane, loading, guard;
+  const main = document.getElementById("catalog-keyboard");
+  main.addEventListener("click",event=>{
+    if (pane && event.isTrusted && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
+        !event.altKey && event.target.closest("a[id^=movie-]")) event.preventDefault();
+  });
+  main.addEventListener("keydown",event=>{
+    if (pane && event.key === "Escape" && event.target.closest("a[id^=movie-]")) {
+      event.preventDefault();
+      if (!guard || guard()) closeDock();
+    }
+  });
+  main.addEventListener("amc-before-activate",event=>{
+    if (guard && !guard()) event.preventDefault();
+  });
+  main.addEventListener("amc-activate",()=>{
+    if (pane || loading) open(activeId(),false);
+  });
+  function closeDock() {
+    loading?.abort();
+    loading = guard = null;
+    pane?.remove();
+    pane = null;
+  }
+  async function dock(id,focus) {
+    loading?.abort();
+    const controller = new AbortController();
+    loading = controller;
     const url = "/edit/" + id + "?" + batch.elements.catalog_query.value;
-    const response = await fetch(url,{redirect:"error"});
+    const response = await fetch(url,{redirect:"error",signal:controller.signal});
     const doc = new DOMParser().parseFromString(await response.text(),"text/html");
     const form = doc.querySelector(".editor-form");
     if (!form || form.elements.csrf.value !== csrf) throw Error(say("Could not save changes"));
-    const dialog = panel("#" + id + " · " + form.elements.namedItem("title").value);
-    dialog.append(form);
+    if (controller.signal.aborted) return;
+    loading = null;
+    const dialog = pane ||= element("aside","");
+    dialog.className = "movie-dock";
+    dialog.dataset.number = id;
+    const heading = "#" + id + " · " + form.dataset.displayTitle;
+    dialog.setAttribute("aria-label",heading);
+    dialog.replaceChildren(element("h2",heading),form);
+    if (!dialog.isConnected) document.body.append(dialog);
+    dialog.scrollTop = 0;
     const actions = form.querySelector(".editor-actions");
     const next = element("button",say("Save and next"));
     next.type = "submit";
-    const nextId = titles[titles.indexOf(document.getElementById("movie-"+id))+1]?.id.slice(6);
     const pager = document.querySelector(".catalog-pager").dataset;
-    const page = Number(pager.page);
-    next.disabled = !nextId && page >= Number(pager.pages);
+    const nextId = titles[titles.indexOf(document.getElementById("movie-"+id))+1]?.id.slice(6) || pager.nextMovie;
+    next.disabled = !nextId;
     const issue = element("span","");
     issue.setAttribute("role","alert");
     actions.append(next,button(say("Cancel"),cancel),issue);
     const editor = setupMovieForm(form.querySelector("#field-finder"));
     let busy = false;
-    function cancel() {
-      if (busy || (editor.dirty() && !confirm(say("Discard changes?")))) return;
+    guard = () => {
+      if (busy || (editor.dirty() && !confirm(say("Discard changes?")))) return false;
       editor.dispose();
-      dialog.close();
+      dialog.replaceChildren();
+      guard = null;
+      return true;
+    };
+    function cancel() {
+      if (!guard?.()) return;
+      closeDock();
+      document.getElementById("movie-"+id)?.focus({preventScroll:true});
     }
-    dialog.oncancel = event => {event.preventDefault();cancel();};
+    dialog.onkeydown = event => {
+      if (event.key === "Escape" && !event.isComposing) {
+        event.preventDefault();
+        cancel();
+      }
+    };
     form.onsubmit = async event => {
       event.preventDefault();
       if (busy) return;
@@ -278,17 +459,17 @@ function setupMovieClipboard(add, button, batch, activeId, strip, titles) {
         const advance = event.submitter === next;
         batch.refreshMovie(id,result.revision);
         const destination = new URL(location.href);
-        const turnPage = advance && !nextId;
-        if (turnPage) {
+        if (advance) {
+          // Recompute the page under the saved filter and sort, preserving the
+          // successor from before the edit even if the current record moved.
           destination.search = pager.state;
-          destination.searchParams.set("page",page+1);
+          destination.searchParams.set("navigation","jump");
+          destination.searchParams.set("jump",nextId);
           destination.searchParams.delete("preview");
-        } else if (advance && destination.searchParams.has("preview")) {
-          destination.searchParams.set("preview",nextId);
         }
-        destination.hash = turnPage ? "first-movie" : "movie-" + (advance ? nextId : id);
+        destination.hash = "movie-" + (advance ? nextId : id);
         history.replaceState({...history.state,movieDock:{id:advance ? nextId : id,advance,
-          top:turnPage ? 0 : list?.scrollTop,left:list?.scrollLeft}}, "",destination);
+          top:list?.scrollTop,left:list?.scrollLeft}}, "",destination);
         editor.dispose();
         location.reload();
       } catch(error) {
@@ -297,9 +478,19 @@ function setupMovieClipboard(add, button, batch, activeId, strip, titles) {
         actions.scrollIntoView();
       }
     };
-    form.querySelector("fieldset input")?.focus({preventScroll:true});
+    if (focus) form.querySelector("fieldset input")?.focus({preventScroll:true});
   }
-  const open = id => dock(id).catch(error=>alert(error.message));
+  function open(id,focus=true) {
+    if (pane && guard) {
+      pane.querySelector("fieldset:not([hidden]) input")?.focus();
+      return;
+    }
+    dock(id,focus).catch(error=>{
+      if (error.name === "AbortError") return;
+      closeDock();
+      alert(error.message);
+    });
+  }
   const launch = button(say("Dock editor"),()=>open(activeId()));
   launch.className = "movie-tool";
   launch.dataset.tool = "dock";
@@ -307,7 +498,9 @@ function setupMovieClipboard(add, button, batch, activeId, strip, titles) {
   add("Edit",launch.textContent,launch.onclick,"movie:dock");
   const resume = history.state?.movieDock;
   if (resume) {
-    history.replaceState({...history.state,movieDock:null},"");
+    const canonical = new URL(location.href);
+    if (resume.advance) canonical.search = document.querySelector(".catalog-pager").dataset.state;
+    history.replaceState({...history.state,movieDock:null},"",canonical);
     requestAnimationFrame(()=>{
       const title = resume.id ? document.getElementById("movie-"+resume.id) : titles[0];
       const list = title?.closest(".table-scroll,.poster-grid");

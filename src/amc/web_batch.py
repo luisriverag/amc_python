@@ -6,7 +6,10 @@ import hashlib
 import hmac
 import json
 import secrets
+import time
 from collections.abc import Mapping
+from threading import Lock
+from urllib.parse import urlencode
 
 from . import web_html as html
 from .application import CatalogService
@@ -35,6 +38,62 @@ FIELDS = {
     "color_tag": "Color tag",
     "checked": "Checked",
 }
+
+
+DESTINATIONS = {"stats": "/statistics", "export": "/manage/export", "report": "/reports"}
+
+
+class Reviews:
+    """Bounded, per-catalog snapshots keep large ID lists out of GET URLs."""
+
+    def __init__(self) -> None:
+        self._lock = Lock()
+        self._items: dict[str, tuple[str, str, float, str]] = {}
+
+    def forget(self, session: str, *, everyone: bool) -> None:
+        with self._lock:
+            self._items = {
+                key: item
+                for key, item in self._items.items()
+                if not everyone and item[0] != session
+            }
+
+    def handoff(
+        self, service: CatalogService, session: str, csrf: str, form: Mapping[str, str]
+    ) -> str:
+        numbers = form.get("numbers", "")
+        if not session or not hmac.compare_digest(
+            _token(service, csrf, numbers, "scope"), form.get("scope_token", "")
+        ):
+            raise ValueError("The selection changed. Reload the catalog and try again.")
+        count = len(movie_numbers(numbers))
+        token = f"review-{count}-" + secrets.token_hex(16)
+        with self._lock:
+            if len(self._items) >= 32:
+                del self._items[next(iter(self._items))]
+            self._items[token] = (
+                session,
+                numbers,
+                time.monotonic(),
+                _token(service, csrf, numbers, "scope"),
+            )
+        return (
+            DESTINATIONS[form["action"]] + "?" + urlencode({"scope": "Selected", "numbers": token})
+        )
+
+    def resolve(self, service: CatalogService, session: str, csrf: str, token: str) -> list[int]:
+        with self._lock:
+            item = self._items.get(token)
+        if item:
+            owner, numbers, created, signature = item
+            if (
+                session
+                and session == owner
+                and time.monotonic() - created < 3600
+                and hmac.compare_digest(signature, _token(service, csrf, numbers, "scope"))
+            ):
+                return movie_numbers(numbers)
+        raise ValueError("The selection changed. Reload the catalog and try again.")
 
 
 def _token(
@@ -78,7 +137,7 @@ def all_matches(service: CatalogService, csrf: str, movies: list[Movie], query: 
         _scope(service, csrf, numbers, query)
         + "<button id='review-matches' name='action' value='review_all'>"
         + html.shown("Select all {count} matches", count=len(movies))
-        + "</button>",
+        + "</button><button name='action' value='invert' id='invert-matches'>Invert matches</button>",
     )
 
 
@@ -117,17 +176,29 @@ def editor(service: CatalogService, csrf: str, movies: list[Movie], query: str) 
                 f"Clear<span class='sr-only'> {html.shown(label)}</span></label>"
             )
         controls.append("<div>" + control + "</div>")
-    return _titles(movies) + post_form(
+    tools = post_form(
         PATH,
         csrf,
         _scope(service, csrf, numbers, query)
-        + "<p>Leave a field blank to keep existing values.</p>"
-        + "<div style='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:1rem;width:100%'>"
-        + "".join(controls)
-        + "</div>"
-        + "<button name='action' value='preview'>Preview changes</button>"
-        + "<button name='action' value='review_remove' formnovalidate>Remove selection</button>",
-        attributes="class='workflow-form'",
+        + "<button name='action' value='stats'>Selection statistics</button>"
+        + "<button name='action' value='export'>Export selection</button>"
+        + "<button name='action' value='report'>Print selection</button>",
+    )
+    return (
+        _titles(movies)
+        + tools
+        + post_form(
+            PATH,
+            csrf,
+            _scope(service, csrf, numbers, query)
+            + "<p>Leave a field blank to keep existing values.</p>"
+            + "<div style='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:1rem;width:100%'>"
+            + "".join(controls)
+            + "</div>"
+            + "<button name='action' value='preview'>Preview changes</button>"
+            + "<button name='action' value='review_remove' formnovalidate>Remove selection</button>",
+            attributes="class='workflow-form'",
+        )
     )
 
 
@@ -183,13 +254,18 @@ def process(service: CatalogService, csrf: str, form: Mapping[str, str], query: 
     if len(ids) > MAX_MATCHES:
         raise ValueError("Too many movies selected.")
     action = form.get("action", "")
-    if len(ids) > MAX_BATCH_MOVIES or action == "review_all":
+    if len(ids) > MAX_BATCH_MOVIES or action in {"review_all", "invert"}:
         if not hmac.compare_digest(
             _token(service, csrf, numbers, "scope"), form.get("scope_token", "")
         ):
             raise ValueError("The selection changed. Reload the catalog and try again.")
     movies = [service.catalog.get(n) for n in ids]
-    if action == "review_all":
+    if action == "invert":
+        excluded = set(movie_numbers(form["exclude"])) if form.get("exclude") else set()
+        if len(excluded) > MAX_BATCH_MOVIES or not excluded.issubset(ids):
+            raise ValueError("The selection changed. Reload the catalog and try again.")
+        movies = [m for m in movies if m.number not in excluded]
+    if action in {"review_all", "invert"}:
         return editor(service, csrf, movies, query)
     if action == "review_remove":
         return review_remove(service, csrf, movies, query)

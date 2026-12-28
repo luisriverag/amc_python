@@ -60,6 +60,10 @@ To copy your setup to a different device, use the transfer steps below.
 
 The file includes theme, accessibility, navigation, screen profiles, table
 columns, sorting, grouping, title formatting, language and refresh defaults.
+It also includes the order and visibility of built-in toolbar buttons, custom commands, keyboard assignments
+and Quick Commands pins. Recent file links stay on the original device.
+Named workspaces save these command choices locally. Select a workspace
+before downloading to transfer its active assignments.
 It may contain custom field names and text you typed into display formats.
 Review it before sharing. The transfer excludes credentials, server folders,
 search history, site links, notification permissions, automation, picture

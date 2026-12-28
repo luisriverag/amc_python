@@ -30,6 +30,81 @@ def _hidden(borrower: str) -> str:
     return f"<input type='hidden' name='shown' value='{html.escape(borrower, quote=True)}'>"
 
 
+def _url(**fields: str) -> str:
+    values = urlencode({key: value for key, value in fields.items() if value})
+    return "/loans" + ("?" + html.escape(values) if values else "")
+
+
+def _pager(total: int, page: str, key: str, size: int, **fields: str) -> tuple[int, str]:
+    last = max(1, (total + size - 1) // size)
+    here = (
+        min(last, max(1, int(page)))
+        if page.isascii() and page.isdecimal() and len(page) < 10
+        else 1
+    )
+    links = []
+    if here > 1:
+        links.append(
+            f"<a rel='prev' href='{_url(**fields, **{key: str(here - 1)})}'>Previous page</a>"
+        )
+    links.append(f"<span>{here} / {last}</span>")
+    if here < last:
+        links.append(f"<a rel='next' href='{_url(**fields, **{key: str(here + 1)})}'>Next page</a>")
+    return (here - 1) * size, ("<nav>" + " ".join(links) + "</nav>" if last > 1 else "")
+
+
+def _movie_picker(
+    service: CatalogService, *, borrower: str, numbers: str, find: str, page: str, movie_page: str
+) -> str:
+    wanted = find.casefold()
+    movies = [
+        m
+        for m in service.catalog
+        if not wanted
+        or wanted == str(m.number)
+        or wanted in shown_title(m).casefold()
+        or wanted in m.media_label.casefold()
+    ]
+    start, pager = _pager(
+        len(movies),
+        movie_page,
+        "movie_page",
+        100,
+        borrower=borrower,
+        numbers=numbers,
+        find=find,
+        loan_page=page,
+    )
+    rows = []
+    for movie in movies[start : start + 100]:
+        if movie.borrower:
+            action = f"<a href='{_url(borrower=movie.borrower, find=find, numbers=numbers)}'>{html.escape(movie.borrower)}</a>"
+        else:
+            action = (
+                f"<label><input type='checkbox' name='pick_{movie.number}' value='1' form='loan-checkout'>"
+                f"<span class='sr-only'>Select {_title(movie)}</span></label>"
+            )
+        rows.append(
+            f"<tr><td>{movie.number}</td><td><a href='/movie/{movie.number}'>{_title(movie)}</a></td>"
+            f"<td>{html.escape(movie.media_label)}</td><td>{action}</td></tr>"
+        )
+    return (
+        f"<details{' open' if find or movie_page != '1' else ''}><summary>Find movies</summary>"
+        "<form action='/loans'>"
+        + text_input("find", "Search", find)
+        + f"<input type='hidden' name='borrower' value='{html.escape(borrower)}'>"
+        + f"<input type='hidden' name='numbers' value='{html.escape(numbers)}'>"
+        + "<button>Search</button></form>"
+        + "<p>Select available movies or open a borrower to see their loans.</p>"
+        + "<div class='table-scroll' style='max-height:18rem'><table><thead><tr><th>#</th><th>Movie</th>"
+        + "<th>Media label</th><th>Borrower</th></tr></thead><tbody>"
+        + "".join(rows)
+        + "</tbody></table></div>"
+        + pager
+        + "</details>"
+    )
+
+
 def loans_page(
     service: CatalogService,
     *,
@@ -37,6 +112,9 @@ def loans_page(
     borrower: str = "",
     numbers: str = "",
     checkin: str = "",
+    page: str = "1",
+    movie_page: str = "1",
+    find: str = "",
 ) -> str:
     """Show who has what. Editors also get the forms that change it."""
     counts = service.borrower_counts()
@@ -44,9 +122,20 @@ def loans_page(
     chosen = set(checkin.split(",")) if csrf and checkin else set()
     if chosen:
         lent = [movie for movie in lent if str(movie.number) in chosen]
-    everyone = f"<a href='/loans'>Everyone</a> ({sum(count for _, count in counts)})"
+    start, pager = _pager(
+        len(lent),
+        page,
+        "loan_page",
+        _ROWS,
+        borrower=borrower,
+        checkin=checkin,
+        find=find,
+        numbers=numbers,
+        movie_page=movie_page,
+    )
+    everyone = f"<a href='{_url(numbers=numbers, find=find)}'>Everyone</a> ({sum(count for _, count in counts)})"
     names = "".join(
-        f"<li><a href='/loans?{html.escape(urlencode({'borrower': name}), quote=True)}'"
+        f"<li><a href='{_url(borrower=name, numbers=numbers, find=find)}'"
         f"{_CURRENT if name.casefold() == borrower.casefold() else ''}>"
         f"{html.escape(name)}</a> ({count})</li>"
         for name, count in counts
@@ -61,13 +150,13 @@ def loans_page(
             else ""
         )
         + f"<td>{movie.number}</td><td><a href='/movie/{movie.number}'>{_title(movie)}</a></td>"
-        f"<td>{html.escape(movie.media_label)}</td><td>{html.escape(movie.borrower)}</td></tr>"
-        for movie in lent[:_ROWS]
+        f"<td>{html.escape(movie.media_label)}</td><td><a href='{_url(borrower=movie.borrower, numbers=numbers, find=find)}'>{html.escape(movie.borrower)}</a></td></tr>"
+        for movie in lent[start : start + _ROWS]
     )
     heading = f"On loan to {html.escape(borrower)}" if borrower else "On loan"
     if chosen:
         heading = "Selected movies on loan"
-    body = f"<h2>Borrowers</h2><ul><li>{everyone}</li>{names}</ul><h2>{heading}</h2>"
+    body = f"<h2>Borrowers</h2><ul style='max-height:10rem;overflow:auto;columns:12rem'><li>{everyone}</li>{names}</ul><h2>{heading}</h2>"
     if rows:
         first = "<th scope='col'>Return</th>" if csrf else ""
         table = (
@@ -76,10 +165,7 @@ def loans_page(
             "<th scope='col'>Media label</th><th scope='col'>Borrower</th></tr></thead>"
             f"<tbody>{rows}</tbody></table></div>"
         )
-        if len(lent) > _ROWS:
-            table += (
-                f"<p>The first {_ROWS} of {len(lent)} loans. Choose a borrower to see less.</p>"
-            )
+        table += pager
         if csrf:
             table = post_form(
                 "/manage/loans",
@@ -95,12 +181,17 @@ def loans_page(
             "<p>No selected movies are on loan.</p>" if chosen else "<p>No movies are on loan.</p>"
         )
     if csrf:
-        body += _edit_forms(csrf, counts, borrower, numbers, file_mark(service.file_revision))
+        picker = _movie_picker(
+            service, borrower=borrower, numbers=numbers, find=find, page=page, movie_page=movie_page
+        )
+        body += _edit_forms(
+            csrf, counts, borrower, numbers, file_mark(service.file_revision), picker
+        )
     return body + "<p><a href='/loan-history'>Loan history</a></p>"
 
 
 def _edit_forms(
-    csrf: str, counts: list[tuple[str, int]], borrower: str, numbers: str, mark: str
+    csrf: str, counts: list[tuple[str, int]], borrower: str, numbers: str, mark: str, picker: str
 ) -> str:
     options = "".join(f"<option value='{html.escape(name, quote=True)}'>" for name, _ in counts)
     check_out = post_form(
@@ -113,6 +204,7 @@ def _edit_forms(
         + f"<datalist id='loan-borrowers'>{options}</datalist>"
         + _group_boxes()
         + "<button name='action' value='out'>Check out</button>",
+        attributes="id='loan-checkout'",
     )
     add = post_form(
         "/manage/loans",
@@ -121,7 +213,7 @@ def _edit_forms(
         + text_input("name", "Name")
         + "<button name='action' value='add'>Add borrower</button>",
     )
-    result = f"<h2>Check out movies</h2>{check_out}<h2>Add a borrower</h2>{add}"
+    result = f"<h2>Check out movies</h2>{picker}{check_out}<h2>Add a borrower</h2>{add}"
     count = next((n for name, n in counts if name.casefold() == borrower.casefold()), None)
     if borrower and count is not None:
         confirm = (
@@ -158,7 +250,8 @@ def change_loans(service: CatalogService, form: Mapping[str, str]) -> str:
                 raise ValueError("A movie changed. Reload the page and select the movies again.")
         service.check_in_many(returned, **groups)
     elif action == "out":
-        numbers = movie_numbers(form.get("numbers", ""))
+        picks = [name.removeprefix("pick_") for name in form if name.startswith("pick_")]
+        numbers = movie_numbers(",".join([form.get("numbers", ""), *picks]))
         known = {movie.number for movie in service.catalog}
         if missing := [str(number) for number in numbers if number not in known]:
             raise ValueError(f"These movies do not exist: {', '.join(missing[:10])}.")

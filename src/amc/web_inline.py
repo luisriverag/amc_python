@@ -178,7 +178,7 @@ function zoomCatalogPosters(step) {
       button.onclick = () => editCatalogCell(row, cell);
       cell.append(button);
       cell.ondblclick = event => {
-        if (!event.target.closest("a,button,input,label,form")) editCatalogCell(row, cell);
+        if ((!catalogArea.dataset.doubleClick || catalogArea.dataset.doubleClick==="cell") && !event.target.closest("a,button,input,label,form")) editCatalogCell(row, cell);
       };
     }
     table.addEventListener("keydown", event => {

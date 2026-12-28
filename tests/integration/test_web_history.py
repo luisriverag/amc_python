@@ -77,3 +77,82 @@ def test_retention_persists(tmp_path):
         assert request("/manage/undo", form={"csrf": csrf}, cookie=one)[0] == 422
     again = CatalogWebState(service.path)
     assert again.service.backup_limit == 2 and again.service.history_limit == 1
+
+
+def test_switch_copy_fields_clipboard_and_reopen(tmp_path, monkeypatch):
+    import json
+
+    from PIL import Image
+
+    from amc.custom_fields import editable_custom_fields, with_custom_values
+    from amc.web_edit import movie_revision
+
+    monkeypatch.setenv("AMC_WEB_CATALOG_FILES", "new.json,blank.json")
+    service = CatalogService(tmp_path / "main.json")
+    service.add_custom_field_definition(
+        namespace="native", tag="Shelf", label="Shelf", field_type="ftString"
+    )
+    Image.new("RGB", (5, 5)).save(tmp_path / "Cover.png")
+    service.add(
+        with_custom_values(
+            Movie(title="Film", picture="cover.png"), service.catalog.metadata, {"Shelf": "Left"}
+        )
+    )
+    with editor_server(service) as request:
+        one, a = login(request)
+
+        def post(path, **form):
+            return request("/manage/" + path, cookie=one, form={"csrf": a, **form})
+
+        def switch(name, operation):
+            nonlocal one, a
+            mark = field(request("/manage/backup", cookie=one)[2], "catalog_revision")
+            code, headers, _ = post(
+                "backup", operation=operation, catalog_file=name, catalog_revision=mark
+            )
+            assert code == 303
+            pref = headers["Set-Cookie"].split(";")[0]
+            one = one.split(";")[0] + "; " + pref
+            a = field(request("/edit/new", cookie=one)[2], "csrf")
+            return pref
+
+        assert (
+            post("clipboard", operation="copy", select_1=movie_revision(service.catalog.get(1)))[0]
+            == 200
+        )
+        switch("blank.json", "new")
+        review = json.loads(post("clipboard", operation="preview")[2])
+        assert review["transfer"]["missing"] == ["Shelf"]
+        assert post("clipboard", operation="paste", token=review["token"])[0] == 422
+        switch("main.json", "open")
+        switch("new.json", "fields")
+        page = request("/", cookie=one)[2]
+        assert b"<title>new.json" in page and b"Open catalog" in page
+        review = json.loads(post("clipboard", operation="preview")[2])
+        assert review["transfer"]["linked"] == 1 and not review["transfer"]["missing"]
+        (tmp_path / "Cover.png").rename(tmp_path / "Hidden.png")
+        assert post("clipboard", operation="paste", token=review["token"])[0] == 422
+        assert json.loads(post("clipboard", operation="preview")[2])["transfer"]["unavailable"] == [
+            1
+        ]
+        (tmp_path / "Hidden.png").rename(tmp_path / "Cover.png")
+        review = json.loads(post("clipboard", operation="preview")[2])
+        assert post("clipboard", operation="paste", token=review["token"])[0] == 200
+        result = load(tmp_path / "new.json")
+        assert result.get(1).picture == "Cover.png"
+        assert editable_custom_fields(result.get(1), result.metadata)[0].value == "Left"
+
+        code, headers, _ = post("backup", operation="startup", startup="last")
+        assert code == 303
+        pref = headers["Set-Cookie"].split(";")[0]
+        assert "new.json" not in pref
+        code, headers, _ = request("/login", cookie=pref, form={"secret": "test-editor-secret"})
+        second = headers["Set-Cookie"].split(";")[0]
+        assert b"<title>new.json" in request("/", cookie=second)[2]
+        csrf = field(request("/edit/new", cookie=second)[2], "csrf")
+        assert (
+            request(
+                "/manage/clipboard", cookie=second, form={"csrf": csrf, "operation": "preview"}
+            )[0]
+            == 422
+        )

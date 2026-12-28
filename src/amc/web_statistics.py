@@ -17,8 +17,7 @@ from .collection_stats import (
     stat_fields,
     table_rows,
 )
-from .web_edit import text_input
-from .web_tools import SCOPES, _box, _choice
+from .web_tools import SCOPES, _box, _choice, selected_input
 
 DEFAULT_FIELD = "category"
 DOWNLOADS = {
@@ -85,7 +84,7 @@ def statistics_form(
         f"<form action='/statistics' class='workflow-form' style='margin-bottom:1rem'>{hidden}"
         + _choice("by", "Count by", fields, chosen)
         + _choice("scope", "Movies", SCOPES, form.get("scope", "All"))
-        + text_input("numbers", "Selected movie numbers, such as 1, 4, 7", form.get("numbers", ""))
+        + selected_input(form.get("numbers", ""))
         + _choice("chart", "Chart", CHARTS, form.get("chart", "auto"))
         + _box("every", "Show every value", form.get("every") == "1")
         + _box("hide_empty", "Hide empty months", form.get("hide_empty") == "1")

@@ -140,6 +140,11 @@ COMMAND_TEXTS = (
 COMMAND_CSS = """
 .command-bar {display:flex;align-items:center;gap:.2rem;max-width:96rem;margin:auto;padding:.3rem 1rem 0;flex-wrap:wrap}
 .command-bar:empty {display:none}
+.command-bar form {display:flex;align-items:center;gap:.2rem}
+.command-bar form details {display:block}
+.command-bar form details summary {padding:.25rem;color:var(--accent)}
+.command-bar form details div {right:0;max-width:90vw}
+.command-bar form label {font-size:.85rem;color:var(--ink)}
 .command-bar button.side-toggle {padding:.45rem .55rem;margin-right:.45rem;line-height:1;position:relative}
 .command-bar .side-toggle svg {display:block;stroke:currentColor;stroke-width:2;stroke-linecap:round;width:1.28rem;height:1.28rem}
 .command-bar .side-toggle::after {content:"";position:absolute;right:-.35rem;top:20%;bottom:20%;border-right:1px solid var(--line)}
@@ -474,6 +479,7 @@ function setupCommands(bar) {
       if (key !== "paste") extraPictures.push(control);
       strip.append(control);
     }
+    if (selection) setupMovieClipboard(add, button, selection, movieId, strip, titles);
     configureToolbar(strip);
     refreshTools = () => {
       before.disabled = current() <= 0 && pageNumber === 1;
@@ -503,8 +509,12 @@ function setupCommands(bar) {
     add("View", say("Zoom out"), () => zoomCatalogPosters(-1));
     add("View", say("Reset size"), () => zoomCatalogPosters(0));
   }
+  if (!active) setupMovieClipboard(add, button);
   const customize = setupQuickCommands(bar, commands);
   add("View", say("Quick Commands"), customize);
+  const bindings = customizeCommands(bar,commands);
+  add("View", say("Customize commands"), bindings);
+  document.querySelector(".workspace-options").append(desktopButton(say("Customize commands"),bindings));
   const menus = [];
   function closeMenus() {
     for (const menu of menus) menu.open = false;
@@ -591,7 +601,7 @@ function setupCommands(bar) {
     const summary = document.createElement("summary");
     summary.textContent = say(group);
     const panel = document.createElement("div");
-    for (const {title, run} of choices) {
+    for (const {title, run, id} of choices) {
       function invoke() {
         closeMenus();
         picker.close();
@@ -599,6 +609,8 @@ function setupCommands(bar) {
       }
       const entry = button(title, invoke);
       if (keyHints.has(title)) entry.dataset.shortcut = keyHints.get(title);
+      entry.dataset.binding = id;
+      entry.dataset.original = entry.dataset.shortcut || "";
       panel.append(entry);
       const item = button(say(group) + " · " + title, invoke);
       items.push(item);

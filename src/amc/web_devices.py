@@ -102,7 +102,7 @@ function devicePanel() {
 function applyDevice() {
   document.documentElement.toggleAttribute("data-touch",desktopPrefs.read("touch",false)===true);
   const form=document.querySelector(".catalog-filters");
-  if (!form || location.pathname!=="/" || location.search || location.hash) return;
+  if (!form || location.pathname!=="/" || resumeCatalog(form) || location.search || location.hash) return;
   const screen=matchMedia("(max-width:650px)").matches ? "phone" :
                matchMedia("(max-width:1049px)").matches ? "tablet" : "";
   if (!screen) return;

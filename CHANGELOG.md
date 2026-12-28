@@ -12,6 +12,11 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ### Web catalog
 
+- Fit more rows in the [catalog workspace](docs/web.md#catalog-workspace), customize shortcuts and toolbars, and optionally reopen the last view per catalog.
+- [Edit in a docked panel](docs/web-clipboard.md), advance across pages and copy, cut or paste movies and selected fields.
+- [Review bulk edits or removals](docs/web-batch.md) for up to 25,000 matching movies. Send manual selections to Statistics or Loans and copy charts and visible tables.
+- [Switch approved catalogs](docs/web-history.md), create copies, adjust backup retention and confirm undo across editor sessions.
+
 - Set [picture defaults](docs/web-picture-settings.md) for movie and Extra images separately across uploads, imports, media and scripts. HTML ZIP exports accept separate Extra limits.
 - Edit [shared search links](docs/web-search-sites.md) with keyboard ordering, separators, field insertion and a sample preview.
 - [Transfer display settings](docs/web-preferences.md#transfer-settings) through a reviewed JSON file. Choose phone and tablet defaults, larger touch controls, progress intervals and job notifications.

@@ -94,3 +94,31 @@ def test_movie_shortcuts_respect_focus_permissions_and_layout(tmp_path):
             page.wait_for_url(base + "/edit/2?**")
             assert "q=Film" in page.url and "layout=" + layout in page.url
         browser.close()
+
+
+@pytest.mark.skipif(not shutil.which("chromium"), reason="requires system Chromium")
+def test_large_selection_can_be_previewed_and_applied(tmp_path):
+    playwright = pytest.importorskip("playwright.sync_api")
+    service = CatalogService(tmp_path / "movies.json")
+    service.add_many([Movie(title=f"Film {number}") for number in range(301)])
+    with web_server(service.path) as (_, request), playwright.sync_playwright() as driver:
+        base = f"http://127.0.0.1:{request.port}"
+        browser = driver.chromium.launch(executable_path=shutil.which("chromium"))
+        page = browser.new_page(viewport={"width": 360, "height": 780})
+        page.set_default_timeout(6000)
+        page.goto(base + "/login")
+        page.locator("[name=secret]").fill("test-editor-secret")
+        page.locator("[name=secret]").press("Enter")
+        page.wait_for_url(base + "/")
+        page.locator("#review-matches").click()
+        page.locator("textarea[name=comments]").fill("First line\nSecond line")
+        page.locator("button[value=preview]").click()
+        button = page.locator("button[value=apply]")
+        assert button.inner_text() == "Apply to 301 movies"
+        button.click()
+        page.wait_for_url(base + "/?**")
+        browser.close()
+    assert CatalogService(service.path).catalog.get(301).comments.splitlines() == [
+        "First line",
+        "Second line",
+    ]

@@ -1,6 +1,65 @@
 """Spanish and French texts of the web pages that everyone can see."""
 
 WEB_TEXTS = {
+    "Dock editor": ("Acoplar editor", "Ancrer l’éditeur"),
+    "Save and next": ("Guardar y seguir", "Enregistrer et passer au suivant"),
+    "No differences": ("Sin diferencias", "Aucune différence"),
+    "Paste as new movies": ("Pegar como películas nuevas", "Coller comme nouveaux films"),
+    "Copy movies first.": ("Primero copia películas.", "Copiez d’abord des films."),
+    "Apply selected values, including blanks?": (
+        "¿Aplicar los valores seleccionados, incluidos los vacíos?",
+        "Appliquer les valeurs sélectionnées, y compris les valeurs vides ?",
+    ),
+    "Confirmation required.": ("Se requiere confirmación.", "Confirmation requise."),
+    "Return borrowed movies before cutting them.": (
+        "Devuelve las películas prestadas antes de cortarlas.",
+        "Rendez les films empruntés avant de les couper.",
+    ),
+    "Clipboard full. Select fewer movies.": (
+        "Portapapeles lleno. Selecciona menos películas.",
+        "Presse-papiers plein. Sélectionnez moins de films.",
+    ),
+    "Clipboard changed. Review again.": (
+        "El portapapeles ha cambiado. Vuelve a revisarlo.",
+        "Le presse-papiers a changé. Vérifiez à nouveau.",
+    ),
+    "Copy a single movie to paste fields.": (
+        "Copia una sola película para pegar campos.",
+        "Copiez un seul film pour coller des champs.",
+    ),
+    "Cut {count} movies? They will be removed and held in this session until you copy again, sign out or restart the server.": (
+        "¿Cortar {count} películas? Se eliminarán y quedarán en esta sesión hasta que vuelvas a copiar, cierres sesión o reinicies el servidor.",
+        "Couper {count} films ? Ils seront retirés et conservés dans cette session jusqu’à la prochaine copie, déconnexion ou au redémarrage du serveur.",
+    ),
+    "Customize commands": ("Personalizar comandos", "Personnaliser les commandes"),
+    "Remember filters, position and selection on this device": (
+        "Recordar filtros, posición y selección en este dispositivo",
+        "Mémoriser les filtres, la position et la sélection sur cet appareil",
+    ),
+    "Press Ctrl or Alt with a letter. Up to three shortcuts per command.": (
+        "Pulsa Ctrl o Alt con una letra. Hasta tres atajos por comando.",
+        "Appuyez sur Ctrl ou Alt avec une lettre. Trois raccourcis maximum par commande.",
+    ),
+    "Record shortcut": ("Grabar atajo", "Enregistrer le raccourci"),
+    "Shortcut unavailable": ("Atajo no disponible", "Raccourci indisponible"),
+    "Move {key} from {command}?": (
+        "¿Reasignar {key} de {command}?",
+        "Réaffecter {key} de {command} ?",
+    ),
+    "Copy visible table": ("Copiar tabla visible", "Copier le tableau visible"),
+    "Select and copy the data below": (
+        "Selecciona y copia los datos siguientes",
+        "Sélectionnez et copiez les données ci-dessous",
+    ),
+    "Open PNG to copy the chart": (
+        "Abre el PNG para copiar el gráfico",
+        "Ouvrez le PNG pour copier le graphique",
+    ),
+    "Selected movies on loan": ("Películas seleccionadas prestadas", "Films sélectionnés en prêt"),
+    "No selected movies are on loan.": (
+        "Ninguna película seleccionada está prestada.",
+        "Aucun film sélectionné n’est en prêt.",
+    ),
     "Screen profiles": ("Perfiles de pantalla", "Profils d’écran"),
     "Phone": ("Teléfono", "Téléphone"),
     "Tablet": ("Tableta", "Tablette"),

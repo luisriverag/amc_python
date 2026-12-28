@@ -96,7 +96,14 @@ ROUTES: tuple[Route, ...] = (
     *_routes("POST", EDIT, "/edit/{number}/picture", "/edit/{number}/clear-picture"),
     *_routes("POST", EDIT, *(f"/manage/{name}" for name in _BOTH)),
     *_routes("POST", EDIT, "/manage/undo", "/manage/redo", "/manage/restore", "/manage/loans"),
-    *_routes("POST", EDIT, "/manage/restore/copy", "/manage/selection", "/manage/apply"),
+    *_routes(
+        "POST",
+        EDIT,
+        "/manage/restore/copy",
+        "/manage/selection",
+        "/manage/clipboard",
+        "/manage/apply",
+    ),
     *_routes(
         "POST",
         EDIT,

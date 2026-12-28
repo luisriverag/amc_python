@@ -1,6 +1,81 @@
 """Spanish and French texts of the web pages for editors."""
 
 MANAGE_TEXTS = {
+    "AMC_WEB_CATALOG_FILES requires comma-separated catalog filenames.": (
+        "AMC_WEB_CATALOG_FILES requiere nombres de archivos de catálogo separados por comas.",
+        "AMC_WEB_CATALOG_FILES attend des noms de fichiers de catalogue séparés par des virgules.",
+    ),
+    "Choose a valid checked state.": (
+        "Elige un estado de marcado válido.",
+        "Choisissez un état de sélection valide.",
+    ),
+    "Reload the catalog and try again.": (
+        "Recarga el catálogo e inténtalo de nuevo.",
+        "Rechargez le catalogue et réessayez.",
+    ),
+    "Check in selection": ("Devolver la selección", "Retourner la sélection"),
+    "Selection statistics": ("Estadísticas de la selección", "Statistiques de la sélection"),
+    "Remove selection": ("Eliminar la selección", "Supprimer la sélection"),
+    "Narrow the results to {count} movies for bulk editing.": (
+        "Limita los resultados a {count} películas para la edición en lote.",
+        "Limitez les résultats à {count} films pour la modification par lot.",
+    ),
+    "Leave a field blank to keep existing values.": (
+        "Deja un campo en blanco para conservar sus valores.",
+        "Laissez un champ vide pour conserver ses valeurs.",
+    ),
+    "— keep existing —": ("— conservar valores —", "— garder les valeurs —"),
+    "Preview changes": ("Vista previa de los cambios", "Aperçu des modifications"),
+    "Remove {count} movies from this catalog?": (
+        "¿Eliminar {count} películas de este catálogo?",
+        "Supprimer {count} films de ce catalogue ?",
+    ),
+    "Check in loaned movies before removing the selection.": (
+        "Devuelve las películas prestadas antes de eliminar la selección.",
+        "Enregistrez le retour des films prêtés avant de supprimer la sélection.",
+    ),
+    "Choose either a replacement or Clear for each field.": (
+        "Elige un valor nuevo o Borrar para cada campo.",
+        "Choisissez une nouvelle valeur ou Effacer pour chaque champ.",
+    ),
+    "No movies would change.": (
+        "No habría cambios en las películas.",
+        "Aucun film ne serait modifié.",
+    ),
+    "Catalog files": ("Archivos de catálogo", "Fichiers de catalogue"),
+    "Undo depth": ("Niveles de deshacer", "Nombre d’annulations"),
+    "Automatic backups (0 disables)": (
+        "Copias automáticas (0 desactiva)",
+        "Sauvegardes automatiques (0 désactive)",
+    ),
+    "Save history settings": (
+        "Guardar ajustes del historial",
+        "Enregistrer les paramètres de l’historique",
+    ),
+    "Create empty catalog": ("Crear catálogo vacío", "Créer un catalogue vide"),
+    "Save a copy and open": ("Guardar una copia y abrirla", "Enregistrer une copie et l’ouvrir"),
+    "Change details": ("Detalles del cambio", "Détails de la modification"),
+    "Another session": ("Otra sesión", "Autre session"),
+    "Confirm the change made in another session.": (
+        "Confirma el cambio realizado en otra sesión.",
+        "Confirmez la modification faite dans une autre session.",
+    ),
+    "Choose an approved catalog.": (
+        "Elige un catálogo autorizado.",
+        "Choisissez un catalogue autorisé.",
+    ),
+    "Choose an editable catalog.": (
+        "Elige un catálogo editable.",
+        "Choisissez un catalogue modifiable.",
+    ),
+    "Invalid history settings.": (
+        "Ajustes del historial no válidos.",
+        "Paramètres d’historique incorrects.",
+    ),
+    "{action} · {count} affected · {time} · revision {revision}": (
+        "{action} · {count} afectadas · {time} · revisión {revision}",
+        "{action} · {count} concernés · {time} · révision {revision}",
+    ),
     "Picture format": ("Formato de imagen", "Format de l’image"),
     "Keep original format": ("Mantener el formato original", "Conserver le format d’origine"),
     "Choose a picture format.": (

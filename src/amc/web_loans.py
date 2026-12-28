@@ -31,11 +31,19 @@ def _hidden(borrower: str) -> str:
 
 
 def loans_page(
-    service: CatalogService, *, csrf: str = "", borrower: str = "", numbers: str = ""
+    service: CatalogService,
+    *,
+    csrf: str = "",
+    borrower: str = "",
+    numbers: str = "",
+    checkin: str = "",
 ) -> str:
     """Show who has what. Editors also get the forms that change it."""
     counts = service.borrower_counts()
     lent = service.movies_lent_to(borrower)
+    chosen = set(checkin.split(",")) if csrf and checkin else set()
+    if chosen:
+        lent = [movie for movie in lent if str(movie.number) in chosen]
     everyone = f"<a href='/loans'>Everyone</a> ({sum(count for _, count in counts)})"
     names = "".join(
         f"<li><a href='/loans?{html.escape(urlencode({'borrower': name}), quote=True)}'"
@@ -47,7 +55,7 @@ def loans_page(
         "<tr>"
         + (
             f"<td><label><input type='checkbox' name='in_{movie.number}' "
-            f"value='{movie_revision(movie)}'>"
+            f"value='{movie_revision(movie)}'{' checked' if chosen else ''}>"
             f"<span class='sr-only'>Select {_title(movie)}</span></label></td>"
             if csrf
             else ""
@@ -57,6 +65,8 @@ def loans_page(
         for movie in lent[:_ROWS]
     )
     heading = f"On loan to {html.escape(borrower)}" if borrower else "On loan"
+    if chosen:
+        heading = "Selected movies on loan"
     body = f"<h2>Borrowers</h2><ul><li>{everyone}</li>{names}</ul><h2>{heading}</h2>"
     if rows:
         first = "<th scope='col'>Return</th>" if csrf else ""
@@ -81,7 +91,9 @@ def loans_page(
             )
         body += table
     else:
-        body += "<p>No movies are on loan.</p>"
+        body += (
+            "<p>No selected movies are on loan.</p>" if chosen else "<p>No movies are on loan.</p>"
+        )
     if csrf:
         body += _edit_forms(csrf, counts, borrower, numbers, file_mark(service.file_revision))
     return body + "<p><a href='/loan-history'>Loan history</a></p>"

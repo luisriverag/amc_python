@@ -20,6 +20,38 @@ For container hosting, follow the [Docker deployment guide](deployment.md).
 
 ## Catalog workspace
 
+The desktop view keeps filters, selection tools and movie commands above
+the grid. On a phone, expand **Filters and sorting** to see additional
+controls. Scroll the editor tabs horizontally to reach the later sections.
+
+- [Dock the editor and use the movie clipboard](web-clipboard.md).
+- [Review changes or remove movies in bulk](web-batch.md).
+- [Open, create or copy catalogs and configure shared undo and backups](web-history.md).
+
+Choose **Workspace → Customize commands** or **View → Customize commands**.
+Search for a command, select it, focus **Record shortcut** and press Ctrl
+or Alt with a letter. Shift is optional. Assign up to three combinations per
+command. Confirm to move a shortcut from another command. Select a shortcut
+to remove it. The browser or operating system may reserve some combinations.
+Use the same panel to add or remove items on the File, Movie, Picture and
+Extras toolbars. Use the arrows to change the order. **Restore defaults**
+resets all these assignments in this browser.
+
+To reopen the catalog where you left off, enable **Remember filters, position
+and selection on this device** in Workspace. This saves the last view in
+browser storage, separately for each catalog and for browsing and editing.
+It includes search text, movie numbers and selection revisions. Leave it off
+on shared devices. Uncheck it to forget the saved view. Explicit catalog
+links still open their requested view.
+
+In **Batch actions**, use **Selection statistics** to chart selected records,
+**Check out selection** to enter a borrower, or **Check in selection** to
+review only the selected loans before returning them. Statistics remembers
+the last submitted grouping field and chart style in this browser. Use
+**Copy visible table** to copy tab-separated rows, or download CSV for all
+rows. **Copy chart** needs browser clipboard access. On HTTP over a LAN,
+use the PNG download or select the text offered for manual copying.
+
 Press **F10** for the menu bar and **Shift+F10** for the current movie’s
 actions. Up and Down move across page boundaries. The status bar shows
 the current movie and lets you jump to the first, last or a numbered page.
@@ -375,12 +407,11 @@ links web addresses and shows Extra pictures. It shows a linked picture only fro
 Check or uncheck a selection in one undoable save. **Select page** selects the
 displayed page. With JavaScript, the current tab remembers selection across
 pages of the same search. Invert page affects just this page. Select none
-clears the entire selection. Select all matches is available for up to 250
-matches. Shift-click a second checkbox to select or clear a range on the page.
+clears the entire selection. For up to 250 matches use **Select all matches** across pages.
+Larger sets up to 25,000 open the [bulk review](web-batch.md) instead. Shift-click a second checkbox to select or clear a range on the page.
 **Select movies** adds checked or unchecked matches across pages. Use **Select
 Whole Group** beside a group heading to include all its movies. Each movie
-counts once even when it belongs to several groups. Narrow the filter if the
-selection exceeds 250 movies. Script previews process 25 movies at a time. Duplicate selection assigns new
+counts once even when it belongs to several groups. Individual selection tools accept up to 250 movies. Script previews process 25 movies at a time. Duplicate selection assigns new
 numbers. **Edit selection fields** opens a form to set multiple fields across all selected
 movies (blank = keep existing). **Bulk field edit** (inline) replaces one shared field with a
 nonempty value. **Export NFO** downloads a ZIP of Kodi `.nfo` files for the selection.

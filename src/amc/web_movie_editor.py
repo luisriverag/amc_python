@@ -46,7 +46,7 @@ MOVIE_EDITOR_SCRIPT = """
   const strip = document.createElement("div");
   strip.className = "movie-tabs";
   strip.setAttribute("role", "tablist");
-  strip.setAttribute("aria-label", document.querySelector("h1").textContent);
+  strip.setAttribute("aria-label", document.querySelector("h1")?.textContent || say("Dock editor"));
   const tabs = sections.map((section, index) => {
     const tab = document.createElement("button");
     tab.type = "button";
@@ -226,7 +226,9 @@ MOVIE_EDITOR_SCRIPT = """
     }
     display();
     new MutationObserver(() => items.forEach(resize)).observe(panel, {attributeFilter:["hidden"]});
-    window.addEventListener("resize", () => items.forEach(resize));
+    const resizeAll = () => items.forEach(resize);
+    window.addEventListener("resize", resizeAll);
+    form.addEventListener("dispose",()=>window.removeEventListener("resize", resizeAll));
   }
   const rejected = form.elements.namedItem(form.dataset.invalidField || "");
   if (rejected) {

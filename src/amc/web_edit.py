@@ -479,7 +479,16 @@ def movie_form(
     catalog: Iterable[Movie] = (),
     lists: SuggestionLists = NO_LISTS,
 ) -> str:
-    from .web_fields import movie_inputs
+    from .web_fields import fields_revision, movie_inputs
+
+    record_revision = "" if adding else movie_revision(movie)
+    recovery_key = (
+        form_revision(
+            (csrf, record_revision, fields_revision(editable_custom_fields(movie, metadata)))
+        )
+        if not adding
+        else ""
+    )
 
     values = draft if draft is not None else {}
     keyboard = {
@@ -513,9 +522,7 @@ def movie_form(
             {f"suggest-{name}" for name in SUGGESTED_FIELDS if lists.get(name).auto_complete},
         )
     )
-    revision = (
-        "" if adding else f"<input type='hidden' name='revision' value='{movie_revision(movie)}'>"
-    )
+    revision = "" if adding else f"<input type='hidden' name='revision' value='{record_revision}'>"
     number_field = (
         "<label>Movie number (leave blank to auto-assign) "
         f"<input name='number' type='number' min='1' inputmode='numeric' "
@@ -540,6 +547,7 @@ def movie_form(
         + "<div class='editor-footer'><button>Save movie</button></div>",
         attributes=(
             "class='editor-form'"
+            + (f" data-recovery-key='{recovery_key}'" if recovery_key else "")
             + f" data-display-title='{html.escape(shown_title(movie), quote=True)}'"
             + (" data-unsaved-draft" if draft is not None else "")
             + (f" data-invalid-field='{html.escape(invalid_field)}'" if invalid_field else "")

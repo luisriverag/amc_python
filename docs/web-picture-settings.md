@@ -50,3 +50,36 @@ movie before you confirm. **Add movie** opens a new record.
 
 Review up to 250 repairs at a time. Repeat the preview for more. A search
 stops after 100,000 directory entries. Narrow the subfolder if that happens.
+
+### Check the replacement covers
+
+Each proposed link includes a thumbnail and the old and new paths. Start
+with **Clear visible** before filtering if you want to apply only a few
+repairs. Type a title, number or path in **Filter repairs** and choose
+**Select visible** or **Invert visible**. Rows hidden by the filter keep
+their check marks. Check the selected total before applying. Thumbnails
+are private to the editor session that prepared the preview. If a file
+changes, run another preview.
+
+## Choose a server path or a file on this device
+
+**Browse server** opens a folder list for signed-in editors. Open a folder,
+type to search its contents and select a file. **Use this folder** inserts
+a directory for media links, media import, NFO import or rescanning. The
+chooser fills a field. Check the path before saving the movie or Extra.
+
+- The server lists common video types under `--media-root`, which defaults
+  to the catalog directory. The chooser skips dot-prefixed names and
+  symbolic links. Picture choices also need to be inside the catalog
+  directory. Use [picture folders](web.md#pictures-in-other-folders) for
+  links to external artwork.
+- A movie or Extra link inside the catalog directory is relative to that
+  directory. A link to an external media root uses the server’s absolute
+  path. A folder for import or rescanning is relative to the media root.
+- **Browse** on the device inserts just the file name. For an Extra with
+  a video URL such as `Trailer.webm`, open it from **Extras** in the
+  dock and choose **Play Media**. Select the matching local file or
+  folder. Playback uses the browser’s local copy. Close the player or
+  switch Extras to release the file.
+- The docked movie editor also has **Get information from files**. Review
+  the resulting fields before saving. Local video data stays on the device.

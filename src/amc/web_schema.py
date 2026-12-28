@@ -7,6 +7,7 @@ from typing import get_type_hints
 from .expression_tokens import LENGTH_LIMIT
 from .import_pictures import IMPORT_PICTURES
 from .model import Movie
+from .sorting import SORT_LEVELS
 from .web_api import MAX_BATCH_MOVIES
 
 
@@ -405,7 +406,7 @@ def openapi_document(
         ),
         *(
             {"name": f"{key}{level}", "in": "query", "schema": query[key]}
-            for level in (2, 3, 4, 5)
+            for level in SORT_LEVELS
             for key in ("sort", "desc")
         ),
         {

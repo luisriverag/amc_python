@@ -174,7 +174,7 @@ default; `--field NAME` restricts matching to one field, `--whole-field`
 requires an exact match instead of a substring, and `--reverse` returns
 movies that do *not* match. Every `export-*` command accepts
 `--scope {all,checked}` (default `all`) and `--sort-by FIELD
-[--sort-reverse]` (up to three fields) to select and order which movies are written without
+[--sort-reverse]` (up to 64 fields) to select and order which movies are written without
 changing the catalog's own saved order.
 The output shapes and stable exit statuses are documented in the
 [`command-line contract`](cli.md).

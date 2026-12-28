@@ -52,18 +52,32 @@ def test_loan_selection_sorting_and_check_in_out(tmp_path, monkeypatch):
 
         page.goto(base + "/loans?find=Film")
         page.locator("[name=pick_1]").check()
+        name = page.locator("#loan-checkout [name=borrower]")
+        numbers = page.locator("#loan-checkout [name=numbers]")
+        name.fill("Private draft")
+        numbers.fill("99, 100")
         page.locator("#movie-list a[rel=next]").click()
         page.locator("[name=pick_101]").check()
+        assert name.input_value() == "Private draft" and numbers.input_value() == "99, 100"
+        assert "Private" not in page.url
+        assert "Private draft" not in page.evaluate("JSON.stringify(sessionStorage)")
         page.locator("#movie-list th a", has_text="Movie").click()
+        page.locator("#movie-list th[aria-sort=ascending]").wait_for()
         page.locator("#movie-list th a", has_text="Movie").click()
+        page.locator("#movie-list th[aria-sort=descending]").wait_for()
+        assert name.input_value() == "Private draft" and numbers.input_value() == "99, 100"
+        numbers.fill("")
         assert page.locator("#movie-list tbody tr td").first.inner_text() == "101"
         assert page.locator("#loan-checkout output").inner_text() == "2 selected · 1 out of view"
-        page.locator("#loan-checkout .loan-selection button").click()
+        page.locator("#loan-checkout .loan-selection").get_by_text("Select none").click()
         assert page.locator("#loan-checkout output").inner_text() == "0 selected"
         page.locator("[name=pick_101]").check()
         page.locator("#movie-list a[rel=next]").click()
         page.locator("[name=pick_1]").check()
         page.locator("#borrower-list a", has_text="Sam").click()
+        page.wait_for_function(
+            "document.querySelector('#loan-checkout [name=borrower]').value==='Sam'"
+        )
         assert page.locator("#loan-checkout [name=borrower]").input_value() == "Sam"
         assert "Sam" not in page.evaluate("sessionStorage.getItem('amc-loan-checkout')")
         page.locator("#loan-checkout button[value=out]").click()
@@ -73,3 +87,34 @@ def test_loan_selection_sorting_and_check_in_out(tmp_path, monkeypatch):
         assert page.locator("#loan-checkout output").inner_text() == "0 selected"
         assert not errors
         browser.close()
+
+
+def test_packed_ids_require_the_snapshot_for_loans_and_batch(tmp_path):
+    from test_web_editor import editor_server, field, login
+
+    service = CatalogService(tmp_path / "films.json")
+    service.add_many([Movie(title=f"Film {number}") for number in range(1, 1003)])
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+        page = request("/loans", cookie=cookie)[2]
+        picked = ",".join(str(n) for n in range(1, 1003) if n != 503)
+        form = {"csrf": csrf, "picked_numbers": picked, "action": "loan"}
+        assert request("/manage/selection", cookie=cookie, form=form)[0] == 422
+        form["catalog_revision"] = field(page, "catalog_revision")
+        status, headers, _ = request("/manage/selection", cookie=cookie, form=form)
+        assert status == 303 and "numbers=review-1001-" in headers["Location"]
+        location = headers["Location"]
+        assert picked.encode() in request(location, cookie=cookie)[2]
+        assert request(location, cookie=login(request)[0])[0] == 422
+        form["action"] = "batch_edit"
+        status, _, review = request("/manage/selection", cookie=cookie, form=form)
+        assert status == 200 and field(review, "numbers") == picked
+        form.update(action="out", borrower="Morgan")
+        assert request("/manage/loans", cookie=cookie, form=form)[0] == 303
+        assert request(location, cookie=cookie)[0] == 422
+        assert not load(service.path).get(503).borrower
+        form["action"] = "in"
+        assert request("/manage/loans", cookie=cookie, form=form)[0] == 422
+        form["catalog_revision"] = field(request("/loans", cookie=cookie)[2], "catalog_revision")
+        assert request("/manage/loans", cookie=cookie, form=form)[0] == 303
+        assert not any(m.borrower for m in load(service.path))

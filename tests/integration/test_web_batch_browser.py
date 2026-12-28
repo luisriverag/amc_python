@@ -129,3 +129,39 @@ def test_large_selection_can_be_previewed_and_applied(tmp_path):
         "First line",
         "Second line",
     ]
+
+
+@pytest.mark.skipif(not shutil.which("chromium"), reason="requires system Chromium")
+def test_manual_selection_above_one_page_keeps_exclusions_and_order(tmp_path):
+    playwright = pytest.importorskip("playwright.sync_api")
+    service = CatalogService(tmp_path / "movies.json")
+    service.add_many([Movie(title=f"Film {number}") for number in range(301)])
+    with web_server(service.path) as (_, request), playwright.sync_playwright() as driver:
+        base = f"http://127.0.0.1:{request.port}"
+        browser = driver.chromium.launch(executable_path=shutil.which("chromium"))
+        page = browser.new_page()
+        page.set_default_timeout(12000)
+        page.goto(base + "/login")
+        page.locator("[name=secret]").fill("test-editor-secret")
+        page.locator("[name=secret]").press("Enter")
+        page.wait_for_url(base + "/")
+        page.goto(base + "/?size=250")
+        page.locator("#select-page").check()
+        page.locator("[name=select_7]").uncheck()
+        page.goto(base + "/?size=250&page=2")
+        page.locator("#select-page").check()
+        page.locator("[name=select_299]").uncheck()
+        assert page.locator("#batch-count").inner_text() == "299 selected"
+        page.locator(".selection-panel summary").first.click()
+        page.locator("button[value=batch_edit]").click()
+        ids = page.locator("input[name=numbers]").first.input_value()
+        assert ids == ",".join(str(n) for n in range(1, 302) if n not in (7, 299))
+        page.goto(base + "/reports")
+        page.locator(".report-sort summary").click()
+        page.locator(".report-sort").get_by_text("Add priority", exact=True).click()
+        page.locator("select[name=sort6]").select_option("director")
+        page.locator("[name=descending6]").check()
+        page.locator(".report-sort").get_by_label("Move up 6", exact=True).click()
+        assert page.locator("[name=sort5]").input_value() == "director"
+        assert page.locator("[name=descending5]").is_checked()
+        browser.close()

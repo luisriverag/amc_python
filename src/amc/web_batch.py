@@ -66,7 +66,16 @@ class Reviews:
             _token(service, csrf, numbers, "scope"), form.get("scope_token", "")
         ):
             raise ValueError("The selection changed. Reload the catalog and try again.")
+        token = self.store(service, session, csrf, numbers)
+        return (
+            DESTINATIONS[form["action"]] + "?" + urlencode({"scope": "Selected", "numbers": token})
+        )
+
+    def store(self, service: CatalogService, session: str, csrf: str, numbers: str) -> str:
+        """Store IDs already checked against a form or catalog revision."""
         count = len(movie_numbers(numbers))
+        if not session or not csrf or count > MAX_MATCHES:
+            raise ValueError("Too many movies selected.")
         token = f"review-{count}-" + secrets.token_hex(16)
         with self._lock:
             if len(self._items) >= 32:
@@ -77,9 +86,7 @@ class Reviews:
                 time.monotonic(),
                 _token(service, csrf, numbers, "scope"),
             )
-        return (
-            DESTINATIONS[form["action"]] + "?" + urlencode({"scope": "Selected", "numbers": token})
-        )
+        return token
 
     def resolve(self, service: CatalogService, session: str, csrf: str, token: str) -> list[int]:
         with self._lock:
@@ -139,6 +146,17 @@ def all_matches(service: CatalogService, csrf: str, movies: list[Movie], query: 
         + html.shown("Select all {count} matches", count=len(movies))
         + "</button><button name='action' value='invert' id='invert-matches'>Invert matches</button>",
     )
+
+
+def packed_selection(service: CatalogService, form: Mapping[str, str]) -> list[int]:
+    """Accept a bounded list in one field only against the exact catalog snapshot."""
+    if not form.get("catalog_revision"):
+        raise ValueError("Reload the catalog and try again.")
+    check_file_mark(form, service.file_revision)
+    ids = movie_numbers(form["picked_numbers"])
+    if len(ids) > MAX_MATCHES:
+        raise ValueError("Too many movies selected.")
+    return ids
 
 
 def _titles(movies: list[Movie]) -> str:
@@ -262,7 +280,7 @@ def process(service: CatalogService, csrf: str, form: Mapping[str, str], query: 
     movies = [service.catalog.get(n) for n in ids]
     if action == "invert":
         excluded = set(movie_numbers(form["exclude"])) if form.get("exclude") else set()
-        if len(excluded) > MAX_BATCH_MOVIES or not excluded.issubset(ids):
+        if not excluded.issubset(ids):
             raise ValueError("The selection changed. Reload the catalog and try again.")
         movies = [m for m in movies if m.number not in excluded]
     if action in {"review_all", "invert"}:

@@ -197,3 +197,42 @@ def test_web_report_layout_and_rtf_download(tmp_path):
         assert b"Camille" in table and b"Another" not in table and b"HYPERLINK" not in table
         for bad in ("layout=other", "paper=x", "format=bad", "margin=-1", "margin=41"):
             assert request("/print?" + bad)[0] == 422
+
+
+def test_sort_priorities_past_five_are_preserved_by_reports_api_and_export(tmp_path):
+    service = CatalogService(tmp_path / "movies.json")
+    service.add_many(_movies())
+    with editor_server(service) as request:
+        cookie, csrf = login(request)
+        keys = dict(
+            sort="year",
+            sort2="director",
+            sort3="country",
+            sort4="category",
+            sort5="writer",
+            sort6="title",
+        )
+        status, _, body = request(
+            "/manage/export",
+            cookie=cookie,
+            form={"csrf": csrf, "format": "csv", "csv_fields": "title", **keys},
+        )
+        assert status == 200 and body.decode("utf-8-sig").split()[1:] == ["A", "B", "C"]
+        query = "&".join(f"{key}={value}" for key, value in keys.items())
+        status, _, body = request("/print?" + query)
+        text = re.sub(rb"<[^>]+>", b"|", body)
+        assert status == 200 and text.index(b"|A") < text.index(b"|B")
+        api = "/api/v1/export/csv?" + query
+        for direction, order in [("0", ["2", "1", "3"]), ("1", ["1", "2", "3"])]:
+            status, _, body = request(api + "&desc6=" + direction, token="test-editor-secret")
+            assert status == 200
+            assert [
+                line.split(",")[0] for line in body.decode("utf-8-sig").splitlines()[1:]
+            ] == order
+        assert request(api + "&desc6=x", token="test-editor-secret")[0] == 422
+        assert request("/print?" + query + "&sort7=title")[0] == 422
+        cookie = choices_cookie(
+            "export", {**keys, "remember": "1", "descending6": "1"}, secure=False
+        )
+        restored = read_choices(cookie.split(";")[0], "export")
+        assert restored["sort6"] == "title" and restored["descending6"] == "1"

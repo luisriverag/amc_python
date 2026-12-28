@@ -98,7 +98,10 @@ the files that survive a round trip. Each answers a different question.
 After grouping repeated commands and excluding inapplicable entries and
 upstream stubs, **49 of 941 distinct controls are missing on the desktop and 0 on the web**
 according to the [checklist definitions](docs/ROADMAP.md#original-amc-42-interface-parity).
-The web column also contains **471 entries marked Different** and **9 marked Desktop only**.
+The web column also contains **475 entries marked Different** and **5 marked Desktop only**.
+Four of those desktop-only entries open a file’s folder in the operating system.
+Web editors can [browse approved server folders](docs/web-picture-settings.md)
+and play local videos from the docked Extras editor. The fifth closes a native window.
 Those are entry counts. A browser alternative can still take more steps or
 offer fewer choices. For example, the browser
 uses approved server folders for [artwork repair](docs/web-picture-settings.md).

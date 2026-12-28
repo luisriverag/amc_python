@@ -1,6 +1,14 @@
 """Spanish and French texts of the web pages that everyone can see."""
 
 WEB_TEXTS = {
+    "Select visible": ("Seleccionar visibles", "Sélectionner les lignes visibles"),
+    "Clear visible": ("Desmarcar visibles", "Désélectionner les lignes visibles"),
+    "Invert visible": ("Invertir selección visible", "Inverser la sélection visible"),
+    "Filter repairs": ("Filtrar reparaciones", "Filtrer les réparations"),
+    "Browse server": ("Explorar servidor", "Parcourir le serveur"),
+    "Use this folder": ("Usar esta carpeta", "Utiliser ce dossier"),
+    "Parent folder": ("Carpeta superior", "Dossier parent"),
+    "Search this folder": ("Buscar en esta carpeta", "Rechercher dans ce dossier"),
     "Preview repairs": ("Vista previa de reparaciones", "Aperçu des réparations"),
     "Apply selected repairs": (
         "Aplicar reparaciones seleccionadas",

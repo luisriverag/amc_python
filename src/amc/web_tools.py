@@ -25,12 +25,12 @@ from .library_tools import REPORTS
 from .model import Movie
 from .preferences import PRINT_MARGINS, PRINT_PAPERS
 from .presentation import tag_name
-from .report_design import ACCENTS, ALIGNMENTS, WIDTHS
+from .report_design import ACCENTS, ALIGNMENTS, TYPEFACES, WIDTHS
 from .report_design import FIELDS as REPORT_FIELDS
 from .report_design import SLOTS as REPORT_SLOTS
 from .schema_review import FieldPlan, current_default
 from .search_sites import SearchSite, fill_address
-from .sorting import SortKey, check_sort, sort_choices
+from .sorting import MAX_SORT_FIELDS, SORT_LEVELS, SortKey, check_sort, sort_choices
 from .web_display import display_fields, is_display_key, stored_display
 from .web_edit import post_form, text_input
 from .web_entry import TITLE_KEYS, title_fields, title_values
@@ -578,18 +578,20 @@ def movie_numbers(text: str) -> list[int]:
 def sort_fields(
     metadata: dict[str, object], chosen: Mapping[str, str] | None = None, *, first: str = ""
 ) -> str:
-    """Return up to five sort fields, each with its own direction.
+    """Return an expandable list of sort fields, each with its own direction.
 
     *first* is the first field at the start. Without it, the catalog order comes first.
     """
     chosen = chosen or {}
     fields_by_name = {**SORT_LABELS, **custom_columns(metadata)}
     rows = []
-    for index, label in enumerate(("Sort by", "Then by", "Then by", "Then by", "Then by")):
+    levels = max((n for n in SORT_LEVELS if chosen.get(f"sort{n}")), default=1)
+    for index in range(max(5, levels)):
+        label = "Then by" if index else "Sort by"
         suffix = str(index + 1) if index else ""
         blank = {"": "Nothing else" if index else "Catalog order"}
         rows.append(
-            "<div class='sort-row'>"
+            f"<div class='sort-row{' sort-priority' if index else ''}'>"
             + _choice(
                 f"sort{suffix}",
                 label,
@@ -599,14 +601,18 @@ def sort_fields(
             + _box(f"descending{suffix}", "Descending", chosen.get(f"descending{suffix}") == "1")
             + "</div>"
         )
-    return "<fieldset><legend>Order</legend>" + "".join(rows) + "</fieldset>"
+    return (
+        f"<fieldset class='sort-order' data-max='{MAX_SORT_FIELDS - 1}'><legend>Order</legend>"
+        + "".join(rows)
+        + "<button type='button' class='clear-sort' hidden>Remove all</button></fieldset>"
+    )
 
 
 def sort_keys(form: Mapping[str, str], metadata: dict[str, object]) -> tuple[SortKey, ...]:
     """Read the sort fields of a form. No field keeps the catalog order."""
     known = sort_choices(metadata)
     keys = []
-    for suffix in ("", "2", "3", "4", "5"):
+    for suffix in ("", *SORT_LEVELS):
         if name := form.get(f"sort{suffix}", ""):
             if name not in known:
                 raise ValueError("Choose one of the listed sort fields.")
@@ -660,10 +666,19 @@ def reports_form(
             "Font size (pt)",
             {"": "Default", **{str(n): str(n) for n in range(8, 19)}},
         )
+        + _choice("typeface", "Typeface", TYPEFACES)
+        + _box("grid_lines", "Grid lines")
+        + _box("striped", "Shade alternate rows")
         + _choice("report_group", "Group by", {"": "None", **available})
         + _box("group_pages", "Start each group on a new page")
+        + "<details hidden data-legacy-report><summary>Recover AMC report fields</summary>"
+        "<p>Search a local FreeReport file for readable field names. The file stays in this browser. "
+        "Only columns are recovered. Layouts and formulas are skipped.</p>"
+        "<label>FreeReport file <input type='file' accept='.frf,.txt'></label>"
+        "<label>AMC field tags <textarea rows='3' placeholder='[FormattedTitle] [Year] [Director]'></textarea></label>"
+        "<output role='status'></output><button type='button' disabled>Use matching columns</button></details>"
         + "<details data-report-fields><summary>Choose and order report fields</summary>"
-        + "<p>Choose up to eight fields. Leave all blank to use the report defaults.</p>"
+        + "<p>Choose up to sixteen fields. Leave all blank to use the report defaults.</p>"
         + order
         + "<button type='button' hidden data-clear-fields>Reset fields</button></details>"
         + "<div data-report-defaults>"

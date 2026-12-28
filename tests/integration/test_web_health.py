@@ -104,7 +104,14 @@ def test_repair_links_review_and_apply(tmp_path):
             "preview": field(page, "preview"),
             "link_1": "1",
         }
+        thumbnail = f"{path}?preview={apply['preview']}&thumbnail=1"
+        assert request(thumbnail)[0] == 403
+        assert request(thumbnail, cookie=sign_in(request))[0] == 404
+        status, headers, image = request(thumbnail, cookie=cookie)
+        assert status == 200 and image.startswith(b"\xff\xd8")
+        assert headers["Cache-Control"] == "no-store"
         red.write_bytes(_png("black"))
+        assert request(thumbnail, cookie=cookie)[0] == 422
         assert request(path, cookie=cookie, form=apply)[0] == 422
         assert load(service.path).get(1).picture == "old/Red.png"
         red.write_bytes(_png("red"))

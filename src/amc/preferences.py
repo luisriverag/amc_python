@@ -37,7 +37,7 @@ from .presentation import VIEW_FILTERS as VALID_VIEW_FILTERS
 from .proxy import ProxySettings, proxy_record, stored_proxy
 from .search_sites import DEFAULT_SITES, SearchSite, site_records, stored_sites
 from .shortcuts import stored_keys
-from .sorting import sort_choices
+from .sorting import MAX_SORT_FIELDS, sort_choices
 from .storage import _atomic_binary, _atomic_text
 from .suggestion_lists import SuggestionLists, lists_from_record, lists_record
 from .title_display import TitleStyle, stored_style, style_record
@@ -93,7 +93,7 @@ RECENT_CATALOG_LIMIT = 8
 RECENT_TEMPLATE_LIMIT = 8
 RECENT_SCRIPT_LIMIT = 8
 # Older versions keep the first three fields.
-MOVIE_SORT_LIMIT = 64
+MOVIE_SORT_LIMIT = MAX_SORT_FIELDS
 _SORT_FIELDS = frozenset(sort_choices({}))
 PRINT_PAPERS = ("A4", "Letter", "A5")
 PRINT_MARGINS = (14, 5, 10, 20, 25)

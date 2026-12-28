@@ -110,8 +110,8 @@ MEDIA_CSS = """
 MEDIA_SCRIPT = (
     TRACK_SCRIPT
     + r"""
-(() => {
-  const movieLink = document.getElementById("movie-url");
+function setupMediaTools(root) {
+  const movieLink = root.querySelector("#movie-url");
   if (movieLink) {
     const copy = desktopButton(say("Copy URL"), async () => {
       try {
@@ -123,8 +123,8 @@ MEDIA_SCRIPT = (
     });
     movieLink.after(" ",copy);
   }
-  const localPanel = document.getElementById("local-media");
-  if (location.hash === "#movie-url") {
+  const localPanel = root.querySelector("#local-media");
+  if (root === document && location.hash === "#movie-url") {
     if (movieLink) movieLink.focus();
     else if (localPanel) {
       localPanel.open = true;
@@ -136,7 +136,7 @@ MEDIA_SCRIPT = (
       document.querySelector("main.details section")?.prepend(message);
     }
   }
-  const edit = document.getElementById("field-finder")?.form;
+  const edit = root.querySelector("#field-finder")?.form;
   if (edit?.elements.namedItem("file_size")) {
     const details = document.createElement("details");
     details.className = "media-info";
@@ -341,16 +341,25 @@ MEDIA_SCRIPT = (
     edit.querySelector(".movie-tabs").before(details);
   }
 
-  for (const field of document.querySelectorAll(
-    "form.editor-form:has(#field-finder) input:is([name=file_path],[name=url])"
-  )) {
+  const paths = "form.editor-form:has(#field-finder) input:is([name=file_path],[name=url])," +
+    "form[action*='/extras']:has([name=description]) input:is([name=url],[name=picture])," +
+    "input[name=picture_link],form:is([action='/manage/media'],[action='/manage/rescan'],[action='/manage/import-nfo']) input[name=folder]";
+  for (const field of root.querySelectorAll(paths)) {
+    const tools = document.createElement("div");
+    tools.className="media-file-tools";
+    field.closest("label").after(tools);
+    const kind = field.name==="folder" ? "folder" : field.name.startsWith("picture") ? "picture" : "media";
+    const server = desktopButton(say("Browse server"),()=>browseServer(field,kind));
+    server.dataset.serverFor = field.name;
+    tools.append(server);
+    if (kind === "folder") continue;
     const picker = document.createElement("input");
     picker.type = "file";
-    picker.accept = "video/*";
+    picker.accept = kind === "picture" ? "image/*" : "video/*";
     const label = document.createElement("label");
     label.textContent = say("Browse") + " · " + say("Only the file name is inserted. No file is uploaded.");
     label.append(picker);
-    field.closest("label").after(label);
+    tools.before(label);
     const title = field.name === "url" ? "Copy URL" : "Copy File Path";
     const copy = desktopButton(say(title), async () => {
       if (!field.value) return field.focus();
@@ -364,7 +373,7 @@ MEDIA_SCRIPT = (
       }
     });
     field.addEventListener("input", () => { copy.textContent = say(title); });
-    label.after(copy);
+    tools.append(copy);
     picker.onchange = () => {
       const file = picker.files[0];
       if (!file) return;
@@ -376,7 +385,7 @@ MEDIA_SCRIPT = (
       field.select();
     };
   }
-  const panel = document.getElementById("local-media");
+  const panel = localPanel;
   if (!panel) return;
   const player = panel.querySelector("video");
   const status = panel.querySelector("[role=status]");
@@ -429,9 +438,11 @@ MEDIA_SCRIPT = (
   file.onchange = folder.onchange = choose;
   close.onclick = () => { release(); file.focus(); };
   panel.ontoggle = () => { if (!panel.open) release(); };
-  window.addEventListener("pagehide", release);
+  if (root === document) window.addEventListener("pagehide", release);
+  else root.addEventListener("amc-dispose", release, {once:true});
   folder.parentElement.hidden = !("webkitdirectory" in folder);
   panel.hidden = false;
-})();
+}
+setupMediaTools(document);
 """
 )

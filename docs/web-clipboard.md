@@ -42,13 +42,41 @@ them. The selected tab follows you as you move between movies.
 Use **Dock editor** to work on the active movie alongside the list.
 The heading uses the same display title as the catalog. Click another title
 or use the arrow keys in the list to move the editor to another movie.
-If you have unsaved edits, decline the discard prompt to keep your draft
-and stay on that movie. Escape closes the editor.
+If you have unsaved edits, choose **Save**, **Discard** or **Cancel**.
+Use **Cancel** to keep your draft and stay on that movie. Escape closes
+the editor after resolving any unsaved changes.
 
 Ctrl+S saves and closes. **Save and next** remembers the next movie before
 saving, then finds it in the refreshed list. This works across page boundaries
 even when an edit moves the current movie or removes it from the filter.
 If a save fails, the draft stays available in the panel.
+
+## Resize the editor
+
+Drag the divider on the left of the editor. On screens up to 850 pixels
+wide, tap **Dock editor** in the compact movie toolbar, then drag the
+top edge of the bottom panel. The browser remembers desktop width and
+mobile height separately.
+
+With the **Resize editor** divider focused, use Left and Right on desktop
+or Up and Down on mobile. Hold Shift for one percentage point at a time.
+Home and End choose the smallest and largest size. Press Enter or
+double-click the divider to reset the current size.
+
+## Arrange custom fields
+
+In **Custom fields → Arrange fields**, drag a field or type its **Position**
+and press Enter. Choose **Start new row** for a section break. **Full width**
+gives the field a row of its own. Choose **Automatic** or a maximum of
+one to four columns. The grid reduces the column count as the panel narrows.
+
+Enter a **Layout name** and choose **Save layout**. Select a saved name
+and choose **Load layout** to restore the position, row breaks, column
+limit, field sizes and text fitting. The browser asks before replacing
+or deleting a named layout. **Reset layout** restores the default grid
+without deleting named layouts. Settings stay in this browser for matching
+field definitions. Loading a layout leaves movie values and native AMC
+pixel coordinates intact.
 
 ## Move between edits
 

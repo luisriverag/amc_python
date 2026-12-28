@@ -99,6 +99,8 @@ function resumeCatalog(form) {
     // Restore only catalog fields. Never replay actions or follow a stored URL.
     const params = new URLSearchParams(previous.query);
     const allowed = new Set([...form.elements].map(c => c.name).concat(["page","preview"]));
+    const levels=Number(panel.querySelector("#sort-priorities")?.dataset.max);
+    for (let n=2;n<=levels+1;n++) {allowed.add("sort"+n);allowed.add("desc"+n);}
     for (const name of [...params.keys()]) {
       if (!allowed.has(name) || ["navigation","jump"].includes(name)) params.delete(name);
     }
@@ -141,9 +143,10 @@ function resumeCatalog(form) {
     try {
       if (!sessionStorage.getItem(selectionKey)) {
         const versions = JSON.parse(batch.dataset.matches || batch.dataset.extra || "{}");
-        const valid = JSON.parse(previous.selection).filter(([id,rev]) =>
+        const saved=JSON.parse(previous.selection);
+        const valid=(saved.items||saved).filter(([id,rev]) =>
           versions[id] === rev || previous.version === batch.dataset.version);
-        sessionStorage.setItem(selectionKey,JSON.stringify(valid));
+        sessionStorage.setItem(selectionKey,JSON.stringify({version:batch.dataset.version,items:valid}));
       }
     } catch {}
   }
@@ -357,6 +360,8 @@ function setupStatistics(form) {
 document.addEventListener("DOMContentLoaded",()=>{
   const form=document.querySelector("form[action='/statistics']");
   if (form) setupStatistics(form);
+});
+function setupLoanGroups() {
   if (document.getElementById("loan-checkout")) {
     const saved=desktopPrefs.read("loan-groups", {});
     for (const name of ["same_number","same_label"]) {
@@ -371,5 +376,5 @@ document.addEventListener("DOMContentLoaded",()=>{
       }
     }
   }
-});
+}
 """

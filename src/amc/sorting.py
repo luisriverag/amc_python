@@ -1,4 +1,4 @@
-"""Sort movies by up to five fields, each with its own direction."""
+"""Sort movies by up to 64 fields, each with its own direction."""
 
 from __future__ import annotations
 
@@ -10,7 +10,8 @@ from .custom_fields import custom_field_definitions, sort_custom_values
 from .model import Movie
 
 SortKey = tuple[str, bool]  # A field and whether it runs in descending order.
-MAX_SORT_FIELDS = 5
+MAX_SORT_FIELDS = 64
+SORT_LEVELS = range(2, MAX_SORT_FIELDS + 1)
 CUSTOM = "custom:"
 # The movie table names its custom columns this way.
 _TABLE_CUSTOM = "custom_"

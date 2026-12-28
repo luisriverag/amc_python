@@ -92,8 +92,8 @@ The most useful work comes first. The checklist names the exact controls.
 2. ~~**Optional movie number on Add form**~~ — done: number field on the Add form.
 3. ~~**Batch movie editor**~~ — done: `/manage/batch-edit` with per-field inputs for selected movies.
 4. ~~**Catalog health check**~~ — done: `/manage/health`.
-5. ~~**Duplicate review**~~ — done: `/manage/duplicates` already has merge (fills blank fields from the other copy) and dismiss.
-6. ~~**Picture management**~~ — mostly done: `/manage/assign-pictures` (batch folder assign), `/manage/convert-pictures` (move, resize, embed, copy, export to folder). The health check supports relinking, embedding a replacement upload, and clearing broken links.
+5. ~~**Duplicate review**~~ — done: `/manage/duplicates` supports field-by-field comparison, merge preview and dismissal.
+6. ~~**Picture management**~~ — mostly done: `/manage/assign-pictures` (batch folder assign), `/manage/convert-pictures` (move, resize, embed, copy, export to folder). Filter repair candidates, inspect thumbnails and select which pictures to repair. The health check also supports embedding a replacement upload and clearing broken links.
 7. ~~**Export NFO**~~ — done: batch selection → Export NFO downloads a ZIP of `.nfo` files.
 8. ~~**Portable collection**~~ — done: `/manage/portable`.
 9. ~~**Catalog sync on the web**~~ — done: `/manage/sync-start` prepares copies; `/manage/sync` shows differences with per-row choice selects and applies them.
@@ -103,8 +103,8 @@ The most useful work comes first. The checklist names the exact controls.
 13. **Media details** — AVI, DVD IFO and Blu-ray CLPI metadata are supported where available. Physical disc verification remains open.
 14. ~~**Import review (NFO folder)**~~ — done: `/manage/import-nfo` scans a folder (optionally recursive) for `.nfo`/`.xml` files, previews the found movies, and merges them. The import form also reads SQLite snapshots and configured PostgreSQL sources.
 15. ~~**Editors**~~ — live syntax colors for scripts and templates and a statement debugger with Step and Continue.
-16. ~~**Printing**~~ — live samples, custom columns, page numbering, poster thumbnails and RTF downloads.
-17. ~~**Web sorting**~~ — done: extended from 3 to 5 sort levels (primary + 4 secondary) in the catalog page, export form, and sort_keys parser.
+16. ~~**Printing**~~ — live samples, up to 16 columns, page numbering, poster thumbnails, RTF downloads and local recovery of readable FreeReport field tags. Native layout rendering remains unsupported.
+17. ~~**Web sorting**~~ — done: up to 64 sort levels across the catalog, reports and exports.
 18. ~~**Web templates**~~ — done: the export form now shows a "saved template" dropdown populated from the template store. The uploaded file still takes priority; the saved template is used as a fallback.
 
 The browser provides contextual help on key pages and credits under About.

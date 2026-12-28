@@ -46,10 +46,12 @@ from . import (
     web_picture_settings,
     web_postgres,
     web_presets,
+    web_recovery,
     web_scan,
     web_script_bundle,
     web_script_settings,
     web_search_sites,
+    web_server_files,
     web_sqlite,
     web_studio,
 )
@@ -114,7 +116,7 @@ from .scripts import (
     sensitive_parameter,
 )
 from .search_sites import DEFAULT_SITES, SearchSite, check_sites, read_sites, site_records
-from .sorting import format_sort, sort_by_keys
+from .sorting import SORT_LEVELS, format_sort, sort_by_keys
 from .storage import _atomic_text, default_catalog_path
 from .suggestions import SUGGESTED_EXTRA_FIELDS, SUGGESTED_FIELDS
 from .supplementary import (
@@ -134,7 +136,15 @@ from .web_access import (
 )
 from .web_api import MAX_BATCH_MOVIES, MOVIE_PATH, decode_json, movie_input
 from .web_bugs import BUG_CSS, BUG_SCRIPT, RequestLog, bugs_page, checks
-from .web_commands import COMMAND_CSS, COMMAND_SCRIPT, COMMAND_TEXTS, catalog_servers, catalog_tools
+from .web_commands import (
+    COMMAND_CSS,
+    COMMAND_SCRIPT,
+    COMMAND_TEXTS,
+    MANAGE_CSS,
+    MANAGE_SCRIPT,
+    catalog_servers,
+    catalog_tools,
+)
 from .web_desktop import DESKTOP_CSS, DESKTOP_SCRIPT, DESKTOP_TEXTS
 from .web_display import (
     DISPLAY_CSS,
@@ -338,7 +348,6 @@ QUERY_LIMIT = 500
 HISTORY_PAGE_SIZE = 100
 SCRIPT_BATCH_LIMIT = 25
 SCRIPT_FILE_SLOTS = 4
-SORT_LEVELS = range(2, len(SORT_LABELS) + 1)
 CATALOG_QUERY_KEYS = (
     "q",
     "field",
@@ -1412,7 +1421,7 @@ def render_catalog(
             "/manage/selection",
             csrf,
             f"<input type='hidden' name='catalog_query' value='{detail_query}'>"
-            f"<output id='selection-count'>0 selected (limit {MAX_BATCH_MOVIES})</output>"
+            f"<output id='selection-count'>0 selected (limit {web_batch.MAX_MATCHES})</output>"
             "<button name='action' value='batch_edit'>Edit selection fields</button>"
             "<button name='action' value='clean'>Clean Selection</button>"
             "<button name='action' value='duplicate'>Duplicate selection</button>"
@@ -1443,7 +1452,7 @@ def render_catalog(
                 if scripts_enabled
                 else ""
             ),
-            attributes=f"id='batch-selection' data-key='{scope}' data-version='{form_revision(service.file_revision)}' data-matches='{selection_data}' data-subsets='{html.escape(json.dumps(subsets))}' data-extra='{html.escape(json.dumps(revisions)) if not selection_data else ''}' data-max='{MAX_BATCH_MOVIES}' data-scripts='{MAX_BATCH_MOVIES}'",
+            attributes=f"id='batch-selection' data-key='{scope}' data-version='{form_revision(service.file_revision)}' data-matches='{selection_data}' data-subsets='{html.escape(json.dumps(subsets))}' data-extra='{html.escape(json.dumps(revisions)) if not selection_data else ''}' data-max='{web_batch.MAX_MATCHES}' data-scripts='{MAX_BATCH_MOVIES}'",
         )
         if csrf and (movies or (closed and grouped.groups))
         else ""
@@ -1870,8 +1879,8 @@ def _movie_navigation(
             if template:
                 values["movie_view"] = "template"
             href = html.escape(urlencode(values), quote=True)
-            route = "edit" if editor else "movie"
-            links.append(f"<a rel='{rel}' href='/{route}/{target}?{href}'>{label}</a>")
+            route = f"/edit/{target}" if editor else f"/movie/{target}"
+            links.append(f"<a rel='{rel}' href='{route}?{href}'>{label}</a>")
     if not links:
         return ""
     attributes = " class='editor-traversal'" if editor else ""
@@ -2490,8 +2499,12 @@ main .catalog-tools details>div {{display:grid;grid-template-columns:repeat(auto
 {MOVIE_EDITOR_CSS}
 {INLINE_CSS}
 {web_clipboard.CSS}
+{web_recovery.CSS}
+{MANAGE_CSS}
 {PICTURE_VIEWER_CSS}
 {MEDIA_CSS}
+{web_server_files.CSS}
+{web_health.CSS}
 {DISPLAY_CSS}
 {DESKTOP_CSS}
 {web_studio.CSS}
@@ -2519,6 +2532,11 @@ _SCRIPT_TEXTS = (
     *MOVIE_EDITOR_TEXTS,
     "Search template tags",
     *INLINE_TEXTS,
+    "Movie changed",
+    "No matching fields.",
+    "Skipped",
+    "File exceeds 4 MiB.",
+    "Replace report columns?",
     *web_clipboard.TEXTS,
     *PICTURE_VIEWER_TEXTS,
     *TRANSFER_TEXTS,
@@ -2531,6 +2549,8 @@ _SCRIPT_TEXTS = (
     "Delete saved settings?",
     "Replace saved settings?",
     *MEDIA_TEXTS,
+    *web_server_files.TEXTS,
+    *web_health.TEXTS,
     *WORKSPACE_TEXTS,
     *web_studio.TEXTS,
     *web_navigation.TEXTS,
@@ -2882,30 +2902,32 @@ if (sizing) {
     + web_import_review.REVIEW_SCRIPT
     + web_navigation.SCRIPT
     + web_studio.SCRIPT
-    + LOAN_SCRIPT
     + DESKTOP_SCRIPT
+    + LOAN_SCRIPT
     + BUG_SCRIPT
     + WORKSPACE_SCRIPT
+    + MANAGE_SCRIPT
     + FILTER_SCRIPT
     + EDITOR_TRAVERSAL
     + web_clipboard.SCRIPT
     + COMMAND_SCRIPT
     + """
-const clearSort = document.getElementById("clear-sort");
-if (clearSort) {
+for (const clearSort of document.querySelectorAll("#clear-sort,.sort-order .clear-sort")) {
+  const catalogSort = clearSort.id==="clear-sort";
   const controls = clearSort.form.elements;
   clearSort.hidden = false;
-  controls.sort_all.addEventListener("change", () => {
+  if (catalogSort) controls.sort_all.addEventListener("change", () => {
     if (controls.sort_all.checked && controls.sort.value === "number") controls.sort.value = "title";
   });
-  const panel = clearSort.closest("details");
+  const panel = clearSort.closest(catalogSort?"details":".sort-order");
+  const direction = catalogSort?"desc":"descending";
   const rows = () => [...panel.querySelectorAll(".sort-priority")];
   const limit = Number(panel.dataset.max);
   const add = desktopButton(say("Add priority"), () => addRow().querySelector("select").focus());
   panel.append(add);
   function pair(n) {
     const suffix = n === 1 ? "" : n;
-    return [controls["sort"+suffix],controls["desc"+suffix]];
+    return [controls["sort"+suffix],controls[direction+suffix]];
   }
   function swap(n,m) {
     const [a,b] = pair(n), [c,d] = pair(m);
@@ -2948,7 +2970,7 @@ if (clearSort) {
     select.name = "sort"+n;
     select.value = "";
     const check = row.querySelector("input");
-    check.name = "desc"+n;
+    check.name = direction+n;
     check.checked = false;
     const caption = check.parentNode.lastChild;
     caption.textContent = caption.textContent.replace(/2/,String(n));
@@ -2960,15 +2982,20 @@ if (clearSort) {
   rows().forEach((row,i) => setup(row,i+2));
   refresh();
   clearSort.onclick = () => {
-    controls.sort_all.checked = false;
+    if (catalogSort) controls.sort_all.checked = false;
     rows().slice(4).forEach(row => row.remove());
     for (let n=1;n<=5;n++) {
       const [select,check] = pair(n);
-      select.value = n === 1 ? "number" : "";
+      select.value = catalogSort && n === 1 ? "number" : "";
       check.checked = false;
     }
     refresh();
   };
+  if (!catalogSort) {
+    panel.expandTo = n => {
+      while (rows().length+1<n && rows().length<limit) addRow();
+    };
+  }
   clearSort.form.restoreSort = values => {
     if (!Array.isArray(values)) return;
     clearSort.click();
@@ -3004,6 +3031,7 @@ function setupMovieForm(finder) {
     if (dirty) window.addEventListener("beforeunload", warnBeforeLeaving);
     else window.removeEventListener("beforeunload", warnBeforeLeaving);
   }
+  form.addEventListener("amc-recover",()=>window.removeEventListener("beforeunload",warnBeforeLeaving));
   form.addEventListener("input", updateDraftWarning);
   form.addEventListener("change", updateDraftWarning);
   if (!form.closest(".movie-dock")) form.addEventListener("submit", () => {
@@ -3014,7 +3042,7 @@ function setupMovieForm(finder) {
 """
     + MOVIE_EDITOR_SCRIPT
     + """
-  const fields = [...finder.form.querySelectorAll("fieldset label")];
+  const fields = [...finder.form.querySelectorAll("fieldset label")].filter(label=>label.control?.name);
   for (const [index, label] of fields.entries()) {
     finder.add(new Option(label.firstChild.textContent.trim(), String(index)));
   }
@@ -3097,7 +3125,13 @@ if (batch) {
   const selectAll = document.getElementById("select-all");
   const matches = JSON.parse(batch.dataset.matches || "null");
   try {
-    for (const [name, revision] of JSON.parse(sessionStorage.getItem(key) || "[]")) {
+    const saved=JSON.parse(sessionStorage.getItem(key) || "null");
+    // Compact large submissions use a whole-file revision. Never promote old
+    // off-page picks to a new snapshot when those rows cannot be checked.
+    const recheck=saved?.version!==batch.dataset.version && !matches;
+    const visibleVersions=new Map(page.map(c=>[c.name,c.value]));
+    for (const [name, revision] of saved?.items || []) {
+      if (recheck && visibleVersions.get(name)!==revision) continue;
       if (/^select_[0-9]+$/.test(name) && /^[a-f0-9]{64}$/.test(revision) &&
           selected.size < max && (!matches || matches[name] === revision))
         selected.set(name, revision);
@@ -3137,10 +3171,14 @@ if (batch) {
     const outside = hidden ? " · " + say("{count} out of view",{count:hidden}) : "";
     document.getElementById("batch-hidden").textContent = outside;
     document.getElementById("selection-count").textContent = say("{count} selected (limit {limit})", {count: selected.size, limit: max}) + outside;
-    for (const button of batch.querySelectorAll("button[name=action]"))
-      button.disabled = !selected.size || (button.value === "script" && selected.size > Number(batch.dataset.scripts));
+    for (const button of batch.querySelectorAll("button[name=action]")) {
+      const limited=["script","pictures","manage_pictures","duplicate","clean","nfo"].includes(button.value);
+      const over=limited && selected.size>Number(batch.dataset.scripts);
+      button.disabled = !selected.size || over;
+      button.title=over?say("Select up to {count} movies at once.",{count:batch.dataset.scripts}):"";
+    }
     try {
-      if (selected.size) sessionStorage.setItem(key, JSON.stringify([...selected]));
+      if (selected.size) sessionStorage.setItem(key, JSON.stringify({version:batch.dataset.version,items:[...selected]}));
       else sessionStorage.removeItem(key);
     } catch { /* Single page selection still works without browser storage. */ }
   }
@@ -3182,7 +3220,7 @@ if (batch) {
     }
     const numbers = subsets[key];
     if (!numbers) {
-      window.alert(say("Narrow the results before selecting this set. Limit: {count} movies.", {count:max}));
+      window.alert(say("Narrow the results before selecting this set. Limit: {count} movies.", {count:batch.dataset.scripts}));
       return;
     }
     update(numbers.map(n => ({name:"select_"+n,value:versions["select_"+n]})), () => true);
@@ -3229,7 +3267,11 @@ if (batch) {
     }
   });
   batch.addEventListener("formdata", event => {
-    for (const [name, revision] of selected) event.formData.set(name, revision);
+    if (selected.size>Number(batch.dataset.scripts)) {
+      for (const box of page) if (box.name) event.formData.delete(box.name);
+      event.formData.set("picked_numbers",[...selected.keys()].map(k=>k.slice(7)).join(","));
+      event.formData.set("catalog_revision",batch.dataset.version);
+    } else for (const [name, revision] of selected) event.formData.set(name, revision);
     if (!keepSelection) {
       try { sessionStorage.removeItem(key); } catch { /* storage disabled */ }
     }
@@ -3300,9 +3342,12 @@ if (catalog) {
   });
 }
 """
+    + web_recovery.SCRIPT
     + INLINE_SCRIPT
     + PICTURE_VIEWER_SCRIPT
     + TRANSFER_SCRIPT
+    + web_server_files.SCRIPT
+    + web_health.SCRIPT
     + MEDIA_SCRIPT
     + web_search_sites.SCRIPT
     + """
@@ -3676,10 +3721,20 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             back: str = "/",
             cookie: str | None = None,
         ) -> None:
+            route = urlparse(self.path)
+            management = route.path.startswith("/manage/")
+            title_class = " class='manage-title'" if management or route.path == "/manage" else ""
+            tools = ""
+            if management and status < 400:
+                suffix = urlencode(_catalog_query_values(route.query))
+                href = "/manage" + ("?" + suffix if suffix else "")
+                tools = (
+                    f"<a class='all-tools' href='{html.escape(href, quote=True)}'>Catalog tools</a>"
+                )
             self._html(
                 _page(
                     title,
-                    f"{self._navigation(actions=status < 400)}<header><a href='{html.escape(back, quote=True)}'>← Catalog</a><h1>{html.shown(title)}</h1></header><main>{page_help(urlparse(self.path).path)}{body}</main>",
+                    f"{self._navigation(actions=status < 400)}<header{title_class}><a href='{html.escape(back, quote=True)}'>← Catalog</a><h1>{html.shown(title)}</h1>{tools}</header><main>{page_help(urlparse(self.path).path)}{body}</main>",
                 ),
                 no_store=True,
                 status=status,
@@ -3836,7 +3891,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 self._editor_page(web_scan.title(path), pending_scan.page(csrf))
                 return
             if path == "/manage":
-                links = catalog_tools(query, state.scripts_dir is not None, self._has_readers())
+                links = catalog_tools(
+                    query, state.scripts_dir is not None, self._has_readers(), home=True
+                )
                 if pending_scan:
                     history_actions = (
                         f"<p><a href='{pending_scan.path}'>Check progress</a> · "
@@ -3867,7 +3924,10 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     )
                 history_actions += "<p><a href='/manage/backup#catalog-files'>Catalog files</a></p>"
                 notice = _outside_notice(state.outside_pictures())
-                self._editor_page("Manage catalog", f"{notice}{links}{history_actions}")
+                self._editor_page(
+                    "Manage catalog",
+                    f"{notice}{links}<div class='tool-history'>{history_actions}</div>",
+                )
             elif path == "/manage/collections":
                 body = web_collections.collections_page(service.catalog, query, csrf, mark)
                 self._editor_page("Smart Collections", body)
@@ -3890,6 +3950,13 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     "Import or merge catalog",
                     import_form(csrf, self._choices("import"), service.catalog.metadata),
                 )
+            elif path == "/manage/media-files":
+                try:
+                    options = web_server_files.listing(state.media_root, service.path, query)
+                except (OSError, RuntimeError, ValueError):
+                    self._json({}, status=422)
+                else:
+                    self._json(options)
             elif path == "/manage/media":
                 self._editor_page(
                     "Import media folder",
@@ -3956,6 +4023,16 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             elif path == "/manage/duplicates":
                 self._editor_page("Review duplicates", web_duplicates.groups_page(service, csrf))
             elif path == "/manage/health":
+                options_health = parse_qs(query)
+                if "thumbnail" in options_health:
+                    token = options_health.get("preview", [""])[0]
+                    repair_change = state.pending_change(self._session() or "", token)
+                    if repair_change.action != "repair_links":
+                        raise KeyError(token)
+                    number = int(options_health["thumbnail"][0])
+                    source, digest = repair_change.policy["plan"].matches[number]
+                    self._poster(service, Movie(picture=str(source)), thumbnail_digest=digest)
+                    return
                 report = web_health.inspect(service.catalog, _pictures(service))
                 self._editor_page("Catalog health check", web_health.page(report, csrf, mark))
             elif path == "/manage/html-export":
@@ -6047,18 +6124,53 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     *("checkin", "stats", "remove"),
                 }:
                     raise ValueError("Choose a selection action.")
-                selected_movies = [
-                    service.catalog.get(int(name.removeprefix("select_")))
-                    for name in form
-                    if name.startswith("select_")
-                ]
-                if not 1 <= len(selected_movies) <= MAX_BATCH_MOVIES:
-                    raise ValueError("Select one or more movies on the current page.")
-                if any(
-                    movie_revision(movie) != form.get(f"select_{movie.number}")
-                    for movie in selected_movies
-                ):
-                    raise ValueError("The selection changed. Reload the catalog and try again.")
+                if "picked_numbers" in form:
+                    if action not in {
+                        "check",
+                        "uncheck",
+                        "bulk",
+                        "loan",
+                        "checkin",
+                        "stats",
+                        "report",
+                        "export",
+                        "batch_edit",
+                        "remove",
+                    }:
+                        raise ValueError("Too many movies selected.")
+                    ids = web_batch.packed_selection(service, form)
+                    selected_movies = [service.catalog.get(n) for n in ids]
+                    query = urlencode(_catalog_query_values(form.get("catalog_query", "")))
+                    if action == "batch_edit":
+                        self._editor_page(
+                            "Edit selection fields",
+                            web_batch.editor(service, csrf, selected_movies, query),
+                            back="/?" + query,
+                        )
+                        return None
+                    if action in {"loan", "checkin", *web_batch.DESTINATIONS}:
+                        token = state.reviews.store(service, session, csrf, ",".join(map(str, ids)))
+                        if action in {"loan", "checkin"}:
+                            key = "checkin" if action == "checkin" else "numbers"
+                            return "/loans?" + urlencode({key: token})
+                        return (
+                            web_batch.DESTINATIONS[action]
+                            + "?"
+                            + urlencode({"scope": "Selected", "numbers": token})
+                        )
+                else:
+                    selected_movies = [
+                        service.catalog.get(int(name.removeprefix("select_")))
+                        for name in form
+                        if name.startswith("select_")
+                    ]
+                    if not 1 <= len(selected_movies) <= MAX_BATCH_MOVIES:
+                        raise ValueError("Select one or more movies on the current page.")
+                    if any(
+                        movie_revision(movie) != form.get(f"select_{movie.number}")
+                        for movie in selected_movies
+                    ):
+                        raise ValueError("The selection changed. Reload the catalog and try again.")
                 if action == "script":
                     if state.scripts_dir is None:
                         raise KeyError("scripts")
@@ -6338,7 +6450,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     if (
                         any(
                             params.get(name, "0") not in {"0", "1"}
-                            for name in ("desc", "desc2", "desc3", "desc4", "desc5")
+                            for name in ("desc", *(f"desc{n}" for n in SORT_LEVELS))
                         )
                         or len(params.get("q", "")) > QUERY_LIMIT
                     ):
@@ -6349,14 +6461,8 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         "numbers": params.get("numbers", ""),
                         "sort": params.get("sort", "number"),
                         "descending": params.get("desc", "0"),
-                        "sort2": params.get("sort2", ""),
-                        "descending2": params.get("desc2", "0"),
-                        "sort3": params.get("sort3", ""),
-                        "descending3": params.get("desc3", "0"),
-                        "sort4": params.get("sort4", ""),
-                        "descending4": params.get("desc4", "0"),
-                        "sort5": params.get("sort5", ""),
-                        "descending5": params.get("desc5", "0"),
+                        **{f"sort{n}": params.get(f"sort{n}", "") for n in SORT_LEVELS},
+                        **{f"descending{n}": params.get(f"desc{n}", "0") for n in SORT_LEVELS},
                         "encoding": params.get("encoding", "utf-8"),
                         "csv_dialect": params.get("csv_dialect", "Spreadsheet"),
                         "query_q": params.get("q", ""),
@@ -6918,6 +7024,15 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             )
             guidance = f"<p role='alert'>{message}</p>"
             if not missing:
+                service = self.catalog_state.current()
+                if not self.catalog_state.reload_error:
+                    try:
+                        latest = service.catalog.get(number)
+                    except KeyError:
+                        return self._stale_movie_draft(number, form, query, missing=True)
+                    guidance += web_recovery.comparison(
+                        latest, service.catalog.metadata, form, current
+                    )
                 guidance += (
                     f"<p><a href='{html.escape(current, quote=True)}' target='_blank' "
                     "rel='noopener'>Open current movie in a new tab</a></p>"
@@ -6968,6 +7083,24 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 raise ValueError(
                     "This movie changed after the form was opened. Reload it and try again."
                 )
+            if not action and form.get("recovery_review") == "1":
+                query = urlencode(_catalog_query_values(urlparse(self.path).query))
+                self._editor_page(
+                    "Edit movie",
+                    "<p role='status'>Review the restored fields before saving. Nothing has been saved yet.</p>"
+                    + movie_form(
+                        movie,
+                        service.catalog.metadata,
+                        csrf=form["csrf"],
+                        adding=False,
+                        catalog_query=query,
+                        draft=form,
+                        catalog=service.catalog,
+                        lists=state.entry.lists(),
+                    ),
+                    back=f"/?{query}#movie-{movie.number}",
+                )
+                return None
             if action == "":
                 return self._movie_form_post(movie, service, form, adding=False)
             elif action == "checked":
@@ -7071,15 +7204,14 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             self._redirect("/", cookie=cookie)
 
         def _print_report(self, service: CatalogService, query: str) -> None:
-            form = {
-                key: values[0]
-                for key, values in parse_qs(
-                    query, keep_blank_values=True, max_num_fields=150
-                ).items()
-            }
-            if form.get("checked") == "1":
-                form["scope"] = "Checked"
             try:
+                # The report can hold separate catalog and print sort orders.
+                fields = parse_qs(
+                    query, keep_blank_values=True, max_num_fields=150 + 4 * len(SORT_LEVELS)
+                )
+                form = {key: values[0] for key, values in fields.items()}
+                if form.get("checked") == "1":
+                    form["scope"] = "Checked"
                 chosen = self._export_scope(service, form)
                 movies = list(service.catalog) if chosen is None else chosen
                 metadata = service.catalog.metadata
@@ -7160,7 +7292,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             self, service: CatalogService, path: str, query: str, reload_error: str | None
         ) -> None:
             try:
-                params = parse_qs(query, keep_blank_values=True, max_num_fields=150)
+                params = parse_qs(
+                    query, keep_blank_values=True, max_num_fields=150 + 2 * len(SORT_LEVELS)
+                )
                 extra = sum(
                     f"{prefix}{level}" in params
                     for level in SORT_LEVELS
@@ -7490,6 +7624,23 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     self._statistics(service, parsed.path, parsed.query, reload_error)
                 elif parsed.path == "/loans":
                     params = parse_qs(parsed.query)
+                    selected_loan_ids: list[int] = []
+                    try:
+                        for field_name in ("numbers", "checkin"):
+                            value = params.get(field_name, [""])[0]
+                            if value.startswith("review-"):
+                                if selected_loan_ids:
+                                    raise ValueError(
+                                        "The selection changed. Reload the catalog and try again."
+                                    )
+                                selected_loan_ids = state.reviews.resolve(
+                                    service, session or "", csrf, value
+                                )
+                    except ValueError as error:
+                        self._editor_page(
+                            "Loans", f"<p role='alert'>{html.shown(error)}</p>", status=422
+                        )
+                        return
                     self._editor_page(
                         "Loans",
                         _reload_notice(reload_error)
@@ -7503,6 +7654,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                             loan_sort=params.get("loan_sort", [""])[0],
                             movie_sort=params.get("movie_sort", [""])[0],
                             borrower_sort=params.get("borrower_sort", ["name"])[0],
+                            reviewed=selected_loan_ids,
                             movie_page=params.get("movie_page", ["1"])[0],
                             find=params.get("find", [""])[0].strip(),
                         ),
@@ -7663,10 +7815,19 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             self.end_headers()
             self.wfile.write(data)
 
-        def _poster(self, service: CatalogService, movie: Movie, *, api: bool = False) -> None:
+        def _poster(
+            self,
+            service: CatalogService,
+            movie: Movie,
+            *,
+            api: bool = False,
+            thumbnail_digest: bytes | None = None,
+        ) -> None:
             state = self.catalog_state
             try:
                 data, content_type = poster_response(service, movie)
+                if thumbnail_digest is not None:
+                    data, content_type = web_health.thumbnail(data, thumbnail_digest), "image/jpeg"
             except FileNotFoundError:
                 if api:
                     self._json({"error": "poster is not available"}, status=404)

@@ -10,7 +10,7 @@ from .model import Movie
 from .texts import translate
 from .title_display import shown_title
 
-SLOTS = tuple(f"report_field{n}" for n in range(1, 9))
+SLOTS = tuple(f"report_field{n}" for n in range(1, 17))
 FIELDS = {
     name: name.replace("_", " ").capitalize()
     for name in (
@@ -39,6 +39,16 @@ FIELDS = {
         "video_format",
         "audio_format",
         "resolution",
+        "source",
+        "url",
+        "file_path",
+        "media_count",
+        "file_size",
+        "framerate",
+        "audio_bitrate",
+        "video_bitrate",
+        "color_tag",
+        "checked",
         "description",
         "comments",
     )
@@ -49,7 +59,11 @@ WIDTHS = {"": "Automatic", "2": "Narrow", "3": "Medium", "5": "Wide", "7": "Very
 ALIGNMENTS = {"left": "Left", "center": "Center", "right": "Right"}
 ACCENTS = {"teal": "Teal", "navy": "Navy", "plum": "Plum", "black": "Black"}
 COLORS = {"teal": "#176a6a", "navy": "#21487d", "plum": "#783d65", "black": "#202020"}
+TYPEFACES = {"sans": "Arial", "serif": "Georgia", "mono": "Courier New"}
 STYLE_SETTINGS = (
+    "typeface",
+    "grid_lines",
+    "striped",
     "page_header",
     "page_footer",
     "page_numbers",
@@ -74,11 +88,15 @@ class ReportStyle:
     numbered: bool = False
     accent: str = "teal"
     styles: dict[str, ColumnStyle] = field(default_factory=dict)
+    typeface: str = "sans"
+    grid_lines: bool = False
+    striped: bool = False
 
     @classmethod
     def from_form(cls, form: Mapping[str, str]) -> ReportStyle:
         accent = form.get("accent", "teal")
-        if accent not in ACCENTS:
+        typeface = form.get("typeface", "sans")
+        if accent not in ACCENTS or typeface not in TYPEFACES:
             raise ValueError("Invalid report layout or format")
         styles = {}
         for slot in SLOTS:
@@ -96,6 +114,9 @@ class ReportStyle:
             form.get("page_numbers") == "1",
             accent,
             styles,
+            typeface,
+            form.get("grid_lines") == "1",
+            form.get("striped") == "1",
         )
 
     def column(self, key: str) -> ColumnStyle:
@@ -112,6 +133,15 @@ class ReportStyle:
     def table_css(self, keys: list[str]) -> str:
         weights = self.weights(keys)
         css = "table{table-layout:fixed}"
+        fallback = {"sans": "sans-serif", "serif": "serif", "mono": "monospace"}[self.typeface]
+        css += f"body,body h1,body h2{{font-family:'{TYPEFACES[self.typeface]}',{fallback}}}"
+        if self.grid_lines:
+            css += "table :is(th,td),main article{border:1px solid #aeb8bf}"
+        if self.striped:
+            css += (
+                "article:nth-of-type(even),tbody:nth-of-type(even){background:#edf2f6;"
+                "print-color-adjust:exact;-webkit-print-color-adjust:exact}"
+            )
         for index, key in enumerate(["number", *keys], 1):
             width = 100 * weights[index - 1] / sum(weights)
             alignment = self.column(key).alignment

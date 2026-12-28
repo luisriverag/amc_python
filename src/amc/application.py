@@ -62,7 +62,7 @@ from .import_xml import XML_SUFFIXES
 from .loans import (
     LoanEvent,
     add_borrower,
-    append_event,
+    append_events,
     borrower_counts,
     borrowers,
     export_legacy_history,
@@ -759,7 +759,7 @@ class CatalogService:
     def renumber(self, start: int = 1, *, order: str = "", reverse: bool = False) -> None:
         """Renumber all movies as one change, after sorting them by *order* if it is given.
 
-        *order* names up to five fields, such as ``year:desc,title``.
+        *order* names up to 64 fields, such as ``year:desc,title``.
         """
 
         keys = parse_sort(order)
@@ -918,6 +918,7 @@ class CatalogService:
                 include_media_label=include_media_label,
                 include_native_number=include_native_number,
             )
+            events = []
             updated = []
             for number in expanded:
                 movie = catalog.get(number)
@@ -927,8 +928,9 @@ class CatalogService:
                 values["borrower"] = borrower
                 replacement = catalog.replace(number, Movie.from_dict(values))
                 if not movie.borrower:
-                    append_event(catalog, replacement, action="out", borrower=borrower)
+                    events.append((replacement, borrower))
                 updated.append(replacement)
+            append_events(catalog, events, action="out")
             return updated
 
         return self._persist(assign_all)
@@ -968,11 +970,13 @@ class CatalogService:
                 include_native_number=include_native_number,
             )
             # Return the rest of a group only from the same borrowers. Some may be home already.
+            requested_set = set(requested)
             holders = {catalog.get(number).borrower for number in requested}
+            events = []
             updated = []
             for number in expanded:
                 movie = catalog.get(number)
-                if number not in requested and (
+                if number not in requested_set and (
                     not movie.borrower or movie.borrower not in holders
                 ):
                     continue
@@ -981,8 +985,9 @@ class CatalogService:
                 values = movie.to_dict()
                 values["borrower"] = ""
                 replacement = catalog.replace(number, Movie.from_dict(values))
-                append_event(catalog, replacement, action="in", borrower=movie.borrower)
+                events.append((replacement, movie.borrower))
                 updated.append(replacement)
+            append_events(catalog, events, action="in")
             return updated
 
         return self._persist(clear_all)
@@ -1027,11 +1032,13 @@ class CatalogService:
 
         def update(catalog: Catalog) -> str:
             lent = movies_lent_to(catalog, name) if return_movies and name.strip() else []
+            events = []
             for movie in lent:
                 returned = catalog.replace(
                     movie.number, Movie.from_dict({**movie.to_dict(), "borrower": ""})
                 )
-                append_event(catalog, returned, action="in", borrower=movie.borrower)
+                events.append((returned, movie.borrower))
+            append_events(catalog, events, action="in")
             known = {item.casefold() for item in borrowers(catalog)}
             if lent and name.strip().casefold() not in known:
                 return lent[0].borrower  # The name came only from these loans.

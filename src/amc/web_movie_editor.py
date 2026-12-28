@@ -5,6 +5,19 @@ MOVIE_EDITOR_TEXTS = (
     "Discard",
     "Arrange fields",
     "Reset layout",
+    "Layout name",
+    "Saved layouts",
+    "Save layout",
+    "Load layout",
+    "Delete layout",
+    "Layout saved",
+    "Layout unavailable",
+    "Position",
+    "Start new row",
+    "Columns",
+    "Automatic",
+    "Delete “{name}”?",
+    "Replace “{name}”?",
     "Full width",
     "Fit text",
     "Move down",
@@ -14,6 +27,18 @@ MOVIE_EDITOR_TEXTS = (
 
 MOVIE_EDITOR_CSS = """
 .field-layout,.custom-entry.wide {grid-column:1/-1}
+.custom-entry.new-row:not(.wide) {grid-column-start:1}
+.field-layout {min-width:0;align-items:center}
+.field-layout-options:not([hidden]) {display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;width:100%;padding:.55rem;border-radius:.5rem;background:var(--tint)}
+.field-layout-options :is(input,select) {max-width:100%;min-width:0;width:10rem}
+.field-layout-options select:first-child {width:auto}
+.field-layout-options [role=status] {overflow-wrap:anywhere}
+.field-buttons input[inputmode=numeric] {width:4rem}
+.field-buttons input[type=range] {max-width:100%}
+.custom-entry :is(input,textarea,select,label) {min-width:0;max-width:100%}
+.field-buttons {min-width:0;align-items:center}
+.field-buttons button {max-width:100%;white-space:normal;overflow-wrap:anywhere}
+
 .custom-entry {min-width:0;display:grid;align-content:start;gap:.45rem}
 .field-layout,.arranging .field-buttons {display:flex;flex-wrap:wrap;gap:.35rem}
 .field-buttons {display:none}
@@ -110,20 +135,82 @@ MOVIE_EDITOR_SCRIPT = """
       const open = panel.classList.toggle("arranging");
       toggle.setAttribute("aria-pressed", String(open));
       reset.hidden = !open;
+      options.hidden = !open;
     });
     toggle.setAttribute("aria-pressed", "false");
-    const reset = desktopButton(say("Reset layout"), () => {
-      items.sort((a,b) => a.index - b.index);
-      for (const item of items) {
-        item.width.setAttribute("aria-pressed", "false");
-        item.grow?.setAttribute("aria-pressed", "false");
-        item.span.value = 100;
-        if (item.rows) item.rows.value = item.initialRows;
-      }
-      display();
-    });
+    const options = document.createElement("div");
+    options.className = "field-layout-options";
+    options.hidden = true;
+    const columns = document.createElement("select");
+    columns.setAttribute("aria-label",say("Columns"));
+    columns.add(new Option(say("Automatic"),""));
+    for (const n of [1,2,3,4]) columns.add(new Option(say("Columns")+" · "+n,n));
+    columns.onchange = () => display();
+    const reset = desktopButton(say("Reset layout"), () => restore([], ""));
     reset.hidden = true;
-    bar.append(toggle, reset);
+    bar.append(toggle,reset,options);
+    const layoutsKey = key + "-presets";
+    const layouts = () => {
+      const records = desktopPrefs.read(layoutsKey,[]);
+      return Array.isArray(records) ? records.filter(entry => typeof entry?.name === "string" && Array.isArray(entry.fields)) : [];
+    };
+    const chooser = document.createElement("select");
+    chooser.setAttribute("aria-label",say("Saved layouts"));
+    const nameInput = document.createElement("input");
+    nameInput.type = "text";
+    nameInput.maxLength = 64;
+    nameInput.placeholder = say("Layout name");
+    nameInput.setAttribute("aria-label", nameInput.placeholder);
+    const feedback = document.createElement("span");
+    feedback.setAttribute("role","status");
+    function refreshLayouts(name="") {
+      chooser.replaceChildren(new Option(say("Saved layouts"),""));
+      for (const record of layouts()) chooser.add(new Option(record.name,record.name));
+      chooser.value = name;
+      chooseLayout();
+    }
+    function chooseLayout() {
+      nameInput.value = chooser.value;
+      loadLayout.disabled = deleteLayout.disabled = !chooser.value;
+      saveLayout.disabled = !nameInput.value.trim();
+      feedback.textContent = "";
+    }
+    const saveLayout = desktopButton(say("Save layout"),()=>{
+      const name = nameInput.value.trim();
+      if (!name) return;
+      const records = layouts();
+      if (records.some(record => record.name===name) && !confirm(say("Replace “{name}”?",{name}))) return;
+      const next = records.filter(record => record.name!==name);
+      next.push({name,columns:columns.value,fields:display()});
+      desktopPrefs.write(layoutsKey,next);
+      if (JSON.stringify(layouts())!==JSON.stringify(next)) {
+        feedback.textContent = say("Layout unavailable");
+        return;
+      }
+      refreshLayouts(name);
+      feedback.textContent = say("Layout saved");
+    });
+    const loadLayout = desktopButton(say("Load layout"),()=>{
+      const record = layouts().find(record=>record.name===chooser.value);
+      if (record) restore(record.fields,record.columns);
+      else refreshLayouts();
+    });
+    const deleteLayout = desktopButton(say("Delete layout"),()=>{
+      const name = chooser.value;
+      if (!name || !confirm(say("Delete “{name}”?",{name}))) return;
+      desktopPrefs.write(layoutsKey,layouts().filter(record=>record.name!==name));
+      refreshLayouts();
+    });
+    chooser.onchange = chooseLayout;
+    nameInput.oninput = () => { saveLayout.disabled = !nameInput.value.trim(); };
+    nameInput.onkeydown = event => {
+      if (event.key==="Enter" && !event.isComposing) {
+        event.preventDefault();
+        saveLayout.click();
+      }
+    };
+    options.append(columns,chooser,loadLayout,deleteLayout,nameInput,saveLayout,feedback);
+    refreshLayouts();
     panel.querySelector("legend").after(bar);
     let dragged;
     for (const label of panel.querySelectorAll(":scope > label")) {
@@ -173,14 +260,33 @@ MOVIE_EDITOR_SCRIPT = """
       };
       item.up = option("Move up", "↑", () => move(-1));
       item.down = option("Move down", "↓", () => move(1));
-      const config = Array.isArray(saved) && saved.find(value => value?.name === name);
-      function setting(text, active) {
+      item.position = document.createElement("input");
+      item.position.type = "text";
+      item.position.inputMode = "numeric";
+      item.position.setAttribute("aria-label",say("Position")+" · "+title);
+      item.position.onchange = () => {
+        const to = Number(item.position.value)-1;
+        const from = items.indexOf(item);
+        item.position.value = from+1;
+        if (Number.isInteger(to) && to>=0 && to<items.length && to!==from) {
+          move(to-from);
+          item.position.focus();
+        }
+      };
+      item.position.onkeydown = event => {
+        if (event.key==="Enter") {
+          event.preventDefault();
+          item.position.onchange();
+        }
+      };
+      actions.append(say("Position"),item.position);
+      function setting(text) {
         const button = option(text, say(text), () => {
           button.setAttribute("aria-pressed", String(button.getAttribute("aria-pressed") !== "true"));
           display();
           button.focus();
         });
-        button.setAttribute("aria-pressed", String(active === true));
+        button.setAttribute("aria-pressed", "false");
         return button;
       }
       function slider(text, min, max, initial) {
@@ -197,12 +303,13 @@ MOVIE_EDITOR_SCRIPT = """
         input.onchange = () => { display(); input.focus(); };
         return input;
       }
-      item.width = setting("Full width", config?.wide);
-      item.span = slider("Field width", 35, 100, config?.span ?? 100);
+      item.newRow = setting("Start new row");
+      item.width = setting("Full width");
+      item.span = slider("Field width", 35, 100, 100);
       if (label.control.tagName === "TEXTAREA") {
-        item.grow = setting("Fit text", config?.grow);
+        item.grow = setting("Fit text");
         item.initialRows = label.control.rows;
-        item.rows = slider("Field height", 2, 30, config?.rows ?? item.initialRows);
+        item.rows = slider("Field height", 2, 30, item.initialRows);
         label.control.addEventListener("input", () => resize(item));
       }
       box.append(actions, label);
@@ -223,23 +330,45 @@ MOVIE_EDITOR_SCRIPT = """
       resize(item);
     }
     function display() {
+      // Cap the column count while keeping fields usable in a narrow dock.
+      const count = Number(columns.value);
+      panel.style.gridTemplateColumns = count ?
+        "repeat(auto-fit,minmax(min(100%,max(15rem,calc((100% - "+(count-1)*.75+"rem)/"+count+"))),1fr))" : "";
       const preferences = items.map((item, index) => {
         panel.append(item.box);
+        item.position.value = index+1;
         item.up.disabled = index === 0;
         item.down.disabled = index === items.length - 1;
         const wide = item.width.getAttribute("aria-pressed") === "true";
+        const newRow = item.newRow.getAttribute("aria-pressed") === "true";
+        item.newRow.disabled = wide;
         item.box.classList.toggle("wide", wide);
+        item.box.classList.toggle("new-row", newRow);
         applySize(item);
-        return {name:item.name, wide, span:item.span.value, rows:item.rows?.value, grow:item.grow?.getAttribute("aria-pressed") === "true"};
+        return {name:item.name,wide,newRow,span:item.span.value,rows:item.rows?.value,grow:item.grow?.getAttribute("aria-pressed") === "true"};
       });
-      desktopPrefs.write(key, preferences);
+      desktopPrefs.write(key,preferences);
+      desktopPrefs.write(key+"-columns",columns.value);
+      feedback.textContent = "";
       items.forEach(resize);
+      return preferences;
     }
-    if (Array.isArray(saved)) {
-      const order = new Map(saved.map((value,i) => [value?.name,i]));
-      items.sort((a,b) => (order.get(a.name) ?? Infinity) - (order.get(b.name) ?? Infinity));
+    function restore(fields, count) {
+      columns.value = ["1","2","3","4"].includes(count) ? count : "";
+      const config = new Map(fields.map((value,i)=>[value?.name,{...value,order:i}]));
+      for (const item of items) {
+        const field = config.get(item.name);
+        item.width.setAttribute("aria-pressed", String(field?.wide===true));
+        item.newRow.setAttribute("aria-pressed",String(field?.newRow===true));
+        item.grow?.setAttribute("aria-pressed", String(field?.grow===true));
+        item.span.value = field?.span ?? 100;
+        if (item.rows) item.rows.value = field?.rows ?? item.initialRows;
+      }
+      const order = item=>config.get(item.name)?.order ?? (fields.length+item.index);
+      items.sort((a,b)=>order(a)-order(b));
+      display();
     }
-    display();
+    restore(Array.isArray(saved)?saved:[],desktopPrefs.read(key+"-columns",""));
     new MutationObserver(() => items.forEach(resize)).observe(panel, {attributeFilter:["hidden"]});
     const resizeAll = () => items.forEach(resize);
     window.addEventListener("resize", resizeAll);
@@ -282,29 +411,34 @@ function editorTraversal(form, nav, editor, move) {
     if (!link || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
     event.preventDefault();
     if (!editor.dirty()) return move(link,false);
-    const dialog = document.createElement("dialog");
-    dialog.className = "traversal-choice";
-    const title = document.createElement("h2");
-    title.textContent = say("Unsaved changes");
-    dialog.setAttribute("aria-label", title.textContent);
-    const movie = document.createElement("p");
-    movie.textContent = form.dataset.displayTitle;
-    const buttons = document.createElement("div");
-    for (const action of ["Save","Discard","Cancel"]) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.textContent = say(action);
-      button.onclick = () => {
-        dialog.close();
-        if (action !== "Cancel") move(link, action === "Save");
-      };
-      buttons.append(button);
-    }
-    dialog.append(title,movie,buttons);
-    dialog.onclose = () => dialog.remove();
-    document.body.append(dialog);
-    dialog.showModal();
+    chooseMovieDraft(form,save=>move(link,save));
   });
+}
+
+function chooseMovieDraft(form, proceed) {
+  if (document.querySelector(".traversal-choice[open]")) return;
+  const dialog = document.createElement("dialog");
+  dialog.className = "traversal-choice";
+  const title = document.createElement("h2");
+  title.textContent = say("Unsaved changes");
+  dialog.setAttribute("aria-label", title.textContent);
+  const movie = document.createElement("p");
+  movie.textContent = form.dataset.displayTitle;
+  const buttons = document.createElement("div");
+  for (const action of ["Save","Discard","Cancel"]) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = say(action);
+    button.onclick = () => {
+      dialog.close();
+      if (action !== "Cancel") proceed(action === "Save");
+    };
+    buttons.append(button);
+  }
+  dialog.append(title,movie,buttons);
+  dialog.onclose = () => dialog.remove();
+  document.body.append(dialog);
+  dialog.showModal();
 }
 
 async function submitMovieDraft(form) {
@@ -315,6 +449,7 @@ async function submitMovieDraft(form) {
       headers:{"X-AMC-Inline":"1","X-AMC-Dock":"1"},body:values,redirect:"error"});
     if (!response.ok) {
       const doc = new DOMParser().parseFromString(await response.text(),"text/html");
+      showMovieConflict(doc,()=>form.dispatchEvent(new Event("amc-recover")));
       throw Error(doc.querySelector("[role=alert]")?.textContent || say("Could not save changes"));
     }
     const result = await response.json();

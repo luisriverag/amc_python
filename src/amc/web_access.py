@@ -78,6 +78,7 @@ ROUTES: tuple[Route, ...] = (
     *_routes("GET", EDIT, "/manage", "/edit/new", "/edit/{number}", "/edit/{number}/extras"),
     *_routes("GET", EDIT, "/edit/{number}/extras/{position}", "/edit/{number}/extra-values"),
     *_routes("GET", EDIT, *(f"/manage/{name}" for name in _BOTH)),
+    *_routes("GET", EDIT, "/manage/media-files"),
     *_routes("GET", EDIT, "/manage/backup/report", "/manage/backup/download", "/manage/restore"),
     *_routes("GET", EDIT, _SCRIPTS, f"{_SCRIPTS}/versions", f"{_SCRIPTS}/edit"),
     *_routes("POST", OPEN, "/login"),

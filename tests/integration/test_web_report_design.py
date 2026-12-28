@@ -173,3 +173,48 @@ def test_live_report_preserves_width_alignment_and_page_settings(catalog_browser
     page.wait_for_function("document.documentElement.scrollWidth <= innerWidth")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert not errors
+
+
+def test_recover_print_columns_locally(catalog_browser):
+    browser, base = catalog_browser
+    page = browser.new_page(viewport={"width": 412, "height": 850})
+    page.set_default_timeout(6000)
+    page.goto(base + "/reports")
+    legacy = page.locator("[data-legacy-report]")
+    legacy.locator("summary").click()
+    legacy.locator("input").set_input_files(
+        {
+            "name": "legacy.frf",
+            "mimeType": "application/octet-stream",
+            "buffer": b"\x00[FormattedTitle][label:Year][Year][Disks][Size][Missing]"
+            + "[Director]".encode("utf-16le"),
+        }
+    )
+    legacy.locator("button").click()
+    assert "Missing" in legacy.locator("output").inner_text()
+    assert [page.locator(f"[name=report_field{i}]").input_value() for i in range(1, 6)] == [
+        "title",
+        "year",
+        "media_count",
+        "file_size",
+        "director",
+    ]
+    page.locator("[name=typeface]").select_option("serif")
+    page.locator("[name=grid_lines]").check()
+    page.locator("[name=striped]").check()
+    page.get_by_text("Preview report", exact=True).click()
+    page.locator(".sheet").first.wait_for()
+    assert "Missing" not in page.url and "legacy.frf" not in page.url
+    assert "Georgia" in page.locator("body").evaluate("el=>getComputedStyle(el).fontFamily")
+
+
+def test_report_type_and_rules_in_both_formats(tmp_path):
+    service = CatalogService(tmp_path / "movies.json")
+    service.add_many([Movie(title="First"), Movie(title="Second")])
+    with editor_server(service) as request:
+        url = "/print?typeface=mono&grid_lines=1&striped=1&report_field16=title"
+        status, _, page = request(url)
+        assert status == 200 and b"Courier New" in page and b"nth-of-type(even)" in page
+        data = request(url + "&format=rtf")[2]
+        assert rb"\fmodern Courier New" in data and rb"\clbrdrt" in data and rb"\clcbpat2" in data
+        assert request("/print?typeface=bad")[0] == 422

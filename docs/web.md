@@ -248,7 +248,7 @@ Use **Search in** to restrict matching to a movie field, **Whole field only**
 for an exact case-insensitive match, and **Exclude matches** to invert the
 search. These options stay active in sort, page, and movie-detail links.
 **Sort by**, **Group by** and **Random movie** are on the main form.
-**More filters** offers field expressions, up to five sort levels, group options
+**More filters** offers field expressions, up to 64 sort levels, group options
 and movie-number navigation. Grouping and advanced search also
 apply to filtered browser exports. Catalog links preserve the browse settings.
 
@@ -397,7 +397,7 @@ These endpoints use the same editor bearer header.
 | --- | --- |
 | `POST /api/v1/import` | Send a multipart `catalog` upload with `mode` set to `merge` or `replace`. Optional `collision`, `match`, `rows`, `metadata`, `xml_encoding`, `dates`, `delimiter`, `csv_encoding`, `csv_quote`, `csv_extra_separator`, `csv_line_break`, `csv_no_headings`, `pictures`, `extra_pictures`, `no_extras`, `extras_existing`, and `native_encoding` match browser import. Returns a diff, `notes` about the file and a preview token. |
 | `POST /api/v1/import/apply` | Send the token as `{"preview":"..."}`. The token is single-use, expires after ten minutes, and becomes invalid if the catalog changes. |
-| `GET /api/v1/export/{format}` | Download JSON, XML, CSV, HTML, SQL, or native AMC. Use `scope=All`, `Checked`, `Filtered`, or `Selected` with `numbers=1,4`, plus `sort` and `desc`. Add `sort2`, `desc2`, `sort3` and `desc3` to sort by more fields. Filtered downloads accept the movie-list search and view options. |
+| `GET /api/v1/export/{format}` | Download JSON, XML, CSV, HTML, SQL, or native AMC. Use `scope=All`, `Checked`, `Filtered`, or `Selected` with `numbers=1,4`, plus `sort` and `desc`. Add `sort2`, `desc2` and subsequent pairs through `sort64`, `desc64` to break ties. Filtered downloads accept the movie-list search and view options. |
 | `POST /api/v1/backup` | Send `{"name":"before-import"}` to create a named backup. Existing names return 409. |
 | `GET /api/v1/backups` | List named backups. |
 | `POST /api/v1/restore/{name}` | Replace the working catalog with the named backup. No request body is required. |
@@ -462,7 +462,7 @@ clears the entire selection. For up to 250 matches use **Select all matches** ac
 Larger sets up to 25,000 open the [bulk review](web-batch.md) instead. Shift-click a second checkbox to select or clear a range on the page.
 **Select movies** adds checked or unchecked matches across pages. Use **Select
 Whole Group** beside a group heading to include all its movies. Each movie
-counts once even when it belongs to several groups. Individual selection tools accept up to 250 movies. Script previews process 25 movies at a time. Duplicate selection assigns new
+counts once even when it belongs to several groups. Manual selections support up to 25,000 movies for [bulk changes, reports and loans](web-batch.md). Specialized tools such as scripts and pictures retain a 250-movie limit. Script previews process 25 movies at a time. Duplicate selection assigns new
 numbers. **Edit selection fields** opens a form to set multiple fields across all selected
 movies (blank = keep existing). **Bulk field edit** (inline) replaces one shared field with a
 nonempty value. **Export NFO** downloads a ZIP of Kodi `.nfo` files for the selection.
@@ -483,7 +483,7 @@ make a custom field of one. Readers do not see this page.
 **Catalog properties** shows the name, size and format of the file, and changes the owner,
 email, website and description. Choose an XML encoding here to download a copy
 while keeping the original file unchanged. **Renumber movies** gives
-every movie a new number, from any first number. It can sort the catalog by up to five fields first.
+every movie a new number, from any first number. It can sort the catalog by up to 64 fields first.
 **Suggestion lists** and **File name replacements** edit the lists that the movie form and media
 imports use. **Open List** loads a UTF-8 text file of up to 1 MiB into the
 draft. Save to apply it or choose **Save List As** to download the draft.
@@ -499,9 +499,16 @@ the new **Name** and choose **Rename**. The saved values move with the name.
 Confirm before overwriting or deleting a preset. Download a JSON preset and open it on another device
 to reuse it. Export settings can include the template source. Print layouts
 can include a heading, selected columns and poster thumbnails in HTML or RTF.
-Order up to eight standard or custom fields, set the font size and group
-movies by a field. Each group can start on a fresh page.
-Native FreeReport files are unsupported.
+Order up to 16 standard or custom fields, choose a typeface and size,
+toggle grid lines and shade alternate rows. Group movies by a field
+and optionally start each group on a fresh page.
+
+Under **Recover AMC report fields**, choose a local FreeReport file
+(up to 4 MiB) or paste tags such as `[FormattedTitle] [Year] [Director]`.
+Your browser scans for readable tags and lists matches and skipped names.
+Choose **Use matching columns** and check the preview before saving a preset.
+The file stays in the browser. Binary layouts, formulas and page geometry
+cannot be restored. Some files may have no readable tags.
 
 **Preview in background** lets you monitor an import after uploading a file or
 selecting a database, Jellyfin or NFO source. For NFO, Kodi, DVD Profiler
@@ -547,6 +554,11 @@ import, so an old tab cannot apply it.
 **Manage pictures** stores, copies, resizes, relinks or removes the pictures of many movies.
 It reads linked pictures only from [allowed folders](#pictures-in-other-folders). It can also give copied pictures new
 names. The **pictures** export format downloads a ZIP of pictures under names you choose.
+
+On **Manage catalog**, use **Find a tool** to filter by command or section.
+Press Enter to open the first match or use the arrow keys to move through matches.
+Escape returns focus to the search box and a second Escape clears it.
+**Catalog tools** returns from a tool to the directory with your catalog filters.
 
 Use **Manage catalog** for imports, exports, backups, batch picture assignment and clearing,
 duplicate review, catalog health check, NFO folder import, HTML site export, portable archive,
@@ -596,7 +608,7 @@ page that was opened before the last change.
 
 When a save fails, for example because the disk is full, the page says why and keeps your draft.
 
-Exports can be sorted by up to five fields, each with its own direction. You can
+Use **Add priority** to extend the first five rows. Use the arrow buttons to reorder priorities or **Remove all** to reset them. Exports can be sorted by up to 64 fields, each with its own direction. You can
 choose fields for CSV and SQL. The other formats always have every field they can
 hold. CSV exports take any single character as separator or quote, and **Add the
 Extras** writes a column for each field of the Extras. **Stop spreadsheet formulas** puts an
@@ -770,9 +782,12 @@ keyboard is open. Numeric fields request a number keypad.
 If a value fails validation, the editor shows the error and keeps the
 submitted fields in place so you can correct them and save again.
 If the catalog cannot be written, the same draft is available for retry.
-If the movie has changed since you opened it, copy the edits you want to
-keep from **Submitted draft**, then open the current movie in a new tab to
-review and apply them.
+If another editor saved changes first, compare the current values with
+**Submitted draft**. Check the fields you want to restore and choose
+**Review selected edits**. Unchecked fields retain the latest values.
+The editor checks the revision again and opens an unsaved draft. Verify
+it before saving. If the record changes again or a custom field definition
+no longer matches, use the copyable draft to reconcile the changes manually.
 If the movie has been deleted, the submitted draft is still available to
 copy and the catalog stays as it is. The same copyable draft appears when
 the catalog is temporarily unavailable for editing.
@@ -875,7 +890,7 @@ If the server needs a proxy to reach the internet, start it with
 Open **Print reports** from the catalog. Choose Catalog, Loans or Details,
 then English, Spanish or French. The report starts with the whole catalog.
 Under **Movies**, choose checked movies, the filter you came from, or movies by
-number. Choose up to five sort fields if needed, each with its own direction. Landscape changes the print orientation. Use the
+number. Choose up to 64 sort fields if needed, each with its own direction. Landscape changes the print orientation. Use the
 preview toolbar to jump between pages, zoom, fit the paper to the window
 or download RTF. Page Up and Page Down move one sheet at a time. Home and End
 jump to the first and last sheets. Print or save a PDF through the browser. The browser’s

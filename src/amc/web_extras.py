@@ -690,6 +690,7 @@ function openExtras(id,add=false) {
   dialog.oncancel=event=>{event.preventDefault();close.click();};
   dialog.onclose=()=>{
     window.removeEventListener("beforeunload",warn);
+    body.dispatchEvent(new Event("amc-dispose"));
     dialog.remove();
     if(changed){
       const dock=document.querySelector("aside.movie-dock");
@@ -716,15 +717,21 @@ function openExtras(id,add=false) {
       drafts.clear();
       full.href=target.href;
       title.textContent=say("Extras")+" · #"+target.pathname.split("/")[2];
-      const back=content.querySelector("a[href='/edit/"+target.pathname.split("/")[2]+"']");
+      const back=[...content.querySelectorAll("a[href]")].find(a=>a.pathname==="/edit/"+target.pathname.split("/")[2]);
       back?.parentElement.remove();
       for(const field of content.querySelectorAll("input[list]")) field.setAttribute("list","extra-"+field.getAttribute("list"));
       for(const list of content.querySelectorAll("datalist")) list.id="extra-"+list.id;
       const next=document.createElement("section");
       next.append(...content.childNodes);
+      body.dispatchEvent(new Event("amc-dispose"));
       body.replaceWith(next);
       body=next;
       setupExtras(body);
+      setupMediaTools(body);
+      enhancePictures(body);
+      for (const img of body.querySelectorAll("a[href^='/poster/'] img")) {
+        img.closest("a").after(desktopButton(say("Copy picture"),()=>copyCatalogPicture(img)));
+      }
       dialog.scrollTop=0;
       if(add) body.querySelector("#add-extra")?.scrollIntoView();
       add=false;
@@ -738,7 +745,7 @@ function openExtras(id,add=false) {
   };
   dialog.onclick=event=>{
     const link=event.target.closest("a[href]");
-    if(!link || link===full || link.hasAttribute("download") || event.ctrlKey || event.metaKey) return;
+    if(event.defaultPrevented || !link || link===full || link.hasAttribute("download") || event.ctrlKey || event.metaKey) return;
     if(link.origin===location.origin && /^\/edit\/\d+\/extras(?:\/\d+)?$/.test(link.pathname)){
       event.preventDefault();
       if(discard()) load(link.href);

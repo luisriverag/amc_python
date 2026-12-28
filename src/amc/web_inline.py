@@ -148,6 +148,7 @@ function editCatalogCell(row, cell = row?.querySelector("td[data-cell=title]") |
         return;
       }
       const page = new DOMParser().parseFromString(await response.text(), "text/html");
+      showMovieConflict(page,()=>window.removeEventListener("beforeunload",warn));
       issue.textContent = page.querySelector("[role=alert]")?.textContent || say("Could not save changes");
     } catch { issue.textContent = say("Could not save changes"); }
     save.disabled = cancel.disabled = input.readOnly = false;

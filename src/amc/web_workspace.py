@@ -290,8 +290,13 @@ function decorateCatalog(workspace) {
   for (const link of workspace.querySelectorAll(".catalog-tools a")) {
     const path = paths[link.pathname.split("/").pop()];
     if (path) prependIcon(link,path);
+    else if(workspace.hasAttribute("data-tool-home"))
+      prependIcon(link,link.closest("section")===workspace.querySelector("section:last-child")?
+        "M3 7h8m4 0h6M3 17h3m4 0h11 M11 4h4v6h-4z M6 14h4v6H6z":
+        "M3 6h7l2 2h9v12H3z M3 11h18");
   }
   const filters = workspace.querySelector(".catalog-filters");
+  if (!filters) return;
   const layoutIcons = {
     Table:"M3 4h18v16H3z M3 9h18 M3 14h18 M9 9v11",
     Details:"M3 4h18v16H3z M11 4v16 M5 9h4m-4 4h4m-4 4h4 M13 8h6m-6 4h5",

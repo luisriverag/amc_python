@@ -5,6 +5,7 @@ import shutil
 import pytest
 from test_access_table import web_server
 from test_web_editor import editor_server, login
+from test_web_table_browser import catalog_browser as catalog_browser
 
 from amc.application import CatalogService
 from amc.model import Movie
@@ -158,3 +159,27 @@ def test_picture_and_record_popup_without_poster_column(tmp_path):
         popup.get_by_text("Search on the web", exact=True).click()
         page.locator("#search-sites").wait_for()
         browser.close()
+
+
+def test_find_catalog_tools_on_mobile(catalog_browser):
+    browser, base = catalog_browser
+    page = browser.new_page(viewport={"width": 375, "height": 800})
+    page.set_default_timeout(5000)
+    page.goto(base + "/login")
+    page.locator("[name=secret]").fill("test-editor-secret")
+    page.locator("[name=secret]").press("Enter")
+    page.wait_for_url(base + "/")
+    page.goto(base + "/manage?size=25")
+    search = page.locator(".tool-search input")
+    search.fill("duplicates")
+    assert page.locator(".tool-search output").inner_text().startswith("1 /")
+    assert page.evaluate("document.documentElement.scrollWidth") <= 375
+    search.press("ArrowDown")
+    assert page.evaluate("document.activeElement.pathname") == "/manage/duplicates"
+    page.keyboard.press("Escape")
+    assert search.evaluate("el=>el===document.activeElement")
+    search.press("Enter")
+    page.wait_for_url(base + "/manage/duplicates?size=25")
+    page.locator("header.manage-title a.all-tools").click()
+    page.wait_for_url(base + "/manage?size=25")
+    page.close()

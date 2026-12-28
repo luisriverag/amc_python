@@ -2,7 +2,7 @@ import pytest
 
 from amc.application import CatalogService
 from amc.model import Movie
-from amc.sorting import format_sort, parse_sort, sort_by_keys
+from amc.sorting import MAX_SORT_FIELDS, format_sort, parse_sort, sort_by_keys
 from amc.storage import load
 
 
@@ -24,7 +24,9 @@ def test_sort_text_is_checked():
         ("custom", True),
     )
     assert format_sort(parse_sort("custom:Shelf:desc,year")) == "custom:Shelf:desc,year"
-    for text in ("a,b,c,d,e,f", "title,title:desc"):
+    levels = ",".join(f"custom:Field{i}" for i in range(MAX_SORT_FIELDS))
+    assert len(parse_sort(levels)) == MAX_SORT_FIELDS
+    for text in (levels + ",title", "title,title:desc"):
         with pytest.raises(ValueError):
             parse_sort(text)
 

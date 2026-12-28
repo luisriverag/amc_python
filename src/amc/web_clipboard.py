@@ -216,7 +216,7 @@ TEXTS = (
     "Paste Selected Fields",
     "Dock editor",
     "Save and next",
-    "Discard changes?",
+    "Resize editor",
     "Copied",
     "Current",
     "Apply Selected",
@@ -243,21 +243,33 @@ CSS = """
 .movie-dock .editor-traversal {margin:0;flex:1 1 100%;justify-content:space-between}
 .movie-dock .editor-actions :is([data-dock-extras],button[type=button]:not(#field-go)) {color:var(--accent);background:var(--paper);border-color:var(--line)}
 @media(max-width:850px) {
+  #catalog-keyboard .movie-strip:has([data-tool=dock]) {display:flex;flex-wrap:nowrap;gap:.3rem}
+  #catalog-keyboard .movie-strip:has([data-tool=dock]) button:not([data-tool=previous],[data-tool=next],[data-tool=dock]) {display:none}
+  #catalog-keyboard .movie-strip strong {min-width:0;flex:1}
+  #catalog-keyboard .movie-strip button {flex:none;min-height:44px;min-width:44px}
   aside.movie-dock .editor-actions {position:static}
   aside.movie-dock .editor-traversal {flex-wrap:nowrap;overflow-x:auto}
   aside.movie-dock .editor-traversal a {white-space:nowrap}
 }
-aside.movie-dock {position:fixed;inset:0 0 0 auto;overflow:auto;z-index:50;width:min(42vw,44rem)}
+aside.movie-dock {position:fixed;inset:0 0 0 auto;overflow:auto;z-index:50;width:var(--movie-dock-width,42vw)}
+aside.movie-dock {overscroll-behavior:contain}
+.movie-dock-grip {position:fixed;z-index:4;right:var(--movie-dock-width,42vw);top:0;width:1rem;height:100dvh;
+  transform:translateX(50%);cursor:col-resize;touch-action:none;display:grid;place-items:center}
+.movie-dock-grip::after {content:"";height:4rem;width:.35rem;background:var(--muted);border-radius:.5rem}
+.movie-dock-grip:is(:hover,:focus-visible)::after {background:var(--action)}
 @media(min-width:851px) {
-  body:has(aside.movie-dock) {margin-right:min(42vw,44rem)}
+  body:has(aside.movie-dock) {margin-right:var(--movie-dock-width,42vw)}
   body:has(aside.movie-dock) .catalog-workspace {grid-template-columns:minmax(0,1fr)}
   body:has(aside.movie-dock) .catalog-workspace :is(.catalog-preview,.preview-handle,#catalog-tools) {display:none}
   body:has(aside.movie-dock) .catalog-workspace .catalog-split {grid-template-columns:minmax(0,1fr)}
 }
 @media(max-width:850px) {
-  aside.movie-dock {inset:auto 0 0;width:100%;height:55dvh;border-top:1px solid var(--line)}
-  body:has(aside.movie-dock) {padding-bottom:55dvh}
-  body:has(aside.movie-dock) #catalog-keyboard :is(tr,article.card) {scroll-margin-bottom:55dvh}
+  .movie-dock-grip {right:0;top:auto;bottom:var(--movie-dock-height,55dvh);width:100%;height:1.75rem;
+    transform:translateY(50%);cursor:row-resize}
+  .movie-dock-grip::after {height:.35rem;width:4rem}
+  aside.movie-dock {inset:auto 0 0;width:100%;height:var(--movie-dock-height,55dvh);border-top:1px solid var(--line)}
+  body:has(aside.movie-dock) {padding-bottom:var(--movie-dock-height,55dvh)}
+  body:has(aside.movie-dock) #catalog-keyboard :is(tr,article.card) {scroll-margin-bottom:var(--movie-dock-height,55dvh)}
 }
 .movie-dock .editor-actions {position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;gap:.45rem}
 .movie-dock .editor-actions [role=alert] {width:100%;overflow-wrap:anywhere}
@@ -271,6 +283,62 @@ aside.movie-dock {position:fixed;inset:0 0 0 auto;overflow:auto;z-index:50;width
 """
 
 SCRIPT = """
+function resizeMovieDock(dock,form) {
+  const grip = document.createElement("div");
+  grip.className = "movie-dock-grip";
+  grip.tabIndex = 0;
+  grip.setAttribute("role","separator");
+  grip.setAttribute("aria-label",say("Resize editor"));
+  grip.title = say("Resize editor");
+  dock.prepend(grip);
+  const narrow = matchMedia("(max-width:850px)");
+  let key, min, max, initial, value;
+  function paint(next,save=false) {
+    value = Math.max(min, Math.min(max,Math.round(next)));
+    document.body.style.setProperty("--movie-"+key,value+(narrow.matches?"dvh":"vw"));
+    grip.setAttribute("aria-valuenow",value);
+    grip.setAttribute("aria-valuetext",value+"%");
+    if (save) desktopPrefs.write(key,value);
+  }
+  function restore() {
+    const phone = narrow.matches;
+    key = phone ? "dock-height" : "dock-width";
+    [min,max,initial] = phone ? [35,85,55] : [32,65,42];
+    grip.setAttribute("aria-orientation",phone?"horizontal":"vertical");
+    grip.setAttribute("aria-valuemin",min);
+    grip.setAttribute("aria-valuemax",max);
+    const saved = desktopPrefs.read(key, initial);
+    paint(Number.isFinite(saved) ? saved : initial);
+  }
+  restore();
+  narrow.addEventListener("change",restore);
+  form.addEventListener("dispose",()=>narrow.removeEventListener("change",restore));
+  grip.ondblclick = () => paint(initial,true);
+  grip.onkeydown = event => {
+    const step = event.shiftKey ? 1 : 5;
+    const increase = narrow.matches ? "ArrowUp" : "ArrowLeft";
+    const decrease = narrow.matches ? "ArrowDown" : "ArrowRight";
+    const next = {[increase]:value+step,[decrease]:value-step,Home:min,End:max,Enter:initial}[event.key];
+    if (typeof next !== "number") return;
+    event.preventDefault();
+    paint(next,true);
+  };
+  grip.onpointerdown = event => {
+    if (!event.isPrimary || event.button!==0) return;
+    const start = value;
+    grip.setPointerCapture(event.pointerId);
+    grip.onpointermove = move => {
+      const delta = narrow.matches ? (event.clientY-move.clientY)/innerHeight : (event.clientX-move.clientX)/innerWidth;
+      paint(start+delta*100);
+    };
+    grip.onpointercancel = () => paint(start);
+    grip.onlostpointercapture = () => {
+      grip.onpointermove = null;
+      paint(value,true);
+    };
+  };
+}
+
 function setupMovieClipboard(add, button, batch, activeId, strip, titles) {
   const csrf = document.querySelector("form[action='/logout'] input[name=csrf]")?.value;
   if (!csrf || !document.querySelector("#catalog-tools")) return;
@@ -305,6 +373,10 @@ function setupMovieClipboard(add, button, batch, activeId, strip, titles) {
       for (const [name,revision] of batch.movieSelection()) {
         data.set(name,revision);
         count++;
+      }
+      if (count>Number(batch.dataset.scripts)) {
+        alert(say("Select up to {count} movies at once.",{count:batch.dataset.scripts}));
+        return;
       }
       if (!count) {
         const name = "select_" + activeId();
@@ -394,11 +466,11 @@ function setupMovieClipboard(add, button, batch, activeId, strip, titles) {
   main.addEventListener("keydown",event=>{
     if (pane && event.key === "Escape" && event.target.closest("a[id^=movie-]")) {
       event.preventDefault();
-      if (!guard || guard()) closeDock();
+      if (!guard || guard(closeDock)) closeDock();
     }
   });
   main.addEventListener("amc-before-activate",event=>{
-    if (guard && !guard()) event.preventDefault();
+    if (guard && !guard(event.detail,event.target)) event.preventDefault();
   });
   main.addEventListener("amc-activate",()=>{
     if (pane || loading) open(activeId(),false);
@@ -432,6 +504,7 @@ function setupMovieClipboard(add, button, batch, activeId, strip, titles) {
     dialog.setAttribute("aria-label",heading);
     dialog.replaceChildren(element("h2",heading),form);
     if (!dialog.isConnected) document.body.append(dialog);
+    resizeMovieDock(dialog,form);
     dialog.scrollTop = 0;
     const actions = form.querySelector(".editor-actions");
     const next = element("button",say("Save and next"));
@@ -443,6 +516,7 @@ function setupMovieClipboard(add, button, batch, activeId, strip, titles) {
     issue.setAttribute("role","alert");
     actions.append(next,button(say("Cancel"),cancel),issue);
     const editor = setupMovieForm(form.querySelector("#field-finder"));
+    setupMediaTools(form);
     const extras = button(say("Extras"),()=>openExtras(id));
     dialog.canOpenExtras=()=>{
       if (busy || editor.dirty()) {
@@ -455,17 +529,38 @@ function setupMovieClipboard(add, button, batch, activeId, strip, titles) {
     actions.insertBefore(extras,issue);
     let busy = false;
     editorTraversal(form, nav, editor, navigate);
-    guard = () => {
-      if (busy || (editor.dirty() && !confirm(say("Discard changes?")))) return false;
+    function dispose() {
       editor.dispose();
       dialog.replaceChildren();
       guard = null;
-      return true;
+    }
+    guard = (resume,row) => {
+      if (busy) return false;
+      if (!editor.dirty()) {
+        dispose();
+        return true;
+      }
+      chooseMovieDraft(form,save=>{
+        if (!save) {
+          dispose();
+          resume();
+          return;
+        }
+        const title = row?.querySelector("a[id^=movie-]");
+        if (!title) return navigate(null,true);
+        const destination = new URL("/edit/"+title.id.split("-")[1], location.href);
+        destination.search = batch.elements.catalog_query.value;
+        if (title.dataset.rowGroup) destination.searchParams.set("row_group",title.dataset.rowGroup);
+        navigate(destination,true);
+      });
+      return false;
     };
     function cancel() {
-      if (!guard?.()) return;
-      closeDock();
-      current?.focus({preventScroll:true});
+      const close = () => {
+        closeDock();
+        current?.focus({preventScroll:true});
+      };
+      if (guard?.(close)) close();
     }
     dialog.onkeydown = event => {
       if (event.key === "Escape" && !event.isComposing) {

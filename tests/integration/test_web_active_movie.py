@@ -78,12 +78,13 @@ def test_dock_protects_unsaved_edits(movie_workspace, layout):
     pane = page.locator(".movie-dock")
     assert "Only original" in pane.locator("h2").inner_text()
     pane.locator("[name=original_title]").fill("Draft")
-    page.once("dialog", lambda dialog: dialog.dismiss())
+    prompt = page.locator(".traversal-choice")
     page.locator("#movie-2").click()
+    prompt.get_by_text("Cancel").click()
     assert pane.locator("[name=original_title]").input_value() == "Draft"
     assert page.locator(".active-movie #movie-1").is_visible()
-    page.once("dialog", lambda dialog: dialog.accept())
     page.locator("#movie-2").click()
+    prompt.get_by_text("Discard").click()
     page.wait_for_selector(".movie-dock[data-number='2'] [name=title]")
     assert pane.locator("[name=title]").input_value() == "Second"
     pane.get_by_text("Cancel").click()
@@ -190,3 +191,50 @@ def test_traverse_dirty_movie(movie_workspace, docked):
     form.locator("[rel=next]").click()
     page.locator(".editor-form [name=title][value='Episode 50']").wait_for()
     assert "desc=1" in page.url and "q=Episode" in page.url
+
+
+def test_dirty_dock_row_and_keyboard_save(movie_workspace):
+    page, base = movie_workspace
+    page.goto(base + "/?layout=Details")
+    page.locator("[data-tool=dock]").click()
+    pane = page.locator(".movie-dock")
+    pane.locator("[name=original_title]").fill("Revised")
+    page.locator("#movie-1").press("ArrowDown")
+    prompt = page.locator(".traversal-choice")
+    prompt.get_by_text("Save", exact=True).click()
+    page.locator(".movie-dock[data-number='2']").wait_for()
+    assert page.locator("#movie-1").inner_text() == "Revised"
+    pane.locator("[name=title]").fill("Another draft")
+    page.locator("#movie-3").click()
+    prompt.press("Escape")
+    assert pane.locator("[name=title]").input_value() == "Another draft"
+    pane.locator("[name=title]").press("Escape")
+    prompt.get_by_text("Discard").click()
+    assert not pane.count()
+
+
+def test_resizable_editor_remembers_desktop_and_phone(movie_workspace):
+    page, base = movie_workspace
+    page.goto(base + "/")
+    page.locator("[data-tool=dock]").click()
+    grip = page.get_by_role("separator", name="Resize editor")
+    grip.press("ArrowLeft")
+    assert grip.get_attribute("aria-valuenow") == "47"
+    page.set_viewport_size({"width": 380, "height": 740})
+    page.locator(".movie-dock-grip[aria-orientation=horizontal]").wait_for()
+    assert grip.get_attribute("aria-valuenow") == "55"
+    bounds = grip.bounding_box()
+    page.mouse.move(160, bounds["y"] + bounds["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(160, bounds["y"] + bounds["height"] / 2 - 74)
+    page.mouse.up()
+    assert grip.get_attribute("aria-valuenow") == "65"
+    assert page.locator("aside.movie-dock").evaluate("el=>el.scrollWidth <= el.clientWidth")
+    page.reload()
+    page.locator("[data-tool=dock]").click()
+    assert grip.get_attribute("aria-valuenow") == "65"
+    page.set_viewport_size({"width": 1280, "height": 820})
+    page.locator(".movie-dock-grip[aria-orientation=vertical]").wait_for()
+    assert grip.get_attribute("aria-valuenow") == "47"
+    grip.press("Enter")
+    assert grip.get_attribute("aria-valuenow") == "42"

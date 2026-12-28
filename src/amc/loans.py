@@ -209,21 +209,36 @@ def append_event(
     timestamp: datetime | None = None,
 ) -> LoanEvent:
     """Append an event after validating all existing history entries."""
+    return append_events(catalog, [(movie, borrower)], action=action, timestamp=timestamp)[0]
+
+
+def append_events(
+    catalog: Catalog,
+    changes: list[tuple[Movie, str]],
+    *,
+    action: Literal["out", "in"],
+    timestamp: datetime | None = None,
+) -> list[LoanEvent]:
+    """Record a single transaction, validating and writing the existing history once."""
+    if not changes:
+        return []
     moment = timestamp or datetime.now(timezone.utc)
     if not isinstance(moment, datetime):
         raise TypeError("loan history timestamp must be a datetime")
     if moment.tzinfo is None:
         raise ValueError("loan history timestamp must include a timezone")
-    event = LoanEvent(
-        timestamp=moment.isoformat(),
-        action=action,
-        movie_number=movie.number,
-        media_label=movie.media_label,
-        title=movie.display_title(),
-        borrower=borrower,
-    )
-    event.validate()
+    added = []
+    for movie, borrower in changes:
+        event = LoanEvent(
+            timestamp=moment.isoformat(),
+            action=action,
+            movie_number=movie.number,
+            media_label=movie.media_label,
+            title=movie.display_title(),
+            borrower=borrower,
+        )
+        event.validate()
+        added.append(event)
     events = history(catalog)
-    events.append(event)
-    catalog.metadata[METADATA_KEY] = [item.to_dict() for item in events]
-    return event
+    catalog.metadata[METADATA_KEY] = [item.to_dict() for item in (*events, *added)]
+    return added

@@ -12,11 +12,12 @@ from http.cookies import CookieError, SimpleCookie
 from urllib.parse import parse_qs, urlencode
 
 from .media_import import MEDIA_FIELDS
+from .sorting import SORT_LEVELS
 
 _LIMIT = 3000
 _YEAR = 365 * 24 * 3600
 SORT_SETTINGS = tuple(
-    f"{name}{suffix}" for suffix in ("", "2", "3", "4", "5") for name in ("sort", "descending")
+    f"{name}{suffix}" for suffix in ("", *SORT_LEVELS) for name in ("sort", "descending")
 )
 REMEMBERED = {
     "export": (
@@ -57,7 +58,12 @@ def read_choices(header: str, form_name: str) -> dict[str, str]:
         value = cookies[f"amc_{form_name}"].value
         if len(value) > _LIMIT:
             return {}
-        stored = parse_qs(value, keep_blank_values=True, max_num_fields=60, errors="strict")
+        stored = parse_qs(
+            value,
+            keep_blank_values=True,
+            max_num_fields=max(60, len(REMEMBERED[form_name]) + 1),
+            errors="strict",
+        )
     except (CookieError, KeyError, ValueError):
         return {}
     known = (*REMEMBERED[form_name], _SAVED)

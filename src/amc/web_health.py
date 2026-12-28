@@ -5,11 +5,14 @@ from __future__ import annotations
 import base64
 import binascii
 import hashlib
+import io
 import os
 import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path, PureWindowsPath
+
+from PIL import Image, ImageOps
 
 from . import web_html as html
 from .catalog import Catalog
@@ -231,6 +234,17 @@ def repairs(
     return plan
 
 
+def thumbnail(data: bytes, digest: bytes) -> bytes:
+    """Only show the image reviewed in this editor's preview."""
+    if hashlib.sha256(data).digest() != digest:
+        raise ValueError("The picture files changed. Preview the changes again.")
+    output = io.BytesIO()
+    with Image.open(io.BytesIO(data)) as original:
+        original.thumbnail((240, 240))
+        ImageOps.exif_transpose(original).convert("RGB").save(output, "JPEG", quality=83)
+    return output.getvalue()
+
+
 def review(plan: Repairs, catalog: Catalog, csrf: str, token: str) -> str:
     body = (
         f"<p>Matching covers: <b>{len(plan.matches)}</b> · "
@@ -246,7 +260,8 @@ def review(plan: Repairs, catalog: Catalog, csrf: str, token: str) -> str:
     for number, (path, _) in plan.matches.items():
         movie = catalog.get(number)
         rows.append(
-            f"<tr><td><label><input type='checkbox' name='link_{number}' value='1' checked> "
+            f"<tr><td><img loading='lazy' alt='' src='/manage/health?thumbnail={number}&amp;preview={token}'></td>"
+            f"<td><label><input type='checkbox' name='link_{number}' value='1' checked> "
             f"#{number} {html.escape(shown_title(movie))}</label></td>"
             f"<td>{html.escape(movie.picture)}</td><td>{html.escape(str(path))}</td></tr>"
         )
@@ -254,9 +269,81 @@ def review(plan: Repairs, catalog: Catalog, csrf: str, token: str) -> str:
         "/manage/health",
         csrf,
         f"<input type='hidden' name='preview' value='{token}'>"
-        "<div class='table-scroll'><table><thead><tr><th>Movie</th>"
+        "<div class='table-scroll'><table><thead><tr><th>Picture</th><th>Movie</th>"
         "<th>Current link</th><th>Replacement</th></tr></thead><tbody>"
         + "".join(rows)
         + "</tbody></table></div>"
         "<button name='action' value='apply_links'>Apply selected repairs</button> " + back,
+        attributes="class='link-repairs'",
     )
+
+
+TEXTS = (
+    "Select visible",
+    "Clear visible",
+    "Invert visible",
+    "Filter repairs",
+    "Selected",
+    "Visible",
+)
+CSS = """
+.repair-tools {display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;margin-block:.6rem}
+.repair-tools output {font-weight:600}
+.link-repairs table {width:100%;table-layout:fixed}
+.link-repairs th:first-child {width:6rem}
+.link-repairs td {overflow-wrap:anywhere;white-space:normal}
+.link-repairs tr:has(input:checked) td {background:var(--tint)}
+.link-repairs img {width:5rem;height:6.5rem;object-fit:contain}
+@media(max-width:680px){
+  .link-repairs :is(table,tbody) {display:block}
+  .link-repairs thead {position:absolute;width:1px;height:1px;overflow:hidden}
+  .link-repairs tr {display:grid;grid-template-columns:6rem minmax(0,1fr);margin-block:.5rem;border:1px solid var(--line)}
+  .link-repairs tr[hidden] {display:none}
+  .link-repairs td:first-child {grid-row:span 3}
+  .link-repairs td:nth-child(n+3)::before {content:attr(data-heading) " · ";font-weight:bold}
+}
+"""
+SCRIPT = """
+for (const form of document.querySelectorAll(".link-repairs")) {
+  const panel = document.createElement("div"), output=document.createElement("output");
+  const rows=[...form.querySelectorAll("tbody tr")];
+  const apply=form.querySelector("[value=apply_links]");
+  const search=document.createElement("input");
+  panel.className="repair-tools";
+  search.type="search";
+  search.placeholder=say("Filter repairs");
+  search.setAttribute("aria-label",search.placeholder);
+  const box=row=>row.querySelector("input");
+  function refresh(){
+    const filter=search.value.toLowerCase().trim();
+    let selected=0,visible=0,outside=0;
+    for(const row of rows){
+      row.hidden=!row.textContent.toLowerCase().includes(filter);
+      if(!row.hidden) visible++;
+      if(box(row).checked) {
+        selected++;
+        if(row.hidden) outside++;
+      }
+    }
+    output.textContent=say("Selected")+" "+selected+" / "+rows.length+" · "+say("Visible")+" "+visible;
+    if(outside) output.textContent+=" · "+say("{count} out of view",{count:outside});
+    apply.disabled=!selected;
+  }
+  panel.append(search);
+  for (const [label,change] of [["Select visible",()=>true],["Clear visible",()=>false],["Invert visible",checked=>!checked]]) {
+    panel.append(desktopButton(say(label),()=>{
+      for(const row of rows) if(!row.hidden) box(row).checked=change(box(row).checked);
+      refresh();
+    }));
+  }
+  panel.append(output);
+  form.querySelector(".table-scroll").before(panel);
+  for(const td of form.querySelectorAll("tbody td:nth-child(n+3)")) {
+    td.dataset.heading=form.querySelector("thead tr").cells[td.cellIndex].textContent;
+  }
+  search.oninput=refresh;
+  search.onkeydown=event=>{if(event.key==="Enter") event.preventDefault();};
+  form.addEventListener("change",refresh);
+  refresh();
+}
+"""

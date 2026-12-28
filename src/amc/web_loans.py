@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from urllib.parse import urlencode
 
+from . import web_batch
 from . import web_html as html
 from .application import CatalogService
 from .catalog import sort_movies
@@ -163,6 +164,7 @@ def loans_page(
     movie_sort: str = "",
     loan_sort: str = "",
     borrower_sort: str = "name",
+    reviewed: list[int] | None = None,
 ) -> str:
     """Show who has what. Editors also get the forms that change it."""
     state = dict(
@@ -183,6 +185,8 @@ def loans_page(
         counts.reverse()
     lent = service.movies_lent_to(borrower)
     chosen = set(checkin.split(",")) if csrf and checkin else set()
+    if checkin.startswith("review-"):
+        chosen = set(map(str, reviewed or []))
     if chosen:
         lent = [movie for movie in lent if str(movie.number) in chosen]
     lent = _sorted(lent, loan_sort)
@@ -229,14 +233,16 @@ def loans_page(
         table += pager
         if csrf:
             key = form_revision((scope, borrower.casefold(), checkin))
+            initial = ",".join(str(m.number) for m in lent) if chosen else ""
             table = post_form(
                 "/manage/loans",
                 csrf,
                 _hidden(borrower)
+                + file_mark(service.file_revision)
                 + f"<div style='flex-basis:100%;min-width:0'>{table}</div>"
                 + _group_boxes()
                 + "<button name='action' value='in'>Check in selected movies</button>",
-                attributes=f"id='loan-checkin' data-selection='{key}'",
+                attributes=f"id='loan-checkin' data-selection='{key}' data-initial='{initial}'",
             )
         body += table
     else:
@@ -250,12 +256,13 @@ def loans_page(
             csrf,
             counts,
             borrower,
-            numbers,
+            ",".join(map(str, reviewed or [])) if numbers.startswith("review-") else numbers,
             file_mark(service.file_revision),
             picker,
             form_revision((scope, numbers)),
+            reviewed=numbers.startswith("review-"),
         )
-    return body + "<p><a href='/loan-history'>Loan history</a></p>"
+    return f"<div id='loan-workspace' data-max='{web_batch.MAX_MATCHES}'>{body}</div><p><a href='/loan-history'>Loan history</a></p>"
 
 
 def _edit_forms(
@@ -266,6 +273,8 @@ def _edit_forms(
     mark: str,
     picker: str,
     key: str,
+    *,
+    reviewed: bool,
 ) -> str:
     options = "".join(f"<option value='{html.escape(name, quote=True)}'>" for name, _ in counts)
     check_out = post_form(
@@ -278,7 +287,8 @@ def _edit_forms(
         + f"<datalist id='loan-borrowers'>{options}</datalist>"
         + _group_boxes()
         + "<button name='action' value='out'>Check out</button>",
-        attributes=f"id='loan-checkout' data-selection='{key}'",
+        attributes=f"id='loan-checkout' data-selection='{key}'"
+        + (" data-reviewed" if reviewed else ""),
     )
     add = post_form(
         "/manage/loans",
@@ -312,20 +322,33 @@ def change_loans(service: CatalogService, form: Mapping[str, str]) -> str:
     }
     if action in {"out", "remove"}:
         check_file_mark(form, service.file_revision)
+    packed = web_batch.packed_selection(service, form) if "picked_numbers" in form else []
     if action == "in":
         names = [name.removeprefix("in_") for name in form if name.startswith("in_")]
-        if not names:
+        if not names and not packed:
             raise ValueError("Select the movies to check in.")
-        returned = movie_numbers(",".join(names))
-        shown_as = {movie.number: movie_revision(movie) for movie in service.movies_lent_to("")}
-        for number in returned:
-            # A number can belong to another movie or borrower since the page was opened.
-            if form.get(f"in_{number}") not in {"1", shown_as.get(number)}:
+        returned = packed or movie_numbers(",".join(names))
+        if packed:
+            available = {m.number for m in service.movies_lent_to(shown)}
+            if not available.issuperset(packed):
                 raise ValueError("A movie changed. Reload the page and select the movies again.")
+        else:
+            for number in returned:
+                # A number can belong to another movie or borrower since the page was opened.
+                movie = service.catalog.get(number)
+                if not movie.borrower or form.get(f"in_{number}") not in {
+                    "1",
+                    movie_revision(movie),
+                }:
+                    raise ValueError(
+                        "A movie changed. Reload the page and select the movies again."
+                    )
         service.check_in_many(returned, **groups)
     elif action == "out":
         picks = [name.removeprefix("pick_") for name in form if name.startswith("pick_")]
-        numbers = movie_numbers(",".join([form.get("numbers", ""), *picks]))
+        numbers = movie_numbers(",".join([form.get("numbers", ""), *picks, *map(str, packed)]))
+        if len(numbers) > web_batch.MAX_MATCHES:
+            raise ValueError("Too many movies selected.")
         known = {movie.number for movie in service.catalog}
         if missing := [str(number) for number in numbers if number not in known]:
             raise ValueError(f"These movies do not exist: {', '.join(missing[:10])}.")
@@ -368,60 +391,120 @@ LOAN_CSS = """
 """
 
 LOAN_SCRIPT = r"""
-for (const form of document.querySelectorAll("#loan-checkin,#loan-checkout")) {
-  const checkout=form.id==="loan-checkout";
-  const prefix=checkout?"pick_":"in_";
-  const boxes=[...form.elements].filter(el=>el.type==="checkbox" && el.name.startsWith(prefix));
-  const key="amc-"+form.id;
-  const scope=form.dataset.selection;
-  const selected=new Map();
-  // Keep only identifiers and revision digests in this tab, never names or titles.
-  // Leave room for CSRF, grouping options and other fields in the 1000-field POST.
-  const limit=900;
-  try {
-    const saved=JSON.parse(sessionStorage.getItem(key)||"null");
-    if (saved?.scope===scope && Array.isArray(saved.items)) {
-      for (const [name,value] of saved.items) {
-        if (selected.size<limit && name.startsWith(prefix) && /^\d{1,10}$/.test(name.slice(prefix.length))
-            && (checkout ? value==="1" : /^[a-f0-9]{64}$/.test(value)))
-          selected.set(name,value);
-      }
-    } else for (const box of boxes) if (box.checked) selected.set(box.name,box.value);
-  } catch {
-    selected.clear();
-    for (const box of boxes) if (box.checked) selected.set(box.name,box.value);
-  }
-  const bar=document.createElement("div");
-  bar.className="loan-selection";
-  const count=document.createElement("output");
-  const ids=document.createElement("small");
-  const clear=desktopButton(say("Select none"),()=>{selected.clear();sync();});
-  bar.append(count,clear,ids);
-  form.querySelector("[name=same_label]").closest("label").before(bar);
-  function sync() {
-    let hidden=selected.size;
-    for (const box of boxes) {
-      box.checked=selected.get(box.name)===box.value;
-      if (box.checked) hidden--;
+function setupLoanForms(root) {
+  setupLoanGroups();
+  for (const form of root.querySelectorAll("#loan-checkin,#loan-checkout")) {
+    const checkout=form.id==="loan-checkout";
+    const prefix=checkout?"pick_":"in_";
+    const boxes=[...form.elements].filter(el=>el.type==="checkbox" && el.name.startsWith(prefix));
+    const key="amc-"+form.id;
+    const scope=form.dataset.selection;
+    const limit=Number(root.dataset.max);
+    // The catalog revision guards every ID, including those outside the current page.
+    let ids=(form.dataset.initial||"").split(",");
+    if (checkout && form.hasAttribute("data-reviewed")) {
+      const field=form.elements.numbers;
+      ids=field.defaultValue.split(",");
+      if (field.value===field.defaultValue) field.value="";
+      field.defaultValue="";
     }
-    count.textContent=say("{count} selected",{count:selected.size})+
-      (hidden?" · "+say("{count} out of view",{count:hidden}):"");
-    ids.textContent=[...selected.keys()].map(name=>"#"+name.slice(prefix.length)).join(", ");
-    clear.disabled=!selected.size;
-    if (!checkout) form.querySelector("button[value=in]").disabled=!selected.size;
     try {
-      sessionStorage.setItem(key,JSON.stringify({scope,items:[...selected]}));
+      const saved=JSON.parse(sessionStorage.getItem(key)||"null");
+      if (saved?.scope===scope && Array.isArray(saved.ids)) ids=saved.ids;
     } catch { /* Single page forms work with storage blocked. */ }
-  }
-  for (const box of boxes) box.addEventListener("change",()=>{
-    if (!box.checked) selected.delete(box.name);
-    else if (selected.size<limit) selected.set(box.name,box.value);
-    else alert(say("Select up to {count} movies at once.",{count:limit}));
+    const selected=new Set(ids.filter(id=>/^\d{1,10}$/.test(id)).slice(0,limit));
+    const id=box=>box.name.slice(prefix.length);
+    const bar=document.createElement("div");
+    bar.className="loan-selection";
+    const count=document.createElement("output");
+    const numbers=document.createElement("small");
+    const clear=desktopButton(say("Select none"),()=>{selected.clear();sync();});
+    const page=desktopButton(say("Select page"),()=>{
+      const next=new Set([...selected,...boxes.map(id)]);
+      if (next.size>limit) alert(say("Select up to {count} movies at once.",{count:limit}));
+      else for (const number of next) selected.add(number);
+      sync();
+    });
+    bar.append(count,page,clear,numbers);
+    form.querySelector("[name=same_label]").closest("label").before(bar);
+    function sync() {
+      let hidden=selected.size;
+      for (const box of boxes) {
+        box.checked=selected.has(id(box));
+        if (box.checked) hidden--;
+      }
+      count.textContent=say("{count} selected",{count:selected.size})+
+        (hidden?" · "+say("{count} out of view",{count:hidden}):"");
+      numbers.textContent=[...selected].map(n=>"#"+n).join(", ");
+      page.disabled=boxes.every(box=>box.checked);
+      clear.disabled=!selected.size;
+      if (!checkout) form.querySelector("button[value=in]").disabled=!selected.size;
+      try {
+        sessionStorage.setItem(key,JSON.stringify({scope,ids:[...selected]}));
+      } catch { /* Single page forms work with storage blocked. */ }
+    }
+    for (const box of boxes) box.addEventListener("change",()=>{
+      if (!box.checked) selected.delete(id(box));
+      else if (selected.size<limit) selected.add(id(box));
+      else alert(say("Select up to {count} movies at once.",{count:limit}));
+      sync();
+    });
+    form.addEventListener("formdata",event=>{
+      for (const box of boxes) event.formData.delete(box.name);
+      if (selected.size) event.formData.set("picked_numbers",[...selected].join(","));
+    });
     sync();
+  }
+  // Typed borrower names and numbers stay in memory while this page is open.
+  // Refresh only the workspace when a draft would be lost to a GET navigation.
+  const checkout=root.querySelector("#loan-checkout");
+  if (!checkout) return;
+  const fields=checkout.elements;
+  const dirty=()=>[fields.borrower,fields.numbers].some(input=>input.value!==input.defaultValue);
+  async function visit(url,pickBorrower) {
+    if (root.inert) return;
+    root.inert=true;
+    root.setAttribute("aria-busy","true");
+    try {
+      const response=await fetch(url,{redirect:"error"});
+      if (!response.ok) throw Error();
+      const doc=new DOMParser().parseFromString(await response.text(),"text/html");
+      const next=doc.querySelector("#loan-workspace");
+      const fresh=next?.querySelector("#loan-checkout")?.elements;
+      if (!fresh || fresh.csrf.value!==fields.csrf.value ||
+          fresh.catalog_revision.value!==fields.catalog_revision.value) throw Error();
+      if (!pickBorrower) fresh.borrower.value=fields.borrower.value;
+      fresh.numbers.value=fields.numbers.value;
+      if (root.querySelector("#movie-list").open) next.querySelector("#movie-list").open=true;
+      root.replaceWith(next);
+      setupLoanForms(next);
+      history.replaceState(null,"",url);
+      const target=next.querySelector(url.hash==="#movie-list"?"#movie-list":
+        url.hash==="#borrower-list"?"#borrower-list":"#loan-list");
+      target.tabIndex=-1;
+      target.focus();
+    } catch {
+      root.inert=false;
+      root.removeAttribute("aria-busy");
+      alert(say("Could not save changes"));
+    }
+  }
+  root.addEventListener("click",event=>{
+    const link=event.target.closest("a");
+    if (!link || link.pathname!=="/loans" || event.defaultPrevented || event.ctrlKey ||
+        event.metaKey || event.shiftKey || event.altKey || !dirty()) return;
+    event.preventDefault();
+    visit(new URL(link.href),!!link.closest("li,tbody"));
   });
-  form.addEventListener("formdata",event=>{
-    for (const [name,value] of selected) event.formData.set(name,value);
+  const search=root.querySelector("#movie-list form");
+  search.addEventListener("submit",event=>{
+    if (!dirty()) return;
+    event.preventDefault();
+    const url=new URL(search.action);
+    url.search=new URLSearchParams(new FormData(search));
+    visit(url,false);
   });
-  sync();
 }
+const loanRoot=document.querySelector("#loan-workspace");
+if (loanRoot) setupLoanForms(loanRoot);
 """

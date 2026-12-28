@@ -12,6 +12,12 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ### Web catalog
 
+- Search grouped catalog tools by keyboard and return to the directory with active filters.
+- Resize the dock, save named custom field layouts and resolve unsaved edits with one prompt. Compare conflicting edits and restore individual fields before saving.
+- Retain loan entries during paging and sorting. Select up to 25,000 movies for supported batch actions and sort by up to 64 fields.
+- Browse approved server folders, play local videos from docked Extras and review filtered picture repairs with thumbnails.
+- Design 16-column reports with typeface, grid and shading controls. Recover readable AMC column tags from local FreeReport files.
+
 - Follow grouped movies across pages in both editors, with Save, Discard and Cancel when moving between edits.
 - Keep selections through sorting, column changes and inline saves. Extend keyboard ranges across pages.
 - Use picture commands with hidden covers, repair missing links in bulk and access more movie commands from the context menu.

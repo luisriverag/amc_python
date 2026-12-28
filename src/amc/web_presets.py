@@ -59,6 +59,8 @@ REPORT_CSS = """
 .report-controls summary {cursor:pointer}
 .report-workbench .report-controls fieldset label {margin:.3rem .6rem .3rem 0}
 .report-workbench .report-layout {display:flex;flex-wrap:wrap;gap:.45rem}
+.sort-order .sort-row {display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;margin:.35rem 0}
+.sort-order .sort-row button {padding:.3rem .6rem}
 .report-controls .report-sort fieldset {border:0;padding:.6rem 0 0}
 .report-controls [data-report-fields] {padding-block:.6rem}
 .report-controls [data-print-slot]:not([hidden]) {padding:.6rem 0;border-top:1px solid var(--line)}
@@ -66,6 +68,10 @@ REPORT_CSS = """
 .report-controls [data-print-slot] button {min-width:2.2rem;padding:.3rem .55rem}
 .report-workbench .report-controls [data-print-format] label {display:grid;flex:1 1 5rem;font-size:.86em;gap:.25rem;min-width:0}
 .report-controls [data-print-format] :is(input,select) {width:100%;min-width:0;padding:.42rem}
+[data-legacy-report] {padding:.6rem 0}
+[data-legacy-report] :is(label,output) {display:block;overflow-wrap:anywhere}
+[data-legacy-report] textarea {width:100%;font:inherit}
+[data-legacy-report] output {padding:.45rem 0}
 .report-preview {position:sticky;top:.75rem;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:.75rem}
 .report-preview section {min-width:0;padding:.8rem;background:var(--bg);border-radius:.65rem;border:1px solid var(--line)}
 .report-preview h2,.report-preview p {margin:0 0 .45rem}
@@ -122,6 +128,12 @@ for (const panel of document.querySelectorAll("[data-presets]")) {
   function load(item) {
     if (item?.kind !== kind || !item.values || typeof item.values !== "object")
       throw Error();
+    const order=form.querySelector(".sort-order");
+    if (order) {
+      order.querySelector(".clear-sort").click();
+      for (const name of names) if (/^sort[0-9]+$/.test(name) && item.values[name])
+        order.expandTo?.(Number(name.slice(4)));
+    }
     for (const name of names) {
       const field = input(name), value = item.values[name];
       if (!field) continue;
@@ -375,6 +387,66 @@ if (fieldsPanel) {
     form.dispatchEvent(new Event("change"));
     selects[0].focus();
   };
+  const legacy=form.querySelector("[data-legacy-report]");
+  if (legacy) {
+    legacy.hidden=false;
+    const file=legacy.querySelector("input"), tags=legacy.querySelector("textarea");
+    const status=legacy.querySelector("output"), apply=legacy.querySelector("button");
+    const choices=new Map([["formattedtitle","title"],["disks","media_count"],["size","file_size"]]);
+    const labels=new Map();
+    for (const option of selects[0].options) {
+      const field=option.value;
+      if (!field) continue;
+      labels.set(field,option.textContent);
+      const tag=field.startsWith("custom:")?field.slice(7):field.replaceAll("_","");
+      if (!choices.has(tag.toLowerCase())) choices.set(tag.toLowerCase(),field);
+    }
+    let columns=[];
+    function inspect() {
+      const ignored=new Set(), found=new Set();
+      for (const match of tags.value.matchAll(/\[(?:label:)?([^\[\]\r\n]{1,100})\]/gi)) {
+        const tag=match[1].trim(), key=choices.get(tag.toLowerCase());
+        if (key && (found.has(key) || found.size<selects.length)) found.add(key);
+        else if(tag.toLowerCase()!=="number") ignored.add(tag);
+      }
+      columns=[...found];
+      apply.disabled=!columns.length;
+      status.textContent=(columns.length ? columns.map(k=>labels.get(k)).join(" · ") : say("No matching fields."))+
+        (ignored.size?" — "+say("Skipped")+": "+[...ignored].join(", "):"");
+    }
+    // Scan only literal field references, never evaluate expressions or send file bytes.
+    file.onchange=async()=>{
+      const source=file.files[0];
+      if (!source) return;
+      tags.value="";
+      apply.disabled=true;
+      if (source.size>4194304) {status.textContent=say("File exceeds 4 MiB.");return;}
+      try {
+        const bytes=await source.arrayBuffer();
+        if (source!==file.files[0]) return;
+        const tokens=new Set();
+        for (const [encoding,offset] of [["windows-1252",0],["utf-16le",0],["utf-16le",1]]) {
+          if (bytes.byteLength<=offset) continue;
+          const text=new TextDecoder(encoding).decode(new Uint8Array(bytes,offset));
+          for (const match of text.matchAll(/\[(?:label:)?[a-z_][a-z0-9_]{0,99}\]/gi)) {
+            tokens.add(match[0]);
+            if (tokens.size>=256) break;
+          }
+        }
+        tags.value=[...tokens].join(" ");
+        inspect();
+      } catch {status.textContent=say("No matching fields.");}
+    };
+    tags.oninput=inspect;
+    apply.onclick=()=>{
+      if (!columns.length || (selects.some(s=>s.value) && !confirm(say("Replace report columns?")))) return;
+      fieldsPanel.open=true;
+      reset.click();
+      columns.forEach((key,i)=>selects[i].value=key);
+      form.dispatchEvent(new Event("change"));
+      selects[0].focus();
+    };
+  }
   form.addEventListener("change",refreshFields);
   // A return from print preview carries design choices in the fragment, never in storage.
   if (location.hash.startsWith("#design=")) {

@@ -239,7 +239,7 @@ function catalogGroups(main,add,selectRow) {
     const active=main.querySelector(".active-movie");
     const replacement=visible.find(g=>g.rows.includes(active)) || visible[0] || groups[0];
     const row=replacement.rows[0];
-    if (!open && active && !replacement.rows.includes(active) && !selectRow(row)) return;
+    if (!open && active && !replacement.rows.includes(active) && !selectRow(row,()=>change(items,open,restore))) return;
     for (const group of items) {
       group.open=open || (!visible.length && group===replacement);
       group.toggle.setAttribute("aria-expanded",String(group.open));

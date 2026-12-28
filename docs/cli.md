@@ -410,7 +410,7 @@ readers. An exceeded budget is reported as a `validate` diagnostic and as an
   `--sort-by FIELDS [--sort-reverse]`, matching upstream's Export dialog's
   "Movies to include" and sort-order controls without changing the catalog
   itself — `checked` scopes to checked movies the same way the desktop's
-  Checked view filter does; `--sort-by` accepts up to three
+  Checked view filter does; `--sort-by` accepts up to 64
   `Movie` fields or custom fields, such as `year:desc,title` or `custom:Shelf`
   (movies missing a value for a field sort last). `--sort-reverse` turns the
   whole order around. `selected`/`visible` scopes have

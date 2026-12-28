@@ -7,7 +7,7 @@ import struct
 from collections.abc import Callable, Iterable
 
 from .model import Movie
-from .report_design import ReportRow, ReportStyle
+from .report_design import TYPEFACES, ReportRow, ReportStyle
 from .title_display import shown_title
 
 # Paper dimensions in twips.
@@ -62,9 +62,14 @@ def render_rtf(
         if style.numbered:
             bands += r"\tab {\field{\*\fldinst PAGE}{\fldrslt 1}} / {\field{\*\fldinst NUMPAGES}{\fldrslt 1}}"
         bands += r"\par}"
+    family = {"sans": "swiss", "serif": "roman", "mono": "modern"}[style.typeface]
     header = (
-        r"{\rtf1\ansi\deff0\uc1{\fonttbl{\f0\fswiss Arial;}}"
-        + rf"{{\colortbl;\red{red}\green{green}\blue{blue};}}"
+        r"{\rtf1\ansi\deff0\uc1{\fonttbl{\f0\f"
+        + family
+        + " "
+        + TYPEFACES[style.typeface]
+        + ";}}"
+        + rf"{{\colortbl;\red{red}\green{green}\blue{blue};\red237\green242\blue246;}}"
         + (r"\landscape" if landscape else "")
         + rf"\paperw{width}\paperh{height}\margl{edge}\margr{edge}\margt{edge}\margb{edge}"
         + rf"\headery{edge // 2}\footery{edge // 2}"
@@ -74,8 +79,12 @@ def render_rtf(
     sizes = style.weights(columns)
     commands = {"left": r"\ql", "center": r"\qc", "right": r"\qr"}
     alignment = [r"\ql", *(commands[style.column(key).alignment] for key in columns)]
+    edges = (
+        "".join(r"\clbrdr" + side + r"\brdrs\brdrw6" for side in "tblr") if style.grid_lines else ""
+    )
     borders = "".join(
-        rf"\cellx{round(usable * sum(sizes[:i]) / sum(sizes))}" for i in range(1, len(sizes) + 1)
+        edges + rf"\cellx{round(usable * sum(sizes[:i]) / sum(sizes))}"
+        for i in range(1, len(sizes) + 1)
     )
     font = font_size * 2 if font_size else (18 if layout == "compact" else 22)
 
@@ -87,7 +96,11 @@ def render_rtf(
         return (
             r"\trowd\trgaph40"
             + (r"\trhdr" if first else "")
-            + borders
+            + (
+                borders.replace(r"\cellx", r"\clcbpat2\cellx")
+                if style.striped and not first and count % 2 == 0
+                else borders
+            )
             + rf"\pard\intbl\fs{font}"
             + (r"\b\cf1 " if first else r"\b0\cf0 ")
             + cells

@@ -1,6 +1,47 @@
 """Spanish and French texts of the web pages for editors."""
 
 MANAGE_TEXTS = {
+    "Arial": ("Arial", "Arial"),
+    "Georgia": ("Georgia", "Georgia"),
+    "Courier New": ("Courier New", "Courier New"),
+    "[FormattedTitle] [Year] [Director]": (
+        "[FormattedTitle] [Year] [Director]",
+        "[FormattedTitle] [Year] [Director]",
+    ),
+    "No matching fields.": ("No hay campos coincidentes.", "Aucun champ correspondant."),
+    "Skipped": ("Omitidos", "Ignorés"),
+    "File exceeds 4 MiB.": ("El archivo supera los 4 MiB.", "Le fichier dépasse 4 Mio."),
+    "Replace report columns?": (
+        "¿Reemplazar las columnas del informe?",
+        "Remplacer les colonnes du rapport ?",
+    ),
+    "Find a tool": ("Buscar una herramienta", "Rechercher un outil"),
+    "Choose values from your draft. Unchecked fields keep the current value.": (
+        "Elige los valores de tu borrador. Los campos sin marcar conservan el valor actual.",
+        "Choisissez les valeurs du brouillon. Les champs non cochés gardent la valeur actuelle.",
+    ),
+    "Review selected edits": (
+        "Revisar los cambios seleccionados",
+        "Vérifier les modifications sélectionnées",
+    ),
+    "Review the restored fields before saving. Nothing has been saved yet.": (
+        "Revisa los campos restaurados antes de guardar. Aún no se ha guardado nada.",
+        "Vérifiez les champs restaurés avant d’enregistrer. Rien n’a encore été enregistré.",
+    ),
+    "Typeface": ("Tipo de letra", "Police"),
+    "Grid lines": ("Líneas de cuadrícula", "Quadrillage"),
+    "Shade alternate rows": ("Sombrear filas alternas", "Griser une ligne sur deux"),
+    "Recover AMC report fields": (
+        "Recuperar campos de informes AMC",
+        "Récupérer les champs de rapports AMC",
+    ),
+    "Search a local FreeReport file for readable field names. The file stays in this browser. Only columns are recovered. Layouts and formulas are skipped.": (
+        "Busca nombres de campos legibles en un archivo local de FreeReport. El archivo permanece en este navegador. Solo se recuperan las columnas. Se omiten el diseño y las fórmulas.",
+        "Recherchez les noms de champs lisibles dans un fichier FreeReport local. Le fichier reste dans ce navigateur. Seules les colonnes sont récupérées. La mise en page et les formules sont ignorées.",
+    ),
+    "FreeReport file": ("Archivo de FreeReport", "Fichier FreeReport"),
+    "AMC field tags": ("Etiquetas de campos AMC", "Balises de champs AMC"),
+    "Use matching columns": ("Usar columnas coincidentes", "Utiliser les colonnes correspondantes"),
     "Open in a new tab": ("Abrir en una pestaña nueva", "Ouvrir dans un nouvel onglet"),
     "Compare fields": ("Comparar campos", "Comparer les champs"),
     "Preview merge": ("Vista previa de la fusión", "Aperçu de la fusion"),
@@ -1317,9 +1358,9 @@ MANAGE_TEXTS = {
         "Elegir y ordenar campos del informe",
         "Choisir et ordonner les champs du rapport",
     ),
-    "Choose up to eight fields. Leave all blank to use the report defaults.": (
-        "Elige hasta ocho campos. Deja todos en blanco para usar los campos predeterminados del informe.",
-        "Choisissez jusqu’à huit champs. Laissez-les tous vides pour utiliser les champs par défaut du rapport.",
+    "Choose up to sixteen fields. Leave all blank to use the report defaults.": (
+        "Elige hasta dieciséis campos. Deja todos en blanco para usar los campos predeterminados del informe.",
+        "Choisissez jusqu’à seize champs. Laissez-les tous vides pour utiliser les champs par défaut du rapport.",
     ),
     "Reset fields": ("Restablecer campos", "Réinitialiser les champs"),
     "Start each group on a new page": (

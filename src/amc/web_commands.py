@@ -28,7 +28,7 @@ def catalog_servers(addresses: str) -> str:
     )
 
 
-def catalog_tools(query: str, scripts: bool, readers: bool) -> str:
+def catalog_tools(query: str, scripts: bool, readers: bool, *, home: bool = False) -> str:
     """Share the same editor destinations and filter context with Manage catalog."""
     groups = (
         (
@@ -88,6 +88,15 @@ def catalog_tools(query: str, scripts: bool, readers: bool) -> str:
     for title, items in groups:
         links = "".join(f"<a href='/manage/{key}?{suffix}'>{label}</a>" for key, label in items)
         sections.append(f"<section><h2>{title}</h2>{links}</section>")
+    if home:
+        return (
+            "<div data-tool-home><div hidden class='tool-search'>"
+            "<label>Find a tool <input type='search' autocomplete='off' aria-controls='catalog-tools'></label>"
+            "<output role='status'></output><button type='button'>Clear</button></div>"
+            "<aside id='catalog-tools' class='catalog-tools' aria-label='Catalog tools'>"
+            + "".join(sections)
+            + "</aside></div>"
+        )
     return (
         "<aside id='catalog-tools' class='catalog-tools' aria-label='Catalog tools'>"
         + sections[0]
@@ -293,7 +302,15 @@ function setupCommands(bar) {
     return true;
   }
   main.moveEdge = last => visit(last ? pages : 1,last ? "#last-movie" : "#first-movie");
-  main.movePage = delta => visit(pageNumber+delta,delta>0 ? "#first-movie" : "#last-movie");
+  main.movePage = delta => {
+    const dock = document.querySelector("aside.movie-dock");
+    if (dock) {
+      const link = dock.querySelector(delta>0 ? "a[rel=next]" : "a[rel=prev]");
+      link?.click();
+      return !!link;
+    }
+    return visit(pageNumber+delta,delta>0 ? "#first-movie" : "#last-movie");
+  };
   if (pages > 1) {
     const jump = document.createElement("form");
     const page = document.createElement("input");
@@ -351,9 +368,13 @@ function setupCommands(bar) {
   const titleSelector = "a[id^=movie-],a[href$='#catalog-preview'],a[href^='/movie/']";
   let active;
   let refreshTools = () => {};
-  function selectRow(row) {
+  function selectRow(row, resume) {
     if (!row || row === active || !row.querySelector(titleSelector)) return true;
-    if (!row.dispatchEvent(new Event("amc-before-activate",{bubbles:true,cancelable:true}))) return false;
+    const retry = resume || (() => {
+      if (selectRow(row)) row.querySelector(titleSelector).focus();
+    });
+    if (!row.dispatchEvent(new CustomEvent("amc-before-activate",
+        {bubbles:true,cancelable:true,detail:retry}))) return false;
     active?.classList.remove("active-movie");
     active = row;
     const link = row.querySelector(titleSelector);
@@ -908,4 +929,86 @@ function setupCommands(bar) {
 }
 const commandBar = document.querySelector(".command-bar");
 if (commandBar) setupCommands(commandBar);
+"""
+
+
+MANAGE_CSS = """
+[data-tool-home] .catalog-tools {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));align-items:start;gap:.8rem;background:transparent;border:0}
+[data-tool-home] .catalog-tools section {display:block;border:1px solid var(--line);border-radius:.7rem;background:var(--paper);min-width:0;padding:.4rem}
+[data-tool-home] .catalog-tools h2 {padding:.65rem .6rem;margin:0 0 .25rem;background:var(--soft);border-radius:.45rem;color:var(--accent)}
+[data-tool-home] .catalog-tools a {display:flex;align-items:center;gap:.6rem;min-height:44px;background:transparent;overflow-wrap:anywhere;line-height:1.25;color:var(--ink);font-size:.92rem}
+[data-tool-home] .catalog-tools a:is(:hover,:focus-visible) {background:var(--tint);color:var(--action)}
+[data-tool-home] svg {height:1.2rem;width:1.2rem;flex:none;fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+[data-tool-home] :is(a,section)[hidden] {display:none!important}
+.tool-search:not([hidden]),.tool-history {display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;background:var(--paper);border:1px solid var(--line);padding:.65rem;border-radius:.65rem;margin:.75rem 0}
+.tool-search label {display:flex;gap:.65rem;flex-wrap:wrap;align-items:center;flex:1 1 17rem;font-weight:600;min-width:0}
+.tool-search input {flex:1 1 14rem;min-width:0}
+.tool-search output {font-variant-numeric:tabular-nums;color:var(--muted)}
+main .tool-history :is(p,form) {padding:0;margin:0;border:none;box-shadow:none;background:transparent}
+main .tool-history form {display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
+.tool-history a {display:inline-flex;align-items:center;min-height:44px}
+body .manage-title a,body .manage-title button {min-height:44px;display:inline-flex;align-items:center}
+body .manage-title .all-tools {font-size:.92rem;gap:.45rem}
+body .manage-title .all-tools::before {content:"▦"}
+body:has(.manage-title) main>form:not(.report-workbench) button {min-height:40px;margin-block:.1rem}
+body:has(.manage-title) main>form :is(input,textarea,select):focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+body:has(.manage-title) main>form>fieldset {border:1px solid var(--line);border-radius:.6rem}
+body:has(.manage-title) main>form>fieldset legend {font-weight:650;color:var(--accent)}
+body:has(.manage-title) main>[role=alert] {border-left:4px solid currentColor;padding:.75rem;background:var(--soft)}
+dialog:is(.traversal-choice,.draft-dialog,.movie-operation) {padding:1rem;background:var(--paper);color:var(--ink);border:1px solid var(--line);box-shadow:0 12px 40px #0003}
+dialog:is(.traversal-choice,.draft-dialog,.movie-operation)::backdrop {background:#0d243b66}
+@media(max-width:650px){
+  body header.manage-title h1 {flex:1 0 100%;order:3;font-size:1.25rem}
+  body header.manage-title .all-tools {margin-left:auto}
+}
+"""
+
+MANAGE_SCRIPT = r"""
+const toolsHome=document.querySelector("[data-tool-home]");
+if(toolsHome) {
+  decorateCatalog(toolsHome);
+  const search=toolsHome.querySelector("input[type=search]");
+  const sections=[...toolsHome.querySelectorAll("section")];
+  const links=[...toolsHome.querySelectorAll(".catalog-tools a")];
+  const count=toolsHome.querySelector("output");
+  const clear=toolsHome.querySelector("button");
+  const normalized=value=>value.toLocaleLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  function filterTools(){
+    const terms=normalized(search.value.trim()).split(/\s+/);
+    let shown=0;
+    for(const section of sections){
+      const group=section.querySelector("h2").textContent;
+      let any=false;
+      for(const link of section.querySelectorAll("a")){
+        const label=normalized(group+" "+link.textContent);
+        link.hidden=!terms.every(term=>label.includes(term));
+        if(!link.hidden){any=true;shown++;}
+      }
+      section.hidden=!any;
+    }
+    clear.disabled=!search.value;
+    count.textContent=shown+" / "+links.length;
+  }
+  clear.onclick=()=>{search.value="";filterTools();search.focus();};
+  search.addEventListener("input",filterTools);
+  search.onkeydown=event=>{
+    if(event.key==="Escape") {event.preventDefault();clear.click();}
+    if(event.key==="ArrowDown" || event.key==="Enter"){
+      event.preventDefault();
+      const first=links.find(link=>!link.hidden);
+      if(event.key==="Enter") first?.click(); else first?.focus();
+    }
+  };
+  toolsHome.addEventListener("keydown",event=>{
+    if(event.target.tagName!=="A" || event.altKey || event.ctrlKey || event.metaKey) return;
+    if(event.key==="Escape") {event.preventDefault();search.focus();return;}
+    if(!["ArrowUp","ArrowDown"].includes(event.key)) return;
+    event.preventDefault();
+    const available=links.filter(link=>!link.hidden);
+    const index=available.indexOf(event.target)+(event.key==="ArrowDown"?1:-1);
+    (index<0?search:available[index])?.focus();
+  });
+  search.closest("div").hidden=false;
+  filterTools();
+}
 """

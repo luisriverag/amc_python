@@ -75,10 +75,7 @@ def test_loan_selection_sorting_and_check_in_out(tmp_path, monkeypatch):
         page.locator("#movie-list a[rel=next]").click()
         page.locator("[name=pick_1]").check()
         page.locator("#borrower-list a", has_text="Sam").click()
-        page.wait_for_function(
-            "document.querySelector('#loan-checkout [name=borrower]').value==='Sam'"
-        )
-        assert page.locator("#loan-checkout [name=borrower]").input_value() == "Sam"
+        playwright.expect(page.locator("#loan-checkout [name=borrower]")).to_have_value("Sam")
         assert "Sam" not in page.evaluate("sessionStorage.getItem('amc-loan-checkout')")
         page.locator("#loan-checkout button[value=out]").click()
         page.wait_for_url("**/loans?borrower=Sam")

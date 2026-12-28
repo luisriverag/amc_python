@@ -7,6 +7,16 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ### Desktop and web
 
+- Enable authenticated MCP in either Docker Compose configuration with
+  `AMC_MCP_KEY`. Streamable HTTP and SSE share port 6911 on all interfaces.
+  The editor secret is still required for writes.
+- Reviewed 39 desktop differences. Ten more controls match AMC workflows,
+  leaving 29 differences. Added docked artwork editing, expanded options,
+  an import wizard, inline query editing and per-movie paste review.
+- Review unsaved script changes, choose FreeReport templates from a list,
+  optionally open the original Windows report designer and inspect long
+  number shifts before applying them.
+
 - Reviewed all 53 remaining desktop differences. Fourteen more controls match
   AMC workflows, leaving 39 differences across the five areas.
 - Edit standard and custom fields beside the list, inspect Pascal values in

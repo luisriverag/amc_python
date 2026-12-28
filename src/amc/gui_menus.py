@@ -113,6 +113,7 @@ def _file_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
     add_tracked = self._add_tracked_menu_command
     from .getting_started import assistant, welcome
     from .gui_database import DatabaseImport
+    from .gui_transfer import import_wizard
 
     file_menu = tk.Menu(menubar, tearoff=False)
     file_menu.add_command(label="Get started...", command=lambda: welcome(self))
@@ -137,6 +138,7 @@ def _file_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
     )
     file_menu.add_separator()
     file_menu.add_command(label="Migrate an AMC collection...", command=lambda: assistant(self))
+    add_tracked(file_menu, "Import wizard...", "Import", lambda: import_wizard(self))
     add_tracked(file_menu, "Import Catalog...", "Import", self.import_catalog)
     add_tracked(file_menu, "Import DVD Profiler, GCstar or NFO...", "Import", self.import_external)
 

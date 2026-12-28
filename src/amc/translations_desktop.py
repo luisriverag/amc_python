@@ -1,6 +1,41 @@
 """Spanish and French sentences of the desktop windows."""
 
 DESKTOP_TEXTS = {
+    "Shift+F1": ("Mayús+F1", "Maj+F1"),
+    "Copy only missing pictures": (
+        "Copiar solo las imágenes que faltan",
+        "Copier uniquement les images manquantes",
+    ),
+    "These choices update the last used export settings. Named presets stay unchanged.": (
+        "Estas opciones actualizan los últimos ajustes de exportación. Los ajustes con nombre no cambian.",
+        "Ces options actualisent les derniers réglages d’exportation. Les préréglages nommés restent inchangés.",
+    ),
+    "Check the length of the export settings.": (
+        "Comprueba la longitud de los ajustes de exportación.",
+        "Vérifiez la longueur des réglages d’exportation.",
+    ),
+    "Finish review": ("Terminar revisión", "Terminer la vérification"),
+    "Finish review to see the entire batch before applying changes.": (
+        "Termina la revisión para ver todo el lote antes de aplicar cambios.",
+        "Terminez la vérification pour voir tout le lot avant d’appliquer les changements.",
+    ),
+    "One movie at a time": ("Una película a la vez", "Un film à la fois"),
+    "Update every movie and Extra using these copies": (
+        "Actualizar todas las películas y extras que usan estas copias",
+        "Mettre à jour tous les films et suppléments utilisant ces copies",
+    ),
+    "Apply changes to the catalog without saving the script.": (
+        "Aplicar los cambios al catálogo sin guardar el guion.",
+        "Appliquer les changements au catalogue sans enregistrer le script.",
+    ),
+    "Preview again after editing the script or changing movies.": (
+        "Vuelve a previsualizar tras editar el guion o cambiar las películas.",
+        "Relancez l’aperçu après avoir modifié le script ou changé les films.",
+    ),
+    "F9 previews the draft. Review the changes in Unsaved preview and choose Apply to update the catalog.": (
+        "F9 muestra el borrador. Revisa los cambios en la vista previa sin guardar y pulsa Aplicar para actualizar el catálogo.",
+        "F9 affiche le brouillon. Vérifiez les changements dans l’aperçu non enregistré et choisissez Appliquer pour mettre à jour le catalogue.",
+    ),
     "Choose a CSV, TSV or text file.": (
         "Elige un archivo CSV, TSV o de texto.",
         "Choisissez un fichier CSV, TSV ou texte.",
@@ -501,10 +536,6 @@ DESKTOP_TEXTS = {
         "Asignar un número libre a la otra película",
         "Attribuer un numéro libre à l’autre film",
     ),
-    "Preview a draft without saving. Save and run again to apply changes.": (
-        "Vista previa del borrador sin guardar. Guarda y vuelve a ejecutar para aplicar los cambios.",
-        "Affichez un aperçu du brouillon sans enregistrer. Enregistrez puis relancez pour appliquer les modifications.",
-    ),
     "Unsaved preview": ("Vista previa sin guardar", "Aperçu sans enregistrement"),
     "Preview the last script when looking up movie information": (
         "Vista previa del último script al buscar datos de películas",
@@ -559,4 +590,20 @@ DESKTOP_TEXTS = {
         "Usar Detalles e incluir las imágenes de películas y extras en HTML.",
         "Utiliser Détails et inclure les images des films et des suppléments en HTML.",
     ),
+    "Available templates": ("Plantillas disponibles", "Modèles disponibles"),
+    "Open in AMCReport…": ("Abrir en AMCReport…", "Ouvrir dans AMCReport…"),
+    "Choose AMCReport.exe from your AMC installation.": (
+        "Elige AMCReport.exe de tu instalación de AMC.",
+        "Choisissez AMCReport.exe dans votre installation d’AMC.",
+    ),
+    "Only open trusted programs and templates. AMCReport can run template scripts. Send the template path and custom field tags?": (
+        "Abre solo programas y plantillas de confianza. AMCReport puede ejecutar scripts de las plantillas. ¿Enviar la ruta de la plantilla y las etiquetas de los campos personalizados?",
+        "Ouvrez uniquement des programmes et modèles de confiance. AMCReport peut exécuter les scripts des modèles. Transmettre le chemin du modèle et les balises des champs personnalisés ?",
+    ),
+    "Import wizard": ("Asistente de importación", "Assistant d’importation"),
+    "Select media files or scan a folder.": (
+        "Selecciona archivos multimedia o explora una carpeta.",
+        "Sélectionnez des fichiers multimédias ou analysez un dossier.",
+    ),
+    "Edit inline": ("Editar aquí", "Modifier ici"),
 }

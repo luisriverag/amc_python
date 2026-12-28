@@ -68,14 +68,11 @@ def test_debug_draft_and_keep_watch_names(real_root, tmp_path, monkeypatch):
         values.append(table.set("a", "value"))
         _buttons(dialog)["Run  F9"].invoke()
 
-    with (
-        patch.object(tk.Toplevel, "wait_variable", pause),
-        patch("tkinter.messagebox.showinfo") as summary,
-    ):
+    with patch.object(tk.Toplevel, "wait_variable", pause):
         editor.run(cursor=True)
         assert editor.dialog.protocol("WM_DELETE_WINDOW") == initial_close
-        assert editor.tabs.select() == str(editor.page)
-        assert "Draft" in summary.call_args.args[1]
+        assert editor.tabs.select() == str(editor.review_page)
+        assert "Draft" in editor.review_source
         assert path.read_bytes() == SCRIPT
         assert not manager.current_previews
         assert window.service.catalog.get(1).director == "Scott"

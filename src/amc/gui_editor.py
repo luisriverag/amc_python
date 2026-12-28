@@ -433,8 +433,9 @@ class DetailsEditor(ttk.Frame):
             ):
                 canvas.yview_moveto(y / max(1, form.winfo_height()))
 
-        # Share the full editor's field definitions and validators. Keep artwork
-        # operations in the full editor, where file staging and rollback are handled.
+        # Artwork is staged until Save, including when moving to the full editor.
+        self.pending_cover: tuple[Path, bytes] | None = None
+        self.clear_cover = False
         self.notes: dict[str, tk.Text] = {}
         self.custom_fields = shown_custom_fields(movie, self.catalog.metadata)
         self.custom: dict[str, ttk.Entry | tk.Text] = {}
@@ -445,6 +446,25 @@ class DetailsEditor(ttk.Frame):
         heading.pack(side="left", fill="x", expand=True)
         sections = tk.Menu(menu, tearoff=False)
         menu.configure(menu=sections)
+        self.neighbors: dict[str, str] = {}
+        visible = window.table.get_children()
+        if str(movie.number) in visible:
+            index = visible.index(str(movie.number))
+            heading.configure(
+                text=f"{index + 1}/{len(visible)}  #{movie.number} · {shown_title(movie)}"
+            )
+            for delta, label, key in ((-1, "Previous", "Prior"), (1, "Next", "Next")):
+                dest = index + delta
+                available = 0 <= dest < len(visible)
+                if available:
+                    self.neighbors[key] = visible[dest]
+                sections.add_command(
+                    label=local(self, label),
+                    accelerator="Ctrl+PgUp" if delta < 0 else "Ctrl+PgDn",
+                    state="normal" if available else "disabled",
+                    command=functools.partial(self.move, key),
+                )
+            sections.add_separator()
 
         def section(title: str, target: tk.Widget) -> None:
             sections.add_command(label=local(self, title), command=target.focus_set)
@@ -469,6 +489,32 @@ class DetailsEditor(ttk.Frame):
 
         for title, rows in _EDIT_FIELD_GROUPS:
             if title == "Pictures":
+                self.poster_label = ttk.Label(
+                    form, text=movie.picture or local(self, "Pictures"), wraplength=280
+                )
+                self.poster_label.grid(
+                    row=form.grid_size()[1], column=0, columnspan=2, sticky="w", padx=3, pady=(5, 2)
+                )
+                buttons = ttk.Frame(form)
+                buttons.grid(row=form.grid_size()[1], column=0, columnspan=2, sticky="ew", padx=3)
+                browse = ttk.Button(
+                    buttons, text=local(self, "Browse"), command=self.choose_picture, width=-1
+                )
+                browse.pack(side="left")
+                ttk.Button(
+                    buttons, text=local(self, "Clear"), command=self.clear_picture, width=-1
+                ).pack(side="left", padx=4)
+                self.storage, self.read_storage = storage_box(buttons, window, start="link")
+                self.storage.configure(state="disabled", width=15)
+                self.storage.pack(side="left", fill="x", expand=True)
+                section(title, browse)
+                for child in buttons.winfo_children():
+                    child.bind(
+                        "<FocusIn>",
+                        lambda e: canvas.yview_moveto(
+                            self.poster_label.winfo_y() / max(1, form.winfo_height())
+                        ),
+                    )
                 continue
             ttk.Label(form, text=local(self, title), font="TkHeadingFont").grid(
                 row=form.grid_size()[1], columnspan=2, sticky="w", padx=3, pady=(5, 2)
@@ -523,6 +569,8 @@ class DetailsEditor(ttk.Frame):
         def bind(widget: tk.Misc) -> None:
             widget.bind("<Escape>", self.cancel)
             widget.bind("<Control-s>", self.save)
+            for key in self.neighbors:
+                widget.bind(f"<Control-{key}>", functools.partial(self.move, key))
             widget.bind("<Button-4>", lambda e: canvas.yview_scroll(-1, "units"))
             widget.bind("<Button-5>", lambda e: canvas.yview_scroll(1, "units"))
             widget.bind(
@@ -535,6 +583,74 @@ class DetailsEditor(ttk.Frame):
         self.grab_set()
         self.fields["title"].focus_set()
 
+    def move(self, key: str, event: tk.Event | None = None) -> str:
+        target = self.neighbors.get(key)
+        window = self.window
+        if not target or not window.table.exists(target):
+            return "break"
+        if self.values() != self.initial:
+            decision = messagebox.askyesnocancel(
+                local(self, "Save movie changes?"),
+                local(self, "Save your edits before opening another movie?"),
+                default="cancel",
+                parent=self,
+            )
+            if decision is None:
+                return "break"
+            if decision:
+                self.save()
+                if self.winfo_exists():
+                    return "break"
+            else:
+                self.close()
+        else:
+            self.close()
+        if window.table.exists(target):
+            window._reveal_movie_row(target)
+            window._dialog(window.service.catalog.get(int(target)), is_new=False)
+        return "break"
+
+    def choose_picture(self) -> None:
+        from .application import _MAX_PICTURE_BYTES
+
+        selected = pick(
+            self.window,
+            "pictures",
+            filedialog.askopenfilename,
+            parent=self,
+            title=local(self, "Choose poster"),
+            filetypes=_IMAGE_FILETYPES,
+        )
+        if not selected:
+            return
+        path = Path(selected)
+        try:
+            with path.open("rb") as stream:
+                data, _ = self.window.service._checked_upload(stream.read(_MAX_PICTURE_BYTES + 1))
+        except _SERVICE_ERRORS as error:
+            messagebox.showerror(
+                local(self, "Invalid poster"), local_error(self, error), parent=self
+            )
+            return
+        self.pending_cover = path, data
+        self.clear_cover = False
+        self.poster_label.configure(text=path.name)
+        self.storage.configure(state="readonly")
+
+    def clear_picture(self) -> None:
+        self.pending_cover = None
+        self.clear_cover = True
+        self.storage.configure(state="disabled")
+        self.poster_label.configure(text=local(self, "Pictures"))
+
+    def cover_link(self) -> str:
+        if self.pending_cover is None:
+            return ""
+        file = self.pending_cover[0]
+        if self.read_storage() == "relative":
+            return relative_link(file, self.window.service.path)
+        return str(file)
+
     def values(self) -> dict[str, str]:
         return {
             **{key: field.get() for key, field in self.fields.items()},
@@ -546,6 +662,7 @@ class DetailsEditor(ttk.Frame):
                 for tag, field in self.custom.items()
             },
             "checked": str(self.checked.get()),
+            "artwork": "new" if self.pending_cover else "clear" if self.clear_cover else "",
         }
 
     def close(self) -> None:
@@ -567,12 +684,20 @@ class DetailsEditor(ttk.Frame):
 
     def expand(self) -> None:
         values = self.values()
+        storage = self.read_storage()
         self.close()
         full = MovieEditor(self.window, self.movie, is_new=False)
         for key, value in values.items():
             if value == self.initial[key]:
                 continue
-            if key == "checked":
+            if key == "artwork":
+                if self.pending_cover:
+                    full.picture_file, full.picture_bytes = self.pending_cover
+                    full.values["picture"].set(str(full.picture_file))
+                    full.storage.current(tuple(STORAGE).index(storage))
+                else:
+                    full.clear_picture()
+            elif key == "checked":
                 full.checked.set(value == "True")
             elif key.startswith("custom:"):
                 full.custom_writers[key[7:]](value)
@@ -597,6 +722,7 @@ class DetailsEditor(ttk.Frame):
                 local(self, "Edit movie"), local(self, "A title is required."), parent=self
             )
             return "break"
+        copies = None
         try:
             if values != self.initial:
                 for key, original in self.whole_originals.items():
@@ -619,10 +745,24 @@ class DetailsEditor(ttk.Frame):
                 }
                 if changes:
                     replacement = with_custom_values(replacement, self.catalog.metadata, changes)
+                if self.pending_cover:
+                    path, data = self.pending_cover
+                    storage = self.read_storage()
+                    link = self.cover_link()
+                    if storage in {"catalog_folder", "pictures_folder"}:
+                        copies = PictureCopies(self.window.service.path, storage)
+                        link = copies.add(path.stem, data)
+                    replacement = movie_with_picture(
+                        replacement, link, embedded=data if storage == "store" else None
+                    )
+                elif self.clear_cover:
+                    replacement = movie_with_picture(replacement, "", embedded=None)
                 self.window.service.replace(
                     self.movie.number, replacement, learn=True, track_loan=True
                 )
         except _SERVICE_ERRORS as error:
+            if copies:
+                copies.discard()
             if isinstance(error, MovieFormError):
                 self.fields[error.field].focus_set()
             messagebox.showerror(

@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 
 from .dialog_keys import keep_tab
 from .gui_common import _SERVICE_ERRORS, make_modal, suggestion_box
+from .gui_layout import _wrap_toolbar
 from .gui_script_debug import watch_name
 from .gui_script_tools import ask_script_name
 from .script_choices import script_choices
@@ -40,6 +41,7 @@ from .scripts import (
 )
 from .shortcuts import key_text
 from .texts import local_error
+from .title_display import shown_title
 from .translations import local
 
 if TYPE_CHECKING:
@@ -66,6 +68,7 @@ class ScriptChoiceList:
         changed: Callable[[], None],
         shown: Callable[[int, str], None],
         owner: tk.Misc,
+        cancel: Callable[[], None],
     ) -> None:
         self.owner = owner
         self.changed = changed
@@ -108,6 +111,16 @@ class ScriptChoiceList:
         self.review_button = ttk.Menubutton(actions, text=local(owner, "Review movies"))
         self.review_menu = tk.Menu(self.review_button, tearoff=False)
         self.review_button.configure(menu=self.review_menu)
+        self.single = tk.BooleanVar(self.frame)
+        self.position = 0
+        self.review_menu.add_checkbutton(
+            label=local(owner, "One movie at a time"),
+            variable=self.single,
+            command=self.change_mode,
+        )
+        self.review_menu.add_separator()
+        self.cancel = cancel
+        self.review_actions: list[tuple[str, str]] = []
         for label, choice in (
             ("Previous", "previous"),
             ("Next", "next"),
@@ -118,6 +131,8 @@ class ScriptChoiceList:
             self.review_menu.add_command(
                 label=local(owner, label), command=partial(self.review, choice)
             )
+            if choice != "keep":
+                self.review_actions.append((local(owner, label), choice))
         self.popup = tk.Menu(self.table, tearoff=False)
         for label, wanted in (("Check Selection", True), ("Uncheck Selection", False)):
             self.popup.add_command(
@@ -187,22 +202,66 @@ class ScriptChoiceList:
             table.winfo_toplevel().grab_set()
         return "break"
 
+    def build_review_bar(self) -> None:
+        self.review_bar = ttk.Frame(self.frame)
+        self.counter = ttk.Label(self.review_bar)
+        controls: list[tk.Widget] = [
+            self.counter,
+            ttk.Button(
+                self.review_bar, text=local(self.owner, "Finish review"), command=self.finish_review
+            ),
+        ]
+        for label, choice in self.review_actions:
+            controls.append(
+                ttk.Button(self.review_bar, text=label, command=partial(self.review, choice))
+            )
+        controls.append(
+            ttk.Button(
+                self.review_bar, text=local(self.owner, "Cancel Preview"), command=self.cancel
+            )
+        )
+        self.arrange_review = _wrap_toolbar(self.review_bar, controls)
+
+    def finish_review(self) -> None:
+        self.single.set(False)
+        self.change_mode()
+
+    def change_mode(self) -> None:
+        """Show one movie without losing individual field decisions from other rows."""
+        if self.single.get():
+            self.build_review_bar()
+            self.review_bar.grid(row=2, column=0, columnspan=2, sticky="ew")
+            self.review("current")
+        else:
+            self.review_bar.destroy()
+            self.table.set_children("", *(str(n) for n in self.labels))
+        self.changed()
+
     def review(self, action: str) -> str:
         """Review one movie at a time without committing the batch."""
         selection = self.table.selection()
         numbers = list(self.labels)
-        index = numbers.index(int(selection[0].partition(":")[0])) if selection else 0
+        index = self.position if self.single.get() else 0
+        if selection:
+            index = numbers.index(int(selection[0].partition(":")[0]))
         if action == "remaining":
             self.set_rows((str(n) for n in numbers[index:]), True)
             index = len(numbers) - 1
         elif action == "previous":
             index = max(0, index - 1)
-        else:
+        elif action != "current":
             if action in ("keep", "skip"):
                 self.set_rows([str(numbers[index])], action == "keep")
-            if selection or action != "next":
-                index = min(index + 1, len(numbers) - 1)
+            if selection or self.single.get() or action != "next":
+                index += 1
+        if self.single.get() and (index == len(numbers) or action == "remaining"):
+            self.finish_review()
+        index = self.position = min(index, len(numbers) - 1)
         row = str(numbers[index])
+        if self.single.get():
+            self.table.set_children("", row)
+            self.counter.configure(text=f"{index + 1} / {len(numbers)}")
+            self.arrange_review()
         self.table.selection_set(row)
         self.table.focus(row)
         self.table.item(row, open=True)
@@ -246,7 +305,7 @@ class ScriptChoiceList:
         return int(index) in chosen if index else len(chosen) == len(self.labels[int(number)])
 
     def check_all(self, wanted: bool) -> None:
-        self.set_rows([str(number) for number in self.labels], wanted)
+        self.set_rows(self.table.get_children(), wanted)
 
     def toggle_rows(self, _event: tk.Event | None = None) -> str:
         rows = self.table.selection()
@@ -290,6 +349,8 @@ class ScriptEditor:
         self.page.rowconfigure(1, weight=1)
         self.page.columnconfigure(0, weight=1)
         self.browser: ScriptBrowser | None = None
+        self.review_page: ttk.Frame | None = None
+        self.review_source = ""
         self.gutter = tk.Canvas(self.page, width=54, highlightthickness=0, background="#e8eef5")
         self.gutter.grid(row=1, column=0, sticky="nsw")
         self.code = tk.Text(
@@ -393,7 +454,9 @@ class ScriptEditor:
             save_key = key_text("Mod+S")
             messagebox.showinfo(
                 say("Help"),
-                say("Preview a draft without saving. Save and run again to apply changes.")
+                say(
+                    "F9 previews the draft. Review the changes in Unsaved preview and choose Apply to update the catalog."
+                )
                 + "\n"
                 + "\n".join(
                     f"{key}  {say(label)}"
@@ -415,7 +478,10 @@ class ScriptEditor:
             accelerator="Shift+F1",
             command=lambda: self.manager.guide("follow-an-execution"),
         )
-        self.dialog.bind("<Shift-F1>", lambda _: self.manager.guide("follow-an-execution"))
+        self.dialog.bind(
+            "<Shift-F1>",
+            lambda _: self.manager.guide("" if self.on_list() else "follow-an-execution"),
+        )
         self.dialog.bind("<F1>", lambda _: help_text())
 
     def build_watches(self) -> None:
@@ -498,7 +564,9 @@ class ScriptEditor:
         listing = self.on_list()
         self.menu.entryconfigure(0, label=self.manager.say("Edit Script" if listing else "Scripts"))
         self.menu.entryconfigure(1, state="disabled" if listing else "normal")
-        if listing:
+        if self.review_page is not None and self.tabs.select() == str(self.review_page):
+            self.review_choices.table.focus_set()
+        elif listing:
             if self.browser is None:
                 self.browser = ScriptBrowser(self.manager, editor=self)
             self.browser.entry.focus_set()
@@ -538,7 +606,84 @@ class ScriptEditor:
         self.manager.unit_stops.pop(self.path, None)
         self.schedule_paint()
 
+    def discard_review(self) -> None:
+        if self.review_page is not None:
+            if self.tabs.select() == str(self.review_page):
+                self.tabs.select(self.page)
+            self.review_page.destroy()
+            self.review_page = None
+            self.review_source = ""
+
+    def review_draft(self, source: str, previews: list[ScriptMergePreview], summary: str) -> None:
+        """Keep a draft's results separate from the manager's saved-file commands."""
+        manager = self.manager
+        say = manager.say
+        movies = manager.movies.copy()
+        self.review_source = source
+        panel = self.review_page = ttk.Frame(self.tabs, padding=8)
+        self.tabs.add(panel, text=say("Unsaved preview"))
+        panel.columnconfigure(0, weight=1)
+        panel.rowconfigure(1, weight=1)
+        ttk.Label(panel, text=say("Apply changes to the catalog without saving the script.")).grid(
+            row=0, column=0, sticky="w", pady=4
+        )
+        bar = ttk.Frame(panel)
+        bar.grid(row=3, column=0, sticky="ew", pady=4)
+        ttk.Button(bar, text=say("Edit Script"), command=lambda: self.tabs.select(self.page)).pack(
+            side="left"
+        )
+        ttk.Button(bar, text=say("Cancel"), command=self.discard_review).pack(side="right")
+
+        def commit() -> None:
+            if movies != manager.movies or source != self.code.get("1.0", "end-1c"):
+                self.discard_review()
+                self.found.set(say("Preview again after editing the script or changing movies."))
+                return
+            if manager.apply_review(previews, choices, self.dialog):
+                self.discard_review()
+                self.found.set(
+                    say(
+                        "Changes saved in {count} movies.",
+                        count=sum(bool(c) for c in choices.checked.values()),
+                    )
+                )
+
+        apply = ttk.Button(bar, text=say("Apply"), command=commit)
+        apply.pack(side="right", padx=6)
+        body = tk.Text(panel, width=50, height=6, wrap="word")
+        body.grid(row=2, column=0, sticky="ew")
+        body.insert("1.0", summary)
+        body.configure(state="disabled")
+
+        def show(number: int, label: str) -> None:
+            if start := body.search(f"#{number} ", "1.0", stopindex="end"):
+                if label:
+                    start = body.search(f"\n{label}\n", start, stopindex="end") or start
+                body.yview(start)
+
+        def changed() -> None:
+            apply.configure(
+                state="normal"
+                if not choices.single.get() and any(choices.checked.values())
+                else "disabled"
+            )
+
+        choices: ScriptChoiceList = ScriptChoiceList(
+            panel, changed, show, self.window, self.discard_review
+        )
+        self.review_choices = choices
+        choices.load(previews, {movie.number: shown_title(movie) for movie in movies})
+        choices.frame.grid(row=1, column=0, sticky="nsew")
+        if manager.show_results.get():
+            if manager.lookup and len(previews) > 1:
+                choices.single.set(True)
+                choices.change_mode()
+            self.tabs.select(panel)
+        else:
+            self.found.set(say("Unsaved preview"))
+
     def run(self, *, cursor: bool = False, step: bool = False) -> None:
+        self.discard_review()
         source = self.code.get("1.0", "end-1c")
         line = int(self.code.index("insert").split(".")[0]) if cursor else 0
         if (
@@ -554,6 +699,8 @@ class ScriptEditor:
                 self.manager.debug_editor = self
                 self.manager.run_saved(cursor=line, step=step, draft=draft)
                 summary = self.manager.results.get("1.0", "end-1c")
+                previews = self.manager.current_previews.copy() if self.manager.choices else []
+                details = self.manager.result_details
             finally:
                 self.manager.debug_editor = None
                 # The editor can change again immediately. Never leave an
@@ -565,7 +712,9 @@ class ScriptEditor:
                 self.schedule_paint()
                 if self.manager.watches.get(self.path) or self.watch_bar.winfo_manager():
                     self.show_watches()
-            if summary:
+            if previews:
+                self.review_draft(source, previews, details)
+            elif summary:
                 messagebox.showinfo(
                     self.manager.say("Unsaved preview"),
                     summary if len(summary) <= 4096 else summary[:4096] + "…",
@@ -592,6 +741,10 @@ class ScriptEditor:
     def modified(self, _event: tk.Event) -> None:
         if self.code.edit_modified():
             self.code.edit_modified(False)
+            if self.review_page is not None and self.review_source != self.code.get(
+                "1.0", "end-1c"
+            ):
+                self.discard_review()
             self.schedule_paint()
 
     def schedule_paint(self, _event: tk.Event | None = None) -> None:
@@ -809,7 +962,7 @@ class ScriptEditor:
             return
         path = self.manager.user_scripts / name
         if not path.exists() or self.replace_file(name):
-            self.write(path)
+            self.write(path, close=False)
 
     def replace_file(self, name: str) -> bool:
         return messagebox.askyesno(
@@ -821,20 +974,22 @@ class ScriptEditor:
     def write(self, path: Path, *, close: bool = True) -> None:
         payload = self.code.get("1.0", "end-1c").encode("utf-8")
         if self.manager.save_copy(path, payload, self.units, self.dialog):
+            self.discard_review()
+            previous = self.path
             self.path = self.manager.copy_path(path)
             if close:
                 self.close()
             else:
-                if self.path != path:
+                if self.path != previous:
                     self.dialog.title(f"{self.manager.say('Edit Script')} — {self.path.name}")
                     self.save_button.configure(text=self.manager.say("Save Script"))
                     self.manager.unit_stops[self.path] = {
                         unit: stops.copy()
-                        for unit, stops in self.manager.unit_stops.get(path, {}).items()
+                        for unit, stops in self.manager.unit_stops.get(previous, {}).items()
                         if unit
                     }
                     self.stops = self.manager.breakpoints[self.path] = self.stops.copy()
-                    self.manager.watches[self.path] = self.manager.watches.get(path, []).copy()
+                    self.manager.watches[self.path] = self.manager.watches.get(previous, []).copy()
                 self.on_disk = payload
                 self.original = self.code.get("1.0", "end-1c")
                 self.found.set(local(self.window, "Saved"))
@@ -1080,6 +1235,8 @@ class _ItemList:
         ttk.Button(actions, text=local(owner, "OK"), command=accept).pack(side="left", padx=(6, 0))
         dialog.protocol("WM_DELETE_WINDOW", close)
         dialog.bind("<Escape>", lambda _event: close())
+        dialog.bind("<F1>", lambda _: self.form.help(parent=dialog))
+        dialog.bind("<Shift-F1>", lambda _: self.form.manager.guide("edit-option-values"))
         make_modal(dialog, focus=name_box)
 
 
@@ -1130,16 +1287,20 @@ class ScriptPropertiesForm:
         self.dialog.bind("<F1>", self.help)
         make_modal(self.dialog, focus=first)
 
-    def help(self, _event: tk.Event | None = None) -> str:
+    def help(self, _event: tk.Event | None = None, *, parent: tk.Toplevel | None = None) -> str:
         guidance = (
             "Enable movie information to list the script during lookup. Save a user copy to keep a bundled script unchanged.",
             "Set one numbered value per line. Choose a default from the available numbers.",
             "Parameters are requested before running. Keep private credentials out of script files.",
         )
         messagebox.showinfo(
-            self.manager.say("Script Properties"),
-            self.manager.say(guidance[self.tabs.index("current")]),
-            parent=self.dialog,
+            self.manager.say("Script Properties") + " · " + str(self.tabs.tab("current", "text")),
+            self.manager.say(guidance[self.tabs.index("current")])
+            + "\n\n"
+            + self.manager.say("Shift+F1")
+            + "  "
+            + self.manager.say("User Guide"),
+            parent=parent or self.dialog,
         )
         return "break"
 
@@ -1246,6 +1407,9 @@ class ScriptBrowser:
         bar = ttk.Frame(dialog, padding=8)
         bar.grid(row=0, column=0, columnspan=2, sticky="ew")
         ttk.Label(bar, text=say("Search")).pack(side="left")
+        if editor is None:
+            self.dialog.bind("<F1>", lambda _: manager.help(parent=self.dialog))
+            self.dialog.bind("<Shift-F1>", lambda _: manager.guide())
         self.search = tk.StringVar(dialog)
         entry = self.entry = ttk.Entry(bar, textvariable=self.search)
         entry.pack(side="left", fill="x", expand=True, padx=6)

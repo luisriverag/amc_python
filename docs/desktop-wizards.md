@@ -1,5 +1,15 @@
 # Desktop imports, scripts and catalog contacts
 
+## Choose the source format
+
+Use **File → Import wizard** or the **Import** toolbar button. Select CSV,
+Ant Movie Catalog, Database, DVD Profiler, GCstar, Media files or Kodi NFO.
+For a file, choose **Browse**. You can switch formats and come back to a
+file you picked while the wizard stays open. Press **Next**, press Enter in
+the list or double-click the format to continue. Database and Media files
+open their own source controls. **File → Import Catalog** still opens the
+file picker directly. Review rows before accepting an import.
+
 ## Assign CSV columns
 
 1. Open **File → Import Catalog** and choose a CSV file. Keep **The first row holds the headings** enabled when the file has column names.
@@ -51,18 +61,22 @@ movies** for replacement or selective updates. **Help** or F1 explains the revie
 
 In **File → Import Database**, choose the source, table, columns and filters.
 The live **FROM** and **WHERE** boxes show the table and filters as you edit.
-Choose **Edit query** to select the columns to return and specify a listed table.
+Choose **Edit inline** or double-click either box to edit the query in this
+window. **Edit query** opens the same controls in a separate dialog. Select
+the columns to return and specify a listed table.
 Use **Insert field** to quote a column name in **WHERE**. Enter up to three comparisons,
 using either AND or OR. For example, enter `year >= 1980 AND title CONTAINS 'Alien'`.
 Use double quotes around column names with spaces and double a single quote
 inside text. Choose a **Sort order** field and direction and optionally set
 **Row limit** from 1 to 50,000. **Preview SQL** checks the draft without running it
-or changing the parent window. **Apply** updates the controls. The app binds
+or changing the saved controls. In the inline editor F5 previews the draft,
+**Apply** updates the controls and **Run query** or Ctrl+Enter validates the
+draft and opens the row review. Escape discards the draft. The app binds
 values as parameters.
 Joins, expressions and arbitrary SQL are unavailable. **Preview SQL** shows a read-only query with placeholders for filter values
 and limits. PostgreSQL uses a source alias and a placeholder schema in this
 preview. **Clear filters** resets the conditions, sort and limit while keeping
-your columns. Ctrl+Enter runs the query. F5 reloads the table definitions.
+your columns. Outside the editor Ctrl+Enter runs the query and F5 reloads the table definitions.
 The [database guide](desktop-import.md) explains how to approve sources.
 
 ## Review a media folder before importing

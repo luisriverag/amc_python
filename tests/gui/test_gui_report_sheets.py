@@ -164,3 +164,146 @@ def test_original_margin_and_picture(real_root, tmp_path):
         catalog_path=w.path,
     )
     assert "data:image/png;base64" in html and html.count("Sample") == 1
+
+
+def test_available_templates(real_root, tmp_path):
+    from dataclasses import replace
+
+    from amc.folders import FolderRule
+    from amc.gui_report_layout import ReportTemplates
+
+    w = _open_window(real_root, tmp_path)
+    folder = tmp_path / "AMC Templates"
+    folder.mkdir()
+    (folder / "Year.frf").write_bytes(b"[Year]")
+    (folder / "actors.FRF").write_bytes(b"[Actors]")
+    (folder / "html.html").write_bytes(b"[Director]")
+    (folder / "sub.frf").mkdir()
+    w._preferences = replace(
+        w._preferences,
+        folders=w._preferences.folders.with_rule("templates", FolderRule("fixed", str(folder))),
+    )
+    w.print_preview()
+    dialog = _toplevels(real_root)[0]
+    panel = next(c for c in _descendants(dialog) if isinstance(c, ReportTemplates))
+    tree = panel.tree
+    columns = next(c for c in _descendants(dialog) if isinstance(c, tk.Listbox))
+    assert [tree.item(i, "text") for i in tree.get_children()] == ["actors", "Year"]
+    extra = tmp_path / "Other.frf"
+    extra.write_bytes(b"[FormattedTitle]")
+    menu = next(c for c in _descendants(tree) if isinstance(c, tk.Menu))
+    assert menu.entrycget(1, "label") == "Load layout"
+    with (
+        patch("tkinter.filedialog.askopenfilename", return_value=str(extra)),
+        patch("tkinter.messagebox.askyesno", return_value=True),
+    ):
+        menu.invoke(1)
+        _buttons(dialog)["Load layout"].invoke()
+        real_root.update()
+        assert len(tree.get_children()) == 3 and tree.selection() == (panel.files[extra],)
+        assert columns.get(0) == "Title"
+        tree.selection_set(tree.get_children()[0])
+        real_root.update()
+        assert columns.get(0) == "Actors"
+        assert "actors.FRF" in dialog.title()
+        (folder / "actors.FRF").write_bytes(b"[Director]")
+        menu.invoke(0)
+        real_root.update()
+        assert columns.get(0) == "Director"
+    with patch("tkinter.messagebox.askyesno", return_value=False):
+        tree.selection_set(tree.get_children()[-1])
+        real_root.update()
+        assert columns.get(0) == "Director" and tree.selection() == (tree.get_children()[0],)
+    with patch("tkinter.messagebox.showerror") as error:
+        (folder / "Year.frf").write_bytes(b"[unknown]")
+        tree.selection_set(tree.get_children()[-1])
+        real_root.update()
+        error.assert_called_once()
+        assert tree.selection() == (tree.get_children()[0],)
+
+
+def test_native_report_handoff(real_root, tmp_path):
+    from amc.gui_report_layout import ReportTemplates, native_designer
+
+    w = _open_window(real_root, tmp_path)
+    folder = tmp_path / "Templates"
+    folder.mkdir()
+    report = folder / "Popular.FRF"
+    report.write_bytes(b"[Year]")
+    program = tmp_path / "AMC Tools" / "AMCreport.EXE"
+    program.parent.mkdir()
+    program.touch()
+    help_file = program.parent / "Languages" / "English.chm"
+    help_file.parent.mkdir()
+    help_file.touch()
+    w.print_preview()
+    dialog = _toplevels(real_root)[0]
+    panel = next(c for c in _descendants(dialog) if isinstance(c, ReportTemplates))
+
+    def launch():
+        native_designer(dialog, panel, w.path, w.preferences_path, ["Cinema", "Shelf"])
+
+    with (
+        patch("tkinter.filedialog.askopenfilename", return_value=str(program)) as picker,
+        patch("tkinter.messagebox.askyesno", return_value=False) as confirm,
+        patch("tkinter.messagebox.showerror") as error,
+        patch("amc.gui_report_layout.subprocess.Popen") as start,
+    ):
+        panel.select(report)
+        launch()
+        start.assert_not_called()
+        assert str(report.resolve()) in confirm.call_args.args[1]
+        confirm.return_value = True
+        launch()
+        start.assert_called_once_with(
+            [
+                str(program.resolve()),
+                str(report.resolve()),
+                str(help_file.resolve()),
+                str((tmp_path / "AMCReport.ini").resolve()),
+                "*Cinema",
+                "*Shelf",
+            ],
+            cwd=program.parent.resolve(),
+        )
+        assert report.read_bytes() == b"[Year]"
+        panel.select(None)
+        launch()
+        assert start.call_args.args[0][1] == str(folder.resolve())
+        error.assert_not_called()
+        start.reset_mock()
+        wrong = tmp_path / "other.exe"
+        wrong.touch()
+        picker.return_value = str(wrong)
+        launch()
+        error.assert_called_once()
+        picker.return_value = str(program)
+        alias = tmp_path / "alias.frf"
+        alias.hardlink_to(w.path)
+        panel.select(alias)
+        launch()
+        assert error.call_count == 2
+        start.assert_not_called()
+
+
+def test_preview_context_menu(real_root, tmp_path):
+    w = _open_window(real_root, tmp_path)
+    w.service.add_many([Movie(title=f"Film {number}") for number in range(75)])
+    w.print_preview()
+    dialog = _toplevels(real_root)[0]
+    _buttons(dialog)["Preview"].invoke()
+    viewer = _toplevels(dialog)[0]
+    menu = next(c for c in viewer.winfo_children() if isinstance(c, tk.Menu))
+    menu.invoke("Last page")
+    assert _buttons(viewer)["Last"].instate(["disabled"])
+    menu.invoke("First page")
+    assert _buttons(viewer)["First"].instate(["disabled"])
+    zoom = next(c for c in _descendants(viewer) if isinstance(c, ttk.Combobox))
+    zoom.set("100%")
+    menu.invoke("Zoom in")
+    assert zoom.get() == "110%"
+    menu.invoke("Zoom out")
+    assert zoom.get() == "100%"
+    menu.invoke("Two pages")
+    menu.invoke("Refresh")
+    assert viewer.winfo_exists()

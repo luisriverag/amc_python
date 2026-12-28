@@ -127,11 +127,12 @@ def _set_group_options(self: CatalogWindow, options: GroupOptions) -> None:
 class GroupOptionsDialog:
     """Choose the field, how to group its values, and how to show the groups."""
 
-    def __init__(self, window: CatalogWindow) -> None:
+    def __init__(self, window: CatalogWindow, *, parent: ttk.Frame | None = None) -> None:
         self.window = window
-        self.dialog = tk.Toplevel(window)
-        self.dialog.title(self.say("Group Options"))
-        self.dialog.transient(window.winfo_toplevel())
+        self.dialog: tk.Toplevel | ttk.Frame = parent if parent is not None else tk.Toplevel(window)
+        if isinstance(self.dialog, tk.Toplevel):
+            self.dialog.title(self.say("Group Options"))
+            self.dialog.transient(window.winfo_toplevel())
         options = window._preferences.group_options
         body = ttk.Frame(self.dialog, padding=12)
         body.pack(fill="both", expand=True)
@@ -176,13 +177,15 @@ class GroupOptionsDialog:
             ttk.Radiobutton(
                 place, text=self.say(text), value=first, variable=self.empty_first
             ).pack(side="left", padx=(0, 10))
+        self._update()
+        if not isinstance(self.dialog, tk.Toplevel):
+            return
         actions = ttk.Frame(body)
         actions.grid(row=6 + len(_CHECKS), column=0, columnspan=2, sticky="e", pady=(12, 0))
         ttk.Button(actions, text=self.say("Cancel"), command=self.dialog.destroy).pack(side="left")
         ttk.Button(actions, text=self.say("Apply"), command=self.apply).pack(side="left", padx=4)
         self.dialog.bind("<Escape>", lambda _event: self.dialog.destroy())
         self.dialog.bind("<Return>", lambda _event: self.apply())
-        self._update()
         make_modal(self.dialog, focus=self.field)
 
     def say(self, text: str) -> str:

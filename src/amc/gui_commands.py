@@ -268,7 +268,52 @@ def ask_number(
     ok = ttk.Button(actions, text=local(window, "OK"), command=accept)
     ok.pack(side="left")
 
+    def preview_shift() -> None:
+        start = int(value.get())
+        panel = tk.Toplevel(dialog)
+        panel.transient(dialog)
+        panel.title(local(window, "Shift numbers to the next free number"))
+        table = ttk.Treeview(
+            panel, columns=("Current", "New number", "Title"), show="headings", height=10
+        )
+        for key in table["columns"]:
+            table.heading(key, text=local(window, key))
+            table.column(key, width=300 if key == "Title" else 110)
+        table.pack(fill="both", expand=True, padx=6, pady=6)
+        controls = ttk.Frame(panel)
+        controls.pack(fill="x", padx=6, pady=6)
+        offset = 0
+
+        def page(delta: int) -> None:
+            nonlocal offset
+            offset += delta
+            table.delete(*table.get_children())
+            for number in range(start + offset, min(stop, start + offset + 10)):
+                table.insert("", "end", values=(number, number + 1, shown_title(used[number])))
+            previous.state(["disabled" if offset == 0 else "!disabled"])
+            following.state(["disabled" if start + offset + 10 >= stop else "!disabled"])
+
+        def close() -> None:
+            panel.destroy()
+            dialog.grab_set()
+            field.focus_set()
+
+        previous = ttk.Button(controls, text=local(window, "Previous"), command=lambda: page(-10))
+        following = ttk.Button(controls, text=local(window, "Next"), command=lambda: page(10))
+        previous.pack(side="left")
+        following.pack(side="left")
+        ttk.Button(controls, text=local(window, "Close"), command=close).pack(side="right")
+        panel.protocol("WM_DELETE_WINDOW", close)
+        panel.bind("<Escape>", lambda _: close())
+        page(0)
+        make_modal(panel, focus=table)
+
+    stop = 0
+    preview = ttk.Button(actions, text=local(window, "Preview"), command=preview_shift)
+
     def validate(*args: object) -> None:
+        nonlocal stop
+        preview.pack_forget()
         try:
             number = int(value.get())
         except ValueError:
@@ -320,6 +365,9 @@ def ask_number(
                     )
                     move(target - 1, target)
                 allowed = target <= maximum
+                if allowed and target - number > 4:
+                    stop = target
+                    preview.pack(side="left", before=ok)
         changes.configure(text="\n".join(rows))
         ok.configure(state="normal" if allowed else "disabled")
 

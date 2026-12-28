@@ -204,3 +204,144 @@ def test_review_all_copied_names(real_root, tmp_path):
     _buttons(dialog)["Close"].invoke()
     assert w.grab_current() is manager.dialog
     manager.close()
+
+
+def test_preferences_groups_and_addresses(real_root, tmp_path):
+    w = _open_window(real_root, tmp_path)
+    prefs = PreferencesWindow(w)
+    group = _page(prefs, "Group Options").editor
+    group.field.set("Year")
+    group.checks["by_count"].set(True)
+    sites = _page(prefs, "Search Addresses").editor
+    sites.name.set("Example")
+    sites.address.set("bad")
+    before = w._preferences
+    with patch("tkinter.messagebox.showerror") as warning:
+        prefs.accept()
+        warning.assert_called_once()
+    assert w._preferences == before and w._group_name() == "None"
+    sites.address.set("https://example.org/?q=%s")
+    prefs.accept()
+    saved = load_preferences(tmp_path / "prefs.json")
+    assert w._group_name() == "Year" and saved.group_options.by_count
+    assert saved.search_sites[0].name == "Example"
+    prefs = PreferencesWindow(w)
+    _page(prefs, "Search Addresses").editor.reset()
+    _page(prefs, "Group Options").editor.field.set("None")
+    prefs.dialog.destroy()
+    assert w._preferences.search_sites[0].name == "Example" and w._group_name() == "Year"
+
+
+def test_docked_artwork_and_navigation(real_root, tmp_path):
+    from amc.model import Movie
+    from amc.picture_tools import STORAGE
+
+    w = _open_window(real_root, tmp_path)
+    w.service.add(Movie(title="Aliens"))
+    w._set_options(inline_edit=True)
+    w.layout.set("Details")
+    w.apply_layout()
+    w.refresh(reveal=1)
+    w._reveal_movie_row("1")
+    real_root.update()
+    w.edit()
+    editor = w.grab_current()
+    assert isinstance(editor, DetailsEditor)
+    file = tmp_path / "cover.png"
+    Image.new("RGB", (5, 5), "red").save(file)
+    with patch("tkinter.filedialog.askopenfilename", return_value=str(file)):
+        editor.choose_picture()
+    editor.storage.current(tuple(STORAGE).index("pictures_folder"))
+    editor.fields["title"].insert("end", " II")
+    with patch("tkinter.messagebox.askyesnocancel", return_value=None):
+        editor.move("Next")
+    assert w.grab_current() is editor and not w.service.catalog.get(1).picture
+    with patch("tkinter.messagebox.askyesnocancel", return_value=True):
+        editor.move("Next")
+    assert (
+        w.service.catalog.get(1).title == "Alien II"
+        and (tmp_path / w.service.catalog.get(1).picture).is_file()
+    )
+    new = w.grab_current()
+    assert isinstance(new, DetailsEditor) and new.movie.number == 2
+    new.fields["title"].insert("end", " ignored")
+    with patch("tkinter.messagebox.askyesnocancel", return_value=False):
+        new.move("Prior")
+    assert w.service.catalog.get(2).title == "Aliens"
+    current = w.grab_current()
+    assert isinstance(current, DetailsEditor) and current.movie.number == 1
+    current.clear_picture()
+    current.save()
+    assert not w.service.catalog.get(1).picture
+    w.service.undo()
+    assert w.service.catalog.get(1).picture
+    w.service.undo()
+    assert w.service.catalog.get(1).title == "Alien" and not w.service.catalog.get(1).picture
+
+
+def test_shared_copies_rename_as_one(real_root, tmp_path):
+    from amc.gui_pictures import PictureManager
+    from amc.model import Movie
+
+    w = _open_window(real_root, tmp_path)
+    file = tmp_path / "shared.png"
+    Image.new("RGB", (5, 5), "blue").save(file)
+    w.service.set_picture(1, file.name)
+    records = [{"title": "Actor", "picture_path": file.name}]
+    w.service.add(
+        Movie(
+            title="Second",
+            picture="unrelated.png",
+            extras={"native_supplementary_records": records},
+        )
+    )
+    w.refresh(reveal=1)
+    w._reveal_movie_row("1")
+    manager = PictureManager(w)
+    manager.action.set("Give copied pictures new names")
+    manager.action_changed()
+    manager.scope.current(1)
+    manager.include.current(1)
+    assert manager.preview().changed == 1
+    manager.shared_box.invoke()
+    assert manager.preview().changed == 2
+    with patch("tkinter.messagebox.askyesno", return_value=True):
+        manager.apply()
+    manager.close()
+    movie = w.service.catalog.get(2)
+    assert movie.picture == "unrelated.png"
+    assert (
+        movie.extras["native_supplementary_records"][0]["picture_path"]
+        == w.service.catalog.get(1).picture
+        != "shared.png"
+    )
+    w.service.undo()
+    assert (
+        w.service.catalog.get(2).extras["native_supplementary_records"][0]["picture_path"]
+        == "shared.png"
+    )
+
+
+def test_export_defaults_preserve_named_choices(real_root, tmp_path):
+    from dataclasses import replace
+
+    from amc.export_settings import find_setting, make_setting
+
+    w = _open_window(real_root, tmp_path)
+    preset = make_setting("sql", "Archive", {"date_format": "yyyymmdd"})
+    current = make_setting("sql", "", {"movies_table": "titles"})
+    w._preferences = replace(w._preferences, export_settings=(preset, current))
+    prefs = PreferencesWindow(w)
+    page = _page(prefs, "Export")
+    page.remember_name.set(True)
+    page.line_break.set("<br />")
+    page.copy_pictures.set(True)
+    page.date_format.set("dd/mm/yyyy")
+    prefs.accept()
+    saved = load_preferences(tmp_path / "prefs.json")
+    assert saved.options.remember_export_name
+    assert find_setting(saved.export_settings, "sql", "Archive") == preset
+    values = dict(find_setting(saved.export_settings, "sql", "").values)
+    assert values["date_format"] == "dd/mm/yyyy" and values["movies_table"] == "titles"
+    html = dict(find_setting(saved.export_settings, "html_template", "").values)
+    assert html["copy_pictures"] == "1" and html["line_break"] == "<br />"

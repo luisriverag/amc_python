@@ -27,7 +27,7 @@ For the latest web workspace, run from source or rebuild the Docker service afte
 | [Phone and tablet](docs/web-mobile.md) | Switch to a compact movie list, save a screen profile and use touch controls. On supported browsers over HTTPS, [install the web app](docs/web.md#install-and-share) or [scan a barcode](docs/web.md#barcode-search-and-offline-copies) to search media labels. The app needs the server online. |
 | [Command line](docs/cli-examples.md) · `amc` | Inspect an old catalog, scan media folders, merge imports, find duplicates, export checked movies and automate backups. Use [JSON output and exit codes](docs/cli.md) in scripts. |
 | [REST API v1](docs/web.md#http-api) | Discover routes at `/api/v1/openapi.json`. Use a bearer token for movie and picture writes, staged imports, scoped exports and backup management. |
-| [Model Context Protocol](docs/mcp.md) · `amc-mcp` | Install the optional `mcp` extra to connect a client over stdio or loopback HTTP SSE. Search movies, record loans, preview OMDb changes and export data. Connected clients can modify the catalog. |
+| [Model Context Protocol](docs/mcp.md) · `amc-mcp` | Set `AMC_MCP_KEY` in Docker for authenticated HTTP or SSE. Install the optional `mcp` extra for a local stdio client. Search movies, record loans, preview OMDb changes and export data. Connected clients can modify the catalog. |
 
 ### Coming from Ant Movie Catalog?
 
@@ -79,6 +79,11 @@ the checkout's private `.env` or asks once. Later starts use `docker compose up`
 For an existing installation, follow [update and troubleshooting](docs/deployment.md#update-an-existing-lan-editor).
 The default Compose service without editor configuration is read-only.
 
+To [enable MCP](docs/mcp.md#docker-compose), set a separate random
+`AMC_MCP_KEY` in the same `.env` and rebuild. This publishes
+`http://192.168.1.50:6911/mcp` on all host interfaces, even if the web app
+uses loopback. Clients must send the key as a Bearer token.
+
 Keep relative poster paths intact by placing the catalog, its `.amc_pics`
 folder and `Template/` together in the mounted directory.
 See [picture folders](docs/web.md#pictures-in-other-folders) and
@@ -98,10 +103,10 @@ the files that survive a round trip. Each answers a different question.
 After grouping repeated commands and excluding inapplicable entries and
 upstream stubs, **0 of 941 distinct controls are missing on the desktop and 0 on the web**
 according to the [checklist definitions](docs/ROADMAP.md#original-amc-42-interface-parity).
-The desktop column has **1,326 Available**, **39 Different**, **0 Partial**
+The desktop column has **1,336 Available**, **29 Different**, **0 Partial**
 and **395 N/A** entries. The [latest desktop review](docs/ROADMAP.md#original-amc-42-interface-parity)
-checked the previous 53 differences and found 14 more equivalent controls.
-The remaining 39 include repeated menu, toolbar and shortcut routes.
+checked the previous 39 differences and found 10 more equivalent controls.
+The remaining 29 include repeated menu, toolbar and shortcut routes.
 You can now [edit standard and custom fields beside the list](docs/desktop-editor.md),
 [inspect watches in the editor’s Debugger tab](docs/desktop-debugger.md) and
 [review a multi-movie paste](docs/desktop-workspace.md#save-paste-and-renumber).

@@ -521,6 +521,33 @@ def preview_pictures(
     return result
 
 
+def shared_rename_scope(
+    catalog: Catalog,
+    path: Path,
+    numbers: list[int],
+    job: PictureJob,
+) -> tuple[list[int], PictureJob]:
+    """Keep every reference to a managed copy together. Name it from the selected record."""
+    if job.action != "rename":
+        raise ValueError("Choose a picture action.")
+    selected = {
+        item.holder.picture
+        for number in numbers
+        for item in _items(catalog.get(number), path.stem, job)
+        if _wanted(item, job)
+    }
+    # Give selected movies priority when several movies reference the same file.
+    expanded = replace(job, include="all", only=None)
+    scope = dict.fromkeys(numbers)
+    places = set()
+    for movie in catalog:
+        for item in _items(movie, path.stem, expanded):
+            if item.holder.picture in selected and _wanted(item, expanded):
+                places.add((item.number, item.row))
+                scope[item.number] = None
+    return list(scope), replace(expanded, only=frozenset(places))
+
+
 def preview_picture_names(
     catalog: Catalog, path: Path, numbers: Iterable[int], job: PictureJob
 ) -> PictureResult:

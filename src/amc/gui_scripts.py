@@ -402,7 +402,7 @@ class ScriptManager:
         webbrowser.open(page + ("#" + section if section else ""))
         return "break"
 
-    def help(self, _event: tk.Event | None = None) -> str:
+    def help(self, _event: tk.Event | None = None, *, parent: tk.Toplevel | None = None) -> str:
         topic = (
             "Lookup lists scripts that get movie information. It starts with selected movies."
             if self.lookup
@@ -412,8 +412,14 @@ class ScriptManager:
             self.say("Help") + " · " + self.dialog.title(),
             self.say(topic)
             + "\n\n"
-            + self.say("F5 refreshes the list. Ctrl+Tab opens the editor. F9 previews changes."),
-            parent=self.dialog,
+            + self.say("F5 refreshes the list. Ctrl+Tab opens the editor. F9 previews changes.")
+            + "\n"
+            + self.say("Finish review to see the entire batch before applying changes.")
+            + "\n\n"
+            + self.say("Shift+F1")
+            + "  "
+            + self.say("User Guide"),
+            parent=parent or self.dialog,
         )
         return "break"
 
@@ -1310,7 +1316,11 @@ class ScriptManager:
     def show_choices(self) -> None:
         """List the changes of the preview with check boxes, above the full text."""
         self.choices = ScriptChoiceList(
-            self.results_panel, self.choices_changed, self.show_change, self.window
+            self.results_panel,
+            self.choices_changed,
+            self.show_change,
+            self.window,
+            self.discard_results,
         )
         self.choices.load(
             self.current_previews, {movie.number: shown_title(movie) for movie in self.movies}
@@ -1318,10 +1328,22 @@ class ScriptManager:
         self.results_panel.rowconfigure(0, weight=1)
         self.choices.frame.grid(row=0, column=0, columnspan=2, sticky="nsew", pady=(0, 6))
         if self.show_results.get() and not self.draft:
+            if self.lookup and len(self.current_previews) > 1:
+                self.choices.single.set(True)
+                self.choices.change_mode()
             self.choices.table.focus_set()
 
+    def discard_results(self) -> None:
+        self.clear_preview()
+        self.show(self.say("Preview cancelled. The catalog has not changed."))
+        self.preview_button.focus_set()
+
     def choices_changed(self) -> None:
-        chosen = self.choices is not None and any(self.choices.checked.values())
+        chosen = (
+            self.choices is not None
+            and not self.choices.single.get()
+            and any(self.choices.checked.values())
+        )
         self.apply_button.configure(state="normal" if chosen else "disabled")
 
     def show_change(self, number: int, label: str) -> None:
@@ -1335,25 +1357,34 @@ class ScriptManager:
             self.results.see(place)
 
     def apply(self) -> None:
-        if not self.current_previews or self.choices is None:
-            return
+        if self.choices is not None:
+            self.apply_review(self.current_previews, self.choices, self.dialog)
+
+    def apply_review(
+        self, previews: list[ScriptMergePreview], choices: ScriptChoiceList, parent: tk.Toplevel
+    ) -> bool:
+        """Commit a reviewed snapshot, never re-running the script on Apply."""
+        if not previews or choices.single.get() or not any(choices.checked.values()):
+            return False
+        from_editor = parent is not self.dialog
         try:
             if any(self.window.service.catalog.get(movie.number) != movie for movie in self.movies):
-                self.clear_preview()
-                self.show(
-                    local(
-                        self.window,
-                        "The selected movies changed. Reopen the Script Manager before applying.",
-                    )
+                reason = self.say(
+                    "The selected movies changed. Reopen the Script Manager before applying."
                 )
-                return
-            first = self.current_previews[0]
-            if any(p.source_hash != first.source_hash for p in self.current_previews):
+                if from_editor:
+                    messagebox.showwarning(_TITLE, reason, parent=parent)
+                else:
+                    self.clear_preview()
+                    self.show(reason)
+                return False
+            first = previews[0]
+            if any(p.source_hash != first.source_hash for p in previews):
                 raise ValueError("Script changed during preview. Preview again.")
             kept = keep_previews(
                 self.window.service.catalog.get,
-                self.current_previews,
-                self.choices.checked,
+                previews,
+                choices.checked,
                 self.window.service.catalog.metadata,
             )
             numbers = ScriptSession.new_numbers(kept)
@@ -1366,12 +1397,12 @@ class ScriptManager:
         except _SERVICE_ERRORS as error:
             messagebox.showerror(
                 local(self.window, "Could not save script changes"),
-                local_error(self.dialog, error),
-                parent=self.dialog,
+                local_error(parent, error),
+                parent=parent,
             )
-            return
+            return False
         total = len(self.movies)
-        if self.close_after.get():
+        if not from_editor and self.close_after.get():
             self.dialog.destroy()
         self.window.refresh(reveal=numbers.get(self.movies[0].number, self.movies[0].number))
         if numbers:
@@ -1392,7 +1423,7 @@ class ScriptManager:
                 local(self.window, "Changes saved in {count} movies.").format(count=len(kept))
             )
         if result.problems:
-            owner = self.dialog if self.dialog.winfo_exists() else self.window.winfo_toplevel()
+            owner = parent if parent.winfo_exists() else self.window.winfo_toplevel()
             messagebox.showwarning(
                 _TITLE,
                 local(self.window, "Some pictures stay in the catalog:")
@@ -1400,6 +1431,7 @@ class ScriptManager:
                 + "\n".join(result.problems[:10]),
                 parent=owner,
             )
+        return True
 
     def lock_fields(self) -> None:
         LockFields(self)

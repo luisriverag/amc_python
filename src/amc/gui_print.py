@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 import tkinter as tk
 import webbrowser
 from dataclasses import replace
@@ -13,6 +14,7 @@ from typing import TYPE_CHECKING
 
 from . import gui_report_layout as layouts
 from .custom_fields import custom_field_definitions
+from .folders import start_folder
 from .gui_common import (
     _SERVICE_ERRORS,
     make_modal,
@@ -238,6 +240,7 @@ def print_preview(self: CatalogWindow) -> None:
 
     def apply_preset(_event: tk.Event) -> None:
         load_design(presets.get(preset_box.get().casefold()))
+        available.select(None)
 
     def load_design(preset: PrintPreset | None) -> None:
         if preset is not None:
@@ -392,6 +395,15 @@ def print_preview(self: CatalogWindow) -> None:
             ),
         )
 
+    def native(panel: tk.Toplevel) -> None:
+        layouts.native_designer(
+            panel,
+            available,
+            self.path,
+            self.preferences_path,
+            [key[7:] for key in keys if key.startswith("custom:")],
+        )
+
     def preview() -> None:
         draft_columns = columns.copy()
         draft_styles = styles.copy()
@@ -437,11 +449,12 @@ def print_preview(self: CatalogWindow) -> None:
             labels,
             draft_bands,
             draft,
+            native if sys.platform == "win32" else None,
         )
 
-    def transfer(save: bool) -> None:
+    def transfer(save: bool, source: Path | None = None) -> None:
         title = local(dialog, "Save layout" if save else "Load layout")
-        target = pick(
+        target = source or pick(
             self,
             "export" if save else "templates",
             filedialog.asksaveasfilename if save else filedialog.askopenfilename,
@@ -510,6 +523,15 @@ def print_preview(self: CatalogWindow) -> None:
                     "\n".join(lines) + "\n\n" + local(dialog, "Replace report columns?"),
                     parent=dialog,
                 ):
+                    if available.current and available.current != path:
+                        # Keep a previous report's private header or artwork out
+                        # of a newly selected template.
+                        for variable in inputs.values():
+                            variable.set("")
+                        for switch in flags.values():
+                            switch.set(False)
+                        group.current(0)
+                        artwork.set(False)
                     columns[:] = recovered.columns
                     styles.clear()
                     styles.update(recovered.styles)
@@ -537,6 +559,7 @@ def print_preview(self: CatalogWindow) -> None:
                         size.set(str(recovered.size))
                     refresh()
                     preset_box.set("")
+                    available.select(path)
                 return
             if path.suffix.casefold() != ".json" or path.resolve() == self.path.resolve():
                 raise ValueError("Invalid report layout or format")
@@ -586,6 +609,7 @@ def print_preview(self: CatalogWindow) -> None:
                         ensure_ascii=False,
                         indent=2,
                     )
+                available.select(path)
                 return
             data = layouts.read_layout(path, keys)
             imported = {aliases.get(k, k): v for k, v in data.items()}
@@ -612,8 +636,17 @@ def print_preview(self: CatalogWindow) -> None:
             language.set(data.get("lang", self._preferences.language))
             artwork.set(bool(data.get("covers")))
             preset_box.set("")
+            available.select(path)
         except (*_SERVICE_ERRORS, RuntimeError) as error:
             messagebox.showerror(title, local_error(dialog, error), parent=dialog)
+
+    configured = start_folder(self._preferences.folders, "templates")
+    folder = Path(configured) if configured else self.path.parent / "Templates"
+    if not configured and not folder.is_dir() and (self.path.parent / "Template").is_dir():
+        folder = self.path.parent / "Template"
+    available = layouts.ReportTemplates(body, dialog, folder, partial(transfer, False))
+    available.grid(row=row + 9, column=0, columnspan=3, sticky="nsew")
+    design.grid_configure(rowspan=row + 10)
 
     def render(
         rtf: bool = False, viewer: tk.Toplevel | None = None, sheets: list[str] | None = None
@@ -684,6 +717,7 @@ def print_preview(self: CatalogWindow) -> None:
         ("Load layout", partial(transfer, False)),
         ("Save layout", partial(transfer, True)),
         ("Report designer", preview),
+        ("Reload", available.reload),
     ):
         ttk.Button(toolbar, text=local(dialog, caption), command=callback, width=-5).pack(
             side="left", padx=2
@@ -711,4 +745,5 @@ def print_preview(self: CatalogWindow) -> None:
     dialog.bind("<Control-o>", lambda event: transfer(False))
     dialog.bind("<F4>", lambda event: preview())
     dialog.bind("<F5>", lambda event: browse())
+    dialog.bind("<Control-p>", lambda event: browse())
     make_modal(dialog)

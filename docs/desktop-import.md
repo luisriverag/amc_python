@@ -4,11 +4,11 @@
 
 1. Open **File → Import Database**. Use **Browse** to choose a closed SQLite file, or select a configured source. **File → Import Catalog** also recognizes `.sqlite`, `.sqlite3`, `.db` and `.db3`.
 2. Pick the table and toggle the columns to include. Set up to three comparisons. Choose **All** to require every condition or **Any condition** to accept one. Leave the value empty for **Is null** and **Is not null**.
-3. Choose an optional sort column, direction and row limit. In **Edit query**, use **Preview SQL** to check all of these choices together before applying them. Press **Ctrl+Enter** or **Run query** to open the review. Cancel during the query to discard its result.
+3. Choose an optional sort column, direction and row limit. In **Edit inline** or **Edit query**, use **Preview SQL** to check all of these choices together before applying them. Press **Ctrl+Enter** or **Run query** to open the review. Cancel during the query to discard its result.
 4. Choose **Columns** to map source fields to movie fields. Remapping uses the same query result. **Back to query** returns to the conditions without writing any records. Use **Reload** or **F5** to reread the source and reset the column selection and filters.
 5. Check the planned additions, replacements and skipped rows. Only **Import** changes the catalog.
 
-The query builder uses listed columns and parameter values. SQLite uses an isolated, read-only snapshot of a closed database up to 32 MiB. Close the other app first so there are no live journal or WAL files. SQLite 3.37 or later is required. Only ordinary tables and readable data columns are offered. The result is limited to 50,000 rows and 32 MiB. A smaller row limit is useful for a first review.
+The query builder uses listed columns and parameter values. It supports SQLite and configured PostgreSQL sources. Export Microsoft Access tables to CSV first. See the [query editor shortcuts](desktop-wizards.md#inspect-a-database-query). SQLite uses an isolated, read-only snapshot of a closed database up to 32 MiB. Close the other app first so there are no live journal or WAL files. SQLite 3.37 or later is required. Only ordinary tables and readable data columns are offered. The result is limited to 50,000 rows and 32 MiB. A smaller row limit is useful for a first review.
 
 Configured SQLite sources use the same `AMC_WEB_SQLITE_SOURCES` aliases as the web service. Optional PostgreSQL sources use the [approved source configuration](deployment.md#optional-postgresql-sources-for-web-editors) in the environment of the desktop process. Install the `postgres` extra in that Python environment. The desktop can query only the configured table and columns with a read-only connection. No web service needs to be running.
 

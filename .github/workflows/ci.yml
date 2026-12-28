@@ -148,6 +148,7 @@ jobs:
   container:
     env:
       # Pull the public Python base image without runner-provided Docker Hub credentials.
+      AMC_MCP_KEY: ci-disposable-catalog-key
       DOCKER_CONFIG: ${{ github.workspace }}/.docker-ci
     runs-on: ubuntu-latest
     steps:
@@ -165,6 +166,28 @@ jobs:
           curl --fail --silent --show-error http://127.0.0.1:6910/api/v1/openapi.json \
             | python3 -c 'import json, sys; assert "/api/v1/movies" in json.load(sys.stdin)["paths"]'
           test "$(docker compose exec -T amc id -u)" = 10001
+      - name: Verify MCP authorization and catalog reads
+        run: |
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:6911/mcp)" = 401
+          docker compose exec -T amc python - <<'PY'
+          import asyncio
+          import os
+          import httpx
+          from mcp import ClientSession
+          from mcp.client.streamable_http import streamable_http_client
+
+          async def main():
+              headers = {"Authorization": "Bearer " + os.environ["AMC_MCP_KEY"]}
+              async with httpx.AsyncClient(headers=headers) as client:
+                  async with streamable_http_client("http://127.0.0.1:6911/mcp", http_client=client) as (read, write, _):
+                      async with ClientSession(read, write) as session:
+                          await session.initialize()
+                          movie = await session.call_tool("get_movie", {"number": 1})
+                          assert not movie.isError and "Docker smoke test" in movie.content[0].text
+                          assert (await session.call_tool("remove_movie", {"number": 1})).isError
+
+          asyncio.run(main())
+          PY
       - name: Show logs on failure
         if: failure()
         run: docker compose logs --no-color

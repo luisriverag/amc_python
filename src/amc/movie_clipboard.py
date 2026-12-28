@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import ctypes as c
 import hashlib
+import tkinter as tk
 from dataclasses import replace
 from pathlib import Path, PureWindowsPath
-from tkinter import messagebox
+from tkinter import messagebox, ttk
 from typing import TYPE_CHECKING
 
 from .custom_fields import editable_custom_fields
@@ -102,7 +103,7 @@ def exchange(window: CatalogWindow, *, copy: bool) -> None:
                 # A local round trip can keep relative links and lossless text.
                 # Never trust a path taken from an external clipboard record.
                 window._published_movie = (
-                    hashlib.sha256(data).digest()
+                    (len(data), hashlib.sha256(data).digest())
                     if window._clipboard == [movie]
                     and window._clipboard_dir == window.path.resolve().parent
                     and window._copied_custom == fields
@@ -113,7 +114,13 @@ def exchange(window: CatalogWindow, *, copy: bool) -> None:
         elif fmt and window.service.is_writable and window.selected_movies():
             data = _read_windows_bytes(hwnd, fmt)
             if data:
-                if window._published_movie == hashlib.sha256(data).digest():
+                published = window._published_movie
+                if (
+                    published
+                    and len(data) >= published[0]
+                    and not any(data[published[0] :])
+                    and hashlib.sha256(data[: published[0]]).digest() == published[1]
+                ):
                     paste_fields_window(window, private=True)
                 else:
                     paste_fields_window(window, external=decode_clipboard_movie(data, "mbcs"))
@@ -123,3 +130,32 @@ def exchange(window: CatalogWindow, *, copy: bool) -> None:
         )
     except _SERVICE_ERRORS as error:
         messagebox.showerror(label, local_error(window, error), parent=window)
+
+
+def bind_exchange_menu(window: CatalogWindow, button: ttk.Button) -> None:
+    """Offer one-shot AMC exchange on the toolbar without changing sharing defaults."""
+    menu = tk.Menu(button, tearoff=False)
+    menu.add_command(
+        label=local(window, "Copy for AMC 4.2"), command=lambda: exchange(window, copy=True)
+    )
+    menu.add_command(
+        label=local(window, "Paste from AMC 4.2..."), command=lambda: exchange(window, copy=False)
+    )
+    menu.add_separator()
+    menu.add_checkbutton(
+        label=local(window, "Share single movie copies with AMC 4.2 this session"),
+        variable=window._share_movie,
+        command=window.update_action_states,
+    )
+
+    def popup(event: tk.Event) -> str:
+        count = len(window.table.selection())
+        menu.entryconfigure(0, state="normal" if count == 1 else "disabled")
+        menu.entryconfigure(
+            1, state="normal" if count and window.service.is_writable else "disabled"
+        )
+        menu.tk_popup(button.winfo_rootx(), button.winfo_rooty() + button.winfo_height())
+        return "break"
+
+    button.bind("<Button-3>", popup)
+    button.bind("<Shift-F10>", popup)

@@ -291,3 +291,101 @@ def test_query_editor_projection(real_root, tmp_path):
     assert query.options()["sqlite_columns"] == "title"
     assert query.options()["sqlite_filter_1"] == "release year"
     assert query.options()["sqlite_value_1"] == "1970"
+
+
+def test_import_wizard_routes(real_root, tmp_path):
+    w = _open_window(real_root, tmp_path)
+    file_menu = real_root.nametowidget(w.menubar.entrycget(0, "menu"))
+    with patch("tkinter.filedialog.askopenfilename", return_value="") as choose:
+        file_menu.invoke("Import Catalog...")
+        choose.assert_called_once()
+    file_menu.invoke("Import wizard...")
+    panel = _toplevels(real_root)[0]
+    tree = next(c for c in _descendants(panel) if isinstance(c, ttk.Treeview))
+    assert tree.get_children() == ("csv", "amc", "database", "dvd", "gcstar", "media", "nfo")
+    with (
+        patch("tkinter.filedialog.askopenfilename", return_value="") as choose,
+        patch("amc.gui_transfer._review_file") as review,
+    ):
+        _buttons(panel)["Next"].invoke()
+        review.assert_not_called()
+        for source, suffix in (
+            ("csv", "csv"),
+            ("amc", "amc"),
+            ("dvd", "xml"),
+            ("gcstar", "gcs"),
+            ("nfo", "nfo"),
+        ):
+            tree.selection_set(source)
+            real_root.update()
+            choose.return_value = str(tmp_path / f"movies.{suffix}")
+            _buttons(panel)["Browse..."].invoke()
+            assert "*." + suffix in choose.call_args.kwargs["filetypes"][0][1]
+        tree.selection_set("csv")
+        real_root.update()
+        _buttons(panel)["Next"].invoke()
+        review.assert_called_once_with(w, str(tmp_path / "movies.csv"))
+    with (
+        patch("amc.gui_database.DatabaseImport") as query,
+        patch.object(w, "import_media") as media,
+    ):
+        for source in ("database", "media"):
+            w.import_button.invoke()
+            panel = _toplevels(real_root)[0]
+            tree = next(c for c in _descendants(panel) if isinstance(c, ttk.Treeview))
+            tree.selection_set(source)
+            real_root.update()
+            assert not _buttons(panel)["Browse..."].winfo_ismapped()
+            _buttons(panel)["Next"].invoke()
+        query.assert_called_once_with(w)
+        media.assert_called_once_with()
+
+
+def test_inline_database_clauses(real_root, tmp_path):
+    w = _open_window(real_root, tmp_path)
+    path = tmp_path / "source.sqlite"
+    with closing(sqlite3.connect(path)) as db:
+        db.execute("create table movies(title text)")
+        db.execute("create table films(title text, year integer)")
+    query = DatabaseImport(w, path)
+    for action in ("Cancel", "Apply"):
+        query.inline.invoke()
+        real_root.update()
+        assert not _toplevels(query.dialog)
+        editor = next(c for c in query.dialog.winfo_children() if c != query.body)
+        source, where, *_ = (c for c in _descendants(editor) if isinstance(c, ttk.Entry))
+        source.set("films")
+        source.event_generate("<<ComboboxSelected>>")
+        where.insert(0, "title='X'; DROP TABLE films")
+        with patch("tkinter.messagebox.showerror") as invalid:
+            _buttons(editor)["Apply"].invoke()
+            invalid.assert_called_once()
+        assert query.table.get() == "movies"
+        where.delete(0, "end")
+        where.insert(0, "year >= 1980 AND title CONTAINS 'Alien'")
+        _buttons(editor)["Preview SQL"].invoke()
+        assert any(
+            'FROM main."films" WHERE "year" >= ?' in label.cget("text")
+            and "Alien" not in label.cget("text")
+            for label in _descendants(editor)
+            if isinstance(label, ttk.Label)
+        )
+        _buttons(editor)[action].invoke()
+        assert query.table.get() == ("movies" if action == "Cancel" else "films")
+    assert query.options()["sqlite_value_2"] == "Alien"
+    assert query.clauses["WHERE"].get() == '"year" >= ? AND instr("title", ?) > 0'
+    query.inline.invoke()
+    editor = next(c for c in query.dialog.winfo_children() if c != query.body)
+    source = next(c for c in _descendants(editor) if isinstance(c, ttk.Combobox))
+    with (
+        patch.object(query, "execute") as execute,
+        patch("tkinter.messagebox.showerror") as invalid,
+    ):
+        source.set("films JOIN movies")
+        _buttons(editor)["Run query"].invoke()
+        invalid.assert_called_once()
+        execute.assert_not_called()
+        source.set("films")
+        _buttons(editor)["Run query"].invoke()
+        execute.assert_called_once_with()
+        assert query.options()["sqlite_value_2"] == "Alien"

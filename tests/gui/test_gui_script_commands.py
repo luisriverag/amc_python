@@ -30,10 +30,15 @@ def test_option_values(real_root, tmp_path, monkeypatch):
         real_root.update()
         _buttons(form)["Help  F1"].invoke()
         info.assert_called_once()
+    next(c for c in descendants(form) if isinstance(c, ttk.Notebook)).select(1)
     options = _treeviews(form)[0]
     options.selection_set("0")
     _buttons(options.master)["Edit…"].invoke()
     entry = _toplevels(form)[0]
+    with patch("tkinter.messagebox.showinfo") as info:
+        _press_key(real_root, _labeled_widget(entry, "Name"), "<F1>")
+        assert "numbered value" in info.call_args.args[1]
+        assert info.call_args.kwargs["parent"] == entry
     values = _labeled_widget(entry, "Values")
     default = _labeled_widget(entry, "Default value")
     assert isinstance(default, ttk.Combobox)
@@ -131,7 +136,7 @@ def test_editor_debug_commands(real_root, tmp_path, monkeypatch):
     editor = _toplevels(manager)[0]
     code = next(c for c in descendants(editor) if isinstance(c, tk.Text))
     code.insert("1.0", "{ draft }")
-    with patch("tkinter.messagebox.showinfo") as info:
-        _press_key(real_root, code, "<F9>")
-        info.assert_called_once()
+    _press_key(real_root, code, "<F9>")
+    tabs = next(c for c in descendants(editor) if isinstance(c, ttk.Notebook))
+    assert tabs.tab("current", "text") == "Unsaved preview"
     assert editor.winfo_exists()

@@ -44,6 +44,7 @@ from .picture_tools import (
     PictureWorkCancelled,
     picture_details,
     preview_picture_names,
+    shared_rename_scope,
 )
 from .texts import local_error
 from .title_display import shown_title
@@ -972,6 +973,13 @@ class PictureManager:
             command=self.action_changed,
         )
         self.rename_box.grid(row=0, column=0, sticky="w", padx=6)
+        self.shared = tk.BooleanVar(self.dialog, value=False)
+        self.shared_box = ttk.Checkbutton(
+            frame,
+            text=local(window, "Update every movie and Extra using these copies"),
+            variable=self.shared,
+            command=self.clear,
+        )
         names = ttk.Frame(frame)
         names.grid(row=1, column=0, sticky="w", padx=12)
         self.names = NamingFields(names, window, folder=False)
@@ -982,6 +990,11 @@ class PictureManager:
             box.state(["disabled" if action == "rename" and key != "copied" else "!disabled"])
         if action == "rename":
             self.sources["copied"].set(True)
+            self.rename_box.grid_remove()
+            self.shared_box.grid(row=0, column=0, sticky="w", padx=6)
+        else:
+            self.shared_box.grid_remove()
+            self.rename_box.grid()
         copying = action in {"catalog_folder", "pictures_folder"}
         self.rename_box.state(["!disabled" if copying else "disabled"])
         self.naming = action == "rename" or (copying and self.rename.get())
@@ -1044,7 +1057,7 @@ class PictureManager:
         action = self.actions[self.action.get()]
         if action != "resize":
             sides = [None, None]
-        return numbers, PictureJob(
+        job = PictureJob(
             action,
             frozenset({"copied"})
             if action == "rename"
@@ -1055,6 +1068,10 @@ class PictureManager:
             jpeg=self.jpeg.get(),
             naming=self.names.read() if self.naming else None,
         )
+        if action == "rename" and self.shared.get():
+            service = self.window.service
+            return shared_rename_scope(service.catalog, service.path, numbers, job)
+        return numbers, job
 
     def show(self, result: PictureResult, *, done: bool = False) -> None:
         summary = local_error(self.window, result_text(result, done=done))

@@ -3,8 +3,10 @@
 ## Browse report pages
 
 In **File → Print Preview**, choose the scope, ordering and paper settings.
-Use **Preview** or F5 to see the report in the application without saving a
-file. The page counter shows your position and the number of preview pages.
+Use **Preview**, F5 or Ctrl+P to see the report in the application without
+saving a file. The page counter shows your position and the number of preview
+pages. Right-click the preview or press Shift+F10 for refresh, page fitting,
+zoom and first or last page commands.
 
 | Action | Shortcut |
 | --- | --- |
@@ -33,8 +35,22 @@ can wrap differently in the browser or on paper. Use **Save and Preview** and
 check the browser's print preview before printing. Choose **Export to RTF**
 in the viewer to save the complete report without losing your current page.
 
-In the settings dialog press Ctrl+O to load a JSON layout or F4 to open the
-designer. See [report design and layout exchange](desktop-workspace.md#design-and-exchange-reports)
+## Select a report template
+
+**Available templates** lists FreeReport `.frf` files alphabetically. The
+window uses the **HTML templates** folder in **Preferences → Folders**, or
+the catalog’s `Templates` folder, falling back to `Template`. The list reads
+file names only. Choose a row to review the detected settings. Cancelling
+recovery keeps the previous selection and design.
+
+Choose **Load layout** or press Ctrl+O to open a template from another
+directory. Opening a file twice selects the existing row. JSON layouts
+opened or saved here also stay in the list until you close the dialog.
+The title bar shows the selected path. **Reload** or Enter in the list scans
+for additions and rereads the active layout, replacing unsaved edits.
+Right-click the list or press Shift+F10 for **Refresh** and **Load layout**.
+
+Press F4 to open the designer. See [report design and layout exchange](desktop-workspace.md#design-and-exchange-reports)
 for supported options and limits.
 
 For an older report, choose **Load layout** and select a local `.frf` or
@@ -75,6 +91,20 @@ Try different typefaces, sizes, grid lines, shading and grouping in the
 sample. Select **New page per group** to separate groups in the full preview.
 **Apply** transfers these changes to the report settings. **Cancel** leaves them
 unchanged.
+
+## Use the original designer on Windows
+
+F4 always opens the built-in designer first. For native FreeReport objects,
+choose **Open in AMCReport…**, locate `AMCReport.exe` in your original AMC
+installation and check both paths before confirming. Only use trusted
+programs and templates. The external program can execute template scripts.
+
+AMCReport opens the selected `.frf` on disk, or starts in the templates folder
+when no FreeReport file is selected. It receives custom field tags, the
+English Help file when installed and an `AMCReport.ini` location beside the
+AMC Python preferences. Movie records, the catalog file and unsaved design
+changes stay in AMC Python. Save a separate copy in AMCReport to preserve
+the original, then choose **Load layout** to review that copy in AMC Python.
 
 ## Choose a sort order
 

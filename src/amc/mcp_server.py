@@ -421,11 +421,52 @@ def create_server(
     return server
 
 
+def network_app(server: FastMCP, key: str) -> Any:
+    """Authenticate HTTP, SSE and message posts before SDK routing or session lookup."""
+    from starlette.datastructures import Headers
+    from starlette.responses import PlainTextResponse
+
+    if not key or not key.isascii() or not key.isprintable() or " " in key:
+        raise ValueError("AMC_MCP_KEY must contain visible ASCII characters without spaces.")
+    # Tools store catalog state independently of the HTTP session.
+    server.settings.stateless_http = True
+    server.settings.json_response = True
+    routes = server.streamable_http_app()
+    routes.mount("/", server.sse_app())
+
+    async def authenticated(scope: Any, receive: Any, send: Any) -> None:
+        if scope["type"] == "http":
+            headers = Headers(scope=scope)
+            credentials = headers.getlist("authorization")
+            scheme, _, token = (
+                credentials[0].partition(" ") if len(credentials) == 1 else ("", "", "")
+            )
+            if scheme.lower() != "bearer" or not same(token, key):
+                response = PlainTextResponse(
+                    "Unauthorized", 401, headers={"WWW-Authenticate": "Bearer"}
+                )
+                await response(scope, receive, send)
+                return
+            # Native clients omit Origin. Browser clients must be same-origin.
+            origins = headers.getlist("origin")
+            if origins and origins != [f"{scope['scheme']}://{headers.get('host', '')}"]:
+                await PlainTextResponse("Forbidden", 403)(scope, receive, send)
+                return
+        await routes(scope, receive, send)
+
+    return authenticated
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="amc-mcp")
     parser.add_argument("catalog", nargs="?", type=Path, default=Path("catalog.json"))
     parser.add_argument("--transport", choices=("stdio", "sse"), default="stdio")
     parser.add_argument("--port", type=int, default=6911)
+    parser.add_argument(
+        "--network",
+        action="store_true",
+        help="Serve authenticated HTTP and SSE on all interfaces using AMC_MCP_KEY",
+    )
     parser.add_argument("--proxy", metavar="PROXY", help=proxy.OPTION_HELP)
     args = parser.parse_args(argv)
     try:
@@ -435,15 +476,25 @@ def main(argv: list[str] | None = None) -> None:
     try:
         server = create_server(
             args.catalog,
+            host="0.0.0.0" if args.network else "127.0.0.1",
             port=args.port,
             editor_secret=os.environ.get("AMC_WEB_EDITOR_SECRET", ""),
-            allow_local_writes=args.transport == "stdio",
+            allow_local_writes=not args.network and args.transport == "stdio",
         )
     except ModuleNotFoundError as error:
         if error.name != "mcp":
             raise
         parser.error("install the optional MCP support with pip install amc-python[mcp]")
-    server.run(transport=args.transport)
+    if args.network:
+        import uvicorn
+
+        try:
+            app = network_app(server, os.environ.get("AMC_MCP_KEY", ""))
+        except ValueError as error:
+            parser.error(str(error))
+        uvicorn.run(app, host="0.0.0.0", port=args.port, access_log=False, proxy_headers=False)
+    else:
+        server.run(transport=args.transport)
 
 
 if __name__ == "__main__":

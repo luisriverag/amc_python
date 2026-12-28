@@ -4,6 +4,11 @@ The default Docker and Compose setup serves the [web catalog and API](web.md)
 read-only. For authenticated editing use the [standalone editor](#docker-compose-editor)
 or a [local Python installation](web.md#enable-browser-editing).
 
+Both Compose files include [optional authenticated MCP](mcp.md#docker-compose).
+It starts only with `AMC_MCP_KEY` set. Its port is published on all host
+interfaces independently of the web address. Use a firewall and TLS when
+traffic can leave a trusted network.
+
 ## Choose a service
 
 | Goal | Start here | Data location |

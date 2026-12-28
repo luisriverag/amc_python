@@ -67,10 +67,19 @@ also reveals a row to clear the destination cover. Check the removal count
 before confirming. The option starts off, so **Select All** normally leaves
 existing Extras intact.
 
+For multiple targets choose **Review movies**. Pick the fields you want for
+the first movie and choose **Keep and continue** or **Skip and continue**.
+**Previous** lets you revise a choice. **Keep remaining movies** repeats the
+current fields for later movies but leaves removals unselected. Cancel
+discards the staged choices. Review the combined selection and click
+**Apply Selected** to save the batch.
+
 Private copies can also transfer the cover, including embedded
 artwork. Undo reverses the batch together. Copies stay private by default.
 
-On Windows, **Edit → Copy for AMC 4.2** puts one movie on the system clipboard
+On Windows, right-click **Copy Movies** or **Paste Selected Fields** on
+the toolbar, or focus a button and press Shift+F10, for one-time exchange
+and the session sharing option. **Edit → Copy for AMC 4.2** puts one movie on the system clipboard
 in AMC's MOVIE_AMC42 format. Other programs can read the entire record,
 including borrower details and embedded pictures. To review a record copied
 from AMC, select the target movies and choose **Paste from AMC 4.2**.
@@ -96,7 +105,8 @@ number** fills the second box and leaves your requested number intact. If anothe
 requested number, choose **Swap numbers**, give the other movie a free number of your choice, or **Shift numbers to the next
 free number**. Shifting moves consecutive occupied numbers up by one and
 stops at the first gap. For long shifts, the preview shows the number of
-affected movies and the moves at each end. Undo reverses the entire change. New movies need a
+affected movies and the moves at each end. Choose **Preview** to check
+every shifted movie in groups of ten. Undo reverses the entire change. New movies need a
 unique number. If prompted on Add, **Use automatic numbering next time**
 turns off future prompts when you accept the number.
 

@@ -70,14 +70,15 @@ def edit_search_sites(self: CatalogWindow) -> None:
 class SearchSitesDialog:
     """Add, change, remove and order the addresses. Nothing is saved before Save."""
 
-    def __init__(self, window: CatalogWindow) -> None:
+    def __init__(self, window: CatalogWindow, *, parent: ttk.Frame | None = None) -> None:
         self.window = window
         self.sites = list(window._preferences.search_sites)
-        self.dialog = tk.Toplevel(window)
-        self.dialog.title(self.say("Search Addresses"))
-        self.dialog.transient(window.winfo_toplevel())
-        self.dialog.geometry("720x460")
-        self.dialog.minsize(560, 380)
+        self.dialog: tk.Toplevel | ttk.Frame = parent if parent is not None else tk.Toplevel(window)
+        if isinstance(self.dialog, tk.Toplevel):
+            self.dialog.title(self.say("Search Addresses"))
+            self.dialog.transient(window.winfo_toplevel())
+            self.dialog.geometry("720x460")
+            self.dialog.minsize(560, 380)
         self.name = tk.StringVar(self.dialog)
         self.address = tk.StringVar(self.dialog)
         self._loading = False
@@ -87,8 +88,9 @@ class SearchSitesDialog:
         for variable in (self.name, self.address):
             variable.trace_add("write", lambda *_args: self.change())
         self.fill(0)
-        ask_before_close(window, self.dialog, lambda: list(self.sites))
-        make_modal(self.dialog, focus=self.table)
+        if isinstance(self.dialog, tk.Toplevel):
+            ask_before_close(window, self.dialog, lambda: list(self.sites))
+            make_modal(self.dialog, focus=self.table)
 
     def say(self, text: str) -> str:
         return local(self.window, text)
@@ -99,6 +101,8 @@ class SearchSitesDialog:
         ttk.Button(actions, text=self.say("Use the standard list"), command=self.reset).pack(
             side="left"
         )
+        if not isinstance(self.dialog, tk.Toplevel):
+            return
         ttk.Button(actions, text=self.say("Save"), command=self.save).pack(side="right")
         ttk.Button(actions, text=self.say("Cancel"), command=self.dialog.destroy).pack(
             side="right", padx=4
@@ -120,7 +124,9 @@ class SearchSitesDialog:
         self.tag_list.set(self.say("Insert field"))
         self.tag_list.bind("<<ComboboxSelected>>", self.insert_tag)
         self.tag_list.grid(row=1, column=2, padx=(4, 0))
-        self.preview = ttk.Label(form, wraplength=660)
+        self.preview = ttk.Label(
+            form, wraplength=520 if isinstance(self.dialog, ttk.Frame) else 660
+        )
         self.preview.grid(row=2, column=0, columnspan=3, sticky="w", pady=(4, 0))
         ttk.Label(
             form,
@@ -145,6 +151,8 @@ class SearchSitesDialog:
         )
         for column, text, width in (("name", "Name", 150), ("address", "Address", 400)):
             self.table.heading(column, text=self.say(text))
+            if column == "address" and isinstance(self.dialog, ttk.Frame):
+                width = 270
             self.table.column(column, width=width, stretch=column == "address")
         scroll = ttk.Scrollbar(frame, orient="vertical", command=self.table.yview)
         self.table.configure(yscrollcommand=scroll.set)

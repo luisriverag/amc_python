@@ -88,9 +88,9 @@ def test_run_from_script_tab(real_root, tmp_path, monkeypatch):
     editor = ScriptEditor(manager, path)
     editor.code.replace("3.8", "3.14", "Draft")
     _press_key(real_root, editor.code, "<Control-Tab>")
-    with patch("tkinter.messagebox.showinfo") as info:
-        _press_key(real_root, editor.browser.table, "<F9>")
-        assert "Draft" in info.call_args.args[1]
+    _press_key(real_root, editor.browser.table, "<F9>")
+    assert editor.tabs.select() == str(editor.review_page)
+    assert "Draft" in editor.review_source
     assert not editor.on_list() and editor.dialog.winfo_exists()
     assert path.read_bytes() == SCRIPT
     assert not manager.current_previews
@@ -110,6 +110,15 @@ def test_lookup_review_commands_and_help(real_root, tmp_path, monkeypatch):
     manager.run_saved()
     choices = manager.choices
     assert choices
+    assert choices.table.get_children() == ("1",)
+    assert manager.apply_button.instate(["disabled"])
+    choices.check_all(False)
+    assert not choices.checked[1] and choices.checked[2]
+    choices.review("next")
+    assert choices.table.get_children() == ("2",)
+    _buttons(choices.review_bar)["Finish review"].invoke()
+    assert manager.apply_button.instate(["!disabled"])
+    assert choices.table.get_children() == ("1", "2")
     choices.table.selection_set("1:0", "2:0")
     choices.popup.invoke("Uncheck Selection")
     assert not choices.is_checked("1:0") and not choices.is_checked("2:0")
@@ -153,3 +162,65 @@ def test_save_copy_transfers_stops(real_root, tmp_path, monkeypatch):
     assert manager.breakpoints[copy] == {4}
     editor.clear_stops()
     assert manager.breakpoints[path] == {4} and manager.unit_stops[path]["helper.pas"] == {5}
+
+
+def test_apply_unsaved_preview_and_discard_stale_results(real_root, tmp_path, monkeypatch):
+    window, dialog = _script_manager(
+        real_root, tmp_path, monkeypatch, {"sample.ifs": SCRIPT}, [Movie(title="Moon")]
+    )
+    dialog.destroy()
+    manager = ScriptManager(window)
+    path = tmp_path / "Scripts" / "sample.ifs"
+    editor = ScriptEditor(manager, path)
+    editor.code.replace("3.8", "3.14", "Draft")
+    manager.close_after.set(True)
+    editor.run()
+    choices = editor.review_choices
+    choices.check_all(False)
+    apply = _buttons(editor.review_page)["Apply"]
+    assert apply.instate(["disabled"])
+    choices.set_rows(["2"], True)
+    apply.invoke()
+    assert window.service.catalog.get(1).comments != "Draft"
+    assert window.service.catalog.get(2).comments == "Draft"
+    assert editor.review_page is None
+    assert path.read_bytes() == SCRIPT
+    assert editor.dialog.winfo_exists() and not manager.current_previews
+    window.service.undo()
+    assert window.service.catalog.get(2).comments != "Draft"
+    manager.show_results.set(False)
+    editor.run()
+    assert editor.review_page and editor.tabs.select() == str(editor.page)
+    editor.code.insert("1.0", "// changed\n")
+    real_root.update()
+    assert editor.review_page is None
+    editor.run()
+    window.service.replace(2, Movie(number=2, title="Modified elsewhere"))
+    with patch("tkinter.messagebox.showwarning") as notice:
+        _buttons(editor.review_page)["Apply"].invoke()
+        assert "selected movies changed" in notice.call_args.args[1]
+    manager.movies = []
+    _buttons(editor.review_page)["Apply"].invoke()
+    assert editor.review_page is None
+    assert window.service.catalog.get(2).comments != "Draft"
+
+
+def test_save_as_continues_editing_new_file(real_root, tmp_path, monkeypatch):
+    window, dialog = _script_manager(real_root, tmp_path, monkeypatch, {"sample.ifs": SCRIPT})
+    dialog.destroy()
+    manager = ScriptManager(window)
+    path = tmp_path / "Scripts" / "sample.ifs"
+    editor = ScriptEditor(manager, path)
+    editor.code.insert("1.0", "// my copy\n")
+    editor.stops.add(4)
+    manager.watches[path] = ["a"]
+    with patch("amc.gui_script_windows.ask_script_name", return_value="copy.ifs"):
+        editor.save_as()
+    copy = path.with_name("copy.ifs")
+    assert editor.dialog.winfo_exists() and editor.path == copy
+    assert manager.selected_path() == copy
+    assert manager.breakpoints[copy] == {4} and manager.watches[copy] == ["a"]
+    editor.code.insert("1.0", "// another edit\n")
+    editor.save(close=False)
+    assert copy.read_bytes().startswith(b"// another edit\n// my copy")
+    assert path.read_bytes() == SCRIPT

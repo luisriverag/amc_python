@@ -516,9 +516,6 @@ class FoldersPage(Page):
 
     def build(self) -> None:
         self.heading("Where file windows start")
-        self.remember_name = self.check(
-            "Remember the last export filename", self.preferences.options.remember_export_name
-        )
         folders = self.preferences.folders
         self.same = tk.BooleanVar(self.frame, value=folders.same_for_all)
         ttk.Checkbutton(
@@ -576,10 +573,78 @@ class FoldersPage(Page):
                 choice = "standard"
             rules[kind] = FolderRule(choice, folder, old.get(kind, FolderRule()).last)
         rules = {kind: rule for kind, rule in rules.items() if rule != FolderRule()}
+        return replace(preferences, folders=FolderSettings(tuple(rules.items()), same))
+
+
+class ExportPage(Page):
+    title = "Export"
+
+    def build(self) -> None:
+        from .export_settings import find_setting
+
+        self.heading("File")
+        self.remember_name = self.check(
+            "Remember the last export filename", self.preferences.options.remember_export_name
+        )
+
+        def previous(kind: str) -> dict[str, str]:
+            saved = find_setting(self.preferences.export_settings, kind, "")
+            return dict(saved.values) if saved else {}
+
+        self.html = previous("html_template")
+        self.sql = previous("sql")
+        self.heading("HTML")
+        self.line_break = tk.StringVar(self.frame, value=self.html.get("line_break", "<br>"))
+        ttk.Entry(
+            self.row("Replace line breaks with"), textvariable=self.line_break, width=26
+        ).pack(side="left")
+        self.copy_pictures = self.check("Copy pictures", self.html.get("copy_pictures") == "1")
+        self.only_missing = self.check(
+            "Copy only missing pictures", self.html.get("pictures_only_if_missing") == "1"
+        )
+        self.open_html = self.check("Open the exported file", self.html.get("open") == "1")
+        self.heading("SQL")
+        self.date_format = ttk.Combobox(
+            self.row("Date format"),
+            values=("yyyy-mm-dd", "yyyymmdd", "dd/mm/yyyy", "mm/dd/yyyy"),
+            width=20,
+        )
+        self.date_format.set(self.sql.get("date_format", "yyyy-mm-dd"))
+        self.date_format.pack(side="left")
+        self.open_sql = self.check("Open the exported file", self.sql.get("open") == "1")
+        self.note(
+            "These choices update the last used export settings. Named presets stay unchanged."
+        )
+        self.initial = self.values()
+
+    def values(self) -> dict[str, dict[str, str]]:
+        return {
+            "html_template": {
+                "line_break": self.line_break.get(),
+                "copy_pictures": str(int(self.copy_pictures.get())),
+                "pictures_only_if_missing": str(int(self.only_missing.get())),
+                "open": str(int(self.open_html.get())),
+            },
+            "sql": {"date_format": self.date_format.get(), "open": str(int(self.open_sql.get()))},
+        }
+
+    def save(self, preferences: GuiPreferences) -> GuiPreferences:
+        from .export_settings import make_setting, with_setting
+        from .sql_export import date_writer
+
         remember = self.remember_name.get()
+        settings = preferences.export_settings
+        date_writer(self.date_format.get())
+        for kind, values in self.values().items():
+            if values != self.initial[kind]:
+                previous = self.html if kind == "html_template" else self.sql
+                setting = make_setting(kind, "", {**previous, **values})
+                if not values.keys() <= dict(setting.values).keys():
+                    raise ValueError("Check the length of the export settings.")
+                settings = with_setting(settings, setting)
         return replace(
             preferences,
-            folders=FolderSettings(tuple(rules.items()), same),
+            export_settings=settings,
             options=replace(
                 preferences.options,
                 remember_export_name=remember,
@@ -696,6 +761,35 @@ class NetworkPage(Page):
         )
 
 
+class GroupPage(Page):
+    title = "Group Options"
+
+    def build(self) -> None:
+        from .gui_grouping import GroupOptionsDialog
+
+        self.editor = GroupOptionsDialog(self.window, parent=self.frame)
+
+    def save(self, preferences: GuiPreferences) -> GuiPreferences:
+        return replace(preferences, group_options=self.editor.options())
+
+    def group_name(self) -> str:
+        return self.editor.choices[self.editor.field.get()]
+
+
+class SitesPage(Page):
+    title = "Search Addresses"
+
+    def build(self) -> None:
+        from .gui_search_sites import SearchSitesDialog
+
+        self.editor = SearchSitesDialog(self.window, parent=self.frame)
+
+    def save(self, preferences: GuiPreferences) -> GuiPreferences:
+        from .search_sites import check_sites
+
+        return replace(preferences, search_sites=check_sites(self.editor.sites))
+
+
 # New pages go here. The order is the order in the window.
 PAGES: tuple[type[Page], ...] = (
     GeneralPage,
@@ -703,13 +797,16 @@ PAGES: tuple[type[Page], ...] = (
     CatalogsPage,
     DisplayPage,
     TitlesPage,
+    GroupPage,
     LoanPage,
     MoviesPage,
     SuggestionsPage,
     MediaPage,
     DropPage,
     ScriptPicturesPage,
+    SitesPage,
     NetworkPage,
+    ExportPage,
     FoldersPage,
 )
 
@@ -734,6 +831,14 @@ class PreferencesWindow:
             frame.grid(row=0, column=1, sticky="nsew")
             self.pages.append(kind(window, frame))
             self.page_list.insert("end", local(window, kind.title))
+        # Keep the older Folders shortcut in sync with the Export category.
+        folders = next(item for item in self.pages if isinstance(item, FoldersPage))
+        export = next(item for item in self.pages if isinstance(item, ExportPage))
+        ttk.Checkbutton(
+            folders.frame,
+            text=folders.say("Remember the last export filename"),
+            variable=export.remember_name,
+        ).pack(anchor="w", pady=2)
         # The window keeps one size, whichever page is shown.
         dialog.update_idletasks()
         frames = [page.frame for page in self.pages]
@@ -861,6 +966,11 @@ class PreferencesWindow:
                 local(window, "Preferences"), local_error(self.dialog, error), parent=self.dialog
             )
             return
+        group = next(page for page in self.pages if isinstance(page, GroupPage))
+        group_name = group.group_name()
+        grouping_changed = (
+            old.group_options != preferences.group_options or group_name != window._group_name()
+        )
         display_changed = (
             preferences.options.cell_text_limit != old.options.cell_text_limit
             or preferences.options.stretch_thumbnails != old.options.stretch_thumbnails
@@ -868,6 +978,9 @@ class PreferencesWindow:
         title_changed = preferences.title_style != window._preferences.title_style
         window._preferences = preferences
         window._use_preferences()
+        if grouping_changed:
+            window._active_movie_group = None
+            window._set_group_name(group_name)
         if (
             password
             or preferences.proxy != old.proxy
@@ -897,6 +1010,7 @@ class PreferencesWindow:
             window._apply_movie_columns()
         if (
             display_changed
+            or grouping_changed
             or title_changed
             or preferences.tag_checkboxes != window.table.tag_checkboxes
         ):

@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 import tkinter as tk
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
-from tkinter import messagebox, ttk
+from tkinter import filedialog, messagebox, ttk
 
 from .gui_common import _SERVICE_ERRORS, make_modal, translate_choices
 from .library_tools import LABELS, REPORTS
@@ -22,6 +23,160 @@ from .translations import local
 LAYOUTS = {"table": "Table", "compact": "Compact", "cards": "Movie cards"}
 FLAG_KEYS = {"landscape", "covers", "grid_lines", "striped", "page_numbers", "group_pages"}
 LIMIT = 128 * 1024
+
+
+def _popup(menu: tk.Menu, event: tk.Event) -> str:
+    keyboard = event.keysym == "F10"
+    menu.tk_popup(
+        event.widget.winfo_rootx() + 10 if keyboard else event.x_root,
+        event.widget.winfo_rooty() + 10 if keyboard else event.y_root,
+    )
+    return "break"
+
+
+class ReportTemplates(ttk.Frame):
+    """The print window's template list. Opening the window only lists file names."""
+
+    def __init__(
+        self,
+        parent: ttk.Frame,
+        dialog: tk.Toplevel,
+        folder: Path,
+        load: Callable[[Path | None], None],
+    ) -> None:
+        super().__init__(parent, padding=(8, 4))
+        self.dialog = dialog
+        self.folder = folder
+        self.load = load
+        self.current: Path | None = None
+        self.files: dict[Path, str] = {}
+        self.tree = ttk.Treeview(self, height=4, selectmode="browse", show="tree headings")
+        self.tree.heading("#0", text=local(dialog, "Available templates"))
+        self.tree.column("#0", width=180)
+        scroll = ttk.Scrollbar(self, orient="vertical", command=self.tree.yview)
+        self.tree.configure(yscrollcommand=scroll.set)
+        self.tree.grid(row=0, column=0, sticky="nsew")
+        scroll.grid(row=0, column=1, sticky="ns")
+        self.columnconfigure(0, weight=1)
+        self.rowconfigure(0, weight=1)
+        self.discover()
+        self.tree.bind("<<TreeviewSelect>>", self._selected)
+        self.tree.bind("<Return>", self.reload)
+        menu = tk.Menu(self.tree, tearoff=False)
+        menu.add_command(label=local(dialog, "Refresh"), command=self.reload)
+        menu.add_command(
+            label=local(dialog, "Load layout"), accelerator="Ctrl+O", command=partial(load, None)
+        )
+        self.tree.bind("<Button-3>", partial(_popup, menu))
+        self.tree.bind("<Shift-F10>", partial(_popup, menu))
+
+    def discover(self) -> None:
+        try:
+            for path in self.folder.iterdir():
+                if path.suffix.casefold() == ".frf" and not path.is_symlink() and path.is_file():
+                    self._add(path)
+        except OSError:
+            # Load layout stays available even if a removable folder went away.
+            pass
+        self._sort()
+
+    def _add(self, path: Path) -> None:
+        if path not in self.files:
+            label = path.stem if path.suffix.casefold() == ".frf" else path.name
+            self.files[path] = self.tree.insert("", "end", text=label)
+
+    def _sort(self) -> None:
+        ordered = sorted(self.files, key=lambda p: (p.stem.casefold(), str(p)))
+        self.tree.set_children("", *(self.files[path] for path in ordered))
+
+    def select(self, path: Path | None) -> None:
+        if path is not None and path not in self.files:
+            self._add(path)
+            self._sort()
+        self.current = path
+        caption = local(self.dialog, "Print Preview")
+        if path is not None:
+            row = self.files[path]
+            if self.tree.selection() != (row,):
+                self.tree.selection_set(row)
+            self.tree.focus(row)
+            self.tree.see(row)
+            caption += " · " + str(path)
+        elif self.tree.selection():
+            self.tree.selection_remove(*self.tree.selection())
+        self.dialog.title(caption)
+
+    def _selected(self, event: tk.Event) -> None:
+        selected = self.tree.selection()
+        if selected and (self.current is None or selected[0] != self.files[self.current]):
+            path = next(p for p, item in self.files.items() if item == selected[0])
+            self.load(path)
+            # If validation failed or the user cancelled, restore the active row.
+            if path != self.current:
+                self.select(self.current)
+
+    def reload(self, event: tk.Event | None = None) -> str:
+        self.discover()
+        if self.current is not None:
+            self.load(self.current)
+        return "break"
+
+
+def native_designer(
+    parent: tk.Toplevel,
+    templates: ReportTemplates,
+    catalog: Path,
+    preferences: Path,
+    tags: list[str],
+) -> None:
+    """Explicit Windows handoff using the AMCReport command-line format."""
+    title = local(parent, "Open in AMCReport…")
+    chosen = filedialog.askopenfilename(
+        parent=parent, title=title, filetypes=(("AMCReport.exe", "*.exe"),)
+    )
+    if not chosen:
+        return
+    try:
+        program = Path(chosen).resolve(strict=True)
+        if (
+            program.name.casefold() != "amcreport.exe"
+            or not program.is_file()
+            or program.samefile(catalog)
+        ):
+            raise ValueError("Choose AMCReport.exe from your AMC installation.")
+        source = templates.current
+        if source is not None and source.suffix.casefold() == ".frf":
+            source = source.resolve(strict=True)
+            if (
+                source.suffix.casefold() != ".frf"
+                or not source.is_file()
+                or source.samefile(catalog)
+            ):
+                raise ValueError("Invalid report layout or format")
+        else:
+            folder = templates.folder if templates.folder.is_dir() else program.parent / "Templates"
+            source = folder.resolve(strict=True)
+            if not source.is_dir():
+                raise ValueError("Invalid report layout or format")
+        message = local(
+            parent,
+            "Only open trusted programs and templates. AMCReport can run template scripts. Send the template path and custom field tags?",
+        )
+        if not messagebox.askyesno(
+            title, f"{message}\n\n{program}\n{source}", parent=parent, default="no"
+        ):
+            return
+        args = [str(program), str(source)]
+        help_file = program.parent / "Languages/English.chm"
+        if help_file.is_file() and not help_file.samefile(catalog) and not help_file.is_symlink():
+            args.append(str(help_file))
+        config = preferences.with_name("AMCReport.ini")
+        if not config.is_symlink() and (not config.exists() or not config.samefile(catalog)):
+            args.append(str(config.resolve()))
+        args.extend("*" + tag for tag in tags)
+        subprocess.Popen(args, cwd=program.parent)
+    except (*_SERVICE_ERRORS, RuntimeError, subprocess.SubprocessError) as error:
+        messagebox.showerror(title, local_error(parent, error), parent=parent)
 
 
 def read_layout(path: Path, fields: list[str]) -> dict[str, str]:
@@ -149,6 +304,7 @@ def designer(
     labels: dict[str, str],
     bands: dict[str, tk.StringVar],
     draft: DesignerSettings,
+    native: Callable[[tk.Toplevel], None] | None = None,
 ) -> None:
     """Preview up to four movies with the same renderer used for the final file."""
     from tkinterweb import HtmlFrame
@@ -332,6 +488,10 @@ def designer(
     )
     ttk.Button(footer, text=local(dialog, "Apply"), command=apply).pack(side="right", padx=6)
     ttk.Button(footer, text=local(dialog, "Cancel"), command=close).pack(side="right")
+    if native:
+        ttk.Button(
+            footer, text=local(dialog, "Open in AMCReport…"), command=partial(native, panel)
+        ).pack(side="right", padx=6)
     for box in boxes:
         box.bind("<<ComboboxSelected>>", refresh)
     panel.protocol("WM_DELETE_WINDOW", close)
@@ -403,7 +563,7 @@ def page_viewer(
 
     panel = tk.Toplevel(dialog)
     panel.transient(dialog)
-    panel.title(local(dialog, "Print Preview"))
+    panel.title(dialog.title())
     panel.geometry(
         f"{min(1080, panel.winfo_screenwidth() - 60)}x{min(740, panel.winfo_screenheight() - 96)}"
     )
@@ -549,6 +709,28 @@ def page_viewer(
     zoom.bind("<Return>", lambda event: magnify())
     zoom.bind("<<ComboboxSelected>>", lambda event: magnify())
     button(views, "+", partial(adjust, 10), "<Control-Prior>")
+    menu = tk.Menu(panel, tearoff=False)
+    menu.add_command(label=local(panel, "Refresh"), accelerator="F5", command=refresh)
+    menu.add_separator()
+    for label in ("Full page", "Two pages", "Page width"):
+        menu.add_command(label=local(panel, label), command=partial(fit, label))
+    menu.add_command(
+        label=local(panel, "Zoom in"), accelerator="Ctrl+PgUp", command=partial(adjust, 10)
+    )
+    menu.add_command(
+        label=local(panel, "Zoom out"), accelerator="Ctrl+PgDn", command=partial(adjust, -10)
+    )
+    menu.add_separator()
+    menu.add_command(
+        label=local(panel, "First page"), accelerator="Ctrl+Home", command=lambda: show(0)
+    )
+    menu.add_command(
+        label=local(panel, "Last page"),
+        accelerator="Ctrl+End",
+        command=lambda: show(len(pages) - 1),
+    )
+    panel.bind("<Button-3>", partial(_popup, menu))
+    panel.bind("<Shift-F10>", partial(_popup, menu))
     if export_rtf:
         button(views, "Export to RTF", partial(export_rtf, panel))
     if print_range:

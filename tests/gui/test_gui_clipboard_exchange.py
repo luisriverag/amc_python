@@ -253,7 +253,7 @@ def test_shared_copy_keeps_own_links_only(real_root, tmp_path):
         patch("amc.movie_clipboard._read_windows_bytes") as read,
     ):
         w.copy_movies()
-        read.return_value = publish.call_args.args[-1]
+        read.return_value = publish.call_args.args[-1] + bytes(3)
         assert decode_clipboard_movie(read.return_value).picture == str(
             tmp_path.resolve() / "poster.jpg"
         )
@@ -271,3 +271,55 @@ def test_shared_copy_keeps_own_links_only(real_root, tmp_path):
             }
             assert fields.get("picture") == ("poster.jpg" if own else None)
             dialog.destroy()
+
+
+def test_per_movie_review_and_repeat(real_root, tmp_path):
+    w = _open_window(real_root, tmp_path)
+    w.service.add_many([Movie(title="B"), Movie(title="C"), Movie(title="D")])
+    w.refresh()
+    w.table.selection_set("2", "3", "4")
+    paste_fields_window(w, external=Movie(5, title="Other", director="Lee"))
+    dialog = _toplevels(w)[-1]
+    tree = next(c for c in _descendants(dialog) if isinstance(c, ttk.Treeview))
+    review = _buttons(dialog)["Review movies"]
+    review.invoke()
+    panel = dialog.grab_current()
+    buttons = _buttons(panel)
+    buttons["Select All"].invoke()
+    buttons["Cancel"].invoke()
+    assert not tree.selection()
+    review.invoke()
+    panel = dialog.grab_current()
+    buttons = _buttons(panel)
+    buttons["Skip and continue"].invoke()
+    fields = next(c for c in _descendants(panel) if isinstance(c, ttk.Treeview))
+    fields.selection_set(
+        next(i for i in fields.get_children() if fields.item(i, "values")[0] == "director")
+    )
+    buttons["Previous"].invoke()
+    buttons["Keep and continue"].invoke()
+    buttons["Keep remaining movies"].invoke()
+    assert len(tree.selection()) == 2 and not w.service.catalog.get(3).director
+    with patch("tkinter.messagebox.askokcancel", return_value=True):
+        _buttons(dialog)["Apply Selected"].invoke()
+    assert [w.service.catalog.get(n).director for n in (2, 3, 4)] == ["", "Lee", "Lee"]
+    w.service.undo()
+    assert not w.service.catalog.get(3).director
+
+
+def test_exchange_toolbar_menu(real_root, tmp_path):
+    from amc.movie_clipboard import bind_exchange_menu
+
+    w = _open_window(real_root, tmp_path)
+    button = w.action_buttons["Copy Movies"]
+    if not hasattr(ctypes, "windll"):
+        bind_exchange_menu(w, button)
+    menu = next(c for c in button.winfo_children() if c.winfo_class() == "Menu")
+    with patch("amc.movie_clipboard.exchange") as exchange:
+        menu.invoke(0)
+        exchange.assert_called_once_with(w, copy=True)
+        menu.invoke(1)
+        exchange.assert_called_with(w, copy=False)
+    assert not w._share_movie.get()
+    menu.invoke(3)
+    assert w._share_movie.get()

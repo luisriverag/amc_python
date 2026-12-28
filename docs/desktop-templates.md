@@ -80,7 +80,12 @@ Verify the exported site separately for final styling.
 
 ## Remember destinations and resize exported artwork
 
-In **Preferences → Folders**, enable **Remember the last export filename**
+In **Preferences → Export**, choose HTML line breaks and picture copying,
+SQL date format and whether each format opens after export. These update
+the last used settings for HTML templates and SQL. Named presets keep
+their own choices.
+
+In **Export** or **Folders**, enable **Remember the last export filename**
 to suggest the filename from the last successful catalog export. Folder
 rules still choose the directory. Confirm the destination each time.
 Disabling the setting clears the saved name when you save Preferences.

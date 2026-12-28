@@ -44,6 +44,115 @@ _PROGRAM_FILES = "*.xml *.gcs *.nfo"
 _CATALOG_FILES = f"*.json *.csv *.tsv *.txt *.amc *.db *.sqlite *.sqlite3 *.db3 {_PROGRAM_FILES}"
 
 
+def import_wizard(window: CatalogWindow) -> None:
+    """Choose the source before opening its existing read-only import workflow."""
+    from .gui_database import DatabaseImport
+
+    dialog = tk.Toplevel(window)
+    dialog.title(local(window, "Import wizard"))
+    dialog.transient(window.winfo_toplevel())
+    body = ttk.Frame(dialog, padding=12)
+    body.pack(fill="both", expand=True)
+    body.columnconfigure(1, weight=1)
+    body.rowconfigure(0, weight=1)
+    formats = {
+        "csv": ("CSV files", "*.csv *.tsv *.txt"),
+        "amc": ("Ant Movie Catalog", "*.amc *.xml *.json"),
+        "database": ("Database", ""),
+        "dvd": ("DVD Profiler", "*.xml"),
+        "gcstar": ("GCstar", "*.gcs *.xml"),
+        "media": ("Media files", ""),
+        "nfo": ("Kodi NFO", "*.nfo"),
+    }
+    sources = ttk.Treeview(body, show="tree headings", selectmode="browse", height=len(formats))
+    sources.heading("#0", text=local(dialog, "Format"))
+    sources.column("#0", width=175)
+    sources.grid(row=0, column=0, sticky="nsew", padx=(0, 12))
+    for key, (caption, _) in formats.items():
+        sources.insert("", "end", iid=key, text=local(dialog, caption))
+    panel = ttk.LabelFrame(body, text=local(dialog, "Source"), padding=12)
+    panel.grid(row=0, column=1, sticky="nsew")
+    panel.columnconfigure(0, weight=1)
+    summary = ttk.Label(panel, wraplength=310)
+    summary.grid(row=0, columnspan=2, sticky="w", pady=(0, 10))
+    paths = {key: tk.StringVar(dialog) for key in formats}
+    filename = ttk.Entry(panel, width=32, state="readonly")
+    filename.grid(row=1, column=0, sticky="ew", padx=(0, 6))
+
+    def selection() -> str:
+        return next(iter(sources.selection()), "csv")
+
+    def browse() -> None:
+        key = selection()
+        caption, suffixes = formats[key]
+        if suffixes:
+            selected = pick(
+                window,
+                "import",
+                filedialog.askopenfilename,
+                parent=dialog,
+                title=local(dialog, caption),
+                filetypes=((local(dialog, caption), suffixes),),
+            )
+            if selected:
+                paths[key].set(selected)
+                filename.xview_moveto(1)
+
+    choose = ttk.Button(panel, text=local(dialog, "Browse..."), command=browse)
+    choose.grid(row=1, column=1)
+
+    def changed(event: tk.Event | None = None) -> None:
+        key = selection()
+        caption, suffixes = formats[key]
+        if suffixes:
+            summary.configure(text=f"{local(dialog, caption)}\n{suffixes}")
+            filename.configure(textvariable=paths[key])
+            filename.grid()
+            choose.grid()
+        else:
+            filename.grid_remove()
+            choose.grid_remove()
+            summary.configure(
+                text=local(
+                    dialog,
+                    "SQLite or PostgreSQL"
+                    if key == "database"
+                    else "Select media files or scan a folder.",
+                )
+            )
+
+    def proceed(event: tk.Event | None = None) -> str:
+        key = selection()
+        if key == "database":
+            dialog.destroy()
+            DatabaseImport(window)
+        elif key == "media":
+            dialog.destroy()
+            window.import_media()
+        else:
+            if not paths[key].get():
+                browse()
+            if selected := paths[key].get():
+                dialog.destroy()
+                _review_file(window, selected)
+        return "break"
+
+    actions = ttk.Frame(body)
+    actions.grid(row=1, columnspan=2, sticky="e", pady=(12, 0))
+    ttk.Button(actions, text=local(dialog, "Cancel"), command=dialog.destroy).pack(
+        side="left", padx=6
+    )
+    ttk.Button(actions, text=local(dialog, "Next"), command=proceed).pack(side="left")
+    sources.selection_set("csv")
+    sources.focus("csv")
+    changed()
+    sources.bind("<<TreeviewSelect>>", changed)
+    sources.bind("<Double-1>", proceed)
+    sources.bind("<Return>", proceed)
+    dialog.bind("<Escape>", lambda event: dialog.destroy())
+    make_modal(dialog, focus=sources)
+
+
 def import_external(self: CatalogWindow) -> None:
     path = pick(
         self,

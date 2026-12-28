@@ -207,3 +207,34 @@ def test_number_collision_preview_and_reassign(real_root, tmp_path):  # noqa:F81
     assert window.service.catalog.get(8).title == "Moon"
     window.undo()
     assert window.service.catalog.get(2).title == "Moon"
+
+
+def test_shift_preview_multiple_pages(real_root, tmp_path):  # noqa:F811
+    w = _open_window(real_root, tmp_path)
+    w.service.add_many([Movie(title=f"Film {i}") for i in range(2, 15)])
+    w.refresh()
+    w._reveal_movie_row("1")
+    seen = []
+
+    def inspect():
+        dialog = _toplevels(real_root)[0]
+        widgets = list(_descendants(dialog))
+        next(c for c in widgets if isinstance(c, ttk.Spinbox)).set("2")
+        next(
+            c for c in widgets if isinstance(c, ttk.Radiobutton) and c.cget("value") == "shift"
+        ).invoke()
+        _buttons(dialog)["Preview"].invoke()
+        panel = dialog.grab_current()
+        grid = next(c for c in _descendants(panel) if isinstance(c, ttk.Treeview))
+        for button in ("Next", "Previous"):
+            seen.append(grid.item(grid.get_children()[-1], "values")[:2])
+            _buttons(panel)[button].invoke()
+        _buttons(panel)["Close"].invoke()
+        _buttons(dialog)["Cancel"].invoke()
+
+    timer = w.after(4000, lambda: [d.destroy() for d in _toplevels(real_root)])
+    w.after(100, inspect)
+    w.change_number()
+    w.after_cancel(timer)
+    assert seen == [("11", "12"), ("14", "15")]
+    assert w.service.catalog.get(14).title == "Film 14"

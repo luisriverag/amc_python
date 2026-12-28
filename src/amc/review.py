@@ -955,6 +955,97 @@ def structure_window(parent: CatalogWindow, editor: tk.Toplevel, field) -> None:
     make_modal(dialog, focus=tag)
 
 
+def _review_paste_movies(
+    dialog: tk.Toplevel,
+    tree: ttk.Treeview,
+    targets: dict[int, Movie],
+    rows: list[tuple[int, str, object, object]],
+    normal: int,
+) -> None:
+    """Stage per-movie selections. The parent still owns the single atomic write."""
+    from .title_display import shown_title
+
+    by_movie: dict[int, list[str]] = {}
+    for i, row in enumerate(rows):
+        by_movie.setdefault(row[0], []).append(str(i))
+    if not by_movie:
+        return
+    numbers = [number for number in targets if number in by_movie]
+    selected = set(tree.selection())
+    panel = tk.Toplevel(dialog)
+    panel.transient(dialog)
+    panel.title(local(dialog, "Review movies"))
+    heading = ttk.Label(panel, padding=8, wraplength=650)
+    heading.pack(fill="x")
+    bar = ttk.Frame(panel, padding=6)
+    bar.pack(side="bottom", fill="x")
+    grid = ttk.Treeview(panel, columns=("Field", "Current", "Copied"), show="headings", height=12)
+    for name in grid["columns"]:
+        grid.heading(name, text=local(dialog, name))
+    scroll = ttk.Scrollbar(panel, command=grid.yview)
+    scroll.pack(side="right", fill="y")
+    grid.configure(yscrollcommand=scroll.set)
+    grid.pack(fill="both", expand=True)
+    index = 0
+
+    def display() -> None:
+        number = numbers[index]
+        heading.configure(
+            text=f"{index + 1} / {len(numbers)}    #{number}  {shown_title(targets[number])}"
+        )
+        grid.delete(*grid.get_children())
+        for item in by_movie[number]:
+            grid.insert("", "end", iid=item, values=tuple(tree.item(item, "values")[1:]))
+        grid.selection_set([item for item in by_movie[number] if item in selected])
+        grid.focus(by_movie[number][0])
+        back.state(["disabled" if not index else "!disabled"])
+        remaining.state(["disabled" if index == len(numbers) - 1 else "!disabled"])
+
+    def close() -> None:
+        panel.destroy()
+        dialog.grab_set()
+        tree.focus_set()
+
+    def move(step: int, *, skip: bool = False, repeat: bool = False) -> None:
+        nonlocal index
+        chosen = () if skip else grid.selection()
+        selected.difference_update(by_movie[numbers[index]])
+        selected.update(chosen)
+        if repeat:
+            # Never repeat deletions. The Extras at a given position can differ.
+            keys = {rows[int(item)][1] for item in chosen if int(item) < normal}
+            for number in numbers[index + 1 :]:
+                selected.difference_update(by_movie[number])
+                selected.update(
+                    item
+                    for item in by_movie[number]
+                    if int(item) < normal and rows[int(item)][1] in keys
+                )
+        index += step
+        if repeat or index == len(numbers):
+            tree.selection_set([item for item in tree.get_children() if item in selected])
+            close()
+        else:
+            display()
+
+    def action(label, command):
+        button = ttk.Button(bar, text=local(dialog, label), command=command, width=-1)
+        button.pack(side="left", padx=2)
+        return button
+
+    back = action("Previous", lambda: move(-1))
+    action("Select All", lambda: grid.selection_set(grid.get_children()))
+    action("Skip and continue", lambda: move(1, skip=True))
+    action("Keep and continue", lambda: move(1))
+    remaining = action("Keep remaining movies", lambda: move(1, repeat=True))
+    action("Cancel", close)
+    panel.bind("<Escape>", lambda _: close())
+    panel.protocol("WM_DELETE_WINDOW", close)
+    display()
+    panel.grab_set()
+    grid.focus_set()
+
+
 def paste_fields_window(
     parent: CatalogWindow, *, external: Movie | None = None, private: bool = False
 ) -> None:
@@ -1174,6 +1265,12 @@ def paste_fields_window(
 
     toolbar = ttk.Frame(dialog)
     toolbar.pack(fill="x", padx=8)
+    if len(targets) > 1:
+        ttk.Button(
+            toolbar,
+            text=local(dialog, "Review movies"),
+            command=lambda: _review_paste_movies(dialog, tree, targets, rows, normal),
+        ).pack(side="left", padx=4)
     if removals:
         ttk.Checkbutton(
             toolbar,

@@ -99,6 +99,10 @@ folder. **Manage Pictures → Give copied pictures new names** limits
 renaming to copies in the catalog or pictures folder. The original files
 remain available to Undo. Choose **Review names** to inspect all proposed
 old and new paths, including resolved name collisions, before applying.
-The list is read-only and can be copied. Shared files appear once. Apply
+The list is read-only and can be copied. Shared files appear once.
+**Update every movie and Extra using these copies** extends the rename to
+other records that reference the same managed paths, even outside the
+selected movies. Unrelated pictures on those records stay unchanged. Leave
+the box clear to update only the requested scope. Apply
 rechecks the folder, so a file created in the meantime can affect the final
 name. The completion summary shows the first three pairs.

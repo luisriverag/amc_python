@@ -349,7 +349,7 @@ class CatalogWindow(ttk.Frame):
         self._bound_keys: list[tuple[str, str]] = []
         self._use_preferences()
         self._clipboard: list[Movie] = []
-        self._published_movie: bytes | None = None
+        self._published_movie: tuple[int, bytes] | None = None
         self._copied_custom: dict[str, str] = {}
         self._share_movie = tk.BooleanVar(self, value=False)
         self._clipboard_dir = path.resolve().parent
@@ -441,7 +441,9 @@ class CatalogWindow(ttk.Frame):
             files.pack(fill="x", pady=(0, 8))
         open_button = self._toolbar_button(files, "Open", self.open_catalog)
         save_button = self._toolbar_button(files, "Save As", self.save_as)
-        self.import_button = self._toolbar_button(files, "Import", self.import_catalog)
+        self.import_button = self._toolbar_button(
+            files, "Import", lambda: gui_transfer.import_wizard(self)
+        )
         self.import_media_button = self._toolbar_button(files, "Import Media", self.import_media)
         export_button = self._toolbar_button(files, "Export", self.export_catalog)
         backup_button = self._toolbar_button(files, "Backup", self.backup_catalog)
@@ -656,6 +658,11 @@ class CatalogWindow(ttk.Frame):
             else:
                 movie_buttons.append(button)
             self.action_buttons[text] = button
+        if sys.platform == "win32":
+            from .movie_clipboard import bind_exchange_menu
+
+            bind_exchange_menu(self, self.action_buttons["Copy Movies"])
+            bind_exchange_menu(self, self.action_buttons["Paste Selected Fields"])
         self._configure_toolbar("Movie", actions, movie_buttons)
         self._configure_toolbar("Picture", self.picture_toolbar, picture_buttons)
 

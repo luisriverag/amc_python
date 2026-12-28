@@ -7,6 +7,7 @@ services:
         AMC_WITH_POSTGRES: "${AMC_WITH_POSTGRES:-0}"
     ports:
       - "${AMC_LAN_IP:-127.0.0.1}:${AMC_PUBLISHED_PORT:-6910}:${AMC_PORT:-6910}"
+      - "${AMC_MCP_KEY:+${AMC_MCP_PORT:-6911}:}6911"
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -19,6 +20,7 @@ services:
       AMC_WEB_POSTGRES_PASSWORD: ${AMC_WEB_POSTGRES_PASSWORD:-}
       AMC_WEB_SQLITE_SOURCES: ${AMC_WEB_SQLITE_SOURCES:-}
       AMC_WEB_SCRIPT_HOSTS: ${AMC_WEB_SCRIPT_HOSTS:-}
+      AMC_MCP_KEY: ${AMC_MCP_KEY:-}
       AMC_CATALOG: ${AMC_CATALOG:-/data/catalog.json}
       AMC_PORT: ${AMC_PORT:-6910}
       AMC_JELLYFIN_URL: ${AMC_JELLYFIN_URL:-}
@@ -26,9 +28,8 @@ services:
       AMC_WEB_PICTURE_FOLDERS: ${AMC_WEB_PICTURE_FOLDERS:-}
       AMC_WEB_EDITOR_SECRET: ${AMC_WEB_EDITOR_SECRET:?Set AMC_WEB_EDITOR_SECRET for editor mode}
     command:
-      - python
-      - -m
-      - amc.web
+      - bash
+      - /app/start.sh
       - ${AMC_CATALOG:-/data/catalog.json}
       - --host
       - 0.0.0.0
@@ -50,4 +51,4 @@ services:
     tmpfs:
       - /tmp:mode=1777,nosuid,nodev,noexec
     healthcheck:
-      test: ["CMD", "python", "-c", "import os; from urllib.request import urlopen; urlopen('http://127.0.0.1:' + os.environ['AMC_PORT'] + '/login', timeout=3).close()"]
+      test: ["CMD", "bash", "/app/start.sh", "--health", "/login"]

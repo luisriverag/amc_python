@@ -14,3 +14,4 @@
 !tools/packaging/extras/README.md
 !tests/fixtures/script-runtime/omdb.ifs
 !tests/fixtures/scripts/PROVENANCE.md
+!tools/docker-start.sh

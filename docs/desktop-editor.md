@@ -44,9 +44,14 @@ Text only hides all icons.
   again. **Edit in the details pane** keeps the list visible while editing
   titles, borrower, check mark, ratings, credits, notes, media, technical
   details and catalog custom fields. **Go to section** jumps within the
-  pane. Virtual fields are read-only. Ctrl+S saves the draft and Escape
-  cancels. **Full editor** transfers the draft, including multiline text
-  and custom values, for artwork changes or layout editing. In a narrow
+  pane. Choose **Previous** or **Next** there, or press Ctrl+Page Up or
+  Ctrl+Page Down, to follow the current list order. Save, discard or stay
+  on the current draft when prompted. The list stays visible while editing.
+  Virtual fields are read-only. Ctrl+S saves the draft and Escape cancels.
+  Under **Pictures**, browse for a cover and choose to link, store or copy
+  it. **Clear** removes the cover from the draft. Save commits artwork with
+  the other fields in one undoable edit. **Full editor** transfers the draft,
+  including the pending cover, for cropping or layout editing. In a narrow
   or hidden details pane the full editor opens directly.
   Clear **Stretch the list in thumbnail view** to see details
   alongside thumbnails.
@@ -117,6 +122,11 @@ Hiding it keeps your check marks. **Text limit per cell** shortens long text in
 the list with an ellipsis. Use 0 for the complete text. The editor and catalog
 retain the entire value. Stretch the columns across the window or distribute
 spare space between thumbnails while retaining the chosen image size.
+
+Open **Preferences → Group Options** to choose a grouping field, split lists
+and set how groups appear alongside your other preferences. **Search Addresses**
+lets you edit, reorder and preview lookup sites. Changes to both pages wait
+for **Save**. The separate grouping and address windows remain available.
 
 In **Group Options**, ordinary list cleanup keeps Roman numerals so people
 with the same name can be distinguished. **Remove all parentheses, including

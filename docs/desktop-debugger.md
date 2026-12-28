@@ -16,10 +16,16 @@ In **Edit Script…**, **Copy script** copies the entire source, including its
 properties, to the system clipboard. Check the source for private values
 before sharing it. **Paste script** asks before replacing the editor contents.
 Undo or cancel to keep your old source. F4, F8 and F9 can run an unsaved
-draft. The editor keeps the source in memory and shows a short preview when
-the run finishes. Saving preferences for script options and applying changes
-are disabled for drafts. Save the script and run it again to review and
-apply the proposed changes.
+draft. When there are changes, open **Unsaved preview** to choose fields
+and apply the checked changes directly to the catalog. This keeps the
+script file untouched and the editor open, even with **Close after Apply**
+enabled. Undo reverses the batch. Editing the source, saving it, cancelling
+the preview or starting another run discards the old results.
+Drafts do not save script options or export files. Save and run again to
+use those features.
+
+**Save As…** switches to the new copy with the same undo history and
+separate watches and breakpoints. Subsequent Ctrl+S writes the new file.
 
 **Movie → Get Information from Script** opens lookup mode with selected
 movies. Scripts marked `GetInfo=0` only appear in the regular manager.
@@ -28,7 +34,8 @@ Each mode remembers its last selection from the bundled and user folders,
 plus its **Close after Apply** setting. The regular manager also remembers
 the movie scope. F1 explains the active mode or script properties tab.
 Shift+F1 opens this online guide. In the editor it jumps to execution
-instructions, and in Properties it opens the option instructions.
+instructions, and in Properties it opens the option instructions. F1 also
+works inside the option and parameter editors and the separate script list.
 
 **Preferences → Network and scripts** can automatically preview the last
 installed script for the selected movies on lookup. It runs the same
@@ -56,7 +63,14 @@ to check or uncheck the selection. The checkboxes and Apply remain available
 in both modes.
 Failures and file exports always show the complete results.
 
-When several movies have changes, **Review movies** steps through them.
+For several movies, choose **Review movies → One movie at a time**.
+Lookup starts this way automatically when **Show results** is enabled.
+**Check all** and **Check none** now affect the displayed movie only.
+**Next** keeps its current checks. **Finish review** returns to the full
+batch, including any movies you have yet to review. Inspect the complete
+selection before choosing **Apply**. **Cancel Preview** discards the batch.
+
+The **Review movies** menu also works in the full batch view.
 **Keep and continue** checks all changes on the current movie and **Skip
 and continue** clears them. **Keep remaining movies** checks the current
 movie and every movie below it. To keep a partial selection, change the
@@ -78,8 +92,7 @@ the same option and permission prompts as for **Preview**. The first
 executable statement pauses before running. The heading identifies the
 movie number, script or shared unit, source line and statement. A stop
 during an editor preview opens the read-only **Debugger** tab in the same
-window. The source and script list are locked until execution ends. After
-a draft preview the editor returns to the draft with its undo history.
+window. The source and script list are locked until execution ends. The editor keeps the draft and its undo history during review.
 Launching **Debugger** directly in the manager opens a separate window.
 
 | Command | Shortcut | What happens |

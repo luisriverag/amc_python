@@ -138,7 +138,9 @@ def _copy_windows_bytes(hwnd: int, format_id: int, data: bytes) -> bool:
     user.OpenClipboard.argtypes = [c.c_void_p]
     user.SetClipboardData.argtypes = [c.c_uint, c.c_void_p]
     user.SetClipboardData.restype = c.c_void_p
-    handle = kernel.GlobalAlloc(0x0002, len(data))
+    # Windows can round up the allocation. Zero padding keeps unrelated
+    # memory out of the public record and permits exact self-copy checks.
+    handle = kernel.GlobalAlloc(0x0042, len(data))
     if not handle:
         return False
     try:

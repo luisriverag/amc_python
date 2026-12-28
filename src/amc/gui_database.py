@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import tkinter as tk
 from concurrent.futures import Future
+from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event, Thread
@@ -87,7 +88,7 @@ class DatabaseImport:
         d.transient(window.winfo_toplevel())
         say = self.say
         d.title(say("Import Database"))
-        body = ttk.Frame(d, padding=12)
+        self.body = body = ttk.Frame(d, padding=12)
         body.pack(fill="both", expand=True)
         body.columnconfigure(1, weight=1)
         body.rowconfigure(2, weight=1)
@@ -190,17 +191,24 @@ class DatabaseImport:
         )
         self.status = ttk.Label(body, text=say("SQLite or PostgreSQL"))
         self.status.grid(row=3, column=0, sticky="w")
-        d.bind("<Escape>", lambda _: d.destroy())
-        d.bind("<F5>", lambda _: self.reload())
-        d.bind("<Control-Return>", lambda _: self.run.invoke())
+        self._query_keys()
+        self.inline = ttk.Button(
+            body,
+            text=say("Edit inline"),
+            command=lambda: self.edit_query(inline=True),
+            state="disabled",
+        )
+        self.inline.grid(row=4, column=2, rowspan=2, sticky="ew")
         self._clause_inputs: list[tk.StringVar] = []
         self.clauses: dict[str, tk.StringVar] = {}
         for i, name in enumerate(("FROM", "WHERE"), 4):
             self.clauses[name] = tk.StringVar(d)
             ttk.Label(body, text=name).grid(row=i, column=0, sticky="w")
-            ttk.Entry(
+            clause = ttk.Entry(
                 body, state="readonly", textvariable=self.clauses[name], font="TkFixedFont"
-            ).grid(row=i, column=1, columnspan=2, sticky="ew", pady=1)
+            )
+            clause.grid(row=i, column=1, sticky="ew", pady=1)
+            clause.bind("<Double-1>", partial(self._edit_clause, name))
         for widget in (self.match, *(w for row in self.filters for w in row)):
             var = tk.StringVar(d, value=widget.get())
             widget.configure(textvariable=var)
@@ -210,6 +218,15 @@ class DatabaseImport:
         make_modal(d, focus=self.source)
         if path:
             self.reload()
+
+    def _edit_clause(self, name: str, event: tk.Event) -> str:
+        self.edit_query(inline=True, focus=name)
+        return "break"
+
+    def _query_keys(self) -> None:
+        self.dialog.bind("<Escape>", lambda _: self.dialog.destroy())
+        self.dialog.bind("<F5>", lambda _: self.reload())
+        self.dialog.bind("<Control-Return>", lambda _: self.run.invoke())
 
     def say(self, label: str) -> str:
         return local(self.window, label)
@@ -239,6 +256,7 @@ class DatabaseImport:
         self.run.state(["disabled"])
         self.sql.state(["disabled"])
         self.edit.state(["disabled"])
+        self.inline.state(["disabled"])
         for var in self.clauses.values():
             var.set("")
         self.tables = {}
@@ -287,6 +305,7 @@ class DatabaseImport:
         self.run.state(["!disabled"])
         self.sql.state(["!disabled"])
         self.edit.state(["!disabled"])
+        self.inline.state(["!disabled"])
         self.refresh_clauses()
 
     def clear_filters(self) -> None:
@@ -318,10 +337,17 @@ class DatabaseImport:
         for key, var in self.clauses.items():
             var.set(parts.get(key, ""))
 
-    def edit_query(self) -> None:
-        panel = tk.Toplevel(self.dialog)
-        panel.transient(self.dialog)
-        panel.title(self.say("Edit query"))
+    def edit_query(self, *, inline: bool = False, focus: str = "WHERE") -> None:
+        if self.table.get() not in self.tables:
+            return
+        host = self.dialog if inline else tk.Toplevel(self.dialog)
+        if inline:
+            self.body.pack_forget()
+        else:
+            host.transient(self.dialog)
+            host.title(self.say("Edit query"))
+        panel = ttk.Frame(host, padding=6)
+        panel.pack(fill="both", expand=True)
         panel.columnconfigure(1, weight=1)
         source = ttk.Combobox(panel, values=tuple(self.tables), width=54)
         source.set(self.table.get())
@@ -401,10 +427,17 @@ class DatabaseImport:
         )
 
         def close() -> None:
-            panel.destroy()
-            self.dialog.grab_set()
+            if inline:
+                panel.destroy()
+                host.unbind("<Return>")
+                self._query_keys()
+                self.body.pack(fill="both", expand=True)
+                self.inline.focus_set()
+            else:
+                host.destroy()
+                self.dialog.grab_set()
 
-        def apply(*, preview_only: bool = False) -> None:
+        def apply(*, preview_only: bool = False, run: bool = False) -> None:
             table = source.get()
             try:
                 if table not in self.tables:
@@ -434,7 +467,7 @@ class DatabaseImport:
                     preview.configure(text=statement)
                     return
             except ValueError as exc:
-                messagebox.showerror(self.say("Edit query"), local_error(panel, exc), parent=panel)
+                messagebox.showerror(self.say("Edit query"), local_error(host, exc), parent=host)
                 return
             if table != self.table.get():
                 self.table.set(table)
@@ -455,6 +488,8 @@ class DatabaseImport:
                 value.insert(0, raw)
             self.refresh_clauses()
             close()
+            if run:
+                self.execute()
 
         actions = ttk.Frame(panel)
         actions.grid(row=7, columnspan=2, sticky="e", padx=8, pady=8)
@@ -463,10 +498,19 @@ class DatabaseImport:
         ).pack(side="left")
         ttk.Button(actions, text=self.say("Cancel"), command=close).pack(side="left", padx=6)
         ttk.Button(actions, text=self.say("Apply"), command=apply).pack(side="left")
-        panel.protocol("WM_DELETE_WINDOW", close)
-        panel.bind("<Escape>", lambda _event: close())
-        panel.bind("<Return>", lambda _event: apply())
-        make_modal(panel, focus=where)
+        host.bind("<Escape>", lambda _event: close())
+        host.bind("<Return>", lambda _event: apply())
+        if inline:
+            ttk.Button(actions, text=self.say("Run query"), command=lambda: apply(run=True)).pack(
+                side="left", padx=6
+            )
+            # Validate the visible draft before running it. F5 only previews.
+            host.bind("<F5>", lambda _event: apply(preview_only=True))
+            host.bind("<Control-Return>", lambda _event: apply(run=True))
+            (source if focus == "FROM" else where).focus_set()
+        else:
+            host.protocol("WM_DELETE_WINDOW", close)
+            make_modal(host, focus=where)
 
     def preview(self) -> None:
         """Show placeholders only. Resolve provider names on the server at execution."""

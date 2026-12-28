@@ -24,10 +24,10 @@ class Debugger:
         self.manager = manager
         self.session = session
         self.path = path
-        self.step = True
+        self.step = not manager.debug_run
         self.depth: int | None = None
-        self.cursor = 0
-        self.lines: set[int] = set()
+        self.cursor = manager.debug_cursor
+        self.lines = manager.breakpoints.setdefault(path, set())
         self.dialog: tk.Toplevel | None = None
         self.number = 0
 
@@ -86,6 +86,25 @@ class Debugger:
         self.code.tag_configure("current", background="#ffedac", foreground="#26221a")
         self.code.tag_configure("stop", background="#952629", foreground="white")
         self.code.bind("<Double-Button-1>", self.double_click)
+        for line in self.lines:
+            self.code.tag_add("stop", f"{line}.0", f"{line}.5")
+        self.code_menu = tk.Menu(self.code, tearoff=False)
+        self.code_menu.add_command(
+            label=say("Evaluate"), accelerator="Ctrl+F7", command=self.inspect
+        )
+        self.code_menu.add_command(
+            label=say("Add watch"), accelerator="Ctrl+F5", command=lambda: self.inspect(True)
+        )
+        self.code_menu.add_separator()
+        self.code_menu.add_command(
+            label=say("Step over"), accelerator="F8", command=lambda: self.action.set("over")
+        )
+        self.code_menu.add_command(
+            label=say("Run to cursor"), accelerator="F4", command=lambda: self.action.set("cursor")
+        )
+        self.code_menu.add_command(label=say("Breakpoint"), accelerator="F5", command=self.toggle)
+        self.code_menu.add_command(label=say("Clear breakpoints"), command=self.clear)
+        self.code.bind("<Button-3>", self.menu)
         watchbar = ttk.Frame(dialog)
         watchbar.grid(row=4, column=0, columnspan=2, sticky="ew", padx=8, pady=6)
         name = ttk.Entry(watchbar, textvariable=self.name, width=20)
@@ -110,6 +129,12 @@ class Debugger:
         table_scroll.grid(row=5, column=1, sticky="ns")
         self.table.configure(yscrollcommand=table_scroll.set)
         self.table.bind("<Delete>", lambda _: self.remove(False))
+        self.watch_menu = tk.Menu(self.table, tearoff=False)
+        self.watch_menu.add_command(
+            label=say("Remove"), accelerator="Del", command=lambda: self.remove(False)
+        )
+        self.watch_menu.add_command(label=say("Clear list"), command=lambda: self.remove(True))
+        self.table.bind("<Button-3>", self.menu)
         ttk.Label(dialog, textvariable=self.feedback, anchor="w", width=1).grid(
             row=6, column=0, columnspan=2, sticky="ew", padx=8, pady=6
         )
@@ -125,6 +150,29 @@ class Debugger:
         dialog.bind("<Control-F5>", lambda _: self.inspect(True))
         dialog.bind("<Control-F7>", lambda _: self.inspect())
         dialog.protocol("WM_DELETE_WINDOW", lambda: self.action.set("stop"))
+
+    def menu(self, event: tk.Event) -> str:
+        if event.widget is self.table:
+            menu = self.watch_menu
+            row = self.table.identify_row(event.y)
+            if row and row not in self.table.selection():
+                self.table.selection_set(row)
+            menu.entryconfigure(0, state="normal" if self.table.selection() else "disabled")
+            menu.entryconfigure(1, state="normal" if self.table.get_children() else "disabled")
+        else:
+            menu = self.code_menu
+            index = self.code.index(f"@{event.x},{event.y}")
+            self.code.mark_set("insert", index)
+            if "sel" not in self.code.tag_names(index):
+                self.code.tag_remove("sel", "1.0", "end")
+                if int(index.split(".")[1]) >= 7:
+                    self.code.tag_add("sel", index + " wordstart", index + " wordend")
+        try:
+            menu.tk_popup(event.x_root, event.y_root)
+        finally:
+            menu.grab_release()
+            event.widget.winfo_toplevel().grab_set()
+        return "break"
 
     def resume(self, cmd: str, _event: tk.Event) -> None:
         self.action.set(cmd)

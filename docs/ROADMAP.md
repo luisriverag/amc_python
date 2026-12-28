@@ -65,11 +65,27 @@ control with the desktop and web. After the web control review,
 0 of 941 distinct controls are missing on the desktop and 0 on the web. Partial and Different include browser alternatives with limits. These counts do not measure complete desktop parity. When
 the review began, 422 were missing on the desktop. The latest review matched
 the remaining 49 distinct desktop controls to commands and regression tests.
-The follow-up review of 99 partial desktop rows mapped 61 to Available and
-38 to Different. The desktop now has 0 Partial and 243 Different rows.
-See [workspace commands](desktop-workspace.md) for the UI changes. Prioritize direct
-comparison of the debugger, field placement, import and report workflows on
-installed builds. See [desktop instructions](gui.md) for the current behavior. Work through these areas in order. Update the matching checklist rows and add tests with each change.
+The review of 99 partial desktop rows brought the Different count to 243.
+The next pass checked all 243 against the forms, handlers and desktop
+workflows. **140 moved to Available and 103 remain Different**. There are
+0 Partial desktop entries. Counts include each menu, toolbar and action row.
+
+| Desktop area | Reviewed | Available after review | Still different |
+| --- | ---: | ---: | ---: |
+| [Workspace, About, Loans and numbering](desktop-workspace.md) | 43 | 27 | 16 |
+| [Scripts and script properties](desktop-debugger.md) | 51 | 18 | 33 |
+| [Reports, statistics and sorting](desktop-reports.md), [templates and exports](desktop-templates.md) | 68 | 48 | 20 |
+| [Preferences, movie fields, Extras and artwork](desktop-media.md) | 67 | 43 | 24 |
+| [Imports and catalog properties](desktop-wizards.md) | 14 | 4 | 10 |
+
+The remaining differences include the script interpreter and debugger,
+native FreeReport and WMF formats, the Delphi clipboard format, grid-based
+field placement, unique movie numbers and structured database queries.
+The checklist records the specific behavior and test for each entry.
+Prioritize direct comparisons on installed builds, particularly debugger
+stepping, custom layouts, import and printed pagination. See the [desktop
+instructions](gui.md) for the current behavior. Update the matching
+checklist rows and tests with each change.
 
 | Order | Area | Work to do |
 | --- | --- | --- |

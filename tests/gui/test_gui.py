@@ -85,6 +85,8 @@ def test_window_layout_change_applies_layout_and_saves_preferences():
     window = object.__new__(CatalogWindow)
     window.apply_layout = Mock()
     window._save_preferences = Mock()
+    window.stretched = Mock()
+    window.undocked = Mock()
 
     window._layout_changed()
 
@@ -757,6 +759,8 @@ def _template_dialog_vars(
         Mock(get=Mock(return_value=picture_directory)),
         Mock(get=Mock(return_value=max_width)),
         Mock(get=Mock(return_value=max_height)),
+        Mock(get=Mock(return_value="")),
+        Mock(get=Mock(return_value="")),
         Mock(get=Mock(return_value="<br>")),
         Mock(get=Mock(return_value=scope)),
         Mock(get=Mock(return_value=sort_by)),
@@ -802,12 +806,17 @@ def test_window_html_export_with_ant_template_renders_full_and_individual():
         patch("amc.gui.ttk.Frame"),
         patch("amc.gui.ttk.Button") as button,
         patch("amc.gui_export_html.make_modal"),
+        patch("amc.gui_export_html.scrollable_settings"),
         patch("amc.gui_export_html.HtmlTemplateDialog.build_editor", _file_templates_only),
         patch("amc.gui.messagebox.showinfo") as showinfo,
         patch("amc.gui.messagebox.showerror") as showerror,
     ):
         window.export_catalog()
-        export_command = button.call_args_list[-1].kwargs["command"]
+        export_command = next(
+            c.kwargs["command"]
+            for c in button.call_args_list
+            if c.kwargs.get("text") == "Export..."
+        )
         export_command()
 
     window.service.export.assert_not_called()
@@ -828,6 +837,7 @@ def test_window_html_export_with_ant_template_renders_full_and_individual():
         extra_pictures=True,
         max_width=300,
         max_height=None,
+        extra_limits=None,
         line_break="<br>",
         unresized=[],
         replace_files=False,
@@ -875,11 +885,16 @@ def test_window_html_export_template_dialog_requires_at_least_one_section():
         patch("amc.gui.ttk.Frame"),
         patch("amc.gui.ttk.Button") as button,
         patch("amc.gui_export_html.make_modal"),
+        patch("amc.gui_export_html.scrollable_settings"),
         patch("amc.gui_export_html.HtmlTemplateDialog.build_editor", _file_templates_only),
         patch("amc.gui.messagebox.showerror") as showerror,
     ):
         window.export_catalog()
-        export_command = button.call_args_list[-1].kwargs["command"]
+        export_command = next(
+            c.kwargs["command"]
+            for c in button.call_args_list
+            if c.kwargs.get("text") == "Export..."
+        )
         export_command()
 
     showerror.assert_called_once()
@@ -911,11 +926,16 @@ def test_window_html_export_template_dialog_requires_a_template_when_enabled():
         patch("amc.gui.ttk.Frame"),
         patch("amc.gui.ttk.Button") as button,
         patch("amc.gui_export_html.make_modal"),
+        patch("amc.gui_export_html.scrollable_settings"),
         patch("amc.gui_export_html.HtmlTemplateDialog.build_editor", _file_templates_only),
         patch("amc.gui.messagebox.showerror") as showerror,
     ):
         window.export_catalog()
-        export_command = button.call_args_list[-1].kwargs["command"]
+        export_command = next(
+            c.kwargs["command"]
+            for c in button.call_args_list
+            if c.kwargs.get("text") == "Export..."
+        )
         export_command()
 
     showerror.assert_called_once()

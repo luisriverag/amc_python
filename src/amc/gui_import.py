@@ -380,6 +380,10 @@ class ImportReview:
         automatic: dict[str, str] | None = None,
     ) -> None:
         self.query = query
+        stored_import = find_setting(window._preferences.export_settings, "catalog_import", "")
+        self.fit_on_reload = tk.BooleanVar(
+            window, value=bool(stored_import and dict(stored_import.values).get("auto_size") == "1")
+        )
         self.applied = False
         self.window = window
         self.reread = reread
@@ -450,6 +454,7 @@ class ImportReview:
             ("year", "Year", 60),
             ("match", "Matches", 80),
         ]
+        self.original_widths = {key: width for key, _, width in columns}
         self.headings: dict[str, str] = {}
         self.sorted_by = ("", False)
         self.table = ttk.Treeview(
@@ -483,6 +488,12 @@ class ImportReview:
                 command=functools.partial(self.mark_existing, check),
             )
 
+        self.row_menu.add_separator()
+        for policy in ("renumber", "skip"):
+            self.row_menu.add_radiobutton(
+                label=local(self.window, MODES[policy]), value=MODES[policy], variable=self.policy
+            )
+
         def popup(event: tk.Event) -> str:
             self.row_menu.tk_popup(event.x_root, event.y_root)
             return "break"
@@ -513,11 +524,24 @@ class ImportReview:
         for label, action in (
             ("Check matches", lambda: self.check_rows("text")),
             ("Existing only", lambda: self.check_rows("existing")),
-            ("Auto size columns", self.fit_columns),
         ):
             ttk.Button(tools, text=local(self.window, label), command=action).pack(
                 side="left", padx=(4, 0)
             )
+
+        ttk.Checkbutton(
+            tools,
+            text=local(self.window, "Auto size columns"),
+            variable=self.fit_on_reload,
+            command=self.resize,
+        ).pack(side="left", padx=4)
+
+    def resize(self) -> None:
+        if self.fit_on_reload.get():
+            self.fit_columns()
+        else:
+            for key, width in self.original_widths.items():
+                self.table.column(key, width=width, stretch=key == "title")
 
     def fit_columns(self) -> None:
         """Fit each column to its heading and displayed values within a readable maximum."""
@@ -640,6 +664,7 @@ class ImportReview:
     def _remember_choices(self) -> None:
         values = {name: self.choice(name) for name in self.choices}
         values["extras_new"] = str(int(self.extras_new.get()))
+        values["auto_size"] = str(int(self.fit_on_reload.get()))
         preferences = self.window._preferences
         settings = with_setting(
             preferences.export_settings, make_setting("catalog_import", "", values)
@@ -680,6 +705,14 @@ class ImportReview:
         )
         self.accept = ttk.Button(actions, text=local(self.window, "Import"), command=self.apply)
         self.accept.pack(side="right", padx=(0, 6))
+        ttk.Button(
+            actions,
+            text=local(self.window, "Help"),
+            width=-4,
+            command=lambda: self.dialog.event_generate("<F1>"),
+        ).pack(side="right", padx=4)
+        if not self.query and (self.reload or self.reread):
+            self.dialog.bind("<F5>", lambda _: self.read_again())
         self.policy.trace_add("write", self.update_counts)
         self.match.trace_add("write", lambda *_args: self.show_matches())
 
@@ -703,6 +736,8 @@ class ImportReview:
         self.matches = find_matches(self.window.service.catalog, self.incoming, self.match_key())
         for index, number in enumerate(self.matches):
             self.table.set(str(index), "match", number or "")
+        if self.fit_on_reload.get():
+            self.fit_columns()
         self.update_counts()
 
     def plan(self) -> ImportPlan:

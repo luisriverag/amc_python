@@ -7,6 +7,7 @@ import sys
 import tkinter as tk
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from tkinter import messagebox, ttk
 from typing import TYPE_CHECKING
@@ -36,6 +37,7 @@ from .scripts import (
     script_metadata,
     sensitive_parameter,
 )
+from .shortcuts import key_text
 from .texts import local_error
 from .translations import local
 
@@ -242,9 +244,110 @@ class ScriptEditor:
             for widget in (self.dialog, self.code):
                 widget.bind(f"<{modifier}-s>", self.save_shortcut)
                 widget.bind(f"<{modifier}-Shift-S>", self.save_as_shortcut)
+        self.stops = manager.breakpoints.setdefault(path, set())
+        self.gutter.bind("<Double-Button-1>", self.gutter_stop)
+        self._build_debug_menu()
         self._build_search()
         self._build_actions()
         make_modal(self.dialog, focus=self.code)
+
+    def _build_debug_menu(self) -> None:
+        say = self.manager.say
+        menu = tk.Menu(self.dialog, tearoff=False)
+        self.dialog.configure(menu=menu)
+        menu.add_command(label=say("Scripts"), accelerator="Ctrl+Tab", command=self.browse)
+        self.dialog.bind("<Control-Tab>", lambda _: self.browse())
+        actions = tk.Menu(menu, tearoff=False)
+        menu.add_cascade(label=say("Debugger"), menu=actions)
+        for label, key, callback in (
+            ("Run", "F9", self.run),
+            ("Step", "F8", partial(self.run, step=True)),
+            ("Run to cursor", "F4", partial(self.run, cursor=True)),
+            ("Breakpoint", "F5", self.toggle_stop),
+        ):
+            actions.add_command(label=say(label), accelerator=key, command=callback)
+            self.dialog.bind(f"<{key}>", partial(lambda action, _: action(), callback))
+        actions.add_command(label=say("Clear breakpoints"), command=self.clear_stops)
+
+        def popup(event: tk.Event) -> str:
+            self.code.mark_set("insert", f"@{event.x},{event.y}")
+            try:
+                actions.tk_popup(event.x_root, event.y_root)
+            finally:
+                actions.grab_release()
+            return "break"
+
+        self.code.bind("<Button-3>", popup)
+
+        def help_text() -> None:
+            save_key = key_text("Mod+S")
+            messagebox.showinfo(
+                say("Help"),
+                say("Preview uses the saved script.")
+                + "\n"
+                + "\n".join(
+                    f"{key}  {say(label)}"
+                    for key, label in (
+                        ("F9", "Run"),
+                        ("F8", "Step"),
+                        ("F4", "Run to cursor"),
+                        ("F5", "Breakpoint"),
+                        (save_key, "Save Script"),
+                    )
+                ),
+                parent=self.dialog,
+            )
+
+        menu.add_command(label=say("Help"), command=help_text)
+        self.dialog.bind("<F1>", lambda _: help_text())
+
+    def browse(self) -> None:
+        self.cancel()
+        if not self.dialog.winfo_exists():
+            ScriptBrowser(self.manager)
+
+    def gutter_stop(self, event: tk.Event) -> str:
+        self.select_line(event)
+        self.toggle_stop()
+        return "break"
+
+    def toggle_stop(self) -> None:
+        line = int(self.code.index("insert").split(".")[0])
+        if line in self.stops:
+            self.stops.remove(line)
+        elif len(self.stops) < 24:
+            self.stops.add(line)
+        else:
+            self.found.set(self.manager.say("Use up to 24 breakpoints or watches."))
+        self.schedule_paint()
+
+    def clear_stops(self) -> None:
+        self.stops.clear()
+        self.schedule_paint()
+
+    def run(self, *, cursor: bool = False, step: bool = False) -> None:
+        if (
+            self.on_disk is None
+            or self.original != self.code.get("1.0", "end-1c")
+            or self.manager.selected_path() != self.path
+        ):
+            messagebox.showinfo(
+                self.dialog.title(),
+                self.manager.say("Preview uses the saved script."),
+                parent=self.dialog,
+            )
+            return
+        try:
+            if read_script(self.path) != self.on_disk:
+                raise ValueError(self.manager.say("Preview uses the saved script."))
+        except _SERVICE_ERRORS as error:
+            messagebox.showerror(
+                self.dialog.title(), local_error(self.dialog, error), parent=self.dialog
+            )
+            return
+        line = int(self.code.index("insert").split(".")[0]) if cursor else 0
+        self.close()
+        self.manager.run_saved(cursor=line, step=step)
 
     def modified(self, _event: tk.Event) -> None:
         if self.code.edit_modified():
@@ -276,6 +379,11 @@ class ScriptEditor:
         for number in range(first, last + 1):
             line = self.code.dlineinfo(f"{number}.0")
             if line:
+                if number in self.stops:
+                    center = line[1] + line[3] / 2
+                    self.gutter.create_oval(
+                        2, center - 5, 12, center + 5, fill="#952629", outline=""
+                    )
                 self.gutter.create_text(
                     49,
                     line[1] + line[3] / 2,
@@ -488,6 +596,57 @@ class _Item:
     source: ScriptOption | ScriptParameter | None
 
 
+def option_rows(dialog: tk.Toplevel, choices: tk.Text, default: tk.StringVar) -> ttk.Combobox:
+    """Keep text entry and paste available alongside AMC's value commands."""
+
+    def rows() -> list[str]:
+        return choices.get("1.0", "end-1c").splitlines()
+
+    def ids(lines: list[str]) -> list[str]:
+        return [v.partition("=")[0].strip() for v in lines if "=" in v]
+
+    box = ttk.Combobox(
+        dialog, textvariable=default, postcommand=lambda: box.configure(values=ids(rows()))
+    )
+    controls = ttk.Frame(dialog)
+    controls.grid(row=4, column=1, sticky="w", pady=4)
+
+    def change(action: str) -> None:
+        lines = rows()
+        pos = min(int(choices.index("insert").split(".")[0]) - 1, len(lines) - 1)
+        if action == "Add":
+            numbers = set(ids(lines))
+            number = next(str(i) for i in range(len(numbers) + 1) if str(i) not in numbers)
+            pos += 1
+            lines.insert(pos, number + "=")
+            if not numbers:
+                default.set(number)
+        elif pos < 0:
+            return
+        elif action == "Remove":
+            old = lines.pop(pos)
+            remaining = ids(lines)
+            if default.get() == old.partition("=")[0].strip():
+                default.set(remaining[0] if remaining else "0")
+            pos = max(0, min(pos, len(lines) - 1))
+        else:
+            target = pos + (1 if action == "Move Down" else -1)
+            if not 0 <= target < len(lines):
+                return
+            lines[pos], lines[target] = lines[target], lines[pos]
+            pos = target
+        choices.replace("1.0", "end-1c", "\n".join(lines))
+        choices.mark_set("insert", f"{pos + 1}.end")
+        choices.see("insert")
+        choices.focus_set()
+
+    for label in ("Add", "Remove", "Move Up", "Move Down"):
+        ttk.Button(
+            controls, text=local(dialog, label), width=-3, command=partial(change, label)
+        ).pack(side="left", padx=(0, 4))
+    return box
+
+
 class _ItemList:
     """A list of options or parameters that can be added, changed, removed and moved."""
 
@@ -594,13 +753,15 @@ class _ItemList:
         default = tk.StringVar(dialog, value=initial)
         hidden = isinstance(value, ScriptParameter) and sensitive_parameter(value.name)
         name_box = ttk.Entry(dialog, textvariable=name, width=44)
-        default_box = ttk.Entry(dialog, textvariable=default, show="*" if hidden else "")
+        default_box: ttk.Entry
         description = tk.StringVar(dialog)
         choices = tk.Text(dialog, width=44, height=7, wrap="none")
         last: tk.Widget = choices
         if self.kind == "option":
+            default_box = option_rows(dialog, choices, default)
             choices.insert("1.0", choices_text(value) if isinstance(value, ScriptOption) else "")
         else:
+            default_box = ttk.Entry(dialog, textvariable=default, show="*" if hidden else "")
             description.set(value.description if isinstance(value, ScriptParameter) else "")
             last = ttk.Entry(dialog, textvariable=description, width=44)
         for row, (label, box) in enumerate(
@@ -657,7 +818,7 @@ class _ItemList:
             self.form.dialog.grab_set()
 
         actions = ttk.Frame(dialog)
-        actions.grid(row=4, column=0, columnspan=2, sticky="e", padx=12, pady=8)
+        actions.grid(row=5, column=0, columnspan=2, sticky="e", padx=12, pady=8)
         ttk.Button(actions, text=local(owner, "Cancel"), command=close).pack(side="left")
         ttk.Button(actions, text=local(owner, "OK"), command=accept).pack(side="left", padx=(6, 0))
         dialog.protocol("WM_DELETE_WINDOW", close)
@@ -687,7 +848,12 @@ class ScriptPropertiesForm:
         self.options = _ItemList(self, self.tabs, "option", self.info.options)
         self.parameters = _ItemList(self, self.tabs, "parameter", self.info.parameters)
         actions = ttk.Frame(self.dialog)
-        actions.grid(row=1, column=0, sticky="e", padx=8, pady=(0, 8))
+        actions.grid(row=1, column=0, sticky="ew", padx=8, pady=(0, 8))
+        ttk.Button(
+            actions,
+            text=local(self.window, "Help") + "  F1",
+            command=lambda: self.dialog.event_generate("<F1>"),
+        ).pack(side="right")
         ttk.Button(actions, text=local(self.window, "Cancel"), command=self.cancel).pack(
             side="left"
         )
@@ -800,7 +966,9 @@ class ScriptBrowser:
         self.search = tk.StringVar(dialog)
         entry = ttk.Entry(bar, textvariable=self.search)
         entry.pack(side="left", fill="x", expand=True, padx=6)
-        self.detailed = tk.BooleanVar(dialog, True)
+        self.detailed = manager.detailed
+        self.sort_column: int | None = None
+        self.descending = False
         ttk.Checkbutton(
             bar, text=say("Detailed list"), variable=self.detailed, command=self.columns
         ).pack(side="left")
@@ -818,7 +986,7 @@ class ScriptBrowser:
             ("authors", "Authors", 165),
             ("folder", "Folder", 130),
         ):
-            self.table.heading(key, text=say(label), anchor="w")
+            self.table.heading(key, text=say(label), anchor="w", command=partial(self.sort, key))
             self.table.column(key, width=width, anchor="w")
         self.table.grid(row=1, column=0, sticky="nsew", padx=(8, 0))
         scroll = ttk.Scrollbar(dialog, command=self.table.yview)
@@ -832,6 +1000,11 @@ class ScriptBrowser:
         actions.grid(row=3, column=0, columnspan=2, sticky="ew")
         ttk.Button(actions, text=say("Cancel"), command=self.close).pack(side="right")
         ttk.Button(actions, text=say("Open"), command=self.open).pack(side="right", padx=6)
+        ttk.Button(
+            actions, text=say("Edit Script") + "…", command=lambda: self.open(edit=True)
+        ).pack(side="left")
+        dialog.bind("<Control-Tab>", lambda _: self.open(edit=True))
+        self.columns()
         self.rows = []
         for path in manager.listed:
             try:
@@ -865,14 +1038,30 @@ class ScriptBrowser:
     def columns(self) -> None:
         self.table.configure(displaycolumns="#all" if self.detailed.get() else ("name",))
 
+    def sort(self, key: str) -> None:
+        index = tuple(self.table["columns"]).index(key)
+        self.descending = not self.descending if self.sort_column == index else False
+        self.sort_column = index
+        for column in self.table["columns"]:
+            title = self.table.heading(column, "text").rstrip(" ▲▼")
+            suffix = (" ▼" if self.descending else " ▲") if column == key else ""
+            self.table.heading(column, text=title + suffix)
+        self.fill()
+
     def fill(self) -> None:
+        selection = self.table.selection()
         self.table.delete(*self.table.get_children())
         term = self.search.get().casefold().strip()
-        for index, row in enumerate(self.rows):
+        indices = list(range(len(self.rows)))
+        if self.sort_column is not None:
+            col = self.sort_column
+            indices.sort(key=lambda i: self.rows[i][col].casefold(), reverse=self.descending)
+        for index in indices:
+            row = self.rows[index]
             if term in " ".join(row).casefold():
                 self.table.insert("", "end", iid=str(index), values=row[:5])
         if shown := self.table.get_children():
-            current = str(self.manager.script_choice.current())
+            current = selection[0] if selection else str(self.manager.script_choice.current())
             chosen = current if current in shown else shown[0]
             self.table.selection_set(chosen)
             self.table.focus(chosen)
@@ -885,13 +1074,15 @@ class ScriptBrowser:
             self.rows[int(selection[0])][-1] if selection else self.manager.say("No matches")
         )
 
-    def open(self) -> None:
+    def open(self, *, edit: bool = False) -> None:
         if selection := self.table.selection():
             index = int(selection[0])
             if index != self.manager.script_choice.current():
                 self.manager.script_choice.current(index)
                 self.manager.select_script()
             self.close()
+            if edit:
+                self.manager.edit_script()
 
     def close(self) -> None:
         self.dialog.destroy()

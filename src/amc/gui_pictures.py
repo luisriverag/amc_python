@@ -474,6 +474,38 @@ def view_picture(self: CatalogWindow) -> None:
     self.show_picture(shown_title(movie), original, details)
 
 
+def _ink(color: str) -> str:
+    """Use the higher WCAG contrast ratio of black and white."""
+    channels = [int(color[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+    linear = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in channels]
+    luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+    return "#000000" if luminance > 0.1791287847 else "#ffffff"
+
+
+def picture_colors(window: CatalogWindow) -> tuple[str, str]:
+    color = window._preferences.options.picture_background
+    if color:
+        return color, _ink(color)
+    style = ttk.Style(window)
+    return style.lookup("TLabel", "background") or "#ffffff", style.lookup(
+        "TLabel", "foreground"
+    ) or "#000000"
+
+
+def apply_backgrounds(window: CatalogWindow) -> None:
+    color = window._preferences.options.details_background
+    dark = window._preferences.desktop_theme == "Dark"
+    paper, ink = (
+        (color, _ink(color)) if color else (("#121b25", "#ecf1f8") if dark else ("white", "black"))
+    )
+    for control in (window.details, window.custom_details, window.extra_details):
+        control.configure(background=paper, foreground=ink)
+    background, foreground = picture_colors(window)
+    window.poster.configure(background=background, foreground=foreground)
+    if window.floating_picture is not None:
+        window.floating_label.configure(background=background, foreground=foreground)
+
+
 def show_picture(self: CatalogWindow, title: str, original: Image.Image, details: str = "") -> None:
     dialog = tk.Toplevel(self)
     dialog.title(title)
@@ -482,12 +514,14 @@ def show_picture(self: CatalogWindow, title: str, original: Image.Image, details
     bar.pack(fill="x")
     if details:
         ttk.Label(dialog, text=details, padding=4).pack(side="bottom", fill="x")
-    paper = self._preferences.options.picture_background or "#17212b"
+    paper, _ = picture_colors(self)
     canvas = tk.Canvas(dialog, background=paper, highlightthickness=0)
     canvas.pack(fill="both", expand=True)
-    scale = 0.0
+    scale = 0.0 if self._preferences.options.fit_picture else 1.0
     angle = 0
     photo = None
+
+    zoom = ttk.Label(bar)
 
     def draw(action: str) -> None:
         nonlocal photo, scale, angle
@@ -502,6 +536,7 @@ def show_picture(self: CatalogWindow, title: str, original: Image.Image, details
         elif action in ("+", "−"):
             scale = (scale or fit) * (1.25 if action == "+" else 0.8)
         factor = min(scale or fit, 8, math.sqrt(40000000 / (width * height)))
+        zoom.configure(text=f"{factor:.0%}")
         size = max(1, int(original.width * factor)), max(1, int(original.height * factor))
         photo = _tk_photo(
             original.resize(size, Image.Resampling.LANCZOS).rotate(-angle, expand=True),
@@ -520,7 +555,20 @@ def show_picture(self: CatalogWindow, title: str, original: Image.Image, details
         if len(label) == 1:
             button.configure(width=3)
         button.pack(side="left")
-    ttk.Label(bar, text="Drag to pan").pack(side="right")
+    zoom.pack(side="left", padx=6)
+    for key, action in (
+        ("<Key-0>", "Fit"),
+        ("<Key-1>", "100%"),
+        ("<plus>", "+"),
+        ("<minus>", "−"),
+        ("<r>", "Rotate"),
+    ):
+
+        def shortcut(event: tk.Event, action: str = action) -> None:
+            draw(action)
+
+        dialog.bind(key, shortcut)
+    ttk.Label(bar, text=local(self, "Drag to pan")).pack(side="right")
     canvas.bind("<Configure>", lambda _: draw(""))
     canvas.bind("<ButtonPress-1>", lambda e: canvas.scan_mark(e.x, e.y))
     canvas.bind("<B1-Motion>", lambda e: canvas.scan_dragto(e.x, e.y, gain=1))

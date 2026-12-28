@@ -262,6 +262,7 @@ class TemplateEditor:
         self._button(bar, "Save", self.save)
         self._button(bar, "Save As...", self.save_as)
         self._button(bar, "Find", self.show_search)
+        self._button(bar, "Help", lambda: self.dialog.event_generate("<F1>"))
 
     def _build_fields(self) -> None:
         bar = ttk.Frame(self.dialog, padding=6)

@@ -157,3 +157,68 @@ def test_editor_exports_unsaved_movie_page(real_root, tmp_path):  # noqa:F811
     assert editor.text() == "Unsaved $$ITEM_NUMBER"
     with patch("tkinter.messagebox.askyesno", return_value=True):
         editor.close()
+
+
+def test_separate_extra_picture_limits(real_root, tmp_path):  # noqa:F811
+    import base64
+
+    from PIL import Image
+    from test_gui_display import _png_bytes
+
+    w = _open_window(real_root, tmp_path)
+    sample = _png_bytes((100, 100))
+    (tmp_path / "poster.png").write_bytes(sample)
+    picture = {
+        "title": "Still",
+        "picture_path": ".png",
+        "picture_base64": base64.b64encode(sample).decode(),
+    }
+    w.service.add(
+        Movie(
+            title="Second", picture="poster.png", extras={"native_supplementary_records": [picture]}
+        )
+    )
+    template = tmp_path / "source.html"
+    template.write_text(
+        "$$ITEM_BEGIN$$ITEM_PICTURE$$ITEM_EXTRA_BEGIN$$ITEM_EXTRA_PICTURE$$ITEM_EXTRA_END$$ITEM_END"
+    )
+    target = tmp_path / "site" / "list.html"
+    dialog = HtmlTemplateDialog(w, str(target))
+    dialog.full_template.set(str(template))
+    dialog.copy_pictures.set(True)
+    dialog.extra_pictures.set(True)
+    dialog.max_width.set("60")
+    assert dialog.extra_limits() is None
+    dialog.extra_height.set("25")
+    settings = dialog.values()
+    dialog.extra_height.set("")
+    dialog.apply(settings)
+    assert dialog.extra_limits() == (None, 25)
+    with patch("tkinter.messagebox.showinfo"), patch("tkinter.messagebox.showerror") as error:
+        dialog.accept()
+        error.assert_not_called()
+    with (
+        Image.open(target.parent / "pictures" / "poster.png") as poster,
+        Image.open(target.parent / "pictures" / "movie-2-extra-1.png") as extra,
+    ):
+        assert poster.size == (60, 60) and extra.size == (25, 25)
+    assert (tmp_path / "poster.png").read_bytes() == sample
+
+
+def test_html_export_actions_at_large_scale(real_root, tmp_path):  # noqa:F811
+    import tkinter as tk
+
+    real_root.tk.call("tk", "scaling", 2 * 96 / 72)
+    w = _open_window(real_root, tmp_path)
+    dialog = HtmlTemplateDialog(w, str(tmp_path / "index.html")).dialog
+    dialog.geometry("900x600")
+    real_root.update()
+    canvas = next(c for c in dialog.winfo_children() if isinstance(c, tk.Canvas))
+    assert canvas.yview()[1] < 1 and canvas.xview()[1] < 1
+    for label in ("Export...", "Cancel", "Help"):
+        button = _buttons(dialog)[label]
+        assert button.winfo_ismapped()
+        assert (
+            button.winfo_rooty() + button.winfo_height()
+            <= dialog.winfo_rooty() + dialog.winfo_height()
+        )

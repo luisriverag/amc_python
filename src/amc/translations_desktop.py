@@ -1,6 +1,33 @@
 """Spanish and French sentences of the desktop windows."""
 
 DESKTOP_TEXTS = {
+    "Remember the last export filename": (
+        "Recordar el nombre del último archivo exportado",
+        "Mémoriser le nom du dernier fichier exporté",
+    ),
+    "Choose either swap or shift.": (
+        "Elige intercambiar o desplazar.",
+        "Choisissez de permuter ou de décaler.",
+    ),
+    "Blank Extra limits use the movie limits.": (
+        "Sin límites propios, los extras usan los de la película.",
+        "Sans limites propres, les extras utilisent celles du film.",
+    ),
+    "Preview SQL": ("Vista previa de SQL", "Aperçu SQL"),
+    "Use automatic numbering next time": (
+        "Usar numeración automática la próxima vez",
+        "Utiliser la numérotation automatique la prochaine fois",
+    ),
+    "Shift numbers to the next free number": (
+        "Desplazar hasta el siguiente número libre",
+        "Décaler jusqu’au prochain numéro libre",
+    ),
+    "Swap numbers": ("Intercambiar números", "Échanger les numéros"),
+    "Find free number": ("Buscar número libre", "Trouver un numéro libre"),
+    "Show results only": ("Mostrar solo resultados", "Afficher uniquement les résultats"),
+    "Undock Picture": ("Desacoplar imagen", "Détacher l’image"),
+    "Show Picture": ("Mostrar imagen", "Afficher l’image"),
+    "Catalog saved.": ("Catálogo guardado.", "Catalogue enregistré."),
     "Replace the existing URL?": ("¿Reemplazar la URL actual?", "Remplacer l’URL existante ?"),
     "Open Linked Folder": ("Abrir carpeta del enlace", "Ouvrir le dossier du lien"),
     "Get Information from Script": (
@@ -271,4 +298,52 @@ DESKTOP_TEXTS = {
     "{count} movies checked in.": ("Películas devueltas: {count}.", "Films rendus : {count}."),
     "Check boxes": ("Casillas", "Cases à cocher"),
     "AMC Python Updates": ("Actualizaciones de AMC Python", "Mises à jour d’AMC Python"),
+    "Removing movies": ("Eliminar películas", "Supprimer des films"),
+    "Removing Extras": ("Eliminar extras", "Supprimer des suppléments"),
+    "Show checkboxes": ("Mostrar casillas", "Afficher les cases à cocher"),
+    "Stretch columns to fill the list": (
+        "Ajustar columnas a la lista",
+        "Étirer les colonnes pour remplir la liste",
+    ),
+    "Text limit per cell (0 for all)": (
+        "Límite de texto por celda (0 para todo)",
+        "Limite de texte par cellule (0 pour tout)",
+    ),
+    "Spread thumbnails across the list": (
+        "Distribuir miniaturas en la lista",
+        "Répartir les vignettes dans la liste",
+    ),
+    "Choose a text limit from 0 to 10000.": (
+        "Elige un límite de texto entre 0 y 10000.",
+        "Choisissez une limite de texte de 0 à 10000.",
+    ),
+    "Clipboard image": ("Imagen del portapapeles", "Image du presse-papiers"),
+    "Clear Extra defaults": ("Borrar valores de extras", "Effacer les valeurs des suppléments"),
+    "Clear movie defaults": ("Borrar valores de películas", "Effacer les valeurs des films"),
+    "Fit all widths": ("Ajustar anchos", "Ajuster les largeurs"),
+    "Fit all heights": ("Ajustar alturas", "Ajuster les hauteurs"),
+    "Remove all parentheses, including Roman numerals": (
+        "Quitar todos los paréntesis, incluso los números romanos",
+        "Supprimer toutes les parenthèses, y compris les chiffres romains",
+    ),
+    "Split lists after unclosed Roman numerals": (
+        "Separar listas tras números romanos sin cierre",
+        "Séparer les listes après les chiffres romains sans parenthèse fermante",
+    ),
+    "Show legend": ("Mostrar leyenda", "Afficher la légende"),
+    "Show labels": ("Mostrar etiquetas", "Afficher les étiquettes"),
+    "Copy SVG": ("Copiar SVG", "Copier le SVG"),
+    "Pie chart": ("Gráfico circular", "Diagramme circulaire"),
+    "Full page": ("Página completa", "Page entière"),
+    "Two pages": ("Dos páginas", "Deux pages"),
+    "Page width": ("Ancho de página", "Largeur de page"),
+    "Choose fields": ("Elegir campos", "Choisir les champs"),
+    "Available fields": ("Campos disponibles", "Champs disponibles"),
+    "Selected fields": ("Campos seleccionados", "Champs sélectionnés"),
+    "First": ("Primera", "Première"),
+    "Last": ("Última", "Dernière"),
+    "Edit each template in its own tab. Preview shows the chosen scope or the first movie. Export selected writes only the current tab.": (
+        "Edite cada plantilla en su pestaña. La vista previa muestra la selección o la primera película. Exportar selección guarda solo la pestaña actual.",
+        "Modifiez chaque modèle dans son onglet. L’aperçu affiche la sélection ou le premier film. Exporter la sélection enregistre uniquement l’onglet actif.",
+    ),
 }

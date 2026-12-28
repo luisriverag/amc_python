@@ -11,7 +11,7 @@ import functools
 import tkinter as tk
 from dataclasses import replace
 from pathlib import Path
-from tkinter import filedialog, messagebox, simpledialog, ttk
+from tkinter import colorchooser, filedialog, messagebox, simpledialog, ttk
 from typing import TYPE_CHECKING, Any
 
 from . import proxy
@@ -24,7 +24,7 @@ from .desktop_options import (
 )
 from .dialog_keys import ask_before_close
 from .folders import KINDS, MODES, FolderRule, FolderSettings
-from .gui_common import make_modal, parse_history_limit
+from .gui_common import make_modal, parse_history_limit, show_context_help
 from .gui_media_import import MediaPage
 from .gui_preference_page import Choice, Page, whole_number
 from .gui_shortcuts import ShortcutEditor
@@ -59,7 +59,8 @@ class GeneralPage(Page):
             MAX_HISTORY_LIMIT,
         )
         self.heading("Ask before")
-        self.confirm_remove = self.check("Removing movies and Extras", options.confirm_remove)
+        self.confirm_remove = self.check("Removing movies", options.confirm_remove)
+        self.confirm_extra = self.check("Removing Extras", options.confirm_remove_extra)
         self.confirm_undo = self.check("Undoing a change", options.confirm_undo)
         self.heading("Movie list")
         self.double_click = self.choice(
@@ -84,9 +85,79 @@ class GeneralPage(Page):
             options=replace(
                 preferences.options,
                 confirm_remove=self.confirm_remove.get(),
+                confirm_remove_extra=self.confirm_extra.get(),
                 confirm_undo=self.confirm_undo.get(),
                 double_click=self.double_click.value(),
                 whole_ratings=self.whole.get(),
+            ),
+        )
+
+
+def _background(page: Page, label: str, value: str) -> Choice:
+    """Offer the theme, common swatches and a native color chooser."""
+    row = page.row(label)
+    choices = dict(PICTURE_BACKGROUNDS)
+    if value:
+        choices.setdefault(value, value)
+    box = Choice(page, row, choices, value)
+    box.pack(side="left")
+    default = ttk.Style(row).lookup("TLabel", "background") or "#ffffff"
+    sample = tk.Label(row, width=3, relief="sunken", background=value or default)
+    sample.pack(side="left", padx=5)
+
+    def update(event: tk.Event | None = None) -> None:
+        sample.configure(background=box.value() or default)
+
+    def choose() -> None:
+        _, picked = colorchooser.askcolor(
+            color=box.value() or default, parent=row.winfo_toplevel(), title=page.say(label)
+        )
+        if not picked:
+            return
+        if picked not in box.keys_shown:
+            box.keys_shown.append(picked)
+            box.configure(values=(*box.cget("values"), picked))
+        box.choose(picked)
+        update()
+
+    box.bind("<<ComboboxSelected>>", update)
+    ttk.Button(row, text=page.say("Custom…"), command=choose).pack(side="left")
+    return box
+
+
+class DisplayPage(Page):
+    title = "Movie list"
+
+    def build(self) -> None:
+        self.heading("Movie Columns")
+        self.checked = self.check(
+            "Show checkboxes", "checked" not in self.preferences.hidden_movie_columns
+        )
+        self.stretch = self.check("Stretch columns to fill the list", self.options.stretch_columns)
+        self.limit = self.number(
+            "Text limit per cell (0 for all)", self.options.cell_text_limit, 0, 10000
+        )
+        self.heading("Movie details")
+        self.details_background = _background(self, "Background", self.options.details_background)
+        self.heading("Thumbnails")
+        self.thumbs = self.check(
+            "Spread thumbnails across the list", self.options.stretch_thumbnails
+        )
+
+    def save(self, preferences: GuiPreferences) -> GuiPreferences:
+        hidden = [key for key in preferences.hidden_movie_columns if key != "checked"]
+        if not self.checked.get():
+            hidden.append("checked")
+        limit = whole_number(self.limit.get(), 0, 10000, "Choose a text limit from 0 to 10000.")
+        return replace(
+            preferences,
+            hidden_movie_columns=tuple(hidden),
+            options=replace(
+                preferences.options,
+                stretch_columns=self.stretch.get(),
+                details_background=self.details_background.value(),
+                stretch_thumbnails=self.thumbs.get(),
+                cell_text_limit=limit,
             ),
         )
 
@@ -172,7 +243,14 @@ class MoviesPage(Page):
         self.script = self.check(
             "Open the Script Manager after adding a movie", options.script_after_add
         )
-        self.note("Set default values for new movies in File → Default Values.")
+        defaults = self.row("Default Values")
+        for text, extra in (("New movies", False), ("New Extras", True)):
+            ttk.Button(
+                defaults,
+                text=self.say(text),
+                command=functools.partial(self.defaults, extra),
+                state="normal" if self.window.service.is_writable else "disabled",
+            ).pack(side="left", padx=2)
         self.heading("New pictures")
         self.storage = self.choice(
             "Offer this choice first", STORAGE, self.preferences.picture_storage
@@ -203,7 +281,11 @@ class MoviesPage(Page):
             "Convert stored and copied pictures to JPEG", options.extra_jpeg
         )
         self.heading("Picture viewer")
-        self.background = self.choice("Background", PICTURE_BACKGROUNDS, options.picture_background)
+        self.background = _background(self, "Background", options.picture_background)
+        self.fit = self.check("Fit to window", options.fit_picture)
+
+    def defaults(self, extra: bool) -> None:
+        self.window.edit_new_record_defaults(extra=extra, parent=self.frame.winfo_toplevel())
 
     def save(self, preferences: GuiPreferences) -> GuiPreferences:
         message = f"Enter a picture size from 1 to {MAX_PICTURE_SIDE} pixels, or leave it blank."
@@ -231,6 +313,7 @@ class MoviesPage(Page):
                 picture_height=height,
                 picture_jpeg=self.jpeg.get(),
                 picture_background=self.background.value(),
+                fit_picture=self.fit.get(),
             ),
         )
 
@@ -281,6 +364,9 @@ class FoldersPage(Page):
 
     def build(self) -> None:
         self.heading("Where file windows start")
+        self.remember_name = self.check(
+            "Remember the last export filename", self.preferences.options.remember_export_name
+        )
         folders = self.preferences.folders
         self.same = tk.BooleanVar(self.frame, value=folders.same_for_all)
         ttk.Checkbutton(
@@ -338,7 +424,16 @@ class FoldersPage(Page):
                 choice = "standard"
             rules[kind] = FolderRule(choice, folder, old.get(kind, FolderRule()).last)
         rules = {kind: rule for kind, rule in rules.items() if rule != FolderRule()}
-        return replace(preferences, folders=FolderSettings(tuple(rules.items()), same))
+        remember = self.remember_name.get()
+        return replace(
+            preferences,
+            folders=FolderSettings(tuple(rules.items()), same),
+            options=replace(
+                preferences.options,
+                remember_export_name=remember,
+                last_export_name=preferences.options.last_export_name if remember else "",
+            ),
+        )
 
 
 class ShortcutsPage(Page):
@@ -435,6 +530,7 @@ class NetworkPage(Page):
 # New pages go here. The order is the order in the window.
 PAGES: tuple[type[Page], ...] = (
     GeneralPage,
+    DisplayPage,
     CatalogsPage,
     MoviesPage,
     DropPage,
@@ -458,7 +554,7 @@ class PreferencesWindow:
         dialog.columnconfigure(1, weight=1)
         dialog.rowconfigure(0, weight=1)
         self.page_list = tk.Listbox(
-            dialog, exportselection=False, activestyle="dotbox", width=20, height=10
+            dialog, exportselection=False, activestyle="dotbox", width=22, height=len(PAGES)
         )
         self.page_list.grid(row=0, column=0, sticky="ns", padx=(10, 6), pady=10)
         self.pages = []
@@ -476,6 +572,11 @@ class PreferencesWindow:
         dialog.rowconfigure(0, minsize=max(frame.winfo_reqheight() for frame in frames))
         buttons = ttk.Frame(dialog, padding=10)
         buttons.grid(row=1, column=0, columnspan=2, sticky="e")
+        ttk.Button(
+            buttons,
+            text=local(window, "Help"),
+            command=lambda: show_context_help(dialog, "Preferences"),
+        ).pack(side="left", padx=(0, 12))
         ttk.Button(buttons, text=local(window, "Cancel"), command=dialog.destroy).pack(
             side="left", padx=(0, 4)
         )
@@ -494,6 +595,7 @@ class PreferencesWindow:
         self.page_list.selection_clear(0, "end")
         self.page_list.selection_set(index)
         self.page_list.activate(index)
+        self.page_list.see(index)
         self.show()
 
     def show(self) -> None:
@@ -534,14 +636,33 @@ class PreferencesWindow:
                     parent=self.dialog,
                 )
                 return
+        old = window._preferences
+        display_changed = (
+            preferences.options.cell_text_limit != old.options.cell_text_limit
+            or preferences.options.stretch_thumbnails != old.options.stretch_thumbnails
+        )
         title_changed = preferences.title_style != window._preferences.title_style
         window._preferences = preferences
         window._use_preferences()
-        if title_changed or preferences.tag_checkboxes != window.table.tag_checkboxes:
+        if (
+            preferences.hidden_movie_columns != old.hidden_movie_columns
+            or preferences.options.stretch_columns != old.options.stretch_columns
+        ):
+            window.movie_column_visible["checked"].set(
+                "checked" not in preferences.hidden_movie_columns
+            )
+            window._apply_movie_columns()
+        if (
+            display_changed
+            or title_changed
+            or preferences.tag_checkboxes != window.table.tag_checkboxes
+        ):
             movie = window.selected()
             window.refresh(reveal=movie.number if movie is not None else None)
+        from .gui_pictures import apply_backgrounds
         from .workspace import bind_keys
 
+        apply_backgrounds(window)
         bind_keys(window)
         window._refresh_recent_catalogs()
         window._save_preferences()

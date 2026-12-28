@@ -52,3 +52,33 @@ Extra fields and separators. Set leading zeros independently for movie and
 Extra numbers. Existing presets with a single padding setting keep its value
 for both numbers until changed. These controls name artwork independently of
 the HTML page pattern.
+
+## Preview an export before writing files
+
+In **Export HTML template**, open **Full catalog page** or **Individual movie
+pages** and click **Preview** inside the tab. The first tab displays the
+chosen movies in export order. The second shows the first movie in that
+order. You can preview an unsaved draft before deciding whether to export
+it. Close the preview to resume editing the same draft.
+
+Preview uses restricted structural HTML. It omits scripts, external styles
+and linked resources, and uses the catalog name even when local path output
+is enabled. Verify the exported site separately for final styling.
+**Help** and F1 give local instructions in both editors.
+
+## Remember destinations and resize exported artwork
+
+In **Preferences → Folders**, enable **Remember the last export filename**
+to suggest the filename from the last successful catalog export. Folder
+rules still choose the directory. Confirm the destination each time.
+Disabling the setting clears the saved name when you save Preferences.
+
+For individual HTML pages, a pattern such as `movie-{number:03d}` inherits
+`.htm` or `.html` from the main page. Supply an explicit HTML suffix to
+override it. Server-side script extensions are unsupported.
+
+Choose **Copy pictures** and **Include Extra pictures** to set separate
+maximum widths and heights for movies and Extras in pixels. Leave both
+Extra limits blank to inherit the movie limits. If you enter one, the
+other dimension follows the aspect ratio. The limits apply to exported
+copies. The source pictures stay unchanged.

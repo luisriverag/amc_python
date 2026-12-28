@@ -26,3 +26,45 @@ Press Ctrl+S to validate and save your own script without closing the editor. Ct
 ## Contact the catalog owner
 
 **File → Catalog Properties** shows the file name, folder, size, format and owner information. **Write email** passes the address to the default mail application. **Open website** opens an HTTP or HTTPS address in the browser. Both use the current entry and leave the catalog unchanged. [XML encoding](desktop-import.md#export-a-separate-xml-catalog) applies to a separate export.
+
+## Reload and review rows
+
+Press F5 in a file review to read the source again. This resets the row checks.
+Enable **Auto size columns** to fit the headings and current values after
+each reload or match change. Turn it off to restore the starting widths.
+The next review remembers the setting from your last import.
+
+Right-click the table for **Skip incoming duplicates** or **Keep both
+(renumber incoming)**. The latter keeps unique movie numbers. Use **Matching
+movies** for replacement or selective updates. **Help** or F1 explains the review.
+
+## Inspect a database query
+
+In **File → Import Database**, choose the source, table, columns and filters.
+**Preview SQL** shows a read-only query with placeholders for filter values
+and limits. PostgreSQL uses a source alias and a placeholder schema in this
+preview. **Clear filters** resets the conditions, sort and limit while keeping
+your columns. Ctrl+Enter runs the query. F5 reloads the table definitions.
+The [database guide](desktop-import.md) explains how to approve sources.
+
+## Review a media folder before importing
+
+In **File → Import Media**, press F5 to list files matching the current folder
+and extension choices. Use Ctrl or Shift to select a subset. Reloading scans
+the folder again and selects all matches. For individually chosen files,
+Reload shows that same list. **Import** in the list inspects only the selection.
+Cancel returns to the choices. **Import** in the main dialog still imports all
+matches directly.
+
+To use artwork as Extras, choose a picture mode and enable **Use matching
+pictures as Extras instead of covers**. Under **Extra pictures**, Automatic
+uses the current picture mode. A different mode overrides it for Extras.
+The dialog remembers the two choices independently.
+
+## Catalog properties
+
+In **File → Catalog Properties**, Ctrl+Enter in the Email or Website field
+opens the corresponding contact link. **Export saved XML** writes the saved
+catalog to a separate file. Save property edits first to include them.
+The dialog remembers the encoding after a successful export. This does
+not change the original catalog's format.

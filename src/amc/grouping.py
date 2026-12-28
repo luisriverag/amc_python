@@ -75,6 +75,8 @@ class GroupOptions:
     empty_first: bool = False
     hide_counts: bool = False
     collapsed: bool = False
+    drop_numerals: bool = False
+    patch_values: bool = False
 
 
 def _valid_option(name: str, value: object) -> bool:
@@ -191,7 +193,12 @@ def _value_reader(
     if field.kind == "list" and not field.key.startswith("custom:"):
         separators = {"": field.separators, "none": "\0"}.get(options.separator, options.separator)
         field = replace(field, separators=separators)
-    field = replace(field, drop_notes=field.drop_notes or options.drop_notes)
+    field = replace(
+        field,
+        drop_notes=field.drop_notes or options.drop_notes or options.drop_numerals,
+        drop_numerals=field.drop_numerals or options.drop_numerals,
+        patch=field.patch or options.patch_values,
+    )
     names = replace(field, separators=";\n") if field.key in _PEOPLE else field
     commas = replace(field, separators=",\n") if field.key in _PEOPLE else field
 

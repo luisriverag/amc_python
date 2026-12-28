@@ -6,6 +6,7 @@ import re
 import tkinter as tk
 import webbrowser
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 from typing import TYPE_CHECKING
@@ -14,6 +15,7 @@ from urllib.parse import quote, urlsplit
 from .catalog import CatalogProperties
 from .custom_fields import CUSTOM_FIELD_TYPES
 from .dialog_keys import ask_before_close
+from .export_settings import XML_COPY_ENCODINGS, find_setting, make_setting, with_setting
 from .gui_common import _IMAGE_FILETYPES, _SERVICE_ERRORS, make_modal, translate_choices
 from .gui_folders import pick
 from .gui_suggestions import list_box
@@ -89,6 +91,8 @@ def edit_catalog_properties(self: CatalogWindow) -> None:
     ttk.Button(
         dialog, text=local(dialog, "Open website"), command=lambda: open_contact(False)
     ).grid(row=2, column=2, padx=6)
+    entries[1].bind("<Control-Return>", lambda _: open_contact(True))
+    entries[2].bind("<Control-Return>", lambda _: open_contact(False))
     details = file_details(self.service.path, self.service.catalog.metadata)
     details["Folder"] = str(self.service.path.resolve().parent)
     for row, (label, value) in enumerate(details.items(), start=4):
@@ -139,6 +143,12 @@ def edit_catalog_properties(self: CatalogWindow) -> None:
                 local(self, "Could not export catalog"), local_error(dialog, error), parent=dialog
             )
             return
+        prefs = self._preferences
+        last = make_setting("xml_copy", "", {"encoding": encoding.get()})
+        self._preferences = replace(
+            prefs, export_settings=with_setting(prefs.export_settings, last)
+        )
+        self._save_preferences()
         messagebox.showinfo(local(self, "Export complete"), destination, parent=dialog)
 
     export_row = 4 + len(details)
@@ -149,11 +159,12 @@ def edit_catalog_properties(self: CatalogWindow) -> None:
     xml.grid(row=export_row, column=1, sticky="ew", padx=8, pady=4)
     encoding = ttk.Combobox(
         xml,
-        values=("utf-8", "utf-16", "cp1252", "cp1250", "cp1251", "cp1253", "cp1254", "iso-8859-15"),
+        values=XML_COPY_ENCODINGS,
         state="readonly",
         width=14,
     )
-    encoding.current(0)
+    previous = find_setting(self._preferences.export_settings, "xml_copy", "")
+    encoding.set(dict(previous.values).get("encoding", "utf-8") if previous else "utf-8")
     encoding.pack(side="left")
     ttk.Button(xml, text=local(self, "Export saved XML..."), command=export_copy).pack(
         side="left", padx=6
@@ -170,7 +181,9 @@ def edit_catalog_properties(self: CatalogWindow) -> None:
     make_modal(dialog, focus=entries[0] if editable else close)
 
 
-def edit_new_record_defaults(self: CatalogWindow) -> None:
+def edit_new_record_defaults(
+    self: CatalogWindow, *, extra: bool = False, parent: tk.Misc | None = None
+) -> None:
     """Edit the values that new movies and Extras start with."""
     if not self.service.is_writable:
         return
@@ -179,9 +192,16 @@ def edit_new_record_defaults(self: CatalogWindow) -> None:
     except ValueError as error:
         messagebox.showerror(local(self, "Default Values"), local_error(self, error), parent=self)
         return
-    dialog = tk.Toplevel(self)
+    dialog = tk.Toplevel(parent or self)
     dialog.title(local(self, "Default Values"))
-    dialog.transient(self.winfo_toplevel())
+    dialog.transient((parent or self).winfo_toplevel())
+    if parent is not None:
+
+        def restore(event: tk.Event) -> None:
+            if event.widget is dialog and parent.winfo_exists():
+                parent.grab_set()
+
+        dialog.bind("<Destroy>", restore, add="+")
     pages = ttk.Notebook(dialog)
     pages.pack(fill="both", expand=True, padx=8, pady=(8, 0))
     pages.enable_traversal()
@@ -283,14 +303,42 @@ def edit_new_record_defaults(self: CatalogWindow) -> None:
         self.update_action_states()
         dialog.destroy()
 
+    def clear_defaults() -> None:
+        extras = pages.index("current") == 2
+        for key, field in fields.items():
+            if key.startswith("extra_") == extras:
+                if isinstance(field, tk.Text):
+                    field.delete("1.0", "end")
+                else:
+                    field.delete(0, "end")
+        for key, value in checks.items():
+            if key.startswith("extra_") == extras:
+                value.set(False)
+        if not extras:
+            color.current(0)
+
     buttons = ttk.Frame(dialog)
     buttons.pack(anchor="e", padx=8, pady=8)
+    clear = ttk.Button(buttons, command=clear_defaults)
+    clear.pack(side="left", padx=(0, 16))
+
+    def caption(event: tk.Event | None = None) -> None:
+        clear.configure(
+            text=local(
+                self,
+                "Clear Extra defaults" if pages.index("current") == 2 else "Clear movie defaults",
+            )
+        )
+
+    pages.bind("<<NotebookTabChanged>>", caption)
+    pages.select(2 if extra else 0)
+    caption()
     ttk.Button(buttons, text=local(self, "Cancel"), command=dialog.destroy).pack(side="left")
     ttk.Button(buttons, text=local(self, "Save"), command=accept, default="active").pack(
         side="left", padx=(4, 0)
     )
     ask_before_close(self, dialog)
-    make_modal(dialog, focus=fields["category"])
+    make_modal(dialog, focus=fields["extra_title" if extra else "category"])
 
 
 def add_custom_field_definition(self: CatalogWindow) -> None:

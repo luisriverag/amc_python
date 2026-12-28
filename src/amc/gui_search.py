@@ -162,6 +162,31 @@ def _load_filter(
 
 def _find_result(self: CatalogWindow, delta: int) -> None:
     rows = self.table.get_children()
+    if not self.results_only.get() and self.search_text.get():
+        matches = {
+            str(movie.number)
+            for movie in self.service.catalog.search(
+                self.search_text.get(),
+                field=_SEARCH_FIELD_BY_LABEL.get(self.search_field.get()),
+                whole_field=self.search_whole_field.get(),
+            )
+        }
+        active = self.table.focus()
+        if active in rows and self.table.selection():
+            index = rows.index(active)
+            order = (
+                rows[index + 1 :] + rows[: index + 1]
+                if delta > 0
+                else tuple(reversed(rows[index:] + rows[:index]))
+            )
+        else:
+            order = rows if delta > 0 else tuple(reversed(rows))
+        found = next((row for row in order if row in matches), None)
+        if found:
+            self._reveal_movie_row(found)
+        else:
+            self.bell()
+        return
     if rows:
         active = self.table.focus()
         index = (

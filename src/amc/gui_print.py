@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 
 from . import gui_report_layout as layouts
 from .custom_fields import custom_field_definitions
-from .gui_common import _SERVICE_ERRORS, make_modal, translate_choices
+from .gui_common import _SERVICE_ERRORS, make_modal, scrollable_settings, translate_choices
 from .gui_folders import pick
 from .library_tools import LABELS, REPORTS, render_report
 from .model import Movie
@@ -56,7 +56,7 @@ def edit_html_template(self: CatalogWindow, *, current: bool = False) -> None:
 def print_preview(self: CatalogWindow) -> None:
     dialog = tk.Toplevel(self)
     dialog.title(local(dialog, "Print Preview"))
-    body = layouts.scrollable_settings(dialog)
+    body = scrollable_settings(dialog)
     scope, sort, row = self._build_export_scope_controls(body, 0)
 
     def picker(name: str, choices: tuple[str, ...], index: int) -> ttk.Combobox:
@@ -503,6 +503,22 @@ def print_preview(self: CatalogWindow) -> None:
         except _SERVICE_ERRORS as error:
             messagebox.showerror(local(dialog, "Report"), local_error(dialog, error), parent=dialog)
 
+    def pages() -> tuple[str, int, int, int]:
+        width, height = {"A5": (148, 210), "Letter": (216, 279)}.get(paper.get(), (210, 297))
+        if orientation.current() == 1:
+            width, height = height, width
+        usable = height - 2 * int(margin.get()) - 32
+        capacity = max(
+            1,
+            int(
+                usable
+                * 72
+                / 25.4
+                / (int(size.get()) * (1.8 if layout["layout"] == "compact" else 2.4))
+            ),
+        )
+        return content(layout["layout"], layout["accent"]), width, height, capacity
+
     actions = ttk.Frame(dialog)
     actions.grid(row=2, column=0, columnspan=2, sticky="e", padx=8)
     ttk.Button(actions, text=local(dialog, "Save and Preview"), command=render).grid(
@@ -521,4 +537,13 @@ def print_preview(self: CatalogWindow) -> None:
         ttk.Button(toolbar, text=local(dialog, caption), command=callback, width=-5).pack(
             side="left", padx=2
         )
+    ttk.Button(
+        actions, text=local(dialog, "Preview"), command=lambda: layouts.page_viewer(dialog, pages)
+    ).grid(row=0, column=2, padx=5)
+    ttk.Button(
+        actions, text=local(dialog, "Help"), width=-4, command=lambda: dialog.event_generate("<F1>")
+    ).grid(row=0, column=3)
+    dialog.bind("<Control-o>", lambda event: transfer(False))
+    dialog.bind("<F4>", lambda event: preview())
+    dialog.bind("<F5>", lambda event: layouts.page_viewer(dialog, pages))
     make_modal(dialog)

@@ -6,7 +6,13 @@ In the Media section, choose a previous borrower or type a new one. Save to reco
 
 Use the custom field layout controls to arrange fields without discarding unsaved values. The desktop editor uses a grid and retains the original catalog coordinates.
 
-In Default Values, the comment boxes for movies and Extras accept multiple lines. These defaults apply to new records.
+Open **Preferences → Movies and pictures** and choose **New movies** or
+**New Extras**. The corresponding tab in **Default Values** opens. Movie
+and Extra comments accept multiple lines. **Clear movie defaults** clears
+both movie tabs while preserving Extra defaults. **Clear Extra defaults**
+leaves the movie tabs alone. Save inside this dialog updates the current
+catalog independently of the Preferences window. Cancel leaves the stored
+defaults alone. Existing records keep their values.
 
 ## Drop a video
 
@@ -18,7 +24,34 @@ Edit one Extra and change its number to move it in the list. Position 1 is the f
 
 Select one Extra and open **More**. Use **Paste Picture** for an image copied inside AMC or **Paste System Image** for an image copied from another application. System paste depends on the platform clipboard reader.
 
+Inside the Extra editor the same paste actions are beside the picture
+field and on its right-click menu. Save commits the image with the other
+edits. Clear removes the pending image. Cancel discards unsaved edits.
+Choose separate deletion confirmations for movies and Extras under
+**Preferences → General**.
+
+**Show Extras Sorted By** changes the display only. In **Sort by Several
+Fields**, select **Only change the order on the screen** to preserve the
+catalog order. Changing the direction of the first sort field keeps the
+secondary fields.
+
 Under **Preferences → Movies and pictures**, set independent width, height and JPEG options for movie and Extra pictures. Leave dimensions blank for no limit. New stored images and managed copies fit inside these limits while keeping their proportions. Link-only originals remain untouched. Editable JSON copies of XML catalogs use a linked file for pasted bitmap data. Directly opened XML files remain read-only.
+
+## Choose the background colors
+
+In **Preferences → Movies and pictures**, choose a background for the picture
+viewer and the docked or floating poster. Under **Preferences → Movie list**,
+choose a separate background for the movie details, custom fields and Extra
+text. Each selector has a color sample and a **Custom…** button that opens
+the system color chooser. The app picks black or white text for contrast.
+Choose **Standard** to follow the desktop theme again.
+
+## Inspect a picture
+
+**Fit to window** in **Movies and pictures** controls the initial zoom.
+Clear it to open at actual size. In the viewer, press 0 to fit, 1 for
+actual size, + or − to zoom and R to rotate. Drag to pan. Viewer actions
+leave the file unchanged.
 
 ## Copy a chart
 

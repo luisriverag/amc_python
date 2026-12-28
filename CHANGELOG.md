@@ -7,6 +7,11 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ### Desktop and web
 
+- Added explicit Save, Stretch List, floating artwork, search without filtering, loan navigation and collision-aware movie numbering.
+- Added in-app report page navigation and zoom, dual-list sorting, chart options, template preview controls and independent Extra export sizes.
+- Expanded script editing and debugging, database and media previews, field display, color choices and Extra editing.
+- Reviewed all 243 desktop entries previously marked Different. 140 now have equivalent controls and 103 retain documented differences.
+
 - Added optional workspace commands, movie link and script shortcuts, preview editing and component versions.
 - Added a live print designer, column formatting and portable JSON report layouts.
 - Expanded CSV assignment, import review, script editing, template export, picture handling and Extra controls.

@@ -13,8 +13,8 @@ from typing import TYPE_CHECKING
 
 from .custom_fields import custom_field_definitions
 from .dialog_keys import keep_tab
-from .gui_common import _SERVICE_ERRORS, make_modal
-from .gui_export import flag_text, open_exported
+from .gui_common import _SERVICE_ERRORS, make_modal, scrollable_settings
+from .gui_export import flag_text, open_exported, remember_export
 from .gui_folders import pick
 from .gui_saved_choices import SettingsBar
 from .html_template import FilesExistError, TemplateDraft, _read_template, template_tags
@@ -44,6 +44,8 @@ _TEXTS = (
     "picture_directory",
     "max_width",
     "max_height",
+    "extra_width",
+    "extra_height",
 )
 _FLAGS = ("full", "individual", "copy_pictures", "pictures_only_if_missing", "extra_pictures")
 
@@ -71,6 +73,7 @@ class HtmlTemplateDialog:
         self.dialog = dialog = tk.Toplevel(window)
         dialog.title("Export HTML template")
         dialog.transient(window.winfo_toplevel())
+        self.body = body = scrollable_settings(dialog)
         self.full = tk.BooleanVar(value=True)
         self.full_template = tk.StringVar()
         self.individual = tk.BooleanVar(value=False)
@@ -87,15 +90,17 @@ class HtmlTemplateDialog:
         self.baseline: dict[bool, str] = {}
         self.max_width = tk.StringVar()
         self.max_height = tk.StringVar()
+        self.extra_width = tk.StringVar()
+        self.extra_height = tk.StringVar()
         self.line_break = tk.StringVar(value="<br>")
         full_entry = self._build_templates()
         self._build_pictures()
-        self.scope, self.sort, row = window._build_export_scope_controls(dialog, 10)
-        ttk.Label(dialog, text=local(window, "The template decides which fields appear.")).grid(
+        self.scope, self.sort, row = window._build_export_scope_controls(body, 10)
+        ttk.Label(body, text=local(window, "The template decides which fields appear.")).grid(
             row=row, column=0, columnspan=3, sticky="w", padx=8, pady=(8, 0)
         )
         self.open_after = tk.BooleanVar(value=False)
-        line = ttk.Frame(dialog)
+        line = ttk.Frame(body)
         line.grid(row=row + 1, column=0, columnspan=3, sticky="w", padx=8, pady=(8, 0))
         ttk.Checkbutton(
             line, text=local(window, "Open the exported file"), variable=self.open_after
@@ -107,7 +112,7 @@ class HtmlTemplateDialog:
         self.saved = SettingsBar(
             window,
             dialog,
-            dialog,
+            body,
             "html_template",
             read=self.values,
             apply=self.apply,
@@ -115,20 +120,93 @@ class HtmlTemplateDialog:
         )
         self.saved.frame.grid(row=row + 2, column=0, columnspan=3, sticky="w", padx=8, pady=(12, 0))
         buttons = ttk.Frame(dialog)
-        buttons.grid(row=row + 3, column=0, columnspan=3, sticky="e", padx=8, pady=8)
+        buttons.grid(row=2, column=0, columnspan=2, sticky="e", padx=8, pady=8)
         ttk.Button(buttons, text=local(window, "Cancel"), command=self.cancel).pack(
             side="left", padx=(0, 4)
         )
         ttk.Button(buttons, text=local(window, "Export..."), command=self.accept).pack(side="left")
-        self.build_editor(row + 4)
+        self.build_editor(row + 3)
         dialog.protocol("WM_DELETE_WINDOW", self.cancel)
-        dialog.columnconfigure(1, weight=1)
-        dialog.columnconfigure(3, weight=1)
+        body.columnconfigure(1, weight=1)
+        body.columnconfigure(3, weight=1)
+
+        def help_text() -> None:
+            messagebox.showinfo(
+                local(dialog, "Help"),
+                local(
+                    dialog,
+                    "Edit each template in its own tab. Preview shows the chosen scope or the first movie. Export selected writes only the current tab.",
+                ),
+                parent=dialog,
+            )
+
+        dialog.bind("<F1>", lambda event: help_text())
+        ttk.Button(buttons, text=local(window, "Help"), width=-4, command=help_text).pack(
+            side="left", padx=4
+        )
         make_modal(dialog, focus=full_entry)
+
+    def display(self, full: bool) -> None:
+        """Show the active draft without saving files or running template code."""
+        from tkinterweb import HtmlFrame
+
+        from .catalog import Catalog
+        from .sorting import sort_by_keys
+        from .template_editor import layout_html
+
+        try:
+            if self.use_draft[full].get():
+                source = self.text(full)
+            elif name := self.path_controls[full].get():
+                source = _read_template(Path(name), LIMIT)
+            else:
+                source = ""
+            if not source.strip():
+                self._refuse(
+                    "Choose a template file for the full catalog page."
+                    if full
+                    else "Choose a template file for individual movie pages."
+                )
+                return
+            catalog = self.window.service.catalog
+            items = self.window._movies_by_scope(self.scope.get())
+            records = list(catalog) if items is None else items
+            if not records:
+                self._refuse("No movies match that scope.")
+                return
+            movies = sort_by_keys(records, catalog.metadata, self.sort.keys())
+            preview = layout_html(
+                source,
+                Catalog(movies, metadata=catalog.metadata),
+                movies[0],
+                whole_catalog=full,
+                source_name=self.window.path.name,
+                individual_filename=self.pattern() if self.individual.get() else "{number}.html",
+            )
+        except _SERVICE_ERRORS as error:
+            self._refuse(local_error(self.dialog, error))
+            return
+        panel = tk.Toplevel(self.dialog)
+        panel.transient(self.dialog)
+        panel.title(local(self.dialog, "Full catalog page" if full else "Individual movie pages"))
+        panel.geometry("760x520")
+
+        def close() -> None:
+            panel.destroy()
+            self.dialog.grab_set()
+            self.drafts[full].focus_set()
+
+        ttk.Button(panel, text=local(panel, "Close"), command=close).pack(side="bottom", pady=4)
+        html = HtmlFrame(panel, messages_enabled=False)
+        html.pack(fill="both", expand=True)
+        html.load_html(preview)
+        panel.bind("<Escape>", lambda event: close())
+        panel.protocol("WM_DELETE_WINDOW", close)
+        make_modal(panel)
 
     def build_editor(self, span: int) -> None:
         """A draft overrides a template path only when the user explicitly enables it."""
-        panel = ttk.Frame(self.dialog, padding=8)
+        panel = ttk.Frame(self.body, padding=8)
         panel.grid(row=0, column=3, rowspan=span, sticky="nsew")
         self.tabs = ttk.Notebook(panel)
         self.use_draft: dict[bool, tk.BooleanVar] = {}
@@ -151,6 +229,7 @@ class HtmlTemplateDialog:
                 ("New", self.new_draft),
                 ("Load", self.load_draft),
                 ("Save As...", self.save_draft),
+                ("Preview", self.display),
             ):
                 ttk.Button(bar, text=say(label), width=-6, command=partial(action, full)).pack(
                     side="left", padx=2
@@ -291,7 +370,10 @@ class HtmlTemplateDialog:
             self._refuse(local_error(self.dialog, error))
 
     def pattern(self) -> str:
-        pattern = self.individual_filename.get() or "{number}.html"
+        pattern = self.individual_filename.get() or "{number}"
+        if not Path(pattern).suffix:
+            extension = Path(self.destination).suffix.lower()
+            pattern += extension if extension in {".htm", ".html"} else ".html"
         if not re.fullmatch(
             r'[^{}\\/:*?"<>|\x00-\x1f]{0,80}\{number(?::0[1-9]d)?\}[^{}\\/:*?"<>|\x00-\x1f]{0,80}\.html?',
             pattern,
@@ -344,7 +426,7 @@ class HtmlTemplateDialog:
             self.individual_dir.set(chosen)
 
     def _build_templates(self) -> ttk.Combobox:
-        dialog = self.dialog
+        dialog = self.body
         recent = recent_templates(self.window)
 
         def label(text: str, row: int, pady: tuple[int, int] = (0, 0)) -> None:
@@ -401,7 +483,7 @@ class HtmlTemplateDialog:
         variable.trace_add("write", lambda *_args: _set_state(widgets, variable.get()))
 
     def _build_pictures(self) -> None:
-        dialog, window = self.dialog, self.window
+        dialog, window = self.body, self.window
         ttk.Checkbutton(dialog, text="Copy pictures", variable=self.copy_pictures).grid(
             row=6, column=0, columnspan=3, sticky="w", padx=8
         )
@@ -421,16 +503,42 @@ class HtmlTemplateDialog:
         widgets: list[ttk.Widget] = [folder, missing, extras]
         sizes = ttk.Frame(dialog)
         sizes.grid(row=9, column=0, columnspan=3, sticky="w", padx=(24, 8), pady=(4, 0))
-        for label, size in (
-            ("Maximum width", self.max_width),
-            ("Maximum height", self.max_height),
+        extra_entries: list[ttk.Widget] = []
+        for row, (caption, width, height) in enumerate(
+            (
+                ("Movies", self.max_width, self.max_height),
+                ("Extras", self.extra_width, self.extra_height),
+            )
         ):
-            ttk.Label(sizes, text=local(window, label)).pack(side="left", padx=(0, 4))
-            entry = ttk.Entry(sizes, textvariable=size, width=7)
-            entry.pack(side="left", padx=(0, 12))
-            widgets.append(entry)
-        ttk.Label(sizes, text=local(window, "Pixels. Blank keeps the size.")).pack(side="left")
+            ttk.Label(sizes, text=local(window, caption)).grid(
+                row=row, column=0, sticky="w", padx=(0, 8)
+            )
+            for col, (label, size) in enumerate(
+                (("Maximum width", width), ("Maximum height", height))
+            ):
+                ttk.Label(sizes, text=local(window, label)).grid(
+                    row=row, column=1 + 2 * col, sticky="w", padx=(0, 4)
+                )
+                entry = ttk.Entry(sizes, textvariable=size, width=7)
+                entry.grid(row=row, column=2 + 2 * col, padx=(0, 12))
+                (extra_entries if row else widgets).append(entry)
+        ttk.Label(sizes, text=local(window, "Blank Extra limits use the movie limits.")).grid(
+            row=2, columnspan=5, sticky="w"
+        )
         self._follow(self.copy_pictures, widgets)
+
+        def sync(*args: object) -> None:
+            _set_state(extra_entries, self.copy_pictures.get() and self.extra_pictures.get())
+
+        self.copy_pictures.trace_add("write", sync)
+        self.extra_pictures.trace_add("write", sync)
+        sync()
+
+    def extra_limits(self) -> tuple[int | None, int | None] | None:
+        if not (self.copy_pictures.get() and self.extra_pictures.get()):
+            return None
+        width, height = _pixels(self.extra_width.get()), _pixels(self.extra_height.get())
+        return None if width is None and height is None else (width, height)
 
     def values(self) -> dict[str, str]:
         """Return the choices to remember. The page folder is left out on purpose."""
@@ -463,6 +571,7 @@ class HtmlTemplateDialog:
 
     def check(self) -> None:
         self.sort.keys()
+        self.extra_limits()
         for size in (self.max_width, self.max_height):
             _pixels(size.get())
 
@@ -532,6 +641,7 @@ class HtmlTemplateDialog:
                 extra_pictures=copying and self.extra_pictures.get(),
                 max_width=_pixels(self.max_width.get()) if copying else None,
                 max_height=_pixels(self.max_height.get()) if copying else None,
+                extra_limits=self.extra_limits(),
                 unresized=unresized,
                 replace_files=replace_files,
             )
@@ -551,6 +661,7 @@ class HtmlTemplateDialog:
             )
             return
         self.saved.remember()
+        remember_export(self.window, self.destination)
         open_after = self.open_after.get()
         if all(self.text(t) == self.baseline.get(t, "") for t in (True, False)):
             self.dialog.destroy()

@@ -84,9 +84,9 @@ LEGACY = (
     ("Grid fields", "View", "Arrange Movie Columns"),
     ("Select HTML", "Tools", "Choose HTML Preview Template"),
     ("Sort movies", "View", "Sort Movies"),
-    ("Loans", "Movie", "Loan History"),
-    ("Display picture", "Movie → Picture", "View Picture"),
-    ("Stretch list", "View", "Give Movie List More Space"),
+    ("Loans", "Movie", "Loans"),
+    ("Display picture", "Movie → Picture", "Show Picture"),
+    ("Stretch list", "View", "Stretch List"),
     ("File information", "File", "Catalog Properties"),
     ("Options", "File", "Preferences"),
 )
@@ -132,7 +132,7 @@ def legacy_reference(window: CatalogWindow) -> None:
         )
     body.update_idletasks()
     height = min(body.winfo_reqheight(), dialog.winfo_screenheight() - 160)
-    canvas.configure(width=body.winfo_reqwidth(), height=height)
+    canvas.configure(width=body.winfo_reqwidth(), height=height, scrollregion=canvas.bbox("all"))
     body.bind("<Configure>", lambda _: canvas.configure(scrollregion=canvas.bbox("all")))
     dialog.bind("<Prior>", lambda _: canvas.yview_scroll(-1, "pages"))
     dialog.bind("<Next>", lambda _: canvas.yview_scroll(1, "pages"))

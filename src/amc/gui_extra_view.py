@@ -167,7 +167,13 @@ def add_view_menus(self: CatalogWindow, menu: tk.Menu) -> None:
 def _choose_order(self: CatalogWindow) -> None:
     """Change the order on the screen. The catalog keeps its own."""
     field = self._extra_order_choice.get()
-    keys = ((field, self._extra_order_reverse.get()),) if field else ()
+    if field == "*":
+        existing = self._preferences.extras_view.shown_order
+        if not existing:
+            return
+        keys = ((existing[0][0], self._extra_order_reverse.get()), *existing[1:])
+    else:
+        keys = ((field, self._extra_order_reverse.get()),) if field else ()
     change_extras_view(self, shown_order=keys)
 
 

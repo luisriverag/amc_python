@@ -98,11 +98,14 @@ the files that survive a round trip. Each answers a different question.
 After grouping repeated commands and excluding inapplicable entries and
 upstream stubs, **0 of 941 distinct controls are missing on the desktop and 0 on the web**
 according to the [checklist definitions](docs/ROADMAP.md#original-amc-42-interface-parity).
-The desktop column has **1,122 Available**, **243 Different**, **0 Partial**
-and **395 N/A** entries. The latest review covered 99 rows, including repeated
-menu and toolbar actions. See the [workspace shortcuts and report designer](docs/desktop-workspace.md),
-[import wizard](docs/desktop-wizards.md), [template editor](docs/desktop-templates.md)
-and [desktop media controls](docs/desktop-media.md).
+The desktop column has **1,262 Available**, **103 Different**, **0 Partial**
+and **395 N/A** entries. The [desktop review](docs/ROADMAP.md#original-amc-42-interface-parity)
+covered all 243 entries previously marked Different, including repeated
+menu, toolbar and shortcut routes. Of these, 140 now have equivalent controls.
+Try [floating artwork and search without filtering](docs/desktop-workspace.md),
+[page previews, charts and sorting](docs/desktop-reports.md),
+[import review](docs/desktop-wizards.md), [template previews](docs/desktop-templates.md)
+and [desktop display preferences](docs/desktop-media.md).
 The checklist tracks whether a route exists. It does not certify identical
 behavior or a successful Windows round trip. Recent additions include a
 [desktop script debugger](docs/desktop-debugger.md), [database import](docs/desktop-import.md),

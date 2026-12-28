@@ -124,6 +124,13 @@ class DatabaseImport:
             widget.grid(row=i, column=1, sticky="ew", padx=(0, 4), pady=3)
         self.order.grid(row=5, column=2, sticky="ew", padx=(0, 4))
         ttk.Label(group, text="1 – 50,000").grid(row=6, column=2, sticky="w")
+        actions = ttk.Frame(group)
+        actions.grid(row=7, column=0, columnspan=3, sticky="e", pady=(6, 0))
+        ttk.Button(actions, text=say("Clear filters"), command=self.clear_filters).pack(side="left")
+        self.sql = ttk.Button(
+            actions, text=say("Preview SQL"), command=self.preview, state="disabled"
+        )
+        self.sql.pack(side="left", padx=4)
         self.run = ttk.Button(body, text=say("Run query"), command=self.execute, state="disabled")
         self.run.grid(row=3, column=2, sticky="ew")
         ttk.Button(body, text=say("Cancel"), command=d.destroy).grid(
@@ -165,6 +172,7 @@ class DatabaseImport:
     def reload(self) -> None:
         self.alias = self.sources[self.source.current()]
         self.run.state(["disabled"])
+        self.sql.state(["disabled"])
         self.tables = {}
         self.data = b""
         old = self.table.get()
@@ -209,6 +217,53 @@ class DatabaseImport:
         self.sort.configure(values=("", *names))
         self.sort.current(0)
         self.run.state(["!disabled"])
+        self.sql.state(["!disabled"])
+
+    def clear_filters(self) -> None:
+        for field, op, value in self.filters:
+            if field.cget("values"):
+                field.current(0)
+            op.current(0)
+            value.delete(0, "end")
+        self.match.current(0)
+        self.order.current(0)
+        self.sort.set("")
+        self.limit.delete(0, "end")
+
+    def preview(self) -> None:
+        """Show placeholders only. Resolve provider names on the server at execution."""
+        table = self.table.get()
+        try:
+            statement, *_ = web_sqlite.select_query(
+                table,
+                self.tables[table],
+                self.options(),
+                postgres_schema="…" if self.alias.startswith(web_postgres.PREFIX) else "",
+            )
+        except _SERVICE_ERRORS as error:
+            self.error(error)
+            return
+        panel = tk.Toplevel(self.dialog)
+        panel.title(self.say("Preview SQL"))
+        panel.transient(self.dialog)
+
+        def close() -> None:
+            panel.destroy()
+            self.dialog.grab_set()
+
+        ttk.Button(panel, text=self.say("Close"), command=close).pack(side="bottom", pady=6)
+        scroll = ttk.Scrollbar(panel)
+        scroll.pack(side="right", fill="y")
+        text = tk.Text(
+            panel, width=65, height=10, wrap="word", font="TkFixedFont", yscrollcommand=scroll.set
+        )
+        scroll.configure(command=text.yview)
+        text.pack(fill="both", expand=True, padx=6, pady=6)
+        text.insert("1.0", statement)
+        text.configure(state="disabled")
+        panel.bind("<Escape>", lambda _: close())
+        panel.protocol("WM_DELETE_WINDOW", close)
+        make_modal(panel, focus=text)
 
     def options(self) -> dict[str, str]:
         columns = [self.columns.get(i) for i in self.columns.curselection()]

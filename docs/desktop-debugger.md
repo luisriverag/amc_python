@@ -3,7 +3,10 @@
 Open **Movie → AMC Script Manager…**. Choose **List…** to search the current
 language selection by file name, author, description, version or folder.
 Turn off **Detailed list** to show file names only. Press Down to move to
-the list and Enter to choose a script. Opening a script checks its syntax.
+the list and Enter to choose a script. Click a column heading to sort, then click again to reverse the order. The
+manager remembers the list mode until it closes. **Edit Script** opens the
+selected file directly. Ctrl+Tab switches between the list and the editor.
+Save changes first to avoid the discard prompt. Opening a script checks its syntax.
 At large system font sizes, the **Scripts** menu groups editing, field locks,
 defaults and update commands to keep preview actions in reach.
 
@@ -12,11 +15,29 @@ properties, to the system clipboard. Check the source for private values
 before sharing it. **Paste script** asks before replacing the editor contents.
 Undo or cancel to keep your old source. Save explicitly before debugging.
 
+## Edit option values
+
+In **Properties → Options**, edit an option. Click the line to change.
+**Add** inserts an unused number below that line. Type its description after
+the equals sign. **Move Up**, **Move Down** and **Remove** act on the cursor
+line. Choose a number in **Default value**. Removing that number selects the
+first remaining value. Choose **OK**, then save the script properties.
+
 ## Follow an execution
 
 Start with one movie. Turn on **Protect non-empty fields from clearing**
 to exclude proposed changes from a populated value to empty text. Changing
-this setting clears an existing preview. Choose **Debugger** and answer
+this setting clears an existing preview. Clear **Show results** to see a
+summary instead of full change text. The checkboxes and Apply remain available.
+Failures and file exports always show the complete results.
+
+In the saved script editor, F5 marks a line with a red dot. F9 starts a preview,
+F4 runs to the cursor and F8 starts at the first statement. Ctrl+S saves a user
+script in place before running it. F1 lists the keys. Right-click a paused
+statement to evaluate a name, add a watch, step or change breakpoints.
+Right-click the watch list to remove or clear entries.
+
+Choose **Debugger** and answer
 the same option and permission prompts as for **Preview**. The first
 executable statement pauses before running. The heading identifies the
 movie number, script or shared unit, source line and statement.
@@ -43,7 +64,8 @@ functions or property access. A dash means no readable value is available.
 Names suggesting credentials are rejected. Keep the display private because
 regular variables can also contain sensitive values. Use **Remove** or Delete
 on selected watches, or **Clear list** to remove them all. The debugger holds
-up to 24 watches and 24 breakpoints for this preview.
+up to 24 watches per preview. Each script can have 24 breakpoint line numbers
+until the manager closes. Check them again after inserting or removing lines.
 
 At completion, review the proposed changes in the manager. **Apply** saves
 the checked changes. Network requests already approved and sent cannot be

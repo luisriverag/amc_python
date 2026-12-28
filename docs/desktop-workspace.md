@@ -6,10 +6,19 @@ Choose **View → Customize Toolbars** and select **File**. Add the commands
 you use often, then arrange them in your preferred order. Print Preview,
 HTML Template Editor, HTML, Custom Field Definitions, AMC Script Manager,
 Get Information, Choose Linked File and Open Folder are optional. Existing
-toolbar selections stay in place. The Movie toolbar also offers Open URL.
+toolbar selections stay in place. File also offers Save and Stretch List.
+Choose Movie for Copy Movies, Paste Movies and Paste Selected Fields.
+Choose Picture for Show Picture and Undock Picture.
 
 | Task | Menu | Default shortcut |
 | --- | --- | --- |
+| Save the working catalog | File → Save | Ctrl+S |
+| Expand or restore the movie list | View → Stretch List | Ctrl+F11 |
+| Show or hide artwork | Movie → Picture → Show Picture | Shift+F12 |
+| Float or dock artwork | Movie → Picture → Undock Picture | Shift+F11 |
+| Copy movie data | Edit → Copy Movies | Ctrl+Shift+C or Ctrl+C |
+| Review fields to paste | Edit → Paste Selected Fields | Ctrl+Shift+V |
+| Add copies as new movies | Edit → Paste Movies | Ctrl+V |
 | Preview a print report | File → Print Preview | Ctrl+P |
 | Open the template editor | File → HTML Template Editor | Ctrl+F12 |
 | Look up a movie using a script | Movie → Get Information from Script | Ctrl+F6 |
@@ -23,6 +32,41 @@ changes before applying them. See [script editing and import](desktop-wizards.md
 Right-click the movie list for link, lookup and picture commands. **Paste Picture**
 uses the internal picture copy. **Paste System Image** reads the operating
 system clipboard. See [media and Extras](desktop-media.md) for platform support.
+
+## Keep the selected movie in view
+
+**Stretch List** hides the preview and restores the previous split when
+toggled again. F11 still controls full screen. A floating poster follows
+the selected movie. Close that window to dock it. Double-click the picture
+for the separate zoom viewer. [Choose poster and details colors](desktop-media.md#choose-the-background-colors)
+in Preferences.
+
+Under **More filters**, clear **Show results only** to keep other movies
+visible and use F3 or Shift+F3 to walk the matches. Other filters still
+apply. **Edit → Show results only** controls the same setting.
+
+**Movie → Loans** has its own search. Ctrl+F selects the query. Enter,
+F3 and **Find Next** advance through matching rows. Shift+F3 moves back.
+Use **Help** or F1 inside the window for loan instructions.
+
+## Save, paste and renumber
+
+Edits still save automatically. **File → Save** explicitly writes a writable
+working catalog, checks for conflicting disk changes and saves the current
+view preferences. Use **Save As** for a separate copy.
+
+To reuse fields, copy one movie, select the target movies and press
+Ctrl+Shift+V. Review the differences and apply the fields you need.
+The movie clipboard belongs to the running application. It cannot exchange
+Delphi movie records with an original AMC process.
+
+In **Movie → Change Number**, **Find free number** uses your first-free
+preference or the next number after the highest. If another movie has the
+requested number, choose **Swap numbers** or **Shift numbers to the next
+free number**. Shifting moves consecutive occupied numbers up by one and
+stops at the first gap. Undo reverses the entire change. New movies need a
+unique number. If prompted on Add, **Use automatic numbering next time**
+turns off future prompts when you accept the number.
 
 ## Link a local file
 
@@ -40,6 +84,8 @@ also opens the editor. See [desktop templates](desktop-templates.md) for
 inserting tags, preview restrictions and exporting unsaved edits.
 
 ## Design and exchange reports
+
+See [preview navigation, zoom and printing](desktop-reports.md) for the in-app page viewer.
 
 1. Open **File → Print Preview** and choose the movies and sort order.
 2. Add fields under **Report design**. Select one and press Enter, double-click

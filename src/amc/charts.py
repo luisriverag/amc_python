@@ -8,6 +8,7 @@ from __future__ import annotations
 import functools
 import html
 import io
+import math
 import re
 from dataclasses import dataclass
 from typing import Any
@@ -56,6 +57,7 @@ class Shape:
     rounded: str = ""
     hint: str = ""
     area: tuple[float, float, float, float] | None = None
+    angles: tuple[float, float] | None = None
 
 
 @dataclass(frozen=True)
@@ -94,6 +96,9 @@ def draw_chart(
     source: str = "",
     say: Say = str,
     width: int = _WIDTH,
+    pie: bool = False,
+    legend: bool = True,
+    labels: bool = True,
 ) -> Drawing:
     """Lay out one chart. *source* names the catalog in the line below the title.
 
@@ -117,8 +122,12 @@ def draw_chart(
         empty = Words(_EDGE, _TOP + 16, say("No values to show."), _INK, 13)
         height, shapes, words = _TOP + 40, list[Shape](), [empty]
     else:
-        layout = {"bars": _bars, "columns": _columns, "share": _share}[kind]
-        width, height, shapes, words = layout(breakdown, rows, say, width)
+        if kind == "share":
+            width, height, shapes, words = _share(breakdown, rows, say, width, pie, legend, labels)
+        elif kind == "bars":
+            width, height, shapes, words = _bars(breakdown, rows, say, width, legend, labels)
+        else:
+            width, height, shapes, words = _columns(breakdown, rows, say, width, legend, labels)
     largest = sorted((row for row in rows if row.count), key=lambda row: -row.count)[:5]
     description = "; ".join(
         [subtitle, *(f"{_clean(row.name(say))}: {row.count:,}" for row in largest)]
@@ -141,9 +150,13 @@ def _hint(breakdown: Breakdown, row: StatRow, say: Say) -> str:
 _Layout = tuple[int, int, list[Shape], list[Words]]
 
 
-def _bars(breakdown: Breakdown, rows: list[StatRow], say: Say, width: int) -> _Layout:
+def _bars(
+    breakdown: Breakdown, rows: list[StatRow], say: Say, width: int, legend: bool, labels: bool
+) -> _Layout:
     names = [_fit(row.name(say), 12, 240) for row in rows]
     left = _EDGE + max(_measure(name, 12) for name in names) + 8
+    if not legend:
+        left = _EDGE
     longest = width - _EDGE - left - _measure(f"{max(row.count for row in rows):,}", 12) - 12
     scale = longest / max(row.count for row in rows)
     shapes, words = [], []
@@ -161,8 +174,10 @@ def _bars(breakdown: Breakdown, rows: list[StatRow], say: Say, width: int) -> _L
                 (0, top, width, top + _ROW),
             )
         )
-        words.append(Words(left - 8, middle + 4, name, _INK, anchor="end"))
-        words.append(Words(end + 6, middle + 4, f"{row.count:,}", _INK))
+        if legend:
+            words.append(Words(left - 8, middle + 4, name, _INK, anchor="end"))
+        if labels:
+            words.append(Words(end + 6, middle + 4, f"{row.count:,}", _INK))
     shapes.append(Shape((left - 1, _TOP, left, bottom), _AXIS))
     return width, bottom + _EDGE, shapes, words
 
@@ -177,7 +192,9 @@ def _tick_step(largest: int) -> int:
         scale *= 10
 
 
-def _columns(breakdown: Breakdown, rows: list[StatRow], say: Say, width: int) -> _Layout:
+def _columns(
+    breakdown: Breakdown, rows: list[StatRow], say: Say, width: int, legend: bool, labels: bool
+) -> _Layout:
     largest = max(row.count for row in rows)
     step = _tick_step(largest)
     top_value = -(-largest // step) * step
@@ -208,15 +225,23 @@ def _columns(breakdown: Breakdown, rows: list[StatRow], say: Say, width: int) ->
             area = (middle - slot / 2, _TOP, middle + slot / 2, base + 24)
             color = _BAR if row.kind == "value" else _QUIET
             shapes.append(Shape(box, color, "top", _hint(breakdown, row, say), area))
-        if row.count == largest and not marked:  # The scale gives the other values.
+        if labels and row.count == largest and not marked:  # The scale gives the other values.
             marked = True
             words.append(Words(middle, y - 6, f"{row.count:,}", _INK, anchor="middle"))
-        if index % every == 0:
+        if legend and index % every == 0:
             words.append(Words(middle, base + 18, name, anchor="middle"))
     return width, base + 30, shapes, words
 
 
-def _share(breakdown: Breakdown, rows: list[StatRow], say: Say, width: int) -> _Layout:
+def _share(
+    breakdown: Breakdown,
+    rows: list[StatRow],
+    say: Say,
+    width: int,
+    pie: bool,
+    legend: bool,
+    labels: bool,
+) -> _Layout:
     values = [row for row in rows if row.kind == "value" and row.count]
     kept = sorted(values, key=lambda row: -row.count)
     others = [row for row in rows if row.kind == "others"]
@@ -231,6 +256,8 @@ def _share(breakdown: Breakdown, rows: list[StatRow], say: Say, width: int) -> _
         parts.append((StatRow("Others", count, "others", merged=merged).name(say), count, _QUIET))
     parts += [(row.name(say), row.count, _AXIS) for row in rows if row.kind == "empty"]
     total = sum(count for _, count, _ in parts)
+    if pie:
+        return _pie(parts, width, legend, labels)
     space = width - 2 * _EDGE - 2 * (len(parts) - 1)
     shapes, words = [], []
     x = float(_EDGE)
@@ -243,15 +270,56 @@ def _share(breakdown: Breakdown, rows: list[StatRow], say: Say, width: int) -> _
                 (x, _TOP, x + wide, _TOP + 28), color, "all", hint, (x, _TOP, x + wide, _TOP + 28)
             )
         )
-        if fits:
+        if fits and labels:
             ink = "#0b0b0b" if color in {_PARTS[3], _AXIS} else "#ffffff"
             words.append(Words(x + 8, _TOP + 18, f"{count:,}", ink))
         x += wide + 2
+        if not legend:
+            continue
         y = _TOP + 58 + 22 * index
         shapes.append(Shape((_EDGE, y - 10, _EDGE + 12, y + 2), color))
-        label = name if fits else f"{name}: {count:,}"
+        label = name if fits or not labels else f"{name}: {count:,}"
         words.append(Words(_EDGE + 20, y, _fit(label, 12, width - 60), _INK))
-    return width, _TOP + 58 + 22 * len(parts), shapes, words
+    return width, _TOP + 58 + (22 * len(parts) if legend else 0), shapes, words
+
+
+def _pie(parts: list[tuple[str, int, str]], width: int, legend: bool, labels: bool) -> _Layout:
+    radius = min(145, width // 4) if legend else 145
+    cx = radius + _EDGE if legend else width // 2
+    cy = _TOP + radius
+    box = (cx - radius, cy - radius, cx + radius, cy + radius)
+    total = sum(count for _, count, _ in parts)
+    shapes, words = [], []
+    start = -90.0
+    for index, (name, count, color) in enumerate(parts):
+        if not count:
+            continue
+        end = start + 360 * count / total
+        shapes.append(Shape(box, color, hint=_clean(f"{name}: {count:,}"), angles=(start, end)))
+        if labels and end - start >= 22:
+            angle = math.radians((start + end) / 2)
+            words.append(
+                Words(
+                    cx + radius * 0.65 * math.cos(angle),
+                    cy + radius * 0.65 * math.sin(angle) + 4,
+                    f"{count:,}",
+                    _INK,
+                    anchor="middle",
+                )
+            )
+        if legend:
+            x, y = cx + radius + 18, _TOP + 24 * (index + 1)
+            shapes.append(Shape((x, y - 11, x + 12, y + 1), color))
+            words.append(
+                Words(
+                    x + 17,
+                    y,
+                    _fit(f"{name}: {count:,}" if labels else name, 12, width - x - 26),
+                    _INK,
+                )
+            )
+        start = end
+    return width, cy + radius + _EDGE, shapes, words
 
 
 def _clean(text: str) -> str:
@@ -308,6 +376,17 @@ def _fit(text: str, size: int, width: float) -> str:
 def _outline(shape: Shape) -> str:
     """Return the SVG path of a box with the chosen corners rounded."""
     left, top, right, bottom = shape.box
+    if shape.angles:
+        start, end = shape.angles
+        x, y = (left + right) / 2, (top + bottom) / 2
+        radius = (right - left) / 2
+
+        def point(angle: float) -> str:
+            radians = math.radians(angle)
+            return f"{x + radius * math.cos(radians):.3f} {y + radius * math.sin(radians):.3f}"
+
+        wedge = f"A{radius} {radius} 0 0 1 "
+        return f"M{x} {y}L{point(start)}{wedge}{point((start + end) / 2)}{wedge}{point(end)}Z"
     radius = min(4.0, (right - left) / 2, (bottom - top) / 2)
     if shape.rounded == "right":
         radius = min(4.0, right - left)
@@ -330,7 +409,9 @@ def render_svg(drawing: Drawing) -> str:
     marks = []
     for shape in drawing.shapes:
         mark = f"<path d='{_outline(shape)}' fill='{shape.color}'/>"
-        if shape.hint and shape.area:
+        if shape.angles:
+            mark = f"<g class='amc-mark'><title>{html.escape(shape.hint)}</title>{mark}</g>"
+        elif shape.hint and shape.area:
             left, top, right, bottom = shape.area
             mark = (
                 f"<g class='amc-mark'><title>{html.escape(shape.hint)}</title>"
@@ -370,7 +451,9 @@ def render_image(drawing: Drawing, scale: int = 1) -> Image.Image:
             continue
         box = (left, top, right - 1, bottom - 1)
         radius = min(4 * scale, (right - left) // 2, (bottom - top) // 2)
-        if shape.rounded and radius:
+        if shape.angles:
+            canvas.pieslice(box, *shape.angles, fill=shape.color)
+        elif shape.rounded and radius:
             canvas.rounded_rectangle(box, radius, fill=shape.color, corners=corners[shape.rounded])
         else:
             canvas.rectangle(box, fill=shape.color)
@@ -409,6 +492,15 @@ def export_bytes(
 def hint_at(drawing: Drawing, x: float, y: float) -> str:
     """Return the description of the bar under a point, or an empty text."""
     for shape in drawing.shapes:
+        if shape.angles:
+            left, top, right, bottom = shape.box
+            dx, dy = x - (left + right) / 2, y - (top + bottom) / 2
+            angle = (math.degrees(math.atan2(dy, dx)) + 90) % 360 - 90
+            if (
+                math.hypot(dx, dy) <= (right - left) / 2
+                and shape.angles[0] <= angle < shape.angles[1]
+            ):
+                return shape.hint
         if shape.hint and shape.area:
             left, top, right, bottom = shape.area
             if left <= x < right and top <= y < bottom:

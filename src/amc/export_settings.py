@@ -66,6 +66,16 @@ def _sources(value: str) -> None:
         raise ValueError("unknown source")
 
 
+XML_COPY_ENCODINGS = (
+    "utf-8",
+    "utf-16",
+    "cp1252",
+    "cp1250",
+    "cp1251",
+    "cp1253",
+    "cp1254",
+    "iso-8859-15",
+)
 _FLAG = _one_of("0", "1")
 _COMMON: dict[str, _Check] = {
     "scope": _one_of("all", "selected", "checked", "visible"),
@@ -121,7 +131,15 @@ KINDS: dict[str, dict[str, _Check]] = {
             _FLAG,
         ),
         **dict.fromkeys(
-            ("individual_filename", "picture_directory", "max_width", "max_height", "line_break"),
+            (
+                "individual_filename",
+                "picture_directory",
+                "max_width",
+                "max_height",
+                "extra_width",
+                "extra_height",
+                "line_break",
+            ),
             _text,
         ),
     },
@@ -139,11 +157,13 @@ KINDS: dict[str, dict[str, _Check]] = {
         "dates": _one_of(*DATE_ORDERS),
     },
     "jellyfin": {"server": _text},
-    "media_import": MEDIA_CHECKS,
+    "media_import": {**MEDIA_CHECKS, "extra_mode": MEDIA_CHECKS["pictures"]},
+    "xml_copy": {"encoding": _one_of(*XML_COPY_ENCODINGS)},
     "catalog_import": {
         **dict.fromkeys(("pictures", "extra_pictures"), _one_of(*IMPORT_PICTURES)),
         "extras_existing": _one_of(*EXTRAS_EXISTING),
         "extras_new": _FLAG,
+        "auto_size": _FLAG,
     },
     "renumber": {"sort": parse_sort},
 }

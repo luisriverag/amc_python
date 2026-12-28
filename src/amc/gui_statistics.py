@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import io
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 from typing import TYPE_CHECKING, Literal
 
-from .charts import CHARTS, Drawing, draw_chart, export_bytes, hint_at, render_image
+from .charts import CHARTS, Drawing, draw_chart, hint_at, render_image, render_png, render_svg
 from .collection_stats import (
     Breakdown,
     count_by,
@@ -33,6 +34,9 @@ if TYPE_CHECKING:
 def show_statistics(self: CatalogWindow) -> None:
     """Show totals, and charts of the movies by field."""
     StatisticsWindow(self)
+
+
+DESKTOP_CHARTS = {**CHARTS, "pie": "Pie chart"}
 
 
 class StatisticsWindow:
@@ -82,12 +86,12 @@ class StatisticsWindow:
         options = ttk.Frame(side)
         options.pack(side="bottom", fill="x")
         self.scopes = movie_scopes(self.window)
-        self.charts = {self.say(label): key for key, label in CHARTS.items()}
+        self.charts = {self.say(label): key for key, label in DESKTOP_CHARTS.items()}
         self.scope = self._choice(options, "Movies", tuple(self.scopes))
         self.chart = self._choice(options, "Chart", tuple(self.charts))
         last = self.window._preferences.options
-        if last.chart_kind in CHARTS:
-            self.chart.current(list(CHARTS).index(last.chart_kind))
+        if last.chart_kind in DESKTOP_CHARTS:
+            self.chart.current(list(DESKTOP_CHARTS).index(last.chart_kind))
         self.group = tk.BooleanVar(self.dialog, value=last.chart_group)
         self.months = tk.BooleanVar(self.dialog, value=last.chart_empty_months)
         self.group_box = ttk.Checkbutton(
@@ -98,6 +102,13 @@ class StatisticsWindow:
             options, text=self.say("Show empty months"), variable=self.months, command=self.changed
         )
         self.months_box.pack(anchor="w")
+        self.legend = tk.BooleanVar(self.dialog, value=last.chart_legend)
+        self.labels = tk.BooleanVar(self.dialog, value=last.chart_labels)
+        for label, variable in (("Show legend", self.legend), ("Show labels", self.labels)):
+            ttk.Checkbutton(
+                options, text=self.say(label), variable=variable, command=self.changed
+            ).pack(anchor="w")
+        ttk.Button(options, text=self.say("Copy SVG"), command=self.copy_svg).pack(anchor="w")
         ttk.Label(side, text=self.say("Count by")).pack(anchor="w")
         self.field_list = tk.Listbox(side, width=30, exportselection=False, activestyle="dotbox")
         scroll = ttk.Scrollbar(side, orient="vertical", command=self.field_list.yview)
@@ -196,6 +207,8 @@ class StatisticsWindow:
             chart_kind=self.charts[self.chart.get()],
             chart_group=self.group.get(),
             chart_empty_months=self.months.get(),
+            chart_legend=self.legend.get(),
+            chart_labels=self.labels.get(),
         )
 
     def draw(self) -> None:
@@ -205,9 +218,13 @@ class StatisticsWindow:
         if self.breakdown is None or not self.canvas.winfo_exists():
             return
         self.drawn_width = self.canvas.winfo_width()
+        kind = self.charts[self.chart.get()]
         self.drawing = draw_chart(
             self.breakdown,
-            self.charts[self.chart.get()],
+            "share" if kind == "pie" else kind,
+            pie=kind == "pie",
+            legend=self.legend.get(),
+            labels=self.labels.get(),
             source=self.window.path.name,
             say=self.say,
             width=self.drawn_width,
@@ -254,7 +271,7 @@ class StatisticsWindow:
         """Save the chart as a picture, or the numbers as CSV."""
         types = [("CSV", "*.csv")]
         if self.breakdown is not None:
-            types = [("PNG", "*.png"), ("SVG", "*.svg"), *types]
+            types = [("PNG", "*.png"), ("SVG", "*.svg"), ("BMP", "*.bmp"), *types]
         name = pick(
             self.window,
             "export",
@@ -271,14 +288,15 @@ class StatisticsWindow:
         try:
             if path.resolve() == self.window.path.resolve():
                 raise ValueError("Choose another name. This file is the open catalog.")
-            if self.breakdown is not None:
-                data = export_bytes(
-                    self.breakdown,
-                    path.suffix,
-                    self.charts[self.chart.get()],
-                    source=self.window.path.name,
-                    say=self.say,
-                )
+            suffix = path.suffix.casefold()
+            if self.drawing is not None and suffix == ".bmp":
+                output = io.BytesIO()
+                render_image(self.drawing).save(output, format="BMP")
+                data = output.getvalue()
+            elif self.drawing is not None and suffix == ".svg":
+                data = render_svg(self.drawing).encode()
+            elif self.drawing is not None and suffix == ".png":
+                data = render_png(self.drawing)
             elif path.suffix.casefold() == ".csv":
                 data = rows_csv(self.rows)
             else:
@@ -293,6 +311,12 @@ class StatisticsWindow:
             )
             return
         self.status.configure(text=self.say("Saved: {path}").format(path=path))
+
+    def copy_svg(self) -> None:
+        if self.drawing:
+            self.dialog.clipboard_clear()
+            self.dialog.clipboard_append(render_svg(self.drawing))
+            self.status.configure(text=self.say("Chart copied"))
 
     def copy_chart(self) -> None:
         """Copy the chart as a picture. The main window keeps it after this one closes."""

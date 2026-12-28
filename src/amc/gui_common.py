@@ -235,21 +235,27 @@ _TOPICS = {
 }
 
 
-def bind_context_help(dialog: tk.Toplevel) -> None:
-    """Keep local dialog shortcuts and use the translated title for contextual help."""
+def show_context_help(dialog: tk.Toplevel, topic: str) -> str:
     from tkinter import messagebox
 
+    messagebox.showinfo(
+        local(dialog, "Help") + " · " + local(dialog, topic),
+        local(dialog, _TOPICS[topic]),
+        parent=dialog,
+    )
+    return "break"
+
+
+def bind_context_help(dialog: tk.Toplevel) -> None:
+    """Keep local dialog shortcuts and use the translated title for contextual help."""
     if dialog.bind("<F1>"):
         return
     title = dialog.title().split(" — ", 1)[0]
-    for topic, hint in _TOPICS.items():
+    for topic in _TOPICS:
         if title in (topic, local(dialog, topic)):
 
-            def show(event: tk.Event, hint: str = hint) -> str:
-                messagebox.showinfo(
-                    local(dialog, "Help") + " · " + title, local(dialog, hint), parent=dialog
-                )
-                return "break"
+            def show(event: tk.Event, topic: str = topic) -> str:
+                return show_context_help(dialog, topic)
 
             dialog.bind("<F1>", show)
             return
@@ -325,3 +331,65 @@ def movie_web_url(movie: Movie) -> str:
 
 
 BUNDLED_SCRIPTS = Path(__file__).with_name("assets") / "amc-extras" / "Scripts"
+
+
+def scrollable_settings(dialog: tk.Toplevel) -> ttk.Frame:
+    """Keep the output actions visible on small screens and at high scaling."""
+    dialog.columnconfigure(0, weight=1)
+    dialog.rowconfigure(0, weight=1)
+    canvas = tk.Canvas(dialog, highlightthickness=0)
+    canvas.grid(row=0, column=0, sticky="nsew")
+    vertical = ttk.Scrollbar(dialog, orient="vertical", command=canvas.yview)
+    horizontal = ttk.Scrollbar(dialog, orient="horizontal", command=canvas.xview)
+    canvas.configure(yscrollcommand=vertical.set, xscrollcommand=horizontal.set)
+    body = ttk.Frame(canvas)
+    item = canvas.create_window(0, 0, anchor="nw", window=body)
+
+    def resize(event: tk.Event) -> None:
+        width, height = body.winfo_reqwidth(), body.winfo_reqheight()
+        canvas.configure(
+            width=min(width, dialog.winfo_screenwidth() - 96),
+            height=min(height, dialog.winfo_screenheight() - 180),
+        )
+        canvas.itemconfigure(
+            item, width=max(width, canvas.winfo_width()), height=max(height, canvas.winfo_height())
+        )
+        canvas.configure(scrollregion=canvas.bbox(item))
+        if height > canvas.winfo_height():
+            vertical.grid(row=0, column=1, sticky="ns")
+        else:
+            vertical.grid_remove()
+        if width > canvas.winfo_width():
+            horizontal.grid(row=1, column=0, sticky="ew")
+        else:
+            horizontal.grid_remove()
+
+    def reveal(event: tk.Event) -> None:
+        widget = event.widget
+        if not str(widget).startswith(str(body) + "."):
+            return
+        for start, size, extent, total, offset, move in (
+            (
+                widget.winfo_rootx() - body.winfo_rootx(),
+                widget.winfo_width(),
+                canvas.winfo_width(),
+                body.winfo_width(),
+                canvas.canvasx(0),
+                canvas.xview_moveto,
+            ),
+            (
+                widget.winfo_rooty() - body.winfo_rooty(),
+                widget.winfo_height(),
+                canvas.winfo_height(),
+                body.winfo_height(),
+                canvas.canvasy(0),
+                canvas.yview_moveto,
+            ),
+        ):
+            if total > extent and (start < offset or start + size > offset + extent):
+                move(max(0, start - (extent - size) // 2) / total)
+
+    body.bind("<Configure>", resize)
+    canvas.bind("<Configure>", resize)
+    dialog.bind("<FocusIn>", reveal, add="+")
+    return body

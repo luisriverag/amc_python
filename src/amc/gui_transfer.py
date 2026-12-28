@@ -243,6 +243,21 @@ def _import_media_paths(
     messagebox.showinfo(local(self, "Import complete"), summary, parent=self)
 
 
+def _export_name(window: CatalogWindow, *, html: bool = False) -> dict[str, str]:
+    options = window._preferences.options
+    name = options.last_export_name
+    if (
+        not options.remember_export_name
+        or not name
+        or any(c in name for c in "/\\:")
+        or name in (".", "..")
+    ):
+        return {}
+    if html and Path(name).suffix.lower() not in {".htm", ".html"}:
+        return {}
+    return {"initialfile": name}
+
+
 def export_catalog(self: CatalogWindow) -> None:
     selected = pick(
         self,
@@ -250,6 +265,7 @@ def export_catalog(self: CatalogWindow) -> None:
         filedialog.asksaveasfilename,
         parent=self.winfo_toplevel(),
         title=local(self, "Export catalog"),
+        **_export_name(self),
         defaultextension=".xml",
         filetypes=(
             ("AMC Python JSON", "*.json"),
@@ -328,6 +344,7 @@ def export_html_template_dialog(self: CatalogWindow) -> None:
         filedialog.asksaveasfilename,
         parent=self.winfo_toplevel(),
         title=local(self, "Export HTML template — choose full catalog page"),
+        **_export_name(self, html=True),
         defaultextension=".html",
         filetypes=(("HTML", "*.html *.htm"),),
     )

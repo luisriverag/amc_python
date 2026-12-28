@@ -6,6 +6,7 @@ value in the preferences file gives that value back.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, fields
 from typing import Any
@@ -38,7 +39,6 @@ _TEXT_LIMIT = 4096
 _CHOICES = {
     "start_with": START_WITH,
     "double_click": DOUBLE_CLICK,
-    "picture_background": PICTURE_BACKGROUNDS,
     "script_pictures": SCRIPT_PICTURE_PLACES,
 }
 _LIMITS = {
@@ -48,6 +48,7 @@ _LIMITS = {
     "extra_width": MAX_PICTURE_SIDE,
     "extra_height": MAX_PICTURE_SIDE,
     "thumbnail_width": MAX_THUMBNAIL,
+    "cell_text_limit": 10000,
 }
 
 
@@ -56,10 +57,17 @@ class DesktopOptions:
     # "last" is stored as reopen_last, which older versions already know.
     start_with: str = "default"
     start_catalog: str = ""
+    remember_export_name: bool = False
+    last_export_name: str = ""
     recent_catalogs: int = 8
     # New catalogs copy their custom fields from this catalog.
     field_catalog: str = ""
     confirm_remove: bool = True
+    confirm_remove_extra: bool = True
+    fit_picture: bool = True
+    stretch_thumbnails: bool = False
+    stretch_columns: bool = False
+    cell_text_limit: int = 0
     confirm_undo: bool = False
     double_click: str = "edit"
     ask_number: bool = False
@@ -68,6 +76,7 @@ class DesktopOptions:
     file_after_add: bool = False
     whole_ratings: bool = False
     picture_background: str = ""
+    details_background: str = ""
     # Limits for pictures that are stored or copied. 0 keeps the size.
     picture_width: int = 0
     picture_height: int = 0
@@ -88,6 +97,8 @@ class DesktopOptions:
     chart_field: str = ""
     chart_kind: str = ""
     chart_group: bool = True
+    chart_legend: bool = True
+    chart_labels: bool = True
     chart_empty_months: bool = True
     # The thumbnails of movies. A width of 0 uses the size of the Grid Settings.
     thumbnail_width: int = 0
@@ -107,11 +118,19 @@ def stored_options(record: object) -> DesktopOptions:
             continue
         if isinstance(value, str) and (len(value) > _TEXT_LIMIT or "\0" in value):
             continue
+        if (
+            field.name in {"picture_background", "details_background"}
+            and value
+            and not re.fullmatch(r"#[a-fA-F0-9]{6}", value)
+        ):
+            continue
         if field.name in _CHOICES and value not in _CHOICES[field.name]:
             continue
         if field.name in _LIMITS and not 0 <= int(value) <= _LIMITS[field.name]:
             continue
         values[field.name] = value
+    if "confirm_remove" in values and "confirm_remove_extra" not in record:
+        values["confirm_remove_extra"] = values["confirm_remove"]
     return DesktopOptions(**values)
 
 

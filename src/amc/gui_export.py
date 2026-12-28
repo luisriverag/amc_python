@@ -133,6 +133,11 @@ def _build_export_scope_controls(
     return scope, sort, sort.next_row
 
 
+def remember_export(window: CatalogWindow, destination: str) -> None:
+    if window._preferences.options.remember_export_name:
+        window._set_options(last_export_name=Path(destination).name)
+
+
 def open_exported(window: CatalogWindow, path: str | Path) -> None:
     """Open a file that was just exported, and only if it is one of the export formats."""
     target = Path(path)
@@ -726,6 +731,7 @@ class ExportDialog:
             )
             return
         self.saved.remember()
+        remember_export(self.window, self.destination)
         open_after = self.open_after.get()
         self.dialog.destroy()
         completion = f"Exported to {self.destination}."

@@ -8,7 +8,7 @@ from dataclasses import replace
 from tkinter import filedialog, messagebox, ttk
 from typing import TYPE_CHECKING
 
-from .gui_common import _SERVICE_ERRORS, make_modal
+from .gui_common import _SERVICE_ERRORS, make_modal, show_context_help
 from .gui_folders import pick
 from .gui_saved_choices import SettingsBar
 from .picture_names import EXTRA_PARTS, PREFIXES, PictureNaming, movie_parts
@@ -71,6 +71,11 @@ def ask_storage(
 
     buttons = ttk.Frame(dialog)
     buttons.pack(anchor="e", padx=12, pady=12)
+    ttk.Button(
+        buttons,
+        text=local(window, "Help"),
+        command=lambda: show_context_help(dialog, "Set Picture"),
+    ).pack(side="left", padx=(0, 12))
     use = ttk.Button(buttons, text=local(window, "Set Picture"), command=accept)
     use.pack(side="left")
     ttk.Button(buttons, text=local(window, "Cancel"), command=dialog.destroy).pack(

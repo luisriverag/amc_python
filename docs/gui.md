@@ -4,7 +4,8 @@
 See [movie editing and field layouts](desktop-editor.md), [database and media import](desktop-import.md),
 [picture and file drops](desktop-pictures.md) and the [script debugger](desktop-debugger.md).
 
-See [workspace commands and keyboard shortcuts](desktop-workspace.md),
+See [report pages, charts and sort controls](desktop-reports.md),
+[workspace commands and keyboard shortcuts](desktop-workspace.md),
 [CSV and script editing](desktop-wizards.md), [HTML template tabs](desktop-templates.md)
 and [picture, Extra and loan controls](desktop-media.md).
 
@@ -346,7 +347,7 @@ share the same grayed-out-together tracking as the menu bar and toolbar —
 selecting a movie enables **Remove Movie** in the context menu, the **Edit**
 menu, and the toolbar button all at once.
 
-Keyboard shortcuts include Ctrl+O for Open, Ctrl+Shift+S for Save As, Ctrl+F for
+Keyboard shortcuts include Ctrl+O for Open, Ctrl+S for Save, Ctrl+Shift+S for Save As, Ctrl+F for
 search, Escape to clear search, Ctrl+N for a new movie, Ctrl+M for Import Media,
 Ctrl+Z/Ctrl+Y for undo/redo, Ctrl+U for the movie URL, Space for checked state,
 Delete for removal, F5 for reload, and Ctrl+PageUp/Ctrl+PageDown for
@@ -432,12 +433,15 @@ all pages at once. If a value is wrong, its page opens and nothing is saved.
 - **General**: the language, how many changes Undo keeps (1–1000), questions before
   removing or undoing, and what a double-click does. **Show ratings without decimals**
   changes only the movie details, not the catalog.
+- **Movie list** controls the Checked column, display text limit and spacing.
+  See [movie list and group settings](desktop-editor.md#set-up-the-movie-list).
 - **Catalogs**: what opens at startup, how many recent catalogs to list (0–20),
   automatic backups, and a catalog whose custom fields new catalogs copy. Clearing or
   shortening the list never deletes a catalog. A new, empty catalog gets the name
   `New catalog 1` and is written with your first change.
 - **Movies and pictures**: the number of a new movie, opening the Script Manager
-  after adding one, how to keep pictures, and the largest picture size. The size and JPEG
+  after adding one, [movie and Extra defaults, viewer zoom](desktop-media.md),
+  how to keep pictures, and the largest picture size. The size and JPEG
   choices apply to pictures you store or copy by hand. They do not change linked files,
   pictures you already have, or pictures from scripts and media imports.
 - **Drag and drop** covers [media drop review, Extra picture storage and checkbox colors](desktop-pictures.md).
@@ -685,7 +689,9 @@ file. Edit the first four in a writable AMC or JSON catalog.
 Changes can be undone and carry through native AMC and XML export.
 
 **Movie → Change Number** gives the selected movie another number. If a movie
-already has it, the two can swap. Undo restores both.
+already has it, swap the two numbers or shift the occupied sequence to the
+next free number. Undo restores the original numbers in one step. See
+[numbering options](desktop-workspace.md#save-paste-and-renumber).
 
 **File → Default Values** sets what new movies and Extras start with, including a
 picture and, for movies, a color tag. **More movie fields** has titles, people, numbers
@@ -858,7 +864,10 @@ Limit the choice to movies or Extras, or to stored, copied or linked pictures.
 be read keeps its link, and the export reports it. Your catalog does not change, and
 existing files are never replaced. In the HTML template export, **Include Extra
 pictures** copies those as well. **Maximum width** and **Maximum height** make the
-copies smaller. Animated or unreadable pictures are copied at their own size, and
+copies smaller. Separate bounds apply to Extras when you enter an Extra width
+or height. Blank Extra limits inherit the movie limits. See [export filenames
+and artwork](desktop-templates.md#remember-destinations-and-resize-exported-artwork).
+Animated or unreadable pictures are copied at their own size, and
 the export lists them. Your own picture files never change. If the picture folder
 holds them, the export stops and asks for another folder. The template fields
 offer recent templates.
@@ -1074,7 +1083,10 @@ that may discard this extension. Review copies before sharing.
 Use Help → Find a Command or Ctrl+Shift+P (Command+Shift+P on a Mac).
 Type words from the menu path, move with arrow keys and press Enter.
 Escape dismisses the command list. F6 moves between results and search,
-including the poster grid. Enter edits a selected row. F11 toggles full screen. F1 opens a
+including the poster grid. Enter edits a selected row. F11 toggles full screen.
+Ctrl+F11 stretches the list. Shift+F12 toggles artwork and Shift+F11 undocks
+or docks it. Clear **Edit → Show results only** to keep the catalog visible
+while F3 and Shift+F3 find matching movies. F1 opens a
 dialog naming the focused control or movie field. The window title also
 identifies search, table and poster focus.
 

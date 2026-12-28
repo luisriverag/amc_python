@@ -207,14 +207,10 @@ def test_numbers_of_new_movies(window: CatalogWindow):
     _use(window, first_free_number=True)
     assert _new_movie(window) == 2
     _use(window, ask_number=True, first_free_number=False)
-    with (
-        patch("amc.gui.simpledialog.askinteger", side_effect=[3, 9]) as ask,
-        patch("amc.gui.messagebox.showerror") as showerror,
-    ):
+    with patch("amc.gui_commands.ask_number", return_value=(9, False)) as ask:
         assert _new_movie(window) == 9
     assert ask.call_args.kwargs["initialvalue"] == 4
-    showerror.assert_called_once()
-    with patch("amc.gui.simpledialog.askinteger", return_value=None):
+    with patch("amc.gui_commands.ask_number", return_value=None):
         assert _new_movie(window) is None
 
 

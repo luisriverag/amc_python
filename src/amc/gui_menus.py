@@ -107,6 +107,7 @@ def _file_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
     file_menu.add_cascade(label="Recent Catalogs", menu=self.recent_catalog_menu)
     self._refresh_recent_catalogs()
     file_menu.add_command(label="Reload", command=self.reload_catalog)
+    add_tracked(file_menu, "Save", "Save", lambda: gui_commands.save_catalog(self))
     file_menu.add_command(label="Save As...", command=self.save_as)
     file_menu.add_command(label="Catalog Properties...", command=self.edit_catalog_properties)
     add_tracked(file_menu, "Default Values", "Default Values...", self.edit_new_record_defaults)
@@ -175,6 +176,9 @@ def _edit_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
         functools.partial(self.set_selection_checked, False),
     )
     self._selection_menu(edit_menu)
+    edit_menu.add_checkbutton(
+        label="Show results only", variable=self.results_only, command=self.refresh
+    )
     edit_menu.add_command(label="Find Next", command=lambda: self._find_result(1))
     edit_menu.add_command(label="Find Previous", command=lambda: self._find_result(-1))
     edit_menu.add_separator()
@@ -225,6 +229,17 @@ def _movie_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
     )
     pictures = tk.Menu(movie_menu, tearoff=False)
     movie_menu.add_cascade(label="Picture", menu=pictures)
+    self.picture_menu = pictures
+    pictures.add_checkbutton(
+        label="Show Picture",
+        variable=self.picture_visible,
+        command=lambda: gui_commands.toggle_picture(self),
+    )
+    pictures.add_checkbutton(
+        label="Undock Picture",
+        variable=self.undocked,
+        command=lambda: gui_commands.float_picture(self),
+    )
     for label, callback in (
         ("View Picture...", self.view_picture),
         ("Copy Picture", self.copy_picture),
@@ -347,6 +362,11 @@ def _view_menu(self: CatalogWindow, menubar: tk.Menu) -> tk.Menu:
             label=label, variable=variable, command=self._toolbar_visibility_changed
         )
     view_menu.add_separator()
+    view_menu.add_checkbutton(
+        label="Stretch List",
+        variable=self.stretched,
+        command=lambda: gui_commands.stretch_list(self),
+    )
     view_menu.add_command(
         label="Give Movie List More Space", command=lambda: self._resize_catalog_list(1)
     )
@@ -550,6 +570,7 @@ def update_action_states(self: CatalogWindow) -> None:
     self._set_menu_state("Uncheck Selection", writable and any(movie.checked for movie in movies))
     single = movies[0] if selected == 1 else None
     for label, allowed in (
+        ("Save", writable),
         ("Choose Linked File", single is not None and writable),
         ("Open Folder", bool(single and single.url.strip() and "://" not in single.url)),
         ("Get Information", writable or bool(selected)),
@@ -575,15 +596,21 @@ def update_action_states(self: CatalogWindow) -> None:
     self._set_menu_state("Paste System Image", writable and selected == 1)
     self._set_menu_state("Repair Missing Links...", writable)
     self._set_menu_state("Manage Pictures...", writable)
-    self._set_menu_state("Copy Movies", bool(selected))
+    for command, enabled in (
+        ("Copy Movies", bool(selected)),
+        ("Paste Movies", writable and bool(getattr(self, "_clipboard", []))),
+        (
+            "Paste Selected Fields...",
+            writable and bool(selected) and len(getattr(self, "_clipboard", [])) == 1,
+        ),
+    ):
+        control = getattr(self, "_toolbar_controls", {}).get("Movie", {}).get(command.rstrip("."))
+        if control is not None:
+            control.configure(state="normal" if enabled else "disabled")
+        self._set_menu_state(command, enabled)
     self._set_menu_state("Select Whole Group", bool(self.table.group_rows()))
     for name in ("Cut Movies", "Duplicate Movies", "Edit Selected Movies..."):
         self._set_menu_state(name, writable and bool(selected))
-    self._set_menu_state(
-        "Paste Selected Fields...",
-        writable and bool(selected) and len(getattr(self, "_clipboard", [])) == 1,
-    )
-    self._set_menu_state("Paste Movies", writable and bool(getattr(self, "_clipboard", [])))
     for name in ("Check All Results", "Uncheck All Results"):
         self._set_menu_state(name, writable and bool(self.table.get_children()))
     self._set_menu_state("Import", writable)

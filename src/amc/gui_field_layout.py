@@ -210,12 +210,24 @@ class ArrangeFields:
         ttk.Button(
             footer, text=local(d, "Reset layout"), command=lambda: self.display(grid.default)
         ).pack(side="left")
+        for key, label in (("width", "Fit all widths"), ("height", "Fit all heights")):
+            ttk.Button(
+                footer, text=local(d, label), command=partial(self.fit_all, key), width=-5
+            ).pack(side="left", padx=3)
         ttk.Button(footer, text=local(d, "Apply"), command=self.apply).pack(side="right")
         ttk.Button(footer, text=local(d, "Cancel"), command=self.cancel).pack(side="right", padx=6)
         d.protocol("WM_DELETE_WINDOW", self.cancel)
         d.bind("<Escape>", lambda _: self.cancel())
         self.display(grid.current)
         make_modal(d, focus=self.list)
+
+    def fit_all(self, key: str) -> None:
+        layout = self.grid.current
+        fields = tuple(
+            replace(field, width=0) if key == "width" else replace(field, height=0)
+            for field in layout.fields
+        )
+        self.display(replace(layout, name="", fields=fields), self.list.selection()[0])
 
     def press(self, event: tk.Event) -> None:
         self.drag = self.list.identify_row(event.y)

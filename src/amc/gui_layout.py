@@ -87,6 +87,26 @@ _TOOLBAR_STROKES = {
         (3, 5, 2, 5, 2, 14, 11, 14, 11, 12),
     ),
     "Open": ((2, 5, 6, 5, 8, 7, 14, 7, 12, 13, 2, 13, 2, 5), (2, 10, 4, 7, 8, 7)),
+    "Save": (
+        (2, 2, 11, 2, 14, 5, 14, 14, 2, 14, 2, 2),
+        (5, 2, 5, 6, 10, 6, 10, 2),
+        (5, 14, 5, 9, 11, 9, 11, 14),
+    ),
+    "Stretch List": ((1, 8, 15, 8), (5, 4, 1, 8, 5, 12), (11, 4, 15, 8, 11, 12)),
+    "Show Picture": ((2, 3, 14, 3, 14, 13, 2, 13, 2, 3), (2, 12, 6, 7, 9, 10, 12, 8, 14, 11)),
+    "Undock Picture": ((8, 3, 2, 3, 2, 14, 13, 14, 13, 9), (7, 9, 14, 2, 14, 6), (10, 2, 14, 2)),
+    "Copy Movies": ((4, 10, 2, 10, 2, 2, 10, 2, 10, 4), (6, 6, 14, 6, 14, 14, 6, 14, 6, 6)),
+    "Paste Selected Fields": (
+        (4, 3, 2, 3, 2, 14, 14, 14, 14, 3, 11, 3),
+        (5, 2, 11, 2, 11, 5, 5, 5, 5, 2),
+        (5, 9, 7, 11, 11, 7),
+    ),
+    "Paste Movies": (
+        (5, 3, 2, 3, 2, 14, 13, 14, 13, 3, 10, 3),
+        (5, 2, 10, 2, 10, 5, 5, 5, 5, 2),
+        (5, 8, 10, 8),
+        (5, 11, 9, 11),
+    ),
     "Save As": (
         (3, 2, 11, 2, 14, 5, 14, 14, 3, 14, 3, 2),
         (5, 2, 5, 6, 10, 6, 10, 2),
@@ -393,6 +413,11 @@ def _grid_settings_dialog(self: CatalogWindow) -> None:
 def apply_layout(self: CatalogWindow) -> None:
     """Switch among compact table, textual details, poster, and HTML views."""
     mode = self.layout.get()
+    if self.last_pane_layout != mode:
+        self.last_pane_layout = mode
+        self.stretched.set(False)
+        if not self.undocked.get():
+            self.picture_visible.set(mode in {"Details", "Poster"})
     if mode == "Thumbnails":
         for widget in self._table_widgets:
             widget.grid_remove()
@@ -406,22 +431,29 @@ def apply_layout(self: CatalogWindow) -> None:
     self.poster.pack_forget()
     self.html_view.pack_forget()
     details_visible = str(self.details_frame) in self.catalog_panes.panes()
-    if mode in {"Table", "Thumbnails"}:
+    docked = self.picture_visible.get() and not self.undocked.get()
+    show_details = mode in {"Details", "HTML"}
+    hidden = self.stretched.get() or not (docked or show_details)
+    if hidden:
         if details_visible:
             self.catalog_panes.forget(self.details_frame)
     else:
         if not details_visible:
             self.catalog_panes.add(self.details_frame, weight=0)
+        if docked:
+            self.poster.pack(
+                side="left",
+                fill="y" if show_details else "both",
+                expand=not show_details,
+                padx=(0, 8),
+            )
         if mode == "HTML":
             self.html_view.pack(fill="both", expand=True)
-        elif mode == "Poster":
-            self.poster.pack(fill="both", expand=True)
-        else:
-            self.poster.pack(side="left", fill="y", padx=(0, 8))
+        elif mode == "Details":
             self.details_tabs.pack(side="left", fill="both", expand=True)
     self._keep_results_visible()
     self.show_selected()
-    resize_state = "disabled" if mode in {"Table", "Thumbnails"} else "normal"
+    resize_state = "disabled" if hidden else "normal"
     for index in self._resize_menu_indices:
         assert index is not None
         self.view_menu.entryconfigure(index, state=resize_state)
@@ -457,11 +489,21 @@ def _resize_catalog_list(self: CatalogWindow, direction: int) -> None:
 
 
 def _layout_changed(self: CatalogWindow) -> None:
+    self.stretched.set(False)
+    if not self.undocked.get():
+        self.picture_visible.set(self.layout.get() in {"Details", "Poster"})
     self.apply_layout()
     self._save_preferences()
 
 
 def _apply_movie_columns(self: CatalogWindow) -> None:
+    for key in self.table["columns"]:
+        self.table.column(
+            key,
+            stretch=key == "title"
+            or key in self._custom_columns
+            or self._preferences.options.stretch_columns,
+        )
     self.table.configure(
         displaycolumns=tuple(
             name

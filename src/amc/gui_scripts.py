@@ -95,6 +95,11 @@ class ScriptManager:
 
         self.dialog = tk.Toplevel(self.window.winfo_toplevel())
         self.protect_fields = tk.BooleanVar(self.dialog)
+        self.detailed = tk.BooleanVar(self.dialog, True)
+        self.show_results = tk.BooleanVar(self.dialog, True)
+        self.breakpoints: dict[Path, set[int]] = {}
+        self.debug_cursor = 0
+        self.debug_run = False
         self.remember_options = tk.BooleanVar(self.dialog, value=False)
         self.dialog.title(_TITLE)
         self.dialog.transient(self.window.winfo_toplevel())
@@ -199,6 +204,8 @@ class ScriptManager:
         )
         # The check boxes for a preview. They exist only while there is one to apply.
         self.choices: ScriptChoiceList | None = None
+        self.result_summary = ""
+        self.result_details = ""
         self.results_panel = results_panel = ttk.Frame(self.dialog)
         results_panel.grid(row=5, column=0, sticky="nsew", padx=12, pady=4)
         results_panel.columnconfigure(0, weight=1)
@@ -263,6 +270,12 @@ class ScriptManager:
             [
                 self.execution,
                 self.protect_button,
+                ttk.Checkbutton(
+                    self.recording,
+                    text=self.say("Show results"),
+                    variable=self.show_results,
+                    command=self.toggle_results,
+                ),
                 ttk.Button(
                     self.recording,
                     text=local(self.window, "Open Recording…"),
@@ -319,6 +332,30 @@ class ScriptManager:
         self.language_choice.bind("<<ComboboxSelected>>", self.choose_language)
         self.dialog.bind("<Escape>", lambda _event: self.cancel_or_close())
         self.dialog.protocol("WM_DELETE_WINDOW", self.cancel_or_close)
+        self.dialog.bind("<F9>", lambda _: self.run_saved())
+        self.dialog.bind(
+            "<Control-F2>", lambda _: self.cancel_or_close() if self.preview_running else None
+        )
+        self.dialog.bind(
+            "<Control-Tab>", lambda _: self.edit_script() if not self.preview_running else None
+        )
+
+    def toggle_results(self) -> None:
+        if self.result_details:
+            self.show(self.result_details if self.show_results.get() else self.result_summary)
+
+    def run_saved(self, *, cursor: int = 0, step: bool = False) -> None:
+        if self.preview_running:
+            return
+        self.debug_cursor = cursor
+        self.debug_run = not step
+        try:
+            self.preview_script(
+                debug=bool(step or cursor or self.breakpoints.get(self.selected_path() or Path()))
+            )
+        finally:
+            self.debug_cursor = 0
+            self.debug_run = False
 
     def _open(self) -> None:
         self.finish_update()
@@ -380,6 +417,7 @@ class ScriptManager:
         self.results.configure(state="disabled")
 
     def clear_preview(self) -> None:
+        self.result_summary = self.result_details = ""
         self.current_previews.clear()
         self.script_exports = ()
         if self.choices is not None:
@@ -1092,7 +1130,7 @@ class ScriptManager:
                 outcomes.append(f"{heading}\n{changes}")
             else:
                 outcomes.append(heading + "\n" + self.say("The script made no changes."))
-        if len(self.movies) > 1:
+        if self.movies:
             unchanged = len(self.movies) - len(self.current_previews) - failures - skipped
             counts = self.say(
                 "{changed} to change · {unchanged} unchanged · {failed} failed",
@@ -1102,7 +1140,9 @@ class ScriptManager:
             )
             if skipped:
                 counts += self.say(" · {count} skipped", count=skipped)
-            outcomes.insert(0, counts)
+            if len(self.movies) > 1:
+                outcomes.insert(0, counts)
+            self.result_summary = counts
         if self.poll_cancel():
             self.clear_preview()
             self.show(local(self.window, "Preview cancelled. The catalog has not changed."))
@@ -1115,7 +1155,10 @@ class ScriptManager:
                     "Files to save: {names}", names=", ".join(n for n, _data in self.script_exports)
                 )
             )
-        self.show("\n\n".join(outcomes))
+        self.result_details = "\n\n".join(outcomes)
+        if failures or self.script_exports or not self.current_previews:
+            self.result_summary = self.result_details
+        self.toggle_results()
         if self.current_previews and self.window.service.is_writable:
             self.show_choices()
 
@@ -1136,6 +1179,8 @@ class ScriptManager:
 
     def show_change(self, number: int, label: str) -> None:
         """Scroll the full preview text to a movie or to one of its changes."""
+        if not self.show_results.get():
+            return
         if place := self.results.search(f"#{number} ", "1.0", stopindex="end"):
             if label:
                 place = self.results.search(f"\n{label}\n", place, stopindex="end") or place

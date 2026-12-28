@@ -1505,6 +1505,9 @@ def test_about_dialog_opens_over_a_real_window(real_root: tk.Tk, tmp_path: Path)
 
     assert len(dialogs) == 1
     assert dialogs[0].winfo_viewable()
+    with patch("tkinter.messagebox.showinfo") as info:
+        _buttons(dialogs[0])["Help"].invoke()
+        info.assert_called_once()
     dialogs[0].destroy()
 
 
@@ -1811,7 +1814,7 @@ def test_statistics_window_draws_saves_and_copies_a_chart(real_root: tk.Tk, tmp_
             _buttons(view.dialog)["Save As..."].invoke()
         assert target.read_bytes().startswith(start)
     before = window.path.read_bytes()
-    for name in ("chart.bmp", window.path.name):
+    for name in ("chart.invalid", window.path.name):
         with (
             patch(
                 "amc.gui_statistics.filedialog.asksaveasfilename",
@@ -1821,7 +1824,7 @@ def test_statistics_window_draws_saves_and_copies_a_chart(real_root: tk.Tk, tmp_
         ):
             view.save()
         error.assert_called_once()
-    assert window.path.read_bytes() == before and not (tmp_path / "chart.bmp").exists()
+    assert window.path.read_bytes() == before and not (tmp_path / "chart.invalid").exists()
 
     _buttons(view.dialog)["Copy"].invoke()
     assert real_root.clipboard_get().splitlines()[:2] == [
@@ -3024,7 +3027,7 @@ def test_legacy_terms_and_first_steps(real_root, tmp_path):
         ("scripting", "AMC Script Manager"),
         ("manage fields", "Add Custom Field"),
         ("grid fields", "Arrange Movie Columns"),
-        ("stretch list", "Give Movie List More Space"),
+        ("stretch list", "Stretch List"),
     ]:
         entry.delete(0, tk.END)
         entry.insert(0, query)
@@ -4270,9 +4273,17 @@ def test_large_dialog_commands_are_reachable(real_root, tmp_path, language):
                 <= dialog.winfo_rooty() + dialog.winfo_height()
             )
         if canvas := next((x for x in dialog.winfo_children() if isinstance(x, tk.Canvas)), None):
+            from time import monotonic
+
             dialog.geometry("960x360")
             dialog.focus_force()
+            # X11 can deliver the resize and focus notifications in separate cycles.
+            deadline = monotonic() + 2
+            while dialog.winfo_height() > 360 or dialog.focus_get() is not dialog:
+                real_root.update()
+                assert monotonic() < deadline
             real_root.update()
+            assert canvas.yview()[1] < 1
             dialog.event_generate("<Next>")
             real_root.update()
             assert canvas.yview()[0] > 0
@@ -4649,15 +4660,14 @@ def test_change_number_moves_swaps_and_undoes(real_root, tmp_path):
     def numbers() -> dict[str, int]:
         return {movie.title: movie.number for movie in load(path)}
 
-    with patch("amc.gui.simpledialog.askinteger", return_value=2):
-        with patch("amc.gui.messagebox.askyesno", return_value=False):
-            window.change_number()
-        assert numbers() == {"One": 1, "Two": 2}
-        with patch("amc.gui.messagebox.askyesno", return_value=True):
-            window.change_number()
+    with patch("amc.gui_commands.ask_number", return_value=None):
+        window.change_number()
+    assert numbers() == {"One": 1, "Two": 2}
+    with patch("amc.gui_commands.ask_number", return_value=(2, False)):
+        window.change_number()
     assert numbers() == {"One": 2, "Two": 1}
     assert window.selected().title == "One"
-    with patch("amc.gui.simpledialog.askinteger", return_value=9):
+    with patch("amc.gui_commands.ask_number", return_value=(9, False)):
         window.change_number()
     assert numbers() == {"One": 9, "Two": 1}
     window.undo()
@@ -5269,13 +5279,14 @@ def test_html_template_export_offers_recent_templates_and_sizes(real_root, tmp_p
         offered = tuple(full.cget("values"))
         full.set(chosen or offered[0])
         sizes = [c for c in _descendants(dialog) if type(c) is ttk.Entry and c.cget("width") == 7]
-        assert len(sizes) == 2 and all(size.instate(["disabled"]) for size in sizes)
+        assert len(sizes) == 4 and all(size.instate(["disabled"]) for size in sizes)
         next(
             c
             for c in _descendants(dialog)
             if isinstance(c, ttk.Checkbutton) and c.cget("text") == "Copy pictures"
         ).invoke()
-        for size, value in zip(sizes, (width, height), strict=True):
+        assert all(size.instate(["disabled"]) for size in sizes[2:])
+        for size, value in zip(sizes[:2], (width, height), strict=True):
             size.insert(0, value)
         with (
             patch("amc.gui_transfer.messagebox.showerror") as error,

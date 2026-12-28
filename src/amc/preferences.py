@@ -67,6 +67,8 @@ AVAILABLE_TOOLBAR_COMMANDS = {
     **DEFAULT_TOOLBAR_COMMANDS,
     "File": DEFAULT_TOOLBAR_COMMANDS["File"]
     + (
+        "Save",
+        "Stretch List",
         "Print Preview",
         "HTML Template Editor",
         "HTML",
@@ -76,8 +78,12 @@ AVAILABLE_TOOLBAR_COMMANDS = {
         "Choose Linked File",
         "Open Folder",
     ),
+    "Picture": DEFAULT_TOOLBAR_COMMANDS["Picture"] + ("Show Picture", "Undock Picture"),
     "Movie": DEFAULT_TOOLBAR_COMMANDS["Movie"]
     + (
+        "Copy Movies",
+        "Paste Movies",
+        "Paste Selected Fields",
         "Loan Out",
         "Loan In",
         "Open URL",

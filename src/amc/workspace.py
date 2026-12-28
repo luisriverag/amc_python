@@ -133,10 +133,9 @@ def theme(window: CatalogWindow) -> None:
             foreground="#ecf1f8" if dark else "#17212b",
         )
     if hasattr(window, "details"):
-        for control in (window.details, window.custom_details, window.extra_details):
-            control.configure(
-                background="#121b25" if dark else "white", foreground="#ecf1f8" if dark else "black"
-            )
+        from .gui_pictures import apply_backgrounds
+
+        apply_backgrounds(window)
     window._configure_style()
 
 

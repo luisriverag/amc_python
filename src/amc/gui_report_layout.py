@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import tkinter as tk
 from collections.abc import Callable, Mapping
+from functools import partial
 from pathlib import Path
 from tkinter import messagebox, ttk
 
@@ -194,63 +195,172 @@ def designer(
     refresh()
 
 
-def scrollable_settings(dialog: tk.Toplevel) -> ttk.Frame:
-    """Keep the output actions visible on small screens and at high scaling."""
-    dialog.columnconfigure(0, weight=1)
-    dialog.rowconfigure(0, weight=1)
-    canvas = tk.Canvas(dialog, highlightthickness=0)
-    canvas.grid(row=0, column=0, sticky="nsew")
-    vertical = ttk.Scrollbar(dialog, orient="vertical", command=canvas.yview)
-    horizontal = ttk.Scrollbar(dialog, orient="horizontal", command=canvas.xview)
-    canvas.configure(yscrollcommand=vertical.set, xscrollcommand=horizontal.set)
-    body = ttk.Frame(canvas)
-    item = canvas.create_window(0, 0, anchor="nw", window=body)
+def preview_pages(document: str, capacity: int) -> list[str]:
+    """Split only the escaped markup produced by render_report. Keep groups and rows intact."""
+    import re
 
-    def resize(event: tk.Event) -> None:
-        width, height = body.winfo_reqwidth(), body.winfo_reqheight()
-        canvas.configure(
-            width=min(width, dialog.winfo_screenwidth() - 96),
-            height=min(height, dialog.winfo_screenheight() - 180),
+    document = re.sub(r'<button onclick="window.print\(\)">.*?</button>', "", document, count=1)
+    cards = "<main>" in document
+    start, end = ("<main>", "</main>") if cards else ("</thead>", "</table>")
+    prefix, _, body = document.partition(start)
+    rows, _, suffix = body.partition(end)
+    chunks = []
+    current: list[str] = []
+    used = 0
+    for item in rows.split("</article>" if cards else "</tbody>"):
+        if not item:
+            continue
+        description = "class='description'" in item
+        size = (5 if cards else 1) + (2 if description else 0) + (8 if "<img " in item else 0)
+        size += len(re.sub("<[^>]*>", "", item)) // 80
+        if current and ("class='group-page'" in item or used + size > capacity):
+            chunks.append("".join(current))
+            current = []
+            used = 0
+        current.append(item + ("</article>" if cards else "</tbody>"))
+        used += size
+    chunks.append("".join(current))
+    return [
+        prefix
+        + start
+        + chunk
+        + end
+        + suffix.replace(
+            "<span data-page-number>1</span>", f"<span data-page-number>{number}</span>"
         )
-        canvas.itemconfigure(
-            item, width=max(width, canvas.winfo_width()), height=max(height, canvas.winfo_height())
-        )
-        canvas.configure(scrollregion=canvas.bbox(item))
-        if height > canvas.winfo_height():
-            vertical.grid(row=0, column=1, sticky="ns")
-        else:
-            vertical.grid_remove()
-        if width > canvas.winfo_width():
-            horizontal.grid(row=1, column=0, sticky="ew")
-        else:
-            horizontal.grid_remove()
+        for number, chunk in enumerate(chunks, 1)
+    ]
 
-    def reveal(event: tk.Event) -> None:
-        widget = event.widget
-        if not str(widget).startswith(str(body) + "."):
+
+def page_viewer(dialog: tk.Toplevel, render: Callable[[], tuple[str, int, int, int]]) -> None:
+    """Browse a fresh rendering of the selected movies without writing a file."""
+    from tkinterweb import HtmlFrame
+
+    panel = tk.Toplevel(dialog)
+    panel.transient(dialog)
+    panel.title(local(dialog, "Print Preview"))
+    panel.geometry(
+        f"{min(1080, panel.winfo_screenwidth() - 60)}x{min(740, panel.winfo_screenheight() - 96)}"
+    )
+    pages: list[str] = []
+    page = 0
+    mode = "Full page"
+    page_width = page_height = 1
+    actions = ttk.Frame(panel, padding=6)
+    actions.pack(fill="x")
+    views = ttk.Frame(panel, padding=(6, 0, 6, 6))
+    views.pack(fill="x")
+    status = ttk.Label(panel, padding=6)
+    status.pack(side="bottom", fill="x")
+    area = ttk.Frame(panel)
+    area.pack(fill="both", expand=True)
+    panes = [HtmlFrame(area, messages_enabled=False) for _ in range(2)]
+    zoom = ttk.Combobox(
+        views, width=7, values=[f"{n}%" for n in (25, 50, 75, 100, 125, 150, 200, 300, 400)]
+    )
+    controls: list[ttk.Button] = []
+
+    def resize(event: tk.Event | None = None) -> None:
+        if not mode or area.winfo_width() < 10:
             return
-        for start, size, extent, total, offset, move in (
-            (
-                widget.winfo_rootx() - body.winfo_rootx(),
-                widget.winfo_width(),
-                canvas.winfo_width(),
-                body.winfo_width(),
-                canvas.canvasx(0),
-                canvas.xview_moveto,
-            ),
-            (
-                widget.winfo_rooty() - body.winfo_rooty(),
-                widget.winfo_height(),
-                canvas.winfo_height(),
-                body.winfo_height(),
-                canvas.canvasy(0),
-                canvas.yview_moveto,
-            ),
-        ):
-            if total > extent and (start < offset or start + size > offset + extent):
-                move(max(0, start - (extent - size) // 2) / total)
+        scale = area.winfo_width() / (page_width * (2 if mode == "Two pages" else 1))
+        if mode != "Page width":
+            scale = min(scale, area.winfo_height() / page_height)
+        magnify(round(100 * scale), manual=False)
 
-    body.bind("<Configure>", resize)
-    canvas.bind("<Configure>", resize)
-    dialog.bind("<FocusIn>", reveal, add="+")
-    return body
+    def magnify(value: int = 0, *, manual: bool = True) -> None:
+        nonlocal mode
+        if manual:
+            mode = ""
+        if not value:
+            try:
+                value = int(zoom.get().strip().rstrip("%"))
+            except ValueError:
+                value = 100
+        value = min(400, max(25, value))
+        zoom.set(f"{value}%")
+        for pane in panes:
+            pane.configure(zoom=value / 100)
+
+    def show(target: int, style: str = "") -> None:
+        nonlocal page, mode
+        if style:
+            mode = style
+            if style == "Two pages":
+                panes[1].pack(side="left", expand=True, fill="both", padx=3)
+            else:
+                panes[1].pack_forget()
+        page = min(len(pages) - 1, max(0, target))
+        panes[0].load_html(pages[page])
+        second = panes[1].winfo_manager() and page + 1 < len(pages)
+        if panes[1].winfo_manager():
+            panes[1].load_html(pages[page + 1] if second else "<html></html>")
+        for i, button in enumerate(controls):
+            button.state(
+                ["disabled" if (page == 0 if i < 2 else page == len(pages) - 1) else "!disabled"]
+            )
+        status.configure(
+            text=f"{page + 1}"
+            + (f"–{page + 2}" if second else "")
+            + f" / {len(pages)}    {local(panel, 'Preview')}"
+        )
+        resize()
+
+    def refresh() -> None:
+        nonlocal pages, page_width, page_height
+        try:
+            document, width, height, capacity = render()
+            pages = preview_pages(document, capacity)
+            page_width, page_height = round(width * 96 / 25.4), round(height * 96 / 25.4)
+            show(page)
+        except _SERVICE_ERRORS as exc:
+            messagebox.showerror(panel.title(), local_error(panel, exc), parent=panel)
+            if not pages:
+                close()
+
+    def close() -> None:
+        panel.destroy()
+        dialog.grab_set()
+
+    def button(
+        bar: ttk.Frame, label: str, command: Callable[[], None], key: str = ""
+    ) -> ttk.Button:
+        widget = ttk.Button(bar, text=local(panel, label), command=command, width=-4)
+        widget.pack(side="left", padx=2)
+        if key:
+            panel.bind(key, lambda event: widget.invoke())
+        return widget
+
+    button(actions, "Refresh", refresh, "<F5>")
+    controls.extend(
+        [
+            button(actions, "First", lambda: show(0), "<Control-Home>"),
+            button(actions, "Previous", lambda: show(page - 1), "<Prior>"),
+            button(actions, "Next", lambda: show(page + 1), "<Next>"),
+            button(actions, "Last", lambda: show(len(pages) - 1), "<Control-End>"),
+        ]
+    )
+    button(actions, "Close", close, "<Escape>")
+
+    def adjust(step: int) -> None:
+        try:
+            value = int(zoom.get().strip().rstrip("%"))
+        except ValueError:
+            value = 100
+        magnify(max(25, value + step))
+
+    def fit(style: str) -> None:
+        show(page, style)
+
+    for label in ("Full page", "Two pages", "Page width"):
+        button(views, label, partial(fit, label))
+    button(views, "−", partial(adjust, -10), "<Control-Next>")
+    zoom.pack(side="left", padx=4)
+    zoom.bind("<Return>", lambda event: magnify())
+    zoom.bind("<<ComboboxSelected>>", lambda event: magnify())
+    button(views, "+", partial(adjust, 10), "<Control-Prior>")
+    panes[0].pack(side="left", fill="both", expand=True, padx=3)
+    area.bind("<Configure>", resize)
+    panel.protocol("WM_DELETE_WINDOW", close)
+    make_modal(panel)
+    refresh()

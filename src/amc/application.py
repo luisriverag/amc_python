@@ -800,11 +800,21 @@ class CatalogService:
 
         self._persist(update)
 
-    def change_number(self, number: int, new_number: int, *, swap: bool = False) -> None:
-        """Give one movie another number. With *swap*, trade it with the movie that has it."""
+    def change_number(
+        self, number: int, new_number: int, *, swap: bool = False, shift: bool = False
+    ) -> None:
+        """Move, swap or shift a contiguous run of occupied numbers as one edit."""
+        if shift and swap:
+            raise ValueError("Choose either swap or shift.")
         self.catalog.get(number)
         numbers = {number: new_number}
-        if new_number != number and any(movie.number == new_number for movie in self.catalog):
+        occupied = {movie.number for movie in self.catalog if movie.number != number}
+        if shift:
+            target = new_number
+            while target in occupied:
+                numbers[target] = target + 1
+                target += 1
+        elif new_number in occupied:
             if not swap:
                 raise ValueError(f"Movie {new_number} already uses that number.")
             numbers[new_number] = number

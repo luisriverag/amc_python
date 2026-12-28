@@ -186,6 +186,13 @@ def _sort_movies_dialog(self: CatalogWindow) -> None:
     rows.frame.pack(fill="both", expand=True)
     rows.buttons.pack(anchor="w", pady=(8, 0))
 
+    ttk.Button(
+        rows.buttons,
+        text=local(self, "Choose fields…"),
+        command=lambda: choose_fields(dialog, rows),
+        width=-5,
+    ).pack(side="left")
+
     def apply() -> None:
         try:
             (self.sort_field, self.sort_reverse), *secondary = rows.keys()
@@ -215,3 +222,96 @@ def _sort_movies_dialog(self: CatalogWindow) -> None:
     )
     dialog.bind("<Escape>", lambda _event: dialog.destroy())
     make_modal(dialog, focus=rows.first)
+
+
+def choose_fields(dialog: tk.Toplevel, rows: SortRows) -> None:
+    """Stage both lists locally until the user applies the selection."""
+    panel = tk.Toplevel(dialog)
+    panel.transient(dialog)
+    panel.title(local(dialog, "Sort Movies"))
+    chosen = list(dict(rows.chosen()).items())
+    available: list[str] = []
+
+    def field_list(column: int, title: str) -> tk.Listbox:
+        panel.columnconfigure(column, weight=1)
+        ttk.Label(panel, text=local(dialog, title)).grid(
+            row=0, column=column, sticky="w", padx=6, pady=4
+        )
+        frame = ttk.Frame(panel)
+        frame.grid(row=1, column=column, sticky="nsew", padx=6)
+        box = tk.Listbox(frame, height=12, width=23, exportselection=False)
+        bar = ttk.Scrollbar(frame, orient="vertical", command=box.yview)
+        box.configure(yscrollcommand=bar.set)
+        bar.pack(side="right", fill="y")
+        box.pack(fill="both", expand=True)
+        return box
+
+    panel.rowconfigure(1, weight=1)
+    left = field_list(0, "Available fields")
+    right = field_list(2, "Selected fields")
+    controls = ttk.Frame(panel)
+    controls.grid(row=1, column=1)
+
+    def focus(box: tk.Listbox, index: int) -> None:
+        if box.size():
+            target = max(0, min(index, box.size() - 1))
+            box.selection_set(target)
+            box.activate(target)
+            box.see(target)
+
+    def refresh(index: int = 0) -> None:
+        previous = left.curselection()
+        left.delete(0, "end")
+        right.delete(0, "end")
+        available[:] = [key for key in rows.names if key not in dict(chosen)]
+        for key in available:
+            left.insert("end", rows.labels[rows.names.index(key)])
+        for key, down in chosen:
+            right.insert("end", ("↓ " if down else "↑ ") + rows.labels[rows.names.index(key)])
+        focus(left, previous[0] if previous else 0)
+        focus(right, index)
+        save.state(["!disabled" if chosen else "disabled"])
+
+    def change(action: str) -> None:
+        if action == "Add":
+            if left.curselection() and len(chosen) < rows.limit:
+                chosen.append((available[left.curselection()[0]], False))
+                refresh(len(chosen) - 1)
+        elif right.curselection():
+            index = right.curselection()[0]
+            if action == "Remove":
+                chosen.pop(index)
+            elif action == "Descending":
+                key, down = chosen[index]
+                chosen[index] = (key, not down)
+            else:
+                target = min(len(chosen) - 1, max(0, index + (1 if action == "Move down" else -1)))
+                chosen[index], chosen[target] = chosen[target], chosen[index]
+                index = target
+            refresh(index)
+
+    def close() -> None:
+        panel.destroy()
+        dialog.grab_set()
+
+    def apply() -> None:
+        rows.fill(chosen)
+        close()
+
+    for label in ("Add", "Remove", "Move up", "Move down", "Descending"):
+        ttk.Button(
+            controls, text=local(dialog, label), command=functools.partial(change, label), width=-5
+        ).pack(fill="x", pady=2)
+    save = ttk.Button(panel, text=local(dialog, "Apply"), command=apply)
+    save.grid(row=2, column=2, pady=6, sticky="e", padx=6)
+    ttk.Button(panel, text=local(dialog, "Cancel"), command=close).grid(
+        row=2, column=0, pady=6, sticky="w", padx=6
+    )
+    left.bind("<Double-1>", lambda event: change("Add"))
+    right.bind("<Double-1>", lambda event: change("Remove"))
+    right.bind("<Delete>", lambda event: change("Remove"))
+    left.bind("<Return>", lambda event: change("Add"))
+    panel.bind("<Escape>", lambda event: close())
+    panel.protocol("WM_DELETE_WINDOW", close)
+    refresh()
+    make_modal(panel, focus=left)

@@ -216,6 +216,9 @@ def test_a_saved_column_map_is_suggested_for_the_same_headings(window, tmp_path)
 
     def change():
         dialog = next(item for item in _toplevels(window) if item.title() == "CSV Columns")
+        if not dialog.winfo_viewable():
+            window.after(20, change)
+            return
         _labeled_widget(dialog, "Spielleiter").set("Director")
         with patch("tkinter.simpledialog.askstring", return_value="German list"):
             _buttons(dialog)["Save..."].invoke()
@@ -264,3 +267,24 @@ def test_printing_sorts_by_several_fields(window, real_root):
         if "Year" in box.cget("values") and not isinstance(box.master, ttk.LabelFrame)
     ]
     assert len(sort_boxes) == 3
+
+
+def test_suggest_last_successful_export(window, tmp_path):
+    window._set_options(remember_export_name=True)
+    dialog = _export(window, tmp_path / "picks.csv")
+    dialog.accept()
+    assert load_preferences(window.preferences_path).options.last_export_name == "picks.csv"
+    with patch("tkinter.filedialog.asksaveasfilename", return_value="") as choose:
+        window.export_catalog()
+        assert choose.call_args.kwargs["initialfile"] == "picks.csv"
+        window._set_options(remember_export_name=False)
+        window.export_catalog()
+        assert "initialfile" not in choose.call_args.kwargs
+
+
+def test_page_extension_follows_export(window, tmp_path):
+    dialog = HtmlTemplateDialog(window, str(tmp_path / "index.htm"))
+    dialog.individual_filename.set("movie-{number:03d}")
+    assert dialog.pattern() == "movie-{number:03d}.htm"
+    dialog.individual_filename.set("movie-{number}.html")
+    assert dialog.pattern() == "movie-{number}.html"

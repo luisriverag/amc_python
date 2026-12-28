@@ -36,6 +36,8 @@ _CHECKS = (
     ("Sort groups by number of movies", "by_count", False),
     ("Keep groups of one movie", "gather_singles", True),
     ("Remove text in parentheses from lists", "drop_notes", False),
+    ("Remove all parentheses, including Roman numerals", "drop_numerals", False),
+    ("Split lists after unclosed Roman numerals", "patch_values", False),
 )
 
 
@@ -168,14 +170,14 @@ class GroupOptionsDialog:
             )
         self.empty_first = tk.BooleanVar(self.dialog, value=options.empty_first)
         place = ttk.Frame(body)
-        place.grid(row=10, column=0, columnspan=2, sticky="w", pady=(8, 0))
+        place.grid(row=5 + len(_CHECKS), column=0, columnspan=2, sticky="w", pady=(8, 0))
         ttk.Label(place, text=self.say("Movies without a value")).pack(side="left", padx=(0, 10))
         for text, first in (("Above the groups", True), ("Below the groups", False)):
             ttk.Radiobutton(
                 place, text=self.say(text), value=first, variable=self.empty_first
             ).pack(side="left", padx=(0, 10))
         actions = ttk.Frame(body)
-        actions.grid(row=11, column=0, columnspan=2, sticky="e", pady=(12, 0))
+        actions.grid(row=6 + len(_CHECKS), column=0, columnspan=2, sticky="e", pady=(12, 0))
         ttk.Button(actions, text=self.say("Cancel"), command=self.dialog.destroy).pack(side="left")
         ttk.Button(actions, text=self.say("Apply"), command=self.apply).pack(side="left", padx=4)
         self.dialog.bind("<Escape>", lambda _event: self.dialog.destroy())
@@ -229,7 +231,15 @@ class GroupOptionsDialog:
         # Another way of making groups gives other names, so show all of them.
         if name != window._group_name() or any(
             getattr(options, key) != getattr(old, key)
-            for key in ("format", "rounding", "separator", "drop_notes", "gather_singles")
+            for key in (
+                "format",
+                "rounding",
+                "separator",
+                "drop_notes",
+                "drop_numerals",
+                "patch_values",
+                "gather_singles",
+            )
         ):
             window._active_movie_group = None
         window._set_group_options(options)

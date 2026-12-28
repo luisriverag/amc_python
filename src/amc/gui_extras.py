@@ -427,7 +427,7 @@ def remove_extra(self: CatalogWindow) -> None:
     if movie is None or not chosen:
         return
     title = supplementary_rows(movie)[chosen[0]].title or "this supplementary record"
-    if not self._preferences.options.confirm_remove or messagebox.askyesno(
+    if not self._preferences.options.confirm_remove_extra or messagebox.askyesno(
         local(self, "Remove supplementary record"),
         local(self, "Remove {title}?").format(title=title)
         if len(chosen) == 1
@@ -644,22 +644,27 @@ def copy_extra_picture(self: CatalogWindow) -> None:
         messagebox.showerror(local(self, "Copy Picture"), local_error(self, error), parent=self)
 
 
+def _clipboard_picture(self: CatalogWindow, system: bool) -> bytes:
+    data = self._picture_clipboard
+    if system:
+        image = ImageGrab.grabclipboard()
+        if not isinstance(image, Image.Image):
+            raise ValueError("Copy one image to the system clipboard first.")
+        if image.width * image.height > 40_000_000:
+            raise ValueError("Picture exceeds 40 megapixels")
+        buffer = io.BytesIO()
+        image.save(buffer, format="PNG")
+        data = buffer.getvalue()
+    if not data:
+        raise ValueError("Copy a picture in AMC first.")
+    return data
+
+
 def paste_extra_picture(self: CatalogWindow, *, system: bool = False) -> None:
     """Store the copied picture inside the catalog for the selected Extra."""
     try:
         movie, index, row = _one_extra(self)
-        data = self._picture_clipboard
-        if system:
-            image = ImageGrab.grabclipboard()
-            if not isinstance(image, Image.Image):
-                raise ValueError("Copy one image to the system clipboard first.")
-            if image.width * image.height > 40_000_000:
-                raise ValueError("Picture exceeds 40 megapixels")
-            buffer = io.BytesIO()
-            image.save(buffer, format="PNG")
-            data = buffer.getvalue()
-        if not data:
-            raise ValueError("Copy a picture in AMC first.")
+        data = _clipboard_picture(self, system)
         mode = self._preferences.extra_storage
         folder = mode if mode in {"catalog_folder", "pictures_folder"} else None
         self.service.upload_extra_pictures(
@@ -726,6 +731,7 @@ class ExtraEditor:
         self.changes: dict[str, tk.BooleanVar] = {}
         for line, (key, label) in enumerate(_EDITOR_FIELDS.items()):
             self._build_field(line, key, local(window, label))
+        self.pasted: bytes | None = None
         self._build_checked(len(_EDITOR_FIELDS))
         self.position = tk.StringVar(self.dialog, value=str(self.indexes[0] + 1))
         if not self.several:
@@ -770,10 +776,22 @@ class ExtraEditor:
         if key in commands:
             buttons = ttk.Frame(self.dialog)
             buttons.grid(row=line, column=2, sticky="w", padx=(0, 8))
-            for text, command in commands[key]:
-                ttk.Button(buttons, text=local(self.window, text), command=command).pack(
-                    side="left"
+            for index, (text, command) in enumerate(commands[key]):
+                ttk.Button(buttons, text=local(self.window, text), command=command, width=-5).grid(
+                    row=0, column=index, sticky="ew"
                 )
+
+            if key == "picture":
+                menu = tk.Menu(self.dialog, tearoff=False)
+                for index, (text, system) in enumerate(
+                    (("Paste Picture", False), ("Paste System Image", True))
+                ):
+                    action = functools.partial(self.paste, system)
+                    menu.add_command(label=local(self.window, text), command=action)
+                    ttk.Button(
+                        buttons, text=local(self.window, text), width=-5, command=action
+                    ).grid(row=1, column=index, sticky="ew", pady=2)
+                field.bind("<Button-3>", lambda e: menu.tk_popup(e.x_root, e.y_root))
 
     def _build_label(self, line: int, key: str, label: str) -> None:
         """Label a field. For several Extras, the label is a box that applies the field."""
@@ -844,7 +862,28 @@ class ExtraEditor:
         if self.several:
             self.changes[key].set(True)
 
+    def paste(self, system: bool) -> None:
+        try:
+            data = _clipboard_picture(self.window, system)
+        except (*_SERVICE_ERRORS, RuntimeError, subprocess.SubprocessError) as error:
+            messagebox.showerror(
+                local(self.window, "Paste Picture"),
+                local_error(self.dialog, error),
+                parent=self.dialog,
+            )
+            return
+        self.set_picture(local(self.window, "Clipboard image"))
+        self.pasted = data
+        field = self.fields["picture"]
+        assert isinstance(field, ttk.Entry)
+        field.configure(state="readonly")
+
     def set_picture(self, path: str) -> None:
+        self.pasted = None
+        self.chosen = None
+        self.cleared = False
+        field = self.fields["picture"]
+        field.configure(state="normal")
         self.fill("picture", path)
 
     def browse_file(self) -> None:
@@ -898,7 +937,12 @@ class ExtraEditor:
     def save(self) -> bool:
         values = self.values()
         # An unchanged path must not replace a picture that is stored in the catalog.
-        if not self.several and not self.cleared and values["picture"] == self.row.picture:
+        if (
+            not self.several
+            and not self.cleared
+            and self.pasted is None
+            and values["picture"] == self.row.picture
+        ):
             del values["picture"]
         if self.adding:
             movie = self.row.update(self.movie, "", "", None)
@@ -915,14 +959,27 @@ class ExtraEditor:
             chosen = (
                 self.chosen if self.chosen and values.get("picture") == self.chosen[0] else None
             )
-            if chosen is None:
+            if self.pasted is not None and "picture" in values:
+                source = self.pasted
+                storage = self.window._preferences.extra_storage
+                if storage not in {"catalog_folder", "pictures_folder", "store"} or (
+                    storage == "store" and self.row.fragment is not None
+                ):
+                    storage = "pictures_folder"
+                stem = "Extra"
+            elif chosen is not None:
+                file, storage = Path(chosen[0]), chosen[1]
+                source = file.read_bytes()
+                stem = file.stem
+            else:
+                source = None
+            if source is None:
                 updated = update_extras(movie, self.indexes, values)
             else:
-                file, storage = Path(chosen[0]), chosen[1]
-                data = self.window.service.fitted_picture(file.read_bytes(), extra=True)
+                data = self.window.service.fitted_picture(source, extra=True)
                 if storage != "store":
                     copies = PictureCopies(self.window.service.path, storage)
-                    values["picture"] = copies.add(file.stem, data)
+                    values["picture"] = copies.add(stem, data)
                     updated = update_extras(movie, self.indexes, values)
                 else:
                     suffix = picture_suffix(data)

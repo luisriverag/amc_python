@@ -69,6 +69,10 @@ def standard_keys(mac: bool = MAC) -> dict[str, Keys]:
     """Return the keys that commands have before anyone changes them."""
     keys: dict[str, Keys] = {
         "File/Open Catalog": ("Mod+O",),
+        "File/Save": ("Mod+S",),
+        "View/Stretch List": ("Mod+F11",),
+        "Movie/Picture/Show Picture": ("Shift+F12",),
+        "Movie/Picture/Undock Picture": ("Shift+F11",),
         "File/Save As": ("Mod+Shift+S",),
         "File/Reload": ("F5",),
         "File/Print Preview": ("Mod+P",),
@@ -83,9 +87,10 @@ def standard_keys(mac: bool = MAC) -> dict[str, Keys]:
         "Edit/Redo": ("Mod+Y",),
         "Edit/Toggle Checked": ("Space",),
         "Edit/Select All": ("Mod+A",),
-        "Edit/Copy Movies": ("Mod+C",),
+        "Edit/Copy Movies": ("Mod+C", "Mod+Shift+C"),
         "Edit/Cut Movies": ("Mod+X",),
         "Edit/Paste Movies": ("Mod+V",),
+        "Edit/Paste Selected Fields": ("Mod+Shift+V",),
         "Edit/Duplicate Movies": ("Mod+D",),
         "Edit/Find Next": ("F3",),
         "Edit/Find Previous": ("Shift+F3",),

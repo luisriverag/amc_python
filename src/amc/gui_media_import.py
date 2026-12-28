@@ -92,6 +92,10 @@ class MediaImportDialog:
         self.saved.frame.grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 6))
         buttons = ttk.Frame(body)
         buttons.grid(row=4, column=0, columnspan=2, sticky="e", pady=(10, 0))
+        ttk.Button(buttons, text=self.say("Reload") + "  F5", command=self.preview).pack(
+            side="left", padx=6
+        )
+        dialog.bind("<F5>", lambda _: self.preview())
         ttk.Button(buttons, text=self.say("Cancel"), command=dialog.destroy).pack(side="left")
         ttk.Button(buttons, text=self.say("Import"), command=self.accept).pack(
             side="left", padx=(4, 0)
@@ -181,13 +185,14 @@ class MediaImportDialog:
             variable=self.flags["pictures_as_extras"],
         )
         self.extra_destination.grid(row=4, column=0, columnspan=2, sticky="w")
+        self._box(group, 5, "extra_mode", "Extra pictures", {**MEDIA_PICTURES, "": "Automatic"})
         self._box(group, 2, "numbering", "Numbers", NUMBERING)
         self._box(group, 3, "duplicates", "Duplicates", DUPLICATES)
         ttk.Label(
             group,
             text=self.say("A picture has the name of its movie file, or the name “folder”."),
             wraplength=460,
-        ).grid(row=5, column=0, columnspan=2, sticky="w", pady=(4, 0))
+        ).grid(row=6, column=0, columnspan=2, sticky="w", pady=(4, 0))
 
     def _build_fields(self, body: ttk.Frame) -> None:
         group = ttk.LabelFrame(body, text=self.say("Fields to fill"), padding=6)
@@ -215,6 +220,13 @@ class MediaImportDialog:
             widget.state(["!disabled" if folder else "disabled"])
         box, texts = self.boxes["pictures"]
         self.extra_destination.state(["!disabled" if texts.get(box.get()) else "disabled"])
+        self.boxes["extra_mode"][0].state(
+            [
+                "!disabled"
+                if texts.get(box.get()) and self.flags["pictures_as_extras"].get()
+                else "disabled"
+            ]
+        )
         deep = folder and self.flags["recursive"].get()
         self.depth.state(["!disabled" if deep else "disabled"])
         self.disk_tag.state(["!disabled" if self.flags["merge_parts"].get() else "disabled"])
@@ -263,8 +275,9 @@ class MediaImportDialog:
             "folder": "" if self.files else self.folder.get().strip(),
         }
 
-    def show(self, choices: MediaChoices) -> None:
+    def show(self, choices: MediaChoices, extra_mode: str = "") -> None:
         text = choices_text(choices)
+        text["extra_mode"] = extra_mode
         for name, value in self.flags.items():
             value.set(text[name] == "1")
         for name, (box, texts) in self.boxes.items():
@@ -279,7 +292,7 @@ class MediaImportDialog:
             value.set(name in choices.fields)
 
     def apply(self, values: Mapping[str, str]) -> list[str]:
-        self.show(choices_from_text(values))
+        self.show(choices_from_text(values), values.get("extra_mode", ""))
         folder = values.get("folder", "")
         gone = bool(folder) and not _is_folder(folder)
         if not self.files:
@@ -288,9 +301,13 @@ class MediaImportDialog:
         return [folder] if gone else []
 
     def check(self) -> MediaChoices:
-        return choices_from_text(self.read())
+        values = self.read()
+        choices = choices_from_text(values)
+        if choices.pictures and choices.pictures_as_extras and values["extra_mode"]:
+            return replace(choices, pictures=values["extra_mode"])
+        return choices
 
-    def accept(self) -> None:
+    def scan(self) -> MediaRequest | None:
         try:
             choices = self.check()
             folder = self.folder.get().strip()
@@ -303,17 +320,90 @@ class MediaImportDialog:
                 local_error(self.dialog, error),
                 parent=self.dialog,
             )
-            return
+            return None
         if not paths:
             messagebox.showinfo(
                 self.say("Import media"),
                 self.say("No media files were found."),
                 parent=self.dialog,
             )
+            return None
+        return MediaRequest(paths, choices)
+
+    def accept(self) -> None:
+        if request := self.scan():
+            self.saved.remember()
+            self.request = request
+            self.dialog.destroy()
+
+    def preview(self) -> None:
+        request = self.scan()
+        if not request:
             return
-        self.saved.remember()
-        self.request = MediaRequest(paths, choices)
-        self.dialog.destroy()
+        review = tk.Toplevel(self.dialog)
+        review.title(self.say("Import media") + " — " + self.say("Preview"))
+        review.transient(self.dialog)
+        controls = ttk.Frame(review, padding=6)
+        controls.pack(side="bottom", fill="x")
+        count = ttk.Label(controls)
+        count.pack(side="left")
+        scroll = ttk.Scrollbar(review)
+        scroll.pack(side="right", fill="y")
+        horizontal = ttk.Scrollbar(review, orient="horizontal")
+        horizontal.pack(side="bottom", fill="x")
+        listing = tk.Listbox(
+            review,
+            width=70,
+            height=14,
+            selectmode="extended",
+            exportselection=False,
+            yscrollcommand=scroll.set,
+            xscrollcommand=horizontal.set,
+        )
+        listing.pack(fill="both", expand=True)
+        scroll.configure(command=listing.yview)
+        horizontal.configure(command=listing.xview)
+
+        def close() -> None:
+            review.destroy()
+            self.dialog.grab_set()
+
+        def accept() -> None:
+            if current and listing.curselection():
+                paths = [current.paths[i] for i in listing.curselection()]
+                self.saved.remember()
+                self.request = MediaRequest(paths, current.choices)
+                self.dialog.destroy()
+
+        button = ttk.Button(controls, text=self.say("Import"), command=accept)
+        button.pack(side="right")
+        ttk.Button(controls, text=self.say("Cancel"), command=close).pack(side="right", padx=6)
+        current: MediaRequest | None = request
+
+        def status() -> None:
+            n = len(listing.curselection())
+            count.configure(text=f"{n} / {listing.size()}")
+            button.state(["!disabled" if n else "disabled"])
+
+        def display() -> None:
+            listing.delete(0, "end")
+            if current:
+                listing.insert("end", *(str(path) for path in current.paths))
+                listing.selection_set(0, "end")
+            status()
+
+        def reload() -> None:
+            nonlocal current
+            current = self.scan()
+            display()
+
+        ttk.Button(controls, text=self.say("Reload"), command=reload).pack(side="right")
+        review.bind("<F5>", lambda _: reload())
+        listing.bind("<<ListboxSelect>>", lambda _: status())
+        review.bind("<Escape>", lambda _: close())
+        review.protocol("WM_DELETE_WINDOW", close)
+        display()
+        make_modal(review, focus=listing)
 
 
 def _is_folder(text: str) -> bool:

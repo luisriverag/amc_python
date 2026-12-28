@@ -410,8 +410,11 @@ def _reflow(self: CatalogWindow) -> None:
         row, column = (row + 1, 0) if column + 1 == columns else (row, column + 1)
     for index in range(max(columns, self.thumbnail_tiles.grid_size()[0])):
         self.thumbnail_tiles.columnconfigure(index, weight=0)
-    # The last column takes the room that is left, so that headings reach the edge.
-    self.thumbnail_tiles.columnconfigure(columns, weight=1)
+    if self._preferences.options.stretch_thumbnails:
+        for index in range(columns):
+            self.thumbnail_tiles.columnconfigure(index, weight=1)
+    else:
+        self.thumbnail_tiles.columnconfigure(columns, weight=1)
     for entry in state.entries:
         if entry not in self._thumbnail_buttons:
             state.frames[entry].grid_configure(columnspan=columns + 1)

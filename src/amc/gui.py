@@ -17,7 +17,7 @@ from html import escape
 from pathlib import Path
 from queue import Empty, Queue
 from threading import Thread
-from tkinter import filedialog, messagebox, simpledialog, ttk
+from tkinter import filedialog, messagebox, ttk
 from tkinter import font as tkfont
 
 from PIL import Image, ImageTk, UnidentifiedImageError
@@ -139,6 +139,9 @@ class CatalogWindow(ttk.Frame):
     quick_menu: tk.Menu
     recent_catalog_menu: tk.Menu
     view_menu: tk.Menu
+    floating_picture: tk.Toplevel | None = None
+    picture_menu: tk.Menu
+    html_menu: tk.Menu
     extra_menu: tk.Menu
     extra_list: ttk.Treeview
     extra_details: tk.Text
@@ -348,6 +351,16 @@ class CatalogWindow(ttk.Frame):
         self._clipboard_dir = path.resolve().parent
         self._typed = ""
         self._typed_at = 0.0
+        self.results_only = tk.BooleanVar(self, value=True)
+        self.stretched = tk.BooleanVar(self)
+        self.last_pane_layout = self._preferences.layout
+        self.saved_sash = 0
+        self.picture_visible = tk.BooleanVar(
+            self, value=self._preferences.layout in {"Poster", "Details"}
+        )
+        self.undocked = tk.BooleanVar(self)
+        self.floating_picture = None
+        self.floating_label: tk.Label
         self.search_text = tk.StringVar()
         self._advanced_search = ""
         self._collection_rule = ""
@@ -436,6 +449,8 @@ class CatalogWindow(ttk.Frame):
             self._toolbar_button(files, "Preferences", self.open_preferences),
         ]
         for label, callback in (
+            ("Save", lambda: gui_commands.save_catalog(self)),
+            ("Stretch List", lambda: self.view_menu.invoke(local(self, "Stretch List"))),
             ("Print Preview", self.print_preview),
             ("HTML Template Editor", self.edit_html_template),
             ("HTML", lambda: gui_commands.display_html(self)),
@@ -546,6 +561,12 @@ class CatalogWindow(ttk.Frame):
             extra_filters,
             [
                 field_group,
+                ttk.Checkbutton(
+                    extra_filters,
+                    text=local(self, "Show results only"),
+                    variable=self.results_only,
+                    command=self.refresh,
+                ),
                 whole_field_check,
                 reverse_check,
                 grouping_controls,
@@ -587,11 +608,13 @@ class CatalogWindow(ttk.Frame):
         # still created (just not packed) so action_buttons/invoke_action/
         # update_action_states keep working unchanged for their keyboard
         # shortcuts and menu entries.
+        from .review import paste_fields_window
+
         actions = ttk.Frame(self)
         self.movie_toolbar = actions
         self.picture_toolbar = ttk.Frame(self)
         self.action_buttons: dict[str, ttk.Button] = {}
-        picture_actions = DEFAULT_TOOLBAR_COMMANDS["Picture"]
+        picture_actions = (*DEFAULT_TOOLBAR_COMMANDS["Picture"], "Show Picture", "Undock Picture")
         movie_buttons: list[ttk.Button] = []
         picture_buttons: list[ttk.Button] = []
         for text, command in (
@@ -601,6 +624,11 @@ class CatalogWindow(ttk.Frame):
             ("Loan Out", self.loan_out),
             ("Loan In", self.loan_in),
             ("Toggle Checked", self.toggle_checked),
+            ("Copy Movies", self.copy_movies),
+            ("Paste Movies", self.paste_movies),
+            ("Paste Selected Fields", lambda: paste_fields_window(self)),
+            ("Show Picture", lambda: self.picture_menu.invoke(local(self, "Show Picture"))),
+            ("Undock Picture", lambda: self.picture_menu.invoke(local(self, "Undock Picture"))),
             ("Set Pictures", self.set_pictures),
             ("Assign Pictures", self.assign_pictures),
             ("Clear Pictures", self.clear_pictures),
@@ -649,7 +677,7 @@ class CatalogWindow(ttk.Frame):
                 width=saved_widths.get(
                     key, max(width, heading_font.measure(local(self, label) + " ▼") + 16)
                 ),
-                stretch=key == "title",
+                stretch=key == "title" or self._preferences.options.stretch_columns,
                 minwidth=20,
                 anchor="e" if key in {"number", "year"} else "w",
             )
@@ -978,7 +1006,7 @@ class CatalogWindow(ttk.Frame):
         self._row_revision = repr(revision) if revision else ""
         scroll_position = self.table.yview()[0]
         movies = self.service.catalog.search(
-            self.search_text.get(),
+            self.search_text.get() if self.results_only.get() else "",
             field=_SEARCH_FIELD_BY_LABEL.get(self.search_field.get()),
             whole_field=self.search_whole_field.get(),
             reverse=self.search_reverse.get() and not self.sort_field,
@@ -1012,6 +1040,11 @@ class CatalogWindow(ttk.Frame):
             if self._custom_columns:
                 custom = {field.tag: field.value for field in custom_fields.fields(movie)}
                 values.extend(custom.get(tag, "") for tag in self._custom_columns.values())
+            limit = self._preferences.options.cell_text_limit
+            if limit:
+                for index, value in enumerate(values):
+                    if isinstance(value, str) and len(value) > limit:
+                        values[index] = value[: limit - 1] + "…"
             return values, tags
 
         grouping = (self._group_name(), self._preferences.group_options)
@@ -1356,6 +1389,15 @@ class CatalogWindow(ttk.Frame):
                 )
         elif movie is not None and movie.picture:
             status = local(self, "Poster file not found: {name}").format(name=movie.picture)
+        if self.floating_picture is not None:
+            self.floating_picture.title(shown_title(movie) if movie else local(self, "Picture"))
+            background, foreground = gui_pictures.picture_colors(self)
+            self.floating_label.configure(
+                image=image or "",
+                text="" if image else status,
+                background=background,
+                foreground=foreground,
+            )
         self.poster_image = image
         self.poster.configure(image=image or "", text="" if image is not None else status)
 
@@ -1573,14 +1615,8 @@ class CatalogWindow(ttk.Frame):
             number = next(n for n in range(1, len(used) + 2) if n not in used)
         if not options.ask_number:
             return number
-        title = local(self, "Add movie")
-        while True:
-            answer = simpledialog.askinteger(
-                title, local(self, "New number"), parent=self, initialvalue=number, minvalue=1
-            )
-            if answer not in used:
-                return answer
-            messagebox.showerror(title, local(self, "Another movie has this number."), parent=self)
+        answer = gui_commands.ask_number(self, initialvalue=number)
+        return answer[0] if answer else None
 
     def _movie_added(self, number: int, *, run_script: bool = False) -> None:
         """Continue with a media file or the Script Manager, when that is chosen."""
@@ -1870,6 +1906,9 @@ class CatalogWindow(ttk.Frame):
             text=local(self, "Component versions"),
             command=lambda: gui_commands.component_versions(dialog),
         ).grid(row=5, column=0, sticky="w", padx=12, pady=(0, 12))
+        ttk.Button(
+            dialog, text=local(self, "Help"), command=lambda: dialog.event_generate("<F1>")
+        ).grid(row=6, column=0, sticky="w", padx=12, pady=(0, 8))
         close = ttk.Button(dialog, text="Close", command=dialog.destroy)
         close.grid(row=5, column=0, sticky="e", padx=12, pady=(0, 12))
         make_modal(dialog, focus=close)
@@ -1880,26 +1919,12 @@ class CatalogWindow(ttk.Frame):
         if movie is None or not self.service.is_writable:
             return
         title = local(self, "Change Number")
-        number = simpledialog.askinteger(
-            title,
-            f"{shown_title(movie)}\n{local(self, 'New number')}",
-            parent=self,
-            initialvalue=movie.number,
-            minvalue=1,
-        )
-        if number is None or number == movie.number:
+        answer = gui_commands.ask_number(self, initialvalue=movie.number, current=movie.number)
+        if not answer or answer[0] == movie.number:
             return
-        taken = next((item for item in self.service.catalog if item.number == number), None)
-        if taken is not None and not messagebox.askyesno(
-            title,
-            local(self, "{title} has number {number}. Swap the two numbers?").format(
-                title=shown_title(taken), number=number
-            ),
-            parent=self,
-        ):
-            return
+        number, shift = answer
         try:
-            self.service.change_number(movie.number, number, swap=taken is not None)
+            self.service.change_number(movie.number, number, swap=not shift, shift=shift)
         except _SERVICE_ERRORS as error:
             messagebox.showerror(title, local_error(self, error), parent=self)
             return

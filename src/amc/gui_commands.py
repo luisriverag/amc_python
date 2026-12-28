@@ -81,7 +81,12 @@ def display_html(window: CatalogWindow) -> None:
 
 
 def preview_menu(window: CatalogWindow) -> None:
-    menu = tk.Menu(window, tearoff=False)
+    menu = window.html_menu = tk.Menu(window, tearoff=False)
+    menu.add_command(
+        label=local(window, "Copy"),
+        command=lambda: window.html_view.html.selection_manager.copy_selection(),
+    )
+    menu.add_separator()
     menu.add_command(
         label=local(window, "Edit Preview Template…"),
         command=lambda: window.edit_html_template(current=True),
@@ -102,3 +107,159 @@ def preview_menu(window: CatalogWindow) -> None:
         return "break"
 
     window.html_view.html.bind("<Button-3>", popup)
+
+
+def save_catalog(window: CatalogWindow) -> None:
+    """Explicit Save uses the same revision checks as automatic writes."""
+    try:
+        window.service.save()
+        window._save_preferences()
+        window.refresh()
+        window._report_catalog_action("Catalog saved.")
+    except _SERVICE_ERRORS as error:
+        messagebox.showerror(local(window, "Save"), local_error(window, error), parent=window)
+
+
+def stretch_list(window: CatalogWindow) -> None:
+    panes = window.catalog_panes
+    if window.stretched.get() and len(panes.panes()) > 1:
+        window.saved_sash = panes.sashpos(0)
+    window.apply_layout()
+    if not window.stretched.get() and len(panes.panes()) > 1 and window.saved_sash:
+        panes.sashpos(0, window.saved_sash)
+        window._keep_results_visible()
+
+
+def float_picture(window: CatalogWindow) -> None:
+    """Move the selection-following poster out of the details pane."""
+    if window.undocked.get():
+        window.picture_visible.set(True)
+    if window.floating_picture is not None:
+        window.floating_picture.destroy()
+        window.floating_picture = None
+    if window.undocked.get() and window.picture_visible.get():
+        panel = tk.Toplevel(window)
+        panel.transient(window.winfo_toplevel())
+        panel.geometry("340x450")
+        panel.minsize(120, 120)
+        window.floating_picture = panel
+        window.floating_label = tk.Label(panel, anchor="center")
+        window.floating_label.pack(fill="both", expand=True)
+        window.floating_label.bind("<Double-1>", lambda _: window.view_picture())
+
+        def dock() -> None:
+            window.undocked.set(False)
+            float_picture(window)
+
+        panel.protocol("WM_DELETE_WINDOW", dock)
+        panel.bind("<Escape>", lambda _: dock())
+    window.apply_layout()
+
+
+def toggle_picture(window: CatalogWindow) -> None:
+    if window.picture_visible.get():
+        window.stretched.set(False)
+    else:
+        window.undocked.set(False)
+    float_picture(window)
+
+
+def ask_number(
+    window: CatalogWindow, *, initialvalue: int, current: int | None = None
+) -> tuple[int, bool] | None:
+    """Choose a free number or an explicit collision policy, before writing anything."""
+    from tkinter import ttk
+
+    from .gui_common import make_modal
+    from .title_display import shown_title
+
+    used = {m.number: m for m in window.service.catalog}
+    dialog = tk.Toplevel(window)
+    dialog.transient(window.winfo_toplevel())
+    dialog.title(local(window, "Change Number" if current else "Add movie"))
+    body = ttk.Frame(dialog, padding=12)
+    body.pack(fill="both", expand=True)
+    value = tk.StringVar(dialog, str(initialvalue))
+    automatic = tk.BooleanVar(dialog)
+    shift = tk.StringVar(dialog)
+    result = None
+
+    def free() -> None:
+        number = (
+            next(i for i in range(1, len(used) + 2) if i not in used)
+            if window._preferences.options.first_free_number
+            else max(used, default=0) + 1
+        )
+        value.set(str(number))
+        field.focus_set()
+        field.selection_range(0, tk.END)
+
+    if current:
+        ttk.Label(body, text=shown_title(used[current]), wraplength=390).grid(
+            row=0, columnspan=3, sticky="w", pady=(0, 8)
+        )
+    ttk.Label(body, text=local(window, "New number")).grid(row=1, column=0, sticky="w")
+    field = ttk.Spinbox(body, from_=1, to=2147483647, textvariable=value, width=12)
+    field.grid(row=1, column=1, padx=6)
+    ttk.Button(body, text=local(window, "Find free number"), command=free).grid(row=1, column=2)
+    hint = ttk.Label(body, wraplength=390)
+    hint.grid(row=2, columnspan=3, pady=8, sticky="w")
+    options = ttk.Frame(body)
+    options.grid(row=3, columnspan=3, sticky="w")
+    if current:
+        for key, label in (
+            ("swap", "Swap numbers"),
+            ("shift", "Shift numbers to the next free number"),
+        ):
+            ttk.Radiobutton(options, text=local(window, label), variable=shift, value=key).pack(
+                anchor="w"
+            )
+    else:
+        ttk.Checkbutton(
+            body, text=local(window, "Use automatic numbering next time"), variable=automatic
+        ).grid(row=4, columnspan=3, sticky="w")
+
+    def accept() -> None:
+        nonlocal result
+        if ok.instate(["disabled"]):
+            return
+        result = (int(value.get()), shift.get() == "shift")
+        if automatic.get():
+            window._set_options(ask_number=False)
+        dialog.destroy()
+
+    actions = ttk.Frame(body)
+    actions.grid(row=5, columnspan=3, sticky="e", pady=(10, 0))
+    ttk.Button(actions, text=local(window, "Cancel"), command=dialog.destroy).pack(
+        side="left", padx=6
+    )
+    ok = ttk.Button(actions, text=local(window, "OK"), command=accept)
+    ok.pack(side="left")
+
+    def validate(*args: object) -> None:
+        try:
+            number = int(value.get())
+        except ValueError:
+            number = 0
+        collision = number in used and number != current
+        hint.configure(
+            text=(local(window, "Another movie has this number.") + " " + shown_title(used[number]))
+            if collision
+            else ""
+        )
+        if collision and current:
+            options.grid()
+        else:
+            options.grid_remove()
+        allowed = 0 < number <= 2147483647 and (not collision or bool(current and shift.get()))
+        ok.configure(state="normal" if allowed else "disabled")
+
+    value.trace_add("write", lambda *_: shift.set(""))
+    shift.trace_add("write", validate)
+    validate()
+    dialog.bind("<Escape>", lambda _: dialog.destroy())
+    dialog.bind("<Return>", lambda _: accept())
+    make_modal(dialog, focus=field)
+    field.selection_range(0, tk.END)
+    dialog.wait_window()
+    return result

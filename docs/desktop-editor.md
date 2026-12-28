@@ -27,7 +27,9 @@ without replacing your inputs or changing the AMC field definitions.
    for just that field.
 3. Choose a width in characters or **Automatic** to stretch across the
    available space. For multiline text choose a height in lines or **Fit
-   text** to expand with the contents up to 20 lines.
+   text** to expand with the contents up to 20 lines. Use **Fit all widths**
+   or **Fit all heights** to restore automatic sizing in one direction while
+   keeping the other dimension, field order and column count.
 4. Choose **Apply** to remember the layout for catalogs with matching
    field tags and types. **Cancel** restores the starting layout.
 
@@ -55,3 +57,17 @@ changes again during comparison, the review stops and your draft stays open.
 of the catalog in another file. For incompatible changes such as a removed
 movie, a different field schema or a new poster, the editor keeps the
 original draft and offers to save a separate copy.
+
+
+## Set up the movie list
+
+In **Preferences → Movie list**, choose whether the Checked column is visible.
+Hiding it keeps your check marks. **Text limit per cell** shortens long text in
+the list with an ellipsis. Use 0 for the complete text. The editor and catalog
+retain the entire value. Stretch the columns across the window or distribute
+spare space between thumbnails while retaining the chosen image size.
+
+In **Group Options**, ordinary list cleanup keeps Roman numerals so people
+with the same name can be distinguished. **Remove all parentheses, including
+Roman numerals** also removes those suffixes. **Split lists after unclosed
+Roman numerals** lets a malformed suffix such as `(II` end at the next separator.

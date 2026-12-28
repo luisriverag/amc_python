@@ -85,8 +85,39 @@ class LoanManager:
             self.movies.selection_set(present)
             self.movies.see(present[0])
         self.find.trace_add("write", lambda *_args: self.fill_movies())
+        self.dialog.bind("<Control-f>", self.focus_find)
+        self.dialog.bind(
+            "<Command-f>"
+            if self.dialog.tk.call("tk", "windowingsystem") == "aqua"
+            else "<Control-F>",
+            self.focus_find,
+        )
+        self.dialog.bind("<F3>", self.find_next)
+        self.dialog.bind("<Shift-F3>", lambda e: self.find_next(e, -1))
+        self.find_entry.bind("<Return>", self.find_next)
         self.dialog.bind("<Escape>", lambda _event: self.dialog.destroy())
         make_modal(self.dialog, focus=self.find_entry)
+
+    def focus_find(self, event: tk.Event) -> str:
+        self.find_entry.focus_set()
+        self.find_entry.selection_range(0, tk.END)
+        return "break"
+
+    def find_next(self, event: tk.Event | None = None, step: int = 1) -> str:
+        rows = self.movies.get_children()
+        if rows:
+            selected = self.movies.selection()
+            active = self.movies.focus()
+            if active not in selected:
+                active = selected[0] if selected else ""
+            index = rows.index(active) + step if active in rows else (0 if step > 0 else -1)
+            row = rows[index % len(rows)]
+            self.movies.focus(row)
+            self.movies.selection_set(row)
+            self.movies.see(row)
+        else:
+            self.dialog.bell()
+        return "break"
 
     def _build_footer(self) -> None:
         footer = ttk.Frame(self.dialog, padding=(8, 0, 8, 8))
@@ -96,6 +127,7 @@ class LoanManager:
         ttk.Button(footer, text=local(self.window, "Close"), command=self.dialog.destroy).pack(
             side="right", anchor="s"
         )
+        self._button(footer, "Help", lambda: self.dialog.event_generate("<F1>"))
         self.status = ttk.Label(footer, wraplength=300)
         self.status.pack(side="right", padx=12, anchor="s")
 
@@ -123,7 +155,7 @@ class LoanManager:
         table.pack(side="left", fill="both", expand=True)
         return table
 
-    def _button(self, parent: tk.Misc, text: str, command: Callable[[], None]) -> ttk.Button:
+    def _button(self, parent: tk.Misc, text: str, command: Callable[[], object]) -> ttk.Button:
         button = ttk.Button(parent, text=local(self.window, text), command=command)
         button.pack(side="left", padx=(0, 4))
         return button
@@ -142,6 +174,7 @@ class LoanManager:
         ttk.Label(search, text=local(self.window, "Find")).pack(side="left", padx=(0, 6))
         self.find_entry = ttk.Entry(search, textvariable=self.find)
         self.find_entry.pack(side="left", fill="x", expand=True)
+        self._button(search, "Find Next", lambda: self.find_next())
         self.movies = self._table(
             frame, (*_COLUMNS, ("borrower", "Borrower", 160)), selectmode="extended", height=8
         )

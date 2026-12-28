@@ -755,7 +755,7 @@ def structure_summary(
             lines.append(f"List choices removed: {len(field.choices)}")
     lines += [
         f"Movies with a value: {plan.populated}",
-        *([f"Values that will be deleted: {plan.lost}"] if plan.lost else []),
+        *([f"Values that will be deleted: {plan.lost}."] if plan.lost else []),
         f"Blanks filled: {plan.filled}",
         "Saved filters and templates are not rewritten.",
     ]

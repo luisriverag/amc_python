@@ -106,7 +106,7 @@ def option_inputs(field: CustomFieldDefinition, metadata: dict[str, object]) -> 
             _group("List", boxes(name for name in LIST_FLAGS if name != "list_auto_complete"))
             + _box(
                 "list_auto_complete",
-                "Complete while typing (desktop only)",
+                "Complete while typing",
                 options.list_auto_complete,
             )
         )
@@ -277,6 +277,7 @@ def movie_inputs(
     if values.get("custom_revision", revision) != revision:
         # The names of this draft belong to other fields now.
         values = {name: text for name, text in values.items() if not name.startswith("custom_")}
+    complete: set[str] = set()
     parts, lists, index = [], {}, 0
     for field in fields:
         label = field.label
@@ -294,6 +295,8 @@ def movie_inputs(
         listed = ""
         if field.tag in known:
             listed = f"suggest-{name}"
+            if field.options.list_auto_complete:
+                complete.add(listed)
             lists[listed] = known[field.tag][:_LISTED_VALUES]
         if field.kind == "ftBoolean":
             choices = dict.fromkeys(("", "True", "False", field.value, value))
@@ -335,7 +338,7 @@ def movie_inputs(
     if not parts:
         return ""
     parts.append(f"<input type='hidden' name='custom_revision' value='{revision}'>")
-    body = "".join(parts) + suggestion_lists(lists)
+    body = "".join(parts) + suggestion_lists(lists, complete)
     return f"<fieldset><legend>Custom fields</legend>{body}</fieldset>"
 
 

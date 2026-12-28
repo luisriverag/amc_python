@@ -1,6 +1,8 @@
 """Progressive enhancement for the movie form. All fields submit together."""
 
 MOVIE_EDITOR_TEXTS = (
+    "Save",
+    "Discard",
     "Arrange fields",
     "Reset layout",
     "Full width",
@@ -32,6 +34,15 @@ MOVIE_EDITOR_CSS = """
 .editor-form [aria-invalid=true] {outline:2px solid #ad2020;outline-offset:1px}
 .editor-form [role=tabpanel] label:has(textarea) {grid-column:1/-1}
 .editor-form [role=tabpanel] textarea {min-height:8rem}
+.editor-actions:has(.editor-traversal) {flex-wrap:wrap}
+.editor-traversal,.traversal-choice div {display:flex;flex-wrap:wrap;gap:.45rem;align-items:center}
+.editor-traversal a,.traversal-choice button {border:1px solid var(--line);border-radius:.4rem;padding:.5rem .65rem;color:var(--accent);background:var(--paper);font-weight:600;min-height:44px;display:inline-flex;align-items:center}
+.editor-traversal a:hover,.traversal-choice button:hover {background:var(--tint)}
+.editor-traversal a[rel=prev]::before {content:"←";margin-right:.4rem}
+.editor-traversal a[rel=next]::after {content:"→";margin-left:.4rem}
+.traversal-choice {max-width:min(28rem,95vw);background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:.75rem}
+.traversal-choice::backdrop {background:#1237}
+.traversal-choice button:first-child {background:var(--accent);color:white}
 .editor-actions kbd {font:inherit;font-size:.8rem;opacity:.9}
 @media(max-width:650px) {
   .movie-tabs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -260,4 +271,78 @@ MOVIE_EDITOR_SCRIPT = """
       if (!event.repeat) form.requestSubmit(save);
     }
   });
+"""
+
+EDITOR_TRAVERSAL = """
+function editorTraversal(form, nav, editor, move) {
+  if (!nav) return;
+  form.querySelector(".editor-actions").append(nav);
+  nav.addEventListener("click", event => {
+    const link = event.target.closest("a[rel]");
+    if (!link || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    event.preventDefault();
+    if (!editor.dirty()) return move(link,false);
+    const dialog = document.createElement("dialog");
+    dialog.className = "traversal-choice";
+    const title = document.createElement("h2");
+    title.textContent = say("Unsaved changes");
+    dialog.setAttribute("aria-label", title.textContent);
+    const movie = document.createElement("p");
+    movie.textContent = form.dataset.displayTitle;
+    const buttons = document.createElement("div");
+    for (const action of ["Save","Discard","Cancel"]) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = say(action);
+      button.onclick = () => {
+        dialog.close();
+        if (action !== "Cancel") move(link, action === "Save");
+      };
+      buttons.append(button);
+    }
+    dialog.append(title,movie,buttons);
+    dialog.onclose = () => dialog.remove();
+    document.body.append(dialog);
+    dialog.showModal();
+  });
+}
+
+async function submitMovieDraft(form) {
+  const values = new URLSearchParams(new FormData(form));
+  form.inert = true;
+  try {
+    const response = await fetch(form.action,{method:"POST",
+      headers:{"X-AMC-Inline":"1","X-AMC-Dock":"1"},body:values,redirect:"error"});
+    if (!response.ok) {
+      const doc = new DOMParser().parseFromString(await response.text(),"text/html");
+      throw Error(doc.querySelector("[role=alert]")?.textContent || say("Could not save changes"));
+    }
+    const result = await response.json();
+    if (!result.saved) throw Error(say("Could not save changes"));
+    return result;
+  } finally { form.inert = false; }
+}
+
+function standaloneEditor(finder) {
+  const form = finder.form;
+  const editor = setupMovieForm(finder);
+  const nav = document.querySelector(".editor-traversal");
+  editorTraversal(form,nav,editor,async (link, save) => {
+    if (save && !form.reportValidity()) return;
+    try {
+      if (save) await submitMovieDraft(form);
+      editor.dispose();
+      location.assign(link.href);
+    } catch (error) {
+      let warning = form.querySelector(".editor-actions [role=alert]");
+      if (!warning) {
+        warning = document.createElement("span");
+        warning.setAttribute("role","alert");
+        form.querySelector(".editor-actions").append(warning);
+      }
+      warning.textContent = error.message;
+      warning.scrollIntoView({block:"nearest"});
+    }
+  });
+}
 """

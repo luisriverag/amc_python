@@ -2,16 +2,65 @@
 
 <img src="src/amc/assets/amc-python.png" alt="AMC Python logo" width="96" height="96">
 
-AMC Python is a cross-platform movie catalog inspired by
-[Ant Movie Catalog](https://antp.be/software/moviecatalog). Manage movies,
-editions, loans and artwork on the desktop, browse or edit in a browser,
-or automate catalog work with the CLI, REST API or optional MCP server.
+AMC Python is a cross-platform port of [Ant Movie Catalog](https://antp.be/software/moviecatalog).
+Open a copy of your `.amc` collection on Windows, macOS or Linux, edit it in
+a browser on your home network, or automate it from the command line.
+Bring along your linked posters, custom fields, Extras and HTML templates.
 
-[First catalog](docs/getting-started.md) · [Migrate from AMC](docs/getting-started.md#import-an-existing-collection) · [Everyday tasks](docs/workflows.md) · [All documentation](docs/README.md)
+[Desktop downloads](#download-packages) · [Run from source](#quick-start) · [Docker on your LAN](#run-the-web-editor-on-a-home-network) · [Migrate a catalog](docs/getting-started.md#import-an-existing-collection) · [Port mapping](#port-progress) · [All guides](docs/README.md)
 
-The [stable desktop downloads](#download-packages) are version **0.9.3**.
-The source checkout reports **0.9.5rc3** and includes [unreleased changes](CHANGELOG.md#unreleased).
-Use the source instructions for the latest web editor.
+**Which build do I need?** The stable desktop packages are **0.9.3**.
+This page describes **main** (`0.9.5rc3`), including [changes since the last release](CHANGELOG.md#unreleased).
+For the latest web workspace, run from source or rebuild the Docker service after pulling.
+
+> [!CAUTION]
+> Back up the catalog and its picture folders before testing the port.
+> Work on a copy. Confirmed edits can write immediately. Check the
+> [compatibility matrix](docs/compatibility.md) before moving your only collection.
+
+## Choose how to work
+
+| Interface | What you can do |
+| --- | --- |
+| [Desktop](docs/gui.md) · `amc-gui` | Switch between Table, Details, Poster, Thumbnails and a live AMC HTML template. Review imports row by row, repair picture links, manage loans, run scripts and customize shortcuts. |
+| [Web workspace](docs/web.md#catalog-workspace) · `amc-web` | Browse groups, dock the movie editor beside the list, paste artwork, edit a selection, compare catalogs and undo individual field changes. Configure reader and editor access separately. |
+| [Phone and tablet](docs/web-mobile.md) | Switch to a compact movie list, save a screen profile and use touch controls. On supported browsers over HTTPS, [install the web app](docs/web.md#install-and-share) or [scan a barcode](docs/web.md#barcode-search-and-offline-copies) to search media labels. The app needs the server online. |
+| [Command line](docs/cli-examples.md) · `amc` | Inspect an old catalog, scan media folders, merge imports, find duplicates, export checked movies and automate backups. Use [JSON output and exit codes](docs/cli.md) in scripts. |
+| [REST API v1](docs/web.md#http-api) | Discover routes at `/api/v1/openapi.json`. Use a bearer token for movie and picture writes, staged imports, scoped exports and backup management. |
+| [Model Context Protocol](docs/mcp.md) · `amc-mcp` | Install the optional `mcp` extra to connect a client over stdio or loopback HTTP SSE. Search movies, record loans, preview OMDb changes and export data. Connected clients can modify the catalog. |
+
+### Coming from Ant Movie Catalog?
+
+Start with [where familiar commands moved](docs/familiarity.md). For example,
+to order *Episode 2* before *Episode 10*, choose **Preferences → Displayed title**
+on desktop or [**Preferences → Catalog page**](docs/web-natural-order.md) in the browser.
+
+- **Build a collection.** [Import media](docs/gui.md#import-media-files), combine multipart movies, link or embed covers, and keep editions and supplementary files together. [Review the results](docs/workflows.md) before merging another collection.
+- **Work through a list.** In the web editor, [dock the form](docs/web-clipboard.md), [apply batch changes](docs/web-batch.md) or [edit a script or HTML template](docs/web-source-editing.md). Use [printable reports](docs/web.md#printable-reports) for a paper copy.
+- **Share and recover.** Configure [private access](docs/web.md#private-catalogs-and-reader-accounts), switch between [approved catalog files](docs/web-history.md), [compare two copies](docs/web-sync-review.md) and [review or undo changes](docs/web-maintenance.md).
+- **Personalize the browser.** Choose light or dark mode, [save settings by device](docs/web-preferences.md), adjust [keyboard and touch controls](docs/web-accessibility.md) and [picture defaults](docs/web-picture-settings.md). Use [Bugs](docs/web.md#bugs-and-diagnostics) to investigate problems.
+
+## Quick start
+
+With a [desktop package](#download-packages), choose **File → New Catalog**,
+save as `movies.json` for Unicode titles and choose **Add Movie**.
+
+From a checkout, use Python 3.10 or newer. The desktop requires Tk
+([Linux installation](docs/gui.md#tk-installation)). In a fresh working directory
+at the repository root, run the following with a new catalog filename.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate  # Windows PowerShell: .venv\Scripts\Activate.ps1
+python -m pip install -e .
+amc -c movies.json add "The Apartment" --year 1960 --director "Billy Wilder"
+amc -c movies.json search Wilder
+```
+
+Open the same file with `amc -c movies.json gui` or run
+`amc-web movies.json --host 127.0.0.1` and visit <http://127.0.0.1:6910/>.
+This starts a local read-only browser. Follow [Enable browser editing](docs/web.md#enable-browser-editing)
+to allow changes. Omitting `--host` exposes the service on all interfaces.
 
 ## Run the web editor on a home network
 
@@ -30,12 +79,67 @@ the checkout's private `.env` or asks once. Later starts use `docker compose up`
 For an existing installation, follow [update and troubleshooting](docs/deployment.md#update-an-existing-lan-editor).
 The default Compose service without editor configuration is read-only.
 
-[Mobile movie list](docs/web-mobile.md) ·
-[Phone and tablet layouts](docs/web-preferences.md#set-up-a-phone-and-a-desktop) ·
-[Transfer settings](docs/web-preferences.md#transfer-settings) ·
-[Picture defaults](docs/web-picture-settings.md) ·
-[Search links](docs/web-search-sites.md) ·
-[Bundled scripts](docs/deployment.md#bundled-scripts-in-the-editor)
+Keep relative poster paths intact by placing the catalog, its `.amc_pics`
+folder and `Template/` together in the mounted directory.
+See [picture folders](docs/web.md#pictures-in-other-folders) and
+[bundled scripts](docs/deployment.md#bundled-scripts-in-the-editor).
+
+## Port progress
+
+The port tracks the original Delphi source, the commands people use and
+the files that survive a round trip. Each answers a different question.
+
+| Evidence | What it covers |
+| --- | --- |
+| [Source inventory](docs/upstream/source-inventory.md) · [archive comparison](docs/upstream/archive-provenance.md) | **847 retained files** across the original and companion trees. The [file ledger](docs/upstream/retained-files.tsv) maps 129 paths to Python subsystems, records 449 omissions and keeps 269 as references. |
+| [Interface checklist](docs/upstream/interface-checklist.tsv) | **1,760 entries across 54 forms**. Follow a Delphi object or handler to its Python equivalent, desktop and web status, test references and known differences. Repeated menus and toolbar buttons can call the same command. |
+| [Collector tasks](docs/V1_PLAN.md#collector-tasks) · [original interface crosswalk](docs/V1_PLAN.md#original-interface-crosswalk) | **56 tasks** connect the forms and **86 main-window actions** to user goals and acceptance checks. The [preferences comparison](docs/web-preferences-audit.md) explains where settings live. |
+
+After grouping repeated commands and excluding inapplicable entries and
+upstream stubs, **49 of 941 distinct controls are missing on the desktop and 0 on the web**
+according to the [checklist definitions](docs/ROADMAP.md#original-amc-42-interface-parity).
+The web column also contains **471 entries marked Different** and **9 marked Desktop only**.
+Those are entry counts. A browser alternative can still take more steps or
+offer fewer choices. For example, the browser
+uses approved server folders for [artwork repair](docs/web-picture-settings.md).
+[Duplicate review](docs/web.md) lets you compare fields, preview a merge and
+confirm which copies to archive.
+
+<details>
+<summary>Original implementation checklist</summary>
+
+**92% — 44 of 48 implementation-plan checklist items complete**
+
+`████████████████████████████████████████████░░░░` **44 / 48**
+
+Each item has equal weight. For release readiness, follow the
+[1.0 delivery plan](docs/V1_PLAN.md) and [open work](docs/ROADMAP.md#what-is-still-missing).
+The bar tracks the [original plan](docs/IMPLEMENTATION_PLAN.md) separately from feature coverage.
+
+</details>
+
+## Catalog and script compatibility
+
+**Catalogs.** The [native reader](docs/data-formats/native-amc.md) covers AMC 1.0 through 4.2.
+Native writes target AMC 4.2. [Windows reopen tests](tests/fixtures/README.md#amc-4232-fixture-capture-and-reopen-test)
+cover specific Windows-1252 files in AMC 4.2.3.2 beta. For titles outside that
+encoding use [UTF-8 JSON](docs/data-formats/json-v1.md). See the [format matrix](docs/compatibility.md)
+for XML, CSV and interchange limits.
+
+**Scripts.** The [Pascal interpreter](docs/cli.md#writing-and-testing-scripts)
+reads `.ifs` scripts and shared `.pas` units at runtime. Preview changes in the
+[desktop](docs/gui.md#amc-script-manager) or [browser Script Manager](docs/web.md#browser-script-manager).
+Provider support depends on the script, host calls and site responses.
+Live requests require explicit permission for the relevant HTTPS hosts.
+
+The [installer script sweep](docs/v1-native-and-scripts.md#installer-script-audit)
+covered all 242 scripts. It returned 105 previews, reached 116 unrecorded
+requests, and stopped at 21 other places. Focused offline tests ran 174
+original scripts, including 130 successful local workflows or recorded lookups.
+The [per-script ledger](docs/script-results-v1.tsv) records
+the tested workflows, no-match cases, and dated live results.
+See the [verified script set](docs/v1-native-and-scripts.md#verified-v1-script-set)
+and [distribution notices](THIRD_PARTY_NOTICES.md) for what ships.
 
 ## Download packages
 
@@ -62,277 +166,6 @@ For installation instructions and offline Python bundles, see the
 [Help → Check for Updates](docs/packages.md#check-for-updates). The optional
 [AMC Extras bundle](docs/packages.md#optional-amc-extras-bundle) contains the same verified maintenance scripts
 that ship with the native installers.
-
-## Quick start
-
-**Desktop** — Install a package above. Choose **File → New Catalog**,
-save as `movies.json` for Unicode titles, then choose **Add Movie**.
-Confirmed edits save immediately. See [selection and shortcuts](docs/gui.md#selection-and-catalog-shortcuts).
-
-**From source** — Use Python 3.10 or newer. In the repository root, run
-
-```console
-python -m venv .venv
-source .venv/bin/activate  # Windows PowerShell: .venv\Scripts\Activate.ps1
-python -m pip install -e .
-amc -c movies.json add "The Apartment" --year 1960 --director "Billy Wilder"
-amc -c movies.json list
-```
-
-The first modifying command creates `movies.json`; later commands load and update
-that file. Use `amc COMMAND --help` for command-specific options. For importing an
-existing collection, choosing a format, and running the graphical interfaces, see
-the [getting-started guide](docs/getting-started.md). The
-[documentation index](docs/README.md) links the user, contributor, and compatibility
-references.
-
-> [!CAUTION]
-> This project is a prototype. Keep the source catalog and a separate backup while
-> evaluating it. Start with the [migration guide](docs/getting-started.md#import-an-existing-collection).
-> AMC 4.2 export was verified with AMC 4.2.3.2 beta on Windows-1252.
-
-### Compatibility at a glance
-
-- New catalogs default to native AMC 4.2. Existing JSON catalogs stay editable.
-  Choose JSON for text outside Windows-1252. Keep a working copy when testing
-  interchange. [Native fixture results](tests/fixtures/README.md#amc-4232-fixture-capture-and-reopen-test)
-  cover specific files, encodings and versions.
-- The [installer script sweep](docs/v1-native-and-scripts.md#installer-script-audit)
-  covered all 242 scripts. It returned 105 previews, reached 116 unrecorded
-  requests, and stopped at 21 other places. Focused offline tests ran 174
-  original scripts, including 130 successful local workflows or recorded lookups.
-  The [per-script ledger](docs/script-results-v1.tsv) records
-  the tested workflows, no-match cases, and dated live results.
-  See the [verified v1 script set](docs/v1-native-and-scripts.md#verified-v1-script-set)
-  and [distribution notices](THIRD_PARTY_NOTICES.md) for support and redistribution.
-- See the [compatibility matrix](docs/compatibility.md) for tested features
-  and the [1.0 delivery plan](docs/V1_PLAN.md) for proposed work.
-
-For porting work, the checked-in Delphi snapshot is treated as the user-designated
-authoritative source baseline. Both publisher downloads match the recorded
-archive digests and all 847 retained source files. See the
-[archive provenance record](docs/upstream/archive-provenance.md).
-
-## Port progress
-
-**92% — 44 of 48 implementation-plan checklist items complete**
-
-`████████████████████████████████████████████░░░░` **44 / 48**
-
-This measures the original port checklist only. The [collector tasks](docs/V1_PLAN.md#collector-tasks) track readiness for 1.0 separately.
-The bar counts checked items in the [implementation plan](docs/IMPLEMENTATION_PLAN.md).
-Each task counts once, and the percentage is rounded. A task is checked when its
-tests, documentation, and required compatibility evidence are complete. For
-feature-level support and tested AMC versions, see the
-[compatibility matrix](docs/compatibility.md) and [port audit](docs/PORT_AUDIT.md).
-
-## Install and use
-
-```console
-python -m pip install -e .
-amc -c movies.json import-xml MyCatalog.xml
-amc -c movies.json import additional.csv
-amc -c movies.json import additional.json --collision skip --metadata keep
-amc -c movies.json import legacy.amc  # read-only conversion; source is untouched
-amc -c movies.json import legacy.amc --native-encoding cp1251
-amc -c movies.json import legacy.amc --max-input-bytes 1073741824 --max-movies 100000
-amc -c movies.json import-media Movie.mkv Trailer.wav
-amc -c movies.json import-media MediaFolder/ --recursive
-amc -c movies.json import-media MediaFolder/ --max-depth 2
-amc -c movies.json import-media MediaFolder/ --merge-parts
-amc -c movies.json import-media MediaFolder/ --import-pictures embed
-amc -c movies.json import-media MediaFolder/ --extract defer
-amc -c movies.json import-media MediaFolder/ --extensions default --title-filter-regex '1080p'
-amc -c movies.json import-media MediaFolder/ --recursive --extensions mkv,mp4,wav
-amc -c movies.json import-media MediaFolder/ --recursive --progress
-amc -c movies.json add "The Apartment" --year 1960 --director "Billy Wilder"
-amc -c movies.json list
-amc -c movies.json list --json
-amc -c movies.json search Wilder
-amc -c movies.json search Wilder --field director
-amc -c movies.json search Wilder --field director --whole-field
-amc -c movies.json search Wilder --reverse
-amc -c movies.json remove 2
-amc -c movies.json edit 1 --title "The Apartment" --year 1960
-amc -c movies.json edit 1 --set 'rating=8.5' --set 'checked=true'
-amc -c movies.json export-xml MyCatalog.xml
-amc -c movies.json export-xml MyCatalog.xml --scope checked
-amc -c movies.json export-xml MyCatalog.xml --sort-by year --sort-reverse
-amc -c movies.json export-csv movies.csv
-amc -c movies.json export-html movies.html
-amc -c movies.json export-html movies.html --template template.html
-amc -c movies.json export-html movies.html --row-template movie-row.html
-amc -c movies.json export-html-template movies.html --full-template full.html --individual-template item.html
-amc -c movies.json export-amc movies.amc
-amc -c movies.json export-amc movies.amc --max-output-bytes 104857600
-amc -c movies.json picture-set 12 cover.jpg --embed
-amc -c movies.json picture-set 12 cover.jpg --embed --crop 10,10,300,450
-amc -c movies.json picture-set-many --assign 12=cover12.jpg --assign 13=cover13.jpg --embed
-amc -c movies.json picture-export 12 exported-cover.jpg
-amc -c movies.json picture-clear 12
-amc -c movies.json picture-clear 12 13 14
-amc -c movies.json stats
-amc -c movies.json stats --json
-amc -c movies.json duplicates --json
-amc -c movies.json renumber
-amc -c movies.json renumber --order title --start 1
-amc -c movies.json backup movies.backup.json
-amc -c movies.json restore movies.backup.json
-amc -c movies.json loan-out 12 "Sam Bell"
-amc -c movies.json loan-in 12
-amc -c movies.json loan-out 12 "Sam Bell" --include-media-label
-amc -c movies.json loan-out 12 "Sam Bell" --include-native-number
-amc -c movies.json loan-history --json
-amc -c movies.json loan-history-export "Loans history.csv"
-amc -c movies.json borrower-add "Sam Bell"
-amc -c movies.json borrowers
-amc -c movies.json gui
-amc-web movies.json --host 127.0.0.1
-amc inspect movies.json --json
-amc validate movies.json
-amc inspect-script scripts/provider.ifs
-amc list-scripts scripts/
-amc -c movies.json imdb-lookup 12 --api-key "$OMDB_API_KEY"
-amc -c movies.json imdb-lookup 12 --api-key "$OMDB_API_KEY" --apply
-```
-
-The desktop interface requires Tk. Tk ships with the official Windows and macOS
-Python installers, but many Linux distributions package it separately; on
-Debian/Ubuntu install it with `sudo apt install python3-tk` before running
-`amc-gui` or `amc gui`. `python3-tk` is an operating-system package rather than a
-Python distribution, so it cannot correctly be declared as a wheel dependency.
-The built wheel exposes both `amc` and `amc-gui`, and the packaging check imports
-`tkinter` and `amc.gui` from an isolated wheel installation.
-
-The JSON representation is UTF-8, human-readable, versioned, and written
-atomically. Catalog metadata is validated as finite JSON data and isolated from
-caller-owned mutable objects. Import accepts both attribute-based AMC XML and element-based exports.
-Unknown XML attributes and elements are retained in each movie's `extras` mapping.
-Catalog owner/contact properties and custom-field definitions are also retained, so
-these supported structures are not discarded during XML/JSON conversion. Structured
-movie extras that XML cannot represent losslessly are rejected instead of flattened.
-AMC 4.2 writer, composer, certification, media file path, user rating, and color
-tag values are modeled directly and round-trip through native, JSON, XML, and CSV.
-The internal JSON v1 contract and compatibility policy are documented in
-[`docs/data-formats/json-v1.md`](docs/data-formats/json-v1.md).
-
-CSV files can also be used as input (`-c movies.csv`) or exported for spreadsheet
-editing. Headers may use Python field names (`original_title`) or AMC names
-(`OriginalTitle`), and a UTF-8 byte-order mark is emitted for Excel compatibility.
-The generic `import` command merges JSON, XML, or CSV input and automatically
-renumbers duplicate movie numbers by default. Use `--collision error`, `skip`,
-`replace`, or `renumber` to select movie-number behavior, and `--metadata error`,
-`keep`, `replace`, or `namespace` for conflicting catalog metadata. `namespace`
-stores each complete incoming metadata object under a deterministic
-`amc_python_merge_namespaces.import_N` key. Failed `error` merges leave
-the in-memory destination unchanged. JSON, XML, and CSV output files are replaced
-atomically so a failed write does not truncate an existing catalog.
-HTML export produces a dependency-free, self-contained table and escapes all
-catalog text. A bounded UTF-8 template may contain exactly one `{{MOVIES}}` marker;
-a bounded row template supports escaped uppercase modeled-field markers such as
-`{{NUMBER}}`, `{{ORIGINAL_TITLE}}`, and `{{DESCRIPTION}}`, plus
-`{{DISPLAY_TITLE}}`. The desktop, web catalog and `export-html-template` also
-fill original AMC templates. CSV and SQL exports can include chosen fields.
-`import-media` records portable path/name/extension/size facts. PCM WAV,
-FLAC, AIFF/AIFF-C, MP3, MP4/M4A/MOV, and OGG Vorbis files also provide
-duration and bitrate using only Python's standard library — WAV and
-uncompressed AIFF bitrate come from the PCM format; FLAC, compressed
-AIFF-C, and MP3 without a parsed Xing/VBRI header use an average bitrate
-computed from file size and duration; MP3 duration comes from its first
-MPEG frame header; MP4 duration comes from the ISOBMFF `moov`/`mvhd` box
-(movie-level only), and MP4 video tracks also give resolution, frame rate
-and codec; OGG comes from the Vorbis identification header and
-the stream's last granule position. AIFF's sample rate is decoded from
-its 80-bit extended float without the deprecated, Python-3.13-removed
-`aifc` module. For other video
-formats, **Tools → Rescan Media** on the desktop can use FFprobe. Directory expansion is deterministic,
-opt-in recursive with an optional `--max-depth` level cap, optionally
-extension-filtered (`--extensions default` selects a shared common-video
-set), and bounded to 100,000 files per invocation. `--merge-parts`
-combines adjacent, same-directory `CD1`/`CD2`-style files into one movie
-entry, summing length/size and averaging bitrate the way upstream does;
-`--import-pictures link|embed` attaches a same-stem or configured
-folder-image poster; `--extract full|defer|skip` controls how much media
-metadata is read immediately versus deferred or skipped; and
-`--title-filter-regex` strips matching text from a filename-derived
-title. `--progress` reports inspection progress to stderr for large
-trees; the catalog is only written after every file is inspected, so
-interrupting the command at any point leaves it untouched.
-Use `inspect-script` and `list-scripts` to read legacy `.ifs` metadata.
-The [script runner](docs/cli.md#safety-sensitive-commands) previews changes made
-by supported Pascal scripts before applying them. AMC Python interprets
-`.ifs` files and their shared `.pas` units from disk on each run. You can try
-new scripts and updated versions without rebuilding AMC Python. A script can
-run when its Pascal syntax, AMC host calls, and provider workflow are supported.
-The installer scripts are the compatibility test baseline. The runner can replay
-recorded web responses or use opt-in HTTPS access to explicitly allowed hosts.
-The CLI, desktop and web catalog support [selected file inputs and ZIP exports](docs/cli.md#script-file-inputs-and-exports)
-for supported XML, text and artwork workflows. Desktop publisher updates can
-install [missing companion units](docs/gui.md#amc-script-manager)
-privately for the reviewed revision. The installers include the maintenance
-scripts verified for packaging. Support for the remaining
-installer scripts and provider workflows is tracked in the
-[roadmap](docs/ROADMAP.md#full-script-compatibility). For AMC's original reference
-and local validation commands, see [Writing and testing scripts](docs/cli.md#writing-and-testing-scripts).
-
-`list`, `search`, `stats`, and `duplicates` accept `--json` for stable
-machine-readable output. Duplicate groups use normalized display title plus year;
-untitled entries are excluded. `search` matches a fixed set of common fields by
-default; `--field NAME` restricts matching to one field, `--whole-field`
-requires an exact match instead of a substring, and `--reverse` returns
-movies that do *not* match. Every `export-*` command accepts
-`--scope {all,checked}` (default `all`) and `--sort-by FIELD
-[--sort-reverse]` (up to three fields) to select and order which movies are written without
-changing the catalog's own saved order.
-The output shapes and stable exit statuses are documented in the
-[`command-line contract`](docs/cli.md).
-`backup` and `restore` validate the source catalog, copy its original bytes through
-an fsynced temporary file, validate those exact copied bytes, and atomically replace
-the destination only on success.
-Native `export-amc` also preserves an existing destination as a sibling `.bak`
-file before installing the fully serialized replacement. Both backup and catalog
-replacement use same-directory temporary files; a serialization or backup-copy
-failure leaves the existing catalog unchanged. On POSIX systems, the parent
-directory is fsynced after each replacement so the renamed entries are durable;
-Python cannot obtain an equivalent directory handle on Windows.
-`edit --set FIELD=JSON` can update any modeled field except the catalog number and
-applies the same type/range validation as JSON loading before saving.
-
-The optional desktop interface uses Python's built-in Tk toolkit. It provides a
-searchable, sortable and grouped movie list (Table/Details/Poster/Thumbnails/HTML
-layouts — HTML renders the selected movie live through a chosen Ant Movie
-Catalog template, via the `tkinterweb` dependency), file import/export with
-saved export settings, row-by-row import review, validated backup/restore, loans,
-statistics charts, pictures, Extras, custom fields, scripts, changeable shortcuts
-and catalog review tools. Setup, supported workflows, and explicit limitations are
-documented in the [desktop guide](docs/gui.md).
-
-## Web, API, MCP, and Docker
-
-| Use | Current support |
-| --- | --- |
-| [Web catalog](docs/web.md) | Start with `amc-web movies.json --host 127.0.0.1`. Anonymous browsing includes search, filters, groups, table, posters and statistics charts. Optional authenticated editing covers movies, Extras, custom fields, loans, pictures, imports, exports, scripts, backups, duplicates, and selective OMDb updates. |
-| [REST API v1](docs/web.md#http-api) | Discover routes at `/api/v1/openapi.json`. Reads are public by default. [Private mode](docs/web.md#private-catalogs-and-reader-accounts) requires sign-in. Use the editor bearer token for movie and picture writes, import previews and commits, scoped exports, and backup management. |
-| [MCP](docs/mcp.md) | Install the `mcp` extra and run `amc-mcp` over stdio or loopback HTTP SSE. Clients can search, edit, record loans, preview OMDb changes, and export catalogs. |
-| [Docker](docs/deployment.md) | Compose defaults to read-only access. The [private editor](docs/deployment.md#docker-compose-editor) binds to loopback by default or to the configured LAN address. Use the [Cosign-verified release image](docs/deployment.md#tagged-container-images) or build from source. |
-
-## Current development priorities
-
-See the [development verification report](docs/verification-0.9.2.md) for
-what has been tested and the [unattended backlog](docs/ROADMAP.md#work-that-can-proceed-unattended)
-for open implementation tasks.
-
-The [1.0 delivery plan](docs/V1_PLAN.md) sets the order. First prove that catalog edits, backups and
-recovery preserve user data. In parallel, reproduce performance and script
-results and check the most important desktop and web commands.
-
-The [proposed sequence](docs/V1_PLAN.md#sequence-and-dependencies) groups
-short milestones into fewer public builds. The [roadmap](docs/ROADMAP.md)
-lists [what is still missing](docs/ROADMAP.md#what-is-still-missing)
-and keeps the workflow and script inventories.
-
-See the [changelog](CHANGELOG.md) for shipped features and the
-[UI/UX audit](docs/ui-ux-audit.md) for outstanding platform checks.
 
 ## Development
 

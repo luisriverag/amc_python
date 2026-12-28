@@ -136,11 +136,13 @@ function editCatalogCell(row, cell = row?.querySelector("td[data-cell=title]") |
         body:new URLSearchParams({csrf:batchForm.elements.csrf.value,
           revision:row.dataset.dropRevision, [field]:input.value})
       });
-      if (response.ok && response.headers.get("content-type")?.startsWith("application/json") &&
-          (await response.json()).saved === true) {
+      if (response.ok && response.headers.get("content-type")?.startsWith("application/json")) {
+        const result = await response.json();
+        if (result.saved !== true || !result.revision) throw Error();
+        batchForm.refreshMovie(number,result.revision);
         window.removeEventListener("beforeunload", warn);
         const url = new URL(location.href);
-        url.hash = "movie-" + number;
+        url.hash = row.querySelector("a[id^=movie-]")?.id || "movie-" + number;
         history.replaceState(history.state, "", url);
         location.reload();
         return;

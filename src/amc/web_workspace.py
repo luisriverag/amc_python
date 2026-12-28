@@ -769,7 +769,13 @@ function setupPreview(split) {
     panel.inert = false;
     const target = new URL(link.href);
     const number = target.searchParams.get("preview");
-    if (panel.dataset.number === number) return;
+    if (panel.dataset.number === number) {
+      if (!link.hasAttribute("aria-current")) {
+        for (const other of table.querySelectorAll("[aria-current]")) other.removeAttribute("aria-current");
+        link.setAttribute("aria-current","true");
+      }
+      return;
+    }
     const controller = new AbortController();
     pending = controller;
     panel.setAttribute("aria-busy", "true");

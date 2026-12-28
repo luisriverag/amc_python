@@ -50,7 +50,10 @@ def test_inline_edit_respects_permissions_validation_and_revision(service):
         assert post(editor, "oops")[0] == 422
         assert service.path.read_bytes() == before
         status, _, body = post(editor, "2019")
-        assert status == 200 and json.loads(body) == {"saved": True}
+        assert status == 200 and json.loads(body) == {
+            "saved": True,
+            "revision": movie_revision(load(service.path).get(1)),
+        }
         saved = service.path.read_bytes()
         status, _, body = post(editor, "2020")
         assert status == 422 and b"This movie changed after the form was opened" in body
@@ -81,6 +84,7 @@ def test_inline_keyboard_and_gallery(service):
         page.locator("[name=secret]").press("Enter")
         page.wait_for_url(base + "/")
         page.goto(base + "/?columns=title,year&q=Film")
+        page.locator("[name=select_1]").check()
         page.locator("#movie-1").press("Shift+F2")
         editing = page.locator(".cell-form input")
         assert editing.input_value() == "Film one"
@@ -97,4 +101,12 @@ def test_inline_keyboard_and_gallery(service):
         assert "q=Film" in page.url
         assert load(service.path).get(1).year == 2024
         assert page.locator("#movie-1").inner_text() == "Film one"
+        assert page.locator("[name=select_1]").is_checked()
+        # A change made outside this tab must still invalidate the selection.
+        external = CatalogService(service.path)
+        movie = external.catalog.get(1)
+        movie.year = 2025
+        external.replace(1, movie)
+        page.reload()
+        assert not page.locator("[name=select_1]").is_checked()
         browser.close()

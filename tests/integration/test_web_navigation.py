@@ -198,3 +198,47 @@ def test_overlapping_categories_have_one_shared_selection(workspace):
         )
         == 1
     )
+
+
+def test_selection_follows_filter_across_view_changes(workspace):
+    page, base = workspace
+    page.goto(base + "/?size=25")
+    page.locator("[name=select_2]").check()
+    count = page.locator("#batch-count")
+    for query in (
+        "size=25&sort=title&desc=1&sort2=year",
+        "widths=title:310&columns=number,title",
+        "group=Category&group_closed=1",
+        "layout=Posters",
+    ):
+        page.goto(base + "/?" + query)
+        assert count.inner_text() == "1 selected"
+    page.goto(base + "/?q=Film")
+    assert count.inner_text() == "0 selected"
+    page.goto(base + "/")
+    assert page.locator("[name=select_2]").is_checked()
+
+
+@pytest.mark.parametrize(
+    "layout,forward,back", [("Table", "Down", "Up"), ("Posters", "Right", "Left")]
+)
+def test_keyboard_range_extends_and_shrinks_across_pages(workspace, layout, forward, back):
+    page, base = workspace
+    page.goto(base + "/?size=25&layout=" + layout)
+    page.locator("[name=select_1]").check()
+    page.locator("#movie-24").focus()
+    count = page.locator("#batch-count")
+    for number, key, total in (
+        (25, forward, 3),
+        (26, forward, 4),
+        (27, forward, 5),
+        (26, back, 4),
+        (25, back, 3),
+        (24, back, 2),
+        (23, back, 3),
+    ):
+        page.keyboard.press("Shift+Arrow" + key)
+        page.locator(f"#movie-{number}:focus").wait_for()
+        assert count.inner_text() == f"{total} selected"
+    assert page.locator("[name=select_1]").is_checked()
+    assert not page.locator("[name=select_25]").is_checked()

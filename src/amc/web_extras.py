@@ -205,7 +205,12 @@ def _suggestions(service: CatalogService, lists: SuggestionLists) -> str:
         {
             f"suggest-{field}": suggested_values(lists, service.catalog, f"extra:{field}")
             for field in SUGGESTED_EXTRA_FIELDS
-        }
+        },
+        {
+            f"suggest-{field}"
+            for field in SUGGESTED_EXTRA_FIELDS
+            if lists.get(f"extra:{field}").auto_complete
+        },
     )
 
 
@@ -607,14 +612,16 @@ def sort_result(
 TRANSFER_TEXTS = ("Select at least one Extra.", "Copied Extras", "Browser storage is unavailable.")
 
 TRANSFER_SCRIPT = r"""
-(() => {
-  const panel = document.querySelector("[data-transfer-extras]");
+function setupExtras(root) {
+  const keys=root.closest("dialog") || root;
+  keys.onkeydown=null;
+  const panel = root.querySelector("[data-transfer-extras]");
   if (!panel) return;
   panel.hidden = false;
   const key = "amc-extra-source";
   const paste = panel.querySelector("button[value=paste]");
   const message = panel.querySelector("[role=status]");
-  const copy = document.querySelector("[data-copy-extras]");
+  const copy = root.querySelector("[data-copy-extras]");
   const show = data => {
     if (!data || !Array.isArray(data.indexes) || !data.indexes.length) return;
     panel.elements.source.value = data.source;
@@ -627,7 +634,7 @@ TRANSFER_SCRIPT = r"""
   if (copy) {
     copy.hidden = false;
     copy.onclick = () => {
-      const indexes = [...document.querySelectorAll("input[form=extras-selection]:checked")]
+      const indexes = [...root.querySelectorAll("input[form=extras-selection]:checked")]
         .map(box => box.name.slice(6));
       if (!indexes.length) { message.textContent = say("Select at least one Extra."); return; }
       const data = {source:panel.dataset.transferExtras, revision:panel.elements.revision.value, indexes};
@@ -642,5 +649,116 @@ TRANSFER_SCRIPT = r"""
     panel.elements.filenames.value = names.join("\n");
     panel.querySelector("button[value=files]").disabled = names.length < 1 || names.length > 100;
   };
-})();
+  keys.onkeydown=event=>{
+    if (event.defaultPrevented || event.repeat || !(event.ctrlKey || event.metaKey) ||
+        event.altKey || event.shiftKey || event.target.closest("textarea,select,[contenteditable],input:not([type=checkbox])")
+        || window.getSelection()?.toString()) return;
+    const action = event.key.toLowerCase();
+    const button = action==="c" ? copy : action==="v" && !paste.hidden ? paste : null;
+    if (button) {event.preventDefault();button.click();}
+  };
+}
+if (document.querySelector("[data-transfer-extras]")) setupExtras(document.querySelector("main"));
+
+function openExtras(id,add=false) {
+  const dock=document.querySelector("aside.movie-dock");
+  if (dock && !dock.canOpenExtras?.()) return;
+  const dialog=document.createElement("dialog");
+  dialog.className="movie-dock extras-dock";
+  dialog.setAttribute("aria-label",say("Extras")+" · #"+id);
+  const title=document.createElement("strong"), close=document.createElement("button");
+  const bar=document.createElement("div"), error=document.createElement("span");
+  bar.className="editor-actions";
+  title.textContent=say("Extras")+" · #"+id;
+  close.textContent=say("Close");
+  error.setAttribute("role","alert");
+  const full=document.createElement("a");
+  full.textContent=say("Open in a new tab");
+  full.href="/edit/"+id+"/extras";
+  full.target="_blank";
+  full.rel="noopener";
+  bar.append(title,full,close,error);
+  dialog.append(bar);
+  document.body.append(dialog);
+  const drafts=new Set();
+  let busy=false, changed=false, body=document.createElement("section");
+  dialog.append(body);
+  const discard=(saving=null)=>![...drafts].some(form=>form!==saving) || confirm(say("Discard changes?"));
+  function warn(event){if(drafts.size || busy){event.preventDefault();event.returnValue=true;}}
+  window.addEventListener("beforeunload",warn);
+  close.onclick=()=>{if(!busy && discard()) dialog.close();};
+  dialog.oncancel=event=>{event.preventDefault();close.click();};
+  dialog.onclose=()=>{
+    window.removeEventListener("beforeunload",warn);
+    dialog.remove();
+    if(changed){
+      const dock=document.querySelector("aside.movie-dock");
+      if(dock) history.replaceState({...history.state,extrasDock:dock.dataset.number},"");
+      location.reload();
+    }
+  };
+  const path="/edit/"+id+"/extras";
+  async function load(url,options={}) {
+    if(busy) return;
+    busy=true;
+    close.disabled=body.inert=true;
+    body.setAttribute("aria-busy","true");
+    if(!body.childNodes.length) body.textContent=say("Loading…");
+    error.textContent="";
+    try {
+      const response=await fetch(url,options);
+      const doc=new DOMParser().parseFromString(await response.text(),"text/html");
+      const content=doc.querySelector("main");
+      const target=new URL(response.url);
+      if(!response.ok || !content || !/^\/edit\/\d+\/extras(?:\/\d+)?$/.test(target.pathname))
+        throw Error(doc.querySelector("[role=alert]")?.textContent || say("Could not save changes"));
+      if(options.method==="POST") changed=true;
+      drafts.clear();
+      full.href=target.href;
+      title.textContent=say("Extras")+" · #"+target.pathname.split("/")[2];
+      const back=content.querySelector("a[href='/edit/"+target.pathname.split("/")[2]+"']");
+      back?.parentElement.remove();
+      for(const field of content.querySelectorAll("input[list]")) field.setAttribute("list","extra-"+field.getAttribute("list"));
+      for(const list of content.querySelectorAll("datalist")) list.id="extra-"+list.id;
+      const next=document.createElement("section");
+      next.append(...content.childNodes);
+      body.replaceWith(next);
+      body=next;
+      setupExtras(body);
+      dialog.scrollTop=0;
+      if(add) body.querySelector("#add-extra")?.scrollIntoView();
+      add=false;
+    } catch (problem) {error.textContent=problem.message;}
+    finally {busy=false;close.disabled=body.inert=false;body.removeAttribute("aria-busy");}
+  }
+  dialog.oninput=event=>{
+    const field=event.target;
+    if(field.form?.method==="post" && !field.matches("input[form=extras-selection]"))
+      drafts.add(field.form);
+  };
+  dialog.onclick=event=>{
+    const link=event.target.closest("a[href]");
+    if(!link || link===full || link.hasAttribute("download") || event.ctrlKey || event.metaKey) return;
+    if(link.origin===location.origin && /^\/edit\/\d+\/extras(?:\/\d+)?$/.test(link.pathname)){
+      event.preventDefault();
+      if(discard()) load(link.href);
+    } else if(!discard()) event.preventDefault();
+  };
+  dialog.onsubmit=event=>{
+    event.preventDefault();
+    const form=event.target;
+    if(busy || !discard(form)) return;
+    const data=new FormData(form,event.submitter);
+    if(form.method==="get") load(form.getAttribute("action")+"?"+new URLSearchParams(data));
+    else load(form.getAttribute("action"),{method:"POST",body:form.enctype==="multipart/form-data"?data:new URLSearchParams(data)});
+  };
+  dialog.showModal();
+  load(path);
+}
+document.addEventListener("click",event=>{
+  const link=event.target.closest("#catalog-preview a[href*='/extras']");
+  if (!link || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const match=link.pathname.match(/^\/edit\/(\d+)\/extras$/);
+  if(match){event.preventDefault();openExtras(match[1],link.hash==="#add-extra");}
+});
 """

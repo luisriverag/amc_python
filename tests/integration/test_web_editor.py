@@ -879,15 +879,21 @@ def test_duplicate_merge_and_selective_imdb_preview(tmp_path, monkeypatch):
         assert "Secure" in headers["Set-Cookie"]
         cookie, csrf = login(request)
         status, _, page = request("/manage/duplicates", cookie=cookie)
-        assert status == 200 and b"Merge copies" in page
-        assert (
-            request(
-                "/manage/duplicates",
-                cookie=cookie,
-                form={"csrf": csrf, "group": field(page, "group"), "keep": "1", "action": "merge"},
-            )[0]
-            == 303
-        )
+        assert status == 200 and b"Compare fields" in page
+        form = {"csrf": csrf, "group": field(page, "group"), "keep": "1"}
+
+        def review(action, **options):
+            return request(
+                "/manage/duplicates", cookie=cookie, form={**form, "action": action, **options}
+            )
+
+        assert b"from_director" in review("compare")[2]
+        assert b"Merge copies" in review("preview", from_director="2")[2]
+        assert review("preview", from_picture="2")[0] == 422
+        assert review("merge", from_director="2")[0] == 422
+        assert len(load(service.path)) == 2
+        assert review("merge", from_director="2", confirm="yes")[0] == 303
+        assert review("merge", from_director="2", confirm="yes")[0] == 422
         catalog = load(service.path)
         assert len(catalog) == 1 and catalog.get(1).director == "Second"
         assert catalog.metadata["amc_python_duplicate_archive"][0]["number"] == 2

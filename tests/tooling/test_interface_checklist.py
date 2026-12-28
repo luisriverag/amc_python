@@ -41,7 +41,7 @@ def test_documents_quote_the_current_number_of_missing_controls():
     sentence = (
         f"{desktop} of {total} distinct controls are missing on the desktop and {web} on the web"
     )
-    for name in ("docs/ROADMAP.md", "docs/V1_PLAN.md"):
+    for name in ("docs/ROADMAP.md", "docs/V1_PLAN.md", "README.md"):
         text = " ".join((ROOT / name).read_text(encoding="utf-8").split())
         assert sentence in text, f"{name} must say: {sentence}"
         assert len(re.findall(r"\d+ of \d+ distinct", text)) == 1, name
@@ -119,3 +119,23 @@ def test_menu_commands_in_the_checklist_exist():
         if label.strip() not in labels
     ]
     assert not problems, "\n".join(problems)
+
+
+def test_readme_mapping_figures_match_inventories():
+    readme = " ".join((ROOT / "README.md").read_text(encoding="utf-8").split())
+    rows = _rows()
+    forms = {row["Form"] for row in rows}
+    statuses = [row["Web"] for row in rows]
+    assert f"{len(rows):,} entries across {len(forms)} forms" in readme
+    assert f"{statuses.count('Different')} entries marked Different" in readme
+    assert f"{statuses.count('Desktop only')} marked Desktop only" in readme
+
+    inventory = ROOT / "docs/upstream/retained-files.tsv"
+    with inventory.open(encoding="utf-8", newline="") as stream:
+        targets = [row["python_target"] for row in csv.DictReader(stream, delimiter="\t")]
+    omitted = targets.count("omitted")
+    references = targets.count("reference")
+    mapped = len(targets) - omitted - references
+    assert f"{len(targets)} retained files" in readme
+    assert f"maps {mapped} paths" in readme
+    assert f"records {omitted} omissions and keeps {references} as references" in readme

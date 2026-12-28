@@ -130,6 +130,16 @@ COMMAND_TEXTS = (
     "Find",
     "Open movie",
     "Toggle selection",
+    "Add movie",
+    "Remove movie",
+    "Confirm removal",
+    "Check",
+    "Uncheck",
+    "Check in",
+    "Check out",
+    "Borrower",
+    "Search on the web",
+    "Cancel",
     "Fit Columns to Contents",
     "Actions",
     "Batch actions",
@@ -165,7 +175,14 @@ COMMAND_CSS = """
 .command-bar kbd {font-size:.82rem;margin-left:.75rem}
 .command-bar details div {position:absolute;z-index:10;min-width:15rem;max-height:65vh;overflow:auto;background:white;border:1px solid var(--line);border-radius:.5rem;box-shadow:0 6px 20px #1326332b;padding:.3rem}
 .movie-popup {position:fixed;inset:auto;margin:0;padding:.3rem;min-width:12rem;border-radius:.5rem;border:1px solid var(--line);box-shadow:0 6px 20px #1326332b}
-.movie-popup button {background:white;color:var(--accent);border:0;text-align:left}
+.movie-popup button {background:var(--paper);color:var(--accent);border:0;text-align:left;padding:.38rem .72rem}
+.movie-popup button.context-section {border-top:1px solid var(--line);border-radius:0;margin-top:.18rem;padding-top:.55rem}
+.movie-popup button.context-remove {color:var(--danger,#a52a2a)}
+.movie-operation {width:min(26rem,92vw);color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:.5rem;overflow-wrap:anywhere}
+.movie-operation form {display:flex;flex-wrap:wrap;gap:.7rem;align-items:center}
+.movie-operation label {width:100%}
+.movie-operation input {max-width:100%}
+.movie-operation h2 {margin-top:0;font-size:1.15rem}
 .movie-popup button:hover {background:#dce7f1}
 .command-bar details button,.command-picker div button,.movie-popup button {display:block;width:100%}
 .command-picker {border:1px solid var(--line);border-radius:.8rem;color:inherit;width:min(34rem,95vw);max-height:85vh}
@@ -339,12 +356,18 @@ function setupCommands(bar) {
     if (!row.dispatchEvent(new Event("amc-before-activate",{bubbles:true,cancelable:true}))) return false;
     active?.classList.remove("active-movie");
     active = row;
+    const link = row.querySelector(titleSelector);
+    if (link.dataset.rowGroup && link.id !== history.state?.activeOccurrence) {
+      history.replaceState({...history.state,activeOccurrence:link.id},"");
+    }
     row.classList.add("active-movie");
     row.dispatchEvent(new Event("amc-activate",{bubbles:true}));
     refreshTools();
     return true;
   }
-  const first = main.querySelector("a[aria-current=true],a[autofocus]") || main.querySelector(titleSelector);
+  const restored = document.getElementById(history.state?.activeOccurrence);
+  const first = main.querySelector("a[autofocus]") || (restored?.dataset.rowGroup && restored)
+    || main.querySelector("a[aria-current=true]") || main.querySelector(titleSelector);
   selectRow(first?.closest("tr,article.card"));
   let blockedRow;
   for (const event of ["pointerdown","focusin","click","contextmenu"]) {
@@ -424,10 +447,13 @@ function setupCommands(bar) {
       while (titles[next]?.closest("[hidden]")) next+=direction;
       if (titles[next]) titles[next].focus(); else main.movePage(direction);
     });
-    function move(step) {
+    function neighbor(step) {
       let index = current()+step;
       while (titles[index]?.closest("[hidden]")) index+=step;
-      const title = titles[index];
+      return titles[index];
+    }
+    function move(step) {
+      const title = neighbor(step);
       if (!title) { main.movePage(step); return; }
       title.focus({preventScroll:true});
       const row = title.closest("tr,article.card");
@@ -452,7 +478,9 @@ function setupCommands(bar) {
     if (jump) add("Movie", say("Movie number"), () => reveal(jump));
     if (selection) {
       for (const [label,path] of [["Manage Extras","extras"],["Add extra","extras#add-extra"],["Extra Values","extra-values"]]) {
-        add("Movie",say(label),()=>location.assign("/edit/"+movieId()+"/"+path),"extras:"+path);
+        add("Movie",say(label),()=>path.startsWith("extras")
+          ? openExtras(movieId(),path.includes("#"))
+          : location.assign("/edit/"+movieId()+"/"+path),"extras:"+path);
       }
       movieCommand(say("Toggle selection"), () => active.querySelector("input[form=batch-selection]")?.click());
       movieCommand(say("Edit"), () => {
@@ -477,13 +505,22 @@ function setupCommands(bar) {
       prependIcon(control,movieIcons.get(command.title));
       strip.append(control);
     }
-    const image = () => active.querySelector('img[src^="/poster/"]')
+    // Resolve the cover by movie, even when the table omits its Poster column.
+    // Avoid loading a hidden thumbnail for every row or every focus change.
+    const image = () => active.querySelector('img[src="/poster/' + movieId() + '"]')
       || document.querySelector('#catalog-preview[data-number="' + movieId() + '"] img[src="/poster/' + movieId() + '"]');
+    const hasImage = () => active.hasAttribute("data-has-poster") || !!image();
     main.addEventListener("amc-preview", () => refreshTools());
     function withImage(run) {
       return () => {
-        if (image()) run(image());
-        else window.alert(say("No poster assigned"));
+        if (!hasImage()) return window.alert(say("No poster assigned"));
+        let img = image();
+        if (!img) {
+          img = new Image();
+          img.src = "/poster/" + movieId();
+          img.alt = caption.textContent;
+        }
+        run(img);
       };
     }
     const view = button(say("View Picture"), withImage(openCatalogPicture));
@@ -545,16 +582,17 @@ function setupCommands(bar) {
       if (action==="dock") strip.querySelector("[data-tool=dock]")?.click();
     });
     refreshTools = () => {
-      before.disabled = current() <= 0 && pageNumber === 1;
-      after.disabled = current() >= titles.length-1 && pageNumber === pages;
+      before.disabled = pageNumber === 1 && !neighbor(-1);
+      after.disabled = pageNumber === pages && !neighbor(1);
       const link = active.querySelector(titleSelector);
       caption.textContent = "#" + movieId() + "  " + (link.querySelector("h2") || link).textContent.trim();
       status.textContent = caption.textContent;
-      view.disabled = !image() || typeof openCatalogPicture !== "function";
-      for (const control of extraPictures) control.disabled = !image();
+      view.disabled = !hasImage() || typeof openCatalogPicture !== "function";
+      for (const control of extraPictures) control.disabled = !hasImage();
       view.title = view.disabled ? say("No poster assigned") : view.textContent;
     };
     refreshTools();
+    main.addEventListener("amc-group-visibility",refreshTools);
     main.querySelector("#results").after(strip);
     if (location.hash === "#first-movie" || location.hash === "#last-movie") {
       requestAnimationFrame(() => {
@@ -605,16 +643,80 @@ function setupCommands(bar) {
     popup.className = "movie-popup";
     popup.setAttribute("role","group");
     popup.setAttribute("aria-label",say("Movie"));
-    for (const {title, run} of movieCommands) {
-      popup.append(button(title, () => {
+    function option(title, run, style="") {
+      const item = button(title, () => {
         popup.hidePopover();
         active.querySelector(titleSelector).focus({preventScroll:true});
         run();
-      }));
+      });
+      item.className = style;
+      popup.append(item);
+    }
+    function editAction(action, title) {
+      const dialog = document.createElement("dialog");
+      dialog.className = "movie-operation";
+      const heading = document.createElement("h2");
+      heading.textContent = title + " · " + active.dataset.dropTitle;
+      dialog.setAttribute("aria-label",heading.textContent);
+      const form = document.createElement("form");
+      form.method = "post";
+      form.action = "/edit/" + active.dataset.dropNumber + "/" + action;
+      const selection = document.getElementById("batch-selection");
+      for (const key of ["csrf","catalog_query"]) form.append(selection.elements[key].cloneNode());
+      const revision = document.createElement("input");
+      revision.type = "hidden";
+      revision.name = "revision";
+      revision.value = active.dataset.dropRevision;
+      form.append(revision);
+      if (action === "out" || action === "remove") {
+        const label = document.createElement("label");
+        const field = document.createElement("input");
+        field.required = true;
+        if (action === "out") {
+          field.name = "borrower";
+          field.setAttribute("list","catalog-borrowers");
+          label.append(say("Borrower"), " ", field);
+        } else {
+          field.type = "checkbox";
+          field.name = "confirm";
+          field.value = "yes";
+          label.append(field, " ", say("Confirm removal"));
+        }
+        form.append(label);
+      }
+      const apply = document.createElement("button");
+      apply.textContent = title;
+      form.append(apply,button(say("Cancel"),()=>dialog.close()));
+      dialog.append(heading,form);
+      document.body.append(dialog);
+      dialog.onclose = () => dialog.remove();
+      dialog.showModal();
     }
     document.body.append(popup);
     function showPopup(x,y) {
+      popup.replaceChildren();
+      for (const {title, run} of movieCommands) {
+        option(title,run,title === say("View Picture") ? "context-section" : "");
+        if (title === say("Movie URL and files") && !main.hasAttribute("data-no-sites")) {
+          option(say("Search on the web"), () => {
+            const link = active.querySelector(titleSelector);
+            const query = new URLSearchParams(link.search);
+            query.delete("movie_view");
+            const number = link.id.split("-")[1];
+            location.assign("/movie/" + number + "?" + query + "#search-sites");
+          });
+        }
+        if (title === say("Edit") && active.dataset.dropRevision) {
+          option(say("Add movie"),()=>location.assign("/edit/new"));
+          for (const [action,label] of [
+            ["checked",active.hasAttribute("data-checked") ? "Uncheck" : "Check"],
+            active.hasAttribute("data-on-loan") ? ["in","Check in"] : ["out","Check out"],
+            ["remove","Remove movie"]
+          ]) option(say(label),()=>editAction(action,say(label)),action === "remove" ? "context-remove" : "");
+        }
+      }
       popup.showPopover();
+      popup.scrollTop = 0;
       popup.style.left = Math.max(0, Math.min(x, innerWidth - popup.offsetWidth)) + "px";
       popup.style.top = Math.max(0, Math.min(y, innerHeight - popup.offsetHeight)) + "px";
       popup.firstElementChild.focus({preventScroll:true});

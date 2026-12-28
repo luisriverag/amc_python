@@ -10,18 +10,28 @@ from amc.model import Movie
 
 
 @pytest.fixture
-def movie_workspace(tmp_path):
+def movie_workspace(tmp_path, request):
     if not shutil.which("chromium"):
         pytest.skip("requires Chromium")
     playwright = pytest.importorskip("playwright.sync_api")
     service = CatalogService(tmp_path / "test.json")
-    service.add_many(
-        [
-            Movie(original_title="Only original"),
-            Movie(title="Second", extras={"native_supplementary_records": [{"title": "Trailer"}]}),
-            *(Movie(title=f"Episode {n:02}") for n in range(1, 52)),
-        ]
-    )
+    if getattr(request, "param", None) == "overlap":
+        service.add_many(
+            [
+                Movie(title=f"Film {i}", category="A" if i < 25 else "A, B" if i == 25 else "B")
+                for i in range(1, 52)
+            ]
+        )
+    else:
+        service.add_many(
+            [
+                Movie(original_title="Only original"),
+                Movie(
+                    title="Second", extras={"native_supplementary_records": [{"title": "Trailer"}]}
+                ),
+                *(Movie(title=f"Episode {n:02}") for n in range(1, 52)),
+            ]
+        )
     with web_server(service.path) as (_, request), playwright.sync_playwright() as driver:
         browser = driver.chromium.launch(executable_path=shutil.which("chromium"))
         page = browser.new_page()
@@ -112,3 +122,71 @@ def test_native_custom_fields_and_title_are_visible_without_reader_actions(tmp_p
     assert "#custom-fields'>Edit custom fields" in editor
     form = movie_form(service.catalog.get(1), service.catalog.metadata, csrf="editor", adding=False)
     assert "data-display-title='Only original'" in form
+
+
+@pytest.mark.parametrize("movie_workspace", ["overlap"], indirect=True)
+def test_occurrence_and_visible_neighbors(movie_workspace):
+    page, base = movie_workspace
+    page.goto(base + "/?group=Category&layout=Details")
+    page.locator("#movie-25-copy2").focus()
+    page.locator("#catalog-preview[data-number='25']").wait_for()
+    page.reload()
+    page.locator(".active-movie #movie-25-copy2[aria-current=true]").wait_for()
+    page.locator(".group-toggle").first.click()
+    assert page.locator("[data-tool=previous]").is_disabled()
+    page.locator(".group-toggle").first.click()
+    assert page.locator("[data-tool=previous]").is_enabled()
+    page.locator("#movie-24").focus()
+    page.locator("#movie-25").focus()
+    page.locator("#movie-25-copy2").focus()
+    page.locator("[data-tool=dock]").click()
+    dock = page.locator(".movie-dock")
+    assert "/edit/26?" in dock.locator("[rel=next]").get_attribute("href")
+
+
+@pytest.mark.parametrize("movie_workspace", ["overlap"], indirect=True)
+def test_grouped_save_and_next_skips_repeated_movie(movie_workspace):
+    page, base = movie_workspace
+    page.goto(base + "/?group=Category&size=25&layout=Details")
+    page.locator("#movie-25").focus()
+    page.locator("[data-tool=dock]").click()
+    pane = page.locator(".movie-dock")
+    pane.locator("[name=title]").fill("Saved 25")
+    pane.get_by_text("Save and next").click()
+    page.locator(".movie-dock[data-number='26']").wait_for()
+    assert "page=2" in page.url
+    pane.locator("[rel=prev]").click()
+    page.locator(".movie-dock[data-number='25']").wait_for()
+    assert pane.locator("[name=title]").input_value() == "Saved 25"
+    assert "page=2" in page.url
+    pane.locator("[rel=prev]").click()
+    page.locator(".movie-dock[data-number='24']").wait_for()
+    assert "page=1" in page.url
+
+
+@pytest.mark.parametrize("docked", [False, True])
+def test_traverse_dirty_movie(movie_workspace, docked):
+    page, base = movie_workspace
+    query = "q=Episode&sort=number&desc=1&size=25"
+    if docked:
+        page.goto(base + "/?" + query)
+        page.locator("[data-tool=dock]").click()
+    else:
+        page.goto(base + "/edit/53?" + query)
+    form = page.locator(".editor-form:has(#field-finder)")
+    title = form.locator("[name=title]")
+    title.fill("Episode saved")
+    dialog = page.locator(".traversal-choice")
+    form.locator("[rel=next]").click()
+    dialog.get_by_text("Cancel").click()
+    assert title.input_value() == "Episode saved"
+    form.locator("[rel=next]").click()
+    dialog.get_by_text("Save", exact=True).click()
+    page.locator(".editor-form [name=title][value='Episode 50']").wait_for()
+    title.fill("Discard this")
+    form.locator("[rel=prev]").click()
+    dialog.get_by_text("Discard", exact=True).click()
+    page.locator(".editor-form [name=title][value='Episode saved']").wait_for()
+    form.locator("[rel=next]").click()
+    page.locator(".editor-form [name=title][value='Episode 50']").wait_for()
+    assert "desc=1" in page.url and "q=Episode" in page.url

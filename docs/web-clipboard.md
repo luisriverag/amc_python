@@ -49,3 +49,33 @@ Ctrl+S saves and closes. **Save and next** remembers the next movie before
 saving, then finds it in the refreshed list. This works across page boundaries
 even when an edit moves the current movie or removes it from the filter.
 If a save fails, the draft stays available in the panel.
+
+## Move between edits
+
+In either **Edit movie** or **Dock editor**, choose **Previous Movie** or
+**Next Movie** to follow the current search, filters and sort across pages.
+Only available directions appear. When you have unsaved changes, **Save**
+writes the draft before moving, **Discard** moves without saving and
+**Cancel** keeps you on the current form. Escape closes the choice dialog
+and leaves the draft intact.
+
+A movie may belong to multiple groups. Reloading the catalog remembers
+which row you were using in that tab. The toolbar arrows skip hidden rows.
+The dock follows the active group and skips consecutive copies of the same
+movie, even when the next group starts on another page. For example, if
+the last movie in Comedy also opens Drama, **Save and next** goes to the
+next distinct movie in Drama.
+
+## Work with Extras beside a movie
+
+In **Details → Extras** choose **Manage Extras** or **Add extra**. You can also
+open **Extras** from the docked editor after saving your movie changes.
+The panel keeps the catalog behind it. Use **Open** to edit a single Extra,
+or tick several entries to work with them together. **Open in a new tab**
+opens the full Extras page for local media playback and other file tools.
+
+To copy a trailer, tick it and choose **Copy Extras** (Ctrl+C or Command+C).
+Close the panel, select another movie in the same tab, reopen **Extras**
+and choose **Paste Extras** (Ctrl+V or Command+V). Text fields keep their
+normal clipboard shortcuts. If the source movie changed, select and copy
+its Extras again. Closing the panel after a change refreshes the catalog.

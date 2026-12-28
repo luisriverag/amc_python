@@ -12,6 +12,12 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 
 ### Web catalog
 
+- Follow grouped movies across pages in both editors, with Save, Discard and Cancel when moving between edits.
+- Keep selections through sorting, column changes and inline saves. Extend keyboard ranges across pages.
+- Use picture commands with hidden covers, repair missing links in bulk and access more movie commands from the context menu.
+- Choose duplicate values field by field, preview merges and confirm archiving. Copy and edit Extras beside the catalog.
+- Sort the Loans lists and keep picks across pages. Reorder suggestion lists, enable completion by field and rename saved presets.
+
 - Guard unsaved script and template edits, search inside source text and inspect the script that supplied each field.
 - Keep group selection and active movie actions aligned. Remember collapsed groups and browse titles inside the group index.
 - Fix poster ranges, add keyboard range selection in tables and support multiword title jumps across pages.

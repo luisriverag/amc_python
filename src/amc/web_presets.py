@@ -43,6 +43,7 @@ def presets(kind: str) -> str:
         "<button type='button' data-save>Save preset</button>"
         "<label>Saved settings <select data-choices></select></label>"
         "<button type='button' data-load>Load preset</button>"
+        "<button type='button' data-rename>Rename</button>"
         "<button type='button' data-delete>Delete</button>"
         "<button type='button' data-download>Download settings</button>"
         "<label>Open settings <input type='file' accept='.json' data-open></label>"
@@ -98,7 +99,7 @@ for (const panel of document.querySelectorAll("[data-presets]")) {
     choices.replaceChildren();
     for (const name of read().keys()) choices.add(new Option(name,name));
     if (selected) choices.value = selected;
-    panel.querySelector("[data-load]").disabled =
+    panel.querySelector("[data-load]").disabled = panel.querySelector("[data-rename]").disabled =
       panel.querySelector("[data-delete]").disabled = !choices.value;
   }
   function save(list, name) {
@@ -136,7 +137,18 @@ for (const panel of document.querySelectorAll("[data-presets]")) {
   panel.querySelector("[data-save]").onclick = () => {
     const name=title.value.trim();
     if (!name) { title.focus(); return; }
-    save(read().set(name, record()), name);
+    const list=read();
+    if (list.has(name) && !confirm(say("Replace saved settings?")+" "+name)) return;
+    save(list.set(name, record()), name);
+  };
+  panel.querySelector("[data-rename]").onclick = () => {
+    const list=read(), old=choices.value, name=title.value.trim();
+    if (!name || name===old) { title.select(); title.focus(); return; }
+    if (!list.has(old)) { refresh(); return; }
+    if (list.has(name) && !confirm(say("Replace saved settings?")+" "+name)) return;
+    list.set(name,list.get(old));
+    list.delete(old);
+    save(list,name);
   };
   panel.querySelector("[data-load]").onclick = () => {
     title.value = choices.value;
@@ -144,6 +156,7 @@ for (const panel of document.querySelectorAll("[data-presets]")) {
   };
   panel.querySelector("[data-delete]").onclick = () => {
     const list=read();
+    if (!confirm(say("Delete saved settings?")+" "+choices.value)) return;
     list.delete(choices.value);
     save(list);
   };

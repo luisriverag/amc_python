@@ -1,6 +1,51 @@
 """Spanish and French texts of the web pages that everyone can see."""
 
 WEB_TEXTS = {
+    "Preview repairs": ("Vista previa de reparaciones", "Aperçu des réparations"),
+    "Apply selected repairs": (
+        "Aplicar reparaciones seleccionadas",
+        "Appliquer les réparations sélectionnées",
+    ),
+    "Back to catalog health": (
+        "Volver a la comprobación del catálogo",
+        "Retour au contrôle du catalogue",
+    ),
+    "Subfolder (optional)": ("Subcarpeta (opcional)", "Sous-dossier (facultatif)"),
+    "Current link": ("Enlace actual", "Lien actuel"),
+    "Matching covers": ("Carátulas coincidentes", "Affiches correspondantes"),
+    "Unreadable": ("Ilegibles", "Illisibles"),
+    "Only links change. The image files stay in place.": (
+        "Solo cambian los enlaces. Las imágenes se quedan en su ubicación original.",
+        "Seuls les liens changent. Les images restent à leur emplacement.",
+    ),
+    "Run another preview after applying these repairs to review more movies.": (
+        "Tras aplicar estas reparaciones, genera otra vista previa para revisar más películas.",
+        "Après avoir appliqué ces réparations, relancez l’aperçu pour examiner d’autres films.",
+    ),
+    "Search a folder and its subfolders for missing or moved covers. Only unique filenames with readable pictures can be linked.": (
+        "Busca carátulas perdidas o movidas en una carpeta y sus subcarpetas. Solo se enlazan imágenes legibles con nombres únicos.",
+        "Recherchez des affiches manquantes ou déplacées dans un dossier et ses sous-dossiers. Seules les images lisibles dont le nom est unique peuvent être liées.",
+    ),
+    "Choose a subfolder inside an approved picture folder.": (
+        "Elige una subcarpeta de una carpeta de imágenes autorizada.",
+        "Sélectionnez un sous-dossier d’un dossier d’images autorisé.",
+    ),
+    "Too many entries. Choose a smaller picture folder.": (
+        "Hay demasiadas entradas. Elige una carpeta de imágenes más pequeña.",
+        "Trop d’entrées. Sélectionnez un dossier d’images plus petit.",
+    ),
+    "Could not read the entire folder. Choose a smaller picture folder.": (
+        "No se pudo leer toda la carpeta. Elige una carpeta de imágenes más pequeña.",
+        "Lecture incomplète du dossier. Sélectionnez un dossier d’images plus petit.",
+    ),
+    "The picture files changed. Preview the changes again.": (
+        "Los archivos de imagen han cambiado. Vuelve a generar la vista previa.",
+        "Les fichiers image ont changé. Relancez l’aperçu.",
+    ),
+    "Select at least one repair.": (
+        "Selecciona al menos una reparación.",
+        "Sélectionnez au moins une réparation.",
+    ),
     "Confirm the change.": ("Confirma el cambio.", "Confirmez la modification."),
     "Hide Custom Fields": ("Ocultar campos personalizados", "Masquer les champs personnalisés"),
     "Mobile list": ("Lista móvil", "Liste mobile"),

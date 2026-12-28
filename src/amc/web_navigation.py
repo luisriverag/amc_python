@@ -249,6 +249,7 @@ function catalogGroups(main,add,selectRow) {
       else closed.add(group.id);
     }
     batch?.onVisibilityChange?.();
+    main.dispatchEvent(new Event("amc-group-visibility"));
     if (!restore) save();
   }
   for (const heading of main.querySelectorAll(".group-row,.group-heading")) {
@@ -425,10 +426,50 @@ function catalogMovement(main,add,selectRow) {
   add("Edit",say("Find Previous"),()=>find(-1));
   add("Edit",say("Clear Search"),clearSearch);
   const batch=main.querySelector("#batch-selection");
-  let prefix="", time=0, anchor=null, extent=null, lookup;
-  function reset() {anchor=extent=null;}
+  let prefix="", time=0, range=null, extent=null, lookup;
+  function reset() {range=extent=null;}
   batch?.addEventListener("amc-reset-range",reset);
   main.addEventListener("pointerdown",reset);
+  // A range keeps the original selection and one set of names per crossed page.
+  // Popping a page on reversal preserves movies also shown in another group.
+  const rangeKey="amc-keyboard-range";
+  const page=Number(pager.dataset.page);
+  function extend(list,current,next,crossing=0) {
+    if (!range) range={origin:page,id:list[current].id,base:[...batch.movieSelection()].map(([key])=>key),parts:[]};
+    const from=page===range.origin ? list.findIndex(a=>a.id===range.id) : page>range.origin ? 0 : list.length-1;
+    if (from<0) {reset();return;}
+    extent=list[next];
+    const boxes=list.slice(Math.min(from,next),Math.max(from,next)+1)
+      .map(a=>a.closest("tr,.card").querySelector("input[form=batch-selection]")).filter(Boolean);
+    const keep=new Set([...range.base,...range.parts.flat()]);
+    if (!batch.selectRange(boxes,keep) || !crossing) return;
+    const parts=range.parts.slice();
+    if ((page-range.origin)*crossing<0) parts.pop();
+    else parts.push(boxes.map(c=>c.name || c.dataset.copyOf));
+    try {
+      sessionStorage.setItem(rangeKey,JSON.stringify({range:{...range,parts},key:batch.dataset.key,
+        version:batch.dataset.version,page:page+crossing,direction:crossing,when:Date.now()}));
+      main.movePage(crossing);
+    } catch { /* Without session storage a range stays on this page. */ }
+  }
+  // Restore after the group visibility and edge focus handlers have run.
+  if (batch) {
+    try {
+      const transfer=JSON.parse(sessionStorage.getItem(rangeKey) || "null");
+      sessionStorage.removeItem(rangeKey);
+      if (transfer?.key===batch.dataset.key && transfer.version===batch.dataset.version &&
+          transfer.page===page && Date.now()-transfer.when<30000 &&
+          location.hash===(transfer.direction>0?"#first-movie":"#last-movie") &&
+          Array.isArray(transfer.range?.base) && Array.isArray(transfer.range.parts))
+        queueMicrotask(()=>requestAnimationFrame(()=>{
+          const list=titles();
+          const index=transfer.direction>0?0:list.length-1;
+          if (!list.length || active()!==list[index]) return;
+          range=transfer.range;
+          extend(list,index,index);
+        }));
+    } catch { /* Missing or disabled storage leaves a local range. */ }
+  }
   // A page miss is resolved against the same filtered, sorted results on the server.
   // Never move focus after the user has left the list or started a new search.
   function findAcrossPages(text) {
@@ -497,17 +538,15 @@ function catalogMovement(main,add,selectRow) {
             if (Math.abs(card(i).offsetLeft-start.offsetLeft)<Math.abs(card(next).offsetLeft-start.offsetLeft)) next=i;
         }
       }
-      if (!list[next]) {if (!event.repeat && !event.shiftKey) main.movePage(direction);return;}
-      list[next].focus();
-      if (event.shiftKey && batch && active()===list[next]) {
-        const start=!anchor || !list.includes(anchor);
-        if (start) anchor=list[current];
-        extent=list[next];
-        const from=list.indexOf(anchor);
-        const boxes=list.slice(Math.min(from,next),Math.max(from,next)+1)
-          .map(a=>a.closest("tr,.card").querySelector("input[form=batch-selection]")).filter(Boolean);
-        batch.selectRange(boxes,start);
+      if (!list[next]) {
+        if (event.repeat) return;
+        if (!event.shiftKey) main.movePage(direction);
+        else if (batch && page+direction>=1 && page+direction<=Number(pager.dataset.pages))
+          extend(list,current,direction>0?list.length-1:0,direction);
+        return;
       }
+      list[next].focus();
+      if (event.shiftKey && batch && active()===list[next]) extend(list,current,next);
       return;
     }
     if (event.key.length!==1 || movement.includes(event.key) || !event.target.matches("a[id^=movie-]")) return;

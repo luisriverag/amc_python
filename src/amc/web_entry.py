@@ -35,6 +35,7 @@ _OPTIONS = {
     "use_catalog": "Use the values from the catalog",
     "auto_add": "Add new values when a movie is saved",
     "sort": "Sort the list",
+    "auto_complete": "Complete while typing",
 }
 _NO_FILE = (
     "<p>This server does not keep its own lists. Start it with <code>--lists FILE</code> to change"
@@ -96,12 +97,22 @@ def lists_page(file: EntryFile, catalog: Catalog, csrf: str, name: str = "") -> 
         + _hidden("revision", list_revision(chosen))
         + ticks
         + "<p>Your own list is used when the first option is off. It never changes a movie.</p>"
+        + "<fieldset hidden data-list-editor><legend>List values</legend>"
+        "<select multiple size='8' aria-label='List values' style='width:100%'></select>"
+        "<div><label>Value <input maxlength='256'></label>"
+        "<button type='button' data-step='add'>Add</button>"
+        "<button type='button' data-step='rename'>Rename</button>"
+        "<button type='button' data-step='remove'>Remove</button>"
+        "<button type='button' data-step='up'>Move up</button>"
+        "<button type='button' data-step='down'>Move down</button>"
+        "<p>Turn off Sort the list to use manual order.</p></div></fieldset>"
+        "<details><summary>Edit as text</summary>"
         + text_input("values", "Values, one per line", "\n".join(chosen.values), kind="textarea")
-        + "<div><button name='action' value='save'>Save list</button> "
+        + "</details><div><button name='action' value='save'>Save list</button> "
         "<button name='action' value='catalog'>Save and add the values from the catalog</button> "
         "<button name='action' value='all'>Save and use these options for all lists</button> "
         "<button name='action' value='reset'>Reset this list</button></div>",
-        attributes="class='editor-form'",
+        attributes="class='editor-form suggestions-form'",
     )
     return picker + heading + form + catalog_part
 
@@ -120,15 +131,12 @@ def save_list(file: EntryFile, catalog: Catalog, form: Mapping[str, str]) -> str
         if action == "catalog":
             values = clean_values((*values, *catalog_values(catalog, name)))
         options = {key: form.get(key) == "1" for key in _OPTIONS}
-        complete = lists.get(name).auto_complete  # Only the desktop has this one.
-        chosen = SuggestionList(values, auto_complete=complete, **options)
+        chosen = SuggestionList(values, **options)
     lists = lists.with_list(name, chosen)
     if action == "all":
         for other in LIST_NAMES:
             old = lists.get(other)
-            lists = lists.with_list(
-                other, replace(chosen, values=old.values, auto_complete=old.auto_complete)
-            )
+            lists = lists.with_list(other, replace(chosen, values=old.values))
     file.save_lists(lists)
     return "/manage/lists?" + urlencode({"list": name})
 
@@ -264,3 +272,90 @@ def title_fields(preferences: Mapping[str, str], metadata: dict[str, object]) ->
         )
         + "</fieldset>"
     )
+
+
+LIST_SCRIPT = r"""
+document.addEventListener("input",event=>{
+  const field=event.target;
+  if (event.inputType!=="insertText" || event.isComposing || !field.list?.hasAttribute("data-complete")
+      || !field.value || field.selectionStart!==field.value.length) return;
+  const prefix=field.value.toLocaleLowerCase();
+  const match=Array.from(field.list.options).find(o=>o.value.toLocaleLowerCase().startsWith(prefix));
+  if (match && match.value.length>field.value.length) {
+    const start=field.value.length;
+    field.value=match.value;
+    field.setSelectionRange(start,field.value.length);
+  }
+},true);
+for (const panel of document.querySelectorAll("[data-list-editor]")) {
+  const raw=panel.closest("form").elements.values;
+  const list=panel.querySelector("select"), entry=panel.querySelector("input");
+  const selected=()=>Array.from(list.selectedOptions);
+  function refresh() {
+    list.replaceChildren();
+    for (const value of raw.value.split("\n").map(v=>v.trim()).filter(Boolean))
+      list.add(new Option(value,value));
+    update();
+  }
+  function update(){
+    const items=selected();
+    entry.value=items.length===1 ? items[0].value : "";
+    for(const button of panel.querySelectorAll("button"))
+      button.disabled=button.dataset.step==="rename" ? items.length!==1 :
+        button.dataset.step!=="add" && !items.length;
+  }
+  panel.hidden=false;
+  refresh();
+  raw.addEventListener("change",refresh);
+  list.onchange=update;
+  entry.oninput=()=>entry.setCustomValidity("");
+  entry.onkeydown=e=>{
+    if(e.key==="Enter"){e.preventDefault();panel.querySelector("[data-step=add]").click();}
+  };
+  panel.onclick=e=>{
+    const action=e.target.dataset.step;
+    if(!action) return;
+    const items=selected(), value=entry.value.trim();
+    if(action==="add" || action==="rename"){
+      if (!value || Array.from(list.options).some(o=>
+          (action==="add" || !o.selected) && o.value.toLowerCase()===value.toLowerCase())){
+        entry.setCustomValidity(say("Enter a new value."));
+        entry.reportValidity();
+        entry.setCustomValidity("");
+        return;
+      }
+      if(action==="add"){
+        list.selectedIndex=-1;
+        list.add(new Option(value,value,false,true));
+      } else items[0].text=items[0].value=value;
+    } else if(action==="remove") items.forEach(item=>item.remove());
+    else {
+      const up=action==="up";
+      for(const item of up?items:items.reverse()){
+        const adjacent=up?item.previousElementSibling:item.nextElementSibling;
+        if(adjacent && !adjacent.selected) {
+          if(up) adjacent.before(item); else adjacent.after(item);
+          item.selected=true;
+        }
+      }
+    }
+    raw.value=Array.from(list.options,o=>o.value).join("\n");
+    raw.dispatchEvent(new Event("input",{bubbles:true}));
+    update();
+    selected()[0]?.scrollIntoView({block:"nearest"});
+    if(action==="add"){entry.value="";entry.focus();}
+  };
+}
+"""
+
+LIST_CSS = """
+.suggestions-form {gap:.6rem}
+.suggestions-form fieldset[data-list-editor]:not([hidden]) {grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));align-items:start}
+[data-list-editor] select {padding:.3rem}
+[data-list-editor] option {padding:.35rem .5rem}
+[data-list-editor]>div,.suggestions-form>div {display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+[data-list-editor] label {flex-basis:100%}
+[data-list-editor] button {min-height:44px}
+[data-list-editor] p {font-size:.9em;margin:.5rem 0}
+.suggestions-form [value=save] {color:white;background:var(--accent)}
+"""

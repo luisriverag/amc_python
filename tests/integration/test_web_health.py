@@ -54,3 +54,71 @@ def test_health_rejects_unusable_replacements(tmp_path):
             form = {"csrf": csrf, "repair_number": "1", "new_picture": link}
             assert request("/manage/health", cookie=cookie, form=form)[0] == 422
     assert load(service.path).get(1).picture == "missing.png"
+
+
+def test_repair_links_review_and_apply(tmp_path):
+    from test_access_table import sign_in, web_server
+
+    catalog = tmp_path / "collection"
+    catalog.mkdir()
+    service = CatalogService(catalog / "movies.json")
+    service.add_many(
+        [
+            Movie(title=name, picture=f"old/{name}.png")
+            for name in ("Red", "Blue", "Two", "Broken", "Moved")
+        ]
+    )
+    folder = tmp_path / "covers"
+    nested = folder / "posters"
+    nested.mkdir(parents=True)
+    red = nested / "RED.png"
+    red.write_bytes(_png("red"))
+    (folder / "Blue.png").write_bytes(_png("blue"))
+    (folder / "Broken.png").write_bytes(b"not an image")
+    (nested / "two.png").write_bytes(_png("green"))
+    (folder / "TWO.png").write_bytes(_png("red"))
+    (catalog / "archive").mkdir()
+    (catalog / "archive" / "Moved.png").write_bytes(_png("red"))
+    path = "/manage/health"
+    with web_server(service.path, picture_folders=(folder,)) as (_, request):
+        cookie = sign_in(request)
+        page = request(path, cookie=cookie)[2]
+        csrf = field(page, "csrf")
+        form = {
+            "csrf": csrf,
+            "catalog_revision": field(page, "catalog_revision"),
+            "action": "preview_links",
+        }
+        assert b"Preview repairs" in page
+        for bad in ("..", "/etc", r"C:\movie", r"\\share\posters"):
+            assert request(path, cookie=cookie, form={**form, "repair_folder": bad})[0] == 422
+        local = request(path, cookie=cookie, form=form)[2]
+        assert b"link_5" in local
+        status, _, page = request(path, cookie=cookie, form={**form, "repair_root": "1"})
+        assert status == 200 and b"link_1" in page and b"link_2" in page
+        assert b"link_3" not in page and b"link_4" not in page
+        assert b"Ambiguous: 1" in page and b"Unreadable: 1" in page
+        apply = {
+            "csrf": csrf,
+            "action": "apply_links",
+            "preview": field(page, "preview"),
+            "link_1": "1",
+        }
+        red.write_bytes(_png("black"))
+        assert request(path, cookie=cookie, form=apply)[0] == 422
+        assert load(service.path).get(1).picture == "old/Red.png"
+        red.write_bytes(_png("red"))
+        assert request(path, cookie=cookie, form=apply)[0] == 303
+        assert request(path, cookie=cookie, form=apply)[0] == 422
+        assert request("/poster/1", cookie=cookie)[2] == _png("red")
+        assert (
+            request(
+                path,
+                cookie=cookie,
+                form={**apply, "preview": field(local, "preview"), "link_5": "1"},
+            )[0]
+            == 422
+        )
+    movies = load(service.path)
+    assert movies.get(1).picture == str(red)
+    assert movies.get(2).picture == "old/Blue.png"

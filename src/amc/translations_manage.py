@@ -1,6 +1,41 @@
 """Spanish and French texts of the web pages for editors."""
 
 MANAGE_TEXTS = {
+    "Open in a new tab": ("Abrir en una pestaña nueva", "Ouvrir dans un nouvel onglet"),
+    "Compare fields": ("Comparar campos", "Comparer les champs"),
+    "Preview merge": ("Vista previa de la fusión", "Aperçu de la fusion"),
+    "Change choices": ("Cambiar selección", "Modifier les choix"),
+    "Archive {count} other record(s)": (
+        "Archivar los demás registros ({count})",
+        "Archiver les autres fiches ({count})",
+    ),
+    "Keep #{number}": ("Conservar n.º {number}", "Conserver le n° {number}"),
+    "No differing fields to choose.": (
+        "No hay campos diferentes para elegir.",
+        "Aucun champ différent à choisir.",
+    ),
+    "Pictures, Extras, custom values and loan state stay with the retained record.": (
+        "La ficha conservada mantiene sus imágenes, extras, valores personalizados y estado del préstamo.",
+        "La fiche conservée garde ses images, suppléments, valeurs personnalisées et son état de prêt.",
+    ),
+    "List values": ("Valores de la lista", "Valeurs de la liste"),
+    "Turn off Sort the list to use manual order.": (
+        "Desactiva Ordenar la lista para usar el orden manual.",
+        "Désactivez Trier la liste pour utiliser l’ordre manuel.",
+    ),
+    "Save movie changes before editing Extras.": (
+        "Guarda los cambios de la película antes de editar los extras.",
+        "Enregistrez le film avant de modifier les suppléments.",
+    ),
+    "Enter a new value.": ("Introduce un nuevo valor.", "Saisissez une nouvelle valeur."),
+    "Delete saved settings?": (
+        "¿Eliminar los ajustes guardados?",
+        "Supprimer les réglages enregistrés ?",
+    ),
+    "Replace saved settings?": (
+        "¿Reemplazar los ajustes guardados?",
+        "Remplacer les réglages enregistrés ?",
+    ),
     "Catalog history": ("Historial del catálogo", "Historique du catalogue"),
     "Compare matching movies and choose individual fields to copy.": (
         "Compara las películas coincidentes y elige los campos que quieras copiar.",
@@ -603,10 +638,6 @@ MANAGE_TEXTS = {
     "List choices (one per line)": (
         "Opciones de la lista (una por línea)",
         "Choix de la liste (un par ligne)",
-    ),
-    "Complete while typing (desktop only)": (
-        "Completar al escribir (solo en el escritorio)",
-        "Compléter pendant la saisie (bureau uniquement)",
     ),
     "Fields for the template": ("Campos para la plantilla", "Champs pour le modèle"),
     "Native": ("Nativo", "Natif"),

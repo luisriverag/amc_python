@@ -764,7 +764,9 @@ def search_list(sites: Iterable[SearchSite], movie: Movie, metadata: dict[str, o
             f"{html.escape(site.name)}</a></li>"
         )
     return (
-        f"<h2>Search on the web</h2><ul class='search-links'>{''.join(links)}</ul>" if links else ""
+        f"<h2 id='search-sites' tabindex='-1'>Search on the web</h2><ul class='search-links'>{''.join(links)}</ul>"
+        if links
+        else ""
     )
 
 

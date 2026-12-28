@@ -19,3 +19,34 @@ To keep full-size covers and make small JPEGs for actors, choose **Store in the 
 Width and height are optional whole numbers from 1 to 20,000 pixels. A single dimension limits only that side. The editor preserves aspect ratio and never enlarges a picture. JPEG conversion flattens transparency onto white. Animated images that need conversion are skipped and reported during import. The source files stay intact. Use **Manage pictures** for existing catalog images.
 
 With JavaScript and browser storage enabled, the browser remembers the last submitted dimensions and format separately for each import source and picture type. Saved choices expand automatically on the next preview. To reset them, clear both dimensions and select **Keep original format** before applying. Without browser storage, the controls still work for the current submission. HTML export uses the export form’s own remember option.
+
+## View covers and use movie commands
+
+Hide the Poster column if you want more room for other fields. Select a movie
+and choose **View Picture** in the toolbar, or press **Shift+F10** and choose
+**Copy picture** or **Download picture**. These commands use the movie’s cover
+even when the table does not show thumbnails.
+
+Right-click a row or poster card, or press **Shift+F10** on its title. **Search
+on the web** jumps to the configured site links. For editors, **Toggle selection**
+changes the batch. **Check** or **Uncheck** changes the movie’s saved Checked
+field. **Check out**, **Check in** and **Remove movie** identify the active
+movie before you confirm. **Add movie** opens a new record.
+
+## Repair several picture links
+
+1. Sign in as an editor and choose **Manage catalog → Catalog health check**.
+2. Under **Repair picture links**, choose the catalog folder or an
+   [approved picture folder](web.md#pictures-in-other-folders). To narrow
+   the search, enter a relative subfolder such as `Collection.amc_pics`.
+3. Choose **Preview repairs**. The search includes subfolders and ignores
+   filename case. Duplicate filenames and unreadable images are skipped.
+   A moved poster may already display through automatic lookup. Review the
+   replacement link to save that location in the catalog.
+4. Clear any unwanted rows and choose **Apply selected repairs**. The server
+   rechecks the catalog and selected pictures and saves the links together.
+   Image files stay in place. Pictures under the catalog folder get relative
+   links. Other approved folders use the server’s absolute paths.
+
+Review up to 250 repairs at a time. Repeat the preview for more. A search
+stops after 100,000 directory entries. Narrow the subfolder if that happens.

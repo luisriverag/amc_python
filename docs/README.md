@@ -8,6 +8,8 @@ These files are planning snapshots. Save both in the same folder and open the HT
 
 ## Find a task
 
+[CLI examples and file handling](cli-examples.md) · [Command-line contract](cli.md)
+
 The guides follow the source checkout. The [stable downloads](../README.md#download-packages)
 and [0.9.5 RC 2 testing guide](rc-0.9.5.md) describe earlier builds.
 See [Unreleased](../CHANGELOG.md#unreleased) for changes on `main`.

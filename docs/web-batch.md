@@ -2,6 +2,8 @@
 
 Sign in as an editor and narrow the catalog with Search or the filters. Check individual rows, use Shift while clicking to select a range, or use **Select page**. Up to 250 individual movies stay selected across pages in the same tab and filter.
 
+Sorting, resizing columns, switching layouts and closing groups keep the same selection. A different search, filter or specific group has its own selection. Saving an inline cell edit keeps that movie selected while it still matches. If another session changes a movie, the old selection cannot authorize edits to the new version.
+
 For 251 to 25,000 results, **Select all … matches** opens a dedicated bulk editor. It captures the current filtered movie numbers once, even when a movie appears under multiple group headings. Above 25,000 results, narrow the search first. Scripts, clipboard operations and other individual selection tools keep their existing limits.
 
 1. For a manual selection, open **Batch actions → Edit selection fields**. The all-matches button takes you straight to this page.
@@ -14,7 +16,9 @@ If the catalog changes while you are reviewing, reload the catalog and start aga
 
 ## Choose the scope
 
-**Select page** and **Invert page** affect visible movies only. Collapsed groups keep their selections. The out-of-view count includes hidden selections and other pages. A movie in two visible groups counts once. Use Shift with Up or Down to select a range and reverse direction to shrink it. In Posters, Shift+Left and Shift+Right also work. **Select none** resets the starting point.
+**Select page** and **Invert page** affect visible movies only. Collapsed groups keep their selections. The out-of-view count includes hidden selections and other pages. A movie in two visible groups counts once.
+
+Focus a movie title and press Shift+Up or Shift+Down to extend the selection. At the page boundary, press again to continue on the next or previous page. Reverse direction to shrink the range while preserving earlier manual selections. In Posters, Shift+Left and Shift+Right also work. Crossing pages requires session storage. **Select none** resets the starting point.
 
 **Invert matches** flips the entire filtered result across pages. For more than 250 matches this opens a review containing all matches except your individually selected movies. **Select none** clears the manual selection.
 
@@ -24,6 +28,11 @@ Statistics remembers the field, chart style, **Show every value** and **Hide emp
 
 ## Loans
 
-Open **Loans → Find movies** to search by title, media label or exact number. Tick available movies and enter a borrower under **Check out movies**. You can also type comma-separated movie numbers. Selecting a borrower link shows their current loans. The movie picker displays 100 results per page and the loans list displays 500. Submit your choices before moving to another page.
+In **Loans**, sort borrowers by name or number of loans. Choose a borrower to show their movies and fill in the checkout name. Choose **Everyone** to review all loans. In either movie table, click a column heading to sort, then click again to reverse the order.
+
+- **Check out**. Expand **Find movies** to search by title, media label or exact number. Tick available movies, then choose a borrower or type their name. You can also enter comma-separated movie numbers. Enter manual numbers and names after paging.
+- **Check in**. Tick movies in **On loan** and review the selection before returning them. Changing the borrower filter starts a separate return selection.
+
+The movie picker shows 100 results per page and the loans list shows 500. With JavaScript and session storage, up to 900 checked movies in each table stay selected across pages and sorting in this tab. The count, out-of-view total and movie numbers appear alongside **Select none**. Each selection is tied to the catalog revision. After a catalog change, select again. Without session storage submit choices on the current page before moving on.
 
 The two grouping options apply to both check-out and check-in. The browser remembers these switches without storing borrower names or loan selections as preferences.

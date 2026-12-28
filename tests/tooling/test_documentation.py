@@ -132,9 +132,12 @@ def test_readme_commands_are_registered_by_cli_parser():
 
     help_text = parser().format_help()
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    examples = (ROOT / "docs/cli-examples.md").read_text(encoding="utf-8")
     commands = {
         match.group(1)
-        for match in re.finditer(r"^amc(?: -c \S+)? ([a-z][a-z-]+)", readme, re.MULTILINE)
+        for match in re.finditer(
+            r"^amc(?: -c \S+)? ([a-z][a-z-]+)", readme + "\n" + examples, re.MULTILINE
+        )
     }
     assert commands
     assert all(command in help_text for command in commands)
@@ -159,6 +162,10 @@ def test_collector_tasks_cover_original_forms_and_main_actions():
             assert set(ids.split()) <= tasks.keys(), line
             forms.update(windows.split())
             actions.update(commands.split())
+
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert f"{len(tasks)} tasks" in readme
+    assert f"{len(actions - {'—'})} main-window actions" in readme
 
     inventory = ROOT / "docs/upstream/interface-checklist.tsv"
     with inventory.open(encoding="utf-8", newline="") as source:

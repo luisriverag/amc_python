@@ -150,7 +150,7 @@ section. After grouping the catalog, search the group list to narrow the view.
 Editors can double-click a supported table cell or press Shift+F2 to edit the
 selected title. Enter or Ctrl+S saves and Escape cancels. In Posters view,
 adjust the slider to change the cover size. Arrow keys move by card or row.
-Hold Shift to select a range on the page or Ctrl (Command on Mac) while
+Hold Shift with the arrows to select across pages or Ctrl (Command on Mac) while
 clicking a card to toggle it. Workspace controls titles below posters and
 the double-click action for movies.
 
@@ -296,6 +296,13 @@ The server creates the file with the first change. Without `--lists`, the pages 
 but cannot save them. A [desktop preferences file](gui.md) also works. Close the desktop
 first, because it can overwrite the file.
 
+In **Suggestion lists**, choose a field and open its list. Turn off
+**Use the values from the catalog** to use your own entries. Add or rename
+one value, or select several to move or remove together. Turn off **Sort
+the list** to keep manual order. **Edit as text** accepts one value per
+line. **Complete while typing** selects the suggested suffix so your next
+keystroke can replace it. Save the list to apply your changes.
+
 **Statistics** shows totals, ratings, and the most common directors, categories,
 and countries. It also draws a chart. Choose a field, the movies and the kind of
 chart, then select **Show**. Custom fields and Extra fields are in the list too.
@@ -308,7 +315,8 @@ that person's movies. When you are signed in, you can also check movies out and
 in, and add or delete borrowers. The check boxes include movies with the same
 media label or the same original number. Deleting a person who still has movies
 checks those movies in, after you confirm. To lend several movies from the
-catalog, select them and choose **Check out selection**.
+catalog, select them and choose **Check out selection**. See [sorting and
+cross-page selection](web-batch.md#loans) for larger collections.
 
 **Loan history** shows the newest recorded checkouts and returns first,
 with 100 events per page. **Download TSV** exports the entire history
@@ -449,7 +457,7 @@ Check or uncheck a selection in one undoable save. **Select page** selects the
 visible rows. With JavaScript, the current tab remembers selection across
 pages of the same search. Invert page skips collapsed rows. The out-of-view
 count includes selected movies on other pages and under closed headings.
-Shift+Up and Shift+Down extend or shrink a range on the current page. Select none
+Shift+Up and Shift+Down extend or shrink a range across pages. Select none
 clears the entire selection. For up to 250 matches use **Select all matches** across pages.
 Larger sets up to 25,000 open the [bulk review](web-batch.md) instead. Shift-click a second checkbox to select or clear a range on the page.
 **Select movies** adds checked or unchecked matches across pages. Use **Select
@@ -486,7 +494,9 @@ their order, or add local file names as links. Pasting an image lets you
 review it before saving. Use the file picker when the browser blocks clipboard access.
 
 **Saved settings** stores named CSV column maps, export settings and print
-layouts in this browser. Download a JSON preset and open it on another device
+layouts in this browser. To rename an existing preset, select it, enter
+the new **Name** and choose **Rename**. The saved values move with the name.
+Confirm before overwriting or deleting a preset. Download a JSON preset and open it on another device
 to reuse it. Export settings can include the template source. Print layouts
 can include a heading, selected columns and poster thumbnails in HTML or RTF.
 Order up to eight standard or custom fields, set the font size and group
@@ -561,9 +571,16 @@ File import can also match movies by title and year or any single field, take ch
 rows, and update chosen fields of existing movies, including custom fields. **CSV columns** sets the movie
 field for a column, such as `Film name=title`. For a file without headings, use `1=title`. For CSV files, set the separator, quote character,
 text between Extras, line break text, date order and encoding. `Auto` recognizes the separator and encoding. AMC and XML files take another encoding too. To reload a file, choose it again. For XML exports with generated image sidecars,
-the browser downloads a ZIP containing the catalog and its sidecars. Duplicate
-merges fill blank scalar fields in the selected record and preserve removed
-records under `amc_python_duplicate_archive` in JSON metadata.
+the browser downloads a ZIP containing the catalog and its sidecars.
+
+**Review duplicates** groups movies by normalized title and year. Select
+the copy to **Keep** and choose **Compare fields**. Blank fields initially
+use the first populated value. You can choose a different source for each
+field, including the retained copy. **Preview merge** shows the result.
+Check in any other borrowed copies, confirm the archive count and choose
+**Merge copies**. The kept movie retains its checked state, pictures, Extras,
+custom values and loan. JSON metadata stores the other records under
+`amc_python_duplicate_archive`. Use **Dismiss group** for distinct editions.
 
 **Backups** lists the copies beside the catalog with their date, size, number of movies and
 check, and names the last good one. Editors can make a backup, download one, or open

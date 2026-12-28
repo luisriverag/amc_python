@@ -7,9 +7,17 @@ from urllib.parse import urlencode
 
 from . import web_html as html
 from .application import CatalogService
+from .catalog import sort_movies
 from .model import Movie
 from .title_display import shown_title
-from .web_edit import check_file_mark, file_mark, movie_revision, post_form, text_input
+from .web_edit import (
+    check_file_mark,
+    file_mark,
+    form_revision,
+    movie_revision,
+    post_form,
+    text_input,
+)
 from .web_tools import _box, movie_numbers
 
 _ROWS = 500
@@ -35,28 +43,67 @@ def _url(**fields: str) -> str:
     return "/loans" + ("?" + html.escape(values) if values else "")
 
 
-def _pager(total: int, page: str, key: str, size: int, **fields: str) -> tuple[int, str]:
+_COLUMNS = {"number": "#", "title": "Movie", "media_label": "Media label", "borrower": "Borrower"}
+
+
+def _sorted(movies: list[Movie], order: str) -> list[Movie]:
+    field = order.removeprefix("-")
+    if field in _COLUMNS:
+        return sort_movies(movies, field, reverse=order.startswith("-"))
+    return movies
+
+
+def _heading(state: dict[str, str], pane: str, field: str, label: str) -> str:
+    key = f"{pane}_sort"
+    order = state[key]
+    target = "-" + field if order == field else field
+    values = {**state, key: target}
+    if pane != "borrower":
+        values[f"{pane}_page"] = ""
+    direction = "descending" if order.startswith("-") else "ascending"
+    active = order.removeprefix("-") == field
+    attr = f" aria-sort='{direction}'" if active else ""
+    arrow = "▼" if order.startswith("-") else "▲"
+    marker = f"<span aria-hidden='true'>{arrow}</span>" if active else ""
+    url = f"{_url(**values)}#{pane}-list"
+    if pane == "borrower":
+        return f"<a href='{url}'{_CURRENT if active else ''}>{label}{marker}</a>"
+    return f"<th scope='col'{attr}><a href='{url}'>{label}{marker}</a></th>"
+
+
+def _headings(state: dict[str, str], pane: str) -> str:
+    return "".join(_heading(state, pane, key, label) for key, label in _COLUMNS.items())
+
+
+def _pager(total: int, state: dict[str, str], pane: str, size: int) -> tuple[int, str]:
     last = max(1, (total + size - 1) // size)
+    key = pane + "_page"
+    page = state[key]
     here = (
         min(last, max(1, int(page)))
         if page.isascii() and page.isdecimal() and len(page) < 10
         else 1
     )
+
+    def link(target: int, rel: str, label: str) -> str:
+        url = _url(**{**state, key: str(target)})
+        return f"<a rel='{rel}' href='{url}#{pane}-list'>{label}</a>"
+
     links = []
     if here > 1:
-        links.append(
-            f"<a rel='prev' href='{_url(**fields, **{key: str(here - 1)})}'>Previous page</a>"
-        )
+        links.append(link(here - 1, "prev", "Previous page"))
     links.append(f"<span>{here} / {last}</span>")
     if here < last:
-        links.append(f"<a rel='next' href='{_url(**fields, **{key: str(here + 1)})}'>Next page</a>")
+        links.append(link(here + 1, "next", "Next page"))
     return (here - 1) * size, ("<nav>" + " ".join(links) + "</nav>" if last > 1 else "")
 
 
-def _movie_picker(
-    service: CatalogService, *, borrower: str, numbers: str, find: str, page: str, movie_page: str
-) -> str:
-    wanted = find.casefold()
+def _borrower_url(state: dict[str, str], name: str) -> str:
+    return _url(**{**state, "borrower": name, "loan_page": "", "checkin": ""})
+
+
+def _movie_picker(service: CatalogService, state: dict[str, str]) -> str:
+    wanted = state["find"].casefold()
     movies = [
         m
         for m in service.catalog
@@ -65,20 +112,12 @@ def _movie_picker(
         or wanted in shown_title(m).casefold()
         or wanted in m.media_label.casefold()
     ]
-    start, pager = _pager(
-        len(movies),
-        movie_page,
-        "movie_page",
-        100,
-        borrower=borrower,
-        numbers=numbers,
-        find=find,
-        loan_page=page,
-    )
+    movies = _sorted(movies, state["movie_sort"])
+    start, pager = _pager(len(movies), state, "movie", 100)
     rows = []
     for movie in movies[start : start + 100]:
         if movie.borrower:
-            action = f"<a href='{_url(borrower=movie.borrower, find=find, numbers=numbers)}'>{html.escape(movie.borrower)}</a>"
+            action = f"<a href='{_borrower_url(state, movie.borrower)}'>{html.escape(movie.borrower)}</a>"
         else:
             action = (
                 f"<label><input type='checkbox' name='pick_{movie.number}' value='1' form='loan-checkout'>"
@@ -88,16 +127,22 @@ def _movie_picker(
             f"<tr><td>{movie.number}</td><td><a href='/movie/{movie.number}'>{_title(movie)}</a></td>"
             f"<td>{html.escape(movie.media_label)}</td><td>{action}</td></tr>"
         )
+    fields = "".join(
+        f"<input type='hidden' name='{key}' value='{html.escape(value, quote=True)}'>"
+        for key, value in state.items()
+        if value and key not in {"find", "movie_page"}
+    )
+    opened = " open" if wanted or state["movie_page"] != "1" or state["movie_sort"] else ""
     return (
-        f"<details{' open' if find or movie_page != '1' else ''}><summary>Find movies</summary>"
-        "<form action='/loans'>"
-        + text_input("find", "Search", find)
-        + f"<input type='hidden' name='borrower' value='{html.escape(borrower)}'>"
-        + f"<input type='hidden' name='numbers' value='{html.escape(numbers)}'>"
+        f"<details id='movie-list'{opened}><summary>Find movies</summary>"
+        "<form action='/loans#movie-list'>"
+        + text_input("find", "Search", state["find"])
+        + fields
         + "<button>Search</button></form>"
         + "<p>Select available movies or open a borrower to see their loans.</p>"
-        + "<div class='table-scroll' style='max-height:18rem'><table><thead><tr><th>#</th><th>Movie</th>"
-        + "<th>Media label</th><th>Borrower</th></tr></thead><tbody>"
+        + "<div class='table-scroll'><table><thead><tr>"
+        + _headings(state, "movie")
+        + "</tr></thead><tbody>"
         + "".join(rows)
         + "</tbody></table></div>"
         + pager
@@ -115,27 +160,36 @@ def loans_page(
     page: str = "1",
     movie_page: str = "1",
     find: str = "",
+    movie_sort: str = "",
+    loan_sort: str = "",
+    borrower_sort: str = "name",
 ) -> str:
     """Show who has what. Editors also get the forms that change it."""
+    state = dict(
+        borrower=borrower,
+        numbers=numbers,
+        checkin=checkin if csrf else "",
+        loan_page=page,
+        movie_page=movie_page,
+        find=find,
+        loan_sort=loan_sort,
+        movie_sort=movie_sort,
+        borrower_sort=borrower_sort,
+    )
     counts = service.borrower_counts()
+    if borrower_sort in {"count", "-count"}:
+        counts.sort(key=lambda pair: pair[1], reverse=borrower_sort == "-count")
+    elif borrower_sort == "-name":
+        counts.reverse()
     lent = service.movies_lent_to(borrower)
     chosen = set(checkin.split(",")) if csrf and checkin else set()
     if chosen:
         lent = [movie for movie in lent if str(movie.number) in chosen]
-    start, pager = _pager(
-        len(lent),
-        page,
-        "loan_page",
-        _ROWS,
-        borrower=borrower,
-        checkin=checkin,
-        find=find,
-        numbers=numbers,
-        movie_page=movie_page,
-    )
-    everyone = f"<a href='{_url(numbers=numbers, find=find)}'>Everyone</a> ({sum(count for _, count in counts)})"
+    lent = _sorted(lent, loan_sort)
+    start, pager = _pager(len(lent), state, "loan", _ROWS)
+    everyone = f"<a href='{_borrower_url(state, '')}'{_CURRENT if not borrower else ''}>Everyone</a> ({sum(count for _, count in counts)})"
     names = "".join(
-        f"<li><a href='{_url(borrower=name, numbers=numbers, find=find)}'"
+        f"<li><a href='{_borrower_url(state, name)}'"
         f"{_CURRENT if name.casefold() == borrower.casefold() else ''}>"
         f"{html.escape(name)}</a> ({count})</li>"
         for name, count in counts
@@ -150,23 +204,31 @@ def loans_page(
             else ""
         )
         + f"<td>{movie.number}</td><td><a href='/movie/{movie.number}'>{_title(movie)}</a></td>"
-        f"<td>{html.escape(movie.media_label)}</td><td><a href='{_url(borrower=movie.borrower, numbers=numbers, find=find)}'>{html.escape(movie.borrower)}</a></td></tr>"
+        f"<td>{html.escape(movie.media_label)}</td><td><a href='{_borrower_url(state, movie.borrower)}'>{html.escape(movie.borrower)}</a></td></tr>"
         for movie in lent[start : start + _ROWS]
     )
     heading = f"On loan to {html.escape(borrower)}" if borrower else "On loan"
     if chosen:
         heading = "Selected movies on loan"
-    body = f"<h2>Borrowers</h2><ul style='max-height:10rem;overflow:auto;columns:12rem'><li>{everyone}</li>{names}</ul><h2>{heading}</h2>"
+    body = (
+        "<div class='loan-columns'><section id='borrower-list'><h2>Borrowers</h2>"
+        "<nav aria-label='Sort by'>"
+        + _heading(state, "borrower", "name", "Borrower")
+        + _heading(state, "borrower", "count", "On loan")
+        + "</nav>"
+        + f"<ul><li>{everyone}</li>{names}</ul></section><section id='loan-list'><h2>{heading}</h2>"
+    )
+    scope = form_revision((csrf, str(service.path), service.file_revision))
     if rows:
         first = "<th scope='col'>Return</th>" if csrf else ""
         table = (
             f"<div class='table-scroll'><table><caption class='sr-only'>{heading}</caption>"
-            f"<thead><tr>{first}<th scope='col'>#</th><th scope='col'>Movie</th>"
-            "<th scope='col'>Media label</th><th scope='col'>Borrower</th></tr></thead>"
+            f"<thead><tr>{first}{_headings(state, 'loan')}</tr></thead>"
             f"<tbody>{rows}</tbody></table></div>"
         )
         table += pager
         if csrf:
+            key = form_revision((scope, borrower.casefold(), checkin))
             table = post_form(
                 "/manage/loans",
                 csrf,
@@ -174,24 +236,36 @@ def loans_page(
                 + f"<div style='flex-basis:100%;min-width:0'>{table}</div>"
                 + _group_boxes()
                 + "<button name='action' value='in'>Check in selected movies</button>",
+                attributes=f"id='loan-checkin' data-selection='{key}'",
             )
         body += table
     else:
         body += (
             "<p>No selected movies are on loan.</p>" if chosen else "<p>No movies are on loan.</p>"
         )
+    body += "</section></div>"
     if csrf:
-        picker = _movie_picker(
-            service, borrower=borrower, numbers=numbers, find=find, page=page, movie_page=movie_page
-        )
+        picker = _movie_picker(service, state)
         body += _edit_forms(
-            csrf, counts, borrower, numbers, file_mark(service.file_revision), picker
+            csrf,
+            counts,
+            borrower,
+            numbers,
+            file_mark(service.file_revision),
+            picker,
+            form_revision((scope, numbers)),
         )
     return body + "<p><a href='/loan-history'>Loan history</a></p>"
 
 
 def _edit_forms(
-    csrf: str, counts: list[tuple[str, int]], borrower: str, numbers: str, mark: str, picker: str
+    csrf: str,
+    counts: list[tuple[str, int]],
+    borrower: str,
+    numbers: str,
+    mark: str,
+    picker: str,
+    key: str,
 ) -> str:
     options = "".join(f"<option value='{html.escape(name, quote=True)}'>" for name, _ in counts)
     check_out = post_form(
@@ -204,7 +278,7 @@ def _edit_forms(
         + f"<datalist id='loan-borrowers'>{options}</datalist>"
         + _group_boxes()
         + "<button name='action' value='out'>Check out</button>",
-        attributes="id='loan-checkout'",
+        attributes=f"id='loan-checkout' data-selection='{key}'",
     )
     add = post_form(
         "/manage/loans",
@@ -273,3 +347,81 @@ def change_loans(service: CatalogService, form: Mapping[str, str]) -> str:
     if shown.casefold() not in {name.casefold() for name in service.borrowers()}:
         shown = ""  # A name that is not on the list goes away with its last loan.
     return f"/loans?{urlencode({'borrower': shown})}" if shown else "/loans"
+
+
+LOAN_CSS = """
+.loan-columns {display:grid;grid-template-columns:minmax(14rem,1fr) minmax(0,3fr);gap:1rem}
+.loan-columns section,#movie-list {min-width:0;background:var(--paper);padding:.8rem;border:1px solid var(--line);border-radius:.6rem;scroll-margin-top:5rem}
+.loan-columns h2 {margin-top:0}
+.loan-columns .table-scroll,#movie-list .table-scroll {max-height:22rem}
+#borrower-list nav {display:flex;gap:.45rem;flex-wrap:wrap}
+#borrower-list nav a {padding:.4rem;border:1px solid var(--line);border-radius:.35rem}
+#borrower-list ul {max-height:22rem;overflow:auto;list-style:none;padding:0;margin:.35rem 0}
+#borrower-list li {padding:.4rem;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#borrower-list a[aria-current] {font-weight:700;text-decoration-thickness:.16rem}
+.loan-columns th a,#movie-list th a {white-space:nowrap;gap:.25rem}
+.loan-columns th[aria-sort],#movie-list th[aria-sort] {box-shadow:inset 0 -3px var(--accent)}
+.loan-selection {display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;flex-basis:100%}
+.loan-selection output {font-weight:bold}
+.loan-selection small {overflow-wrap:anywhere;max-height:4rem;overflow:auto}
+@media(max-width:850px) {.loan-columns {grid-template-columns:minmax(0,1fr)} #borrower-list ul {max-height:9rem}}
+"""
+
+LOAN_SCRIPT = r"""
+for (const form of document.querySelectorAll("#loan-checkin,#loan-checkout")) {
+  const checkout=form.id==="loan-checkout";
+  const prefix=checkout?"pick_":"in_";
+  const boxes=[...form.elements].filter(el=>el.type==="checkbox" && el.name.startsWith(prefix));
+  const key="amc-"+form.id;
+  const scope=form.dataset.selection;
+  const selected=new Map();
+  // Keep only identifiers and revision digests in this tab, never names or titles.
+  // Leave room for CSRF, grouping options and other fields in the 1000-field POST.
+  const limit=900;
+  try {
+    const saved=JSON.parse(sessionStorage.getItem(key)||"null");
+    if (saved?.scope===scope && Array.isArray(saved.items)) {
+      for (const [name,value] of saved.items) {
+        if (selected.size<limit && name.startsWith(prefix) && /^\d{1,10}$/.test(name.slice(prefix.length))
+            && (checkout ? value==="1" : /^[a-f0-9]{64}$/.test(value)))
+          selected.set(name,value);
+      }
+    } else for (const box of boxes) if (box.checked) selected.set(box.name,box.value);
+  } catch {
+    selected.clear();
+    for (const box of boxes) if (box.checked) selected.set(box.name,box.value);
+  }
+  const bar=document.createElement("div");
+  bar.className="loan-selection";
+  const count=document.createElement("output");
+  const ids=document.createElement("small");
+  const clear=desktopButton(say("Select none"),()=>{selected.clear();sync();});
+  bar.append(count,clear,ids);
+  form.querySelector("[name=same_label]").closest("label").before(bar);
+  function sync() {
+    let hidden=selected.size;
+    for (const box of boxes) {
+      box.checked=selected.get(box.name)===box.value;
+      if (box.checked) hidden--;
+    }
+    count.textContent=say("{count} selected",{count:selected.size})+
+      (hidden?" · "+say("{count} out of view",{count:hidden}):"");
+    ids.textContent=[...selected.keys()].map(name=>"#"+name.slice(prefix.length)).join(", ");
+    clear.disabled=!selected.size;
+    if (!checkout) form.querySelector("button[value=in]").disabled=!selected.size;
+    try {
+      sessionStorage.setItem(key,JSON.stringify({scope,items:[...selected]}));
+    } catch { /* Single page forms work with storage blocked. */ }
+  }
+  for (const box of boxes) box.addEventListener("change",()=>{
+    if (!box.checked) selected.delete(box.name);
+    else if (selected.size<limit) selected.set(box.name,box.value);
+    else alert(say("Select up to {count} movies at once.",{count:limit}));
+    sync();
+  });
+  form.addEventListener("formdata",event=>{
+    for (const [name,value] of selected) event.formData.set(name,value);
+  });
+  sync();
+}
+"""

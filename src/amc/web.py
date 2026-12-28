@@ -35,6 +35,7 @@ from . import (
     web_batch,
     web_clipboard,
     web_collections,
+    web_duplicates,
     web_extra_values,
     web_health,
     web_history,
@@ -164,6 +165,8 @@ from .web_edit import (
     text_input,
 )
 from .web_entry import (
+    LIST_CSS,
+    LIST_SCRIPT,
     list_revision,
     lists_page,
     rules_page,
@@ -199,10 +202,15 @@ from .web_grouping import (
     read_group_options,
 )
 from .web_inline import INLINE_CSS, INLINE_SCRIPT, INLINE_TEXTS, cell_attributes
-from .web_loans import change_loans, loans_page
+from .web_loans import LOAN_CSS, LOAN_SCRIPT, change_loans, loans_page
 from .web_local_media import MEDIA_CSS, MEDIA_SCRIPT, MEDIA_TEXTS, local_media
 from .web_mobile import BARCODE_SCRIPT, offline_copy
-from .web_movie_editor import MOVIE_EDITOR_CSS, MOVIE_EDITOR_SCRIPT, MOVIE_EDITOR_TEXTS
+from .web_movie_editor import (
+    EDITOR_TRAVERSAL,
+    MOVIE_EDITOR_CSS,
+    MOVIE_EDITOR_SCRIPT,
+    MOVIE_EDITOR_TEXTS,
+)
 from .web_picture_viewer import PICTURE_VIEWER_CSS, PICTURE_VIEWER_SCRIPT, PICTURE_VIEWER_TEXTS
 from .web_readers import block_reader, readers_page
 from .web_remember import choices_cookie, read_choices
@@ -349,6 +357,7 @@ CATALOG_QUERY_KEYS = (
     "columns",
     "widths",
     "preview",
+    "row_group",
 )
 MOVIE_LIST_FIELDS = tuple(field.name for field in fields(Movie) if field.name != "extras")
 
@@ -962,8 +971,10 @@ def render_catalog(
     sort_all: bool = False,
     navigation: str = "",
     jump: int | None = None,
+    row_group: str = "",
     title_prefix: str = "",
     scripts_enabled: bool = False,
+    search_enabled: bool = True,
     columns: tuple[str, ...] = DEFAULT_CATALOG_COLUMNS,
     widths: str = "",
     drop_storage: str = "",
@@ -1102,33 +1113,39 @@ def render_catalog(
         row_groups = [item for item in grouped.groups for _movie in item.movies]
     total_rows = len(grouped.groups) if closed else len(movies)
     total_pages = max(1, (total_rows + page_size - 1) // page_size)
+
+    def group_id(item: MovieGroup | None) -> str:
+        return hashlib.sha256(grouped.value(item).encode()).hexdigest()[:24] if item else ""
+
+    target_index = None
     if target_number is not None:
-        target = next(
-            (index for index, movie in enumerate(movies) if movie.number == target_number), None
-        )
-        if target is None:
+        for index, movie in enumerate(movies):
+            if movie.number != target_number:
+                continue
+            if target_index is None:
+                target_index = index
+            if not row_group or group_id(row_groups[index]) == row_group:
+                target_index = index
+                break
+        if target_index is None:
             query_error += f"<p class='warning' role='alert'>Movie {target_number} is outside these results.</p>"
             target_number = None
         else:
-            page = target // page_size + 1
+            page = target_index // page_size + 1
     if page > total_pages:
         page = total_pages
     start = (page - 1) * page_size
-    # Identify the next record before an edit can move a row across pages.
-    following_movie = (
-        movies[start + page_size].number
-        if csrf and not closed and start + page_size < len(movies)
-        else ""
-    )
     movies = [] if closed else movies[start : start + page_size]
     row_groups = [] if closed else row_groups[start : start + page_size]
     shown_numbers: set[int] = set()
     occurrences: dict[int, int] = {}
 
-    def movie_anchor(number: int) -> str:
+    def movie_anchor(number: int, index: int) -> str:
         occurrences[number] = count = occurrences.get(number, 0) + 1
         suffix = f"-copy{count}" if count > 1 else ""
-        return f"id='movie-{number}{suffix}' "
+        identity = group_id(row_groups[index])
+        context = f"data-row-group='{identity}' " if identity else ""
+        return f"id='movie-{number}{suffix}' {context}"
 
     split_view = layout in {"Details", "HTML", "Poster"}
     preview = None
@@ -1183,7 +1200,7 @@ def render_catalog(
                 continue
             if csrf:
                 remember_subset(f"group{index}", list(item.movies))
-            identity = hashlib.sha256(grouped.value(item).encode()).hexdigest()[:24]
+            identity = group_id(item)
             heading_html = (
                 grouped.heading(item, group_link)
                 + f"<span hidden data-group-id='{identity}'></span>"
@@ -1204,7 +1221,7 @@ def render_catalog(
         aria_sort = f" aria-sort='{direction}'" if sort == field else ""
         return f"<th scope='col'{aria_sort}><a href='/?{html.escape(params, quote=True)}'>{label}{marker}</a></th>"
 
-    def row_actions(movie: Movie) -> str:
+    def row_actions(movie: Movie, index: int) -> str:
         if not csrf:
             return ""
         revision = f"<input type='hidden' name='revision' value='{row_revision(movie)}'>"
@@ -1226,8 +1243,10 @@ def render_catalog(
                 "<button>Check out</button>",
             )
         title = html.escape(shown_title(movie), quote=True)
+        identity = group_id(row_groups[index])
+        context = f"&amp;row_group={identity}" if identity else ""
         return (
-            f"<td><a href='/edit/{movie.number}?{detail_query}' aria-label='Edit {title}'>Edit</a>"
+            f"<td><a href='/edit/{movie.number}?{detail_query}{context}' aria-label='Edit {title}'>Edit</a>"
             f"<details class='row-actions'><summary>Actions<span class='sr-only'> for {title}</span></summary>"
             f"{checked}{loan}</details></td>"
         )
@@ -1241,20 +1260,29 @@ def render_catalog(
         )
 
     def drop_target(movie: Movie) -> str:
-        return _preview_drop(movie, row_revision(movie)) if csrf else ""
+        if not csrf:
+            return ""
+        return (
+            _preview_drop(movie, row_revision(movie))
+            + (" data-checked" if movie.checked else "")
+            + (" data-on-loan" if movie.borrower else "")
+        )
 
-    def row(movie: Movie) -> str:
+    def row(movie: Movie, index: int) -> str:
         title = html.escape(shown_title(movie))
-        first = movie.number not in shown_numbers
-        anchor = movie_anchor(movie.number)
-        focus = " autofocus" if first and movie.number == target_number else ""
+        anchor = movie_anchor(movie.number, index)
+        focus = " autofocus" if start + index == target_index else ""
         if split_view:
             query = html.escape(urlencode({**catalog_state, "preview": movie.number}), quote=True)
             target = f"/?{query}#catalog-preview"
         else:
             target = f"/movie/{movie.number}?{detail_query}&amp;movie_view=template"
         current = (
-            " aria-current='true'" if preview is not None and movie.number == preview.number else ""
+            " aria-current='true'"
+            if preview is not None
+            and movie.number == preview.number
+            and (bool(focus) if target_index is not None else movie.number not in shown_numbers)
+            else ""
         )
         cells = {
             "number": str(movie.number),
@@ -1277,12 +1305,12 @@ def render_catalog(
             else:
                 editable = cell_attributes(movie, column) if csrf else ""
                 rendered.append(f"<td{editable}>{cells[column]}</td>")
-        return f"<tr{tag_class(movie)}{drop_target(movie)}>{''.join(rendered)}{row_actions(movie)}</tr>"
+        hidden_cover = " data-has-poster" if "poster" not in columns and has_poster(movie) else ""
+        return f"<tr{tag_class(movie)}{drop_target(movie)}{hidden_cover}>{''.join(rendered)}{row_actions(movie, index)}</tr>"
 
-    def card(movie: Movie) -> str:
-        first = movie.number not in shown_numbers
-        anchor = movie_anchor(movie.number)
-        focus = " autofocus" if first and movie.number == target_number else ""
+    def card(movie: Movie, index: int) -> str:
+        anchor = movie_anchor(movie.number, index)
+        focus = " autofocus" if start + index == target_index else ""
         selection = selection_control(movie)
         shown_numbers.add(movie.number)
         poster = (
@@ -1304,7 +1332,7 @@ def render_catalog(
     rows = cards = ""
     if layout != "Posters":
         rows = with_headings(
-            [row(movie) for movie in movies],
+            [row(movie, index) for index, movie in enumerate(movies)],
             lambda name, parts: (
                 f"</tbody><tbody><tr class='group-row'><th scope='rowgroup' colspan='{span}'>"
                 f"{name}</th></tr>{''.join(parts)}"
@@ -1312,7 +1340,7 @@ def render_catalog(
         )
     else:
         cards = with_headings(
-            [card(movie) for movie in movies],
+            [card(movie, index) for index, movie in enumerate(movies)],
             lambda name, parts: f"<h2 class='group-heading'>{name}</h2>{''.join(parts)}",
         )
     options = "".join(
@@ -1365,19 +1393,11 @@ def render_catalog(
         + "</colgroup>"
     )
     column_controls = column_boxes(columns, custom)
-    scope = hashlib.sha256(
-        (
-            csrf
-            + str(service.path)
-            + urlencode(
-                {
-                    k: v
-                    for k, v in catalog_state.items()
-                    if k not in {"page", "preview", "layout", "size", "columns"}
-                }
-            )
-        ).encode()
-    ).hexdigest()
+    # Only filters create a separate selection. The group value already encodes
+    # the field and the options that determine membership.
+    filters = ("q", "field", "whole_field", "reverse", "view", "expression", "group_value")
+    selection_filter = urlencode({k: catalog_state[k] for k in filters if k in catalog_state})
+    scope = hashlib.sha256((csrf + str(service.path) + selection_filter).encode()).hexdigest()
     if csrf and closed:
         for index, item in enumerate(grouped.groups[start : start + page_size]):
             remember_subset(f"group{index}", list(item.movies))
@@ -1538,7 +1558,7 @@ def render_catalog(
 {_app_header(service.path.name, detail_query, hidden_nav, editor_links, offline=offline, tools=bool(editor_tools))}
 {file_commands}
 <div class='command-bar'>{history}</div>
-<div class='catalog-workspace' data-catalog='{hashlib.sha256(str(service.path).encode()).hexdigest()[:24]}-{int(bool(csrf))}'>{editor_tools}<main id='catalog-keyboard' tabindex='0' aria-label='Movie catalog'>{running_jobs}<form class='catalog-filters' role='search'><label class='catalog-search'>Search <input name='q' maxlength='{QUERY_LIMIT}' value='{html.escape(query, quote=True)}'></label>
+<div class='catalog-workspace' data-catalog='{hashlib.sha256(str(service.path).encode()).hexdigest()[:24]}-{int(bool(csrf))}'>{editor_tools}<main id='catalog-keyboard' tabindex='0' aria-label='Movie catalog'{"" if search_enabled else " data-no-sites"}>{running_jobs}<form class='catalog-filters' role='search'><label class='catalog-search'>Search <input name='q' maxlength='{QUERY_LIMIT}' value='{html.escape(query, quote=True)}'></label>
 <label><span id='filter-view'>View</span> <select name='view' aria-labelledby='filter-view'>{options}</select></label><label><span id='filter-layout'>Layout</span> <select name='layout' aria-labelledby='filter-layout'>{layouts}</select></label>
 {sort_controls[0]}
 {field_picker(service.catalog.metadata, grouped.name)}{group_picker}
@@ -1568,7 +1588,7 @@ def render_catalog(
 {_reload_notice(reload_error)}{_outside_notice(len(outside)) if csrf else ""}{borrower_list}
 <p class='catalog-count' id='results' tabindex='-1' role='status'>{showing} matching movie(s); {len(service.catalog)} total</p>
 {batch}
-{empty or results}<nav class='catalog-pager' data-page='{page}' data-pages='{total_pages}' data-state='{detail_query}' data-next-movie='{following_movie}' aria-label='Catalog pages'>{previous}<span>Page {page} of {total_pages}</span>{following}</nav><p><a href='/shortcuts'>Keyboard shortcuts</a> · <a href='/about'>About</a></p></main></div>{drop_dialog(csrf, detail_query, drop_storage) if csrf else ""}"""
+{empty or results}<nav class='catalog-pager' data-page='{page}' data-pages='{total_pages}' data-state='{detail_query}' aria-label='Catalog pages'>{previous}<span>Page {page} of {total_pages}</span>{following}</nav><p><a href='/shortcuts'>Keyboard shortcuts</a> · <a href='/about'>About</a></p></main></div>{drop_dialog(csrf, detail_query, drop_storage) if csrf else ""}"""
     return _page("Catalog", body)
 
 
@@ -1743,7 +1763,13 @@ def _preview_panel(
 
 
 def _movie_navigation(
-    service: CatalogService, number: int, query: dict[str, str], template: bool
+    service: CatalogService,
+    number: int,
+    query: dict[str, str],
+    template: bool,
+    *,
+    editor: bool = False,
+    hidden_groups: frozenset[str] = frozenset(),
 ) -> str:
     """Follow the catalog's result order and retain the page of each destination."""
     try:
@@ -1794,34 +1820,62 @@ def _movie_navigation(
         return ""
     if grouped.selected is not None:
         movies = list(grouped.selected.movies)
-    elif grouped.headed:
-        if grouped.options.collapsed:
-            return ""
-        movies = [item for group in grouped.groups for item in group.movies]
-    # A movie can occur under several headings. Visit it once and use its first
-    # row for the return page, counting all rows when crossing a page boundary.
-    pages: dict[int, int] = {}
-    for row, item in enumerate(movies):
-        pages.setdefault(item.number, row // size + 1)
-    if number not in pages or len(pages) < 2:
+    if grouped.headed and grouped.options.collapsed:
         return ""
-    numbers = list(pages)
-    current = numbers.index(number)
+
+    # Retain row positions for pagination even when a group is hidden. In
+    # the editor, start at the actual occurrence the collector is editing.
+    positions: list[tuple[int, int, str]] = []
+    seen: set[int] = set()
+    offset = 0
+
+    def append_group(items: list[Movie], identity: str) -> None:
+        nonlocal offset
+        if identity not in hidden_groups:
+            for index, item in enumerate(items, offset):
+                if editor or item.number not in seen:
+                    positions.append((item.number, index // size + 1, identity))
+                    seen.add(item.number)
+        offset += len(items)
+
+    if grouped.headed:
+        for item_group in grouped.groups:
+            append_group(
+                list(item_group.movies),
+                hashlib.sha256(grouped.value(item_group).encode()).hexdigest()[:24],
+            )
+    else:
+        append_group(movies, "")
+    if number not in seen:
+        return ""
+    occurrence = query.get("row_group") if editor else None
+    current = next(i for i, row in enumerate(positions) if row[0] == number)
+    if occurrence:
+        current = next(
+            (i for i, row in enumerate(positions) if row[0] == number and row[2] == occurrence),
+            current,
+        )
     links = []
-    for index, rel, label in (
-        (current - 1, "prev", "Previous Movie"),
-        (current + 1, "next", "Next Movie"),
-    ):
-        if 0 <= index < len(numbers):
-            target = numbers[index]
-            values = {**query, "page": str(pages[target])}
+    for step, rel, label in ((-1, "prev", "Previous Movie"), (1, "next", "Next Movie")):
+        index = current + step
+        while 0 <= index < len(positions) and positions[index][0] == number:
+            index += step
+        if 0 <= index < len(positions):
+            target, page, identity = positions[index]
+            values = {**query, "page": str(page)}
+            if editor and identity:
+                values["row_group"] = identity
             if values.get("layout") in {"HTML", "Details", "Poster"} or "preview" in values:
                 values["preview"] = str(target)
             if template:
                 values["movie_view"] = "template"
             href = html.escape(urlencode(values), quote=True)
-            links.append(f"<a rel='{rel}' href='/movie/{target}?{href}'>{label}</a>")
-    return "<nav>" + "".join(links) + "</nav>"
+            route = "edit" if editor else "movie"
+            links.append(f"<a rel='{rel}' href='/{route}/{target}?{href}'>{label}</a>")
+    if not links:
+        return ""
+    attributes = " class='editor-traversal'" if editor else ""
+    return f"<nav{attributes}>" + "".join(links) + "</nav>"
 
 
 def render_movie(
@@ -2445,6 +2499,9 @@ main .catalog-tools details>div {{display:grid;grid-template-columns:repeat(auto
 {web_maintenance.REVIEW_CSS if title in web_maintenance.TITLES.values() else ""}
 {web_import_review.REVIEW_CSS}
 {web_presets.REPORT_CSS}
+{web_duplicates.CSS if title == "Review duplicates" else ""}
+{LIST_CSS if title == "Suggestion lists" else ""}
+{LOAN_CSS if title == "Loans" else ""}
 {BUG_CSS if title == "Bugs" else ""}
 {web_search_sites.CSS if title == "Search site links" else ""}
 </style><script src='/catalog-keys.js' defer></script></head><body{body_attributes()}>{body}</body></html>""")
@@ -2465,6 +2522,14 @@ _SCRIPT_TEXTS = (
     *web_clipboard.TEXTS,
     *PICTURE_VIEWER_TEXTS,
     *TRANSFER_TEXTS,
+    "Open in a new tab",
+    "Loading…",
+    "Extras",
+    "Close",
+    "Save movie changes before editing Extras.",
+    "Enter a new value.",
+    "Delete saved settings?",
+    "Replace saved settings?",
     *MEDIA_TEXTS,
     *WORKSPACE_TEXTS,
     *web_studio.TEXTS,
@@ -2812,14 +2877,17 @@ if (sizing) {
   table.addEventListener("toggle", () => { if (sizes.size) paint(); }, true);
 }
 """
+    + LIST_SCRIPT
     + web_presets.SCRIPT
     + web_import_review.REVIEW_SCRIPT
     + web_navigation.SCRIPT
     + web_studio.SCRIPT
+    + LOAN_SCRIPT
     + DESKTOP_SCRIPT
     + BUG_SCRIPT
     + WORKSPACE_SCRIPT
     + FILTER_SCRIPT
+    + EDITOR_TRAVERSAL
     + web_clipboard.SCRIPT
     + COMMAND_SCRIPT
     + """
@@ -2915,7 +2983,7 @@ if (clearSort) {
   };
 }
 const finder = document.getElementById("field-finder");
-if (finder) setupMovieForm(finder);
+if (finder) standaloneEditor(finder);
 function setupMovieForm(finder) {
   const form = finder.form;
   const snapshot = () => {
@@ -3038,10 +3106,8 @@ if (batch) {
   const keyOf = box => box.name || box.dataset.copyOf;
   const visible = () => page.filter(box=>!box.closest("[hidden]"));
   let anchor = null;
-  let rangeBase = null;
   function resetRange() {
     anchor = null;
-    rangeBase = null;
     batch.dispatchEvent(new Event("amc-reset-range"));
   }
   for (const c of page) {
@@ -3091,11 +3157,11 @@ if (batch) {
       for (const [name, revision] of next) selected.set(name, revision);
     }
     sync();
+    return next.size <= max;
   }
-  batch.selectRange = (boxes,start) => {
-    if (start || !rangeBase) rangeBase = new Map(selected);
-    update(boxes,()=>true,rangeBase);
-  };
+  // Take revisions only from validated selections, never the navigation handoff.
+  batch.selectRange = (boxes,keep) =>
+    update(boxes,()=>true,new Map([...selected].filter(([name])=>keep.has(name))));
   batch.onVisibilityChange = () => {resetRange();sync();};
   batch.movieSelection = () => selected.entries();
   batch.refreshMovie = (id,revision) => {
@@ -3734,10 +3800,21 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     + text_input("imdb", "IMDb ID or URL", movie.url)
                     + "<button>Preview IMDb update</button>",
                 )
-            query = urlencode(_catalog_query_values(urlparse(self.path).query))
+            context = _catalog_query_values(urlparse(self.path).query)
+            query = urlencode(context)
+            traversal = _movie_navigation(
+                service,
+                movie.number,
+                context,
+                False,
+                editor=True,
+                hidden_groups=frozenset(self.headers.get("X-AMC-Hidden-Groups", "").split(","))
+                - {""},
+            )
             self._editor_page(
                 "Edit movie",
-                movie_form(
+                traversal
+                + movie_form(
                     movie,
                     service.catalog.metadata,
                     csrf=csrf,
@@ -3877,7 +3954,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
             elif path == "/manage/assign-pictures":
                 self._assign_pictures_page(query, service, csrf)
             elif path == "/manage/duplicates":
-                self._duplicates_page(service, csrf)
+                self._editor_page("Review duplicates", web_duplicates.groups_page(service, csrf))
             elif path == "/manage/health":
                 report = web_health.inspect(service.catalog, _pictures(service))
                 self._editor_page("Catalog health check", web_health.page(report, csrf, mark))
@@ -5062,41 +5139,6 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 f"<p>{len(previews)} of {total} movies will change.</p>{apply}{next_part(*following)}",
             )
 
-        def _duplicates_page(self, service: CatalogService, csrf: str) -> None:
-            groups = service.duplicate_review_groups()
-            sections = []
-            for group in groups:
-                title = html.escape(shown_title(group[0]))
-                options = "".join(
-                    f"<option value='{movie.number}'>#{movie.number} "
-                    f"{html.escape(movie.original_title or shown_title(movie))}</option>"
-                    for movie in group
-                )
-                key = service.duplicate_group_key(group)
-                controls = post_form(
-                    "/manage/duplicates",
-                    csrf,
-                    f"<input type='hidden' name='group' value='{key}'>"
-                    f"<label>Keep <select name='keep'>{options}</select></label>"
-                    "<button name='action' value='merge'>Merge copies</button>"
-                    "<button name='action' value='dismiss'>Dismiss group</button>",
-                )
-                sections.append(f"<section><h2>{title}</h2>{controls}</section>")
-            message = (
-                "<p>Merging fills blank fields in the chosen movie and archives the other records.</p>"
-                if sections
-                else "<p>No duplicate groups to review.</p>"
-            )
-            self._editor_page("Review duplicates", message + "".join(sections))
-
-        def _apply_duplicate_review(self, service: CatalogService, form: dict[str, str]) -> None:
-            action = form.get("action")
-            if action not in {"merge", "dismiss"}:
-                raise ValueError("Choose merge or dismiss.")
-            service.review_duplicate_group(
-                form.get("group", ""), keep=int(form.get("keep", "0")), dismiss=action == "dismiss"
-            )
-
         def _preview_catalog(
             self,
             token: str,
@@ -5570,7 +5612,10 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 service.set_catalog_properties(CatalogProperties(**values))
                 return path
             if path == "/manage/duplicates":
-                self._apply_duplicate_review(service, form)
+                duplicate_page = web_duplicates.review(service, csrf, form)
+                if duplicate_page is not None:
+                    self._editor_page("Review duplicates", duplicate_page)
+                    return None
                 return "/manage/duplicates"
             if path == "/manage/html-export":
                 folder = form.get("template_folder", "").strip()
@@ -5719,6 +5764,44 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 self._editor_page("Import NFO folder", web_nfo.summary(imported, nfo))
                 return None
             if path == "/manage/health":
+                if form.get("action") in {"preview_links", "apply_links"}:
+                    check_file_mark(form, service.file_revision)
+
+                    def link_plan(root: str, folder: str) -> web_health.Repairs:
+                        return web_health.repairs(
+                            service.catalog,
+                            _pictures(service),
+                            root,
+                            folder,
+                            lambda picture: poster_response(service, picture)[0],
+                        )
+
+                    if form["action"] == "preview_links":
+                        link_repairs = link_plan(
+                            form.get("repair_root", "0"), form.get("repair_folder", "")
+                        )
+                        token = (
+                            state.stage(session, "repair_links", Catalog(), {"plan": link_repairs})
+                            if link_repairs.matches
+                            else ""
+                        )
+                        self._editor_page(
+                            "Repair picture links",
+                            web_health.review(link_repairs, service.catalog, csrf, token),
+                        )
+                        return None
+                    token = form.get("preview", "")
+                    change = state.pending_change(session, token)
+                    if change.action != "repair_links":
+                        raise ValueError("This preview expired. Preview the changes again.")
+                    link_repairs = change.policy["plan"]
+                    service.set_picture_many(
+                        link_repairs.selected(
+                            form, link_plan(link_repairs.root, link_repairs.folder)
+                        )
+                    )
+                    del state.pending[token]
+                    return "/manage/health"
                 repair_num_raw = form.get("repair_number", "").strip()
                 if not repair_num_raw.isdecimal():
                     raise ValueError("Invalid movie number.")
@@ -6686,7 +6769,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                     and re.fullmatch(r"/edit/[0-9]+", path)
                 )
                 result: dict[str, object] = {"saved": True}
-                if inline and self.headers.get("X-AMC-Dock") == "1":
+                if inline:
                     result["revision"] = movie_revision(
                         service.catalog.get(int(path.split("/")[-1]))
                     )
@@ -6941,9 +7024,13 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                 if form.get("confirm") != "yes":
                     raise ValueError("Confirm removal before continuing.")
                 service.remove(number)
-                return "/"
+                if "catalog_query" not in form:
+                    return "/"
             else:
                 raise KeyError(path)
+            if "catalog_query" in form and action in {"checked", "in", "out", "remove"}:
+                query = urlencode(_catalog_query_values(form["catalog_query"]))
+                return f"/?{query}" + ("" if action == "remove" else f"#movie-{number}")
             return f"/edit/{number}"
 
         def _preferences_get(self, service: CatalogService, query: str, editor: bool) -> None:
@@ -7312,6 +7399,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                         page = render_catalog(
                             service,
                             offline=auth is None,
+                            search_enabled=any(not site.separator for site in state.search_sites),
                             history_controls={
                                 action: state.history.controls(action, session, compact=True)
                                 for action in ("undo", "redo")
@@ -7382,6 +7470,7 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                                 if params.get(f"sort{level}", [""])[0]
                             ),
                             navigation=params.get("navigation", [""])[0],
+                            row_group=params.get("row_group", [""])[0],
                             title_prefix=params.get("title_prefix", [""])[0],
                             jump=int(params["jump"][0]) if params.get("jump", [""])[0] else None,
                             scripts_enabled=state.scripts_dir is not None,
@@ -7411,6 +7500,9 @@ def handler_for(state: CatalogWebState) -> type[BaseHTTPRequestHandler]:
                             numbers=params.get("numbers", [""])[0],
                             checkin=params.get("checkin", [""])[0],
                             page=params.get("loan_page", ["1"])[0],
+                            loan_sort=params.get("loan_sort", [""])[0],
+                            movie_sort=params.get("movie_sort", [""])[0],
+                            borrower_sort=params.get("borrower_sort", ["name"])[0],
                             movie_page=params.get("movie_page", ["1"])[0],
                             find=params.get("find", [""])[0].strip(),
                         ),

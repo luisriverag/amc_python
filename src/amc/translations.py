@@ -792,6 +792,7 @@ _COMMANDS = {
     "Definition set": ("Conjunto de definiciones", "Jeu de définitions"),
     "Descending": ("Descendente", "Décroissant"),
     "Description": ("Descripción", "Description"),
+    "Discard": ("Descartar", "Abandonner"),
     "Discard changes?": ("¿Descartar cambios?", "Abandonner les modifications ?"),
     "Display name": ("Nombre visible", "Nom affiché"),
     "Drag to pan": ("Arrastrar para desplazar", "Glisser pour déplacer"),

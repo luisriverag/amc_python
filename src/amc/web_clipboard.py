@@ -233,7 +233,20 @@ CSS = """
 .movie-dock {width:min(44rem,100vw);max-width:100vw;height:100dvh;max-height:100dvh;
   margin:0 0 0 auto;border-radius:0;border:0;border-left:1px solid var(--line);
   padding:0 1rem 1rem;background:var(--paper);color:inherit;box-shadow:-8px 0 32px #0002}
-.movie-dock::backdrop {background:#1232}
+.movie-dock::backdrop {background:#1235}
+.extras-dock #add-extra {scroll-margin-top:5rem}
+.extras-dock form:has([name=description]) {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.75rem;align-items:start}
+.extras-dock form:has([name=description]) label {display:grid;min-width:0;gap:.25rem}
+.extras-dock label:has(textarea) {grid-column:1/-1}
+.extras-dock textarea {width:100%;font:inherit}
+.extras-dock :is([data-transfer-extras],#extras-selection) {background:var(--bg);padding:.75rem;border-radius:.5rem}
+.movie-dock .editor-traversal {margin:0;flex:1 1 100%;justify-content:space-between}
+.movie-dock .editor-actions :is([data-dock-extras],button[type=button]:not(#field-go)) {color:var(--accent);background:var(--paper);border-color:var(--line)}
+@media(max-width:850px) {
+  aside.movie-dock .editor-actions {position:static}
+  aside.movie-dock .editor-traversal {flex-wrap:nowrap;overflow-x:auto}
+  aside.movie-dock .editor-traversal a {white-space:nowrap}
+}
 aside.movie-dock {position:fixed;inset:0 0 0 auto;overflow:auto;z-index:50;width:min(42vw,44rem)}
 @media(min-width:851px) {
   body:has(aside.movie-dock) {margin-right:min(42vw,44rem)}
@@ -400,8 +413,13 @@ function setupMovieClipboard(add, button, batch, activeId, strip, titles) {
     loading?.abort();
     const controller = new AbortController();
     loading = controller;
-    const url = "/edit/" + id + "?" + batch.elements.catalog_query.value;
-    const response = await fetch(url,{redirect:"error",signal:controller.signal});
+    const context = new URLSearchParams(batch.elements.catalog_query.value);
+    const current = main.querySelector(".active-movie a[id^=movie-]");
+    if (current?.dataset.rowGroup) context.set("row_group",current.dataset.rowGroup);
+    const url = "/edit/" + id + "?" + context;
+    const hidden = [...new Set(titles.filter(link=>link.closest("[hidden]")).map(link=>link.dataset.rowGroup))];
+    const response = await fetch(url,{redirect:"error",signal:controller.signal,
+      headers:{"X-AMC-Hidden-Groups":hidden.join(",")}});
     const doc = new DOMParser().parseFromString(await response.text(),"text/html");
     const form = doc.querySelector(".editor-form");
     if (!form || form.elements.csrf.value !== csrf) throw Error(say("Could not save changes"));
@@ -418,17 +436,25 @@ function setupMovieClipboard(add, button, batch, activeId, strip, titles) {
     const actions = form.querySelector(".editor-actions");
     const next = element("button",say("Save and next"));
     next.type = "submit";
-    const pager = document.querySelector(".catalog-pager").dataset;
-    const current = main.querySelector(".active-movie a[id^=movie-]");
-    const successor = titles.slice(titles.indexOf(current)+1).find(link=>
-      !link.closest("[hidden]") && link.id.split("-")[1] !== String(id));
-    const nextId = successor?.id.split("-")[1] || pager.nextMovie;
-    next.disabled = !nextId;
+    const nav = doc.querySelector(".editor-traversal");
+    const successor = nav?.querySelector("a[rel=next]");
+    next.disabled = !successor;
     const issue = element("span","");
     issue.setAttribute("role","alert");
     actions.append(next,button(say("Cancel"),cancel),issue);
     const editor = setupMovieForm(form.querySelector("#field-finder"));
+    const extras = button(say("Extras"),()=>openExtras(id));
+    dialog.canOpenExtras=()=>{
+      if (busy || editor.dirty()) {
+        issue.textContent=say("Save movie changes before editing Extras.");
+        return false;
+      }
+      return true;
+    };
+    extras.dataset.dockExtras=id;
+    actions.insertBefore(extras,issue);
     let busy = false;
+    editorTraversal(form, nav, editor, navigate);
     guard = () => {
       if (busy || (editor.dirty() && !confirm(say("Discard changes?")))) return false;
       editor.dispose();
@@ -439,7 +465,7 @@ function setupMovieClipboard(add, button, batch, activeId, strip, titles) {
     function cancel() {
       if (!guard?.()) return;
       closeDock();
-      document.getElementById("movie-"+id)?.focus({preventScroll:true});
+      current?.focus({preventScroll:true});
     }
     dialog.onkeydown = event => {
       if (event.key === "Escape" && !event.isComposing) {
@@ -447,40 +473,40 @@ function setupMovieClipboard(add, button, batch, activeId, strip, titles) {
         cancel();
       }
     };
-    form.onsubmit = async event => {
+    form.onsubmit = event => {
       event.preventDefault();
-      if (busy) return;
-      const values = new URLSearchParams(new FormData(form));
+      navigate(event.submitter === next ? successor : null, true);
+    };
+    async function navigate(link,save) {
+      if (busy || (save && !form.reportValidity())) return;
       busy = true;
-      form.inert = true;
       try {
-        const response = await fetch(url,{method:"POST",headers:{"X-AMC-Inline":"1","X-AMC-Dock":"1"},body:values,redirect:"error"});
-        if (!response.ok) throw Error(await responseError(response));
-        const result = await response.json();
-        if (!result.saved) throw Error(say("Could not save changes"));
+        if (save) {
+          const result = await submitMovieDraft(form);
+          batch.refreshMovie(id,result.revision);
+        }
         const list = document.querySelector(".table-scroll,.poster-grid");
-        const advance = event.submitter === next;
-        batch.refreshMovie(id,result.revision);
         const destination = new URL(location.href);
-        if (advance) {
+        const nextId = link?.pathname.split("/").pop() || id;
+        if (link) {
           // Recompute the page under the saved filter and sort, preserving the
-          // successor from before the edit even if the current record moved.
-          destination.search = pager.state;
+          // chosen occurrence even if the current record moved.
+          destination.search = link.search;
           destination.searchParams.set("navigation","jump");
           destination.searchParams.set("jump",nextId);
           destination.searchParams.delete("preview");
         }
-        destination.hash = "movie-" + (advance ? nextId : id);
-        history.replaceState({...history.state,movieDock:{id:advance ? nextId : id,advance,
+        destination.hash = link ? "" : current.id;
+        history.replaceState({...history.state,movieDock:{id:nextId,advance:!!link,
           top:list?.scrollTop,left:list?.scrollLeft}}, "",destination);
         editor.dispose();
         location.reload();
       } catch(error) {
         issue.textContent = error.message;
-        busy = form.inert = false;
+        busy = false;
         actions.scrollIntoView();
       }
-    };
+    }
     if (focus) form.querySelector("fieldset input")?.focus({preventScroll:true});
   }
   function open(id,focus=true) {
@@ -499,13 +525,22 @@ function setupMovieClipboard(add, button, batch, activeId, strip, titles) {
   launch.dataset.tool = "dock";
   strip.append(launch);
   add("Edit",launch.textContent,launch.onclick,"movie:dock");
+  if (history.state?.extrasDock) {
+    const id=history.state.extrasDock;
+    history.replaceState({...history.state,extrasDock:null},"");
+    requestAnimationFrame(()=>open(id,false));
+  }
   const resume = history.state?.movieDock;
   if (resume) {
     const canonical = new URL(location.href);
-    if (resume.advance) canonical.search = document.querySelector(".catalog-pager").dataset.state;
+    const target = resume.advance ? main.querySelector("a[autofocus]") : document.getElementById(canonical.hash.slice(1));
+    if (resume.advance) {
+      canonical.search = document.querySelector(".catalog-pager").dataset.state;
+      canonical.hash = target?.id || "";
+    }
     history.replaceState({...history.state,movieDock:null},"",canonical);
     requestAnimationFrame(()=>{
-      const title = resume.id ? document.getElementById("movie-"+resume.id) : titles[0];
+      const title = target || (resume.id ? document.getElementById("movie-"+resume.id) : titles[0]);
       const list = title?.closest(".table-scroll,.poster-grid");
       if (!list) return;
       title.focus({preventScroll:true});

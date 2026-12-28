@@ -234,3 +234,18 @@ def test_web_media_import_fills_custom_fields(service, tmp_path):
         form = {"csrf": csrf, "preview": field(page, "preview")}
         assert request("/manage/apply", cookie=cookie, form=form)[0] == 303
     assert _values(service, 3) == {"Shelf": "Heat.mkv"}
+
+
+def test_custom_field_completion_is_opt_in(service):
+    shelf = custom_field_definitions(service.catalog.metadata)[0]
+    service.edit_custom_field_definition(
+        shelf,
+        label=shelf.label,
+        choices=shelf.choices,
+        options=replace(shelf.options, list_auto_complete=True),
+    )
+    with editor_server(service) as request:
+        cookie, _ = login(request)
+        page = request("/edit/1", cookie=cookie)[2]
+        assert b"<datalist id='suggest-custom_0' data-complete>" in page
+        assert b"list='suggest-custom_0'" in page

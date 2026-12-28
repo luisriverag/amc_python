@@ -99,3 +99,62 @@ def test_catalog_history_preserves_filters(tmp_path):
             assert values["q"] == ["Sample"]
             assert values["layout"] == ["Posters"]
             assert CatalogService(service.path).catalog.get(1).checked == (action == "redo")
+
+
+@pytest.mark.skipif(not shutil.which("chromium"), reason="requires system Chromium")
+def test_picture_and_record_popup_without_poster_column(tmp_path):
+    from test_web_editor import _png
+
+    playwright = pytest.importorskip("playwright.sync_api")
+    service = CatalogService(tmp_path / "movies.json")
+    service.add_many([Movie(title="First", picture="cover.png"), Movie(title="Second")])
+    (tmp_path / "cover.png").write_bytes(_png("blue"))
+    with web_server(service.path) as (_, request), playwright.sync_playwright() as driver:
+        base = f"http://127.0.0.1:{request.port}"
+        browser = driver.chromium.launch(executable_path=shutil.which("chromium"))
+        page = browser.new_page()
+        page.set_default_timeout(10000)
+        url = base + "/?columns=number,title,year"
+        page.goto(url)
+        title = page.locator("#movie-1")
+        popup = page.locator(".movie-popup")
+        view = page.locator(".movie-strip [data-tool=picture]")
+        assert not page.locator(".poster-thumb").count()
+        page.locator("#movie-2").focus()
+        assert view.is_disabled()
+        title.focus()
+        view.click()
+        page.wait_for_function("document.querySelector('#picture-viewer img')?.naturalWidth > 0")
+        page.keyboard.press("Escape")
+        title.press("Shift+F10")
+        assert "Remove movie" not in popup.inner_text()
+        with page.expect_download() as downloaded:
+            popup.get_by_text("Download picture", exact=True).click()
+        assert downloaded.value.path().read_bytes() == _png("blue")
+        page.goto(base + "/login")
+        page.locator("[name=secret]").fill("test-editor-secret")
+        page.locator("[name=secret]").press("Enter")
+        page.wait_for_url(base + "/")
+        page.goto(url)
+        title.press("Shift+F10")
+        assert popup.get_by_text("Add movie", exact=True).is_visible()
+        popup.get_by_text("Remove movie", exact=True).click()
+        dialog = page.locator("dialog.movie-operation")
+        assert dialog.locator("input[name=confirm]").is_visible()
+        dialog.get_by_text("Cancel").click()
+        title.press("Shift+F10")
+        popup.get_by_text("Check out", exact=True).click()
+        dialog.get_by_label("Borrower").fill("Alice")
+        with page.expect_navigation():
+            dialog.get_by_text("Check out", exact=True).click()
+        assert "columns=" in page.url
+        title.press("Shift+F10")
+        assert popup.get_by_text("Check in", exact=True).is_visible()
+        popup.get_by_text("Check", exact=True).click()
+        with page.expect_navigation():
+            dialog.get_by_text("Check", exact=True).click()
+        title.press("Shift+F10")
+        assert popup.get_by_text("Uncheck", exact=True).is_visible()
+        popup.get_by_text("Search on the web", exact=True).click()
+        page.locator("#search-sites").wait_for()
+        browser.close()

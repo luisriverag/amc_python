@@ -271,10 +271,10 @@ def text_input(
     return f"<label>{html.shown(label)} {control}</label>"
 
 
-def suggestion_lists(values: dict[str, list[str]]) -> str:
+def suggestion_lists(values: dict[str, list[str]], complete: set[str] | None = None) -> str:
     """Return the lists that text_input refers to by name."""
     return "".join(
-        f"<datalist id='{name}'>"
+        f"<datalist id='{name}'{' data-complete' if complete and name in complete else ''}>"
         + "".join(f"<option value='{html.escape(item, quote=True)}'></option>" for item in items)
         + "</datalist>"
         for name, items in values.items()
@@ -410,7 +410,13 @@ def defaults_form(catalog: Catalog, csrf: str, lists: SuggestionLists = NO_LISTS
                 f"suggest-extra_{name}": suggested_values(lists, catalog, f"extra:{name}")
                 for name in SUGGESTED_EXTRA_FIELDS
             },
-        }
+        },
+        {f"suggest-{name}" for name in SUGGESTED_FIELDS if lists.get(name).auto_complete}
+        | {
+            f"suggest-extra_{name}"
+            for name in SUGGESTED_EXTRA_FIELDS
+            if lists.get(f"extra:{name}").auto_complete
+        },
     )
 
 
@@ -503,7 +509,8 @@ def movie_form(
     sections.append(movie_inputs(movie, metadata, values, movies))
     sections.append(
         suggestion_lists(
-            {f"suggest-{name}": suggested_values(lists, movies, name) for name in SUGGESTED_FIELDS}
+            {f"suggest-{name}": suggested_values(lists, movies, name) for name in SUGGESTED_FIELDS},
+            {f"suggest-{name}" for name in SUGGESTED_FIELDS if lists.get(name).auto_complete},
         )
     )
     revision = (

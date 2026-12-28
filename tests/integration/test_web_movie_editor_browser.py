@@ -112,9 +112,19 @@ def test_custom_field_layout(tmp_path):
         notes = page.locator(".custom-entry.wide textarea")
         notes.fill("Long notes " * 40)
         assert notes.evaluate("e => e.scrollHeight <= e.clientHeight")
-        page.locator("[name=custom_0]").fill("Room A")
+        shelf = page.locator("[name=custom_0]")
+        shelf.fill("Room A")
+        # Force the layout shift that can occur when a phone keyboard closes.
+        # A change on mousedown would move the button out from under the pointer.
+        shelf.evaluate("""field => field.addEventListener("change", () => {
+            field.closest("fieldset").querySelector(".field-layout").style.transform =
+                "translateY(80px)";
+        }, {once: true})""")
         assert page.evaluate("document.body.scrollWidth <= innerWidth")
-        page.get_by_text("Arrange fields", exact=True).click()
+        page.get_by_text("Arrange fields", exact=True).tap()
+        bar = page.locator(".field-layout")
+        assert bar.evaluate("el => el.style.transform") == "translateY(80px)"
+        bar.evaluate("el => el.style.transform = ''")
         # Clicking another control commits the position on blur. The same click
         # must still activate its button even when the row moves.
         position.fill("1")

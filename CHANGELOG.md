@@ -23,7 +23,8 @@ The GitHub release tag `v0.51` corresponds to package version `0.51.0`.
 - Changed initial dialog focus to skip embedded HTML views and avoid
   processing idle callbacks during window mapping. Fixed Windows script
   folder publication, deterministic NFO ordering and the mobile editor’s
-  first tap. Added a dedicated Chromium and Playwright CI job.
+  first tap after editing a field value or position. Added a dedicated
+  Chromium and Playwright CI job.
 - Reviewed 79 desktop differences. Seventeen more controls now match AMC.
   Added direct field placement, shared-unit debugging, partial FreeReport
   layout recovery, editable database filters and independent Extra artwork.

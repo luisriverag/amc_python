@@ -212,18 +212,19 @@ MOVIE_EDITOR_SCRIPT = """
     options.append(columns,chooser,loadLayout,deleteLayout,nameInput,saveLayout,feedback);
     refreshLayouts();
     panel.querySelector("legend").after(bar);
-    // Blurring a position field can move the pressed button before mouseup.
-    // Wait for the click target to be fixed before committing the new order.
-    function pendingPosition(event) {
+    // A field change can resize the panel or move rows before mouseup.
+    // Delay blur until the browser has chosen the click target.
+    function editingField(event) {
       const button = event.target.closest("button");
-      return button && !button.draggable && items.some((item,index) =>
-        item.position === document.activeElement && item.position.value !== String(index+1));
+      const field = document.activeElement;
+      return button && !button.draggable && panel.contains(field) &&
+        field.matches("input,textarea,select");
     }
     panel.addEventListener("mousedown", event => {
-      if (event.button === 0 && pendingPosition(event)) event.preventDefault();
+      if (event.button === 0 && editingField(event)) event.preventDefault();
     });
     panel.addEventListener("click", event => {
-      if (pendingPosition(event)) event.target.closest("button").focus({preventScroll:true});
+      if (editingField(event)) event.target.closest("button").focus({preventScroll:true});
     }, true);
     let dragged;
     for (const label of panel.querySelectorAll(":scope > label")) {
